@@ -1535,13 +1535,13 @@ internal sealed class NayruIntroEvent :
         ghost.Position = new Vector2(x + fraction, ghost.Position.Y);
     }
 
-    private void BeginGhostCharge()
+    private void BeginGhostCharge(int xHigh)
     {
-        _nayruGhostRumbling = false;
-        _context.Sound.PlaySound(SoundId.SndSwordSpin);
+        // writeobjectbyte xh leaves the retained low byte unchanged.
+        // The next three source opcodes yield while the ghost still
+        // rumbles, then cfd0=$13 stops it and starts the charge.
         NpcCharacter ghost = _nayruActors["GhostVeran"];
-        ghost.Position = new Vector2(0x78, ghost.Position.Y);
-        _nayruActors.SetAnimation("Nayru", 2);
+        ghost.Position = new Vector2(xHigh + ghost.Position.X - Mathf.Floor(ghost.Position.X), ghost.Position.Y);
         if (_nayruNayruHeldVeranFacing &&
             _nayruActors.IsUsingAnimation("Nayru", 2))
         {
@@ -1553,13 +1553,11 @@ internal sealed class NayruIntroEvent :
 
     private void FinishGhostCharge()
     {
-        // ghost substate 6 stops updating cfd5/cfd6 after this script ends.
-        // Link and Ralph continue reading the final cached collision point.
-        _nayruUpdateVeranFacingTarget = false;
-        _nayruActors.SetAnimation("Nayru", 2);
+        // The native collision sound has already yielded while Nayru's
+        // movement counter reached zero. Ghost writes $14 and enters wait60.
+        _entities.RuntimeState.SetWramByte(0xcfd0, 0x14);
         if (_nayruActors.IsUsingAnimation("Nayru", 2))
             Observe("PostChargeFacing", "Nayru", 2);
-        _context.Sound.PlaySound(SoundId.SndKillEnemy);
     }
 
     private void BeginNayruPossessionRecovery()
@@ -1753,6 +1751,7 @@ internal sealed class NayruIntroEvent :
     {
         if (!_nayruActors.TryGetValue("GhostVeran", out NpcCharacter? ghost))
             return;
+        _nayruUpdateVeranFacingTarget = false;
         ghost.SetScriptVisible(false);
         if (ghost.Active && !ghost.Visible)
             Observe("GhostHiddenAfterPossession", "GhostVeran");
@@ -2153,9 +2152,17 @@ internal sealed class NayruIntroEvent :
 
     public override void WriteMemory(string binding, int value)
     {
-        if (binding != "NayruHumanFormSignal")
-            throw UnsupportedCommand($"write '{binding}'");
-        _entities.RuntimeState.SetWramByte(0xcfd1, (byte)value);
+        switch (binding)
+        {
+            case "NayruHumanFormSignal":
+                _entities.RuntimeState.SetWramByte(0xcfd1, (byte)value);
+                break;
+            case "NayruGhostChargeSignal":
+                _entities.RuntimeState.SetWramByte(0xcfd0, (byte)value);
+                _nayruGhostRumbling = false;
+                break;
+            default: throw UnsupportedCommand($"write '{binding}'");
+        }
     }
 
     public override void SetDisabledObjects(int value)
@@ -2270,6 +2277,11 @@ internal sealed class NayruIntroEvent :
             _nayruActors.SetAnimation(actor, AnimationForFacing(facing));
             return;
         }
+        if (handler.StartsWith("BeginGhostCharge:", StringComparison.Ordinal))
+        {
+            BeginGhostCharge(Convert.ToInt32(handler["BeginGhostCharge:".Length..], 16));
+            return;
+        }
         if (handler.StartsWith("BeginGhostReturnFlicker:", StringComparison.Ordinal))
         {
             // ghost substate 4 observes cfd1=$02 and freezes animation
@@ -2349,7 +2361,6 @@ internal sealed class NayruIntroEvent :
                 _nayruUpdateVeranFacingTarget = true;
                 break;
             case "BeginGhostRumble": BeginGhostRumble(); break;
-            case "BeginGhostCharge": BeginGhostCharge(); break;
             case "BeginNayruPortalWait": _nayruActors["Nayru"].SetAnimationRate(1); break;
             case "FinishGhostCharge": FinishGhostCharge(); break;
             case "HideGhostVeranAfterPossession": HideGhostVeranAfterPossession(); break;
@@ -2462,6 +2473,10 @@ internal sealed class NayruIntroEvent :
             if (update < duration)
                 UpdateObjectMovement(new CutsceneActorId(fields[0]), update, duration, fields[2]);
         }
+        // Ghost counter2 reaches zero one visit before Nayru's. On her
+        // terminal visit the ghost runs the following collision sound.
+        if (update + 1 >= frames)
+            _context.Sound.PlaySound(SoundId.SndKillEnemy);
         return update + 1 >= frames;
     }
 

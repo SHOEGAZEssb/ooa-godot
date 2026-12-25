@@ -70,9 +70,11 @@ internal sealed partial class NativeRomAssets
             case "GhostFlight":
                 return Block(Read(2) * 2 + 1, $"{_rom[site.Group + 1]},{Read(-3)},-1,2,1,0");
             case "ParallelObjectMovement":
-                int ghost = Read(1), nayru = _rom[site.Group + 5] + 4;
+                // applyspeed installs counter2 on its first visit. Nayru
+                // observes the signal, then speed, angle and counter setup.
+                int ghost = Read(1) + 1, nayru = _rom[site.Group + 5] + 4;
                 return Block(Math.Max(ghost, nayru),
-                    $"GhostVeran;{ghost};{Read(-7)},{Read(-5)},-1,1,1,0|Nayru;{nayru};{_rom[site.Group + 1]},{_rom[site.Group + 3]},-1,1,1,4");
+                    $"GhostVeran;{ghost};{Read(-7)},{Read(-5)},-1,1,1,1|Nayru;{nayru};{_rom[site.Group + 1]},{_rom[site.Group + 3]},-1,1,1,4");
             case "GhostInitialRise":
                 // ld a,Interaction.var38 is the actual page-relative byte
                 // ($78), not the low offset within the interaction struct.

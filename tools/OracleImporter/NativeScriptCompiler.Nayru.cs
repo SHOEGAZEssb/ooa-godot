@@ -51,7 +51,8 @@ internal static partial class NativeIndexCompiler
         }
         Range(69, 1996, 1996, true);
         Range(81, 1997, 2014, true);
-        Range(90, 2021, 2022, true);
+        Range(90, 2017, 2017, true);
+        Range(91, 2022, 2022, true);
         Range(92, 2026, 2026, true);
         Range(94, 2027, 2027, true);
         Range(99, 2029, 2050);
@@ -89,6 +90,7 @@ internal static partial class NativeIndexCompiler
                 5 or 17 or 100 or 103 or 105 or 108 or 110 or 112 or 115 or 125 or 127 => ("ralphSubid00Script", 1984),
                 8 or 10 or 12 or 21 => ("nayruScript00_part1", 1732),
                 48 => ("runVeranGhostSubid0", 98),
+                90 => ("ghostVeranSubid0Script_part1", 2017),
                 129 or 131 => ("nayruScript00_part2", 1788),
                 _ => ("nayruSingingCutsceneHandler", 290)
             };
@@ -139,7 +141,7 @@ internal static partial class NativeIndexCompiler
                 133 => (Receiver.IntroBlock, "FlickerDelay"),
                 80 => (Receiver.NativeYield, "ResumeGhostScript"),
                 86 => (Receiver.NativeYield, "BeginGhostRumble"),
-                90 => (Receiver.NativeYield, "BeginGhostCharge"),
+                90 => (Receiver.NativeYield, "BeginGhostCharge:{b}"),
                 91 => (Receiver.IntroBlock, "ParallelObjectMovement"),
                 92 => (Receiver.NativeYield, "FinishGhostCharge"),
                 95 => (Receiver.NativeYield, "HideGhostVeranAfterPossession"),
@@ -208,6 +210,25 @@ internal static partial class NativeIndexCompiler
             }
             sites.Add(new ScriptSite(program, program, line, address, length,
                 actor, receiver, callback, receiver == Receiver.IntroBlock ? speed : 0, MessageStyle.None, null));
+            if (step == 90)
+            {
+                // writeobjectbyte xh has yielded. The original sound, speed
+                // and angle each yield before the phase-$13 write carries
+                // into applyspeed on the same ghost visit.
+                foreach (var (sourceLine, bindingActor, handler) in new[]
+                {
+                    (2018, "", ""),
+                    (2019, "GhostVeran", ""),
+                    (2020, "GhostVeran", ""),
+                    (2021, "", "NayruGhostChargeSignal")
+                })
+                {
+                    var code = helper[sourceLine];
+                    sites.Add(new ScriptSite("ghostVeranSubid0Script_part1", "ghostVeranSubid0Script_part1",
+                        sourceLine, code.Address, code.Length, bindingActor, Receiver.Default, handler, 0,
+                        MessageStyle.None, null));
+                }
+            }
             if (step == 49)
             {
                 var code = helper[1925];

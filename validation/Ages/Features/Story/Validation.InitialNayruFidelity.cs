@@ -260,6 +260,20 @@ public sealed partial class ValidationRoot
             FailIf(ghost.Position != expected || done != (update == 34),
                 $"Copied ghost script lost wait 1 / in-buffer jump cadence at update {update}.");
         }
+        // The native charge changes xh only, not the retained $f4
+        // fractional byte, and applyspeed installs counter2 before moving.
+        ghost.Position = new Vector2(121 + 0xf4 / 256f, 120 + 0x9b / 256f);
+        var charge = new NayruIntroEventDatabase().Commands.OfType<CutsceneNativeYieldCommand>()
+            .Single(command=>command.Handler.StartsWith("BeginGhostCharge:",StringComparison.Ordinal));
+        var parallel = new NayruIntroEventDatabase().Commands.OfType<CutsceneNativeBlockingCommand>()
+            .Single(command=>command.Handler=="ParallelObjectMovement");
+        host.RunNativeHandler(charge.Handler);
+        Vector2 chargeStart = new(0x78 + 0xf4 / 256f, 120 + 0x9b / 256f);
+        FailIf(ghost.Position!=chargeStart,"Native xh write must preserve the ghost's low coordinate byte.");
+        host.UpdateNativeHandler(parallel.Handler,null,0,parallel.Frames,parallel.Payload);
+        FailIf(ghost.Position!=chargeStart,"Native applyspeed setup visit must not move the ghost.");
+        host.UpdateNativeHandler(parallel.Handler,null,1,parallel.Frames,parallel.Payload);
+        FailIf(ghost.Position!=chargeStart + Vector2.Up*3,"Native charge must apply SPEED_300 on the first counter-decrement visit.");
         host.RunNativeHandler("BeginNayruAftermath");
         NpcCharacter ralph = intro.ActorRegistry["AftermathRalph"];
         ralph.Position = new Vector2(100, 100);
