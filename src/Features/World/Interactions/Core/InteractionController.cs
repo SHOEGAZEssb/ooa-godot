@@ -25,6 +25,7 @@ public sealed class InteractionController : IDisposable
     private readonly INpcInteractionScripts? _npcScripts;
     private readonly Func<bool> _priorGroundCollection, _priorTextActive;
     private readonly Func<bool> _groundCollection, _textActive;
+    private readonly Func<int?> _priorTextChoice, _textChoice;
     private bool _disposed;
     private readonly NpcInteractionRouter _npcInteractionRouter;
     private readonly Dictionary<int, ChestRecord> _debugChestOverrides = new();
@@ -136,6 +137,9 @@ public sealed class InteractionController : IDisposable
         _textActive = () => _dialogue.IsOpen ||
             _entities.RuntimeState.ReadField("wTextIsActive") != 0;
         _entities.TextActiveSource = _textActive;
+        _priorTextChoice = _entities.TextChoiceSource;
+        _textChoice = () => _dialogue.TryTakeChoiceResult(out int choice) ? choice : null;
+        _entities.TextChoiceSource = _textChoice;
     }
 
     public void Update(double delta, Player player)
@@ -217,14 +221,13 @@ public sealed class InteractionController : IDisposable
     public bool TryInteract(Player player)
     {
         if (_disposed) return false;
-        NpcInteractionTarget? target =
-            _entities.FindNpcInteractionTarget(player);
+        bool selected = _entities.TrySelectAButtonTarget(player, out var target);
         // native A-sensitive selection grants invincibility before the
         // selected object's later script runs, including shopkeepers.
-        if (target is not null)
+        if (selected)
         {
             player.ApplyObjectInteractionGrace();
-            if (_entities.TryInteractNativeSpecialObject(target.Npc, player)) return true;
+            if (target is null || _entities.TryInteractNativeSpecialObject(target.Npc, player)) return true;
         }
         if (_npcInteractionRouter.TryBegin(target, player))
             return true;
@@ -467,20 +470,16 @@ public sealed class InteractionController : IDisposable
     {
         if (_gashaState != GashaState.None)
             return;
-        _gashaSpot = interaction;
-        _gashaPlayer = player;
         if (_inventory.GashaSeeds == 0)
         {
-            _gashaState = GashaState.AwaitNoSeedsClose;
             _dialogue.ShowGameplayMessage(
                 interaction.Database.Text(0x3509),
-                _worldToScreen(player.Position).Y);
+                _worldToScreen(player.Position).Y, sourceTextId: 0x3509);
             return;
         }
-        _gashaState = GashaState.AwaitPlantChoice;
         _dialogue.ShowGameplayChoiceMessage(
             interaction.Database.Text(0x3500),
-            _worldToScreen(player.Position).Y);
+            _worldToScreen(player.Position).Y, sourceTextId: 0x3500);
     }
 
     private void OnGashaNutCaught(
@@ -507,19 +506,6 @@ public sealed class InteractionController : IDisposable
 
         switch (_gashaState)
         {
-            case GashaState.AwaitNoSeedsClose:
-                if (!_dialogue.IsOpen)
-                    ResetGashaInteraction();
-                return;
-
-            case GashaState.AwaitPlantChoice:
-                if (!_dialogue.TryTakeChoiceResult(out int choice))
-                    return;
-                if (choice == 0)
-                    _gashaSpot.Plant();
-                ResetGashaInteraction();
-                return;
-
             case GashaState.AwaitNutIntroClose:
                 if (_dialogue.IsOpen)
                     return;
@@ -596,6 +582,7 @@ public sealed class InteractionController : IDisposable
         if (ReferenceEquals(_entities.GroundTreasureCollectionAllowed,_groundCollection))
             _entities.GroundTreasureCollectionAllowed = _priorGroundCollection;
         if (ReferenceEquals(_entities.TextActiveSource,_textActive)) _entities.TextActiveSource = _priorTextActive;
+        if (ReferenceEquals(_entities.TextChoiceSource, _textChoice)) _entities.TextChoiceSource = _priorTextChoice;
         // retirement discards presentation without executing gameplay completion
         // or cancellation writes against state retained by a replacement session.
         _activeNpcTalkTarget = null; _activeNpcDialoguePending = false;
@@ -609,8 +596,6 @@ public sealed class InteractionController : IDisposable
 internal enum GashaState
 {
     None,
-    AwaitNoSeedsClose,
-    AwaitPlantChoice,
     AwaitNutIntroClose,
     AwaitRewardClose,
     AwaitDisplayedCounters,

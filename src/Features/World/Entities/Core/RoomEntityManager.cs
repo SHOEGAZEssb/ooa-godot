@@ -4,7 +4,7 @@ namespace Oracles;
 /// <summary>Owns active and outgoing object slots. The selected game's factory supplies their contents.</summary>
 public sealed partial class RoomEntityManager : IDisposable
 {
-	private readonly NpcButtonList _npcButtons;
+	private readonly NativeAButtonList _aButtons;
 	internal string AssetRoot { get; }
 	private readonly IRoomEntityFactory _factory;
 
@@ -26,7 +26,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		_inventory = inventory;
 		_treasures = treasures;
 		_runtimeState = runtimeState;
-		_npcButtons = new(runtimeState);
+		_aButtons = new(runtimeState);
 		InteractionSlots = new(() => _enemyFrameCounter);
 		_platformRiding = new(runtimeState, NativeRiderPage);
 		_bossShutterSignal = new(runtimeState);
@@ -379,6 +379,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		static () => true;
 	internal Func<Vector2, Vector2> WorldToScreen { get; set; } =
 		static position => position;
+	internal Func<int?> TextChoiceSource { get; set; } = static () => null;
 	internal Func<bool> TextActiveSource { get; set; } =
 		static () => false;
 	// interactionRunScript accepts wTextIsActive bit$80 even though object
@@ -1579,19 +1580,47 @@ public sealed partial class RoomEntityManager : IDisposable
 
 	internal NpcInteractionTarget? FindNpcInteractionTarget(Player player)
 	{
-		foreach (int slot in _npcButtons.InteractionSlots())
-		{
-			if (InteractionSlots.Resolve(slot) is { } entity && _activeEntities.Contains(entity) &&
-				entity is ITalkTarget target && target.FindTalkTarget(player) is { } npc)
+		foreach (var entity in RegisteredAButtonEntities())
+			if (entity is ITalkTarget target && target.FindTalkTarget(player) is { } npc)
 				return CreateTarget(entity, npc);
+		return FindUnregisteredNpcInteractionTarget(player);
+	}
+
+	internal bool TrySelectAButtonTarget(Player player, out NpcInteractionTarget? target)
+	{
+		foreach (var entity in RegisteredAButtonEntities())
+		{
+			if (entity is ITalkTarget talk && talk.FindTalkTarget(player) is { } npc)
+			{
+				target = CreateTarget(entity, npc);
+				return true;
+			}
+			if (entity is INativeAButtonRoomEntity interaction && interaction.TryQueueAButton(player))
+			{
+				target = null;
+				return true;
+			}
 		}
+		target = FindUnregisteredNpcInteractionTarget(player);
+		return target is not null;
+	}
+
+	private IEnumerable<IRoomEntity> RegisteredAButtonEntities()
+	{
+		foreach (int slot in _aButtons.InteractionSlots())
+			if (InteractionSlots.Resolve(slot) is { } entity && _activeEntities.Contains(entity))
+				yield return entity;
+	}
+
+	internal bool RegisterAButtonInteractionSlot(int slot) => _aButtons.Add(0xd0 + slot);
+
+	private NpcInteractionTarget? FindUnregisteredNpcInteractionTarget(Player player)
+	{
 		foreach (IRoomEntity entity in _activeEntities)
 		{
 			if (entity is not ITalkTarget talkTarget ||
 				talkTarget.FindTalkTarget(player) is not { } npc)
-			{
 				continue;
-			}
 			// native script actors are eligible only through their registered byte.
 			if (npc.RegisterButton is not null && npc.ScriptButtonSensitive) continue;
 			return CreateTarget(entity, npc);
@@ -2920,8 +2949,8 @@ public sealed partial class RoomEntityManager : IDisposable
 		{
 			int slot = InteractionSlots.IndexOf(entity);
 			if (slot < 0) return false;
-			if (add) return _npcButtons.Add(0xd0 + slot);
-			_npcButtons.Remove(0xd0 + slot);
+			if (add) return RegisterAButtonInteractionSlot(slot);
+			_aButtons.Remove(0xd0 + slot);
 			return true;
 		};
 	}
@@ -2935,7 +2964,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		if (!active)
 		{
 			int released = InteractionSlots.Release(entity);
-			if (released >= 0) _npcButtons.Remove(0xd0 + released);
+			if (released >= 0) _aButtons.Remove(0xd0 + released);
 			return;
 		}
 		if ((InteractionSlots.IndexOf(entity) >= 0)) return;
@@ -3831,7 +3860,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		if (entity.PresentationNode is NpcCharacter npc)
 		{
 			npc.NativeActivationChanged = null;
-			if (InteractionSlots.IndexOf(entity) is var slot && slot >= 0) _npcButtons.Remove(0xd0 + slot);
+			if (InteractionSlots.IndexOf(entity) is var slot && slot >= 0) _aButtons.Remove(0xd0 + slot);
 			npc.RegisterButton = null;
 			npc.NotifyRetired();
 		}

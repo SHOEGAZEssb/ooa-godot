@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed class GashaSpotRoomEntity(GashaSpotInteraction interaction)
     : RoomEntityAdapter<GashaSpotInteraction>(
         interaction, interaction.SetTransitionDrawOffset, NativeObjectPool.Interaction),
-        IFixedRoomEntity, INativeInteractionRoomEntity, IPlayerInteractable,
+        IFixedRoomEntity, INativeInteractionRoomEntity, INativeAButtonRoomEntity,
         IPlayerRestriction, IRoomEntityLifetime,
         IScreenTransitionPreloadRoomEntity
 {
@@ -25,5 +25,5 @@ internal sealed class GashaSpotRoomEntity(GashaSpotInteraction interaction)
         ICollection<RoomEntitySpawn> spawns) =>
         Entity.PrepareForScreenTransition();
 
-    public bool TryInteract(Player player) => Entity.TryInteract(player);
+    public bool TryQueueAButton(Player player) => Entity.TryQueueAButton(player);
 }

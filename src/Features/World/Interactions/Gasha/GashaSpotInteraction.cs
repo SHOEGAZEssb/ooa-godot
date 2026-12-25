@@ -10,11 +10,10 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
 {
 
     private const float PlantRadius = 10.0f;
-    private const float LinkRadius = 6.0f;
     private const int NutReadyRadius = 4, NutAirborneRadius = 6, CatchHeight = 7, GrabMask = 0xbe;
     private const int Enabled = 0x40, Id = 0x41, SubId = 0x42, Var03 = 0x43, StateOffset = 0x44,
         Angle = 0x49, Z = 0x4e, Speed = 0x50, SpeedZ = 0x54, Visibility = 0x5a,
-        RadiusY = 0x66, RadiusX = 0x67, SoilY = 0x77, SoilX = 0x78;
+        RadiusY = 0x66, RadiusX = 0x67, PressedA = 0x71, SoilY = 0x77, SoilX = 0x78, DiscoveryCue = 0x7c;
     private const int NutGraphic = 0x0a, TreeCenterOffset = 8, VisibleLow = 0x83, VisibleHigh = 0x80;
     private const byte DisableAllButInteractions = 0x80;
 
@@ -117,25 +116,18 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
         Finished = true;
     }
 
-    internal bool TryInteract(Player player)
+    internal bool TryQueueAButton(Player player)
     {
-        if (State != InteractionState.WaitingForPlant ||
-            _room.GetMetatile(Spot.Position) != _database.SoftSoilTile)
+        if (State != InteractionState.WaitingForPlant || (_native[PressedA] & 1) != 0 ||
+            !NativeAButtonProbe.Contains(player, _native.Position, _native[RadiusY], _native[RadiusX]))
             return false;
-        Vector2 delta = OracleObjectMath.ToPixelPosition(player.Position) -
-            OracleObjectMath.ToPixelPosition(Spot.Position);
-        if (Mathf.Abs(delta.X) >= PlantRadius + LinkRadius ||
-            Mathf.Abs(delta.Y) >= PlantRadius + LinkRadius)
-        {
-            return false;
-        }
-        _interactionRequested(this, player);
+        _native[PressedA] = 1;
         return true;
     }
 
-    internal bool Plant()
+    private bool Plant()
     {
-        if (State != InteractionState.WaitingForPlant ||
+        if (State != InteractionState.AwaitingPlantChoice ||
             _room.GetMetatile(Spot.Position) != _database.SoftSoilTile ||
             _inventory?.ConsumeGashaSeed() != true)
         {
@@ -172,6 +164,16 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
         {
             case InteractionState.Initializing:
                 PrepareForScreenTransition();
+                return;
+            case InteractionState.WaitingForPlant:
+                if (_native[PressedA] == 0) return;
+                _native[PressedA] = 0;
+                if (_inventory?.GashaSeeds > 0) State = InteractionState.AwaitingPlantChoice;
+                _interactionRequested(this, player);
+                return;
+            case InteractionState.AwaitingPlantChoice:
+                if (_owner.TextChoiceSource() is not int choice) return;
+                if (choice != 0 || !Plant()) State = InteractionState.WaitingForPlant;
                 return;
             case InteractionState.NutReady:
                 if (_native[GashaTreePart.HitSignal] == GashaTreePart.NutHit) LaunchNut(player);
@@ -234,11 +236,17 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
         _native[Var03] = Spot.SubId;
         if (!_save.IsGashaSpotPlanted(Spot.SubId))
         {
-            State = InteractionState.WaitingForPlant;
-            if (_inventory is not null &&
+            if (_native[DiscoveryCue] == 0 && _inventory is not null &&
                 RingEffects.DetectsSoftSoil(_inventory))
             {
+                _native[DiscoveryCue] = SoundId.SndCompass;
                 _soundRequested(SoundId.SndCompass);
+            }
+            if (_room.GetMetatile(Spot.Position) == _database.SoftSoilTile)
+            {
+                State = InteractionState.WaitingForPlant;
+                _native[RadiusY] = _native[RadiusX] = (int)PlantRadius;
+                _owner.RegisterAButtonInteractionSlot(_slot);
             }
             return ScreenTransitionPresentation.Hidden;
         }
@@ -358,6 +366,7 @@ internal enum InteractionState
 {
     Initializing = 0,
     WaitingForPlant = 1,
+    AwaitingPlantChoice = 2,
     NutReady = 3,
     NutAirborne,
     AwaitingNutText,

@@ -376,6 +376,18 @@ internal sealed record TasObjectSlots(
                     slot.fields["anim_parameter"] = mark.Initialized ? markNpc.CurrentAnimationParameter : 0;
                     SetPosition(slot, markNpc.Position);
                 }
+                else if (actor is GashaSpotRoomEntity && actor.PresentationNode is GashaSpotInteraction gasha)
+                {
+                    // Real interaction record, not inferred from the soil tile.
+                    // Nut/reward animation is presentation-owned and unmeasured.
+                    foreach (var (name, offset) in CommonBytes)
+                        if (name is "id" or "subid" or "var03" or "state" or "visible_flags")
+                            slot.fields[name] = Byte(slot, offset);
+                    slot.fields["x_fixed"] = Word(slot, 0x0c);
+                    slot.fields["y_fixed"] = Word(slot, 0x0a);
+                    slot.fields["z_fixed"] = unchecked((short)Word(slot, 0x0e));
+                    slot.fields["visible"] = gasha.Visible;
+                }
                 else if (actor is FloatingMusicNoteRoomEntity)
                 {
                     // This actor owns the native state directly. Animation bytes are not

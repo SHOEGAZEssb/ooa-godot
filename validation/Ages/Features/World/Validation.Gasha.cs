@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
                 {
                     if (game == OracleGame.Ages) root.LoadDebugRoom(spot.Group, spot.Room);
                     else root._seasonsGameplay!.LoadRoom(spot.Room, 0, group: spot.Group);
-                    player.WarpTo(spot.Position + new Vector2(0, 9));
+                    player.WarpTo(spot.Position + new Vector2(0, 19));
                     player.Face(Vector2I.Up);
                     app.Step(1, Vector2.Zero);
                 }
@@ -41,8 +41,31 @@ public sealed partial class ValidationRoot
                     rooms.CurrentRoom.GetMetatile(spot.Position) != database.SoftSoilTile,
                     $"{game} INTERAC $b6:${spot.SubId:x2}: expected exposed soil and one Discovery Ring cue.");
                 inventory.GiveTreasure(TreasureId.GashaSeed, 1);
-                FailIf(!session.Interactions.TryInteract(player) || !root._scene.Dialogue.ChoiceActive,
-                    $"{game} Gasha soil did not accept the planting interaction.");
+                var soil = entities.Entities<GashaSpotInteraction>().Single();
+                var soilSlot = entities.InteractionSlots.RequireIndex(
+                    entities.EntityAdapters<GashaSpotRoomEntity>().Single());
+                int soilAddress = 0xd040 + soilSlot * 0x100;
+                var soilRom = new DialogueRom(save);
+                soilRom[memory.FieldAddress("wLinkObjectIndex")] = 0xd0;
+                soilRom[memory.FieldAddress("wActiveGroup")] = (byte)spot.Group;
+                soilRom[memory.FieldAddress("wActiveRoom")] = (byte)spot.Room;
+                soilRom[0xd008] = (byte)ObjectDirection.Up;
+                soilRom[0xd00b] = (byte)(spot.Y + 19);
+                soilRom[0xd00d] = (byte)spot.X;
+                soilRom[0xcf00 + rooms.CurrentRoom.GetPackedPosition(spot.Position)] = (byte)database.SoftSoilTile;
+                soilRom.AddNpc(soilSlot, InteractionId.GashaSpot, spot.SubId, spot.X, spot.Y);
+                soilRom.InitializeNpcInteractions();
+                FailIf(soilRom[soilAddress + 4] != 1 || soil.State != InteractionState.WaitingForPlant ||
+                    soilRom[soilAddress + 0x26] != 10 || soilRom[soilAddress + 0x27] != 10,
+                    $"{game} native soil initialization or A-button radii differ.");
+                FailIf(!session.Interactions.TryInteract(player) || root._scene.Dialogue.ChoiceActive,
+                    $"{game} Gasha soil did not queue the native A-button request.");
+                app.Step(1, Vector2.Zero);
+                int? opened = soilRom.AdvanceTalkInteractions(1, talk: true);
+                FailIf(!root._scene.Dialogue.ChoiceActive ||
+                    root._scene.Dialogue.SourceTextId != opened || opened != 0x3500 ||
+                    (int)soil.State != soilRom[soilAddress + 4],
+                    $"{game} Gasha soil did not open native TX_3500 on its interaction slot visit.");
                 root._scene.Dialogue.SubmitChoiceForValidation(0);
                 app.Step(1, Vector2.Zero);
                 FailIf(inventory.GashaSeeds != 0 || !save.IsGashaSpotPlanted(spot.SubId) ||
@@ -189,11 +212,17 @@ public sealed partial class ValidationRoot
             static position => position, () => tick, inventory,
             plantingInterface, sounds.Add);
         plantingManager.LoadRoom(0, rooms.CurrentRoom);
-        _player.WarpTo(spot.Position + new Vector2(0, 15), recordSafe: false);
-        plantingManager.AdvanceEntityFrames(1.0 / 60.0, _player);
+        _player.WarpTo(spot.Position + new Vector2(0, 19), recordSafe: false);
+        _player.Face(Vector2I.Down);
+        void VisitPlantingSlot() => plantingManager.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
+        VisitPlantingSlot();
+        FailIf(plantingInteractions.TryInteract(_player), "Gasha accepted A facing away from the soil.");
+        _player.Face(Vector2I.Up);
+        FailIf(!plantingInteractions.TryInteract(_player) || plantingDialogue.IsOpen,
+            "Gasha did not defer the registered A-button request.");
+        VisitPlantingSlot();
         FailIf(
             sounds.Count(sound => sound == SoundId.SndCompass) != 1 ||
-            !plantingInteractions.TryInteract(_player) ||
             DialogueBox.PlainText(plantingDialogue.CurrentMessage) !=
                 DialogueBox.PlainText(database.Text(0x3509)),
             "Discovery detection or the no-Gasha-Seeds interaction failed.");
@@ -201,13 +230,15 @@ public sealed partial class ValidationRoot
         plantingInteractions.Update(1.0 / 60.0, _player);
 
         inventory.GiveTreasure(treasures.GetObject("TREASURE_OBJECT_GASHA_SEED_00"));
+        FailIf(!plantingInteractions.TryInteract(_player), "Gasha did not accept A after the no-seeds text.");
+        VisitPlantingSlot();
         FailIf(
-            !plantingInteractions.TryInteract(_player) ||
             !plantingDialogue.ChoiceActive ||
             DialogueBox.PlainText(plantingDialogue.CurrentMessage) !=
                 DialogueBox.PlainText(database.Text(0x3500)),
             "Gasha planting did not open its Yes/No prompt.");
         plantingDialogue.SubmitChoiceForValidation(1);
+        VisitPlantingSlot();
         plantingInteractions.Update(1.0 / 60.0, _player);
         FailIf(
             inventory.GashaSeeds != 1 || save.IsGashaSpotPlanted(spot.SubId),
@@ -216,7 +247,9 @@ public sealed partial class ValidationRoot
         FailIf(
             !plantingInteractions.TryInteract(_player),
             "A declined Gasha spot did not become interactive again.");
+        VisitPlantingSlot();
         plantingDialogue.SubmitChoiceForValidation(0);
+        VisitPlantingSlot();
         plantingInteractions.Update(1.0 / 60.0, _player);
         FailIf(
             inventory.GashaSeeds != 0 ||

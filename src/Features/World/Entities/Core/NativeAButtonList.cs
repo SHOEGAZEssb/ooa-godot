@@ -2,7 +2,7 @@ namespace Oracles;
 
 // bank0.s stores (object page, button byte) pairs. Removing an object leaves
 // a hole which the next registration can reuse ahead of older registrations.
-internal sealed class NpcButtonList(OracleRuntimeState memory)
+internal sealed class NativeAButtonList(OracleRuntimeState memory)
 {
     private readonly int _start = memory.FieldAddress("wAButtonSensitiveObjectList");
     private readonly int _end = memory.FieldAddress("wAButtonSensitiveObjectListEnd");
