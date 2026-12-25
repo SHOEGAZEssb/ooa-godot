@@ -1863,6 +1863,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRoom060EnemyCombat);
         RunIsolatedValidation(ValidateMaskedMoblinCombatRom, requiresRom: true);
         RunIsolatedValidation(ValidateGraveyardCrowsAndDropProducers);
+        RunIsolatedValidation(ValidateLinkedSecretNpcAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateCrowPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateMissingEnemyVariantsRom, requiresRom: true);
         RunIsolatedValidation(ValidateMissingEnemyPlacements);

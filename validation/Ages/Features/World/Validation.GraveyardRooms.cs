@@ -5,6 +5,57 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateLinkedSecretNpcAdmissionRom()
+    {
+        foreach (bool linked in new[] { false, true })
+        foreach (bool hasEssence in new[] { false, true })
+        {
+            _saveData.SetLinkedGame(linked);
+            _saveData.WriteWramByte(AgesWramAddress.wEssencesObtained, hasEssence ? (byte)1 : (byte)0);
+            LoadValidationRoom(0, 0x5d);
+            var memory = _entities.RuntimeState;
+            var actor = _entities.EntityAdapters<LinkedSecretNpcRoomEntity>().Single();
+            int address = ((0xd0 + _entities.InteractionSlots.RequireIndex(actor)) << 8) | 0x40;
+            var native = new BraceletRom(_rooms.CurrentRoom, _player.Position, 2, 0xff);
+            native.LoadSave(_saveData);
+            // The file flag is copied to runtime wIsLinkedGame during game initialization.
+            native.SetNativeByte(memory.FieldAddress("wIsLinkedGame"), linked ? (byte)1 : (byte)0);
+            native.SetNativeByte(memory.FieldAddress("wActiveGroup"), 0);
+            native.SetNativeByte(memory.FieldAddress("wActiveRoom"), 0x5d);
+            foreach (int offset in new[] { 0, 1, 2, 3, 0x0b, 0x0d })
+                native.SetNativeByte(address + offset, (byte)memory.ReadWramByte(address + offset));
+            FailIf(native.ReadNativeByte(address) != 1 || actor.Npc.Visible,
+                "The linked-secret placement must allocate before its visibility predicate.");
+
+            byte header = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(AgesInteractionId.LinkedGameGhini, 0);
+            int headers = memory.FieldAddress("wLoadedObjectGfx");
+            native.SetNativeByte(headers, header);
+            native.AdvanceInteractions(_entities.FrameCounter);
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            bool admitted = native.ReadNativeByte(address) != 0;
+            FailIf(admitted != (linked && hasEssence) ||
+                admitted != (memory.ReadWramByte(address) != 0) ||
+                admitted != _entities.EntityAdapters<LinkedSecretNpcRoomEntity>().Any(),
+                $"Linked-secret state zero: linked={linked}, D1={hasEssence}, native admitted={admitted}.");
+            FailIf(!Enumerable.Range(0, 8).Any(slot =>
+                    memory.ReadWramByte(headers + slot * 2) == header),
+                "Even a rejected linked-secret NPC must initialize its graphics.");
+            if (admitted)
+            {
+                void Compare(int visit)
+                {
+                    foreach (int offset in new[] { 4, 0x1c, 0x30, 0x32, 0x33, 0x3f })
+                        FailIf(memory.ReadWramByte(address + offset) != native.ReadNativeByte(address + offset),
+                            $"Linked-secret NPC visit {visit}, offset ${offset:x2}: ROM ${native.ReadNativeByte(address + offset):x2}, clone ${memory.ReadWramByte(address + offset):x2}.");
+                }
+                Compare(1);
+                native.AdvanceInteractions(_entities.FrameCounter + 1);
+                _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter + 1, lcdDisabled: true);
+                Compare(2);
+            }
+        }
+    }
+
     private void ValidateGraveyardCrowsAndDropProducers()
     {
         var enemies = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -212,7 +263,10 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(0, 0x5d);
         NpcCharacter liveGhini = _entities.Entities<NpcCharacter>().Single(npc =>
             npc.Record.Id == 0xcb && npc.Record.SubId == 0x00);
-        FailIf(!liveGhini.Visible, "The linked+D1 Ghini predicate did not survive actual room loading.");
+        FailIf(liveGhini.Visible, "The linked Ghini must begin in its native state-zero allocation.");
+        _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+        FailIf(!liveGhini.Visible, "The linked+D1 Ghini predicate did not survive native admission.");
+        _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter + 1, lcdDisabled: true);
         _player.WarpTo(liveGhini.Position + Vector2.Down * 12.0f, recordSafe: false);
         _player.Face(Vector2I.Up);
         var ghiniTrace = new ValidationCutsceneTrace();

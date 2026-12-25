@@ -2773,14 +2773,14 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         }
         if (record is
             {
-                Group: 0,
-                Room: 0x5d,
                 Id: AgesInteractionId.LinkedGameGhini,
                 SubId: 0x00,
                 Var03: 0x00
             })
         {
-            return new SpecializedNpcRoomEntity(npc);
+            return new LinkedSecretNpcRoomEntity(npc, _runtimeState,
+                new LinkedGameNpcDatabase(AgesGameContent.AssetRoot).Get(record.Group, record.Room, record.Id, record.SubId),
+                () => InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(record.Id, record.SubId));
         }
         if (record is { Id: InteractionId.Bipin, SubId: 0 or 0x0a } ||
             record.Group == 2 && record.Room is 0xea or 0xeb &&
