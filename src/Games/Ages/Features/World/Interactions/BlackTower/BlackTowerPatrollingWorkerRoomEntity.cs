@@ -3,7 +3,8 @@ namespace Oracles;
 
 /// <summary>INTERAC_HARDHAT_WORKER $58:$03 patrol script.</summary>
 internal sealed class BlackTowerPatrollingWorkerRoomEntity : BlackTowerNpcRoomEntity,
-    IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+    IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
+    IScreenTransitionPreloadRoomEntity
 {
     private readonly BlackTowerWorkerDatabase _data;
     private OracleObjectPosition _position;
@@ -66,6 +67,16 @@ internal sealed class BlackTowerPatrollingWorkerRoomEntity : BlackTowerNpcRoomEn
     {
         _position = NativeObjectMovement.ApplySpeed(memory, _position, _data.Speed80, Entity.NativeAngle);
         Entity.Position = _position.PixelPosition;
+    }
+
+    ScreenTransitionPresentation IScreenTransitionPreloadRoomEntity.PrepareForScreenTransition(
+        Player? player, ICollection<RoomEntitySpawn> spawns)
+    {
+        // updateInteractions' scroll pass admits state zero, then freezes
+        // this ordinary (non-always-updating) NPC until scrolling finishes.
+        if (!_initialized && player is not null)
+            UpdateFrame(new RoomEntityFrame(player, 0, false), spawns);
+        return PrepareForScreenTransition(spawns);
     }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

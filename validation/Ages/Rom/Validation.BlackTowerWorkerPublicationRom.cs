@@ -3,6 +3,48 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateBlackTowerPatrolScrollInitializationRom()
+    {
+        ReinitializeGameplayForValidation();
+        LoadValidationRoom(4, 0xe8);
+        _entities.Clear();
+        var seed = _random.CaptureState();
+        var start = new Vector2(0xe8, 0x60);
+        _player.WarpTo(start);
+        var native = new SomariaRom(_saveData, seed, _currentRoom, 0, (int)start.X, (int)start.Y);
+        native[0xcc05] = 1;
+        native.InitializeRoomInteractions();
+        native.InitializeLinkGameplay();
+        _entities.BeginScreenTransition(4, _currentRoom, new Vector2(_currentRoom.Width, 0), _player);
+        var worker = _entities.EntityAdapters<BlackTowerPatrollingWorkerRoomEntity>().Single();
+        int at = 0xd040 + _entities.InteractionSlot(worker.Npc) * 256;
+        foreach (var actor in _entities.EntityAdapters<IRoomEntity>().Where(actor => !ReferenceEquals(actor, worker)).ToArray())
+            _entities.RetireEntity(actor);
+        for (int slot = 0; slot < 16; slot++)
+            if (0xd040 + slot * 256 != at) native[0xd040 + slot * 256] = 0;
+        FailIf(worker.Initialized || native[at + 4] != 0 || native[at + 1] != 0x58,
+            "Incoming native hardhat must still be in state zero after parsing.");
+        _runtimeState.SetField("wScrollMode", 8); native[_runtimeState.FieldAddress("wScrollMode")] = 8;
+        for (int visit = 0; visit < 2; visit++)
+        {
+            _entities.DispatchScrollingObjects(_player);
+            native.AdvanceInteractions();
+            var actual = _random.CaptureState();
+            FailIf(!worker.Initialized || native[at + 4] != 1 ||
+                actual.Rng1 != native[0xff94] || actual.Rng2 != native[0xff95] ||
+                actual.Calls - seed.Calls != native.RandomCalls ||
+                worker.PatrolCounter != native[at + 0x3c] ||
+                worker.Npc.TextId != native.Word(at + 0x32) ||
+                worker.Npc.CurrentAnimationCounter != native[at + 0x20],
+                $"Incoming hardhat source state-zero/RNG differs on restricted scroll visit {visit}: " +
+                $"state={worker.Initialized}/{native[at + 4]}, RNG={actual.Rng1:x2}/{native[0xff94]:x2} {actual.Rng2:x2}/{native[0xff95]:x2}, " +
+                $"calls={actual.Calls - seed.Calls}/{native.RandomCalls}, patrol={worker.PatrolCounter}/{native[at + 0x3c]}, " +
+                $"text={worker.Npc.TextId:x4}/{native.Word(at + 0x32):x4}, animation={worker.Npc.CurrentAnimationCounter}/{native[at + 0x20]}.");
+        }
+        _entities.FinishScreenTransition();
+        _runtimeState.SetField("wScrollMode", 1);
+    }
+
     private void ValidateBlackTowerPatrolPublicationRom()
     {
         var placements = new[] { (Room: 0xe7, Pattern: 0), (Room: 0xe7, Pattern: 1),

@@ -1451,6 +1451,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateBlackTowerFlamesRom, requiresRom: true);
         RunIsolatedValidation(ValidateBlackTowerBlockerPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateBlackTowerPatrolPublicationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateBlackTowerPatrolScrollInitializationRom, requiresRom: true);
         RunIsolatedValidation(ValidateVeranSpiderRom, requiresRom: true);
         RunIsolatedValidation(ValidateVeranSpiderDrawingRom, requiresRom: true);
         RunIsolatedValidation(ValidateVeranSpiderItemsRom, requiresRom: true);
