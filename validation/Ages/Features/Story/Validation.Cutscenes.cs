@@ -3988,13 +3988,13 @@ public sealed partial class ValidationRoot
                 hudHiddenDuringVignetteSequence |= !_hud.Visible;
             }
             if (_dialogue.IsOpen && _dialogue.CurrentMessage == nayruGreeting &&
-                _player.FacingVector == Vector2I.Up)
+                _runtimeState.ReadWramByte(0xd030) == 0)
                 sawLinkFaceNayru = true;
             if (_dialogue.IsOpen && _dialogue.CurrentMessage == nayruSecondGreeting &&
-                _player.FacingVector == Vector2I.Up)
+                _runtimeState.ReadWramByte(0xd030) == 0)
                 sawLinkFaceNayruSecond = true;
             if (_dialogue.IsOpen && _dialogue.CurrentMessage == ralphReply &&
-                _player.FacingVector == Vector2I.Right)
+                _runtimeState.ReadWramByte(0xd030) == 1)
                 sawLinkFaceRalph = true;
             if (_dialogue.IsOpen && _dialogue.CurrentMessage == veranAgeSpeech &&
                 !_player.Walking)
@@ -4063,7 +4063,7 @@ public sealed partial class ValidationRoot
             if (currentActors.TryGetValue("Impa", out NpcCharacter? revealingImpa) &&
                 revealingImpa.Active &&
                 revealingImpa.CurrentScriptAnimationSource == impaRevealAnimation &&
-                _player.FacingVector == Vector2I.Down)
+                _runtimeState.ReadWramByte(0xd030) == 2)
             {
                 sawLinkFaceImpaAfterReveal = true;
             }

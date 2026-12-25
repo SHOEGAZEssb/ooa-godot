@@ -47,6 +47,9 @@ internal sealed class NayruIntroEvent :
     private int _ghostRiseCounter = -1;
     private NayruStage _nayruStage;
     private bool _linkCutsceneInitializationPending;
+    private int _linkGreetingCounter = -1;
+    private bool _linkGreetingSignalPending;
+    private bool _linkRevealSignalPending;
     private OracleRoomData? _nayruRoom;
     private NayruSingingScreen? _nayruSingingScreen;
     private int _nayruAudienceMask;
@@ -147,6 +150,21 @@ internal sealed class NayruIntroEvent :
         }
         if (_nayruStage != NayruStage.Script)
             return;
+        // linkCutscene3 substates 1-3: Ralph writes $0a, Link installs
+        // counter $1e on its own next visit and changes animation on zero.
+        // Neither the wait nor specialObjectSetAnimation writes direction.
+        if (_linkGreetingSignalPending)
+        {
+            _linkGreetingSignalPending = false;
+            _linkGreetingCounter = 0x1e;
+        }
+        else if (_linkGreetingCounter > 0 && --_linkGreetingCounter == 0)
+            _player.SetNativeCutsceneAnimation(0);
+        if (_linkRevealSignalPending)
+        {
+            _linkRevealSignalPending = false;
+            _player.SetNativeCutsceneAnimation(2);
+        }
         if (_commandRunner.CurrentCommand is CutsceneNativeBlockingCommand command)
         {
             if (command.Handler == "VeranReaction" && !_linkMotion.ReactionStarted)
@@ -1896,7 +1914,8 @@ internal sealed class NayruIntroEvent :
         _nayruUpdateVeranFacingTarget = false;
         _nayruTrackAftermathRalphFacing = false;
         _commandRunner.Clear();
-        _linkCutsceneInitializationPending = false;
+        _linkCutsceneInitializationPending = _linkGreetingSignalPending = _linkRevealSignalPending = false;
+        _linkGreetingCounter = -1;
         _nayruStage = NayruStage.None;
         _ghostScript.Clear();
         _bearRunner.Clear();
@@ -1984,7 +2003,8 @@ internal sealed class NayruIntroEvent :
         _nayruGhostRumbling = false;
         _impaRecoveryElapsed = -1;
         _nayruRoom = null;
-        _linkCutsceneInitializationPending = false;
+        _linkCutsceneInitializationPending = _linkGreetingSignalPending = _linkRevealSignalPending = false;
+        _linkGreetingCounter = -1;
         _nayruStage = NayruStage.None;
         _player.EndCutsceneControl(this);
     }
@@ -2161,9 +2181,16 @@ internal sealed class NayruIntroEvent :
                 _nayruRoomReturnFade.Begin(Direction.FromWhite, initialFadeOffset: 0x1e);
                 _nayruReturningRoom = !_nayruRoomReturnFade.AdvanceOneUpdate();
                 break;
-            case "FacePlayerUp": SetLinkCutsceneFacing(Vector2I.Up); break;
-            case "FacePlayerRight": SetLinkCutsceneFacing(Vector2I.Right); break;
-            case "FacePlayerDown": SetLinkCutsceneFacing(Vector2I.Down); break;
+            case "SignalNayruGreeting":
+                _entities.RuntimeState.SetWramByte(0xcfd0, 0x0a);
+                _linkGreetingSignalPending = true;
+                break;
+            case "SetLinkAnimationUp": _player.SetNativeCutsceneAnimation(0); break;
+            case "SetLinkAnimationRight": _player.SetNativeCutsceneAnimation(1); break;
+            case "SignalImpaReveal":
+                _entities.RuntimeState.SetWramByte(0xcfd0, 0x0e);
+                _linkRevealSignalPending = true;
+                break;
             case "FacePlayerLeft": SetLinkCutsceneFacing(Vector2I.Left); break;
             case "FastMusicFadeOut":
                 _context.Sound.PlaySound(SoundId.SndCtrlFastFadeOut);
