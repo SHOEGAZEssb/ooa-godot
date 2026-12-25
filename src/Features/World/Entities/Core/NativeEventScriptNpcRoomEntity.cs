@@ -21,6 +21,11 @@ internal sealed class NativeEventScriptNpcRoomEntity : NativeNpcRoomEntity
         npc.ClearNativeVisibility();
     }
 
+    // Frozen interaction passes still dispatch owners with the native
+    // always-update bit. The script runner separately gates text execution.
+    public override bool UpdatesDuringDialogue => Initialized && !Finished && (ReadByte(0x40) & 0x80) != 0;
+    public override bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
+
     protected override int InitialNativeTextId => 0;
 
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

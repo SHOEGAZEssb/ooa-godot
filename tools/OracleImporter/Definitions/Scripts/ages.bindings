@@ -1164,7 +1164,6 @@ use scriptHelper:zeldaSubid05Script_body
 
 table cutscenes/maku_sprout_rescue_controller
 on checkmemoryeq,writememory handler=CutsceneState
-on showtext style=WithoutPosition
 use scriptHelper:interaction6b_subid04Script take=21 line=entry
   at 1 handler=RestartSound
   at 2 host=Native handler=DisableScreenTransitions
@@ -1172,14 +1171,13 @@ use scriptHelper:interaction6b_subid04Script take=21 line=entry
   at 5 host=NativeYield handler=SpawnInitialPuff
   at 18 host=NativeYield handler=PlayDisasterMusic
 use scriptHelper:interaction6b_subid04Script skip=22 take=48 label=program line=entry
-  at 0 host=NativeBlock handler=WaitForLinkCollision
+  at 0 host=GateContinue handler=TouchIgnoringHeight
   at 2 handler=SetLinkUp
   at 12 handler=RoomEnemyCount group=Count3
   at 15 host=Predicate handler=RoomEnemyCount
   at 20 handler=RestartSound
   at 28 handler=MoveLinkToPosition
   at 30 host=Predicate handler=PlayerMoveComplete
-  at 32 style=Normal
   at 34 host=NativeYield handler=SpawnGateOpening
   at 37 host=BranchYield
   at 41 host=Native handler=WriteMakuMapText

@@ -2229,11 +2229,16 @@ public sealed partial class RoomEntityManager : IDisposable
 		return AddEntity(_factory.Create(spawn, _roomForActiveEntities));
 	}
 
-	internal void ReplaceEventOwnedNpc(NpcCharacter actor, IRoomEntity replacement)
+	internal void ReplaceEventOwnedNpc(NpcCharacter actor, IRoomEntity replacement) =>
+		ReplacePlacedNpcDispatch<EventOwnedNpcRoomEntity>(actor, replacement);
+
+	internal void ReplacePlacedNpcDispatch<TOriginal>(NpcCharacter actor, IRoomEntity replacement)
+		where TOriginal : IRoomEntity
 	{
 		IRoomEntity original = _activeEntities.Single(entity => ReferenceEquals(entity.PresentationNode, actor));
-		if (original is not EventOwnedNpcRoomEntity || !ReferenceEquals(replacement.PresentationNode, actor))
-			throw new InvalidOperationException($"NPC ${actor.Record.Id:x2}:${actor.Record.SubId:x2}: only an event-owned slot can transfer its native dispatch.");
+		if (original is not TOriginal || original is INativeInteractionRoomEntity ||
+			!ReferenceEquals(replacement.PresentationNode, actor))
+			throw new InvalidOperationException($"NPC ${actor.Record.Id:x2}:${actor.Record.SubId:x2}: cannot transfer {original.GetType().Name} dispatch.");
 		int index = _activeEntities.IndexOf(original);
 		int slot = InteractionSlots.RequireIndex(original);
 		InteractionSlots.Release(original);
@@ -2242,7 +2247,11 @@ public sealed partial class RoomEntityManager : IDisposable
 		if (replacement is INativeInteractionRoomEntity) InteractionSlots.Bind(replacement, slot);
 		else InteractionSlots.RestoreOwner(replacement, slot);
 		_activeEntities[index] = replacement;
+		UnregisterNpcTalkLifecycle(original);
+		RegisterNpcTalkLifecycle(replacement);
 		BindNpcInput(replacement, actor);
+		BindNativePresentation(replacement);
+		ApplyNativeDrawOrder(replacement);
 	}
 
 	internal void ClearDynamicInteractions()
@@ -2865,22 +2874,8 @@ public sealed partial class RoomEntityManager : IDisposable
 				throw new InvalidOperationException($"getFreeEnemySlot: {entity.GetType().Name} bypassed checked allocation with all $10 ENEMY slots occupied ($d080-$df80); native in-place replacements require objectReplaceWithID ownership.");
 			}
 		}
-		if (entity is INpcTalkLifecycle lifecycle &&
-			!_npcTalkLifecycles.TryAdd(lifecycle.TalkNpc, lifecycle))
-		{
-			throw new InvalidOperationException(
-				$"{entity.GetType().Name} registered duplicate talk " +
-				$"lifecycle ownership for NPC ${lifecycle.TalkNpc.Record.Id:x2}:" +
-				$"${lifecycle.TalkNpc.Record.SubId:x2}.");
-		}
-		if (entity.PresentationNode is TransitionOffsetNode2D drawable)
-		{
-			drawable.SetWorldToScreen(position => WorldToScreen(position),
-				() => _screenTransitionActive && !PersistsAcrossScroll(entity));
-			drawable.BindTerrainShadow(_roomForActiveEntities, () => _enemyFrameCounter,
-				() => UsesSpecialObjectSlot(entity) ? CompanionRuntimeState.CompanionObjectIndex : NativeDrawOrder(entity) ?? 0,
-				() => _screenTransitionActive, RuntimeState);
-		}
+		RegisterNpcTalkLifecycle(entity);
+		BindNativePresentation(entity);
 		_activeEntities.Add(entity);
 		if (entity is IRoomInitializedCompanion) InitializeCompanionRoomEntity(entity);
 		// bank0.s:_getObjectPositionOnScreen_duringScreenTransition applies
@@ -2904,6 +2899,41 @@ public sealed partial class RoomEntityManager : IDisposable
 			presentationNode.SetPhysicsProcess(false);
 		}
 		return entity;
+	}
+
+	private void UnregisterNpcTalkLifecycle(IRoomEntity entity)
+	{
+		if (entity is INpcTalkLifecycle lifecycle &&
+			_npcTalkLifecycles.TryGetValue(
+				lifecycle.TalkNpc, out INpcTalkLifecycle? registered) &&
+			ReferenceEquals(registered, lifecycle))
+		{
+			_npcTalkLifecycles.Remove(lifecycle.TalkNpc);
+		}
+	}
+
+	private void RegisterNpcTalkLifecycle(IRoomEntity entity)
+	{
+		if (entity is INpcTalkLifecycle lifecycle &&
+			!_npcTalkLifecycles.TryAdd(lifecycle.TalkNpc, lifecycle))
+		{
+			throw new InvalidOperationException(
+				$"{entity.GetType().Name} registered duplicate talk " +
+				$"lifecycle ownership for NPC ${lifecycle.TalkNpc.Record.Id:x2}:" +
+				$"${lifecycle.TalkNpc.Record.SubId:x2}.");
+		}
+	}
+
+	private void BindNativePresentation(IRoomEntity entity)
+	{
+		if (entity.PresentationNode is TransitionOffsetNode2D drawable)
+		{
+			drawable.SetWorldToScreen(position => WorldToScreen(position),
+				() => _screenTransitionActive && !PersistsAcrossScroll(entity));
+			drawable.BindTerrainShadow(_roomForActiveEntities, () => _enemyFrameCounter,
+				() => UsesSpecialObjectSlot(entity) ? CompanionRuntimeState.CompanionObjectIndex : NativeDrawOrder(entity) ?? 0,
+				() => _screenTransitionActive, RuntimeState);
+		}
 	}
 
 	private int? NativeDrawOrder(IRoomEntity entity)
@@ -3881,13 +3911,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		InteractionSlots.Release(entity);
 		PartSlots.Release(entity);
 		EnemySlots.Retire(entity);
-		if (entity is INpcTalkLifecycle lifecycle &&
-			_npcTalkLifecycles.TryGetValue(
-				lifecycle.TalkNpc, out INpcTalkLifecycle? registered) &&
-			ReferenceEquals(registered, lifecycle))
-		{
-			_npcTalkLifecycles.Remove(lifecycle.TalkNpc);
-		}
+		UnregisterNpcTalkLifecycle(entity);
 		if (entity.PresentationNode is not { } node) return;
 		if (!GodotObject.IsInstanceValid(node) ||
 			node.IsQueuedForDeletion())

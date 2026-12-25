@@ -1028,6 +1028,16 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             });
     }
 
+    private Color[] LoadLinkStatuePalette(OracleRoomData room)
+    {
+        var colors = new Color[1, 4];
+        for (int shade = 0; shade < 4; shade++)
+            colors[0, shade] = (room.TilesetFlags & (int)TilesetFlags.Past) == 0
+                ? Resources.SharedInteractions.PresentStatuePalette[0, shade] : Resources.MakuSproutRoom.StatuePalette[shade];
+        owner.LoadNativeObjectPaletteSlots(6, colors);
+        return owner.NativeObjectPalettes![6];
+    }
+
     private IRoomEntity CreateSharedDecoration(DungeonObjectRecord record, OracleRoomData room)
     {
         if (_saveData is null) throw new InvalidOperationException($"{record.Source}: native decoration requires save state.");
@@ -1035,14 +1045,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             DungeonObjectKind.LinkStatue => new MakuLinkStatueRoomEntity(NpcCharacter.CreateFromRecord(
                 Resources.MakuSproutRoom.Record.CreateStatueNpcRecord() with {
                     Group = record.Group, Room = record.Room, X = record.X, Y = record.Y }, AgesGameContent.AssetRoot),
-                Resources.MakuSproutRoom, room, _saveData, _animationTick, () => {
-                    var colors = new Color[1, 4];
-                    for (int shade = 0; shade < 4; shade++) colors[0, shade] =
-                        (room.TilesetFlags & (int)TilesetFlags.Past) == 0
-                            ? Resources.SharedInteractions.PresentStatuePalette[0, shade] : Resources.MakuSproutRoom.StatuePalette[shade];
-                    owner.LoadNativeObjectPaletteSlots(6, colors);
-                    return owner.NativeObjectPalettes![6];
-                }),
+                Resources.MakuSproutRoom, room, _saveData, _animationTick, () => LoadLinkStatuePalette(room)),
             DungeonObjectKind.MoblinFlag => _common.CreateMoblinFlag(record.Position, record.SubId,
                 ObjectDrawPriority.FixedLowPriorityZIndex, () => _saveData.HasGlobalFlag(AgesGlobalFlag.MoblinsKeepDestroyed)),
             DungeonObjectKind.PortalDecoration => new MakuPortalDecorationRoomEntity(record, room,
@@ -2952,15 +2955,11 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             NpcCharacter.CreateFromRecord(records[0], AgesGameContent.AssetRoot),
             Resources.MakuSproutRoom,
             _saveData));
-        if (!_saveData.HasGlobalFlag(Resources.MakuSproutRoom.Record.FinishedFlag))
-            return;
-
         placements.Bind(null, 0x6b, 0x15, () => [new MakuLinkStatueRoomEntity(
             NpcCharacter.CreateFromRecord(
                 Resources.MakuSproutRoom.Record.CreateStatueNpcRecord(), AgesGameContent.AssetRoot),
-            Resources.MakuSproutRoom,
-            room,
-            _animationTick)]);
+            Resources.MakuSproutRoom, room, _saveData, _animationTick,
+            () => LoadLinkStatuePalette(room))]);
     }
 
     private void BindRoom148Npcs(AgesRoomPlacements placements,

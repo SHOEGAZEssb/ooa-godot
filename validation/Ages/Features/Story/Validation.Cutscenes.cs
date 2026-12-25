@@ -2655,6 +2655,7 @@ public sealed partial class ValidationRoot
             "Room 1:38 rescue ignored its wMakuTreeState $01/$02 predicate.");
 
         _saveData.SetMakuTreeState(1);
+        _saveData.SetGlobalFlag(roomRecord.FinishedFlag, false);
         ValidationCutsceneTrace trace = new ValidationCutsceneTrace();
         _roomEvents.CommandTraceSink = trace;
         _sound.ClearPlayRequestAudit();
@@ -2662,6 +2663,19 @@ public sealed partial class ValidationRoot
         FailIf(
             !rescue.HasState || rescue.Stage != MakuSproutRescueEventStage.Running,
             "Room 1:38 did not start the unsaved Maku Sprout rescue at state $01.");
+
+        FailIf(_entities.InteractionSlots.Resolve(2) is not NativeEventScriptNpcRoomEntity { NativeInitializationPending: true } ||
+            _entities.InteractionSlots.Resolve(3) is not MakuLinkStatueRoomEntity ||
+            _entities.InteractionSlots.Resolve(4) is not null || rescue.BlocksGameplay,
+            "Room 1:38 must retain only its original placed, uninitialized slots before the object pass.");
+        // The real entrance starts below the controller. Starting in its
+        // collision rectangle skips the observable state5 signal when the
+        // source checkcollided opcode continues on the same update.
+        // Use the nearby ordinary floor, not the incoming warp tile.
+        _player.WarpTo(new Vector2(0x58, 0x58));
+        _player.Face(Vector2I.Down);
+        FailIf(_collision.Collides(_player.Position), "Rescue trigger fixture needs clear floor below the controller.");
+        StepGameplayUpdates(1, Vector2.Zero);
 
         MakuSproutRescueDatabaseActorRecord sproutActor = database.Actors["Sprout"];
         MakuSproutRescueDatabaseActorRecord leftActor = database.Actors["MoblinLeft"];
@@ -2698,17 +2712,9 @@ public sealed partial class ValidationRoot
         var textIds = new HashSet<int>();
         for (int frame = 0; frame < 5000 && rescue.HasState; frame++)
         {
-            _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
-            _roomEvents.Update(1.0 / 60.0);
-            // this isolated event fixture explicitly supplies the graphics tail.
-            _player.PublishNativeWalkAnimation();
-            _sound.Tick();
-
-            if (!movedToTrigger && rescue.CutsceneState == 5)
-            {
-                _player.WarpTo(new Vector2(record.ControllerX, record.ControllerY));
-                movedToTrigger = true;
-            }
+            Vector2 movement = !movedToTrigger && rescue.CutsceneState == 5 ? Vector2.Up : Vector2.Zero;
+            StepGameplayUpdates(1, movement);
+            if (rescue.CutsceneState >= 6) movedToTrigger = true;
 
             List<ArrowMoblinCharacter> moblins =
                 _entities.Entities<ArrowMoblinCharacter>().Where(enemy => enemy.Record.Id == EnemyId.MaskedMoblin).ToList();
@@ -3005,14 +3011,19 @@ public sealed partial class ValidationRoot
         _saveData.SetMakuTreeState(0x03);
         _saveData.SetGlobalFlag(roomRecord.FinishedFlag, false);
         LoadValidationRoom(group, roomId);
-        FailIf(
-            _entities.Entities<NpcCharacter>().Any(npc =>
-            npc.Record.Id == roomRecord.StatueId &&
-            npc.Record.SubId == roomRecord.StatueSubId),
-            "Room 1:38 created $6b:$15 before GLOBALFLAG_FINISHEDGAME.");
+        FailIf(_entities.InteractionSlots.Resolve(3) is not MakuLinkStatueRoomEntity { Initialized: false },
+            "Room 1:38 must allocate $6b:$15 before checking GLOBALFLAG_FINISHEDGAME.");
+        StepGameplayUpdates(1, Vector2.Zero);
+        FailIf(_entities.InteractionSlots.Resolve(3) is not null ||
+            _entities.Entities<NpcCharacter>().Any(npc => npc.Record.Id == roomRecord.StatueId &&
+                npc.Record.SubId == roomRecord.StatueSubId),
+            "Room 1:38 $6b:$15 must delete on its state-zero visit when the game is unfinished.");
 
         _saveData.SetGlobalFlag(roomRecord.FinishedFlag);
         LoadValidationRoom(group, roomId);
+        FailIf(_entities.InteractionSlots.Resolve(3) is not MakuLinkStatueRoomEntity { Initialized: false },
+            "Room 1:38 finished-game statue must also begin in its placed state-zero slot.");
+        StepGameplayUpdates(1, Vector2.Zero);
         List<NpcCharacter> placedInteractions = _entities.Entities<NpcCharacter>()
             .Where(npc =>
                 npc.Record.Id == roomRecord.SproutId ||

@@ -12,12 +12,13 @@ internal sealed class MakuSproutRescueEvent :
     private readonly RoomEventContext _context;
     private readonly MakuSproutRescueDatabase _database = new();
     private readonly MakuSproutRescueDatabaseEventRecord _record;
-    private readonly CutsceneCommandRunner _sproutRunner;
-    private readonly CutsceneCommandRunner _controllerRunner;
-    private readonly CutsceneCommandRunner _leftRunner;
-    private readonly CutsceneCommandRunner _rightRunner;
+    private CutsceneCommandRunner _sproutRunner;
+    private CutsceneCommandRunner _controllerRunner;
+    private CutsceneCommandRunner _leftRunner;
+    private CutsceneCommandRunner _rightRunner;
     private readonly Dictionary<string, OracleObjectPosition> _objectPositions =
         new(StringComparer.Ordinal);
+    private NativeEventScriptNpcRoomEntity? _controller;
     private NpcCharacter? _sprout;
     private NpcCharacter? _leftMoblin;
     private NpcCharacter? _rightMoblin;
@@ -25,16 +26,10 @@ internal sealed class MakuSproutRescueEvent :
     private int _cutsceneState;
     private int _moblinSync;
     private bool _buttonSensitive;
-    private bool _reusesStatueSlot;
     private bool _screenTransitionsDisabled;
     private enum LinkApproach { Idle, Moving, Returning }
     private LinkApproach _approach;
-    private bool _controllerEnded;
-    private bool _gateActive;
-    private int _gatePhase;
-    private int _gateCounter;
     private byte _closedGateTile;
-    private int _shakeCounter;
 
     public MakuSproutRescueEvent(RoomEventContext context)
     {
@@ -48,6 +43,7 @@ internal sealed class MakuSproutRescueEvent :
 
     public bool HasState => _stage is MakuSproutRescueEventStage.Running or MakuSproutRescueEventStage.NpcLoop;
     public bool BlocksGameplay => HasState && InputControlHeld;
+    public bool RequiresRoomEventUpdate => false;
     public bool ScreenTransitionsDisabled => _screenTransitionsDisabled;
     internal MakuSproutRescueEventStage Stage => _stage;
     internal int CutsceneState => _cutsceneState;
@@ -71,61 +67,85 @@ internal sealed class MakuSproutRescueEvent :
         _objectPositions["Sprout"] =
             OracleObjectMovement.Shared.PositionFromPixels(_sprout.Position);
         _stage = MakuSproutRescueEventStage.Running;
-        // $6b:$15 releases its slot before $6b:$04 loads the Moblins unless the statue remains.
-        _reusesStatueSlot = !_context.Entities.EntityAdapters<MakuLinkStatueRoomEntity>().Any();
+        var actor = CreateScriptEntity(_sprout, InitializeSprout, AdvanceSprout);
+        _context.Entities.ReplacePlacedNpcDispatch<MakuSproutRoomEntity>(_sprout, actor);
+    }
+
+    private NativeEventScriptNpcRoomEntity CreateScriptEntity(NpcCharacter npc,
+        Func<NativeEventScriptNpcRoomEntity, bool> initialize,
+        Action<NativeEventScriptNpcRoomEntity> advance)
+    {
+        var entity = new NativeEventScriptNpcRoomEntity(npc, _context.Entities.RuntimeState,
+            _context.Player, () => npc.IsLogicOnly ? null :
+                InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(npc.Record.Id, npc.Record.SubId),
+            initialize, advance);
+        entity.InitializationGraphicsOnlyOnRoomArrival = false;
+        return entity;
+    }
+
+    private bool InitializeSprout(NativeEventScriptNpcRoomEntity actor)
+    {
+        // makuSprout.s: subid00 switches to subid01 for states 1 and 2,
+        // initializes graphics and runs the script once before the state1 tail.
+        actor.WriteByte(0x42, 1);
+        actor.WriteByte(0x7d, 1);
+        actor.WriteByte(0x40, actor.ReadByte(0x40) | 0x80);
+        actor.SetHighTextIndex(5);
+        actor.Npc.ShowInitializedPresentation();
+        _sproutRunner = new CutsceneCommandRunner(this, actor.Npc.NativeState);
         _sproutRunner.Start(_database.Sprout);
+        _sproutRunner.AdvanceFrame();
+        return true;
+    }
 
-        // warp fades normally run setanimation $02 under cover. Stage the distressed sprout while the
-        // event clock is frozen without consuming the command or wait.
-        _sprout.SetScriptAnimation(_database.FearfulSproutAnimation);
-        _sprout.UpdateDrawPriority(_context.Player); // makuSprout.s state 0 falls through interactionAnimateAsNpc
+    private void AdvanceSprout(NativeEventScriptNpcRoomEntity actor)
+    {
+        actor.Npc.AnimateAsNpcOneUpdate(_context.Player);
+        // visible &= $8f following interactionAnimateAsNpc.
+        actor.Npc.SetTerrainEffectsEnabled(false);
+        _sproutRunner.AdvanceFrame();
+    }
 
-        // sprout $88:$01 runs its script in state 0. Only later slots can run on their birth update.
-        UpdateFrame();
+    private NativeEventScriptNpcRoomEntity? SpawnLogicActor(int id, int subId, Vector2 position,
+        Func<NativeEventScriptNpcRoomEntity, bool> initialize,
+        Action<NativeEventScriptNpcRoomEntity> advance) =>
+        _context.Entities.TryAllocateInteraction(() => CreateScriptEntity(
+            NpcCharacter.CreateLogicOnly(_record.Group, _record.Room, id, subId, position,
+                AgesGameContent.AssetRoot), initialize, advance));
+
+    private bool InitializeController(NativeEventScriptNpcRoomEntity actor)
+    {
+        _controller = actor;
+        _moblinSync = 0;
+        _controllerRunner = new CutsceneCommandRunner(this, actor.Npc.NativeState);
+        _controllerRunner.Start(_database.Controller);
+        return true;
+    }
+
+    private void AdvanceController(NativeEventScriptNpcRoomEntity actor)
+    {
+        _controllerRunner.AdvanceFrame();
+        if (_controllerRunner.Active) return;
+        actor.Delete();
+        _controller = null;
+        _stage = MakuSproutRescueEventStage.Completed;
+        _sprout = null;
     }
 
     internal bool TryInteractNpc(NpcCharacter npc)
     {
         if (!_buttonSensitive || _sprout is null || !ReferenceEquals(npc, _sprout))
             return false;
-        _context.ShowDialogue(_record.PostText);
+        _context.ShowDialogue(_record.PostText, sourceTextId: _record.PostTextId);
         return true;
     }
 
-    public void UpdateFrame()
+    public void UpdateFrame() { }
+
+    public void UpdateSpecialObjectFrame()
     {
-        if (!HasState)
-            return;
-
         // Link's special object runs before the controller tests w1Link.id.
-        if (_approach != LinkApproach.Idle) MoveLinkToMaku();
-        _sproutRunner.AdvanceFrame();
-        // $96:$00 and later the gate opener reuse the earlier statue slot.
-        // the first Moblin therefore observes $09 on the following pass.
-        if (_reusesStatueSlot)
-        {
-            _leftRunner.AdvanceFrame();
-            if (_gateActive) UpdateGateOpening();
-        }
-        _controllerRunner.AdvanceFrame();
-        if (!_reusesStatueSlot) _leftRunner.AdvanceFrame();
-        _rightRunner.AdvanceFrame();
-
-        _leftMoblin?.PreventPlayerPassing(_context.Player);
-        _rightMoblin?.PreventPlayerPassing(_context.Player);
-        _leftMoblin?.UpdateDrawPriority(_context.Player);
-        _rightMoblin?.UpdateDrawPriority(_context.Player);
-
-        if (!_reusesStatueSlot && _gateActive)
-            UpdateGateOpening();
-        UpdateScreenShake();
-
-        if (_controllerEnded)
-        {
-            _controllerEnded = false;
-            _stage = MakuSproutRescueEventStage.Completed;
-            _sprout = null;
-        }
+        if (HasState && _approach != LinkApproach.Idle) MoveLinkToMaku();
     }
 
     public void Cancel()
@@ -135,7 +155,7 @@ internal sealed class MakuSproutRescueEvent :
         _leftRunner.Clear();
         _rightRunner.Clear();
         ReleaseInputControl();
-        _context.RoomCamera.Offset = Vector2.Zero;
+        _controller = null;
         _sprout = null;
         _leftMoblin = null;
         _rightMoblin = null;
@@ -146,11 +166,6 @@ internal sealed class MakuSproutRescueEvent :
         _buttonSensitive = false;
         _screenTransitionsDisabled = false;
         _approach = LinkApproach.Idle;
-        _controllerEnded = false;
-        _gateActive = false;
-        _gatePhase = 0;
-        _gateCounter = 0;
-        _shakeCounter = 0;
     }
 
     private void ConfigureSavedSprout(NpcCharacter sprout)
@@ -161,64 +176,85 @@ internal sealed class MakuSproutRescueEvent :
         sprout.SetDialogue(_record.PostTextId, _record.PostText, canFace: false);
     }
 
-    private NpcCharacter SpawnActor(string actorName)
+    private NpcCharacter? SpawnMoblin(string actorName, bool left)
     {
-        MakuSproutRescueDatabaseActorRecord actor = _database.Actors[actorName];
-        NpcCharacter spawned =
-            _context.Entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(
-                actor.ToNpcRecord(_record.Group, _record.Room), actorName,
-                Talkable: false, Solid: true));
-        _objectPositions[actorName] =
-            OracleObjectMovement.Shared.PositionFromPixels(spawned.Position);
-        return spawned;
+        var source = _database.Actors[actorName];
+        var entity = _context.Entities.TryAllocateInteraction(() =>
+        {
+            var npc = NpcCharacter.CreateFromRecord(source.ToNpcRecord(_record.Group, _record.Room),
+                AgesGameContent.AssetRoot);
+            npc.Name = actorName;
+            return CreateScriptEntity(npc, actor =>
+            {
+                actor.Npc.ShowInitializedPresentation();
+                var runner = new CutsceneCommandRunner(this, actor.Npc.NativeState);
+                runner.Start(left ? _database.MoblinLeft : _database.MoblinRight);
+                if (left) _leftRunner = runner; else _rightRunner = runner;
+                return true;
+            }, actor => AdvanceMoblin(actor, left));
+        });
+        if (entity is null) return null;
+        _objectPositions[actorName] = OracleObjectMovement.Shared.PositionFromPixels(entity.Npc.Position);
+        return entity.Npc;
+    }
+
+    private void AdvanceMoblin(NativeEventScriptNpcRoomEntity actor, bool left)
+    {
+        var runner = left ? _leftRunner : _rightRunner;
+        runner.AdvanceFrame();
+        if (!runner.Active)
+        {
+            actor.Delete();
+            if (left) _leftMoblin = null; else _rightMoblin = null;
+            return;
+        }
+        if (actor.ReadByte(0x7f) == 0) actor.Npc.AdvanceAnimationUpdates(1);
+        actor.Npc.PushPlayerAwayAndUpdateDrawPriority(_context.Player);
     }
 
     private static Vector2 PackedCenter(int packed) => new(
         (packed & 0x0f) * OracleRoomData.MetatileSize + 8,
         (packed >> 4) * OracleRoomData.MetatileSize + 8);
 
-    private void UpdateGateOpening()
+    private bool InitializeGate(NativeEventScriptNpcRoomEntity actor)
     {
-        if (_gatePhase == 0)
-        {
-            OracleRoomData room = _context.Rooms.CurrentRoom;
-            _closedGateTile = room.GetMetatile(PackedCenter(_record.GateInnerLeft));
-            SetInterleaved(_record.GateInnerLeft, 3);
-            SetInterleaved(_record.GateInnerRight, 1);
-            GateBurst(0x74, 0x48, 0x58);
-            _gateCounter = _record.GateCounter;
-            _gatePhase = 1;
-            return;
-        }
-        if (--_gateCounter != 0)
-            return;
+        _closedGateTile = _context.Rooms.CurrentRoom.GetMetatile(PackedCenter(_record.GateInnerLeft));
+        SetInterleaved(_record.GateInnerLeft, 3);
+        SetInterleaved(_record.GateInnerRight, 1);
+        GateBurst(0x74, 0x48, 0x58);
+        actor.WriteByte(0x46, _record.GateCounter);
+        return false;
+    }
 
-        switch (_gatePhase)
+    private void AdvanceGate(NativeEventScriptNpcRoomEntity actor)
+    {
+        int counter = actor.ReadByte(0x46) - 1;
+        actor.WriteByte(0x46, counter);
+        if (counter != 0) return;
+
+        int state = actor.ReadByte(0x44);
+        switch (state)
         {
             case 1:
                 SetOrdinaryGateTile(_record.GateInnerLeft);
                 SetOrdinaryGateTile(_record.GateInnerRight);
                 GateBurst(0x74, 0x40, 0x60);
-                _gateCounter = _record.GateCounter;
-                _gatePhase = 2;
                 break;
             case 2:
                 SetInterleaved(_record.GateLeft, 3);
                 SetInterleaved(_record.GateRight, 1);
                 GateBurst(0x74, 0x38, 0x68);
-                _gateCounter = _record.GateCounter;
-                _gatePhase = 3;
                 break;
             case 3:
                 SetOrdinaryGateTile(_record.GateLeft);
                 SetOrdinaryGateTile(_record.GateRight);
                 GateBurst(0x74, 0x30, 0x70);
-                _context.Rooms.SaveData.SetRoomFlag(
-                    _record.Group, _record.Room, (byte)_record.RoomFlag);
-                _gateActive = false;
-                _gatePhase = 4;
-                break;
+                _context.Rooms.SaveData.SetRoomFlag(_record.Group, _record.Room, (byte)_record.RoomFlag);
+                actor.Delete();
+                return;
         }
+        actor.WriteByte(0x44, state + 1);
+        actor.WriteByte(0x46, _record.GateCounter);
     }
 
     private void SetInterleaved(int packed, int type) =>
@@ -233,34 +269,19 @@ internal sealed class MakuSproutRescueEvent :
 
     private void GateBurst(int y, int x1, int x2)
     {
-        _context.Sound.PlaySound(SoundId.SndKillEnemy);
+        bool allPuffs = true;
         foreach (Vector2 position in new[]
         {
             new Vector2(x1, y), new Vector2(x2, y),
             new Vector2(x1, y + 8), new Vector2(x2, y + 8)
         })
         {
-            _context.Entities.Spawn<StationaryDebrisEffect>(
-                new PuzzlePuffSpawn(position, SoundId.SndPoof));
+            if (_context.Entities.TryCreateInteraction(new PuzzlePuffSpawn(position, SoundId.SndPoof)) is null)
+            { allPuffs = false; break; }
         }
-        _shakeCounter = _record.ShakeCounter;
+        if (allPuffs) _context.Sound.PlaySound(SoundId.SndKillEnemy);
+        _context.Entities.BeginScreenShake(_record.ShakeCounter);
         _context.Sound.PlaySound(SoundId.SndDoorClose);
-    }
-
-    private void UpdateScreenShake()
-    {
-        if (_shakeCounter <= 0)
-        {
-            _context.RoomCamera.Offset = Vector2.Zero;
-            return;
-        }
-        int[] amounts = [-2, -1, 1, 2];
-        _context.RoomCamera.Offset = new Vector2(
-            amounts[_context.Entities.NextRandomValue() & 3],
-            amounts[_context.Entities.NextRandomValue() & 3]);
-        _shakeCounter--;
-        if (_shakeCounter == 0)
-            _context.RoomCamera.Offset = Vector2.Zero;
     }
 
     private NpcCharacter Actor(string name) => name switch
@@ -290,9 +311,7 @@ internal sealed class MakuSproutRescueEvent :
         };
 
     void ICutsceneCommandHost.ShowText(int textId, string message) =>
-        _context.ShowDialogue(
-            message,
-            textId == 0x05d4 ? _record.FinalTextPosition : null, sourceTextId: textId);
+        _context.ShowDialogue(message, sourceTextId: textId);
 
     void ICutsceneCommandHost.SetActorAnimation(
         string actor, int animation, string encodedAnimation) =>
@@ -306,15 +325,21 @@ internal sealed class MakuSproutRescueEvent :
         Actor(actor).InitializeCollisionRadii();
 
     void ICutsceneCommandHost.SetActorCollisionRadii(
-        string actor, int radiusY, int radiusX) =>
-        Actor(actor).SetCollisionRadii(radiusY, radiusX);
+        string actor, int radiusY, int radiusX)
+    {
+        var npc = Actor(actor);
+        npc.SetCollisionRadii(radiusY, radiusX);
+        if (npc.NativeState is { } state) { state[0x66] = radiusY; state[0x67] = radiusX; }
+    }
 
     void ICutsceneCommandHost.SetActorButtonSensitive(string actor)
     {
         if (actor != "Sprout")
             throw UnsupportedCommand($"set {actor} A-button sensitivity");
         _buttonSensitive = true;
-        ConfigureSavedSprout(Actor(actor));
+        var sprout = Actor(actor);
+        ConfigureSavedSprout(sprout);
+        sprout.SetScriptButtonSensitive(true);
     }
 
     void ICutsceneCommandHost.MoveActorAtSpeed(string actor, int speed, int angle)
@@ -326,8 +351,12 @@ internal sealed class MakuSproutRescueEvent :
         Actor(actor).SetStatePosition(position.PixelPosition);
     }
 
-    void ICutsceneCommandHost.SetActorZ(string actor, int zFixed) =>
-        Actor(actor).SetScriptDrawOffset(new Vector2(0, zFixed >> 8));
+    void ICutsceneCommandHost.SetActorZ(string actor, int zFixed)
+    {
+        var npc = Actor(actor);
+        npc.NativeState?.SetWord(0x4e, zFixed);
+        npc.SetScriptDrawOffset(new Vector2(0, zFixed >> 8));
+    }
 
     void ICutsceneCommandHost.SetActorVisible(string actor, bool visible) =>
         Actor(actor).SetScriptVisible(visible);
@@ -337,6 +366,7 @@ internal sealed class MakuSproutRescueEvent :
     {
         if (address != 0x3f || value is not (0 or 1))
             throw UnsupportedCommand($"write {actor}.${address:x2}=${value:x2}");
+        Actor(actor).NativeState![0x7f] = value;
         Actor(actor).SetAnimationRate(value == 0 ? 1.0f : 0.0f);
     }
 
@@ -370,7 +400,8 @@ internal sealed class MakuSproutRescueEvent :
         switch (handler)
         {
             case "SpawnController":
-                _controllerRunner.Start(_database.Controller);
+                SpawnLogicActor(0x6b, 4, new(_record.ControllerX, _record.ControllerY),
+                    InitializeController, AdvanceController);
                 break;
             case "RestartSound":
                 _context.Sound.RestartSound();
@@ -379,21 +410,22 @@ internal sealed class MakuSproutRescueEvent :
                 _screenTransitionsDisabled = true;
                 break;
             case "LoadMoblins":
-                _leftMoblin = SpawnActor("MoblinLeft");
-                _rightMoblin = SpawnActor("MoblinRight");
-                _leftRunner.Start(_database.MoblinLeft);
-                _rightRunner.Start(_database.MoblinRight);
-                _moblinSync = 0;
+                _leftMoblin = SpawnMoblin("MoblinLeft", left: true);
+                _rightMoblin = SpawnMoblin("MoblinRight", left: false);
                 break;
             case "SpawnInitialPuff":
-                _context.Entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(
+                _context.Entities.TryCreateInteraction(new PuzzlePuffSpawn(
                     new Vector2(0x28, 0x58), SoundId.SndPoof));
                 break;
             case "PlayDisasterMusic":
                 _context.Sound.PlaySound(SoundId.MusDisaster);
                 break;
             case "SetLinkUp":
+                // setLinkToState08AndSetDirection: direction first, ground
+                // animation reset now, then forced state on Link's next visit.
                 _context.Player.Face(Vector2I.Up);
+                _context.Player.PutOnGroundForScript();
+                _context.Player.RequestNativeState08Control(this);
                 break;
             case "MoveLinkToPosition":
                 _context.Player.BeginCutsceneControl(owner: this);
@@ -416,8 +448,7 @@ internal sealed class MakuSproutRescueEvent :
                 _context.Sound.PlayRoomMusic(_record.Group, _record.Room);
                 break;
             case "SpawnGateOpening":
-                _gateActive = true;
-                _gatePhase = 0;
+                SpawnLogicActor(0x76, 1, Vector2.Zero, InitializeGate, AdvanceGate);
                 break;
             case "EnableScreenTransitions":
                 _screenTransitionsDisabled = false;
@@ -440,42 +471,31 @@ internal sealed class MakuSproutRescueEvent :
                 _cutsceneState++;
                 break;
             case "SpawnMaskedMoblinLeft":
-                SpawnMaskedMoblin(ref _leftMoblin);
+                SpawnMaskedMoblin(_leftMoblin);
                 break;
             case "SpawnMaskedMoblinRight":
-                SpawnMaskedMoblin(ref _rightMoblin);
+                SpawnMaskedMoblin(_rightMoblin);
                 break;
             default:
                 throw UnsupportedCommand($"run native handler '{handler}'");
         }
     }
 
-    bool ICutsceneCommandHost.UpdateNativeHandler(
-        string handler,
-        CutsceneActorId? actor,
-        int commandUpdate,
-        int frames,
-        string payload)
+    public override bool GateOpen(string gate)
     {
-        switch (handler)
-        {
-            case "WaitForLinkCollision":
-                return Mathf.Abs(_context.Player.Position.Y - _record.ControllerY) <
-                        _record.TriggerRadiusY + 6 &&
-                    Mathf.Abs(_context.Player.Position.X - _record.ControllerX) <
-                        _record.TriggerRadiusX + 6;
-            default:
-                throw UnsupportedCommand($"update native handler '{handler}'");
-        }
+        if (gate != "TouchIgnoringHeight") return base.GateOpen(gate);
+        // scriptCmd_checkCollidedWithLink_ignoreZ continues on carry,
+        // and publishes Link's protection and cleared recoil on contact.
+        var controller = _controller ?? throw new InvalidOperationException("Missing rescue controller.");
+        controller.Npc.SetCollisionRadii(_record.TriggerRadiusY, _record.TriggerRadiusX);
+        controller.WriteByte(0x66, _record.TriggerRadiusY);
+        controller.WriteByte(0x67, _record.TriggerRadiusX);
+        return _context.Player.CheckScriptCollisionIgnoringHeight(controller.Npc.ObjectCollisionBounds);
     }
 
-    void ICutsceneCommandHost.ScriptEnded()
-    {
-        CutsceneCommand? command = _controllerRunner.CurrentCommand;
-        if (command is CutsceneEndCommand &&
-            command.Source.Label == "interaction6b_subid04Script")
-            _controllerEnded = true;
-    }
+    // Each admitted actor owns its script tail. Moblins and the controller
+    // delete only after scriptend; the sprout switches to its NPC loop.
+    public override void ScriptEnded() { }
 
     private void MoveLinkToMaku()
     {
@@ -510,13 +530,11 @@ internal sealed class MakuSproutRescueEvent :
         _context.Player.AdvanceCutsceneMovement(movement, direction);
     }
 
-    private void SpawnMaskedMoblin(ref NpcCharacter? actor)
+    private void SpawnMaskedMoblin(NpcCharacter? actor)
     {
         if (actor is null)
             throw UnsupportedCommand("replace missing scripted Moblin");
         Vector2 position = actor.Position;
-        actor.SetActive(false);
-        actor = null;
         _context.Entities.TrySpawnCountedEnemy(EnemyId.MaskedMoblin, 0, position,
             "scripts/ages/scriptHelper.s:moblin_spawnEnemyHere");
     }

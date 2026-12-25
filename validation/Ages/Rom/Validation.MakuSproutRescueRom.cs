@@ -45,14 +45,42 @@ public sealed partial class ValidationRoot
         rom[link + 8] = rom[link + 9] = 0;
         rom.InitializeWalkingAnimation();
         rom.ParseObjectAddress(NativeObjectStreamDatabase.For(_rooms.AssetRoot).Root(group, room));
-        rom.AdvanceInteractions(_entities.FrameCounter);
+        CompareOpeningSlots("placement");
+        Application.StepLogicalUpdates(1, Vector2.Zero, batched: batched, afterUpdate: () =>
+        {
+            rom.AdvanceInteractions(_entities.FrameCounter);
+            CompareOpeningSlots("first visit");
+        });
         FailIf(!rescue.HasState || rom[controller + id] != 0x6b || rom[controller + subId] != 4 ||
             rom[moblinA + id] != 0x96 || rom[moblinB + id] != 0x96 ||
             rom[moblinA + subId] != 0 || rom[moblinB + subId] != 1,
             $"{scenario} missing placed rescue actors.");
-        // initialize the reused earlier slot before staging the 40-update wait after TX_1203.
-        rom.AdvanceInteractions(_entities.FrameCounter);
-        Application.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+        // The reused earlier slot may initialize only on its next native visit.
+        Application.StepLogicalUpdates(1, Vector2.Zero, batched: batched, afterUpdate: () =>
+        {
+            rom.AdvanceInteractions(_entities.FrameCounter);
+            CompareOpeningSlots("second visit");
+        });
+
+        void CompareOpeningSlots(string visit)
+        {
+            for (int slot = 2; slot < 16; slot++)
+            {
+                int address = 0xd040 + slot * stride;
+                var owner = _entities.InteractionSlots.Resolve(slot);
+                FailIf((owner is not null) != (rom[address] != 0),
+                    $"{scenario} {visit}: slot ${address:x4} occupancy differs.");
+                if (owner is not NativeNpcRoomEntity actor) continue;
+                foreach (int offset in new[] { 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x4b, 0x4c, 0x4d })
+                    FailIf(actor.ReadByte(offset) != rom[address + offset - 0x40],
+                        $"{scenario} {visit}: slot ${address:x4} offset ${offset:x2} differs, runtime ${actor.ReadByte(offset):x2} vs ROM ${rom[address + offset - 0x40]:x2}.");
+                if (!actor.NativeInitializationPending && !actor.Npc.IsLogicOnly)
+                    FailIf(actor.Npc.NativeDrawFlags != rom[address + 0x1a] ||
+                        actor.Npc.CurrentAnimationCounter != rom[address + 0x20] ||
+                        actor.Npc.CurrentAnimationParameter != rom[address + 0x21],
+                        $"{scenario} {visit}: slot ${address:x4} animation or draw flags differ.");
+            }
+        }
         // follow the copied controller through the initial $e7 and the following state signal.
         const byte initialGate = 0x52;
         int openingUpdate = 0;
@@ -60,6 +88,7 @@ public sealed partial class ValidationRoot
         {
             rom.AdvanceInteractions(_entities.FrameCounter);
             rom.AdvanceChangedTiles();
+            CompareOpeningSlots($"opening {openingUpdate}");
             FailIf(_currentRoom.GetPackedStorageMetatile(initialGate) != rom[0xcf00 + initialGate] ||
                 _currentRoom.GetTerrainInfo(PackedPosition(initialGate)).Collision != rom[0xce00 + initialGate] ||
                 rescue.CutsceneState != rom[signal] || _rooms.PendingTileGraphics != ((rom[0xcce0] - rom[0xccdf]) & 31),
