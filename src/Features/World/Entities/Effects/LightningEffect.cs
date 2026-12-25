@@ -30,7 +30,7 @@ internal sealed class LightningEffect
     {
         Data = ReadData(assetRoot); Heights = Bytes(Data.RequiredString(0));
         Frames = Pairs(Data.RequiredString(1)); Debris = Pairs(Data.RequiredString(3));
-        _counter = Frames[0][0]; _parameter = Frames[0][1]; _struck = struck;
+        _struck = struck;
         _actor = actor; _random = random; _sound = sound; _shake = shake; _debris = debris;
         actor.SetAnimationRate(0); actor.SetScriptVisible(false);
         actor.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex); // objectSetVisible81
@@ -41,6 +41,8 @@ internal sealed class LightningEffect
         if (Finished) return;
         if (_state == 0)
         {
+            // partLoadGraphics calls partSetAnimation on the first part visit.
+            _counter = Frames[0][0]; _parameter = Frames[0][1];
             _randomOffset = _random() & 6;
             _actor.SetScriptDrawOffset(new Vector2(0, -64)); _state = 1; return;
         }
