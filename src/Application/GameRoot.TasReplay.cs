@@ -5,6 +5,7 @@ public partial class GameRoot
     private TasReplayCapture? _tasReplay;
     private bool _tasCapturePending;
     private bool? _tasPreviousRenderLoop;
+    private int _tasRowsPerHost = 1;
 
     private bool TryStartTasReplay()
     {
@@ -20,6 +21,12 @@ public partial class GameRoot
             if (output is null || output.Length == outputPrefix.Length || input.Length == inputPrefix.Length)
                 throw new ArgumentException("Supply both --tas-input=FILE and --tas-output=DIRECTORY.");
             bool capturePixels = !args.Contains("--tas-state-only");
+            // State-only captures can execute multiple original input/continuation
+            // rows per host visit. Pixel captures still need each real LCD paint.
+            string? batch = System.Environment.GetEnvironmentVariable("ORACLE_TAS_HOST_BATCH");
+            if (!capturePixels && batch is not null &&
+                (!int.TryParse(batch, out _tasRowsPerHost) || _tasRowsPerHost is < 1 or > 32))
+                throw new ArgumentException("ORACLE_TAS_HOST_BATCH must be between 1 and 32.");
             if (capturePixels && DisplayServer.GetName() == "headless")
                 throw new InvalidOperationException("Pixel replay needs a renderer. Use an offscreen display, not --headless.");
 
@@ -65,6 +72,17 @@ public partial class GameRoot
     }
 
     private void AdvanceTasReplay()
+    {
+        for (int row = 0; row < _tasRowsPerHost && _tasReplay is not null && !_tasCapturePending; row++)
+        {
+            bool preparing = _loadingSavedGame || _gameplayPreparation is not null && !GameplayPrepared;
+            AdvanceTasReplayRow();
+            if (preparing || _loadingSavedGame || _gameplayPreparation is not null && !GameplayPrepared)
+                break;
+        }
+    }
+
+    private void AdvanceTasReplayRow()
     {
         if (_tasCapturePending) return;
 
