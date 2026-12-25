@@ -3466,6 +3466,7 @@ public sealed partial class ValidationRoot
         FrontendRom? explanationEffects = null;
         bool sawExplanationText = false;
         bool sawAftermath = false;
+        bool sawReturnWhiteout = false;
         for (int frame = 0; frame < 1200 &&
             (roomEvent.HasState || _transitions.IsTransitioning); frame++)
         {
@@ -3539,6 +3540,13 @@ public sealed partial class ValidationRoot
                     _dialogue.CurrentMessage == DialogueBox.PlainText(
                         roomEvent.Database.Record.ExplanationText);
             }
+            if (roomEvent.Stage == BlackTowerEntranceEventStage.Returning &&
+                _transitions.PhaseName == "LoadFadedRoom")
+            {
+                sawReturnWhiteout = true;
+                FailIf(_player.NativeObjectSlotAllocated || _entities.InteractionSlots.OccupiedSlots().Any(),
+                    "The native terminal palette visit must finish before rebuilding the destination room.");
+            }
             if (roomEvent.Stage == BlackTowerEntranceEventStage.Aftermath)
             {
                 FailIf(
@@ -3560,7 +3568,7 @@ public sealed partial class ValidationRoot
             .ToArray();
         FailIf(
             roomEvent.HasState || _transitions.IsTransitioning ||
-            !sawExplanation || !sawExplanationText || !sawAftermath ||
+            !sawExplanation || !sawExplanationText || !sawAftermath || !sawReturnWhiteout ||
             !_saveData.HasRoomFlag(group, roomId, OracleSaveData.RoomFlag40) ||
             !_saveData.HasRoomFlag(group, roomId, OracleSaveData.RoomFlag80) ||
             guard.Position != new Vector2(0x58, 0x38) ||

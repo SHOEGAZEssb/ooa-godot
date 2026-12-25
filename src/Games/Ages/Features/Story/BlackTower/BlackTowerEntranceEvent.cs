@@ -237,7 +237,7 @@ internal sealed class BlackTowerEntranceEvent :
         // func_6733 installs @warpDest1 with wWarpTransition2=$03. The
         // cutscene starts its white fade before rebuilding the guard in $86.
         _stage = BlackTowerEntranceEventStage.Returning;
-        _context.Transitions.ApplyWarpWithFadeOut(_context.Player, warp);
+        _context.Transitions.ApplyNativeCutsceneWarp(_context.Player, warp);
     }
 
     private void RemoveExplanationScreen()
