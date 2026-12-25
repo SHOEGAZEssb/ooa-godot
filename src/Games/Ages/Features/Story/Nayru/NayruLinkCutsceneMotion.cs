@@ -60,6 +60,7 @@ internal sealed class NayruLinkCutsceneMotion
         switch(_substate)
         {
             case 5:
+                _context.Player.AnimateNativeCutsceneAnimation();
                 if(--_counter!=0) { Move(_reaction.Speed,_reaction.LeftAngle); return; }
                 Stop(); _substate=6; _counter=_reaction.Wait; return;
             case 6:
@@ -67,6 +68,7 @@ internal sealed class NayruLinkCutsceneMotion
                 _counter=_reaction.DownCounter; _substate=7;
                 SetMotion(_reaction.Speed,_reaction.DownAngle); return;
             case 7:
+                _context.Player.AnimateNativeCutsceneAnimation();
                 if(--_counter!=0) { Move(_reaction.Speed,_reaction.DownAngle); return; }
                 Stop(); _substate=8; ReactionFinished=true;
                 _context.Sound.PlaySound(SoundId.SndUnknown5); return;
@@ -83,6 +85,7 @@ internal sealed class NayruLinkCutsceneMotion
                 _counter=_aftermath.DownCounter; _substate=3;
                 SetMotion(_aftermath.Speed,_aftermath.DownAngle); return;
             case 3:
+                _context.Player.AnimateNativeCutsceneAnimation();
                 if(--_counter!=0) { Move(_aftermath.Speed,_aftermath.DownAngle); return; }
                 Stop(); _counter=_aftermath.MiddleWait; _substate=4; return;
             case 4:
@@ -90,6 +93,7 @@ internal sealed class NayruLinkCutsceneMotion
                 _counter=_aftermath.LeftCounter; _substate=5;
                 SetMotion(_aftermath.Speed,_aftermath.LeftAngle); return;
             case 5:
+                _context.Player.AnimateNativeCutsceneAnimation();
                 if(--_counter!=0) { Move(_aftermath.Speed,_aftermath.LeftAngle); return; }
                 Stop(); AftermathFinished=true; _releasePending=true;
                 // setLinkIDOverride clears state/substate immediately while
@@ -111,6 +115,7 @@ internal sealed class NayruLinkCutsceneMotion
     {
         _context.Player.SetNativeCutsceneSpeed(speed);
         _context.Player.SetNativeCutsceneAngle(angle);
+        _context.Player.SetNativeCutsceneAnimation(((angle+4)&0x18)>>3);
     }
     private void Move(int speed,int angle) => _context.Player.AdvanceNativeCutsceneMovement(speed,angle);
     private void Stop() => _context.Player.AdvanceCutsceneMovement(Vector2.Zero,Vector2I.Zero);

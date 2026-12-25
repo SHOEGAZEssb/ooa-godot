@@ -367,6 +367,7 @@ public sealed class RoomEventController
         Get<FinalDungeonEntryEvent>().AdvanceBeforeObjects();
         Get<RoomOfRitesZeldaEvent>().AdvanceBeforeObjects();
         Get<RoomOfRitesBattleEvent>().AdvanceBeforeObjects();
+        Get<NayruIntroEvent>().AdvanceBeforeObjects();
         return ownedOnEntry || rescueWarp.HasState || makuSeed.OwnsGameLogic;
     }
     internal bool DisablesLink => _eventsByPriority.Any(roomEvent => roomEvent.DisablesLink);

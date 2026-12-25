@@ -46,6 +46,7 @@ internal sealed class NayruIntroEvent :
     private readonly NayruLinkCutsceneMotion _linkMotion;
     private int _ghostRiseCounter = -1;
     private NayruStage _nayruStage;
+    private bool _linkCutsceneInitializationPending;
     private OracleRoomData? _nayruRoom;
     private NayruSingingScreen? _nayruSingingScreen;
     private int _nayruAudienceMask;
@@ -136,6 +137,14 @@ internal sealed class NayruIntroEvent :
 
     public void UpdateSpecialObjectFrame()
     {
+        if (_linkCutsceneInitializationPending)
+        {
+            // bear @substate0 sets the ID override; linkCutscene3 state0
+            // sets animation $01 on Link's following special-object visit.
+            _linkCutsceneInitializationPending = false;
+            _player.SetNativeCutsceneAnimation(1);
+            return;
+        }
         if (_nayruStage != NayruStage.Script)
             return;
         if (_commandRunner.CurrentCommand is CutsceneNativeBlockingCommand command)
@@ -374,31 +383,41 @@ internal sealed class NayruIntroEvent :
             _impaEvent.UpdateFollower();
     }
 
+    // nayruSingingCutsceneHandler calls its state before deciding whether
+    // updateAllObjects is admitted. States 2 and 3 omit the entire pass.
+    internal bool SingingControllerActive => _nayruStage is NayruStage.SingingSetup or
+        NayruStage.SingingFadeIn or NayruStage.Singing or NayruStage.SingingFadeOut or NayruStage.SingingRestoreRoom;
+    public bool SkipsObjectUpdate => _nayruStage is NayruStage.SingingFadeIn or
+        NayruStage.Singing or NayruStage.SingingFadeOut or NayruStage.SingingRestoreRoom;
+
+    internal void AdvanceBeforeObjects()
+    {
+        switch (_nayruStage)
+        {
+            case NayruStage.SingingSetup:
+                BeginNayruSingingScreen();
+                UpdateNayruSingingFade(fadeIn: true);
+                break;
+            case NayruStage.SingingFadeIn:
+                UpdateNayruSingingFade(fadeIn: true);
+                break;
+            case NayruStage.Singing:
+                UpdateNayruSingingFrame();
+                break;
+            case NayruStage.SingingFadeOut:
+                UpdateNayruSingingFade(fadeIn: false);
+                break;
+            case NayruStage.SingingRestoreRoom:
+                // native state3 restores graphics and visibility, then enters
+                // state4; that same update resumes the ordinary object pass.
+                EndNayruSingingScreen();
+                break;
+        }
+    }
+
     public void UpdateFrame()
     {
-        if (_nayruStage == NayruStage.SingingSetup)
-        {
-            BeginNayruSingingScreen();
-            // state 1 starts the palette thread before the next game update.
-            UpdateNayruSingingFade(fadeIn: true);
-            return;
-        }
-        if (_nayruStage == NayruStage.SingingRestoreRoom)
-        {
-            EndNayruSingingScreen();
-            UpdateNayruTimeline();
-            return;
-        }
-        // nayruSingingCutsceneHandler skips updateAllObjects in states 2/3.
-        if (_nayruStage is NayruStage.SingingFadeIn or NayruStage.Singing or
-            NayruStage.SingingFadeOut)
-        {
-            if (_nayruStage == NayruStage.Singing)
-                UpdateNayruSingingFrame();
-            else
-                UpdateNayruSingingFade(_nayruStage == NayruStage.SingingFadeIn);
-            return;
-        }
+        if (SingingControllerActive) return;
         // The audience's interactionAnimateAsNpc resolves contacts after
         // Link moves; blocking his destination would cancel corner slides.
         if (_nayruStage == NayruStage.Crowd)
@@ -523,6 +542,7 @@ internal sealed class NayruIntroEvent :
     private void BeginNayruTrigger()
     {
         _player.BeginCutsceneControl(owner: this);
+        _linkCutsceneInitializationPending = true;
         _counter = _nayruRecord.BearDelayFrames;
         _nayruStage = NayruStage.TriggerDelay;
     }
@@ -538,6 +558,7 @@ internal sealed class NayruIntroEvent :
         _nayruInterfaceLayer.AddChild(_nayruSingingScreen);
         EventResources.CaptureFullScreenFade();
         _nayruHud.Visible = false;
+        _player.Visible = false;
         _nayruFade.Color = Colors.White;
         _counter = (int)InventoryMenuController.FastFadeFrames;
         _nayruStage = NayruStage.SingingFadeIn;
@@ -569,6 +590,7 @@ internal sealed class NayruIntroEvent :
         _nayruSingingScreen = null;
         RestoreFadeAfterSinging();
         _nayruHud.Visible = true;
+        _player.Visible = true;
         BuildNayruScript();
         _nayruStage = NayruStage.Script;
     }
@@ -674,6 +696,13 @@ internal sealed class NayruIntroEvent :
         return facing == Vector2I.Left ? 0x08 : 0;
     }
 
+    private void SetLinkCutsceneFacing(Vector2I facing)
+    {
+        _player.Face(facing);
+        if (_player.NativeCutsceneControlled)
+            _player.SetNativeCutsceneAnimation(AnimationForFacing(facing));
+    }
+
     private void SetupNayruPossessionScene()
     {
         // Impa substate $0d clears the follower slot only on cfd0=$09.
@@ -684,7 +713,7 @@ internal sealed class NayruIntroEvent :
             effect.Actor.SetAnimationRate(1);
         _impa?.SetAnimationRate(1);
         _player.SetNativeCutsceneCoordinates(0x30, 0x78);
-        _player.Face(Vector2I.Right);
+        SetLinkCutsceneFacing(Vector2I.Right);
         _nayruActors["Nayru"].Position = new Vector2(0x78, 0x18);
         _nayruActors.SetAnimation("Nayru", 2);
         _nayruActors["Nayru"].SetScriptPaletteOverride(null);
@@ -961,7 +990,7 @@ internal sealed class NayruIntroEvent :
                 OracleObjectMath.ToPixelPosition(_player.Position));
             if (facing != Vector2I.Zero)
             {
-                _player.Face(facing);
+                if (_player.FacingVector != facing) SetLinkCutsceneFacing(facing);
                 Observe("LinkVeranFacing", "Player", DirectionMask(facing));
             }
             if (!_nayruUpdateVeranFacingTarget)
@@ -990,7 +1019,7 @@ internal sealed class NayruIntroEvent :
             Vector2I facing = FacingForTrackedTarget(
                 OracleObjectMath.ToPixelPosition(aftermathRalph.Position) -
                 OracleObjectMath.ToPixelPosition(_player.Position));
-            _player.Face(facing);
+            if (_player.FacingVector != facing) SetLinkCutsceneFacing(facing);
             Observe("AftermathRalphFacing", "Player", DirectionMask(facing));
         }
 
@@ -1680,7 +1709,7 @@ internal sealed class NayruIntroEvent :
         // cfd2 becomes nonzero on this update. linkCutscene3 stops reading
         // cfd5/cfd6 and forces left, while Ralph's script also selects $03.
         _nayruTrackLinkVeranFacing = false;
-        _player.Face(Vector2I.Left);
+        SetLinkCutsceneFacing(Vector2I.Left);
         _nayruActors.SetAnimation("Ralph", 3);
         if (_player.FacingVector == Vector2I.Left &&
             _nayruActors.IsUsingAnimation("Ralph", 3))
@@ -1784,7 +1813,7 @@ internal sealed class NayruIntroEvent :
         _context.Sound.PlaySound(SoundId.SndCtrlMediumFadeOut);
         _context.Sound.PlaySound(SoundId.MusSadness);
         _player.SetNativeCutsceneCoordinates(0x38, 0x58);
-        _player.Face(Vector2I.Up);
+        SetLinkCutsceneFacing(Vector2I.Up);
         _nayruTrackAftermathRalphFacing = true;
     }
 
@@ -1867,6 +1896,7 @@ internal sealed class NayruIntroEvent :
         _nayruUpdateVeranFacingTarget = false;
         _nayruTrackAftermathRalphFacing = false;
         _commandRunner.Clear();
+        _linkCutsceneInitializationPending = false;
         _nayruStage = NayruStage.None;
         _ghostScript.Clear();
         _bearRunner.Clear();
@@ -1954,6 +1984,7 @@ internal sealed class NayruIntroEvent :
         _nayruGhostRumbling = false;
         _impaRecoveryElapsed = -1;
         _nayruRoom = null;
+        _linkCutsceneInitializationPending = false;
         _nayruStage = NayruStage.None;
         _player.EndCutsceneControl(this);
     }
@@ -2130,10 +2161,10 @@ internal sealed class NayruIntroEvent :
                 _nayruRoomReturnFade.Begin(Direction.FromWhite, initialFadeOffset: 0x1e);
                 _nayruReturningRoom = !_nayruRoomReturnFade.AdvanceOneUpdate();
                 break;
-            case "FacePlayerUp": _player.Face(Vector2I.Up); break;
-            case "FacePlayerRight": _player.Face(Vector2I.Right); break;
-            case "FacePlayerDown": _player.Face(Vector2I.Down); break;
-            case "FacePlayerLeft": _player.Face(Vector2I.Left); break;
+            case "FacePlayerUp": SetLinkCutsceneFacing(Vector2I.Up); break;
+            case "FacePlayerRight": SetLinkCutsceneFacing(Vector2I.Right); break;
+            case "FacePlayerDown": SetLinkCutsceneFacing(Vector2I.Down); break;
+            case "FacePlayerLeft": SetLinkCutsceneFacing(Vector2I.Left); break;
             case "FastMusicFadeOut":
                 _context.Sound.PlaySound(SoundId.SndCtrlFastFadeOut);
                 break;

@@ -24,6 +24,10 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false); LoadNayruIntroValidationRoom();
             var owner = _roomEvents.Get<NayruIntroEvent>(); var host = (ICutsceneCommandHost)owner;
             host.RunNativeHandler("SetupNayruPossessionScene");
+            // The native fixture starts after the singing scene, with no
+            // floating-image slots. Remove unrelated pre-scene notes too.
+            foreach (var note in _entities.EntityAdapters<FloatingMusicNoteRoomEntity>().ToArray())
+                _entities.RetireEntity(note);
             var database = new NayruIntroEventDatabase();
             var original = (CutsceneNativeBlockingCommand)database.Commands[index];
             bool doubleFlight = original.Handler == "GhostFlight";

@@ -2529,6 +2529,13 @@ public sealed partial class ValidationRoot
     {
         for (int frame = 0; frame < frames; frame++)
         {
+            if (_roomEvents.Get<NayruIntroEvent>().SingingControllerActive)
+            {
+                // the singing controller is foreground-owned, not an
+                // interaction update. Use the actual dispatcher for it.
+                StepHostGameplayUpdates(1, Vector2.Zero);
+                continue;
+            }
             if (_roomEvents.ObjectUpdateSuspended)
             {
                 _roomEvents.ResumeObjectUpdate();
@@ -3861,6 +3868,14 @@ public sealed partial class ValidationRoot
             nayruIntro.CurrentStage != 6 || nayruIntro.Counter != 120 ||
             !_player.CutsceneControlled,
             "The x>=$60/y<$3e initial Nayru cutscene boundary did not install the 120-update wait.");
+        var originalLink = new LinkCollisionRom(game: OracleGame.Ages);
+        originalLink[0xd001] = SpecialObjectId.LinkCutscene;
+        originalLink.Call(0x2b0a, bank: 0, accumulator: 1);
+        // a real special-object visit after the trigger, not a visual frame delay.
+        nayruIntro.UpdateSpecialObjectFrame();
+        foreach (int address in new[] { 0xd020, 0xd021, 0xd022, 0xd023, 0xd030, 0xd031 })
+            FailIf(_runtimeState.ReadWramByte(address) != originalLink[address],
+                $"Initial Link cutscene animation differs at native byte ${address:x4}.");
         StepRoomEventFrames(120);
         FailIf(
             !_dialogue.IsOpen || _dialogue.CurrentMessage != "Isn't it \nenchanting?",
