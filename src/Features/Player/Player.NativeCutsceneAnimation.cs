@@ -20,4 +20,15 @@ public partial class Player
         LinkNativeAnimationDatabase.For(AssetRoot).Animate(_inventory.RuntimeState);
         QueueRedraw();
     }
+
+    /// <summary>Projects an imported cutscene sprite list from the live native animation cursor.</summary>
+    internal void PublishNativeCutsceneSprite(ObjectSpriteFrame[] frames)
+    {
+        var memory = _inventory.RuntimeState;
+        int mode = memory.ReadWramByte(0xd030);
+        int frame = LinkNativeAnimationDatabase.For(AssetRoot).SpecialObjectFrameIndex(
+            memory, SpecialObjectId.LinkCutscene, mode, frames.Length);
+        SetCutsceneSpriteFrame(frames[frame]);
+    }
+
 }

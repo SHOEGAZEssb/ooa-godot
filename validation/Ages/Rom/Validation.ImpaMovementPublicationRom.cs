@@ -246,8 +246,10 @@ public sealed partial class ValidationRoot
                 FailIf(_runtimeState.ReadField("wForceLinkPushAnimation") != native[0xcc66] ||
                     _player.World.TilePushingDirection != native[0xcc65] ||
                     SomariaPrivate<int>(owner, "_stoneLinkSubstate") != native[0xd005] ||
-                    native[0xd005] < 2 && SomariaPrivate<int>(owner, "_stoneLinkTicks") != native[0xd020],
-                    $"Impa stone right={right} visit{updates}: ID$08 animation/force/push lifetime differs: port force${_runtimeState.ReadField("wForceLinkPushAnimation"):x2}/push${_player.World.TilePushingDirection:x2}/sub{SomariaPrivate<int>(owner, "_stoneLinkSubstate")}/ticks{SomariaPrivate<int>(owner, "_stoneLinkTicks")}, native force${native[0xcc66]:x2}/push${native[0xcc65]:x2}/sub{native[0xd005]}/ticks{native[0xd020]}.");
+                    _runtimeState.ReadWramByte(0xd020) != native[0xd020] ||
+                    _runtimeState.ReadWramByte(0xd030) != native[0xd030] ||
+                    _runtimeState.ReadWramByte(0xd031) != native[0xd031],
+                    $"Impa stone right={right} visit{updates}: ID$08 animation/force/push lifetime differs: port force${_runtimeState.ReadField("wForceLinkPushAnimation"):x2}/push${_player.World.TilePushingDirection:x2}/sub{SomariaPrivate<int>(owner, "_stoneLinkSubstate")}/ticks{_runtimeState.ReadWramByte(0xd020)}, native force${native[0xcc66]:x2}/push${native[0xcc65]:x2}/sub{native[0xd005]}/ticks{native[0xd020]}.");
                 if (_player.CutsceneSpriteFrame is { } frame)
                 {
                     int pointer = native.Word(0xd01e);

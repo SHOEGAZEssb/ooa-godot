@@ -34,7 +34,7 @@ internal sealed class ImpaIntroEvent :
     private int _counter;
     private int _stonePushCounter;
     private int _stoneMoveCounter;
-    private int _stoneLinkSubstate = -1, _stoneLinkFrame, _stoneLinkTicks;
+    private int _stoneLinkSubstate = -1;
     private int _jumpZFixed;
     private int _jumpSpeedZ;
     private int _encounterSignal;
@@ -885,7 +885,8 @@ internal sealed class ImpaIntroEvent :
         Actor.SetBlocksLink(false);
         _waitingNpc.Cancel();
         _context.Player.BeginCutsceneControl(owner: this);
-        _context.Player.Face(_pushedRight ? Vector2I.Right : Vector2I.Left);
+        _context.Player.SetNativeCutsceneAngle(_pushedRight ? ObjectAngle.Right : ObjectAngle.Left, updateFacing: false);
+        _context.Player.SetNativeCutsceneSpeed(_stoneRecord.Timing.LinkPushSpeed);
         _context.Player.SetNativePushAnimationOverride(1);
         _stoneLinkSubstate = -1;
         _stoneStage = StoneStage.PushStarted;
@@ -899,23 +900,17 @@ internal sealed class ImpaIntroEvent :
     {
         // linkCutscene6 is ID$08: its own animation bypasses ordinary WALK
         // selection and does not republish wForceLinkPushAnimation.
-        var frames = AgesLinkCutsceneDatabase.Shared.Frames(_pushedRight ? 0x16 : 0x15);
+        int mode = _pushedRight ? 0x16 : 0x15;
         if (_stoneLinkSubstate < 0)
         {
             _stoneLinkSubstate = 0;
-            _stoneLinkFrame = 0;
-            _stoneLinkTicks = frames[0].Duration;
-            _context.Player.SetCutsceneSpriteFrame(frames[0]);
+            _context.Player.SetNativeCutsceneAnimation(mode);
         }
         if (_stoneLinkSubstate == 0)
         {
-            if (--_stoneLinkTicks == 0)
-            {
-                if (++_stoneLinkFrame == frames.Length)
-                    _stoneLinkFrame = AgesLinkCutsceneDatabase.Shared.Loop(_pushedRight ? 0x16 : 0x15);
-                _stoneLinkTicks = frames[_stoneLinkFrame].Duration;
-                _context.Player.SetCutsceneSpriteFrame(frames[_stoneLinkFrame]);
-            }
+            // state0 falls through to state1/substate0 in the same visit.
+            _context.Player.AnimateNativeCutsceneAnimation();
+            _context.Player.PublishNativeCutsceneSprite(AgesLinkCutsceneDatabase.Shared.Frames(mode));
             if ((_context.Rooms.SaveData.GetRoomFlags(_stoneRecord.Actor.Group, _stoneRecord.Actor.Room) & 0xc0) != 0)
                 _stoneLinkSubstate = 1;
             else
@@ -926,7 +921,7 @@ internal sealed class ImpaIntroEvent :
         {
             _stoneLinkSubstate = 2;
             _context.Player.SetCutsceneSpriteFrame(null);
-            _context.Player.SetCutsceneIdleAnimation(2);
+            _context.Player.SetNativeCutsceneAnimation(2);
         }
     }
 

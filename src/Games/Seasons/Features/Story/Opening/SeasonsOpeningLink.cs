@@ -39,8 +39,7 @@ internal sealed class SeasonsOpeningLink(SeasonsGameplaySession session)
         int animation = session.Memory.ReadWramByte(0xd030);
         int direction = session.Memory.ReadWramByte(0xd008);
         var frames = session.OpeningData.LinkFrames(animation, direction);
-        int frame = Animations.SpecialObjectFrameIndex(session.Memory, SpecialObjectId.LinkCutscene, animation, frames.Length);
-        Link.SetCutsceneSpriteFrame(frames[frame]);
+        Link.PublishNativeCutsceneSprite(frames);
     }
     private bool Tick() { _counter = (_counter - 1) & 0xff; return _counter == 0; }
     private bool Gravity(int acceleration, bool cap = false)
