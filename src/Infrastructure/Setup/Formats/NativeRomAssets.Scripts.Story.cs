@@ -165,7 +165,7 @@ internal sealed partial class NativeRomAssets
                 AddFields(2);
                 Hex(_rom[init + 9], 6, 6);
                 AddFields(Wait(script + 16), _rom[script + 21]);
-                Hex(_rom[script + 20] & 63, 2, _rom[script + 18], Arg(0xde), _rom[Instruction(0xde) + 2]);
+                Hex(_rom[script + 20], 2, _rom[script + 18], Arg(0xde), _rom[Instruction(0xde) + 2]);
                 AddFields(_symbols.Treasures[(ushort)BigWord(Instruction(0xde) + 1)]);
                 Hex(Arg(0x8b));
                 AddFields(1);

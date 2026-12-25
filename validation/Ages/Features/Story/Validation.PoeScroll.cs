@@ -20,12 +20,16 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(0, 0x7b);
             _player.WarpTo(new(156, 64));
             _transitions.BeginValidationScroll(_player, Vector2I.Right, 0x7c);
+            var pending = _entities.EntityAdapters<PoeRoomEntity>().ToArray();
+            FailIf(pending.Length != 2 || pending.Any(actor => !actor.NativeInitializationPending || actor.Npc.Visible) ||
+                pending.Select(actor => _entities.InteractionSlot(actor.Npc)).Distinct().Count() != 2,
+                "Both Poe variants must exist as separate state-zero allocations before scrolling dispatch.");
+            _entities.DispatchScrollingObjects(_player);
             var actors = _entities.Entities<PoeCharacter>().ToArray();
             void Check()
             {
-                FailIf(actors.Length != 2 || actors.Any(actor =>
-                    actor.Visible != (actor.Record.Var03 == expected) ||
-                    actor.Active != (actor.Record.Var03 == expected)),
+                FailIf(actors.Length != (expected < 0 ? 0 : 1) || actors.Any(actor =>
+                    !actor.Visible || !actor.Active || actor.Record.Var03 != expected),
                     $"Poe $59 room 0:7c scroll visibility diverged for flags ${bits:x2}.");
                 FailIf(_saveData.HasRoomFlag(0, 0x7c, 0x40) != progress ||
                     _saveData.HasRoomFlag(0, 0x7c, 0x20) != item ||
@@ -64,7 +68,7 @@ public sealed partial class ValidationRoot
                         if ((nativeFlags[i] & 0x80) != 0)
                             nativeFlags[i] = NativeScrollDrawFlags(OracleGame.Ages, 2, nativeFlags[i],
                                 outgoingPositions[i], -_entities.ToScreen(outgoing[i].TransitionDrawOffset));
-                    FailIf(_entities.OutgoingEntities<PoeCharacter>().Count != 2 ||
+                    FailIf(_entities.OutgoingEntities<PoeCharacter>().Count != (expected < 0 ? 0 : 1) ||
                         outgoing.Select((actor, i) => actor.Visible != ((nativeFlags[i] & 0x80) != 0) ||
                             actor.Active != (actor.Record.Var03 == expected)).Any(different => different) ||
                         !outgoing.Select(actor => actor.CurrentAnimationFrame).SequenceEqual(outgoingFrames) ||
@@ -96,8 +100,11 @@ public sealed partial class ValidationRoot
             // tomb's independent state-0 branch also uses the preload contract.
             LoadValidationRoom(0, 0x60);
             _entities.BeginScreenTransition(2, _world.LoadRoom(2, 0x2e), new(160, 0), _player);
-            var tombActor = _entities.Entities<PoeCharacter>().Single();
-            FailIf(tombActor.Visible != (progress && !tomb) || tombActor.Active != (progress && !tomb),
+            var tombActor = _entities.EntityAdapters<PoeRoomEntity>().Single();
+            FailIf(!tombActor.NativeInitializationPending || tombActor.Npc.Visible, "Tomb Poe must begin as an invisible physical slot.");
+            _entities.DispatchScrollingObjects(_player);
+            var survivors = _entities.Entities<PoeCharacter>().ToArray();
+            FailIf(survivors.Length != (progress && !tomb ? 1 : 0) || survivors.Any(actor => !actor.Active || !actor.Visible),
                 $"Poe $59:$00:$01 room 2:2e preload diverged for flags ${bits:x2}.");
             // a direct room load cancels the pending preload; the next iteration
             // must select fresh actors using the new flags.

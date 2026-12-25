@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         foreach(bool batched in new[]{false,true})
         foreach(bool cancel in new[]{false,true})
         {
-            ReinitializeGameplayForValidation();_saveData.SetRoomFlag(0,0x7c,0x40);LoadValidationRoom(2,0x2e);
+            ReinitializeGameplayForValidation();_saveData.SetRoomFlag(0,0x7c,0x40);LoadPoeValidationRoom(2,0x2e);
             var owner=_roomEvents.Get<PoeEvent>();var actor=_entities.Entities<PoeCharacter>().Single();
             _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(40,104));_player.BeginCutsceneControl(owner:owner);
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             FailIf(native[0xc32c]!=0x8b||native[0xc32d]!=0x28,
                 "Poe's original copied SPEED_100 command changed at$c32c.");
             native.Word(at+0x18,0xc32c);native[at+0x3f]=1;native[at+6]=native[at+7]=0;
-            Vector2 initial=new(248.25f,248.5f);F1Set(owner,"_precisePosition",initial);actor.Position=initial.Floor();actor.SetNoFace(true);
+            Vector2 initial=new(248.25f,248.5f);actor.Position=initial;actor.SetNoFace(true);
             native.Word(at+10,0xf880);native.Word(at+12,0xf840);
             var runner=SomariaPrivate<CutsceneCommandRunner>(owner,"_runner");runner.Start(owner.Database.Commands,16);
             var moves=owner.Database.Commands.OfType<CutsceneApplySpeedCommand>().ToArray();
@@ -29,8 +29,14 @@ public sealed partial class ValidationRoot
                 "Poe's tomb departure must retain the two original$49/$39 counters.");
             int updates=0,movementUpdates=0,publications=0;bool observing=false,openDuringPass=false;
             byte[] observed=new byte[4];
-            _entities.AddEntity(new PartMovementScratchProbe(()=>
-            {if(openDuringPass)_dialogue.ShowMessage("Earlier interaction opens text.",_player.Position.Y);}));
+            // The earlier-text probe must actually own an earlier physical
+            // interaction slot, not a phase-less callback after the native walk.
+            int earlierSlot=Enumerable.Range(0,_entities.InteractionSlot(actor))
+                .First(i=>_entities.InteractionSlots.Resolve(i) is null);
+            var probe=new PartMovementScratchProbe(()=>
+            {if(openDuringPass)_dialogue.ShowMessage("Earlier interaction opens text.",_player.Position.Y);},NativeObjectPool.Interaction);
+            _entities.InteractionSlots.Bind(probe,earlierSlot);
+            _entities.AddEntity(probe);
             void Observe()
             {
                 if(!observing||_runtimeState.ReadWramByte(0xcec3)==0xa8)return;
@@ -43,10 +49,10 @@ public sealed partial class ValidationRoot
                 int x=native.Word(at+12),y=native.Word(at+10);native.AdvanceInteractions(_entities.FrameCounter);updates++;
                 bool moved=native[at]!=0&&(x!=native.Word(at+12)||y!=native.Word(at+10));if(moved)movementUpdates++;
                 FailIf(actor.Active!=(native[at]!=0)||actor.Active&&(
-                    SomariaPrivate<Vector2>(owner,"_precisePosition")!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
+                    actor.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
                     actor.CurrentAnimationCounter!=native[at+0x20]||runner.MovementCounter("Poe")!=native[at+7])||
                     moved&&(observing||Enumerable.Range(0,4).Any(i=>observed[i]!=native[0xcec0+i]))||!moved&&!observing,
-                    $"Poe update{updates}: native position/counter/animation/admission/publication differs (command={owner.CurrentCommandIndex}, animation={actor.CurrentAnimationCounter}/{native[at+0x20]}, publication={!observing}).");
+                    $"Poe update{updates}: native position/counter/animation/admission/publication differs (command={owner.CurrentCommandIndex}, XY={actor.Position}/{native.Word(at+12)/256f},{native.Word(at+10)/256f}, counter={runner.MovementCounter("Poe")}/{native[at+7]}, animation={actor.CurrentAnimationCounter}/{native[at+0x20]}, publication={!observing}).");
                 Seed();
             });
             _runtimeState.Changed+=Observe;
@@ -61,7 +67,7 @@ public sealed partial class ValidationRoot
                     // category admission precedes this earlier actor's text.
                     // Its native showtext stream and the runtime probe have
                     // the same live script gate; Poe still animates this pass.
-                    int earlier=Enumerable.Range(0,16).Select(i=>0xd040+i*256).First(i=>i!=at);
+                    int earlier=0xd040+earlierSlot*256;
                     native[earlier]=1;native[earlier+1]=0x3c;native[earlier+2]=1;native[earlier+4]=1;
                     native[0xc180]=0x98;native[0xc181]=0x57;native[0xc182]=3;native[0xc183]=0xf0;native.Word(earlier+0x18,0xc180);
                     openDuringPass=true;Step(1);openDuringPass=false;native[earlier]=0;

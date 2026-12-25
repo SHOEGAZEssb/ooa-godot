@@ -1,24 +1,15 @@
-
 namespace Oracles;
 
-internal sealed class PoeRoomEntity(PoeCharacter poe, PoeEventRecord record, OracleSaveData? saveData)
-    : NpcCharacterRoomEntityAdapter(poe, poe.SetTransitionDrawOffset),
-        IRoomBlocker, ITalkTarget, IScreenTransitionPreloadRoomEntity
+// Poe's source-specific collision and talk suppression; physical allocation,
+// state-zero dispatch, graphics and animation scheduling belong to the shared adapter.
+internal sealed class PoeRoomEntity(PoeCharacter poe, OracleRuntimeState memory, Player player,
+    Func<byte?> graphics, Func<NativeEventScriptNpcRoomEntity, bool> initialize,
+    Action<NativeEventScriptNpcRoomEntity> advance)
+    : NativeEventScriptNpcRoomEntity(poe, memory, player, graphics, initialize, advance)
 {
-    public new ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns) =>
-        PrepareForScreenTransition(null, spawns);
+    public override bool BlocksLink(Vector2 linkCenter) =>
+        !poe.Disappearing && !poe.NoFace && base.BlocksLink(linkCenter);
 
-    public ScreenTransitionPresentation PrepareForScreenTransition(Player? player, ICollection<RoomEntitySpawn> spawns)
-    {
-        poe.PrepareTransition(record, saveData, player);
-        return poe.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
-    }
-
-    public bool BlocksLink(Vector2 linkCenter) =>
-        !poe.Disappearing && !poe.NoFace && poe.BlocksLinkCenter(linkCenter);
-
-    public NpcCharacter? FindTalkTarget(Player player) =>
-        !poe.Disappearing && !poe.NoFace &&
-        poe.CanScriptTalkTo(player, NpcCharacter.CollisionRadius,
-            NpcCharacter.CollisionRadius, NpcCharacter.AButtonPointOffset) ? poe : null;
+    public override NpcCharacter? FindTalkTarget(Player player) =>
+        !poe.Disappearing && !poe.NoFace ? base.FindTalkTarget(player) : null;
 }

@@ -18,6 +18,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     internal Func<DungeonObjectRecord, RoomOfRitesRitualDatabase, IRoomEntity>? ZeldaApproachFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? VeranFaceFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? PostD7AmbiFactory { get; set; }
+    internal Func<NpcRecord, IRoomEntity>? PoeFactory { get; set; }
     internal Func<VireEntranceDatabase, IRoomEntity>? VireEntranceFactory { get; set; }
     internal AgesCompanionScriptController? NativeCompanions { get; set; }
     private AgesCompanionScriptController CompanionScripts => NativeCompanions ??
@@ -2650,14 +2651,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             record.Id == Resources.Poe.Record.InteractionId &&
             record.SubId == Resources.Poe.Record.SubId)
         {
-            var poe = new PoeCharacter
-            {
-                Name =
-                    $"Npc_{record.Id:x2}_{record.SubId:x2}_{record.Var03:x2}",
-                ZIndex = ObjectDrawPriority.BehindLinkZIndex
-            };
-            poe.InitializePoe(record, Resources.Poe.Record);
-            return new PoeRoomEntity(poe, Resources.Poe.Record, _saveData);
+            return PoeFactory?.Invoke(record) ?? throw new InvalidOperationException(
+                "INTERAC_POE requires its native script owner.");
         }
         if (record is
             {

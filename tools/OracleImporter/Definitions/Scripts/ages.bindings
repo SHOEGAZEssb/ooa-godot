@@ -1926,10 +1926,10 @@ table cutscenes/poe_commands
 use scriptHelper:poeScript take=10
   at 0,1 actor=Poe
   at 3 host=JumpTable handler=PoeVariant group=Count3
-  at 8 actor=Poe host=RelativeField
-  at 9 actor=Poe host=Flicker
+  at 8 actor=Poe
+  at 9 actor=Poe host=Flicker handler=NativeField
 use scriptHelper:poeScript skip=12
-  at 5 actor=Poe host=RelativeField
+  at 5 actor=Poe
   at 6,8,9,11,12 actor=Poe
   at 7 actor=Poe animation=59/5a60c
   at 10 actor=Poe animation=59/5a5a6

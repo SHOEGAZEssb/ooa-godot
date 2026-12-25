@@ -5,7 +5,7 @@ namespace Oracles;
 /// respecting the shared graphics, state-zero, dialogue and object-pass gates.
 /// Source-specific initialization and script tails are supplied by the host.
 /// </summary>
-internal sealed class NativeEventScriptNpcRoomEntity : NativeNpcRoomEntity
+internal class NativeEventScriptNpcRoomEntity : NativeNpcRoomEntity
 {
     private readonly Func<NativeEventScriptNpcRoomEntity, bool> _initialize;
     private readonly Action<NativeEventScriptNpcRoomEntity> _advance;

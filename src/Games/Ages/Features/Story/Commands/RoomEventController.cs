@@ -272,6 +272,7 @@ public sealed class RoomEventController
         entityFactory.CompanionForest = Get<CompanionForestEvent>();
         entityFactory.VireEntranceFactory = data => new VireEntranceRoomEntity(_context, data);
         entityFactory.PostD7AmbiFactory = Get<PostD7Event>().CreatePlacedAmbi;
+        entityFactory.PoeFactory = Get<PoeEvent>().CreatePlacedActor;
         entityFactory.BlackTowerRalphFactory = Get<BlackTowerConfrontationEvent>().CreateRalph;
         entityFactory.MooshRescue = Get<MooshRescueEvent>();
         entityFactory.ImpaIntro = Get<ImpaIntroEvent>();

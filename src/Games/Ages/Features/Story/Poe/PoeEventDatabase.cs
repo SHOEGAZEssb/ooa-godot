@@ -82,7 +82,7 @@ internal sealed class PoeEventDatabase
                 CollisionRadiusX: 6,
                 DisappearWait: 40,
                 FlickerCount: 30,
-                FlickerAddress: 0x3e,
+                FlickerAddress: 0x7e,
                 FlickerMask: 0x02,
                 PoofSound: SoundId.SndPoof,
                 RewardTreasure: TreasureId.TradeItem,
@@ -115,14 +115,14 @@ internal sealed class PoeEventDatabase
             Commands[7] is not CutscenePlaySoundCommand
                 { Sound: SoundId.SndPoof } ||
             Commands[8] is not CutsceneWriteObjectByteCommand
-                { Actor: "Poe", Address: 0x3e, Value: 30 } ||
+                { Actor: "Poe", Address: 0x7e, Value: 30 } ||
             Commands[9] is not CutsceneFlickerCommand
-                { Actor: "Poe", CounterAddress: 0x3e, FrameMask: 0x02 } ||
+                { Actor: "Poe", CounterAddress: 0x7e, FrameMask: 0x02 } ||
             Commands[10] is not CutsceneEnableInputCommand ||
             Commands[11] is not CutsceneEndCommand ||
             Commands[12] is not CutsceneShowTextCommand { TextId: 0x0b01 } ||
             Commands[15] is not CutsceneWriteObjectByteCommand
-                { Actor: "Poe", Address: 0x3f, Value: 1 } ||
+                { Actor: "Poe", Address: 0x7f, Value: 1 } ||
             Commands[16] is not CutsceneSetSpeedCommand
                 { Actor: "Poe", Speed: 0x28 } ||
             Commands[17] is not CutsceneSetAnimationCommand

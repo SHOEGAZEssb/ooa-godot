@@ -4,6 +4,19 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void LoadPoeValidationRoom(int group, int room)
+    {
+        LoadValidationRoom(group, room);
+        var placed = _entities.EntityAdapters<PoeRoomEntity>().ToArray();
+        FailIf(placed.Length != (group == 0 ? 2 : 1) ||
+            placed.Any(actor => !actor.NativeInitializationPending || actor.Npc.Visible) ||
+            placed.Select(actor => _entities.InteractionSlot(actor.Npc)).Distinct().Count() != placed.Length,
+            "Poe placements must retain distinct, invisible state-zero slots until object dispatch.");
+        _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+        FailIf(_entities.EntityAdapters<PoeRoomEntity>().Any(actor => actor.NativeInitializationPending),
+            "Poe's first interaction pass did not resolve every placed slot.");
+    }
+
     private void ValidateRoom07cPoe()
     {
         ValidatePoeScrollPresentation();
@@ -143,14 +156,12 @@ public sealed partial class ValidationRoot
                     ? record.FinalVariant
                     : -1;
             SetPoeFlags(progress, tomb, item);
-            LoadValidationRoom(group, room);
+            LoadPoeValidationRoom(group, room);
             PoeCharacter[] actors = Actors();
             PoeCharacter[] active = actors.Where(actor => actor.Active).ToArray();
             FailIf(
-                actors.Length != 2 ||
-                actors[0].Record.Var03 != record.FirstVariant ||
-                actors[1].Record.Var03 != record.FinalVariant ||
-                active.Length != (expectedVariant < 0 ? 0 : 1) ||
+                actors.Length != (expectedVariant < 0 ? 0 : 1) ||
+                active.Length != actors.Length ||
                 (expectedVariant >= 0 &&
                  active[0].Record.Var03 != expectedVariant) ||
                 poeEvent.HasState != (expectedVariant >= 0),
@@ -162,7 +173,7 @@ public sealed partial class ValidationRoot
         SetPoeFlags(progress: false, tomb: false, item: false);
         var trace = new ValidationCutsceneTrace();
         _roomEvents.CommandTraceSink = trace;
-        LoadValidationRoom(group, room);
+        LoadPoeValidationRoom(group, room);
 
         PoeCharacter first = ActiveActor();
         FailIf(
@@ -207,8 +218,8 @@ public sealed partial class ValidationRoot
             !_saveData.HasRoomFlag(
                 group, room, (byte)record.ProgressFlag) ||
             !first.Active || first.Disappearing ||
-            Actors().Single(actor =>
-                actor.Record.Var03 == record.FinalVariant).Active ||
+            Actors().Any(actor =>
+                actor.Record.Var03 == record.FinalVariant) ||
             poeEvent.CurrentCommandIndex != 6,
             "First Poe dialogue did not set room bit $40 while retaining " +
             "the already-initialized actor and suppressing a live variant swap.");
@@ -243,13 +254,13 @@ public sealed partial class ValidationRoot
 
         // with only the overworld $40 bit set, neither source state-0 branch
         // survives on re-entry.
-        LoadValidationRoom(group, room);
+        LoadPoeValidationRoom(group, room);
         FailIf(
             Actors().Any(actor => actor.Active) || poeEvent.HasState,
             "Room 0:7c retained a Poe before the tomb $40 prerequisite.");
 
         SetPoeFlags(progress: true, tomb: true, item: false);
-        LoadValidationRoom(group, room);
+        LoadPoeValidationRoom(group, room);
         PoeCharacter final = ActiveActor();
         FailIf(
             final.Record.Var03 != record.FinalVariant ||
@@ -309,7 +320,7 @@ public sealed partial class ValidationRoot
             poeEvent.BlocksGameplay || _player.CutsceneControlled,
             "Final Poe did not complete its shared disappearance cleanly.");
 
-        LoadValidationRoom(group, room);
+        LoadPoeValidationRoom(group, room);
         FailIf(
             Actors().Any(actor => actor.Active) || poeEvent.HasState,
             "Room bit $20 did not suppress final Poe on re-entry.");
@@ -437,12 +448,11 @@ public sealed partial class ValidationRoot
             bool item = (bits & 4) != 0;
             bool expectedActive = progress && !tomb;
             SetPoeFlags(progress, tomb, item);
-            LoadValidationRoom(group, room);
+            LoadPoeValidationRoom(group, room);
             PoeCharacter[] actors = Actors();
             FailIf(
-                actors.Length != 1 ||
-                actors[0].Record.Var03 != record.TombVariant ||
-                actors[0].Active != expectedActive ||
+                actors.Length != (expectedActive ? 1 : 0) ||
+                actors.Any(actor => actor.Record.Var03 != record.TombVariant || !actor.Active) ||
                 poeEvent.HasState != expectedActive,
                 $"Room 2:2e Poe state-0 predicate diverged for " +
                 $"progress={progress}, tomb={tomb}, item={item}.");
@@ -451,7 +461,7 @@ public sealed partial class ValidationRoot
         SetPoeFlags(progress: true, tomb: false, item: false);
         var trace = new ValidationCutsceneTrace();
         _roomEvents.CommandTraceSink = trace;
-        LoadValidationRoom(group, room);
+        LoadPoeValidationRoom(group, room);
 
         PoeCharacter tombPoe = Actors().Single();
         Vector2 start = new(0x50, 0x20);
@@ -624,9 +634,9 @@ public sealed partial class ValidationRoot
             poeEvent.BlocksGameplay || _player.CutsceneControlled,
             "The tomb Poe did not restore input and delete at var3e=$00.");
 
-        LoadValidationRoom(group, room);
+        LoadPoeValidationRoom(group, room);
         FailIf(
-            Actors().Single().Active || poeEvent.HasState,
+            Actors().Length != 0 || poeEvent.HasState,
             "Room 2:2e bit $40 did not suppress the Poe on re-entry.");
 
         CutsceneCommandTraceEntry[] commandStarts = trace.Entries.Where(entry =>
