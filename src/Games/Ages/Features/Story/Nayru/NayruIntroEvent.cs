@@ -2329,7 +2329,9 @@ internal sealed class NayruIntroEvent :
             !int.TryParse(fields[5], out int initialDelay) || initialDelay is < 0 or > 4 ||
             applications is < 1 or > 2 || skipFinal is < 0 or > 1)
             throw new InvalidOperationException($"Invalid initial Nayru ObjectMovement '{payload}'.");
-        if (update == 0 && animation >= 0)
+        // Directional move selects its animation on the counter-installing
+        // visit, after any earlier native setup command has yielded.
+        if (update == Math.Max(0, initialDelay - 1) && animation >= 0)
             _nayruActors.SetAnimation(actor, animation);
         if (update < initialDelay)
             return false;

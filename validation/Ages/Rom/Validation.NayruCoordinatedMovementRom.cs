@@ -42,10 +42,12 @@ public sealed partial class ValidationRoot
                 motions.Add(("Ralph",60,16,22,1,3,1));
             else
             {
-                int delay = doubleFlight ? 0 : 1;
+                // Source Nayru greeting has separate setspeed and movedown
+                // dispatches, so the first positive counter movement is visit 3.
+                int delay = doubleFlight ? 0 : index == 10 ? 2 : 1;
                 motions.Add((name,speed,angle,counter,delay,0,doubleFlight ? 2 : 1));
                 string[] fields = original.Payload.Split(',');
-                FailIf(original.Actor?.Value != name || original.Frames != (doubleFlight ? counter * 2 + 1 : counter + 1) ||
+                FailIf(original.Actor?.Value != name || original.Frames != (doubleFlight ? counter * 2 + 1 : counter + delay) ||
                     fields[0] != speed.ToString() || fields[1] != angle.ToString() || fields[3] != (doubleFlight ? "2" : "1") || fields[4] != "1" || fields[5] != delay.ToString(),
                     $"Source movement operands/counter changed at initial Nayru command{index}.");
             }

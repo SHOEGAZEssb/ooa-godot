@@ -46,10 +46,20 @@ internal sealed partial class NativeRomAssets
         switch (site.Handler)
         {
             case "ObjectMovement":
+            case "ObjectMovementWithSpeedSetup":
                 int direction = op == 0x89 ? -1 : op - 0xec;
                 int angle = direction == -1 ? Read(1) : direction * 8;
                 int frames = Read(site.Size - 1);
-                return Block(frames + 1, $"{_rom[site.Group + 1]},{angle},{direction},1,1,1");
+                int setupVisits = 1;
+                if (site.Handler == "ObjectMovementWithSpeedSetup")
+                {
+                    if (_rom[site.Group] != 0x8b || site.Group + 2 != at)
+                        throw new InvalidDataException("A separate native setspeed command must directly precede movement.");
+                    // setspeed yields before movedown installs its own counter.
+                    setupVisits++;
+                }
+                return ("nativeblock", Dec(frames + setupVisits),
+                    $"ObjectMovement\0{_rom[site.Group + 1]},{angle},{direction},1,1,{setupVisits}");
             case "GhostFlight":
                 return Block(Read(2) * 2 + 1, $"{_rom[site.Group + 1]},{Read(-3)},-1,2,1,0");
             case "ParallelObjectMovement":
