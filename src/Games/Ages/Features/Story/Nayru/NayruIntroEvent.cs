@@ -27,7 +27,8 @@ internal sealed class NayruIntroEvent :
     private readonly Hud _nayruHud;
     private readonly NayruActorRegistry _nayruActors;
     private readonly List<FleeingAudience> _nayruFleeingAudience = new();
-    private readonly List<NayruAudienceTalkState> _nayruAudienceTalkStates = new();
+    private readonly Dictionary<string, (CutsceneCommandRunner Runner, ScriptActorBinding<NpcCharacter> Binding)> _audienceScripts = new(StringComparer.Ordinal);
+    private int _monkeyTalkDirection;
     private static readonly string[] AudienceContactOrder = ["Bear", "Monkey", "Rabbit", "Boy", "Bird"];
     private readonly List<TimedNayruEffect> _nayruEffects = new();
     private readonly List<(FloatingMusicNoteRoomEntity Note, Vector2 Origin, bool Left)> _singingNotes = new();
@@ -188,6 +189,7 @@ internal sealed class NayruIntroEvent :
         Cancel();
         _nayruRoom = room;
         _nayruAudienceMask = 0;
+        _entities.RuntimeState.SetWramByte(0xcfde, 0);
         _nayruNoteAnimationFrame = -1;
         _nayruNoteSpawnCount = 0;
         _nayruLightningSpawnCount = 0;
@@ -213,7 +215,7 @@ internal sealed class NayruIntroEvent :
         _nayruVignetteOldManZ = 0;
         _nayruVignetteOldManSpeedZ = 0;
         _nayruVignetteMonkeys.Clear();
-        _nayruAudienceTalkStates.Clear();
+        ClearAudienceScripts();
         _nayruStage = NayruStage.Crowd;
         _counter = 0;
 
@@ -224,18 +226,44 @@ internal sealed class NayruIntroEvent :
         foreach (var actor in _entities.CreateNativeObjectStream(room.Group, room,
             program.Entry("nayruAndAnimalsInIntro"), EnemyPlacementContext.FromRuntime(_entities.RuntimeState),
             () => _rooms.SaveData.GetRoomFlags(room.Group, room.Id), typedPlacement: instruction =>
-                new NativePlacementBinding(0, (_, _) => [_nayruActors.CreateIntroPlacement(instruction, InitializeCrowdActor)])))
+                new NativePlacementBinding(0, (_, _) => [_nayruActors.CreateIntroPlacement(instruction, InitializeCrowdActor, UpdateCrowdActor)])))
             _entities.AddEntity(actor);
         _entities.RuntimeState.SetField("wInteractionIDToLoadExtraGfx", AgesInteractionId.Nayru);
     }
 
     private void InitializeCrowdActor(string name, NpcCharacter actor)
     {
+        if (_nayruDatabase.AudienceCommands.TryGetValue(name, out var commands))
+        {
+            var binding = new ScriptActorBinding<NpcCharacter>(name);
+            binding.Bind(actor);
+            var runner = new CutsceneCommandRunner(this);
+            runner.Start(commands);
+            _audienceScripts.Add(name, (runner, binding));
+        }
         if (name == "Nayru") _context.Sound.SetMusicVolume(3);
         if (name != "Bear") return;
         if (!_rooms.SaveData.HasRoomFlag(_nayruRecord.Group, _nayruRecord.Room, (byte)_nayruRecord.BearRoomFlag))
             actor.Position += Vector2.Down * 16.0f;
         _bearObjectPosition = OracleObjectMovement.Shared.PositionFromPixels(actor.Position);
+    }
+
+    private void UpdateCrowdActor(string name, NpcCharacter actor)
+    {
+        if (_nayruStage == NayruStage.Crowd && actor.Active &&
+            _audienceScripts.TryGetValue(name, out var script))
+            script.Runner.AdvanceFrame();
+    }
+
+    private void ClearAudienceScripts()
+    {
+        foreach (var (runner, binding) in _audienceScripts.Values)
+        {
+            runner.Clear();
+            binding.Clear();
+        }
+        _audienceScripts.Clear();
+        _monkeyTalkDirection = 0;
     }
 
     internal NativeLogicOnlyRoomEntity CreateCrowdController(OracleRoomData room, NativeObjectInstruction source) =>
@@ -291,22 +319,14 @@ internal sealed class NayruIntroEvent :
             _nayruStage = NayruStage.BearLead;
             return true;
         }
-        if (_nayruAudienceTalkStates.Exists(state => state.Actor == name))
-            return true;
-        _nayruAudienceMask |= bit;
-        Observe("AudienceMask", name, _nayruAudienceMask);
-
-        if (name != "Bear")
+        if (_audienceScripts.TryGetValue(name, out var audience))
         {
-            BeginNayruAudienceTalk(name, npc);
-            ShowNayruText(name switch
-            {
-                "Rabbit" => 0x5705,
-                "Boy" => 0x2510,
-                _ => 0x5704
-            });
+            audience.Binding.QueueButton(npc);
             return true;
         }
+
+        if (name != "Bear") return false;
+        MarkAudience(name, bit);
         if (_nayruAudienceMask != 0x1f)
         {
             ShowNayruText(0x5702);
@@ -318,32 +338,11 @@ internal sealed class NayruIntroEvent :
         return true;
     }
 
-    private void BeginNayruAudienceTalk(string name, NpcCharacter npc)
+    private void MarkAudience(string name, int mask)
     {
-        int resetAnimation;
-        int resetDelay;
-        switch (name)
-        {
-            case "Monkey":
-                // monkeySubid0Script uses cplinkx rather than the general
-                // four-way turn helper: animation $00 faces left and $01 right.
-                _nayruActors.SetAnimation(
-                    name, _player.Position.X <= npc.Position.X ? 0 : 1);
-                resetAnimation = 2;
-                resetDelay = 20;
-                break;
-            default:
-                // the rabbit and boy call scriptHelp.turnToFaceLink, whose
-                // diagonal ties use convertAngleToDirection's clockwise round.
-                Vector2I facing = FacingForTrackedTarget(
-                    OracleObjectMath.ToPixelPosition(_player.Position) -
-                    OracleObjectMath.ToPixelPosition(npc.Position));
-                _nayruActors.SetAnimation(name, AnimationForFacing(facing));
-                resetAnimation = 0;
-                resetDelay = 10;
-                break;
-        }
-        _nayruAudienceTalkStates.Add(new NayruAudienceTalkState(name, resetAnimation, resetDelay));
+        _nayruAudienceMask |= mask;
+        _entities.RuntimeState.SetWramByte(0xcfde, (byte)_nayruAudienceMask);
+        Observe("AudienceMask", name, _nayruAudienceMask);
     }
 
     public bool OwnsUpdatesOf(IRoomEvent other) => ReferenceEquals(other, _impaEvent);
@@ -409,7 +408,6 @@ internal sealed class NayruIntroEvent :
                     audience.PushPlayerAwayAndUpdateDrawPriority(_player);
         }
         UpdateNayruFleeingAudience();
-        UpdateNayruAudienceTalks();
         if (_nayruStage == NayruStage.Crowd && _birdRunner.Active)
             UpdateBirdConversation();
         UpdateNayruAmbientActors();
@@ -495,34 +493,6 @@ internal sealed class NayruIntroEvent :
             if (_birdHopping) AdvanceBirdConversationHop(bird);
         }
         UpdateFollowingImpa();
-    }
-
-    private void UpdateNayruAudienceTalks()
-    {
-        for (int index = _nayruAudienceTalkStates.Count - 1; index >= 0; index--)
-        {
-            NayruAudienceTalkState state = _nayruAudienceTalkStates[index];
-            if (!_nayruActors.TryGetActive(state.Actor, out _))
-            {
-                _nayruAudienceTalkStates.RemoveAt(index);
-                continue;
-            }
-
-            if (state.WaitingForText)
-            {
-                if (_context.DialogueOpen)
-                    continue;
-
-                state.WaitingForText = false;
-                state.Counter = state.ResetDelay;
-                continue;
-            }
-
-            if (--state.Counter > 0)
-                continue;
-            _nayruActors.SetAnimation(state.Actor, state.ResetAnimation);
-            _nayruAudienceTalkStates.RemoveAt(index);
-        }
     }
 
     private void ResetBirdConversation()
@@ -1909,7 +1879,7 @@ internal sealed class NayruIntroEvent :
     {
         _nayruActors.Clear(deactivateActors: true);
         _nayruFleeingAudience.Clear();
-        _nayruAudienceTalkStates.Clear();
+        ClearAudienceScripts();
         _nayruVignetteMonkeys.Clear();
         _nayruVignetteIndex = -1;
         ClearNayruEffects(deactivateActors: true);
@@ -1963,7 +1933,7 @@ internal sealed class NayruIntroEvent :
         _nayruRoom?.ClearTemporaryBackgroundPalette(_animationTick());
         _nayruActors.Clear(deactivateActors);
         _nayruFleeingAudience.Clear();
-        _nayruAudienceTalkStates.Clear();
+        ClearAudienceScripts();
         _nayruVignetteMonkeys.Clear();
         _nayruVignetteIndex = -1;
         ClearNayruEffects(deactivateActors);
@@ -2024,6 +1994,12 @@ internal sealed class NayruIntroEvent :
         else _player.BeginCutsceneControl(owner: this);
     }
 
+    public override void InitializeActorCollisionRadii(string actor) =>
+        _audienceScripts[actor].Binding.Require(actor).InitializeCollisionRadii();
+
+    public override bool TryRegisterActorButton(string actor, bool replace) =>
+        _audienceScripts[actor].Binding.TryRegisterButton(actor, replace);
+
     public override bool TryConsumeActorButton(CutsceneActorId actor)
     {
         switch (actor.Value)
@@ -2037,6 +2013,7 @@ internal sealed class NayruIntroEvent :
                 _birdTalked = false;
                 return bird;
             default:
+                if (_audienceScripts.TryGetValue(actor.Value, out var audience)) return audience.Binding.ConsumeButton(_player);
                 throw UnsupportedCommand($"consume {actor}'s A button");
         }
     }
@@ -2106,8 +2083,29 @@ internal sealed class NayruIntroEvent :
 
     void ICutsceneCommandHost.RunNativeHandler(string handler)
     {
+        if (handler.StartsWith("AudienceMask:", StringComparison.Ordinal))
+        {
+            string[] fields = handler.Split(':');
+            MarkAudience(fields[1], Convert.ToInt32(fields[2], 16));
+            return;
+        }
+        if (handler.StartsWith("AudienceFaceLink:", StringComparison.Ordinal))
+        {
+            string actor = handler["AudienceFaceLink:".Length..];
+            Vector2I facing = FacingForTrackedTarget(
+                OracleObjectMath.ToPixelPosition(_player.Position) -
+                OracleObjectMath.ToPixelPosition(_nayruActors[actor].Position));
+            _nayruActors.SetAnimation(actor, AnimationForFacing(facing));
+            return;
+        }
         switch (handler)
         {
+            case "AudienceCompareLinkX":
+                _monkeyTalkDirection = _player.Position.X > _nayruActors["Monkey"].Position.X ? 1 : 0;
+                break;
+            case "AudienceApplyMonkeyFacing":
+                _nayruActors.SetAnimation("Monkey", _monkeyTalkDirection);
+                break;
             case "BirdAlwaysUpdate": _birdAlwaysUpdates = true; break;
             case "BirdStartHop": _birdHopping = true; break;
             case "BirdCompareLinkX":
@@ -2116,8 +2114,7 @@ internal sealed class NayruIntroEvent :
             case "BirdOffsetTalkDirection": _birdTalkDirection += 2; break;
             case "BirdApplyTalkDirection": _nayruActors.SetAnimation("Bird", _birdTalkDirection); break;
             case "BirdMarkAudience":
-                _nayruAudienceMask |= 1;
-                Observe("AudienceMask", "Bird", _nayruAudienceMask);
+                MarkAudience("Bird", 1);
                 break;
             case "BirdStopHop": _birdHopping = false; break;
             case "BirdGround":

@@ -67,7 +67,7 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
         return npc;
     }
 
-    internal IRoomEntity CreateIntroPlacement(NativeObjectInstruction instruction, Action<string, NpcCharacter> initialize)
+    internal IRoomEntity CreateIntroPlacement(NativeObjectInstruction instruction, Action<string, NpcCharacter> initialize, Action<string, NpcCharacter> update)
     {
         ActorRecord actor = _database.IntroPlacement(instruction);
         string name = actor.Name;
@@ -81,7 +81,7 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
         Register(name, npc);
         byte header = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(instruction.Id, instruction.SubId);
         return new DeferredCutsceneNpcRoomEntity(npc, textId != 0, name is "Nayru" or "Ralph", header,
-            actor.Animation(actor.InitialAnimation), initialized => initialize(name, initialized));
+            actor.Animation(actor.InitialAnimation), initialized => initialize(name, initialized), updated => update(name, updated));
     }
 
     public void Register(string name, NpcCharacter actor)

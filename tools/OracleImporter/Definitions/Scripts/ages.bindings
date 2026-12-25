@@ -1404,6 +1404,25 @@ use scripts:birdScript_listeningToNayruGameStart skip=1
   at 13 actor=Bird
   at 14 handler=BirdStopAlwaysUpdate
 
+table cutscenes/nayru_monkey_commands
+use scripts:monkeySubid0Script
+  at 0,1,7 actor=Monkey
+  at 2 host=Native handler=AudienceMask:Monkey:@hex3
+  at 3 host=Native handler=AudienceCompareLinkX
+  at 4 host=NativeYield handler=AudienceApplyMonkeyFacing
+
+table cutscenes/nayru_rabbit_commands
+use scripts:rabbitScript_listeningToNayruGameStart
+  at 0,1,6 actor=Rabbit
+  at 2 host=Native handler=AudienceFaceLink:Rabbit
+  at 3 host=Native handler=AudienceMask:Rabbit:@hex3
+
+table cutscenes/nayru_boy_commands
+use scripts:boySubid00Script
+  at 0,1,6 actor=Boy
+  at 2 host=Native handler=AudienceFaceLink:Boy
+  at 3 host=Native handler=AudienceMask:Boy:@hex3
+
 table cutscenes/nayru_ghost_commands
 use scripts:ghostVeranSubid1Script_part2
   at 0,2,3,4,7,8,9 actor=GhostVeran

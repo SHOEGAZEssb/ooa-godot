@@ -3789,8 +3789,9 @@ public sealed partial class ValidationRoot
 
         NpcCharacter rabbit = actors["Rabbit"];
         _player.WarpTo(rabbit.Position + Vector2.Right * 16, recordSafe: false);
+        FailIf(!nayruIntro.TryInteractNpc(rabbit) || _dialogue.IsOpen, "Rabbit must queue its A-button before the object visit.");
+        StepRoomEventFrames(1);
         FailIf(
-            !nayruIntro.TryInteractNpc(rabbit) ||
             !_dialogue.CurrentMessage.StartsWith("♪La la li li la♪", StringComparison.Ordinal) ||
             nayruTrace.LastValue("AudienceMask") != 0x03 ||
             rabbit.CurrentScriptAnimationSource != nayruDatabase.Actor("Rabbit").Animation(1),
@@ -3801,8 +3802,9 @@ public sealed partial class ValidationRoot
 
         NpcCharacter boy = actors["Boy"];
         _player.WarpTo(boy.Position + Vector2.Down * 16, recordSafe: false);
+        FailIf(!nayruIntro.TryInteractNpc(boy) || _dialogue.IsOpen, "Boy must queue its A-button before the object visit.");
+        StepRoomEventFrames(1);
         FailIf(
-            !nayruIntro.TryInteractNpc(boy) ||
             boy.CurrentScriptAnimationSource != nayruDatabase.Actor("Boy").Animation(2),
             "The intro boy did not use turnToFaceLink's down-facing animation.");
         _dialogue.Close();
@@ -3810,10 +3812,14 @@ public sealed partial class ValidationRoot
 
         NpcCharacter monkey = actors["Monkey"];
         _player.WarpTo(monkey.Position + Vector2.Right * 16, recordSafe: false);
+        FailIf(!nayruIntro.TryInteractNpc(monkey) || _dialogue.IsOpen, "Monkey must queue its A-button before the object visit.");
+        StepRoomEventFrames(1);
         FailIf(
-            !nayruIntro.TryInteractNpc(monkey) ||
-            monkey.CurrentScriptAnimationSource != nayruDatabase.Actor("Monkey").Animation(1),
-            "The intro monkey did not use cplinkx's right-facing animation.");
+            _dialogue.IsOpen || monkey.CurrentScriptAnimationSource != nayruDatabase.Actor("Monkey").Animation(1),
+            "The intro monkey did not use cplinkx's right-facing animation before text.");
+        StepRoomEventFrames(1);
+        FailIf(!_dialogue.IsOpen || nayruTrace.LastValue("AudienceMask") != 0x0f,
+            "The monkey's setanimationfromobjectbyte must yield before TX_5704.");
         _dialogue.Close();
         StepRoomEventFrames(21);
         FailIf(
@@ -4165,8 +4171,14 @@ public sealed partial class ValidationRoot
                 }
             }
         }
+        var audiencePrograms = nayruDatabase.AudienceCommands.Values.SelectMany(commands => commands).ToArray();
+        var audienceSources = audiencePrograms.Select(command => command.Source.Script).ToHashSet(StringComparer.Ordinal);
+        FailIf(audiencePrograms.Any(command => !nayruTrace.Entries.Any(entry =>
+            entry.Phase == CutsceneCommandTracePhase.Started && entry.Source == command.Source)),
+            "Each imported audience script must execute its complete source command stream.");
         CutsceneCommandTraceEntry[] nayruStarts = nayruTrace.Entries
             .Where(entry => entry.Phase == CutsceneCommandTracePhase.Started &&
+                !audienceSources.Contains(entry.Source.Script) &&
                 entry.Source.Script is not ("bearSubid00Script_part1" or "ghostVeranSubid1Script_part2" or
                     "birdScript_listeningToNayruGameStart" or "boySubid01Script" or "oldLadySubid1Script"))
             .ToArray();

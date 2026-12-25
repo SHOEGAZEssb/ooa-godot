@@ -36,6 +36,13 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false);
             _saveData.SetRoomFlag(0, 0x39, 0x80, true); LoadNayruIntroValidationRoom();
             var owner = _roomEvents.Get<NayruIntroEvent>();
+            // This ROM fixture instantiates only the selected audience movement lanes.
+            // Retire the unrelated singer/notes on the clone side too: a real floating
+            // image now legitimately publishes movement scratch bytes on its own visit.
+            owner.ActorRegistry["Nayru"].SetActive(false);
+            foreach (var note in _entities.EntityAdapters<FloatingMusicNoteRoomEntity>().ToArray())
+                _entities.RetireEntity(note);
+
             string[] names = selected == "All" ? ["Bear", "Monkey", "Rabbit", "Boy", "Bird"] : [selected];
             foreach (string name in names) owner.ActorRegistry[name].Position += new Vector2(0.25f, 0.5f);
             _player.WarpTo(new(40, 112)); _player.BeginCutsceneControl(owner: owner);
