@@ -385,7 +385,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 {
                     DarkRoomDatabaseObjectKind.Reward =>
                         new DarkRoomRewardRoomEntity(
-                            record, Resources.DarkRooms, darkRoomState, _saveData),
+                            record, Resources.DarkRooms, darkRoomState, _saveData, owner),
                     DarkRoomDatabaseObjectKind.Handler =>
                         new DarkRoomHandlerRoomEntity(
                             record, room, torches, darkRoomState, owner),

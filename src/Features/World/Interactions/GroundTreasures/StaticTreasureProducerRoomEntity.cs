@@ -22,6 +22,7 @@ internal partial class StaticTreasureProducerRoomEntity : Node2D,
     internal StaticTreasureProducerRoomEntity(Vector2 position, Action produce)
         : this(position) => _produce = produce;
 
+    protected virtual bool ReadyToProduce => true;
     protected virtual void Produce() => _produce!();
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
@@ -34,7 +35,7 @@ internal partial class StaticTreasureProducerRoomEntity : Node2D,
 
     private void Initialize()
     {
-        if (Finished) return;
+        if (Finished || !ReadyToProduce) return;
         Produce();
         Finished = true;
     }

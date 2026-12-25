@@ -124,9 +124,12 @@ public sealed partial class ValidationRoot
             handler.State.LitCount != 2 || room.Layout[0x3b] != 0x09 ||
             _entities.Entities<GroundTreasurePickup>().Count != 1 || handler.State.FadeActive,
             "PART$06 must publish the second lit torch before INTERAC$dc:$00 in the same update; the earlier PART$08 observes it next update.");
-        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         GroundTreasurePickup key =
             _entities.Entities<GroundTreasurePickup>().Single();
+        FailIf(key.State != PickupState.Spawning || key.SpawnSubstate != 0 ||
+            key.SpawnCounter != 0,
+            "The later native child slot must initialize on the reward producer's own visit.");
+        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         FailIf(
             _entities.Entities<DarkRoomRewardRoomEntity>().Count != 0 ||
             key.Record is not
@@ -148,7 +151,6 @@ public sealed partial class ValidationRoot
             !handler.State.FadeActive || handler.State.Parameter != 0,
             "Exactly two torches did not create the falling one-hand Graveyard Key before full brightening.");
 
-        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         FailIf(
             key.State != PickupState.Spawning ||
             key.SpawnCounter != 40 ||

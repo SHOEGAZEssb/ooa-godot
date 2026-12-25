@@ -6,22 +6,20 @@ namespace Oracles;
 /// before the exact two-torch count, and it deletes itself after creating the
 /// falling Graveyard Key interaction.
 /// </summary>
-internal sealed partial class DarkRoomRewardRoomEntity : Node2D,
-    IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime
+internal sealed partial class DarkRoomRewardRoomEntity : StaticTreasureProducerRoomEntity
 {
     private readonly DarkRoomDatabaseRecord _record;
     private readonly DarkRoomDatabase _data;
     private readonly DarkRoomState _state;
     private readonly OracleSaveData? _save;
-
-    public Node2D Node => this;
-    public bool Finished { get; private set; }
+    private readonly RoomEntityManager _world;
 
     internal DarkRoomRewardRoomEntity(
         DarkRoomDatabaseRecord record,
         DarkRoomDatabase data,
         DarkRoomState state,
-        OracleSaveData? save)
+        OracleSaveData? save,
+        RoomEntityManager world) : base(new(record.X, record.Y))
     {
         if (record is not
             { Kind: DarkRoomDatabaseObjectKind.Reward, Id: 0xdc, SubId: 0x00 })
@@ -32,26 +30,21 @@ internal sealed partial class DarkRoomRewardRoomEntity : Node2D,
         _data = data;
         _state = state;
         _save = save;
+        _world = world;
         Name = $"DarkRoomReward_{record.Order}";
-        Position = new Vector2(record.X, record.Y);
     }
 
-    public void SetTransitionDrawOffset(Vector2 offset) { }
+    private bool AlreadyCollected => _save?.HasRoomFlag(
+        _record.Group, _record.Room, OracleSaveData.RoomFlagItem) == true;
 
-    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+    protected override bool ReadyToProduce => AlreadyCollected || _state.LitCount == _record.RequiredCount;
+
+    protected override void Produce()
     {
-        if (Finished)
-            return;
-        if (_save?.HasRoomFlag(
-            _record.Group, _record.Room, OracleSaveData.RoomFlagItem) == true)
-        {
-            Finished = true;
-            return;
-        }
-        if (_state.LitCount != _record.RequiredCount)
-            return;
-
-        spawns.Add(new GroundTreasureGrantSpawn(new GroundTreasureGrantRequest(
+        if (AlreadyCollected) return;
+        // The shared producer retains its native interaction slot until this
+        // checked allocation completes, so a later child can run this visit.
+        _world.TryCreateGroundTreasure(new GroundTreasureGrantRequest(
             _record.Group,
             _record.Room,
             _record.Order,
@@ -72,8 +65,7 @@ internal sealed partial class DarkRoomRewardRoomEntity : Node2D,
             InitialZAboveScreen = true,
             AboveScreenMargin = _data.AboveScreenMargin,
             AboveScreenFallback = _data.AboveScreenFallback
-        }));
-        Finished = true;
+        });
     }
 
 }

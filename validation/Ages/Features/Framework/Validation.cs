@@ -2390,6 +2390,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateCrownDungeonEntrance,requiresRom:true);
         RunIsolatedValidation(ValidateMermaidsCaveEntrances,requiresRom:true);
         RunIsolatedValidation(ValidateLibraryKeyholeRom,requiresRom:true);
+        RunIsolatedValidation(ValidateDarkRoomRewardProducerRom,requiresRom: true);
         RunIsolatedValidation(ValidateDarkRoomInteractions);
         RunIsolatedValidation(ValidateDungeonKeyDoors, requiresRom: true);
         RunIsolatedValidation(ValidateSpiritsGrave);
