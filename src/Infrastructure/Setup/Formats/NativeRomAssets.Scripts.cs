@@ -68,7 +68,7 @@ internal sealed partial class NativeRomAssets
             {
                 case Receiver.Intro:
                 case Receiver.IntroBlock:
-                    var (operation, param, body) = IntroCommand(site, index);
+                    var (operation, param, body) = IntroCommand(site);
                     Row(operation, param, payload: body);
                     continue;
                 case Receiver.ImpaHelp:

@@ -33,8 +33,8 @@ internal static partial class NativeIndexCompiler
         Range(8, 1734, 1734);
         Range(9, 1737, 1743);
         Range(14, 1994, 1999);
-        Range(19, 1748, 1748);
-        Range(20, 1747, 1747);
+        Range(19, 2001, 2001);
+        Range(20, 1746, 1746);
         Range(21, 1750, 1751);
         Range(23, 987, 987);
         Range(24, 989, 1003);
@@ -104,15 +104,18 @@ internal static partial class NativeIndexCompiler
             {
                 0 => (Receiver.NativeYield, "SetupNayruPossessionScene"),
                 1 => (Receiver.Native, "BeginNayruRoomReturnFade"),
-                93 or 97 or 140 or 142 or 144 or 146 or 148 or 150 or 152 or 154 => (Receiver.IntroBlock, "Fade"),
+                97 => (Receiver.IntroBlock, "FadePossessionIn"),
+                142 or 146 or 150 or 154 => (Receiver.IntroBlock, "FadeIn"),
+                93 or 140 or 144 or 148 or 152 => (Receiver.IntroBlock, "FadeOut"),
                 3 or 15 => (Receiver.IntroBlock, "Jump"),
-                5 or 6 => (Receiver.Default, ""),
+                5 or 6 or 17 or 18 or 21 or 22 => (Receiver.Default, ""),
                 7 => (Receiver.NativeYield, "SignalNayruGreeting"),
                 8 => (Receiver.Default, "wram:{w}"),
-                20 => (Receiver.NativeYield, "SetLinkAnimationUp"),
+                19 => (Receiver.NativeYield, "StorySignal:{w}:{c}"),
+                20 => (Receiver.Default, "wram:{w}"),
                 10 => (Receiver.IntroBlock, "ObjectMovementWithSpeedSetup"),
                 27 or 29 or 43 or 82 or 88 or 100 or 103 or 113 or 125 or 127 or 131 or 158 or 167 or 168 or 177 or 183 or 216 or 218 => (Receiver.IntroBlock, "ObjectMovement"),
-                14 => (Receiver.Native, "SetLinkAnimationRight"),
+                14 => (Receiver.Native, "SetLinkAnimation:{c}"),
                 25 => (Receiver.NativeYield, "FastMusicFadeOut"),
                 31 => (Receiver.NativeYield, "PlaySideviewMusic"),
                 35 => (Receiver.NativeYield, "SignalImpaReveal"),
@@ -125,7 +128,9 @@ internal static partial class NativeIndexCompiler
                 50 => (Receiver.IntroBlock, "VeranReaction"),
                 52 or 55 or 58 or 61 or 64 or 67 => (Receiver.IntroBlock, "GhostFlight"),
                 69 => (Receiver.NativeYield, "SpawnHumanVeran"),
-                70 or 79 or 133 => (Receiver.IntroBlock, "Flicker"),
+                70 => (Receiver.IntroBlock, "Flicker"),
+                79 => (Receiver.IntroBlock, "FlickerSwordCue"),
+                133 => (Receiver.IntroBlock, "FlickerDelay"),
                 80 => (Receiver.NativeYield, "HideHumanVeran"),
                 86 => (Receiver.NativeYield, "BeginGhostRumble"),
                 90 => (Receiver.NativeYield, "BeginGhostCharge"),
@@ -157,6 +162,13 @@ internal static partial class NativeIndexCompiler
                 210 => (Receiver.NativeYield, "RemoveNayruSwordEffect"),
                 212 => (Receiver.NativeYield, "FacePlayerLeft"),
                 220 => (Receiver.NativeYield, "RestoreRoomMusic"),
+                71 => (Receiver.Intro, "GhostPause"),
+                78 => (Receiver.Intro, "GhostSound"),
+                118 => (Receiver.Intro, "LightningSignalWait"),
+                135 => (Receiver.Intro, "VignettePause"),
+                137 or 139 => (Receiver.Intro, "VignetteShortPause"),
+                138 => (Receiver.Intro, "VignetteText"),
+                209 => (Receiver.Intro, "GiftText"),
                 _ => (Receiver.Intro, "")
             };
             var (script, speed) = positions.GetValueOrDefault(step);
@@ -188,6 +200,22 @@ internal static partial class NativeIndexCompiler
             }
             sites.Add(new ScriptSite(program, program, line, address, length,
                 actor, receiver, callback, receiver == Receiver.IntroBlock ? speed : 0, MessageStyle.None, null));
+            if (step == 20)
+            {
+                // Ralph signals on his own slot; Nayru's check yields on her next
+                // visit, then the native asm call carries into wait on one visit.
+                foreach (var (sourceLine, host, handler) in new[]
+                {
+                    (1747, Receiver.Native, "SetLinkAnimation:{c}"),
+                    (1748, Receiver.Default, "")
+                })
+                {
+                    var code = main[sourceLine];
+                    sites.Add(new ScriptSite("nayruScript00_part1", "nayruScript00_part1",
+                        sourceLine, code.Address, code.Length, "", host, handler, 0,
+                        MessageStyle.None, null));
+                }
+            }
         }
         return sites;
     }

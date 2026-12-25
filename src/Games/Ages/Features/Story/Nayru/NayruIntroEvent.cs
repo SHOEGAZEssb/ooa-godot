@@ -2179,6 +2179,17 @@ internal sealed class NayruIntroEvent :
             _nayruActors.SetAnimation(actor, AnimationForFacing(facing));
             return;
         }
+        if (handler.StartsWith("StorySignal:", StringComparison.Ordinal))
+        {
+            var fields = handler.Split(':');
+            _entities.RuntimeState.SetWramByte(Convert.ToInt32(fields[1], 16), Convert.ToByte(fields[2], 16));
+            return;
+        }
+        if (handler.StartsWith("SetLinkAnimation:", StringComparison.Ordinal))
+        {
+            _player.SetNativeCutsceneAnimation(Convert.ToInt32(handler["SetLinkAnimation:".Length..], 16));
+            return;
+        }
         switch (handler)
         {
             case "AudienceCompareLinkX":
@@ -2215,8 +2226,6 @@ internal sealed class NayruIntroEvent :
                 _entities.RuntimeState.SetWramByte(0xcfd0, 0x0a);
                 _linkGreetingSignalPending = true;
                 break;
-            case "SetLinkAnimationUp": _player.SetNativeCutsceneAnimation(0); break;
-            case "SetLinkAnimationRight": _player.SetNativeCutsceneAnimation(1); break;
             case "SignalImpaReveal":
                 _entities.RuntimeState.SetWramByte(0xcfd0, 0x0e);
                 _linkRevealSignalPending = true;

@@ -9,7 +9,7 @@ internal sealed partial class NativeRomAssets
 {
     // the opening timeline projects concurrent actor scripts and the Link state machine
     // onto the shared interpreter. Native effects keep the timing of the port's host.
-    private (string Operation, string Parameter, string Body) IntroCommand(ScriptSite site, int step)
+    private (string Operation, string Parameter, string Body) IntroCommand(ScriptSite site)
     {
         int at = site.Offset;
         int Read(int offset) => _rom[at + offset];
@@ -21,15 +21,15 @@ internal sealed partial class NativeRomAssets
         int op = Read(0);
         if (site.Host == Receiver.Intro)
         {
-            return step switch
+            return site.Handler switch
             {
-                71 => Wait(Read(25)),
-                78 => ("playsound", Read(34).ToString("x2"), ""),
-                118 => Wait(2), // the lightning actor signals on its second update.
-                135 => Wait(Read(10)),
-                137 or 139 => Wait(Read(5)),
-                138 => ("dialogue", Word(at + 10).ToString("x4"), ""),
-                209 => ("dialogue", Read(2).ToString("x4"), ""),
+                "GhostPause" => Wait(Read(25)),
+                "GhostSound" => ("playsound", Read(34).ToString("x2"), ""),
+                "LightningSignalWait" => Wait(2), // the lightning actor signals on its second update.
+                "VignettePause" => Wait(Read(10)),
+                "VignetteShortPause" => Wait(Read(5)),
+                "VignetteText" => ("dialogue", Word(at + 10).ToString("x4"), ""),
+                "GiftText" => ("dialogue", Read(2).ToString("x4"), ""),
                 _ => op switch
                 {
                     0 => ("scriptend", "", ""),
@@ -38,7 +38,7 @@ internal sealed partial class NativeRomAssets
                     0xe3 => ("playsound", Read(1).ToString("x2"), ""),
                     0xd7 => Wait(Read(1)),
                     >= 0xf0 and <= 0xfc => Wait(DelayFrames[op - 0xf0]),
-                    _ => throw new InvalidDataException($"Unsupported intro step {step}, opcode {op:x2} at {at:x}.")
+                    _ => throw new InvalidDataException($"Unsupported intro command {site.Program}, opcode {op:x2} at {at:x}.")
                 }
             };
         }
@@ -72,17 +72,12 @@ internal sealed partial class NativeRomAssets
                 return Block(DelayFrames[_rom[site.Group] - 0xf0] + 1, Parameters(16, 12, 20, 43, 54, 50));
             case "LinkAftermathMotion":
                 return Block(Read(14) + Read(21) + Read(38) + Read(47), Parameters(14, 25, 27, 21, 38, 49, 47, 60, 65, 75));
-            case "Flicker":
-                return Block(step == 133 ? DelayFrames[op - 0xf0] : Read(25), step == 79 ? "PlaySwordObtained" : "");
-            case "Fade":
-                const int paletteFrames = 32;
-                return step switch
-                {
-                    1 => Block(11, "in"),
-                    97 => Block(1 + paletteFrames * Read(13), "in"),
-                    142 or 146 or 150 or 154 => Block(paletteFrames, "in"),
-                    _ => Block(paletteFrames, "out")
-                };
+            case "Flicker": return Block(Read(25));
+            case "FlickerSwordCue": return ("nativeblock", Dec(Read(25)), "Flicker\0PlaySwordObtained");
+            case "FlickerDelay": return ("nativeblock", Dec(DelayFrames[op - 0xf0]), "Flicker");
+            case "FadePossessionIn": return ("nativeblock", Dec(1 + 32 * Read(13)), "Fade\0in");
+            case "FadeIn": return ("nativeblock", Dec(32), "Fade\0in");
+            case "FadeOut": return ("nativeblock", Dec(32), "Fade\0out");
             case "RoomPalette": return Block(32);
             case "Jump" or "PortalFlight" or "WaitForGhostAppearance" or "WaitForPossessionRecovery" or
                 "WaitForGhostDeparture" or "WaitForVignetteCompletion" or "WaitForImpaRecovery":
