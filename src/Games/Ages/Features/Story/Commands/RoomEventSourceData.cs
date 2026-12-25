@@ -8,6 +8,7 @@ internal sealed class RoomEventSourceData
     private static readonly Lazy<RoomEventSourceData> Source = new(() => new());
     internal static RoomEventSourceData Shared => Source.Value;
     internal ImpaIntroEventDatabase Impa { get; } = new();
+    internal WingDungeonCollapseDatabase WingCollapse { get; } = new();
     internal TokayInteractionDatabase Tokay { get; } = new();
     internal OceanInteractionDatabase Ocean { get; } = new();
     internal TokayShopDatabase TokayShop { get; } = new();

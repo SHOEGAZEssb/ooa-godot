@@ -269,6 +269,7 @@ public sealed class RoomEventController
         var entityFactory = _context.Entities.AgesFactory;
         entityFactory.NativeCompanions = Get<AgesCompanionScriptController>();
         entityFactory.FairiesWoods = Get<FairiesWoodsEvent>();
+        entityFactory.WingDungeonCollapse = Get<WingDungeonCollapseEvent>();
         entityFactory.CompanionForest = Get<CompanionForestEvent>();
         entityFactory.VireEntranceFactory = data => new VireEntranceRoomEntity(_context, data);
         entityFactory.PostD7AmbiFactory = Get<PostD7Event>().CreatePlacedAmbi;

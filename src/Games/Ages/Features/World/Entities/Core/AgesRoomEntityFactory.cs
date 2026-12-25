@@ -54,6 +54,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     private readonly RoomSession? rooms;
     internal AgesRoomEntityResources Resources { get; }
     internal FairiesWoodsEvent? FairiesWoods { get; set; }
+    internal WingDungeonCollapseEvent? WingDungeonCollapse { get; set; }
     internal CompanionForestEvent? CompanionForest { get; set; }
     internal Action? BeginPalacePassage { get; set; }
     internal AgesRoomEnemyFactory EnemyFactory { get; }
@@ -222,6 +223,10 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         if (_saveData is not null && Resources.VireEntrance.Matches(group, room.Id))
             placements.Bind(null, 0xb8, 0, () => [VireEntranceFactory?.Invoke(Resources.VireEntrance) ??
                 throw new InvalidOperationException($"{Resources.VireEntrance.Source}: active $b8:$00 requires its Ages story binding.")]);
+        var collapse = RoomEventSourceData.Shared.WingCollapse.Record;
+        if (_saveData is not null && group == collapse.Group && room.Id == collapse.Room)
+            placements.Bind(null, collapse.InteractionId, collapse.SubId, () => [new WingDungeonCollapseRoomEntity(
+                collapse, owner, _saveData, () => WingDungeonCollapse)]);
         if (_saveData is not null && Resources.FairiesWoods.TryController(group, room.Id, out var fairyController))
             placements.Bind(fairyController.Order, fairyController.Id, fairyController.SubId, () => [new FairyHidingMinigameRoomEntity(
                 fairyController, Resources.FairiesWoods, _saveData, _runtimeState, () => FairiesWoods)]);
@@ -2765,7 +2770,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 Var03: 0x00
             })
         {
-            return new GreatFairyRoomEntity(npc, owner.OnSoundRequested);
+            return new GreatFairyRoomEntity(npc, owner.OnSoundRequested, _runtimeState);
         }
         if (record is
             {

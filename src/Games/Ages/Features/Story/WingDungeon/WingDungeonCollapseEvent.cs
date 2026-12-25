@@ -10,7 +10,7 @@ internal sealed class WingDungeonCollapseEvent : IRoomEntryEvent,
     IUpdatesDuringDialogueRoomEvent
 {
     private readonly RoomEventContext _context;
-    private readonly WingDungeonCollapseDatabase _database = new();
+    private readonly WingDungeonCollapseDatabase _database = RoomEventSourceData.Shared.WingCollapse;
     private readonly WingDungeonCollapseRecord _record;
     private readonly Action _startRemoteMakuWarning;
     private WingDungeonCollapseStage _stage;
@@ -62,10 +62,8 @@ internal sealed class WingDungeonCollapseEvent : IRoomEntryEvent,
                 $"{_context.Rooms.ActiveGroup:x}:{room.Id:x2}.");
         }
         _stage = WingDungeonCollapseStage.AwaitingRockLift;
-        // interactiondc_subid02 writes its nonzero interaction page to this
-        // boolean gate even while the trigger tile is still covered by a rock.
-        _context.Entities.RuntimeState.SetWramByte(
-            AgesWramAddress.wDiggingUpEnemiesForbidden, 1);
+        // The placed interaction owns the native page and state-zero gate.
+        _context.Entities.EntityAdapters<WingDungeonCollapseRoomEntity>().SingleOrDefault()?.ArmGate();
     }
 
     internal void RestoreCollapsedEntrance(int group, OracleRoomData room)
@@ -95,8 +93,18 @@ internal sealed class WingDungeonCollapseEvent : IRoomEntryEvent,
                 "being replaced by standard ground $3a.");
         }
 
+        ObserveTriggerTile();
+    }
+
+    // The state-zero interaction checks the tile each visit, including when
+    // the ground is exposed by a source other than the Bracelet callback.
+    internal void ObserveTriggerTile()
+    {
+        if (_stage != WingDungeonCollapseStage.AwaitingRockLift) return;
+        Vector2 position = new(_record.X, _record.Y);
+        if (_context.Rooms.CurrentRoom.GetMetatile(position) != _record.GroundTile) return;
         _context.Rooms.CurrentRoom.SetPositionTileAndCollision(
-            lifted.Position,
+            position,
             (byte)_record.DugTile,
             null,
             _context.AnimationTick());

@@ -60,6 +60,66 @@ public sealed partial class ValidationRoot
             "$8a:$00/v$01 TX_05b1 remote-Maku continuation.");
     }
 
+    private void ValidateRoom083PlacementLifetimeRom()
+    {
+        var root = new Node { Name = "Room083PlacementLifetimeRom" };
+        AddChild(root);
+        var save = OracleSaveData.CreateStandardGame(OracleGame.Ages);
+        using var fixture = RoomEntityValidationFixture.ForRoot(root, new() { SaveData = save });
+        var manager = fixture.Manager;
+        var memory = manager.RuntimeState;
+        manager.LoadRoom(0, _world.LoadRoom(0, 0x82));
+        manager.BeginScreenTransition(0, _world.LoadRoom(0, 0x83), new Vector2(160, 0));
+        var fairy = manager.EntityAdapters<GreatFairyRoomEntity>().Single();
+        var trigger = manager.EntityAdapters<WingDungeonCollapseRoomEntity>().Single();
+        int fairySlot = manager.InteractionSlots.IndexOf(fairy), triggerSlot = manager.InteractionSlots.IndexOf(trigger);
+        FailIf(fairySlot < 0 || triggerSlot < 0 || fairySlot >= triggerSlot,
+            "The original placed order must allocate the rejected fairy before the collapse trigger.");
+
+        var native = new DialogueRom(save);
+        native[memory.FieldAddress("wActiveGroup")] = 0;
+        native[memory.FieldAddress("wActiveRoom")] = 0x83;
+        native[0xcf43] = 0xc3;
+        native.AddNpc(fairySlot, 0xd5, 0, 0x58, 0x28);
+        native.AddNpc(triggerSlot, 0xdc, 2, 0x38, 0x48);
+        int fairyAddress = 0xd040 + fairySlot * 0x100, triggerAddress = 0xd040 + triggerSlot * 0x100;
+        int scrollAddress = memory.FieldAddress("wScrollMode"), graphics = memory.FieldAddress("wLoadedObjectGfx");
+        manager.ObjectGraphics.ClearResidentHeaders();
+        memory.SetWramByte(graphics - 2, 0);
+
+        void Visit(int scrollMode)
+        {
+            native[scrollAddress] = (byte)scrollMode;
+            memory.SetField("wScrollMode", (byte)scrollMode);
+            native.InitializeNpcInteractions();
+            manager.AdvanceEntityFrames(1.0 / 60.0, _player);
+            FailIf((manager.InteractionSlots.IndexOf(fairy) >= 0) != (native[fairyAddress] != 0) ||
+                (manager.InteractionSlots.IndexOf(trigger) >= 0) != (native[triggerAddress] != 0),
+                $"Room 0:83 scroll mode {scrollMode}: interaction retirement differs from ROM.");
+            FailIf(memory.ReadField("wDiggingUpEnemiesForbidden") != native[0xccde],
+                "The pending collapse trigger must publish its real interaction page.");
+        }
+
+        Visit(8);
+        FailIf(native[fairyAddress] != 0x81 || fairy.Finished || fairy.Npc.Visible ||
+            native[triggerAddress + 4] != 0 ||
+            memory.ReadWramByte(graphics) != native[graphics] || native[graphics] == 0,
+            "The inactive fairy must still initialize graphics during the scroll; the rock keeps the trigger in state zero.");
+        Visit(8);
+        manager.FinishScreenTransition();
+        Visit(1);
+        FailIf(!fairy.Finished || trigger.Finished,
+            "Only the rejected fairy retires on the first normal interaction visit.");
+
+        manager.BeginScreenTransition(0, _world.LoadRoom(0, 0x93), new Vector2(0, 128));
+        native[triggerAddress] = 2;
+        native[0xccde] = 0; // the new room's initialization clears the old gate.
+        Visit(8);
+        FailIf(!trigger.Finished, "The state-zero trigger must retire on its outgoing visit.");
+        manager.FinishScreenTransition();
+        root.QueueFree();
+    }
+
     private void ValidateRoom083GreatFairyAppearance(NpcDatabase npcs)
     {
         var root = new Node { Name = "Room083GreatFairyValidation" };

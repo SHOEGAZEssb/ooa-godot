@@ -388,6 +388,19 @@ internal sealed record TasObjectSlots(
                     // record and never publishes animation or visible bits.
                     MirrorFields(slot);
                 }
+                else if (actor is WingDungeonCollapseRoomEntity or GreatFairyRoomEntity)
+                {
+                    // These placed interactions own their physical records.
+                    // Fairy animation and palette are still presenter-owned.
+                    foreach (var (name, offset) in CommonBytes)
+                        if (name is "enabled" or "id" or "subid" or "state" or "substate"
+                            || actor is WingDungeonCollapseRoomEntity && name == "counter1")
+                            slot.fields[name] = Byte(slot, offset);
+                    slot.fields["x_fixed"] = Word(slot, 0x0c);
+                    slot.fields["y_fixed"] = Word(slot, 0x0a);
+                    slot.fields["z_fixed"] = unchecked((short)Word(slot, 0x0e));
+                    slot.fields["visible"] = actor.PresentationNode?.Visible == true;
+                }
                 else if (actor is GashaSpotRoomEntity && actor.PresentationNode is GashaSpotInteraction gasha)
                 {
                     // Real interaction record, not inferred from the soil tile.
