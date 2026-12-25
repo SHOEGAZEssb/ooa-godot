@@ -44,7 +44,8 @@ internal sealed class NayruIntroEvent :
     private readonly NayruGhostScriptHost _ghostScript;
     private readonly ActorOwnedCutsceneScript _humanVeranScript;
     private readonly ActorOwnedCutsceneScript _ghostChargeTail;
-    private bool _ghostChargeHidden;
+    private readonly ActorOwnedCutsceneScript _nayruPossessionScript;
+    private bool _ghostChargeHidden, _ghostEmergencePending;
     private readonly CutsceneNativeBlockingCommand _ghostRiseCommand;
     private readonly int _ghostRiseSpeed, _ghostRevealUpdates;
     private readonly NayruLinkCutsceneMotion _linkMotion;
@@ -128,6 +129,8 @@ internal sealed class NayruIntroEvent :
         _humanVeranScript = new ActorOwnedCutsceneScript(this, "HumanVeran", _nayruDatabase.HumanVeranCommands);
         _ghostChargeTail = new ActorOwnedCutsceneScript(this, "GhostVeran", _nayruDatabase.GhostChargeTailCommands,
             HideGhostVeranAfterPossession);
+        _nayruPossessionScript = new ActorOwnedCutsceneScript(this, "Nayru", _nayruDatabase.PossessionCommands,
+            static _ => { }); // Native Nayru substate 2 advances without deleting her.
         _ghostRiseCommand = _nayruDatabase.Commands.OfType<CutsceneNativeBlockingCommand>()
             .Single(command => command.Handler == "GhostInitialRise");
         var ghostOperands = _ghostRiseCommand.Payload.Split(',');
@@ -269,7 +272,8 @@ internal sealed class NayruIntroEvent :
         _ghostScript.Clear();
         _humanVeranScript.Clear();
         _ghostChargeTail.Clear();
-        _ghostChargeHidden = false;
+        _nayruPossessionScript.Clear();
+        _ghostChargeHidden = _ghostEmergencePending = false;
         _bearRunner.Clear();
         _bearTalked = false;
         ResetBirdConversation();
@@ -1048,7 +1052,12 @@ internal sealed class NayruIntroEvent :
         UpdateNativeGhostAppearance();
 
         _ghostChargeTail.AdvanceFrame();
-        _ghostScript.AdvanceFrame();
+        if (_ghostEmergencePending)
+        {
+            _ghostEmergencePending = false;
+            StartGhostVeranEmergence();
+        }
+        else _ghostScript.AdvanceFrame();
         // Human Veran owns his own interactionRunScript counter and
         // textbox admission; the ghost script waits for his WRAM signal.
         _humanVeranScript.AdvanceFrame();
@@ -1588,7 +1597,11 @@ internal sealed class NayruIntroEvent :
             // cfd0=$15 exits @faceVeranGhost and selects animation $00.
             Observe("GhostTrackingPhase", "Ralph", 0x10);
         }
-        _nayruPossessionState = new NayruPossessionState(nayru.Position, ralph.Position);
+        _nayruPossessionState = new NayruPossessionState(ralph.Position);
+        // Nayru's own checkmemoryeq sees the cutscene signal on this visit,
+        // then the original script owns its wait and applyspeed counters.
+        _nayruPossessionScript.Start(nayru);
+        _nayruPossessionScript.AdvanceFrame();
     }
 
     private void UpdateNayruPossessionRecovery()
@@ -1604,41 +1617,29 @@ internal sealed class NayruIntroEvent :
         state.Elapsed++;
         int elapsed = state.Elapsed;
 
-        // checkmemoryeq $15 yields, then wait 120 starts. On its zero
-        // update (122), writememory $16 continues into wait 30. setangle,
-        // setspeed and applyspeed each then have their own yielding update.
-        if (elapsed is >= 154 and <= 282)
+        Vector2 before = nayru.Position;
+        _nayruPossessionScript.AdvanceFrame();
+        if (before.Y != nayru.Position.Y && state.NayruMoveStart < 0)
+            state.NayruMoveStart = elapsed;
+
+        // Native Nayru substate 1 runs the script before its own palette
+        // and sway tail. The actual counter2, including its setup visit,
+        // gates horizontal sway; there is no second movement timer.
+        if (_entities.RuntimeState.ReadWramByte(0xcfd0) == 0x16 && !state.PaletteComplete)
         {
-            if (elapsed == 155)
-                state.NayruMoveStart = elapsed;
-            int movementFrame = elapsed - 154;
-            if (!state.PaletteComplete && (_entities.FrameCounter & 7) == 0)
+            if (_nayruPossessionScript.Counter2 != 0 && (_entities.FrameCounter & 7) == 0)
             {
                 ReadOnlySpan<int> sway = [-1, -1, -1, 0, 1, 1, 1, 0];
-                state.SwayX += sway[(_entities.FrameCounter >> 3) & 7];
+                int x = sway[(_entities.FrameCounter >> 3) & 7];
+                nayru.Position = OracleObjectPosition.FromPixels(nayru.Position).Add(0, x * 256).PrecisePosition;
+                state.SwayX += x;
                 state.MinimumSwayX = Math.Min(state.MinimumSwayX, state.SwayX);
                 state.MaximumSwayX = Math.Max(state.MaximumSwayX, state.SwayX);
-                // the original table travels three pixels between its two
-                // extrema. Which extremum is the initial coordinate depends
-                // on the persistent global frame phase.
                 if (state.MaximumSwayX - state.MinimumSwayX >= 3)
                     Observe("PossessionSway", "Nayru");
             }
-            float forwardPixels = movementFrame * 0x20 / 256.0f;
-            nayru.Position = new Vector2(
-                state.NayruStart.X + state.SwayX,
-                state.NayruStart.Y + forwardPixels);
-        }
-        else if (elapsed == 284)
-        {
-            // the script clamps the accumulated SPEED_020 result with
-            // setcoords $28,$78 after applyspeed's initialization, 128
-            // translations, and the separate counter-zero update.
-            nayru.Position = new Vector2(0x78, 0x28);
-        }
-
-        if (elapsed >= 122)
             UpdateNayruPossessionPalette(state, nayru);
+        }
 
         if (elapsed is >= 225 and <= 352)
         {
@@ -1653,24 +1654,11 @@ internal sealed class NayruIntroEvent :
             ralph.Position = state.RalphStart + Vector2.Down * 16.0f;
         }
 
-        if (elapsed == 495)
-        {
-            _nayruActors.SetAnimation("Nayru", 5);
-        }
-        if (elapsed == 496)
-            SetNayruPossessionPalette(nayru, possessed: true);
-        if (elapsed == 497)
-        {
-            _context.Sound.PlaySound(SoundId.SndSwordObtained);
-        }
-        if (elapsed == 558)
-            _nayruActors.SetAnimation("Nayru", 2);
-        if (elapsed < 559)
+        if (_nayruPossessionScript.Active)
             return;
 
-        StartGhostVeranEmergence();
         bool movementSynchronized =
-            state.NayruMoveStart == 155 && state.RalphMoveStart == 225 &&
+            state.NayruMoveStart == 154 && state.RalphMoveStart == 225 &&
             nayru.Position == new Vector2(0x78, 0x28) &&
             ralph.Position == state.RalphStart + Vector2.Down * 16.0f &&
             _nayruActors.IsUsingAnimation("Nayru", 2) &&
@@ -1692,17 +1680,49 @@ internal sealed class NayruIntroEvent :
 
         if ((_entities.FrameCounter & 1) == 0)
         {
-            state.NormalPaletteFrames--;
-            state.PossessedPaletteFrames++;
-            if (state.NormalPaletteFrames == state.PossessedPaletteFrames)
+            // nayruUpdatePossessionPaletteDurations owns five var38
+            // phases. Equal durations advance to the rapid-flicker phase,
+            // not directly to fully possessed.
+            switch (state.PalettePhase)
             {
-                state.PaletteComplete = true;
-                state.PossessedPalette = true;
-                SetNayruPossessionPalette(nayru, possessed: true);
-                // native substate 2 only runs the script; animation resumes
-                // when the later portal jump enters substate 4.
-                nayru.SetAnimationRate(0);
-                return;
+                case 0:
+                    state.NormalPaletteFrames--;
+                    state.PossessedPaletteFrames++;
+                    if (state.NormalPaletteFrames == state.PossessedPaletteFrames)
+                        state.PalettePhase++;
+                    break;
+                case 1:
+                    state.NormalPaletteFrames--;
+                    state.PossessedPaletteFrames--;
+                    if (state.PossessedPaletteFrames == 2)
+                    {
+                        state.PaletteHold = 0x10;
+                        state.PalettePhase++;
+                    }
+                    break;
+                case 2:
+                    if (--state.PaletteHold == 0) state.PalettePhase++;
+                    break;
+                case 3:
+                    state.NormalPaletteFrames++;
+                    state.PossessedPaletteFrames++;
+                    if (state.PossessedPaletteFrames == 8) state.PalettePhase++;
+                    break;
+                case 4:
+                    state.NormalPaletteFrames--;
+                    state.PossessedPaletteFrames++;
+                    if (state.PossessedPaletteFrames == 0x10)
+                    {
+                        state.PaletteComplete = true;
+                        state.PossessedPalette = true;
+                        SetNayruPossessionPalette(nayru, possessed: true);
+                        // Native substate 2 continues the script but no
+                        // longer animates until the later portal jump.
+                        nayru.SetAnimationRate(0);
+                        return;
+                    }
+                    break;
+                default: throw new InvalidOperationException("Invalid native possession palette phase.");
             }
         }
 
@@ -1724,12 +1744,8 @@ internal sealed class NayruIntroEvent :
     {
         if (!_nayruActors.TryGetValue("GhostVeran", out NpcCharacter? ghost))
             throw new InvalidOperationException("Nayru phase $17 has no Ghost Veran $3e:$00.");
-        _entities.RuntimeState.SetWramByte(0xcfd0, 0x17);
-        // nayruScript00_part1 sets the persistent flag before scriptend,
-        // well before the later lightning controller repeats this write.
-        _rooms.SaveData.SetRoomFlag(_nayruRecord.Group, _nayruRecord.Room,
-            (byte)_nayruRecord.CompletionRoomFlag);
-        _entities.RuntimeState.SetWramByte(0xcfd2, 0);
+        // The source Nayru script already published phase $17 and the
+        // persistent room flag. Ghost's own next visit installs substate8.
         _ghostScript.Start(ghost);
     }
 
@@ -2037,7 +2053,8 @@ internal sealed class NayruIntroEvent :
         _ghostScript.Clear();
         _humanVeranScript.Clear();
         _ghostChargeTail.Clear();
-        _ghostChargeHidden = false;
+        _nayruPossessionScript.Clear();
+        _ghostChargeHidden = _ghostEmergencePending = false;
         _bearRunner.Clear();
         _bearTalked = false;
         ResetBirdConversation();
@@ -2114,7 +2131,8 @@ internal sealed class NayruIntroEvent :
         _ghostScript.Clear();
         _humanVeranScript.Clear();
         _ghostChargeTail.Clear();
-        _ghostChargeHidden = false;
+        _nayruPossessionScript.Clear();
+        _ghostChargeHidden = _ghostEmergencePending = false;
         _bearRunner.Clear();
         _bearTalked = false;
         ResetBirdConversation();
@@ -2164,7 +2182,7 @@ internal sealed class NayruIntroEvent :
                 position));
 
     public override RoomEventContext Context => _context;
-    public override int ReadMemory(string binding) => binding == "wram:cfd0"
+    public override int ReadMemory(string binding) => binding is "wram:cfd0" or "NayruPossessionPhase"
         ? _entities.RuntimeState.ReadWramByte(0xcfd0)
         : base.ReadMemory(binding);
 
@@ -2175,6 +2193,10 @@ internal sealed class NayruIntroEvent :
         {
             case "NayruHumanFormSignal":
                 _entities.RuntimeState.SetWramByte(0xcfd1, (byte)value);
+                break;
+            case "NayruPossessionPhase":
+                _entities.RuntimeState.SetWramByte(0xcfd0, (byte)value);
+                if (value == 0x17) _ghostEmergencePending = true;
                 break;
             case "NayruGhostChargeSignal":
                 _entities.RuntimeState.SetWramByte(0xcfd0, (byte)value);
@@ -2219,11 +2241,35 @@ internal sealed class NayruIntroEvent :
 
     public override void MoveActorAtSpeed(string actor, int speed, int angle)
     {
-        if (actor != "Bear")
-            throw UnsupportedCommand($"move {actor} at script speed");
-        _bearObjectPosition = NativeObjectMovement.ApplySpeed(
-            _entities.RuntimeState, _bearObjectPosition, speed, angle);
-        _nayruActors[actor].Position = _bearObjectPosition.PixelPosition;
+        if (actor == "Bear")
+        {
+            _bearObjectPosition = NativeObjectMovement.ApplySpeed(
+                _entities.RuntimeState, _bearObjectPosition, speed, angle);
+            _nayruActors[actor].Position = _bearObjectPosition.PixelPosition;
+            return;
+        }
+        var position = NativeObjectMovement.ApplySpeed(
+            _entities.RuntimeState, OracleObjectPosition.FromPixels(ActorPosition(actor)), speed, angle);
+        SetActorPosition(actor, position.PrecisePosition, Vector2.Zero, Vector2.Zero);
+    }
+
+    public override void SetActorCoordinates(string actor, int y, int x)
+    {
+        var old = OracleObjectPosition.FromPixels(ActorPosition(actor));
+        var position = new OracleObjectPosition(
+            (ushort)((y << 8) | (old.YFixed & 0xff)),
+            (ushort)((x << 8) | (old.XFixed & 0xff)));
+        SetActorPosition(actor, position.PrecisePosition, Vector2.Zero, Vector2.Zero);
+    }
+
+    public override void WriteObjectByte(string actor, int address, int value)
+    {
+        if (actor == "Nayru" && address == 0x1c && value == 6)
+        {
+            SetNayruPossessionPalette(_nayruActors[actor], possessed: true);
+            return;
+        }
+        throw UnsupportedCommand($"write actor {actor} field 0x{address:x2} = 0x{value:x2}");
     }
     bool ICutsceneCommandHost.HasActorBinding(CutsceneActorId actor) =>
         actor.Value is "Player" or "Impa" or "GhostVeran" or "HumanVeran" or

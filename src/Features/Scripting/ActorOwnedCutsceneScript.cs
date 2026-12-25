@@ -22,6 +22,7 @@ internal sealed class ActorOwnedCutsceneScript : CutsceneCommandHost
 
     internal bool Active => _runner.Active;
     internal int Counter1 => _runner.NativeCounter1;
+    internal int Counter2 => _runner.MovementCounter(new CutsceneActorId(_actorName));
     internal void Start(NpcCharacter actor)
     {
         if (_runner.Active) throw new InvalidOperationException($"Actor '{_actorName}' already owns an active script.");
@@ -48,7 +49,25 @@ internal sealed class ActorOwnedCutsceneScript : CutsceneCommandHost
     }
     public override void ShowText(int textId, string message, int? textboxPosition) =>
         _roomHost.ShowText(textId, message, textboxPosition);
+    public override bool MemoryEquals(string binding, int value) => _roomHost.MemoryEquals(binding, value);
     public override void WriteMemory(string binding, int value) => _roomHost.WriteMemory(binding, value);
+    public override void MoveActorAtSpeed(string actor, int speed, int angle)
+    {
+        if (actor != _actorName || _actor is null) throw UnsupportedCommand($"move actor '{actor}'");
+        _roomHost.MoveActorAtSpeed(actor, speed, angle);
+    }
+    public override void SetActorCoordinates(string actor, int y, int x)
+    {
+        if (actor != _actorName || _actor is null) throw UnsupportedCommand($"position actor '{actor}'");
+        _roomHost.SetActorCoordinates(actor, y, x);
+    }
+    public override void WriteObjectByte(string actor, int address, int value)
+    {
+        if (actor != _actorName || _actor is null) throw UnsupportedCommand($"write actor '{actor}'");
+        _roomHost.WriteObjectByte(actor, address, value);
+    }
+    public override void PlaySound(int sound) => _roomHost.PlaySound(sound);
+    public override void OrRoomFlag(int flag) => _roomHost.OrRoomFlag(flag);
     public override void ScriptEnded()
     {
         if (_actor is not null) _scriptEnded(_actor);

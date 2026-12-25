@@ -32,10 +32,10 @@ public sealed partial class ValidationRoot
             {
                 StepGameplayUpdates(frame - previous, Vector2.Zero, batched: batched);
                 previous = frame;
-                float expectedNayruY = 24 + Math.Clamp(frame - 154, 0, 128) / 8.0f;
+                float expectedNayruY = 24 + Math.Clamp(frame - 153, 0, 128) / 8.0f;
                 float expectedRalphY = 80 + Math.Clamp(frame - 224, 0, 128) / 8.0f;
                 FailIf(nayru.Position.Y != expectedNayruY || ralph.Position.Y != expectedRalphY ||
-                    _saveData.HasRoomFlag(0, 0x39, OracleSaveData.RoomFlag40) != (frame == 559),
+                    _saveData.HasRoomFlag(0, 0x39, OracleSaveData.RoomFlag40) != (frame >= 558),
                     $"Possession source update {frame}, batch={batched}: Nayru Y={nayru.Position.Y}/{expectedNayruY}, Ralph Y={ralph.Position.Y}/{expectedRalphY}, room40={_saveData.HasRoomFlag(0, 0x39, OracleSaveData.RoomFlag40)}.");
             }
             intro.Cancel();
