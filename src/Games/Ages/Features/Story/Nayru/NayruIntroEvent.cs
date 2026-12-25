@@ -251,7 +251,7 @@ internal sealed class NayruIntroEvent :
         foreach (var actor in _entities.CreateNativeObjectStream(room.Group, room,
             program.Entry("nayruAndAnimalsInIntro"), EnemyPlacementContext.FromRuntime(_entities.RuntimeState),
             () => _rooms.SaveData.GetRoomFlags(room.Group, room.Id), typedPlacement: instruction =>
-                new NativePlacementBinding(0, (_, _) => [_nayruActors.CreateIntroPlacement(instruction, InitializeCrowdActor, UpdateCrowdActor)])))
+                new NativePlacementBinding(0, (_, _) => [_nayruActors.CreateIntroPlacement(instruction, InitializeCrowdActor, UpdateCrowdActor, CrowdLogicalPosition)])))
             _entities.AddEntity(actor);
         _entities.RuntimeState.SetField("wInteractionIDToLoadExtraGfx", AgesInteractionId.Nayru);
     }
@@ -280,6 +280,15 @@ internal sealed class NayruIntroEvent :
         if (_nayruStage == NayruStage.Crowd && actor.Active &&
             _audienceScripts.TryGetValue(name, out var script))
             script.Runner.AdvanceFrame();
+    }
+
+    private OracleObjectPosition CrowdLogicalPosition(string name, NpcCharacter actor)
+    {
+        if (_nayruFleeingAudience.Find(state => ReferenceEquals(state.Actor, actor)) is { } fleeing)
+            return fleeing.Position;
+        if (name == "Bear" && _nayruStage is >= NayruStage.Crowd and <= NayruStage.TriggerPostText)
+            return _bearObjectPosition;
+        return OracleObjectPosition.FromPixels(actor.Position);
     }
 
     private void ClearAudienceScripts()

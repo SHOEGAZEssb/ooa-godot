@@ -36,6 +36,12 @@ public sealed partial class ValidationRoot
                     native.UpdateGameplay(press ? 1 : 0, keys, angle, _entities.FrameCounter); visits++;
                     if (native[at + 4] != 0 && native.Word(at + 10) != y && native[at + 0x10] != 0) moves++;
                     if (!compare) return;
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                        .Slots["interaction"].Single(slot => slot.address == at);
+                    FailIf(Convert.ToInt32(captured.fields["x_fixed"]) != native.Word(at + 12) ||
+                        Convert.ToInt32(captured.fields["y_fixed"]) != native.Word(at + 10),
+                        "Bear TAS slot must report the authoritative native fixed coordinate, not the rendered pixel.");
+
                     FailIf(_player.Position != new Vector2(native[0xd00d], native[0xd00b]) ||
                         SomariaPrivate<OracleObjectPosition>(owner, "_bearObjectPosition").PrecisePosition !=
                             new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f) ||

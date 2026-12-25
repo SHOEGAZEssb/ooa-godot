@@ -4,7 +4,8 @@ namespace Oracles;
 internal sealed class DeferredCutsceneNpcRoomEntity(
     NpcCharacter npc, bool talkable, bool solid, byte graphicsHeader, string initialAnimation,
     Action<NpcCharacter>? onInitialize = null, Action<NpcCharacter>? onUpdate = null,
-    int? fixedVisibleFlags = null, int? initialVisibleFlags = null)
+    int? fixedVisibleFlags = null, int? initialVisibleFlags = null,
+    Func<NpcCharacter, OracleObjectPosition>? logicalPosition = null)
     : CutsceneNpcRoomEntity(npc, talkable, solid), INativeInteractionRoomEntity,
       INativeObjectGraphicsInitialization, IFixedRoomEntity,
       IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
@@ -12,6 +13,8 @@ internal sealed class DeferredCutsceneNpcRoomEntity(
     private bool _initialized;
     public bool NativeInitializationPending => !_initialized;
     internal int NativeState => _initialized ? 1 : 0;
+    internal OracleObjectPosition NativeLogicalPosition => _initialized && logicalPosition is not null
+        ? logicalPosition(Entity) : OracleObjectPosition.FromPixels(Entity.Position);
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;

@@ -341,7 +341,9 @@ internal sealed record TasObjectSlots(
                     slot.fields["state"] = deferred.NativeState;
                     // The deferred owner maintains its actual logical position and
                     // animation cursor on the actor rather than in the WRAM mirror.
-                    SetPosition(slot, cutsceneNpc.Position);
+                    var logicalPosition = deferred.NativeLogicalPosition;
+                    slot.fields["x_fixed"] = logicalPosition.XFixed;
+                    slot.fields["y_fixed"] = logicalPosition.YFixed;
                     slot.fields["visible"] = cutsceneNpc.Visible;
                     if (!deferred.NativeInitializationPending)
                     {
