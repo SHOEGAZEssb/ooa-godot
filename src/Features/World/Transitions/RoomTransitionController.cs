@@ -828,7 +828,7 @@ public class RoomTransitionController : IDisposable
 
 	internal void CommitRoomExit(Player player)
 	{
-		if (_disposed || IsTransitioning)
+		if (_disposed || IsTransitioning || !player.NativeObjectSlotAllocated)
 			return;
 		if (_entities.RuntimeState.ReadField("wScrollMode") == 0)
 		{
@@ -864,7 +864,14 @@ public class RoomTransitionController : IDisposable
 	// cutscene02; only the later getNextActiveRoom starts destination loading.
 	internal void SampleRoomExit(Player player)
 	{
-		if (_disposed || IsTransitioning || RoomExitPending) return;
+		if (_disposed || IsTransitioning) return;
+		if (!player.NativeObjectSlotAllocated)
+		{
+			if (_entities.RuntimeState.ReadField("wScrollMode") != 0)
+				ScreenBoundaryController.ClampRetiredLink(player, _rooms.CurrentRoom);
+			return;
+		}
+		if (RoomExitPending) return;
 		_screenBoundary.Sample(player, _rooms.CurrentRoom,
 			_entities.PlayerScreenTransitionOwner);
 	}

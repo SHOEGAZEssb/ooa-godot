@@ -28,7 +28,7 @@ internal sealed partial class NativeRomAssets
         "interactionCode76@shakeScreen", "beginJump", "updateGravity", "poeScript", "interactionCode59@initSubid00",
         "interactionCode59@initSubid02", "interactionCode67@subid02", "companionScript_subid03Script_body",
         "rickyStateASubstate0", "rickyStateASubstate6", "nayruSingingCutsceneHandler@state1", "nayruSingingCutsceneHandler@state2",
-        "nayruSingingCutsceneHandler@state6", "nayruSingingCutsceneHandler@state7", "nayruSingingCutsceneHandler@state9",
+        "nayruSingingCutsceneHandler@state6", "nayruSingingCutsceneHandler@state7", "nayruSingingCutsceneHandler@state9", "nayruSingingCutsceneHandler@stateA", "nayruSingingCutsceneHandler@stateB",
         "nayruSingingStateE", "nayruSubid00@substate3", "nayruSubid00@substate4", "nayruSubid00@substate5", "nayruSubid00@substate6",
         "nayruSubid00@substate7", "impaScript1", "zelda_state0@initSubid07"
     ];
@@ -213,7 +213,10 @@ internal sealed partial class NativeRomAssets
                 Hex(_rom[portal + 14], _rom[portal + 16]);
                 AddFields(B("nayruSingingStateE", 17), jumpSpeed, gravity, 32, 32, 1 + B("nayruSingingCutsceneHandler@state7", 13) * 32,
                     (short)Word(At("nayruSubid00@substate4") + 11), (sbyte)B("nayruSubid00@substate5", 8) * 256,
-                    B("nayruSubid00@substate4", 30), B("nayruSubid00@substate6", 8), B("nayruSubid00@substate7", 1), B("nayruSubid00@substate3", 12));
+                    B("nayruSubid00@substate4", 30), B("nayruSubid00@substate6", 8), B("nayruSubid00@substate7", 1), B("nayruSubid00@substate3", 12),
+                    B("nayruSingingCutsceneHandler@stateA", 10));
+                Hex(Word(At("nayruSingingCutsceneHandler@stateB") + 10));
+                AddFields(B("nayruSingingCutsceneHandler@stateB", 5));
                 break;
             }
             default: ReadQuestEvent(name, room, sprite, animations, fields); break;

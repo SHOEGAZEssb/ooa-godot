@@ -79,7 +79,7 @@ internal static partial class NativeIndexCompiler
             // Human Veran has an independent interactionRunScript lane.
             // Its dialogue, animation and wait instructions are imported
             // from humanVeranScript, not flattened into the ghost script.
-            if (step is >= 72 and <= 77 or 95 or 96 or >= 100 and <= 119 or >= 121 and <= 134)
+            if (step is >= 72 and <= 77 or 95 or 96 or >= 100 and <= 119 or >= 121 and <= 142)
                 continue;
             var (program, line) = step switch
             {
@@ -144,9 +144,7 @@ internal static partial class NativeIndexCompiler
                 98 => (Receiver.IntroBlock, "WaitForPossessionRecovery"),
                 99 => (Receiver.IntroBlock, "WaitForPortalActivation"),
                 102 => (Receiver.NativeYield, "SpawnRalphSword"),
-                120 => (Receiver.IntroBlock, "WaitForNayruTravelCompletion"),
-                136 => (Receiver.NativeYield, "MediumMusicFadeOut"),
-                141 => (Receiver.NativeYield, "BeginNayruVignette0"),
+                120 => (Receiver.IntroBlock, "WaitForFirstVignette"),
                 143 or 147 or 151 => (Receiver.IntroBlock, "WaitForVignetteCompletion"),
                 145 => (Receiver.NativeYield, "BeginNayruVignette1"),
                 149 => (Receiver.NativeYield, "BeginNayruVignette2"),
@@ -162,9 +160,6 @@ internal static partial class NativeIndexCompiler
                 212 => (Receiver.NativeYield, "FacePlayerLeft"),
                 220 => (Receiver.NativeYield, "RestoreRoomMusic"),
                 78 => (Receiver.Intro, "GhostSound"),
-                135 => (Receiver.Intro, "VignettePause"),
-                137 or 139 => (Receiver.Intro, "VignetteShortPause"),
-                138 => (Receiver.Intro, "VignetteText"),
                 209 => (Receiver.Intro, "GiftText"),
                 _ => (Receiver.Intro, "")
             };

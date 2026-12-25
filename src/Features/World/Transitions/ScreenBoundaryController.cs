@@ -20,6 +20,18 @@ internal sealed class ScreenBoundaryController
     }
     internal void ClearDelay() => Delay = 0;
 
+    // updateAllObjects also clamps the cleared w1Link when a cutscene
+    // loads a room without allocating Link. Do not request a room exit.
+    internal static void ClampRetiredLink(Player player, OracleRoomData room)
+    {
+        if (player.NativeObjectSlotAllocated) return;
+        var pixel = OracleObjectMath.ToPixelPosition(player.PrecisePosition);
+        if (pixel.Y <= 5 || pixel.Y > Bottom(room))
+            player.SetScreenTransitionBoundaryCoordinate(false, pixel.Y <= 5 ? 6 : Bottom(room));
+        if (pixel.X <= 5 || pixel.X > room.Width - 6)
+            player.SetScreenTransitionBoundaryCoordinate(true, pixel.X <= 5 ? 6 : room.Width - 6);
+    }
+
     internal Vector2I PendingDirection => Direction(_state.ReadField("wScreenTransitionDirection"));
 
     private static Vector2I Direction(int value) => value switch

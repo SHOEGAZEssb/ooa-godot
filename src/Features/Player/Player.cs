@@ -1372,6 +1372,7 @@ public partial class Player : Node2D
 	internal void ClearLinkObjectForCutscene()
 	{
 		NativeObjectSlotAllocated = false;
+		_nativeInitializationPending = false;
 		// bank0.clearLinkObject clears the physical slot, including coordinates.
 		SetScriptedPosition(Vector2.Zero);
 		SetCutsceneDrawZFixed(0);
@@ -1525,6 +1526,7 @@ public partial class Player : Node2D
 
 	internal void AdvanceApplicationUpdate(bool advanceElectricShock = true)
 	{
+		if (!NativeObjectSlotAllocated) return;
 		if (IsPhysicsProcessing())
 			AdvancePhysics(FixedUpdateClock.UpdateDelta, advanceElectricShock);
 		if (IsProcessing())

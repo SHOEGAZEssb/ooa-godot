@@ -32,7 +32,7 @@ internal sealed class NayruIntroEvent :
     private static readonly string[] AudienceContactOrder = ["Bear", "Monkey", "Rabbit", "Boy"];
     private readonly List<TimedNayruEffect> _nayruEffects = new();
     private readonly List<LightningRoomEntity> _nayruLightning = new();
-    private enum PortalControllerState { Inactive, WaitForRalph, WaitForLightning, Open }
+    private enum PortalControllerState { Inactive, WaitForRalph, WaitForLightning, Open, BeforeCaption, CaptionHold, VignetteFadeOut, VignetteFadeIn, VignetteReady }
     private PortalControllerState _portalController;
     private readonly List<(FloatingMusicNoteRoomEntity Note, Vector2 Origin, bool Left)> _singingNotes = new();
     private readonly List<NayruVignetteMonkeyState> _nayruVignetteMonkeys = new();
@@ -166,6 +166,7 @@ internal sealed class NayruIntroEvent :
 
     public void UpdateSpecialObjectFrame()
     {
+        if (!_player.NativeObjectSlotAllocated) return;
         if (_linkCutsceneInitializationPending)
         {
             // bear @substate0 sets the ID override; linkCutscene3 state0
@@ -1498,21 +1499,56 @@ internal sealed class NayruIntroEvent :
 
     private void AdvancePortalController()
     {
-        // cutscene state 8/9 dispatches before updateAllObjects. The shared
-        // PART_LIGHTNING publishes cfd2 only from its own state-2 visit.
-        if (_portalController == PortalControllerState.WaitForRalph &&
-            _entities.RuntimeState.ReadWramByte(0xcfd0) == 0x18)
+        // cutscene states 8–D run before updateAllObjects (also with text).
+        // The palette thread precedes the main handler on every native visit.
+        if (_portalController is PortalControllerState.VignetteFadeOut or PortalControllerState.VignetteFadeIn)
+            _transitions.AdvanceNativeWhiteFade();
+        var memory = _entities.RuntimeState;
+        switch (_portalController)
         {
-            _portalController = PortalControllerState.WaitForLightning;
-            _entities.RuntimeState.SetWramByte(0xcfd2, 0);
-            SpawnNayruLightning(new Vector2(0x28, 0x24), subId: 1);
+            case PortalControllerState.WaitForRalph when memory.ReadWramByte(0xcfd0) == 0x18:
+                _portalController = PortalControllerState.WaitForLightning;
+                memory.SetWramByte(0xcfd2, 0);
+                SpawnNayruLightning(new Vector2(0x28, 0x24), subId: 1);
+                break;
+            case PortalControllerState.WaitForLightning when memory.ReadWramByte(0xcfd2) != 0:
+                ActivateNayruPortal();
+                _portalController = PortalControllerState.Open;
+                break;
+            case PortalControllerState.Open when memory.ReadWramByte(0xcfd0) == 0x1d:
+                memory.SetWramByte(0xcbb3, (byte)_nayruRecord.VignetteCaptionWait);
+                _portalController = PortalControllerState.BeforeCaption;
+                break;
+            case PortalControllerState.BeforeCaption:
+                if (!DecrementVignetteCounter()) break;
+                memory.SetWramByte(0xcbb3, (byte)_nayruRecord.VignettePostCaptionWait);
+                _portalController = PortalControllerState.CaptionHold;
+                ShowNayruText(_nayruRecord.VignetteCaptionText);
+                break;
+            case PortalControllerState.CaptionHold:
+                if (_context.DialogueOpen || !DecrementVignetteCounter()) break;
+                memory.SetWramByte(0xcfde, 0);
+                memory.SetWramByte(0xcfdf, 0);
+                _portalController = PortalControllerState.VignetteFadeOut;
+                _transitions.BeginNativeWhiteFade(true);
+                break;
+            case PortalControllerState.VignetteFadeOut when !_transitions.NativePaletteFadeActive:
+                _portalController = PortalControllerState.VignetteFadeIn;
+                BeginNayruVignette(0);
+                _transitions.BeginNativeWhiteFade(false);
+                break;
+            case PortalControllerState.VignetteFadeIn when !_transitions.NativePaletteFadeActive:
+                _portalController = PortalControllerState.VignetteReady;
+                break;
         }
-        else if (_portalController == PortalControllerState.WaitForLightning &&
-            _entities.RuntimeState.ReadWramByte(0xcfd2) != 0)
-        {
-            ActivateNayruPortal();
-            _portalController = PortalControllerState.Open;
-        }
+    }
+
+    private bool DecrementVignetteCounter()
+    {
+        var memory = _entities.RuntimeState;
+        byte counter = unchecked((byte)(memory.ReadWramByte(0xcbb3) - 1));
+        memory.SetWramByte(0xcbb3, counter);
+        return counter == 0;
     }
 
     private void SpawnGhostVeran()
@@ -1924,7 +1960,8 @@ internal sealed class NayruIntroEvent :
         _nayruVignetteOldManZ = 0;
         _nayruVignetteOldManSpeedZ = 0;
         Observe("VignetteVisited", value: 1 << index);
-        _player.Visible = false;
+        _player.ClearNativeItemParents();
+        _player.ClearLinkObjectForCutscene();
         // loadGfxRegisterStateIndex $02 restores the status bar after each
         // cutscene_loadRoomObjectSetAndFadein room load.
         _nayruHud.Visible = true;
@@ -1997,6 +2034,7 @@ internal sealed class NayruIntroEvent :
         // state $0f issues these back-to-back after restoring room 0:39.
         _context.Sound.PlaySound(SoundId.SndCtrlMediumFadeOut);
         _context.Sound.PlaySound(SoundId.MusSadness);
+        _player.RequestNativeLinkInitialization();
         _player.SetNativeCutsceneCoordinates(0x38, 0x58);
         SetLinkCutsceneFacing(Vector2I.Up);
         _nayruTrackAftermathRalphFacing = true;
@@ -2149,6 +2187,11 @@ internal sealed class NayruIntroEvent :
 
     internal void Cancel(bool deactivateActors)
     {
+        if (_portalController is PortalControllerState.VignetteFadeOut or PortalControllerState.VignetteFadeIn)
+            _transitions.CancelNativeWhiteFade(clearPresentation: true);
+        _portalController = PortalControllerState.Inactive;
+        if (_player.IsCutsceneControlOwner(this) && !_player.NativeObjectSlotAllocated)
+            _player.RequestNativeLinkInitialization();
         _linkMotion.Clear();
         if (_nayruStage == NayruStage.BearLead && _player.IsCutsceneControlOwner(this) &&
             _entities.RuntimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) == 0x11)
@@ -2476,9 +2519,6 @@ internal sealed class NayruIntroEvent :
             case "FastMusicFadeOut":
                 _context.Sound.PlaySound(SoundId.SndCtrlFastFadeOut);
                 break;
-            case "MediumMusicFadeOut":
-                _context.Sound.PlaySound(SoundId.SndCtrlMediumFadeOut);
-                break;
             case "PlaySideviewMusic":
                 _context.Sound.PlaySound(SoundId.MusLadxSideview);
                 break;
@@ -2495,7 +2535,6 @@ internal sealed class NayruIntroEvent :
             case "BeginGhostRumble": BeginGhostRumble(); break;
             case "FinishGhostCharge": FinishGhostCharge(); break;
             case "SpawnRalphSword": SpawnRalphSword(); break;
-            case "BeginNayruVignette0": BeginNayruVignette(0); break;
             case "BeginNayruVignette1": BeginNayruVignette(1); break;
             case "BeginNayruVignette2": BeginNayruVignette(2); break;
             case "BeginNayruAftermath": BeginNayruAftermath(); break;
@@ -2534,7 +2573,7 @@ internal sealed class NayruIntroEvent :
             "WaitForGhostAppearance" => _nayruGhostRevealFlickerRemaining == 0,
             "WaitForHumanVeranSignal" => _entities.RuntimeState.ReadWramByte(0xcfd1) == 2,
             "WaitForPortalActivation" => _portalController == PortalControllerState.Open,
-            "WaitForNayruTravelCompletion" => _entities.RuntimeState.ReadWramByte(0xcfd0) == 0x1d && !_nayruTravelScript.Active,
+            "WaitForFirstVignette" => _portalController == PortalControllerState.VignetteReady,
             "PossessionWhiteHold" => UpdatePossessionWhiteHold(commandUpdate, frames),
             "WaitForPossessionRecovery" => _nayruPossessionState is null,
             "WaitForImpaRecovery" => _impaRecoveryElapsed >= 182,
