@@ -534,7 +534,7 @@ public sealed class RoomEventController
         if (nayru.Matches(group, room) && !nayru.IntroCompleted)
         {
             impa.TryTransferToRoom(group, room);
-            nayru.Start(room);
+            // The placed $6b:$01 interaction owns the first crowd allocation visit.
             return;
         }
         if (impa.TryTransferToRoom(group, room))

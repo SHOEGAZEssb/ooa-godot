@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         foreach (bool batched in new[] { false, true })
         foreach (Vector2 initial in new[] { new Vector2(80.25f,40.5f), new(128.25f,0.5f) })
         {
-            ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false); LoadValidationRoom(0,0x39);
+            ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false); LoadNayruIntroValidationRoom();
             var owner=_roomEvents.Get<NayruIntroEvent>();
             var ghost=owner.ActorRegistry.Spawn("GhostVeran","GhostVeran",initial);
             F1Set(owner,"_nayruStage",NayruStage.Script);

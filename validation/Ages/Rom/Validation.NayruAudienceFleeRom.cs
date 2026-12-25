@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateNayruMonkeyEscapeAnimationRom()
     {
-        ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false); LoadValidationRoom(0, 0x39);
+        ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false); LoadNayruIntroValidationRoom();
         var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 40, 112);
         native[0xd140] = 1; native[0xd141] = 0x39; native[0xd144] = 1;
         native[0xd145] = 2; native[0xd146] = 1;
@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
         foreach (bool batched in new[] { false, true })
         {
             ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false);
-            _saveData.SetRoomFlag(0, 0x39, 0x80, true); LoadValidationRoom(0, 0x39);
+            _saveData.SetRoomFlag(0, 0x39, 0x80, true); LoadNayruIntroValidationRoom();
             var owner = _roomEvents.Get<NayruIntroEvent>();
             string[] names = selected == "All" ? ["Bear", "Monkey", "Rabbit", "Boy", "Bird"] : [selected];
             foreach (string name in names) owner.ActorRegistry[name].Position += new Vector2(0.25f, 0.5f);

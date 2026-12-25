@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         foreach(bool batched in new[]{false,true})
         foreach(bool holds in new[]{false,true})
         {
-            ReinitializeGameplayForValidation();_saveData.SetGlobalFlag(GlobalFlag.IntroDone,false);LoadValidationRoom(0,0x39);
+            ReinitializeGameplayForValidation();_saveData.SetGlobalFlag(GlobalFlag.IntroDone,false);LoadNayruIntroValidationRoom();
             var owner=_roomEvents.Get<NayruIntroEvent>();((ICutsceneCommandHost)owner).RunNativeHandler("BeginNayruVignette2");
             FieldInfo stage=typeof(NayruIntroEvent).GetField("_nayruStage",BindingFlags.Instance|BindingFlags.NonPublic)!;
             stage.SetValue(owner,Enum.ToObject(stage.FieldType,12));
@@ -103,7 +103,7 @@ public sealed partial class ValidationRoot
         }
         foreach(bool batched in new[]{false,true})
         {
-            ReinitializeGameplayForValidation();_saveData.SetGlobalFlag(GlobalFlag.IntroDone,false);LoadValidationRoom(0,0x39);
+            ReinitializeGameplayForValidation();_saveData.SetGlobalFlag(GlobalFlag.IntroDone,false);LoadNayruIntroValidationRoom();
             var owner=_roomEvents.Get<NayruIntroEvent>();((ICutsceneCommandHost)owner).RunNativeHandler("BeginNayruVignette2");
             FieldInfo stage=typeof(NayruIntroEvent).GetField("_nayruStage",BindingFlags.Instance|BindingFlags.NonPublic)!;
             stage.SetValue(owner,Enum.ToObject(stage.FieldType,12));

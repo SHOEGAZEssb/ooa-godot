@@ -2,13 +2,15 @@ namespace Oracles;
 
 /// <summary>Initializes a script-created NPC on its own physical interaction visit.</summary>
 internal sealed class DeferredCutsceneNpcRoomEntity(
-    NpcCharacter npc, bool talkable, bool solid, byte graphicsHeader, string initialAnimation)
+    NpcCharacter npc, bool talkable, bool solid, byte graphicsHeader, string initialAnimation,
+    Action<NpcCharacter>? onInitialize = null)
     : CutsceneNpcRoomEntity(npc, talkable, solid), INativeInteractionRoomEntity,
       INativeObjectGraphicsInitialization, IFixedRoomEntity,
       IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     private bool _initialized;
     public bool NativeInitializationPending => !_initialized;
+    internal int NativeState => _initialized ? 1 : 0;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;
@@ -26,6 +28,7 @@ internal sealed class DeferredCutsceneNpcRoomEntity(
     {
         if (_initialized) return;
         _initialized = true;
+        onInitialize?.Invoke(Entity);
         Entity.SetScriptAnimation(initialAnimation);
         Entity.SetScriptVisible(true);
     }

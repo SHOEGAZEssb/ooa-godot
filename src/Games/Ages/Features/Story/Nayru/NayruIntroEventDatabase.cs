@@ -269,6 +269,10 @@ public sealed class NayruIntroEventDatabase
         ? actor
         : throw new InvalidOperationException($"Unknown initial Nayru cutscene actor '{name}'.");
 
+    internal ActorRecord IntroPlacement(NativeObjectInstruction instruction) =>
+        _actors.Values.Single(actor => actor.Id == instruction.Id && actor.SubId == instruction.SubId &&
+            actor.X == instruction.X && actor.Y == instruction.Y && actor.Var03 == instruction.Var03);
+
     internal bool HasActor(string name) => _actors.ContainsKey(name);
 
     public TextRecord Text(int id) => _texts.TryGetValue(id, out TextRecord text)

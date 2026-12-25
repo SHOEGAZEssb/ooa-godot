@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
         foreach (var (index, name, speed, angle, counter) in cases)
         foreach (bool batched in new[] { false, true })
         {
-            ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false); LoadValidationRoom(0, 0x39);
+            ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false); LoadNayruIntroValidationRoom();
             var owner = _roomEvents.Get<NayruIntroEvent>(); var host = (ICutsceneCommandHost)owner;
             host.RunNativeHandler("SetupNayruPossessionScene");
             var database = new NayruIntroEventDatabase();

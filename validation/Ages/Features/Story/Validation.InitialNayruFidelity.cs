@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         foreach (bool batched in new[] { false, true })
         {
             _saveData.SetRoomFlag(0, 0x39, OracleSaveData.RoomFlag40, false);
-            LoadValidationRoom(0, 0x39);
+            LoadNayruIntroValidationRoom();
             NayruIntroEvent intro = _roomEvents.Get<NayruIntroEvent>();
             ICutsceneCommandHost host = intro;
             host.RunNativeHandler("SetupNayruPossessionScene");
@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
         _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false);
         foreach (bool batched in new[] { false, true })
         {
-            LoadValidationRoom(0, 0x39);
+            LoadNayruIntroValidationRoom();
             NayruIntroEvent intro = _roomEvents.Get<NayruIntroEvent>();
             _player.WarpTo(new Vector2(0x38, 0x68), recordSafe: false);
             StepGameplayUpdates(batched ? 5 : 2, Vector2.Zero);
@@ -99,7 +99,7 @@ public sealed partial class ValidationRoot
         _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false);
         foreach (bool batched in new[] { false, true })
         {
-            LoadValidationRoom(0, 0x39);
+            LoadNayruIntroValidationRoom();
             NayruIntroEvent intro = _roomEvents.Get<NayruIntroEvent>();
             ICutsceneCommandHost host = intro;
             host.RunNativeHandler("BeginNayruAftermath");
@@ -148,7 +148,7 @@ public sealed partial class ValidationRoot
         _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false);
         foreach (bool batched in new[] { false, true })
         {
-            LoadValidationRoom(0, 0x39);
+            LoadNayruIntroValidationRoom();
             NayruIntroEvent intro = _roomEvents.Get<NayruIntroEvent>();
             ((ICutsceneCommandHost)intro).RunNativeHandler("BeginNayruVignette2");
             FieldInfo stage = typeof(NayruIntroEvent).GetField("_nayruStage", BindingFlags.Instance | BindingFlags.NonPublic)!;
@@ -205,7 +205,7 @@ public sealed partial class ValidationRoot
         _saveData.SetRoomFlag(0, 0x39, OracleSaveData.RoomFlag80);
         foreach (bool batched in new[] { false, true })
         {
-            LoadValidationRoom(0, 0x39);
+            LoadNayruIntroValidationRoom();
             NayruIntroEvent intro = _roomEvents.Get<NayruIntroEvent>();
             NpcCharacter bear = intro.ActorRegistry["Bear"];
             _player.WarpTo(new Vector2(0x58, 0x48), recordSafe: false);
@@ -229,7 +229,7 @@ public sealed partial class ValidationRoot
     {
         _saveData.SetGlobalFlag(AgesGlobalFlag.PregameIntroDone);
         _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false);
-        LoadValidationRoom(0, 0x39);
+        LoadNayruIntroValidationRoom();
         NayruIntroEvent intro = _roomEvents.Get<NayruIntroEvent>();
         ICutsceneCommandHost host = intro;
         host.RunNativeHandler("SetupNayruPossessionScene");
@@ -293,7 +293,7 @@ public sealed partial class ValidationRoot
         _saveData.SetGlobalFlag(AgesGlobalFlag.PregameIntroDone);
         _saveData.SetLinkedGame(true);
         _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false);
-        LoadValidationRoom(0, 0x39);
+        LoadNayruIntroValidationRoom();
         NayruIntroEvent intro = _roomEvents.Get<NayruIntroEvent>();
         ICutsceneCommandHost host = intro;
         host.RunNativeHandler("BeginNayruAftermath");

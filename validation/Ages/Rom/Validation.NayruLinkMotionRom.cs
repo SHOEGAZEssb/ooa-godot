@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
         foreach(bool batched in new[]{false,true})
         foreach(bool wrap in new[]{false,true})
         {
-            ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false); LoadValidationRoom(0,0x39);
+            ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false); LoadNayruIntroValidationRoom();
             var owner=_roomEvents.Get<NayruIntroEvent>();
             ((ICutsceneCommandHost)owner).RunNativeHandler("SetupNayruPossessionScene");
             F1Set(owner,"_nayruStage",NayruStage.Script);
@@ -113,7 +113,7 @@ public sealed partial class ValidationRoot
     {
         foreach(int kind in new[]{3,4})
         {
-            ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false); LoadValidationRoom(0,0x39);
+            ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false); LoadNayruIntroValidationRoom();
             var owner=_roomEvents.Get<NayruIntroEvent>(); Vector2 initial=new(20.25f,70.5f);
             _player.WarpTo(initial); F1Set(_player,"_topDownMovementSpeedRaw",0x5a); _player.SetNativeCutsceneAngle(24);
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,20,70) { CompanionDispatchEnabled=true };
@@ -135,7 +135,7 @@ public sealed partial class ValidationRoot
         foreach(int kind in new[]{3,4})
         foreach(bool batched in new[]{false,true})
         {
-            ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false); LoadValidationRoom(0,0x39);
+            ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false); LoadNayruIntroValidationRoom();
             var owner=_roomEvents.Get<NayruIntroEvent>();
             ((ICutsceneCommandHost)owner).RunNativeHandler("SetupNayruPossessionScene");
             F1Set(owner,"_nayruStage",NayruStage.Script);

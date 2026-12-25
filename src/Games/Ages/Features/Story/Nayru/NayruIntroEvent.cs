@@ -73,7 +73,6 @@ internal sealed class NayruIntroEvent :
     private NayruStoneChildVignette? _stoneChildVignette;
     private int _aftermathPaletteElapsed = -1;
     private bool _impaCollapsePending;
-    private bool _nayruMusicInitialized;
     private int _counter;
     private int _nativeZFixed;
     private int _nativeSpeedZ;
@@ -183,7 +182,7 @@ internal sealed class NayruIntroEvent :
         }
     }
 
-    internal void Start(OracleRoomData room)
+    private void Start(OracleRoomData room)
     {
         Cancel();
         _nayruRoom = room;
@@ -212,45 +211,46 @@ internal sealed class NayruIntroEvent :
         _nayruVignetteExclamationCount = 0;
         _nayruVignetteOldManZ = 0;
         _nayruVignetteOldManSpeedZ = 0;
-        _nayruMusicInitialized = false;
         _nayruVignetteMonkeys.Clear();
         _nayruAudienceTalkStates.Clear();
         _nayruStage = NayruStage.Crowd;
         _counter = 0;
 
-        // the positioned bear $5d:$02 and portal-departure Ralph $37:$0d are
-        // later story variants. $6b:$01 owns the intro actors instead.
-        _context.DeactivateNpcs(AgesInteractionId.Bear, 0x02);
-        _context.DeactivateNpcs(AgesInteractionId.Ralph, 0x0d);
-
-        NpcCharacter nayru = _nayruActors.Spawn("Nayru", "Nayru", solid: true);
-        ActorRecord nayruRecord = _nayruDatabase.Actor("Nayru");
-        nayru.SetScriptAnimation(nayruRecord.Animation(nayruRecord.InitialAnimation));
-        NpcCharacter ralph = _nayruActors.Spawn("Ralph", "Ralph", solid: true);
-        ActorRecord ralphRecord = _nayruDatabase.Actor("Ralph");
-        ralph.SetScriptAnimation(ralphRecord.Animation(ralphRecord.InitialAnimation));
-        NpcCharacter bear = _nayruActors.SpawnAudience(
-            "Bear", 0x5702, _nayruRecord.Group, _nayruRecord.Room);
-        if (!_rooms.SaveData.HasRoomFlag(
-            _nayruRecord.Group, _nayruRecord.Room, (byte)_nayruRecord.BearRoomFlag))
-            bear.Position += Vector2.Down * 16.0f;
-        _bearObjectPosition =
-            OracleObjectMovement.Shared.PositionFromPixels(bear.Position);
-        _nayruActors.SpawnAudience(
-            "Monkey", 0x5704, _nayruRecord.Group, _nayruRecord.Room);
-        _nayruActors.SpawnAudience(
-            "Rabbit", 0x5705, _nayruRecord.Group, _nayruRecord.Room);
-        _nayruActors.SpawnAudience(
-            "Boy", 0x2510, _nayruRecord.Group, _nayruRecord.Room);
-        _nayruActors.SpawnAudience(
-            "Bird", 0x3214, _nayruRecord.Group, _nayruRecord.Room);
-        // nayru.s, ralph.s, bear.s, monkey.s, rabbit.s, boy.s and bird.s
-        // publish their state-zero poses during incoming scrolling. The
-        // event's later updates remain frozen; loading animations alone does
-        // not set Object.visible bit 7 on these newly allocated actors.
-        foreach (NpcCharacter actor in _nayruActors.Values)
-            actor.ShowInitializedPresentation();
+        // $6b:$01 calls parseGivenObjectData while its own placed slot and
+        // later placed variants are still reserved. The stream orders the seven
+        // checked allocations; each child initializes at its own native visit.
+        var program = NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot);
+        foreach (var actor in _entities.CreateNativeObjectStream(room.Group, room,
+            program.Entry("nayruAndAnimalsInIntro"), EnemyPlacementContext.FromRuntime(_entities.RuntimeState),
+            () => _rooms.SaveData.GetRoomFlags(room.Group, room.Id), typedPlacement: instruction =>
+                new NativePlacementBinding(0, (_, _) => [_nayruActors.CreateIntroPlacement(instruction, InitializeCrowdActor)])))
+            _entities.AddEntity(actor);
+        _entities.RuntimeState.SetField("wInteractionIDToLoadExtraGfx", AgesInteractionId.Nayru);
     }
+
+    private void InitializeCrowdActor(string name, NpcCharacter actor)
+    {
+        if (name == "Nayru") _context.Sound.SetMusicVolume(3);
+        if (name != "Bear") return;
+        if (!_rooms.SaveData.HasRoomFlag(_nayruRecord.Group, _nayruRecord.Room, (byte)_nayruRecord.BearRoomFlag))
+            actor.Position += Vector2.Down * 16.0f;
+        _bearObjectPosition = OracleObjectMovement.Shared.PositionFromPixels(actor.Position);
+    }
+
+    internal NativeLogicOnlyRoomEntity CreateCrowdController(OracleRoomData room, NativeObjectInstruction source) =>
+        new(NpcCharacter.CreateLogicOnly(room, source), _entities.RuntimeState, _player, (entity, _) =>
+        {
+            if (!IntroCompleted) Start(room);
+            entity.Delete();
+        });
+
+    internal NativeLogicOnlyRoomEntity CreateRetiringRalph(NpcRecord record, OracleRoomData room) =>
+        new(NpcCharacter.CreateLogicOnly(room.Group, room.Id, record.Id, record.SubId,
+            new Vector2(record.X, record.Y), room.AssetRoot, record.Var03), _entities.RuntimeState, _player,
+            (entity, _) => entity.Delete())
+        {
+            InitializationGraphics = () => InteractionGraphicsHeaders.For(room.AssetRoot).Get(record.Id, record.SubId)
+        };
 
     internal bool TryInteractNpc(NpcCharacter npc)
     {
@@ -398,13 +398,6 @@ internal sealed class NayruIntroEvent :
             else
                 UpdateNayruSingingFade(_nayruStage == NayruStage.SingingFadeIn);
             return;
-        }
-        if (!_nayruMusicInitialized)
-        {
-            // INTERAC_NAYRU $36:$00 restores full volume when its state 0
-            // first runs after the incoming 0:39 scroll has completed.
-            _context.Sound.SetMusicVolume(3);
-            _nayruMusicInitialized = true;
         }
         // The audience's interactionAnimateAsNpc resolves contacts after
         // Link moves; blocking his destination would cancel corner slides.
@@ -1990,7 +1983,6 @@ internal sealed class NayruIntroEvent :
         _nayruTrackAftermathRalphFacing = false;
         _nayruGhostRumbling = false;
         _impaRecoveryElapsed = -1;
-        _nayruMusicInitialized = false;
         _nayruRoom = null;
         _nayruStage = NayruStage.None;
         _player.EndCutsceneControl(this);

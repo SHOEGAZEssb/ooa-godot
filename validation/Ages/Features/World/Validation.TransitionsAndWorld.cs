@@ -169,6 +169,16 @@ public sealed partial class ValidationRoot
         _player.Face(Vector2I.Down);
     }
 
+    private void LoadNayruIntroValidationRoom()
+    {
+        LoadValidationRoom(0, 0x39);
+        var intro = _roomEvents.Get<NayruIntroEvent>();
+        for (int visit = 0; visit < 20 && (intro.ActorRegistry.Count != 7 || _gameplaySession!.ObjectPassSuspended); visit++)
+            StepHostGameplayUpdates(1, Vector2.Zero);
+        FailIf(intro.ActorRegistry.Count != 7 || _gameplaySession!.ObjectPassSuspended,
+            "The native gathering controller must initialize its seven actors before the isolated fixture begins.");
+    }
+
     private void LoadSignValidationRoom()
     {
         LoadDebugRoom(0, 0x2a);

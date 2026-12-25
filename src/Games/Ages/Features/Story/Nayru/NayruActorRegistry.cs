@@ -67,21 +67,21 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
         return npc;
     }
 
-    public NpcCharacter SpawnAudience(string name, int textId, int group, int room)
+    internal IRoomEntity CreateIntroPlacement(NativeObjectInstruction instruction, Action<string, NpcCharacter> initialize)
     {
-        ActorRecord actor = _database.Actor(name);
-        TextRecord text = _database.Text(textId);
-        NpcRecord record = actor.ToNpcRecord(group, room) with
-        {
-            TextId = textId,
-            Message = text.Message
-        };
-        NpcCharacter npc = _entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(
-            record, $"NayruIntro_{name}", Talkable: true));
+        ActorRecord actor = _database.IntroPlacement(instruction);
+        string name = actor.Name;
+        int textId = name switch { "Bear" => 0x5702, "Monkey" => 0x5704, "Rabbit" => 0x5705,
+            "Boy" => 0x2510, "Bird" => 0x3214, _ => 0 };
+        NpcRecord record = actor.ToNpcRecord(_rooms.ActiveGroup, _rooms.CurrentRoom.Id);
+        if (textId != 0) record = record with { TextId = textId, Message = _database.Text(textId).Message };
+        var npc = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
+        npc.Name = $"NayruIntro_{name}";
         ApplyExtraGraphics(npc, actor);
-        npc.SetScriptAnimation(actor.Animation(actor.InitialAnimation));
         Register(name, npc);
-        return npc;
+        byte header = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(instruction.Id, instruction.SubId);
+        return new DeferredCutsceneNpcRoomEntity(npc, textId != 0, name is "Nayru" or "Ralph", header,
+            actor.Animation(actor.InitialAnimation), initialized => initialize(name, initialized));
     }
 
     public void Register(string name, NpcCharacter actor)

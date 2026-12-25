@@ -59,9 +59,16 @@ public sealed partial class ValidationRoot
             {
                 if (_currentRoom.Id != 0x39) return;
                 var actors = _roomEvents.Get<NayruIntroEvent>().ActorRegistry;
+                if (actors.Count == 0 && _transitions.ScrollActive &&
+                    _entities.EntityAdapters<NativeLogicOnlyRoomEntity>().Any(entity => entity.Npc.Record.Id == AgesInteractionId.Miscellaneous1 && entity.Npc.Record.SubId == 1))
+                    return; // the original placement update has not dispatched the controller yet.
                 string[] names = ["Nayru", "Ralph", "Bear", "Monkey", "Rabbit", "Boy", "Bird"];
                 FailIf(actors.Count != 7 || names.Any(name => !actors.ContainsKey(name) || !actors[name].Visible),
                     "Nayru's room $00:$39 gathering is hidden during the incoming scroll.");
+                int firstSlot = _entities.InteractionSlot(actors["Nayru"]);
+                for (int index = 0; index < names.Length; index++)
+                    FailIf(_entities.InteractionSlot(actors[names[index]]) != firstSlot + index,
+                        "Nayru's source stream must append all seven actors in native slot order.");
                 if (_transitions.ScrollActive)
                 {
                     crowdUpdates++;

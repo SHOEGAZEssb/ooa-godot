@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         foreach (bool cancel in new[] { false, true })
         {
             ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false);
-            _saveData.SetRoomFlag(0, 0x39, 0x80, false); LoadValidationRoom(0, 0x39);
+            _saveData.SetRoomFlag(0, 0x39, 0x80, false); LoadNayruIntroValidationRoom();
             var owner = _roomEvents.Get<NayruIntroEvent>(); var bear = owner.ActorRegistry["Bear"];
             // declare the four preceding conversations; approach the remaining
             // bear through this room's actual geometry and central A routing.

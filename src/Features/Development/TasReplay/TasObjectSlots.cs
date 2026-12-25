@@ -333,6 +333,13 @@ internal sealed record TasObjectSlots(
                     slot.fields["visible"] = grass.Visible;
                     SetPosition(slot, grass.Position);
                 }
+                else if (actor is DeferredCutsceneNpcRoomEntity deferred && actor.PresentationNode is NpcCharacter cutsceneNpc)
+                {
+                    slot.fields["id"] = cutsceneNpc.Record.Id;
+                    slot.fields["subid"] = cutsceneNpc.Record.SubId;
+                    slot.fields["var03"] = cutsceneNpc.Record.Var03;
+                    slot.fields["state"] = deferred.NativeState;
+                }
                 else if (actor is (NativeNpcRoomEntity or EventOwnedNpcRoomEntity) && Byte(slot, 0) != 0)
                 {
                     MirrorFields(slot);

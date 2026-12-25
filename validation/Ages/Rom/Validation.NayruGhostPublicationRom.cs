@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
         foreach (bool batched in new[] { false, true })
         {
             ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false);
-            LoadValidationRoom(0, 0x39);
+            LoadNayruIntroValidationRoom();
             var owner = _roomEvents.Get<NayruIntroEvent>();
             var actor = owner.ActorRegistry.Spawn("GhostVeran", "GhostVeran", new(88.25f, 48.5f));
             _player.WarpTo(new(120, 112)); _player.BeginCutsceneControl(owner: owner);

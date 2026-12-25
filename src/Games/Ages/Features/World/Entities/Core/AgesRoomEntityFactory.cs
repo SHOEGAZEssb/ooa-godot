@@ -569,6 +569,13 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
 
         IEnumerable<IRoomEntity> CreateNpc(NpcRecord record)
         {
+            if (record is { Id: AgesInteractionId.Ralph, SubId: 0x0d } && NayruIntro is { IntroCompleted: false } &&
+                _runtimeState.ReadField("wScreenTransitionDirection") != ObjectDirection.Right)
+            {
+                // ralphState0 initializes graphics, then @initSubid0d deletes unless entering right.
+                yield return NayruIntro.CreateRetiringRalph(record, room);
+                yield break;
+            }
             switch (record.Implementation)
             {
                 case NpcImplementationClassification.OrdinaryGeneric:
@@ -759,7 +766,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 instruction.Id is InteractionId.MovingSideScrollPlatform or InteractionId.DisappearingPlatform or InteractionId.Roller) return 0;
             if (instruction.Opcode == 8 && instruction.Id == PartId.TriforceStone && ImpaIntro is not null)
                 return 0;
-            if (instruction.IsInteraction && instruction.Id == AgesInteractionId.PlayNayruMusic && NayruIntro is not null)
+            if (instruction.IsInteraction && NayruIntro is not null &&
+                (instruction.Id == AgesInteractionId.PlayNayruMusic || instruction is { Id: AgesInteractionId.Miscellaneous1, SubId: 1 }))
                 return 0;
             // other main-data interactions have typed construction bindings above.
             return enemies.PlacementOrder(group, room.Id, instruction.Address);
@@ -767,6 +775,9 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     }
 
     public IRoomEntity CreateStreamInteraction(NativeObjectInstruction source, OracleRoomData room, EnemyPlacementContext placement) =>
+        source is { Id: AgesInteractionId.Miscellaneous1, SubId: 1 } ?
+            (NayruIntro ?? throw new InvalidOperationException($"{source.Source}: gathering controller requires the Ages story session."))
+                .CreateCrowdController(room, source) :
         source is { Id: AgesInteractionId.PlayNayruMusic, SubId: 0 } ?
             (NayruIntro ?? throw new InvalidOperationException($"{source.Source}: music override requires the Ages story session."))
                 .CreateMusicOverride(room, source) :

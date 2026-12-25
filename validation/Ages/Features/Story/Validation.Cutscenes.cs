@@ -1516,20 +1516,30 @@ public sealed partial class ValidationRoot
         _saveData.SetGlobalFlag(GlobalFlag.IntroDone, value: false);
         _saveData.SetRoomFlag(0, 0x39, OracleSaveData.RoomFlag40, value: false);
         _saveData.SetRoomFlag(0, 0x39, OracleSaveData.RoomFlag80, value: false);
-        _transitions.BeginValidationScroll(_player, Vector2I.Right, 0x39);
+        // approach from the actual south route, letting each room's placed objects
+        // retire before the gathering controller allocates its seven children.
+        foreach (var (direction, destination) in new[] {
+            (Vector2I.Up, 0x5a), (Vector2I.Left, 0x59), (Vector2I.Up, 0x49) })
+        {
+            _transitions.BeginValidationScroll(_player, direction, destination);
+            FinishActiveScrollingTransitionWithRoomEventsForValidation();
+        }
+        _transitions.BeginValidationScroll(_player, Vector2I.Up, 0x39);
         NpcCharacter? gatheringFollower = impaEvent.Actor;
         FailIf(
             gatheringFollower is null || !impaEvent.Following ||
-            nayruIntro.ActorRegistry.Count != 7 || _roomEvents.Active,
-            "Room 0:39 did not create the seven intro gathering actors while Impa was following Link.");
-        FinishActiveScrollingTransitionForValidation();
-        StepRoomEventFrames(1);
+            nayruIntro.ActorRegistry.Count != 0 || _roomEvents.Active ||
+            !_entities.EntityAdapters<NativeLogicOnlyRoomEntity>().Any(entity => entity.Npc.Record.Id == AgesInteractionId.Miscellaneous1 && entity.Npc.Record.SubId == 1),
+            "Room 0:39 must place its gathering controller before allocating the audience.");
+        FinishActiveScrollingTransitionWithRoomEventsForValidation();
+        for (int visit = 0; visit < 20 && (nayruIntro.ActorRegistry.Count != 7 || _gameplaySession!.ObjectPassSuspended); visit++)
+            StepHostGameplayUpdates(1, Vector2.Zero);
         FailIf(
-            gatheringFollower.Position != _player.Position + Vector2.Left * 16 ||
-            nayruIntro.ActorRegistry.Values.Any(actor => !actor.Active),
-            "The complete Nayru gathering or following Impa did not survive the incoming room scroll.");
+            gatheringFollower.Position != _player.Position + Vector2.Down * 16 ||
+            nayruIntro.ActorRegistry.Count != 7 || nayruIntro.ActorRegistry.Values.Any(actor => !actor.Active),
+            ($"The complete Nayru gathering or following Impa did not survive the incoming room scroll: Link={_player.Position}, Impa={gatheringFollower.Position}, audience={nayruIntro.ActorRegistry.Count}, visible={nayruIntro.ActorRegistry.Values.Count(actor => actor.Active)}."));
 
-        _transitions.BeginValidationScroll(_player, Vector2I.Right, 0x3a);
+        _transitions.BeginValidationScroll(_player, Vector2I.Down, 0x49);
         List<NpcCharacter> outgoingGathering = _entities.OutgoingEntities<NpcCharacter>()
             .Where(actor => actor.Name.ToString().StartsWith(
                 "NayruIntro_", StringComparison.Ordinal))
@@ -1540,17 +1550,19 @@ public sealed partial class ValidationRoot
             "Leaving room 0:39 did not retain all seven dynamic audience actors in the outgoing scroll set.");
         ValidateLinkScrollsForOneTransitionFrame();
         FailIf(
-            outgoingGathering.Any(actor => actor.TransitionDrawOffset != Vector2.Left * 4),
+            outgoingGathering.Any(actor => actor.TransitionDrawOffset != Vector2.Up * 4),
             "Room 0:39's dynamic audience did not move with the outgoing room texture.");
-        FinishActiveScrollingTransitionForValidation();
-        _transitions.BeginValidationScroll(_player, Vector2I.Left, 0x39);
+        FinishActiveScrollingTransitionWithRoomEventsForValidation();
+        _transitions.BeginValidationScroll(_player, Vector2I.Up, 0x39);
         NpcCharacter? returningGatheringFollower = impaEvent.Actor;
         FailIf(
-            returningGatheringFollower is null || !impaEvent.Following ||
-            nayruIntro.ActorRegistry.Count != 7 ||
-            nayruIntro.ActorRegistry.Values.Any(actor => !actor.Active),
-            "Re-entering pre-intro room 0:39 did not recreate all seven gathering actors.");
-        FinishActiveScrollingTransitionForValidation();
+            returningGatheringFollower is null || !impaEvent.Following || nayruIntro.ActorRegistry.Count != 0,
+            "Re-entering pre-intro room 0:39 must first recreate its controller.");
+        FinishActiveScrollingTransitionWithRoomEventsForValidation();
+        for (int visit = 0; visit < 20 && (nayruIntro.ActorRegistry.Count != 7 || _gameplaySession!.ObjectPassSuspended); visit++)
+            StepHostGameplayUpdates(1, Vector2.Zero);
+        FailIf(nayruIntro.ActorRegistry.Count != 7 || nayruIntro.ActorRegistry.Values.Any(actor => !actor.Active),
+            "The re-entry controller did not create all seven gathering actors.");
 
         ValidateImpaStoneEvent(impaEvent, encounterTrace);
 
@@ -3550,11 +3562,11 @@ public sealed partial class ValidationRoot
             _sound.ActiveMusic != SoundId.MusNayru ||
             _sound.MusicVolume != 2,
             "The 0:49 -> 0:39 scroll changed Nayru's volume before her interaction resumed.");
-        FinishActiveScrollingTransitionForValidation();
+        FinishActiveScrollingTransitionWithRoomEventsForValidation();
         FailIf(
             _sound.ActiveMusic != SoundId.MusNayru ||
-            _sound.MusicVolume != 2,
-            "Nayru's destination interaction changed music during the 0:39 scroll.");
+            _sound.MusicVolume != 3,
+            "Nayru's own state-zero visit must restore volume 3 during the incoming scroll.");
 
         FailIf(
             _inventory.HasTreasure(TreasureId.Sword) ||
