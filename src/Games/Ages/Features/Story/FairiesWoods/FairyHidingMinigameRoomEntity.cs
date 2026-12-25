@@ -131,8 +131,7 @@ internal sealed class FairyHidingMinigameRoomEntity : RoomCutsceneCommandHost,
         _runner.AdvanceFrame();
     }
 
-    private bool LinkIsVulnerable() => Context.Player.NativeObjectVulnerable &&
-        _memory.ReadField("wMenuDisabled") == 0 && _memory.ReadField("wDisableLinkCollisionsAndMenu") == 0;
+    private bool LinkIsVulnerable() => Context.Player.NativeScriptLinkVulnerable;
     private void BeginMinigameInteraction()
     {
         SetNativeMenuDisabled(0x80); SetDisabledObjects(0x21);

@@ -562,17 +562,23 @@ public partial class Player : Node2D
 		!_nativeGroundCollisionDisabled && !_enemyGrabCollisionDisabled && !GaleActive && !_world.PlayerContactDisabled && !ElectricShockActive && _ledgeJumpState == LedgeJumpState.None && !_topDownAirborne &&
 		!TopDownDiving && !SideScrollDrowningCollisionsDisabled && !IsUsingHarp;
 	// checkLinkCollisionsEnabled also gates direct blast checks outside the contact dispatcher.
-	internal bool PatchCollisionsEnabled => !_enemyGrabCollisionDisabled && !IsDying && !GaleActive && !_world.PlayerContactDisabled &&
+	private bool NativeCollisionGate => !_enemyGrabCollisionDisabled && !IsDying && !GaleActive && !_world.PlayerContactDisabled &&
 		_inventory.RuntimeState.ReadField("wMenuDisabled") == 0 &&
 		!ElectricShockActive && !NativeMovementSuppressed && (_inventory.RuntimeState.ReadField("wLinkInAir") & 0x80) == 0 &&
 		_ledgeJumpState == LedgeJumpState.None && !TopDownDiving &&
-		!SideScrollDrowningCollisionsDisabled && !IsUsingHarp && !_braceletLiftCollisionsDisabled &&
+		!SideScrollDrowningCollisionsDisabled && !IsUsingHarp &&
 		_squishAnimation is not { State: > 0 } && !_nativeGroundCollisionDisabled;
-	// bombUpgradeFairy.s checks Link.zh==0 before checkLinkVulnerable.
-	internal bool NativeObjectVulnerable => PatchCollisionsEnabled &&
-		!_nativeContactSignal &&
+	internal bool PatchCollisionsEnabled => NativeCollisionGate && !_braceletLiftCollisionsDisabled;
+	private bool NativeVulnerabilityGate => !_nativeContactSignal &&
 		_enemyInvincibilityFrames == 0 && _enemyKnockbackFrames == 0 &&
 		!_drowning && !_fallingInHole && !_pullingIntoHole && !CutsceneControlled;
+	// bombUpgradeFairy.s checks Link.zh==0 before checkLinkVulnerable.
+	internal bool NativeObjectVulnerable => PatchCollisionsEnabled && NativeVulnerabilityGate;
+	// The native script gate does not test the Bracelet presentation lock:
+	// collisionType remains $80 during the ordinary metatile lift.
+	internal bool NativeScriptLinkVulnerable => NativeCollisionGate && NativeVulnerabilityGate &&
+		_inventory.RuntimeState.ReadField("wDisableLinkCollisionsAndMenu") == 0 &&
+		_inventory.RuntimeState.ReadField("wLinkDeathTrigger") == 0;
 	internal bool BombFairyVulnerable => NativeObjectVulnerable &&
 		(!_topDownAirborne || TopDownAirZ == 0);
 	internal void ClearInteractionKnockback(bool clearInvincibility = false)
@@ -2249,7 +2255,7 @@ public partial class Player : Node2D
 		_forcedState08LowPriority = true; // portal writes visible=$82 immediately.
 		SetAlternateTextboxPalettePriority(false);
 	}
-	internal void DropHeldItemsForScript() => InterruptCarriedItems(discard: false);
+	internal void DropHeldItemsForScript() => InterruptCarriedItems(discard: false, scriptedDrop: true);
 	internal bool IsCutsceneControlOwner(object owner) =>
 		_cutsceneControlled && ReferenceEquals(_cutsceneControlOwner, owner);
 	internal bool Walking => _walking;

@@ -190,9 +190,14 @@ internal sealed record TasObjectSlots(
                     slot.fields["visible"] = tile.Visible;
                     // objectCopyPosition copies Link's logical high bytes, not
                     // the screen-space offset used to present Link during scroll.
-                    SetPosition(slot, tile.Thrown ? tile.GroundPosition :
+                    SetPosition(slot, tile.Thrown || tile.NativeDropPending ? tile.GroundPosition :
                         OracleObjectMath.ToPixelPosition(player.PrecisePosition) + new Vector2(tile.Position.X, 0));
-                    slot.fields["z_fixed"] = tile.Thrown ? tile.ZFixed : (int)tile.Position.Y << 8;
+                    slot.fields["z_fixed"] = tile.Thrown || tile.NativeDropPending ? tile.ZFixed : (int)tile.Position.Y << 8;
+                    if (tile.NativeDropPending)
+                    {
+                        slot.fields["substate"] = 3;
+                        slot.fields["angle"] = 0xff;
+                    }
                     if (tile.Thrown)
                     {
                         slot.fields["angle"] = tile.Angle;

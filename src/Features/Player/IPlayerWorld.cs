@@ -102,6 +102,7 @@ public interface IPlayerWorld
         bool secondaryHeld,
         bool itemButtonJustPressed);
     void InterruptBracelet(Player player, bool discard);
+    void DropBraceletForScript(Player player) => InterruptBracelet(player, discard: false);
     /// <summary>Returns Link's hold duration in updates. Zero also covers Pegasus use without immobilization.</summary>
     int TryUseSeedSatchel(Player player);
     PegasusSeedState? Pegasus => null;

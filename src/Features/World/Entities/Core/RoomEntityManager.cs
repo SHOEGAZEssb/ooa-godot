@@ -1334,7 +1334,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				{
 					// physical ITEM C follows all Link/item-parent writes and
 					// dynamic items, including an unchecked Shooter angle write.
-					Bracelet?.AdvanceProjectile();
+					Bracelet?.AdvanceProjectile(player);
 				}
 				foreach (var dust in _activeEntities.OfType<PegasusDustRoomEntity>().ToArray())
 					// ITEM_DUST changes substate, never state. updateItems treats

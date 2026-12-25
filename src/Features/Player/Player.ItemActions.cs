@@ -20,12 +20,13 @@ public partial class Player
 
 	internal void DisableInstruments(int frames) => _inventory.RuntimeState.SetField("wInstrumentsDisabledCounter", checked((byte)frames));
 
-	private void InterruptCarriedItems(bool discard, bool preserveSeedShooter = false, bool preserveBoomerang = false)
+	private void InterruptCarriedItems(bool discard, bool preserveSeedShooter = false, bool preserveBoomerang = false, bool scriptedDrop = false)
 	{
 		if (_world is null)
 			return;
 		_world.InterruptBomb(this, discard);
-		_world.InterruptBracelet(this, discard);
+		if (scriptedDrop && !discard) _world.DropBraceletForScript(this);
+		else _world.InterruptBracelet(this, discard);
 		if (!preserveSeedShooter) _world.InterruptSeedShooter();
 		InterruptSwitchHook(discard);
 		CancelSomaria();

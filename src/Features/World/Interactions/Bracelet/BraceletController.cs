@@ -277,6 +277,27 @@ public sealed class BraceletController
         }
     }
 
+    internal void QueueScriptDrop(Player player)
+    {
+        if (_object is not { Thrown: false, NativeDropPending: false } ||
+            _state is not (BraceletState.Lifting or BraceletState.Holding))
+        {
+            Interrupt(player, discard: false);
+            return;
+        }
+
+        // dropLinkHeldItem marks the live state-$02 child with substate 3.
+        // The script clears the parent and grab control; the child stays at
+        // its published position until its next ITEM dispatch.
+        _object.QueueNativeDrop(_worldRoot, player.PrecisePosition);
+        ParentItemAnimationState.Clear(_rooms.RuntimeState, 2, TreasureId.Bracelet);
+        player.SetBraceletLiftCollisionsDisabled(false);
+        player.ClearBraceletActionPose();
+        player.SetBraceletEntityLiftFrame(null);
+        player.EndCarriedObjectPose();
+        _state = BraceletState.Projectile;
+    }
+
     internal void Interrupt(Player player, bool discard)
     {
         ParentItemAnimationState.Clear(_rooms.RuntimeState, 2, TreasureId.Bracelet);
@@ -311,7 +332,7 @@ public sealed class BraceletController
         // bombsBraceletParent state3 unlinks the child before throwing.
         // dropLinkHeldItem only releases a held state2 object; an airborne
         // ITEM $16 keeps its world position, angle and velocity in state3.
-        if (_object.Thrown)
+        if (_object.Thrown || _object.NativeDropPending)
         {
             _state = BraceletState.Projectile;
             return;
@@ -536,6 +557,8 @@ public sealed class BraceletController
     {
         if (_state == BraceletState.Holding)
             _object?.SetHeldOffset(CarriedObjectMotion.HeldOffset(player));
+        if (_state is BraceletState.Lifting or BraceletState.Holding)
+            _object?.PublishHeldPosition(player.PrecisePosition);
     }
 
     private void Throw(Player player, Vector2 movementInput)
@@ -590,8 +613,10 @@ public sealed class BraceletController
             speedRaw);
     }
 
-    internal void AdvanceProjectile()
+    internal void AdvanceProjectile(Player player)
     {
+        if (_object is { NativeDropPending: true })
+            _object.BeginPendingNativeDrop(player.FacingVector);
         if (_object is null || !_object.Thrown)
             return;
 

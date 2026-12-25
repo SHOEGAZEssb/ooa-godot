@@ -64,6 +64,7 @@ public abstract class PlayerWorld
     public bool UpdateBracelet(Player player, Vector2 movementInput, bool primaryHeld, bool secondaryHeld, bool itemButtonJustPressed) =>
         Bracelet.Update(player, movementInput, primaryHeld, secondaryHeld, itemButtonJustPressed);
     public void InterruptBracelet(Player player, bool discard) => Bracelet.Interrupt(player, discard);
+    public void DropBraceletForScript(Player player) => Bracelet.QueueScriptDrop(player);
     internal ShovelController Shovel { get; }
     internal SeedSatchelController Satchel { get; }
     public int TryUseSeedSatchel(Player player) => Satchel.TryUse(player);

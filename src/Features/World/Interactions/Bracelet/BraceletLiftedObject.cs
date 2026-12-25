@@ -20,11 +20,11 @@ internal partial class BraceletLiftedObject : Node2D
         // ITEM_BRACELET occupies the reserved $dc page. The held sprite's
         // local Y is its native Z; released sprites also already include Z.
         _shadowDrawn = () => TerrainShadow.ShouldDraw(
-            Thrown ? _zFixed >> 8 : (int)Position.Y, Visible, room.TilesetFlags,
+            Thrown || NativeDropPending ? _zFixed >> 8 : (int)Position.Y, Visible, room.TilesetFlags,
             -(int)worldToScreen(Vector2.Zero).Y, counter(), 0xdc);
         var shadow = new ObjectTerrainShadow();
         shadow.Initialize(room.AssetRoot, () => TerrainShadowDrawn,
-            () => new Vector2(0, -(Thrown ? _zFixed >> 8 : (int)Position.Y)));
+            () => new Vector2(0, -(Thrown || NativeDropPending ? _zFixed >> 8 : (int)Position.Y)));
         AddChild(shadow);
     }
     private OracleRuntimeState? _movementMemory;
@@ -45,6 +45,42 @@ internal partial class BraceletLiftedObject : Node2D
         Angle = angle;
     }
     internal bool Thrown { get; private set; }
+    internal bool NativeDropPending { get; private set; }
+    private bool _heldPositionPublished;
+
+    // updateGrabbedObjectPosition runs at the object tail. Keep that
+    // physical position independently of the presentation's parent transform.
+    internal void PublishHeldPosition(Vector2 linkPosition)
+    {
+        if (Thrown || NativeDropPending) return;
+        Vector2 ground = OracleObjectMath.ToPixelPosition(linkPosition) + new Vector2(Position.X, 0);
+        GroundX = unchecked((ushort)((int)ground.X << 8));
+        GroundY = unchecked((ushort)((int)ground.Y << 8));
+        _zFixed = (int)Position.Y << 8;
+        _heldPositionPublished = true;
+    }
+
+    internal void QueueNativeDrop(Node worldRoot, Vector2 linkPosition)
+    {
+        if (!_heldPositionPublished) PublishHeldPosition(linkPosition);
+        Reparent(worldRoot, keepGlobalTransform: true);
+        NativeDropPending = true;
+        Angle = 0xff; // dropLinkHeldItem writes angle and substate, not position.
+        SyncPosition();
+    }
+
+    internal void BeginPendingNativeDrop(Vector2I facing)
+    {
+        if (!NativeDropPending) return;
+        // itemBeginThrow moves the previously held high coordinates by one
+        // pixel and clears the angle-$ff motion before the normal vertical visit.
+        GroundX = unchecked((ushort)(GroundX + (facing.X << 8)));
+        GroundY = unchecked((ushort)(GroundY + (facing.Y << 8)));
+        NativeDropPending = false;
+        Thrown = true;
+        SpeedRaw = _speedZ = 0;
+        SyncPosition();
+    }
 
     internal void Initialize(Texture2D texture)
     {
@@ -74,6 +110,7 @@ internal partial class BraceletLiftedObject : Node2D
         _speedZ = speedZ;
         WriteNativeAngle(direction == Vector2I.Zero ? 0xff : CarriedObjectMotion.DirectionIndex(direction) * 8);
         SpeedRaw = speedRaw;
+        NativeDropPending = false;
         Thrown = true;
         SyncPosition();
     }

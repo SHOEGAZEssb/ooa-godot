@@ -900,6 +900,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateItemUseGameplayRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedSeedParentWalkAnimationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBraceletHeldAdmissionRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedBraceletScriptDropRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBraceletLateWeightRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBraceletEntityParentRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedExtraGraphicsRom, requiresRom: true, usesAgesFixture: false);
