@@ -298,6 +298,26 @@ internal sealed record TasObjectSlots(
                     slot.fields["z_fixed"] = sparkle.ZHigh * 256;
                     SetPosition(slot, sparkle.Position);
                 }
+                else if (actor is TimeWarpInteractionRoomEntity timeWarp)
+                {
+                    slot.fields["enabled"] = 1;
+                    slot.fields["id"] = 0xdd;
+                    slot.fields["subid"] = timeWarp.Subid;
+                    slot.fields["var03"] = timeWarp.Var03;
+                    slot.fields["state"] = timeWarp.State;
+                    slot.fields["counter1"] = timeWarp.Counter1;
+                    slot.fields["substate"] = 0;
+                    slot.fields["counter2"] = 0;
+                    slot.fields["direction"] = 0;
+                    slot.fields["angle"] = 0;
+                    slot.fields["speed"] = 0;
+                    slot.fields["z_fixed"] = 0;
+                    slot.fields["visible"] = timeWarp.Visible;
+                    slot.fields["visible_flags"] = timeWarp.VisibleFlags;
+                    slot.fields["anim_counter"] = timeWarp.AnimationCounter;
+                    slot.fields["anim_parameter"] = timeWarp.AnimationParameter;
+                    SetPosition(slot, timeWarp.Position);
+                }
                 else if (actor?.PresentationNode is EraOrSeasonInfoDisplay banner)
                 {
                     slot.fields["enabled"] = (entities.IsOutgoingEntity(actor) ? 2 : 1) |
@@ -681,6 +701,19 @@ internal sealed record TasObjectSlots(
                     slot.fields["state"] = stone.State;
                     slot.fields["visible"] = stone.Npc.Visible;
                     SetPosition(slot, stone.Npc.Position);
+                }
+                else if (actor is TimeWarpParticleRoomEntity timeWarpParticle)
+                {
+                    slot.fields["enabled"] = timeWarpParticle.State == 0 ? 1 : 0x81;
+                    slot.fields["id"] = 0x2b;
+                    slot.fields["subid"] = timeWarpParticle.Subid;
+                    slot.fields["state"] = timeWarpParticle.State;
+                    slot.fields["angle"] = 0;
+                    slot.fields["speed"] = timeWarpParticle.Speed;
+                    slot.fields["z_fixed"] = 0;
+                    slot.fields["visible"] = timeWarpParticle.Visible;
+                    slot.fields["visible_flags"] = timeWarpParticle.VisibleFlags;
+                    SetPosition(slot, timeWarpParticle.PrecisePosition);
                 }
                 else if (actor is LightningRoomEntity lightning)
                 {

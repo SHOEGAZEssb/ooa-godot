@@ -1,9 +1,0 @@
-
-namespace Oracles;
-
-internal sealed partial class TimeWarpEffectLayer : Node2D
-{
-    internal Action<TimeWarpEffectLayer>? DrawContents { get; set; }
-
-    public override void _Draw() => DrawContents?.Invoke(this);
-}

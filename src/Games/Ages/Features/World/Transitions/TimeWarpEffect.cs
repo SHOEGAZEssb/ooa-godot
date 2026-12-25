@@ -1,468 +1,88 @@
-
 namespace Oracles;
 
 /// <summary>
-/// Renders the object state machines created by CUTSCENE_TIMEWARP and
-/// TRANSITION_DEST_TIMEWARP. Timing remains update-based at 60 Hz.
+/// Owns references to the physical objects of one time-warp effect. The shared
+/// slot dispatcher advances each object; the transition only creates the ground
+/// and trail at their native cutscene command boundaries.
 /// </summary>
-public partial class TimeWarpEffect : Node2D
+internal sealed class TimeWarpEffect
 {
-
+    private readonly RoomEntityManager _entities;
     private readonly TimeWarpEffectDatabase _data;
-    private readonly List<TimeWarpEffectFrame> _expand;
-    private readonly List<TimeWarpEffectFrame> _contract;
-    private readonly List<TimeWarpEffectFrame> _beamIntro;
-    private readonly List<TimeWarpEffectFrame> _beamLoop;
-    private readonly List<TimeWarpEffectFrame> _beamContract;
-    private readonly List<TimeWarpEffectFrame> _trail;
-    private readonly List<TimeWarpEffectFrame> _sparkle;
-    private readonly Texture2D _particleTexture;
-    private readonly Vector2 _particleOffset;
-    private readonly TimeWarpEffectLayer _backgroundLayer;
-    private readonly TimeWarpEffectLayer _foregroundLayer;
-    private readonly bool _usesIndoorBeamPalette;
-    private readonly List<Particle> _particles = new();
-    private readonly List<Sparkle> _sparkles = new();
-
-    private Animator? _primary;
-    private Animator? _beam;
-    private Animator? _trailAnimator;
-    private Vector2 _linkPosition;
-    private Vector2 _primaryPosition;
-    private Vector2 _trailPosition;
-    private bool _source;
-    private bool _primaryExpanded;
-    private bool _primaryContracting;
-    private bool _beamContracting;
-    private bool _trailMoving;
-    private bool _sourceExpandedThisFrame;
-    private bool _skipTrailUpdate;
-    private bool _skipBeamUpdate;
-    private bool _autoAdvance;
-    private int _sourceCounter = 120;
-    private int _trailSparkleCounter = 6;
-    private int _globalFrame;
-    private double _ticks;
+    private readonly int _paletteSelector;
+    private readonly List<IRoomEntity> _allocated = new();
+    private readonly List<InteractionSparkleEffect> _sparkles = new();
+    private readonly TimeWarpInteractionRoomEntity? _primary;
+    private TimeWarpInteractionRoomEntity? _beam;
+    private TimeWarpInteractionRoomEntity? _trail;
 
     internal int ParticleSpawnCount { get; private set; }
     internal int SparkleSpawnCount { get; private set; }
-    internal bool PrimaryVisible => _primary is not null;
-    internal bool BeamVisible => _beam is not null;
-    internal bool TrailVisible => _trailAnimator is not null || _trailMoving;
-    internal int ActiveSparkleCount => _sparkles.Count;
-    internal bool BeamContracting => _beamContracting;
-    internal int SourceCounter => _sourceCounter;
-    internal int BeamFrameIndex => _beam?.Index ?? -1;
-    internal int BackgroundZIndex => _backgroundLayer.ZIndex;
-    internal int ForegroundZIndex => _foregroundLayer.ZIndex;
-    internal bool UsesIndoorBeamPalette => _usesIndoorBeamPalette;
+    internal bool PrimaryVisible => _primary is { Finished: false, State: > 0 };
+    internal bool BeamVisible => _beam is { Finished: false, State: > 0 };
+    internal bool TrailVisible => _trail is { Finished: false, State: > 0 };
+    internal int ActiveSparkleCount => _sparkles.Count(sparkle => !sparkle.Finished);
+    internal bool BeamContracting => _beam is { Contracting: true };
+    internal int SourceCounter => _primary?.Counter1 ?? 0;
+    internal int BeamFrameIndex => BeamVisible ? _beam!.AnimationFrame : -1;
+    internal int PrimaryZIndex => ObjectDrawPriority.FromVisible(_data.PrimaryPriority);
+    internal int BeamZIndex => ObjectDrawPriority.FromVisible(_data.BeamPriority);
+    internal int TrailZIndex => ObjectDrawPriority.FromVisible(_data.TrailPriority);
+    internal bool UsesIndoorBeamPalette => _paletteSelector == 2;
 
-    public TimeWarpEffect(
-        TimeWarpEffectDatabase data,
-        Vector2 linkPosition,
-        bool source,
-        bool usesIndoorBeamPalette)
+    internal TimeWarpEffect(RoomEntityManager entities, TimeWarpEffectDatabase data,
+        Vector2 linkPosition, bool source, int paletteSelector)
     {
+        _entities = entities;
         _data = data;
-        _linkPosition = linkPosition;
-        _primaryPosition = linkPosition + Vector2.Down * 8;
-        _source = source;
-        _usesIndoorBeamPalette = usesIndoorBeamPalette;
+        _paletteSelector = paletteSelector;
+        _primary = Allocate(source ? 0 : 1, paletteSelector, linkPosition, source ? data.SourceEffectFrames : 0);
+    }
 
-        if (data.PrimaryPriority != 3 || data.BeamPriority != 2 ||
-            data.TrailPriority != 1 || data.ParticlePriority != 3 ||
-            data.SparklePriority != 1)
+    private TimeWarpInteractionRoomEntity? Allocate(int subid, int var03, Vector2 position, int counter = 0)
+    {
+        var entity = _entities.TryAllocateInteraction(() =>
+            new TimeWarpInteractionRoomEntity(this, _data, subid, var03, position, counter));
+        if (entity is not null) _allocated.Add(entity);
+        return entity;
+    }
+
+    // timewarp_spawnChild copies var03 and YH-8/XH to the next free slot.
+    internal TimeWarpInteractionRoomEntity? SpawnBeam(TimeWarpInteractionRoomEntity primary)
+    {
+        _beam = Allocate(primary.Subid == 0 ? 3 : 4, primary.Var03, primary.Position - Vector2.Down * 8);
+        return _beam;
+    }
+
+    internal void BeginSourceTrail(Vector2 linkPosition)
+        => _trail = Allocate(2, 0, linkPosition.Floor());
+
+    internal void SpawnParticle(TimeWarpInteractionRoomEntity primary, TimeWarpInteractionRoomEntity beam, ParticleRecord record)
+    {
+        if (!_entities.PartSlotAvailable) return;
+        var part = new TimeWarpParticleRoomEntity(_data, beam, primary.Position + Vector2.Right * record.XOffset, record);
+        _entities.AddEntity(part);
+        _allocated.Add(part);
+        ParticleSpawnCount++;
+    }
+
+    internal void SpawnSparkle(Vector2 position)
+    {
+        var visual = new InteractionSparkleVisual(AgesGameContent.AssetRoot, _data.SparkleSprite,
+            _data.SparkleTileBase, _data.SparklePalette, _data.SparkleAnimation);
+        // objectCreateInteraction followed by inc Interaction.var03.
+        var entity = _entities.TryCreateInteractionEntity(new InteractionSparkleSpawn(position, 1, visual, Subid: 1));
+        if (entity?.PresentationNode is InteractionSparkleEffect sparkle)
         {
-            throw new InvalidOperationException(
-                "Imported time-warp ground/beam/trail/particle/sparkle priorities " +
-                "must remain 3/2/1/3/1.");
+            _allocated.Add(entity);
+            _sparkles.Add(sparkle);
+            SparkleSpawnCount++;
         }
-        _backgroundLayer = new TimeWarpEffectLayer
-        {
-            Name = "Priority3GroundAndParticles",
-            ZIndex = ObjectDrawPriority.BehindLinkZIndex,
-            ZAsRelative = false,
-            DrawContents = DrawBackground
-        };
-        _foregroundLayer = new TimeWarpEffectLayer
-        {
-            Name = "Priority1And2BeamTrailSparkles",
-            ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex,
-            ZAsRelative = false,
-            DrawContents = DrawForeground
-        };
-        AddChild(_backgroundLayer);
-        AddChild(_foregroundLayer);
-
-        Image timeWarpImage = LoadImage(data.TimeWarpSprite);
-        Image commonImage = LoadImage(data.CommonSprite);
-        Image sparkleImage = LoadImage(data.SparkleSprite);
-        Color[] beamPalette = usesIndoorBeamPalette
-            ? data.IndoorBeamPalette
-            : data.OutdoorBeamPalette;
-
-        // animations $00/$01/$04 end in a $7f duplicate frame whose $ff
-        // parameter changes object state immediately. Keep the visible frames
-        // and discard that non-waiting sentinel.
-        _expand = WithoutTerminal(BuildFrames(
-            timeWarpImage, data.ExpandAnimation,
-            data.PrimaryTileBase, data.PrimaryPalette));
-        _contract = WithoutTerminal(BuildFrames(
-            timeWarpImage, data.ContractAnimation,
-            data.PrimaryTileBase, data.PrimaryPalette));
-        List<TimeWarpEffectFrame> beamIntro = BuildFrames(
-            timeWarpImage, data.BeamIntroAnimation, 0, data.BeamPalette, beamPalette);
-        if (beamIntro.Count != 13)
-            throw new InvalidOperationException($"Time-warp beam intro should contain 13 frames, got {beamIntro.Count}.");
-        _beamIntro = beamIntro.Take(12).ToList();
-        _beamLoop = BuildFrames(
-            timeWarpImage, data.BeamLoopAnimation, 0, data.BeamPalette, beamPalette);
-        _beamContract = WithoutTerminal(BuildFrames(
-            timeWarpImage, data.BeamContractAnimation, 0, data.BeamPalette, beamPalette));
-        _trail = BuildFrames(
-            commonImage, data.TrailAnimation, data.TrailTileBase, data.TrailPalette);
-        _sparkle = BuildFrames(
-            sparkleImage, data.SparkleAnimation, data.SparkleTileBase, data.SparklePalette);
-        if (_trail.Count != 4 || _sparkle.Count != 5)
-        {
-            throw new InvalidOperationException(
-                $"Time-warp trail/sparkle should contain 4/5 frames, got {_trail.Count}/{_sparkle.Count}.");
-        }
-
-        (_particleTexture, _particleOffset) = OracleOamCompositor.BuildPositionedOamTexture(
-            timeWarpImage, "8,4,0,0", data.ParticleTileBase, data.ParticlePalette,
-            paletteOverride: null, sourceGrayscaleInverted: true);
-        _primary = new Animator(_expand);
-        SetProcess(false);
-        QueueEffectRedraw();
-    }
-
-    internal void AdvanceFrame(int globalFrame)
-    {
-        _globalFrame = globalFrame;
-        _sourceExpandedThisFrame = false;
-        // parts run before interactions. A particle allocated by $dd:$00
-        // cannot move until the next part pass.
-        UpdateParticles();
-        UpdatePrimary();
-        UpdateBeam();
-        SpawnParticles();
-        UpdateSparkles();
-        UpdateTrail();
-        QueueEffectRedraw();
-    }
-
-    internal void BeginSourceTrail()
-    {
-        if (!_source)
-            throw new InvalidOperationException("Only the source effect owns INTERAC_TIMEWARP subid $02.");
-        // the 120-count time warp creates $dd:$02 with 24 counts left on $dd:$00. Retain ground and child
-        // until $dd:$00 selects $01 and starts the child's horizontal fold $04.
-        _trailPosition = _linkPosition;
-        _trailAnimator = new Animator(_trail.Take(3).ToList());
-        _trailMoving = false;
-        _skipTrailUpdate = true;
-        _trailSparkleCounter = 6;
-        QueueEffectRedraw();
-    }
-
-    internal void ContinueAfterTransition(
-        int globalFrame,
-        bool applicationUpdateOwned = false)
-    {
-        _globalFrame = globalFrame;
-        _autoAdvance = true;
-        SetProcess(!applicationUpdateOwned);
     }
 
     internal void StopImmediately()
     {
-        _autoAdvance = false;
-        SetProcess(false);
-        QueueFree();
-    }
-
-    public override void _Process(double delta)
-    {
-        if (!_autoAdvance)
-            return;
-        _ticks += delta * FixedUpdateClock.UpdatesPerSecond;
-        while (_ticks >= 1.0)
-        {
-            _ticks -= 1.0;
-            AdvanceFrame(++_globalFrame);
-        }
-        if (_primary is null && _beam is null && _particles.Count == 0 &&
-            _trailAnimator is null && !_trailMoving && _sparkles.Count == 0)
-        {
-            _autoAdvance = false;
-            QueueFree();
-        }
-    }
-
-    internal bool AdvanceApplicationUpdate()
-    {
-        if (!_autoAdvance)
-            return false;
-        AdvanceFrame(++_globalFrame);
-        if (_primary is not null || _beam is not null ||
-            _particles.Count != 0 || _trailAnimator is not null ||
-            _trailMoving || _sparkles.Count != 0)
-        {
-            return true;
-        }
-
-        _autoAdvance = false;
-        QueueFree();
-        return false;
-    }
-
-    public override void _ExitTree()
-    {
-        // break the layer callbacks explicitly before their native CanvasItems
-        // are released; they otherwise keep this effect reachable until the
-        // managed finalizer pass during headless shutdown.
-        _backgroundLayer.DrawContents = null;
-        _foregroundLayer.DrawContents = null;
-    }
-
-    private void DrawBackground(TimeWarpEffectLayer layer)
-    {
-        if (_primary is not null)
-            layer.DrawTexture(_primary.Texture, _primaryPosition + CurrentOffset(_primary));
-        foreach (Particle particle in _particles)
-        {
-            if (((_globalFrame ^ particle.SubId) & 1) == 0)
-            {
-                layer.DrawTexture(
-                    _particleTexture,
-                    OracleObjectMath.ToPixelPosition(particle.PrecisePosition) + _particleOffset);
-            }
-        }
-    }
-
-    private void DrawForeground(TimeWarpEffectLayer layer)
-    {
-        if (_beam is not null)
-            layer.DrawTexture(_beam.Texture, _linkPosition + CurrentOffset(_beam));
-        if (_trailAnimator is not null)
-            layer.DrawTexture(
-                _trailAnimator.Texture,
-                _trailPosition + CurrentOffset(_trailAnimator));
-        else if (_trailMoving)
-            layer.DrawTexture(_trail[^1].Texture, _trailPosition + _trail[^1].Offset);
-        foreach (Sparkle sparkle in _sparkles)
-            layer.DrawTexture(
-                sparkle.Animator.Texture,
-                sparkle.Position + CurrentOffset(sparkle.Animator));
-    }
-
-    private void QueueEffectRedraw()
-    {
-        _backgroundLayer.QueueRedraw();
-        _foregroundLayer.QueueRedraw();
-    }
-
-    private void UpdatePrimary()
-    {
-        if (_primary is null)
-            return;
-
-        int previousFrame = _primary.Index;
-        _primary.Advance();
-        if (!_primaryContracting && _beam is null &&
-            previousFrame == 0 && _primary.Index == 1)
-        {
-            _beam = new Animator(_beamIntro);
-            // the newly spawned $dd:$03/$04 child initializes but does not
-            // animate until its following object update.
-            _skipBeamUpdate = true;
-        }
-        if (!_primary.Finished)
-            return;
-
-        if (_primaryContracting)
-        {
-            _primary = null;
-            return;
-        }
-
-        if (!_primaryExpanded)
-        {
-            _primaryExpanded = true;
-            if (_source)
-            {
-                // counter1 starts at 120 but is not decremented while animation
-                // $00 is expanding.
-                _sourceCounter = 120;
-                _sourceExpandedThisFrame = true;
-            }
-            else
-            {
-                BeginContraction();
-            }
-            return;
-        }
-
-        if (_source)
-        {
-            _sourceCounter--;
-            if (_sourceCounter == 0)
-                BeginContraction();
-        }
-    }
-
-    private void BeginContraction()
-    {
-        _primary = new Animator(_contract);
-        _primaryContracting = true;
-        if (_beam is null)
-            return;
-
-        _beam = new Animator(_beamContract);
-        _beamContracting = true;
-        // the parent advances the child to its contraction state; that child
-        // selects animation $04 later in the same object pass, leaving its
-        // first horizontal-fold frame visible for this update.
-        _skipBeamUpdate = true;
-    }
-
-    private void UpdateBeam()
-    {
-        if (_beam is null)
-            return;
-        if (_skipBeamUpdate)
-        {
-            _skipBeamUpdate = false;
-            return;
-        }
-        _beam.Advance();
-        if (!_beam.Finished)
-            return;
-        if (_beamContracting)
-        {
-            _beam = null;
-            return;
-        }
-        _beam = new Animator(_beamLoop, loop: true);
-    }
-
-    private void SpawnParticles()
-    {
-        if (_source && _primaryExpanded && !_primaryContracting && _primary is not null)
-        {
-            if (!_sourceExpandedThisFrame)
-            {
-                if (_sourceCounter >= 36 && (_sourceCounter & 0x07) == 0)
-                {
-                    int index = (_sourceCounter & 0x38) >> 3;
-                    ParticleRecord record = _data.Particles[index];
-                    _particles.Add(new Particle(
-                        _primaryPosition + Vector2.Right * record.XOffset,
-                        record.SpeedFixed,
-                        record.SubId));
-                    ParticleSpawnCount++;
-                }
-            }
-        }
-    }
-
-    private void UpdateParticles()
-    {
-        for (int index = _particles.Count - 1; index >= 0; index--)
-        {
-            Particle particle = _particles[index];
-            particle.PrecisePosition.Y -= particle.SpeedFixed / 256.0f;
-            if (OracleObjectMath.ToPixelPosition(particle.PrecisePosition).Y <= -5 ||
-                _beamContracting && (particle.SubId & 2) != 0)
-                _particles.RemoveAt(index);
-        }
-    }
-
-    private void UpdateTrail()
-    {
-        if (_skipTrailUpdate)
-        {
-            _skipTrailUpdate = false;
-            return;
-        }
-        if (_trailAnimator is not null)
-        {
-            _trailAnimator.Advance();
-            if (_trailAnimator.Finished)
-            {
-                _trailAnimator = null;
-                _trailMoving = true;
-            }
-            return;
-        }
-        if (!_trailMoving)
-            return;
-
-        _trailPosition.Y -= 4;
-        if (_trailPosition.Y < 0)
-        {
-            _trailMoving = false;
-            return;
-        }
-        _trailSparkleCounter--;
-        if (_trailSparkleCounter != 0)
-            return;
-        _trailSparkleCounter = 6;
-        _sparkles.Add(new Sparkle(
-            _trailPosition,
-            // $84:$01 tests animParameter before animating. Its terminal
-            // $ff frame remains visible until the following update deletes it.
-            new Animator(_sparkle)));
-        SparkleSpawnCount++;
-    }
-
-    private void UpdateSparkles()
-    {
-        for (int index = _sparkles.Count - 1; index >= 0; index--)
-        {
-            _sparkles[index].Animator.Advance();
-            if (_sparkles[index].Animator.Finished)
-                _sparkles.RemoveAt(index);
-        }
-    }
-
-    private static List<TimeWarpEffectFrame> BuildFrames(
-        Image source,
-        string encodedAnimation,
-        int tileBase,
-        int palette,
-        Color[]? paletteOverride = null)
-    {
-        var result = new List<TimeWarpEffectFrame>();
-        foreach (AnimationFrameDefinition frame in
-            OracleGraphicsCache.GetAnimationDefinition(encodedAnimation).Frames)
-        {
-            (Texture2D texture, Vector2 offset) = OracleOamCompositor.BuildPositionedOamTexture(
-                source, frame.EncodedOam, tileBase, palette,
-                paletteOverride, sourceGrayscaleInverted: true);
-            result.Add(new TimeWarpEffectFrame(texture, offset, frame.Duration));
-        }
-        if (result.Count == 0)
-            throw new InvalidOperationException("Imported time-warp animation contains no frames.");
-        return result;
-    }
-
-    private static List<TimeWarpEffectFrame> WithoutTerminal(List<TimeWarpEffectFrame> frames)
-    {
-        if (frames.Count < 2 || frames[^1].Duration != 0x7f)
-            throw new InvalidOperationException("Time-warp animation lost its $7f terminal frame.");
-        return frames.Take(frames.Count - 1).ToList();
-    }
-
-    private static Vector2 CurrentOffset(Animator animator) =>
-        animator.Offset;
-
-    private static Image LoadImage(string sprite)
-    {
-        return OracleGraphicsCache.LoadImage(
-            AgesGameContent.AssetRoot + $"gfx/{sprite}.png");
+        foreach (var entity in _allocated) _entities.RetireEntity(entity);
+        _allocated.Clear();
     }
 }
-
-internal sealed record TimeWarpEffectFrame(Texture2D Texture, Vector2 Offset, int Duration);

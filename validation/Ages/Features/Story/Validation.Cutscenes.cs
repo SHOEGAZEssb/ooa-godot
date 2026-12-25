@@ -437,13 +437,23 @@ public sealed partial class ValidationRoot
         FailIf(
             _transitions.TimeWarpPhaseName != "TimeWarpSourceEffect" ||
             !sourceEffect.PrimaryVisible || !_player.Visible ||
-            sourceEffect.BackgroundZIndex != ObjectDrawPriority.BehindLinkZIndex ||
-            sourceEffect.ForegroundZIndex != ObjectDrawPriority.InFrontOfLinkZIndex ||
+            _entities.InteractionSlots.At(2) is not TimeWarpInteractionRoomEntity { Subid: 0, State: 1, Counter1: 120 } ||
+            sourceEffect.PrimaryZIndex != ObjectDrawPriority.FixedLowPriorityZIndex ||
+            sourceEffect.BeamZIndex != ObjectDrawPriority.BehindLinkZIndex ||
+            sourceEffect.TrailZIndex != ObjectDrawPriority.InFrontOfLinkZIndex ||
             sourceEffect.UsesIndoorBeamPalette != sourceUsesIndoorBeamPalette ||
             _sound.PlayRequestsFor(SoundId.SndTimewarpInitiated) != 1,
             "The source effect did not begin with priority-3 ground below Link, its " +
-            "priority-2 beam layer above Link, and SND_TIMEWARP_INITIATED $d1.");
-        UpdateRoomWarpTransition(119.0 / 60.0);
+            "priority-2 beam layer behind Link, and SND_TIMEWARP_INITIATED $d1.");
+        UpdateRoomWarpTransition(32.0 / 60.0);
+        FailIf(_entities.PartSlots.At(0) is not TimeWarpParticleRoomEntity
+            { Subid: 2, State: 0, Visible: false },
+            "The $dd:$00 counter $70 must allocate the first physical part after its phase.");
+        UpdateRoomWarpTransition(1.0 / 60.0);
+        FailIf(_entities.PartSlots.At(0) is not TimeWarpParticleRoomEntity
+            { Subid: 2, State: 1, VisibleFlags: 0x83 },
+            "PART $2b must use the previous beam animation parameter, not global frame parity.");
+        UpdateRoomWarpTransition(86.0 / 60.0);
         FailIf(
             _transitions.TimeWarpPhaseName != "TimeWarpSourceEffect" ||
             !sourceEffect.PrimaryVisible || !sourceEffect.BeamVisible || !_player.Visible ||
@@ -455,7 +465,8 @@ public sealed partial class ValidationRoot
             !sourceEffect.PrimaryVisible || !sourceEffect.BeamVisible ||
             sourceEffect.BeamContracting || !sourceEffect.TrailVisible ||
             sourceEffect.SourceCounter != 24 ||
-            sourceEffect.ParticleSpawnCount != 10 || _player.Visible,
+            sourceEffect.ParticleSpawnCount != 10 || _player.Visible || _player.NativeObjectSlotAllocated ||
+            _entities.InteractionSlots.At(4) is not TimeWarpInteractionRoomEntity { Subid: 2, State: 1, Counter1: 6 },
             "The cutscene's 120-count handoff did not delete w1Link, retain the " +
             "$dd:$00 interaction's final 24 counts and purple child, emit ten $2b " +
             "particles, and create $dd:$02.");
@@ -532,8 +543,9 @@ public sealed partial class ValidationRoot
         FailIf(
             _transitions.TimeWarpPhaseName != "TimeWarpArrivalEffect" || _player.Visible ||
             !arrivalEffect.PrimaryVisible ||
-            arrivalEffect.BackgroundZIndex != ObjectDrawPriority.BehindLinkZIndex ||
-            arrivalEffect.ForegroundZIndex != ObjectDrawPriority.InFrontOfLinkZIndex ||
+            arrivalEffect.PrimaryZIndex != ObjectDrawPriority.FixedLowPriorityZIndex ||
+            arrivalEffect.BeamZIndex != ObjectDrawPriority.BehindLinkZIndex ||
+            arrivalEffect.TrailZIndex != ObjectDrawPriority.InFrontOfLinkZIndex ||
             arrivalEffect.UsesIndoorBeamPalette != sourceUsesIndoorBeamPalette ||
             ((_currentRoom.TilesetFlags & 0x80) != 0) !=
                 destinationUsesIndoorBeamPalette,
@@ -587,8 +599,8 @@ public sealed partial class ValidationRoot
 
         GD.Print("Validated all 21 `$e1 portal records and the complete 0:39 -> 1:39 " +
             "CUTSCENE_TIMEWARP: centered Link, sound restart, 8x6 non-Link sprite dissolve, " +
-            "intact-until-120 source Link, priority-3 ground below Link, priority-2/1 beam " +
-            "and trail above Link, source update-24 horizontal beam fold, 11-update " +
+            "intact-until-120 source Link, priority-3 ground below Link, priority-2 beam " +
+            "behind Link and priority-1 trail above Link, source update-24 horizontal beam fold, 11-update " +
             "source/arrival beam contraction, neutral down-facing Link on contact, " +
             "source-carried PALH_c1/c2 palette, hidden HUD, " +
             "$dd/$2b/$84 source effects, map-masked black-to-white fade, $d1/$d4 sounds, " +

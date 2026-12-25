@@ -39,7 +39,6 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
     private OracleRoomData? _timeWarpSourceRoom;
     private bool _timeWarpSourcePositionOccupied;
     private TimeWarpEffect? _timeWarpEffect;
-    private readonly List<TimeWarpEffect> _continuingTimeWarpEffects = new();
     private readonly Dictionary<CanvasItem, Material?> _dissolvedItems = new();
     private ShaderMaterial? _dissolveMaterial;
 
@@ -399,30 +398,23 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                     // objectDelete_de on $d000 (w1Link). Link remains intact
                     // through the object-gfx masking and source expansion,
                     // then disappears at this exact 120-count handoff.
-                    _player.Visible = false;
                     if (_timeWarpSourcePositionOccupied)
                         _pendingWarp = _pendingWarp with
                         {
                             DestinationPosition = _rooms.CurrentRoom.GetPackedPosition(_player.Position)
                         };
-                    _timeWarpEffect?.BeginSourceTrail();
-                    _timeWarpEffect?.AdvanceFrame(_timeWarpGlobalFrame);
+                    _timeWarpEffect?.BeginSourceTrail(_player.Position);
+                    _player.ClearLinkObjectForCutscene();
                     SetTimeWarpPhase(TimeWarpPhase.TimeWarpSourceTrail);
-                }
-                else
-                {
-                    _timeWarpEffect?.AdvanceFrame(_timeWarpGlobalFrame);
                 }
                 break;
 
             case TimeWarpPhase.TimeWarpSourceTrail:
-                _timeWarpEffect?.AdvanceFrame(_timeWarpGlobalFrame);
                 if (_timeWarpPhaseFrame >= TimeWarpSourceTrailFrames)
                     SetTimeWarpPhase(TimeWarpPhase.TimeWarpBlackFadeIn);
                 break;
 
             case TimeWarpPhase.TimeWarpBlackFadeIn:
-                _timeWarpEffect?.AdvanceFrame(_timeWarpGlobalFrame);
                 // keep the source tilemap fully masked. The original palette
                 // handoff transitions the displayed field from black to white;
                 // exposing the unfaded Godot room between those palette
@@ -442,7 +434,6 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                 break;
 
             case TimeWarpPhase.TimeWarpWhiteFadeOut:
-                _timeWarpEffect?.AdvanceFrame(_timeWarpGlobalFrame);
                 _roomView.SetBackgroundFade(Colors.Black, 1.0f);
                 SetFade(_timeWarpPhaseFrame / WarpFadeFrames);
                 if (_timeWarpPhaseFrame >= WarpFadeFrames)
@@ -476,7 +467,6 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                 break;
 
             case TimeWarpPhase.TimeWarpArrivalEffect:
-                _timeWarpEffect?.AdvanceFrame(_timeWarpGlobalFrame);
                 if (_timeWarpPhaseFrame >= TimeWarpArrivalEffectFrames)
                 {
                     _player.Visible = true;
@@ -487,7 +477,6 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                 break;
 
             case TimeWarpPhase.TimeWarpArrivalFlicker:
-                _timeWarpEffect?.AdvanceFrame(_timeWarpGlobalFrame);
                 // objectFlickerVisibility uses b=$03: only global frames
                 // divisible by four are invisible.
                 _player.Visible = (_timeWarpGlobalFrame & 0x03) != 0;
@@ -496,7 +485,6 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                 break;
 
             case TimeWarpPhase.TimeWarpRejectedFlicker:
-                _timeWarpEffect?.AdvanceFrame(_timeWarpGlobalFrame);
                 _player.Visible = (_timeWarpGlobalFrame & 3) != 0;
                 if (_timeWarpPhaseFrame >= 0x78)
                 {
@@ -506,7 +494,6 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                 break;
 
             case TimeWarpPhase.TimeWarpRejectedEffect:
-                _timeWarpEffect?.AdvanceFrame(_timeWarpGlobalFrame);
                 _player.Visible = (_timeWarpGlobalFrame & 3) != 0;
                 if (_timeWarpPhaseFrame >= 0x10)
                 {
@@ -516,7 +503,6 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                 break;
 
             case TimeWarpPhase.TimeWarpRejectedWait:
-                _timeWarpEffect?.AdvanceFrame(_timeWarpGlobalFrame);
                 if (_timeWarpPhaseFrame >= 0x14)
                 {
                     // warpTransition6 substate 7 returns through a direct
@@ -537,7 +523,6 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                 break;
 
             case TimeWarpPhase.TimeWarpReturnFadeOut:
-                _timeWarpEffect?.AdvanceFrame(_timeWarpGlobalFrame);
                 SetFade(_timeWarpPhaseFrame / WarpFadeMaximumOffset);
                 if (_timeWarpPhaseFrame >= WarpFadeFrames)
                     LoadWarpDestination();
@@ -554,8 +539,13 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                 StartTransitionObjectPass(_entities.RunObjectPass(FixedUpdateClock.UpdateDelta, _player,
                     timeWarpArrival: true, enemiesDisabled: enemiesDisabled));
             else
+            {
                 _entities.UpdateTimeWarpSource(_player, interactionsDisabled: TimeWarpCreatesPortal,
                     enemiesDisabled: !TimeWarpCreatesPortal || enemiesDisabled);
+                // updateAllObjects still clamps the cleared Link coordinate
+                // bytes; the physical slot remains unallocated.
+                ScreenBoundaryController.ClampRetiredLink(_player, _rooms.CurrentRoom);
+            }
         }
     }
 
@@ -628,13 +618,6 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
     {
         if (_timeWarp)
         {
-            if (_timeWarpEffect is not null)
-            {
-                _timeWarpEffect.ContinueAfterTransition(
-                    _timeWarpGlobalFrame,
-                    applicationUpdateOwned: true);
-                _continuingTimeWarpEffects.Add(_timeWarpEffect);
-            }
             _timeWarpEffect = null;
             EndTimeWarpDissolve();
             _roomView.ClearBackgroundFade();
@@ -675,26 +658,8 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
         if (selector is not (1 or 2))
             throw new NotSupportedException($"object_code/ages/interactions/timewarp.s: INTERAC $dd var03=0x{selector:x2} requires unimported PALH 0x{((selector + 0xc0) & 255):x2}.");
         _timeWarpEffect?.StopImmediately();
-        _timeWarpEffect = new TimeWarpEffect(
-            _timeWarpEffects,
-            _player.Position,
-            source,
-            selector == 2)
-        {
-            Name = source ? "TimeWarpSourceEffect" : "TimeWarpArrivalEffect"
-        };
-        _player.GetParent().AddChild(_timeWarpEffect);
-    }
-
-    private protected override void UpdateContinuingEffects()
-    {
-        for (int index = _continuingTimeWarpEffects.Count - 1;
-            index >= 0;
-            index--)
-        {
-            if (!_continuingTimeWarpEffects[index].AdvanceApplicationUpdate())
-                _continuingTimeWarpEffects.RemoveAt(index);
-        }
+        _timeWarpEffect = new TimeWarpEffect(_entities, _timeWarpEffects,
+            _player.Position, source, selector);
     }
 
     private void BeginTimeWarpDissolve()
