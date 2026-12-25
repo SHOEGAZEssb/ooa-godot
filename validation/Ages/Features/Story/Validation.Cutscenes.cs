@@ -3647,7 +3647,7 @@ public sealed partial class ValidationRoot
             nayruEvent.DarkFadeFrames != 0x20 || nayruEvent.WhiteFadeOutFrames != 0x20 ||
             nayruEvent.PossessionFadeHoldFrames != 0x3c ||
             nayruEvent.WhiteFadeInFrames != 97 || nayruEvent.NayruAscentSpeedZ != -0x400 ||
-            nayruEvent.NayruTransferZ != -0x8000 || nayruEvent.NayruLandingDelay != 0x1e ||
+            nayruEvent.NayruTransferZ != -0x8000 || nayruEvent.NayruLandingDelay != 0x1e || nayruEvent.NayruPortalWait != 60 ||
             nayruEvent.NayruFallSpeedZ != 0x40 || nayruEvent.NayruFallGravity != 0x20 ||
             nayruDatabase.DarkBackgroundPalettes.GetLength(0) != 6 ||
             nayruDatabase.Actor("RalphSword").Id != 0x5e ||
@@ -4219,6 +4219,9 @@ public sealed partial class ValidationRoot
             .Any(command => !nayruTrace.Entries.Any(entry =>
             entry.Phase == CutsceneCommandTracePhase.Started && entry.Source == command.Source)),
             "Ralph must execute his independent source script through the phase-$1d handoff.");
+        FailIf(nayruDatabase.PortalTravelCommands.Any(command => !nayruTrace.Entries.Any(entry =>
+            entry.Phase == CutsceneCommandTracePhase.Started && entry.Source == command.Source)),
+            "Nayru must execute every source instruction of her independent portal travel script.");
         FailIf(nayruDatabase.PossessionCommands.Any(command => !nayruTrace.Entries.Any(entry =>
             entry.Phase == CutsceneCommandTracePhase.Started && entry.Source == command.Source)),
             "Nayru must execute every source instruction of her independent possession script.");
@@ -4231,7 +4234,7 @@ public sealed partial class ValidationRoot
         CutsceneCommandTraceEntry[] nayruStarts = nayruTrace.Entries
             .Where(entry => entry.Phase == CutsceneCommandTracePhase.Started &&
                 !audienceSources.Contains(entry.Source.Script) &&
-                entry.Source.Script is not ("bearSubid00Script_part1" or "ghostVeranSubid1Script_part2" or "humanVeranScript" or "ghostVeranChargeTail" or "nayruPossessionRecovery" or "ralphPossessionRecovery" or
+                entry.Source.Script is not ("bearSubid00Script_part1" or "ghostVeranSubid1Script_part2" or "humanVeranScript" or "ghostVeranChargeTail" or "nayruPossessionRecovery" or "ralphPossessionRecovery" or "nayruPortalTravel" or
                     "birdScript_listeningToNayruGameStart" or "boySubid01Script" or "oldLadySubid1Script"))
             .ToArray();
         int importedTranslateCount = nayruDatabase.Commands

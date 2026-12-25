@@ -22,6 +22,7 @@ public sealed class NayruIntroEventDatabase
     internal IReadOnlyList<CutsceneCommand> HumanVeranCommands { get; }
     internal IReadOnlyList<CutsceneCommand> PossessionCommands { get; }
     internal IReadOnlyList<CutsceneCommand> RalphPossessionCommands { get; }
+    internal IReadOnlyList<CutsceneCommand> PortalTravelCommands { get; }
     internal IReadOnlyList<CutsceneCommand> BearCommands { get; }
     internal IReadOnlyList<CutsceneCommand> BirdCommands { get; }
     internal IReadOnlyDictionary<string, IReadOnlyList<CutsceneCommand>> AudienceCommands { get; }
@@ -51,7 +52,7 @@ public sealed class NayruIntroEventDatabase
                     "portal-position", "portal-tile", "vignette-count", "npc-jump-speed-z",
                     "npc-jump-gravity", "dark-fade-frames", "white-fade-out-frames",
                     "white-fade-in-frames", "nayru-ascent-speed-z", "nayru-transfer-z",
-                    "nayru-landing-delay", "nayru-fall-speed-z", "nayru-fall-gravity"
+                    "nayru-landing-delay", "nayru-fall-speed-z", "nayru-fall-gravity", "nayru-portal-wait"
                 ],
                 headerRequired: true)).SingleRow();
         Event = new NayruIntroEventRecord(
@@ -82,13 +83,16 @@ public sealed class NayruIntroEventDatabase
             eventRow.Decimal(24),
             eventRow.UnsignedDecimal(25),
             eventRow.Decimal(26),
-            eventRow.Decimal(27));
+            eventRow.Decimal(27),
+            eventRow.UnsignedDecimal(28));
         Commands = CutsceneCommandCatalog.Load(
             AgesGameContent.AssetRoot + "cutscenes/nayru_intro_commands.tsv");
         GhostCommands = CutsceneCommandCatalog.Load(
             AgesGameContent.AssetRoot + "cutscenes/nayru_ghost_commands.tsv");
         GhostChargeTailCommands = CutsceneCommandCatalog.Load(
             AgesGameContent.AssetRoot + "cutscenes/nayru_ghost_charge_tail_commands.tsv");
+        PortalTravelCommands = CutsceneCommandCatalog.Load(
+            AgesGameContent.AssetRoot + "cutscenes/nayru_portal_travel_commands.tsv");
         RalphPossessionCommands = CutsceneCommandCatalog.Load(
             AgesGameContent.AssetRoot + "cutscenes/nayru_ralph_possession_commands.tsv");
         PossessionCommands = CutsceneCommandCatalog.Load(
@@ -111,7 +115,8 @@ public sealed class NayruIntroEventDatabase
             AgesGameContent.AssetRoot + "cutscenes/nayru_vignettelady_commands.tsv");
         if (Commands[^1] is not CutsceneEndCommand || GhostCommands[^1] is not CutsceneEndCommand ||
             HumanVeranCommands[^1] is not CutsceneEndCommand || GhostChargeTailCommands[^1] is not CutsceneEndCommand ||
-            PossessionCommands[^1] is not CutsceneEndCommand || RalphPossessionCommands[^1] is not CutsceneEndCommand)
+            PossessionCommands[^1] is not CutsceneEndCommand || RalphPossessionCommands[^1] is not CutsceneEndCommand ||
+            PortalTravelCommands[^1] is not CutsceneEndCommand)
         {
             throw new InvalidOperationException(
                 "Initial Nayru command streams must terminate in scriptend.");
@@ -384,7 +389,8 @@ public readonly record struct NayruIntroEventRecord(
     int NayruTransferZ,
     int NayruLandingDelay,
     int NayruFallSpeedZ,
-    int NayruFallGravity);
+    int NayruFallGravity,
+    int NayruPortalWait);
 
 /// <summary>Encodes the delay and jump parameters separately from the actor's escape angle and speed.</summary>
 public readonly record struct FleeRecord(

@@ -68,7 +68,7 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
         return npc;
     }
 
-    internal IRoomEntity CreateIntroPlacement(NativeObjectInstruction instruction, Action<string, NpcCharacter> initialize, Action<string, NpcCharacter> update, Func<string, NpcCharacter, OracleObjectPosition> logicalPosition, Func<string, bool> alwaysUpdates)
+    internal IRoomEntity CreateIntroPlacement(NativeObjectInstruction instruction, Action<string, NpcCharacter> initialize, Action<string, NpcCharacter> update, Func<string, NpcCharacter, OracleObjectPosition> logicalPosition, Func<string, bool> alwaysUpdates, Func<string, NpcCharacter, TasNpcSlotSnapshot?> diagnostics)
     {
         ActorRecord actor = _database.IntroPlacement(instruction);
         string name = actor.Name;
@@ -88,7 +88,7 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
             // its script/body tail never recalculates relative priority.
             fixedVisibleFlags: name == "Ralph" ? 0xc2 : null, initialVisibleFlags: 0xc2,
             logicalPosition: actor => logicalPosition(name, actor),
-            alwaysUpdates: _ => alwaysUpdates(name));
+            alwaysUpdates: _ => alwaysUpdates(name), diagnostics: actor => diagnostics(name, actor));
     }
 
     public void Register(string name, NpcCharacter actor)

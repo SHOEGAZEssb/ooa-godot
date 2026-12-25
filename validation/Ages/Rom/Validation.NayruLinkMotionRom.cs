@@ -11,6 +11,7 @@ public sealed partial class ValidationRoot
         CheckRalphSameFacing();
         CheckNayruPossessionMotion();
         CheckRalphPossessionMotion();
+        CheckNayruPortalMotion();
         foreach(int kind in new[]{3,4})
         foreach(int hold in new[]{5,180})
         foreach(bool batched in new[]{false,true})
@@ -300,6 +301,53 @@ public sealed partial class ValidationRoot
                 ralph.CurrentAnimationCounter!=native[at+0x20],
                 $"Ralph recovery visit {visits}: native script counters/coordinates/animation differ. port {ralph.Position} {lane.Counter1}/{lane.Counter2}/{ralph.CurrentAnimationCounter}; ROM {expected} {native[at+6]}/{native[at+7]}/{native[at+0x20]}.");
         }
+        owner.Cancel();_entities.Clear();
+    }
+
+    private void CheckNayruPortalMotion()
+    {
+        ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false); LoadNayruIntroValidationRoom();
+        var owner=_roomEvents.Get<NayruIntroEvent>();
+        var actor=owner.ActorRegistry["Nayru"];
+        Vector2 start=new(120.375f,40.5f);
+        actor.Position=start;
+        owner.ActorRegistry.SetAnimation("Nayru",2);
+        actor.SetAnimationRate(0);
+        var motion=new NayruPortalMotion(new NayruIntroEventDatabase().Event);
+        motion.Start();
+        var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,40,112);
+        native.InitializeLinkGameplay();native[0xcc6e]=1;native[0xcc8a]=1;
+        const int at=0xd740;
+        native[at]=1;native[at+1]=0x36;native.AdvanceInteractions();
+        // Install the source animation $02 using the first instruction of
+        // nayruScript00_part2, then seed the admitted substate-3 visit.
+        const int address=0x56b5;
+        var source=ValidationRom.LoadCleanUs().Span.Slice(0x0c*0x4000+address-0x4000,2);
+        FailIf(!source.SequenceEqual(new byte[]{0x8f,0x02}),"Native Nayru travel must begin with animation $02.");
+        native[at+5]=8;native.Word(at+0x18,address);
+        native.AdvanceInteractions();
+        native[at+5]=3;native[at+6]=0;
+        native.Word(at+10,(int)(start.Y*256));native.Word(at+12,(int)(start.X*256));
+        native.Word(at+14,0);native.Word(at+0x14,0);
+        int soundStart=native.Sounds.Count;
+        var sounds=new List<int>();
+        bool landed=false;int visits=0;
+        while(!landed && visits<300)
+        {
+            bool release=visits>=3;
+            native[0xcfd0]=(byte)(release?0x1a:0x19);
+            if(motion.Substate==4) actor.AdvanceAnimationUpdates(1);
+            landed=motion.Advance(actor,release,index=>owner.ActorRegistry.SetAnimation("Nayru",index),sounds.Add);
+            native[0xcc00]=(byte)++visits;native.AdvanceInteractions();
+            var expected=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f);
+            FailIf(actor.Position!=expected||motion.Substate!=native[at+5]||motion.Counter1!=native[at+6]||
+                motion.ZFixed!=(short)native.Word(at+14)||motion.SpeedZ!=(short)native.Word(at+0x14)||
+                actor.CurrentAnimationCounter!=native[at+0x20]||actor.CurrentAnimationParameter!=native[at+0x21]||
+                !sounds.SequenceEqual(native.Sounds.Skip(soundStart)),
+                $"Nayru portal visit{visits}: state{motion.Substate}/{native[at+5]}, counter{motion.Counter1}/{native[at+6]}, XY{actor.Position}/{expected}, Z{motion.ZFixed}/{(short)native.Word(at+14)}, speed{motion.SpeedZ}/{(short)native.Word(at+0x14)}, animation{actor.CurrentAnimationCounter}/{native[at+0x20]}.");
+        }
+        FailIf(!landed||native[0xcfd0]!=0x1b||motion.Substate!=8||actor.Position!=new Vector2(40.375f,56.5f),
+            "Native cliff landing must publish phase $1b, preserve both coordinate fractions and install the second script.");
         owner.Cancel();_entities.Clear();
     }
 

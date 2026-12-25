@@ -49,7 +49,9 @@ internal sealed class NayruIntroEvent :
     private readonly ActorOwnedCutsceneScript _ghostChargeTail;
     private readonly ActorOwnedCutsceneScript _nayruPossessionScript;
     private readonly ActorOwnedCutsceneScript _ralphPossessionScript;
-    private bool _ghostChargeHidden, _ghostEmergencePending, _nayruPortalAnimationPending;
+    private readonly ActorOwnedCutsceneScript _nayruTravelScript;
+    private readonly NayruPortalMotion _nayruPortalMotion;
+    private bool _ghostChargeHidden, _ghostEmergencePending;
     private readonly CutsceneNativeBlockingCommand _ghostRiseCommand;
     private readonly int _ghostRiseSpeed, _ghostRevealUpdates;
     private readonly NayruLinkCutsceneMotion _linkMotion;
@@ -93,8 +95,6 @@ internal sealed class NayruIntroEvent :
     private int _counter;
     private int _nativeZFixed;
     private int _nativeSpeedZ;
-    private int _nativePhase;
-    private int _nativeCounter;
     private float _nativeStartAlpha;
     private OracleObjectPosition _bearObjectPosition;
     private OracleObjectPosition _ghostRisePosition;
@@ -124,6 +124,7 @@ internal sealed class NayruIntroEvent :
         _nayruHud = context.Hud;
         _nayruDatabase = new NayruIntroEventDatabase();
         _nayruRecord = _nayruDatabase.Event;
+        _nayruPortalMotion = new(_nayruRecord);
         _nayruActors = new NayruActorRegistry(_rooms, _entities, _nayruDatabase);
         _commandRunner = new CutsceneCommandRunner(this);
         _bearRunner = new CutsceneCommandRunner(this);
@@ -134,6 +135,7 @@ internal sealed class NayruIntroEvent :
             HideGhostVeranAfterPossession);
         _nayruPossessionScript = new ActorOwnedCutsceneScript(this, "Nayru", _nayruDatabase.PossessionCommands,
             static _ => { }); // Native Nayru substate 2 advances without deleting her.
+        _nayruTravelScript = new ActorOwnedCutsceneScript(this, "Nayru", _nayruDatabase.PortalTravelCommands);
         _ralphPossessionScript = new ActorOwnedCutsceneScript(this, "Ralph", _nayruDatabase.RalphPossessionCommands,
             static _ => { }); // Native Ralph substate 1 retains the interaction.
         _ghostRiseCommand = _nayruDatabase.Commands.OfType<CutsceneNativeBlockingCommand>()
@@ -286,7 +288,9 @@ internal sealed class NayruIntroEvent :
         _ghostChargeTail.Clear();
         _nayruPossessionScript.Clear();
         _ralphPossessionScript.Clear();
-        _ghostChargeHidden = _ghostEmergencePending = _nayruPortalAnimationPending = false;
+        _nayruTravelScript.Clear();
+        _nayruPortalMotion.Clear();
+        _ghostChargeHidden = _ghostEmergencePending = false;
         _bearRunner.Clear();
         _bearTalked = false;
         ResetBirdConversation();
@@ -308,7 +312,7 @@ internal sealed class NayruIntroEvent :
         foreach (var actor in _entities.CreateNativeObjectStream(room.Group, room,
             program.Entry("nayruAndAnimalsInIntro"), EnemyPlacementContext.FromRuntime(_entities.RuntimeState),
             () => _rooms.SaveData.GetRoomFlags(room.Group, room.Id), typedPlacement: instruction =>
-                new NativePlacementBinding(0, (_, _) => [_nayruActors.CreateIntroPlacement(instruction, InitializeCrowdActor, UpdateCrowdActor, CrowdLogicalPosition, CrowdAlwaysUpdates)])))
+                new NativePlacementBinding(0, (_, _) => [_nayruActors.CreateIntroPlacement(instruction, InitializeCrowdActor, UpdateCrowdActor, CrowdLogicalPosition, CrowdAlwaysUpdates, CaptureCrowdActorSlot)])))
             _entities.AddEntity(actor);
         _entities.RuntimeState.SetField("wInteractionIDToLoadExtraGfx", AgesInteractionId.Nayru);
     }
@@ -341,12 +345,7 @@ internal sealed class NayruIntroEvent :
         }
         if (name == "Nayru" && actor.Active)
         {
-            if (_nayruPortalAnimationPending)
-            {
-                _nayruPortalAnimationPending = false;
-                _nayruActors.SetAnimation("Nayru", 2);
-            }
-            else if (_nayruPossessionAnimationPending)
+            if (_nayruPossessionAnimationPending)
             {
                 // @substate0 installs the script on the signal-$09 visit;
                 // nayruScript00_part1 starts on the following handler visit.
@@ -366,6 +365,15 @@ internal sealed class NayruIntroEvent :
         if (_nayruStage == NayruStage.Crowd && actor.Active &&
             _audienceScripts.TryGetValue(name, out var script))
             script.Runner.AdvanceFrame();
+    }
+
+    private TasNpcSlotSnapshot? CaptureCrowdActorSlot(string name, NpcCharacter actor)
+    {
+        if (name != "Nayru" || !_nayruPortalMotion.Active) return null;
+        return new(1, OracleObjectPosition.FromPixels(actor.Position), true,
+            ZFixed: _nayruPortalMotion.ZFixed,
+            Counter1: _nayruPortalMotion.Substate == 8 ? _nayruTravelScript.Counter1 : _nayruPortalMotion.Counter1,
+            Substate: _nayruPortalMotion.Substate);
     }
 
     private bool CrowdAlwaysUpdates(string name) => name == "Bird" && _birdAlwaysUpdates;
@@ -1633,6 +1641,7 @@ internal sealed class NayruIntroEvent :
             !_nayruActors.TryGetValue("Nayru", out NpcCharacter? nayru) ||
             !_nayruActors.TryGetValue("Ralph", out NpcCharacter? ralph))
         {
+            AdvanceNayruPortalActor();
             AdvanceRalphPossessionScript();
             return;
         }
@@ -1681,6 +1690,26 @@ internal sealed class NayruIntroEvent :
         if (movementSynchronized)
             Observe("PossessionMovementSync", "Nayru");
         _nayruPossessionState = null;
+        _nayruPortalMotion.Start();
+    }
+
+    private void AdvanceNayruPortalActor()
+    {
+        if (!_nayruPortalMotion.Active || !_nayruActors.TryGetActive("Nayru", out NpcCharacter nayru)) return;
+        if (_nayruPortalMotion.Substate == 8)
+        {
+            _nayruTravelScript.AdvanceFrame();
+            if (_nayruTravelScript.Active && _nayruTravelScript.ObjectByte(0x3d) != 0)
+                nayru.SetScriptVisible((_entities.FrameCounter & 1) != 0);
+            return;
+        }
+        if (_nayruPortalMotion.Advance(nayru, _entities.RuntimeState.ReadWramByte(0xcfd0) == 0x1a,
+            index => _nayruActors.SetAnimation("Nayru", index), _context.Sound.PlaySound))
+        {
+            _entities.RuntimeState.SetWramByte(0xcfd0, 0x1b);
+            _nayruTravelScript.Start(nayru);
+            Observe("PortalFlight", "Nayru", position: nayru.Position);
+        }
     }
 
     private void AdvanceRalphPossessionScript()
@@ -2061,7 +2090,9 @@ internal sealed class NayruIntroEvent :
         _ghostChargeTail.Clear();
         _nayruPossessionScript.Clear();
         _ralphPossessionScript.Clear();
-        _ghostChargeHidden = _ghostEmergencePending = _nayruPortalAnimationPending = false;
+        _nayruTravelScript.Clear();
+        _nayruPortalMotion.Clear();
+        _ghostChargeHidden = _ghostEmergencePending = false;
         _bearRunner.Clear();
         _bearTalked = false;
         ResetBirdConversation();
@@ -2071,6 +2102,8 @@ internal sealed class NayruIntroEvent :
     private void ClearNayruActors()
     {
         _ralphPossessionScript.Clear();
+        _nayruTravelScript.Clear();
+        _nayruPortalMotion.Clear();
         _nayruActors.Clear(deactivateActors: true);
         _nayruFleeingAudience.Clear();
         ClearAudienceScripts();
@@ -2145,7 +2178,9 @@ internal sealed class NayruIntroEvent :
         _ghostChargeTail.Clear();
         _nayruPossessionScript.Clear();
         _ralphPossessionScript.Clear();
-        _ghostChargeHidden = _ghostEmergencePending = _nayruPortalAnimationPending = false;
+        _nayruTravelScript.Clear();
+        _nayruPortalMotion.Clear();
+        _ghostChargeHidden = _ghostEmergencePending = false;
         _bearRunner.Clear();
         _bearTalked = false;
         ResetBirdConversation();
@@ -2290,6 +2325,7 @@ internal sealed class NayruIntroEvent :
         // Ralph's retained var3f is owned by the script runner; the
         // following source memory writes publish the graphics request.
         if (actor == "Ralph" && address == 0x3f && value == 0xff) return;
+        if (actor == "Nayru" && address == 0x3d && value == 1) return;
         if (actor == "Nayru" && address == 0x1c && value == 6)
         {
             SetNayruPossessionPalette(_nayruActors[actor], possessed: true);
@@ -2457,13 +2493,8 @@ internal sealed class NayruIntroEvent :
                 _nayruUpdateVeranFacingTarget = true;
                 break;
             case "BeginGhostRumble": BeginGhostRumble(); break;
-            case "BeginNayruPortalWait": _nayruActors["Nayru"].SetAnimationRate(1); break;
             case "FinishGhostCharge": FinishGhostCharge(); break;
             case "SpawnRalphSword": SpawnRalphSword(); break;
-            case "HideNayru":
-                _entities.RuntimeState.SetWramByte(0xcfd0, 0x1d);
-                _nayruActors.Hide("Nayru");
-                break;
             case "BeginNayruVignette0": BeginNayruVignette(0); break;
             case "BeginNayruVignette1": BeginNayruVignette(1); break;
             case "BeginNayruVignette2": BeginNayruVignette(2); break;
@@ -2502,8 +2533,8 @@ internal sealed class NayruIntroEvent :
             "LinkAftermathMotion" => _linkMotion.AftermathFinished,
             "WaitForGhostAppearance" => _nayruGhostRevealFlickerRemaining == 0,
             "WaitForHumanVeranSignal" => _entities.RuntimeState.ReadWramByte(0xcfd1) == 2,
-            "WaitForRalphPortalSignal" => _portalController == PortalControllerState.Open,
-            "WaitForRalphCliffSignal" => _entities.RuntimeState.ReadWramByte(0xcfd0) == 0x1c,
+            "WaitForPortalActivation" => _portalController == PortalControllerState.Open,
+            "WaitForNayruTravelCompletion" => _entities.RuntimeState.ReadWramByte(0xcfd0) == 0x1d && !_nayruTravelScript.Active,
             "PossessionWhiteHold" => UpdatePossessionWhiteHold(commandUpdate, frames),
             "WaitForPossessionRecovery" => _nayruPossessionState is null,
             "WaitForImpaRecovery" => _impaRecoveryElapsed >= 182,
@@ -2514,8 +2545,6 @@ internal sealed class NayruIntroEvent :
                 2 => _stoneChildVignette?.Complete == true,
                 _ => throw new InvalidOperationException("Initial Nayru has no active vignette.")
             },
-            "PortalFlight" => UpdateNayruPortalFlight(actor, commandUpdate),
-            "WaitForGhostDeparture" => !_ghostScript.Active,
             "RoomPalette" => UpdateNayruRoomPalette(commandUpdate, frames),
             "Fade" => UpdateNayruFade(commandUpdate, frames, payload),
             "Flicker" => UpdateNayruFlicker(actor, commandUpdate, frames, payload),
@@ -2684,57 +2713,6 @@ internal sealed class NayruIntroEvent :
         _nayruActors[actor].SetScriptDrawOffset(
             landed ? Vector2.Zero : new Vector2(0, _nativeZFixed / 256.0f));
         return landed;
-    }
-
-    private bool UpdateNayruPortalFlight(CutsceneActorId? actorId, int commandUpdate)
-    {
-        string actor = RequireNativeActor(actorId, "PortalFlight");
-        NpcCharacter nayru = _nayruActors[actor];
-        if (commandUpdate == 0)
-        {
-            _nativeSpeedZ = _nayruRecord.NayruAscentSpeedZ;
-            _nativeZFixed = 0;
-            _nativePhase = 0;
-            _nayruActors.SetAnimation(actor, 5);
-            nayru.SetAnimationRate(0);
-            _context.Sound.PlaySound(SoundId.SndSwordSpin);
-            return false;
-        }
-        if (_nativePhase == 0)
-        {
-            _nativeZFixed += _nativeSpeedZ;
-            nayru.SetScriptDrawOffset(new Vector2(0, _nativeZFixed / 256.0f));
-            if (_nativeZFixed > _nayruRecord.NayruTransferZ - 0x400)
-                return false;
-            nayru.Position = new Vector2(0x28, 0x38);
-            _nativeZFixed = _nayruRecord.NayruTransferZ;
-            nayru.SetScriptDrawOffset(new Vector2(0, _nativeZFixed / 256.0f));
-            _nativeCounter = _nayruRecord.NayruLandingDelay;
-            _nativePhase = 1;
-            return false;
-        }
-        if (_nativePhase == 1)
-        {
-            if (--_nativeCounter > 0)
-                return false;
-            _nativeSpeedZ = _nayruRecord.NayruFallSpeedZ;
-            _nativePhase = 2;
-            return false;
-        }
-        if (!OracleObjectMath.UpdateSpeedZ(
-                ref _nativeZFixed, ref _nativeSpeedZ, _nayruRecord.NayruFallGravity))
-        {
-            nayru.SetScriptDrawOffset(new Vector2(0, _nativeZFixed / 256.0f));
-            return false;
-        }
-        nayru.SetScriptDrawOffset(Vector2.Zero);
-        _entities.RuntimeState.SetWramByte(0xcfd0, 0x1b);
-        _nayruPortalAnimationPending = true;
-        nayru.SetAnimationRate(1);
-        _context.Sound.PlaySound(SoundId.SndSlash);
-        if (nayru.Position == new Vector2(0x28, 0x38))
-            Observe("PortalFlight", actor, position: nayru.Position);
-        return true;
     }
 
     private bool UpdateNayruRoomPalette(int commandUpdate, int frames)

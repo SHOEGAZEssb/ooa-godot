@@ -6,7 +6,8 @@ internal sealed class DeferredCutsceneNpcRoomEntity(
     Action<NpcCharacter>? onInitialize = null, Action<NpcCharacter>? onUpdate = null,
     int? fixedVisibleFlags = null, int? initialVisibleFlags = null,
     Func<NpcCharacter, OracleObjectPosition>? logicalPosition = null,
-    Func<NpcCharacter, bool>? alwaysUpdates = null)
+    Func<NpcCharacter, bool>? alwaysUpdates = null,
+    Func<NpcCharacter, TasNpcSlotSnapshot?>? diagnostics = null)
     : CutsceneNpcRoomEntity(npc, talkable, solid), INativeInteractionRoomEntity,
       INativeObjectGraphicsInitialization, IFixedRoomEntity,
       IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, ITasNpcSlotState
@@ -17,7 +18,7 @@ internal sealed class DeferredCutsceneNpcRoomEntity(
     internal OracleObjectPosition NativeLogicalPosition => _initialized && logicalPosition is not null
         ? logicalPosition(Entity) : OracleObjectPosition.FromPixels(Entity.Position);
     TasNpcSlotSnapshot? ITasNpcSlotState.CaptureNativeNpcSlot() =>
-        new(NativeState, NativeLogicalPosition, _initialized);
+        (_initialized ? diagnostics?.Invoke(Entity) : null) ?? new(NativeState, NativeLogicalPosition, _initialized);
     public bool UpdatesDuringDialogue => !_initialized || alwaysUpdates?.Invoke(Entity) == true;
     public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
     bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;

@@ -1423,6 +1423,13 @@ use scripts:boySubid00Script
   at 2 host=Native handler=AudienceFaceLink:Boy
   at 3 host=Native handler=AudienceMask:Boy:@hex3
 
+table cutscenes/nayru_portal_travel_commands
+use scripts:nayruScript00_part2 as=nayruPortalTravel
+  at 0,5 actor=Nayru
+  at 1,10 handler=NayruScenePhase
+  at 6 actor=Nayru animation=36/5a468
+  at 7 actor=Nayru host=RelativeField
+
 table cutscenes/nayru_ralph_possession_commands
 use scripts:ralphSubid00Script as=ralphPossessionRecovery skip=25
   at 0,2,3,4,7,13,20,24,25,26,32,35 actor=Ralph

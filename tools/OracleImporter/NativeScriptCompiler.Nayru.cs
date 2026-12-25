@@ -79,7 +79,7 @@ internal static partial class NativeIndexCompiler
             // Human Veran has an independent interactionRunScript lane.
             // Its dialogue, animation and wait instructions are imported
             // from humanVeranScript, not flattened into the ghost script.
-            if (step is >= 72 and <= 77 or 95 or 96 or >= 100 and <= 119 or >= 125 and <= 127)
+            if (step is >= 72 and <= 77 or 95 or 96 or >= 100 and <= 119 or >= 121 and <= 134)
                 continue;
             var (program, line) = step switch
             {
@@ -142,13 +142,9 @@ internal static partial class NativeIndexCompiler
                 92 => (Receiver.NativeYield, "FinishGhostCharge"),
                 94 => (Receiver.IntroBlock, "PossessionWhiteHold"),
                 98 => (Receiver.IntroBlock, "WaitForPossessionRecovery"),
-                99 => (Receiver.IntroBlock, "WaitForRalphPortalSignal"),
-                124 => (Receiver.IntroBlock, "WaitForRalphCliffSignal"),
+                99 => (Receiver.IntroBlock, "WaitForPortalActivation"),
                 102 => (Receiver.NativeYield, "SpawnRalphSword"),
-                120 => (Receiver.IntroBlock, "WaitForGhostDeparture"),
-                121 => (Receiver.NativeYield, "BeginNayruPortalWait"),
-                123 => (Receiver.IntroBlock, "PortalFlight"),
-                134 => (Receiver.NativeYield, "HideNayru"),
+                120 => (Receiver.IntroBlock, "WaitForNayruTravelCompletion"),
                 136 => (Receiver.NativeYield, "MediumMusicFadeOut"),
                 141 => (Receiver.NativeYield, "BeginNayruVignette0"),
                 143 or 147 or 151 => (Receiver.IntroBlock, "WaitForVignetteCompletion"),
