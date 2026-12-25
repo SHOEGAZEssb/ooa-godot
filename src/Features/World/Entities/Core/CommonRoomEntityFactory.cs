@@ -864,9 +864,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                 }
                 var ghini=new GhiniCharacter {Name=name,ZIndex=ObjectDrawPriority.InFrontOfLinkZIndex};
                 ghini.Initialize(record,room,position,owner.Random,KillSpawnedGhinis);
-                return source.SubId==1
-                    ? new SpawnGhiniRoomEntity(ghini,source,owner.OnSoundRequested,()=>owner.Random.Next().Value,()=>owner.PartSlotAvailable)
-                    : new GhiniRoomEntity(ghini,source,owner.OnSoundRequested);
+                return new GhiniRoomEntity(ghini,source,owner.OnSoundRequested,()=>owner.Random.Next().Value,()=>owner.PartSlotAvailable);
             case EnemyId.ArrowMoblin:
             case EnemyId.MaskedMoblin:
             case EnemyId.ArrowShroudedStalfos:

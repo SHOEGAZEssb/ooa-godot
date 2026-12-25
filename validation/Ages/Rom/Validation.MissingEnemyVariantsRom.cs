@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
             else if (id == 0x17)
             {
                 var ghini = new GhiniCharacter(); ghini.Initialize(data.ImportedEnemy(id,subid),_currentRoom,new(40,64),_random);
-                actor = ghini; adapter = new SpawnGhiniRoomEntity(ghini,source,_sound.PlaySound,
+                actor = ghini; adapter = new GhiniRoomEntity(ghini,source,_sound.PlaySound,
                     () => _random.Next().Value, () => _entities.PartSlotAvailable);
             }
             else

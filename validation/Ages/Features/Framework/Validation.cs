@@ -850,6 +850,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateOctogonDiveRom, requiresRom: true);
         RunIsolatedValidation(ValidateMermaidPatternsRom, requiresRom: true);
         RunIsolatedValidation(ValidateMermaidCubeRom, requiresRom: true);
+        RunIsolatedValidation(ValidateColoredCubePushAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateMermaidChangingFloorRom, requiresRom: true);
         RunIsolatedValidation(ValidateMermaidBossKeyRom, requiresRom: true);
         RunIsolatedValidation(ValidateMermaidEraWallsRom, requiresRom: true);
@@ -1879,6 +1880,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateFlyingTilePublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateFountainHeartPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateGhiniPublicationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedGhiniScrollAdmissionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateGiantGhiniBodyRom, requiresRom: true);
         RunIsolatedValidation(ValidateGiantGhiniChildRom, requiresRom: true);
         RunIsolatedValidation(ValidateGiantGhiniContactRom, requiresRom: true);

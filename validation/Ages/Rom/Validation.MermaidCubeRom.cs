@@ -4,6 +4,62 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateColoredCubePushAdmissionRom()
+    {
+        LoadValidationRoom(4, 0x20);
+        var cube = _entities.Entities<ColoredCubeRoomEntity>().Single();
+        Vector2 start = cube.Position + Vector2.Down * 14;
+        _player.WarpTo(start);
+        _player.Face(Vector2I.Up);
+        var rom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom,
+            0, (int)start.X, (int)start.Y);
+        rom.InitializeLinkGameplay();
+        int slot = 0xd040 + _entities.InteractionSlot(cube) * 256;
+        rom[slot] = 1;
+        rom[slot + 1] = 0x19;
+        rom[slot + 2] = (byte)cube.Orientation;
+        rom[slot + 11] = (byte)cube.Position.Y;
+        rom[slot + 13] = (byte)cube.Position.X;
+        var spawns = new List<RoomEntitySpawn>();
+
+        void Visit(int angle, int held, int pressed, int grab, int z, string context)
+        {
+            _runtimeState.SetField("wLinkAngle", (byte)angle);
+            _runtimeState.SetField("wGameKeysPressed", (byte)held);
+            _runtimeState.SetField("wGameKeysJustPressed", (byte)pressed);
+            _runtimeState.SetField("wLinkGrabState", (byte)grab);
+            _player.SetScriptedZHigh(unchecked((byte)z));
+            foreach (var (symbol, value) in new[]
+            {
+                ("wLinkAngle", angle), ("wGameKeysPressed", held),
+                ("wGameKeysJustPressed", pressed), ("wLinkGrabState", grab)
+            })
+                rom[_runtimeState.FieldAddress(symbol)] = (byte)value;
+            rom[0xd00f] = unchecked((byte)z);
+            rom[0xd008] = 0; // facing up, as the source checks separately from angle.
+            rom.AdvanceInteractions();
+            cube.UpdateFrame(new(_player, _entities.FrameCounter, false, null), spawns);
+            FailIf(SomariaPrivate<int>(cube, "_pushCounter") != rom[slot + 6],
+                $"Colored cube {context}: native push counter {rom[slot + 6]}, clone {SomariaPrivate<int>(cube, "_pushCounter")}.");
+        }
+        Visit(0xff, 0, 0, 0, 0, "native initialization");
+        foreach (var (angle, held, pressed, grab, z, accepted, context) in new[]
+        {
+            (4, 0x50, 0, 0, 0, true, "diagonal up-right"),
+            (0, 0x41, 0, 0, 0, false, "held A without fresh press"),
+            (0, 0x41, 1, 0, 0, false, "fresh A"),
+            (0, 0x40, 0, 2, 0, false, "grab state"),
+            (0, 0x40, 0, 0, -1, false, "airborne"),
+            (0xff, 0, 0, 0, 0, false, "neutral")
+        })
+        {
+            Visit(0xff, 0, 0, 0, 0, "reset");
+            Visit(angle, held, pressed, grab, z, context);
+            FailIf(rom[slot + 6] != (accepted ? 19 : 20),
+                $"Colored cube {context}: source push admission did not match expected probe.");
+        }
+    }
+
     private void ValidateMermaidCubeRom()
     {
         const BindingFlags flags = BindingFlags.Instance|BindingFlags.NonPublic;

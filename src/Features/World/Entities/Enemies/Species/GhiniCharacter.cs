@@ -13,6 +13,7 @@ internal partial class GhiniCharacter : EnemyCharacter
     private GhiniState _state;
     private int _speed;
     private bool _spawnCollisionEnabled;
+    private bool _burnCollisionDisabled;
     private Action? _killSpawnedGhinis;
     private int _stunCounter, _speedZ;
     internal int ZFixed { get; set; }
@@ -20,12 +21,18 @@ internal partial class GhiniCharacter : EnemyCharacter
     internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
     internal int Counter { get => _counter; set => _counter = value; }
     internal int Speed => _speed;
-    internal override bool CollisionEnabled => Record.SubId != 1
-        ? base.CollisionEnabled : _spawnCollisionEnabled && Health > 0 && !GaleCollisionDisabled && !IsDead;
+    internal override bool CollisionEnabled => !_burnCollisionDisabled && (Record.SubId != 1
+        ? base.CollisionEnabled : _spawnCollisionEnabled && Health > 0 && !GaleCollisionDisabled && !IsDead);
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal int Angle => _angle;
     internal GhiniState State => _state;
+    internal int SourceState => _state switch
+    {
+        GhiniState.Choosing => 8,
+        GhiniState.Moving => 9,
+        _ => (int)_state
+    };
 
     internal void Initialize(
         ImportedEnemyDefinition record,
@@ -38,7 +45,7 @@ internal partial class GhiniCharacter : EnemyCharacter
         Record = record;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record));
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         _random = random;
         _killSpawnedGhinis = killSpawnedGhinis;
         _room = room;
@@ -48,36 +55,42 @@ internal partial class GhiniCharacter : EnemyCharacter
         Visible=false;
     }
 
+    internal void InitializeState()
+    {
+        if (!InitializationPending) return;
+        ConsumeNativeStandardInit(_random);
+        _state = GhiniState.Choosing;
+        _speed = _behavior.SpeedRaw;
+        ZFixed = -512;
+        Visible = true;
+        if (Record.SubId == 1)
+        {
+            _state = GhiniState.Spawning;
+            _counter = GhiniDatabase.For(AssetRoot).SpawnState[0].Value;
+            _angle = GhiniDatabase.For(AssetRoot).SpawnState[1].Value;
+        }
+    }
+
     internal void UpdateFrame(int frame = 0, Vector2 target = default)
     {
         if (IsDead)
             return;
-        bool stunned = Record.SubId == 1 && _state != GhiniState.Uninitialized && !NativeHitPending &&
+        if (InitializationPending)
+        {
+            InitializeState();
+            return;
+        }
+        bool stunned = !NativeHitPending &&
             !HasActiveKnockback && Health > 0 && _stunCounter != 0;
         if (stunned)
         {
             int z = ZFixed;
-            Position = EnemyStunMotion.Update(Position,(int)_state,frame,ref _stunCounter,ref z,ref _speedZ);
+            Position = EnemyStunMotion.Update(Position,SourceState,frame,ref _stunCounter,ref z,ref _speedZ);
             ZFixed = _stunCounter == 0 ? unchecked((short)(0xfe00 | (z & 255))) : z;
         }
         if (BeginFrame() || stunned)
             return;
         if (Health == 0) { if (Record.SubId != 1) _killSpawnedGhinis?.Invoke(); Finish(); return; }
-        if (_state == GhiniState.Uninitialized)
-        {
-            _random.Next(); // enemyStandardUpdate initializes var3d before species dispatch.
-            _state = GhiniState.Choosing;
-            _speed = _behavior.SpeedRaw;
-            ZFixed = -512;
-            Visible=true;
-            if (Record.SubId == 1)
-            {
-                _state = GhiniState.Spawning;
-                _counter = GhiniDatabase.For(AssetRoot).SpawnState[0].Value;
-                _angle = GhiniDatabase.For(AssetRoot).SpawnState[1].Value;
-            }
-            return;
-        }
         if (Record.SubId == 1) { UpdateSpawned(frame, target); return; }
         if (_state == GhiniState.Choosing)
         {
@@ -186,14 +199,17 @@ internal partial class GhiniCharacter : EnemyCharacter
         SetAnimation(_angle < 0x10 ? 1 : 0);
     }
 
-    internal void BeginSeedStatus(bool ember, int damage) =>
+    internal void BeginSeedStatus(bool ember, int damage)
+    {
         _stunCounter = ApplySeedDamageStatus(ember, damage);
+        if (ember && Health == 0) _burnCollisionDisabled = true;
+    }
     internal void CompleteBurn() { InvincibilityCounter = 0; _stunCounter = 1; }
     internal void EnterGaleState() { _state = (GhiniState)5; _stunCounter = 0; }
     internal override bool TakeSwordHit(Vector2 origin, int damage)
     {
         if (!base.TakeSwordHit(origin, damage)) return false;
-        if (Record.SubId == 1) DeferNativeHitStatus();
+        DeferNativeHitStatus();
         return true;
     }
 }

@@ -3,6 +3,86 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedGhiniScrollAdmissionRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var player = root._scene.Player;
+                foreach (int subId in new[] { 0, 1 })
+                {
+                    world.Clear();
+                    player.WarpTo(new(120, 100));
+                    var seed = world.Random.CaptureState();
+                    FailIf(!world.TrySpawnDebugEnemy(EnemyId.Ghini, subId, new(64, 56), out string error), error);
+                    var entity = world.EnemySlots.Resolve(0)!;
+                    var actor = (GhiniCharacter)entity.Node;
+                    var native = SharedNativeEnemyReference(session.Rooms, player, EnemyId.Ghini);
+                    const int at = 0xd080;
+                    native[at] = 1;
+                    native[at + 1] = EnemyId.Ghini;
+                    native[at + 2] = (byte)subId;
+                    native[at + 0x0b] = 56;
+                    native[at + 0x0d] = 64;
+                    native[0xff94] = seed.Rng1;
+                    native[0xff95] = seed.Rng2;
+                    native[0xcd00] = 8; // native scrolling only admits state zero.
+                    FailIf(!actor.InitializationPending || actor.Visible || actor.Health != native[at + 0x29] ||
+                        world.Random.Calls != seed.Calls,
+                        $"{game} Ghini ${subId:x2}: must remain an uninitialized physical allocation.");
+                    var preloader = (IScreenTransitionPreloadRoomEntity)entity;
+                    native.AdvanceEnemies(world.FrameCounter);
+                    var presentation = preloader.PrepareForScreenTransition(new List<RoomEntitySpawn>());
+                    var rng = world.Random.CaptureState();
+                    FailIf(actor.InitializationPending || presentation != ScreenTransitionPresentation.Visible ||
+                        actor.Visible != ((native[at + 0x1a] & 0x80) != 0) ||
+                        actor.CollisionEnabled != ((native[at + 0x24] & 0x80) != 0) ||
+                        actor.Health != native[at + 0x29] || actor.Counter != native[at + 6] ||
+                        actor.Angle != native[at + 9] || actor.ZFixed != unchecked((short)native.Word(at + 14)) ||
+                        actor.Speed != native[at + 16] || actor.NativeStandardRandom != native[at + 0x3d] ||
+                        rng.Rng1 != native[0xff94] || rng.Rng2 != native[0xff95],
+                        $"{game} Ghini ${subId:x2}: scrolling state-zero presentation, properties or RNG differ.");
+                    preloader.PrepareForScreenTransition(new List<RoomEntitySpawn>());
+                    FailIf(world.Random.Calls != rng.Calls,
+                        $"{game} Ghini ${subId:x2}: repeated preload must not consume RNG.");
+
+                    if (subId == 0)
+                    {
+                        // The normal and slow variants share the same native
+                        // post-object item scan. JUST_HIT must remain visible
+                        // until the next enemy dispatch, before recoil moves.
+                        native[0xcd00] = 1;
+                        native[0xcbca] = 0;
+                        Vector2 origin = actor.Position + Vector2.Down * 6;
+                        var bounds = new Rect2(origin - new Vector2(6, 6), new Vector2(12, 12));
+                        native.CheckDeclaredItemCollision(ItemCollisionType.L1Sword, 1, origin, -2);
+                        var spawns = new List<RoomEntitySpawn>();
+                        var collision = (IMeleeItemCollisionRoomEntity)entity;
+                        FailIf(!collision.ApplyMeleeItemCollision(ItemCollisionType.L1Sword, bounds, origin, 1, spawns),
+                            $"{game}: normal Ghini must admit the original sword column.");
+                        void CompareHit(int visit)
+                        {
+                            FailIf(actor.Health != native[at + 0x29] ||
+                                actor.NativeHitPending != ((native[at + 0x2a] & 0x80) != 0) ||
+                                unchecked((byte)actor.InvincibilityCounter) != native[at + 0x2b] ||
+                                actor.KnockbackCounter != native[at + 0x2d] ||
+                                actor.Position != new Vector2(native.Word(at + 12), native.Word(at + 10)) / 256,
+                                $"{game}: normal Ghini sword visit {visit} health, status or recoil coordinates differ.");
+                        }
+                        CompareHit(0);
+                        for (int visit = 1; visit <= 3; visit++)
+                        {
+                            native.AdvanceEnemies(world.FrameCounter + visit);
+                            ((IFixedRoomEntity)entity).UpdateFrame(new(player, world.FrameCounter + visit, false, null), spawns);
+                            CompareHit(visit);
+                        }
+                    }
+                }
+            });
+    }
+
     private static void CheckSharedGhini(FrontendValidationRoot root,bool batched)
     {
         var rooms=root._gameplaySession!.Rooms;

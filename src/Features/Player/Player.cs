@@ -3301,20 +3301,14 @@ public partial class Player : Node2D
 
 	internal bool IsAttemptingObjectPush(Vector2I direction)
 	{
-		if (direction == Vector2I.Zero || direction != FacingVector ||
-			IsUsingItem || IsCarryingObject || IsHoldingItemOneHand ||
-			IsHoldingItemTwoHands || !IsGroundedForFloorButton ||
-			Input.IsActionPressed("attack") || Input.IsActionPressed("item"))
-		{
-			return false;
-		}
-
-		// the source rejects wLinkAngle diagonals before comparing Link's
-		// direction with the direction from Link to the cube.
-		bool horizontal = Mathf.Abs(_lastMovementInput.X) > 0.01f;
-		bool vertical = Mathf.Abs(_lastMovementInput.Y) > 0.01f;
-		return horizontal != vertical &&
-			_lastMovementInput.Dot((Vector2)direction) > 0.01f;
+		// coloredCube.s checks the resolved native input angle, grab state,
+		// Link's height high byte and the held A/B bits. Diagonals are valid.
+		var memory = _inventory.RuntimeState;
+		return direction != Vector2I.Zero && direction == FacingVector &&
+			memory.ReadField("wLinkGrabState") == 0 &&
+			(memory.ReadField("wLinkAngle") & 0x80) == 0 &&
+			(ObjectZHigh & 0x80) == 0 &&
+			(memory.ReadField("wGameKeysPressed") & 3) == 0;
 	}
 
 	// bank0.objectCheckLinkPushingAgainstCenter: no control, facing or Z gate.

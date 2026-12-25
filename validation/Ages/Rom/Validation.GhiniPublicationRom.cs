@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
             var data=EnemyDatabase.For(AgesGameContent.AssetRoot);var actor=new GhiniCharacter();actor.Initialize(data.ImportedEnemy(0x17,0),_currentRoom,start,_random);
             var source=data.EnemyHandlers.ResolveHandler(0x17,0,"ghini.s:subid00")
                 .CombatSource(0,0,"ghini.s:subid00");
-            var adapter=new GhiniRoomEntity(actor,source,_sound.PlaySound);
+            var adapter=new GhiniRoomEntity(actor,source,_sound.PlaySound,()=>_random.Next().Value,()=>_entities.PartSlotAvailable);
             var before=new PartMovementScratchProbe(()=>
             {for(int i=0;i<4;i++)_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));});
             _entities.EnemySlots.Bind(before,0);_entities.AddEntity(before);
