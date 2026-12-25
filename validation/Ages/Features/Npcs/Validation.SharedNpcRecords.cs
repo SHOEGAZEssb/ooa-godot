@@ -305,6 +305,31 @@ public sealed partial class ValidationRoot
         GD.Print("Validated past Nayru and Impa visibility lifetimes, source dialogue, linked differences and reachable repeats.");
     }
 
+    private void ValidateWaitingAnimalGraphicsRom()
+    {
+        foreach (var (maku, finished) in new[] { (false, false), (true, false), (true, true) })
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetGlobalFlag(AgesGlobalFlag.MakuTreeSaved, maku);
+            _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, finished);
+            LoadValidationRoom(0, 0x39);
+            var native = new BraceletRom(_currentRoom, _player.Position, 0, _inventory.ActiveRing);
+            native.LoadSave(_saveData);
+            native.SetNativeByte(0xcc2d, 0);
+            native.SetNativeByte(0xcc30, 0x39);
+            native.SetNativeByte(0xcd00, 1);
+            const int at = 0xd240;
+            native[at] = 1; native[at + 1] = 0x4b; native[at + 2] = 7;
+            native[at + 0x0b] = 0x48; native[at + 0x0d] = 0x78;
+            native.AdvanceInteractions(_entities.FrameCounter);
+            int header = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(0x4b, 7);
+            int headers = _runtimeState.FieldAddress("wLoadedObjectGfx");
+            FailIf(!Enumerable.Range(0, 8).Any(slot => native.ReadNativeByte(headers + slot * 2) == header) ||
+                (native[at] != 0) != (maku && !finished),
+                $"Original rabbit $4b:$07 must load its graphic before the story gate, maku {maku}, finished {finished}.");
+        }
+    }
+
     private void ValidateWaitingNayruAnimals()
     {
         foreach (bool batched in new[] { false, true })
@@ -320,6 +345,14 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(0,0x39); StepGameplayUpdates(4,Vector2.Zero,batched:batched);
             var animals=_entities.EntityAdapters<WaitingNayruAnimalRoomEntity>().ToArray();
             int count=!intro||finished?0:(maku?3:0)+(saved?1:0);
+            if (intro)
+            {
+                byte rabbitHeader = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(0x4b, 7);
+                int headers = _runtimeState.FieldAddress("wLoadedObjectGfx");
+                FailIf(!Enumerable.Range(0, 8).Any(slot =>
+                    _runtimeState.ReadWramByte(headers + slot * 2) == rabbitHeader),
+                    "A born rabbit must request its native graphics before its progression gate, even when it deletes itself.");
+            }
             FailIf(animals.Length!=count,$"Waiting animals flags ${flags:x2}: expected {count}, got {animals.Length}; parent deletion must not skip parseGivenObjectData.");
             foreach(var animal in animals)
             {

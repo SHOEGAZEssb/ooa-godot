@@ -1523,6 +1523,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidatePostgameNpcRecords);
         RunIsolatedValidation(ValidateAdlarAndRupeeGift);
         RunIsolatedValidation(ValidatePastNayruAndImpaRecords);
+        RunIsolatedValidation(ValidateWaitingAnimalGraphicsRom, requiresRom: true);
         RunIsolatedValidation(ValidateWaitingNayruAnimals);
         RunIsolatedValidation(ValidateCheapScrubPurchases);
         RunIsolatedValidation(ValidateAdvanceShopRecord);

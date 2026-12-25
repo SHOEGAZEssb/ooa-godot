@@ -17,6 +17,9 @@ internal sealed class WaitingNayruAnimalRoomEntity : NpcCharacterRoomEntityAdapt
     public bool RefreshStoryState => false;
     public bool Finished { get; private set; }
     public bool UpdatesDuringDialogue => !_initialized;
+    // The bear parses its children after room entry. Rabbit/monkey state
+    // zero loads graphics before the story predicate, on every slot birth.
+    public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => _initialized ? null :
         InteractionGraphicsHeaders.For(AssetRoot).Get(Entity.Record.Id, Entity.Record.SubId);
     internal WaitingNayruAnimalRoomEntity(NpcCharacter npc, RoomEntityManager entities, AgesNpcScriptDatabase data, OracleSaveData save)
