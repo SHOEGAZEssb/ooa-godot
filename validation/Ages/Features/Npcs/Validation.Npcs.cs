@@ -1415,11 +1415,12 @@ public sealed partial class ValidationRoot
         using var managerFixture = RoomEntityValidationFixture.ForRoot(
             validationRoot, new() { SaveData = save });
         RoomEntityManager manager = managerFixture.Manager;
-        var pickaxe = new Room148PickaxeDatabase();
+        var pickaxe = new PickaxeWorkerDatabase();
         var sounds = new List<int>();
         manager.SoundRequested += sounds.Add;
         OracleRoomData room148 = _world.LoadRoom(1, 0x48);
         manager.LoadRoom(1, room148);
+        manager.RuntimeState.SetField("wScrollMode", 1);
 
         NpcCharacter Worker() => manager.Entities<NpcCharacter>().Single(npc =>
             npc.Record is { Id: AgesInteractionId.PickaxeWorker, SubId: 0x00 });
@@ -1443,7 +1444,7 @@ public sealed partial class ValidationRoot
             worker.Position != new Vector2(0x38, 0x58) ||
             villager.Position != new Vector2(0x88, 0x58) ||
             girl.Position != new Vector2(0x78, 0x38) ||
-            worker.TextId != 0x1b00 || villager.TextId != 0x1400 ||
+            worker.TextId != 0 || worker.Visible || villager.TextId != 0x1400 ||
             girl.TextId != 0x1a00 ||
             worker.CurrentScriptAnimationSource != pickaxe.Record.WorkAnimation ||
             worker.CurrentAnimationParameter != 0 ||
@@ -1454,18 +1455,21 @@ public sealed partial class ValidationRoot
             "work animation, and TX_1b00/TX_1400/TX_1a00 dialogue.");
 
         _player.WarpTo(new Vector2(0x18, 0x70));
-        for (int update = 0; update < 25; update++)
+        manager.AdvanceEntityFrames(frame, _player);
+        FailIf(worker.TextId != 0x1b00 || !worker.Visible || worker.CurrentAnimationCounter != 25,
+            "The original $57 state-zero visit must select work animation and install TX_1b00 before ticking it once.");
+        for (int update = 0; update < 24; update++)
             manager.AdvanceEntityFrames(frame, _player);
         FailIf(
             sounds.Count != 0 ||
-            manager.Entities<Room148PickaxeDebris>().Count != 0 ||
+            manager.Entities<PickaxeDirtChip>().Count != 0 ||
             worker.CurrentAnimationFrame != 0 ||
             worker.CurrentAnimationParameter != 0,
             "Pickaxe worker $57:$00 struck before animation $02's initial 26-update frame.");
 
         manager.AdvanceEntityFrames(frame, _player);
-        List<Room148PickaxeDebris> debris =
-            manager.Entities<Room148PickaxeDebris>();
+        List<PickaxeDirtChip> debris =
+            manager.Entities<PickaxeDirtChip>();
         FailIf(
             sounds.Count != 1 || sounds[0] != SoundId.SndClink ||
             worker.CurrentAnimationFrame != 1 ||
@@ -1505,7 +1509,7 @@ public sealed partial class ValidationRoot
             "spr_common_sprites tile $02 as the 8x8 dirt chip.");
 
         manager.AdvanceEntityFrames(frame, _player);
-        debris = manager.Entities<Room148PickaxeDebris>();
+        debris = manager.Entities<PickaxeDirtChip>();
         FailIf(
             debris.Count != 2 ||
             debris[0].PrecisePosition != new Vector2(0x29 + 0.5f, 0x5c) ||
@@ -1516,21 +1520,22 @@ public sealed partial class ValidationRoot
             "Pickaxe dirt chips did not begin their SPEED_80 cardinal " +
             "movement and -$00c0/$18 fixed-point Z flight one update after creation.");
         for (int update = 0;
-            update < 30 && manager.Entities<Room148PickaxeDebris>().Count != 0;
+            update < 30 && manager.Entities<PickaxeDirtChip>().Count != 0;
             update++)
         {
             manager.AdvanceEntityFrames(frame, _player);
         }
         FailIf(
-            manager.Entities<Room148PickaxeDebris>().Count != 0,
+            manager.Entities<PickaxeDirtChip>().Count != 0,
             "Pickaxe dirt chips were not deleted on their first Z=0 landing update.");
 
         manager.LoadRoom(1, room148);
+        manager.RuntimeState.SetField("wScrollMode", 1);
         sounds.Clear();
         worker = Worker();
         for (int update = 0; update < 130; update++)
             manager.AdvanceEntityFrames(frame, _player);
-        debris = manager.Entities<Room148PickaxeDebris>();
+        debris = manager.Entities<PickaxeDirtChip>();
         FailIf(
             sounds.Count != 3 || sounds.Any(sound =>
                 sound != SoundId.SndClink) ||
@@ -1541,11 +1546,16 @@ public sealed partial class ValidationRoot
             "or move its parameter-$02 dirt-chip origin to $5c/$46.");
 
         manager.LoadRoom(1, room148);
+        manager.RuntimeState.SetField("wScrollMode", 1);
         sounds.Clear();
         worker = Worker();
+        manager.AdvanceEntityFrames(frame, _player);
         NpcInteractionTarget workerTalk =
             manager.ResolveNpcInteractionTarget(worker);
-        workerTalk.Begin();
+        _dialogue.Close();
+        FailIf(workerTalk.Owner?.TryRunTalkScript(workerTalk, _player, _dialogue) != true,
+            "The native pickaxe script must accept the registered A button.");
+        manager.AdvanceEntityFrames(frame, _player);
         FailIf(
             worker.CurrentScriptAnimationSource != pickaxe.Record.TalkAnimation,
             "Talking to worker $57:$00 did not select static animation $03.");
@@ -1553,9 +1563,10 @@ public sealed partial class ValidationRoot
             manager.AdvanceEntityFrames(frame, _player);
         FailIf(
             sounds.Count != 0 ||
-            manager.Entities<Room148PickaxeDebris>().Count != 0,
+            manager.Entities<PickaxeDirtChip>().Count != 0,
             "Worker $57:$00 continued striking while TX_1b00 was active.");
-        workerTalk.End();
+        _dialogue.Close();
+        manager.AdvanceEntityFrames(frame, _player);
         FailIf(
             worker.CurrentScriptAnimationSource != pickaxe.Record.WorkAnimation ||
             worker.CurrentAnimationFrame != 0 ||
@@ -1572,6 +1583,7 @@ public sealed partial class ValidationRoot
 
         SetEssences(0x02);
         manager.LoadRoom(1, room148);
+        manager.RuntimeState.SetField("wScrollMode", 1);
         villager = Villager();
         girl = Girl();
         FailIf(
@@ -1621,6 +1633,7 @@ public sealed partial class ValidationRoot
             villager.Active || !girl.Active || girl.TextId != 0x1a07,
             "GLOBALFLAG_FINISHEDGAME did not take precedence as state $07/TX_1a07.");
         manager.LoadRoom(1, room148);
+        manager.RuntimeState.SetField("wScrollMode", 1);
         FailIf(
             Villager().Active || !Girl().Active || Girl().TextId != 0x1a07,
             "Room 1:48 re-entry did not retain getGameProgress_2 state $07.");
@@ -1651,28 +1664,31 @@ public sealed partial class ValidationRoot
         state3Manager.Clear();
 
         manager.LoadRoom(1, room148);
+        manager.RuntimeState.SetField("wScrollMode", 1);
         sounds.Clear();
         worker = Worker();
         for (int update = 0; update < 10; update++)
             manager.AdvanceEntityFrames(frame, _player);
-        int frozenFrame = worker.CurrentAnimationFrame;
-        int frozenParameter = worker.CurrentAnimationParameter;
         manager.BeginScreenTransition(
             1, _world.LoadRoom(1, 0x47), new Vector2(160, 0));
+        manager.RuntimeState.SetField("wScrollMode", 8);
         for (int update = 0; update < 120; update++)
             manager.AdvanceEntityFrames(frame, _player);
+        // pickaxeWorker.s sets enabled bit 7 and keeps running the work
+        // animation. Its three natural strikes still play sound, but the
+        // scroll-mode bit-zero gate must suppress their chip allocations.
         FailIf(
-            worker.CurrentAnimationFrame != frozenFrame ||
-            worker.CurrentAnimationParameter != frozenParameter ||
-            sounds.Count != 0,
-            "Room 1:48's outgoing worker advanced or struck during scrolling.");
+            worker.CurrentAnimationParameter != 2 || sounds.Count != 3 ||
+            sounds.Any(sound => sound != SoundId.SndClink) ||
+            manager.Entities<PickaxeDirtChip>().Count != 0,
+            "The outgoing $57:$00 worker must retain its strike cadence and sound while scrolling, without spawning chips.");
 
         manager.Clear();
         RemoveChild(validationRoot);
         validationRoot.QueueFree();
         GD.Print("Validated room 1:48's $57:$00 pickaxe strike/talk cycle, " +
             "$92:$06 dirt-chip spawn order and 8.8 flight, SND_CLINK, " +
-            "transition freeze, and all eight getGameProgress_2 visibility/" +
+            "scroll-mode strike admission, and all eight getGameProgress_2 visibility/" +
             "dialogue states including linked branches and flag precedence.");
     }
 
@@ -3501,7 +3517,7 @@ public sealed partial class ValidationRoot
         const double frame = 1.0 / 60.0;
         var data = new BlackTowerWorkerDatabase();
         var dungeonEntries = new DungeonEntranceInteractionDatabase(AgesGameContent.AssetRoot);
-        var strike = new Room148PickaxeDatabase();
+        var strike = new PickaxeWorkerDatabase();
         FailIf(
             !Enumerable.Range(0, 8)
                 .Select(data.PickaxeAnimation)
@@ -3605,6 +3621,7 @@ public sealed partial class ValidationRoot
             predicateRoot, new() { SaveData = predicateSave });
         RoomEntityManager predicateManager = predicateManagerFixture.Manager;
         predicateManager.LoadRoom(4, _world.LoadRoom(4, 0xe1));
+        predicateManager.RuntimeState.SetField("wScrollMode", 1);
         NpcCharacter soldier = predicateManager.Entities<NpcCharacter>().Single(npc =>
             npc.Record is { Id: AgesInteractionId.Soldier, SubId: 0x0c });
         predicateSave.SetGlobalFlag(AgesGlobalFlag.Flag0b);
@@ -3631,20 +3648,25 @@ public sealed partial class ValidationRoot
             data.PickaxeText(referenceRandom.Next().Value & 7);
         NpcInteractionTarget pickaxeTalk =
             predicateManager.ResolveNpcInteractionTarget(pickaxe);
-        pickaxeTalk.Begin();
+        predicateManager.AdvanceEntityFrames(frame, _player);
+        _dialogue.Close();
+        FailIf(pickaxeTalk.Owner?.TryRunTalkScript(pickaxeTalk, _player, _dialogue) != true,
+            "The native $57:$03 script must accept the registered A button.");
+        predicateManager.AdvanceEntityFrames(frame, _player);
         FailIf(
             pickaxe.TextId != expectedPickaxeText ||
             predicateManager.RandomCalls != 258,
             "Pickaxe worker $57:$03 did not consume one global RNG value and choose its per-talk text.");
-        pickaxeTalk.End();
+        _dialogue.Close();
+        predicateManager.AdvanceEntityFrames(frame, _player);
 
         var sounds = new List<int>();
         predicateManager.SoundRequested += sounds.Add;
         _player.WarpTo(new Vector2(0x18, 0x18));
-        for (int update = 0; update < 26; update++)
+        for (int update = 0; update < 26 && sounds.Count < 2; update++)
             predicateManager.AdvanceEntityFrames(frame, _player);
-        List<Room148PickaxeDebris> chips =
-            predicateManager.Entities<Room148PickaxeDebris>();
+        List<PickaxeDirtChip> chips =
+            predicateManager.Entities<PickaxeDirtChip>();
         FailIf(
             sounds.Count != 2 || sounds.Any(sound => sound != strike.Record.Sound) ||
             chips.Count != 4 ||

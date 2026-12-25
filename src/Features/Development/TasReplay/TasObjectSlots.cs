@@ -298,6 +298,27 @@ internal sealed record TasObjectSlots(
                     slot.fields["z_fixed"] = sparkle.ZHigh * 256;
                     SetPosition(slot, sparkle.Position);
                 }
+                else if (actor?.PresentationNode is PickaxeDirtChip dirt)
+                {
+                    slot.fields["enabled"] = (entities.IsOutgoingEntity(actor) ? 2 : 1) |
+                        (dirt.StateInitialized ? 0x80 : 0);
+                    slot.fields["id"] = 0x92;
+                    slot.fields["subid"] = 6;
+                    slot.fields["var03"] = dirt.Palette;
+                    slot.fields["state"] = dirt.StateInitialized ? 1 : 0;
+                    slot.fields["substate"] = 0;
+                    slot.fields["counter1"] = 0;
+                    slot.fields["counter2"] = dirt.NativeCounter2;
+                    slot.fields["direction"] = 0;
+                    slot.fields["angle"] = dirt.NativeAngle;
+                    slot.fields["speed"] = dirt.NativeSpeed;
+                    slot.fields["z_fixed"] = dirt.ZFixed;
+                    slot.fields["visible"] = dirt.Visible;
+                    slot.fields["visible_flags"] = dirt.NativeVisibleFlags;
+                    slot.fields["anim_counter"] = dirt.NativeAnimationCounter;
+                    slot.fields["anim_parameter"] = 0;
+                    SetPosition(slot, dirt.PrecisePosition);
+                }
                 else if (actor is TimeWarpInteractionRoomEntity timeWarp)
                 {
                     slot.fields["enabled"] = 1;

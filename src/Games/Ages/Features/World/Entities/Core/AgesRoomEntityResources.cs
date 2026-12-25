@@ -170,8 +170,8 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
     internal PatchDatabase Patch => _patchData ??= new();
     private TuniNutDatabase? _tuniNutData;
     internal TuniNutDatabase TuniNut => _tuniNutData ??= new();
-    private Room148PickaxeDatabase? _room148Data;
-    internal Room148PickaxeDatabase Room148 => _room148Data ??= new();
+    private PickaxeWorkerDatabase? _pickaxeWorkerData;
+    internal PickaxeWorkerDatabase PickaxeWorker => _pickaxeWorkerData ??= new();
     private Room149FamilyDatabase? _room149Data;
     internal Room149FamilyDatabase Room149 => _room149Data ??= new();
     private MakuSproutRoomDatabase? _makuSproutRoomData;
@@ -362,7 +362,7 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
         yield return false;
         _ = TuniNut;
         yield return false;
-        _ = Room148;
+        _ = PickaxeWorker;
         yield return false;
         _ = Room149;
         yield return false;

@@ -5,12 +5,12 @@ namespace Oracles;
 /// Imported script-selected visuals, text, sound, and dirt-chip physics for
 /// INTERAC_PICKAXE_WORKER $57:$00 in past room $48.
 /// </summary>
-internal sealed class Room148PickaxeDatabase
+internal sealed class PickaxeWorkerDatabase
 {
 
     public PickaxeRecord Record { get; }
 
-    public Room148PickaxeDatabase()
+    public PickaxeWorkerDatabase()
     {
         GeneratedTable table = GeneratedTable.Load(
             AgesGameContent.AssetRoot + "objects/room148_pickaxe.tsv",

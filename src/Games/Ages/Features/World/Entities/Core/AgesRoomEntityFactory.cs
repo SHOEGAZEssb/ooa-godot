@@ -2135,7 +2135,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             new TokaySeedlingDecorationRoomEntity(seedling.Record),
         CutsceneNpcSpawn npc => CreateCutsceneNpc(npc),
         GroundTreasureSpawn treasure => _common.CreateGroundTreasure(new(treasure.Record, 0), room, hideUntilFirstUpdate: true),
-        Room148DebrisSpawn debris => CreateRoom148Debris(debris),
+        PickaxeDirtChipSpawn debris => CreatePickaxeDirtChip(debris),
         ShootingGalleryGameControllerSpawn controller =>
             CreateShootingGalleryController(controller, room),
         ShootingGalleryBallSpawn ball =>
@@ -2926,12 +2926,11 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 placements.BindNpc(record, () =>
                 {
                     NpcCharacter npc = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
-                    PickaxeRecord pickaxe = Resources.Room148.Record;
+                    PickaxeRecord pickaxe = Resources.PickaxeWorker.Record;
                     npc.SetDialogue(
                         pickaxe.TextId, pickaxe.Message, canFace: false);
                     npc.SetScriptAnimation(pickaxe.WorkAnimation);
-                    return new Room148PickaxeWorkerRoomEntity(
-                        npc, pickaxe, owner.OnSoundRequested);
+                    return new PickaxeWorkerRoomEntity(npc, pickaxe, owner);
                 });
             }
             else
@@ -3231,8 +3230,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             { Id: AgesInteractionId.Soldier, SubId: 0x0c } =>
                 new BlackTowerSoldierRoomEntity(npc, Resources.BlackTower, _random),
             { Id: AgesInteractionId.PickaxeWorker, SubId: 0x03 } =>
-                new BlackTowerPickaxeWorkerRoomEntity(
-                    npc, Resources.Room148.Record, Resources.BlackTower, _random, owner.OnSoundRequested),
+                new PickaxeWorkerRoomEntity(npc, Resources.PickaxeWorker.Record, owner, Resources.BlackTower),
             { Id: AgesInteractionId.HardhatWorker, SubId: 0x00 } =>
                 new BlackTowerShovelWorkerRoomEntity(npc, Resources.BlackTower),
             { Id: AgesInteractionId.HardhatWorker, SubId: 0x03 } =>
@@ -3362,15 +3360,14 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         return new KeeseFireRoomEntity(fire);
     }
 
-    private IRoomEntity CreateRoom148Debris(Room148DebrisSpawn spawn)
+    private IRoomEntity CreatePickaxeDirtChip(PickaxeDirtChipSpawn spawn)
     {
-        var debris = new Room148PickaxeDebris
+        var debris = new PickaxeDirtChip
         {
-            Name = "Room148PickaxeDebris"
+            Name = "PickaxeDirtChip"
         };
-        debris.Initialize(_runtimeState, Resources.Room148.Record, spawn);
-        return new AlwaysUpdateFixedEffectRoomEntityAdapter<Room148PickaxeDebris>(
-            debris, NativeObjectPool.Interaction);
+        debris.Initialize(_runtimeState, Resources.PickaxeWorker.Record, spawn);
+        return new PickaxeDirtChipRoomEntity(debris);
     }
 
     private IRoomEntity CreateDungeonSwitch(DungeonMechanicDatabaseRecord record,OracleRoomData room) =>

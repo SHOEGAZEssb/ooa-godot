@@ -3058,7 +3058,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		// the preload walk owns its presentation rather than a fixed dispatch.
 		if (spawn is AllocatedPartUpdateSpawn birth) return birth.Entity;
 		if (spawn is PuzzlePuffSpawn puff) return TryCreatePuzzlePuffSpawn(puff);
-		if (spawn is Room148DebrisSpawn or TokayEntranceEyeSpawn or VolcanoHandlerSpawn or ShootingGalleryTargetDebrisSpawn or
+		if (spawn is PickaxeDirtChipSpawn or TokayEntranceEyeSpawn or VolcanoHandlerSpawn or ShootingGalleryTargetDebrisSpawn or
 			FallingDownHoleSpawn or EnemySplashSpawn or ExclamationMarkSpawn or EnemyClinkSpawn)
 			return TryCreateInteractionEntity(spawn);
 		// ecom_spawnEnemyWithSubid01 and object opcode7 retain the parent

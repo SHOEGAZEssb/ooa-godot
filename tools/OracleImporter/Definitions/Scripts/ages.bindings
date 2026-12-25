@@ -2767,3 +2767,14 @@ use scripts:soldierSubid0dScript
   at 54 actor=Soldier host=RelativeField
   at 55 handler=FaceLink
   at 58 handler=RestorePatrolAnimation
+
+table cutscenes/pickaxe_worker_00_commands
+on initcollisions,checkabutton actor=Self
+use scripts:pickaxeWorkerSubid00Script
+  at 1 actor=Self host=NativeAnimation animation=57/5a92d
+  at 3 actor=Self host=NativeAnimation animation=57/5a3c3
+
+table cutscenes/pickaxe_worker_03_commands
+on initcollisions,checkabutton actor=Self
+use scripts:pickaxeWorkerSubid03Script
+  at 0,3 handler=@helper

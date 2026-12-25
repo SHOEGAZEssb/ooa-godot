@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             Vector2 floor = eligibleFloors[0];
             _player.WarpTo(floor); _player.BeginCutsceneControl();
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, (int)floor.X, (int)floor.Y);
-            var data = new Room148PickaxeDatabase().Record;
+            var data = new PickaxeWorkerDatabase().Record;
             const int atParent = 0xd240;
             int updates = 0, strikes = 0;
             var publication = new InteractionMovementPublication(_entities, _runtimeState);
@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
                 InteractionMovementPublication.Seed(native);
                 native.AdvanceInteractions(_entities.FrameCounter);
                 publication.Compare(native, "Pickaxe debris $92:$06");
-                var chips = _entities.Entities<Room148PickaxeDebris>().OrderBy(_entities.InteractionSlot).ToArray();
+                var chips = _entities.Entities<PickaxeDirtChip>().OrderBy(_entities.InteractionSlot).ToArray();
                 int[] source = NativeAdmissionChildren(native, 0x92, 6);
                 string context = $"Pickaxe $57:${subid:x2} above={above}, batch={batched}, update={updates}";
                 FailIf(chips.Length != source.Length, context + ": source chip lifetime differs.");
@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
                         (native[slot + 0x1a] & 3) != (above ? 0 : 1) || chip.Palette != 3 || chip.ZIndex != expectedZ,
                         $"{context}: palette/priority={chip.Palette}/{chip.ZIndex}, original flags=${native[slot + 0x1c]:x2}, visible=${native[slot + 0x1a]:x2}; expected palette3/Z{expectedZ}.");
                     FailIf(chip.PrecisePosition != new Vector2(native.Word(slot + 12)/256f, native.Word(slot + 10)/256f) ||
-                        chip.ZFixed != unchecked((short)native.Word(slot + 14)), context + ": presentation fix changed source motion.");
+                        chip.ZFixed != unchecked((short)native.Word(slot + 14)), context + $": source motion XY/Z {chip.PrecisePosition}/{chip.ZFixed} vs ({native.Word(slot + 12)/256f},{native.Word(slot + 10)/256f})/{unchecked((short)native.Word(slot + 14))}.");
                     if (parameter == 0) continue;
                     var actual = SomariaPrivate<Texture2D>(chip, "_texture");
                     var frame = OracleGraphicsCache.GetAnimationDefinition(data.DebrisAnimation).Frames[0];
@@ -82,7 +82,7 @@ public sealed partial class ValidationRoot
             });
             FailIf(strikes != 3, "Both worker producers must retain three natural strikes through update130, covering both horizontal origins.");
             _entities.Clear(); StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            FailIf(_entities.Entities<Room148PickaxeDebris>().Count != 0, "Cancelling a live third strike must retire its presentation owner.");
+            FailIf(_entities.Entities<PickaxeDirtChip>().Count != 0, "Cancelling a live third strike must retire its presentation owner.");
         }
         ReinitializeGameplayForValidation();
     }

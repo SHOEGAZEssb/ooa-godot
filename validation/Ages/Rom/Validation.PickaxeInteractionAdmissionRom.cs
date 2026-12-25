@@ -12,16 +12,16 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation(); LoadValidationRoom(1, 0x48); _entities.Clear();
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(24, 112)); _player.BeginCutsceneControl();
             var record = NpcDatabase.For(AgesGameContent.AssetRoot).GetRoomNpcs(1, 0x48).Single(row => row.Id == 0x57 && row.SubId == 0);
-            var worker = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot); var data = new Room148PickaxeDatabase().Record;
+            var worker = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot); var data = new PickaxeWorkerDatabase().Record;
             worker.SetScriptAnimation(data.WorkAnimation);
-            var parent = new Room148PickaxeWorkerRoomEntity(worker, data, _sound.PlaySound);
+            var parent = new PickaxeWorkerRoomEntity(worker, data, _entities);
             _entities.AddEntity(parent);
             // normal source placement is $d2. The declared $df case isolates
             // earlier-slot reuse without asserting a retail saturation route.
             InteractionAdmissionPool.Release(parent); InteractionAdmissionPool.Bind(parent, parentSlot);
             StepGameplayUpdates(25, Vector2.Zero, batched: batched);
             _sound.ClearPlayRequestAudit();
-            FailIf(_entities.Entities<Room148PickaxeDebris>().Count != 0, "INTERAC$57 first strike must wait for update 26.");
+            FailIf(_entities.Entities<PickaxeDirtChip>().Count != 0, "INTERAC$57 first strike must wait for update 26.");
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 24, 112);
             int parentAt = 0xd040 + parentSlot * 256;
             native[parentAt] = 0x81; native[parentAt + 1] = 0x57; native[parentAt + 4] = 1;
@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
                 native.AdvanceInteractions();
             }
             StepGameplayUpdates(1, Vector2.Zero, batched: batched);
-            var chips = _entities.Entities<Room148PickaxeDebris>().OrderBy(_entities.InteractionSlot).ToArray();
+            var chips = _entities.Entities<PickaxeDirtChip>().OrderBy(_entities.InteractionSlot).ToArray();
             FailIf(chips.Length != free || source.Length != free || _sound.PlayRequestsFor(SoundId.SndClink) != 1,
                 $"INTERAC$57/$92 free={free}, parent=${parentSlot:x2}: chips={chips.Length}/{source.Length}, clinks={_sound.PlayRequestsFor(SoundId.SndClink)}, parameter={worker.CurrentAnimationParameter}; must create only the admitted prefix.");
             for (int index = 0; index < chips.Length; index++)
@@ -66,11 +66,11 @@ public sealed partial class ValidationRoot
                     int at = 0xd040 + _entities.InteractionSlot(chip) * 256;
                     FailIf(native[at] == 0 || chip.PrecisePosition != new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f) ||
                         chip.ZFixed != unchecked((short)native.Word(at + 14)),
-                        "Pickaxe chips must retain source motion/Z during $02 and after release.");
+                        $"Pickaxe chips must retain source motion/Z during $02 and after release: slot={at:x4}, age={age}, XY/Z={chip.PrecisePosition}/{chip.ZFixed}, native=({native.Word(at + 12)/256f},{native.Word(at + 10)/256f})/{unchecked((short)native.Word(at + 14))}.");
                 }
                 if (age == 2) { _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 0); native[0xcc8a] = 0; }
             });
-            FailIf(_entities.Entities<Room148PickaxeDebris>().Count != 0, "Admitted chips must retire and release their native slots after landing.");
+            FailIf(_entities.Entities<PickaxeDirtChip>().Count != 0, "Admitted chips must retire and release their native slots after landing.");
             _entities.Clear();
             FailIf(InteractionAdmissionPool.OccupiedSlots().Count() != 0, "Pickaxe cancellation must release all native interaction owners.");
         }

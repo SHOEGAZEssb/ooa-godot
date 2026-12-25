@@ -4,7 +4,7 @@ namespace Oracles;
 internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity, IDetectionSource, INativeObjectGraphicsInitialization
 {
     private readonly OracleRuntimeState _memory;
-    private readonly Player _player;
+    private readonly Player? _player;
     private readonly Func<int, string> _animation, _text;
     private readonly Action<NativeNpcRoomEntity, Player>? _initialize;
     private NativeInteractionState _state = null!;
@@ -13,7 +13,7 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
         get => _state is not null && _state[0x44] != 0;
         set => _state[0x44] = value ? 1 : 0;
     }
-    internal NativeNpcRoomEntity(NpcCharacter npc, OracleRuntimeState memory, Player player,
+    internal NativeNpcRoomEntity(NpcCharacter npc, OracleRuntimeState memory, Player? player,
         Func<int, string> animation, Func<int, string> text, Action<NativeNpcRoomEntity, Player>? initialize = null)
         : base(npc)
     { _memory = memory; _player = player; _animation = animation; _text = text; _initialize = initialize; }
@@ -30,11 +30,20 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
     protected virtual int InitialNativeTextId => Entity.Record.TextId;
     public void BindNativeInteractionSlot(int slot)
     {
+        // Preserve the placed coordinates before clearing a slot. The
+        // physical owner may be explicitly rebound to the same or another
+        // page, e.g. native reconstruction and allocation fixtures.
+        Vector2 position = Entity.Position;
+        if (_state is not null)
+        {
+            Entity.BindNativeState(null);
+            _state.Clear();
+        }
         _state = new(_memory, slot);
         _state.Clear();
         var source = Entity.Record;
         _state[0x40] = 1; _state[0x41] = source.Id; _state[0x42] = source.SubId; _state[0x43] = source.Var03;
-        _state.Position = Entity.Position;
+        _state.Position = position;
         _state.SetWord(0x72, InitialNativeTextId);
         _state[0x66] = 6; _state[0x67] = 6;
         Entity.BindNativeState(_state);
@@ -112,7 +121,7 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
     { _initialize!(this, frame.Player); return false; }
     public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
-        if (!Initialized) UpdateFrame(new(_player, _memory.FrameCounter, false, null), spawns);
+        if (!Initialized && _player is not null) UpdateFrame(new(_player, _memory.FrameCounter, false, null), spawns);
         return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
     }
     public override bool BlocksLink(Vector2 center) => Initialized && !Finished && base.BlocksLink(center);

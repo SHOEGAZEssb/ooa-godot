@@ -6,13 +6,14 @@ namespace Oracles;
 /// integration. OAM flag bit 3 addresses fixed VRAM bank 1, so tile base $02
 /// comes from spr_common_sprites rather than the worker's dynamic sprite slot.
 /// </summary>
-internal partial class Room148PickaxeDebris : FixedEffectNode2D
+internal partial class PickaxeDirtChip : FixedEffectNode2D
 {
     private Texture2D _texture = null!;
     private Vector2 _precisePosition;
     private int _speed;
     private int _gravity;
     private bool _stateInitialized;
+    private int _parentBucket, _animationCounter;
     private OracleRuntimeState _movementMemory = null!;
 
 
@@ -23,11 +24,16 @@ internal partial class Room148PickaxeDebris : FixedEffectNode2D
     internal int SpeedZ { get; private set; }
     internal Vector2 PrecisePosition => _precisePosition;
     internal bool StateInitialized => _stateInitialized;
+    internal int NativeAngle => StateInitialized ? Angle : Angle == 0x18 ? 1 : 0;
+    internal int NativeSpeed => StateInitialized ? _speed : 0;
+    internal int NativeCounter2 => _parentBucket;
+    internal int NativeVisibleFlags => StateInitialized ? 0x80 | Math.Max(0, _parentBucket - 1) : 0;
+    internal int NativeAnimationCounter => StateInitialized ? _animationCounter : 0;
 
     internal void Initialize(
         OracleRuntimeState memory,
         PickaxeRecord record,
-        Room148DebrisSpawn spawn)
+        PickaxeDirtChipSpawn spawn)
     {
         _movementMemory = memory;
         AssetRoot = AgesGameContent.AssetRoot;
@@ -45,7 +51,10 @@ internal partial class Room148PickaxeDebris : FixedEffectNode2D
             record.DebrisTileBase,
             record.DebrisPalette);
         Palette = record.DebrisPalette;
+        _parentBucket = spawn.ParentVisibleBucket;
+        _animationCounter = frames[0].Duration;
         Angle = spawn.Angle;
+        Visible = false;
         // fallingRock_subid06 decrements the copied native bucket before
         // mapping it to presentation Z; mapped Godot Z values are not linear.
         ZIndex = ObjectDrawPriority.FromVisible(Math.Max(0, spawn.ParentVisibleBucket - 1));
@@ -66,6 +75,8 @@ internal partial class Room148PickaxeDebris : FixedEffectNode2D
         {
             // fallingRock_subid06 state 0 installs angle/speed/Z and returns.
             _stateInitialized = true;
+            Visible = true;
+            QueueRedraw();
             return;
         }
 
@@ -89,7 +100,7 @@ internal partial class Room148PickaxeDebris : FixedEffectNode2D
 
     public override void _Draw()
     {
-        if (!Finished)
+        if (Visible && !Finished)
         {
             DrawTexture(
                 _texture,
