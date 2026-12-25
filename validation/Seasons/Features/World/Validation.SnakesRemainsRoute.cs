@@ -351,23 +351,41 @@ public sealed partial class ValidationRoot
             MoveTo(184, 40);
             MoveTo(216, 24);
             Cross(Vector2.Right, 4, 0x20);
-            // Reapproach and press the bracelet rather than holding a lost grip.
+            // The original route passes the two north-side roller tiles in
+            // sequence, following the first roller's south edge while it moves.
+            // Going to a waypoint on cracked floor and waiting for pathfinding
+            // can collapse that floor before Link reaches the southern bank.
             MoveTo(56, 40);
-            PushRoller(Vector2.Right, 0, 104, new(56, 40));
-            app.StepLogicalUpdates(66, Vector2.Down);
-            FailIf(session.Link.Position.Y < 84, $"The moving roller must leave a passage over the cracked floor. Link {session.Link.Position}, rollers {string.Join(", ", session.Entities.Entities<DungeonRollerRoomEntity>().Select(r => r.Position))}.");
+            PushRoller(Vector2.Right, 0, 88, new(56, 40));
+            MoveTo(72, 64);
+            PushRoller(Vector2.Right, 0, 104, new(72, 64));
+            var passageRoller = session.Entities.Entities<DungeonRollerRoomEntity>()[0];
+            bool reachedPassage = false;
+            for (int tick = 0; tick < 100 && Link.Y < 100; tick++)
+            {
+                FailIf(session.Link.IsDying || session.Link.IsFallingInHole,
+                    $"The uninterrupted cracked-floor crossing failed: {Location}.");
+                // Continue moving south even while taking the small horizontal
+                // correction needed to reach the original safe column.
+                Vector2 direction = new(Math.Abs(Link.X - 92) > 2 ? Math.Sign(92 - Link.X) : 0, 1);
+                app.StepLogicalUpdates(1, direction);
+                if (Link.Y >= 84 && passageRoller.Position.X > 72) reachedPassage = true;
+            }
+            FailIf(!reachedPassage || Link.Y < 100 || session.Room.GetMetatile(Link) != 0xa0,
+                $"The first roller must open an actual continuous route across the cracked floor onto safe soil: {Location}, roller {passageRoller.Position}.");
+            // Only pathfind after the source's ordinary floor at row $60.
+            // Follow the narrow southern column then cross the clear row $80.
             MoveTo(88, 104);
-            app.StepLogicalUpdates(70, Vector2.Zero);
-            MoveTo(88, 88);
-            MoveTo(136, 88);
-            MoveTo(136, 104);
-            // The first roller opens the central floor. Fight from here
-            // rather than the isolated entrance; Keese near the second
-            // roller can otherwise knock Link onto cracked floor.
-            Fight<KeeseCharacter>(dodgeContact: true, nearbyRange: 72);
-            RecoverWithHeartRing(new(120, 104), new(136, 104));
-            MoveTo(136, 104);
-            PushRoller(Vector2.Right, 1, 184, new(136, 104));
+            MoveTo(88, 136);
+            MoveTo(136, 136);
+            // The original room does not require defeating the Keese: the
+            // published run leaves all four alive. Traverse instead of
+            // attempting to chase flying enemies across the cracked floor.
+            RecoverWithHeartRing(new(104, 136), new(136, 136));
+            MoveTo(136, 120);
+            PushRoller(Vector2.Right, 1, 168, new(136, 120));
+            MoveTo(152, 96);
+            PushRoller(Vector2.Right, 1, 184, new(152, 96));
             // Walk around the roller's north end before its 60-update
             // return clock expires. Keep moving across the cracked row.
             WalkUntil(Vector2.Up, () => Link.Y <= 72, "north end of second roller");
@@ -536,29 +554,44 @@ public sealed partial class ValidationRoot
             MoveTo(184, 152);
             Cross(Vector2.Down, 4, 0x25);
             var voices = session.Entities.Entities<PolsVoiceCharacter>();
-            StockBombs();
+            // Four fenced Pols Voices require bombs; use the existing supply
+            // before crossing the active central fireball shooter's room.
+            if (session.Inventory.HealthQuarters <= 8)
+                RecoverWithHeartRing(new(184, 40), new(216, 40));
+            StockBombs(4);
             foreach (int x in new[] { 168, 72 })
             {
                 for (int attempt = 0; attempt < 12 && voices.Any(e => e.Health > 0 && Math.Abs(e.Position.X - x) <= 24); attempt++)
                 {
-                    if (session.Inventory.Bombs == 0) StockBombs();
-                    var target = voices.First(e => e.Health > 0 && Math.Abs(e.Position.X - x) <= 24);
+                    if (session.Inventory.Bombs == 0) StockBombs(2);
+                    // enemyCode50 suppresses shots while Link is within its
+                    // native Manhattan-distance gate. Stay in the walkable
+                    // central banks (x104/136, y72..104) next to the shooter
+                    // rather than repeatedly crossing its projectile field.
                     int bank = x > 120 ? 104 : 136;
-                    int y = Math.Clamp((int)Math.Round(target.Position.Y / 8) * 8, 56, 120);
+                    MoveTo(bank, 88);
+                    if (session.Inventory.HealthQuarters <= 12)
+                        RecoverWithHeartRing(new(bank, 72), new(bank, 104));
+                    var target = voices.First(e => e.Health > 0 && Math.Abs(e.Position.X - x) <= 24);
+                    int y = Math.Clamp((int)Math.Round(target.Position.Y / 8) * 8, 72, 104);
                     MoveTo(bank, y);
                     var aim = bank > x ? Vector2.Left : Vector2.Right;
                     app.StepLogicalUpdates(1, aim);
                     app.StepLogicalUpdates(1, Vector2.Zero, ["item"], ["item"]);
                     app.StepLogicalUpdates(26, Vector2.Zero);
                     app.StepLogicalUpdates(1, aim, ["item"], ["item"]);
-                    Vector2 dodge = y < 88 ? Vector2.Down : Vector2.Up;
-                    app.StepLogicalUpdates(35, dodge);
-                    app.StepLogicalUpdates(40, -dodge);
-                    app.StepLogicalUpdates(35, dodge);
-                    FailIf(session.Link.IsDying, $"Link died on Pols Voice throw {attempt}. Bombs {session.Inventory.Bombs:x2}, targets {string.Join(", ", voices.Where(v => v.Health > 0).Select(v => $"{v.Position}/{v.Health}"))}.");
+                    int dodge = y < 88 ? 1 : -1;
+                    for (int tick = 0; tick < 120 && session.Entities.Entities<BombEffect>().Any(bomb => !bomb.Finished); tick++)
+                    {
+                        if (Link.Y <= 72) dodge = 1;
+                        else if (Link.Y >= 104) dodge = -1;
+                        app.StepLogicalUpdates(1, new Vector2(Math.Abs(Link.X - bank) > 2 ? Math.Sign(bank - Link.X) : 0, dodge));
+                        FailIf(session.Link.IsDying, $"Link died on Pols Voice throw {attempt}. Bombs {session.Inventory.Bombs:x2}, targets {string.Join(", ", voices.Where(v => v.Health > 0).Select(v => $"{v.Position}/{v.Health}"))}.");
+                    }
                 }
             }
             FailIf(voices.Any(enemy => enemy.Health > 0), $"Bombs must clear the four Pols Voice. Bombs {session.Inventory.Bombs:x2}, HP {session.Inventory.HealthQuarters}, survivors {string.Join(", ", voices.Where(v => v.Health > 0).Select(v => $"{v.Position}/{v.Health}"))}.");
+            RecoverWithHeartRing(new(200, 136), new(216, 136));
             StockBombs();
             MoveTo(216, 88);
             Cross(Vector2.Right, 4, 0x26);
@@ -825,28 +858,39 @@ public sealed partial class ValidationRoot
             }
         }
 
-        internal void StockBombs()
+        internal void StockBombs(int? desired = null)
         {
-            for (int pass = 0; pass < 5 && session.Inventory.Bombs < session.Inventory.MaxBombs; pass++)
+            int target = Math.Min(desired ?? session.Inventory.MaxBombs, session.Inventory.MaxBombs);
+            for (int pass = 0; pass < 5 && session.Inventory.Bombs < target; pass++)
             {
-                foreach (int y in new[] { 24, 152 })
-                    foreach (int x in new[] { 200, 216, 40, 24 })
-                    {
-                        var bush = session.Entities.Entities<RespawnableBushRoomEntity>()
-                            .FirstOrDefault(actor => actor.Position == new Vector2(x, y) && actor.CollisionEnabled);
-                        if (bush is null) continue;
-                        Vector2 aim = y == 24 ? Vector2.Up : Vector2.Down;
-                        MoveTo(x, y == 24 ? 40 : 136);
-                        app.StepLogicalUpdates(4, aim);
-                        app.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
-                        app.StepLogicalUpdates(24, Vector2.Zero);
-                        if (bush.CollisionEnabled) continue;
-                        MoveTo(x, y);
-                        app.StepLogicalUpdates(40, Vector2.Zero);
-                        if (session.Inventory.Bombs >= session.Inventory.MaxBombs) return;
-                    }
+                // The corner bushes are renewable. Start at the nearest
+                // live bush, not the opposite flank past the active shooter.
+                var bushes = session.Entities.Entities<RespawnableBushRoomEntity>()
+                    .Where(actor => actor.CollisionEnabled).OrderBy(actor => actor.Position.DistanceSquaredTo(Link)).ToArray();
+                foreach (var bush in bushes)
+                {
+                    if (session.Inventory.Bombs >= target) return;
+                    if (!bush.CollisionEnabled) continue;
+                    int x = (int)bush.Position.X, y = (int)bush.Position.Y;
+                    Vector2 aim = y == 24 ? Vector2.Up : Vector2.Down;
+                    int bank = y == 24 ? 40 : 136;
+                    MoveTo(x, bank);
+                    if (session.Inventory.HealthQuarters <= 8)
+                        RecoverWithHeartRing(new(x < 120 ? 24 : 200, bank), new(x < 120 ? 40 : 216, bank));
+                    MoveTo(x, bank);
+                    app.StepLogicalUpdates(4, aim);
+                    app.StepLogicalUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
+                    app.StepLogicalUpdates(24, Vector2.Zero);
+                    if (bush.CollisionEnabled) continue;
+                    MoveTo(x, y);
+                    // Cross the drop again rather than stand still under fire.
+                    MoveTo(x, bank);
+                    MoveTo(x, y);
+                    if (session.Inventory.Bombs >= target) return;
+                }
             }
-            FailIf(session.Inventory.Bombs < 4, $"The corner bushes must supply bombs. {Location}, bombs {session.Inventory.Bombs}, bushes {string.Join(", ", session.Entities.Entities<RespawnableBushRoomEntity>().Select(b => $"{b.Position}/{b.State}"))}.");
+            FailIf(session.Inventory.Bombs < Math.Min(target, desired ?? 4),
+                $"The corner bushes must supply bombs. {Location}, bombs {session.Inventory.Bombs}, bushes {string.Join(", ", session.Entities.Entities<RespawnableBushRoomEntity>().Select(b => $"{b.Position}/{b.State}"))}.");
         }
 
         internal void BuyBombs()
