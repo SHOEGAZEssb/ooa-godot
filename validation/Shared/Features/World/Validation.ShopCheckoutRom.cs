@@ -69,6 +69,63 @@ public sealed partial class ValidationRoot
         }
     }
 
+    private void ValidateAdvanceShopOfferRom()
+    {
+        InitializeCompletedIntroRoom(3, 0xfe, clearEntities: false);
+        var app = new ApplicationValidationFixture(this);
+        var link = _scene.Player;
+        var memory = _entities.RuntimeState;
+        _inventory.AddRupees(100 - _inventory.Rupees);
+        _inventory.RefillHealth(); // nonzero keeper subid skips capacity, even at full health
+        app.Step(6, Vector2.Zero);
+        var item = _entities.Entities<ShopItem>().Single(i => i.Record.SubId == 0x0e);
+        link.SetScriptedPosition(item.ShelfPosition + Vector2.Down * 16);
+        link.Face(Vector2I.Up);
+        app.Step(1, Vector2.Zero);
+        app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+        app.Step(1, Vector2.Zero);
+        FailIf(!item.Held, "Advance $47:$0e: could not lift Gasha stock.");
+        link.SetScriptedPosition(new(68, 72));
+        link.Face(Vector2I.Left);
+        app.Step(1, Vector2.Zero);
+
+        var rom = new DialogueRom(_saveData);
+        rom[memory.FieldAddress("wActiveGroup")] = 3;
+        rom[memory.FieldAddress("wActiveRoom")] = 0xfe;
+        rom[memory.FieldAddress("wInShop")] = 2;
+        rom[0xd00d] = 68;
+        rom[0xd00b] = 72;
+        rom[0xd008] = 3;
+        rom.AddNpc(2, 0x47, 0x0e, (int)item.ShelfPosition.X, (int)item.ShelfPosition.Y);
+        rom.AddNpc(5, 0x46, 2, 40, 72);
+        rom.InitializeNpcInteractions();
+        rom[0xd244] = 2;
+        rom[0xd24d] = 68;
+        rom[0xd24b] = 72;
+        rom[0xd018] = 0x40;
+        rom[0xd019] = 0xd2;
+        rom[memory.FieldAddress("wLinkGrabState")] = 0x83;
+        rom.InitializeNpcInteractions();
+
+        // The native state2 loads the same product dispatch as ordinary stock
+        // and sets the price/capacity inputs before showing the nonexitable choice.
+        for (int tick = 0; tick < 8; tick++)
+        {
+            string[] keys = tick == 0 ? ["attack"] : [];
+            app.Step(1, Vector2.Zero, keys, keys);
+            int? opened = rom.AdvanceTalkInteractions(tick == 0 ? 1 : 0, tick == 0);
+            FailIf(_dialogue.IsOpen != rom.Active ||
+                memory.ReadField("wDisabledObjects") != rom[memory.FieldAddress("wDisabledObjects")],
+                $"Advance offer update {tick}: clone box {_dialogue.IsOpen}, ROM {rom.Active}, native keeper state ${rom[0xd544]:x2}.");
+            if (!rom.Active) continue;
+            FailIf(opened != 0x0e1d || _dialogue.SourceTextId != 0x0e1d ||
+                memory.ReadField("wShopHaveEnoughRupees") != 0 || rom[0xd578] != 0,
+                "Advance Gasha offer must use TX_0e1d and native price/capacity predicates.");
+            return;
+        }
+        throw new InvalidOperationException("Advance keeper never opened the original Gasha offer.");
+    }
+
     private void ValidateShopCheckoutRom()
     {
         InitializeCompletedIntroRoom(2, 0x5e, clearEntities: false);

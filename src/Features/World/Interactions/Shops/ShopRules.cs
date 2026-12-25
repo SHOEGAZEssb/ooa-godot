@@ -28,13 +28,13 @@ internal static class ShopRules
 
     // shopkeeperState2 publishes the price and both refusal predicates before
     // starting the purchase script. The rupee check has priority over capacity.
-    internal static bool PreparePurchase(OracleRuntimeState memory, InventoryState inventory, ItemRecord item)
+    internal static bool PreparePurchase(OracleRuntimeState memory, InventoryState inventory, ItemRecord item, int keeperSubId = 0)
     {
         byte insufficient = (byte)(inventory.Rupees < item.Price ? 1 : 0);
         memory.SetField("wShopHaveEnoughRupees", insufficient);
         memory.SetField("wcbad", insufficient);
         SetPriceText(memory, item.Price);
-        return AlreadyOwned(inventory, item.SubId);
+        return keeperSubId == 0 && AlreadyOwned(inventory, item.SubId);
     }
 
     internal static void SetPriceText(OracleRuntimeState memory, int price)

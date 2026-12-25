@@ -68,6 +68,8 @@ public sealed partial class ValidationRoot
             {
                 Walk(new Vector2(64,72)); Walk(new Vector2(52,88));
                 _player.Face(Vector2I.Left); PressA();
+                if (shop.Stage is LynnaShopEventStage.SelectOffer or LynnaShopEventStage.ShowOffer)
+                    Step(2); // ordinary stock uses the shared native checkout
             }
             void Shelf(int x)
             {
@@ -97,14 +99,14 @@ public sealed partial class ValidationRoot
             _inventory.AddRupees(999-_inventory.Rupees);
             Shelf(64); Merchant();
             FailIf(!_dialogue.CurrentMessage.Contains("300",StringComparison.Ordinal), "$00 price was not 300.");
-            _dialogue.SubmitChoiceForValidation(1); Step(2);
+            _dialogue.SubmitChoiceForValidation(1); Step(3);
             FailIf(_inventory.Rupees != 999 || _saveData.ReadWramByte(AgesWramAddress.wBoughtShopItems1) != 0 || stock[0].Held,
                 "Declining hidden shop purchase changed inventory/flags or failed to return stock.");
             Shelf(64); Merchant();
-            _dialogue.SubmitChoiceForValidation(0); Step(2); Text(0x0058);
+            _dialogue.SubmitChoiceForValidation(0); Step(6); Text(0x0058);
             FailIf(_inventory.RingBoxLevel != 2 || _inventory.Rupees != 699 ||
                 _saveData.ReadWramByte(AgesWramAddress.wBoughtShopItems1) != 1, "$47:$00 failed its L2 upgrade/300 rupee/bit0 transaction.");
-            Step(1);
+            Step(2); // state04 initializes and then enters the held pose, as in retail
             FailIf(!_player.IsHoldingItemTwoHands || _player.IsCarryingObject || !stock[0].Purchasing,
                 "shopItemState3 did not drop the carried pose and enter Link state04/$01.");
             FailIf(_runtimeState.ReadField("wDisabledObjects")!=0x81 || _runtimeState.ReadField("wMenuDisabled")!=0x80,
@@ -120,11 +122,11 @@ public sealed partial class ValidationRoot
 
             _inventory.AddRupees(-_inventory.Rupees);
             Shelf(96); Merchant(); _dialogue.SubmitChoiceForValidation(0); Step(2);
-            Text(0x0e06); Close();
+            Text(0x0e06); Close(); Step(2);
             FailIf(_saveData.ReadWramByte(AgesWramAddress.wBoughtShopItems1) != 1 || stock[1].Held,
                 "Insufficient rupees consumed hidden Gasha stock or failed to return it.");
             _inventory.AddRupees(999);
-            Shelf(96); Merchant(); _dialogue.SubmitChoiceForValidation(0); Step(2);
+            Shelf(96); Merchant(); _dialogue.SubmitChoiceForValidation(0); Step(6);
             Text(0x004b); Close();
             FailIf(_saveData.ReadWramByte(AgesWramAddress.wBoughtShopItems1) != 3 || _inventory.Rupees != 699,
                 "First hidden Gasha seed did not cost 300 and set bit1.");
@@ -143,19 +145,19 @@ public sealed partial class ValidationRoot
             int ringCalls=_random.Calls;
             int ringCount=_inventory.UnappraisedRingCount;
             SetDiggingRoll(_random,0);
-            _dialogue.SubmitChoiceForValidation(0); Step(2); Text(0x0054);
+            _dialogue.SubmitChoiceForValidation(0); Step(6); Text(0x0054);
             FailIf(_random.Calls != ringCalls+1 || _inventory.UnappraisedRingCount != ringCount+1 ||
                 _inventory.UnappraisedRingAt(ringCount) != (0x0a|0x40) ||
                 _inventory.Rupees != 699 || _saveData.ReadWramByte(AgesWramAddress.wBoughtShopItems1) != 0x0a,
                 "$47:$05 must buy tier3 CURSED_RING for RNG index0, cost300 and set bit3.");
             Close();
 
-            Shelf(64); Merchant(); _dialogue.SubmitChoiceForValidation(0); Step(2);
+            Shelf(64); Merchant(); _dialogue.SubmitChoiceForValidation(0); Step(6);
             Text(0x0059); Close();
             FailIf(_inventory.RingBoxLevel != 3 || _saveData.ReadWramByte(AgesWramAddress.wBoughtShopItems1) != 0x0b,
                 "$47:$14 did not grant the L3 box and set the shared upgrade bit.");
             _inventory.AddRupees(999-_inventory.Rupees);
-            Shelf(96); Merchant(); _dialogue.SubmitChoiceForValidation(0); Step(2);
+            Shelf(96); Merchant(); _dialogue.SubmitChoiceForValidation(0); Step(6);
             Text(0x004b); Close();
             FailIf(_inventory.Rupees != 499 || _saveData.ReadWramByte(AgesWramAddress.wBoughtShopItems1) != 0x0f || shop.ChestGame,
                 "$47:$06 must cost500/set bit2 without switching to chest mode during the visit.");
@@ -168,7 +170,7 @@ public sealed partial class ValidationRoot
             for(int piece=0; piece<3; piece++) _inventory.GiveTreasure(TreasureId.HeartPiece,1);
             _inventory.AddRupees(999-_inventory.Rupees);
             int healthBefore=_inventory.MaxHealthQuarters;
-            Shelf(128); Merchant(); _dialogue.SubmitChoiceForValidation(0); Step(2);
+            Shelf(128); Merchant(); _dialogue.SubmitChoiceForValidation(0); Step(6);
             Text(0x0017);
             for(int frame=0; frame<600 && _inventory.MaxHealthQuarters==healthBefore; frame++)
             {

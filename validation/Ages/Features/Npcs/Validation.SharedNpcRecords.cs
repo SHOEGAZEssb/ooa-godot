@@ -433,7 +433,12 @@ public sealed partial class ValidationRoot
                 FailIf(_collision.Collides(_player.Position),$"Advance shop approach crossed solid geometry at {_player.Position}.");
             }
             void Press(){StepGameplayUpdates(1,Vector2.Zero,["attack"],["attack"],batched);Step();}
-            void Merchant(){Walk(new(80,72));Walk(new(68,72));_player.Face(Vector2I.Left);Press();}
+            void Merchant()
+            {
+                Walk(new(80,72));Walk(new(68,72));_player.Face(Vector2I.Left);Press();
+                if (shop.Stage is LynnaShopEventStage.SelectOffer or LynnaShopEventStage.ShowOffer)
+                    Step(2); // shared product-table and showtext visits
+            }
             _player.WarpTo(new(80,104));Step(2);
             Merchant();
             FailIf(!_dialogue.IsOpen||!PlainWords(_dialogue.CurrentMessage).Contains("Advance",StringComparison.Ordinal),"Advance shop's TX_0e20 welcome is unreachable.");
@@ -466,16 +471,17 @@ public sealed partial class ValidationRoot
                 FailIf(!_dialogue.IsOpen||shop.Stage!=LynnaShopEventStage.PurchasePrompt,"Advance keeper did not price the held item.");
                 if(i==0)
                 {
-                    _dialogue.SubmitChoiceForValidation(1);Step(2);
+                    _dialogue.SubmitChoiceForValidation(1);Step(3);
                     FailIf(stock[i].Held||_inventory.Rupees!=999||(_saveData.ReadWramByte(AgesWramAddress.wBoughtShopItems2)&7)!=0,"Declining an Advance purchase changed its sold bit/wallet.");
-                    Walk(new(80,88));Walk(new(68,58));_player.Face(Vector2I.Up);Press();Merchant();
-                    _inventory.AddRupees(-999);_dialogue.SubmitChoiceForValidation(0);Step();
+                    Walk(new(80,88));Walk(new(68,58));_player.Face(Vector2I.Up);Press();
+                    _inventory.AddRupees(-999);Merchant(); // native state2 samples funds
+                    _dialogue.SubmitChoiceForValidation(0);Step(2);
                     FailIf(!_dialogue.IsOpen||_inventory.Rupees!=0||(_saveData.ReadWramByte(AgesWramAddress.wBoughtShopItems2)&7)!=0,
                         "Insufficient Advance funds charged the wallet or committed a sold bit.");
-                    _dialogue.Close();Step(2);_inventory.AddRupees(999);
+                    _dialogue.Close();Step(4);_inventory.AddRupees(999);
                     Walk(new(80,88));Walk(new(68,58));_player.Face(Vector2I.Up);Press();Merchant();
                 }
-                _dialogue.SubmitChoiceForValidation(0);Step();
+                _dialogue.SubmitChoiceForValidation(0);Step(6); // same script and state3 as retail stock
                 FailIf(_inventory.Rupees!=899-i*100||(_saveData.ReadWramByte(AgesWramAddress.wBoughtShopItems2)&(1<<i))==0,
                     "Advance purchase failed its charge/sold-bit commit.");
                 _dialogue.Close();Step(3);

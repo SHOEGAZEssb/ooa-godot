@@ -121,21 +121,9 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
         {
             if (_item is null)
                 throw new InvalidOperationException("Lynna shop lost its held product.");
-            if (_item.Record.SubId is 0x00 or 0x14 && !_context.Inventory.HasTreasure(TreasureId.RingBox))
-            {
-                ShowText(0x0e0b);
-                _stage = LynnaShopEventStage.PurchaseRejected;
-                return true;
-            }
-            if (_database.ShopkeeperSubId == 0)
-            {
-                _stage = LynnaShopEventStage.CounterPress;
-            }
-            else
-            {
-                ShowChoice(_item.Record.PromptTextId, _item.Record.Price);
-                _stage = LynnaShopEventStage.PurchasePrompt;
-            }
+            // state2 selects the same purchase script for every keeper
+            // outside the chest game; only its capacity predicate differs.
+            _stage = LynnaShopEventStage.CounterPress;
         }
         else
         {
@@ -173,28 +161,22 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
                 _stage = LynnaShopEventStage.LoadOffer;
                 break;
             case LynnaShopEventStage.LoadOffer:
-                _cannotBuy = ShopRules.PreparePurchase(ShopMemory, _context.Inventory, _item!.Record);
+                _cannotBuy = ShopRules.PreparePurchase(ShopMemory, _context.Inventory, _item!.Record, _database.ShopkeeperSubId);
                 _stage = LynnaShopEventStage.SelectOffer;
                 break;
             case LynnaShopEventStage.SelectOffer:
                 _stage = LynnaShopEventStage.ShowOffer;
                 break;
             case LynnaShopEventStage.ShowOffer:
-                ShowChoice(_item!.Record.PromptTextId, _item.Record.Price, DialogueBox.NonExitableFlag);
-                _stage = LynnaShopEventStage.PurchasePrompt;
-                break;
-            case LynnaShopEventStage.PurchasePrompt when _database.ShopkeeperSubId != 0:
-                if (TakeChoice() != 0) ReturnHeldItem();
-                else if (_context.Inventory.Rupees < _item!.Record.Price)
+                if (_item!.Record.SubId is 0x00 or 0x14 && !_context.Inventory.HasTreasure(TreasureId.RingBox))
                 {
-                    ShowText(0x0e06);
+                    ShowText(0x0e0b);
                     _stage = LynnaShopEventStage.PurchaseRejected;
                 }
                 else
                 {
-                    BeginSale();
-                    _purchaseInput.SetDisabledObjects(ShopFreeze);
-                    GrantPurchase();
+                    ShowChoice(_item.Record.PromptTextId, _item.Record.Price, DialogueBox.NonExitableFlag);
+                    _stage = LynnaShopEventStage.PurchasePrompt;
                 }
                 break;
             case LynnaShopEventStage.PurchasePrompt:
@@ -226,13 +208,9 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
                 break;
             case LynnaShopEventStage.DropRejected:
             case LynnaShopEventStage.PurchaseRejected:
-                if (_database.ShopkeeperSubId != 0) ReturnHeldItem();
-                else
-                {
-                    _purchaseInput.SetDisabledObjects(0);
-                    _item!.BeginPurchase(_context.Player);
-                    _stage = LynnaShopEventStage.Restock;
-                }
+                _purchaseInput.SetDisabledObjects(0);
+                _item!.BeginPurchase(_context.Player);
+                _stage = LynnaShopEventStage.Restock;
                 break;
             case LynnaShopEventStage.Restock:
                 // $47 precedes $46 in the object list, so state 4 runs a visit later.
@@ -280,11 +258,19 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
         _advanceTheft?.Cancel();_advanceTheft=null;
         if (_item?.Purchasing == true)
         {
-            _item.FinishPurchase(_context.Player);
+            if (GodotObject.IsInstanceValid(_item))
+                _item.FinishPurchase(_context.Player);
             _context.Player.CancelGetItemState();
         }
         if (_item?.Held == true)
-            _item.ReturnToShelf(_context.Player);
+        {
+            // Room teardown can retire the stock node before the event.
+            // Release Link's pose without touching a retired presentation.
+            if (GodotObject.IsInstanceValid(_item))
+                _item.ReturnToShelf(_context.Player);
+            else
+                _context.Player.EndCarriedObjectPose();
+        }
         if (_shopkeeper is not null && GodotObject.IsInstanceValid(_shopkeeper))
         {
             _shopkeeper.SetCollisionRadii(
@@ -308,7 +294,7 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
     public void UpdateDuringDialogueFrame()
     {
         UpdateChestPrizeVisual();
-        if (_context.Dialogue.AllowsNativeScriptCommands && _database.ShopkeeperSubId == 0)
+        if (_context.Dialogue.AllowsNativeScriptCommands)
             AdvanceCheckout();
     }
 
