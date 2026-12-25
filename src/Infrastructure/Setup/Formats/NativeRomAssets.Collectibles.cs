@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace Oracles.Importer;
 
@@ -21,7 +20,9 @@ internal sealed partial class NativeRomAssets
             rows.Append($"{index:x2}\t{amounts[index]}\n");
         }
         Table("metadata/rupee_values", rows.ToString());
-        string Payload(int id) => Base64(_ages ? Regex.Replace(RawDialogue(id), @"\\pos\(\d\)", "") : Dialogue(id));
+        // Preserve initial textbox commands from the ROM; initTextbox and
+        // checkInitialTextCommands determine the actual displayed side.
+        string Payload(int id) => Base64(_ages ? RawDialogue(id) : Dialogue(id));
         var rewards = new Dictionary<int, (string Fields, int Amount, string Text)>();
         rows.Clear().Append("# treasure-object\ttreasure-id\tsubid\tparameter\ttext-id\tgraphic\tmessage-base64\tflags\n");
         foreach (var (key, name) in _symbols.Treasures)
