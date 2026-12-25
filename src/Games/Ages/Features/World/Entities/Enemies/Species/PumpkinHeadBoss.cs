@@ -52,6 +52,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
     private int _counter;
     private int _walkCounter;
     private int _angle = ObjectAngle.Down;
+    private int _headAngle = 0xff;
     private int _invincibility;
     private NativeEnemyHitLatch _bodyHit;
     private int _ghostExposedState, _headExposedState, _ghostLandingCounter;
@@ -257,6 +258,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 _ghostZ = 0;
                 ChooseStompSchedule();
                 ChooseWalk();
+                UpdateFollowingHead();
                 break;
             case BossState.Active:
                 if ((_frameCounter & 1) == 0)
@@ -269,7 +271,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                         // countdownUntilStomp falls through the following
                         // schedule routine before returning to state0b.
                         ChooseStompSchedule();
-                        FollowBodyHead();
+                        UpdateFollowingHead();
                         break;
                     }
                 }
@@ -282,8 +284,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                     _body.Advance();
                 Position = _precisePosition.Floor();
                 _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
-                _head.Advance();
-                FollowBodyHead();
+                UpdateFollowingHead();
                 break;
             case BossState.PreparingStomp:
                 _counter = (_counter - 1) & 0xff;
@@ -293,8 +294,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 {
                     if ((_counter & 1) != 0)
                         FaceCardinalToward(linkTarget);
-                    _head.Advance();
-                    FollowBodyHead();
+                    UpdateFollowingHead();
                 }
                 break;
             case BossState.Stomping:
@@ -422,8 +422,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 }
                 else
                 {
-                    FollowBodyHead();
-                    _head.Advance();
+                    UpdateFollowingHead();
                 }
                 break;
             case 11 when ghost:
@@ -458,6 +457,18 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         3 => _headIntroState < 10 ? _introHeadZFixed : (_headZ << 8) | (_introHeadZFixed & 0xff),
         _ => 0
     };
+
+    internal int BodyAnimationCounter => _body.RemainingUpdates;
+    internal int BodyAnimationParameter => _body.CurrentParameter;
+    internal int FollowerAnimationCounter(int subId) => (subId == 2 ? _ghost : _head).RemainingUpdates;
+    internal int FollowerAnimationParameter(int subId) => (subId == 2 ? _ghost : _head).CurrentParameter;
+    internal int HeadNativeAngle => _headAngle;
+    internal int NativeExposedState(int subId) => subId == 2 ? _ghostExposedState : _headExposedState;
+    internal int NativeExposedZFixed(int subId) => subId == 2 ? _exposedGhostZFixed : _exposedHeadZFixed;
+    internal bool ExposedLaunchActive => _state == BossState.HeadExposed &&
+        _exposedPhase is ExposedPhase.LaunchInit or ExposedPhase.Airborne or ExposedPhase.Grabbable;
+    internal int FollowerNormalZFixed(int subId) => subId == 2 ?
+        (_ghostZ << 8) | (_stompGhostZFixed & 0xff) : (_headZ << 8) | (_stompHeadZFixed & 0xff);
 
     internal bool BodyHitPending => _bodyHit.Pending;
     internal int BodyInvincibility => _invincibility;
@@ -987,6 +998,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         // it to a cardinal direction.
         _angle = OracleObjectMovement.Shared.RelativeAngle(Position, target);
         UpdateFacingAnimations();
+        UpdateHeadAngle();
     }
 
     private void UpdateStompFollowers()
@@ -996,8 +1008,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
             _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
             _ghostZ = BodyZ;
             _stompGhostZFixed = (_ghostZ << 8) | (_stompGhostZFixed & 0xff);
-            FollowBodyHead();
-            _head.Advance();
+            UpdateFollowingHead();
             return;
         }
         if (!_stompFollowersFalling)
@@ -1052,8 +1063,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         }
         else
         {
-            FollowBodyHead();
-            _head.Advance();
+            UpdateFollowingHead();
         }
         if (!_stompHeadLanded || !_stompGhostFollowing)
             return;
@@ -1087,16 +1097,35 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         int cardinal = (_angle + 4) & ObjectAngle.CardinalMask;
         _bodyRadiusX = cardinal is ObjectAngle.Right or ObjectAngle.Left ? 8 : 12;
         _body.SetAnimation(0x0b + (cardinal >> 3));
-        _head.SetAnimation((cardinal >> 2) & 6);
+        // The native head compares its own angle on its following visit.
+    }
+
+    private bool UpdateHeadAngle()
+    {
+        if (_headAngle == _angle) return false;
+        _headAngle = _angle;
+        _head.SetAnimation(((_angle + 4) & ObjectAngle.CardinalMask) >> 2);
+        return true;
+    }
+
+    private void UpdateFollowingHead()
+    {
+        FollowBodyHead();
+        if (!UpdateHeadAngle()) _head.Advance();
     }
 
     private void FollowBodyHead()
     {
-        int parameter = Mathf.Clamp(_body.CurrentParameter, 0, 2);
-        EnemyBehaviorPair offset =
-            _behavior.PumpkinHeadFollowOffsets[parameter];
-        _headPosition = CopyPositionHigh(Position + Vector2.Right * offset.First, _headPosition);
-        _headZ = offset.Second;
+        // @headZOffsets is indexed by the raw animation parameter, a byte
+        // offset into consecutive X/Z pairs (the walking poses use 0, 2, 4).
+        int offset = _body.CurrentParameter;
+        var pairs = _behavior.PumpkinHeadFollowOffsets;
+        if (offset < 0 || offset + 1 >= pairs.Count * 2)
+            throw new InvalidOperationException($"Pumpkin head animation parameter ${offset:x2} exceeds @headZOffsets.");
+        int At(int index) => (index & 1) == 0 ? pairs[index >> 1].First : pairs[index >> 1].Second;
+        int x = unchecked((sbyte)At(offset));
+        _headPosition = CopyPositionHigh(OracleObjectMath.CopyPositionWithOffset(Position, new Vector2I(x, 0)), _headPosition);
+        _headZ = unchecked((sbyte)At(offset + 1));
         _stompHeadZFixed = (_headZ << 8) | (_stompHeadZFixed & 0xff);
     }
 

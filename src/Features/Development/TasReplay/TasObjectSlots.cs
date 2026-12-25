@@ -522,16 +522,44 @@ internal sealed record TasObjectSlots(
                     slot.fields["invincibility_counter"] = boss.BodyInvincibility;
                     if (boss.IntroActive) slot.fields["visible"] = boss.IntroChildVisible(1);
                     else if (boss.BodyNativeState < 0x10) slot.fields["angle"] = boss.Angle;
+                    if (boss.BodyNativeState >= 9)
+                    {
+                        slot.fields["anim_counter"] = boss.BodyAnimationCounter;
+                        slot.fields["anim_parameter"] = boss.BodyAnimationParameter;
+                    }
                 }
-                if (actor is PumpkinHeadFollowerRoomEntity follower && follower.Boss.IntroActive)
+                if (actor is PumpkinHeadFollowerRoomEntity follower)
                 {
                     var encounter = follower.Boss;
                     int subId = follower.SubId;
-                    SetPosition(slot, encounter.NativeChildPosition(subId));
-                    slot.fields["state"] = encounter.IntroState(subId);
-                    slot.fields["z_fixed"] = encounter.IntroZFixed(subId);
-                    slot.fields["visible"] = encounter.IntroChildVisible(subId);
-                    if (subId == 2) slot.fields["health"] = encounter.IntroState(subId) == 0 ? 0 : encounter.GhostHealth;
+                    if (encounter.IntroActive)
+                    {
+                        SetPosition(slot, encounter.NativeChildPosition(subId));
+                        slot.fields["state"] = encounter.IntroState(subId);
+                        slot.fields["z_fixed"] = encounter.IntroZFixed(subId);
+                        slot.fields["visible"] = encounter.IntroChildVisible(subId);
+                        if (encounter.IntroState(subId) >= 9)
+                        {
+                            slot.fields["anim_counter"] = encounter.FollowerAnimationCounter(subId);
+                            slot.fields["anim_parameter"] = encounter.FollowerAnimationParameter(subId);
+                            if (subId == 3) slot.fields["angle"] = encounter.HeadNativeAngle;
+                        }
+                    }
+                    else if (encounter.ExposedLaunchActive)
+                    {
+                        SetPosition(slot, encounter.NativeChildPosition(subId));
+                        slot.fields["state"] = encounter.NativeExposedState(subId);
+                        slot.fields["z_fixed"] = encounter.NativeExposedZFixed(subId);
+                    }
+                    else if (encounter.State is BossState.Active or BossState.PreparingStomp)
+                    {
+                        SetPosition(slot, encounter.NativeChildPosition(subId));
+                        slot.fields["z_fixed"] = encounter.FollowerNormalZFixed(subId);
+                        slot.fields["anim_counter"] = encounter.FollowerAnimationCounter(subId);
+                        slot.fields["anim_parameter"] = encounter.FollowerAnimationParameter(subId);
+                        if (subId == 3) slot.fields["angle"] = encounter.HeadNativeAngle;
+                    }
+                    if (subId == 2) slot.fields["health"] = encounter.IntroActive && encounter.IntroState(subId) == 0 ? 0 : encounter.GhostHealth;
                 }
                 if (actor?.PresentationNode is not EnemyCharacter enemy) return;
                 SetPosition(slot, enemy.NativeLogicalPosition);

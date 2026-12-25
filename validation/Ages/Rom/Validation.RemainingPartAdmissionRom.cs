@@ -129,6 +129,94 @@ public sealed partial class ValidationRoot
             "The body must retry its own PART allocation without reallocating any ENEMY children.");
     }
 
+    private void ValidatePumpkinHeadExposureRom()
+    {
+        ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x13);
+        var spawner = _entities.EntityAdapters<MultipartBossSpawner>().Single();
+        F1Retain(spawner);
+        var frame = new RoomEntityFrame(_player, _entities.FrameCounter, false);
+        spawner.UpdateFrame(frame, []); spawner.UpdateFrame(frame, []);
+        _entities.RetireEntity(spawner);
+        var body = _entities.EntityAdapters<PumpkinHeadBossRoomEntity>().Single();
+        var followers = _entities.EntityAdapters<PumpkinHeadFollowerRoomEntity>().OrderBy(f => f.SubId).ToArray();
+        var boss = (PumpkinHeadBoss)body.Node;
+        F1Set(boss, "_initialized", true); F1Set(boss, "_bodyIntroStarted", true);
+        F1Set(boss, "_state", BossState.Active); F1Set(boss, "_bodyHealth", 0);
+        F1Set(boss, "_bodyZFixed", 0); F1Set(boss, "_headZ", -16); F1Set(boss, "_ghostZ", 0);
+        F1Set(boss, "_stompHeadZFixed", -3968); F1Set(boss, "_stompGhostZFixed", 112);
+        var pos = new Vector2(120, 144);
+        boss.Position = pos; F1Set(boss, "_precisePosition", pos);
+        F1Set(boss, "_ghostPosition", pos); F1Set(boss, "_headPosition", pos + Vector2.Right);
+        // Recreate the original related pages at the real allocation slots.
+        var native = F1Native(0x78, 1, 0x0b, pos);
+        int bodySlot = _entities.EnemySlots.IndexOf(body), ghostSlot = _entities.EnemySlots.IndexOf(followers[0]), headSlot = _entities.EnemySlots.IndexOf(followers[1]);
+        for (int i = 0; i < 64; i++) native[0xd080 + i] = 0;
+        int b = 0xd080 + bodySlot * 256, g = 0xd080 + ghostSlot * 256, h = 0xd080 + headSlot * 256;
+        foreach (var (address, subId, state, health, position, z) in new[]
+        {
+            (b, 1, 0x0b, 0, pos, 0), (g, 2, 0x0b, 8, pos, 112), (h, 3, 0x0a, 8, pos + Vector2.Right, -3968)
+        })
+        {
+            native[address] = 1; native[address + 1] = 0x78; native[address + 2] = (byte)subId; native[address + 4] = (byte)state;
+            native[address + 0x29] = (byte)health; native.Word(address + 10, (int)position.Y * 256);
+            native.Word(address + 12, (int)position.X * 256); native.Word(address + 14, z);
+        }
+        native[b + 0x24] = 0x78; native[b + 0x25] = 0x49;
+        native[g + 0x24] = 0x78; native[g + 0x25] = 0x5e;
+        native[h + 0x24] = 0xf8; native[h + 0x25] = 0x5d;
+        native.Word(b + 0x16, g); native.Word(b + 0x18, h);
+        native.Word(g + 0x16, b); native.Word(h + 0x16, b);
+        _player.WarpTo(pos + Vector2.Left * 40, recordSafe: false);
+        native.Word(0xd00c, (int)_player.PrecisePosition.X * 256); native.Word(0xd00a, (int)_player.PrecisePosition.Y * 256);
+        for (int visit = 0; visit < 30; visit++)
+        {
+            body.UpdateFrame(frame, []); F1Enemy(native, bodySlot);
+            followers[0].UpdateFrame(frame, []); F1Enemy(native, ghostSlot);
+            followers[1].UpdateFrame(frame, []); F1Enemy(native, headSlot);
+            foreach (var (subId, address) in new[] { (2, g), (3, h) })
+            {
+                FailIf(boss.NativeExposedState(subId) != native[address + 4] ||
+                    boss.NativeExposedZFixed(subId) != unchecked((short)native.Word(address + 14)),
+                    $"Pumpkin exposed slot {subId} visit {visit}: state {boss.NativeExposedState(subId):x2}/{native[address + 4]:x2}, Z {boss.NativeExposedZFixed(subId)}/{unchecked((short)native.Word(address + 14))}.");
+            }
+        }
+    }
+
+    private void ValidatePumpkinHeadFollowOffsetsRom()
+    {
+        ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x13);
+        var owner = StagePumpkinBody();
+        var boss = (PumpkinHeadBoss)owner.Node;
+        var bodyPosition = new Vector2(120, 144);
+        var initialHead = new Vector2(96.5f, 104.25f);
+        boss.Position = bodyPosition;
+        F1Set(boss, "_angle", ObjectAngle.Down);
+        F1Set(boss, "_headAngle", ObjectAngle.Down);
+        var bodyAnimation = SomariaPrivate<EnemyAnimationPlayer>(boss, "_body");
+        var headAnimation = SomariaPrivate<EnemyAnimationPlayer>(boss, "_head");
+        foreach (int parameter in new[] { 0, 2, 4 })
+        {
+            F1Set(boss, "_headPosition", initialHead);
+            F1Set(boss, "_stompHeadZFixed", 0x80);
+            bodyAnimation.SetParameter(parameter);
+            headAnimation.SetAnimation(4);
+            var native = F1Native(0x78, 3, 0x0a, initialHead);
+            native.Word(0xd08a, (int)(initialHead.Y * 256));
+            native.Word(0xd08c, (int)(initialHead.X * 256));
+            native.Word(0xd08e, 0x80); native[0xd089] = ObjectAngle.Down;
+            native.Word(0xd096, 0xd180); native[0xd180] = 1;
+            native[0xd18b] = (byte)bodyPosition.Y; native[0xd18d] = (byte)bodyPosition.X;
+            native[0xd189] = ObjectAngle.Down; native[0xd1a1] = (byte)parameter;
+            native.SetEnemyAnimation(0, 4);
+            F1Enemy(native);
+            typeof(PumpkinHeadBoss).GetMethod("UpdateFollowingHead", F1Hidden)!.Invoke(boss, null);
+            FailIf((int)(boss.HeadPosition.X * 256) != native.Word(0xd08c) ||
+                (int)(boss.HeadPosition.Y * 256) != native.Word(0xd08a) ||
+                boss.FollowerNormalZFixed(3) != unchecked((short)native.Word(0xd08e)),
+                $"Pumpkin raw head-offset parameter {parameter}: runtime {boss.HeadPosition}, Z {boss.FollowerNormalZFixed(3)}, native {native.Word(0xd08c)}/{native.Word(0xd08a)}/{unchecked((short)native.Word(0xd08e))}.");
+        }
+    }
+
     private void F1Birth(SomariaRom native)
     {
         // State0 is admitted by the original masked walk while initialized
