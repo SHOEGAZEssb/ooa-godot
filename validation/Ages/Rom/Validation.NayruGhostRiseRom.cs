@@ -6,6 +6,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateNayruGhostRiseRom()
     {
+        CheckGhostFormFlicker();
         foreach (bool reveal in new[] { false, true })
         foreach (int hold in new[] { 5, 160 })
         foreach (bool batched in new[] { false, true })
@@ -74,4 +75,48 @@ public sealed partial class ValidationRoot
             owner.Cancel(); _entities.Clear();
         }
     }
+    private void CheckGhostFormFlicker()
+    {
+        ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false); LoadNayruIntroValidationRoom();
+        var owner = _roomEvents.Get<NayruIntroEvent>();
+        var ghost = owner.ActorRegistry.Spawn("GhostVeran","GhostVeran",new Vector2(89.25f,88.5f));
+        owner.ActorRegistry.SetAnimation("GhostVeran",0);
+        ghost.SetScriptVisible(true);
+        ghost.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(0x80));
+        F1Set(owner,"_nayruStage",NayruStage.Script);
+        F1Set(owner,"_ghostRiseCounter",0);
+        var database = new NayruIntroEventDatabase();
+        var spawn = database.Commands.OfType<CutsceneNativeYieldCommand>().Single(command=>command.Handler=="SpawnHumanVeran");
+        var flicker = database.Commands.OfType<CutsceneNativeBlockingCommand>().Single(command=>
+            command.Actor?.Value=="GhostVeran" && command.Handler=="Flicker" && command.Payload.Length==0);
+        owner.CommandRunner.Start([spawn with {Source=spawn.Source with {CommandIndex=0}},
+            flicker with {Source=flicker.Source with {CommandIndex=1}},
+            new CutsceneWaitCommand(flicker.Source with {CommandIndex=2,Opcode="wait"},0xff),
+            new CutsceneEndCommand(flicker.Source with {CommandIndex=3,Opcode="scriptend"})]);
+        _player.WarpTo(new(40,112)); _player.BeginCutsceneControl(owner:owner);
+        _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,1);
+        _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
+        var native = new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,40,112);
+        native.InitializeLinkGameplay(); native[0xcc8a]=1; native[0xcc6e]=1;
+        int at = 0xd040 + _entities.InteractionSlot(ghost)*256;
+        native[at]=1; native[at+1]=0x3e; native.AdvanceInteractions();
+        native[at+5]=2;
+        native.Word(at+10,(int)(ghost.Position.Y*256)); native.Word(at+12,(int)(ghost.Position.X*256));
+        native[at+0x1a]=0x80; native[0xcfd1]=1;
+        int visits=0;
+        StepGameplayUpdates(flicker.Frames+2,Vector2.Zero,afterUpdate:() =>
+        {
+            native[0xcc00]=(byte)_entities.FrameCounter; native.AdvanceInteractions();
+            visits++;
+            int humanSlot=Enumerable.Range(0,16).Select(index=>0xd040+index*256)
+                .Single(address=>native[address]!=0 && native[address+1]==0xbb);
+            var human=owner.ActorRegistry["HumanVeran"];
+            FailIf(ghost.CurrentAnimationCounter!=native[at+0x20] || ghost.NativeDrawFlags!=native[at+0x1a] ||
+                human.CurrentAnimationCounter!=native[humanSlot+0x20] || human.NativeDrawFlags!=native[humanSlot+0x1a] ||
+                human.Position!=new Vector2(native.Word(humanSlot+12)/256f,native.Word(humanSlot+10)/256f),
+                $"Ghost form visit {visits}: animation/visibility must freeze on the native var39 transition and the human slot must copy high coordinates and complementary visibility.");
+        });
+        owner.Cancel(); _entities.Clear();
+    }
+
 }

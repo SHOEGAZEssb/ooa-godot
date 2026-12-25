@@ -1708,10 +1708,27 @@ internal sealed class NayruIntroEvent :
 
     private void SpawnHumanVeran()
     {
+        // Ghost substate 2 creates the human interaction, then enters
+        // substate 3 with var39 incremented and animation zero reinstalled.
+        NpcCharacter ghost = _nayruActors["GhostVeran"];
         NpcCharacter human = _nayruActors.Spawn(
-            "HumanVeran", "HumanVeran", _nayruActors["GhostVeran"].Position);
+            "HumanVeran", "HumanVeran", OracleObjectMath.ToPixelPosition(ghost.Position),
+            diagnostics: static actor => new(1, OracleObjectPosition.FromPixels(actor.Position), true));
         human.SetScriptAnimation(_nayruDatabase.Actor("HumanVeran").Animation(0));
-        _context.Sound.PlaySound(SoundId.SndTeleport);
+        // humanVeran.s never calls interactionAnimate; only its own script
+        // selects animation frames. Its initial state-zero visit draws $82.
+        human.SetAnimationRate(0);
+        human.SetScriptVisible(true);
+        human.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(0x82));
+        BeginGhostFormFlicker((int)SoundId.SndTeleport);
+    }
+
+    private void BeginGhostFormFlicker(int sound)
+    {
+        NpcCharacter ghost = _nayruActors["GhostVeran"];
+        _nayruActors.SetAnimation("GhostVeran", 0);
+        ghost.SetAnimationRate(0);
+        _context.Sound.PlaySound(sound);
     }
 
     private void HideGhostVeranAfterPossession()
@@ -2226,6 +2243,13 @@ internal sealed class NayruIntroEvent :
             _nayruActors.SetAnimation(actor, AnimationForFacing(facing));
             return;
         }
+        if (handler.StartsWith("BeginGhostReturnFlicker:", StringComparison.Ordinal))
+        {
+            // ghost substate 4 observes cfd1=$02 and freezes animation
+            // on this visit, preceding the first flicker update.
+            BeginGhostFormFlicker(Convert.ToInt32(handler["BeginGhostReturnFlicker:".Length..], 16));
+            return;
+        }
         if (handler.StartsWith("StorySignal:", StringComparison.Ordinal))
         {
             var fields = handler.Split(':');
@@ -2596,15 +2620,25 @@ internal sealed class NayruIntroEvent :
             actor.SetScriptVisible((_entities.FrameCounter & 1) != 0);
         if (name == "GhostVeran" && actor is not null &&
             _nayruActors.TryGetActive("HumanVeran", out NpcCharacter human))
+        {
+            // humanVeran state 1 copies the ghost's visibility byte XOR $80.
+            human.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(0x80));
             human.SetScriptVisible(!actor.Visible);
+        }
         if (commandUpdate + 1 < frames)
             return false;
         if (actor is not null)
         {
             actor.SetScriptVisible(actor.Active && (name != "GhostVeran" ||
                 !string.IsNullOrEmpty(completedHandler)));
-            if (name == "GhostVeran" && _nayruActors.TryGetActive("HumanVeran", out NpcCharacter finalHuman))
-                finalHuman.SetScriptVisible(!actor.Visible);
+            if (name == "GhostVeran")
+            {
+                // Both var38 zero branches decrement var39; the next
+                // native ghost visit resumes its animation clock.
+                actor.SetAnimationRate(1);
+                if (_nayruActors.TryGetActive("HumanVeran", out NpcCharacter finalHuman))
+                    finalHuman.SetScriptVisible(!actor.Visible);
+            }
         }
         if (!string.IsNullOrEmpty(completedHandler))
             ((ICutsceneCommandHost)this).RunNativeHandler(completedHandler);
