@@ -45,6 +45,8 @@ public sealed partial class ValidationRoot
 
             string[] names = selected == "All" ? ["Bear", "Monkey", "Rabbit", "Boy", "Bird"] : [selected];
             foreach (string name in names) owner.ActorRegistry[name].Position += new Vector2(0.25f, 0.5f);
+            if (names.Contains("Bear"))
+                F1Set(owner, "_bearObjectPosition", OracleObjectPosition.FromPixels(owner.ActorRegistry["Bear"].Position));
             _player.WarpTo(new(40, 112)); _player.BeginCutsceneControl(owner: owner);
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 1); _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled, 1);
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 40, 112);

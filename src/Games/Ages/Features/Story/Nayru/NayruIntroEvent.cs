@@ -296,7 +296,9 @@ internal sealed class NayruIntroEvent :
     {
         if (_nayruFleeingAudience.Find(state => ReferenceEquals(state.Actor, actor)) is { } fleeing)
             return fleeing.Position;
-        if (name == "Bear" && _nayruStage is >= NayruStage.Crowd and <= NayruStage.TriggerPostText)
+        // The script's native Y fraction survives the stopped, singing,
+        // and waiting substates until ownership passes to the escape handler.
+        if (name == "Bear")
             return _bearObjectPosition;
         return OracleObjectPosition.FromPixels(actor.Position);
     }
@@ -788,10 +790,8 @@ internal sealed class NayruIntroEvent :
     {
         FleeRecord record = _nayruDatabase.Flee(actor);
         _nayruActors.SetAnimation(actor, record.WaitAnimation);
-        _nayruFleeingAudience.Add(new FleeingAudience(
-            _nayruActors[actor], record,
-            OracleObjectMovement.Shared.PositionFromPixels(
-                _nayruActors[actor].Position)));
+        NpcCharacter npc = _nayruActors[actor];
+        _nayruFleeingAudience.Add(new FleeingAudience(npc, record, CrowdLogicalPosition(actor, npc)));
     }
 
     private void UpdateNayruFleeingAudience()
