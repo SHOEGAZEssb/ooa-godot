@@ -112,7 +112,7 @@ internal static partial class NativeIndexCompiler
                 20 => (Receiver.NativeYield, "SetLinkAnimationUp"),
                 10 => (Receiver.IntroBlock, "ObjectMovementWithSpeedSetup"),
                 27 or 29 or 43 or 82 or 88 or 100 or 103 or 113 or 125 or 127 or 131 or 158 or 167 or 168 or 177 or 183 or 216 or 218 => (Receiver.IntroBlock, "ObjectMovement"),
-                14 => (Receiver.NativeYield, "SetLinkAnimationRight"),
+                14 => (Receiver.Native, "SetLinkAnimationRight"),
                 25 => (Receiver.NativeYield, "FastMusicFadeOut"),
                 31 => (Receiver.NativeYield, "PlaySideviewMusic"),
                 35 => (Receiver.NativeYield, "SignalImpaReveal"),
