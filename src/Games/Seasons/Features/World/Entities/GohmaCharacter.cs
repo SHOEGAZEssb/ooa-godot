@@ -79,7 +79,7 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
             world.TryAllocateEnemy(_ => new GohmaRoomEntity(child, source with { SubId = sub,
                 ObjectFlags = EnemyCombatSourceDescriptor.Uncounted }, world));
         }
-    });
+    }, allocateOnInitialize: true);
 
     internal void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {

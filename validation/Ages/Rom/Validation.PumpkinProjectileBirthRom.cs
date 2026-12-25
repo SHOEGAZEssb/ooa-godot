@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         foreach(bool batched in new[]{false,true})
         {
             ReinitializeGameplayForValidation();LoadValidationRoom(4,0x13);
-            var parent=_entities.EntityAdapters<PumpkinHeadBossRoomEntity>().Single();var boss=(PumpkinHeadBoss)parent.Node;
+            var parent=StagePumpkinBody();var boss=(PumpkinHeadBoss)parent.Node;
             F1Retain(parent);F1Set(boss,"_initialized",true);
             _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(120,144));_player.Face(Vector2I.Up);
             _runtimeState.SetWramByte(0xcc8a,9);_runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);

@@ -11,8 +11,8 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(4, id == 0x70 ? 0x18 : id == 0x78 ? 0x13 : 0x4a);
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(160, 112)); _player.BeginCutsceneControl();
-            var parent = _entities.EntityAdapters<IRoomEntity>().Single(actor =>
-                id == 0x70 ? actor.PresentationNode is GiantGhiniBoss : id == 0x78 ? actor.PresentationNode is PumpkinHeadBoss : actor.PresentationNode is ShadowHagBoss);
+            IRoomEntity parent = id == 0x78 ? StagePumpkinBody() : _entities.EntityAdapters<IRoomEntity>().Single(actor =>
+                id == 0x70 ? actor.PresentationNode is GiantGhiniBoss : actor.PresentationNode is ShadowHagBoss);
             F1Retain(parent); var boss = parent.Node; boss.Position = new(80, 72);
             F1Set(boss, "_initialized", true); parent.GetType().GetField("_initialized", F1Hidden)?.SetValue(parent, true);
             if (id == 0x70) { F1Set(boss, "_introDoorsClosed", true); F1Set(boss, "_counter", 1); }

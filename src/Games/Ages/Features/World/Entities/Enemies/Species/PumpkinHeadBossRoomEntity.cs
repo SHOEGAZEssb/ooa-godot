@@ -4,19 +4,22 @@ namespace Oracles;
 internal sealed class PumpkinHeadBossRoomEntity : INativeEnemyRoomEntity, IFixedRoomEntity,
     ILinkContactEntity, ISwordHittableRoomEntity, ISeedHittableRoomEntity,
     IRoomEntityLifetime, IRoomEnemyCounterEntity, IRoomEnemyOutcomeSource,
-    IPlayerRestriction, IBraceletInteractableRoomEntity,
+    IBraceletInteractableRoomEntity,
     IObjectCollisionHeightRoomEntity, IUpdatesDuringDialogueRoomEntity,
-    IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
+    IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity,
+    INativeObjectGraphicsInitialization, ITasEnemySlotIdentity
 {
     private readonly PumpkinHeadBoss _boss;
     private readonly int _damage;
+    private readonly EnemyCombatSourceDescriptor _source;
     private bool _outcomeTaken;
     internal PumpkinHeadBossRoomEntity(
         PumpkinHeadBoss boss,
-        int damage)
+        int damage, EnemyCombatSourceDescriptor source)
     {
         _boss = boss;
         _damage = damage;
+        _source = source;
     }
 
     public Node2D Node => _boss;
@@ -24,10 +27,10 @@ internal sealed class PumpkinHeadBossRoomEntity : INativeEnemyRoomEntity, IFixed
     public bool CountsAsEnemy => !_boss.IsDead;
     public bool UpdatesDuringDialogue => _boss.InitializationPending;
     public bool UpdatesDuringRoomEntityFreeze => _boss.InitializationPending;
-    public bool DisablesSword => false;
-    public bool DisablesItems => _boss.IntroActive;
-    public bool DisablesMovement => _boss.IntroActive;
-    public bool DisablesMenus => _boss.IntroActive;
+    EnemyCombatSourceDescriptor? ITasEnemySlotIdentity.Source => _source;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => _boss.InitializationPending
+        ? EnemyDefinitionDatabase.For(_source.AssetRoot).GraphicsHeader(_source.Id) : null;
     public int CollisionZ => _boss.CollisionZ;
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
@@ -82,4 +85,31 @@ internal sealed class PumpkinHeadBossRoomEntity : INativeEnemyRoomEntity, IFixed
 
     public void SetTransitionDrawOffset(Vector2 offset) =>
         _boss.SetTransitionDrawOffset(offset);
+}
+
+// Each follower owns its ENEMY slot and state-zero admission. The encounter
+// shares presentation and combat data with the body; shadow allocation never
+// gates these two original handler visits.
+internal sealed class PumpkinHeadFollowerRoomEntity(PumpkinHeadBoss boss, EnemyCombatSourceDescriptor source)
+    : INativeEnemyRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
+      INativeObjectGraphicsInitialization, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
+      ITasEnemySlotIdentity
+{
+    public Node2D? PresentationNode => null;
+    public bool Finished => boss.IsDead;
+    public bool UpdatesDuringDialogue => boss.IntroState(source.SubId) == 0;
+    public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => UpdatesDuringDialogue
+        ? EnemyDefinitionDatabase.For(source.AssetRoot).GraphicsHeader(source.Id) : null;
+    EnemyCombatSourceDescriptor? ITasEnemySlotIdentity.Source => source;
+    public void SetTransitionDrawOffset(Vector2 offset) { }
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        if (UpdatesDuringDialogue) boss.UpdateFollowerIntro(source.SubId);
+        return ScreenTransitionPresentation.Hidden;
+    }
+    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => boss.UpdateFollowerIntro(source.SubId);
+    internal PumpkinHeadBoss Boss => boss;
+    internal int SubId => source.SubId;
 }

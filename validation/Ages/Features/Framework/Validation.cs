@@ -2083,6 +2083,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateMoblinSharedHandlerRom, requiresRom: true);
         RunIsolatedValidation(ValidateCuccoPartAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateRemainingPartAdmissionRom, requiresRom: true);
+        RunIsolatedValidation(ValidatePumpkinHeadMultipartAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateEnemySlotLifetime, usesAgesFixture: false);
         RunIsolatedValidation(ValidateObjectSlotLifetime, usesAgesFixture: false);
         RunIsolatedValidation(ValidateNativeCategories);

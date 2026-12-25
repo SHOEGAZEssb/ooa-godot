@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             var owner = _entities.EntityAdapters<IRoomEntity>().Single(entity => source.Id switch
             {
                 0x79 => entity.PresentationNode is HeadThwompBoss, 0x71 => entity.PresentationNode is SwoopBoss,
-                0x72 => entity.PresentationNode is SubterrorBoss, 0x78 => entity.PresentationNode is PumpkinHeadBoss,
+                0x72 => entity.PresentationNode is SubterrorBoss, 0x78 => entity is MultipartBossSpawner,
                 _ => entity.PresentationNode is ShadowHagBoss
             });
             F1Retain(owner);

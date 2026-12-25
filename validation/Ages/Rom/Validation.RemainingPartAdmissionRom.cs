@@ -25,6 +25,21 @@ public sealed partial class ValidationRoot
         foreach (var actor in _entities.EntityAdapters<IRoomEntity>().Where(actor => !ReferenceEquals(actor, parent)).ToArray())
             _entities.RetireEntity(actor);
     }
+    // Existing combat matrices stage an already allocated body. Exercise the
+    // real spawner, then isolate that body instead of waiting through the intro.
+    private PumpkinHeadBossRoomEntity StagePumpkinBody()
+    {
+        var spawner = _entities.EntityAdapters<MultipartBossSpawner>().Single();
+        F1Retain(spawner);
+        var frame = new RoomEntityFrame(_player, _entities.FrameCounter, false);
+        spawner.UpdateFrame(frame, []);
+        spawner.UpdateFrame(frame, []);
+        var parent = _entities.EntityAdapters<PumpkinHeadBossRoomEntity>().Single();
+        F1Retain(parent);
+        _entities.RefreshRoomObjectGraphicsOwners();
+        return parent;
+    }
+
     private void F1Fill(int free, SomariaRom native, Action? observePart = null)
     {
         // declared no-op occupied slots are high, avoiding the separate source
@@ -48,15 +63,68 @@ public sealed partial class ValidationRoot
         for (int i = 0; i < caller.Length; i++) native[0xc100 + i] = caller[i];
         return native;
     }
-    private void F1Enemy(SomariaRom native)
+    private void F1Enemy(SomariaRom native, int slot = 0)
     {
         // other source helpers use the same scratch caller (for example setTile).
-        byte[] caller = [0x16, 0xd0, 0xcd, 0x07, 0x2f, 0xc9];
+        byte bank = (byte)(0xd0 + slot);
+        byte[] caller = [0x16, bank, 0xcd, 0x07, 0x2f, 0xc9];
         for (int i = 0; i < caller.Length; i++) native[0xc100 + i] = caller[i];
         native[0xcc00] = (byte)_entities.FrameCounter;
-        native[0xffae] = 0x80; native[0xffaf] = 0xd0;
+        native[0xffae] = 0x80; native[0xffaf] = bank;
         SomariaPrivate<FrontendRom>(native, "_rom").Call(0xc100, 0x0d);
     }
+
+    private void ValidatePumpkinHeadMultipartAdmissionRom()
+    {
+        ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x13);
+        var spawner = _entities.EntityAdapters<MultipartBossSpawner>().Single();
+        F1Retain(spawner);
+        var frame = new RoomEntityFrame(_player, _entities.FrameCounter, false);
+        spawner.UpdateFrame(frame, []);
+        FailIf(_entities.EnemySlots.IndexOf(spawner) != 0, "Pumpkin fixture must preserve the placed spawner page.");
+        var native = F1Native(0x78, 0, 1, spawner.Position);
+        native[0xcc93] = 0;
+        // Keep only two free enemy pages while the original spawner is live.
+        for (int index = 3; index < 16; index++)
+        {
+            var filler = new ItemPhaseValidationEntity(() => { });
+            _entities.EnemySlots.Bind(filler, index); _entities.AddEntity(filler);
+            native[0xd080 + index * 256] = 1;
+        }
+        F1Fill(0, native);
+        spawner.UpdateFrame(frame, []); F1Enemy(native);
+        FailIf(spawner.Finished || native[0xd080] == 0 || _entities.EnemySlots.ReservedCount != 14,
+            "Pumpkin spawner must wait with only two free ENEMY slots, even though its own slot could be reused after deletion.");
+        _entities.RetireEntity(_entities.EnemySlots.Resolve(3)!); native[0xd380] = 0;
+        spawner.UpdateFrame(frame, []); F1Enemy(native);
+        FailIf(!spawner.Finished || native[0xd080] != 0,
+            "Pumpkin spawner must delete itself after three successful allocations.");
+        var boss = _entities.Entities<PumpkinHeadBoss>().Single();
+        var body = _entities.EntityAdapters<PumpkinHeadBossRoomEntity>().Single();
+        var followers = _entities.EntityAdapters<PumpkinHeadFollowerRoomEntity>().OrderBy(f => f.SubId).ToArray();
+        FailIf(followers.Length != 2 || _entities.EnemySlots.IndexOf(body) != 1 ||
+            _entities.EnemySlots.IndexOf(followers[0]) != 2 || _entities.EnemySlots.IndexOf(followers[1]) != 3,
+            "Pumpkin body, ghost and head must allocate $d180/$d280/$d380 in source order.");
+        for (int sub = 1; sub <= 3; sub++)
+            FailIf(native[0xd081 + sub * 256] != 0x78 || native[0xd082 + sub * 256] != sub,
+                $"Pumpkin native child slot {sub} identity differs.");
+        for (int visit = 1; visit <= 2; visit++)
+        {
+            body.UpdateFrame(frame, []); F1Enemy(native, 1);
+            followers[0].UpdateFrame(frame, []); F1Enemy(native, 2);
+            followers[1].UpdateFrame(frame, []); F1Enemy(native, 3);
+            for (int sub = 1; sub <= 3; sub++)
+                FailIf(boss.IntroState(sub) != native[0xd084 + sub * 256],
+                    $"Pumpkin visit {visit}: component {sub} state {boss.IntroState(sub):x2}/{native[0xd084 + sub * 256]:x2}.");
+        }
+        FailIf(boss.IntroState(1) != 8 || boss.IntroState(2) != 9 || boss.IntroState(3) != 9,
+            "A full PART pool may stall body shadow creation, but may not stall ghost or head initialization.");
+        _entities.RetireEntity(F1Parts.Resolve(0)!); native[0xd0c0] = 0;
+        body.UpdateFrame(frame, []); F1Enemy(native, 1);
+        FailIf(boss.IntroState(1) != 9 || native[0xd184] != 9 || F1Parts.Resolve(0) is null || native[0xd0c0] == 0,
+            "The body must retry its own PART allocation without reallocating any ENEMY children.");
+    }
+
     private void F1Birth(SomariaRom native)
     {
         // State0 is admitted by the original masked walk while initialized
@@ -159,7 +227,7 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x13);
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(16, 112)); _player.BeginCutsceneControl();
-            var parent = _entities.EntityAdapters<PumpkinHeadBossRoomEntity>().Single(); var boss = (PumpkinHeadBoss)parent.Node;
+            var parent = StagePumpkinBody(); var boss = (PumpkinHeadBoss)parent.Node;
             F1Retain(parent); F1Set(boss, "_initialized", true);
             F1Set(boss, "_state", BossState.Firing); F1Set(boss, "_counter", 37); F1Set(boss, "_angle", 8);
             F1Set(boss, "_headPosition", new Vector2(80, 72)); F1Set(boss, "_headZ", 0); F1Set(boss, "_bodyZFixed", 0);

@@ -8,14 +8,8 @@ public abstract partial class EnemyCharacter
     internal void BindMovementMemory(OracleRuntimeState memory) => _movementMemory = memory;
 
     // ecom_setZAboveScreen writes zh only. On byte overflow it discards the camera offset.
-    protected int ZAboveScreen(int cameraY, int clearance, int zFixed = 0)
-    {
-        int offset = (-(OracleObjectPosition.HighByte(Position.Y) + clearance)) & 0xff;
-        int height = (cameraY & 0xff) + offset;
-        if (height > 0xff) height = offset;
-        if (height < 0x80) height = 0x80;
-        return ((height - 0x100) << 8) | (zFixed & 0xff);
-    }
+    protected int ZAboveScreen(int cameraY, int clearance, int zFixed = 0) =>
+        OracleObjectMath.ZAboveScreen(Position, cameraY, clearance, zFixed);
 
     protected byte ReadMovementWramByte(int address) =>
         (_movementMemory ?? throw new System.InvalidOperationException(

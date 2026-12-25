@@ -916,16 +916,20 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     giantGhini);
             case DungeonObjectKind.PumpkinHead:
                 ImportedEnemyDefinition pumpkin = Resources.DungeonBosses.Enemy(AgesEnemyId.PumpkinHead);
-                return new PumpkinHeadBossRoomEntity(
-                    new PumpkinHeadBoss(
-                        pumpkin, room, record.Position, _random, owner.OnSoundRequested,
-                        owner.BossShuttersClosed, owner.BeginScreenShake,
-                        owner.DisableLinkCollisionsAndMenu,
-                        () => owner.OnRoomMusicRequested(record.Group, record.Room),
+                var pumpkinSource = new EnemyCombatSourceDescriptor(AssetRoot, pumpkin.Id, 0,
+                    ObjectCollisionDatabase.For(AssetRoot).EnemyMode(pumpkin.Id), 0, 0, record.Source);
+                return new MultipartBossSpawner(owner, pumpkinSource, 3, () =>
+                {
+                    var boss = new PumpkinHeadBoss(pumpkin, room, record.Position, _random, owner.OnSoundRequested,
+                        () => -Mathf.FloorToInt(owner.ToScreen(Vector2.Zero).Y), owner.BeginScreenShake,
+                        owner.DisableLinkCollisionsAndMenu, () => owner.OnRoomMusicRequested(record.Group, record.Room),
                         Resources.DungeonBosses.Constant("pumpkin-body-palette"),
-                        Resources.DungeonBosses.Constant("pumpkin-ghost-palette"), _runtimeState,owner.InitializeBossRoom,
-                        owner.TryCreateQueuedPart),
-                    pumpkin.DamageQuarters);
+                        Resources.DungeonBosses.Constant("pumpkin-ghost-palette"), _runtimeState, owner.TryCreateQueuedPart);
+                    owner.TryAllocateEnemy(_ => new PumpkinHeadBossRoomEntity(boss, pumpkin.DamageQuarters, pumpkinSource with { SubId = 1 }));
+                    for (int subId = 2; subId <= 3; subId++)
+                        owner.TryAllocateEnemy(_ => new PumpkinHeadFollowerRoomEntity(boss, pumpkinSource with
+                        { SubId = subId, ObjectFlags = EnemyCombatSourceDescriptor.Uncounted }));
+                }, ready: owner.BossShuttersClosed, nativePosition: record.Position) { Position = record.Position };
             case DungeonObjectKind.Essence:
                 return new DungeonEssence(
                     owner, record,

@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
         foreach(bool batched in new[]{false,true})
         {
             ReinitializeGameplayForValidation();LoadValidationRoom(4,0x13);
-            var parent=_entities.EntityAdapters<PumpkinHeadBossRoomEntity>().Single();var boss=(PumpkinHeadBoss)parent.Node;
+            var parent=StagePumpkinBody();var boss=(PumpkinHeadBoss)parent.Node;
             F1Retain(parent);F1Set(boss,"_initialized",true);
             Vector2 initial=new(120,88);if(fractional)initial+=new Vector2(.25f,.5f);
             var targets=(from y in Enumerable.Range(1,_currentRoom.Height/4-2) from x in Enumerable.Range(1,_currentRoom.Width/4-2)

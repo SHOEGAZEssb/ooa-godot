@@ -1,13 +1,15 @@
 namespace Oracles;
 
-// ENEMY $73:00 and $7b:00 retain their counted slot until every child fits.
+// Native multipart spawners retain their counted slot until every child fits.
 // enemyDelete then transfers the room contribution to the encounter owner.
 internal sealed partial class MultipartBossSpawner(RoomEntityManager world, EnemyCombatSourceDescriptor source,
-    int requiredSlots, Action allocate) : Node2D, IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
+    int requiredSlots, Action allocate, bool allocateOnInitialize = false, Func<bool>? ready = null, Vector2? nativePosition = null) : Node2D, IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IRoomEnemyCounterEntity, IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization, ITasEnemySlotIdentity
 {
     private bool _initialized;
     public Node2D Node => this;
+    internal int NativeState => _initialized ? 1 : 0;
+    internal Vector2? NativePosition => nativePosition;
     public bool Finished { get; private set; }
     public bool CountsAsEnemy => !Finished && source.CountsAsEnemy;
     public NativeObjectPool NativePool => NativeObjectPool.Enemy;
@@ -24,7 +26,7 @@ internal sealed partial class MultipartBossSpawner(RoomEntityManager world, Enem
             Initialize();
             // gohma_state_uninitialized falls through even during the first
             // restricted scroll visit. Agunima returns to the dispatcher.
-            if (source.Id == SeasonsEnemyId.Gohma) AllocateChildren();
+            if (allocateOnInitialize) AllocateChildren();
         }
         return ScreenTransitionPresentation.Hidden;
     }
@@ -44,14 +46,14 @@ internal sealed partial class MultipartBossSpawner(RoomEntityManager world, Enem
         {
             Initialize();
             // gohma_state_uninitialized falls through. Agunima jumps back to the dispatcher.
-            if (source.Id == SeasonsEnemyId.Agunima) return;
+            if (!allocateOnInitialize) return;
         }
         AllocateChildren();
     }
 
     private void AllocateChildren()
     {
-        if (!world.CanAllocateEnemies(requiredSlots)) return;
+        if (ready?.Invoke() == false || !world.CanAllocateEnemies(requiredSlots)) return;
         Finished = true;
         allocate();
     }

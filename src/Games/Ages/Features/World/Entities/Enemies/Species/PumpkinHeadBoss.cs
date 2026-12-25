@@ -29,7 +29,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
     private readonly OracleRuntimeState _memory;
     private readonly OracleRandom _random;
     private readonly Action<int> _playSound;
-    private readonly Func<bool> _shuttersClosed;
+    private readonly Func<int> _cameraY;
     private readonly Action<int> _startScreenShake;
     private readonly Action _disableLinkCollisionsAndMenu;
     private readonly Action _restoreRoomMusic;
@@ -53,26 +53,26 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
     private int _angle = ObjectAngle.Down;
     private int _invincibility;
     private int _ghostInvincibility;
-    private int _headZ = -136;
+    private int _headZ;
     private int _headSpeedZ;
-    private int _ghostZ = -120;
+    private int _ghostZ;
     private int _ghostSpeedZ;
     private bool _headHeld;
     private bool _headThrown;
     private int _stompTimer;
     private int _stompsRemaining;
-    private int _bodyZFixed = -(0x60 << 8);
+    private int _bodyZFixed;
     private int _bodySpeedZ;
-    private int _introHeadZFixed = -(0x88 << 8);
+    private int _introHeadZFixed;
     private int _introHeadSpeedZ;
-    private int _introGhostZFixed = -(0x78 << 8);
+    private int _introGhostZFixed;
     private int _introGhostSpeedZ;
     private bool _bodyLanded;
-    private bool _headLanded;
     private int _frameCounter;
     private bool _projectileFired;
     private bool _initialized;
-    private readonly Action _initializeBossRoom;
+    private int _ghostIntroState, _headIntroState;
+    private bool _bodyIntroStarted;
     private int _bodyRadiusX = 12;
     private bool _introGhostVisible = true;
     private ExposedPhase _exposedPhase;
@@ -141,23 +141,22 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         Vector2 position,
         OracleRandom random,
         Action<int> playSound,
-        Func<bool> shuttersClosed,
+        Func<int> cameraY,
         Action<int> startScreenShake,
         Action disableLinkCollisionsAndMenu,
         Action restoreRoomMusic,
         int bodyPalette,
         int ghostPalette,
         OracleRuntimeState memory,
-        Action initializeBossRoom, Func<RoomEntitySpawn, bool> tryCreatePart)
+        Func<RoomEntitySpawn, bool> tryCreatePart)
     {
         _tryCreatePart = tryCreatePart;
         AssetRoot = record.AssetRoot;
         _room = room;
         _memory = memory;
-        _initializeBossRoom = initializeBossRoom;
         _random = random;
         _playSound = playSound;
-        _shuttersClosed = shuttersClosed;
+        _cameraY = cameraY;
         _startScreenShake = startScreenShake;
         _disableLinkCollisionsAndMenu = disableLinkCollisionsAndMenu;
         _restoreRoomMusic = restoreRoomMusic;
@@ -191,10 +190,8 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
     internal void PrepareForScreenTransition()
     {
         if (_initialized) return;
-        _random.Next(); // enemyStandardUpdate initializes the native subid0 spawner.
+        _random.Next(); // enemyStandardUpdate initializes the native subid1 body.
         _initialized = true;
-        _initializeBossRoom();
-        Visible = false; // the native subid0 spawner has no drawable body.
     }
 
     internal void UpdateFrame(
@@ -218,46 +215,28 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         switch (_state)
         {
             case BossState.WaitingForDoors:
-                if (_shuttersClosed())
-                {
-                    if (!_tryCreatePart(new BossShadowSpawn(
-                        () => Position,
-                        () => BodyZ,
-                        () => ShadowOwnerExists,
-                        Size: 1,
-                        YOffset: 6))) break;
-                    _state = BossState.Falling;
-                    Visible = true;
-                }
+                // The shared spawner has already admitted all three enemies.
+                // A full PART pool delays only the body's state $08 visit.
+                if (!_tryCreatePart(new BossShadowSpawn(
+                    () => Position, () => BodyZ, () => ShadowOwnerExists, Size: 1, YOffset: 6))) break;
+                _bodyIntroStarted = true;
+                _bodyZFixed = OracleObjectMath.ZAboveScreen(Position, _cameraY(), 8);
+                _state = BossState.Falling;
                 break;
             case BossState.Falling:
-                bool headWasLanded = _headLanded;
-                if (!_bodyLanded && OracleObjectMath.UpdateSpeedZ(
-                    ref _bodyZFixed, ref _bodySpeedZ, 0x10))
+                if (!_bodyLanded)
                 {
-                    _bodyLanded = true;
-                    _counter = 30;
-                    _startScreenShake(30);
-                    _playSound(SoundId.SndDoorClose);
-                }
-                if (!_headLanded)
-                {
-                    _headLanded = UpdateIntroHeight(
-                        ref _introHeadZFixed, ref _introHeadSpeedZ, -16, 0x10);
-                    _headZ = _introHeadZFixed >> 8;
-                    if (_headLanded)
-                        _playSound(SoundId.MusBoss);
-                }
-                if (_ghostZ < -16)
-                {
-                    UpdateIntroHeight(
-                        ref _introGhostZFixed, ref _introGhostSpeedZ, -16, 0x10);
-                    _ghostZ = _introGhostZFixed >> 8;
-                }
-                if (headWasLanded)
-                    _introGhostVisible = false;
-                if (!_bodyLanded || !_headLanded || --_counter != 0)
+                    if (OracleObjectMath.UpdateSpeedZ(ref _bodyZFixed, ref _bodySpeedZ, 0x10))
+                    {
+                        _bodyLanded = true;
+                        _angle = ObjectAngle.Down;
+                        _counter = 30;
+                        _startScreenShake(30);
+                        _playSound(SoundId.SndDoorClose);
+                    }
                     break;
+                }
+                if (unchecked((byte)_headZ) < 0xf0 || --_counter != 0) break;
                 _state = BossState.Active;
                 _ghostZ = 0;
                 ChooseStompSchedule();
@@ -372,6 +351,97 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         QueueRedraw();
     }
 
+    internal int IntroState(int subId) => subId switch
+    {
+        1 => !_initialized ? 0 : !_bodyIntroStarted ? 8 : _bodyLanded ? 10 : 9,
+        2 => _ghostIntroState,
+        3 => _headIntroState,
+        _ => throw new ArgumentOutOfRangeException(nameof(subId))
+    };
+
+    internal void UpdateFollowerIntro(int subId)
+    {
+        ref int state = ref (subId == 2 ? ref _ghostIntroState : ref _headIntroState);
+        if (state == 0)
+        {
+            _random.Next();
+            state = 8;
+            return;
+        }
+        if (!IntroActive) return;
+        bool ghost = subId == 2;
+        ref int z = ref (ghost ? ref _introGhostZFixed : ref _introHeadZFixed);
+        ref int speed = ref (ghost ? ref _introGhostSpeedZ : ref _introHeadSpeedZ);
+        ref int height = ref (ghost ? ref _ghostZ : ref _headZ);
+        switch (state)
+        {
+            case 8:
+                z = OracleObjectMath.ZAboveScreen(ghost ? _ghostPosition : _headPosition, _cameraY(), ghost ? 0x20 : 0x30);
+                height = z >> 8;
+                state = 9;
+                break;
+            case 9:
+                OracleObjectMath.UpdateSpeedZ(ref z, ref speed, 0x10);
+                height = z >> 8;
+                if (height < -16) break;
+                height = -16;
+                z = (-16 << 8) | (z & 0xff);
+                state = 10;
+                if (!ghost)
+                {
+                    _memory.SetField("wActiveMusic", (byte)SoundId.MusBoss);
+                    _playSound(SoundId.MusBoss);
+                }
+                break;
+            case 10:
+                if (ghost)
+                {
+                    if (_headZ != -16) break;
+                    state = 11;
+                    _introGhostVisible = false;
+                    _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
+                    _ghostZ = BodyZ;
+                    _introGhostZFixed = (_ghostZ << 8) | (_introGhostZFixed & 0xff);
+                }
+                else
+                {
+                    FollowBodyHead();
+                    _head.Advance();
+                }
+                break;
+            case 11 when ghost:
+                _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
+                _ghostZ = BodyZ;
+                _introGhostZFixed = (_ghostZ << 8) | (_introGhostZFixed & 0xff);
+                break;
+        }
+        QueueRedraw();
+    }
+
+    internal Vector2 NativeChildPosition(int subId) => subId switch
+    {
+        1 => _precisePosition,
+        2 => _ghostPosition,
+        3 => _headPosition,
+        _ => throw new ArgumentOutOfRangeException(nameof(subId))
+    };
+    internal bool IntroChildVisible(int subId) => subId switch
+    {
+        1 => _bodyIntroStarted,
+        2 => _ghostIntroState >= 9 && _introGhostVisible,
+        3 => _headIntroState >= 9,
+        _ => false
+    };
+    internal int IntroBodyCounter => _counter;
+
+    internal int IntroZFixed(int subId) => subId switch
+    {
+        1 => _bodyZFixed,
+        2 => _introGhostZFixed,
+        3 => _headIntroState < 10 ? _introHeadZFixed : (_headZ << 8) | (_introHeadZFixed & 0xff),
+        _ => 0
+    };
+
     internal bool ApplySwordHit(
         Rect2 hitbox,
         Vector2 sourcePosition,
@@ -471,7 +541,17 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
     internal void DrawPart(Node2D canvas, int part)
     {
         Vector2 offset = TransitionDrawOffset;
-        if (_state is BossState.Falling or BossState.Active or
+        if (IntroActive)
+        {
+            if (part == 0 && _bodyIntroStarted)
+                canvas.DrawTexture(_body.CurrentTexture, new Vector2(-16, -16 + BodyZ) + offset);
+            else if (part == 1 && _ghostIntroState >= 9 && _introGhostVisible)
+                canvas.DrawTexture(_ghost.CurrentTexture, _ghostPosition - Position + new Vector2(-16, -16 + _ghostZ) + offset);
+            else if (part == 2 && _headIntroState >= 9)
+                canvas.DrawTexture(_head.CurrentTexture, _headPosition - Position + new Vector2(-16, -16 + _headZ) + offset);
+            return;
+        }
+        if (_state is BossState.Active or
             BossState.PreparingStomp or BossState.Stomping or
             BossState.StompLanded or BossState.Firing)
         {
@@ -481,12 +561,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                     ? _body.DamageTexture
                     : _body.CurrentTexture,
                 new Vector2(-16, -16 + bodyZ) + offset);
-            if (part == 1 && _state == BossState.Falling && _introGhostVisible)
-            {
-                canvas.DrawTexture(_ghost.CurrentTexture,
-                    new Vector2(-16, -16 + _ghostZ) + offset);
-            }
-            else if (part == 1 && _stompGhostVisible)
+            if (part == 1 && _stompGhostVisible)
             {
                 canvas.DrawTexture(_ghost.CurrentTexture,
                     _ghostPosition - Position +
@@ -971,22 +1046,6 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
 
     private int CardinalAngleToward(Vector2 target) =>
         (OracleObjectMovement.Shared.RelativeAngle(Position, target) + 4) & ObjectAngle.CardinalMask;
-
-    private static bool UpdateIntroHeight(
-        ref int zFixed,
-        ref int speedZ,
-        int targetHeight,
-        int gravity)
-    {
-        zFixed += speedZ;
-        speedZ += gravity;
-        int targetFixed = targetHeight << 8;
-        if (zFixed < targetFixed)
-            return false;
-        zFixed = targetFixed;
-        speedZ = 0;
-        return true;
-    }
 
     private void BeginDeath()
     {

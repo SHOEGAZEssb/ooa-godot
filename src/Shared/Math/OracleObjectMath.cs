@@ -4,6 +4,16 @@ namespace Oracles;
 /// <summary>Renders wrapping 8.8 coordinates by taking the high byte without rounding.</summary>
 internal static class OracleObjectMath
 {
+    // ecom_setZAboveScreen writes zh only and discards the camera offset on byte overflow.
+    internal static int ZAboveScreen(Vector2 position, int cameraY, int clearance, int zFixed = 0)
+    {
+        int offset = (-(OracleObjectPosition.HighByte(position.Y) + clearance)) & 0xff;
+        int height = (cameraY & 0xff) + offset;
+        if (height > 0xff) height = offset;
+        if (height < 0x80) height = 0x80;
+        return ((height - 0x100) << 8) | (zFixed & 0xff);
+    }
+
     // bank0.objectNudgeAngleTowards chooses +1 on an exact half-turn.
     internal static int NudgeAngleTowards(int current, int target)
     {

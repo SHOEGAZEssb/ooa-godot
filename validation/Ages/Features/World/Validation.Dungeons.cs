@@ -1099,7 +1099,7 @@ public sealed partial class ValidationRoot
                 { EnemyCompletionSupported: true },
                 { EnemyCompletionSupported: true }
             ] ||
-            _entities.Entities<PumpkinHeadBoss>().Count != 1 ||
+            _entities.EntityAdapters<MultipartBossSpawner>().Count() != 1 ||
             _currentRoom.GetMetatile(new Vector2(0x78, 0x08)) != 0x78 ||
             _currentRoom.GetMetatile(new Vector2(0x08, 0x78)) != 0x7b,
             "Room 4:13 did not bind both enemy shutters to Pumpkin Head.");

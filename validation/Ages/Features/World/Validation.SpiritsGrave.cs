@@ -1191,11 +1191,18 @@ public sealed partial class ValidationRoot
         // ordinary-enemy checks above gain source-required RNG calls.
         RestoreOracleRandomForValidation(encounterRandom);
         PrepareRoom(0x13);
-        PumpkinHeadBoss pumpkin = _entities.Entities<PumpkinHeadBoss>().Single();
         int pumpkinInitializationRandomCalls = _entities.RandomCalls;
         StepEntities();
         FailIf(_entities.RandomCalls != pumpkinInitializationRandomCalls + 1,
             "Pumpkin Head state0 must consume its common enemy initialization RNG draw before the landing trace.");
+        for (int visit = 0; visit < 240 && (_entities.Entities<PumpkinHeadBoss>().Count == 0 ||
+            _entities.Entities<PumpkinHeadBoss>().Single().InitializationPending ||
+            _entities.EntityAdapters<PumpkinHeadFollowerRoomEntity>().Any(f => f.UpdatesDuringDialogue)); visit++)
+            StepEntities();
+        PumpkinHeadBoss pumpkin = _entities.Entities<PumpkinHeadBoss>().Single();
+        FailIf(_entities.EntityAdapters<PumpkinHeadFollowerRoomEntity>().Count() != 2 ||
+            _entities.RandomCalls != pumpkinInitializationRandomCalls + 4,
+            "Pumpkin Head spawner must allocate body/ghost/head and consume each native state-zero RNG draw.");
         int pumpkinImpactRandomCalls = _entities.RandomCalls;
         bool observedInitialPumpkinShake = false;
         for (int frame = 0; frame < 240 && pumpkin.IntroActive; frame++)

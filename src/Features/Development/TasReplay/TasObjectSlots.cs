@@ -506,6 +506,30 @@ internal sealed record TasObjectSlots(
                     slot.fields["id"] = source.Id;
                     slot.fields["subid"] = source.SubId;
                 }
+                if (actor is MultipartBossSpawner spawner)
+                {
+                    slot.fields["state"] = spawner.NativeState;
+                    if (spawner.NativePosition is Vector2 position) SetPosition(slot, position);
+                }
+                if (actor is PumpkinHeadBossRoomEntity body && body.Node is PumpkinHeadBoss boss && boss.IntroActive)
+                {
+                    SetPosition(slot, boss.NativeChildPosition(1));
+                    slot.fields["state"] = boss.IntroState(1);
+                    slot.fields["counter1"] = boss.IntroBodyCounter;
+                    slot.fields["z_fixed"] = boss.IntroZFixed(1);
+                    slot.fields["visible"] = boss.IntroChildVisible(1);
+                    slot.fields["health"] = boss.InitializationPending ? 0 : boss.BodyHealth;
+                }
+                if (actor is PumpkinHeadFollowerRoomEntity follower && follower.Boss.IntroActive)
+                {
+                    var encounter = follower.Boss;
+                    int subId = follower.SubId;
+                    SetPosition(slot, encounter.NativeChildPosition(subId));
+                    slot.fields["state"] = encounter.IntroState(subId);
+                    slot.fields["z_fixed"] = encounter.IntroZFixed(subId);
+                    slot.fields["visible"] = encounter.IntroChildVisible(subId);
+                    if (subId == 2) slot.fields["health"] = encounter.IntroState(subId) == 0 ? 0 : encounter.GhostHealth;
+                }
                 if (actor?.PresentationNode is not EnemyCharacter enemy) return;
                 SetPosition(slot, enemy.NativeLogicalPosition);
                 slot.fields["health"] = enemy.Health;

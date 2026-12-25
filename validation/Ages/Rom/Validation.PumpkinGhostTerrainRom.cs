@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             int schedule = (fractional ? 2 : 0) + (batched ? 1 : 0);
             if (schedule < firstSchedule || schedule >= firstSchedule + scheduleCount) continue;
             ReinitializeGameplayForValidation();LoadValidationRoom(4,0x13);
-            var parent=_entities.EntityAdapters<PumpkinHeadBossRoomEntity>().Single();var boss=(PumpkinHeadBoss)parent.Node;
+            var parent=StagePumpkinBody();var boss=(PumpkinHeadBoss)parent.Node;
             F1Retain(parent);F1Set(boss,"_initialized",true);
             bool lateTarget=form==0&&variant>=32,held=form is not (3 or 4);
             int angle=form==0?variant%32:form==1?variant/3:form is 2 or 6?variant:8,terrain=form==1?variant%3:0;
