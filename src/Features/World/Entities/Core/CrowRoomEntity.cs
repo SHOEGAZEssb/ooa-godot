@@ -2,8 +2,9 @@
 namespace Oracles;
 
 internal sealed class CrowRoomEntity
-    : CombatEnemyRoomEntityAdapter<CrowCharacter>, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, ISeedCollisionTarget, IBurningEnemyTarget
+    : CombatEnemyRoomEntityAdapter<CrowCharacter>, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, ISeedCollisionTarget, IBurningEnemyTarget, IPostObjectMeleeCollisionRoomEntity
 {
+    public bool MeleeReportsContact => true;
     private readonly RoomEntityManager _owner;
     protected override bool Stunned => Entity.StunCounter != 0;
     protected override bool SeedStatusDisablesCollision(int effect) =>
@@ -51,6 +52,7 @@ internal sealed class CrowRoomEntity
     public int BurnTargetId => Entity.Record.Id;
     public int BurnZFixed { get => Entity.ZFixed; set => Entity.ZFixed = value; }
     public override void ReleaseBurn() => Entity.ReleaseBurn();
+    public override void HandleLinkContact(Player player) => HandleNativeLinkContact(player, Entity.Record.DamageQuarters);
 
     public void UpdateFrame(
         RoomEntityFrame frame,

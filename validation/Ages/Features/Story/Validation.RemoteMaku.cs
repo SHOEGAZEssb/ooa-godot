@@ -114,7 +114,7 @@ public sealed partial class ValidationRoot
             while (!_dialogue.IsOpen && --limit > 0) Step(1);
             FailIf(limit == 0, "Remote Maku did not reach dialogue after confetti.");
             _dialogue.Close();
-            Step(2);
+            Step(1);
             FailIf(_warpFade.ZIndex <= effect.ZIndex || _warpFade.Color.A != 1,
                 "Remote Maku's full-screen white fade must cover both the HUD and confetti.");
             Step(100);
@@ -156,16 +156,14 @@ public sealed partial class ValidationRoot
 
         void FinishAfterDialogue(int initialState, int expectedMapText)
         {
-            _dialogue.Close();
-            StepRoomEventFrames(1);
             FailIf(
                 cutscene.CommandInstruction != 11 ||
                 cutscene.CommandCounter != 1 ||
                 !_hud.Visible ||
                 !_hud.StatusBarHidden,
                 "Remote Maku TX_05b0/TX_05c0 did not install the source " +
-                "wait-1 command before restoring the status bar.");
-
+                "wait-1 command during the opening ASM dispatch.");
+            _dialogue.Close();
             StepRoomEventFrames(1);
             FailIf(
                 !_hud.Visible ||
@@ -196,6 +194,10 @@ public sealed partial class ValidationRoot
                 "Remote Maku white-fade completion did not restore the shared " +
                 "fade rectangle before resetmusic.");
 
+            StepRoomEventFrames(1);
+            FailIf(SetAndReadRoomFlag() || cutscene.CommandInstruction != 16 ||
+                _sound.ActiveMusic != _sound.Data.RoomMusic(group, room),
+                "The source resetmusic opcode yields before orroomflag.");
             StepRoomEventFrames(1);
             FailIf(
                 !SetAndReadRoomFlag() ||
@@ -383,8 +385,8 @@ public sealed partial class ValidationRoot
             {
                 "disableinput", "writememory", "setmusic", "wait",
                 "writememory", "native", "nativeblock", "nativeyield", "wait",
-                "wait", "showtextdifferentforlinked", "wait", "native",
-                "native", "nativeblock", "native", "orroomflag", "native",
+                "wait", "showtextdifferentforlinkedcontinue", "wait", "native",
+                "native", "nativeblock", "nativeyield", "orroomflag", "native",
                 "enableinput", "scriptend"
             };
             FailIf(

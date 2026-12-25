@@ -108,7 +108,7 @@ internal static class CutsceneCommandCatalog
             "checktext" => new CutsceneCheckTextCommand(source),
             "dialogue" => new CutsceneDialogueCommand(
                 source, Hex(path, physicalLine, "arg0", arg0), payload),
-            "showtextdifferentforlinked" => ParseTextVariants(
+            "showtextdifferentforlinked" or "showtextdifferentforlinkedcontinue" => ParseTextVariants(
                 path, physicalLine, source, arg0, arg1, payload),
             "setanimation" => new CutsceneSetAnimationCommand(
                 source,
@@ -403,12 +403,11 @@ internal static class CutsceneCommandCatalog
                 physicalLine,
                 "showtextdifferentforlinked payload must contain exactly two NUL-separated messages");
         }
-        return new CutsceneShowTextVariantsCommand(
-            source,
-            Hex(path, physicalLine, "arg0", standardTextId),
-            payload[..separator],
-            Hex(path, physicalLine, "arg1", linkedTextId),
-            payload[(separator + 1)..]);
+        int standard = Hex(path, physicalLine, "arg0", standardTextId);
+        int linked = Hex(path, physicalLine, "arg1", linkedTextId);
+        return source.Opcode == "showtextdifferentforlinkedcontinue"
+            ? new CutsceneShowTextVariantsContinueCommand(source, standard, payload[..separator], linked, payload[(separator + 1)..])
+            : new CutsceneShowTextVariantsCommand(source, standard, payload[..separator], linked, payload[(separator + 1)..]);
     }
 
     private static int Decimal(
@@ -881,13 +880,21 @@ internal sealed record CutsceneSetSpeedCommand(
     public CutsceneActorId ActorId { get; } = new(Actor);
 }
 
-internal sealed record CutsceneShowTextVariantsCommand(
+internal record CutsceneShowTextVariantsCommand(
     CutsceneCommandSource Source,
     int StandardTextId,
     string StandardMessage,
     int LinkedTextId,
     string LinkedMessage)
     : CutsceneCommand(Source);
+
+internal sealed record CutsceneShowTextVariantsContinueCommand(
+    CutsceneCommandSource Source,
+    int StandardTextId,
+    string StandardMessage,
+    int LinkedTextId,
+    string LinkedMessage)
+    : CutsceneShowTextVariantsCommand(Source, StandardTextId, StandardMessage, LinkedTextId, LinkedMessage);
 
 internal sealed record CutsceneShowTextCommand(
     CutsceneCommandSource Source,

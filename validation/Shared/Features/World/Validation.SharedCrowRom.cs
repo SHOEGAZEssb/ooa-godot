@@ -315,6 +315,50 @@ public sealed partial class ValidationRoot
         FailIf(crow.State != CrowState.Charging, $"{context} did not launch.");
         entities.EnableLinkCollisionsAndMenu();
         link.EndCutsceneControl();
+        var adapter = entities.EntityAdapters<CrowRoomEntity>().Single();
+        FailIf(adapter is not IPostObjectMeleeCollisionRoomEntity,
+            $"{context}: sword scans must follow enemy movement.");
+
+        // Declare an overlapping Link at the real charged Crow's logical
+        // location and run the original post-object collision scan. JUST_HIT
+        // from body contact suppresses exactly the next Crow handler visit.
+        link.WarpTo(crow.Position);
+        rom.Word(0xd00a, (int)(link.PrecisePosition.Y * 256));
+        rom.Word(0xd00c, (int)(link.PrecisePosition.X * 256));
+        rom[0xd02b] = 0;
+        rom[0xcbca] = 0;
+        rom.CheckEnemyAndPartCollisions();
+        adapter.HandleLinkContact(link);
+        FailIf(!crow.NativeHitPending || (rom[at + 0x2a] & 0x80) == 0,
+            $"{context}: native Link contact must publish JUST_HIT without sword damage.");
+        var spawns = new List<RoomEntitySpawn>();
+        void CompareHit(string phase)
+        {
+            FailIf(crow.Health != rom[at + 0x29] ||
+                crow.NativeHitPending != ((rom[at + 0x2a] & 0x80) != 0) ||
+                crow.KnockbackCounter != rom[at + 0x2d] ||
+                unchecked((byte)crow.InvincibilityCounter) != rom[at + 0x2b] ||
+                crow.PrecisePosition != new Vector2(rom.Word(at + 12), rom.Word(at + 10)) / 256,
+                $"{context}: {phase} health, hit latch or recoil position differs.");
+        }
+        CompareHit("body collision");
+        rom.AdvanceEnemies(startFrame + ++tick);
+        adapter.UpdateFrame(new(link, startFrame + tick, false), spawns);
+        CompareHit("body JUST_HIT visit");
+
+        // Test a real sword collision after the body-hit latch is consumed.
+        link.WarpTo(new(120, 120));
+        rom.Word(0xd00a, 120 * 256);
+        rom.Word(0xd00c, 120 * 256);
+        Vector2 origin = crow.Position + Vector2.Left * 2;
+        rom.CheckDeclaredItemCollision(ItemCollisionType.L1Sword, 2, origin, crow.Z, 6, ItemId.Sword);
+        FailIf(!adapter.ApplyMeleeItemCollision(ItemCollisionType.L1Sword,
+            new Rect2(origin - new Vector2(6, 6), new(12, 12)), origin, 2, spawns),
+            $"{context}: source sword contact rejected.");
+        CompareHit("sword collision");
+        rom.AdvanceEnemies(startFrame + ++tick);
+        adapter.UpdateFrame(new(link, startFrame + tick, false), spawns);
+        CompareHit("sword JUST_HIT visit");
     }
     private static void AddCrowFixtureActor(FrontendValidationRoot root, RoomObjectRecord row, int slot)
     {

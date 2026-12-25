@@ -222,7 +222,7 @@ internal abstract class RemoteMakuEventDatabase
             Commands[8] is not CutsceneWaitCommand { Frames: 240 } ||
             Commands[9] is not CutsceneWaitCommand hold2 ||
             hold2.Frames != Record.ConfettiHold2 ||
-            Commands[10] is not CutsceneShowTextVariantsCommand text ||
+            Commands[10] is not CutsceneShowTextVariantsContinueCommand text ||
             text.StandardTextId != Record.StandardTextId ||
             text.LinkedTextId != Record.LinkedTextId ||
             Commands[11] is not CutsceneWaitCommand { Frames: 1 } ||
@@ -231,7 +231,7 @@ internal abstract class RemoteMakuEventDatabase
                 { Handler: "ClearFadingPalettes" } ||
             Commands[14] is not CutsceneNativeBlockingCommand
                 { Handler: "FadeInWhite", Frames: 66 } ||
-            Commands[15] is not CutsceneNativeCommand { Handler: "ResetMusic" } ||
+            Commands[15] is not CutsceneNativeYieldCommand { Handler: "ResetMusic" } ||
             Commands[16] is not CutsceneOrRoomFlagCommand { Flag: 0x40 } ||
             Commands[17] is not CutsceneNativeCommand
                 { Handler: "IncMakuTreeState" } ||

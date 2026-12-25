@@ -16,6 +16,7 @@ settextid	settextid	3	CutsceneSetTextIdCommand	required	hex	none	optional	contin
 checktext	checktext	1	CutsceneCheckTextCommand	none	none	none	none	block|yield	-	dialogue	Hold until interaction text is inactive, then yield.
 dialogue	controller:dialogue	runtime	CutsceneDialogueCommand	none	hex	none	optional	block|yield	-	dialogue	Open controller text and retain its close boundary.
 showtextdifferentforlinked	showtextdifferentforlinked	4	CutsceneShowTextVariantsCommand	none	hex	hex	text-variants	yield	-	dialogue|linked-state	Select linked or unlinked text.
+showtextdifferentforlinkedcontinue	asm15:showtextdifferentforlinked	runtime	CutsceneShowTextVariantsContinueCommand	none	hex	hex	text-variants	continue	-	dialogue|linked-state	Open the linked or unlinked text via an ASM helper and continue the current script dispatch.
 setanimation	setanimation	2-or-3	CutsceneSetAnimationCommand	required	hex	none	optional	yield	ActorId	actor-animation	Select a literal or encoded actor animation.
 setanimationcontinue	asm15:setanimation	runtime	CutsceneSetAnimationContinueCommand	required	hex	none	required	continue	ActorId	actor-animation	Select an actor animation and continue.
 setcollisionradii	setcollisionradii	3	CutsceneSetCollisionRadiiCommand	required	hex	hex	none	yield	ActorId	actor-collision	Write actor collision radii.

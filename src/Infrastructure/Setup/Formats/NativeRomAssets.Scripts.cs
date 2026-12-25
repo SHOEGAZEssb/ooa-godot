@@ -105,7 +105,7 @@ internal sealed partial class NativeRomAssets
                     continue;
                 case Receiver.RemoteMaku:
                     var (text, extra) = RemoteMakuText(site);
-                    Row("showtextdifferentforlinked", text.ToString("x4"), extra.ToString("x4"),
+                    Row("showtextdifferentforlinkedcontinue", text.ToString("x4"), extra.ToString("x4"),
                         ScriptText(text, site.Style) + "\0" + ScriptText(extra, site.Style));
                     continue;
                 case Receiver.Flicker:

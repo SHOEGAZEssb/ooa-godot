@@ -2190,7 +2190,7 @@ use scripts:remoteMakuCutsceneScript skip=13 take=7
 use scripts:remoteMakuCutsceneScript skip=21 take=1
   at 0 host=NativeBlock handler=FadeInWhite@end
 use scripts:remoteMakuCutsceneScript skip=23 take=3
-  at 0 host=Native handler=ResetMusic
+  at 0 host=NativeYield handler=ResetMusic
   at 2 handler=IncMakuTreeState
 use scripts:remoteMakuCutsceneScript skip=27 take=2
 
@@ -2209,7 +2209,7 @@ use scripts:remoteMakuCutsceneScript skip=16 take=4
 use scripts:remoteMakuCutsceneScript skip=21 take=1
   at 0 host=NativeBlock handler=FadeInWhite@end
 use scripts:remoteMakuCutsceneScript skip=23 take=3
-  at 0 host=Native handler=ResetMusic
+  at 0 host=NativeYield handler=ResetMusic
   at 2 handler=IncMakuTreeState
 use scripts:remoteMakuCutsceneScript skip=29
   at 0 host=Native handler=SpawnTunnelGoron
@@ -2229,7 +2229,7 @@ use scripts:remoteMakuCutsceneScript skip=16 take=4
 use scripts:remoteMakuCutsceneScript skip=21 take=1
   at 0 host=NativeBlock handler=FadeInWhite@end
 use scripts:remoteMakuCutsceneScript skip=23 take=3
-  at 0 host=Native handler=ResetMusic
+  at 0 host=NativeYield handler=ResetMusic
   at 2 handler=IncMakuTreeState
 use scripts:remoteMakuCutsceneScript skip=27 take=2
 
@@ -2248,7 +2248,7 @@ use scripts:remoteMakuCutsceneScript skip=16 take=4
 use scripts:remoteMakuCutsceneScript skip=21 take=1
   at 0 host=NativeBlock handler=FadeInWhite@end
 use scripts:remoteMakuCutsceneScript skip=23 take=3
-  at 0 host=Native handler=ResetMusic
+  at 0 host=NativeYield handler=ResetMusic
   at 2 handler=IncMakuTreeState
 use scripts:remoteMakuCutsceneScript skip=27 take=2
 
@@ -2267,7 +2267,7 @@ use scripts:remoteMakuCutsceneScript skip=16 take=4
 use scripts:remoteMakuCutsceneScript skip=21 take=1
   at 0 host=NativeBlock handler=FadeInWhite@end
 use scripts:remoteMakuCutsceneScript skip=23 take=3
-  at 0 host=Native handler=ResetMusic
+  at 0 host=NativeYield handler=ResetMusic
   at 2 handler=IncMakuTreeState
 use scripts:remoteMakuCutsceneScript skip=27 take=2
 
@@ -2286,7 +2286,7 @@ use scripts:remoteMakuCutsceneScript skip=16 take=4
 use scripts:remoteMakuCutsceneScript skip=21 take=1
   at 0 host=NativeBlock handler=FadeInWhite@end
 use scripts:remoteMakuCutsceneScript skip=23 take=3
-  at 0 host=Native handler=ResetMusic
+  at 0 host=NativeYield handler=ResetMusic
   at 2 handler=IncMakuTreeState
 use scripts:remoteMakuCutsceneScript skip=27 take=2
 
@@ -2304,7 +2304,7 @@ use scripts:remoteMakuCutsceneScript skip=13 take=7
 use scripts:remoteMakuCutsceneScript skip=21 take=1
   at 0 host=NativeBlock handler=FadeInWhite@end
 use scripts:remoteMakuCutsceneScript skip=23 take=3
-  at 0 host=Native handler=ResetMusic
+  at 0 host=NativeYield handler=ResetMusic
   at 2 handler=IncMakuTreeState
 use scripts:remoteMakuCutsceneScript skip=27 take=2
 
@@ -2323,7 +2323,7 @@ use scripts:remoteMakuCutsceneScript skip=16 take=6
   at 4 handler=InitUnderwaterWaves
   at 5 host=NativeBlock handler=FadeInWhite@end
 use scripts:remoteMakuCutsceneScript skip=23 take=3
-  at 0 host=Native handler=ResetMusic
+  at 0 host=NativeYield handler=ResetMusic
   at 2 handler=IncMakuTreeState
 use scripts:remoteMakuCutsceneScript skip=27 take=2
 
@@ -2341,7 +2341,7 @@ use scripts:remoteMakuCutsceneScript skip=13 take=7
 use scripts:remoteMakuCutsceneScript skip=21 take=1
   at 0 host=NativeBlock handler=FadeInWhite@end
 use scripts:remoteMakuCutsceneScript skip=23 take=3
-  at 0 host=Native handler=ResetMusic
+  at 0 host=NativeYield handler=ResetMusic
   at 2 handler=IncMakuTreeState
 use scripts:remoteMakuCutsceneScript skip=27 take=2
 
@@ -2360,7 +2360,7 @@ use scripts:remoteMakuCutsceneScript skip=16 take=4
 use scripts:remoteMakuCutsceneScript skip=21 take=1
   at 0 host=NativeBlock handler=FadeInWhite@end
 use scripts:remoteMakuCutsceneScript skip=23 take=3
-  at 0 host=Native handler=ResetMusic
+  at 0 host=NativeYield handler=ResetMusic
   at 2 handler=IncMakuTreeState
 use scripts:remoteMakuCutsceneScript skip=27 take=2
 
@@ -2379,7 +2379,7 @@ use scripts:remoteMakuCutsceneScript skip=16 take=4
 use scripts:remoteMakuCutsceneScript skip=21 take=1
   at 0 host=NativeBlock handler=FadeInWhite@end
 use scripts:remoteMakuCutsceneScript skip=23 take=3
-  at 0 host=Native handler=ResetMusic
+  at 0 host=NativeYield handler=ResetMusic
   at 2 handler=IncMakuTreeState
 use scripts:remoteMakuCutsceneScript skip=27 take=2
 

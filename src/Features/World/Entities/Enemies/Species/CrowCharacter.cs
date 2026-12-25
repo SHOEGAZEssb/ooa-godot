@@ -264,7 +264,7 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
         if (IsDead || InvincibilityCounter > 0 || !CollisionEnabled)
             return false;
         bool accepted = ApplyDamage(damage, invincibilityFrames: 0);
-        if (accepted && Record.SubId == 1) DeferNativeHitStatus();
+        if (accepted) DeferNativeHitStatus();
         return accepted;
     }
 

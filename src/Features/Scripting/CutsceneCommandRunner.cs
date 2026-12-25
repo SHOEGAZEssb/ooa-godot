@@ -384,7 +384,9 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
                 host.ShowText(
                     host.IsLinkedGame ? text.LinkedTextId : text.StandardTextId,
                     host.IsLinkedGame ? text.LinkedMessage : text.StandardMessage);
-                return CommandResult.Yield;
+                // _scriptCmd_asmRetFunc sets carry; unlike opcode $9f,
+                // ASM text helpers keep dispatching (e.g. preload wait1).
+                return text is CutsceneShowTextVariantsContinueCommand ? CommandResult.Continue : CommandResult.Yield;
 
             case CutsceneGateCommand gate:
                 return host.GateOpen(gate.Gate)
