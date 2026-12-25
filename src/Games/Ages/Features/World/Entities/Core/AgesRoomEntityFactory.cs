@@ -626,6 +626,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                                 or { Id: AgesInteractionId.OldLady, SubId: 2 }
                                 or { Id: AgesInteractionId.Ambi, SubId: 0x0a }
                                 or { Id: AgesInteractionId.Ralph, SubId: 0x12 }
+                                or { Id: AgesInteractionId.HardhatWorker, SubId: 1 }
                                 or { Id: AgesInteractionId.Nayru, SubId: 0x0b or 0x0c or 0x0d or 0x0f });
                     BindGenericConversation(ordinary);
                     yield return ordinary;
@@ -640,6 +641,21 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                         yield return shovel;
                     break;
                 case NpcImplementationClassification.EventOwned:
+                    // These source state-zero handlers initialize graphics before
+                    // checking their admission predicate and deleting the slot.
+                    if (record is { Id: AgesInteractionId.Ralph, SubId: 0x0a }
+                        or { Id: 0x31, SubId: 4 or 5 }
+                        or { Id: AgesInteractionId.Nayru, SubId: 0x0a }
+                        or { Id: AgesInteractionId.Zelda, SubId: 4 })
+                    {
+                        yield return new ConditionalEventOwnedNpcRoomEntity(
+                            NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
+                        {
+                            ArrivalGraphics = () => InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot)
+                                .Get(record.Id, record.SubId)
+                        };
+                        break;
+                    }
                     if(record is {Id:0x2d,SubId:0})
                     {
                         yield return VeranFaceFactory?.Invoke(record) ??

@@ -3,6 +3,37 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidatePreTowerConditionalPlacementRom()
+    {
+        foreach (bool linked in new[] { false, true })
+        foreach (int progress in new[] { 0, 1, 2 })
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetLinkedGame(linked);
+            _inventory.LoseTreasure(TreasureId.MakuSeed);
+            _saveData.SetRoomFlag(0, 0xba, OracleSaveData.RoomFlag40, progress == 1);
+            _saveData.SetRoomFlag(0, 0x90, OracleSaveData.RoomFlag40, progress == 2);
+            LoadValidationRoom(1, 0x75);
+            var actors = _entities.EntityAdapters<NpcCharacterRoomEntityAdapter>()
+                .Where(e => e.Node is NpcCharacter)
+                .Select(e => (Entity: e, Npc: (NpcCharacter)e.Node!, Slot: _entities.InteractionSlots.RequireIndex(e)))
+                .Select(a => (a.Entity, a.Npc, a.Slot, Expected: a.Npc.Record.Id == AgesInteractionId.HardhatWorker &&
+                    a.Npc.Record.Var03 == progress)).ToArray();
+            FailIf(actors.Length != 7 || actors.Select(a => a.Slot).Distinct().Count() != 7,
+                "Pre-tower placement must reserve all seven native interaction slots, before admission.");
+            foreach (var actor in actors)
+            {
+                AssertNativeNpcAdmission(actor.Npc, actor.Slot, actor.Expected);
+            }
+            StepGameplayUpdates(2, Vector2.Zero);
+            foreach (var actor in actors)
+            {
+                FailIf(ReferenceEquals(_entities.InteractionSlots.At(actor.Slot), actor.Entity) != actor.Expected,
+                    $"Pre-tower slot {actor.Slot}: actor admission differs for progress {progress}, linked={linked}.");
+            }
+        }
+    }
+
     private void ValidatePreTowerMovementPublicationRom()
     {
         ValidatePreTowerEntryScrollRom();
