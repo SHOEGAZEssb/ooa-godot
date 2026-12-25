@@ -606,7 +606,8 @@ internal sealed record TasObjectSlots(
                     slot.fields["counter1"] = crow.Counter1;
                     slot.fields["counter2"] = crow.Counter2;
                     slot.fields["angle"] = crow.Angle;
-                    slot.fields["z_fixed"] = crow.Z << 8;
+                    slot.fields["z_fixed"] = crow.ZFixed;
+                    slot.fields["stun_counter"] = crow.StunCounter;
                     slot.fields["var3d"] = crow.NativeInitRandom;
                     slot.fields["anim_counter"] = crow.SourceState == 0 ? 0 : crow.Animation.RemainingUpdates;
                     slot.fields["anim_parameter"] = crow.SourceState == 0 ? 0 : crow.Animation.CurrentParameter;

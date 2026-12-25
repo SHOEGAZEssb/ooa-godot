@@ -718,7 +718,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             crow.Initialize(record, room, position, owner.Random,
                 // crow_subid1_state8 counts only ID $41 even when called by a blue crow.
                 () => owner.Entities<CrowCharacter>().Count(actor => actor.Record.Id == EnemyId.Crow && actor.OccupiesAttackLane));
-            return new CrowRoomEntity(crow, handler.CombatSource(source, killableEnemyIndex), owner.OnSoundRequested);
+            return new CrowRoomEntity(crow, handler.CombatSource(source, killableEnemyIndex), owner.OnSoundRequested, owner);
         }
         if (handler.Handler == EnemyHandlerKind.Octorok)
         {

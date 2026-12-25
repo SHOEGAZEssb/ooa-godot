@@ -2109,6 +2109,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedCheepCheepRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSandCrabRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedCrowRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedCrowEmberRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateLeeverAndLynelRoomsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateCheepCheepPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateArrowDarknuts);

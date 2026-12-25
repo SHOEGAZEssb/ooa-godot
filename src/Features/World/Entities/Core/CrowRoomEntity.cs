@@ -2,12 +2,18 @@
 namespace Oracles;
 
 internal sealed class CrowRoomEntity
-    : CombatEnemyRoomEntityAdapter<CrowCharacter>, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity
+    : CombatEnemyRoomEntityAdapter<CrowCharacter>, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, ISeedCollisionTarget, IBurningEnemyTarget
 {
+    private readonly RoomEntityManager _owner;
+    protected override bool Stunned => Entity.StunCounter != 0;
+    protected override bool SeedStatusDisablesCollision(int effect) =>
+        effect is CollisionEffect.Burn or CollisionEffect.PegasusSeed || base.SeedStatusDisablesCollision(effect);
+
     public CrowRoomEntity(
         CrowCharacter crow,
         EnemyCombatSourceDescriptor combatSource,
-        Action<int> soundRequested)
+        Action<int> soundRequested,
+        RoomEntityManager owner)
         : base(
             crow,
             crow.SetTransitionDrawOffset,
@@ -28,12 +34,28 @@ internal sealed class CrowRoomEntity
                     : RoomEnemyOutcome.EnemyDie(
                         combatSource.KillableEnemyIndex)),
             collisionZ: () => crow.Z)
-    { }
+    { _owner = owner; }
+
+    public SeedCollisionResponse ApplySeedCollision(Rect2 bounds, Vector2 origin, SeedRecord seed,
+        int collision, ICollection<RoomEntitySpawn> spawns) =>
+        ApplyNativeTableSeedCollision(bounds, origin, seed, collision, spawns,
+            _owner);
+
+    protected override void BeginSeedStatus(bool ember, int damage) => Entity.BeginSeedStatus(ember, damage);
+    protected override void CatchStatusGale(Vector2 origin, Func<byte> random)
+    {
+        Entity.ClearSeedStun();
+        BeginNativeGale(origin, random);
+    }
+
+    public int BurnTargetId => Entity.Record.Id;
+    public int BurnZFixed { get => Entity.ZFixed; set => Entity.ZFixed = value; }
+    public override void ReleaseBurn() => Entity.ReleaseBurn();
 
     public void UpdateFrame(
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns) =>
-        Entity.UpdateFrame(frame.LinkTarget ?? frame.Player.EnemyContactPosition);
+        Entity.UpdateFrame(frame.LinkTarget ?? frame.Player.EnemyContactPosition, frame.Counter);
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {

@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             {
                 var crow=new CrowCharacter();crow.Initialize(record,_currentRoom,Vector2.Zero,_random,
                     ()=>_entities.Entities<CrowCharacter>().Count(c=>c.OccupiesAttackLane));
-                crows[slot]=crow;var adapter=new CrowRoomEntity(crow,source,_sound.PlaySound);
+                crows[slot]=crow;var adapter=new CrowRoomEntity(crow,source,_sound.PlaySound,_entities);
                 _entities.EnemySlots.Bind(adapter,slot);_entities.AddEntity(adapter);
             }
             var seed=_random.CaptureState();var rom=new EnemyStatusRom(_currentRoom,_saveData,seed.Calls);

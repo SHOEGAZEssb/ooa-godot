@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                 var crow = new CrowCharacter();
                 crow.Initialize(record,_currentRoom,new(40,64),_random,
                     () => _entities.Entities<CrowCharacter>().Count(c => c.OccupiesAttackLane));
-                actor = crow; adapter = new CrowRoomEntity(crow,source,_sound.PlaySound);
+                actor = crow; adapter = new CrowRoomEntity(crow,source,_sound.PlaySound,_entities);
             }
             else if (id == 0x17)
             {

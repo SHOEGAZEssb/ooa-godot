@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             var data=EnemyDatabase.For(AgesGameContent.AssetRoot);var row=data.GetRoomObjects(0,0x5d).Single(r=>r.Id==0x41);
             var source=data.EnemyHandlers.ResolveHandler(row).CombatSource(row,0);
             var actor=new CrowCharacter();actor.Initialize(record,_currentRoom,new(80,64),_random);
-            var adapter=new CrowRoomEntity(actor,source,_sound.PlaySound);
+            var adapter=new CrowRoomEntity(actor,source,_sound.PlaySound,_entities);
             _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(144,112));_player.BeginCutsceneControl(owner:actor);
             _entities.DisableLinkCollisionsAndMenu();_runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
             _runtimeState.SetWramByte(AgesWramAddress.wScrollMode,0);

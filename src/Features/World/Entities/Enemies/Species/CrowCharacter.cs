@@ -18,7 +18,10 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
     private int _counter1;
     private int _counter2;
     private int _angle;
-    private int _z;
+    private int _zFixed;
+    private int _stunCounter;
+    private int _stunSpeedZ;
+    private bool _burnCollisionDisabled;
     private bool _collisionEnabled;
     private bool _initialized;
     private Func<int> _activeCrows = static () => 0;
@@ -39,13 +42,15 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
     internal int Counter1 => _counter1;
     internal int Counter2 => _counter2;
     internal int Angle => _angle;
-    internal int Z => _z;
+    internal int Z => _zFixed >> 8;
+    internal int ZFixed { get => _zFixed; set => _zFixed = value; }
+    internal int StunCounter => _stunCounter;
     internal byte NativeInitRandom { get; private set; }
     internal override bool CollisionEnabled =>
-        base.CollisionEnabled && _collisionEnabled;
+        base.CollisionEnabled && _collisionEnabled && !_burnCollisionDisabled;
     internal Vector2 PrecisePosition => _precisePosition;
     protected override bool DrawsAnimation => !IsDead && Visible;
-    protected override Vector2 AnimationDrawOffset => new(-16, -16 + _z);
+    protected override Vector2 AnimationDrawOffset => new(-16, -16 + Z);
 
     internal void Initialize(
         CrowRecord record,
@@ -97,7 +102,7 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
         if (Record.SubId == 1) _state = CrowState.Offscreen;
     }
 
-    internal void UpdateFrame(Vector2 linkPosition)
+    internal void UpdateFrame(Vector2 linkPosition, int frameCounter = 0)
     {
         if (IsDead)
             return;
@@ -108,6 +113,20 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
         }
         if (BeginFrame())
             return;
+        if (_burnCollisionDisabled && Health == 0)
+        {
+            // flame.s restores the zero health on its final PART visit;
+            // enemyStandardUpdate dispatches death on this next ENEMY visit.
+            KillFromParent();
+            BeginFrame(advanceInvincibility: false);
+            return;
+        }
+        if (_stunCounter != 0)
+        {
+            SetKnockbackPosition(EnemyStunMotion.Update(_precisePosition, SourceState,
+                frameCounter, ref _stunCounter, ref _zFixed, ref _stunSpeedZ));
+            return;
+        }
         if (Record.SubId == 1) { UpdateOffscreen(linkPosition); return; }
 
         switch (_state)
@@ -129,7 +148,7 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
                 }
                 else if ((_counter1 & 0x03) == 0)
                 {
-                    _z--;
+                    _zFixed -= 0x100;
                 }
                 AdvanceAnimation();
                 return;
@@ -185,7 +204,7 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
                 _targetPosition = new(positions[row + 3].Value, positions[row + 2].Value);
                 _angle = OracleObjectMovement.Shared.RelativeAngle(Position, linkPosition);
                 _state = CrowState.Entering;
-                _collisionEnabled = true; _speed = flight.EntrySpeedRaw; _z = flight.FlightZ;
+                _collisionEnabled = true; _speed = flight.EntrySpeedRaw; _zFixed = flight.FlightZ << 8;
                 SetDirectionalAnimation(flight: true); Visible = true;
                 return;
             case CrowState.Entering:
@@ -224,6 +243,20 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
                 return;
             default: throw new InvalidOperationException($"crows.s: $41:$01 state ${(int)_state:x2}.");
         }
+    }
+
+    internal void BeginSeedStatus(bool ember, int damage)
+    {
+        _stunCounter = ApplySeedDamageStatus(ember, damage);
+        if (ember && Health == 0) _burnCollisionDisabled = true;
+    }
+
+    internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
+    internal void ClearSeedStun() => _stunCounter = 0;
+    internal void ReleaseBurn()
+    {
+        InvincibilityCounter = 0;
+        _stunCounter = 1;
     }
 
     internal bool TakeSwordHit(int damage)

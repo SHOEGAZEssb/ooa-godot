@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
             var record=_entities.Entities<CrowCharacter>().Single().Record;_entities.Clear();
             var data=EnemyDatabase.For(AgesGameContent.AssetRoot);var row=data.GetRoomObjects(0,0x5d).Single(r=>r.Id==0x41);
             var actor=new CrowCharacter();actor.Initialize(record,_currentRoom,new(80,64),_random);
-            var adapter=new CrowRoomEntity(actor,data.EnemyHandlers.ResolveHandler(row).CombatSource(row,0),_sound.PlaySound);
+            var adapter=new CrowRoomEntity(actor,data.EnemyHandlers.ResolveHandler(row).CombatSource(row,0),_sound.PlaySound,_entities);
             _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(80,64));_player.BeginCutsceneControl(owner:actor);
             _entities.DisableLinkCollisionsAndMenu();_runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
             _runtimeState.SetWramByte(AgesWramAddress.wScrollMode,0);
@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
             const int at=0xd180;native[at]=1;native[at+1]=0x41;native[at+11]=64;native[at+13]=80;
             StepGameplayUpdates(1,Vector2.Zero,afterUpdate:()=>native.Update(_entities.FrameCounter,_player.Position));observedCapture.Samples=0;
             F1Set(actor,"_state",CrowState.Charging);F1Set(actor,"_counter2",counter);F1Set(actor,"_angle",angle);
-            F1Set(actor,"_collisionEnabled",true);F1Set(actor,"_z",-6);F1Set(actor,"_precisePosition",new Vector2(80.25f,64.5f));
+            F1Set(actor,"_collisionEnabled",true);actor.ZFixed = -6 << 8;F1Set(actor,"_precisePosition",new Vector2(80.25f,64.5f));
             actor.Position=new(80,64);native[at+4]=10;native[at+7]=(byte)counter;native[at+9]=(byte)angle;
             native[at+0x24]|=0x80;native[at+15]=0xfa;native[at+0x30]=2;native[at+10]=0x80;native[at+12]=0x40;
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>

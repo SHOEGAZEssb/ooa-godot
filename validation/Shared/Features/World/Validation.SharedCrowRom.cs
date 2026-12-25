@@ -8,6 +8,100 @@ public sealed partial class ValidationRoot
             WithGameplayCheckpoint(game, (root, batched) => CheckCrowRooms(root, game, batched));
     }
 
+    private void ValidateSharedCrowEmberRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                foreach (int id in new[] { EnemyId.Crow, EnemyId.BlueCrow })
+                    CheckCrowEmber(root, batched, id);
+            });
+    }
+
+    private static void CheckCrowEmber(FrontendValidationRoot root, bool batched, int id)
+    {
+        const int at = 0xd080, part = 0xd0c0;
+        var session = root._gameplaySession!;
+        var game = session.Rooms.RuntimeState.Game;
+        var entities = session.Entities;
+        var link = root._scene.Player;
+        var room = session.Rooms.CurrentRoom;
+        string context = $"{game} Crow ${id:x2}:$00 burning";
+        entities.Clear();
+        link.WarpTo(new(88, 72));
+        link.BeginCutsceneControl();
+        entities.DisableLinkCollisionsAndMenu();
+        var random = entities.Random.CaptureState();
+        var native = SharedNativeEnemyReference(session.Rooms, link, id);
+        native[0xff94] = random.Rng1;
+        native[0xff95] = random.Rng2;
+        native.ParseObjectStream([0xf7, 0, (byte)id, 0, 40, 72, 0xff]);
+        native[0xcd00] = 1;
+        var row = new RoomObjectRecord(0, room.Id, 0, RoomObjectKind.FixedEnemy,
+            id, 0, 0, 1, 40, 72, room.GetPackedPosition(new(72, 40)), 0xff)
+            { SourceOverride = context };
+        EnemyPlacementReservations.BeginRoomParse(session.Rooms.RuntimeState);
+        AddCrowFixtureActor(root, row, 0);
+        var crow = entities.Entities<CrowCharacter>().Single();
+        var adapter = entities.EntityAdapters<CrowRoomEntity>().Single();
+        var app = new ApplicationValidationFixture(root);
+        app.Step(28, Vector2.Zero, batched: batched,
+            afterUpdate: () => native.AdvanceEnemies(entities.FrameCounter));
+        FailIf(crow.SourceState != 10 || native[at + 4] != 10 || !crow.CollisionEnabled,
+            $"{context}: the real Crow must launch before the collision.");
+        FailIf(!new SeedSatchelDatabase(session.Rooms.AssetRoot).TryGet(ItemId.EmberSeed, out var ember),
+            $"{context}: missing source Ember Seed.");
+        int collision = ember.Collision & ObjectCollisionFlags.TypeMask;
+        int damage = -unchecked((sbyte)ember.Damage);
+        var radius = new Vector2(ember.CollisionRadiusX, ember.CollisionRadiusY);
+        native[0xcbca] = 0;
+        native.CheckDeclaredItemCollision(collision, damage, crow.Position, 0,
+            (byte)ember.CollisionRadiusX, itemId: ItemId.EmberSeed);
+        var spawns = new List<RoomEntitySpawn>();
+        var response = adapter.ApplySeedCollision(new Rect2(crow.Position - radius, radius * 2),
+            crow.Position, ember, collision, spawns);
+        FailIf(!response.Contact || response.Effect != SeedHitResult.Activate ||
+            response.DisableCollision != true || spawns.SingleOrDefault() is not BurningEnemySpawn ||
+            native[part] == 0 || native[part + 1] != 0x12,
+            $"{context}: the shared collision must allocate PART$12 and consume the seed's collision.");
+        foreach (var spawn in spawns) FailIf(!entities.TryCreatePart(spawn), $"{context}: expected free flame part slot.");
+
+        void Compare(int visit)
+        {
+            bool nativeAlive = native[at] != 0;
+            bool cloneAlive = entities.EnemySlots.Resolve(0) is CrowRoomEntity;
+            FailIf(nativeAlive != cloneAlive, $"{context} visit {visit}: Crow slot lifetime differs.");
+            bool nativeFlame = native[part] != 0 && native[part + 1] == 0x12;
+            FailIf(nativeFlame != entities.Entities<BurningEnemyPart>().Any(),
+                $"{context} visit {visit}: flame slot lifetime differs.");
+            if (!nativeAlive) return;
+            FailIf(crow.Health != native[at + 0x29] ||
+                crow.NativeHitPending != ((native[at + 0x2a] & 0x80) != 0) ||
+                unchecked((byte)crow.InvincibilityCounter) != native[at + 0x2b] ||
+                crow.StunCounter != native[at + 0x2e] ||
+                crow.CollisionEnabled != ((native[at + 0x24] & 0x80) != 0) ||
+                crow.ZFixed != unchecked((short)native.Word(at + 14)) ||
+                crow.PrecisePosition != new Vector2(native.Word(at + 12), native.Word(at + 10)) / 256,
+                $"{context} visit {visit}: HP {crow.Health}/{native[at + 0x29]}, invincibility {(byte)crow.InvincibilityCounter}/{native[at + 0x2b]}, stun {crow.StunCounter}/{native[at + 0x2e]}, Z {crow.ZFixed}/{unchecked((short)native.Word(at + 14))}.");
+        }
+        Compare(0);
+        int remainingHealth = native[at + 0x29];
+        int tick = 0;
+        native[0xcbca] = 1;
+        app.Step(61, Vector2.Zero, batched: batched, afterUpdate: () =>
+        {
+            native.AdvanceEnemies(entities.FrameCounter);
+            native.AdvanceParts();
+            Compare(++tick);
+        });
+        bool shouldSurvive = remainingHealth != 0;
+        FailIf((native[at] != 0) != shouldSurvive ||
+            (entities.EnemySlots.Resolve(0) is CrowRoomEntity) != shouldSurvive,
+            $"{context}: native Ember damage must restore remaining HP or retire a lethal burn.");
+        entities.EnableLinkCollisionsAndMenu();
+        link.EndCutsceneControl();
+    }
+
     private static void CheckCrowRooms(FrontendValidationRoot root, OracleGame game, bool batched)
     {
         const int first = 0xd080, stride = 0x100, active = 0x80, warp = 0xf0;
@@ -244,7 +338,7 @@ public sealed partial class ValidationRoot
             () => entities.Entities<CrowCharacter>().Count(actor => actor.Record.Id == EnemyId.Crow && actor.OccupiesAttackLane));
         var combat = new EnemyCombatSourceDescriptor(pack, row.Id, row.SubId,
             ObjectCollisionDatabase.For(pack).EnemyMode(row.Id), row.Flags, 0, row.Source);
-        var entity = new CrowRoomEntity(crow, combat, root._sound.PlaySound);
+        var entity = new CrowRoomEntity(crow, combat, root._sound.PlaySound, entities);
         entities.EnemySlots.Bind(entity, slot);
         entities.AddEntity(entity);
     }
