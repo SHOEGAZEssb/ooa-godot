@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
             else
             {
                 F1Set(boss, "_dying", true); F1Set(boss, "_deathCounter", 2);
-                ((EnemyCharacter)boss).Health = 1;
+                ((EnemyCharacter)boss).Health = boss is GiantGhiniBoss ? 0 : 1;
             }
             var native = F1Native(test.Id, test.Id == 0x78 ? 2 : 0, 8, boss.Position);
             native[0xd0a9] = 0; native[0xd0a4] = 0; native[0xd086] = 2;

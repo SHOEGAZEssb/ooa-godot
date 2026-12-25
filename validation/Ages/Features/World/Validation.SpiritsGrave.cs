@@ -1040,7 +1040,12 @@ public sealed partial class ValidationRoot
         _player.WarpTo(giant.Position + Vector2.Down * 12.0f);
         _player.Face(Vector2I.Up);
         _player.StartSwordAttackForValidation(Vector2.Up);
-        _player.AdvanceSwordForValidation(17, buttonHeld: false);
+        for (int visit = 0; visit < 17 && giant.Health == giantHealth; visit++)
+        {
+            _player.AdvanceSwordForValidation(1, buttonHeld: false);
+            StepEntities();
+            _entities.ResolvePostObjectCollisions(_player);
+        }
         FailIf(
             giant.Health >= giantHealth ||
             _sound.PlayRequestsFor(SoundId.SndBossDamage) != 1,
@@ -1063,15 +1068,16 @@ public sealed partial class ValidationRoot
         int giantDeathEvents = 0;
         void RecordGiantDeath() => giantDeathEvents++;
         _entities.EnemyDefeated += RecordGiantDeath;
-        giant.TakeSwordHit(giant.Position, damage: 20);
+        var giantAdapter = _entities.EntityAdapters<GiantGhiniBossRoomEntity>().Single();
+        FailIf(!giantAdapter.ApplyMeleeItemCollision(ItemCollisionType.L1Sword, giant.CollisionBounds,
+            giant.Position, 20, new List<RoomEntitySpawn>()), "Giant Ghini rejected the source lethal boss hit.");
         FailIf(
             !giant.Defeated ||
             !giant.DrawEnabled ||
-            !_entities.LinkCollisionsAndMenuDisabled ||
-            !_entities.PlayerMenusDisabled ||
+            !giant.NativeHitPending ||
             _sound.PlayRequestsFor(SoundId.SndBossDamage) != 1 ||
-            _sound.PlayRequestsFor(SoundId.SndBossDead) != 1,
-            "Giant Ghini did not enter the common 120-update boss death phase.");
+            _sound.PlayRequestsFor(SoundId.SndBossDead) != 0,
+            "Giant Ghini must publish the lethal hit before the shared boss-death dispatch.");
         StepEntities();
         FailIf(
             _entities.Entities<EnemyDeathPuffEffect>().Count != childrenAtBossDeath ||
@@ -1088,6 +1094,10 @@ public sealed partial class ValidationRoot
             $"puzzle={_entities.Entities<StationaryDebrisEffect>().Count}, " +
             $"kill={_entities.Entities<KillEnemyPuffEffect>().Count}, " +
             $"sounds={_sound.PlayRequestsFor(SoundId.SndKillEnemy)}).");
+        StepEntities();
+        FailIf(!_entities.LinkCollisionsAndMenuDisabled || !_entities.PlayerMenusDisabled ||
+            giant.NativeCounter1 != 119 || _sound.PlayRequestsFor(SoundId.SndBossDead) != 1,
+            "Giant Ghini must start common boss death on NO_HEALTH, not JUST_HIT.");
         StepEntities(119);
         BossDeathExplosionEffect giantExplosion =
             _entities.Entities<BossDeathExplosionEffect>().Single();

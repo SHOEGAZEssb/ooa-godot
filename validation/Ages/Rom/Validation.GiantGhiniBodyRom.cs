@@ -25,7 +25,8 @@ public sealed partial class ValidationRoot
             int targetY=link.Y-camera.Y<72?104:40;if(scenario==1)targetY=40;
             var record=new DungeonBossDatabase(AgesGameContent.AssetRoot).Enemy(0x70);var actor=new GiantGhiniBoss();
             actor.Initialize(record,_currentRoom,initial,_random,_sound.PlaySound,()=>false,
-                _entities.DisableLinkCollisionsAndMenu,()=>{},_entities.ToScreen,_entities.InitializeBossRoom);
+                _entities,_entities.ToScreen,_entities.InitializeBossRoom);
+            actor.Health = actor.Record.Health; F1Set(actor,"_z",-8f); actor.Animation.SetAnimation(0);
             F1Set(actor,"_initialized",true);F1Set(actor,"_state",charging?GiantGhiniBossBossState.Charging:GiantGhiniBossBossState.Moving);
             F1Set(actor,"_nudgeCounter",1);F1Set(actor,"_childRespawnCounter",counter2);F1Set(actor,"_counter",counter2);
             F1Set(actor,"_speed",speed);F1Set(actor,"_angle",angle);F1Set(actor,"_targetScreenY",targetY);
@@ -89,6 +90,40 @@ public sealed partial class ValidationRoot
                         "Giant Ghini charge must reach its source short-position target, retain zero saturation and return through the real timer reset.");
                 }
                 Step(12);
+                if (scenario == 0)
+                {
+                    // the native effect $21 happens after movement and the
+                    // final JUST_HIT visit still advances ordinary boss AI.
+                    actor.Health = 2; native[at+0x29] = 2; native[at+0x1a] = actor.Visible ? (byte)0x80 : (byte)0;
+                    native[at+0x24] = (byte)(0x80 | record.Id);
+                    native[at+0x25] = (byte)ObjectCollisionDatabase.For(record.AssetRoot).EnemyMode(record.Id);
+                    native[at+0x26] = (byte)record.RadiusY;
+                    native[at+0x27] = (byte)record.RadiusX; native[at+0x3e] = 1;
+                    // sword ITEM $05 is at Link's native -2 pixel attack height.
+                    native[0xd70f] = unchecked((byte)-2);
+                    native.HitWithSword(ItemCollisionType.L1Sword, 2, enemySlot: 1);
+                    var origin = new Vector2(actor.Position.Floor().X - 1, actor.Position.Floor().Y);
+                    var spawns = new List<RoomEntitySpawn>();
+                    bool accepted = adapter.ApplyMeleeItemCollision(ItemCollisionType.L1Sword, actor.CollisionBounds, origin, 2, spawns);
+                    FailIf(!accepted || !actor.NativeHitPending || actor.Health != 0 || native[at+0x29] != 0 ||
+                        actor.InvincibilityCounter != native[at+0x2b] || actor.InvincibilityCounter != 32 ||
+                        actor.IsDead || actor.NativeCounter1 == 120,
+                        $"Giant Ghini lethal post-object hit: accepted {accepted}, HP {actor.Health}/{native[at+0x29]}, pending {actor.NativeHitPending}/{native[at+0x2a]:x2}, invincibility {actor.InvincibilityCounter}/{native[at+0x2b]}, dead {actor.IsDead}, timer {actor.NativeCounter1}, Z {actor.ZHigh}/{unchecked((sbyte)native[at+15])}.");
+                    Step(1);
+                    FailIf(actor.NativeHitPending || actor.IsDead || actor.NativeCounter1 == 120 ||
+                        actor.InvincibilityCounter != native[at+0x2b],
+                        "Giant Ghini's final JUST_HIT must complete its original AI visit.");
+                    StepGameplayUpdates(1, Vector2.Zero, batched:batched, afterUpdate:() =>
+                    {
+                        native.Update(_entities.FrameCounter, _player.Position);
+                        FailIf(actor.IsDead || actor.Health != 0 || actor.NativeCounter1 != native[at+6] ||
+                            actor.NativeCounter1 != 119 || actor.InvincibilityCounter != native[at+0x2b] ||
+                            actor.Position != new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f) ||
+                            actor.NativeZFixed != unchecked((short)native.Word(at+14)) ||
+                            actor.Visible != ((native[at+0x1a]&128)!=0),
+                            "Giant Ghini must enter the common 119-remaining-update death phase on the original no-health visit.");
+                    });
+                }
                 _entities.Clear();StepGameplayUpdates(2,Vector2.Zero);_entities.EnableLinkCollisionsAndMenu();_player.EndCutsceneControl();
             }
             finally{_entities.WorldToScreen=projection;}

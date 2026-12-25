@@ -18,7 +18,8 @@ public sealed partial class ValidationRoot
                 "Giant Ghini contact must approach its child across the room's actual clear floor.");
             var data=new DungeonBossDatabase(AgesGameContent.AssetRoot);var parent=new GiantGhiniBoss();
             parent.Initialize(data.Enemy(0x70),_currentRoom,new(120,64),_random,_sound.PlaySound,
-                ()=>false,_entities.DisableLinkCollisionsAndMenu,()=>{},_entities.ToScreen,_entities.InitializeBossRoom);
+                ()=>false,_entities,_entities.ToScreen,_entities.InitializeBossRoom);
+            parent.Health = parent.Record.Health; F1Set(parent,"_z",-8f); parent.Animation.SetAnimation(0);
             F1Set(parent,"_initialized",true);F1Set(parent,"_state",GiantGhiniBossBossState.Moving);
             F1Set(parent,"_angle",24);F1Set(parent,"_targetScreenY",104);F1Set(parent,"_childRespawnCounter",180);F1Set(parent,"_childrenAlive",1);
             // declared body collision gate isolates child contact from boss damage;

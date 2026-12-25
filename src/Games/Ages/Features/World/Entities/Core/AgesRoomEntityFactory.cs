@@ -915,8 +915,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 giantGhini.Initialize(
                     Resources.DungeonBosses.Enemy(AgesEnemyId.GiantGhini), room, record.Position, _random,
                     owner.OnSoundRequested, owner.BossShuttersClosed,
-                    owner.DisableLinkCollisionsAndMenu,
-                    () => owner.OnRoomMusicRequested(record.Group, record.Room),owner.ToScreen,owner.InitializeBossRoom);
+                    owner, owner.ToScreen, owner.InitializeBossRoom);
                 return new GiantGhiniBossRoomEntity(
                     giantGhini);
             case DungeonObjectKind.PumpkinHead:

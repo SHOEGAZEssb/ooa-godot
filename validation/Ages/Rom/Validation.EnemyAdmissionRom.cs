@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
             {
                 var boss = new GiantGhiniBoss();
                 boss.Initialize(new DungeonBossDatabase(AgesGameContent.AssetRoot).Enemy(id), _currentRoom, new(80, 72), _random,
-                    _entities.OnSoundRequested, () => false, () => { }, () => { },_entities.ToScreen,_entities.InitializeBossRoom);
+                    _entities.OnSoundRequested, () => false, _entities,_entities.ToScreen,_entities.InitializeBossRoom);
                 parent = new GiantGhiniBossRoomEntity(boss);
             }
             else if (id == 0x7a)

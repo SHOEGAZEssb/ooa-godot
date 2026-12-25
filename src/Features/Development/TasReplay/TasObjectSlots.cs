@@ -524,6 +524,18 @@ internal sealed record TasObjectSlots(
                     slot.fields["counter2"] = beamos.Cooldown;
                     slot.fields["angle"] = beamos.Angle;
                 }
+                if (enemy is GiantGhiniBoss giant)
+                {
+                    slot.fields["subid"] = giant.NativeSubId;
+                    slot.fields["state"] = giant.NativeState;
+                    slot.fields["counter1"] = giant.NativeCounter1;
+                    slot.fields["counter2"] = giant.NativeCounter2;
+                    slot.fields["angle"] = giant.NativeAngle;
+                    slot.fields["z_fixed"] = giant.NativeZFixed;
+                    slot.fields["visible"] = giant.NativeBodyVisible;
+                    slot.fields["anim_counter"] = giant.InitializationPending ? 0 : giant.Animation.RemainingUpdates;
+                    slot.fields["anim_parameter"] = giant.InitializationPending ? 0 : giant.AnimationParameter;
+                }
                 if (enemy is GiantGhiniChild child)
                 {
                     slot.fields["state"] = child.NativeState;

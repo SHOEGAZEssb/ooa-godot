@@ -17,7 +17,8 @@ public sealed partial class ValidationRoot
             _runtimeState.SetWramByte(AgesWramAddress.wScrollMode,0);
             var data=new DungeonBossDatabase(AgesGameContent.AssetRoot);var parent=new GiantGhiniBoss();
             parent.Initialize(data.Enemy(0x70),_currentRoom,new(120.25f,88.5f),_random,_sound.PlaySound,
-                ()=>false,_entities.DisableLinkCollisionsAndMenu,()=>{},_entities.ToScreen,_entities.InitializeBossRoom);
+                ()=>false,_entities,_entities.ToScreen,_entities.InitializeBossRoom);
+            parent.Health = parent.Record.Health; F1Set(parent,"_z",-8f); parent.Animation.SetAnimation(0);
             F1Set(parent,"_initialized",true);F1Set(parent,"_state",intro?GiantGhiniBossBossState.IntroWait:GiantGhiniBossBossState.Moving);
             F1Set(parent,"_childrenAlive",1);
             var child=new GiantGhiniChild();child.Initialize(data.Enemy(0x3f),parent,_currentRoom,index,_random);

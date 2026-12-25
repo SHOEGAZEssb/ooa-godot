@@ -16,7 +16,7 @@ internal sealed partial class GiantGhiniBoss : EnemyCharacter
     private int _speed = 0x1e;
     private int _nudgeCounter = 2;
     private int _floatCounter = 16;
-    private float _z = -8;
+    private float _z;
     private float _zSpeed = 0.25f;
     private bool _childRequestsCharge;
     private int _childrenAlive;
@@ -24,21 +24,34 @@ internal sealed partial class GiantGhiniBoss : EnemyCharacter
     private int _targetScreenY;
     private Action<int> _playSound = null!;
     private Func<bool> _shuttersClosed = null!;
-    private Action _disableLinkCollisionsAndMenu = null!;
-    private Action _restoreRoomMusic = null!;
+    internal RoomEntityManager World { get; private set; } = null!;
     private bool _initialized;
     private Action _initializeBossRoom = null!;
     private bool _introDoorsClosed;
     private bool _dying;
+    private bool _deathReady;
     private int _deathCounter;
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal GiantGhiniBossBossState State => _state;
     internal int ChildrenAlive => _childrenAlive;
-    internal bool Defeated => _dying || IsDead;
+    internal bool Defeated => Health == 0 || IsDead;
     internal bool NativeBodyVisible => _state != GiantGhiniBossBossState.IntroWait && Visible;
-    internal bool DrawEnabled =>
-        CollisionEnabled || _state == GiantGhiniBossBossState.IntroFlicker || _dying;
+    internal bool DrawEnabled => _state != GiantGhiniBossBossState.IntroWait || _dying;
+    internal int ZHigh => Mathf.FloorToInt(_z);
+    internal int NativeZFixed => (int)(_z * 256);
+    internal int NativeSubId => _initialized && _state == GiantGhiniBossBossState.IntroWait ? 0x80 : 0;
+    internal int NativeState => !_initialized ? 0 : _state switch
+    {
+        GiantGhiniBossBossState.IntroWait or GiantGhiniBossBossState.IntroFlicker => 8,
+        GiantGhiniBossBossState.Moving => 9,
+        _ => 10
+    };
+    internal int NativeCounter1 => !_initialized ? 0 : _dying ? _deathCounter :
+        NativeState == 8 ? _counter : _nudgeCounter;
+    internal int NativeCounter2 => !_initialized ? 0 : NativeState == 8 ? (_introDoorsClosed ? 30 : 0) :
+        NativeState == 9 ? _childRespawnCounter : _counter;
+    internal int NativeAngle => _angle;
     protected override int SwordInvincibilityFrames => 0x20;
     internal override bool CollisionEnabled =>
         base.CollisionEnabled && !_dying &&
@@ -51,8 +64,7 @@ internal sealed partial class GiantGhiniBoss : EnemyCharacter
         OracleRandom random,
         Action<int> playSound,
         Func<bool> shuttersClosed,
-        Action disableLinkCollisionsAndMenu,
-        Action restoreRoomMusic,
+        RoomEntityManager world,
         Func<Vector2,Vector2> worldToScreen,
         Action initializeBossRoom)
     {
@@ -60,13 +72,12 @@ internal sealed partial class GiantGhiniBoss : EnemyCharacter
         Record = record;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record));
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         _room = room;
         _random = random;
         _playSound = playSound;
         _shuttersClosed = shuttersClosed;
-        _disableLinkCollisionsAndMenu = disableLinkCollisionsAndMenu;
-        _restoreRoomMusic = restoreRoomMusic;
+        World = world;
         _worldToScreen = worldToScreen;
         _initializeBossRoom = initializeBossRoom;
         Visible = true;
@@ -75,10 +86,12 @@ internal sealed partial class GiantGhiniBoss : EnemyCharacter
     internal void PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         if (_initialized) return;
-        _random.Next(); // enemyStandardUpdate's common var3d initialization.
+        ConsumeNativeStandardInit(_random);
         _initialized = true;
         _counter = 120;
+        _z = -8;
         Visible = false;
+        World.RuntimeState.SetField("wEnemyIDToLoadExtraGfx", (byte)Record.Id);
         _initializeBossRoom();
         SpawnChildren(spawns);
     }
@@ -87,25 +100,16 @@ internal sealed partial class GiantGhiniBoss : EnemyCharacter
         Player player,
         ICollection<RoomEntitySpawn> spawns)
     {
-        if (IsDead)
-            return;
-        BeginFrame();
+        // ENEMY $70 runs normal AI on JUST_HIT, then enemyBoss_dead on NO_HEALTH.
+        if (IsDead || BeginFrame(continueDuringHitAndKnockback: true) && !_deathReady) return;
         if (!_initialized)
         {
             PrepareForScreenTransition(spawns);
             return;
         }
-        if (_dying)
+        if (_deathReady || _dying)
         {
-            Visible = (_deathCounter & 1) != 0;
-            if (--_deathCounter == 0)
-            {
-                if (!TrySpawnNativePart(new BossDeathExplosionSpawn(Position, Record.Id), spawns))
-                { _deathCounter = 1; return; }
-                Finish();
-                _restoreRoomMusic();
-            }
-            QueueRedraw();
+            _deathCounter = AdvanceBossDeath(World, Record.Id, ref _dying, _deathCounter, spawns, ZHigh);
             return;
         }
         UpdateFloat();
@@ -207,24 +211,12 @@ internal sealed partial class GiantGhiniBoss : EnemyCharacter
     internal void ChildDetached() => _childRequestsCharge = false;
     internal void ChildFinished() => _childrenAlive = Math.Max(0, _childrenAlive - 1);
 
-    internal override bool TakeSwordHit(Vector2 sourcePosition, int damage)
-    {
-        if (_dying || !base.TakeSwordHit(sourcePosition, damage))
-            return false;
-        _playSound(SoundId.SndBossDamage);
-        if (IsDead)
-            BeginDeath();
-        return true;
-    }
+    protected override void CompleteKnockbackDeath() => _deathReady = true;
 
-    internal override bool TakeBurnHit(int damage)
-    {
-        if (_dying || !base.TakeBurnHit(damage))
-            return false;
-        if (IsDead)
-            BeginDeath();
-        return true;
-    }
+    internal override bool TakeSwordHit(Vector2 sourcePosition, int damage) =>
+        TakeDeferredNoKnockbackHit(sourcePosition, damage);
+
+    internal override bool TakeBurnHit(int damage) => TakeDeferredNoKnockbackHit(Position, damage);
 
     public override void _Draw()
     {
@@ -244,15 +236,6 @@ internal sealed partial class GiantGhiniBoss : EnemyCharacter
             if (!TrySpawnNativeEnemy(new GiantGhiniChildSpawn(this, index), spawns)) break;
             _childrenAlive++;
         }
-    }
-
-    private void BeginDeath()
-    {
-        Revive(1);
-        _dying = true;
-        _deathCounter = 120;
-        _disableLinkCollisionsAndMenu();
-        _playSound(SoundId.SndBossDead);
     }
 
     private void BeginCharge(Vector2 linkPosition)
