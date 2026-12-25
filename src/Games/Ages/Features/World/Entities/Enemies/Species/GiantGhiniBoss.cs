@@ -36,6 +36,7 @@ internal sealed partial class GiantGhiniBoss : EnemyCharacter
     internal GiantGhiniBossBossState State => _state;
     internal int ChildrenAlive => _childrenAlive;
     internal bool Defeated => _dying || IsDead;
+    internal bool NativeBodyVisible => _state != GiantGhiniBossBossState.IntroWait && Visible;
     internal bool DrawEnabled =>
         CollisionEnabled || _state == GiantGhiniBossBossState.IntroFlicker || _dying;
     protected override int SwordInvincibilityFrames => 0x20;
@@ -77,6 +78,7 @@ internal sealed partial class GiantGhiniBoss : EnemyCharacter
         _random.Next(); // enemyStandardUpdate's common var3d initialization.
         _initialized = true;
         _counter = 120;
+        Visible = false;
         _initializeBossRoom();
         SpawnChildren(spawns);
     }

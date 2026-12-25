@@ -23,6 +23,10 @@ internal sealed partial class GiantGhiniChild : EnemyCharacter
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal ChildState State => _state;
+    internal int NativeSubId => (_intro ? 0x80 : 0) | (3 - _index);
+    internal int NativeState => !_initialized ? 0 : (int)_state + 8;
+    internal int NativeCounter => _counter;
+    internal int NativeAngle => _angle;
     internal override bool CollisionEnabled =>
         base.CollisionEnabled && _initialized &&
         _state is ChildState.SpawnDelay or ChildState.Charging;
@@ -86,7 +90,7 @@ internal sealed partial class GiantGhiniChild : EnemyCharacter
         if (IsDead) { ReportFinished(); return true; }
         Finish();
         ReportFinished();
-        spawns.Add(new EnemyDeathPuffSpawn(Position,EnemyId:Record.Id,DecrementsRoomCount:true));
+        spawns.Add(new EnemyDeathPuffSpawn(Position,EnemyId:Record.Id,DecrementsRoomCount:true,ZHigh:_zHigh));
         return true;
     }
 
@@ -104,7 +108,9 @@ internal sealed partial class GiantGhiniChild : EnemyCharacter
             return;
         }
         bool linkContact=_linkContactPending;
-        if (BeginFrame(continueDuringHitAndKnockback:linkContact))
+        // enemyCode3f continues its ordinary state after JUST_HIT, then
+        // runs recoil on later visits unless this is the attaching Link hit.
+        if (BeginFrame(continueDuringHitAndKnockback:linkContact, continueDuringJustHit:true))
         {
             if (IsDead)
                 ReportFinished();
@@ -131,6 +137,7 @@ internal sealed partial class GiantGhiniChild : EnemyCharacter
                         Position, player.Position);
                     Visible = true;
                 }
+                else Visible = _owner.NativeBodyVisible;
                 break;
             case ChildState.SpawnDelay:
                 _counter=(_counter-1)&0xff;

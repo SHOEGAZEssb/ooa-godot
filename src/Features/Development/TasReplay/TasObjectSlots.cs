@@ -524,6 +524,15 @@ internal sealed record TasObjectSlots(
                     slot.fields["counter2"] = beamos.Cooldown;
                     slot.fields["angle"] = beamos.Angle;
                 }
+                if (enemy is GiantGhiniChild child)
+                {
+                    slot.fields["state"] = child.NativeState;
+                    slot.fields["counter1"] = child.NativeCounter;
+                    slot.fields["angle"] = child.NativeAngle;
+                    slot.fields["z_fixed"] = child.ZHigh * 256;
+                    slot.fields["anim_counter"] = child.InitializationPending ? 0 : child.Animation.RemainingUpdates;
+                    slot.fields["anim_parameter"] = child.InitializationPending ? 0 : child.AnimationParameter;
+                }
                 if (enemy is GohmaCharacter gohma)
                 {
                     slot.fields["z_fixed"] = gohma.ZFixed;

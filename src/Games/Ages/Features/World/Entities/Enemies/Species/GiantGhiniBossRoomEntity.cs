@@ -42,7 +42,7 @@ internal sealed class GiantGhiniBossRoomEntity
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         Entity.PrepareForScreenTransition(spawns);
-        return ScreenTransitionPresentation.Visible;
+        return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
     }
 
 }

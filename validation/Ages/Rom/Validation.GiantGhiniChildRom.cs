@@ -9,6 +9,7 @@ public sealed partial class ValidationRoot
         foreach(bool intro in new[]{false,true})
         foreach(bool fractional in new[]{false,true})
         foreach(bool batched in new[]{false,true})
+        foreach(bool lethal in new[]{false,true})
         {
             InitializeCompletedIntroRoom(4, 0x18);
             _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(120,88));_player.BeginCutsceneControl();
@@ -61,7 +62,17 @@ public sealed partial class ValidationRoot
             {
                 _dialogue.ShowMessage("Giant child state0 hold.",104);native[0xcba0]=1;Step(3);_dialogue.Close();native[0xcba0]=0;
                 Step(1);Step(2);
-                if(intro){F1Set(parent,"_state",GiantGhiniBossBossState.Moving);native[0xd084]=9;Step(1);}
+                if(intro)
+                {
+                    F1Set(parent,"_state",GiantGhiniBossBossState.IntroFlicker);
+                    foreach(bool visible in new[]{true,false,true,false})
+                    {
+                        parent.Visible=visible;native[0xd09a]=visible?(byte)0x80:(byte)0;
+                        Step(1);
+                        FailIf(child.Visible!=visible,"Waiting Ghini children must copy their parent's native flicker.");
+                    }
+                    F1Set(parent,"_state",GiantGhiniBossBossState.Moving);native[0xd084]=9;Step(1);
+                }
                 else Step(28);
                 FailIf(child.State!=ChildState.Charging,"The child must complete waiting/delay before charging.");
                 Step(19);
@@ -72,6 +83,34 @@ public sealed partial class ValidationRoot
                 FailIf(SomariaPrivate<int>(child,"_angle")!=1,"The original half turn must increment the child angle.");
                 _runtimeState.SetWramByte(0xcc8a,4);native[0xcc8a]=4;Step(3);_runtimeState.SetWramByte(0xcc8a,0);native[0xcc8a]=0;
                 Step(8);
+                if(lethal)
+                {
+                    // run native collision after an enemy visit; the next
+                    // visit must continue state A before the eight recoil visits.
+                    native.HitWithSword(ItemCollisionType.L1Sword,2,enemySlot:1);
+                    var bounds = child.CollisionBounds;
+                    var origin = new Vector2(child.Position.Floor().X - 1, child.Position.Floor().Y);
+                    var spawns = new List<RoomEntitySpawn>();
+                    bool accepted = batched
+                        ? adapter.ApplyMeleeItemCollision(ItemCollisionType.L1Sword,bounds,origin,2,spawns)
+                        : adapter.ApplySwordHit(bounds,origin,2,EnemyKnockbackStrength.Low,spawns);
+                    FailIf(!accepted || !child.NativeHitPending || native[at+0x2a] != 0x84 ||
+                        child.Health != native[at+0x29] || child.KnockbackCounter != native[at+0x2d] ||
+                        child.KnockbackCounter != 8 || child.IsDead,
+                        "Giant Ghini child: post-object sword must queue the native lethal hit and intact recoil counter.");
+                    for(int i=0;i<10;i++)
+                    {
+                        Step(1);
+                        if(!child.IsDead)
+                            FailIf(child.KnockbackCounter != native[at+0x2d] ||
+                                child.InvincibilityCounter != native[at+0x2b],
+                                $"Giant Ghini child lethal hit visit {i}: native recoil/invincibility counters differ.");
+                    }
+                    FailIf(!child.IsDead || native[at]!=0 || parent.ChildrenAlive!=0,
+                        "Giant Ghini child must retire after the last recoil update, exactly once.");
+                    _entities.Clear();StepGameplayUpdates(2,Vector2.Zero);_entities.EnableLinkCollisionsAndMenu();_player.EndCutsceneControl();
+                    continue;
+                }
                 // declare an admitted post-object Link hit. This checks the
                 // next-handler boundary; it does not replace real collision coverage.
                 _player.WarpTo(child.Position.Floor());child.HandleLinkContact(_player);native[at+0x2a]=0x80;

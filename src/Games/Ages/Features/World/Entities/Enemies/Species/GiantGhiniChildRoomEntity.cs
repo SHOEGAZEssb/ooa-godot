@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed class GiantGhiniChildRoomEntity
     : CombatEnemyRoomEntityAdapter<GiantGhiniChild>, IFixedRoomEntity,
-        IPlayerRestriction, IAfterPlayerUpdateRoomEntity, IScreenTransitionPreloadRoomEntity
+        IPlayerRestriction, IAfterPlayerUpdateRoomEntity, IScreenTransitionPreloadRoomEntity, IPostObjectMeleeCollisionRoomEntity
 {
     protected override int GaleCollisionMode => ObjectCollisionDatabase.For(AgesGameContent.AssetRoot).EnemyMode(Entity.Record.Id);
     public GiantGhiniChildRoomEntity(
@@ -15,13 +15,13 @@ internal sealed class GiantGhiniChildRoomEntity
                 new EnemyCombatComponent(
                     () => child.IsDead,
                     () => child.CollisionBounds,
-                    child.TakeSwordHit,
+                    child.TakeDeferredSwordHit,
                     child.TakeBurnHit,
                     child.HandleLinkContact,
                     () => child.IsDead
                         ? new EnemyDeathPuffSpawn(
                             child.Position,
-                            EnemyId: child.Record.Id)
+                            EnemyId: child.Record.Id, ZHigh: child.ZHigh)
                         : null,
                     (sourcePosition, strength) =>
                     {
@@ -35,9 +35,14 @@ internal sealed class GiantGhiniChildRoomEntity
                         ? RoomEnemyOutcome.SilentDeletion(
                             decrementsRoomCount: true)
                         : RoomEnemyOutcome.EnemyDie(
-                            killableEnemyIndex: 0)), collisionZ: () => child.ZHigh)
+                            killableEnemyIndex: 0),
+                soundRequested: soundRequested,
+                source: new(child.AssetRoot, child.Record.Id, child.NativeSubId,
+                    ObjectCollisionDatabase.For(child.AssetRoot).EnemyMode(child.Record.Id), 0, 0,
+                    "giantGhini.s:spawnChildren")), collisionZ: () => child.ZHigh)
     { }
 
+    public bool MeleeReportsContact => true;
     public bool DisablesSword => Entity.DisablesItems;
     public bool AlternatesMovementWithSwordRestriction => false;
     public bool DisablesItems => Entity.DisablesItems;
