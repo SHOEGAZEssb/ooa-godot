@@ -8,14 +8,13 @@ public sealed partial class ValidationRoot
     {
         ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x12);
         _inventory.EquipA(0); _inventory.EquipB(0);
-        var hand = _entities.Entities<WallmasterCharacter>().Single();
-        var adapter = _entities.EntityAdapters<WallmasterRoomEntity>().Single();
-        foreach (var other in _entities.EntityAdapters<IRoomEntity>().Where(a => !ReferenceEquals(a.Node, hand)).ToArray())
+        var spawner = _entities.Entities<WallmasterCharacter>().Single();
+        foreach (var other in _entities.EntityAdapters<IRoomEntity>().Where(a => !ReferenceEquals(a.Node, spawner)).ToArray())
             _entities.RetireEntity(other);
         var floor = Enumerable.Range(0, _currentRoom.WidthInTiles * _currentRoom.HeightInTiles)
             .Select(i => new Vector2(i % _currentRoom.WidthInTiles * 16 + 8, i / _currentRoom.WidthInTiles * 16 + 8))
             .Where(p => p.Y > 32 && p.X > 32 && p.Y < _currentRoom.Height - 32 && p.X < _currentRoom.Width - 32)
-            .First(p => new[] { p, p + Vector2.Up * 16, p + Vector2.Down * 16 }
+            .First(p => _currentRoom.GetTerrainInfo(p).Collision == 0 && new[] { p, p + Vector2.Up * 16, p + Vector2.Down * 16 }
                 .All(at => !_collision.Collides(at) && _currentRoom.GetTerrainInfo(at).Hazard == HazardType.None));
         _player.WarpTo(floor, recordSafe: false); _player.BeginCutsceneControl();
         var native = new EnemyStatusRom(_currentRoom, _saveData, _random.Calls);
@@ -24,11 +23,12 @@ public sealed partial class ValidationRoot
         native.Update(_entities.FrameCounter, floor); // original subid-$01 state zero.
         FailIf(native[0xd084] != 8, "Original Wallmaster hand state zero must enter state $08.");
         int wait = 0;
-        while (hand.State != WallmasterState.Falling && wait++ < 512)
+        while (spawner.Child?.State != WallmasterState.Falling && wait++ < 512)
             StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+        var hand = spawner.Child ?? throw new InvalidOperationException("Wallmaster did not allocate its hand.");
+        var adapter = _entities.EntityAdapters<WallmasterRoomEntity>().Single(e => ReferenceEquals(e.Node, hand));
         FailIf(hand.State != WallmasterState.Falling, "Actual room $4:$12 spawner must start a falling hand.");
-        // the port merges spawner and hand. Align at the first falling pose;
-        // the original hand's state-$08 body owns the reference identity.
+        // This fixture compares the allocated subid-$01 hand's collision identity.
         native.Update(_entities.FrameCounter, floor);
         FailIf(native[0xd0a4] != 0xb5 || native[0xd0a5] != 0x25 ||
             native[0xd0a6] != 6 || native[0xd0a7] != 6,
@@ -49,6 +49,10 @@ public sealed partial class ValidationRoot
             var world = session.Entities;
             var player = root._scene.Player;
             var room = rooms.GetRoom(4, 0x12);
+            var floor = Enumerable.Range(0, room.WidthInTiles * room.HeightInTiles)
+                .Select(i => new Vector2(i % room.WidthInTiles * 16 + 8, i / room.WidthInTiles * 16 + 8))
+                .First(p => room.GetTerrainInfo(p).Collision == 0);
+            player.WarpTo(floor, recordSafe: false);
             world.Clear();
             world.BeginScreenTransition(4, room, Vector2.Right * room.Width, player);
             var adapter = world.EntityAdapters<WallmasterRoomEntity>().Single();
@@ -64,7 +68,7 @@ public sealed partial class ValidationRoot
             native[0xcd00] = 8; native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
             native[at] = 1; native[at+1] = EnemyId.Wallmaster; native[at+2] = 0;
             native.Word(at+10, (int)(hand.Position.Y * 256)); native.Word(at+12, (int)(hand.Position.X * 256));
-            for(int visit = 1; visit <= 3; visit++)
+            for(int visit = 1; visit <= 185; visit++)
             {
                 if(visit == 3)
                 {
@@ -76,10 +80,27 @@ public sealed partial class ValidationRoot
                     while(pass.MoveNext()) { }
                 var rng = world.Random.CaptureState();
                 FailIf(hand.InitializationPending || hand.Visible || hand.Counter != native[at+6] ||
-                    hand.Health != native[at+0x29] || (visit <= 2 ? hand.Counter != 180 : hand.Counter != 179) ||
+                    hand.Health != native[at+0x29] || (int)hand.State != native[at+4] ||
+                    (visit <= 2 && hand.Counter != 180) ||
                     rng.Rng1 != native[0xff94] || rng.Rng2 != native[0xff95],
                     $"Wallmaster scroll visit {visit}: counter {hand.Counter}/{native[at+6]}, HP {hand.Health}/{native[at+0x29]}, RNG {rng.Rng1:x2}{rng.Rng2:x2}/{native[0xff94]:x2}{native[0xff95]:x2}.");
+                for (int childSlot = 0; childSlot < 16; childSlot++)
+                {
+                    if (childSlot == slot) continue;
+                    int childAt = 0xd080 + childSlot * 256;
+                    var child = world.EnemySlots.At(childSlot)?.Node as WallmasterCharacter;
+                    FailIf((child is not null) != (native[childAt] != 0),
+                        $"Wallmaster visit {visit}: physical child allocation differs in slot {childSlot}.");
+                    if (child is null) continue;
+                    FailIf(child.Record.SubId != native[childAt+2] || (int)child.State != native[childAt+4] ||
+                        child.Health != native[childAt+0x29] || child.Counter != native[childAt+6] ||
+                        child.ZFixed != (short)(native[childAt+14] | native[childAt+15] << 8) ||
+                        (int)(child.Position.X * 256) != (native[childAt+12] | native[childAt+13] << 8) ||
+                        (int)(child.Position.Y * 256) != (native[childAt+10] | native[childAt+11] << 8),
+                        $"Wallmaster visit {visit}: child state/health/position differs from native slot {childSlot}.");
+                }
             }
+            FailIf(hand.Child is null || hand.Child.State != WallmasterState.Falling, "Native spawner must retain its own page and allocate a falling hand.");
         });
     }
 

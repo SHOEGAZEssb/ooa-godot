@@ -687,6 +687,12 @@ internal sealed record TasObjectSlots(
                     slot.fields["anim_counter"] = peahat.Animation.RemainingUpdates;
                     slot.fields["anim_parameter"] = peahat.AnimationParameter;
                 }
+                if (enemy is WallmasterCharacter wallmaster)
+                {
+                    slot.fields["state"] = (int)wallmaster.State;
+                    slot.fields["counter1"] = wallmaster.Counter;
+                    slot.fields["z_fixed"] = wallmaster.ZFixed;
+                }
                 if (enemy is FloormasterCharacter hand)
                 {
                     slot.fields["state"] = hand.State;

@@ -115,7 +115,7 @@ internal sealed class MoonlitGrottoDatabase
                 SubId: 0x01,
                 Y: 0x58,
                 X: 0x78,
-                Predicate: DungeonObjectCondition.ItemClear
+                Predicate: DungeonObjectCondition.Always
             } ||
             room4a[1] is not
             {
@@ -136,7 +136,7 @@ internal sealed class MoonlitGrottoDatabase
                 SubId: 0x00,
                 Y: 0x58,
                 X: 0x78,
-                Predicate: DungeonObjectCondition.Flag80Clear
+                Predicate: DungeonObjectCondition.Always
             } ||
             room4d[1] is not
             {

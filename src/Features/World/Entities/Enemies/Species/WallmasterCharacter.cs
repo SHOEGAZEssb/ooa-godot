@@ -19,13 +19,15 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
     private Player? _grabbedPlayer;
     private bool _warpRequested;
     private bool _deathPuffPending;
-    private int _uncountedDeathsPending;
+    private WallmasterCharacter? _parent;
+    private Func<WallmasterCharacter?>? _spawnChild;
+    internal WallmasterCharacter? Child { get; private set; }
     private bool _initialized;
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal WallmasterState State => _state;
     internal int Counter => _counter;
-    internal int Remaining => _remaining;
+    internal int Remaining => _parent?.Remaining ?? _remaining;
     internal int ZFixed => _zFixed;
     internal int CollisionIdentity { get; private set; }
     internal bool WarpRequested => _warpRequested;
@@ -37,10 +39,11 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
         ImportedEnemyDefinition record,
         OracleRoomData room,
         Vector2 position,
-        int remaining, OracleRandom random)
+        int remaining, OracleRandom random, WallmasterCharacter? parent = null,
+        Func<WallmasterCharacter?>? spawnChild = null)
     {
         AssetRoot = record.AssetRoot;
-        if (remaining <= 0)
+        if (record.SubId == 0 && (remaining <= 0 || spawnChild is null))
         {
             throw new ArgumentOutOfRangeException(
                 nameof(remaining), remaining,
@@ -54,6 +57,8 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
         _room = room;
         _random = random;
         _remaining = remaining;
+        _parent = parent;
+        _spawnChild = spawnChild;
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.Terrain);
@@ -67,23 +72,25 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
         // its state-zero visit, including the restricted scroll pass.
         ConsumeNativeStandardInit(_random);
         _initialized = true;
-        _counter = _behavior.InitialDelayFrames;
+        _state = Record.SubId == 0 ? WallmasterState.Waiting : WallmasterState.SpawnReady;
+        _counter = Record.SubId == 0 ? _behavior.InitialDelayFrames : 0;
     }
 
     internal void UpdateFrame(Player player, Action<int> soundRequested)
     {
         if (IsDead)
             return;
-        if (BeginFrame())
-            return;
         if (!_initialized)
         {
             InitializeState();
             return;
         }
+        if (BeginFrame()) return;
         switch (_state)
         {
             case WallmasterState.Waiting:
+                if (_remaining == 0) { Finish(); return; }
+                if (Child is not null) return;
                 _counter--;
                 if (_counter != 0)
                     return;
@@ -91,9 +98,15 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
                 // before testing Link's tile. A blocked spawn therefore waits
                 // for the full interval before trying again.
                 _counter = _behavior.RetryDelayFrames;
-                if (_room.IsSolid(player.Position))
+                // getTileCollisionsAtPosition tests the entire collision byte,
+                // not only the quadrant under Link.
+                if (_room.GetTerrainInfo(player.Position).Collision != 0)
                     return;
-                Position = player.Position;
+                Child = _spawnChild!();
+                return;
+
+            case WallmasterState.SpawnReady:
+                Position = player.Position.Floor();
                 _zFixed = _behavior.SpawnZ << 8;
                 _speedZ = 0;
                 _active = true;
@@ -135,15 +148,27 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
             case WallmasterState.Rising:
                 UpdateHighVisibility();
                 _zFixed -= _behavior.RisePixelsPerFrame << 8;
-                if (_zFixed > _behavior.SpawnZ << 8)
+                if (_zFixed >= _behavior.SpawnZ << 8)
                     break;
                 if (_grabbedPlayer is not null)
                 {
                     _warpRequested = true;
                     return;
                 }
-                HideAndReset(_behavior.ResetDelayFrames);
+                Visible = false;
+                _active = false;
+                _state = WallmasterState.Retreat;
+                _counter = _behavior.ResetDelayFrames;
                 break;
+
+            case WallmasterState.Retreat:
+                if (--_counter == 0)
+                {
+                    _state = WallmasterState.SpawnReady;
+                    _speedZ = 0;
+                    SetAnimation(0);
+                }
+                return;
         }
         AdvanceAnimation();
         QueueRedraw();
@@ -155,22 +180,24 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
     protected override void CompleteKnockbackDeath()
     {
         _deathPuffPending = true;
-        _uncountedDeathsPending++;
-        _remaining--;
-        if (_remaining == 0)
-        {
-            Finish();
-            return;
-        }
-        Revive(Record.Health);
-        HideAndReset(_behavior.ResetDelayFrames);
+        ReleaseParent(killed: true);
+        Finish();
     }
 
     internal override void FinishGale()
     {
-        // wallmaster_state_galeSeed clears the spawner's child pointer but
-        // unlike @dead does not decrement its remaining-hand count.
-        HideAndReset(_behavior.ResetDelayFrames);
+        // wallmaster_state_galeSeed clears relatedObj2 without decrementing yh.
+        ReleaseParent(killed: false);
+        Finish();
+    }
+
+    private void ReleaseParent(bool killed)
+    {
+        if (_parent is null) throw new InvalidOperationException("Wallmaster hand requires its native spawner.");
+        _parent.Child = null;
+        if (!killed) return;
+        _parent._remaining--;
+        _parent.Position = new(_parent.Position.X, _parent._remaining);
     }
 
     internal bool HandleLinkContact(Player player)
@@ -195,14 +222,6 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
         return new EnemyDeathPuffSpawn(Position, EnemyId: Record.Id);
     }
 
-    internal bool TakeUncountedDeath()
-    {
-        if (_uncountedDeathsPending == 0)
-            return false;
-        _uncountedDeathsPending--;
-        return true;
-    }
-
     internal Player? TakeWarpedPlayer()
     {
         if (!_warpRequested)
@@ -221,18 +240,6 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
         DrawSetTransform(new Vector2(0, GaleCollisionDisabled ? 0 : _zFixed >> 8));
         base._Draw();
         DrawSetTransform(Vector2.Zero);
-    }
-
-    private void HideAndReset(int delay)
-    {
-        _active = false;
-        CollisionIdentity = Record.Id;
-        Visible = false;
-        _counter = delay;
-        _state = WallmasterState.Waiting;
-        _zFixed = 0;
-        _speedZ = 0;
-        SetAnimation(0);
     }
 
     private void FollowGrabbedPlayer()
@@ -254,8 +261,11 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
 
 internal enum WallmasterState
 {
-    Waiting,
-    Falling,
-    Grounded,
-    Rising
+    Uninitialized = 0,
+    Waiting = 1,
+    SpawnReady = 8,
+    Falling = 9,
+    Grounded = 10,
+    Rising = 11,
+    Retreat = 12
 }

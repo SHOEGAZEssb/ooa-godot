@@ -93,8 +93,8 @@ public partial class ValidationRoot
         FailIf(records.Count != 2 || records[0].Order != 0 || records[0].Kind != DungeonObjectKind.MinibossReward ||
             records[1].Order != 4 || records[1].Kind != DungeonObjectKind.Smasher || records[1].Id != 0x74 ||
             records[1].SubId != 0 || records[1].Position != new Vector2(120,88) ||
-            records.Any(record => record.Predicate != DungeonObjectCondition.Flag80Clear),
-            "$4:$b4 main stream must retain reward order0 and BeforeEvent Smasher order4 at $58,$78, both gated by room flag$80.");
+            records[0].Predicate != DungeonObjectCondition.Always || records[1].Predicate != DungeonObjectCondition.Flag80Clear,
+            "$4:$b4 main stream must retain reward order0 and BeforeEvent Smasher order4 at $58,$78, reward script always allocated; enemy gated by room flag$80.");
         void Step(Vector2 movement = default) =>
             StepGameplayUpdates(1, movement, [], [], batched: true);
         _saveData.SetRoomFlag(4,0xb4,0x80,false);

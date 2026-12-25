@@ -1571,13 +1571,13 @@ public sealed partial class ValidationRoot
         // subid-$01 hands. Each hand calls enemyDie_uncounted; only the
         // exhausted spawner decrements that count and marks the placement.
         PrepareRoom(0x12);
-        WallmasterCharacter defeatedWallmaster =
+        WallmasterCharacter wallmasterSpawner =
             _entities.Entities<WallmasterCharacter>().Single();
         Vector2[] wallmasterOpenTiles = (
             from y in Enumerable.Range(0, _currentRoom.HeightInTiles)
             from x in Enumerable.Range(0, _currentRoom.WidthInTiles)
             let center = new Vector2(x * 16 + 8, y * 16 + 8)
-            where !_currentRoom.IsSolid(center)
+            where _currentRoom.GetTerrainInfo(center).Collision == 0
             select center).ToArray();
         Vector2 wallmasterSpawnTile = wallmasterOpenTiles.First();
         Vector2 wallmasterSafeTile = wallmasterOpenTiles
@@ -1596,11 +1596,12 @@ public sealed partial class ValidationRoot
             _player.WarpTo(wallmasterSpawnTile);
             for (int frame = 0;
                  frame < 240 &&
-                 defeatedWallmaster.State != WallmasterState.Falling;
+                 wallmasterSpawner.Child?.State != WallmasterState.Falling;
                  frame++)
             {
                 StepEntities();
             }
+            var defeatedWallmaster = wallmasterSpawner.Child ?? throw new InvalidOperationException("Wallmaster did not allocate its hand.");
             FailIf(
                 defeatedWallmaster.State != WallmasterState.Falling,
                 $"Wallmaster hand {hand} did not begin its delayed fall.");
@@ -1613,7 +1614,7 @@ public sealed partial class ValidationRoot
             {
                 StepEntities();
             }
-            int remainingBeforeHit = defeatedWallmaster.Remaining;
+            int remainingBeforeHit = wallmasterSpawner.Remaining;
             FailIf(
                 defeatedWallmaster.State != WallmasterState.Grounded ||
                 !_entities.ApplySwordHit(
@@ -1626,18 +1627,18 @@ public sealed partial class ValidationRoot
                 "or did not request exactly one SND_DAMAGE_ENEMY.");
             for (int frame = 0;
                  frame < 60 &&
-                 defeatedWallmaster.Remaining == remainingBeforeHit;
+                 wallmasterSpawner.Remaining == remainingBeforeHit;
                  frame++)
             {
                 StepEntities();
             }
 
             FailIf(
-                defeatedWallmaster.Remaining != 5 - hand ||
+                wallmasterSpawner.Remaining != 5 - hand ||
                 wallmasterDeathEvents != hand,
                 $"Wallmaster hand {hand} did not emit one " +
                 $"enemyDie_uncounted event (remaining=" +
-                $"{defeatedWallmaster.Remaining}, events=" +
+                $"{wallmasterSpawner.Remaining}, events=" +
                 $"{wallmasterDeathEvents}).");
 
             RecentEnemyDefeatsState handRecent =
@@ -1651,6 +1652,8 @@ public sealed partial class ValidationRoot
                 "or recent-defeat bit before all five hands were gone.");
         }
 
+        // The parent visits before its later-slot child and retires on the next update.
+        StepEntities();
         RecentEnemyDefeatsState wallmasterRecentAfter =
             _entities.CaptureDebugState().RecentEnemyDefeats;
         FailIf(
@@ -1690,14 +1693,15 @@ public sealed partial class ValidationRoot
             "Room 4:12 Wallmaster spawner did not reject Link's solid tile " +
             "and reload its 120-update delay.");
         _player.WarpTo(new Vector2(0x78, 0x78));
-        StepEntities(120);
+        StepEntities(121);
+        var activeHand = wallmaster.Child ?? throw new InvalidOperationException("Wallmaster did not allocate its hand.");
         FailIf(
             _player.CutsceneControlled ||
             _sound.PlayRequestsFor(SoundId.SndBossDead) != 0 ||
             _sound.PlayRequestsFor(SoundId.SndFallInHole) != 1,
             "Room 4:12 Wallmaster collided with Link while still $60 pixels overhead.");
         for (int frame = 0; frame < 180 &&
-             wallmaster.State != WallmasterState.Grounded;
+             activeHand.State != WallmasterState.Grounded;
              frame++)
         {
             StepEntities();
@@ -1716,9 +1720,9 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndBossDead) != 1,
             "Room 4:12 Wallmaster did not request its $24/$87 fall destination " +
             $"(group={_rooms.ActiveGroup:x}, room=${_rooms.CurrentRoom.Id:x2}, " +
-            $"transitioning={_transitions.IsTransitioning}, state={wallmaster.State}, " +
-            $"counter={wallmaster.Counter}, z=${wallmaster.ZFixed:x}, " +
-            $"warp={wallmaster.WarpRequested}, sound=" +
+            $"transitioning={_transitions.IsTransitioning}, state={activeHand.State}, " +
+            $"counter={activeHand.Counter}, z=${activeHand.ZFixed:x}, " +
+            $"warp={activeHand.WarpRequested}, sound=" +
             $"{_sound.PlayRequestsFor(SoundId.SndBossDead)}).");
         for (int frame = 0; frame < 40 && _transitions.IsTransitioning; frame++)
             _transitions.Update(update);
@@ -1867,12 +1871,12 @@ public sealed partial class ValidationRoot
             from y in Enumerable.Range(0, _currentRoom.HeightInTiles)
             from x in Enumerable.Range(0, _currentRoom.WidthInTiles)
             let center = new Vector2(x * 16 + 8, y * 16 + 8)
-            where !_currentRoom.IsSolid(center)
+            where _currentRoom.GetTerrainInfo(center).Collision == 0
             select center).First();
         _player.WarpTo(laterOpenTile);
         StepEntities(181);
         for (int frame = 0; frame < 180 &&
-             laterWallmaster.State != WallmasterState.Grounded;
+             laterWallmaster.Child?.State != WallmasterState.Grounded;
              frame++)
         {
             StepEntities();

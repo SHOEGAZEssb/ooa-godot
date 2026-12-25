@@ -2,6 +2,63 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedRewardReentrySlotsRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                int roomId = ages ? 0x18 : 0x0b, scriptSlot = ages ? 4 : 2;
+                if (ages) root.LoadDebugRoom(4, roomId);
+                else root._seasonsGameplay!.DebugTravel(4, roomId);
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var world = session.Entities;
+                var player = root._scene.Player;
+                var room = rooms.GetRoom(4, roomId);
+                rooms.SaveData.SetRoomFlag(4, roomId, OracleSaveData.RoomFlag80);
+                world.Clear();
+                world.BeginScreenTransition(4, room, Vector2.Right * room.Width, player);
+                var script = world.EntityAdapters<DungeonScriptRoomEntity>().Single();
+                var portal = world.EntityAdapters<MinibossPortalRoomEntity>().Single();
+                FailIf(world.InteractionSlots.IndexOf(script) != scriptSlot ||
+                    world.InteractionSlots.IndexOf(portal) != scriptSlot + 1,
+                    $"{game}: imported defeated miniboss placement must allocate its script before the portal.");
+                foreach (var entity in world.EntityAdapters<IRoomEntity>().Where(e => e != script && e != portal).ToArray())
+                    world.RetireEntity(entity);
+                var native = new BraceletRom(room, player.PrecisePosition, ObjectDirection.Up, session.Inventory.ActiveRing, game: game);
+                native.LoadSave(rooms.SaveData); native.LoadDungeon(1);
+                native.SetNativeByte(rooms.RuntimeState.FieldAddress("wActiveGroup"), 4);
+                native.SetNativeByte(rooms.RuntimeState.FieldAddress("wActiveRoom"), (byte)roomId);
+                native.SetNativeByte(rooms.RuntimeState.FieldAddress("wScrollMode"), 8);
+                rooms.RuntimeState.SetField("wScrollMode", 8);
+                int at = 0xd040 + scriptSlot * 256, portalAt = at + 256;
+                native[at] = native[portalAt] = 1;
+                native[at + 1] = InteractionId.DungeonScript;
+                native[at + 2] = (byte)(ages ? 2 : 0);
+                native[at + 11] = (byte)(ages ? 0x58 : 0x68);
+                native[at + 13] = (byte)(ages ? 0x78 : 0x80);
+                native[portalAt + 1] = 0x7e;
+                native[portalAt + 11] = 0x58; native[portalAt + 13] = 0x78;
+                for (int visit = 1; visit <= 3; visit++)
+                {
+                    if (visit == 3)
+                    {
+                        world.FinishScreenTransition();
+                        rooms.RuntimeState.SetField("wScrollMode", 1);
+                        native.SetNativeByte(rooms.RuntimeState.FieldAddress("wScrollMode"), 1);
+                    }
+                    native.AdvanceInteractions(visit);
+                    using (var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, player))
+                        while (pass.MoveNext()) { }
+                    FailIf(script.Finished != (native[at] == 0) ||
+                        world.InteractionSlots.IndexOf(portal) != scriptSlot + 1 || native[portalAt] == 0,
+                        $"{game}: reentry visit {visit} differs in reward retirement or resident portal slot.");
+                }
+                FailIf(!script.Finished, $"{game}: original completed reward script must retire without reallocating its portal.");
+            });
+    }
+
     private void ValidateAgesDungeonRewardsRom()
     {
         const int group = 4, flags = 0xc900, enemyCount = 0xcdd1, control = 0xcbca;

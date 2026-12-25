@@ -43,7 +43,7 @@ ancient_tomb_objects	5a9	1	stone-panel	always
 ancient_tomb_objects	5a9	2	panel-stairs	always
 ancient_tomb_objects	582	4	blue-stalfos	flag80-clear
 ancient_tomb_objects	578	5	ramrock	flag80-clear
-crown_dungeon_objects	4b4	0	miniboss-reward	flag80-clear
+crown_dungeon_objects	4b4	0	miniboss-reward	always
 crown_dungeon_objects	4b4	4	smasher	flag80-clear
 crown_dungeon_objects	4bf	0	smog-controller	always
 crown_dungeon_objects	4bf	1	boss-reward	always
@@ -88,7 +88,7 @@ jabu_dungeon_objects	562	2	boss-reward	always
 jabu_dungeon_objects	561	0	essence	always
 jabu_dungeon_objects	54a	1	angler-fish	flag80-clear
 jabu_dungeon_objects	562	3	plasmarine	flag80-clear
-mermaid_dungeon_objects	512	0	miniboss-reward	flag80-clear
+mermaid_dungeon_objects	512	0	miniboss-reward	always
 mermaid_dungeon_objects	512	4	vire	flag80-clear
 mermaid_dungeon_objects	538	1	octogon-initializer	always
 mermaid_dungeon_objects	536	2	boss-reward	always
@@ -117,9 +117,9 @@ mermaid_dungeon_objects	537	0	essence	always
 mermaid_dungeon_objects	53f	2	floor-color-changer	always
 mermaid_dungeon_objects	53f	3	toggle-floor	always
 moonlit_grotto_objects	449	0	essence	always
-moonlit_grotto_objects	44a	2	boss-reward	item-clear
+moonlit_grotto_objects	44a	2	boss-reward	always
 moonlit_grotto_objects	44a	3	shadow-hag	flag80-clear
-moonlit_grotto_objects	44d	3	miniboss-reward	flag80-clear
+moonlit_grotto_objects	44d	3	miniboss-reward	always
 moonlit_grotto_objects	44d	4	subterror	flag80-clear
 shared_interactions	009	1	moblin-flag	always
 shared_interactions	022	0	symmetry-barrier	always
@@ -148,7 +148,7 @@ shared_interactions	5c7	5	sarcophagus	always
 shared_interactions	5cf	1	farore-memory	always
 shared_interactions	5f9	1	entry-text	always
 skull_dungeon_objects	469	0	essence	always
-skull_dungeon_objects	46b	0	boss-reward	item-clear
+skull_dungeon_objects	46b	0	boss-reward	always
 skull_dungeon_objects	46b	3	eyesoar	flag80-clear
 skull_dungeon_objects	46c	0	moving-platform	always
 skull_dungeon_objects	46c	1	moving-platform	always
@@ -174,7 +174,7 @@ skull_dungeon_objects	47b	0	floor-pattern-key	always
 skull_dungeon_objects	47b	1	toggle-floor	always
 skull_dungeon_objects	47f	0	lever	always
 skull_dungeon_objects	47f	1	lever-lava-filler	always
-skull_dungeon_objects	480	0	miniboss-reward	flag80-clear
+skull_dungeon_objects	480	0	miniboss-reward	always
 skull_dungeon_objects	480	4	armos-warrior	flag80-clear
 skull_dungeon_objects	483	0	lever	always
 skull_dungeon_objects	483	1	lever-lava-filler	always
@@ -193,13 +193,13 @@ skull_dungeon_objects	490	5	cube-flame	always
 skull_dungeon_objects	490	6	cube-flame	always
 skull_dungeon_objects	492	0	orb-chest	always
 skull_dungeon_objects	492	1	moving-orb	always
-spirits_grave_objects	410	0	bracelet-reward	item-clear
+spirits_grave_objects	410	0	bracelet-reward	always
 spirits_grave_objects	411	0	essence	always
-spirits_grave_objects	413	2	boss-reward	item-clear
+spirits_grave_objects	413	2	boss-reward	always
 spirits_grave_objects	413	3	pumpkin-head	flag80-clear
 spirits_grave_objects	415	1	moving-platform	always
 spirits_grave_objects	416	1	spawn-moving-platform	always
-spirits_grave_objects	418	2	miniboss-reward	flag80-clear
+spirits_grave_objects	418	2	miniboss-reward	always
 spirits_grave_objects	418	4	giant-ghini	flag80-clear
 spirits_grave_objects	41b	0	torch-stairs	always
 spirits_grave_objects	41e	2	enemy-small-key	item-clear
@@ -212,7 +212,7 @@ spirits_grave_objects	420	7	cube-light-sensor	always
 spirits_grave_objects	420	8	cube-trigger-sensor	always
 wing_dungeon_objects	427	0	rupee-reward	item-clear
 wing_dungeon_objects	428	0	feather-reward	item-clear
-wing_dungeon_objects	42b	0	boss-reward	item-clear
+wing_dungeon_objects	42b	0	boss-reward	always
 wing_dungeon_objects	42b	1	circular-side-platform	always
 wing_dungeon_objects	42b	2	circular-side-platform	always
 wing_dungeon_objects	42b	3	circular-side-platform	always
@@ -226,7 +226,7 @@ wing_dungeon_objects	42f	3	cube-light-sensor	always
 wing_dungeon_objects	42f	4	cube-switch-sensor	always
 wing_dungeon_objects	432	2	toggle-floor	always
 wing_dungeon_objects	432	3	red-floor-trigger	always
-wing_dungeon_objects	434	3	miniboss-reward	flag80-clear
+wing_dungeon_objects	434	3	miniboss-reward	always
 wing_dungeon_objects	434	5	swoop	flag80-clear
 wing_dungeon_objects	438	0	essence	always
 wing_dungeon_objects	439	0	enemy-small-key	item-clear

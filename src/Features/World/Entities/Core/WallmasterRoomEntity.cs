@@ -44,8 +44,8 @@ internal sealed class WallmasterRoomEntity
                         soundRequested(
                             SoundId.SndDamageEnemy);
                     }),
-                completedOutcome: () =>
-                    RoomEnemyOutcome.SilentDefeat(
+                completedOutcome: () => wallmaster.Record.SubId != 0 ?
+                    RoomEnemyOutcome.EnemyDieUncounted() : RoomEnemyOutcome.SilentDefeat(
                         combatSource.KillableEnemyIndex,
                         combatSource.CountsAsEnemy)),
             collisionZ: () => wallmaster.ZFixed >> 8)
@@ -76,13 +76,4 @@ internal sealed class WallmasterRoomEntity
             _destinationGroup, _destinationRoom, 0x87, 0, WarpDestinationTransition.EnterScreen));
     }
 
-    public override bool TryTakeEnemyOutcome(out RoomEnemyOutcome outcome)
-    {
-        if (Entity.TakeUncountedDeath())
-        {
-            outcome = RoomEnemyOutcome.EnemyDieUncounted();
-            return true;
-        }
-        return base.TryTakeEnemyOutcome(out outcome);
-    }
 }
