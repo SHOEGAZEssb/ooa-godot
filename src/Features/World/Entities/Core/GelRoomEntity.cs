@@ -3,8 +3,30 @@ namespace Oracles;
 
 internal sealed class GelRoomEntity
     : CombatEnemyRoomEntityAdapter<GelCharacter>, IFixedRoomEntity, IPlayerRestriction, ISomariaBlockCollisionRoomEntity,
-        IAfterPlayerUpdateRoomEntity, IBoomerangCollisionRoomEntity, IScreenTransitionPreloadRoomEntity
+        IAfterPlayerUpdateRoomEntity, IBoomerangCollisionRoomEntity, IScreenTransitionPreloadRoomEntity,
+        IPostObjectMeleeCollisionRoomEntity, ILinkSwordStateAwareRoomEntity
 {
+    private int _meleeCollision = ItemCollisionType.L1Sword;
+    public bool MeleeReportsContact { get; private set; }
+
+    public void SetLinkSwordState(SwordActionState state, int level, int? itemCollisionType = null) =>
+        _meleeCollision = itemCollisionType ?? SwordCollision.Type(state, level);
+
+    public override bool ApplySwordHit(Rect2 bounds, Vector2 origin, int damage, EnemyKnockbackStrength strength,
+        ICollection<RoomEntitySpawn> spawns)
+    {
+        MeleeReportsContact = false;
+        if (Entity.NativeHitPending || WeaponCollisionEffect(_meleeCollision, bounds) is not int effect)
+            return false;
+        if (effect == CollisionEffect.None) return true;
+        if (effect != CollisionEffect.SwordNoKnockback)
+            throw new InvalidOperationException($"ENEMY_GEL $43 unexpected sword collision effect${effect:x2}.");
+        // The sword's $0b collision publishes ENEMYDMG_0c. The Gel still
+        // visits JUST_HIT with normal AI before NO_HEALTH allocates its puff.
+        MeleeReportsContact = ApplyNoKnockbackItemHit(origin, damage);
+        return MeleeReportsContact;
+    }
+
     protected override void DamageByBoomerang(BoomerangItem item, int effect, ICollection<RoomEntitySpawn> spawns)
     {
         if (effect != CollisionEffect.SwordNoKnockback || !Entity.TakeBoomerangHit(item.Position, item.Damage))

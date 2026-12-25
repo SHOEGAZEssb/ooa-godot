@@ -2,6 +2,95 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedGelSwordRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var entities = session.Entities;
+                var link = root._scene.Player;
+                var room = session.Rooms.CurrentRoom;
+                var memory = entities.RuntimeState;
+                bool ages = game == OracleGame.Ages;
+                var app = new ApplicationValidationFixture(root);
+                foreach (int health in new[] { 1, 5 })
+                {
+                    entities.Clear();
+                    link.WarpTo(new(64, 56));
+                    var gel = entities.Spawn<GelCharacter>(new GelSpawn(new(80, 56)));
+                    gel.InitializeStateZero();
+                    gel.Health = health;
+                    gel.SetStateForValidation(GelState.Waiting, counter1: 64);
+                    var owner = entities.EntityAdapters<GelRoomEntity>().Single();
+                    FailIf(owner is not IPostObjectMeleeCollisionRoomEntity,
+                        $"{game}: Gel melee must run after the object update, not inside Link.");
+
+                    var rom = new LinkCollisionRom(game: game);
+                    const int enemy = 0xd080, weapon = 0xd600, puff = 0xd0c0;
+                    int graphics = ages ? 0xcc08 : 0xcc07;
+                    int properties = ages ? 0xfdd4b : 0xfdd71;
+                    rom[graphics] = ValidationRom.LoadCleanUs(game).Span[properties + EnemyId.Gel * 4];
+                    rom[graphics + 1] = 1;
+                    rom[enemy] = 1;
+                    rom[enemy + 1] = EnemyId.Gel;
+                    rom[enemy + 11] = 56;
+                    rom[enemy + 13] = 80;
+                    rom[0xd00b] = 56;
+                    rom[0xd00d] = 64;
+                    int target = ages ? 0xffb0 : 0xffae;
+                    rom[target] = 56;
+                    rom[target + 1] = 64;
+                    rom[memory.FieldAddress("wActiveCollisions")] = (byte)room.ActiveCollisions;
+                    int updateEnemies = ages ? 0x2ea5 : 0x2e86;
+                    rom.Call(updateEnemies, bank: 0, restoresBank: false);
+                    rom[enemy + 0x29] = (byte)health;
+                    rom[enemy + 6] = 64;
+                    // The native weapon item's collision uses Link's high X/Y
+                    // for the recoil angle, even on a no-recoil damage row.
+                    rom[weapon] = 1;
+                    rom[weapon + 1] = TreasureId.Sword;
+                    rom[weapon + 11] = 56;
+                    rom[weapon + 13] = 80;
+                    rom[weapon + 0x24] = 0x80 | ItemCollisionType.L1Sword;
+                    rom[weapon + 0x26] = rom[weapon + 0x27] = 6;
+                    rom[weapon + 0x28] = 0xfe;
+                    rom.Call(ages ? 0x41d1 : 0x41b9, bank: 7);
+                    rom[weapon + 0x24] = 0;
+                    FailIf(rom[enemy + 0x2a] != 0x84 || rom[enemy + 0x2b] != 0x20,
+                        $"{game}: native L1 sword did not publish $0b JUST_HIT and invincibility.");
+                    owner.SetLinkSwordState(SwordActionState.Swing, 1);
+                    var spawns = new List<RoomEntitySpawn>();
+                    FailIf(!owner.ApplySwordHit(new Rect2(74, 50, 12, 12), link.Position, 2,
+                        EnemyKnockbackStrength.Normal, spawns) || !owner.MeleeReportsContact || spawns.Count != 0,
+                        $"{game}: Gel must report weapon contact without an immediate death puff.");
+                    for (int tick = 0; tick <= 2; tick++)
+                    {
+                        bool alive = entities.EnemySlots.IndexOf(owner) >= 0;
+                        FailIf(alive != (rom[enemy] != 0),
+                            $"{game}: Gel physical slot differs after {tick} enemy visits.");
+                        bool hasPuff = entities.EntityAdapters<DeathPuffRoomEntity>().Any();
+                        FailIf(hasPuff != (rom[puff] != 0),
+                            $"{game}: Gel puff allocation differs after {tick} enemy visits.");
+                        if (alive)
+                        {
+                            FailIf(gel.Health != rom[enemy + 0x29] ||
+                                gel.NativeHitPending != ((rom[enemy + 0x2a] & 0x80) != 0) ||
+                                gel.InvincibilityCounter != rom[enemy + 0x2b] ||
+                                gel.KnockbackCounter != rom[enemy + 0x2d] ||
+                                gel.KnockbackAngle != rom[enemy + 0x2c] ||
+                                gel.Counter1 != rom[enemy + 6] ||
+                                gel.CollisionEnabled != ((rom[enemy + 0x24] & 0x80) != 0),
+                                $"{game}: Gel sword health/hit/recoil/counter differs after {tick} enemy visits.");
+                        }
+                        if (tick == 2) break;
+                        rom.Call(updateEnemies, bank: 0, restoresBank: false);
+                        app.Step(1, Vector2.Zero, batched: batched);
+                    }
+                }
+            });
+    }
+
     private void ValidateSharedGelDispatchRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
