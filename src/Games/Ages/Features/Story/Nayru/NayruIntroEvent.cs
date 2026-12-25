@@ -32,7 +32,7 @@ internal sealed class NayruIntroEvent :
     private static readonly string[] AudienceContactOrder = ["Bear", "Monkey", "Rabbit", "Boy"];
     private readonly List<TimedNayruEffect> _nayruEffects = new();
     private readonly List<LightningRoomEntity> _nayruLightning = new();
-    private enum PortalControllerState { Inactive, WaitForRalph, WaitForLightning, Open, BeforeCaption, CaptionHold, VignetteFadeOut, VignetteFadeIn, VignetteReady }
+    private enum PortalControllerState { Inactive, WaitForRalph, WaitForLightning, Open, BeforeCaption, CaptionHold, VignetteFadeOut, VignetteFadeIn, VignetteReady, AftermathFadeIn, AftermathReady }
     private PortalControllerState _portalController;
     private readonly List<(FloatingMusicNoteRoomEntity Note, Vector2 Origin, bool Left)> _singingNotes = new();
     private readonly List<NayruVignetteMonkeyState> _nayruVignetteMonkeys = new();
@@ -93,6 +93,7 @@ internal sealed class NayruIntroEvent :
     private bool _nayruTrackAftermathRalphFacing;
     private int _nayruVignetteIndex = -1;
     private int _nayruVignetteElapsed;
+    private bool _vignetteLoadedThisUpdate;
     private int _nayruVignetteExclamationCount;
     private NayruStoneChildVignette? _stoneChildVignette;
     private int _aftermathPaletteElapsed = -1;
@@ -1148,6 +1149,11 @@ internal sealed class NayruIntroEvent :
     {
         if (_nayruVignetteIndex < 0)
             return;
+        if (_vignetteLoadedThisUpdate)
+        {
+            _vignetteLoadedThisUpdate = false;
+            return; // the load update initializes the new actors.
+        }
         _nayruVignetteElapsed++;
         switch (_nayruVignetteIndex)
         {
@@ -1291,7 +1297,10 @@ internal sealed class NayruIntroEvent :
                 if (frame >= 570)
                     state.Actor.SetScriptVisible(false);
                 if (frame >= 600)
+                {
+                    _entities.RuntimeState.SetWramByte(0xcfdf, 0xff);
                     state.Actor.SetActive(false);
+                }
             }
             else if (frame >= stoneFrame + (index == 9 ? 119 : 120))
             {
@@ -1435,8 +1444,8 @@ internal sealed class NayruIntroEvent :
     {
         // cutscene states 8–D run before updateAllObjects (also with text).
         // The palette thread precedes the main handler on every native visit.
-        if (_portalController is PortalControllerState.VignetteFadeOut or PortalControllerState.VignetteFadeIn ||
-            _portalController == PortalControllerState.VignetteReady && _nayruVignetteIndex == 0)
+        if (_portalController is PortalControllerState.VignetteFadeOut or PortalControllerState.VignetteFadeIn or
+            PortalControllerState.VignetteReady or PortalControllerState.AftermathFadeIn)
             _transitions.AdvanceNativeWhiteFade();
         var memory = _entities.RuntimeState;
         switch (_portalController)
@@ -1468,12 +1477,34 @@ internal sealed class NayruIntroEvent :
                 _transitions.BeginNativeWhiteFade(true);
                 break;
             case PortalControllerState.VignetteFadeOut when !_transitions.NativePaletteFadeActive:
-                _portalController = PortalControllerState.VignetteFadeIn;
-                BeginNayruVignette(0);
+                int scene = memory.ReadWramByte(0xcfde);
+                if (scene == 3)
+                {
+                    _portalController = PortalControllerState.AftermathFadeIn;
+                    BeginNayruAftermath();
+                }
+                else
+                {
+                    _portalController = PortalControllerState.VignetteFadeIn;
+                    BeginNayruVignette(scene);
+                    _vignetteLoadedThisUpdate = scene != 0;
+                }
                 _transitions.BeginNativeWhiteFade(false);
                 break;
             case PortalControllerState.VignetteFadeIn when !_transitions.NativePaletteFadeActive:
                 _portalController = PortalControllerState.VignetteReady;
+                break;
+            case PortalControllerState.VignetteReady when !_transitions.NativePaletteFadeActive &&
+                memory.ReadWramByte(0xcfdf) == 0xff:
+                // native state E clears the room-complete signal, advances the
+                // object-set index, and starts the same palette thread for D/F.
+                memory.SetWramByte(0xcfdf, 0);
+                memory.SetWramByte(0xcfde, (byte)(memory.ReadWramByte(0xcfde) + 1));
+                _portalController = PortalControllerState.VignetteFadeOut;
+                _transitions.BeginNativeWhiteFade(true);
+                break;
+            case PortalControllerState.AftermathFadeIn when !_transitions.NativePaletteFadeActive:
+                _portalController = PortalControllerState.AftermathReady;
                 break;
         }
     }
@@ -1884,7 +1915,7 @@ internal sealed class NayruIntroEvent :
         _roomView.QueueRedraw();
     }
 
-    private void BeginNayruVignette(int index)
+    internal void BeginNayruVignette(int index)
     {
         _nayruRoom?.ClearTemporaryBackgroundPalette(_animationTick());
         ClearNayruActors();
@@ -1966,7 +1997,7 @@ internal sealed class NayruIntroEvent :
         _entities.RefreshRoomObjectGraphicsOwners();
     }
 
-    private void BeginNayruAftermath()
+    internal void BeginNayruAftermath()
     {
         ClearNayruActors();
         LoadNayruCutsceneRoom(
@@ -2105,6 +2136,7 @@ internal sealed class NayruIntroEvent :
         ClearAudienceScripts();
         _nayruVignetteMonkeys.Clear();
         _nayruVignetteIndex = -1;
+        _vignetteLoadedThisUpdate = false;
         ClearNayruEffects(deactivateActors: true);
         _stoneChildVignette = null;
         _aftermathPaletteElapsed = -1;
@@ -2145,7 +2177,7 @@ internal sealed class NayruIntroEvent :
 
     internal void Cancel(bool deactivateActors)
     {
-        if (_portalController is PortalControllerState.VignetteFadeOut or PortalControllerState.VignetteFadeIn)
+        if (_portalController is PortalControllerState.VignetteFadeOut or PortalControllerState.VignetteFadeIn or PortalControllerState.AftermathFadeIn)
             _transitions.CancelNativeWhiteFade(clearPresentation: true);
         _portalController = PortalControllerState.Inactive;
         if (_player.IsCutsceneControlOwner(this) && !_player.NativeObjectSlotAllocated)
@@ -2168,6 +2200,7 @@ internal sealed class NayruIntroEvent :
         ClearAudienceScripts();
         _nayruVignetteMonkeys.Clear();
         _nayruVignetteIndex = -1;
+        _vignetteLoadedThisUpdate = false;
         ClearNayruEffects(deactivateActors);
         _stoneChildVignette = null;
         _aftermathPaletteElapsed = -1;
@@ -2505,9 +2538,6 @@ internal sealed class NayruIntroEvent :
                 _nayruActors["VignetteOldMan"].SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
                 _nayruActors["VignetteOldMan"].SetScriptVisible(true);
                 break;
-            case "BeginNayruVignette1": BeginNayruVignette(1); break;
-            case "BeginNayruVignette2": BeginNayruVignette(2); break;
-            case "BeginNayruAftermath": BeginNayruAftermath(); break;
             case "RestoreAftermathPalette": _aftermathPaletteElapsed = 0; break;
             case "FinishAftermathRalphDeparture": FinishAftermathRalphDeparture(); break;
             case "RestoreAftermathImpa": RestoreAftermathImpa(); break;
@@ -2547,13 +2577,7 @@ internal sealed class NayruIntroEvent :
             "PossessionWhiteHold" => UpdatePossessionWhiteHold(commandUpdate, frames),
             "WaitForPossessionRecovery" => _nayruPossessionState is null,
             "WaitForImpaRecovery" => _impaRecoveryElapsed >= 182,
-            "WaitForVignetteCompletion" => _nayruVignetteIndex switch
-            {
-                0 => _entities.RuntimeState.ReadWramByte(0xcfdf) == 0xff,
-                1 => _nayruVignetteElapsed >= 600,
-                2 => _stoneChildVignette?.Complete == true,
-                _ => throw new InvalidOperationException("Initial Nayru has no active vignette.")
-            },
+            "WaitForVignettesComplete" => _portalController == PortalControllerState.AftermathReady,
             "RoomPalette" => UpdateNayruRoomPalette(commandUpdate, frames),
             "Fade" => UpdateNayruFade(commandUpdate, frames, payload),
             "Flicker" => UpdateNayruFlicker(actor, commandUpdate, frames, payload),

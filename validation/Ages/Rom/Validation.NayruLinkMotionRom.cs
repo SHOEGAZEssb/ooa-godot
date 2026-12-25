@@ -364,7 +364,8 @@ public sealed partial class ValidationRoot
             native[0xd005]=0; native[0xcfd0]=9; native[0xd009]=24; native[0xd010]=0x5a;
             native.Word(0xd00a,(int)(initial.Y*256)); native.Word(0xd00c,(int)(initial.X*256));
             native.UpdateGameplay(0,0,0xff,1);
-            ((ICutsceneCommandHost)owner).RunNativeHandler(kind==3 ? "SetupNayruPossessionScene" : "BeginNayruAftermath");
+            if (kind==3) ((ICutsceneCommandHost)owner).RunNativeHandler("SetupNayruPossessionScene");
+            else owner.BeginNayruAftermath();
             FailIf(_player.PrecisePosition!=new Vector2(native.Word(0xd00c)/256f,native.Word(0xd00a)/256f) ||
                 _player.NativePlanarSpeed!=native[0xd010] || _player.NativePlanarAngle!=native[0xd009],
                 $"linkCutscene{kind} coordinate-high handoff must preserve incoming low bytes and motion registers.");

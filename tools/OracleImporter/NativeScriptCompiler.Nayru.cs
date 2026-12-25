@@ -79,7 +79,8 @@ internal static partial class NativeIndexCompiler
             // Human Veran has an independent interactionRunScript lane.
             // Its dialogue, animation and wait instructions are imported
             // from humanVeranScript, not flattened into the ghost script.
-            if (step is >= 72 and <= 77 or 95 or 96 or >= 100 and <= 119 or >= 121 and <= 142)
+            // States D/E/F likewise belong to the native pre-object controller.
+            if (step is >= 72 and <= 77 or 95 or 96 or >= 100 and <= 119 or >= 121 and <= 142 or >= 144 and <= 154)
                 continue;
             var (program, line) = step switch
             {
@@ -107,8 +108,7 @@ internal static partial class NativeIndexCompiler
                 0 => (Receiver.NativeYield, "SetupNayruPossessionScene"),
                 1 => (Receiver.Native, "BeginNayruRoomReturnFade"),
                 97 => (Receiver.IntroBlock, "FadePossessionIn"),
-                142 or 146 or 150 or 154 => (Receiver.IntroBlock, "FadeIn"),
-                93 or 140 or 144 or 148 or 152 => (Receiver.IntroBlock, "FadeOut"),
+                93 => (Receiver.IntroBlock, "FadeOut"),
                 3 or 15 => (Receiver.IntroBlock, "Jump"),
                 5 or 6 or 17 or 18 or 21 or 22 or 24 or 26 or 28 or 30 or 33 or 34 or 37 or 39 or 40 or 41 or 49 => (Receiver.Default, ""),
                 7 => (Receiver.NativeYield, "SignalNayruGreeting"),
@@ -145,10 +145,7 @@ internal static partial class NativeIndexCompiler
                 99 => (Receiver.IntroBlock, "WaitForPortalActivation"),
                 102 => (Receiver.NativeYield, "SpawnRalphSword"),
                 120 => (Receiver.IntroBlock, "WaitForFirstVignette"),
-                143 or 147 or 151 => (Receiver.IntroBlock, "WaitForVignetteCompletion"),
-                145 => (Receiver.NativeYield, "BeginNayruVignette1"),
-                149 => (Receiver.NativeYield, "BeginNayruVignette2"),
-                153 => (Receiver.NativeYield, "BeginNayruAftermath"),
+                143 => (Receiver.IntroBlock, "WaitForVignettesComplete"),
                 172 => (Receiver.NativeYield, "RestoreAftermathPalette"),
                 185 => (Receiver.NativeYield, "FinishAftermathRalphDeparture"),
                 186 => (Receiver.IntroBlock, "LinkAftermathMotion"),

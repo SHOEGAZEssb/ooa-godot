@@ -108,7 +108,7 @@ public sealed partial class ValidationRoot
             LoadNayruIntroValidationRoom();
             NayruIntroEvent intro = _roomEvents.Get<NayruIntroEvent>();
             ICutsceneCommandHost host = intro;
-            host.RunNativeHandler("BeginNayruAftermath");
+            intro.BeginNayruAftermath();
             var database = new NayruIntroEventDatabase();
             FieldInfo stage = typeof(NayruIntroEvent).GetField("_nayruStage", BindingFlags.Instance | BindingFlags.NonPublic)!;
             stage.SetValue(intro, Enum.ToObject(stage.FieldType, 12));
@@ -156,7 +156,7 @@ public sealed partial class ValidationRoot
         {
             LoadNayruIntroValidationRoom();
             NayruIntroEvent intro = _roomEvents.Get<NayruIntroEvent>();
-            ((ICutsceneCommandHost)intro).RunNativeHandler("BeginNayruVignette2");
+            intro.BeginNayruVignette(2);
             FieldInfo stage = typeof(NayruIntroEvent).GetField("_nayruStage", BindingFlags.Instance | BindingFlags.NonPublic)!;
             stage.SetValue(intro, Enum.ToObject(stage.FieldType, 12));
             intro.CommandRunner.Start([new CutsceneWaitFramesCommand(
@@ -277,7 +277,7 @@ public sealed partial class ValidationRoot
         FailIf(ghost.Position!=chargeStart,"Native applyspeed setup visit must not move the ghost.");
         host.UpdateNativeHandler(parallel.Handler,null,1,parallel.Frames,parallel.Payload);
         FailIf(ghost.Position!=chargeStart + Vector2.Up*3,"Native charge must apply SPEED_300 on the first counter-decrement visit.");
-        host.RunNativeHandler("BeginNayruAftermath");
+        intro.BeginNayruAftermath();
         NpcCharacter ralph = intro.ActorRegistry["AftermathRalph"];
         ralph.Position = new Vector2(100, 100);
         foreach ((int speed, int counter, int expectedFixed) in new[] { (5, 0x41, 92 * 256), (10, 0x25, 83 * 256) })
@@ -291,7 +291,7 @@ public sealed partial class ValidationRoot
         OracleRandom replay = new();
         replay.RestoreState(_random.CaptureState());
         int randomCalls = _entities.RandomCalls;
-        host.RunNativeHandler("BeginNayruVignette1");
+        intro.BeginNayruVignette(1);
         var monkeys = (System.Collections.Generic.List<NayruVignetteMonkeyState>)typeof(NayruIntroEvent)
             .GetField("_nayruVignetteMonkeys", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(intro)!;
         FailIf(_entities.RandomCalls != randomCalls + 20 ||
@@ -316,7 +316,7 @@ public sealed partial class ValidationRoot
         LoadNayruIntroValidationRoom();
         NayruIntroEvent intro = _roomEvents.Get<NayruIntroEvent>();
         ICutsceneCommandHost host = intro;
-        host.RunNativeHandler("BeginNayruAftermath");
+        intro.BeginNayruAftermath();
         host.RunNativeHandler("RestoreAftermathImpa");
         host.ShowText(0x0112, string.Empty);
         FailIf(!DialogueBox.PlainText(new NayruIntroEventDatabase().Text(0x0113).Message).Contains("hero of\nHolodrum.", StringComparison.Ordinal) ||
