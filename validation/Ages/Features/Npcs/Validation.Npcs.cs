@@ -885,7 +885,6 @@ public sealed partial class ValidationRoot
             "villagerSubid02Script_part1",
             "hardhatWorkerSubid03Script",
             "linkedGameNpcScript",
-            "bipinScript3",
             "commonScripts.s:faroreScript",
             "commonScripts.s:faroresMemoryScript",
             "postmanScript",
