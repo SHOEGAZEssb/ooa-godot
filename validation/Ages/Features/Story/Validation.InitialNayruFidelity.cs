@@ -49,6 +49,9 @@ public sealed partial class ValidationRoot
             NayruIntroEvent intro = _roomEvents.Get<NayruIntroEvent>();
             _player.WarpTo(new Vector2(0x38, 0x68), recordSafe: false);
             StepGameplayUpdates(batched ? 5 : 2, Vector2.Zero);
+            // Isolate the screen while retaining the actual prelude's Link owner.
+            _player.BeginCutsceneControl(owner: intro);
+            _player.SetNativeCutsceneAnimation(1);
             typeof(NayruIntroEvent).GetMethod("BeginNayruSingingScreen", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(intro, null);
             var frozen = _entities.Entities<NpcCharacter>().Where(actor => actor.Active)
                 .Select(actor => (Actor: actor, actor.Position, Frame: actor.CurrentAnimationFrame)).ToArray();

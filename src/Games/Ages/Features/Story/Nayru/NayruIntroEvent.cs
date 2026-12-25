@@ -47,6 +47,9 @@ internal sealed class NayruIntroEvent :
     private int _ghostRiseCounter = -1;
     private NayruStage _nayruStage;
     private bool _linkCutsceneInitializationPending;
+    private bool _linkRoomRestorePending;
+    private bool _roomRestoreFromSinging;
+    private bool _nayruPossessionAnimationPending;
     private int _linkGreetingCounter = -1;
     private bool _linkGreetingSignalPending;
     private bool _linkRevealSignalPending;
@@ -144,6 +147,15 @@ internal sealed class NayruIntroEvent :
             // bear @substate0 sets the ID override; linkCutscene3 state0
             // sets animation $01 on Link's following special-object visit.
             _linkCutsceneInitializationPending = false;
+            _player.SetNativeCutsceneAnimation(1);
+            return;
+        }
+        if (_linkRoomRestorePending)
+        {
+            // linkCutscene3 substate0 observes the native room-return signal
+            // before the interaction pass, preserving the incoming direction.
+            _linkRoomRestorePending = false;
+            _player.SetNativeCutsceneCoordinates(0x30, 0x78);
             _player.SetNativeCutsceneAnimation(1);
             return;
         }
@@ -276,7 +288,16 @@ internal sealed class NayruIntroEvent :
     private void UpdateCrowdActor(string name, NpcCharacter actor)
     {
         if (name == "Nayru" && actor.Active)
-            UpdateNayruSingingNotes(actor);
+        {
+            if (_nayruPossessionAnimationPending)
+            {
+                // @substate0 installs the script on the signal-$09 visit;
+                // nayruScript00_part1 starts on the following handler visit.
+                _nayruPossessionAnimationPending = false;
+                _nayruActors.SetAnimation("Nayru", 2);
+            }
+            else UpdateNayruSingingNotes(actor);
+        }
         if (name == "Bird" && actor.Active &&
             _nayruStage is >= NayruStage.Crowd and <= NayruStage.TriggerPostText)
         {
@@ -577,11 +598,8 @@ internal sealed class NayruIntroEvent :
 
     private void BeginNayruSingingScreen()
     {
-        foreach (NpcCharacter actor in _nayruActors.Values)
-            actor.SetAnimationRate(0);
-        foreach (TimedNayruEffect effect in _nayruEffects)
-            effect.Actor.SetAnimationRate(0);
-        _impa?.SetAnimationRate(0);
+        // The native singing controller skips the object pass itself.
+        // Preserve each actor's own animation rate/cursor across that pause.
         _nayruSingingScreen = new NayruSingingScreen(_nayruDatabase);
         _nayruInterfaceLayer.AddChild(_nayruSingingScreen);
         EventResources.CaptureFullScreenFade();
@@ -619,6 +637,8 @@ internal sealed class NayruIntroEvent :
         RestoreFadeAfterSinging();
         _nayruHud.Visible = true;
         _player.Visible = true;
+        _entities.RuntimeState.SetWramByte(0xcfd0, 0x09);
+        _linkRoomRestorePending = _roomRestoreFromSinging = true;
         BuildNayruScript();
         _nayruStage = NayruStage.Script;
     }
@@ -735,15 +755,19 @@ internal sealed class NayruIntroEvent :
     {
         // Impa substate $0d clears the follower slot only on cfd0=$09.
         _impaEvent.StopFollowing();
-        foreach (NpcCharacter actor in _nayruActors.Values)
-            actor.SetAnimationRate(1);
-        foreach (TimedNayruEffect effect in _nayruEffects)
-            effect.Actor.SetAnimationRate(1);
-        _impa?.SetAnimationRate(1);
-        _player.SetNativeCutsceneCoordinates(0x30, 0x78);
-        SetLinkCutsceneFacing(Vector2I.Right);
+        if (_roomRestoreFromSinging)
+        {
+            _roomRestoreFromSinging = false;
+            _nayruPossessionAnimationPending = true;
+        }
+        else
+        {
+            // Explicit reconstruction of the initialized possession scene.
+            _player.SetNativeCutsceneCoordinates(0x30, 0x78);
+            SetLinkCutsceneFacing(Vector2I.Right);
+            _nayruActors.SetAnimation("Nayru", 2);
+        }
         _nayruActors["Nayru"].Position = new Vector2(0x78, 0x18);
-        _nayruActors.SetAnimation("Nayru", 2);
         _nayruActors["Nayru"].SetScriptPaletteOverride(null);
         _nayruActors["Ralph"].Position = new Vector2(0x88, 0x30);
         _nayruActors.SetAnimation("Ralph", 3);
@@ -1915,6 +1939,7 @@ internal sealed class NayruIntroEvent :
         _nayruTrackAftermathRalphFacing = false;
         _commandRunner.Clear();
         _linkCutsceneInitializationPending = _linkGreetingSignalPending = _linkRevealSignalPending = false;
+        _linkRoomRestorePending = _roomRestoreFromSinging = _nayruPossessionAnimationPending = false;
         _linkGreetingCounter = -1;
         _nayruStage = NayruStage.None;
         _ghostScript.Clear();
@@ -2004,6 +2029,7 @@ internal sealed class NayruIntroEvent :
         _impaRecoveryElapsed = -1;
         _nayruRoom = null;
         _linkCutsceneInitializationPending = _linkGreetingSignalPending = _linkRevealSignalPending = false;
+        _linkRoomRestorePending = _roomRestoreFromSinging = _nayruPossessionAnimationPending = false;
         _linkGreetingCounter = -1;
         _nayruStage = NayruStage.None;
         _player.EndCutsceneControl(this);
@@ -2035,6 +2061,10 @@ internal sealed class NayruIntroEvent :
                 position));
 
     public override RoomEventContext Context => _context;
+    public override int ReadMemory(string binding) => binding == "wram:cfd0"
+        ? _entities.RuntimeState.ReadWramByte(0xcfd0)
+        : base.ReadMemory(binding);
+
 
     public override void SetDisabledObjects(int value)
     {

@@ -30,7 +30,7 @@ internal static partial class NativeIndexCompiler
         Range(2, 1985, 1989);
         Range(7, 1991, 1991);
         Range(35, 1004, 1004);
-        Range(8, 1733, 1733);
+        Range(8, 1734, 1734);
         Range(9, 1737, 1743);
         Range(14, 1994, 1999);
         Range(19, 1748, 1748);
@@ -91,7 +91,7 @@ internal static partial class NativeIndexCompiler
             string actor = step switch
             {
                 3 or 15 or 100 or 103 or 105 or 112 or 113 or 125 or 127 => "Ralph",
-                8 or 10 or 123 or 131 or 133 => "Nayru",
+                10 or 123 or 131 or 133 => "Nayru",
                 23 or 27 or 29 or 32 or 38 or 42 or 43 => "Impa",
                 48 or 52 or 55 or 58 or 61 or 64 or 67 or 70 or 79 or 82 or 88 => "GhostVeran",
                 72 or 76 => "HumanVeran",
@@ -108,6 +108,7 @@ internal static partial class NativeIndexCompiler
                 3 or 15 => (Receiver.IntroBlock, "Jump"),
                 5 or 6 => (Receiver.Default, ""),
                 7 => (Receiver.NativeYield, "SignalNayruGreeting"),
+                8 => (Receiver.Default, "wram:{w}"),
                 20 => (Receiver.NativeYield, "SetLinkAnimationUp"),
                 10 => (Receiver.IntroBlock, "ObjectMovementWithSpeedSetup"),
                 27 or 29 or 43 or 82 or 88 or 100 or 103 or 113 or 125 or 127 or 131 or 158 or 167 or 168 or 177 or 183 or 216 or 218 => (Receiver.IntroBlock, "ObjectMovement"),
