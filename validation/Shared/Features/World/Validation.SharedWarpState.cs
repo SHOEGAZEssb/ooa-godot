@@ -379,11 +379,17 @@ public sealed partial class ValidationRoot
                 rom.SetLinkAnimation(0x18);
                 link.StartLedgeHop(new LedgeJumpPlan(Vector2I.Down, ObjectAngle.Down, 1, ObjectSpeed.Speed0,
                     false, rooms.CurrentRoom.Height - 7, start, 0x20, -0x100, 0x20, SoundId.SndJump, SoundId.SndLand));
+                // Start with stale walls from the airborne approach. The landing
+                // handler must publish the new mask before later interactions run.
+                memory.SetWramByte(0xd033, 0xff);
+                rom[0xd033] = 0xff;
                 app.Step(1, Vector2.Zero, batched: batched);
                 // Bound the native comparison to linkState12 and the original
                 // warp selector; the synthetic room has no live camera scroll.
                 // The native screen-boundary dispatcher is tested separately.
                 rom.AdvanceLedgeHandler();
+                FailIf(memory.ReadWramByte(0xd033) != rom[0xd033] || rom[0xd033] == 0xff,
+                    $"{game}: ledge landing wall mask must refresh, native ${rom[0xd033]:x2}, clone ${memory.ReadWramByte(0xd033):x2}.");
                 var landed = new Vector2(rom.Word(0xd00c), rom.Word(0xd00a)) / 256;
                 FailIf(landed != start || rom[0xd004] != 1, $"{game}: native final ledge handler XY {landed}/{start}, state ${rom[0xd004]:x2}.");
                 rom.CheckTileWarps();

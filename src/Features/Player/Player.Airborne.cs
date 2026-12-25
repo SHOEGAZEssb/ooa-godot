@@ -520,6 +520,8 @@ public partial class Player
 			_localRespawnFacing = _facing;
 		}
 		_world.CompleteLedgeLanding(this);
+		// linkState12 refreshes wall contact before later objects can carry Link.
+		NativeAdjacentWalls = _world.GetAdjacentWallsBitset(_precisePosition);
 		int landSound = _ledgeLandSound;
 		// state $12 uses the same object angle/speed as ordinary motion.
 		// Its landing epilogue retains them; underwater/ice convergence resumes
