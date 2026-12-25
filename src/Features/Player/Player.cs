@@ -868,6 +868,11 @@ public partial class Player : Node2D
 	internal bool GrabStateActive => _carriedObjectPose ||
 		_braceletLiftCollisionsDisabled ||
 		_braceletActionPose is BraceletActionPose.Pull or BraceletActionPose.PullStrain;
+	// checkShopInput publishes the grab, then linkState01 continues to
+	// linkUpdateMovement. Unlike a chest or NPC interaction, pickup does not
+	// interrupt the current movement/standing animation visit.
+	private bool JustGrabbedShopStock(bool wasGrabbing) =>
+		_world.InShop && !wasGrabbing && GrabStateActive;
 	internal Vector2 PrecisePosition => _precisePosition;
 	internal int CarriedObjectAnimationFrame => GetWalkAnimationFrame();
 	private int? _braceletEntityLiftFrame;
@@ -1868,8 +1873,9 @@ public partial class Player : Node2D
 			_world.PlayingInstrument == 0;
 		// existing item parents and item-disable flags are handled later, by
 		// checkUseItems. An active B swing cannot mask an A tile or object action.
+		bool wasGrabbing = GrabStateActive;
 		if (frontInteractionsEligible && _activeTransformation == 0 && Input.IsActionJustPressed("attack") &&
-			(!GrabStateActive || _world.InShop) && _world.TryInteract(this))
+			(!wasGrabbing || _world.InShop) && _world.TryInteract(this) && !JustGrabbedShopStock(wasGrabbing))
 		{
 			// chest/sign handlers return carry before ordinary Link motion.
 			// Retained wall probes must not publish a new push on that return.

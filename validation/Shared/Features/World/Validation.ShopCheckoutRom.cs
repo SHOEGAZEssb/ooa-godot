@@ -2,6 +2,73 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateShopPickupMovementRom()
+    {
+        InitializeCompletedIntroRoom(2, 0x5e, clearEntities: false);
+        ComparePickup(this);
+        var root = StartSeasonsAfterImpa(false);
+        try
+        {
+            root._inventory.GiveTreasure(TreasureId.Sword, 1);
+            EnterSeasonsNpcRoom(root._seasonsGameplay!, 3, 0xa6);
+            ComparePickup(root);
+        }
+        finally { root.Free(); }
+
+        void ComparePickup(GameRoot root)
+        {
+            var game = root._saveData.Game;
+            bool ages = game == OracleGame.Ages;
+            var app = new ApplicationValidationFixture(root);
+            var memory = root._entities.RuntimeState;
+            var link = root._scene.Player;
+            app.Step(6, Vector2.Zero);
+            var item = root._entities.Entities<ShopItem>().Single(i => i.Record.SubId == 1);
+            foreach (string button in new[] { "attack", "item" })
+            {
+                link.SetScriptedPosition(item.ShelfPosition + Vector2.Down * 20);
+                link.Face(Vector2I.Up);
+                app.Step(1, Vector2.Zero);
+                app.Step(5, Vector2.Up);
+                FailIf(memory.ReadWramByte(0xd031) == 0x54 || !item.CanPickup(link, 7, 6, 6, 5),
+                    $"{game} {button}: expected a non-standing walk frame in pickup range at {link.Position}.");
+                // Stage the same Link cursor and a grabbable $47 slot at the
+                // shelf. Both source routines run unmodified in both ROMs.
+                var rom = new LinkCollisionRom(bankedStack: true, game: game);
+                for (int offset = 0; offset < 0x40; offset++)
+                    rom[0xd000 + offset] = memory.ReadWramByte(0xd000 + offset);
+                rom.Word(0xd00a, (int)(link.PrecisePosition.Y * 256));
+                rom.Word(0xd00c, (int)(link.PrecisePosition.X * 256));
+                rom[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(link.FacingVector);
+                rom[0xd026] = rom[0xd027] = 6;
+                int buffer = ages ? 0xcc74 : 0xcc8e; // wGrabbableObjectBuffer
+                rom[buffer] = 0x40;
+                rom[buffer + 1] = 0xd2;
+                rom[0xd240] = 1;
+                rom[0xd241] = 0x47;
+                rom[0xd244] = 1;
+                rom[0xd24b] = (byte)item.ShelfPosition.Y;
+                rom[0xd24d] = (byte)item.ShelfPosition.X;
+                rom[0xd266] = rom[0xd267] = 7;
+                rom[memory.FieldAddress("wGameKeysJustPressed")] = button == "attack" ? (byte)1 : (byte)2;
+                rom.Call(ages ? 0x49da : 0x497f, bank: 6); // checkShopInput
+                FailIf(rom[memory.FieldAddress("wLinkGrabState")] != 0x83 || rom[0xd244] != 2,
+                    $"{game} {button}: native pickup did not claim the staged shop slot at Link {link.Position}, stock {item.ShelfPosition}; grab ${rom[memory.FieldAddress("wLinkGrabState")]:x2}, state ${rom[0xd244]:x2}.");
+                rom.Call(ages ? 0x5ad0 : 0x59bf, angle: 0, speed: 0); // linkUpdateMovement, c=0 (standing)
+                app.Step(1, Vector2.Zero, [button], [button]);
+                FailIf(!item.Held || !link.GrabStateActive,
+                    $"{game} {button}: clone did not claim stock.");
+                foreach (int address in new[] { 0xd020, 0xd021, 0xd030, 0xd031 })
+                    FailIf(memory.ReadWramByte(address) != rom[address],
+                        $"{game} {button}: pickup update animation ${address:x4} clone ${memory.ReadWramByte(address):x2} ROM ${rom[address]:x2}.");
+                app.Step(1, Vector2.Zero);
+                app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
+                app.Step(1, Vector2.Zero);
+                FailIf(item.Held, $"{game} {button}: could not reset the stock to its shelf.");
+            }
+        }
+    }
+
     private void ValidateShopCheckoutRom()
     {
         InitializeCompletedIntroRoom(2, 0x5e, clearEntities: false);

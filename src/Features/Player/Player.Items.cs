@@ -446,11 +446,12 @@ public partial class Player
 		if (_activeTransformation == 0 && !SecondaryItemAllocationSuppressed &&
 			secondaryRequested && !_world.SwordDisabled && _world.AdmitEquippedItem(this, _inventory.EquippedB))
 		{
+			bool wasGrabbing = GrabStateActive;
 			if (Input.IsActionJustPressed("item") && !_minecartRideControlled && !_raftRideControlled &&
 				!IsUsingItem &&
 				_world.TrySecondaryInteract(this))
 			{
-				return true;
+				return !JustGrabbedShopStock(wasGrabbing);
 			}
 			if (_world.ItemUsageDisabled)
 			{
