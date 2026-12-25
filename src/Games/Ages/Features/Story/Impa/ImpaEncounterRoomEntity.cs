@@ -52,6 +52,8 @@ internal sealed class ImpaEncounterRoomEntity(NpcCharacter npc, ImpaIntroEvent e
         if (!_initialized) Dispatch();
         else if (encounter.FollowingSlotActive && ReferenceEquals(encounter.Actor, Entity))
             encounter.UpdateFollowerAnimation(frame.Player);
+        else
+            encounter.AdvancePossessionAnimationAdmission(Entity);
     }
     public void UpdateDuringScreenTransition(RoomEntityFrame frame) => UpdateFrame(frame, []);
     public void UpdateFollowingLink(Player player) => encounter.AdvanceFollowerPath(player);

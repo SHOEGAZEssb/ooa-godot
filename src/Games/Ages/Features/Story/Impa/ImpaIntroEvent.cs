@@ -49,6 +49,7 @@ internal sealed class ImpaIntroEvent :
     private Vector2I _followerAnimationPosition;
     private Vector2I _followerDirection, _followerAnimationDirection;
     private Vector2 _followerPresentationOffset;
+    private string? _pendingPossessionAnimation;
 
     public ImpaIntroEvent(RoomEventContext context)
     {
@@ -358,6 +359,19 @@ internal sealed class ImpaIntroEvent :
     internal Vector2 PreciseActorPosition => _precisePosition;
     internal int NativeActorZFixed => _jumpZFixed;
 
+    internal void BeginPossessionAnimation(string animation) =>
+        _pendingPossessionAnimation = animation;
+
+    internal void AdvancePossessionAnimationAdmission(NpcCharacter actor)
+    {
+        if (!ReferenceEquals(Actor, actor) || _pendingPossessionAnimation is null) return;
+        // impaSubid0 $0d installs the reveal script; its first setanimation
+        // belongs to the next physical $0e interaction visit.
+        actor.SetScriptAnimation(_pendingPossessionAnimation);
+        actor.SetAnimationRate(1);
+        _pendingPossessionAnimation = null;
+    }
+
     internal void SetCutsceneActorPosition(Vector2 position)
     {
         _precisePosition = position;
@@ -389,6 +403,7 @@ internal sealed class ImpaIntroEvent :
         _followRoom = null;
         _resetFollowerAfterScroll = false;
         _followerPresentationOffset = Vector2.Zero;
+        _pendingPossessionAnimation = null;
         _encounterRunner.Clear();
         _helpRunner.Clear();
         _stonePrePushRunner.Clear();

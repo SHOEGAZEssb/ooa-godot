@@ -801,11 +801,18 @@ internal sealed class NayruIntroEvent :
             _nayruActors.Register("Impa", _impa);
             _impaEvent.SetCutsceneActorPosition(new Vector2(0x38, 0x68) + impaFraction);
         }
-        _nayruActors.SetAnimation("Impa", 2);
         // substate $0d resolves relative priority before the coordinate-high
         // handoff. The next script substate does not update that priority.
         if (followingImpa)
+        {
             _impa.SetFixedDrawPriority(_impa.ZIndex, withTerrainEffects: true);
+            _impaEvent.BeginPossessionAnimation(_nayruActors.AnimationSource("Impa", 2));
+        }
+        else
+        {
+            // A newly reconstructed possession actor starts in its script pose.
+            _nayruActors.SetAnimation("Impa", 2);
+        }
         _impa.SetBlocksLink(false);
     }
 
@@ -2424,8 +2431,15 @@ internal sealed class NayruIntroEvent :
             throw new InvalidOperationException($"Invalid initial Nayru ObjectMovement '{payload}'.");
         // Directional move selects its animation on the counter-installing
         // visit, after any earlier native setup command has yielded.
-        if (update == Math.Max(0, initialDelay - 1) && animation >= 0)
-            _nayruActors.SetAnimation(actor, animation);
+        if (update == Math.Max(0, initialDelay - 1))
+        {
+            if (animation >= 0)
+                _nayruActors.SetAnimation(actor, animation);
+            // Impa's native script helper animates before the script, so
+            // the installed counter affects the following handler visit.
+            if (actor == "Impa")
+                _nayruActors[actor].SetAnimationRate(NpcCharacter.NativeAnimationUpdatesBySpeed(frames, speed));
+        }
         if (update < initialDelay)
             return false;
         bool finished = update + 1 >= frames;
@@ -2440,7 +2454,10 @@ internal sealed class NayruIntroEvent :
             Observe("ActorPosition", actor, position: ActorPosition(actor));
         }
         if (finished)
+        {
+            if (actor == "Impa") _nayruActors[actor].SetAnimationRate(1);
             ((ICutsceneCommandHost)this).CompleteActorTranslation(new CutsceneActorId(actor));
+        }
         return finished;
     }
 
