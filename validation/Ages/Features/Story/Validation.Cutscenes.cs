@@ -1757,13 +1757,16 @@ public sealed partial class ValidationRoot
             follower.ScriptDrawOffset != Vector2.Zero,
             $"Impa's -$1c0/$20 first jump did not land after 29 gravity updates ({firstAirUpdates}).");
         StepRoomEventFrames(timing.FirstLandingWait);
+        FailIf(_dialogue.IsOpen || impaEvent.Counter != 0,
+            "impaAnimateAndDecCounter1 must not open TX_0104 on its 1-to-0 visit.");
+        StepRoomEventFrames(1);
         FailIf(
             !_dialogue.IsOpen || _dialogue.CurrentMessage !=
             DialogueBox.PlainText(record.Texts.First.Message) ||
             impaEvent.Counter != timing.FirstTextPostFrames,
             "Impa did not show TX_0104 after the first landing wait.");
         _dialogue.Close();
-        StepRoomEventFrames(1 + timing.FirstTextPostFrames);
+        StepRoomEventFrames(timing.FirstTextPostFrames);
         int approachUpdates = 0;
         while (impaEvent.CurrentStoneStage == StoneStage.ApproachStone &&
             approachUpdates++ < 80)
@@ -1778,7 +1781,7 @@ public sealed partial class ValidationRoot
             "Impa did not reach $38/$38 at SPEED_300 with the original close-radius " +
             "snap and retained trigger-frame priority.");
 
-        StepRoomEventFrames(timing.StoneWaitFrames + timing.SecondHoldFrames);
+        StepRoomEventFrames(timing.StoneWaitFrames + 1 + timing.SecondHoldFrames);
         int secondAirUpdates = 0;
         while (impaEvent.CurrentStoneStage == StoneStage.SecondJumpAir &&
             secondAirUpdates++ < 60)
@@ -1796,7 +1799,7 @@ public sealed partial class ValidationRoot
             !_dialogue.CurrentMessage.Contains('▲'),
             "Impa did not show expanded TX_0105 with the Triforce glyph.");
         _dialogue.Close();
-        StepRoomEventFrames(1 + timing.SignTextPostFrames);
+        StepRoomEventFrames(timing.SignTextPostFrames);
 
         int linkUpdates = 0;
         while (!_dialogue.IsOpen && linkUpdates++ < 240)

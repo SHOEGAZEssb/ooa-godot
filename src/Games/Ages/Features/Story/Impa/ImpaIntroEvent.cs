@@ -562,17 +562,18 @@ internal sealed class ImpaIntroEvent :
                 }
                 break;
             case StoneStage.FirstLandingWait:
-                if (CountDown())
+                if (ImpaWaitCounterElapsed())
                 {
                     _counter = timing.FirstTextPostFrames;
-                    _context.ShowDialogue(_stoneRecord.Texts.First.Message);
+                    _context.ShowDialogue(_stoneRecord.Texts.First.Message, sourceTextId: _stoneRecord.Texts.First.Id);
                     _stoneStage = StoneStage.FirstText;
                 }
                 break;
             case StoneStage.FirstText:
-                if (!_context.DialogueOpen)
-                    _stoneStage = StoneStage.FirstTextPost;
-                break;
+                if (_context.DialogueOpen) break;
+                _stoneStage = StoneStage.FirstTextPost;
+                // interactionDecCounter1IfTextNotActive decrements on the first unblocked visit.
+                goto case StoneStage.FirstTextPost;
             case StoneStage.FirstTextPost:
                 if (CountDown())
                 {
@@ -584,7 +585,7 @@ internal sealed class ImpaIntroEvent :
                 AdvanceImpaTowardStone();
                 break;
             case StoneStage.AtStoneWait:
-                if (CountDown())
+                if (ImpaWaitCounterElapsed())
                 {
                     _counter = timing.SecondHoldFrames;
                     _jumpZFixed = 0;
@@ -607,14 +608,14 @@ internal sealed class ImpaIntroEvent :
                 if (CountDown())
                 {
                     _counter = timing.SignTextPostFrames;
-                    _context.ShowDialogue(_stoneRecord.Texts.Sign.Message);
+                    _context.ShowDialogue(_stoneRecord.Texts.Sign.Message, sourceTextId: _stoneRecord.Texts.Sign.Id);
                     _stoneStage = StoneStage.SignText;
                 }
                 break;
             case StoneStage.SignText:
-                if (!_context.DialogueOpen)
-                    _stoneStage = StoneStage.SignTextPost;
-                break;
+                if (_context.DialogueOpen) break;
+                _stoneStage = StoneStage.SignTextPost;
+                goto case StoneStage.SignTextPost;
             case StoneStage.SignTextPost:
                 if (CountDown())
                 {
@@ -1466,6 +1467,15 @@ internal sealed class ImpaIntroEvent :
         if (_counter > 0)
             _counter--;
         return _counter == 0;
+    }
+
+    // impaAnimateAndDecCounter1 returns NZ after decrementing any positive value,
+    // including 1 -> 0. Only an entry with counter1 already zero advances its caller.
+    private bool ImpaWaitCounterElapsed()
+    {
+        if (_counter == 0) return true;
+        _counter--;
+        return false;
     }
 
     private static void EnsureObjectSpeed(int actual, int expected, string context)
