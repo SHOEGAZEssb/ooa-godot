@@ -4500,10 +4500,9 @@ public sealed partial class ValidationRoot
         // for state-zero admission, completion and permanent retirement.
         manager.LoadRoom(0, _world.LoadRoom(0, 0x82));
         FailIf(
-            manager.EntityAdapters<ForestNpcRoomEntity>().Count() != 4 ||
-            manager.EntityAdapters<ForestHintFairyRoomEntity>().Count() != 3 ||
+            manager.EntityAdapters<ForestNpcRoomEntity>().Count() != 7 ||
             manager.Entities<NpcCharacter>().Any(npc => npc.Record.Id != 0x49 || npc.Record.Implementation != NpcImplementationClassification.SpecializedNative),
-            "Room 0:82 must retain four native phase records and three companion-search hints, with their separate initialization owners.");
+            "Room 0:82 must retain four native phase records and three companion-search hints, all using the source shared initializer.");
 
         manager.LoadRoom(2, _world.LoadRoom(2, 0xe7));
         FailIf(

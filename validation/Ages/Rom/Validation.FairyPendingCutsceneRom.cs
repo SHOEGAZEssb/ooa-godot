@@ -28,10 +28,10 @@ public sealed partial class ValidationRoot
                 bool normal = native[0xc2ef] == 1;
                 if (!normal)
                 {
-                    native.AdvancePaletteThread();
                     native.AdvanceFairyHidingCutscene();
                 }
                 native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter);
+                if (!normal) native.AdvancePaletteThread();
                 if (normal)
                 {
                     native.SelectTriggeredCutscene();

@@ -103,10 +103,15 @@ internal sealed class FairiesWoodsEvent : RoomCutsceneCommandHost, IRoomEvent
         _runtime.SetField("wCutsceneTrigger", 0x13);
     }
 
+    private bool _paletteVisitPending;
+
     internal void AdvanceBeforeObjects()
     {
         if (!NativeActive) return;
-        _context.Transitions.AdvanceNativeWhiteFade();
+        // The palette thread follows the full cutscene13 object pass. The
+        // handler samples its entry mode, including the last nonzero fade
+        // update, before the next room or fairy can be dispatched.
+        _paletteVisitPending = true;
         if (Found == 7) { AdvanceCompletion(); return; }
         switch (NativeState)
         {
@@ -166,6 +171,13 @@ internal sealed class FairiesWoodsEvent : RoomCutsceneCommandHost, IRoomEvent
             default:
                 throw new NotSupportedException($"miscCutscenes.s: fairy hiding state ${NativeState:x2}.");
         }
+    }
+
+    internal void AdvanceAfterObjects()
+    {
+        if (!_paletteVisitPending) return;
+        _paletteVisitPending = false;
+        _context.Transitions.AdvanceNativeWhiteFade();
     }
 
     private void AdvanceCompletion()
@@ -229,6 +241,7 @@ internal sealed class FairiesWoodsEvent : RoomCutsceneCommandHost, IRoomEvent
     public void Cancel() => Cancel(deactivateDiscoveredActors: true);
     internal void Cancel(bool deactivateDiscoveredActors)
     {
+        _paletteVisitPending = false;
         if (NativeActive)
         {
             _context.Transitions.CancelNativeWhiteFade();
@@ -272,12 +285,12 @@ internal sealed class FairiesWoodsEvent : RoomCutsceneCommandHost, IRoomEvent
         foreach (ForestFairyFlight flight in _flights)
             flight.Deactivate();
         _flights.Clear();
+        _context.Player.ClearItemsForFullRoomLoad();
         _context.Rooms.ClearScreenVariables();
         OracleRoomData loaded = _context.Rooms.LoadCutsceneBackground(
             _record.Group, room);
         _runtime.SetField("wScrollMode", 1);
-        _context.Player.WarpTo(Vector2.Zero, recordSafe: false);
-        _context.Player.Visible = false;
+        _context.Player.ClearLinkObjectForCutscene();
         _context.RoomView.SetRoom(loaded);
         _context.Entities.LoadCutsceneRoom(
             _record.Group, loaded, includeTimePortals: false);
@@ -328,6 +341,8 @@ internal sealed class FairiesWoodsEvent : RoomCutsceneCommandHost, IRoomEvent
     {
         if (!_ownsPlayerVisibility)
             return;
+        if (!_context.Player.NativeObjectSlotAllocated)
+            _context.Player.RequestNativeLinkInitialization();
         _context.Player.Visible = _originalPlayerVisible;
         _ownsPlayerVisibility = false;
     }

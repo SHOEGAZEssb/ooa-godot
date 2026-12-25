@@ -918,8 +918,8 @@ public sealed partial class ValidationRoot
         void Compare()
         {
             if (!active) return;
-            native.AdvancePaletteThread();
             native.AdvanceFairyHidingCutscene();
+            native.AdvancePaletteThread();
             native.LatchDisplayedObjectPalettes();
             updates++;
             int expectedState = fairies.Stage switch

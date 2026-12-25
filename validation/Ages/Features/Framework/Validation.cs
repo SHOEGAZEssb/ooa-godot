@@ -1717,6 +1717,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateScriptedCompanionScrollRom, requiresRom: true);
         RunIsolatedValidation(ValidateForestCompanionBodiesRom, requiresRom: true);
         RunIsolatedValidation(ValidateForestPlacementCapacityRom, requiresRom: true);
+        RunIsolatedValidation(ValidateForestHintPlacementRom, requiresRom: true);
         RunIsolatedValidation(ValidateForestFluteHandoffRom, requiresRom: true);
         RunIsolatedValidation(ValidateForestRescueHandoffRom, requiresRom: true);
         RunIsolatedValidation(ValidateForestControllerScrollRom, requiresRom: true);

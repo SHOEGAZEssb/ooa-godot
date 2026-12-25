@@ -120,7 +120,12 @@ internal sealed class GameplayObjectDispatcher(
     private void Finish(double delta, RoomTransitionController transitions)
     {
         phases.BeforeObjectTail(delta);
-        if (phases.CanSampleRoomExit && !transitions.IsTransitioning) transitions.SampleRoomExit(player);
+        // updateAllObjects clamps a cleared w1Link even in a cutscene
+        // that suppresses ordinary room exits. Partial object passes do not.
+        bool clampRetiredLink = !player.NativeObjectSlotAllocated &&
+            phases.FullNativeObjectPass && phases.EntityUpdatesAllowed;
+        if ((phases.CanSampleRoomExit || clampRetiredLink) && !transitions.IsTransitioning)
+            transitions.SampleRoomExit(player);
         // bank1.func_4000 advances only a scroll already active on entry, before rider copies.
         if (phases.ScrollOwnedUpdate) transitions.UpdateScroll(delta);
         if (transitions.RoomLoadColumnRevealActive) transitions.UpdateWarpAndEffects(delta);

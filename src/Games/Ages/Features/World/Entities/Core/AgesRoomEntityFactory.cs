@@ -2402,12 +2402,9 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             return new KnowItAllBirdRoomEntity(bird);
         }
 
-        if (record is { Id: AgesInteractionId.ForestFairy, SubId: >= 0x0e and <= 0x10 })
-            return new ForestHintFairyRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot));
-
-        if (record is { Id: AgesInteractionId.ForestFairy, SubId: >= 5 and <= 0x0d })
+        if (record is { Id: AgesInteractionId.ForestFairy, SubId: >= 5 and <= 0x10 })
             return new ForestNpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot),
-                entity => owner.RefreshAgesNpcState([entity]));
+                entity => owner.RefreshAgesNpcState([entity]), owner.ShouldShowAgesNpc);
         if (record is { Id: 0x5d, SubId: 2, Var03: 0 })
             return new WaitingNayruAnimalRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), owner,
                 Resources.SharedNpcs, _saveData ?? throw new InvalidOperationException("bear.s:$02 requires save state."));

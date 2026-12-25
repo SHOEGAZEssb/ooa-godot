@@ -18,6 +18,17 @@ public sealed partial class ValidationRoot
                 FailIf(player.NativeObjectSlotAllocated != (native[0xd000] != 0) || player.Visible,
                     $"{game}: clearLinkObject must retire the reserved slot, not just its node visibility.");
 
+                var memory = rooms.RuntimeState;
+                native[memory.FieldAddress("wLinkObjectIndex")] = 0xd0;
+                native[memory.FieldAddress("wScrollMode")] = 1;
+                native[memory.FieldAddress("wScreenTransitionBoundaryX")] = (byte)(rooms.CurrentRoom.Width - 6);
+                native[memory.FieldAddress("wScreenTransitionBoundaryY")] = (byte)(rooms.CurrentRoom.Height - 6);
+                native.Call(0x4105, bank: 1); // screenTransitionState2, both games
+                ScreenBoundaryController.ClampRetiredLink(player, rooms.CurrentRoom);
+                FailIf(player.NativeObjectSlotAllocated || player.PrecisePosition !=
+                    new Vector2(native[0xd00d], native[0xd00b]),
+                    $"{game}: a full object pass must clamp retired Link without allocating him.");
+
                 var destination = new WarpDestinationRom(game);
                 destination.Apply(rooms.ActiveGroup, rooms.CurrentDungeonIndex,
                     0x80 | rooms.ActiveGroup, rooms.CurrentRoom.Id, 0x44);

@@ -343,7 +343,11 @@ public sealed class RoomEventController
         Get<CleanSeasEvent>().NativeActive || Get<PostD7Event>().NativeActive || Get<FairiesWoodsEvent>().NativeActive;
     internal int? SampleSimulatedInput() => _context.SimulatedInput.Enabled
         ? _context.SimulatedInput.Sample(_context.Transitions.NativePaletteThreadMode) : null;
-    internal void AdvanceNativeCutscenesAfterObjects()=>Get<BlackTowerEndingEvent>().AdvanceAfterObjects();
+    internal void AdvanceNativeCutscenesAfterObjects()
+    {
+        Get<BlackTowerEndingEvent>().AdvanceAfterObjects();
+        Get<FairiesWoodsEvent>().AdvanceAfterObjects();
+    }
     internal bool AdvanceNativeCutscenesBeforeObjects()
     {
         var retraction=Get<WallRetractionEvent>();

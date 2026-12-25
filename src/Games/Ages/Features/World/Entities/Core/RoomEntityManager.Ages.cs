@@ -65,6 +65,9 @@ public sealed partial class RoomEntityManager
             AddEntity(AgesFactory.CreateTemporaryTimePortal(_roomForActiveEntities, position));
     }
 
+    internal bool ShouldShowAgesNpc(NpcCharacter npc) => _saveData is null
+        ? npc.Active : _npcVisibility.ShouldShow(npc.BaseRecord, _saveData, _runtimeState);
+
     internal void RefreshAgesNpcState(IEnumerable<IRoomEntity> entities)
     {
         if (_saveData is null)
@@ -77,8 +80,7 @@ public sealed partial class RoomEntityManager
             {
                 NpcCharacter npc = ordinary.Npc;
                 if (ordinary.RefreshVisibility)
-                    npc.SetFlagVisible(_npcVisibility.ShouldShow(
-                        npc.BaseRecord, _saveData, _runtimeState));
+                    npc.SetFlagVisible(ShouldShowAgesNpc(npc));
                 if (ordinary.RefreshDialogue && _familyState.TryResolveDialogue(
                     npc.BaseRecord, _saveData, out Dialogue familyDialogue))
                 {

@@ -1,23 +1,34 @@
 
 namespace Oracles;
 
-// forestFairy.s:$05-$0d. State zero selects the table and
+// forestFairy.s:$05-$10 shares forestFairy_initNpcFromData and forestFairy_standardUpdate. State zero selects the table and
 // visibility once; later updates never repeat the progression checks.
 internal sealed class ForestNpcRoomEntity
     : NpcCharacterRoomEntityAdapter,
         IFixedRoomEntity, IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity,
-        INativeInteractionRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+        INativeInteractionRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
+        INativeObjectGraphicsInitialization, ITasNpcSlotState
 {
-    internal ForestNpcRoomEntity(NpcCharacter npc, System.Action<ForestNpcRoomEntity> initializeStory)
+    internal ForestNpcRoomEntity(NpcCharacter npc, System.Action<ForestNpcRoomEntity> initializeStory,
+        Func<NpcCharacter, bool> shouldShow)
         : base(npc, npc.SetTransitionDrawOffset)
     {
         _initializeStory = initializeStory;
+        _shouldShow = shouldShow;
         npc.SetScriptVisible(false);
     }
     private readonly System.Action<ForestNpcRoomEntity> _initializeStory;
+    private readonly Func<NpcCharacter, bool> _shouldShow;
     private bool _resolvingInitialization;
     private bool _nativeInitialized;
-    public bool NativeInitializationPending => !_nativeInitialized;
+    public bool NativeInitializationPending => !_nativeInitialized && !Finished;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    // All these subids test their story predicates before interactionInitGraphics.
+    public byte? PendingGraphicsHeader => NativeInitializationPending && _shouldShow(Entity)
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(Entity.Record.Id, Entity.Record.SubId) : null;
+    TasNpcSlotSnapshot? ITasNpcSlotState.CaptureNativeNpcSlot() => new(
+        _nativeInitialized ? 1 : 0, OracleObjectPosition.FromPixels(Entity.Position),
+        _nativeInitialized, ZFixed: _nativeInitialized ? -4 * 256 : 0);
     public bool Finished { get; private set; }
     public bool UpdatesDuringDialogue => NativeInitializationPending;
     public bool UpdatesDuringRoomEntityFreeze => NativeInitializationPending;

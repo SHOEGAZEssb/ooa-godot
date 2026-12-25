@@ -3,6 +3,42 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateForestHintPlacementRom()
+    {
+        foreach (bool wanted in new[] { false, true })
+        foreach (bool batched in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetGlobalFlag(AgesGlobalFlag.GotFlute, false);
+            _saveData.SetGlobalFlag(AgesGlobalFlag.ForestUnscrambled, false);
+            _saveData.SetGlobalFlag(AgesGlobalFlag.CompanionLostInForest, wanted);
+            var seed = _random.CaptureState();
+            LoadValidationRoom(0, 0x82);
+            _player.WarpTo(new(142, 112), recordSafe: false);
+            var native = new SomariaRom(_saveData, seed, _currentRoom, 0, 142, 112)
+                { CompanionDispatchEnabled = true, NativeGameKeysEnabled = true, HostilePartsEnabled = true };
+            native.InitializeLinkGameplay(); native[0xcc2e] = 0; native[0xcc05] = 0xff;
+            native.InitializeRoomInteractions(); native[0xff70] = 0;
+            var hints = _entities.EntityAdapters<ForestNpcRoomEntity>().Where(n => n.Npc.Record.SubId >= 0x0e).ToArray();
+            FailIf(hints.Length != 3 || hints.Any(n => !n.NativeInitializationPending || n.Npc.Visible),
+                "All three placed companion-search hints must allocate before their source predicate runs.");
+            foreach (var hint in hints)
+            {
+                int slot = _entities.InteractionSlots.RequireIndex(hint), address = 0xd040 + slot * 256;
+                FailIf(native[address] != 1 || native[address + 1] != 0x49 || native[address + 2] != hint.Npc.Record.SubId ||
+                    (hint.PendingGraphicsHeader is not null) != wanted,
+                    "Placed hint identity or pre-dispatch graphics predicate differs from its source.");
+            }
+            CompareFairyInteractionSlotsRom(native, "forest hints before state0");
+            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter);
+            CompareFairyInteractionSlotsRom(native, "forest hints after state0");
+            FailIf(hints.Any(n => n.NativeInitializationPending || n.Finished == wanted ||
+                wanted && !n.Npc.Visible || !wanted && !n.Npc.IsRetired),
+                "The shared state0 handler must show or retire all three hint fairies on the native visit.");
+        }
+    }
+
     private void ValidateForestPlacementCapacityRom()
     {
         ValidateForestPendingNpcHeadersRom();
