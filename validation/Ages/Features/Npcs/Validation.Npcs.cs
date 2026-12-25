@@ -3367,9 +3367,12 @@ public sealed partial class ValidationRoot
         FailIf(isolatedManager.Entities<NpcCharacter>().Single(npc =>
                 npc.Record is { Id: AgesInteractionId.HardhatWorker, SubId: 0x02 }).Position != new Vector2(0x58, 0x38),
             "Re-entry must select the guard's state-zero room-flag $80 position.");
-        FailIf(
-            isolatedManager.Entities<GroundTreasurePickup>().Count != 0,
-            "Room flag $20 did not suppress the $dc:$07 Heart Piece on re-entry.");
+        var collectedProducer = isolatedManager.EntityAdapters<StaticTreasureProducerRoomEntity>().Single();
+        int collectedSlot = isolatedManager.InteractionSlots.RequireIndex(collectedProducer);
+        isolatedManager.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
+        FailIf(isolatedManager.Entities<GroundTreasurePickup>().Count != 0 ||
+            !collectedProducer.Finished || ReferenceEquals(isolatedManager.InteractionSlots.At(collectedSlot), collectedProducer),
+            "Room flag $20 must delete the allocated $dc:$07 producer without a child on its first visit.");
         isolatedSave.WriteWramByte(AgesWramAddress.wEssencesObtained, 0x08);
         isolatedSave.CommitInventoryChange();
         NpcCharacter essenceGuard = isolatedManager.Entities<NpcCharacter>().Single(npc =>
@@ -3393,11 +3396,13 @@ public sealed partial class ValidationRoot
         _saveData.SetRoomFlag(
             group, roomId, OracleSaveData.RoomFlag80, value: false);
         LoadValidationRoom(group, roomId);
-        GroundTreasurePickup heart = _entities.Entities<GroundTreasurePickup>().Single();
+        FailIf(_entities.Entities<GroundTreasurePickup>().Any(),
+            "Heart Piece must wait for the placed $dc:$07 producer's first slot visit.");
         int heartPiecesBefore = _inventory.HeartPieces;
         _sound.ClearPlayRequestAudit();
-        _player.WarpTo(heart.Position);
-        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+        _player.WarpTo(new Vector2(0x78, 0x28));
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
+        GroundTreasurePickup heart = _entities.Entities<GroundTreasurePickup>().Single();
         FailIf(
             heart.State != PickupState.Spawning,
             "Ground Heart Piece did not retain its state-0 initialization update.");
@@ -3430,6 +3435,7 @@ public sealed partial class ValidationRoot
             _entities.Entities<GroundTreasurePickup>().Count != 0,
             "Closing TX_0017 did not clear Link's two-hand pose and delete the ground treasure.");
         LoadValidationRoom(group, roomId);
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         FailIf(
             _entities.Entities<GroundTreasurePickup>().Count != 0,
             "Collected room 1:86 Heart Piece respawned despite room flag $20.");

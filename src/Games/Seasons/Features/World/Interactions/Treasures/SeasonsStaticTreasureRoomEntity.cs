@@ -1,9 +1,7 @@
 namespace Oracles;
 
 // miscellaneous1.s retires the producer after its allocation attempts, including failure.
-internal sealed partial class SeasonsStaticTreasureRoomEntity : Node2D,
-    INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+internal sealed partial class SeasonsStaticTreasureRoomEntity : StaticTreasureProducerRoomEntity
 {
     internal const byte DragonKey = 0x05;
     internal const byte HeartPiece = 0x0a;
@@ -15,14 +13,10 @@ internal sealed partial class SeasonsStaticTreasureRoomEntity : Node2D,
     private readonly RoomEntityManager _world;
     private readonly bool _bananaTree;
     private readonly GroundTreasureGrantRequest _request;
-    public Node2D Node => this;
-    public bool Finished { get; private set; }
-    public bool UpdatesDuringDialogue => true;
-    public bool UpdatesDuringRoomEntityFreeze => true;
-
     internal SeasonsStaticTreasureRoomEntity(NativeObjectInstruction source,OracleRoomData room,RoomEntityManager world)
+        : base(new(source.X, source.Y))
     {
-        _world=world;Position=new(source.X,source.Y);Visible=false;
+        _world=world;
         _bananaTree = source.SubId == BananaTree;
         var table = GeneratedTable.Load(world.AssetRoot+"objects/static_treasures.tsv",
             new("Seasons static treasures",GeneratedTableKeySemantics.Unique,
@@ -41,24 +35,14 @@ internal sealed partial class SeasonsStaticTreasureRoomEntity : Node2D,
             throw new InvalidOperationException($"{table.Path}: missing Heart Container text for {source.Source}.");
     }
 
-    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    protected override void Produce()
     {
-        Initialize();
-        return ScreenTransitionPresentation.Hidden;
-    }
-
-    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Initialize();
-
-    private void Initialize()
-    {
-        if (Finished) return;
         if ((!_bananaTree || _world.RuntimeState.ReadField("wRoomStateModifier") == Spring) &&
             _world.SaveData?.HasRoomFlag(_request.Group, _request.Room, OracleSaveData.RoomFlagItem) != true)
         {
             if (_bananaTree) SpawnBanana();
             else _world.TryCreateGroundTreasure(_request);
         }
-        Finished = true;
     }
 
     private void SpawnBanana()
@@ -84,5 +68,4 @@ internal sealed partial class SeasonsStaticTreasureRoomEntity : Node2D,
         if (_world.PartSlotAvailable)
             _world.AddEntity(new GashaTreePart(_world, slot));
     }
-    public void SetTransitionDrawOffset(Vector2 offset) { }
 }

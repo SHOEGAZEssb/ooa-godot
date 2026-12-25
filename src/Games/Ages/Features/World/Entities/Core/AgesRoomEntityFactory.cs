@@ -765,10 +765,15 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             Resources.GroundTreasures.GetRoomRecords(group, room.Id))
         {
             if(record.NativeSpawnerId>=0)continue;
-            if (!GroundTreasureDatabase.ShouldSpawn(
-                    record, _saveData, _inventory))
-                continue;
-            placements.Bind(record.Order, 0xdc, 7, () => [_common.TryCreate(new GroundTreasureRecordSpawn(record),room)!]);
+            // $dc:$07 always occupies its placement slot, even after the
+            // room item was collected. Its first visit allocates $60 before deleting.
+            placements.Bind(record.Order, 0xdc, 7, () => [new StaticTreasureProducerRoomEntity(
+                new(record.X, record.Y), () =>
+                {
+                    if (GroundTreasureDatabase.ShouldSpawn(record, _saveData, _inventory) &&
+                        owner.InteractionSlotAvailable)
+                        owner.AddEntity(_common.CreateGroundTreasure(new(record, 0), room, hideUntilFirstUpdate: true));
+                })]);
         }
 
         // $dc:$03/$04 precede both $e1 portals in the source object stream.

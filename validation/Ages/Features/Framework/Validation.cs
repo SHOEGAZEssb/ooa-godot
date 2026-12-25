@@ -694,6 +694,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsSatchelProducerRom,requiresRom:true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsHeartPieceRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateHeartPiecePickupRom, requiresRom: true);
+        RunIsolatedValidation(ValidateAgesHeartPieceProducerRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeasonsGashaProducerRom,requiresRom:true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsStaticGashaRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsBananaTreeRom, requiresRom: true, usesAgesFixture: false);
