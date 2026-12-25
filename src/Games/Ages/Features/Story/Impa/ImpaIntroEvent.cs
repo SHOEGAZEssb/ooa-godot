@@ -134,7 +134,7 @@ internal sealed class ImpaIntroEvent :
         if (!CanTransferFollowing)
             return false;
         SuppressPlacedActorIfCompleted(group, room);
-        TransferFollowingActor(group, room);
+        TransferFollowingActor(room);
         if (MatchesStone(group, room))
             StartStoneRoom();
         else
@@ -316,7 +316,7 @@ internal sealed class ImpaIntroEvent :
     public void UpdateDuringTransition() =>
         UpdateFollowingActor(_context.Transitions.ScrollLinkPositionInDestination);
 
-    public void TransferFollowingActor(int group, OracleRoomData room)
+    private void TransferFollowingActor(OracleRoomData room)
     {
         NpcCharacter outgoing = Actor!;
         Vector2 offset = _context.Transitions.ScrollDirection == Vector2I.Up
@@ -327,33 +327,11 @@ internal sealed class ImpaIntroEvent :
                     ? new Vector2(0, -_followRoom!.Height)
                     : new Vector2(_followRoom!.Width, 0);
 
-        NpcRecord record = Actor!.Record with
-        {
-            Group = group,
-            Room = room.Id,
-            Y = (int)(Actor.Position.Y + offset.Y),
-            X = (int)(Actor.Position.X + offset.X)
-        };
-        NpcCharacter incoming = _context.Entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(
-            record, "FollowingImpa", Talkable: true, Solid: true));
-        incoming.SetSpritePalette(_database.PossessedPalette);
-        incoming.Position = Actor.Position + offset;
-        incoming.SetBlocksLink(false);
-        incoming.ContinueDirectionalAnimationFrom(outgoing);
-        incoming.SetAnimationRate(0);
-        // objectSetReservedBit1 retains the native object, including its
-        // visible bit, animation counters and current projected position.
-        // Transfer happens after the destination list received its offsets;
-        // the newly spawned renderer must receive that projection immediately.
-        incoming.SetTransitionDrawOffset(outgoing.TransitionDrawOffset - offset);
-        incoming.ZIndex = outgoing.ZIndex;
-        incoming.SetScriptVisible(outgoing.ScriptVisible);
+        // objectSetReservedBit1 keeps the original allocation and animation cursor.
+        // Move the existing node into the destination list; never append a copy.
+        _context.Entities.TransferRetainedNpc(outgoing, offset);
         _followerLastPosition += offset;
-        // objectSetReservedBit1 keeps one interaction slot alive across the
-        // original reload. Our room lists require a destination-owned actor,
-        // so retire the superseded outgoing rendering copy immediately.
-        outgoing.SetActive(false);
-        Actor = incoming;
+        _precisePosition += offset;
         _linkPath.Translate(offset);
         _resetFollowerAfterScroll = true;
         _followerScrollDirection = _context.Transitions.ScrollDirection;

@@ -47,6 +47,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(4, Vector2.Zero, batched: batched, afterUpdate: () => CompareFollower("turn and idle"));
             FailIf(_player.Position != start || path.Index != 1, "Turning in place must consume exactly one path entry.");
 
+            int followerSlot = _entities.InteractionSlot(owner.Actor);
             foreach (var (movement, destination) in new[] { (Vector2.Up, 0x5a), (Vector2.Down, 0x6a), (Vector2.Up, 0x5a) })
             {
                 NpcCharacter outgoing = owner.Actor;
@@ -65,17 +66,12 @@ public sealed partial class ValidationRoot
                         CompareFollower($"toward ${destination:x2} update {updates}", resetDirection);
                         arrived = transferred;
                     }
-                    if (actor == outgoing || transferred) return;
+                    FailIf(actor != outgoing || _entities.InteractionSlot(actor) != followerSlot,
+                        "Impa must retain the same physical interaction and presentation node throughout scrolling.");
+                    if (transferred || !_transitions.ScrollActive || _currentRoom.Id != destination) return;
                     transferred = true;
-                    // objectSetReservedBit1 retains the original interaction,
-                    // including animation bytes and its screen-space pose.
-                    FailIf(outgoing.Visible || actor.Position + actor.TransitionDrawOffset !=
-                        outgoing.Position + outgoing.TransitionDrawOffset,
-                        "Impa $31:$00 scroll transfer duplicated or displaced the retained sprite.");
-                    FailIf(actor.CurrentAnimationFrame != outgoing.CurrentAnimationFrame ||
-                        actor.CurrentAnimationCounter != outgoing.CurrentAnimationCounter ||
-                        actor.CurrentAnimationPixelHash != outgoing.CurrentAnimationPixelHash,
-                        "Impa $31:$00 scroll transfer restarted or changed the retained animation.");
+                    FailIf(_entities.OutgoingEntities<NpcCharacter>().Any(npc => ReferenceEquals(npc, actor)),
+                        "The retained follower must be in the destination list only.");
                 }
                 for (int limit = 0; !transferred && limit < 120; limit += 4)
                     StepGameplayUpdates(4, movement, batched: batched, afterUpdate: Observe);

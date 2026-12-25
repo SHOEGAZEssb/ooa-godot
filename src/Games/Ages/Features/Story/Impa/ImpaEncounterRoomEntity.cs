@@ -18,6 +18,7 @@ internal sealed class ImpaEncounterRoomEntity(NpcCharacter npc, ImpaIntroEvent e
         NativeInitializationPending && Entity.Active ? encounter.Database.ImpaGraphicsHeader : null;
     public bool Finished { get; private set; }
     public NpcCharacter Npc => Entity;
+    public bool RefreshStoryState => !encounter.Following || !ReferenceEquals(encounter.Actor, Entity);
     public bool RefreshPosition => !_positionInitialized;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;

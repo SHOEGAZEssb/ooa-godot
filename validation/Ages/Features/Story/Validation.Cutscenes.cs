@@ -1411,18 +1411,21 @@ public sealed partial class ValidationRoot
             impa.Position != _player.Position + Vector2.Left * 16,
             "Impa's path was not primed at the right screen edge before scrolling.");
 
+        int followerSlot = _entities.InteractionSlot(impa);
+        Vector2 priorPosition = impa.Position;
+        int priorAnimationCounter = impa.CurrentAnimationCounter;
+        ulong priorAnimationPixels = impa.CurrentAnimationPixelHash;
         _transitions.BeginValidationScroll(_player, Vector2I.Right, 0x6b);
         NpcCharacter? incomingImpa = impaEvent.Actor;
         FailIf(
-            incomingImpa is null || incomingImpa == impa ||
-            incomingImpa.Position != impa.Position + Vector2.Left * 160 ||
-            !incomingImpa.Visible || incomingImpa.CurrentAnimationCounter != impa.CurrentAnimationCounter ||
-            incomingImpa.CurrentAnimationPixelHash != impa.CurrentAnimationPixelHash ||
-            incomingImpa.Position + incomingImpa.TransitionDrawOffset != impa.Position + impa.TransitionDrawOffset ||
-            impa.Active ||
+            incomingImpa is null || incomingImpa != impa ||
+            _entities.InteractionSlot(incomingImpa) != followerSlot ||
+            incomingImpa.Position != priorPosition + Vector2.Left * 160 ||
+            !incomingImpa.Visible || incomingImpa.CurrentAnimationCounter != priorAnimationCounter ||
+            incomingImpa.CurrentAnimationPixelHash != priorAnimationPixels ||
+            incomingImpa.Position + incomingImpa.TransitionDrawOffset != priorPosition ||
             !impaEvent.Following,
-            "Following Impa was not transferred into room 0:6b with the original " +
-            "screen offset and a retired outgoing rendering copy.");
+            "Following Impa must retain the exact sprite, animation and physical slot into room 0:6b.");
         for (int frame = 0; frame < 48; frame++)
         {
             UpdateScrollingTransition(1.0 / 60.0);
@@ -1465,20 +1468,23 @@ public sealed partial class ValidationRoot
         FailIf(incomingImpa.FacingVector != Vector2I.Left,
             "Impa did not turn left on the next interaction pass.");
 
+        priorPosition = incomingImpa.Position;
+        priorAnimationCounter = incomingImpa.CurrentAnimationCounter;
+        priorAnimationPixels = incomingImpa.CurrentAnimationPixelHash;
         _transitions.BeginValidationScroll(_player, Vector2I.Left, 0x6a);
         _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
         List<NpcCharacter> returningImpas = _npcNodes.Where(npc =>
             npc.Record.Id == 0x31 && npc.Record.SubId == 0x00).ToList();
         NpcCharacter? returningFollower = impaEvent.Actor;
         FailIf(
-            returningImpas.Count != 1 || returningFollower is null ||
-            !returningFollower.Visible || returningFollower.CurrentAnimationCounter != incomingImpa.CurrentAnimationCounter ||
-            returningFollower.CurrentAnimationPixelHash != incomingImpa.CurrentAnimationPixelHash ||
-            returningFollower.Position + returningFollower.TransitionDrawOffset != incomingImpa.Position + incomingImpa.TransitionDrawOffset ||
-            incomingImpa.Active ||
+            returningImpas.Count != 1 || returningFollower is null || returningFollower != incomingImpa ||
+            _entities.InteractionSlot(returningFollower) != followerSlot ||
+            !returningFollower.Visible || returningFollower.CurrentAnimationCounter != priorAnimationCounter ||
+            returningFollower.CurrentAnimationPixelHash != priorAnimationPixels ||
+            returningFollower.Position + returningFollower.TransitionDrawOffset != priorPosition ||
             !returningFollower.Active || returningImpas.Count(npc => npc.Active) != 1 ||
             !impaEvent.Following,
-            "Returning to room 0:6a must delete completed placed Impa in state0 and retain one follower.");
+            "Returning to room 0:6a must delete completed placed Impa in state0 and retain the follower slot.");
         for (int frame = 0; frame < 49; frame++)
         {
             UpdateScrollingTransition(1.0 / 60.0);

@@ -395,6 +395,15 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         _nativeNpcAngle = angle;
     }
 
+    internal void RelocateRetainedRoom(OracleRoomData room, Vector2 coordinateOffset)
+    {
+        Position += coordinateOffset;
+        int x = (int)Position.X, y = (int)Position.Y;
+        _baseRecord = _baseRecord with { Group = room.Group, Room = room.Id, X = x, Y = y };
+        Record = Record with { Group = room.Group, Room = room.Id, X = x, Y = y };
+        TimeWarpSolidPosition += coordinateOffset;
+    }
+
     internal void SetStatePosition(Vector2 position)
     {
         TimeWarpSolidPosition = position;

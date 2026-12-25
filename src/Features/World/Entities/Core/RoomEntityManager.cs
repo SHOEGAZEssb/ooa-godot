@@ -885,6 +885,22 @@ public sealed partial class RoomEntityManager : IDisposable
 			persistent.EnterRoom(_roomForActiveEntities);
 	}
 
+	/// <summary>Moves a reserved interaction into the destination list without allocating another native slot.</summary>
+	internal void TransferRetainedNpc(NpcCharacter npc, Vector2 roomOffset)
+	{
+		if (!_screenTransitionActive)
+			throw new InvalidOperationException("Retained NPC transfer requires an active room scroll.");
+		var entity = _outgoingEntities.Single(candidate => ReferenceEquals(candidate.PresentationNode, npc));
+		_ = InteractionSlots.RequireIndex(entity);
+		Vector2 screenOffset = npc.TransitionDrawOffset - roomOffset;
+		_outgoingEntities.Remove(entity);
+		AdoptRetainedEntity(entity);
+		npc.RelocateRetainedRoom(_roomForActiveEntities, roomOffset);
+		entity.SetTransitionDrawOffset(screenOffset);
+		// an existing reserved owner must not be initialized again as a placed destination actor.
+		_scrollInitialized.Add(entity);
+	}
+
 	internal void RebindCutsceneBackground(OracleRoomData room)
 	{
 		_roomForActiveEntities=room;
@@ -943,8 +959,8 @@ public sealed partial class RoomEntityManager : IDisposable
 		_screenTransitionFrameAccumulator = 0.0;
 		_roomForActiveEntities = room;
 		ObjectGraphics.RefreshRoomOwners(_activeEntities.Concat(_outgoingEntities));
-		AddRoomEntities(group, room, placementContext);
 		_scrollInitialized.Clear();
+		AddRoomEntities(group, room, placementContext);
 		SetScreenTransitionOffsets(Vector2.Zero, incomingOffset);
 	}
 
