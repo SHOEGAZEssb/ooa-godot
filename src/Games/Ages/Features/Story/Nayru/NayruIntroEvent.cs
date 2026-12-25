@@ -42,6 +42,7 @@ internal sealed class NayruIntroEvent :
     private bool _birdHopping;
     private int _birdTalkZ, _birdTalkSpeedZ, _birdTalkDirection;
     private readonly NayruGhostScriptHost _ghostScript;
+    private readonly ActorOwnedCutsceneScript _humanVeranScript;
     private readonly CutsceneNativeBlockingCommand _ghostRiseCommand;
     private readonly int _ghostRiseSpeed, _ghostRevealUpdates;
     private readonly NayruLinkCutsceneMotion _linkMotion;
@@ -122,6 +123,7 @@ internal sealed class NayruIntroEvent :
         _bearRunner = new CutsceneCommandRunner(this);
         _birdRunner = new CutsceneCommandRunner(this);
         _ghostScript = new NayruGhostScriptHost(context, _nayruDatabase.GhostCommands);
+        _humanVeranScript = new ActorOwnedCutsceneScript(this, "HumanVeran", _nayruDatabase.HumanVeranCommands);
         _ghostRiseCommand = _nayruDatabase.Commands.OfType<CutsceneNativeBlockingCommand>()
             .Single(command => command.Handler == "GhostInitialRise");
         var ghostOperands = _ghostRiseCommand.Payload.Split(',');
@@ -261,6 +263,7 @@ internal sealed class NayruIntroEvent :
         _nayruGhostRumbling = false;
         _impaRecoveryElapsed = -1;
         _ghostScript.Clear();
+        _humanVeranScript.Clear();
         _bearRunner.Clear();
         _bearTalked = false;
         ResetBirdConversation();
@@ -1046,6 +1049,9 @@ internal sealed class NayruIntroEvent :
         UpdateNativeGhostAppearance();
 
         _ghostScript.AdvanceFrame();
+        // Human Veran owns his own interactionRunScript counter and
+        // textbox admission; the ghost script waits for his WRAM signal.
+        _humanVeranScript.AdvanceFrame();
         UpdateNayruPossessionRecovery();
 
         // runVeranGhostSubid0 writes its integer YX position to cfd5/cfd6
@@ -1713,13 +1719,17 @@ internal sealed class NayruIntroEvent :
         NpcCharacter ghost = _nayruActors["GhostVeran"];
         NpcCharacter human = _nayruActors.Spawn(
             "HumanVeran", "HumanVeran", OracleObjectMath.ToPixelPosition(ghost.Position),
-            diagnostics: static actor => new(1, OracleObjectPosition.FromPixels(actor.Position), true));
+            diagnostics: actor => new(1, OracleObjectPosition.FromPixels(actor.Position), true,
+                Counter1: _humanVeranScript.Counter1));
         human.SetScriptAnimation(_nayruDatabase.Actor("HumanVeran").Animation(0));
         // humanVeran.s never calls interactionAnimate; only its own script
         // selects animation frames. Its initial state-zero visit draws $82.
         human.SetAnimationRate(0);
         human.SetScriptVisible(true);
         human.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(0x82));
+        _entities.RuntimeState.SetWramByte(0xcfd1, 1);
+        _humanVeranScript.Start(human);
+        _nayruUpdateVeranFacingTarget = false;
         BeginGhostFormFlicker((int)SoundId.SndTeleport);
     }
 
@@ -2003,6 +2013,7 @@ internal sealed class NayruIntroEvent :
         _linkGreetingCounter = -1;
         _nayruStage = NayruStage.None;
         _ghostScript.Clear();
+        _humanVeranScript.Clear();
         _bearRunner.Clear();
         _bearTalked = false;
         ResetBirdConversation();
@@ -2077,6 +2088,7 @@ internal sealed class NayruIntroEvent :
         RemoveNayruSwordEffect();
         _commandRunner.Clear();
         _ghostScript.Clear();
+        _humanVeranScript.Clear();
         _bearRunner.Clear();
         _bearTalked = false;
         ResetBirdConversation();
@@ -2130,6 +2142,13 @@ internal sealed class NayruIntroEvent :
         ? _entities.RuntimeState.ReadWramByte(0xcfd0)
         : base.ReadMemory(binding);
 
+
+    public override void WriteMemory(string binding, int value)
+    {
+        if (binding != "NayruHumanFormSignal")
+            throw UnsupportedCommand($"write '{binding}'");
+        _entities.RuntimeState.SetWramByte(0xcfd1, (byte)value);
+    }
 
     public override void SetDisabledObjects(int value)
     {
@@ -2315,7 +2334,12 @@ internal sealed class NayruIntroEvent :
             case "SpawnGhostVeran": SpawnGhostVeran(); break;
             case "BeginNayruAudienceEscape": BeginNayruAudienceEscape(); break;
             case "SpawnHumanVeran": SpawnHumanVeran(); break;
-            case "HideHumanVeran": _nayruActors.Hide("HumanVeran"); break;
+            case "ResumeGhostScript":
+                // substate 6 resumes the actual ghost script and publishes
+                // its high-coordinate cache; the human's own script ends later.
+                _nayruVeranFacingTarget = OracleObjectMath.ToPixelPosition(_nayruActors["GhostVeran"].Position);
+                _nayruUpdateVeranFacingTarget = true;
+                break;
             case "BeginGhostRumble": BeginGhostRumble(); break;
             case "BeginGhostCharge": BeginGhostCharge(); break;
             case "BeginNayruPortalWait": _nayruActors["Nayru"].SetAnimationRate(1); break;
@@ -2365,6 +2389,7 @@ internal sealed class NayruIntroEvent :
             "VeranReaction" => UpdateVeranReaction(commandUpdate, frames),
             "LinkAftermathMotion" => _linkMotion.AftermathFinished,
             "WaitForGhostAppearance" => _nayruGhostRevealFlickerRemaining == 0,
+            "WaitForHumanVeranSignal" => _entities.RuntimeState.ReadWramByte(0xcfd1) == 2,
             "WaitForPossessionRecovery" => _nayruPossessionState is null,
             "WaitForImpaRecovery" => _impaRecoveryElapsed >= 182,
             "WaitForVignetteCompletion" => _nayruVignetteIndex switch

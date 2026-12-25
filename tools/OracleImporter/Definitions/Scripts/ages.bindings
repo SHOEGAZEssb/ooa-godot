@@ -1423,6 +1423,11 @@ use scripts:boySubid00Script
   at 2 host=Native handler=AudienceFaceLink:Boy
   at 3 host=Native handler=AudienceMask:Boy:@hex3
 
+table cutscenes/nayru_human_commands
+use scripts:humanVeranScript
+  at 1,5 actor=HumanVeran
+  at 7 handler=NayruHumanFormSignal
+
 table cutscenes/nayru_ghost_commands
 use scripts:ghostVeranSubid1Script_part2
   at 0,2,3,4,7,8,9 actor=GhostVeran

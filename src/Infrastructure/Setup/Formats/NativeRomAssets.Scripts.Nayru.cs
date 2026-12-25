@@ -23,7 +23,6 @@ internal sealed partial class NativeRomAssets
         {
             return site.Handler switch
             {
-                "GhostPause" => Wait(Read(25)),
                 "GhostSound" => ("nativeyield", "", $"BeginGhostReturnFlicker:{Read(34):x2}"),
                 "LightningSignalWait" => Wait(2), // the lightning actor signals on its second update.
                 "VignettePause" => Wait(Read(10)),
@@ -92,7 +91,8 @@ internal sealed partial class NativeRomAssets
             case "FadeOut": return ("nativeblock", Dec(32), "Fade\0out");
             case "RoomPalette": return Block(32);
             case "Jump" or "PortalFlight" or "WaitForGhostAppearance" or "WaitForPossessionRecovery" or
-                "WaitForGhostDeparture" or "WaitForVignetteCompletion" or "WaitForImpaRecovery":
+                "WaitForGhostDeparture" or "WaitForVignetteCompletion" or "WaitForImpaRecovery" or
+                "WaitForHumanVeranSignal":
                 return Block(1);
             default: throw new InvalidDataException($"Unsupported intro callback {site.Handler}.");
         }

@@ -50,7 +50,6 @@ internal static partial class NativeIndexCompiler
             Range(53 + i * 3, line + 9, line + 9, true);
         }
         Range(69, 1996, 1996, true);
-        Range(72, 8888, 8893);
         Range(81, 1997, 2014, true);
         Range(90, 2021, 2022, true);
         Range(92, 2026, 2026, true);
@@ -80,6 +79,11 @@ internal static partial class NativeIndexCompiler
         const int timelineLength = 223;
         for (int step = 0; step < timelineLength; step++)
         {
+            // Human Veran has an independent interactionRunScript lane.
+            // Its dialogue, animation and wait instructions are imported
+            // from humanVeranScript, not flattened into the ghost script.
+            if (step is >= 72 and <= 77)
+                continue;
             var (program, line) = step switch
             {
                 5 or 17 or 100 or 103 or 105 or 108 or 110 or 112 or 115 or 125 or 127 => ("ralphSubid00Script", 1984),
@@ -130,9 +134,10 @@ internal static partial class NativeIndexCompiler
                 52 or 55 or 58 or 61 or 64 or 67 => (Receiver.IntroBlock, "GhostFlight"),
                 69 => (Receiver.NativeYield, "SpawnHumanVeran"),
                 70 => (Receiver.IntroBlock, "Flicker"),
+                71 => (Receiver.IntroBlock, "WaitForHumanVeranSignal"),
                 79 => (Receiver.IntroBlock, "FlickerSwordCue"),
                 133 => (Receiver.IntroBlock, "FlickerDelay"),
-                80 => (Receiver.NativeYield, "HideHumanVeran"),
+                80 => (Receiver.NativeYield, "ResumeGhostScript"),
                 86 => (Receiver.NativeYield, "BeginGhostRumble"),
                 90 => (Receiver.NativeYield, "BeginGhostCharge"),
                 91 => (Receiver.IntroBlock, "ParallelObjectMovement"),
@@ -163,7 +168,6 @@ internal static partial class NativeIndexCompiler
                 210 => (Receiver.NativeYield, "RemoveNayruSwordEffect"),
                 212 => (Receiver.NativeYield, "FacePlayerLeft"),
                 220 => (Receiver.NativeYield, "RestoreRoomMusic"),
-                71 => (Receiver.Intro, "GhostPause"),
                 78 => (Receiver.Intro, "GhostSound"),
                 118 => (Receiver.Intro, "LightningSignalWait"),
                 135 => (Receiver.Intro, "VignettePause"),
@@ -177,7 +181,9 @@ internal static partial class NativeIndexCompiler
             {
                 48 => Symbol("runVeranGhostSubid0@substate0"),
                 50 => Symbol("linkCutscene3@substate4"),
-                70 or 71 or 78 or 79 => Symbol("runVeranGhostSubid0@substate2"),
+                70 or 78 or 79 => Symbol("runVeranGhostSubid0@substate2"),
+                71 => Symbol("runVeranGhostSubid0@substate4"),
+                80 => Symbol("runVeranGhostSubid0@substate6"),
                 97 => State("7"),
                 135 => State("A"),
                 137 or 138 or 139 => State("B"),
