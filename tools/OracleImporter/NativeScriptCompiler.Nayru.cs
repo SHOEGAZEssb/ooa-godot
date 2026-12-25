@@ -80,7 +80,7 @@ internal static partial class NativeIndexCompiler
             // Its dialogue, animation and wait instructions are imported
             // from humanVeranScript, not flattened into the ghost script.
             // States D/E/F likewise belong to the native pre-object controller.
-            if (step is >= 72 and <= 77 or 95 or 96 or >= 100 and <= 119 or >= 121 and <= 142 or >= 144 and <= 184)
+            if (step is >= 72 and <= 77 or 95 or 96 or >= 100 and <= 119 or >= 121 and <= 142 or >= 144 and <= 184 or >= 188 and <= 221)
                 continue;
             var (program, line) = step switch
             {
@@ -148,13 +148,7 @@ internal static partial class NativeIndexCompiler
                 143 => (Receiver.IntroBlock, "WaitForVignettesComplete"),
                 185 => (Receiver.IntroBlock, "WaitForAftermathRalphDeparture"),
                 186 => (Receiver.IntroBlock, "LinkAftermathMotion"),
-                187 => (Receiver.IntroBlock, "WaitForImpaRecovery"),
-                188 => (Receiver.NativeYield, "RestoreAftermathImpa"),
-                207 => (Receiver.NativeYield, "BeginNayruSwordGift"),
-                208 => (Receiver.NativeYield, "GrantNayruSword"),
-                210 => (Receiver.NativeYield, "RemoveNayruSwordEffect"),
-                212 => (Receiver.NativeYield, "FacePlayerLeft"),
-                220 => (Receiver.NativeYield, "RestoreRoomMusic"),
+                187 => (Receiver.IntroBlock, "WaitForImpaAftermathComplete"),
                 78 => (Receiver.Intro, "GhostSound"),
                 209 => (Receiver.Intro, "GiftText"),
                 _ => (Receiver.Intro, "")

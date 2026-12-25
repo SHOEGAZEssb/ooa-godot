@@ -23,6 +23,7 @@ public sealed class NayruIntroEventDatabase
     internal IReadOnlyList<CutsceneCommand> PossessionCommands { get; }
     internal IReadOnlyList<CutsceneCommand> RalphPossessionCommands { get; }
     internal IReadOnlyList<CutsceneCommand> RalphAftermathCommands { get; }
+    internal IReadOnlyList<CutsceneCommand> ImpaAftermathCommands { get; }
     internal IReadOnlyList<CutsceneCommand> PortalTravelCommands { get; }
     internal IReadOnlyList<CutsceneCommand> VignetteLightningCommands { get; }
     internal IReadOnlyList<CutsceneCommand> VignetteOldManCommands { get; }
@@ -124,6 +125,7 @@ public sealed class NayruIntroEventDatabase
             throw new InvalidOperationException("The imported lightning vignette must retain its four placements and four strikes.");
         PortalTravelCommands = CutsceneCommandCatalog.Load(
             AgesGameContent.AssetRoot + "cutscenes/nayru_portal_travel_commands.tsv");
+        ImpaAftermathCommands = CutsceneCommandCatalog.Load(AgesGameContent.AssetRoot + "cutscenes/nayru_impa_aftermath_commands.tsv");
         RalphAftermathCommands = CutsceneCommandCatalog.Load(AgesGameContent.AssetRoot + "cutscenes/nayru_ralph_aftermath_commands.tsv");
         RalphPossessionCommands = CutsceneCommandCatalog.Load(
             AgesGameContent.AssetRoot + "cutscenes/nayru_ralph_possession_commands.tsv");

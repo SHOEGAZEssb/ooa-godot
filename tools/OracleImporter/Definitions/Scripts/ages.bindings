@@ -1475,6 +1475,15 @@ use scriptHelper:ralphSubid02Script
   at 29,36 actor=AftermathRalph style=Native
   at 23,38 handler=NayruScenePhase
 
+table cutscenes/nayru_impa_aftermath_commands
+use scripts:impaScript1
+  at 1,4,6,8,10,14,18,30 actor=Self
+  at 2 handler=RestoreImpaSpriteSheet
+  at 21 handler=LinkedGame
+  at 26 handler=LinkDirection:@hex3
+  at 31,33 actor=Self style=Native
+  at 35 host=NativeYield handler=ResetMusic
+
 table cutscenes/nayru_possession_commands
 use scripts:nayruScript00_part1 as=nayruPossessionRecovery skip=21
   at 0,2,14 handler=NayruPossessionPhase

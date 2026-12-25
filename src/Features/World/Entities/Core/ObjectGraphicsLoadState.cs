@@ -28,6 +28,15 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
         _roomOwners.Clear();
     }
 
+    // findIndexInLoadedObjectGfx returns the resident slot offset in OAM tiles.
+    internal int ResidentTileBase(byte header)
+    {
+        if (header == 0) return 0;
+        for (int slot = 0; slot < 8; slot++)
+            if (memory.ReadWramByte(Headers + slot * 2) == header) return slot * 0x20;
+        throw new InvalidOperationException($"Object graphics header ${header:x2} has not been loaded.");
+    }
+
     internal bool RequireForRoomObject(IRoomEntity owner, byte header)
     {
         bool queued = Require(header);

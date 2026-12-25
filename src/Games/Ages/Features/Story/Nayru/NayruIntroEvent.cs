@@ -77,7 +77,8 @@ internal sealed class NayruIntroEvent :
     private int _nayruAudienceMask;
     private int _nayruSingingElapsed;
     private int _nayruSingingScrollCounter;
-    private ChestTreasureEffect? _nayruSwordEffect;
+    private GroundTreasurePickup? _impaGift;
+    private ImpaAftermathRoomEntity? _impaAftermath;
     private int _nayruNoteSpawnCount;
     private int _nayruLightningSpawnCount;
     private int _nayruGhostRevealFlickerRemaining;
@@ -89,7 +90,7 @@ internal sealed class NayruIntroEvent :
     private NayruPossessionState? _nayruPossessionState;
     private bool _nayruGhostRumbling;
     private int _nayruGhostShakeBaseX;
-    private int _impaRecoveryElapsed = -1;
+    private bool _aftermathRalphDeparted;
     private bool _linkAftermathInitializationPending, _linkAftermathFacingAdmitted;
     private int _nayruVignetteIndex = -1;
     private int _nayruVignetteElapsed;
@@ -316,7 +317,7 @@ internal sealed class NayruIntroEvent :
         _nayruNayruHeldVeranFacing = false;
         _nayruPossessionState = null;
         _nayruGhostRumbling = false;
-        _impaRecoveryElapsed = -1;
+        _aftermathRalphDeparted = false;
         _ghostScript.Clear();
         _humanVeranScript.Clear();
         _ghostChargeTail.Clear();
@@ -1079,16 +1080,6 @@ internal sealed class NayruIntroEvent :
         // through the slow backward movement.
         if (_nayruGhostRumbling)
             UpdateGhostRumble();
-        if (_impaRecoveryElapsed >= 0)
-        {
-            _impaRecoveryElapsed++;
-            // impaSubid1: signal observation, 59 nonzero counter updates,
-            // zero update, then impaScript1's initial wait 120.
-            if (_impaRecoveryElapsed is >= 2 and <= 60 &&
-                _nayruActors.TryGetActive("AftermathImpaCollapsed", out NpcCharacter wakingImpa))
-                wakingImpa.Position = new Vector2(0x38 + (_entities.NextRandomValue() & 1) - 1, 0x68);
-        }
-
         bool ghostScriptReady = _ghostRiseCounter == 0;
         UpdateNativeGhostAppearance();
 
@@ -1700,31 +1691,22 @@ internal sealed class NayruIntroEvent :
             Observe("RalphSwordSpacing", "RalphSword");
     }
 
-    private NpcCharacter SpawnCollapsedImpa(Vector2 position, string name)
+    private void SpawnAftermathImpa()
     {
-        ActorRecord actor = _nayruDatabase.Actor("AftermathImpa");
-        // subid $01 state 0 explicitly selects animation $06 after loading
-        // spr_impafainted; that sheet's first body tiles are OAM slots 0 and 2.
-        string animation = actor.Animation(6);
-        NpcRecord record = actor.ToNpcRecord(
-            _nayruRecord.Group, _nayruRecord.Room) with
-        {
-            SpriteName = "spr_impafainted",
-            TileBase = 0,
-            UpAnimation = animation,
-            RightAnimation = animation,
-            DownAnimation = animation,
-            LeftAnimation = animation
-        };
-        NpcCharacter npc = _entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(record, name));
-        npc.Position = position;
-        _nayruActors.Register(name, npc);
-        if (record.DownAnimation == actor.Animation(6) &&
-            npc.CurrentAnimationOpaquePixels > 0)
-        {
-            Observe("CollapsedImpaRendered", name, position: position);
-        }
-        return npc;
+        var record = _nayruDatabase.Actor("AftermathImpa").ToNpcRecord(_nayruRecord.Group, _nayruRecord.Room);
+        var actor = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
+        actor.Name = "NayruIntro_AftermathImpa";
+        _nayruActors.Register("AftermathImpaCollapsed", actor);
+        _impaAftermath = new ImpaAftermathRoomEntity(actor, _context, _nayruDatabase,
+            npc => Observe("CollapsedImpaRendered", "AftermathImpaCollapsed", position: npc.Position),
+            npc => _nayruActors.Register("AftermathImpa", npc),
+            gift =>
+            {
+                _impaGift = gift;
+                gift.Name = "NayruSwordGift";
+                Observe(_rooms.SaveData.IsLinkedGame ? "ShieldGift" : "SwordGift", "Player");
+            });
+        _entities.AddEntity(_impaAftermath);
     }
 
     private void ActivateNayruPortal()
@@ -1810,6 +1792,7 @@ internal sealed class NayruIntroEvent :
 
     internal void BeginNayruAftermath()
     {
+        _aftermathRalphDeparted = false;
         ClearNayruActors();
         LoadNayruCutsceneRoom(
             _nayruRecord.Group, _nayruRecord.Room, includeTimePortals: false);
@@ -1825,7 +1808,7 @@ internal sealed class NayruIntroEvent :
             actor => { actor.SetAnimationRate(0); _ralphAftermathScript.Start(actor); },
             UpdateAftermathRalph,
             actor => new(1, OracleObjectPosition.FromPixels(actor.Position), true, 0, _ralphAftermathScript.Counter1, 0)));
-        SpawnCollapsedImpa(new Vector2(0x38, 0x68), "AftermathImpaCollapsed");
+        SpawnAftermathImpa();
         // Source objectData7725 places the time portal after Ralph and Impa.
         foreach (var portal in _entities.AgesFactory.CreateTimePortals(_nayruRecord.Group, _nayruRoom))
             _entities.AddEntity(portal);
@@ -1860,7 +1843,7 @@ internal sealed class NayruIntroEvent :
         // Ralph's source script has written cfd0=$20 before its own deletion.
         _context.Sound.PlaySound(SoundId.SndCtrlMediumFadeOut);
         _nayruActors.Hide("AftermathRalph");
-        _impaRecoveryElapsed = 0;
+        _aftermathRalphDeparted = true;
     }
 
     private void LoadNayruCutsceneRoom(int group, int room, bool includeTimePortals)
@@ -1877,52 +1860,13 @@ internal sealed class NayruIntroEvent :
         _transitions.ResetCamera();
     }
 
-    private void RestoreAftermathImpa()
-    {
-        Vector2 position = _nayruActors["AftermathImpaCollapsed"].Position;
-        _nayruActors.Hide("AftermathImpaCollapsed");
-        NpcCharacter impa = _nayruActors.Spawn(
-            "AftermathImpa", "AftermathImpa", position);
-        impa.SetScriptAnimation(_nayruDatabase.Actor("AftermathImpa").Animation(2));
-        _impaRecoveryElapsed = -1;
-    }
-
-    private void BeginNayruSwordGift()
-    {
-        RemoveNayruSwordEffect();
-        TreasureObjectRecord sword =
-            InitialImpaGift;
-        _nayruSwordEffect = new ChestTreasureEffect { Name = "NayruSwordGift", ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex };
-        _nayruSwordEffect.Initialize(
-            // treasure grab mode $01 calls objectTakePositionWithOffset with
-            // b=$f2/c=$fc: 14 pixels above and four pixels left of Link.
-            _player.Position + new Vector2(-4, -14),
-            _treasures.GetObjectVisual(sword.Graphic));
-        _roomView.GetParent().AddChild(_nayruSwordEffect);
-    }
-
-    private void GrantNayruSword()
-    {
-        _inventory.GiveTreasure(InitialImpaGift);
-        _player.BeginGetItemOneHandPose();
-        // TREASURE_OBJECT_SWORD_00 uses grab mode $01; treasure state 3 plays
-        // its collection behavior's SND_GETITEM as Link raises the item.
-        _context.Sound.PlaySound(SoundId.SndGetItem);
-        _nayruHud.Refresh();
-        Observe(_rooms.SaveData.IsLinkedGame ? "ShieldGift" : "SwordGift", "Player");
-    }
-
-    private TreasureObjectRecord InitialImpaGift => _treasures.GetObject(
-        _rooms.SaveData.IsLinkedGame ? "TREASURE_OBJECT_SHIELD_00" : "TREASURE_OBJECT_SWORD_00");
-
     private void FinishNayruIntro()
     {
         if (_nayruStage == NayruStage.None)
             return;
-        _rooms.SaveData.SetGlobalFlag(_nayruRecord.IntroFlag);
         _nayruRoom?.ClearTemporaryBackgroundPalette(_animationTick());
         ClearNayruActors();
-        RemoveNayruSwordEffect();
+        ClearImpaGift();
         _nayruFade.Color = new Color(1, 1, 1, 0);
         RestoreFadeAfterSinging();
         _nayruHud.Visible = true;
@@ -1960,6 +1904,8 @@ internal sealed class NayruIntroEvent :
 
     private void ClearNayruActors()
     {
+        if (_impaAftermath is { } impa) _entities.RetireEntity(impa);
+        _impaAftermath = null;
         _ralphPossessionScript.Clear();
         _ralphAftermathScript.Clear();
         _nayruTravelScript.Clear();
@@ -1997,15 +1943,16 @@ internal sealed class NayruIntroEvent :
         _singingNotes.Clear();
     }
 
-    private void RemoveNayruSwordEffect()
+    private void ClearImpaGift()
     {
-        _player.EndGetItemOneHandPose();
-        if (_nayruSwordEffect is null)
-            return;
-        Node? parent = _nayruSwordEffect.GetParent();
-        parent?.RemoveChild(_nayruSwordEffect);
-        _nayruSwordEffect.QueueFree();
-        _nayruSwordEffect = null;
+        if (_impaGift is { } gift && GodotObject.IsInstanceValid(gift) && !gift.Finished)
+        {
+            gift.Finish(_player);
+            if (_entities.EntityAdapters<GroundTreasureRoomEntity>().FirstOrDefault(owner => ReferenceEquals(owner.Node, gift)) is { } entity)
+                _entities.RetireEntity(entity);
+            _player.CancelGetItemState();
+        }
+        _impaGift = null;
     }
 
     public void Cancel() => Cancel(deactivateActors: true);
@@ -2030,6 +1977,8 @@ internal sealed class NayruIntroEvent :
             _nayruHud.Visible = true;
         _player.Visible = true;
         _nayruRoom?.ClearTemporaryBackgroundPalette(_animationTick());
+        if (deactivateActors && _impaAftermath is { } impa) _entities.RetireEntity(impa);
+        _impaAftermath = null;
         _nayruActors.Clear(deactivateActors);
         _nayruFleeingAudience.Clear();
         ClearAudienceScripts();
@@ -2038,7 +1987,7 @@ internal sealed class NayruIntroEvent :
         ClearNayruEffects(deactivateActors);
         _stoneChildVignette = null;
         _impaCollapsePending = false;
-        RemoveNayruSwordEffect();
+        ClearImpaGift();
         _commandRunner.Clear();
         _ghostScript.Clear();
         _humanVeranScript.Clear();
@@ -2062,7 +2011,7 @@ internal sealed class NayruIntroEvent :
         _nayruUpdateVeranFacingTarget = false;
         _linkAftermathInitializationPending = _linkAftermathFacingAdmitted = false;
         _nayruGhostRumbling = false;
-        _impaRecoveryElapsed = -1;
+        _aftermathRalphDeparted = false;
         _nayruRoom = null;
         _linkCutsceneInitializationPending = _linkGreetingSignalPending = _linkRevealSignalPending = false;
         _linkRoomRestorePending = _roomRestoreFromSinging = _nayruPossessionAnimationPending = false;
@@ -2102,6 +2051,8 @@ internal sealed class NayruIntroEvent :
                 position));
 
     public override RoomEventContext Context => _context;
+    public override bool GateOpen(string gate) => gate == "ImpaAftermathComplete"
+        ? _impaAftermath?.Finished == true : base.GateOpen(gate);
     public override int ReadMemory(string binding) => binding switch
     {
         "wram:cfd0" or "NayruPossessionPhase" or "NayruScenePhase" => _entities.RuntimeState.ReadWramByte(0xcfd0),
@@ -2372,10 +2323,6 @@ internal sealed class NayruIntroEvent :
                 _nayruActors["VignetteOldMan"].SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
                 _nayruActors["VignetteOldMan"].SetScriptVisible(true);
                 break;
-            case "RestoreAftermathImpa": RestoreAftermathImpa(); break;
-            case "BeginNayruSwordGift": BeginNayruSwordGift(); break;
-            case "GrantNayruSword": GrantNayruSword(); break;
-            case "RemoveNayruSwordEffect": RemoveNayruSwordEffect(); break;
             case "RestoreRoomMusic":
                 _context.Sound.PlayRoomMusic(_nayruRecord.Group, _nayruRecord.Room);
                 break;
@@ -2408,9 +2355,8 @@ internal sealed class NayruIntroEvent :
             "WaitForFirstVignette" => _portalController == PortalControllerState.VignetteReady,
             "PossessionWhiteHold" => UpdatePossessionWhiteHold(commandUpdate, frames),
             "WaitForPossessionRecovery" => _nayruPossessionState is null,
-            "WaitForImpaRecovery" => _impaRecoveryElapsed >= 182,
             "WaitForVignettesComplete" => _portalController is PortalControllerState.AftermathWaitPalette or PortalControllerState.AftermathPalette or PortalControllerState.AftermathReady,
-            "WaitForAftermathRalphDeparture" => _impaRecoveryElapsed >= 0,
+            "WaitForAftermathRalphDeparture" => _aftermathRalphDeparted,
             "RoomPalette" => UpdateNayruRoomPalette(commandUpdate, frames),
             "Fade" => UpdateNayruFade(commandUpdate, frames, payload),
             "Flicker" => UpdateNayruFlicker(actor, commandUpdate, frames, payload),

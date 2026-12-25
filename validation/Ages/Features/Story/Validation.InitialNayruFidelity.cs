@@ -132,17 +132,25 @@ public sealed partial class ValidationRoot
             FailIf(_entities.RandomCalls != randomCalls + 59 || impa.Position.Y != 0x68 ||
                 impa.Position.X is not (0x37 or 0x38),
                 "Impa recovery did not consume exactly 59 shared RNG values with the source one-pixel X shake.");
-            StepGameplayUpdates(121, Vector2.Zero, batched: batched);
-            FailIf(host.UpdateNativeHandler("WaitForImpaRecovery", null, 0, 1, string.Empty) ||
-                _entities.RandomCalls != randomCalls + 59,
-                "Impa recovery completed early or consumed RNG during its zero update/script wait.");
+            var body = _entities.EntityAdapters<ImpaAftermathRoomEntity>().Single();
+            int originalSlot = _entities.InteractionSlots.RequireIndex(body);
             StepGameplayUpdates(1, Vector2.Zero);
-            FailIf(!host.UpdateNativeHandler("WaitForImpaRecovery", null, 0, 1, string.Empty),
-                "Impa recovery did not finish its source wait at update 182.");
+            FailIf(body.ReadByte(0x45)!=2 || body.ReadByte(0x46)!=0,
+                "Impa's source zero-counter visit must enter substate 2.");
+            StepGameplayUpdates(1, Vector2.Zero);
+            FailIf(body.ReadByte(0x46)!=120, "ImpaScript1 must install its native 120-update wait.");
+            StepGameplayUpdates(119, Vector2.Zero, batched: batched);
+            FailIf(body.ReadByte(0x46)!=1 || _entities.RandomCalls != randomCalls + 59,
+                "Impa recovery completed early or consumed RNG during the script wait.");
+            StepGameplayUpdates(1, Vector2.Zero);
+            FailIf(body.ReadByte(0x46)!=0 || !intro.ActorRegistry.ContainsKey("AftermathImpaCollapsed"),
+                "Impa must select her waking animation before restoring the normal graphics.");
             Vector2 shakenPosition = impa.Position;
-            host.RunNativeHandler("RestoreAftermathImpa");
-            FailIf(intro.ActorRegistry["AftermathImpa"].Position != shakenPosition,
-                "Impa recovery discarded the final source shake position.");
+            StepGameplayUpdates(1, Vector2.Zero);
+            FailIf(!ReferenceEquals(intro.ActorRegistry["AftermathImpa"], impa) ||
+                _entities.InteractionSlots.RequireIndex(body)!=originalSlot || impa.Position != shakenPosition ||
+                body.ReadByte(0x46)!=60,
+                "Impa recovery must restore the normal sheet in her original slot and preserve the final shake position.");
             intro.Cancel();
             StepGameplayUpdates(2, Vector2.Zero);
             FailIf(_player.CutsceneControlled || _saveData.HasGlobalFlag(GlobalFlag.IntroDone),
@@ -320,38 +328,42 @@ public sealed partial class ValidationRoot
         _saveData.SetLinkedGame(true);
         _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false);
         LoadNayruIntroValidationRoom();
-        NayruIntroEvent intro = _roomEvents.Get<NayruIntroEvent>();
-        ICutsceneCommandHost host = intro;
+        var intro = _roomEvents.Get<NayruIntroEvent>();
+        var database = new NayruIntroEventDatabase();
         intro.BeginNayruAftermath();
-        host.RunNativeHandler("RestoreAftermathImpa");
-        host.ShowText(0x0112, string.Empty);
-        FailIf(!DialogueBox.PlainText(new NayruIntroEventDatabase().Text(0x0113).Message).Contains("hero of\nHolodrum.", StringComparison.Ordinal) ||
-            _dialogue.CurrentMessage != DialogueBox.PlainText(new NayruIntroEventDatabase().Text(0x0113).Message),
-            "Linked Impa aftermath did not select TX_0113.");
-        _dialogue.Close();
-        host.ShowText(0x0115, string.Empty);
-        FailIf(!DialogueBox.PlainText(new NayruIntroEventDatabase().Text(0x0116).Message).EndsWith("shield to me.\nPlease use it.", StringComparison.Ordinal) ||
-            _dialogue.CurrentMessage != DialogueBox.PlainText(new NayruIntroEventDatabase().Text(0x0116).Message),
-            "Linked Impa aftermath did not select TX_0116.");
-        _dialogue.Close();
-        var commands = new NayruIntroEventDatabase().Commands;
-        int first = commands.ToList().FindIndex(command => command is CutsceneNativeYieldCommand { Handler: "BeginNayruSwordGift" });
-        intro.CommandRunner.Start(commands, first);
-        // arrange the already-running aftermath at its gift instruction, then
-        // exercise inventory/pose/dialogue/cleanup through the application loop.
-        FieldInfo stage = typeof(NayruIntroEvent).GetField("_nayruStage", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        stage.SetValue(intro, Enum.ToObject(stage.FieldType, 12));
+        F1Set(intro, "_nayruStage", NayruStage.Script);
+        intro.CommandRunner.Start([new CutsceneWaitFramesCommand(database.Commands[0].Source, 2000)]);
         _player.BeginCutsceneControl(owner: intro);
-        StepGameplayUpdates(3, Vector2.Zero, batched: true);
+        StepGameplayUpdates(1, Vector2.Zero);
+        intro.FinishAftermathRalphDeparture();
+        _player.RestoreNativeLinkAfterCutscene(intro);
+        var body = _entities.EntityAdapters<ImpaAftermathRoomEntity>().Single();
+        NativeScriptInputControl.SetEnabled(_runtimeState, _player, false);
+        foreach (var (standard, linked) in new[] { (0x0112, 0x0113), (0x0115, 0x0116) })
+        {
+            int index = database.ImpaAftermathCommands.ToList().FindIndex(command =>
+                command is CutsceneShowTextVariantsCommand variants && variants.StandardTextId == standard);
+            body.StartScriptAt(index);
+            StepGameplayUpdates(1, Vector2.Zero);
+            FailIf(_dialogue.CurrentMessage != DialogueBox.PlainText(database.Text(linked).Message),
+                $"Linked Impa aftermath must select TX_${linked:x4} through the original script.");
+            _dialogue.Close();
+        }
+        int branch = database.ImpaAftermathCommands.ToList().FindIndex(command =>
+            command is CutsceneMemoryBranchCommand conditional && conditional.Binding == "LinkedGame");
+        // Shield $01:$00 uses native flags $0a: grab mode $02 (two hands).
+        body.StartScriptAt(branch);
+        for (int visit = 0; visit < 12 && (!_dialogue.IsOpen || !_player.IsHoldingItemTwoHands); visit++) StepGameplayUpdates(1, Vector2.Zero);
         FailIf(!_inventory.HasTreasure(TreasureId.Shield) || _inventory.HasTreasure(TreasureId.Sword) ||
-            !_player.IsHoldingItemOneHand || !_dialogue.IsOpen ||
+            !_player.IsHoldingItemTwoHands || _player.IsHoldingItemOneHand || !_dialogue.IsOpen ||
             !_dialogue.CurrentMessage.Contains("Wooden Shield", StringComparison.Ordinal),
-            "Linked impaScript1 did not grant TREASURE_SHIELD $01:$00 with its item pose and TX_001f.");
+            "Linked impaScript1 must spawn the native TREASURE_SHIELD $01:$00 and its item pose/text.");
         intro.Cancel();
         _dialogue.Close();
         StepGameplayUpdates(1, Vector2.Zero);
-        FailIf(_player.IsHoldingItemOneHand || _player.CutsceneControlled ||
+        FailIf(_player.IsHoldingItemTwoHands || _player.IsHoldingItemOneHand || _player.CutsceneControlled ||
             !_inventory.HasTreasure(TreasureId.Shield) || _saveData.HasGlobalFlag(GlobalFlag.IntroDone),
             "Cancelling the linked gift failed to clean up control/pose or changed persistent grant/completion.");
     }
+
 }

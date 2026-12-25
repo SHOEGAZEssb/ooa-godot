@@ -3940,6 +3940,7 @@ public sealed partial class ValidationRoot
         bool sawVisibleLightning = false;
         bool sawVisibleSwordGift = false;
         bool sawSwordPickupPose = false;
+        int giftDialogueFrames = 0;
         bool sawHudDuringVignetteSequence = false;
         bool hudHiddenDuringVignetteSequence = false;
         bool sawLinkFaceNayru = false;
@@ -4137,16 +4138,19 @@ public sealed partial class ValidationRoot
                     sawVisibleLightning = true;
                 }
             }
-            ChestTreasureEffect? swordGift =
-                _scene.WorldRoot.GetNodeOrNull<ChestTreasureEffect>("NayruSwordGift");
-            if (_dialogue.IsOpen && _dialogue.CurrentMessage == swordMessage &&
-                swordGift is not null)
+            GroundTreasurePickup? swordGift =
+                _scene.WorldRoot.GetNodeOrNull<GroundTreasurePickup>("NayruSwordGift");
+            bool giftText = _dialogue.IsOpen && _dialogue.CurrentMessage == swordMessage;
+            if (giftText && swordGift is not null)
             {
                 sawVisibleSwordGift = true;
                 sawSwordPickupPose |= _player.IsHoldingItemOneHand &&
-                    swordGift.Position == _player.Position + new Vector2(-4, -14);
+                    swordGift.Held && swordGift.Position == _player.Position + new Vector2(-4, -14);
             }
-            if (_dialogue.IsOpen)
+            // Native treasure grants, then raises the sprite and queues Link's
+            // state04 on distinct visits. Keep this textbox open for the pose.
+            if (giftText) giftDialogueFrames++;
+            if (_dialogue.IsOpen && (!giftText || sawSwordPickupPose || giftDialogueFrames >= 8))
                 _dialogue.Close();
             NayruGhostScriptHost ghostScript = nayruIntro.GhostScript;
             CutsceneCommand? ghostCommand = ghostScript.Runner.CurrentCommand;
@@ -4219,6 +4223,10 @@ public sealed partial class ValidationRoot
             .Any(command => !nayruTrace.Entries.Any(entry =>
             entry.Phase == CutsceneCommandTracePhase.Started && entry.Source == command.Source)),
             "Ralph must execute his independent source script through the phase-$1d handoff.");
+        FailIf(nayruDatabase.ImpaAftermathCommands.Where(command => command is not CutsceneGiveItemCommand { TreasureId: TreasureId.Shield })
+            .Any(command => !nayruTrace.Entries.Any(entry =>
+            entry.Phase == CutsceneCommandTracePhase.Started && entry.Source == command.Source)),
+            "Impa must execute her original unlinked gift and aftermath script.");
         FailIf(nayruDatabase.RalphAftermathCommands.Any(command => !nayruTrace.Entries.Any(entry =>
             entry.Phase == CutsceneCommandTracePhase.Started && entry.Source == command.Source)),
             "Ralph's full independent aftermath script must execute every source instruction.");
@@ -4245,7 +4253,7 @@ public sealed partial class ValidationRoot
         CutsceneCommandTraceEntry[] nayruStarts = nayruTrace.Entries
             .Where(entry => entry.Phase == CutsceneCommandTracePhase.Started &&
                 !audienceSources.Contains(entry.Source.Script) &&
-                entry.Source.Script is not ("bearSubid00Script_part1" or "ghostVeranSubid1Script_part2" or "humanVeranScript" or "ghostVeranChargeTail" or "nayruPossessionRecovery" or "ralphPossessionRecovery" or "ralphSubid02Script" or "nayruPortalTravel" or
+                entry.Source.Script is not ("bearSubid00Script_part1" or "ghostVeranSubid1Script_part2" or "humanVeranScript" or "ghostVeranChargeTail" or "nayruPossessionRecovery" or "ralphPossessionRecovery" or "ralphSubid02Script" or "impaScript1" or "nayruPortalTravel" or
                     "birdScript_listeningToNayruGameStart" or "boySubid01Script" or "oldLadySubid1Script" or
                     "interaction6b_subid05Script" or "npcTurnedToOldManCutsceneScript" or "villagerGalSubid00Script"))
             .ToArray();
@@ -4298,61 +4306,107 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndWarpStart) == 1 &&
             _sound.PlayRequestsFor(SoundId.SndClink) == 13 &&
             _sound.PlayRequestsFor(SoundId.SndBoomerang) == 1 &&
-            _sound.PlayRequestsFor(SoundId.SndGetItem) == 1;
-        FailIf(
-            !_saveData.HasGlobalFlag(GlobalFlag.IntroDone) ||
-            !_saveData.HasRoomFlag(group, roomId, OracleSaveData.RoomFlag40) ||
-            _currentRoom.GetMetatile(portalPoint) != 0xd7 ||
-            nayruIntro.CurrentStage != 0 || nayruIntro.ActorRegistry.Count != 0 ||
-            _roomEvents.Active || _player.CutsceneControlled || !_hud.Visible ||
-            _rooms.ActiveGroup != group || _rooms.CurrentRoom.Id != roomId ||
-            observedVignettes != 0x07 || nayruTrace.Count("LightningSpawn") != 6 ||
-            !sawVisibleLightning || !nayruTrace.Saw("CollapsedImpaRendered") ||
-            !nayruTrace.SawPosition(
-                "ActorPosition", "Nayru", new Vector2(0x78, 0x1fc0 / 256.0f)) ||
-            !nayruTrace.Saw("SwordGift") || !sawVisibleSwordGift ||
-            !sawSwordPickupPose || _player.IsHoldingItemOneHand ||
-            !sawHudDuringVignetteSequence || hudHiddenDuringVignetteSequence ||
-            !sawStaticFallenRalph || !sawLinkFaceNayru || !sawLinkFaceNayruSecond ||
-            !sawLinkFaceRalph || !sawLinkFaceImpaAfterReveal ||
-            !sawNeutralLinkDuringVeranSpeech ||
-            !checkedImpaTextboxAnimation || !checkedGhostTextboxAnimation || !checkedCollapsedImpaSlot ||
-            !sawNayruStopSingingForRalph ||
-            !sawRalphAirborne || nayruTrace.Count("RalphJump") != 2 ||
-            !sawDarkPalette || !nayruTrace.Saw("DarkPalette") ||
-            !sawAudienceAirborne || !nayruTrace.Saw("AudienceAirborne") ||
-            !sawBoyShockDoubleCadence || !sawBoyEscapeNormalCadence ||
-            !nayruTrace.Saw("BoyEscapeStarted") || !nayruTrace.Saw("BoyEscaped") ||
-            ghostTrackingPhases != 0x3c ||
-            linkVeranFacingMask != 0x0f || ralphVeranFacingMask != 0x0d ||
-            !sawVeranReactionMovement || !sawPossessionFlash ||
-            !sawRalphSword || !nayruTrace.Saw("RalphSwordVisible") ||
-            !nayruTrace.SawPosition(
-                "ActorPosition", "Nayru", new Vector2(0x78, 0x18)) ||
-            !nayruTrace.Saw("GhostHiddenAfterPossession") ||
-            !nayruTrace.Saw("PostChargeFacing") ||
-            !nayruTrace.Saw("PossessionSway") ||
-            !nayruTrace.Saw("PossessionBlink") ||
-            !nayruTrace.Saw("PossessionMovementSync") ||
-            ghostUpwardMoves != 68 || ghostDownwardMoves != 34 ||
-            ghostInitialRiseMoves != 89 || !ghostInitialRiseZero ||
-            !nayruTrace.Saw("RalphSwordSpacing") ||
-            !nayruTrace.Saw("AftermathLinkWalk") ||
-            !movementFacingShown || !vignetteDetailShown ||
-            (nayruTrace.OrValues("AftermathRalphFacing") & 0x07) != 0x07 ||
-            !sawNayruAscent || !sawNayruDescent ||
-            !nayruTrace.Saw("PortalFlight") || !completeCommandTrace ||
-            !sawSideviewMusic || !sawRoomOfRitesMusic ||
-            !sawVignetteRestartSilence || !sawDisasterMusic || !sawSadnessMusic ||
-            !exactCutsceneSounds ||
-            _sound.ActiveMusic != SoundId.MusOverworld ||
-            _sound.MusicVolume != 3 ||
-            !_inventory.HasTreasure(TreasureId.Sword) ||
-            _inventory.SwordLevel != 1 || !_inventoryMenu.CanOpenForValidation ||
-            !_mapMenu.CanOpenNormalForValidation ||
-            scriptFrames >= 20000,
+            // Native sword collection plays SND_GETITEM at grant and at grab-mode entry.
+            _sound.PlayRequestsFor(SoundId.SndGetItem) == 2;
+        // The native enableinput command runs after Link's state08 visit.
+        // On the next game update Link returns to state01, without also moving.
+        FailIf(!_player.NativeState08Active || _runtimeState.ReadField("wDisabledObjects") != 0 ||
+            _runtimeState.ReadField("wMenuDisabled") != 0,
+            "Impa's final script update must clear input masks while Link remains in state08.");
+        Vector2 releasedPosition = _player.Position;
+        StepGameplayUpdates(1, Vector2.Zero);
+        FailIf(_player.CutsceneControlled || _player.Position != releasedPosition,
+            "Link must return to normal control on the next state08 dispatch.");
+        var failedChecks = new List<string>();
+        void Check(bool failed, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(failed))] string condition = "")
+        {
+            if (failed) failedChecks.Add(condition);
+        }
+        Check(!_saveData.HasGlobalFlag(GlobalFlag.IntroDone));
+        Check(!_saveData.HasRoomFlag(group, roomId, OracleSaveData.RoomFlag40));
+        Check(_currentRoom.GetMetatile(portalPoint) != 0xd7);
+        Check(nayruIntro.CurrentStage != 0);
+        Check(nayruIntro.ActorRegistry.Count != 0);
+        Check(_roomEvents.Active);
+        Check(_player.CutsceneControlled);
+        Check(!_hud.Visible);
+        Check(_rooms.ActiveGroup != group);
+        Check(_rooms.CurrentRoom.Id != roomId);
+        Check(observedVignettes != 0x07);
+        Check(nayruTrace.Count("LightningSpawn") != 6);
+        Check(!sawVisibleLightning);
+        Check(!nayruTrace.Saw("CollapsedImpaRendered"));
+        Check(!nayruTrace.SawPosition(
+                "ActorPosition", "Nayru", new Vector2(0x78, 0x1fc0 / 256.0f)));
+        Check(!nayruTrace.Saw("SwordGift"));
+        Check(!sawVisibleSwordGift);
+        Check(!sawSwordPickupPose);
+        Check(_player.IsHoldingItemOneHand);
+        Check(!sawHudDuringVignetteSequence);
+        Check(hudHiddenDuringVignetteSequence);
+        Check(!sawStaticFallenRalph);
+        Check(!sawLinkFaceNayru);
+        Check(!sawLinkFaceNayruSecond);
+        Check(!sawLinkFaceRalph);
+        Check(!sawLinkFaceImpaAfterReveal);
+        Check(!sawNeutralLinkDuringVeranSpeech);
+        Check(!checkedImpaTextboxAnimation);
+        Check(!checkedGhostTextboxAnimation);
+        Check(!checkedCollapsedImpaSlot);
+        Check(!sawNayruStopSingingForRalph);
+        Check(!sawRalphAirborne);
+        Check(nayruTrace.Count("RalphJump") != 2);
+        Check(!sawDarkPalette);
+        Check(!nayruTrace.Saw("DarkPalette"));
+        Check(!sawAudienceAirborne);
+        Check(!nayruTrace.Saw("AudienceAirborne"));
+        Check(!sawBoyShockDoubleCadence);
+        Check(!sawBoyEscapeNormalCadence);
+        Check(!nayruTrace.Saw("BoyEscapeStarted"));
+        Check(!nayruTrace.Saw("BoyEscaped"));
+        Check(ghostTrackingPhases != 0x3c);
+        Check(linkVeranFacingMask != 0x0f);
+        Check(ralphVeranFacingMask != 0x0d);
+        Check(!sawVeranReactionMovement);
+        Check(!sawPossessionFlash);
+        Check(!sawRalphSword);
+        Check(!nayruTrace.Saw("RalphSwordVisible"));
+        Check(!nayruTrace.SawPosition(
+                "ActorPosition", "Nayru", new Vector2(0x78, 0x18)));
+        Check(!nayruTrace.Saw("GhostHiddenAfterPossession"));
+        Check(!nayruTrace.Saw("PostChargeFacing"));
+        Check(!nayruTrace.Saw("PossessionSway"));
+        Check(!nayruTrace.Saw("PossessionBlink"));
+        Check(!nayruTrace.Saw("PossessionMovementSync"));
+        Check(ghostUpwardMoves != 68);
+        Check(ghostDownwardMoves != 34);
+        Check(ghostInitialRiseMoves != 89);
+        Check(!ghostInitialRiseZero);
+        Check(!nayruTrace.Saw("RalphSwordSpacing"));
+        Check(!nayruTrace.Saw("AftermathLinkWalk"));
+        Check(!movementFacingShown);
+        Check(!vignetteDetailShown);
+        Check((nayruTrace.OrValues("AftermathRalphFacing") & 0x07) != 0x07);
+        Check(!sawNayruAscent);
+        Check(!sawNayruDescent);
+        Check(!nayruTrace.Saw("PortalFlight"));
+        Check(!completeCommandTrace);
+        Check(!sawSideviewMusic);
+        Check(!sawRoomOfRitesMusic);
+        Check(!sawVignetteRestartSilence);
+        Check(!sawDisasterMusic);
+        Check(!sawSadnessMusic);
+        Check(!exactCutsceneSounds);
+        Check(_sound.ActiveMusic != SoundId.MusOverworld);
+        Check(_sound.MusicVolume != 3);
+        Check(!_inventory.HasTreasure(TreasureId.Sword));
+        Check(_inventory.SwordLevel != 1);
+        Check(!_inventoryMenu.CanOpenForValidation);
+        Check(!_mapMenu.CanOpenNormalForValidation);
+        Check(scriptFrames >= 20000);
+        FailIf(failedChecks.Count != 0,
             $"The Nayru possession/portal/vignette/aftermath sequence did not complete " +
-            $"(frames={scriptFrames}, stage={nayruIntro.CurrentStage}, " +
+            $"(failed={string.Join(", ", failedChecks)}, frames={scriptFrames}, stage={nayruIntro.CurrentStage}, " +
             $"faces={sawLinkFaceNayru}/{sawLinkFaceNayruSecond}/" +
             $"{sawLinkFaceRalph}/{sawLinkFaceImpaAfterReveal}, " +
             $"neutralLink={sawNeutralLinkDuringVeranSpeech}, " +

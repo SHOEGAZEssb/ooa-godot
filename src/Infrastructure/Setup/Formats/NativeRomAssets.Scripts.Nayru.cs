@@ -94,8 +94,9 @@ internal sealed partial class NativeRomAssets
             case "FadeIn": return ("nativeblock", Dec(32), "Fade\0in");
             case "FadeOut": return ("nativeblock", Dec(32), "Fade\0out");
             case "RoomPalette": return Block(32);
+            case "WaitForImpaAftermathComplete": return ("gatecontinue", "", "ImpaAftermathComplete");
             case "Jump" or "WaitForGhostAppearance" or "WaitForPossessionRecovery" or
-                "WaitForFirstVignette" or "WaitForVignettesComplete" or "WaitForAftermathRalphDeparture" or "WaitForImpaRecovery" or
+                "WaitForFirstVignette" or "WaitForVignettesComplete" or "WaitForAftermathRalphDeparture" or
                 "WaitForHumanVeranSignal" or "WaitForPortalActivation":
                 return Block(1);
             default: throw new InvalidDataException($"Unsupported intro callback {site.Handler}.");
