@@ -559,7 +559,7 @@ internal sealed class NayruIntroEvent :
             // clearFollowingLinkObject at substate $0d clears only the global
             // follower slot, so impaAnimateAndRunScript continues its
             // interactionAnimateBasedOnSpeed call under the intro textboxes.
-            if (_impa is { Active: true } impa)
+            if (_nayruActors.TryGetActive("Impa", out NpcCharacter impa))
                 impa.AdvanceAnimationUpdates(1);
 
             // INTERAC_GHOST_VERAN $3e:$00 sets enabled bit 7 in @subid0Init.
@@ -990,8 +990,17 @@ internal sealed class NayruIntroEvent :
         if (_impaCollapsePending && _nayruActors["Impa"].CurrentAnimationParameter == 0)
         {
             NpcCharacter impa = _nayruActors["Impa"];
-            impa.SetActive(false);
-            SpawnCollapsedImpa(impa.Position, "CollapsedImpa");
+            // impaLoadCollapsedGraphic changes OAM tile base in place, then
+            // substate $10 stops animating. Preserve the existing interaction,
+            // animation cursor, position, and native slot.
+            int sourceOffset = ((impa.SourceGraphicsWidth + 127) / 128) * 0x200;
+            impa.AppendScriptGraphics("spr_impafainted");
+            impa.SetGraphicsSourceOffset(sourceOffset);
+            impa.SetAnimationRate(0);
+            impa.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(0xc2), withTerrainEffects: true);
+            _nayruActors.Register("CollapsedImpa", impa);
+            if (impa.CurrentAnimationOpaquePixels > 0)
+                Observe("CollapsedImpaRendered", "CollapsedImpa", position: impa.Position);
             _impaCollapsePending = false;
         }
         if (_aftermathPaletteElapsed >= 0)

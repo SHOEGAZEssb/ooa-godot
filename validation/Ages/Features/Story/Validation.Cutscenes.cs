@@ -3957,6 +3957,9 @@ public sealed partial class ValidationRoot
         bool sawDisasterMusic = false;
         bool sawSadnessMusic = false;
         bool checkedImpaTextboxAnimation = false;
+        int originalImpaSlot = -1;
+        NpcCharacter? originalImpa = null;
+        bool checkedCollapsedImpaSlot = false;
         bool checkedGhostTextboxAnimation = false;
         string swordMessage = DialogueBox.PlainText(nayruDatabase.Text(0x001c).Message);
         string nayruGreeting = DialogueBox.PlainText(nayruDatabase.Text(0x1d00).Message);
@@ -4015,6 +4018,9 @@ public sealed partial class ValidationRoot
             {
                 FailIf(_dialogue.NativeTextboxPosition != 0 || _dialogue.SourceTextId != 0x5600,
                     "Impa TX_5600 must honor its imported initial fixed-top text command.");
+                originalImpa = textboxImpa;
+                originalImpaSlot = Enumerable.Range(0, ObjectSlotPool.Capacity)
+                    .Single(index => ReferenceEquals(_entities.InteractionSlots.Resolve(index)?.PresentationNode, textboxImpa));
                 int impaFrame = textboxImpa.CurrentAnimationFrame;
                 bool impaAdvanced = false;
                 Dictionary<string, int> frozenFrames = new();
@@ -4041,6 +4047,14 @@ public sealed partial class ValidationRoot
                     "Follower Impa did not retain enabled bit 7 and animate under TX_5600, " +
                     "or a Nayru/audience actor without that bit advanced with the textbox.");
                 checkedImpaTextboxAnimation = true;
+            }
+            if (!checkedCollapsedImpaSlot && currentActors.TryGetActive("CollapsedImpa", out NpcCharacter collapsed))
+            {
+                FailIf(originalImpaSlot < 0 || !ReferenceEquals(collapsed, originalImpa) ||
+                    !ReferenceEquals(_entities.InteractionSlots.Resolve(originalImpaSlot)?.PresentationNode, collapsed) ||
+                    collapsed.CurrentAnimationOpaquePixels == 0 || collapsed.AnimationRate != 0,
+                    "Impa $31:$00 must switch to fainted graphics in its original physical slot and stop animating.");
+                checkedCollapsedImpaSlot = true;
             }
             if (!checkedGhostTextboxAnimation &&
                 _dialogue.IsOpen &&
@@ -4265,7 +4279,7 @@ public sealed partial class ValidationRoot
             !sawStaticFallenRalph || !sawLinkFaceNayru || !sawLinkFaceNayruSecond ||
             !sawLinkFaceRalph || !sawLinkFaceImpaAfterReveal ||
             !sawNeutralLinkDuringVeranSpeech ||
-            !checkedImpaTextboxAnimation || !checkedGhostTextboxAnimation ||
+            !checkedImpaTextboxAnimation || !checkedGhostTextboxAnimation || !checkedCollapsedImpaSlot ||
             !sawNayruStopSingingForRalph ||
             !sawRalphAirborne || nayruTrace.Count("RalphJump") != 2 ||
             !sawDarkPalette || !nayruTrace.Saw("DarkPalette") ||
