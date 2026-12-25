@@ -91,6 +91,26 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
             alwaysUpdates: _ => alwaysUpdates(name), diagnostics: actor => diagnostics(name, actor));
     }
 
+    internal IRoomEntity CreateVignettePlacement(NativeObjectInstruction instruction, string name,
+        Action<NpcCharacter> initialize, Action<NpcCharacter> update,
+        Func<NpcCharacter, TasNpcSlotSnapshot?> diagnostics, bool hidden = false, int initialAnimationUpdates = 0)
+    {
+        ActorRecord actor = _database.Actor(name);
+        if (actor.Id != instruction.Id || actor.SubId != instruction.SubId ||
+            actor.Y != instruction.Y || actor.X != instruction.X)
+            throw new InvalidOperationException($"Vignette actor '{name}' does not match the imported source placement.");
+        var npc = NpcCharacter.CreateFromRecord(actor.ToNpcRecord(_rooms.ActiveGroup, _rooms.CurrentRoom.Id),
+            AgesGameContent.AssetRoot);
+        npc.Name = $"NayruIntro_{name}";
+        ApplyExtraGraphics(npc, actor);
+        Register(name, npc);
+        var header = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(instruction.Id, instruction.SubId);
+        return new DeferredCutsceneNpcRoomEntity(npc, false, false, header,
+            actor.Animation(actor.InitialAnimation), initialize, update,
+            fixedVisibleFlags: hidden ? 0x82 : 0xc2, diagnostics: diagnostics,
+            initiallyHidden: hidden, initialAnimationUpdates: initialAnimationUpdates);
+    }
+
     public void Register(string name, NpcCharacter actor)
     {
         if (_actors.TryGetValue(name, out NpcCharacter? previous))

@@ -4231,11 +4231,20 @@ public sealed partial class ValidationRoot
         FailIf(nayruDatabase.HumanVeranCommands.Any(command => !nayruTrace.Entries.Any(entry =>
             entry.Phase == CutsceneCommandTracePhase.Started && entry.Source == command.Source)),
             "Human Veran must execute every instruction of his independent source script.");
+        FailIf(nayruDatabase.VignetteLightningCommands.Any(command => !nayruTrace.Entries.Any(entry =>
+            entry.Phase == CutsceneCommandTracePhase.Started && entry.Source == command.Source)),
+            "The native lightning vignette controller must execute every source instruction, including the loop branches.");
+        FailIf(nayruDatabase.VignetteOldManCommands.Take(5).Any(command => !nayruTrace.Entries.Any(entry =>
+            entry.Phase == CutsceneCommandTracePhase.Started && entry.Source == command.Source)) ||
+            nayruDatabase.VignetteGirlCommands.Take(5).Any(command => !nayruTrace.Entries.Any(entry =>
+            entry.Phase == CutsceneCommandTracePhase.Started && entry.Source == command.Source)),
+            "The vignette actors must execute their original source scripts through the transition signal.");
         CutsceneCommandTraceEntry[] nayruStarts = nayruTrace.Entries
             .Where(entry => entry.Phase == CutsceneCommandTracePhase.Started &&
                 !audienceSources.Contains(entry.Source.Script) &&
                 entry.Source.Script is not ("bearSubid00Script_part1" or "ghostVeranSubid1Script_part2" or "humanVeranScript" or "ghostVeranChargeTail" or "nayruPossessionRecovery" or "ralphPossessionRecovery" or "nayruPortalTravel" or
-                    "birdScript_listeningToNayruGameStart" or "boySubid01Script" or "oldLadySubid1Script"))
+                    "birdScript_listeningToNayruGameStart" or "boySubid01Script" or "oldLadySubid1Script" or
+                    "interaction6b_subid05Script" or "npcTurnedToOldManCutsceneScript" or "villagerGalSubid00Script"))
             .ToArray();
         int importedTranslateCount = nayruDatabase.Commands
             .Count(command => command is CutsceneTranslateCommand or

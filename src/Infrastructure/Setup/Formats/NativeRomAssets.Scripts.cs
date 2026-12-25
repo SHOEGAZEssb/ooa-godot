@@ -197,6 +197,7 @@ internal sealed partial class NativeRomAssets
                 case 0x8f: Row("setanimation", A, payload: animation); break;
                 case 0x91 or 0x92: Row("writememory", C, payload: ScriptBinding(handler, at)); break;
                 case 0x93: Row("getrandombits", A, B); break;
+                case 0x94: Row("addobjectbyte", A, B); break;
                 case 0x96: Row("setanimationcontinue", (a / 8).ToString("x2"), payload: animation); break;
                 case 0x97 or 0x98 or 0x9a or 0x9c or 0x9f:
                 {
@@ -235,6 +236,8 @@ internal sealed partial class NativeRomAssets
                 case 0xbe: Row("enableinput"); break;
                 case 0xc0: Row("callscript", Target(Word(at + 1))); break;
                 case 0xc1: Row("return"); break;
+                case 0xcc when site.Actor.Length != 0 && handler.Length == 0:
+                    Row("jumpifobjectbyteeq", A, B, Target(Word(at + 3))); break;
                 case 0xb3 or 0xb5 or 0xc7 or 0xcb or 0xcc or 0xdf:
                     Row(site.Host == Receiver.YieldOnMiss ? "jumpifmemoryeqyieldonmiss"
                         : site.Host == Receiver.BranchYield ? "jumpifmemoryeqyield" : "jumpifmemoryeq",

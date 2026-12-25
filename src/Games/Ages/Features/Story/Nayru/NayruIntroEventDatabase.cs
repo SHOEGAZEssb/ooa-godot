@@ -23,6 +23,13 @@ public sealed class NayruIntroEventDatabase
     internal IReadOnlyList<CutsceneCommand> PossessionCommands { get; }
     internal IReadOnlyList<CutsceneCommand> RalphPossessionCommands { get; }
     internal IReadOnlyList<CutsceneCommand> PortalTravelCommands { get; }
+    internal IReadOnlyList<CutsceneCommand> VignetteLightningCommands { get; }
+    internal IReadOnlyList<CutsceneCommand> VignetteOldManCommands { get; }
+    internal IReadOnlyList<CutsceneCommand> VignetteGirlCommands { get; }
+    internal IReadOnlyList<NativeObjectInstruction> LightningVignettePlacements { get; }
+    internal IReadOnlyList<Vector2> LightningVignetteStrikes { get; }
+    internal int LightningVignetteInterval { get; }
+    internal int LightningVillagerSubId { get; }
     internal IReadOnlyList<CutsceneCommand> BearCommands { get; }
     internal IReadOnlyList<CutsceneCommand> BirdCommands { get; }
     internal IReadOnlyDictionary<string, IReadOnlyList<CutsceneCommand>> AudienceCommands { get; }
@@ -93,6 +100,23 @@ public sealed class NayruIntroEventDatabase
             AgesGameContent.AssetRoot + "cutscenes/nayru_ghost_commands.tsv");
         GhostChargeTailCommands = CutsceneCommandCatalog.Load(
             AgesGameContent.AssetRoot + "cutscenes/nayru_ghost_charge_tail_commands.tsv");
+        VignetteLightningCommands = CutsceneCommandCatalog.Load(AgesGameContent.AssetRoot + "cutscenes/nayru_lightning_vignette_commands.tsv");
+        VignetteOldManCommands = CutsceneCommandCatalog.Load(AgesGameContent.AssetRoot + "cutscenes/nayru_vignette_oldman_commands.tsv");
+        VignetteGirlCommands = CutsceneCommandCatalog.Load(AgesGameContent.AssetRoot + "cutscenes/nayru_vignette_girl_commands.tsv");
+        var placements = GeneratedTable.Load(AgesGameContent.AssetRoot + "cutscenes/nayru_lightning_vignette_placements.tsv",
+            new("Nayru lightning vignette native placements", GeneratedTableKeySemantics.Ordered,
+                ["index", "id", "subid", "y", "x"], headerRequired: true)).Rows;
+        LightningVignettePlacements = placements.Select(row => new NativeObjectInstruction(0, 0, 2, false, 0,
+            row.HexByte(1), row.HexByte(2), row.HexByte(3), row.HexByte(4), 0, 0, 0, 0, "objects/ages/extraData3.s:objectData7705")).ToArray();
+        var strikes = GeneratedTable.Load(AgesGameContent.AssetRoot + "cutscenes/nayru_lightning_vignette_strikes.tsv",
+            new("Nayru native lightning strike positions", GeneratedTableKeySemantics.Ordered,
+                ["index", "y", "x", "interval", "villager-subid"], headerRequired: true)).Rows;
+        LightningVignetteStrikes = strikes.Select(row => new Vector2(row.HexByte(2), row.HexByte(1))).ToArray();
+        LightningVignetteInterval = strikes[0].UnsignedDecimal(3);
+        LightningVillagerSubId = strikes[0].HexByte(4);
+        if (LightningVignettePlacements.Count != 4 || LightningVignetteStrikes.Count != 4 ||
+            strikes.Any(row => row.UnsignedDecimal(3) != LightningVignetteInterval || row.HexByte(4) != LightningVillagerSubId))
+            throw new InvalidOperationException("The imported lightning vignette must retain its four placements and four strikes.");
         PortalTravelCommands = CutsceneCommandCatalog.Load(
             AgesGameContent.AssetRoot + "cutscenes/nayru_portal_travel_commands.tsv");
         RalphPossessionCommands = CutsceneCommandCatalog.Load(

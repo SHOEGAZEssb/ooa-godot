@@ -1423,6 +1423,32 @@ use scripts:boySubid00Script
   at 2 host=Native handler=AudienceFaceLink:Boy
   at 3 host=Native handler=AudienceMask:Boy:@hex3
 
+table cutscenes/nayru_vignette_oldman_commands
+use scripts:npcTurnedToOldManCutsceneScript
+  at 0 handler=NayruVignetteSignal
+  at 1 handler=RevealVignetteOldMan
+  at 3 handler=NayruVignetteComplete
+  at 4 actor=VignetteOldMan host=Jump
+
+table cutscenes/nayru_vignette_girl_commands
+use scripts:villagerGalSubid00Script
+  at 1,2 actor=VignetteGirl
+  at 4 actor=VignetteGirl animation=3b/5a468
+
+table cutscenes/nayru_lightning_vignette_commands
+# This script runs directly from ROM ($71xx), not wBigBuffer: jumps continue dispatch.
+on addobjectbyte actor=Self host=Default
+on writeobjectbyte actor=Self
+on jumpifobjectbyteeq actor=Self
+use scripts:interaction6b_subid05Script
+  at 0 handler=RestartSound
+  at 4 handler=DarkenRoom:1
+  at 7 handler=BrightenRoom:1
+  at 14 handler=VignetteSignal
+  at 17 handler=DarkenRoom:@dec3
+  at 20 handler=BrightenRoom:@dec3
+  at 26 handler=DarkenRoom:@dec3
+
 table cutscenes/nayru_portal_travel_commands
 use scripts:nayruScript00_part2 as=nayruPortalTravel
   at 0,5 actor=Nayru

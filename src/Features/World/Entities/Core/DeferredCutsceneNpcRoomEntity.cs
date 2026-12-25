@@ -7,7 +7,8 @@ internal sealed class DeferredCutsceneNpcRoomEntity(
     int? fixedVisibleFlags = null, int? initialVisibleFlags = null,
     Func<NpcCharacter, OracleObjectPosition>? logicalPosition = null,
     Func<NpcCharacter, bool>? alwaysUpdates = null,
-    Func<NpcCharacter, TasNpcSlotSnapshot?>? diagnostics = null)
+    Func<NpcCharacter, TasNpcSlotSnapshot?>? diagnostics = null,
+    bool initiallyHidden = false, int initialAnimationUpdates = 0)
     : CutsceneNpcRoomEntity(npc, talkable, solid), INativeInteractionRoomEntity,
       INativeObjectGraphicsInitialization, IFixedRoomEntity,
       IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, ITasNpcSlotState
@@ -54,6 +55,8 @@ internal sealed class DeferredCutsceneNpcRoomEntity(
             Entity.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(fixedFlags), (fixedFlags & 0x40) != 0);
         else if (initialVisibleFlags is int initialFlags)
             Entity.SetExplicitDrawPriority(ObjectDrawPriority.FromVisible(initialFlags), (initialFlags & 0x40) != 0);
-        Entity.SetScriptVisible(true);
+        Entity.SetScriptVisible(!initiallyHidden);
+        if (initiallyHidden) Entity.ClearNativeVisibility();
+        Entity.AdvanceAnimationUpdates(initialAnimationUpdates);
     }
 }

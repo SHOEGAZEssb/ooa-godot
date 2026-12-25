@@ -46,6 +46,8 @@ applyspeed	applyspeed	1-or-2	CutsceneApplySpeedCommand	required	hex	none	none	bl
 move	moveup|moveright|movedown|moveleft	2	CutsceneMoveCommand	required	hex	hex	required	block|yield	ActorId	actor-animation|actor-movement	Run a cardinal actor movement command.
 jump	callscript:jumpAndWaitUntilLanded	runtime	CutsceneJumpCommand	required	decimal	hex	hex	block|yield	ActorId	actor-z|sound	Run the typed jump-and-land subscript.
 writeobjectbyte	writeobjectbyte	3	CutsceneWriteObjectByteCommand	required	hex	hex	none	yield	ActorId	actor-object-write	Write an Interaction byte.
+addobjectbyte	addobjectbyte	3	CutsceneAddObjectByteCommand	required	hex	hex	none	continue	ActorId	actor-object-write	Add a wrapping byte to the live interaction field and continue.
+jumpifobjectbyteeq	jumpifobjectbyteeq	5	CutsceneObjectByteBranchCommand	required	hex	hex	decimal	continue	ActorId	actor-object-read	Branch on the live interaction byte and continue on either outcome.
 getrandombits	getrandombits	3	CutsceneGetRandomBitsCommand	required	hex	hex	none	yield	ActorId	random|actor-object-write	Mask one shared RNG draw and write an Interaction byte.
 writememory	writememory	4	CutsceneWriteMemoryCommand	none	hex	none	required	continue	-	memory-write	Write one WRAM byte and continue.
 giveitem	giveitem	3	CutsceneGiveItemCommand	none	hex	hex	none	yield	-	item-give	Create a treasure for immediate collection.

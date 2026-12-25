@@ -53,6 +53,21 @@ internal sealed partial class NativeRomAssets
         Entry("VignetteLady", "objectData771b", 1);
         Actor("Exclamation", 0x9f, 0, 0, 0, 2);
         Table("cutscenes/nayru_intro_actors", rows.ToString());
+        int nativeSet = _symbols["objectData7705"];
+        if (_rom[nativeSet] != 0xf2 || _rom[nativeSet + 17] != 0xff)
+            throw new System.IO.InvalidDataException("Nayru lightning vignette must be the four positioned source interactions.");
+        Table("cutscenes/nayru_lightning_vignette_placements", "# index\tid\tsubid\ty\tx\n" +
+            string.Join('\n', Enumerable.Range(0, 4).Select(i =>
+            {
+                int p = nativeSet + 1 + i * 4;
+                return $"{i}\t{_rom[p]:x2}\t{_rom[p+1]:x2}\t{_rom[p+2]:x2}\t{_rom[p+3]:x2}";
+            })) + "\n");
+        int strikes = _symbols["interaction6b_subid05@lightningPositions"];
+        int interval = _rom[_symbols["interaction6b_subid05@substate1"] + 5];
+        int villagerSubId = _symbols["interactionOscillateXRandomly"] / BankSize;
+        Table("cutscenes/nayru_lightning_vignette_strikes", "# index\ty\tx\tinterval\tvillager-subid\n" +
+            string.Join('\n', Enumerable.Range(0, 4).Select(i =>
+                $"{i}\t{_rom[strikes+2*i]:x2}\t{_rom[strikes+2*i+1]:x2}\t{interval}\t{villagerSubId:x2}")) + "\n");
 
         int note = _symbols["interactionCodea0@state0"], angle = _rom[note + 11], speed = _rom[note + 26] * 256 / 40;
         double radians = Math.PI * angle / 16;

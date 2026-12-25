@@ -114,6 +114,7 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
             int target = commands[index] switch
             {
                 CutsceneMemoryBranchCommand branch => branch.TargetCommand,
+                CutsceneObjectByteBranchCommand branch => branch.TargetCommand,
                 CutsceneMemoryBranchYieldOnMissCommand branch =>
                     branch.TargetCommand,
                 CutsceneRoomFlagBranchCommand branch => branch.TargetCommand,
@@ -124,7 +125,7 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
                 CutsceneCallCommand call => call.TargetCommand,
                 _ => -1
             };
-            if (commands[index] is CutsceneMemoryBranchCommand or
+            if (commands[index] is CutsceneObjectByteBranchCommand or CutsceneMemoryBranchCommand or
                     CutsceneMemoryBranchYieldOnMissCommand or
                     CutsceneRoomFlagBranchCommand or
                     CutsceneTradeItemBranchCommand or
@@ -597,6 +598,19 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
                 host.WriteObjectByte(random.Actor, random.Address, bits);
                 return CommandResult.Yield;
 
+            case CutsceneAddObjectByteCommand add:
+                // scriptCmd_addinteractionByte ends with SCF; the result
+                // wraps to one byte without installing a wait counter.
+                int sum = (ActorObjectByte(add.ActorId, add.Address) + add.Value) & 0xff;
+                if (nativeState is null) _objectBytes[(add.ActorId, add.Address)] = sum;
+                host.WriteObjectByte(add.Actor, add.Address, sum);
+                return CommandResult.Continue;
+
+            case CutsceneObjectByteBranchCommand branch:
+                if (ActorObjectByte(branch.ActorId, branch.Address) == branch.Value)
+                    _nextInstruction = branch.TargetCommand;
+                return CommandResult.Continue;
+
             case CutsceneWriteObjectByteCommand write:
                 if (nativeState is null) _objectBytes[(write.Actor, write.Address)] = write.Value;
                 host.WriteObjectByte(write.Actor, write.Address, write.Value);
@@ -825,7 +839,7 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
             phase,
             Counter,
             phase == CutsceneCommandTracePhase.Completed &&
-                command is CutsceneMemoryBranchCommand or
+                command is CutsceneObjectByteBranchCommand or CutsceneMemoryBranchCommand or
                     CutsceneMemoryBranchYieldOnMissCommand or
                     CutsceneMemoryJumpTableCommand or
                     CutsceneTradeItemBranchCommand or CutsceneBranchCommand or CutsceneBranchYieldCommand or

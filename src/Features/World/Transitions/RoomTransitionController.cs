@@ -156,6 +156,7 @@ public class RoomTransitionController : IDisposable
 	private OracleRoomData? _nativeBackgroundFadeRoom;
 	private OracleRoomData? _nativeDarkeningRoom;
 	private int _nativeDarkeningOffset;
+	private int _nativeRoomColorSpeed = 1;
 	private int _scrollDarkness;
 	private bool _scrollRoomFade;
 	private int _nativeRoomColorTarget;
@@ -199,9 +200,11 @@ public class RoomTransitionController : IDisposable
 		=> BeginNativePaletteFade(Colors.White, fadeOut, delay, speed);
 	internal void BeginNativeLightRoomDarkening()
 		=> BeginNativeRoomDarkening(-9); // darkenRoomLightly: target $f7.
-	internal void BeginNativeRoomDarkening(int offset)
+	internal void BeginNativeRoomDarkening(int offset, int speed = 1)
 	{
 		if(offset is < -31 or >= 0)throw new ArgumentOutOfRangeException(nameof(offset));
+		if(speed is < 1 or > 31)throw new ArgumentOutOfRangeException(nameof(speed));
+		_nativeRoomColorSpeed = speed;
 		// bank0._darkenRoomHelper: BG 2-7 only, speed $01.
 		_nativePaletteDirection = 0;
 		_nativeDarkeningRoom = _rooms.CurrentRoom;
@@ -230,8 +233,10 @@ public class RoomTransitionController : IDisposable
 		return true;
 	}
 
-	internal void BeginNativeRoomBrightening()
+	internal void BeginNativeRoomBrightening(int speed = 1)
 	{
+		if(speed is < 1 or > 31)throw new ArgumentOutOfRangeException(nameof(speed));
+		_nativeRoomColorSpeed = speed;
 		_scrollRoomFade = false;
 		_nativePaletteDirection = 0;
 		_nativeDarkeningRoom = _rooms.CurrentRoom;
@@ -274,7 +279,16 @@ public class RoomTransitionController : IDisposable
 		if (_nativeDarkeningRoom is { } room)
 		{
 			if (_nativeDarkeningOffset == _nativeRoomColorTarget) { _nativeDarkeningRoom = null; return; }
-			_nativeDarkeningOffset += Math.Sign(_nativeRoomColorTarget - _nativeDarkeningOffset);
+			int delta = _nativeRoomColorTarget - _nativeDarkeningOffset;
+			int next = _nativeDarkeningOffset + Math.Sign(delta) * _nativeRoomColorSpeed;
+			// Ages paletteFadeHandler05 stops without publishing an
+			// overshooting dark offset; handler06 stops at or beyond zero.
+			if (delta < 0 && next < _nativeRoomColorTarget)
+			{
+				_nativeDarkeningRoom = null;
+				return;
+			}
+			_nativeDarkeningOffset = delta > 0 ? Math.Min(next, _nativeRoomColorTarget) : next;
 			// bank1.paletteFadeHandler06 stops at the target in Ages;
 			// Seasons writes the target and stops on the following update.
 			if (_nativeRoomColorTarget == 0 && _nativeDarkeningOffset == 0 && _rooms.SaveData.Game == OracleGame.Ages)
@@ -1093,6 +1107,7 @@ public class RoomTransitionController : IDisposable
 		_nativePaletteDirection = 0;
 		_nativeDarkeningRoom = _rooms.CurrentRoom;
 		_nativeDarkeningOffset = _nativeDarkeningRoom.TemporaryBackgroundPaletteOffset ?? 0;
+		_nativeRoomColorSpeed = 1;
 		_nativeRoomColorTarget = _scrollDarkness;
 		_scrollRoomFade = true;
 	}

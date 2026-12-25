@@ -50,6 +50,13 @@ internal sealed class NayruIntroEvent :
     private readonly ActorOwnedCutsceneScript _nayruPossessionScript;
     private readonly ActorOwnedCutsceneScript _ralphPossessionScript;
     private readonly ActorOwnedCutsceneScript _nayruTravelScript;
+    private readonly ActorOwnedCutsceneScript _vignetteOldManScript, _vignetteGirlScript;
+    private readonly LightningVillagerState _vignetteGuyState = new(), _vignetteGirlState = new();
+    private sealed class LightningVillagerState
+    {
+        public int Substate, Counter1, AnchorX, ZFixed, SpeedZ;
+        public void Clear() => Substate = Counter1 = AnchorX = ZFixed = SpeedZ = 0;
+    }
     private readonly NayruPortalMotion _nayruPortalMotion;
     private bool _ghostChargeHidden, _ghostEmergencePending;
     private readonly CutsceneNativeBlockingCommand _ghostRiseCommand;
@@ -87,8 +94,6 @@ internal sealed class NayruIntroEvent :
     private int _nayruVignetteIndex = -1;
     private int _nayruVignetteElapsed;
     private int _nayruVignetteExclamationCount;
-    private int _nayruVignetteOldManZ;
-    private int _nayruVignetteOldManSpeedZ;
     private NayruStoneChildVignette? _stoneChildVignette;
     private int _aftermathPaletteElapsed = -1;
     private bool _impaCollapsePending;
@@ -136,6 +141,8 @@ internal sealed class NayruIntroEvent :
         _nayruPossessionScript = new ActorOwnedCutsceneScript(this, "Nayru", _nayruDatabase.PossessionCommands,
             static _ => { }); // Native Nayru substate 2 advances without deleting her.
         _nayruTravelScript = new ActorOwnedCutsceneScript(this, "Nayru", _nayruDatabase.PortalTravelCommands);
+        _vignetteOldManScript = new ActorOwnedCutsceneScript(this, "VignetteOldMan", _nayruDatabase.VignetteOldManCommands, static _ => { });
+        _vignetteGirlScript = new ActorOwnedCutsceneScript(this, "VignetteGirl", _nayruDatabase.VignetteGirlCommands);
         _ralphPossessionScript = new ActorOwnedCutsceneScript(this, "Ralph", _nayruDatabase.RalphPossessionCommands,
             static _ => { }); // Native Ralph substate 1 retains the interaction.
         _ghostRiseCommand = _nayruDatabase.Commands.OfType<CutsceneNativeBlockingCommand>()
@@ -290,6 +297,10 @@ internal sealed class NayruIntroEvent :
         _nayruPossessionScript.Clear();
         _ralphPossessionScript.Clear();
         _nayruTravelScript.Clear();
+        _vignetteOldManScript.Clear();
+        _vignetteGirlScript.Clear();
+        _vignetteGuyState.Clear();
+        _vignetteGirlState.Clear();
         _nayruPortalMotion.Clear();
         _ghostChargeHidden = _ghostEmergencePending = false;
         _bearRunner.Clear();
@@ -299,8 +310,6 @@ internal sealed class NayruIntroEvent :
         _nayruVignetteIndex = -1;
         _nayruVignetteElapsed = 0;
         _nayruVignetteExclamationCount = 0;
-        _nayruVignetteOldManZ = 0;
-        _nayruVignetteOldManSpeedZ = 0;
         _nayruVignetteMonkeys.Clear();
         ClearAudienceScripts();
         _nayruStage = NayruStage.Crowd;
@@ -1140,20 +1149,8 @@ internal sealed class NayruIntroEvent :
         if (_nayruVignetteIndex < 0)
             return;
         _nayruVignetteElapsed++;
-        if (_nayruVignetteIndex == 0)
-        {
-            // INTERAC_MISCELLANEOUS_1 $6b:$05 runs restartSound on its first
-            // script update, then waits 120 updates before MUS_DISASTER.
-            if (_nayruVignetteElapsed == 1)
-                _context.Sound.RestartSound();
-            else if (_nayruVignetteElapsed == 121)
-                _context.Sound.PlaySound(SoundId.MusDisaster);
-        }
         switch (_nayruVignetteIndex)
         {
-            case 0:
-                UpdateNayruLightningVignette();
-                break;
             case 1:
                 UpdateNayruMonkeyVignette();
                 break;
@@ -1163,145 +1160,82 @@ internal sealed class NayruIntroEvent :
         }
     }
 
-    private void UpdateNayruLightningVignette()
+    private void InitializeLightningVillager(NpcCharacter actor)
     {
-        int frame = _nayruVignetteElapsed;
-        UpdateNayruVignetteLightningShade(frame);
-        if (!_nayruActors.TryGetValue("VignetteGuy", out NpcCharacter? guy) ||
-            !_nayruActors.TryGetValue("VignetteGirl", out NpcCharacter? girl) ||
-            !_nayruActors.TryGetValue("VignetteOldMan", out NpcCharacter? oldMan))
-            return;
+        actor.SetAnimationRate(0);
+    }
 
-        if (frame == 343)
+    private void UpdateLightningVillager(NpcCharacter actor, LightningVillagerState state, bool girl)
+    {
+        int signal = _entities.RuntimeState.ReadWramByte(0xcfd1);
+        switch (state.Substate)
         {
-            guy.SetAnimationRate(0.0f);
-            girl.SetAnimationRate(0.0f);
-        }
-        // villager and femaleVillager call interactionOscillateXRandomly in
-        // object order, starting on the update after observing cfd1=$02.
-        if (frame is >= 344 and <= 681)
-        {
-            guy.Position = new Vector2(0x78 + (_entities.NextRandomValue() & 1) - 1, guy.Position.Y);
-            girl.Position = new Vector2(0x68 + (_entities.NextRandomValue() & 1) - 1, girl.Position.Y);
-        }
-        else if (frame is >= 682 and <= 697)
-        {
-            girl.Position = new Vector2(0x68 + (_entities.NextRandomValue() & 1) - 1, girl.Position.Y);
-        }
-
-        if (frame is 601 or 621 or 641 or 661)
-        {
-            Vector2 position = frame switch
-            {
-                601 => new Vector2(0x28, 0x28),
-                621 => new Vector2(0x38, 0x58),
-                641 => new Vector2(0x68, 0x38),
-                _ => new Vector2(0x98, 0x48)
-            };
-            SpawnNayruLightning(position, subId: 1);
-        }
-        if (frame == 681)
-            SpawnNayruLightning(guy.Position);
-        if (frame == 697)
-        {
-            guy.SetActive(false);
-            oldMan.SetActive(true);
-            oldMan.SetScriptVisible(true);
-            oldMan.SetAnimationRate(0.0f);
-        }
-
-        if (frame is >= 728 and <= 755)
-        {
-            int airborneFrame = frame - 727;
-            int z = airborneFrame * -0x1c0 +
-                0x10 * airborneFrame * (airborneFrame - 1);
-            girl.SetScriptDrawOffset(new Vector2(0, z / 256.0f));
-            if (z < 0)
-                Observe("VignetteGirlJump", "VignetteGirl", z);
-        }
-        else if (frame == 756)
-        {
-            girl.SetScriptDrawOffset(Vector2.Zero);
-            girl.SetAnimationRate(2.0f);
-        }
-        if (frame == 727)
-            _context.Sound.PlaySound(SoundId.SndJump);
-        if (frame == 846)
-            _nayruActors.SetAnimationIfChanged("VignetteGirl", 0);
-        if (frame is >= 876 and <= 937)
-        {
-            if (frame == 876)
-            {
-                _nayruActors.SetAnimationIfChanged("VignetteGirl", 0);
-                Observe("VignetteMovement", "VignetteGirl", 0);
-            }
-            girl.Position += Vector2.Up;
-        }
-
-        // npcTurnedToOldManCutsceneScript writes cfdf and immediately enters
-        // jumpAndWaitUntilLanded; its first eleven airborne updates remain
-        // visible beneath the outgoing white fade.
-        if (frame >= 937 && oldMan.Active)
-        {
-            if (frame == 937)
-            {
-                _nayruVignetteOldManZ = 0;
-                _nayruVignetteOldManSpeedZ = -0x200;
+            case 0:
+                if (signal != 2) { actor.AdvanceAnimationUpdates(1); return; }
+                state.Substate = 1;
+                state.AnchorX = (byte)actor.Position.X;
+                if (!girl) state.Counter1 = 60;
+                return;
+            case 1:
+                // interactionOscillateXRandomly writes only the high X byte.
+                var position = OracleObjectPosition.FromPixels(actor.Position);
+                int x = state.AnchorX + (_entities.NextRandomValue() & 1) - 1;
+                actor.Position = new OracleObjectPosition(position.YFixed,
+                    (ushort)((x << 8) | (position.XFixed & 0xff))).PrecisePosition;
+                if (signal != (girl ? 4 : 3)) return;
+                state.Substate = 2;
+                state.Counter1 = girl ? 30 : 16;
+                if (!girl) SpawnNayruLightning(OracleObjectMath.ToPixelPosition(actor.Position), _nayruDatabase.LightningVillagerSubId);
+                return;
+            case 2:
+                if (--state.Counter1 != 0) return;
+                if (!girl)
+                {
+                    _entities.RuntimeState.SetWramByte(0xcfd1, 4);
+                    actor.SetActive(false);
+                    return;
+                }
+                state.SpeedZ = -0x1c0;
+                state.Substate = 3;
                 _context.Sound.PlaySound(SoundId.SndJump);
-            }
-            if (!OracleObjectMath.UpdateSpeedZ(
-                ref _nayruVignetteOldManZ,
-                ref _nayruVignetteOldManSpeedZ,
-                0x30))
-            {
-                oldMan.SetScriptDrawOffset(
-                    new Vector2(0, _nayruVignetteOldManZ / 256.0f));
-            }
-            else
-            {
-                oldMan.SetScriptDrawOffset(Vector2.Zero);
-            }
+                return;
+            case 3:
+                bool landed = OracleObjectMath.UpdateSpeedZ(ref state.ZFixed, ref state.SpeedZ, 0x20);
+                actor.SetScriptDrawOffset(new Vector2(0, state.ZFixed / 256.0f));
+                if (!landed)
+                {
+                    Observe("VignetteGirlJump", "VignetteGirl", state.ZFixed);
+                    return;
+                }
+                state.Substate = 4;
+                _vignetteGirlScript.Start(actor);
+                return;
+            case 4:
+                actor.AdvanceAnimationUpdates(2);
+                Vector2 before = actor.Position;
+                _vignetteGirlScript.AdvanceFrame();
+                if (actor.Position != before)
+                    Observe("VignetteMovement", "VignetteGirl", 0);
+                return;
+            default: throw new InvalidOperationException($"Unexpected lightning villager substate {state.Substate}.");
         }
     }
 
-    private void UpdateNayruVignetteLightningShade(int frame)
+    private TasNpcSlotSnapshot CaptureLightningVillager(NpcCharacter actor, LightningVillagerState state, bool girl) =>
+        new(1, OracleObjectPosition.FromPixels(actor.Position), true, state.ZFixed,
+            state.Substate == 4 && girl ? _vignetteGirlScript.Counter1 : state.Counter1, state.Substate);
+
+    private void InitializeVignetteOldMan(NpcCharacter actor)
     {
-        float alpha;
-        if (frame is >= 121 and <= 312)
-        {
-            int pulse = (frame - 121) % 48;
-            alpha = pulse switch
-            {
-                < 16 => 0.5f * (pulse + 1) / 16.0f,
-                < 24 => 0.5f,
-                < 40 => 0.5f * (40 - pulse - 1) / 16.0f,
-                _ => 0.0f
-            };
-        }
-        else if (frame is >= 433 and <= 592)
-        {
-            int pulse = (frame - 433) % 16;
-            alpha = pulse switch
-            {
-                < 4 => 0.5f * (pulse + 1) / 4.0f,
-                < 8 => 0.5f,
-                < 12 => 0.5f * (12 - pulse - 1) / 4.0f,
-                _ => 0.0f
-            };
-        }
-        else if (frame is >= 593 and <= 600)
-        {
-            alpha = 0.5f * (frame - 592) / 8.0f;
-        }
-        else if (frame is > 600 and <= 937)
-        {
-            alpha = 0.5f;
-        }
-        else
-        {
-            return;
-        }
-        _nayruFade.Color = new Color(0, 0, 0, alpha);
+        actor.SetAnimationRate(0);
+        _vignetteOldManScript.Start(actor);
+        _vignetteOldManScript.AdvanceFrame();
+    }
+
+    private void UpdateVignetteOldMan(NpcCharacter actor)
+    {
+        _vignetteOldManScript.AdvanceFrame();
+        actor.AdvanceAnimationUpdates(1);
     }
 
     private void UpdateNayruMonkeyVignette()
@@ -1501,7 +1435,8 @@ internal sealed class NayruIntroEvent :
     {
         // cutscene states 8–D run before updateAllObjects (also with text).
         // The palette thread precedes the main handler on every native visit.
-        if (_portalController is PortalControllerState.VignetteFadeOut or PortalControllerState.VignetteFadeIn)
+        if (_portalController is PortalControllerState.VignetteFadeOut or PortalControllerState.VignetteFadeIn ||
+            _portalController == PortalControllerState.VignetteReady && _nayruVignetteIndex == 0)
             _transitions.AdvanceNativeWhiteFade();
         var memory = _entities.RuntimeState;
         switch (_portalController)
@@ -1957,8 +1892,8 @@ internal sealed class NayruIntroEvent :
         LoadNayruCutsceneRoom(vignette.Group, vignette.Room, includeTimePortals: false);
         _nayruVignetteIndex = index;
         _nayruVignetteElapsed = 0;
-        _nayruVignetteOldManZ = 0;
-        _nayruVignetteOldManSpeedZ = 0;
+        _entities.RuntimeState.SetWramByte(0xcfd1, 0);
+        _entities.RuntimeState.SetWramByte(0xcfdf, 0);
         Observe("VignetteVisited", value: 1 << index);
         _player.ClearNativeItemParents();
         _player.ClearLinkObjectForCutscene();
@@ -1968,15 +1903,26 @@ internal sealed class NayruIntroEvent :
         switch (index)
         {
             case 0:
-                NpcCharacter guy = _nayruActors.Spawn("VignetteGuy", "VignetteGuy");
-                guy.SetScriptAnimation(_nayruDatabase.Actor("VignetteGuy").Animation(3));
-                NpcCharacter oldMan = _nayruActors.Spawn(
-                    "VignetteOldMan", "VignetteOldMan");
-                oldMan.SetScriptAnimation(_nayruDatabase.Actor("VignetteOldMan").Animation(4));
-                oldMan.SetAnimationRate(0.0f);
-                oldMan.SetActive(false);
-                NpcCharacter girl = _nayruActors.Spawn("VignetteGirl", "VignetteGirl");
-                girl.SetScriptAnimation(_nayruDatabase.Actor("VignetteGirl").Animation(1));
+                foreach (var instruction in _nayruDatabase.LightningVignettePlacements)
+                {
+                    IRoomEntity entity = instruction.Id switch
+                    {
+                        0x3a => _nayruActors.CreateVignettePlacement(instruction, "VignetteGuy",
+                            InitializeLightningVillager, actor => UpdateLightningVillager(actor, _vignetteGuyState, false),
+                            actor => CaptureLightningVillager(actor, _vignetteGuyState, false)),
+                        0x44 => _nayruActors.CreateVignettePlacement(instruction, "VignetteOldMan",
+                            InitializeVignetteOldMan, UpdateVignetteOldMan,
+                            actor => new(1, OracleObjectPosition.FromPixels(actor.Position), true,
+                                _vignetteOldManScript.ZFixed, _vignetteOldManScript.Counter1, 0),
+                            hidden: true, initialAnimationUpdates: 1),
+                        0x3b => _nayruActors.CreateVignettePlacement(instruction, "VignetteGirl",
+                            InitializeLightningVillager, actor => UpdateLightningVillager(actor, _vignetteGirlState, true),
+                            actor => CaptureLightningVillager(actor, _vignetteGirlState, true)),
+                        0x6b => new NayruLightningVignetteController(_context, instruction, _nayruDatabase, SpawnNayruLightning),
+                        _ => throw new InvalidOperationException($"Unexpected source lightning vignette object {instruction.Source}.")
+                    };
+                    _entities.AddEntity(entity);
+                }
                 break;
             case 1:
                 foreach (VignetteMonkeyRecord record in
@@ -2015,6 +1961,9 @@ internal sealed class NayruIntroEvent :
                     _context, _nayruActors, _nayruDatabase, SpawnNayruExclamation);
                 break;
         }
+        // cutscene_loadRoomObjectSetAndFadein calls refreshObjectGfx
+        // after parsing the new source object stream, before object visits.
+        _entities.RefreshRoomObjectGraphicsOwners();
     }
 
     private void BeginNayruAftermath()
@@ -2031,6 +1980,7 @@ internal sealed class NayruIntroEvent :
         // @initSubid02 selects animation $09 before ralphSubid02Script starts.
         ralph.SetScriptAnimation(_nayruDatabase.Actor("AftermathRalph").Animation(9));
         SpawnCollapsedImpa(new Vector2(0x38, 0x68), "AftermathImpaCollapsed");
+        _entities.RefreshRoomObjectGraphicsOwners();
         // state $0f issues these back-to-back after restoring room 0:39.
         _context.Sound.PlaySound(SoundId.SndCtrlMediumFadeOut);
         _context.Sound.PlaySound(SoundId.MusSadness);
@@ -2129,6 +2079,10 @@ internal sealed class NayruIntroEvent :
         _nayruPossessionScript.Clear();
         _ralphPossessionScript.Clear();
         _nayruTravelScript.Clear();
+        _vignetteOldManScript.Clear();
+        _vignetteGirlScript.Clear();
+        _vignetteGuyState.Clear();
+        _vignetteGirlState.Clear();
         _nayruPortalMotion.Clear();
         _ghostChargeHidden = _ghostEmergencePending = false;
         _bearRunner.Clear();
@@ -2141,6 +2095,10 @@ internal sealed class NayruIntroEvent :
     {
         _ralphPossessionScript.Clear();
         _nayruTravelScript.Clear();
+        _vignetteOldManScript.Clear();
+        _vignetteGirlScript.Clear();
+        _vignetteGuyState.Clear();
+        _vignetteGirlState.Clear();
         _nayruPortalMotion.Clear();
         _nayruActors.Clear(deactivateActors: true);
         _nayruFleeingAudience.Clear();
@@ -2222,6 +2180,10 @@ internal sealed class NayruIntroEvent :
         _nayruPossessionScript.Clear();
         _ralphPossessionScript.Clear();
         _nayruTravelScript.Clear();
+        _vignetteOldManScript.Clear();
+        _vignetteGirlScript.Clear();
+        _vignetteGuyState.Clear();
+        _vignetteGirlState.Clear();
         _nayruPortalMotion.Clear();
         _ghostChargeHidden = _ghostEmergencePending = false;
         _bearRunner.Clear();
@@ -2277,6 +2239,7 @@ internal sealed class NayruIntroEvent :
     {
         "wram:cfd0" or "NayruPossessionPhase" or "NayruScenePhase" => _entities.RuntimeState.ReadWramByte(0xcfd0),
         "NayruPortalSignal" => _entities.RuntimeState.ReadWramByte(0xcfd2),
+        "NayruVignetteSignal" => _entities.RuntimeState.ReadWramByte(0xcfd1),
         _ => base.ReadMemory(binding)
     };
 
@@ -2285,6 +2248,9 @@ internal sealed class NayruIntroEvent :
     {
         switch (binding)
         {
+            case "NayruVignetteComplete":
+                _entities.RuntimeState.SetWramByte(0xcfdf, (byte)value);
+                break;
             case "NayruHumanFormSignal":
                 _entities.RuntimeState.SetWramByte(0xcfd1, (byte)value);
                 break;
@@ -2535,6 +2501,10 @@ internal sealed class NayruIntroEvent :
             case "BeginGhostRumble": BeginGhostRumble(); break;
             case "FinishGhostCharge": FinishGhostCharge(); break;
             case "SpawnRalphSword": SpawnRalphSword(); break;
+            case "RevealVignetteOldMan":
+                _nayruActors["VignetteOldMan"].SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+                _nayruActors["VignetteOldMan"].SetScriptVisible(true);
+                break;
             case "BeginNayruVignette1": BeginNayruVignette(1); break;
             case "BeginNayruVignette2": BeginNayruVignette(2); break;
             case "BeginNayruAftermath": BeginNayruAftermath(); break;
@@ -2579,7 +2549,7 @@ internal sealed class NayruIntroEvent :
             "WaitForImpaRecovery" => _impaRecoveryElapsed >= 182,
             "WaitForVignetteCompletion" => _nayruVignetteIndex switch
             {
-                0 => _nayruVignetteElapsed >= 937,
+                0 => _entities.RuntimeState.ReadWramByte(0xcfdf) == 0xff,
                 1 => _nayruVignetteElapsed >= 600,
                 2 => _stoneChildVignette?.Complete == true,
                 _ => throw new InvalidOperationException("Initial Nayru has no active vignette.")

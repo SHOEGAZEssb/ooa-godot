@@ -22,6 +22,7 @@ internal sealed class ActorOwnedCutsceneScript : CutsceneCommandHost
 
     internal bool Active => _runner.Active;
     internal int Counter1 => _runner.NativeCounter1;
+    internal int ZFixed => _runner.ZFixed;
     internal int Counter2 => _runner.MovementCounter(new CutsceneActorId(_actorName));
     internal int ObjectByte(int address) => _runner.ActorObjectByte(new CutsceneActorId(_actorName), address);
     internal int Speed => _runner.ActorSpeed(new CutsceneActorId(_actorName));
@@ -73,6 +74,11 @@ internal sealed class ActorOwnedCutsceneScript : CutsceneCommandHost
     {
         if (actor != _actorName || _actor is null) throw UnsupportedCommand($"write actor '{actor}'");
         _roomHost.WriteObjectByte(actor, address, value);
+    }
+    public override void SetActorZ(string actor, int zFixed)
+    {
+        if (actor != _actorName || _actor is null) throw UnsupportedCommand($"set actor '{actor}' Z");
+        _roomHost.SetActorZ(actor, zFixed);
     }
     public override void PlaySound(int sound) => _roomHost.PlaySound(sound);
     public override void OrRoomFlag(int flag) => _roomHost.OrRoomFlag(flag);

@@ -12,7 +12,7 @@ internal sealed class CutsceneCommandSchemaEntry
     private static readonly IReadOnlySet<string> PayloadShapes =
         new HashSet<string>(
             [
-                "none", "optional", "required", "hex", "text-variants",
+                "none", "optional", "required", "hex", "decimal", "text-variants",
                 "memory-jump-table", "translation", "parallel-translation",
                 "native-block"
             ],

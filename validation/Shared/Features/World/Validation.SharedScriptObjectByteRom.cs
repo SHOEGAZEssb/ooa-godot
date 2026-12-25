@@ -1,0 +1,100 @@
+
+namespace Oracles;
+
+public sealed partial class ValidationRoot
+{
+    private sealed class ObjectByteFixtureHost(NativeInteractionState state) : CutsceneCommandHost
+    {
+        public override bool DialogueOpen => false;
+        public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "Self";
+        public override void WriteObjectByte(string actor, int address, int value) => state[address] = value;
+        public override void ScriptEnded() { }
+    }
+
+    private void ValidateSharedScriptObjectByteRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (byte initial in new byte[] { 0xff, 0x00 })
+        {
+            bool ages = game == OracleGame.Ages;
+            var native = new LinkCollisionRom(bankedStack: true, game: game);
+            const int at = 0xd240, script = 0xc300;
+            native[at] = 1;
+            native[at+0x18]=(byte)(script&255);native[at+0x19]=(byte)(script>>8);
+            native[ages ? 0xffae : 0xffac] = 0x40;
+            native[ages ? 0xffaf : 0xffad] = 0xd2;
+            // Original $8e, $94, $cc opcodes. The equal branch writes $55;
+            // the non-equal path writes $aa. Both are followed by scriptend.
+            byte[] program = [0x8e,0x78,initial, 0x94,0x78,1, 0xcc,0x78,0,0x0f,0xc3,
+                0x8e,0x79,0xaa,0, 0x8e,0x79,0x55,0];
+            for (int i=0;i<program.Length;i++) native[script+i]=program[i];
+
+            var state = new NativeInteractionState(new OracleRuntimeState(game), 2);
+            state[0x40] = 1;
+            var runner = new CutsceneCommandRunner(new ObjectByteFixtureHost(state), state);
+            CutsceneCommandSource Source(int index,string opcode) =>
+                new("byte-fixture", "byte-fixture", index, 1, opcode);
+            runner.Start([
+                new CutsceneWriteObjectByteCommand(Source(0,"writeobjectbyte"), "Self", 0x78, initial),
+                new CutsceneAddObjectByteCommand(Source(1,"addobjectbyte"), "Self",0x78,1),
+                new CutsceneObjectByteBranchCommand(Source(2,"jumpifobjectbyteeq"), "Self",0x78,0,5),
+                new CutsceneWriteObjectByteCommand(Source(3,"writeobjectbyte"),"Self",0x79,0xaa),
+                new CutsceneEndCommand(Source(4,"scriptend")),
+                new CutsceneWriteObjectByteCommand(Source(5,"writeobjectbyte"),"Self",0x79,0x55),
+                new CutsceneEndCommand(Source(6,"scriptend"))]);
+            for (int visit=1;visit<=3;visit++)
+            {
+                native.Call(ages ? 0x2552 : 0x250c, bank: 0, objectPage: 0xd2, objectOffset: 0x40);
+                runner.AdvanceFrame();
+                FailIf(state[0x78] != native[at+0x38] || state[0x79] != native[at+0x39] ||
+                    runner.Active == ((native[0xc201] & 0x10) != 0),
+                    $"{game} object-byte script {initial:x2}, visit {visit}: add/branch/yield differs, port {state[0x78]:x2}/{state[0x79]:x2}/{runner.Active}, ROM {native[at+0x38]:x2}/{native[at+0x39]:x2}/F{native[0xc201]:x2}.");
+            }
+            FailIf(runner.Active || state[0x79] != (initial==0xff?0x55:0xaa),
+                $"{game}: native wrapping object byte branch must select the correct target.");
+        }
+    }
+
+    private void ValidateSharedRoomDarkeningSpeedRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                var session = root._gameplaySession!;
+                var room = session.Rooms.CurrentRoom;
+                var memory = session.Rooms.RuntimeState;
+                int mode = memory.FieldAddress("wPaletteThread_mode");
+                int parameter = memory.FieldAddress("wPaletteThread_parameter");
+                const int offset = 0xc2ff; // wThreadStateBuffer + $1f, wPaletteThread_fadeOffset in both ROMs.
+                int speedField = memory.FieldAddress("wPaletteThread_speed");
+                foreach (int speed in ages ? new[]{1,2,4} : new[]{1})
+                {
+                    var native = new LinkCollisionRom(bankedStack: true, game: game);
+                    native[mode] = 5; native[parameter] = 0xf0; native[offset] = 0; native[speedField] = (byte)speed;
+                    session.Transitions.BeginNativeRoomDarkening(-16,speed);
+                    for (int tick=1;tick<=20;tick++)
+                    {
+                        native.Call(ages?0x579e:0x55fc,bank:1);
+                        session.Transitions.AdvanceNativeWhiteFade();
+                        FailIf(session.Transitions.NativePaletteThreadMode!=native[mode] ||
+                            native[mode]!=0 && room.TemporaryBackgroundPaletteOffset!=(sbyte)native[offset],
+                            $"{game} room darkening speed{speed}, tick{tick}: palette thread/offset differ.");
+                        if (native[mode]==0) break;
+                    }
+                    native[mode]=6;native[parameter]=0;native[offset]=0xf0;native[speedField]=(byte)speed;
+                    session.Transitions.BeginNativeRoomBrightening(speed);
+                    for (int tick=1;tick<=20;tick++)
+                    {
+                        native.Call(ages?0x57be:0x5612,bank:1);
+                        session.Transitions.AdvanceNativeWhiteFade();
+                        FailIf(session.Transitions.NativePaletteThreadMode!=native[mode] ||
+                            native[mode]!=0 && room.TemporaryBackgroundPaletteOffset!=(sbyte)native[offset],
+                            $"{game} room brightening speed{speed}, tick{tick}: palette thread/offset differ.");
+                        if (native[mode]==0) break;
+                    }
+                    FailIf(session.Transitions.NativePaletteFadeActive,"The native room palette thread must terminate.");
+                }
+            });
+    }
+}

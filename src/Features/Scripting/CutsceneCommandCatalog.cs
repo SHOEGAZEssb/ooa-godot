@@ -215,6 +215,11 @@ internal static class CutsceneCommandCatalog
                 Hex(path, physicalLine, "payload", payload)),
             "getrandombits" => new CutsceneGetRandomBitsCommand(
                 source, Required(path, physicalLine, "actor", actor), row.HexByte(6), row.HexByte(7)),
+            "addobjectbyte" => new CutsceneAddObjectByteCommand(
+                source, Required(path, physicalLine, "actor", actor), row.HexByte(6), row.HexByte(7)),
+            "jumpifobjectbyteeq" => new CutsceneObjectByteBranchCommand(
+                source, Required(path, physicalLine, "actor", actor), row.HexByte(6), row.HexByte(7),
+                Decimal(path, physicalLine, "payload", payload)),
             "writeobjectbyte" => new CutsceneWriteObjectByteCommand(
                 source,
                 Required(path, physicalLine, "actor", actor),
@@ -980,6 +985,18 @@ internal sealed record CutsceneWriteObjectByteCommand(
     int Address,
     int Value)
     : CutsceneCommand(Source)
+{
+    public CutsceneActorId ActorId { get; } = new(Actor);
+}
+
+internal sealed record CutsceneAddObjectByteCommand(
+    CutsceneCommandSource Source, string Actor, int Address, int Value) : CutsceneCommand(Source)
+{
+    public CutsceneActorId ActorId { get; } = new(Actor);
+}
+
+internal sealed record CutsceneObjectByteBranchCommand(
+    CutsceneCommandSource Source, string Actor, int Address, int Value, int TargetCommand) : CutsceneCommand(Source)
 {
     public CutsceneActorId ActorId { get; } = new(Actor);
 }
