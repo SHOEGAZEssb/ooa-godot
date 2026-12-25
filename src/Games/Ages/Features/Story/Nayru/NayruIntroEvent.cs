@@ -195,6 +195,16 @@ internal sealed class NayruIntroEvent :
             if (command.Handler == "LinkAftermathMotion" && !_linkMotion.AftermathStarted)
                 _linkMotion.StartAftermath();
         }
+        // Link's special-object slot reads the last completed ghost
+        // interaction visit, before that interaction publishes this update.
+        if (_nayruTrackLinkVeranFacing && (_entities.FrameCounter & 7) == 0)
+        {
+            Vector2I facing = RoomEventResources.DirectionToward(_player.Position, _nayruVeranFacingTarget);
+            if (_player.FacingVector != facing) SetLinkCutsceneFacing(facing);
+            Observe("LinkVeranFacing", "Player", DirectionMask(facing));
+            if (!_nayruUpdateVeranFacingTarget)
+                Observe("GhostTrackingPhase", "Player", 0x08);
+        }
         Vector2 before = _player.PrecisePosition;
         _linkMotion.AdvanceFrame();
         if (_player.PrecisePosition != before)
@@ -718,25 +728,6 @@ internal sealed class NayruIntroEvent :
             ? (delta.X > 0 ? Vector2I.Right : Vector2I.Left)
             : (delta.Y > 0 ? Vector2I.Down : Vector2I.Up);
 
-    private static Vector2I FacingForTrackedTarget(Vector2 delta)
-    {
-        float x = Mathf.Abs(delta.X);
-        float y = Mathf.Abs(delta.Y);
-        if (x == 0 && y == 0)
-            return Vector2I.Zero;
-        if (x > y)
-            return delta.X > 0 ? Vector2I.Right : Vector2I.Left;
-        if (y > x)
-            return delta.Y > 0 ? Vector2I.Down : Vector2I.Up;
-
-        // objectGetRelativeAngle returns the exact diagonal here, and
-        // convertAngleToDirection adds $04 before truncating. Consequently
-        // diagonal ties round clockwise, not uniformly toward one axis.
-        if (delta.X > 0)
-            return delta.Y < 0 ? Vector2I.Right : Vector2I.Down;
-        return delta.Y > 0 ? Vector2I.Left : Vector2I.Up;
-    }
-
     private static int AnimationForFacing(Vector2I facing)
     {
         if (facing == Vector2I.Up)
@@ -1051,6 +1042,7 @@ internal sealed class NayruIntroEvent :
                 wakingImpa.Position = new Vector2(0x38 + (_entities.NextRandomValue() & 1) - 1, 0x68);
         }
 
+        bool ghostScriptReady = _ghostRiseCounter == 0;
         UpdateNativeGhostAppearance();
 
         _ghostScript.AdvanceFrame();
@@ -1059,7 +1051,7 @@ internal sealed class NayruIntroEvent :
         // runVeranGhostSubid0 writes its integer YX position to cfd5/cfd6
         // before advancing the flight script. Link and Ralph read that cached
         // position independently; neither faces the live object directly.
-        if (_nayruUpdateVeranFacingTarget &&
+        if (_nayruUpdateVeranFacingTarget && ghostScriptReady && !_nayruGhostRumbling &&
             _nayruActors.TryGetActive("GhostVeran", out NpcCharacter trackedGhost))
         {
             _nayruVeranFacingTarget = OracleObjectMath.ToPixelPosition(trackedGhost.Position);
@@ -1069,25 +1061,11 @@ internal sealed class NayruIntroEvent :
                 _nayruNayruHeldVeranFacing = false;
             }
         }
-        if (_nayruTrackLinkVeranFacing && (_entities.FrameCounter & 7) == 0)
-        {
-            Vector2I facing = FacingForTrackedTarget(
-                _nayruVeranFacingTarget -
-                OracleObjectMath.ToPixelPosition(_player.Position));
-            if (facing != Vector2I.Zero)
-            {
-                if (_player.FacingVector != facing) SetLinkCutsceneFacing(facing);
-                Observe("LinkVeranFacing", "Player", DirectionMask(facing));
-            }
-            if (!_nayruUpdateVeranFacingTarget)
-                Observe("GhostTrackingPhase", "Player", 0x08);
-        }
         if (_nayruTrackRalphVeranFacing && (_entities.FrameCounter & 15) == 0 &&
             _nayruActors.TryGetActive("Ralph", out NpcCharacter trackingRalph))
         {
-            Vector2I facing = FacingForTrackedTarget(
-                _nayruVeranFacingTarget -
-                OracleObjectMath.ToPixelPosition(trackingRalph.Position));
+            Vector2I facing = RoomEventResources.DirectionToward(
+                trackingRalph.Position, _nayruVeranFacingTarget);
             if (facing != Vector2I.Zero)
             {
                 _nayruActors.SetAnimation("Ralph", AnimationForFacing(facing));
@@ -1102,9 +1080,8 @@ internal sealed class NayruIntroEvent :
             _nayruActors.TryGetActive(
                 "AftermathRalph", out NpcCharacter aftermathRalph))
         {
-            Vector2I facing = FacingForTrackedTarget(
-                OracleObjectMath.ToPixelPosition(aftermathRalph.Position) -
-                OracleObjectMath.ToPixelPosition(_player.Position));
+            Vector2I facing = RoomEventResources.DirectionToward(
+                _player.Position, aftermathRalph.Position);
             if (_player.FacingVector != facing) SetLinkCutsceneFacing(facing);
             Observe("AftermathRalphFacing", "Player", DirectionMask(facing));
         }
@@ -2244,9 +2221,8 @@ internal sealed class NayruIntroEvent :
         if (handler.StartsWith("AudienceFaceLink:", StringComparison.Ordinal))
         {
             string actor = handler["AudienceFaceLink:".Length..];
-            Vector2I facing = FacingForTrackedTarget(
-                OracleObjectMath.ToPixelPosition(_player.Position) -
-                OracleObjectMath.ToPixelPosition(_nayruActors[actor].Position));
+            Vector2I facing = RoomEventResources.DirectionToward(
+                _nayruActors[actor].Position, _player.Position);
             _nayruActors.SetAnimation(actor, AnimationForFacing(facing));
             return;
         }

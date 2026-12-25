@@ -7,6 +7,7 @@ public sealed partial class ValidationRoot
     {
         CheckNayruLinkCoordinateHandoffs();
         CheckNayruLinkMotionCancellation();
+        CheckNayruGhostFacing();
         foreach(int kind in new[]{3,4})
         foreach(int hold in new[]{5,180})
         foreach(bool batched in new[]{false,true})
@@ -107,6 +108,52 @@ public sealed partial class ValidationRoot
             }
             owner.Cancel(); _entities.Clear();
         }
+    }
+
+    private void CheckNayruGhostFacing()
+    {
+        ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false); LoadNayruIntroValidationRoom();
+        var owner = _roomEvents.Get<NayruIntroEvent>();
+        var source = new NayruIntroEventDatabase().Commands[0].Source;
+        owner.CommandRunner.Start([new CutsceneWaitCommand(source with { Opcode = "wait" }, 0xff),
+            new CutsceneEndCommand(source with { CommandIndex = 1, Opcode = "scriptend" })]);
+        F1Set(owner,"_nayruStage",NayruStage.Script);
+        F1Set(owner,"_nayruTrackLinkVeranFacing",true);
+        F1Set(owner,"_nayruUpdateVeranFacingTarget",false);
+        Vector2 origin = new(0x59,0x3a);
+        _player.WarpTo(origin); _player.BeginCutsceneControl(owner:owner);
+        _player.Face(Vector2I.Down); _player.SetNativeCutsceneAnimation(2);
+        _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
+        _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,1);
+        var native = new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,(int)origin.X,(int)origin.Y)
+            { CompanionDispatchEnabled = true };
+        native.InitializeLinkGameplay(); native[0xcc6e]=1; native[0xcc8a]=1;
+        native[0xd001]=8; native[0xd002]=3; native[0xd004]=1; native[0xd005]=8;
+        native[0xd008]=2; native[0xd030]=2; native[0xcfd2]=0;
+        native.Word(0xd00a,(int)(origin.Y*256)); native.Word(0xd00c,(int)(origin.X*256));
+        Vector2I facing = default; int mode = -1;
+        var probe = new PartMovementScratchProbe(() =>
+        {
+            facing = _player.FacingVector;
+            mode = _runtimeState.ReadWramByte(0xd030);
+        });
+        _entities.EnemySlots.Bind(probe,15); _entities.AddEntity(probe);
+        foreach (Vector2 target in new Vector2[]{new(72,77),new(76,79),new(77,81),new(111,35),origin,new(0xfb,0xf6)})
+        {
+            F1Set(owner,"_nayruVeranFacingTarget",target);
+            native[0xcfd5]=(byte)target.Y; native[0xcfd6]=(byte)target.X;
+            StepGameplayUpdates(8,Vector2.Zero,afterUpdate:() =>
+            {
+                native.UpdateGameplay(0,0,0xff,_entities.FrameCounter,afterLink:() =>
+                {
+                    Vector2I expected = native[0xd008] switch
+                    { 0 => Vector2I.Up, 1 => Vector2I.Right, 2 => Vector2I.Down, _ => Vector2I.Left };
+                    FailIf(facing!=expected || mode!=native[0xd030],
+                        $"Ghost facing target {target}, frame {_entities.FrameCounter}: Link's earlier special-object visit must use the native quantized direction and animation.");
+                });
+            });
+        }
+        owner.Cancel(); _entities.Clear();
     }
 
     private void CheckNayruLinkCoordinateHandoffs()
