@@ -80,24 +80,14 @@ internal sealed class MakuTreeDisappearanceEvent : RoomCutsceneCommandHost, IRoo
             return;
         }
         _runner = new CutsceneCommandRunner(this, tree.Npc.NativeState);
-        tree.WriteByte(0x42, 1); // makuTree.s: state00 reroutes to subid $01.
-        tree.WriteByte(0x40, 0x81);
-        tree.SetHighTextIndex(0x05);
         _paletteCycleIndex = 0;
         _paletteHeader = _record.InitialPaletteHeader;
         _paletteCycling = false;
         _eventRoom!.SetTemporaryBackgroundPalette(
             _database.BackgroundPalettes, _paletteHeader);
         _context.RoomView.QueueRedraw();
-        tree.Npc.AppendScriptGraphics(_record.ExtraSprite);
-        tree.Npc.SetScriptAnimation(_record.Animation0);
-        // RoomEntityManager runs before the interaction script in this port.
-        // Freeze its generic animation path so this event can reproduce the
-        // original interactionRunScript -> interactionAnimate ordering.
-        tree.Npc.SetAnimationRate(0.0f);
-        tree.Npc.SetFixedDrawPriority(ObjectDrawPriority.FixedLowPriorityZIndex); // makuTree.s: objectSetVisible83
-        _flower = _context.Entities.TryAllocateInteraction(() => new MakuFlowerRoomEntity(
-            _context, new MakuTreeAdviceDatabase(), tree.Npc, () => tree.ReadByte(0x7b), () => tree.ReadByte(0x42)));
+        _flower = MakuTreeConversationHost.InitializeTreePresentation(
+            _context, new MakuTreeAdviceDatabase(), tree, 1);
         _runner.Start(_database.Commands);
         _runner.AdvanceFrame();
         _context.SimulatedInput.Install([

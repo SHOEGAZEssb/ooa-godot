@@ -3125,14 +3125,21 @@ public sealed partial class ValidationRoot
         _player.Face(Vector2I.Up);
         NpcCharacter tree = _entities.Entities<NpcCharacter>().Single(npc =>
             npc.Record.Id == record.InteractionId && npc.Record.SubId == record.SubId);
+        FailIf(!savedEvent.HasState || tree.NativeState is not { } nativeTree ||
+            tree.NativeState[0x44] != 0 || _entities.EntityAdapters<MakuFlowerRoomEntity>().Any(),
+            "Room 0:38 must reserve its physical state-zero tree without allocating the flower early.");
+        StepRoomEventFrames(1);
         FailIf(
             !savedEvent.HasState || savedEvent.BlocksGameplay || !tree.Active ||
             tree.Position != new Vector2(0x50, 0x40) ||
             tree.CurrentAnimationTextureSize.X <= 32 ||
-            tree.CurrentAnimationTextureSize.Y <= 32,
-            "Room 0:38 did not initialize the state-$02 adult tree with its full OAM.");
+            tree.CurrentAnimationTextureSize.Y <= 32 ||
+            tree.NativeState![0x42] != 2 || tree.NativeState[0x40] != 0x81 ||
+            _entities.EntityAdapters<MakuFlowerRoomEntity>().SingleOrDefault() is not { } flower ||
+            flower.Npc.NativeState![0x40] != 0x81,
+            "Room 0:38 did not initialize its native subid-$02 tree and related flower on the first visit.");
 
-        StepRoomEventFrames(3);
+        StepRoomEventFrames(2);
         FailIf(
             !savedEvent.ButtonSensitive || savedEvent.CurrentCommandIndex != 6 ||
             savedEvent.BlocksGameplay || _sound.ActiveMusic != record.Music,

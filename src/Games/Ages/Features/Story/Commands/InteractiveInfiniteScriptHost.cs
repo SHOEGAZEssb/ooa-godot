@@ -12,7 +12,7 @@ internal abstract class InteractiveInfiniteScriptHost<TActor> :
 {
     private readonly RoomEventContext _context;
     private readonly ScriptActorBinding<TActor> _binding;
-    private readonly CutsceneCommandRunner _runner;
+    private CutsceneCommandRunner _runner;
     private readonly CutsceneActorId _actorId;
 
     protected InteractiveInfiniteScriptHost(
@@ -79,9 +79,13 @@ internal abstract class InteractiveInfiniteScriptHost<TActor> :
         TActor actor,
         IReadOnlyList<CutsceneCommand> commands,
         int initialScriptUpdates = 0,
-        int firstCommand = 0)
+        int firstCommand = 0,
+        bool bindNativeState = false)
     {
         _runner.Clear();
+        if (bindNativeState)
+            _runner = new CutsceneCommandRunner(this, actor.NativeState ??
+                throw new InvalidOperationException("The interaction script requires a physical native slot."));
         _binding.Bind(actor);
         ReleaseInputControl();
         _runner.Start(commands, firstCommand);

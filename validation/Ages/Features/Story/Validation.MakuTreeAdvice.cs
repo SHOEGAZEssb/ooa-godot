@@ -25,13 +25,24 @@ public sealed partial class ValidationRoot
                 void CheckFlower()
                 {
                     if (_currentRoom.Id != 0x38) return;
+                    NpcCharacter tree = _entities.Entities<NpcCharacter>().Single(npc => npc.Record.Id == 0x87);
+                    NpcCharacter? flower = _entities.Entities<NpcCharacter>().SingleOrDefault(npc => npc.Record.Id == 0x86);
+                    if (tree.NativeState is { } stateBytes && stateBytes[0x44] == 0)
+                    {
+                        // The room parser reserves $87 first. The ROM cannot
+                        // draw or allocate $86 until $87's first object visit.
+                        FailIf(flower is not null || tree.Visible || !IsTransitioning,
+                            "The pending source tree must remain hidden before its native state-zero visit.");
+                        return;
+                    }
                     sawIncoming |= IsTransitioning;
                     sawArrival |= !IsTransitioning;
-                    NpcCharacter flower = _entities.Entities<NpcCharacter>().Single(npc => npc.Record.Id == 0x86);
+                    FailIf(flower is null, "Initialized Maku Tree must retain its physical flower.");
+
                     // interaction86 OAM $00/$01: Y=$cb/$d1/$c9,
                     // X=$10/$18/$20/$21/$29, five 8x16 sprites. Their
                     // signed bounds are independent of the generated animation.
-                    FailIf(!flower.Visible || flower.Position != new Vector2(0x50, 0x40) ||
+                    FailIf(!flower!.Visible || flower.Position != new Vector2(0x50, 0x40) ||
                         flower.CurrentAnimationOffset != new Vector2(8, -71) ||
                         flower.CurrentAnimationTextureSize != new Vector2I(33, 24) ||
                         flower.CurrentAnimationOpaquePixels == 0,

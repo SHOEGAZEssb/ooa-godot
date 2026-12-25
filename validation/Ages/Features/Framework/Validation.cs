@@ -1713,6 +1713,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateForestControllerScrollRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoom06cMooshRescue);
         RunIsolatedValidation(ValidateMakuTreeSavedCutscene);
+        RunIsolatedValidation(ValidateMakuTreeConversationSlotsRom, requiresRom: true);
         RunIsolatedValidation(ValidateMakuTreeAdviceAndLayout);
         RunIsolatedValidation(ValidateMakuTreeFlowerTransitionPresentation);
         RunIsolatedValidation(ValidateMakuSeedSequence);

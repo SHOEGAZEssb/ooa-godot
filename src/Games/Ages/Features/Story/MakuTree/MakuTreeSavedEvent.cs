@@ -6,17 +6,14 @@ namespace Oracles;
 /// wMakuTreeState=$02 in present room $0:$38.
 /// </summary>
 internal sealed class MakuTreeSavedEvent :
-    InteractiveInfiniteScriptHost<NpcCharacter>,
-    IRoomEntryEvent, ICutsceneCommandHost,
-    IUpdatesDuringDialogueRoomEvent
+    MakuTreeConversationHost, IRoomEntryEvent, ICutsceneCommandHost
 {
-    private const string MakuTreeActor = "MakuTree";
     private const string MapTextBinding = "wMakuMapTextPresent";
     private readonly MakuTreeSavedDatabase _database = new();
     private readonly SavedEventRecord _record;
 
     public MakuTreeSavedEvent(RoomEventContext context) :
-        base(context, MakuTreeActor)
+        base(context)
     {
         _record = _database.Record;
     }
@@ -36,21 +33,10 @@ internal sealed class MakuTreeSavedEvent :
             _record.InteractionId,
             _record.SubId,
             "INTERAC_MAKU_TREE");
-        makuTree.AppendScriptGraphics(_record.ExtraSprite);
-        makuTree.SetScriptAnimation(_record.Animation0);
-        makuTree.SetAnimationRate(0.0f);
-        makuTree.SetFixedDrawPriority(ObjectDrawPriority.FixedLowPriorityZIndex); // makuTree.s: objectSetVisible83
-        StartInfiniteScript(makuTree, _database.Commands);
+        // subid02's state-zero path visits the loaded script twice,
+        // then animates once in the same native interaction dispatch.
+        StartTree(makuTree, 2, _database.Commands, scriptVisitsOnInitialization: 2);
     }
-
-    public override void UpdateFrame()
-    {
-        AdvanceInfiniteScript();
-        ScriptActor?.AdvanceAnimationUpdates(1);
-    }
-
-    public void UpdateDuringDialogueFrame() =>
-        ScriptActor?.AdvanceAnimationUpdates(1);
 
     bool ICutsceneCommandHost.RoomFlagSet(int flag) =>
         (Context.Rooms.SaveData.GetRoomFlags(_record.Group, _record.Room) & flag) != 0;
@@ -70,28 +56,6 @@ internal sealed class MakuTreeSavedEvent :
         else
             Context.ShowDialogue(message, _record.TextboxPosition);
     }
-
-    void ICutsceneCommandHost.SetActorAnimation(
-        string actor,
-        int animation,
-        string encodedAnimation)
-    {
-        if (encodedAnimation != _record.Animation(animation))
-        {
-            throw new InvalidOperationException(
-                $"Saved Maku Tree animation ${animation:x2} payload diverged from metadata.");
-        }
-        RequireScriptActor(actor).SetScriptAnimation(encodedAnimation);
-    }
-
-    public override void InitializeActorCollisionRadii(string actor) =>
-        RequireScriptActor(actor).InitializeCollisionRadii();
-
-    void ICutsceneCommandHost.SetActorCollisionRadii(
-        string actor,
-        int radiusY,
-        int radiusX) =>
-        RequireScriptActor(actor).SetCollisionRadii(radiusY, radiusX);
 
     void ICutsceneCommandHost.WriteMemory(string binding, int value)
     {
