@@ -13,7 +13,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from slot_state import POOLS as OBJECT_POOLS
+from slot_state import POOLS as OBJECT_POOLS, decode_native_fields
 from game_state import native_gameplay, native_prologue_dialogue, native_dialogue_position, native_rng, native_graphics_residency
 
 WIDTH, HEIGHT = 160, 144
@@ -213,14 +213,10 @@ class Gambatte:
         return rgb
 
 
-OBJECT_FIELDS = (
-    "enabled", "id", "subid", "var03", "state", "substate", "counter1", "counter2",
-    "direction", "angle", "y", "yh", "x", "xh", "z", "zh",
-)
 
 
-def native_object_slots(wram):
-    """Snapshot pre-update slot memory, including empty slots and stale bytes."""
+def native_object_slots(wram, *, compact=False):
+    """Snapshot every physical slot; compact empty slots retain their exact raw bytes."""
     pools = {}
     for pool, addresses in OBJECT_POOLS.items():
         slots = pools[pool] = []
@@ -229,23 +225,13 @@ def native_object_slots(wram):
             raw = bytes(wram[offset:offset + 0x40])
             if len(raw) != 0x40:
                 raise RuntimeError("incomplete Gambatte object-slot WRAM")
-            fields = dict(zip(OBJECT_FIELDS, raw))
-            fields.update(
-                visible=bool(raw[0x1A] & 0x80), visible_flags=raw[0x1A],
-                x_fixed=int.from_bytes(raw[0x0C:0x0E], "little"),
-                y_fixed=int.from_bytes(raw[0x0A:0x0C], "little"),
-                z_fixed=int.from_bytes(raw[0x0E:0x10], "little", signed=True),
-                speed=raw[0x10], anim_counter=raw[0x20], anim_parameter=raw[0x21],
-                health=raw[0x29], hit_pending=bool(raw[0x2A] & 0x80), invincibility_counter=raw[0x2B],
-                knockback_angle=raw[0x2C], knockback_counter=raw[0x2D],
-                stun_counter=raw[0x2E], var30=raw[0x30], var33=raw[0x33],
-            )
+            fields = {} if compact and raw[0] == 0 else decode_native_fields(raw)
             slots.append(dict(address=address, occupied=raw[0] != 0, fields=fields, raw=raw.hex()))
     return pools
 
 
 class UpdateTrace:
-    def __init__(self, writer, markers, return_markers=None, *, game=None, object_slots=False):
+    def __init__(self, writer, markers, return_markers=None, *, game=None, object_slots=False, compact_slots=False):
         self.writer = writer
         self.markers = markers
         self.count = 0
@@ -257,6 +243,7 @@ class UpdateTrace:
         self.phase_counts = dict.fromkeys(markers.values(), 0)
         self.game = game
         self.object_slots = object_slots
+        self.compact_slots = compact_slots
 
     def visit(self, core, samples):
         returned = self.return_markers.get(core.marker)
@@ -294,7 +281,7 @@ class UpdateTrace:
                 row["graphics_residency"] = native_graphics_residency(core.read_game_wram, self.game)
         row["rng"] = native_rng(core.read)
         if self.object_slots:
-            row["object_slots"] = native_object_slots(core.wram)
+            row["object_slots"] = native_object_slots(core.wram, compact=self.compact_slots)
         self.writer.write(json.dumps(row, separators=(",", ":")) + "\n")
         self.count += 1
         self.phase_counts[phase] += 1
@@ -459,13 +446,13 @@ def main():
                 result = capture(core, events, args.frames, pixels, trace, inputs,
                                  group_address=0xCC2D if args.game == "ages" else 0xCC49,
                                  updates=UpdateTrace(update_writer, markers, returns, game=args.game,
-                                                     object_slots=args.object_slots) if markers else None)
+                                                     object_slots=args.object_slots, compact_slots=args.state_only) if markers else None)
             result.update(game=args.game, boot="experimental-no-bios" if args.bios is None else "game-boy-player-agb-bios",
                           rom_profile=profile, rom_sha256=digest, movie_sha256=movie_digest,
                           core_sha256=hashlib.sha256(args.core.read_bytes()).hexdigest(),
                           samples_per_frame=FRAME_SAMPLES, sample_rate=2097152, movie_events=len(events))
             if args.object_slots:
-                result["object_slots_schema"] = 1
+                result["object_slots_schema"] = 2 if args.state_only else 1
             (tmp / "native.meta.json").write_text(json.dumps(result, indent=2) + "\n", encoding="ascii")
             names = ["native.jsonl", "inputs.tsv", "native.meta.json"]
             if not args.state_only:

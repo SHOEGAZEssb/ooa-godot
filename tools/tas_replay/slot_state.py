@@ -27,6 +27,27 @@ FIELDS = (
 )
 
 
+OBJECT_FIELDS = (
+    "enabled", "id", "subid", "var03", "state", "substate", "counter1", "counter2",
+    "direction", "angle", "y", "yh", "x", "xh", "z", "zh",
+)
+
+
+def decode_native_fields(raw):
+    fields = dict(zip(OBJECT_FIELDS, raw))
+    fields.update(
+        visible=bool(raw[0x1A] & 0x80), visible_flags=raw[0x1A],
+        x_fixed=int.from_bytes(raw[0x0C:0x0E], "little"),
+        y_fixed=int.from_bytes(raw[0x0A:0x0C], "little"),
+        z_fixed=int.from_bytes(raw[0x0E:0x10], "little", signed=True),
+        speed=raw[0x10], anim_counter=raw[0x20], anim_parameter=raw[0x21],
+        health=raw[0x29], hit_pending=bool(raw[0x2A] & 0x80), invincibility_counter=raw[0x2B],
+        knockback_angle=raw[0x2C], knockback_counter=raw[0x2D],
+        stun_counter=raw[0x2E], var30=raw[0x30], var33=raw[0x33],
+    )
+    return fields
+
+
 def inventory(snapshot, side, index):
     if snapshot is None or "object_slots" not in snapshot:
         raise ValueError(f"{side}: missing object_slots at update {index}; record both captures with object slots")
@@ -104,6 +125,9 @@ def compare_slots(native, clone, index):
                 occupancy_complete = False
             elif right["occupied"]:
                 active["clone"] += 1
+            if right is not None and left["occupied"] is False and right["occupied"] is False:
+                counts["match"] += 1
+                continue
             delta, missing, covered = slot_comparison(left, right)
             covered_fields += covered
             if missing:

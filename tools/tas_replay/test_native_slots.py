@@ -3,6 +3,8 @@ import json
 import unittest
 
 from native import UpdateTrace, native_object_slots
+from slot_state import compare_slots
+from inspect_slots import inventory as diagnostic_inventory
 
 
 class NativeSlotsTests(unittest.TestCase):
@@ -33,6 +35,18 @@ class NativeSlotsTests(unittest.TestCase):
         self.assertEqual(slot["fields"]["var30"], 0x30)
         self.assertTrue(slot["fields"]["hit_pending"])
         self.assertEqual(slot["fields"]["var33"], 0x33)
+
+    def test_compact_empty_slots_are_lossless_for_comparison_and_inspection(self):
+        wram = bytearray(0x8000)
+        for offset in range(0x1000, 0x2000, 0x40):
+            wram[offset:offset+0x40] = bytes((offset+i) % 256 for i in range(0x40))
+        wram[0x1080] = 0  # empty with stale data
+        full = {"object_slots": native_object_slots(wram)}
+        compact = {"object_slots": native_object_slots(wram, compact=True)}
+        self.assertEqual(compact["object_slots"]["enemy"][0]["fields"], {})
+        self.assertEqual(full["object_slots"]["enemy"][0]["raw"], compact["object_slots"]["enemy"][0]["raw"])
+        self.assertEqual(compare_slots(full, full, 0), compare_slots(compact, full, 0))
+        self.assertEqual(diagnostic_inventory(full, "native"), diagnostic_inventory(compact, "native"))
 
     def test_trace_always_writes_rng_and_slots_only_when_requested(self):
         class FakeCore:

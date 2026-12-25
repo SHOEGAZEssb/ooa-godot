@@ -46,6 +46,10 @@ is hash-checked before reuse; a corrupt entry is rejected, not silently used.
 The clone still starts from a fresh isolated session and consumes every
 unchanged original update. This option requires the AGB BIOS and full
 object-slot state gate; it never caches the clone or comparison result.
+State-only native traces retain all 64 raw bytes of each physical slot,
+but omit redundant decoded fields for empty slots. The strict live-field
+comparison is unchanged; `inspect_slots.py` reconstructs stale empty-slot
+fields from the retained raw bytes.
 
 - Exit 0: the covered gameplay state and input match. This does not certify
   unmeasured fields or the full TAS.

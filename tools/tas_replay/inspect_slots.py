@@ -7,6 +7,7 @@ from itertools import islice
 from pathlib import Path
 
 from timeline import read_updates
+from slot_state import decode_native_fields
 from view_state import state_sources
 
 
@@ -64,7 +65,10 @@ def inventory(snapshot, side):
         if raw is not None:
             if not isinstance(raw, str) or len(raw) != 128:
                 raise ValueError(f"{side}: expected 64 raw bytes at 0x{address:04X}")
-            fields["raw"] = list(bytes.fromhex(raw))
+            raw_bytes = bytes.fromhex(raw)
+            if side == "native" and fields.get("occupied") is False and fields.get("fields") == {}:
+                fields["fields"] = decode_native_fields(raw_bytes)
+            fields["raw"] = list(raw_bytes)
         slots[address] = pool, dict(flatten(fields))
     return slots
 

@@ -57,9 +57,12 @@ class GameStateTest(unittest.TestCase):
         for game, cursor in (("ages", 0xcc06), ("seasons", 0xcc05)):
             with self.subTest(game=game):
                 memory = {cursor: 3, cursor + 2: 0x76, cursor + 3: 0,
-                          cursor + 4: 0x74, cursor + 5: 1}
+                          cursor + 4: 0x74, cursor + 5: 1,
+                          0xcd00: 2, CUTSCENE_INDEX: 4, cursor + 0x17: 0x79, cursor + 0x18: 0x6a}
                 result = native_graphics_residency(lambda address: memory.get(address, 0), game)
-                self.assertEqual(result, {"cursor": 3, "slots": [[0x76, 0], [0x74, 1]] + [[0, 0]] * 6})
+                self.assertEqual(result, {"cursor": 3, "slots": [[0x76, 0], [0x74, 1]] + [[0, 0]] * 6,
+                                          "scroll_mode": 2, "native_cutscene": 4,
+                                          "extra_enemy": 0x79, "extra_interaction": 0x6a})
 
     def test_inventory_text_thread_is_not_room_dialogue(self):
         for game in RAM_LAYOUT:
