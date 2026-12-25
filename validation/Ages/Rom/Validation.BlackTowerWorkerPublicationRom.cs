@@ -3,6 +3,73 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateBlackTowerShovelPublicationRom()
+    {
+        foreach (int room in new[] { 0xe1, 0xe2 })
+        {
+            ReinitializeGameplayForValidation();
+            var seed = _random.CaptureState();
+            LoadValidationRoom(4, room);
+            _inventory.SetScriptedEquippedItems(0, 0);
+            var slot = _entities.EntityAdapters<BlackTowerShovelWorkerRoomEntity>().Single();
+            var npc = slot.Npc;
+            foreach (var actor in _entities.EntityAdapters<IRoomEntity>().Where(actor => !ReferenceEquals(actor, slot)).ToArray())
+                _entities.RetireEntity(actor);
+            Vector2 start = npc.Position + new Vector2(4, -14);
+            _player.WarpTo(start); _player.Face(Vector2I.Down);
+            var native = new SomariaRom(_saveData, seed, _currentRoom, 2, (int)start.X, (int)start.Y);
+            native[0xcc05] = 1;
+            native.InitializeRoomInteractions(); native.InitializeLinkGameplay();
+            int at = 0xd040 + _entities.InteractionSlot(npc) * 256;
+            FailIf(native[at + 1] != 0x58 || native[at + 2] != 0 || native[at + 3] != npc.Record.Var03,
+                "Hardhat source placement must own the same physical interaction slot.");
+            for (int i = 0; i < 16; i++)
+                if (0xd040 + i * 256 != at) native[0xd040 + i * 256] = 0;
+            int update = 0;
+            void Visit(bool press = false)
+            {
+                StepGameplayUpdates(1, Vector2.Zero, held: press ? ["attack"] : null,
+                    pressed: press ? ["attack"] : null);
+                native.UpdateGameplay(press ? 1 : 0, press ? 1 : 0, 0xff, ++update);
+                foreach (int offset in new[] { 0, 1, 2, 3, 4, 6, 0x31 })
+                    FailIf(slot.ReadByte(0x40 + offset) != native[at + offset],
+                        $"Hardhat 4:{room:x2} visit{update}, field ${offset:x2}={slot.ReadByte(0x40 + offset):x2}/{native[at + offset]:x2}.");
+                FailIf(npc.CurrentAnimationCounter != native[at + 0x20] ||
+                    npc.CurrentAnimationParameter != native[at + 0x21] || npc.NativeDrawFlags != native[at + 0x1a],
+                    $"Hardhat 4:{room:x2} visit{update} animation/priority differs {npc.CurrentAnimationCounter}/{native[at + 0x20]}, {npc.NativeDrawFlags}/{native[at + 0x1a]}.");
+            }
+            Visit();
+            FailIf(slot.NativeInitializationPending || slot.ReadByte(0x40) != 0x81 || !npc.ScriptButtonSensitive,
+                "Native state zero must register the A-button and enable all restricted updates.");
+            Visit(press: true);
+            FailIf(_dialogue.IsOpen || native.TextGeneration != 0,
+                "Native jumptable_objectbyte must yield before requesting its selected dialogue.");
+            Visit();
+            int textId = room == 0xe1 ? 0x1001 : 0x1000;
+            // bank0.showText adds four to the text index high byte before writing wTextIndex.
+            FailIf(_dialogue.SourceTextId != textId || native.Word(0xcba2) != textId + 0x400,
+                $"Hardhat 4:{room:x2} original A-button script did not request TX_{textId:x4} in its slot visit: " +
+                $"clone={_dialogue.SourceTextId}, native={native.Word(0xcba2):x4}, req={native.TextGeneration}, " +
+                $"Link={_player.PrecisePosition}/{native[0xd00d]},{native[0xd00b]}, command={slot.Script!.CurrentCommandIndex}, sensitive={npc.ScriptButtonSensitive}.");
+            if (room != 0xe1) continue;
+            _dialogue.Close(); native[0xcba0] = 0; // declared text-thread completion in both fixtures.
+            for (int wait = 0; wait <= 30; wait++)
+            {
+                Visit();
+                // interactionLoadTreasureData replaces subid with the graphic index
+                // and retains the actual treasure ID in var30 after state zero.
+                var source = Enumerable.Range(2, 14).Select(i => 0xd040 + i * 256)
+                    .Where(address => native[address] != 0 && native[address + 1] == 0x60 &&
+                        (native[address + 4] == 0 ? native[address + 2] : native[address + 0x30]) == 0x15).ToArray();
+                var actual = _entities.Entities<GroundTreasurePickup>().ToArray();
+                FailIf(source.Length != actual.Length || source.Length != (wait == 30 ? 1 : 0) ||
+                    source.Length == 1 && _entities.InteractionSlot(actual[0]) != (source[0] >> 8) - 0xd0,
+                    $"Native Shovel admission diverged at first wait visit{wait}: {actual.Length}/{source.Length}.");
+            }
+        }
+        ReinitializeGameplayForValidation();
+    }
+
     private void ValidateBlackTowerPatrolScrollInitializationRom()
     {
         ReinitializeGameplayForValidation();

@@ -4,7 +4,7 @@ namespace Oracles;
 /// <summary>INTERAC_HARDHAT_WORKER $58:$03 patrol script.</summary>
 internal sealed class BlackTowerPatrollingWorkerRoomEntity : BlackTowerNpcRoomEntity,
     IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IScreenTransitionPreloadRoomEntity
+    IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     private readonly BlackTowerWorkerDatabase _data;
     private OracleObjectPosition _position;
@@ -16,6 +16,8 @@ internal sealed class BlackTowerPatrollingWorkerRoomEntity : BlackTowerNpcRoomEn
     internal int PatrolDirection => _patrolDirection;
     internal int PatrolMode => _patrolMode;
     internal bool Initialized => _initialized;
+    public byte? PendingGraphicsHeader => !_initialized
+        ? InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(AgesInteractionId.HardhatWorker, 3) : null;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
 

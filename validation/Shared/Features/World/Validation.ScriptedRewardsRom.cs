@@ -12,11 +12,15 @@ public sealed partial class ValidationRoot
             var worker = _entities.Entities<NpcCharacter>().Single(n => n.Record is { Id: 0x58, SubId: 0 });
             _player.WarpTo(worker.Position + Vector2.Down * 12);
             _player.Face(Vector2I.Up);
-            FailIf(!_interactions.TryInteract(_player) || !_dialogue.IsOpen, "Hardhat must enter TX_1001.");
+            FailIf(!_interactions.TryInteract(_player) || _dialogue.IsOpen, "Hardhat must queue A for its own slot visit.");
+            StepGameplayUpdates(1, Vector2.Zero);
+            FailIf(_dialogue.IsOpen, "Hardhat native jump table yields before opening TX_1001.");
+            StepGameplayUpdates(1, Vector2.Zero);
+            FailIf(!_dialogue.IsOpen, "Hardhat must enter TX_1001 at its next native object visit.");
             _dialogue.Close();
-            var hardhat = _interactions.AgesScripts().Hardhat;
+            var hardhat = _entities.EntityAdapters<BlackTowerShovelWorkerRoomEntity>().Single().Script!;
             // the zero visit of wait 30 dispatches $de in this same call.
-            for (int i = 0; i < 30; i++) hardhat.AdvanceFrame();
+            for (int i = 0; i < 30; i++) hardhat.AdvanceObjectUpdate(_player);
             CompareScriptedReward(OracleGame.Ages, _entities, _player, _inventory, hardhat, worker, 0x65e2, 0x15, full);
 
             var root = StartSeasonsAfterImpa(false);

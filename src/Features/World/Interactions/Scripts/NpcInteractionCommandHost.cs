@@ -31,8 +31,8 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
     // Local native dialogue lanes only need the dialogue box when Link
     // selects them; the physical slot exists even in standalone room fixtures.
     protected NpcInteractionCommandHost(NativeNpcRoomEntity owner, RoomEntityManager entities,
-        IReadOnlyList<CutsceneCommand> commands)
-        : this("Self", entities, commands)
+        IReadOnlyList<CutsceneCommand> commands, string actorName = "Self")
+        : this(actorName, entities, commands)
     { _native = owner; _runner = new(this, owner.Npc.NativeState); BindObject(owner.Npc); }
 
     internal NpcInteractionCommandHost(

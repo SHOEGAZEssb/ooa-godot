@@ -69,7 +69,7 @@ internal sealed class NpcInteractionScriptDatabase
                 { Actor: "Hardhat" } ||
             HardhatShovel[1] is not CutsceneCheckAButtonCommand
                 { Actor: "Hardhat" } ||
-            HardhatShovel[4] is not CutsceneMemoryJumpTableCommand
+            HardhatShovel[4] is not CutsceneMemoryJumpTableYieldCommand
                 { Binding: "HardhatVar03" } jumpTable ||
             !jumpTable.TargetCommands.SequenceEqual([5, 12]) ||
             HardhatShovel[5] is not CutsceneRoomFlagBranchCommand

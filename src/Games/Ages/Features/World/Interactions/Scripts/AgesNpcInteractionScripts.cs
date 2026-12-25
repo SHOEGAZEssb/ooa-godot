@@ -9,7 +9,6 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
     private readonly NpcInteractionCommandHost[] _hosts;
     private readonly NpcInteractionHandler[] _handlers;
     private readonly LinkedGameNpcScriptHost _linked;
-    private readonly HardhatShovelScriptHost _hardhat;
     private readonly PostmanScriptHost _postman;
     private readonly OldManRupeesScriptHost _oldMan;
     private double _frameAccumulator;
@@ -50,12 +49,6 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
             scripts.LinkedGameNpc,
             new LinkedGameNpcDatabase(AssetRoot));
         var blackTower = new BlackTowerWorkerDatabase();
-        _hardhat = new HardhatShovelScriptHost(
-            rooms,
-            entities,
-            dialogue,
-            scripts.HardhatShovel,
-            blackTower);
         _postman = new PostmanScriptHost(
             rooms,
             entities,
@@ -63,7 +56,7 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
             scripts.Postman);
         _oldMan = new OldManRupeesScriptHost(rooms, entities, dialogue,
             scripts.OldManRupees, inventory, rupeeDisplayUpdated);
-        _hosts = [_linked, _hardhat, _postman, _oldMan];
+        _hosts = [_linked, _postman, _oldMan];
         _handlers =
         [
             NpcInteractionHandler.ForNpc("tokay.s:tokayHoldingItemScript/genericNpcScript", (target, player) =>
@@ -100,9 +93,6 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
                 _farore?.TryInteract(target, player) == true),
             NpcInteractionHandler.ForNpc("commonScripts.s:faroresMemoryScript", (target, player) =>
                 _book?.TryInteract(target, player) == true),
-            NpcInteractionHandler.ForNpc(
-                "hardhatWorkerSubid00Script",
-                _hardhat.TryInteract),
             NpcInteractionHandler.ForNpc(
                 "postmanScript",
                 _postman.TryInteract)
@@ -199,7 +189,6 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
         }
     }
 
-    internal HardhatShovelScriptHost Hardhat => _hardhat;
     internal PostmanScriptHost Postman => _postman;
     internal OldManRupeesScriptHost OldMan => _oldMan;
     public IReadOnlyList<NpcInteractionHandler> Handlers => _handlers;

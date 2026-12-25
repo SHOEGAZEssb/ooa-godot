@@ -3012,6 +3012,9 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 AgesInteractionId.Zelda or AgesInteractionId.ImpaNpc }
             or { Id: AgesInteractionId.FemaleVillager, SubId: 8 } or { Id: AgesInteractionId.MustacheMan, SubId: 1 };
         slot.Script = new GenericNpcScriptHost(slot.Npc, owner, transfer: !direct);
+        // hardhatWorker.s: state zero loads its graphics before the three script visits.
+        if (record is { Id: AgesInteractionId.HardhatWorker, SubId: 1 })
+            slot.OrdinaryInitializationGraphics = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(record.Id, record.SubId);
         slot.InitializationTail = record switch
         {
             // these native dispatchers return after selecting the state-1 script.
@@ -3284,7 +3287,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             { Id: AgesInteractionId.PickaxeWorker, SubId: 0x03 } =>
                 new PickaxeWorkerRoomEntity(npc, Resources.PickaxeWorker.Record, owner, Resources.BlackTower),
             { Id: AgesInteractionId.HardhatWorker, SubId: 0x00 } =>
-                new BlackTowerShovelWorkerRoomEntity(npc, Resources.BlackTower),
+                new BlackTowerShovelWorkerRoomEntity(npc, Resources.BlackTower, owner),
             { Id: AgesInteractionId.HardhatWorker, SubId: 0x03 } =>
                 new BlackTowerPatrollingWorkerRoomEntity(
                     npc, Resources.BlackTower),

@@ -888,7 +888,6 @@ public sealed partial class ValidationRoot
             "bipinScript3",
             "commonScripts.s:faroreScript",
             "commonScripts.s:faroresMemoryScript",
-            "hardhatWorkerSubid00Script",
             "postmanScript",
             "linkInteractWithAButtonSensitiveObjects:ordinaryNpcDialogue",
             "shopkeeper.s:lynnaShop:player",
@@ -3944,21 +3943,35 @@ public sealed partial class ValidationRoot
         _player.WarpTo(shovelWorker.Position + Vector2.Down * 12);
         _player.Face(Vector2I.Up);
         var shovelTrace = new ValidationCutsceneTrace();
-        shovelInteractions.AgesScripts().TraceSink = shovelTrace;
+        var shovelSlot = shovelManager.EntityAdapters<BlackTowerShovelWorkerRoomEntity>().Single();
+        foreach (var actor in shovelManager.EntityAdapters<IRoomEntity>().Where(actor => !ReferenceEquals(actor, shovelSlot)).ToArray())
+            shovelManager.RetireEntity(actor);
+        shovelSlot.SetTraceSink(shovelTrace);
+        void Visit()
+        {
+            shovelInteractions.Update(frame, _player);
+            shovelManager.AdvanceEntityFrames(frame, _player);
+        }
+        Visit(); // source state zero registers this physical slot for A presses.
+        var hardhatHost = (HardhatShovelScriptHost)shovelSlot.Script!;
+        FailIf(!shovelInteractions.TryInteract(_player) || shovelDialogue.IsOpen,
+            "Hardhat interaction must queue A without executing its native script early.");
+        Visit();
+        FailIf(shovelDialogue.IsOpen, "Native jumptable_objectbyte must yield before the selected text branch.");
+        Visit();
         FailIf(
-            !shovelInteractions.TryInteract(_player) ||
             DialogueBox.PlainText(shovelDialogue.CurrentMessage) !=
                 DialogueBox.PlainText(data.Text(0x1001)),
             "Hardhat var03=$00 did not begin the uncollected TX_1001 shovel branch.");
         shovelDialogue.Close();
-        shovelInteractions.Update(frame, _player);
+        Visit();
         for (int update = 0; update < 30 - 1; update++)
-            shovelInteractions.Update(frame, _player);
+            Visit();
         FailIf(
             shovelInventory.HasTreasure(TreasureId.Shovel) ||
             shovelSave.HasRoomFlag(4, 0xe1, OracleSaveData.RoomFlagItem),
             "Hardhat giveitem ran before the exact first 30-update wait.");
-        shovelInteractions.Update(frame, _player);
+        Visit();
         GroundTreasurePickup heldShovel = shovelWorldRoot.GetChildren()
             .OfType<GroundTreasurePickup>().Single();
         BlackTowerWorkerDatabaseVisualRecord shovelVisual =
@@ -3992,35 +4005,41 @@ public sealed partial class ValidationRoot
                 DialogueBox.PlainText(data.Text(0x0025)),
             "Hardhat giveitem did not grant/set $20 through manager ownership, " +
             "play both ordered SND_GETITEM calls, and apply the exact Shovel " +
-            "visual override for TX_0025.");
+            $"visual override for TX_0025. Obtained={shovelInventory.HasTreasure(TreasureId.Shovel)}, flag={shovelSave.HasRoomFlag(4, 0xe1, OracleSaveData.RoomFlagItem)}, " +
+            $"held={heldShovel.Held}/{_player.IsHoldingItemTwoHands}, position={heldShovel.Position}/{_player.Position + Vector2.Up * 14}, " +
+            $"sounds={string.Join(',', shovelSounds)}, text={shovelDialogue.SourceTextId}.");
         shovelDialogue.Close();
         _player.AdvanceApplicationUpdate();
-        for (int visit = 0; visit < 2; visit++) shovelInteractions.Update(frame, _player);
-        shovelInteractions.Update(frame, _player);
-        shovelManager.AdvanceEntityFrames(frame, _player);
-        FailIf(
-            shovelManager.Entities<GroundTreasurePickup>().Count != 0,
-            "Hardhat's caller-completed Shovel remained in the entity manager.");
-        for (int update = 0; update < 30 - 1; update++)
-            shovelInteractions.Update(frame, _player);
-        FailIf(
-            shovelDialogue.IsOpen || _player.IsHoldingItemTwoHands,
-            "Hardhat shovel branch did not remove the held object during its second 30-update wait.");
-        shovelInteractions.Update(frame, _player);
+        // Unlike the legacy global host, the native actor already visits during
+        // reward allocation and can consume part of giveitem's three-visit delay.
+        bool SecondWaitStarted() => shovelTrace.Entries.Any(entry => entry.Source.CommandIndex == 9 &&
+            entry.Phase == CutsceneCommandTracePhase.Updated && entry.Counter == 30);
+        for (int visit = 0; visit < CutsceneGiveItemCommand.SuccessDelay && !SecondWaitStarted(); visit++)
+            Visit();
+        int remaining = hardhatHost.NativeCounter1;
+        FailIf(hardhatHost.CurrentCommandIndex != 9 || remaining is < 1 or > 30 || !SecondWaitStarted(),
+            $"Hardhat second wait must load native counter1=30, now command={hardhatHost.CurrentCommandIndex}, counter={remaining}.");
+        for (int update = remaining - 1; update > 0; update--)
+        {
+            Visit();
+            FailIf(hardhatHost.NativeCounter1 != update || shovelDialogue.IsOpen,
+                $"Hardhat second wait counter must decrement exactly to {update} before TX_1002.");
+        }
+        FailIf(shovelManager.Entities<GroundTreasurePickup>().Count != 0 || _player.IsHoldingItemTwoHands,
+            $"Hardhat's completed Shovel still held={_player.IsHoldingItemTwoHands}, pickups={shovelManager.Entities<GroundTreasurePickup>().Count} before the last wait visit.");
+        Visit();
         FailIf(
             DialogueBox.PlainText(shovelDialogue.CurrentMessage) !=
             DialogueBox.PlainText(data.Text(0x1002)),
             "Hardhat shovel branch did not finish with TX_1002 after the second exact wait.");
         shovelDialogue.Close();
-        shovelInteractions.Update(frame, _player);
-        HardhatShovelScriptHost hardhatHost =
-            shovelInteractions.AgesScripts().Hardhat;
+        Visit();
         FailIf(
             hardhatHost.CurrentCommandIndex != 14 ||
             !hardhatHost.InputDisabled,
             "Hardhat setanimation $04 did not yield for one update before " +
             "the script's enableinput command.");
-        shovelInteractions.Update(frame, _player);
+        Visit();
         FailIf(
             hardhatHost.CurrentCommandIndex != 1 ||
             hardhatHost.InputDisabled,
@@ -4029,18 +4048,22 @@ public sealed partial class ValidationRoot
             $"{hardhatHost.CurrentCommandIndex}, counter {hardhatHost.Counter}, " +
             $"input disabled {hardhatHost.InputDisabled}.");
         int soundsAfterGrant = shovelSounds.Count;
+        FailIf(!shovelInteractions.TryInteract(_player) || shovelDialogue.IsOpen,
+            "Repeat Hardhat interaction must queue A until the actor pass.");
+        Visit();
+        FailIf(shovelDialogue.IsOpen, "Native jumptable_objectbyte must yield before the selected text branch.");
+        Visit();
         FailIf(
-            !shovelInteractions.TryInteract(_player) ||
             DialogueBox.PlainText(shovelDialogue.CurrentMessage) !=
                 DialogueBox.PlainText(data.Text(0x1002)),
             "Room flag $20 did not select hardhat worker's already-gave TX_1002 branch.");
         shovelDialogue.Close();
-        shovelInteractions.Update(frame, _player);
+        Visit();
         FailIf(
             hardhatHost.CurrentCommandIndex != 14 ||
             !hardhatHost.InputDisabled,
             "Hardhat's already-gave branch lost the setanimation yield.");
-        shovelInteractions.Update(frame, _player);
+        Visit();
         FailIf(
             shovelSounds.Count != soundsAfterGrant ||
             hardhatHost.CurrentCommandIndex != 1 ||
@@ -4053,19 +4076,27 @@ public sealed partial class ValidationRoot
             npc.Record is { Id: AgesInteractionId.HardhatWorker, SubId: 0x00 });
         _player.WarpTo(genericHardhat.Position + Vector2.Down * 12);
         _player.Face(Vector2I.Up);
+        var genericSlot = shovelManager.EntityAdapters<BlackTowerShovelWorkerRoomEntity>().Single();
+        foreach (var actor in shovelManager.EntityAdapters<IRoomEntity>().Where(actor => !ReferenceEquals(actor, genericSlot)).ToArray())
+            shovelManager.RetireEntity(actor);
+        genericSlot.SetTraceSink(shovelTrace);
+        Visit();
+        FailIf(!shovelInteractions.TryInteract(_player) || shovelDialogue.IsOpen,
+            "Generic Hardhat must queue A until its object visit.");
+        Visit();
+        FailIf(shovelDialogue.IsOpen, "Native jumptable_objectbyte must yield before the selected text branch.");
+        Visit();
         FailIf(
-            !shovelInteractions.TryInteract(_player) ||
             DialogueBox.PlainText(shovelDialogue.CurrentMessage) !=
                 DialogueBox.PlainText(data.Text(0x1000)),
             "Hardhat var03=$01 did not take its unconditional generic TX_1000 branch.");
         shovelDialogue.Close();
-        shovelInteractions.Update(frame, _player);
+        Visit();
         FailIf(
             shovelSave.HasRoomFlag(4, 0xe2, OracleSaveData.RoomFlagItem) ||
-            shovelInteractions.AgesScripts().Hardhat
-                .CurrentCommandIndex != 14,
+            genericSlot.Script!.CurrentCommandIndex != 14,
             "Hardhat var03=$01 incorrectly set the shovel room flag in 4:e2.");
-        shovelInteractions.Update(frame, _player);
+        Visit();
         int[] shovelJumpTargets = shovelTrace.Entries
             .Where(entry =>
                 entry.Source.Script == "hardhatWorkerSubid00Script" &&
@@ -4089,14 +4120,14 @@ public sealed partial class ValidationRoot
         FailIf(
             !shovelJumpTargets.SequenceEqual([5, 5, 12]) ||
             shovelGiveStarts != 1 ||
-            shovelWaitUpdates != 30 * 2 ||
+            shovelWaitUpdates != 2 || // native counter1 visits freeze script dispatch until zero.
             shovelWaitCompletions != 2,
             "hardhatWorkerSubid00Script's typed trace lost its var03/room-" +
             "flag branches, one giveitem, or either exact 30-update wait: " +
             $"targets [{string.Join(",", shovelJumpTargets)}], " +
             $"give starts {shovelGiveStarts}, wait updates " +
             $"{shovelWaitUpdates}, completions {shovelWaitCompletions}.");
-        shovelInteractions.AgesScripts().TraceSink = null;
+        genericSlot.SetTraceSink(null);
         shovelManager.Clear();
         RemoveChild(shovelRoot);
         shovelRoot.QueueFree();

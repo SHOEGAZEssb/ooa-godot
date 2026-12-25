@@ -907,7 +907,7 @@ table cutscenes/hardhat_shovel_commands
 use scripts:hardhatWorkerSubid00Script
   at 0,1 actor=Hardhat
   at 3 handler=@helper
-  at 4 host=JumpTable handler=HardhatVar03 group=Count2
+  at 4 host=JumpTableYield handler=HardhatVar03 group=Count2
   at 13 actor=Hardhat animation=bf/5a61c
 
 table cutscenes/harp_of_ages_commands

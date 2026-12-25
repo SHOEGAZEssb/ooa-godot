@@ -3,11 +3,14 @@ namespace Oracles;
 
 internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     IFixedRoomEntity, IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity, IRoomEntityLifetime,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity,
+    INativeObjectGraphicsInitialization
 {
     private readonly bool _initializeStoryOnce, _animateBeforeDialogue, _deleteIfInactiveOnInitialization, _scripted;
     internal NpcInitializationTail InitializationTail { private get; set; } = NpcInitializationTail.RunScript;
     protected virtual bool Initialized { get; set; }
+    internal byte? OrdinaryInitializationGraphics { private get; set; }
+    byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader => Initialized ? null : OrdinaryInitializationGraphics;
     public bool Finished { get; protected set; }
     internal override bool ReservesInitializationSlot => _deleteIfInactiveOnInitialization && !Initialized;
     public virtual bool UpdatesDuringDialogue => _deleteIfInactiveOnInitialization && !Initialized;
