@@ -16,20 +16,26 @@ public sealed partial class ValidationRoot
             _saveData.SetLinkedGame(linked);
             _saveData.SetRoomFlag(4, 0xfc, OracleSaveData.RoomFlag80, towerCleared);
             LoadValidationRoom(1, 0x65);
-            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            NpcCharacter ambi = _entities.Entities<NpcCharacter>().Single(n =>
-                n.Record is { Id: AgesInteractionId.Ambi, SubId: 0x0a });
+            var initial = _entities.EntityAdapters<NpcRoomEntity>().Single(e =>
+                e.Npc.Record is { Id: AgesInteractionId.Ambi, SubId: 0x0a });
+            int slot = _entities.InteractionSlots.RequireIndex(initial);
             bool present = linked && towerCleared;
-            FailIf(ambi.Active != present || ambi.Visible != present ||
-                ambi.Record is not { TextId: 0x131a, CanFace: true } ||
-                ambi.Position != new Vector2(0x38, 0x38),
-                $"Room 1:65 Ambi $4d:$0a lost its linked/$4:fc gate, TX_131a or placement.");
+            AssertNativeNpcAdmission(initial.Npc, slot, present);
+            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
+            var ambi = _entities.Entities<NpcCharacter>().SingleOrDefault(n =>
+                n.Record is { Id: AgesInteractionId.Ambi, SubId: 0x0a });
             if (!present)
             {
-                FailIf(ambi.CanTalkTo(_player) || _entities.BlocksLink(ambi.Position),
-                    "Room 1:65 Ambi $4d:$0a stayed solid or talkable after state-zero deletion.");
+                FailIf(ambi is not null || _entities.InteractionSlots.At(slot) == initial ||
+                    _entities.BlocksLink(new Vector2(0x38, 0x38)),
+                    "Room 1:65 Ambi retained its actor or physical slot after state-zero deletion.");
                 continue;
             }
+            FailIf(ambi is null || !ambi.Active || !ambi.Visible ||
+                ambi.Record is not { TextId: 0x131a, CanFace: true } ||
+                ambi.Position != new Vector2(0x38, 0x38),
+                "Room 1:65 Ambi lost its linked/$4:fc gate, source dialogue or placement.");
+            if (ambi is null) continue;
 
             ApproachLibraryActor(ambi, batched);
             for (int repeat = 0; repeat < 2; repeat++)
@@ -74,8 +80,8 @@ public sealed partial class ValidationRoot
                 "Room 1:65 Ambi $4d:$0a repeated its state-zero flag gate mid-visit.");
             LoadValidationRoom(1, 0x65);
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            FailIf(_entities.Entities<NpcCharacter>().Single(n =>
-                    n.Record is { Id: AgesInteractionId.Ambi, SubId: 0x0a }).Active,
+            FailIf(_entities.Entities<NpcCharacter>().Any(n =>
+                    n.Record is { Id: AgesInteractionId.Ambi, SubId: 0x0a }),
                 "Room 1:65 Ambi $4d:$0a ignored its $4:fc gate on re-entry.");
         }
         GD.Print("Validated room 1:65 Ambi $4d:$0a linked visibility, source-facing order, reachable repeated TX_131a and re-entry.");

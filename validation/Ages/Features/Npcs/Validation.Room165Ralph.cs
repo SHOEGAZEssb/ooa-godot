@@ -15,20 +15,26 @@ public sealed partial class ValidationRoot
             _saveData.SetLinkedGame(linked);
             _saveData.SetRoomFlag(4, 0xfc, OracleSaveData.RoomFlag80, towerCleared);
             LoadValidationRoom(1, 0x65);
-            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            NpcCharacter ralph = _entities.Entities<NpcCharacter>().Single(n =>
-                n.Record is { Id: AgesInteractionId.Ralph, SubId: 0x12 });
+            var initial = _entities.EntityAdapters<NpcRoomEntity>().Single(e =>
+                e.Npc.Record is { Id: AgesInteractionId.Ralph, SubId: 0x12 });
+            int slot = _entities.InteractionSlots.RequireIndex(initial);
             bool present = linked && towerCleared;
-            FailIf(ralph.Active != present || ralph.Visible != present ||
-                ralph.Record is not { TextId: 0x2a23, CanFace: true } ||
-                ralph.Position != new Vector2(0x58, 0x38),
-                "Room 1:65 Ralph $37:$12 lost his linked/$4:fc gate, TX_2a23 or placement.");
+            AssertNativeNpcAdmission(initial.Npc, slot, present);
+            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
+            var ralph = _entities.Entities<NpcCharacter>().SingleOrDefault(n =>
+                n.Record is { Id: AgesInteractionId.Ralph, SubId: 0x12 });
             if (!present)
             {
-                FailIf(ralph.CanTalkTo(_player) || _entities.BlocksLink(ralph.Position),
-                    "Room 1:65 Ralph $37:$12 stayed solid or talkable after state-zero deletion.");
+                FailIf(ralph is not null || _entities.InteractionSlots.At(slot) == initial ||
+                    _entities.BlocksLink(new Vector2(0x58, 0x38)),
+                    "Room 1:65 Ralph retained its actor or physical slot after state-zero deletion.");
                 continue;
             }
+            FailIf(ralph is null || !ralph.Active || !ralph.Visible ||
+                ralph.Record is not { TextId: 0x2a23, CanFace: true } ||
+                ralph.Position != new Vector2(0x58, 0x38),
+                "Room 1:65 Ralph lost its linked/$4:fc gate, source dialogue or placement.");
+            if (ralph is null) continue;
 
             ApproachLibraryActor(ralph, batched);
             for (int repeat = 0; repeat < 2; repeat++)
@@ -70,8 +76,8 @@ public sealed partial class ValidationRoot
                 "Room 1:65 Ralph $37:$12 repeated his state-zero flag gate mid-visit.");
             LoadValidationRoom(1, 0x65);
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            FailIf(_entities.Entities<NpcCharacter>().Single(n =>
-                    n.Record is { Id: AgesInteractionId.Ralph, SubId: 0x12 }).Active,
+            FailIf(_entities.Entities<NpcCharacter>().Any(n =>
+                    n.Record is { Id: AgesInteractionId.Ralph, SubId: 0x12 }),
                 "Room 1:65 Ralph $37:$12 ignored his $4:fc gate on re-entry.");
         }
         GD.Print("Validated room 1:65 Ralph $37:$12 linked visibility, source-facing order, reachable repeated TX_2a23 and re-entry.");

@@ -7,6 +7,8 @@ public sealed partial class ValidationRoot
     {
         var native = new DialogueRom(_saveData);
         native.InitializeGameplay(_currentRoom, _random.CaptureState(), (int)_player.Position.X, (int)_player.Position.Y);
+        // bank1.initializeGame copies the persistent linked-game byte to live WRAM.
+        native[_runtimeState.FieldAddress("wIsLinkedGame")] = _saveData.IsLinkedGame ? (byte)1 : (byte)0;
         native.AddNpc(slot, npc.Record.Id, npc.Record.SubId, (int)npc.Position.X, (int)npc.Position.Y);
         native[0xd043 + slot * 0x100] = checked((byte)npc.Record.Var03);
         native.InitializeNpcInteractions();
