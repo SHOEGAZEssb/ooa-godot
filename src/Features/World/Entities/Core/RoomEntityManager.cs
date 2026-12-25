@@ -2925,7 +2925,8 @@ public sealed partial class RoomEntityManager : IDisposable
 
 	private void SetNpcInteractionActive(IRoomEntity entity, bool active)
 	{
-		if (!active && entity is INativeInteractionRoomEntity { NativeInitializationPending: true }) return;
+		if (!active && entity is (INativeInteractionRoomEntity { NativeInitializationPending: true } or
+			NpcRoomEntity { ReservesInitializationSlot: true })) return;
 		// event actors retain their managed node for script references after
 		// interactionDelete. Their native allocation must still be reusable.
 		if (!active)

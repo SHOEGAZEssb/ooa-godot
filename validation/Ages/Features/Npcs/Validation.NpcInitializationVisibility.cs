@@ -70,6 +70,58 @@ public sealed partial class ValidationRoot
             FailIf(actor.Visible, "A script show resurrected a deleted actor.");
         }
         finally { actor.Free(); player.Free(); }
+        CheckTransientNpcInitializationSlots();
         GD.Print($"Validated native visibility initialization for all {records.Count} imported NPC/family records, deferred updates, preloads, explicit show/hide and renderer reuse.");
     }
+
+    private void CheckTransientNpcInitializationSlots()
+    {
+        // This room has three inactive stage variants; the original allocator
+        // places them before the portal and only then runs interactionDelete.
+        InitializeCompletedIntroRoom(0, 0x68, clearEntities: false);
+        var native = new DialogueRom(_saveData);
+        native.InitializeGameplay(_currentRoom, _random.CaptureState(), (int)_player.Position.X, (int)_player.Position.Y);
+        var placements = new[] { (Id: 0x44, Sub: 2), (Id: 0x3a, Sub: 5), (Id: 0x3b, Sub: 2), (Id: 0x3c, Sub: 2) };
+        for (int i = 0; i < placements.Length; i++)
+        {
+            int slot = i + 2;
+            var (id, sub) = placements[i];
+            var actor = _entities.InteractionSlots.At(slot)?.PresentationNode as NpcCharacter;
+            FailIf(actor is null || actor.Record.Id != id || actor.Record.SubId != sub,
+                $"Room $0:68 must allocate $d{slot:x}40 for 0x{id:x2}:0x{sub:x2} before its state-zero visit.");
+            FailIf(i != 0 && (actor!.Active || actor.Visible),
+                "A pending state-zero deletion may reserve a slot but must not present a rejected actor.");
+            native.AddNpc(slot, id, sub, (int)actor!.Position.X, (int)actor.Position.Y);
+        }
+        var portal = _entities.InteractionSlots.At(6);
+        FailIf(portal?.PresentationNode is not TimePortal,
+            "The portal must retain the placement-order slot after the three rejected actors.");
+        native.InitializeNpcInteractions();
+        StepGameplayUpdates(1, Vector2.Zero);
+        for (int slot = 2; slot <= 5; slot++)
+        {
+            bool nativeOccupied = native[0xd040 + slot * 0x100] != 0;
+            FailIf(nativeOccupied != (slot == 2) || (_entities.InteractionSlots.At(slot) != null) != nativeOccupied,
+                $"Room $0:68 state zero deletion at $d{slot:x}40 differs from native dispatch.");
+        }
+        FailIf(!ReferenceEquals(_entities.InteractionSlots.At(6), portal),
+            "Deleting earlier slots must not compact the later portal's allocation.");
+
+        LoadValidationRoom(0, 0x58);
+        var rejected = _entities.EntityAdapters<NpcRoomEntity>().Single(actor =>
+            actor.Npc.Record is { Id: AgesInteractionId.MiscMan, SubId: 4 });
+        int rejectedSlot = _entities.InteractionSlots.RequireIndex(rejected);
+        native = new DialogueRom(_saveData);
+        native.InitializeGameplay(_currentRoom, _random.CaptureState(), (int)_player.Position.X, (int)_player.Position.Y);
+        native.AddNpc(rejectedSlot, rejected.Npc.Record.Id, rejected.Npc.Record.SubId,
+            (int)rejected.Npc.Position.X, (int)rejected.Npc.Position.Y);
+        FailIf(rejected.Npc.Active || rejected.Npc.Visible,
+            "The $41:$04 stage variant must reserve its state-zero slot without drawing.");
+        native.InitializeNpcInteractions();
+        StepGameplayUpdates(1, Vector2.Zero);
+        FailIf(native[0xd040 + rejectedSlot * 0x100] != 0 || _entities.InteractionSlots.At(rejectedSlot) is not null,
+            "The $41:$04 stage variant must delete its slot on the same first visit as the ROM.");
+
+    }
+
 }

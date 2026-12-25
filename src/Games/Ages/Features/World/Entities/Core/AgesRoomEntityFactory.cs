@@ -610,7 +610,15 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                             // before interactionRunScript consumes the A-button.
                             animateBeforeDialogue: record is { Id: AgesInteractionId.Ambi, SubId: 0x0a }
                                 or { Id: AgesInteractionId.Ralph, SubId: 0x12 },
-                            deleteIfInactiveOnInitialization: record is { Id: 0x39, SubId: 2 or 3 });
+                            // These state-zero dispatchers explicitly jump to
+                            // interactionDelete when their imported visibility
+                            // predicate fails. They still allocate in room order.
+                            deleteIfInactiveOnInitialization: record is { Id: 0x39, SubId: 2 or 3 }
+                                or { Id: AgesInteractionId.MaleVillager, SubId: >= 4 and <= 8 }
+                                or { Id: AgesInteractionId.FemaleVillager, SubId: >= 1 and <= 5 }
+                                or { Id: AgesInteractionId.Boy, SubId: 2 }
+                                or { Id: AgesInteractionId.MiscMan, SubId: <= 6 }
+                                or { Id: AgesInteractionId.MiscMan2, SubId: 0 or 2 or 3 or 4 });
                     BindGenericConversation(ordinary);
                     yield return ordinary;
                     break;

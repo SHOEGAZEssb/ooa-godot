@@ -9,6 +9,7 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     internal NpcInitializationTail InitializationTail { private get; set; } = NpcInitializationTail.RunScript;
     protected virtual bool Initialized { get; set; }
     public bool Finished { get; protected set; }
+    internal override bool ReservesInitializationSlot => _deleteIfInactiveOnInitialization && !Initialized;
     public virtual bool UpdatesDuringDialogue => _deleteIfInactiveOnInitialization && !Initialized;
     public virtual bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
     internal NpcInteractionCommandHost? Script { get; set; }
@@ -56,7 +57,7 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     }
     protected virtual bool InitializeNpc(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {
-        Finished = _deleteIfInactiveOnInitialization && !Entity.Active;
+        DeleteIfRejectedByInitialization();
         if (Finished || InitializationTail == NpcInitializationTail.Return) return false;
         if (InitializationTail == NpcInitializationTail.Animate)
         {
@@ -65,6 +66,14 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
         }
         if (InitializationTail == NpcInitializationTail.RunScriptTwice) Script!.AdvanceObjectUpdate(frame.Player);
         return true;
+    }
+    private void DeleteIfRejectedByInitialization()
+    {
+        if (!_deleteIfInactiveOnInitialization || Entity.Active) return;
+        Finished = true;
+        // The visibility predicate may already have hidden the presentation.
+        // interactionDelete releases its allocation on this state-zero visit.
+        Entity.NativeActivationChanged?.Invoke(false);
     }
     protected virtual bool UpdateNativeNpc(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns) => false;
     ScreenTransitionPresentation IScreenTransitionPreloadRoomEntity.PrepareForScreenTransition(Player? player, ICollection<RoomEntitySpawn> spawns)
@@ -76,7 +85,7 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         if (!_scripted && !Initialized)
-        { Initialized=true; Finished=_deleteIfInactiveOnInitialization && !Entity.Active; }
+        { Initialized=true; DeleteIfRejectedByInitialization(); }
         return Finished ? ScreenTransitionPresentation.Hidden : base.PrepareForScreenTransition(spawns);
     }
     protected virtual void AdvanceNpc(RoomEntityFrame frame)
