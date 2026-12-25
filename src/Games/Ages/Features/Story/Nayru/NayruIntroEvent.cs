@@ -1027,14 +1027,7 @@ internal sealed class NayruIntroEvent :
         // boundaries while cfd0 remains $12, from the pre-charge threat
         // through the slow backward movement.
         if (_nayruGhostRumbling)
-        {
-            if ((_entities.FrameCounter & 0x0f) == 0)
-                _context.Sound.PlaySound(SoundId.SndRumble2);
-            NpcCharacter rumblingGhost = _nayruActors["GhostVeran"];
-            float fraction = rumblingGhost.Position.X - Mathf.Floor(rumblingGhost.Position.X);
-            int x = (_nayruGhostShakeBaseX + (_entities.NextRandomValue() & 3) - 2) & 0xff;
-            rumblingGhost.Position = new Vector2(x + fraction, rumblingGhost.Position.Y);
-        }
+            UpdateGhostRumble();
         if (_impaRecoveryElapsed >= 0)
         {
             _impaRecoveryElapsed++;
@@ -1074,7 +1067,9 @@ internal sealed class NayruIntroEvent :
                 trackingRalph.Position, _nayruVeranFacingTarget);
             if (facing != Vector2I.Zero)
             {
-                _nayruActors.SetAnimation("Ralph", AnimationForFacing(facing));
+                // turnToFaceSomethingAtInterval compares the retained
+                // direction before calling interactionSetAnimation.
+                _nayruActors.SetAnimationIfChanged("Ralph", AnimationForFacing(facing));
                 Observe("RalphVeranFacing", "Ralph", DirectionMask(facing));
             }
         }
@@ -1525,6 +1520,19 @@ internal sealed class NayruIntroEvent :
     {
         _nayruGhostShakeBaseX = Mathf.FloorToInt(_nayruActors["GhostVeran"].Position.X);
         _nayruGhostRumbling = true;
+        // The native state-six handler observes cfd0=$12 before its
+        // script and randomizes X on that first visit, not one visit later.
+        UpdateGhostRumble();
+    }
+
+    private void UpdateGhostRumble()
+    {
+        if ((_entities.FrameCounter & 0x0f) == 0)
+            _context.Sound.PlaySound(SoundId.SndRumble2);
+        NpcCharacter ghost = _nayruActors["GhostVeran"];
+        float fraction = ghost.Position.X - Mathf.Floor(ghost.Position.X);
+        int x = (_nayruGhostShakeBaseX + (_entities.NextRandomValue() & 3) - 2) & 0xff;
+        ghost.Position = new Vector2(x + fraction, ghost.Position.Y);
     }
 
     private void BeginGhostCharge()

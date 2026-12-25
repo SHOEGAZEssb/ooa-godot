@@ -7,6 +7,7 @@ public sealed partial class ValidationRoot
     private void ValidateNayruGhostRiseRom()
     {
         CheckGhostFormFlicker();
+        CheckGhostRumble();
         foreach (bool reveal in new[] { false, true })
         foreach (int hold in new[] { 5, 160 })
         foreach (bool batched in new[] { false, true })
@@ -115,6 +116,48 @@ public sealed partial class ValidationRoot
                 human.CurrentAnimationCounter!=native[humanSlot+0x20] || human.NativeDrawFlags!=native[humanSlot+0x1a] ||
                 human.Position!=new Vector2(native.Word(humanSlot+12)/256f,native.Word(humanSlot+10)/256f),
                 $"Ghost form visit {visits}: animation/visibility must freeze on the native var39 transition and the human slot must copy high coordinates and complementary visibility.");
+        });
+        owner.Cancel(); _entities.Clear();
+    }
+
+    private void CheckGhostRumble()
+    {
+        ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false); LoadNayruIntroValidationRoom();
+        var owner = _roomEvents.Get<NayruIntroEvent>();
+        var ghost = owner.ActorRegistry.Spawn("GhostVeran","GhostVeran",new Vector2(121.5f,88.25f));
+        owner.ActorRegistry.SetAnimation("GhostVeran",0);
+        ghost.SetScriptVisible(true);
+        ghost.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(0x80));
+        F1Set(owner,"_nayruStage",NayruStage.Script);
+        F1Set(owner,"_ghostRiseCounter",0);
+        var begin = new NayruIntroEventDatabase().Commands.OfType<CutsceneNativeYieldCommand>()
+            .Single(command=>command.Handler=="BeginGhostRumble");
+        owner.CommandRunner.Start([begin with {Source=begin.Source with {CommandIndex=0}},
+            new CutsceneWaitCommand(begin.Source with {CommandIndex=1,Opcode="wait"},0xff),
+            new CutsceneEndCommand(begin.Source with {CommandIndex=2,Opcode="scriptend"})]);
+        _player.WarpTo(new(40,112)); _player.BeginCutsceneControl(owner:owner);
+        _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,1);
+        _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
+        var seed = _random.CaptureState();
+        var native = new SomariaRom(_saveData,seed,_currentRoom,0,40,112);
+        native.InitializeLinkGameplay(); native[0xcc8a]=1; native[0xcc6e]=1;
+        int at = 0xd040 + _entities.InteractionSlot(ghost)*256;
+        native[at]=1; native[at+1]=0x3e; native.AdvanceInteractions();
+        native[at+5]=6; native[at+6]=0xff; native[at+0x3d]=(byte)ghost.Position.X;
+        native.Word(at+10,(int)(ghost.Position.Y*256)); native.Word(at+12,(int)(ghost.Position.X*256));
+        native[at+0x1a]=0x80; native[0xcfd0]=0x12;
+        _sound.ClearPlayRequestAudit();
+        int visits=0;
+        StepGameplayUpdates(33,Vector2.Zero,afterUpdate:() =>
+        {
+            native[0xcc00]=(byte)_entities.FrameCounter; native.AdvanceInteractions();
+            visits++;
+            var random = _random.CaptureState();
+            FailIf(ghost.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f) ||
+                random.Rng1!=native[0xff94] || random.Rng2!=native[0xff95] ||
+                random.Calls-seed.Calls!=native.RandomCalls || native.RandomCalls!=visits ||
+                _sound.PlayRequestsFor(SoundId.SndRumble2)!=native.Sounds.Count(sound=>sound==SoundId.SndRumble2),
+                $"Ghost rumble visit {visits}: the first native rumble visit and each following update must consume exactly one RNG value and retain the coordinate low byte.");
         });
         owner.Cancel(); _entities.Clear();
     }

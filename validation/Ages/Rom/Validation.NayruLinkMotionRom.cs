@@ -8,6 +8,7 @@ public sealed partial class ValidationRoot
         CheckNayruLinkCoordinateHandoffs();
         CheckNayruLinkMotionCancellation();
         CheckNayruGhostFacing();
+        CheckRalphSameFacing();
         foreach(int kind in new[]{3,4})
         foreach(int hold in new[]{5,180})
         foreach(bool batched in new[]{false,true})
@@ -153,6 +154,41 @@ public sealed partial class ValidationRoot
                 });
             });
         }
+        owner.Cancel(); _entities.Clear();
+    }
+
+
+    private void CheckRalphSameFacing()
+    {
+        ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false); LoadNayruIntroValidationRoom();
+        var owner = _roomEvents.Get<NayruIntroEvent>();
+        StepGameplayUpdates(1,Vector2.Zero);
+        var ralph = owner.ActorRegistry["Ralph"];
+        var source = new NayruIntroEventDatabase().Commands[0].Source;
+        owner.CommandRunner.Start([new CutsceneWaitCommand(source with {Opcode="wait"},0xff),
+            new CutsceneEndCommand(source with {CommandIndex=1,Opcode="scriptend"})]);
+        F1Set(owner,"_nayruStage",NayruStage.Script);
+        F1Set(owner,"_nayruTrackRalphVeranFacing",true);
+        F1Set(owner,"_nayruUpdateVeranFacingTarget",false);
+        Vector2 target = ralph.Position + Vector2.Down*24;
+        F1Set(owner,"_nayruVeranFacingTarget",target);
+        owner.ActorRegistry.SetAnimation("Ralph",2);
+        ralph.AdvanceAnimationUpdates(8);
+        ralph.SetAnimationRate(0);
+        var native = new LinkCollisionRom(bankedStack:true,game:OracleGame.Ages);
+        const int address=0xdf40;
+        native[0xffae]=0x40; native[0xffaf]=0xdf;
+        native[address+0x08]=2;
+        native[address+0x0b]=(byte)ralph.Position.Y; native[address+0x0d]=(byte)ralph.Position.X;
+        native[address+0x20]=(byte)ralph.CurrentAnimationCounter;
+        native[0xcfd5]=(byte)target.Y; native[0xcfd6]=(byte)target.X;
+        StepGameplayUpdates(16,Vector2.Zero,afterUpdate:() =>
+        {
+            native[0xcc00]=(byte)_entities.FrameCounter;
+            native.Call(0x5613,bank:0x15,objectPage:0xdf,objectOffset:0x40);
+            FailIf(native[address+0x08]!=2 || ralph.CurrentAnimationCounter!=native[address+0x20],
+                "Ralph's unchanged direction must not restart his animation on the tracking cadence.");
+        });
         owner.Cancel(); _entities.Clear();
     }
 
