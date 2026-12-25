@@ -1369,6 +1369,15 @@ public partial class Player : Node2D
 
 	internal void InitializeStandingWarpAnimation() => ResetLinkWalkAnimation();
 
+	// The native arrival handler has consumed state zero but leaves the
+	// object invisible until its own cutscene's reveal visit.
+	internal void InitializeHiddenStandingWarpAnimation()
+	{
+		_nativeInitializationPending = false;
+		ResetLinkWalkAnimation();
+		Visible = false;
+	}
+
 	internal void ClearLinkObjectForCutscene()
 	{
 		NativeObjectSlotAllocated = false;

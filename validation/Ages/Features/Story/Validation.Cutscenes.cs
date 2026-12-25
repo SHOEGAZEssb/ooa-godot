@@ -524,16 +524,24 @@ public sealed partial class ValidationRoot
             _activeGroup != 0,
             "The source tilemap became visible before the white overlay reached opacity.");
         UpdateRoomWarpTransition(1.0 / 60.0);
+        FailIf(_activeGroup != 0 || _transitions.TimeWarpPhaseName != "TimeWarpDestinationLoad" ||
+            _player.NativeObjectSlotAllocated,
+            "The white endpoint must queue cutscene03 without loading the destination in the same visit.");
+        UpdateRoomWarpTransition(1.0 / 60.0);
         FailIf(
             _activeGroup != 1 || _currentRoom.Id != 0x39 ||
             _currentRoom.GetPackedPosition(_player.Position) != 0x22 ||
-            _player.Visible || !_hud.Visible ||
+            _player.Visible || !_hud.Visible || _player.FacingVector != Vector2I.Up ||
+            _runtimeState.ReadWramByte(0xd030) != 0 ||
             _transitions.TimeWarpPhaseName != "TimeWarpArrivalFadeIn" ||
             _transitions.TimeWarpDissolveStep != -1,
             $"Time portal 0:39/`$22 landed at {_activeGroup:x1}:{_currentRoom.Id:x2}/" +
             $"`${_currentRoom.GetPackedPosition(_player.Position):x2} instead of 1:39/`$22.");
 
-        UpdateRoomWarpTransition(RoomTransitionController.WarpFadeFrames / 60.0);
+        UpdateRoomWarpTransition(1.0 / 60.0);
+        FailIf(_player.Visible || _player.FacingVector != Vector2I.Down || _runtimeState.ReadWramByte(0xd030) != 0x10,
+            "Link's first destination object visit must select direction Down and the native walking cursor.");
+        UpdateRoomWarpTransition((RoomTransitionController.WarpFadeFrames - 1) / 60.0);
         FailIf(
             _transitions.TimeWarpPhaseName != "TimeWarpArrivalWait",
             "The destination did not fade in from white for 32 updates.");

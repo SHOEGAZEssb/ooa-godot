@@ -439,11 +439,24 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                 if (_timeWarpPhaseFrame >= WarpFadeFrames)
                 {
                     SetFade(1.0f);
-                    LoadWarpDestination();
+                    // func_03_7244@state3 selects CUTSCENE_03. The
+                    // next main-thread visit executes the destination load.
+                    SetTimeWarpPhase(TimeWarpPhase.TimeWarpDestinationLoad);
                 }
                 break;
 
+            case TimeWarpPhase.TimeWarpDestinationLoad:
+                LoadWarpDestination();
+                break;
+
             case TimeWarpPhase.TimeWarpArrivalFadeIn:
+                if (_timeWarpPhaseFrame == 1)
+                {
+                    // warpTransition6@substate0 first runs on the object
+                    // pass after cutscene03 has allocated and cleared Link.
+                    _player.Face(Vector2I.Down);
+                    _player.InitializeHiddenStandingWarpAnimation();
+                }
                 int paletteFrame = _timeWarpPhaseFrame + _timeWarpPaletteVBlanks;
                 SetFade(1.0f - Mathf.Min(paletteFrame, WarpFadeFrames) / WarpFadeFrames);
                 if (paletteFrame >= WarpFadeFrames)
@@ -525,7 +538,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
             case TimeWarpPhase.TimeWarpReturnFadeOut:
                 SetFade(_timeWarpPhaseFrame / WarpFadeMaximumOffset);
                 if (_timeWarpPhaseFrame >= WarpFadeFrames)
-                    LoadWarpDestination();
+                    SetTimeWarpPhase(TimeWarpPhase.TimeWarpDestinationLoad);
                 break;
         }
         // room loading clears wDisabledObjects. During destination Link's
@@ -610,8 +623,13 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
     private protected override void BeginDestinationPresentation(Vector2 spawn)
     {
         if (!_timeWarp) { base.BeginDestinationPresentation(spawn); return; }
-        _destinationWalk = false; _player.WarpTo(spawn); _player.Face(Vector2I.Down);
-        _player.Visible = false; _hud.Visible = true;
+        // cutscene03 has placed the Link object but not visited its
+        // destination handler. The first object pass selects DIR_DOWN.
+        _destinationWalk = false;
+        _player.Face(Vector2I.Up);
+        _player.ClearAnimationForRoomLoad();
+        _player.Visible = false;
+        _hud.Visible = true;
         SetTimeWarpPhase(TimeWarpPhase.TimeWarpArrivalFadeIn);
     }
     private protected override void OnWarpFinished()
@@ -749,6 +767,7 @@ internal enum TimeWarpPhase
     TimeWarpSourceTrail,
     TimeWarpBlackFadeIn,
     TimeWarpWhiteFadeOut,
+    TimeWarpDestinationLoad,
     TimeWarpArrivalFadeIn,
     TimeWarpArrivalWait,
     TimeWarpArrivalEffect,
