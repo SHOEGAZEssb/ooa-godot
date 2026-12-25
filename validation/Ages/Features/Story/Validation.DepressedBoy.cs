@@ -151,23 +151,32 @@ public sealed partial class ValidationRoot
         FailIf(
             boyEvent.CurrentCommandIndex != 17 || !Boy().CutscenePose ||
             !boyEvent.LinkApproachActive ||
-            _player.PrecisePosition.Y != 0x38,
-            "Accepting the Funny Joke did not set var3d=$01 and begin " +
-            "linkCutscene5 path $02 after the exact 30-update wait " +
-            $"(command={boyEvent.CurrentCommandIndex}, pose={boy.CutscenePose}, " +
+            _player.PrecisePosition.Y != 0x37 ||
+            _runtimeState.ReadField("wLinkIDOverride") != 0x88 ||
+            _runtimeState.ReadWramByte(0xd002) != 5 ||
+            _runtimeState.ReadWramByte(0xd003) != 2,
+            "Accepting the Funny Joke must request linkCutscene5 path $02 " +
+            "after the exact 30-update wait without moving Link in the interaction pass " +
+            $"(command={boyEvent.CurrentCommandIndex}, pose={Boy().CutscenePose}, " +
             $"approach={boyEvent.LinkApproachActive}, y={_player.PrecisePosition.Y}).");
+        StepRoomEventFrames(1);
+        FailIf(_player.PrecisePosition.Y != 0x38 ||
+            _runtimeState.ReadWramByte(0xd001) != SpecialObjectId.LinkCutscene,
+            "The following special-object visit must move Link at SPEED_100.");
 
-        int approachUpdates = 0;
+        int approachUpdates = 1;
         while (boyEvent.LinkApproachActive && approachUpdates++ < 32)
             StepRoomEventFrames(1);
         FailIf(
             boyEvent.LinkApproachActive || approachUpdates >= 32 ||
             Mathf.FloorToInt(_player.PrecisePosition.Y) != record.ApproachY,
             "linkCutscene5 path $02 did not reach Y=$48 at SPEED_100.");
-        StepRoomEventFrames(3);
+        // The script observes the restored Link ID in the same update as
+        // the special-object return, rather than a later interaction tail.
+        StepRoomEventFrames(2);
         FailIf(
             Boy().CutscenePose || _player.FacingVector != Vector2I.Down ||
-            boyEvent.CurrentCommandIndex != 21,
+            boyEvent.CurrentCommandIndex != 21 || boyEvent.Counter != 40,
             "The completed Link path did not clear var3d and force DIR_DOWN " +
             $"(command={boyEvent.CurrentCommandIndex}, pose={Boy().CutscenePose}, " +
             $"facing={_player.FacingVector}, approachUpdates={approachUpdates}).");

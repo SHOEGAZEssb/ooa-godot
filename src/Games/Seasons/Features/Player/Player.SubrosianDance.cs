@@ -9,7 +9,7 @@ public partial class Player
     internal void RequestSubrosianDance(byte[] grid, byte[] animations)
     {
         _danceGrid = grid; _danceAnimations = animations;
-        RequestSeasonsLinkId(1);
+        RequestNativeLinkId(1);
     }
     internal void CancelSubrosianDance()
     {

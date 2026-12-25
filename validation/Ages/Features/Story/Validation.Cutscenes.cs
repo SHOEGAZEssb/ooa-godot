@@ -2613,6 +2613,7 @@ public sealed partial class ValidationRoot
                 _sound.Tick();
                 continue;
             }
+            if (_player.AgesLinkCutscenePathPending) _player.AdvanceApplicationUpdate();
             _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
             _roomEvents.Update(1.0 / 60.0);
             // this isolated event fixture explicitly supplies the shared tails.

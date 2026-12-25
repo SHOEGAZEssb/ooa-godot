@@ -1601,6 +1601,7 @@ public partial class Player : Node2D
 	{
 		_ringUpdatedInPhysics = false;
 		if (AdvanceSeasonsSpecialObject()) return;
+		if (AdvanceAgesLinkCutscenePath()) return;
 		if(AdvanceCreditsLink())return;
 		if(_nativeInitializationPending&&!_world.LinkDisabled)
 		{

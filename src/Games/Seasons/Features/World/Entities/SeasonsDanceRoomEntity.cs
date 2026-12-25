@@ -167,7 +167,7 @@ internal sealed class SeasonsDanceRoomEntity : NativeNpcRoomEntity, ISeasonsPale
             case 0: if (!_session.Dialogue.IsOpen) { Substate = 1; Fade(true); } return;
             case 1:
                 if (_session.Transitions.NativePaletteFadeActive) return;
-                player.RequestSeasonsLinkId(0); player.SetScriptedCoordinateHigh(false, 0x30); player.SetScriptedCoordinateHigh(true, 0x48);
+                player.RequestNativeLinkId(0); player.SetScriptedCoordinateHigh(false, 0x30); player.SetScriptedCoordinateHigh(true, 0x48);
                 player.Face(Vector2I.Down); Substate = 2; _control.SetDisabledObjects(0x81);
                 _control.SetLinkCollisionsAndMenuDisabled(0x81); _session.Save.AddGashaMaturity(0x1e); Fade(false); return;
             case 2:

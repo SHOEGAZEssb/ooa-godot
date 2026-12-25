@@ -27,8 +27,6 @@ internal sealed class MakuSproutRescueEvent :
     private int _moblinSync;
     private bool _buttonSensitive;
     private bool _screenTransitionsDisabled;
-    private enum LinkApproach { Idle, Moving, Returning }
-    private LinkApproach _approach;
     private byte _closedGateTile;
 
     public MakuSproutRescueEvent(RoomEventContext context)
@@ -142,18 +140,13 @@ internal sealed class MakuSproutRescueEvent :
 
     public void UpdateFrame() { }
 
-    public void UpdateSpecialObjectFrame()
-    {
-        // Link's special object runs before the controller tests w1Link.id.
-        if (HasState && _approach != LinkApproach.Idle) MoveLinkToMaku();
-    }
-
     public void Cancel()
     {
         _sproutRunner.Clear();
         _controllerRunner.Clear();
         _leftRunner.Clear();
         _rightRunner.Clear();
+        _context.Player.CancelAgesLinkCutscenePath(this);
         ReleaseInputControl();
         _controller = null;
         _sprout = null;
@@ -165,14 +158,10 @@ internal sealed class MakuSproutRescueEvent :
         _moblinSync = 0;
         _buttonSensitive = false;
         _screenTransitionsDisabled = false;
-        _approach = LinkApproach.Idle;
     }
 
     private void ConfigureSavedSprout(NpcCharacter sprout)
     {
-        MakuSproutRescueDatabaseActorRecord actor = _database.Actors["Sprout"];
-        sprout.SetScriptAnimation(actor.UpAnimation);
-        sprout.SetCollisionRadii(8, 8);
         sprout.SetDialogue(_record.PostTextId, _record.PostText, canFace: false);
     }
 
@@ -305,7 +294,7 @@ internal sealed class MakuSproutRescueEvent :
             "CutsceneState" => _cutsceneState,
             "MoblinSync" => _moblinSync,
             "RoomEnemyCount" => _context.Entities.RoomEnemyCount,
-            "PlayerMoveComplete" => _approach == LinkApproach.Idle ? 1 : 0,
+            "PlayerMoveComplete" => _context.Player.AgesLinkCutscenePathActive(this) ? 0 : 1,
             "LinkInsideRoom" => _context.Player.Position is { X: >= 0x14 and < 0x98, Y: >= 0x22 and < 0x76 } ? 1 : 0,
             _ => base.ReadMemory(binding)
         };
@@ -428,8 +417,7 @@ internal sealed class MakuSproutRescueEvent :
                 _context.Player.RequestNativeState08Control(this);
                 break;
             case "MoveLinkToPosition":
-                _context.Player.BeginCutsceneControl(owner: this);
-                _approach = LinkApproach.Moving;
+                _context.Player.RequestAgesLinkCutscenePath(this, 0);
                 break;
             case "WriteMakuMapText":
                 _context.Rooms.SaveData.SetMakuMapTextPast(_record.MapTextLow);
@@ -496,39 +484,6 @@ internal sealed class MakuSproutRescueEvent :
     // Each admitted actor owns its script tail. Moblins and the controller
     // delete only after scriptend; the sprout switches to its NPC loop.
     public override void ScriptEnded() { }
-
-    private void MoveLinkToMaku()
-    {
-        if (_approach == LinkApproach.Returning)
-        {
-            _context.Player.EndCutsceneControl(this);
-            _approach = LinkApproach.Idle;
-            return;
-        }
-        Vector2 position = _context.Player.Position;
-        Vector2 movement;
-        Vector2I direction;
-        if (position.Y != 0x38)
-        {
-            direction = position.Y < 0x38 ? Vector2I.Down : Vector2I.Up;
-            movement = direction;
-        }
-        else if (position.X != 0x50)
-        {
-            direction = position.X < 0x50 ? Vector2I.Right : Vector2I.Left;
-            movement = direction;
-        }
-        else
-        {
-            // linkCutscene_updateAngleOnPath processes path 0's final
-            // zero-distance Y=$38 waypoint before seeing $ff. That waypoint
-            // deliberately changes Link's direction to DIR_UP.
-            _context.Player.AdvanceCutsceneMovement(Vector2.Zero, Vector2I.Up);
-            _approach = LinkApproach.Returning;
-            return;
-        }
-        _context.Player.AdvanceCutsceneMovement(movement, direction);
-    }
 
     private void SpawnMaskedMoblin(NpcCharacter? actor)
     {

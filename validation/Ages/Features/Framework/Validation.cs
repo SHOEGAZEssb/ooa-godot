@@ -1038,6 +1038,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedWalkingAnimationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateScriptedFallRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedLinkAnimationRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedLinkIdOverrideRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateAgesLinkCutscenePathsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedScriptGroundingRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedParentAnimationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedParentButtonsRom, requiresRom: true, usesAgesFixture: false);

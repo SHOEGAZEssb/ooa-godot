@@ -12,7 +12,6 @@ internal sealed class DepressedBoyEvent :
     private OracleRoomData? _room;
     private bool _paletteFadeActive;
     private int _paletteOffset;
-    private bool _linkApproachActive;
     private int _danceCounter;
     private int _danceIndex;
     private bool _danceComplete;
@@ -26,7 +25,7 @@ internal sealed class DepressedBoyEvent :
     internal DepressedBoyEventDatabase Database => _database;
     internal bool PaletteFadeActive => _paletteFadeActive;
     internal int PaletteOffset => _paletteOffset;
-    internal bool LinkApproachActive => _linkApproachActive;
+    internal bool LinkApproachActive => Context.Player.AgesLinkCutscenePathActive(this);
     internal int DanceCounter => _danceCounter;
     internal int DanceIndex => _danceIndex;
     internal bool DanceComplete => _danceComplete;
@@ -65,7 +64,6 @@ internal sealed class DepressedBoyEvent :
     {
         AdvanceInfiniteScript();
         AdvancePaletteFade();
-        AdvanceLinkApproach();
         ScriptActor?.UpdateDepressedBoy(Context.Player);
     }
 
@@ -178,8 +176,7 @@ internal sealed class DepressedBoyEvent :
             case "MoveLinkToFunnyJokePosition":
                 // moveLinkToPosition selects LINK_CUTSCENE $05; disableinput
                 // itself leaves the ordinary Link handler selected.
-                EventResources.LockInput();
-                _linkApproachActive = true;
+                Context.Player.RequestAgesLinkCutscenePath(this, 2);
                 break;
             case "SetLinkNormalDown":
                 SetLinkNormal(Vector2I.Down);
@@ -208,7 +205,7 @@ internal sealed class DepressedBoyEvent :
     private int ReadScriptMemory(string binding) => binding switch
     {
         "MenuDisabled" => Context.Transitions.IsTransitioning ? 1 : 0,
-        "LinkObjectId" => _linkApproachActive ? 5 : 0,
+        "LinkObjectId" => LinkApproachActive ? SpecialObjectId.LinkCutscene : SpecialObjectId.Link,
         "DanceComplete" => _danceComplete ? 1 : 0,
         _ => throw new InvalidOperationException(
             $"boySubid07Script cannot read '{binding}'.")
@@ -240,24 +237,6 @@ internal sealed class DepressedBoyEvent :
         room.SetTemporaryBackgroundPaletteOffset(_paletteOffset);
     }
 
-    private void AdvanceLinkApproach()
-    {
-        if (!_linkApproachActive)
-            return;
-
-        int currentY = Mathf.FloorToInt(Context.Player.PrecisePosition.Y);
-        if (currentY == _record.ApproachY)
-        {
-            _linkApproachActive = false;
-            Context.Player.Face(Vector2I.Up);
-            Context.Player.EndCutsceneControl(this);
-            return;
-        }
-        Context.Player.Face(currentY < _record.ApproachY ? Vector2I.Down : Vector2I.Up);
-        Context.Player.AdvanceNativeCutsceneMovement(0x28,
-            currentY < _record.ApproachY ? ObjectAngle.Down : ObjectAngle.Up);
-    }
-
     private void AdvanceFunnyJokeDance()
     {
         if (_danceComplete)
@@ -279,7 +258,7 @@ internal sealed class DepressedBoyEvent :
 
     private void SetLinkNormal(Vector2I direction)
     {
-        _linkApproachActive = false;
+        Context.Player.CancelAgesLinkCutscenePath(this);
         Context.Player.SetScriptedLinkAnimationMode(null);
         Context.Player.EndGetItemOneHandPose();
         Context.Player.EndGetItemTwoHandPose();
@@ -290,7 +269,7 @@ internal sealed class DepressedBoyEvent :
     {
         _paletteFadeActive = false;
         _paletteOffset = 0;
-        _linkApproachActive = false;
+        Context.Player.CancelAgesLinkCutscenePath(this);
         _danceCounter = 1;
         _danceIndex = 0;
         _danceComplete = false;

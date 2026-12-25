@@ -21,7 +21,7 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
     private int _fadeDirection, _fadeCounter, _fadeDelay, _fadeOffset;
     private RoomEventResources? _resources;
     internal bool PaletteBusy => _fadeDirection != 0;
-    internal bool MovingLink { get; private set; }
+    internal bool MovingLink => context.Player.AgesLinkCutscenePathActive(this);
     internal IReadOnlyList<GoronCaveScriptHost> Actors => _actors;
     internal int DanceJumpZ => _actors.FirstOrDefault(a=>a.Actor.Record is {Id:AgesInteractionId.Goron,SubId:2}&&a.Actor.Active)?.JumpZ??0;
     public bool HasState => _actors.Count != 0;
@@ -43,7 +43,6 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
     public void UpdateFrame()
     {
         UpdatePresentation();
-        UpdateLink();
         UpdateSlots(false);
     }
     internal void InitializeDuringTransition()
@@ -124,8 +123,9 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
             _exclamationCounter = 0;
         }
         _resources?.ReleaseFullScreenFade();
+        context.Player.CancelAgesLinkCutscenePath(this);
         context.Player.EndCutsceneControl(this);
-        _fadeDirection=0; MovingLink=false; _falling=false;
+        _fadeDirection=0; _falling=false;
     }
     internal void SpawnElder()
     {
@@ -162,28 +162,7 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
         var actor=context.Entities.Spawn<NpcCharacter>(new GoronCaveNpcSpawn(record,false));
         _actors.Add(new(this,actor)); return true;
     }
-    internal void BeginMoveLink()
-    {
-        context.Player.BeginCutsceneControl(owner: this);
-        MovingLink = true;
-    }
-    private void UpdateLink()
-    {
-        if (!MovingLink) return;
-        // linkCutscene5, path $01: X=$38, then Y=$60 at SPEED_100.
-        Vector2 pos = context.Player.Position;
-        Vector2I direction = (int)pos.X != 0x38 ?
-            ((int)pos.X > 0x38 ? Vector2I.Left : Vector2I.Right) :
-            ((int)pos.Y > 0x60 ? Vector2I.Up : Vector2I.Down);
-        if ((int)pos.X == 0x38 && (int)pos.Y == 0x60)
-        {
-            MovingLink = false;
-            context.Player.EndCutsceneControl(this);
-            context.Player.Face(Vector2I.Up);
-            return;
-        }
-        context.Player.AdvanceCutsceneMovement(direction, direction);
-    }
+    internal void BeginMoveLink() => context.Player.RequestAgesLinkCutscenePath(this, 1);
     internal void BeginFade(bool toWhite, int delay)
     {
         _resources!.CaptureFullScreenFade();

@@ -47,3 +47,6 @@ cutscenes/post_d7_rabbit_tables y-positions 8 rabbitMain.s:rabbitSubid2YPosition
 cutscenes/post_d7_rabbit_tables spawn-delays 4 rabbitMain.s:rabbitSubid2SpawnDelays
 cutscenes/post_d7_rabbit_tables stone-spawns 9 rabbitMain.s:spawnNextRabbitThatTurnsToStone@data
 cutscenes/veran_face_tables warp 5 object_code/ages/interactions/veranCutsceneFace.s:@warpDestVariables
+cutscenes/link_cutscene_paths 00 7 object_code/ages/specialObjects/linkInCutscene.s:linkCutscene_updateAngleOnPath@paths@path0
+cutscenes/link_cutscene_paths 01 5 object_code/ages/specialObjects/linkInCutscene.s:linkCutscene_updateAngleOnPath@paths@path1
+cutscenes/link_cutscene_paths 02 3 object_code/ages/specialObjects/linkInCutscene.s:linkCutscene_updateAngleOnPath@paths@path2

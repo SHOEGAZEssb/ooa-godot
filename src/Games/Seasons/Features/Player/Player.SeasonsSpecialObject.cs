@@ -2,8 +2,7 @@ namespace Oracles;
 
 public partial class Player
 {
-    private const byte CutsceneLinkId = 8, RescueWalkSubId = 8, OverrideBit = 0x80;
-    private const int LinkIdAddress = 0xd001, LinkSubIdAddress = 0xd002, LinkStateAddress = 0xd004;
+    private const byte RescueWalkSubId = 8;
     private sealed record RescueWalk(object Owner, Vector2 Destination, byte[] Directions, int AnimationPointer);
     private RescueWalk? _rescueWalk;
     private const byte CaptureSubId = 9, CaptureAnimation = 0x13;
@@ -17,7 +16,7 @@ public partial class Player
     {
         _capturePointer = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(pointers.AsSpan(2 * CaptureAnimation));
         _captureRoom = room;
-        RequestSeasonsLinkId(CutsceneLinkId);
+        RequestNativeLinkId(CutsceneLinkId);
         _inventory.RuntimeState.SetWramByte(LinkSubIdAddress, CaptureSubId);
     }
 
@@ -90,17 +89,10 @@ public partial class Player
     internal bool ZeldaRescueWalkActive => _rescueWalk != null &&
         _inventory.RuntimeState.ReadWramByte(LinkIdAddress) == CutsceneLinkId;
 
-    internal void RequestSeasonsLinkId(int id)
-    {
-        var memory = _inventory.RuntimeState;
-        memory.SetField("wLinkIDOverride", (byte)(OverrideBit | id));
-        for (int offset = 2; offset <= 5; offset++) memory.SetWramByte(0xd000 + offset, 0);
-    }
-
     internal void RequestZeldaRescueWalk(object owner, byte[] destination, byte[] directions, int animationPointer)
     {
         _rescueWalk = new(owner, new(destination[1], destination[0]), directions, animationPointer);
-        RequestSeasonsLinkId(CutsceneLinkId);
+        RequestNativeLinkId(CutsceneLinkId);
         _inventory.RuntimeState.SetWramByte(LinkSubIdAddress, RescueWalkSubId);
     }
 
@@ -162,7 +154,7 @@ public partial class Player
         SetScriptedPosition(_world.ApplyNativeUnblockedMovement(_precisePosition, ObjectSpeed.Speed100, angle));
         if ((memory.FrameCounter & 7) == 0) memory.SetWramByte(0xd008, walk.Directions[angle]);
         var delta = (Position - walk.Destination).Abs();
-        if (delta.X <= 1 && delta.Y <= 1) RequestSeasonsLinkId(0);
+        if (delta.X <= 1 && delta.Y <= 1) RequestNativeLinkId(0);
         return true;
     }
 }
