@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
             var owner=_roomEvents.Get<NayruIntroEvent>();
             var ghost=owner.ActorRegistry.Spawn("GhostVeran","GhostVeran",initial);
             F1Set(owner,"_nayruStage",NayruStage.Script);
-            F1Set(owner,"_nayruGhostRevealFlickerRemaining",reveal ? 0x38 : 0);
+            F1Set(owner,"_nayruGhostRevealFlickerRemaining",reveal ? owner.GhostRevealUpdates : 0);
             F1Set(owner,"_ghostRisePosition",OracleObjectPosition.FromPixels(initial));
             var remaining=typeof(NayruIntroEvent).GetField("_ghostRiseCounter",BindingFlags.Instance|BindingFlags.NonPublic);
             remaining?.SetValue(owner,reveal ? -1 : 0x5a);
@@ -35,8 +35,11 @@ public sealed partial class ValidationRoot
             native.InitializeLinkGameplay(); native[0xcc8a]=1; native[0xcc6e]=1;
             int at=0xd040+_entities.InteractionSlot(ghost)*256;
             native[at]=1; native[at+1]=0x3e; native.AdvanceInteractions();
+            FailIf(native[at+6]!=owner.GhostRevealUpdates || native[at+6]!=0x78,
+                "Ghost reveal must import the actual native state-zero counter1, not a synthetic $38 seed.");
+            int revealCounter=native[at+6];
             native.Word(at+10,(int)(initial.Y*256)); native.Word(at+12,(int)(initial.X*256));
-            native[at+5]=(byte)(reveal ? 0 : 1); native[at+6]=(byte)(reveal ? 0x38 : 0x5a);
+            native[at+5]=(byte)(reveal ? 0 : 1); native[at+6]=(byte)(reveal ? revealCounter : 0x5a);
             native[at+0x1a]=(byte)(reveal ? 0x83 : 0x80);
             ghost.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(native[at+0x1a]));
             native[at+9]=0; native[at+0x10]=0x0a;
@@ -62,7 +65,7 @@ public sealed partial class ValidationRoot
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,1); native[0xcc8a]=1;
             _runtimeState.SetWramByte(AgesWramAddress.wScrollMode,8); native[0xcd00]=8; Step(3);
             _runtimeState.SetWramByte(AgesWramAddress.wScrollMode,1); native[0xcd00]=1;
-            for(int limit=0;native[at+5]!=2 && limit<180;limit++) Step(1);
+            for(int limit=0;native[at+5]!=2 && limit<revealCounter+0x5a;limit++) Step(1);
             Step(3);
             FailIf(moves!=89 || owner.CommandRunner.CurrentCommand is not CutsceneWaitCommand ||
                 _sound.PlayRequestsFor(SoundId.MusRoomOfRites)!=(reveal ? 1 : 0) ||

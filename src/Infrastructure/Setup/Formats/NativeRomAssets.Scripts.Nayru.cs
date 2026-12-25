@@ -75,7 +75,11 @@ internal sealed partial class NativeRomAssets
                 return Block(Math.Max(ghost, nayru),
                     $"GhostVeran;{ghost};{Read(-7)},{Read(-5)},-1,1,1,0|Nayru;{nayru};{_rom[site.Group + 1]},{_rom[site.Group + 3]},-1,1,1,4");
             case "GhostInitialRise":
-                return Block(Read(6), Read(14).ToString("x2"));
+                // ld a,Interaction.var38 is the actual page-relative byte
+                // ($78), not the low offset within the interaction struct.
+                if (_rom[site.Group] != 0x1e || _rom[site.Group + 2] != 0x3e)
+                    throw new InvalidDataException("Ghost reveal initializer no longer loads counter1 immediately.");
+                return Block(Read(6), $"{Read(14):x2},{_rom[site.Group + 3]:x2}");
             case "VeranReaction":
                 return Block(DelayFrames[_rom[site.Group] - 0xf0] + 1, Parameters(16, 12, 20, 43, 54, 50));
             case "LinkAftermathMotion":

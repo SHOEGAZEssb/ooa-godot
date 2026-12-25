@@ -108,7 +108,7 @@ internal static partial class NativeIndexCompiler
                 142 or 146 or 150 or 154 => (Receiver.IntroBlock, "FadeIn"),
                 93 or 140 or 144 or 148 or 152 => (Receiver.IntroBlock, "FadeOut"),
                 3 or 15 => (Receiver.IntroBlock, "Jump"),
-                5 or 6 or 17 or 18 or 21 or 22 or 24 or 26 or 28 or 30 or 33 or 34 or 37 or 39 or 40 or 41 => (Receiver.Default, ""),
+                5 or 6 or 17 or 18 or 21 or 22 or 24 or 26 or 28 or 30 or 33 or 34 or 37 or 39 or 40 or 41 or 49 => (Receiver.Default, ""),
                 7 => (Receiver.NativeYield, "SignalNayruGreeting"),
                 8 => (Receiver.Default, "wram:{w}"),
                 19 or 23 => (Receiver.NativeYield, "StorySignal:{w}:{c}"),
@@ -191,6 +191,7 @@ internal static partial class NativeIndexCompiler
             };
             int length = script?.Length ?? 1;
             if (callback == "VeranReaction") speed = script!.Address;
+            if (callback == "GhostInitialRise") speed = Symbol("interactionCode3e@subid0Init");
             if (receiver == Receiver.IntroBlock && callback == "ParallelObjectMovement") speed = main[1760].Address;
             if (receiver == Receiver.IntroBlock && callback is ("ObjectMovement" or "ObjectMovementWithAngleAndSpeedSetup") && script!.Macro == "applyspeed")
             {
@@ -201,6 +202,13 @@ internal static partial class NativeIndexCompiler
             }
             sites.Add(new ScriptSite(program, program, line, address, length,
                 actor, receiver, callback, receiver == Receiver.IntroBlock ? speed : 0, MessageStyle.None, null));
+            if (step == 49)
+            {
+                var code = helper[1925];
+                sites.Add(new ScriptSite("ghostVeranSubid0Script_part1", "ghostVeranSubid0Script_part1",
+                    1925, code.Address, code.Length, "", Receiver.NativeYield, "StorySignal:{w}:{c}", 0,
+                    MessageStyle.None, null));
+            }
             if (step == 23)
             {
                 var code = main[988];

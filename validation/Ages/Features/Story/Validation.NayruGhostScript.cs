@@ -6,8 +6,8 @@ public sealed partial class ValidationRoot
     private void ValidateNayruGhostImport(NayruIntroEventDatabase database)
     {
         FailIf(database.Commands.Single(command => command.Source.Script == "runVeranGhostSubid0")
-                is not CutsceneNativeBlockingCommand { Handler: "GhostInitialRise", Frames: 90, Payload: "0a" },
-            "Ghost Veran native substate 1 lost counter1=$5a or SPEED_40=$0a.");
+                is not CutsceneNativeBlockingCommand { Handler: "GhostInitialRise", Frames: 90, Payload: "0a,78" },
+            "Ghost Veran native substate 1 lost counter1=$5a, SPEED_40=$0a or initial reveal $78.");
         // scripts/ages/scripts.s:ghostVeranSubid1Script_part2 and the unchanged
         // applyspeed operands; bank0.s decrements counter2 before moving.
         FailIf(database.GhostCommands is not [

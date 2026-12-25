@@ -33,7 +33,7 @@ internal sealed class NayruLinkCutsceneMotion
     {
         if(ReactionStarted) return;
         RequireControl(); ReactionStarted=true; _kind=3; _substate=5; _counter=_reaction.LeftCounter;
-        SetMotion(_reaction.Speed,_reaction.LeftAngle);
+        SetMotion(_reaction.Speed,_reaction.LeftAngle,updateFacing:false);
         _context.Sound.PlaySound(SoundId.SndUnknown5);
     }
 
@@ -111,10 +111,10 @@ internal sealed class NayruLinkCutsceneMotion
         }
     }
 
-    private void SetMotion(int speed,int angle)
+    private void SetMotion(int speed,int angle,bool updateFacing=true)
     {
         _context.Player.SetNativeCutsceneSpeed(speed);
-        _context.Player.SetNativeCutsceneAngle(angle);
+        _context.Player.SetNativeCutsceneAngle(angle,updateFacing);
         _context.Player.SetNativeCutsceneAnimation(((angle+4)&0x18)>>3);
     }
     private void Move(int speed,int angle) => _context.Player.AdvanceNativeCutsceneMovement(speed,angle);

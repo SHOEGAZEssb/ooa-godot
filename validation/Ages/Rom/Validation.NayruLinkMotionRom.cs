@@ -146,6 +146,7 @@ public sealed partial class ValidationRoot
                 new CutsceneEndCommand(command.Source with { CommandIndex=2,Opcode="scriptend" })]);
             _player.WarpTo(new(80.25f,40.5f)); _player.BeginCutsceneControl(owner:owner);
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
+            if (kind==3) _runtimeState.SetWramByte(0xcfd0,0x11);
             StepGameplayUpdates(kind==3 ? 4 : 84,Vector2.Zero,batched:batched);
             var motion=SomariaPrivate<NayruLinkCutsceneMotion>(owner,"_linkMotion");
             FailIf(SomariaPrivate<int>(motion,"_counter")<=0,"Cancellation must reach a running native Link counter.");

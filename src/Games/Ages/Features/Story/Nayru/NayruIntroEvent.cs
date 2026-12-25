@@ -43,6 +43,7 @@ internal sealed class NayruIntroEvent :
     private int _birdTalkZ, _birdTalkSpeedZ, _birdTalkDirection;
     private readonly NayruGhostScriptHost _ghostScript;
     private readonly CutsceneNativeBlockingCommand _ghostRiseCommand;
+    private readonly int _ghostRiseSpeed, _ghostRevealUpdates;
     private readonly NayruLinkCutsceneMotion _linkMotion;
     private int _ghostRiseCounter = -1;
     private NayruStage _nayruStage;
@@ -123,6 +124,11 @@ internal sealed class NayruIntroEvent :
         _ghostScript = new NayruGhostScriptHost(context, _nayruDatabase.GhostCommands);
         _ghostRiseCommand = _nayruDatabase.Commands.OfType<CutsceneNativeBlockingCommand>()
             .Single(command => command.Handler == "GhostInitialRise");
+        var ghostOperands = _ghostRiseCommand.Payload.Split(',');
+        if (ghostOperands.Length != 2)
+            throw new InvalidOperationException("The imported ghost rise requires speed and reveal counter.");
+        _ghostRiseSpeed = Convert.ToInt32(ghostOperands[0], 16);
+        _ghostRevealUpdates = Convert.ToInt32(ghostOperands[1], 16);
         _linkMotion = new NayruLinkCutsceneMotion(context, this,
             _nayruDatabase.Commands.OfType<CutsceneNativeBlockingCommand>().Single(command => command.Handler == "VeranReaction"),
             _nayruDatabase.Commands.OfType<CutsceneNativeBlockingCommand>().Single(command => command.Handler == "LinkAftermathMotion"));
@@ -140,6 +146,7 @@ internal sealed class NayruIntroEvent :
     internal NayruGhostScriptHost GhostScript => _ghostScript;
     internal CutsceneCommandRunner CommandRunner => _commandRunner;
     internal Vector2 GhostRisePosition => _ghostRisePosition.PrecisePosition;
+    internal int GhostRevealUpdates => _ghostRevealUpdates;
 
     public void UpdateSpecialObjectFrame()
     {
@@ -179,7 +186,8 @@ internal sealed class NayruIntroEvent :
         }
         if (_commandRunner.CurrentCommand is CutsceneNativeBlockingCommand command)
         {
-            if (command.Handler == "VeranReaction" && !_linkMotion.ReactionStarted)
+            if (command.Handler == "VeranReaction" && !_linkMotion.ReactionStarted &&
+                _entities.RuntimeState.ReadWramByte(0xcfd0) == 0x11)
             {
                 _linkMotion.StartReaction();
                 return; // native setup installs counter$16 without moving.
@@ -1478,7 +1486,9 @@ internal sealed class NayruIntroEvent :
 
     private void SpawnGhostVeran()
     {
-        Vector2 position = _nayruActors["Impa"].Position;
+        // objectCreateInteractionWithSubid00 copies only the parent high
+        // coordinate bytes. The fresh ghost slot starts with zero fractions.
+        Vector2 position = OracleObjectMath.ToPixelPosition(_nayruActors["Impa"].Position);
         // Impa $31:$00 enters substate $0f in her normal palette/animation
         // $05. Its next animation-parameter check installs the collapsed GFX.
         _nayruActors["Impa"].SetScriptPaletteOverride(null);
@@ -1491,8 +1501,8 @@ internal sealed class NayruIntroEvent :
         _ghostReactionActors.Add("Ralph");
         _nayruActors.Spawn("GhostVeran", "GhostVeran", position).SetScriptAnimation(
             _nayruDatabase.Actor("GhostVeran").Animation(0));
-        // @subid0Init loads the struct offset Interaction.var38 ($38).
-        _nayruGhostRevealFlickerRemaining = 0x38;
+        // @subid0Init loads the page-relative Interaction.var38 byte.
+        _nayruGhostRevealFlickerRemaining = _ghostRevealUpdates;
         _ghostRiseCounter = -1;
         _nayruVeranFacingTarget = OracleObjectMath.ToPixelPosition(position);
         _nayruUpdateVeranFacingTarget = true;
@@ -2364,10 +2374,16 @@ internal sealed class NayruIntroEvent :
         // native counter $16 moves 21 times, waits 6, then counter $08 moves
         // seven times. The ghost's concurrent wait 120/setspeed/setangle
         // determines this block's end, independently of both retreats.
-        if (update is 2 or 26)
+        if (update is 1 or 25)
             _context.Sound.PlaySound(SoundId.SndUnknown5);
-        if (update is >= 3 and <= 25)
-            UpdateObjectMovement(new CutsceneActorId("Ralph"), update - 3, 23, $"{ObjectSpeed.Speed180},16,-1,1,1,1");
+        if (update is >= 2 and <= 24)
+        {
+            UpdateObjectMovement(new CutsceneActorId("Ralph"), update - 2, 23, $"{ObjectSpeed.Speed180},16,2,1,1,1");
+            // ralphSubid00's tail calls Animate again while counter2 is
+            // nonzero and speed >= SPEED_100, including the setup visit.
+            if (update < 24)
+                _nayruActors["Ralph"].AdvanceAnimationUpdates(1);
+        }
         if (update == 26)
             _nayruTrackRalphVeranFacing = true;
         if (update == 36)
@@ -2451,7 +2467,7 @@ internal sealed class NayruIntroEvent :
             return;
         _ghostRisePosition = NativeObjectMovement.ApplySpeed(
             _entities.RuntimeState, _ghostRisePosition,
-            Convert.ToInt32(_ghostRiseCommand.Payload, 16), ObjectAngle.Up);
+            _ghostRiseSpeed, ObjectAngle.Up);
         ghost.Position = _ghostRisePosition.PrecisePosition;
     }
 
