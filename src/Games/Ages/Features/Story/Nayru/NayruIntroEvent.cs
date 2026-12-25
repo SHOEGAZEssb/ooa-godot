@@ -30,6 +30,7 @@ internal sealed class NayruIntroEvent :
     private readonly List<NayruAudienceTalkState> _nayruAudienceTalkStates = new();
     private static readonly string[] AudienceContactOrder = ["Bear", "Monkey", "Rabbit", "Boy", "Bird"];
     private readonly List<TimedNayruEffect> _nayruEffects = new();
+    private readonly List<(FloatingMusicNoteRoomEntity Note, Vector2 Origin, bool Left)> _singingNotes = new();
     private readonly List<NayruVignetteMonkeyState> _nayruVignetteMonkeys = new();
     private readonly CutsceneCommandRunner _commandRunner;
     private readonly CutsceneCommandRunner _bearRunner;
@@ -881,10 +882,11 @@ internal sealed class NayruIntroEvent :
         if (parameter != 0)
         {
             float xOffset = parameter == 1 ? -6.0f : 8.0f;
-            SpawnNayruEffect(
-                "MusicNote", nayru.Position + new Vector2(xOffset, -4),
-                $"MusicNote{_nayruNoteSpawnCount}",
-                floatsLeft: parameter == 1);
+            Vector2 origin = nayru.Position + new Vector2(xOffset, -4);
+            var note = FloatingMusicNoteRoomEntity.Spawn(_entities, origin, parameter == 1,
+                $"NayruIntroEffect_MusicNote{_nayruNoteSpawnCount}");
+            if (note is null) return;
+            _singingNotes.Add((note, origin, parameter == 1));
             _nayruNoteSpawnCount++;
             Observe("NoteSpawn", "Nayru", _nayruNoteSpawnCount);
         }
@@ -892,9 +894,20 @@ internal sealed class NayruIntroEvent :
 
     private void UpdateNayruEffects()
     {
-        // floatingImage.s adds the selected table value to xh on global
-        // eight-update boundaries; it is not a note-relative target offset.
-        ReadOnlySpan<int> swaySteps = [-1, -2, -1, 0, 1, 2, 1, 0];
+        // Floating images own their native initialization, update and deletion.
+        // This observer records movement for the event validation, not simulation.
+        for (int index = _singingNotes.Count - 1; index >= 0; index--)
+        {
+            var (note, origin, left) = _singingNotes[index];
+            if (note.Finished)
+            {
+                _singingNotes.RemoveAt(index);
+                continue;
+            }
+            Vector2 position = note.PrecisePosition;
+            if (position.Y < origin.Y && (left ? position.X < origin.X : position.X > origin.X))
+                Observe("NoteMotion", note.Node.Name.ToString(), left ? 1 : 2);
+        }
         for (int index = _nayruEffects.Count - 1; index >= 0; index--)
         {
             TimedNayruEffect effect = _nayruEffects[index];
@@ -904,16 +917,6 @@ internal sealed class NayruIntroEvent :
                 _context.Sound.PlaySound(effect.SoundId);
             }
             effect.Actor.Position += effect.Velocity;
-            if (effect.Sway && (_entities.FrameCounter & 7) == 0)
-                effect.Actor.Position += Vector2.Right *
-                    swaySteps[(_entities.FrameCounter >> 3) & 7];
-            if (effect.MusicNote && effect.Actor.Position.Y < effect.SpawnPosition.Y)
-            {
-                if (effect.FloatsLeft && effect.Actor.Position.X < effect.SpawnPosition.X)
-                    Observe("NoteMotion", effect.Actor.Name.ToString(), 0x01);
-                if (!effect.FloatsLeft && effect.Actor.Position.X > effect.SpawnPosition.X)
-                    Observe("NoteMotion", effect.Actor.Name.ToString(), 0x02);
-            }
             effect.Remaining--;
             if (effect.Remaining > 0)
                 continue;
@@ -1369,7 +1372,7 @@ internal sealed class NayruIntroEvent :
         actor.SetScriptAnimation(record.Animation(record.InitialAnimation));
         actor.SetAnimationRate(1.0f);
         _nayruEffects.Add(new TimedNayruEffect(
-            actor, duration, Vector2.Zero, false, false, false, position, SoundId.MusNone));
+            actor, duration, Vector2.Zero, SoundId.MusNone));
         _nayruVignetteExclamationCount++;
         Observe("VignetteExclamation", name, _nayruVignetteExclamationCount, position);
     }
@@ -1377,8 +1380,7 @@ internal sealed class NayruIntroEvent :
     private NpcCharacter SpawnNayruEffect(
         string template,
         Vector2 position,
-        string name,
-        bool floatsLeft = false)
+        string name)
     {
         EffectRecord effect = _nayruDatabase.Effect(template);
         NpcCharacter actor = _entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(
@@ -1391,16 +1393,10 @@ internal sealed class NayruIntroEvent :
         actor.Position = position;
         actor.SetScriptAnimation(effect.Animation);
         float velocityX = effect.VelocityXFixed / 256.0f;
-        if (floatsLeft)
-            velocityX = -velocityX;
         _nayruEffects.Add(new TimedNayruEffect(
             actor,
             effect.Duration,
             new Vector2(velocityX, effect.VelocityYFixed / 256.0f),
-            effect.Sway,
-            template == "MusicNote",
-            floatsLeft,
-            position,
             template == "Lightning" ? SoundId.SndLightning : SoundId.MusNone));
         return actor;
     }
@@ -1931,6 +1927,10 @@ internal sealed class NayruIntroEvent :
                 if (GodotObject.IsInstanceValid(effect.Actor)) effect.Actor.SetActive(false);
         }
         _nayruEffects.Clear();
+        if (deactivateActors)
+            foreach (var (note, _, _) in _singingNotes)
+                _entities.RetireEntity(note);
+        _singingNotes.Clear();
     }
 
     private void RemoveNayruSwordEffect()

@@ -3701,7 +3701,8 @@ public sealed partial class ValidationRoot
         // the second note is created on phase 45 after effect movement runs. Give it
         // 18 movement updates so its rightward SPEED_60 path always exceeds the
         // global-frame sway, regardless of the frame phase established by earlier
-        // validation scenarios. The first note remains inside its 70-update life.
+        // validation scenarios. The first note remains inside its 70-update life;
+        // its native Y byte may wrap at the top of the screen.
         StepRoomEventFrames(63);
         List<NpcCharacter> singingNotes = _entities.Entities<NpcCharacter>()
             .Where(actor => actor.Name.ToString().StartsWith(
@@ -3719,8 +3720,8 @@ public sealed partial class ValidationRoot
                 note.Record.TileBase != 0x44) ||
             singingNotes.Any(note => !note.Active || note.CurrentAnimationOpaquePixels == 0) ||
             leftNote is null || rightNote is null ||
-            leftNote.Position.X >= 0x78 - 6 || leftNote.Position.Y >= 0x18 - 4 ||
-            rightNote.Position.X <= 0x78 + 8 || rightNote.Position.Y >= 0x18 - 4 ||
+            leftNote.Position.X >= 0x78 - 6 || (leftNote.Position + leftNote.SourceOamWrapOffset).Y >= 0x18 - 4 ||
+            rightNote.Position.X <= 0x78 + 8 || (rightNote.Position + rightNote.SourceOamWrapOffset).Y >= 0x18 - 4 ||
             !nayruTrace.Saw("NoteMotion", value: 0x01) ||
             !nayruTrace.Saw("NoteMotion", value: 0x02),
             "Nayru's animation $04 did not create both visible music notes from " +
