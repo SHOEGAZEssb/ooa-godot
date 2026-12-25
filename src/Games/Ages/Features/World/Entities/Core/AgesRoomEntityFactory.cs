@@ -593,6 +593,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                         : new NpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot),
                             initializeStoryOnce: record is { Id: AgesInteractionId.MiscMan, SubId: 2 or 3 or 5 or 6 }
                                 or { Id: AgesInteractionId.MiscMan2, SubId: 3 or 4 }
+                                or { Id: AgesInteractionId.PastGuy, SubId: 1 or 2 }
                                 or { Id: AgesInteractionId.PastOldLady, SubId: 1 }
                                 or { Id: AgesInteractionId.OldLady, SubId: 2 }
                                 or { Id: AgesInteractionId.MaleVillager, SubId: 8 }
@@ -620,6 +621,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                                 or { Id: AgesInteractionId.Boy, SubId: 2 }
                                 or { Id: AgesInteractionId.MiscMan, SubId: <= 6 }
                                 or { Id: AgesInteractionId.MiscMan2, SubId: 0 or 2 or 3 or 4 }
+                                or { Id: AgesInteractionId.PastGuy, SubId: 1 or 2 }
                                 or { Id: AgesInteractionId.ImpaNpc, SubId: 1 or 2 or 3 }
                                 or { Id: AgesInteractionId.Nayru, SubId: 0x0b or 0x0c or 0x0d or 0x0f });
                     BindGenericConversation(ordinary);

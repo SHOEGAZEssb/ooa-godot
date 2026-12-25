@@ -1179,12 +1179,17 @@ public sealed partial class ValidationRoot
             "$68/$18 with oamFlags $03, animation $04, and TX_1701.");
 
         SetEssences(0x02);
+        // pastGuy.s checks game progress and chooses the script only at state zero.
+        pastGuyManager.LoadRoom(1, _world.LoadRoom(1, 0x45));
+        pastGuy = PastGuy1();
         FailIf(
             AgesNpcStoryState.GetGameProgress2(pastGuySave) != 1 ||
             !pastGuy.Active || pastGuy.TextId != 0x1701,
             "getGameProgress_2 state $01 did not expose room 1:45's " +
             "$43:$01 with TX_1701.");
         SetEssences(0x08);
+        pastGuyManager.LoadRoom(1, _world.LoadRoom(1, 0x45));
+        pastGuy = PastGuy1();
         FailIf(
             AgesNpcStoryState.GetGameProgress2(pastGuySave) != 2 ||
             !pastGuy.Active || pastGuy.TextId != 0x1702,
@@ -1192,6 +1197,8 @@ public sealed partial class ValidationRoot
             "$43:$01 with TX_1702.");
 
         pastGuySave.SetGlobalFlag(AgesGlobalFlag.SavedNayru);
+        pastGuyManager.LoadRoom(1, _world.LoadRoom(1, 0x45));
+        pastGuy = PastGuy1();
         FailIf(
             AgesNpcStoryState.GetGameProgress2(pastGuySave) != 3 ||
             pastGuy.Active || pastGuy.TextId != 0x1703,
@@ -1210,12 +1217,16 @@ public sealed partial class ValidationRoot
             "state $03 at $68/$28 with oamFlags $03 and TX_1703.");
 
         SetEssences(0x40);
+        pastGuyManager.LoadRoom(1, _world.LoadRoom(1, 0x68));
+        pastGuy = PastGuy2();
         FailIf(
             AgesNpcStoryState.GetGameProgress2(pastGuySave) != 4 ||
             !pastGuy.Active || pastGuy.TextId != 0x1704,
             "getGameProgress_2 state $04 did not retain $43:$02 with TX_1704.");
         pastGuySave.SetGlobalFlag(
             AgesGlobalFlag.SawTwinrovaBeforeEndgame);
+        pastGuyManager.LoadRoom(1, _world.LoadRoom(1, 0x68));
+        pastGuy = PastGuy2();
         FailIf(
             AgesNpcStoryState.GetGameProgress2(pastGuySave) != 5 ||
             pastGuy.Active || pastGuy.TextId != 0x1707,
@@ -1224,12 +1235,16 @@ public sealed partial class ValidationRoot
         pastGuySave.SetLinkedGame(linked: true);
         pastGuySave.SetRoomFlag(
             4, 0xfc, OracleSaveData.RoomFlag80);
+        pastGuyManager.LoadRoom(1, _world.LoadRoom(1, 0x68));
+        pastGuy = PastGuy2();
         FailIf(
             AgesNpcStoryState.GetGameProgress2(pastGuySave) != 6 ||
             pastGuy.Active || pastGuy.TextId != 0x1707,
             "getGameProgress_2 state $06 did not keep $43:$02 hidden " +
             "with TX_1707.");
         pastGuySave.SetGlobalFlag(AgesGlobalFlag.FinishedGame);
+        pastGuyManager.LoadRoom(1, _world.LoadRoom(1, 0x68));
+        pastGuy = PastGuy2();
         FailIf(
             AgesNpcStoryState.GetGameProgress2(pastGuySave) != 7 ||
             !pastGuy.Active || pastGuy.TextId != 0x1707,

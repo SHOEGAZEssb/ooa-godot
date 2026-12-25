@@ -161,6 +161,22 @@ public sealed partial class ValidationRoot
             FailIf(_player.PrecisePosition != new Vector2(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f),
                 $"$44:$04 did not resolve Link contact from {point} with the ROM's subpixel-preserving NPC update.");
         }
+
+        foreach (var (room, subid) in new[] { (0x45, 1), (0x68, 2) })
+        {
+            LoadValidationRoom(1, room);
+            var pastGuy = _entities.EntityAdapters<NpcRoomEntity>().Single(actor =>
+                actor.Npc.Record.Id == AgesInteractionId.PastGuy && actor.Npc.Record.SubId == subid);
+            int slot = _entities.InteractionSlots.RequireIndex(pastGuy);
+            native = new DialogueRom(_saveData);
+            native.InitializeGameplay(_currentRoom, _random.CaptureState(), 0x50, 0x58);
+            native.AddNpc(slot, AgesInteractionId.PastGuy, subid, (int)pastGuy.Npc.Position.X, (int)pastGuy.Npc.Position.Y);
+            FailIf(pastGuy.Npc.Active || pastGuy.Npc.Visible, $"$43:${subid:x2} drew before its rejected state-zero visit.");
+            native.InitializeNpcInteractions();
+            StepGameplayUpdates(1, Vector2.Zero);
+            FailIf(native[0xd040 + slot * 0x100] != 0 || _entities.InteractionSlots.At(slot) is not null,
+                $"$43:${subid:x2} did not release its rejected allocation on the native update.");
+        }
     }
 
 }
