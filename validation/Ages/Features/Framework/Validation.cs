@@ -980,6 +980,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateGoronDebrisPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateTargetCrystalPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateTargetDebrisPublicationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateGhostChildrenScriptsRom, requiresRom: true);
         RunIsolatedValidation(ValidateGhostChildrenFleeRom, requiresRom: true);
         RunIsolatedValidation(ValidateImpaApproachPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateImpaScriptPublicationRom, requiresRom: true);

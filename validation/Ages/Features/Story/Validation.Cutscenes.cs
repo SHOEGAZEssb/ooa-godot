@@ -622,294 +622,68 @@ public sealed partial class ValidationRoot
 
     private void ValidateGraveyardGhostKidsCutscene()
     {
-        GraveyardGhostKidsEvent ghostKids = _roomEvents.Get<GraveyardGhostKidsEvent>();
-        GraveyardGhostKidsEventDatabaseEventRecord record = ghostKids.Record;
-        bool originalRoomFlag = _saveData.HasRoomFlag(
-            record.Group, record.Room, (byte)record.RoomFlag);
-        _saveData.SetRoomFlag(
-            record.Group, record.Room, (byte)record.RoomFlag, value: false);
+        var scene = _roomEvents.Get<GraveyardGhostKidsEvent>();
+        var record = scene.Record;
+        bool previousFlag = scene.Completed;
+        _saveData.SetRoomFlag(record.Group, record.Room, (byte)record.RoomFlag, false);
         _dialogue.Close();
         _sound.ClearPlayRequestAudit();
         LoadValidationRoom(record.Group, record.Room);
-
-        NpcCharacter red = _npcNodes.Single(npc =>
-            npc.Record.Id == record.RedId && npc.Record.SubId == record.RedSubId);
-        NpcCharacter green = _npcNodes.Single(npc =>
-            npc.Record.Id == record.GreenId && npc.Record.SubId == record.GreenSubId);
-        NpcCharacter blue = _npcNodes.Single(npc =>
-            npc.Record.Id == record.BlueId && npc.Record.SubId == record.BlueSubId);
-        int randomCallsBeforeShake = _entities.RandomCalls;
-
-        FailIf(
-            record is not
-            {
-                Group: 0,
-                Room: 0x7b,
-                RoomFlag: OracleSaveData.RoomFlag40,
-                RedPalette: 0x02,
-                GreenInitialWait: 60,
-                JumpSpeedZ: -0x1c0,
-                JumpGravity: 0x20,
-                JumpSound: SoundId.SndJump,
-                PostJumpWait: 30,
-                GreenPostTextWait: 30,
-                RedFreezeWait: 32,
-                RedPostTextWait: 30,
-                RedFinalWait: 60,
-                ShakeFrames: 120,
-                FleeSpeed: 0x50,
-                FleeCounter: 0x38,
-                FleeAngle: 0x08,
-                FleeSound: 0x51
-            } ||
-            ghostKids.Database.Texts.Count != 5 ||
-            !ghostKids.HasState || ghostKids.Completed || ghostKids.Signal != 0 ||
-            ghostKids.RedStage != ChildStage.WaitForSignal ||
-            ghostKids.GreenStage != ChildStage.InitialWait ||
-            ghostKids.BlueStage != ChildStage.WaitForSignal ||
-            ghostKids.GreenCounter != record.GreenInitialWait ||
-            red.Position != new Vector2(0x48, 0x48) ||
-            green.Position != new Vector2(0x68, 0x48) ||
-            blue.Position != new Vector2(0x58, 0x38) ||
-            red.Record.Palette != record.RedPalette ||
-            red.CurrentScriptAnimationSource != red.Record.DownAnimation ||
-            green.CurrentScriptAnimationSource != green.Record.UpAnimation ||
-            blue.CurrentScriptAnimationSource != blue.Record.DownAnimation ||
-            red.AnimationRate != 0.0f || green.AnimationRate != 0.0f ||
-            blue.AnimationRate != 0.0f || !_player.CutsceneControlled,
-            "Room 0:7b did not start the three-child event with its imported " +
-            "positions, red palette, animations, input lock, and room-flag predicate.");
-
-        StepRoomEventFrames(record.GreenInitialWait - 1);
-        FailIf(
-            ghostKids.GreenCounter != 1 ||
-            ghostKids.GreenStage != ChildStage.InitialWait ||
-            _sound.PlayRequestsFor(record.JumpSound) != 0,
-            "The green child's initial $3c counter ended before 60 updates.");
-        StepRoomEventFrames(1);
-        FailIf(
-            ghostKids.GreenStage != ChildStage.Jumping ||
-            ghostKids.GreenZFixed != 0 ||
-            _sound.PlayRequestsFor(record.JumpSound) != 1,
-            "The green child did not start speedZ -$01c0 with SND_JUMP after update 60.");
-        StepRoomEventFrames(28);
-        FailIf(
-            ghostKids.GreenStage != ChildStage.Jumping ||
-            ghostKids.GreenZFixed != -0x1c0 || green.ScriptDrawOffset.Y != -2,
-            "The green child's $20-gravity jump diverged before update 29.");
-        StepRoomEventFrames(1);
-        FailIf(
-            ghostKids.GreenStage !=
-                ChildStage.InstallPostJumpWait ||
-            ghostKids.GreenZFixed != 0 || green.ScriptDrawOffset != Vector2.Zero,
-            "The green child did not land on the 29th gravity update.");
-        StepRoomEventFrames(1);
-        FailIf(
-            ghostKids.GreenStage != ChildStage.PostJumpWait ||
-            ghostKids.GreenCounter != record.PostJumpWait,
-            "boySubid04Script did not install wait 30 on its post-landing update.");
-        StepRoomEventFrames(record.PostJumpWait - 1);
-        FailIf(ghostKids.GreenCounter != 1 || _dialogue.IsOpen, "The green child's wait 30 ended early.");
-        StepRoomEventFrames(1);
-        const string greenText =
-            "No way! It's too\nscary! It's\npitch black\ninside that\ngrave beneath\nthe tree!";
-        FailIf(
-            !_dialogue.IsOpen || _dialogue.CurrentMessage != greenText ||
-            ghostKids.GreenStage != ChildStage.Dialogue,
-            "TX_2511 did not open with the exact Spirit's Grave text.");
-
-        StepRoomEventFrames(2);
-        FailIf(
-            ghostKids.Signal != 0 ||
-            ghostKids.BlueStage != ChildStage.WaitForSignal,
-            "The open TX_2511 box failed to hold the green script and blue child.");
-        _dialogue.Close();
-        StepRoomEventFrames(1);
-        FailIf(
-            ghostKids.GreenStage !=
-                ChildStage.PostDialogueWait ||
-            ghostKids.GreenCounter != record.GreenPostTextWait,
-            "The green child did not install its post-TX_2511 wait on close.");
-        StepRoomEventFrames(record.GreenPostTextWait - 1);
-        FailIf(ghostKids.GreenCounter != 1 || ghostKids.Signal != 0, "The green post-text wait ended early.");
-        StepRoomEventFrames(1);
-        FailIf(
-            ghostKids.Signal != 1 ||
-            ghostKids.GreenStage != ChildStage.WaitForSignal ||
-            ghostKids.BlueStage != ChildStage.Jumping ||
-            ghostKids.BlueZFixed != 0 ||
-            _sound.PlayRequestsFor(record.JumpSound) != 2,
-            "cfd1=$01 did not start the blue child's jump later in the same object update pass.");
-
-        StepRoomEventFrames(28);
-        FailIf(
-            ghostKids.BlueStage != ChildStage.Jumping ||
-            ghostKids.BlueZFixed != -0x1c0 || blue.ScriptDrawOffset.Y != -2,
-            "The blue child's $20-gravity jump diverged before update 29.");
-        StepRoomEventFrames(1);
-        FailIf(
-            ghostKids.BlueStage !=
-                ChildStage.InstallPostJumpWait ||
-            ghostKids.BlueZFixed != 0 || blue.ScriptDrawOffset != Vector2.Zero,
-            "The blue child did not land on the 29th gravity update.");
-        StepRoomEventFrames(1);
-        StepRoomEventFrames(record.PostJumpWait);
-        const string blueText = "Shut up! It's no\ngood if you get\nscared!";
-        FailIf(
-            !_dialogue.IsOpen || _dialogue.CurrentMessage != blueText ||
-            ghostKids.BlueStage != ChildStage.Dialogue,
-            "boy2Subid2Script did not show exact TX_2911 after wait 30.");
-        _dialogue.Close();
-        StepRoomEventFrames(1);
-        FailIf(
-            ghostKids.Signal != 2 ||
-            ghostKids.RedStage != ChildStage.WaitForSignal,
-            "The blue child did not write cfd1=$02 after TX_2911 closed.");
-        StepRoomEventFrames(1);
-        FailIf(
-            ghostKids.RedStage != ChildStage.RedFreezeWait ||
-            ghostKids.RedCounter != record.RedFreezeWait,
-            "The red child did not freeze and install the first wait 32 on cfd1=$02.");
-        StepRoomEventFrames(record.RedFreezeWait);
-        FailIf(
-            !_dialogue.IsOpen || _dialogue.CurrentMessage != "Besides..." ||
-            red.CurrentScriptAnimationSource != red.Record.DownAnimation,
-            "The first frozen wait did not show TX_2512 while facing down.");
-
-        _dialogue.Close();
-        StepRoomEventFrames(1);
-        FailIf(
-            ghostKids.RedStage !=
-                ChildStage.RedPostFirstWait ||
-            ghostKids.RedCounter != record.RedPostTextWait,
-            "TX_2512 did not install wait 30 on close.");
-        StepRoomEventFrames(record.RedPostTextWait);
-        FailIf(
-            ghostKids.RedStage != ChildStage.RedTurnLeftWait ||
-            ghostKids.RedCounter != record.RedFreezeWait ||
-            red.CurrentScriptAnimationSource != red.Record.LeftAnimation,
-            "The red child did not turn left and install the second wait 32.");
-        StepRoomEventFrames(record.RedFreezeWait);
-        FailIf(
-            !_dialogue.IsOpen || _dialogue.CurrentMessage != "It might come\nout...",
-            "The second frozen wait did not show TX_2513.");
-
-        _dialogue.Close();
-        StepRoomEventFrames(1);
-        StepRoomEventFrames(record.RedPostTextWait);
-        FailIf(
-            ghostKids.RedStage != ChildStage.RedTurnUpWait ||
-            ghostKids.RedCounter != record.RedFreezeWait ||
-            red.CurrentScriptAnimationSource != red.Record.UpAnimation,
-            "The red child did not turn up and install the third wait 32.");
-        StepRoomEventFrames(record.RedFreezeWait);
-        FailIf(
-            !_dialogue.IsOpen || _dialogue.CurrentMessage != "...The ghost.",
-            "The third frozen wait did not show TX_2514.");
-
-        _dialogue.Close();
-        StepRoomEventFrames(1);
-        FailIf(
-            ghostKids.RedStage != ChildStage.RedFinalWait ||
-            ghostKids.RedCounter != record.RedFinalWait,
-            "TX_2514 did not install the final wait 60.");
-        StepRoomEventFrames(record.RedFinalWait - 1);
-        FailIf(
-            ghostKids.RedCounter != 1 || ghostKids.Signal != 2 ||
-            _entities.RandomCalls != randomCallsBeforeShake,
-            "The final wait ended or consumed shared RNG before update 60.");
-        StepRoomEventFrames(1);
-        FailIf(
-            ghostKids.Signal != 3 ||
-            ghostKids.RedStage != ChildStage.Shaking ||
-            ghostKids.GreenStage != ChildStage.Shaking ||
-            ghostKids.BlueStage != ChildStage.Shaking ||
-            ghostKids.RedCounter != record.ShakeFrames - 1 ||
-            ghostKids.GreenCounter != record.ShakeFrames - 1 ||
-            ghostKids.BlueCounter != record.ShakeFrames - 1 ||
-            _entities.RandomCalls != randomCallsBeforeShake + 3,
-            "cfd1=$03 did not start all three source-ordered fear shakes in one update.");
-
-        StepRoomEventFrames(record.ShakeFrames - 2);
-        FailIf(
-            ghostKids.RedCounter != 1 || ghostKids.GreenCounter != 1 ||
-            ghostKids.BlueCounter != 1 ||
-            _entities.RandomCalls != randomCallsBeforeShake + 3 * (record.ShakeFrames - 1) ||
-            _sound.PlayRequestsFor(record.FleeSound) != 0,
-            "The 120-update three-child RNG shake ended before its final sample.");
-        StepRoomEventFrames(1);
-        Vector2 redFleeStart = red.Position;
-        Vector2 greenFleeStart = green.Position;
-        Vector2 blueFleeStart = blue.Position;
-        FailIf(
-            ghostKids.RedStage != ChildStage.Fleeing ||
-            ghostKids.GreenStage != ChildStage.Fleeing ||
-            ghostKids.BlueStage != ChildStage.Fleeing ||
-            ghostKids.RedCounter != record.FleeCounter ||
-            ghostKids.GreenCounter != record.FleeCounter ||
-            ghostKids.BlueCounter != record.FleeCounter ||
-            _entities.RandomCalls != randomCallsBeforeShake + 3 * record.ShakeFrames ||
-            _sound.PlayRequestsFor(record.FleeSound) != 3 ||
-            red.CurrentScriptAnimationSource != red.Record.RightAnimation ||
-            green.CurrentScriptAnimationSource != green.Record.RightAnimation ||
-            blue.CurrentScriptAnimationSource != blue.Record.RightAnimation ||
-            redFleeStart.X is < 0x47 or > 0x48 ||
-            greenFleeStart.X is < 0x67 or > 0x68 ||
-            blueFleeStart.X is < 0x57 or > 0x58,
-            "The final shake sample did not start three SND_THROW/SPEED_200 rightward escapes.");
-
-        // boyRunSubid03 checks the screen boundary after every movement,
-        // before counter2 can finish. The green child exits first and returns
-        // control while the other two still flee in their original slots.
-        var fleeing = new[] { red, green, blue };
-        var starts = new[] { redFleeStart, greenFleeStart, blueFleeStart };
-        var exitUpdates = starts.Select(position => (int)Math.Ceiling((168 - position.X) / 2)).ToArray();
-        for (int update = 1; update <= exitUpdates.Max() + 2; update++)
+        var placed = _entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()
+            .Where(actor => actor.Npc.Record is { Id: 0x3c, SubId: 3 or 4 } or { Id: 0x3f, SubId: 2 }).ToArray();
+        FailIf(placed.Length != 3 || placed.Any(actor => !actor.NativeInitializationPending || actor.Npc.Visible) ||
+            placed.Select(actor => _entities.InteractionSlot(actor.Npc)).Distinct().Count() != 3,
+            "The three children must allocate separate invisible state-zero slots.");
+        _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+        var red = scene.Child(ChildRole.Red).Entity.Npc;
+        var green = scene.Child(ChildRole.Green).Entity.Npc;
+        var blue = scene.Child(ChildRole.Blue).Entity.Npc;
+        var children = new[] { red, green, blue };
+        FailIf(!scene.HasState || !_player.CutsceneControlled || scene.Signal != 0 ||
+            red.Position != new Vector2(0x48, 0x48) || green.Position != new Vector2(0x68, 0x48) ||
+            blue.Position != new Vector2(0x58, 0x38) || red.Record.Palette != record.RedPalette ||
+            children.Any(actor => !actor.Visible || actor.NativeDrawFlags != 0xc2 || actor.AnimationRate != 0) ||
+            scene.Child(ChildRole.Green).Entity.ReadByte(0x46) != record.GreenInitialWait,
+            "The original state-zero handlers did not publish child placements, graphics, counter and input mask.");
+        var texts = new List<int>();
+        var exits = new List<int>();
+        int rngBefore = _entities.RandomCalls;
+        for (int visit = 0; scene.HasState && visit < 900; visit++)
         {
+            bool[] before = children.Select(actor => actor.Active).ToArray();
             StepRoomEventFrames(1);
-            var counters = new[] { ghostKids.RedCounter, ghostKids.GreenCounter, ghostKids.BlueCounter };
-            var stages = new[] { ghostKids.RedStage, ghostKids.GreenStage, ghostKids.BlueStage };
-            for (int child = 0; child < 3; child++)
+            if (_dialogue.IsOpen)
             {
-                int steps = Math.Min(update, exitUpdates[child]);
-                FailIf(fleeing[child].Active != (update < exitUpdates[child]) ||
-                    fleeing[child].Position != starts[child] + Vector2.Right * (2 * steps) ||
-                    counters[child] != 0x38 - steps ||
-                    stages[child] != (update < exitUpdates[child] ? ChildStage.Fleeing : ChildStage.Finished),
-                    $"Ghost child{child} did not retire at its source screen boundary on escape update{update}.");
+                int index = texts.Count;
+                FailIf(index >= scene.Database.Texts.Count ||
+                    _dialogue.SourceTextId != scene.Database.Texts[index].TextId ||
+                    _dialogue.CurrentMessage != DialogueBox.PlainText(scene.Database.Texts[index].Message),
+                    $"Ghost dialogue {index} did not match its imported source.");
+                texts.Add(_dialogue.SourceTextId!.Value);
+                // Keep the text gate open for three object visits, then close it.
+                StepRoomEventFrames(3);
+                _dialogue.Close();
             }
-            bool released = update >= exitUpdates.Min();
-            FailIf(ghostKids.Completed != released || _player.CutsceneControlled == released ||
-                _runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != (released ? 0 : 1) ||
-                _runtimeState.ReadWramByte(AgesWramAddress.wMenuDisabled) != (released ? 0 : 1),
-                "The first offscreen child must set room flag$40 and release shared Link/menu control immediately.");
+            for (int i = 0; i < children.Length; i++)
+                if (before[i] && !children[i].Active) exits.Add(i);
         }
-        FailIf(
-            ghostKids.HasState || !ghostKids.Completed || _player.CutsceneControlled ||
-            ! _saveData.HasRoomFlag(
-                record.Group, record.Room, (byte)record.RoomFlag) ||
-            red.Active || green.Active || blue.Active,
-            "The off-screen children did not set room flag $40, delete, and restore input.");
-
+        FailIf(scene.HasState || !scene.Completed || _player.CutsceneControlled ||
+            _runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != 0 ||
+            _runtimeState.ReadWramByte(AgesWramAddress.wMenuDisabled) != 0 ||
+            children.Any(actor => actor.Active) ||
+            !texts.SequenceEqual(scene.Database.Texts.Select(text => text.TextId)) ||
+            !exits.SequenceEqual(new[] { 1, 2, 0 }) ||
+            _sound.PlayRequestsFor(record.JumpSound) != 2 || _sound.PlayRequestsFor(record.FleeSound) != 3 ||
+            _entities.RandomCalls != rngBefore + 3 * record.ShakeFrames,
+            "The child scripts did not complete their source dialogues, jumps, RNG shake, independent escape and control release.");
         LoadValidationRoom(record.Group, record.Room);
-        List<NpcCharacter> reloadedChildren = _npcNodes.Where(npc =>
-            (npc.Record.Id == record.RedId && npc.Record.SubId == record.RedSubId) ||
-            (npc.Record.Id == record.GreenId && npc.Record.SubId == record.GreenSubId) ||
-            (npc.Record.Id == record.BlueId && npc.Record.SubId == record.BlueSubId)).ToList();
-        FailIf(
-            ghostKids.HasState || reloadedChildren.Count != 3 ||
-            reloadedChildren.Any(child => child.Active || child.Visible) ||
-            _player.CutsceneControlled,
-            "Room flag $40 did not suppress the full 0:7b event and all children on re-entry.");
-
-        _saveData.SetRoomFlag(
-            record.Group, record.Room, (byte)record.RoomFlag, originalRoomFlag);
+        _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+        FailIf(scene.HasState || _player.CutsceneControlled ||
+            _entities.Entities<NpcCharacter>().Any(actor => actor.Record is { Id: 0x3c, SubId: 3 or 4 } or { Id: 0x3f, SubId: 2 }),
+            "The completed room's native state-zero predicates did not delete all three placements.");
+        _saveData.SetRoomFlag(record.Group, record.Room, (byte)record.RoomFlag, previousFlag);
         LoadValidationRoom(0, 0x11);
-        GD.Print("Validated room 0:7b's native three-child ghost cutscene: room flag $40 " +
-            "predicate, red palette $02, object-order cfd1 handoffs, 60/30/30 child waits, " +
-            "two 29-update jumps, five exact dialogues, 32/30/32/30/32/60 red waits, " +
-            "360 shared RNG calls, three SND_THROW cues, SPEED_200 moveright $38 cadence, " +
-            "input restore, deletion, and persistent re-entry suppression.");
+        GD.Print("Validated the shared child scripts, native physical allocation, dialogue order, RNG shake, escape and re-entry.");
     }
 
     private void ValidateEnterPastEvent() => ValidateEnterPastEventCore(false);

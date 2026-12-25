@@ -1154,11 +1154,8 @@ internal sealed class NayruIntroEvent :
                 if (!girl) state.Counter1 = 60;
                 return;
             case 1:
-                // interactionOscillateXRandomly writes only the high X byte.
-                var position = OracleObjectPosition.FromPixels(actor.Position);
-                int x = state.AnchorX + (_entities.NextRandomValue() & 1) - 1;
-                actor.Position = new OracleObjectPosition(position.YFixed,
-                    (ushort)((x << 8) | (position.XFixed & 0xff))).PrecisePosition;
+                actor.Position = NativeObjectMovement.OscillateXRandomly(_entities.Random,
+                    OracleObjectPosition.FromPixels(actor.Position), state.AnchorX).PrecisePosition;
                 if (signal != (girl ? 4 : 3)) return;
                 state.Substate = 2;
                 state.Counter1 = girl ? 30 : 16;

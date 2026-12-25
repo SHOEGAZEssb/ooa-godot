@@ -9,11 +9,16 @@ internal sealed class GraveyardGhostKidsEventDatabase
 {
     public GraveyardGhostKidsEventDatabaseEventRecord Record { get; }
     public IReadOnlyList<GraveyardGhostKidsEventDatabaseTextRecord> Texts { get; }
+    private readonly IReadOnlyDictionary<ChildRole, IReadOnlyList<CutsceneCommand>> _commands;
+    internal IReadOnlyList<CutsceneCommand> Commands(ChildRole role) => _commands[role];
 
     public GraveyardGhostKidsEventDatabase()
     {
         Record = LoadEvent();
         Texts = LoadTexts();
+        _commands = Enum.GetValues<ChildRole>().ToDictionary(role => role, role =>
+            CutsceneCommandCatalog.Load(AgesGameContent.AssetRoot +
+                $"cutscenes/graveyard_ghost_{role.ToString().ToLowerInvariant()}_commands.tsv"));
         Validate();
     }
 

@@ -19,6 +19,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     internal Func<NpcRecord, IRoomEntity>? VeranFaceFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? PostD7AmbiFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? PoeFactory { get; set; }
+    internal Func<NpcRecord, IRoomEntity>? GhostKidsFactory { get; set; }
     internal Func<VireEntranceDatabase, IRoomEntity>? VireEntranceFactory { get; set; }
     internal AgesCompanionScriptController? NativeCompanions { get; set; }
     private AgesCompanionScriptController CompanionScripts => NativeCompanions ??
@@ -642,6 +643,12 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                         yield return shovel;
                     break;
                 case NpcImplementationClassification.EventOwned:
+                    if (record is { Id: 0x3c, SubId: 3 or 4 } or { Id: 0x3f, SubId: 2 })
+                    {
+                        yield return GhostKidsFactory?.Invoke(record) ??
+                            throw new InvalidOperationException("Fearful child requires its native script owner.");
+                        break;
+                    }
                     // These source state-zero handlers initialize graphics before
                     // checking their admission predicate and deleting the slot.
                     if (record is { Id: AgesInteractionId.Ralph, SubId: 0x0a }

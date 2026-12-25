@@ -29,6 +29,15 @@ internal static class NativeObjectMovement
         return velocity;
     }
 
+    // agesInteractionsBank08.interactionOscillateXRandomly consumes one
+    // RNG sample and writes only xh, relative to the actor's saved anchor.
+    internal static OracleObjectPosition OscillateXRandomly(
+        OracleRandom random, OracleObjectPosition position, int anchorX)
+    {
+        int x = unchecked((byte)(anchorX + (random.Next().Value & 1) - 1));
+        return new(position.YFixed, (ushort)((x << 8) | (position.XFixed & 0xff)));
+    }
+
     internal static Vector2I CircleArcOffset(OracleRuntimeState? memory, int distance, int angle)
     {
         var velocity = ScaledVelocity(memory, 0x28, angle, distance);

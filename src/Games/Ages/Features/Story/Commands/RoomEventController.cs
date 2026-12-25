@@ -273,6 +273,7 @@ public sealed class RoomEventController
         entityFactory.VireEntranceFactory = data => new VireEntranceRoomEntity(_context, data);
         entityFactory.PostD7AmbiFactory = Get<PostD7Event>().CreatePlacedAmbi;
         entityFactory.PoeFactory = Get<PoeEvent>().CreatePlacedActor;
+        entityFactory.GhostKidsFactory = Get<GraveyardGhostKidsEvent>().CreatePlacedActor;
         entityFactory.BlackTowerRalphFactory = Get<BlackTowerConfrontationEvent>().CreateRalph;
         entityFactory.MooshRescue = Get<MooshRescueEvent>();
         entityFactory.ImpaIntro = Get<ImpaIntroEvent>();

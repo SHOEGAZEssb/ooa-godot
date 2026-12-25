@@ -1922,6 +1922,37 @@ use scriptHelper:plenSubid0Script as=plen label=plenSubid0Script
   at 15 handler=@first
   at 21 handler=GiveSpinRing
 
+# Three native scripts share the same fear/flee tail and synchronize through
+# wTmpcfc0.genericCutscene.cfd1. Keep checks, waits and original byte operands.
+table cutscenes/graveyard_ghost_red_commands
+on checkmemoryeq,writememory handler=GhostKidsSignal
+on writeobjectbyte,jumpifobjectbyteeq,setspeed actor=Self
+on addobjectbyte actor=Self host=Default
+on asm15 handler=OscillateXRandomly
+on moveright actor=Self animation=3c/5a5a6
+use scripts:boySubid03Script as=ghost-red
+  at 5 actor=Self animation=3c/5a653
+  at 9 actor=Self animation=3c/5a468
+use scripts:boyShakeWithFearThenRun as=ghost-red
+
+table cutscenes/graveyard_ghost_green_commands
+on checkmemoryeq,writememory handler=GhostKidsSignal
+on writeobjectbyte,jumpifobjectbyteeq,setspeed actor=Self
+on addobjectbyte actor=Self host=Default
+on asm15 handler=OscillateXRandomly
+on moveright actor=Self animation=3c/5a5a6
+use scripts:boySubid04Script as=ghost-green
+use scripts:boyShakeWithFearThenRun as=ghost-green
+
+table cutscenes/graveyard_ghost_blue_commands
+on checkmemoryeq,writememory handler=GhostKidsSignal
+on writeobjectbyte,jumpifobjectbyteeq,setspeed actor=Self
+on addobjectbyte actor=Self host=Default
+on asm15 handler=OscillateXRandomly
+on moveright actor=Self animation=3f/5a5a6
+use scripts:boy2Subid2Script as=ghost-blue
+use scripts:boyShakeWithFearThenRun as=ghost-blue
+
 table cutscenes/poe_commands
 use scriptHelper:poeScript take=10
   at 0,1 actor=Poe

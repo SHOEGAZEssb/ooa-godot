@@ -41,6 +41,18 @@ public sealed partial class ValidationRoot
                 IRoomEvent owner = _roomEvents.Get<T>();
                 try
                 {
+                    // The native actor-owned events now reserve placements in
+                    // state zero, then start during the actual interaction pass.
+                    if (owner is PoeEvent or GraveyardGhostKidsEvent)
+                    {
+                        var pending = _entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()
+                            .Where(actor => actor.NativeInitializationPending &&
+                                actor.Npc.Record is { Id: 0x59 } or { Id: 0x3c, SubId: 3 or 4 } or { Id: 0x3f, SubId: 2 }).ToArray();
+                        FailIf(pending.Length != (owner is PoeEvent ? 2 : 3) || owner.HasState ||
+                            pending.Any(actor => actor.Npc.Visible),
+                            "Debug room parsing must reserve the native actors before their initial visit.");
+                        _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+                    }
                     FailIf(!owner.HasState, $"{typeof(T).Name} did not start in ${group:x}:${room:x2}.");
                     StepGameplayUpdates(updates, Vector2.Zero, batched: batched);
                     // room replacement retires nodes before event cancellation.
