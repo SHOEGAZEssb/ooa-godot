@@ -4,7 +4,7 @@ namespace Oracles;
 // interaction slot and use the same source animation runner as other actors.
 internal sealed partial class TimeWarpInteractionRoomEntity : TransitionOffsetNode2D,
     INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
 {
     private readonly TimeWarpEffect _owner;
     private readonly EnemyAnimationPlayer _animation;
@@ -21,6 +21,9 @@ internal sealed partial class TimeWarpInteractionRoomEntity : TransitionOffsetNo
     internal bool Contracting => Subid == 3 && State == 4 || Subid == 4 && State == 3;
     public bool Finished { get; private set; }
     public bool NativeInitializationPending => State == 0;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => NativeInitializationPending
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(0xdd, Subid) : null;
     // The cutscene admits its own effects independently of the source Link
     // and room-object masks, including a direct harp timewarp.
     public bool UpdatesDuringDialogue => true;

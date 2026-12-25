@@ -147,6 +147,7 @@ public sealed partial class ValidationRoot
         {
             var portal = new TimePortal();
             portal.InitializePlaced(record, _currentRoom, true, _saveData, () => 0, _ => { });
+            portal.UpdateFrame(0); // state zero performs the original tile/graphics gate.
             portal.UpdateFrame(1);
             bool expected = x >= -8 && x < 8 && y >= -8 && y < 8;
             bool contact = portal.CheckLinkContact(center + new Vector2(x, y));

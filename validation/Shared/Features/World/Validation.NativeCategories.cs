@@ -60,8 +60,11 @@ public sealed partial class ValidationRoot
                 AddWarpProbe(2, () => trace.Add("lower"));
                 AddWarpProbe(6, () => trace.Add("higher"));
             });
-            _entities.UpdateTimeWarpSource(_player, interactionsDisabled: false, enemiesDisabled: true);
-            _entities.UpdateTimeWarpSource(_player, interactionsDisabled: false, enemiesDisabled: true);
+            for (int visit = 0; visit < 2; visit++)
+            {
+                using var pass = _entities.RunTimeWarpSource(_player, interactionsDisabled: false, enemiesDisabled: true);
+                FailIf(pass.MoveNext(), "Graphics-free category probes must not suspend the source pass.");
+            }
             FailIf(string.Join(',', trace) != "parent,higher,lower,parent,higher",
                 "cutscene1b updateAllObjects must visit a later INTERACTION birth now and a lower birth on the next pass.");
 

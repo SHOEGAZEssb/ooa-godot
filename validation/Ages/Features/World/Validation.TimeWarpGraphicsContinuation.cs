@@ -27,6 +27,12 @@ public sealed partial class ValidationRoot
             var app = new ApplicationValidationFixture(root);
             for (int frame = 0; frame < 600 && !transitions.TransitionObjectPassSuspended; frame++)
                 app.StepHostUpdates(1, Vector2.Zero, batched: batched);
+            byte timewarpHeader = InteractionGraphicsHeaders.For(rooms.AssetRoot).Get(0xdd, 0);
+            FailIf(!session.ObjectPassSuspended || rooms.ActiveGroup != 0 ||
+                !Enumerable.Range(0, 8).Any(slot => rooms.RuntimeState.ReadWramByte(headers + slot * 2) == timewarpHeader),
+                "Cold native source timewarp must suspend for its own imported graphics header before room loading.");
+            for (int frame = 0; frame < 600 && !(rooms.ActiveGroup == 1 && transitions.TransitionObjectPassSuspended); frame++)
+                app.StepHostUpdates(1, Vector2.Zero, batched: batched);
             FailIf(!session.ObjectPassSuspended || !transitions.TransitionObjectPassSuspended || rooms.ActiveGroup != 1,
                 $"Cold destination enemy must suspend actual Ages timewarp pass; phase {transitions.TimeWarpPhaseName}, " +
                 $"group {rooms.ActiveGroup}, Octoroks {world.Entities<OctorokCharacter>().Count}, pending {transitions.TransitionObjectPassSuspended}, " +

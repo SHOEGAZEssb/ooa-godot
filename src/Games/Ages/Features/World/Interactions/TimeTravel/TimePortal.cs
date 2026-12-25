@@ -30,6 +30,9 @@ public partial class TimePortal : TransitionOffsetNode2D
     public bool Temporary { get; private set; }
     internal bool Awakening => _state == TimePortalState.AwaitSongEnd;
     internal bool NativeInitializationPending => Temporary ? _temporaryState == 0 : _state == TimePortalState.AwaitPortalTile;
+    internal byte? PendingGraphicsHeader => !Temporary && NativeInitializationPending &&
+        _room.GetMetatile(Position) == 0xd7
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(0xe1, Record.SubId) : null;
     internal int CurrentFrame => _frame;
     internal int CurrentPalette => _palette;
 
@@ -57,8 +60,10 @@ public partial class TimePortal : TransitionOffsetNode2D
         _loopStart = record.LoopStart;
         if (_loopStart < 0 || _loopStart >= _frames.Count)
             throw new InvalidOperationException("Time portal has invalid animation data.");
+        // $e1's state-zero visit owns the tile gate and native graphics
+        // request; parsing creates only an invisible pending interaction.
         _state = TimePortalState.AwaitPortalTile;
-        TryInitializePlaced();
+        Visible = false;
         QueueRedraw();
     }
 

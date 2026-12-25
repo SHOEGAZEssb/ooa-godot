@@ -1151,7 +1151,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		RemoveFinishedEntities(frame);
 	}
 
-	internal void UpdateTimeWarpSource(Player player, bool interactionsDisabled, bool enemiesDisabled)
+	internal IEnumerator<byte> RunTimeWarpSource(Player player, bool interactionsDisabled, bool enemiesDisabled)
 	{
 		_updatedEntitiesThisFrame.Clear();
 		var frame = new RoomEntityFrame(player, _enemyFrameCounter, false, null);
@@ -1171,6 +1171,11 @@ public sealed partial class RoomEntityManager : IDisposable
 				phase == 1 && !UpdatesDuringDialogue(entity) ||
 				phase == 2 && interactionsDisabled && !UpdatesDuringDialogue(entity))
 				continue;
+			// Cutscene1b's source walk dispatches the same native state-zero
+			// graphics requests. Resume this exact slot after its VBlank.
+			if (entity is INativeObjectGraphicsInitialization { GraphicsOnlyOnRoomArrival: false } graphics &&
+				graphics.PendingGraphicsHeader is { } header && ObjectGraphics.RequireForRoomObject(entity, header))
+				yield return header;
 			if (entity is IFixedRoomEntity fixedEntity)
 			{
 				frame = frame with { Counter = _enemyFrameCounter };

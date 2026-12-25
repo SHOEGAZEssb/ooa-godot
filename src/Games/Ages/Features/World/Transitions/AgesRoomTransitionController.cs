@@ -562,14 +562,18 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                 StartTransitionObjectPass(_entities.RunObjectPass(FixedUpdateClock.UpdateDelta, _player,
                     timeWarpArrival: true, enemiesDisabled: enemiesDisabled, loadArrivalGraphics: true));
             else
-            {
-                _entities.UpdateTimeWarpSource(_player, interactionsDisabled: TimeWarpCreatesPortal,
-                    enemiesDisabled: !TimeWarpCreatesPortal || enemiesDisabled);
-                // updateAllObjects still clamps the cleared Link coordinate
-                // bytes; the physical slot remains unallocated.
-                ScreenBoundaryController.ClampRetiredLink(_player, _rooms.CurrentRoom);
-            }
+                StartTransitionObjectPass(RunTimeWarpSourceObjects(enemiesDisabled));
         }
+    }
+
+    private IEnumerator<byte> RunTimeWarpSourceObjects(bool enemiesDisabled)
+    {
+        using var pass = _entities.RunTimeWarpSource(_player, interactionsDisabled: TimeWarpCreatesPortal,
+            enemiesDisabled: !TimeWarpCreatesPortal || enemiesDisabled);
+        while (pass.MoveNext()) yield return pass.Current;
+        // updateAllObjects still clamps the cleared Link coordinate bytes.
+        // Perform that tail only after the entire live slot pass completes.
+        ScreenBoundaryController.ClampRetiredLink(_player, _rooms.CurrentRoom);
     }
 
     private protected override void AdvanceTransitionGraphicsVBlank()
