@@ -11,6 +11,9 @@ public sealed partial class ValidationRoot
         owner.Cancel(); _entities.Clear();
         owner.Actor = _entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(record with { Room = 0x59 }, "ImpaPublication"));
         F1Set(owner, "_stage", ImpaIntroEventStage.Following); F1Set(owner, "_followRoom", _currentRoom);
+        var stone = owner.Database.StoneRecord.Actor;
+        _entities.AddEntity(owner.CreateStonePlacement(_currentRoom, NativeObjectPool.Interaction,
+            stone.InteractionId, stone.SubId, new(stone.InitialX, stone.InitialY)));
         owner.StartStoneRoom(); _player.WarpTo(new(40, 112)); _player.BeginCutsceneControl(owner: owner);
         _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 1); _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled, 1);
         return owner;

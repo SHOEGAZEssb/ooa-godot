@@ -210,6 +210,11 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             placements.Bind(null, impaHelp.InteractionId, impaHelp.SubId, (position, var03) =>
                 [impa.CreateHelpInteraction(room, position, var03)]);
 
+        var stone = RoomEventSourceData.Shared.Impa.StoneRecord.Actor;
+        if (_saveData is not null && ImpaIntro is { } stoneEvent && group == stone.Group && room.Id == stone.Room)
+            placements.Bind(null, stone.InteractionId, stone.SubId, (position, _) =>
+                [stoneEvent.CreateStonePlacement(room, NativeObjectPool.Interaction, stone.InteractionId, stone.SubId, position)]);
+
         if (_saveData is not null && Resources.VireEntrance.Matches(group, room.Id))
             placements.Bind(null, 0xb8, 0, () => [VireEntranceFactory?.Invoke(Resources.VireEntrance) ??
                 throw new InvalidOperationException($"{Resources.VireEntrance.Source}: active $b8:$00 requires its Ages story binding.")]);
@@ -751,6 +756,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         {
             if (instruction.Opcode is 1 or 2 &&
                 instruction.Id is InteractionId.MovingSideScrollPlatform or InteractionId.DisappearingPlatform or InteractionId.Roller) return 0;
+            if (instruction.Opcode == 8 && instruction.Id == PartId.TriforceStone && ImpaIntro is not null)
+                return 0;
             // other main-data interactions have typed construction bindings above.
             return enemies.PlacementOrder(group, room.Id, instruction.Address);
         }
@@ -3719,6 +3726,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             0x59 => new BlackTowerFlameRoomEntity(owner,Resources.BlackTowerFlames,source.SubId,position),
             PartId.FallingFire => new FallingFireRoomEntity(owner,Resources.PlacedParts,source.SubId,position),
             PartId.SmallFairy => new SmallFairyRoomEntity(owner,Resources.PlacedParts,position),
+            PartId.TriforceStone => (ImpaIntro ?? throw new InvalidOperationException("Triforce stone requires its event owner."))
+                .CreateStonePlacement(room, NativeObjectPool.Part, source.Id, source.SubId, position),
             _ => throw new NotSupportedException($"{source.Source}: unsupported placed PART ${source.Id:x2}:${source.SubId:x2}.")
         };
     }

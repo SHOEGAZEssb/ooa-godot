@@ -622,7 +622,15 @@ internal sealed record TasObjectSlots(
                 var actor = entities.PartSlots.Resolve(i);
                 slot.occupied = actor is not null;
                 slot.owner = actor?.GetType().Name;
-                if (actor?.PresentationNode is ItemDropEffect drop)
+                if (actor is TriforceStonePlacedRoomEntity stone)
+                {
+                    slot.fields["id"] = stone.Id;
+                    slot.fields["subid"] = stone.SubId;
+                    slot.fields["state"] = stone.State;
+                    slot.fields["visible"] = stone.Npc.Visible;
+                    SetPosition(slot, stone.Npc.Position);
+                }
+                else if (actor?.PresentationNode is ItemDropEffect drop)
                 {
                     slot.fields["id"] = PartId.ItemDrop;
                     slot.fields["subid"] = drop.SubId;

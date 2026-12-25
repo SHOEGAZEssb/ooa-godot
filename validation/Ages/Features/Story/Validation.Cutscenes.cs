@@ -2206,6 +2206,7 @@ public sealed partial class ValidationRoot
             "or complete the reunion path.");
 
         LoadValidationRoom(group, room);
+        StepGameplayUpdates(1, Vector2.Zero, batched: false);
         CheckStoneBackground("on right-side re-entry");
         NpcCharacter? movedStone = impaEvent.StoneActor;
         FailIf(
@@ -2217,6 +2218,7 @@ public sealed partial class ValidationRoot
         _saveData.SetRoomFlag(group, room, OracleSaveData.RoomFlag80, value: false);
         _saveData.SetRoomFlag(group, room, OracleSaveData.RoomFlag40);
         LoadValidationRoom(group, room);
+        StepGameplayUpdates(1, Vector2.Zero, batched: false);
         CheckStoneBackground("on left-side re-entry");
         movedStone = impaEvent.StoneActor;
         FailIf(

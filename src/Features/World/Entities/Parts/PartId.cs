@@ -46,4 +46,6 @@ public static class PartId
     public const int GopongaProjectile = 0x31;
     // constants/common/parts.s: PART_WALL_ARROW_SHOOTER
     public const int WallArrowShooter = 0x25;
+    // constants/ages/parts.s: PART_TRIFORCE_STONE
+    public const int TriforceStone = 0x5a;
 }

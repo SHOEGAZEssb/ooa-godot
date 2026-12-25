@@ -239,6 +239,22 @@ internal sealed class ImpaIntroEvent :
 
     }
 
+    internal TriforceStonePlacedRoomEntity CreateStonePlacement(OracleRoomData room, NativeObjectPool pool,
+        int id, int subId, Vector2 position)
+    {
+        ImpaStoneActorRecord stone = _stoneRecord.Actor;
+        var actor = NpcCharacter.CreateFromRecord(stone.ToNpcRecord((int)position.Y, (int)position.X), room.AssetRoot);
+        actor.Name = pool == NativeObjectPool.Part ? "MovedTriforceStone" : "TriforceStone";
+        actor.SetSourceGrayscaleInverted(stone.SourceGrayscaleInverted);
+        actor.SetSpritePalette(_database.StonePalette);
+        actor.SetScriptAnimation(stone.Animation);
+        actor.SetCollisionRadii(stone.CollisionRadiusY, stone.CollisionRadiusX);
+        actor.SetFixedDrawPriority(ObjectDrawPriority.FixedLowPriorityZIndex);
+        actor.SetScriptVisible(false);
+        return new(actor, pool, id, subId, stone,
+            () => _context.Rooms.SaveData.GetRoomFlags(stone.Group, stone.Room), ApplyMovedStoneTile);
+    }
+
     public void StartStoneRoom()
     {
         _stonePrePushRunner.Clear();
@@ -247,27 +263,16 @@ internal sealed class ImpaIntroEvent :
         ImpaStoneActorRecord stone = _stoneRecord.Actor;
         byte roomFlags = _context.Rooms.SaveData.GetRoomFlags(stone.Group, stone.Room);
         bool moved = (roomFlags & (stone.LeftRoomFlag | stone.RightRoomFlag)) != 0;
-        int x = moved
-            ? (roomFlags & stone.LeftRoomFlag) != 0 ? stone.LeftX : stone.RightX
-            : stone.InitialX;
-        int y = moved ? stone.MovedY : stone.InitialY;
-
         RestoreStoneTiles();
-        if (moved)
-            ApplyMovedStoneTile(x);
-
-        // The native stone resolves object contact after Link's movement.
-        // A pre-movement blocker cancels the diagonal along its edge.
-        StoneActor = _context.Entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(
-            stone.ToNpcRecord(y, x),
-            moved ? "MovedTriforceStone" : "TriforceStone"));
-        StoneActor.SetSourceGrayscaleInverted(stone.SourceGrayscaleInverted);
-        StoneActor.SetSpritePalette(_database.StonePalette);
-        StoneActor.SetScriptAnimation(stone.Animation);
-        StoneActor.SetCollisionRadii(stone.CollisionRadiusY, stone.CollisionRadiusX);
-        // objectSetVisible83 keeps INTERAC_TRIFORCE_STONE at priority 3;
-        // follower Impa is continuously assigned priority 1 or 2 relative to Link.
-        StoneActor.SetFixedDrawPriority(ObjectDrawPriority.FixedLowPriorityZIndex);
+        // Both actual objects were placed by the imported native stream. Bind
+        // the surviving form without inventing a second interaction slot.
+        StoneActor = _context.Entities.EntityAdapters<TriforceStonePlacedRoomEntity>()
+            .SingleOrDefault(entity => entity.Survives)?.Npc;
+        if (StoneActor is null)
+        {
+            _stoneStage = StoneStage.Inert;
+            return;
+        }
         _stonePrecisePosition = StoneActor.Position;
         _stonePushCounter = _stoneRecord.Timing.PushHoldFrames;
         _stoneMoveCounter = 0;
