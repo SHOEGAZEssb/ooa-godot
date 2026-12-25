@@ -41,11 +41,13 @@ public sealed partial class ValidationRoot
             rooms.RequiresRoomPackFade(0, 0xb6, 0xa6) ||
             rooms.RequiresRoomPackFade(1, 0xb6, 0xc6),
             "Room-pack policy must retain Seasons' group-zero/full-byte gate independently of Ages' fade bit.");
-        FailIf(save.GetRoomFlags(0, 0xa7) != 0 || save.GashaMaturity != 0 || memory.ReadField("wScrollMode") != 0,
-            "Preparing a shared Seasons room session must not enter the room or advance native maturity.");
+        FailIf(save.GetRoomFlags(0, 0xa7) != 0 || save.GashaMaturity != 0 || memory.ReadField("wScrollMode") != 0 ||
+            memory.ReadWramByte(0xcef8) != 0,
+            "Preparing a shared Seasons room session must not enter the room, initialize collision padding or advance native maturity.");
         rooms.Load(0, 0xb6);
         FailIf(rooms.CurrentRoom.Id != 0xb6 || rooms.CurrentDungeonIndex != -1 ||
-            save.GetRoomFlags(0, 0xb6) != 0x10 || save.GashaMaturity != 5 || save.MinimapRoom != 0xb6,
+            save.GetRoomFlags(0, 0xb6) != 0x10 || save.GashaMaturity != 5 || save.MinimapRoom != 0xb6 ||
+            memory.ReadWramByte(0xcef8) != 0xff,
             "bank1 room admission must give Seasons room $0:$b6 the same visit/minimap owner and native $05 maturity increment.");
         OracleRoomData incoming = rooms.GetRoom(0, 0x98);
         FailIf(save.GetRoomFlags(0, 0x98) != 0 || save.GashaMaturity != 5 || rooms.CurrentRoom.Id != 0xb6,

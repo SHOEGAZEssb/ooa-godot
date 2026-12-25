@@ -82,7 +82,10 @@ public partial class ValidationRoot
             FailIf(!isolated.Initialized || isolated.Counter!=60 || attempts!=5,"Successful child allocation alone may complete parent initialization.");
             isolated.Free();
             // isolate incoming-room initialization; no dungeon traversal.
+            // Do not also leave two uninitialized source parents in the part
+            // pool: the native restricted pass admits outgoing state-zero parts.
             LoadValidationRoom(4,0xa6);
+            _entities.Clear();
             _player.WarpTo(new(56,88));
             _entities.BeginScreenTransition(4,_currentRoom,new(240,0),_player);
             _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);

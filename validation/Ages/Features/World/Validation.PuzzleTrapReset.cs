@@ -26,25 +26,26 @@ public partial class ValidationRoot
             FailIf(initial.State != 1 || initial.Counter != 0,"Trap state0 must only advance state.");
             Step();
             FailIf(initial.Counter != 255,"Initial zero counter must wrap to $ff on the next update.");
-            // at $18 the second upward probe wraps to scratch byte $cef8.
-            // bank3.init clears this tail; placement/wizzrobe/secret writers
-            // stop below $cef0. Read the authoritative byte, not padding.
+            // at $18 the second upward probe wraps to $cef8, where the
+            // original bank0.loadRoomCollisions blanks the outer edge to $ff.
             foreach (int position in new[] { 0x08,0x19,0x1a,0x28,0x38,0x17,0x16 })
                 _currentRoom.SetPositionTileAndCollision(Center(position),0x2c,0x0f,(long)_animationTicks);
             _currentRoom.SetPositionTileAndCollision(Center(0x19),0xa0,0,(long)_animationTicks);
             FailIf(initial.IsTrapped(0x18),"A known open probe must disprove a trap despite an unknown earlier scratch probe.");
             _currentRoom.SetPositionTileAndCollision(Center(0x19),0x2c,0x0f,(long)_animationTicks);
-            FailIf(_entities.RuntimeState.ReadWramByte(0xcef8) != 0 || initial.IsTrapped(0x18),
-                "The cleared upper scratch tail must disprove a trap even when all room probes are blocked.");
+            FailIf(_entities.RuntimeState.ReadWramByte(0xcef8) != 0xff || !initial.IsTrapped(0x18),
+                "The native outer collision padding must block the wrapped probe when all room probes are blocked.");
             try
             {
+                _entities.RuntimeState.SetWramByte(0xcef8, 0);
+                FailIf(initial.IsTrapped(0x18), "A later zero scratch write must make the wrapped probe open.");
                 _entities.RuntimeState.SetWramByte(0xcef8, 0x10);
                 FailIf(!initial.IsTrapped(0x18),
                     "An explicitly staged nonzero raw scratch byte must count as blocked.");
                 _currentRoom.SetPositionTileAndCollision(Center(0x19),0xa0,0,(long)_animationTicks);
                 FailIf(initial.IsTrapped(0x18), "A later open room probe must still disprove the trap.");
             }
-            finally { _entities.RuntimeState.SetWramByte(0xcef8, 0); }
+            finally { _entities.RuntimeState.SetWramByte(0xcef8, 0xff); }
             // at packed$08 the near-up probe itself wraps to$cef8. If its
             // paired script byte$cff8 is zero, source skips far-up$cee8.
             foreach (int position in new[] { 0x09, 0x0a, 0x18, 0x28, 0x07, 0x06 })
@@ -70,7 +71,7 @@ public partial class ValidationRoot
             }
             finally
             {
-                _runtimeState.SetWramByte(0xcef8, 0);
+                _runtimeState.SetWramByte(0xcef8, 0xff);
                 _runtimeState.SetWramByte(0xcff8, 0);
             }
             LoadValidationRoom(4,0x9b);

@@ -520,6 +520,7 @@ public class RoomTransitionController : IDisposable
 		_entities.RuntimeState.FrameCounter = 0;
 		// Native initializeGame calls initializeRoom and parses the object
 		// stream (including the placement RNG) on this first main-thread visit.
+		_rooms.CurrentRoom.PublishNativeCollisionPadding(_entities.RuntimeState);
 		_entities.LoadRoom(_rooms.ActiveGroup, _rooms.CurrentRoom,
 			EnemyPlacementContext.Warp(_rooms.CurrentRoom.GetPackedPosition(_player.PrecisePosition)));
 		CheckDisplayEraInfoAfterFullRoomLoad();

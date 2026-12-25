@@ -3279,10 +3279,10 @@ public sealed partial class ValidationRoot
         FailIf(
             _entities.OutgoingEntities<KeeseCharacter>().Count != 3 || _entities.Entities<KeeseCharacter>().Count != 2 ||
             _entities.OutgoingEntities<EnemyDeathPuffEffect>().Count != 1 ||
-            _entities.OutgoingEntities<EnemyDeathPuffEffect>()[0].ElapsedFrames != 0 ||
+            _entities.OutgoingEntities<EnemyDeathPuffEffect>()[0].ElapsedFrames != 1 ||
             transitionKeese.Counter1 != transitionCounter ||
             !_entities.Entities<KeeseCharacter>()[0].TransitionDrawOffset.IsEqualApprox(Vector2.Left * incomingRoom.Width),
-            "Scrolling did not retain/freeze outgoing Keese/death puffs and preload/freeze destination Keese.");
+            $"Scrolling must retain/freeze outgoing Keese, admit the pending puff once, then freeze it and preload destination Keese. Puff elapsed={_entities.OutgoingEntities<EnemyDeathPuffEffect>().FirstOrDefault()?.ElapsedFrames}, outgoing={_entities.OutgoingEntities<KeeseCharacter>().Count}, incoming={_entities.Entities<KeeseCharacter>().Count}.");
         _entities.SetScreenTransitionOffsets(
             Vector2.Right * 4.0f,
             Vector2.Left * (incomingRoom.Width - 4.0f));
@@ -3614,9 +3614,9 @@ public sealed partial class ValidationRoot
         FailIf(
             _entities.OutgoingEntities<OctorokCharacter>().Count != 1 || _entities.OutgoingEntities<OctorokRockProjectile>().Count != 1 ||
             _entities.Entities<OctorokCharacter>().Count != 2 || transitionOctorok.Counter1 != frozenCounter ||
-            transitionRock.ElapsedFrames != frozenRockFrames ||
+            transitionRock.ElapsedFrames != frozenRockFrames + 1 || transitionRock.State == HostileProjectileState.Initializing ||
             !_entities.Entities<OctorokCharacter>()[0].TransitionDrawOffset.IsEqualApprox(Vector2.Left * incomingRoom.Width),
-            "Scrolling did not retain/freeze outgoing Octoroks and rocks while preloading destination Octoroks.");
+            $"Scrolling must retain/freeze outgoing Octoroks, admit the pending rock once, then freeze it and preload destination Octoroks. Rock elapsed={transitionRock.ElapsedFrames}/{frozenRockFrames}, outgoing={_entities.OutgoingEntities<OctorokCharacter>().Count}, incoming={_entities.Entities<OctorokCharacter>().Count}.");
         _entities.FinishScreenTransition();
         FailIf(
             _entities.OutgoingEntities<OctorokCharacter>().Count != 0 || _entities.OutgoingEntities<OctorokRockProjectile>().Count != 0 ||
@@ -4902,12 +4902,21 @@ public sealed partial class ValidationRoot
             "The animated ecom_fallingInHole variant did not subtract three " +
             "from animCounter on every pull update.");
         holeEnemy.UpdateFrame(_player.Position);
-        var expectedFirstPull =
-            pullOrigin + new Vector2(-48, 118) / 256.0f;
-        FailIf(
-            holeEnemy.Position != expectedFirstPull,
-            "Enemy hole pull did not apply one signed-8.8 SPEED_80 step " +
-            "when counter1 reached `$38.");
+        // Execute the same native pull from counter $39, without a sprite
+        // animation side effect. Wall clearance determines the signed step.
+        var nativePull = new BraceletRom(holeRoom, _player.Position, 0, 0xff);
+        nativePull.LoadNativeRoomCollisions(holeRoom);
+        const int nativeHoleSlot = 0xd080;
+        nativePull[nativeHoleSlot] = 1;
+        nativePull[nativeHoleSlot + 6] = 0x39;
+        nativePull[nativeHoleSlot + 7] = 0;
+        nativePull.Word(nativeHoleSlot + 10, (int)(pullOrigin.Y * 256));
+        nativePull.Word(nativeHoleSlot + 12, (int)(pullOrigin.X * 256));
+        nativePull.AdvanceAgesEnemyHolePull(nativeHoleSlot);
+        var expectedFirstPull = new Vector2(nativePull.Word(nativeHoleSlot + 12) / 256f,
+            nativePull.Word(nativeHoleSlot + 10) / 256f);
+        FailIf(nativePull[nativeHoleSlot + 6] != 0x38 || holeEnemy.Position != expectedFirstPull,
+            $"Enemy hole pull did not apply one signed-8.8 SPEED_80 step when counter1 reached $38. Actual={holeEnemy.Position}, expected={expectedFirstPull}, origin={pullOrigin}, room={holeGroup:x}:{holeRoomId:x2}.");
 
         for (int update = 5; update <= 59; update++)
             holeEnemy.UpdateFrame(_player.Position);
@@ -5994,8 +6003,8 @@ public sealed partial class ValidationRoot
         FailIf(
             _entities.OutgoingEntities<ItemDropEffect>().Count != 1 ||
             _entities.OutgoingEntities<ItemDropEffect>()[0] != transitionDrop ||
-            transitionDrop.ElapsedFrames != 0,
-            "Scrolling did not retain and freeze the outgoing PART_ITEM_DROP object.");
+            transitionDrop.ElapsedFrames != 1 || transitionDrop.State == DropState.Initializing,
+            $"Scrolling must retain the outgoing PART_ITEM_DROP, admit state zero once and then freeze it. Elapsed={transitionDrop.ElapsedFrames}, state={transitionDrop.State}.");
         _entities.SetScreenTransitionOffsets(
             Vector2.Right * 4.0f,
             Vector2.Left * (incomingRoom.Width - 4.0f));

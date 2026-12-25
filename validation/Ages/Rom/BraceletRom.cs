@@ -293,6 +293,14 @@ internal sealed class BraceletRom
     internal void PublishEnemyTarget() =>
         _rom.Call(_game == OracleGame.Ages ? 0x3616 : 0x359c, bank: 0); // setEnemyTargetToLinkPosition
 
+    // commonCode.s:ecom_fallingInHole. State and counter are supplied by the
+    // focused fixture; the original routine derives its angle and probes walls.
+    internal void AdvanceAgesEnemyHolePull(int slotAddress)
+    {
+        if (_game != OracleGame.Ages) throw new InvalidOperationException("Ages helper address required.");
+        _rom.Call(0x40dd, bank: 0x0d, objectPage: slotAddress >> 8, objectOffset: slotAddress & 0xff);
+    }
+
     internal void AdvanceEnemies(int frameCounter)
     {
         this[0xcc00] = (byte)frameCounter;

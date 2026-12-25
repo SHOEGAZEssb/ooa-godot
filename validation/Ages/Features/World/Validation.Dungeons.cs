@@ -702,8 +702,10 @@ public sealed partial class ValidationRoot
         // the last eight visited room IDs. A short re-entry therefore omits
         // all three direct Gels; the source layout is reloaded closed, then
         // both zero-count shutters open without SND_SOLVEPUZZLE.
-        _entities.LoadRoom(4, _world.LoadRoom(4, 0x0c));
+        _entities.LoadRoom(4, _rooms.GetRoom(4, 0x0c));
         _sound.ClearPlayRequestAudit();
+        // RoomSession's content loader restores source layout and save substitutions.
+        room = _rooms.GetRoom(4, 0x0b);
         _entities.LoadRoom(4, room);
         FailIf(
             _entities.Entities<GelCharacter>().Count != 0 ||
@@ -1300,8 +1302,12 @@ public sealed partial class ValidationRoot
             $"tile=${room.GetMetatile(bit0Chest.Position):x2}, " +
             $"solve={_sound.PlayRequestsFor(SoundId.SndSolvePuzzle)}.");
         for (int frame = 0; frame < 4; frame++) Step();
-        FailIf(_sound.PlayRequestsFor(SoundId.SndSolvePuzzle) != 2,
-            "Room4:16's shutter must add its solve sound on script update7, after the chest's immediate cue.");
+        var bit0Shutter = _entities.Entities<DungeonDoorRoomEntity>().Single();
+        // Source room0416 has open tile $a0 at $a7. The trigger script
+        // only opens/sounds for the matching closed directional tile.
+        FailIf(room.GetOriginalMetatile(bit0Shutter.Position) != database.OpenTile ||
+            room.GetMetatile(bit0Shutter.Position) != database.OpenTile || _sound.PlayRequestsFor(SoundId.SndSolvePuzzle) != 1,
+            "Room4:16's already-open source shutter must not add another solve cue to the chest's immediate cue.");
         _entities.WorldToScreen = _transitions.WorldToGameplayScreen;
 
         GD.Print("Validated all 234 imported enemy-clear-key/chest/switch/button/" +

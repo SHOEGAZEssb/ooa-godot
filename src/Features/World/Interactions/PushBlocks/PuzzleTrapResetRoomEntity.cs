@@ -53,10 +53,8 @@ internal sealed partial class PuzzleTrapResetRoomEntity(PuzzleTrapResetRecord da
             byte target = (byte)(position + data.Offsets[i]);
             if (target >= 0xf0)
             {
-                // bank3.init clears this upper scratch tail. Normal room
-                // placement uses $cec0-$cedf; Wizzrobes stop at $ceef; map,
-                // secret and movement temporaries also end below $cef0.
-                // Retain the actual WRAM byte rather than inventing a wall.
+                // loadRoomCollisions blanks the $cef0-$ceff edge to $ff.
+                // retain the actual byte, including any subsequent scratch write.
                 if (runtime.ReadWramByte(0xce00 + target) == 0) return false;
                 if ((i & 1) != 0) continue;
                 // near probes read the corresponding layout-page byte even

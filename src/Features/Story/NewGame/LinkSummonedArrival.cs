@@ -25,6 +25,8 @@ internal sealed class LinkSummonedArrival
         _rooms = rooms; _link = link; _view = view; _fade = fade;
         _entities = entities; _screenY = screenY; _land = land;
         _waveLength = NewGameIntroDatabase.For(rooms.AssetRoot).Record.SummonFrames;
+        // linkSummonedCutscene state zero loads the room, not host preparation.
+        rooms.CurrentRoom.PublishNativeCollisionPadding(rooms.RuntimeState);
         rooms.RuntimeState.SetField("wScrollMode", 1);
         rooms.RuntimeState.SetWramByte(NativeCutsceneRequest.IndexAddress, 1);
         sound.PlaySound(SoundId.SndWarpStart);

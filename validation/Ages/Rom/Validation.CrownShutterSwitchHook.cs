@@ -20,6 +20,11 @@ public sealed partial class ValidationRoot
             // declare the shared trigger shutter at the distant bottom wall.
             // This isolates ITEM/INTERACTION ordering from room placement.
             var source = data.GetRoomRecords(4,0x9d).Single(row => row.Id == 0x1e);
+            // Its placed source tile is imported from a different room in
+            // this isolated fixture. Set it before both sides load the layout;
+            // the production constructor must preserve existing room tiles.
+            _currentRoom.SetPositionTileAndCollision(new((source.PackedPosition & 15) * 16 + 8,
+                (source.PackedPosition >> 4) * 16 + 8), (byte)data.ClosedTile(source.SubId), null, (long)_animationTicks);
             var door = new DungeonDoorRoomEntity(_runtimeState, source,_currentRoom,data,() => 0,
                 _entities.TriggerIsActive,p => p,() => (long)_animationTicks,_sound.PlaySound,
                 default,true,_rooms.TrySetTile,_entities.UpdateBossShutterSignal);
@@ -57,7 +62,7 @@ public sealed partial class ValidationRoot
             Step(opening ? 4 : 3);
             DoorState interleave = opening ? DoorState.OpeningInterleaved : DoorState.ClosingInterleaved;
             FailIf(_entities.SwitchHook.ExchangeState != 1 || SomariaPrivate<DoorState>(door,"_state") != interleave ||
-                SomariaPrivate<int>(door,"_counter") != 6,"Latch$01 must permit the shutter to begin its exact six-update interleave.");
+                SomariaPrivate<int>(door,"_counter") != 6,$"Latch$01 must permit the shutter to begin its exact six-update interleave. opening={opening}, cancel={cancel}, batch={batch}, update={update}, exchange={_entities.SwitchHook.ExchangeState}, state={SomariaPrivate<DoorState>(door,"_state")}, counter={SomariaPrivate<int>(door,"_counter")}, native={rom[0xd244]}/{rom[0xd246]}.");
             Step();
             FailIf(_entities.SwitchHook.ExchangeState != 2 || SomariaPrivate<int>(door,"_counter") != 6,
                 "ITEM must publish exchange$02 before the same update's INTERACTION pass.");

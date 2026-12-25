@@ -84,7 +84,7 @@ public sealed partial class RoomSession
         CurrentRoom = GetRoom(startingGroup, startingRoom);
         InitializeDungeonReturnState();
         InitializeShopState();
-        ActivateCurrentRoom();
+        ActivateCurrentRoom(publishNativeCollision: countAsRoomEntry);
         _content.InitializeRoomState(ActiveGroup, CurrentRoom, _saveData, _runtimeState);
         if (countAsRoomEntry) MarkRoomVisited(startingGroup, startingRoom);
         CurrentRoom.UpdateAnimation(_animationTick());
@@ -130,7 +130,7 @@ public sealed partial class RoomSession
         if (!checkpoint) _saveData.AddGashaMaturity(_content.RoomLoadMaturity);
         CurrentRoom = GetRoom(ActiveGroup, CurrentRoom.Id);
         InitializeShopState();
-        ActivateCurrentRoom();
+        ActivateCurrentRoom(publishNativeCollision: !checkpoint);
         _content.InitializeRoomState(ActiveGroup, CurrentRoom, _saveData, _runtimeState);
         if (!checkpoint) MarkRoomVisited(ActiveGroup, CurrentRoom.Id);
         CurrentRoom.UpdateAnimation(_animationTick());
@@ -214,9 +214,9 @@ public sealed partial class RoomSession
         _runtimeState.SetField("wScreenTransitionState3",0);
     }
 
-    private void ActivateCurrentRoom()
+    private void ActivateCurrentRoom(bool publishNativeCollision = true)
     {
-        CurrentRoom.PublishNativeCollisionPadding(_runtimeState);
+        if (publishNativeCollision) CurrentRoom.PublishNativeCollisionPadding(_runtimeState);
         _content.ActivateRoom(CurrentRoom);
     }
 

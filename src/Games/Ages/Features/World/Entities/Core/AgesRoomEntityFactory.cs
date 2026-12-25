@@ -204,10 +204,11 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         var program = NativeObjectStreamDatabase.For(AssetRoot);
         var placements = new AgesRoomPlacements(program, group, room.Id);
         var impaHelp = RoomEventSourceData.Shared.Impa.HelpRecord;
-        if (_saveData is not null && group == impaHelp.Group && room.Id == impaHelp.Room)
+        // The live story session registers its controller; standalone room-only
+        // content fixtures do not create or execute story events.
+        if (_saveData is not null && ImpaIntro is { } impa && group == impaHelp.Group && room.Id == impaHelp.Room)
             placements.Bind(null, impaHelp.InteractionId, impaHelp.SubId, (position, var03) =>
-                [(ImpaIntro ?? throw new InvalidOperationException("Impa help interaction requires its story binding."))
-                    .CreateHelpInteraction(room, position, var03)]);
+                [impa.CreateHelpInteraction(room, position, var03)]);
 
         if (_saveData is not null && Resources.VireEntrance.Matches(group, room.Id))
             placements.Bind(null, 0xb8, 0, () => [VireEntranceFactory?.Invoke(Resources.VireEntrance) ??
