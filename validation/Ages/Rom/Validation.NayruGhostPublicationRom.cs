@@ -10,6 +10,14 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false);
             LoadNayruIntroValidationRoom();
             var owner = _roomEvents.Get<NayruIntroEvent>();
+            // the isolated source substate is after the singing scene, not
+            // part of the gathering controller's live animal scripts.
+            ((ICutsceneCommandHost)owner).RunNativeHandler("SetupNayruPossessionScene");
+            foreach (var note in _entities.EntityAdapters<FloatingMusicNoteRoomEntity>().ToArray())
+                _entities.RetireEntity(note);
+            F1Set(owner, "_nayruStage", NayruStage.Script);
+            var source = new NayruIntroEventDatabase().Commands[0].Source;
+            owner.CommandRunner.Start([new CutsceneWaitFramesCommand(source, 1000)]);
             var actor = owner.ActorRegistry.Spawn("GhostVeran", "GhostVeran", new(88.25f, 48.5f));
             _player.WarpTo(new(120, 112)); _player.BeginCutsceneControl(owner: owner);
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 1);
@@ -34,11 +42,16 @@ public sealed partial class ValidationRoot
                 int y = native.Word(at + 10); native.AdvanceInteractions(); visits++;
                 if (native[at] != 0 && native.Word(at + 10) != y)
                 { if (native[at + 9] == 0) upward++; else downward++; }
-                FailIf(owner.GhostScript.Active != (native[at] != 0) || native[at] != 0 &&
-                    owner.GhostScript.PrecisePosition != new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f) ||
-                    Enumerable.Range(0, 4).Any(i => _runtimeState.ReadWramByte(0xcec0 + i) != native[0xcec0 + i]) ||
-                    _runtimeState.ReadWramByte(0xcfd0) != native[0xcfd0],
-                    $"Ghost Veran $3e:$00 part2 visit{visits}: native coordinates/movement publication/phase/deletion differ.");
+                Vector2 nativePosition = new(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f);
+                FailIf(owner.GhostScript.Active != (native[at] != 0),
+                    $"Ghost Veran $3e:$00 part2 visit {visits}: active {owner.GhostScript.Active}/ROM {native[at] != 0}.");
+                FailIf(native[at] != 0 && owner.GhostScript.PrecisePosition != nativePosition,
+                    $"Ghost Veran $3e:$00 part2 visit {visits}: coordinates {owner.GhostScript.PrecisePosition}/ROM {nativePosition}.");
+                for (int i = 0; i < 4; i++)
+                    FailIf(_runtimeState.ReadWramByte(0xcec0 + i) != native[0xcec0 + i],
+                        $"Ghost Veran $3e:$00 part2 visit {visits}: movement byte ${0xcec0 + i:x4} differs.");
+                FailIf(_runtimeState.ReadWramByte(0xcfd0) != native[0xcfd0],
+                    $"Ghost Veran $3e:$00 part2 visit {visits}: phase ${_runtimeState.ReadWramByte(0xcfd0):x2}/ROM ${native[0xcfd0]:x2}.");
                 Seed();
             });
             Seed();

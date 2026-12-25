@@ -8,9 +8,7 @@ public sealed partial class ValidationRoot
         _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, stage == 5);
         _saveData.SetGlobalFlag(AgesGlobalFlag.SawTwinrovaBeforeEndgame, stage == 4);
         _saveData.SetGlobalFlag(AgesGlobalFlag.SavedNayru, stage == 2);
-        _saveData.WriteWramByte(AgesWramAddress.wEssencesObtained,
-            (byte)(stage == 0 ? 0 : stage == 3 ? 0x40 : 4));
-        _saveData.CommitInventoryChange();
+        StageNpcEssences((byte)(stage == 0 ? 0 : stage == 3 ? 0x40 : 4));
     }
 
     private void ValidateSharedTownNpcRecords()
@@ -25,13 +23,18 @@ public sealed partial class ValidationRoot
             foreach (var spec in new (int Room, int Sub, int State)[] { (0x46, 2, 1), (0x46, 5, 4), (0x67, 3, 2), (0xa7, 6, 5), (0x77, 3, -1) })
             {
                 LoadValidationRoom(0, spec.Room);
-                StepGameplayUpdates(2, Vector2.Zero, batched: batched);
                 int id = spec.Room == 0x77 ? 0x44 : 0x41;
-                var npc = _entities.Entities<NpcCharacter>().Single(n => n.Record.Id == id && n.Record.SubId == spec.Sub);
+                var placed = _entities.Entities<NpcCharacter>().Single(n => n.Record.Id == id && n.Record.SubId == spec.Sub);
+                var allocated = _entities.EntityAdapters<NpcRoomEntity>().Single(actor => actor.Npc == placed);
+                int slot = _entities.InteractionSlots.RequireIndex(allocated);
                 bool visible = spec.State < 0 ? stage >= 3 : stage == spec.State;
-                FailIf(npc.Active != visible || npc.Visible != visible,
+                AssertNativeNpcAdmission(placed, slot, visible);
+                StepGameplayUpdates(2, Vector2.Zero, batched: batched);
+                var npc = _entities.Entities<NpcCharacter>().SingleOrDefault(n => n.Record.Id == id && n.Record.SubId == spec.Sub);
+                FailIf((npc is not null) != visible || visible && (!npc!.Active || !npc.Visible) || !visible && ReferenceEquals(_entities.InteractionSlots.At(slot), allocated),
                     $"{linked}/{stage}: room 0:{spec.Room:x2} ${id:x2}:${spec.Sub:x2} visibility differs from getGameProgress_1.");
                 if (!visible) continue;
+                ArgumentNullException.ThrowIfNull(npc);
                 int expectedText = (id == 0x41 ? 0x2600 : 0x1610) + stage;
                 FailIf(npc.TextId != expectedText || npc.Record.CanFace || id == 0x41 && npc.Record.Palette != 1,
                     $"Room 0:{spec.Room:x2} lost TX_{expectedText:x4}, fixed pose, or OAM palette $01.");

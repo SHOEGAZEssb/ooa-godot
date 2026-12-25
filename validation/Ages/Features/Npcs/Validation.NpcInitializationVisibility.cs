@@ -3,6 +3,17 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void AssertNativeNpcAdmission(NpcCharacter npc, int slot, bool expected)
+    {
+        var native = new DialogueRom(_saveData);
+        native.InitializeGameplay(_currentRoom, _random.CaptureState(), (int)_player.Position.X, (int)_player.Position.Y);
+        native.AddNpc(slot, npc.Record.Id, npc.Record.SubId, (int)npc.Position.X, (int)npc.Position.Y);
+        native[0xd043 + slot * 0x100] = checked((byte)npc.Record.Var03);
+        native.InitializeNpcInteractions();
+        FailIf((native[0xd040 + slot * 0x100] != 0) != expected,
+            $"Native NPC ${npc.Record.Id:x2}:${npc.Record.SubId:x2} state-zero admission differs from the declared stage.");
+    }
+
     private void ValidateNpcInitializationVisibility()
     {
         // clearDynamicInteractions and interactionDelete clear Object.visible. Allocation and graphics

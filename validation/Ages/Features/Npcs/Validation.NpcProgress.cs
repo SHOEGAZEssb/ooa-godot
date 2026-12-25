@@ -3,12 +3,22 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void StageNpcEssences(byte mask)
+    {
+        // getGameProgress_1/_2 first calls checkTreasureObtained for the
+        // Essence treasure, then inspects its related bitmask. Stage both.
+        int offset = TreasureId.Essence / 8;
+        byte bit = (byte)(1 << (TreasureId.Essence & 7));
+        byte flags = _saveData.ReadField("wObtainedTreasureFlags", offset);
+        _saveData.WriteField("wObtainedTreasureFlags", (byte)(mask == 0 ? flags & ~bit : flags | bit), offset);
+        _saveData.WriteWramByte(AgesWramAddress.wEssencesObtained, mask);
+        _saveData.CommitInventoryChange();
+    }
+
     private void SetNpcProgressStage(bool linked, int stage)
     {
         _saveData.SetLinkedGame(linked);
-        _saveData.WriteWramByte(AgesWramAddress.wEssencesObtained,
-            (byte)(stage == 0 ? 0 : stage == 1 ? 0x02 : stage is 2 or 3 ? 0x08 : 0x40));
-        _saveData.CommitInventoryChange();
+        StageNpcEssences((byte)(stage == 0 ? 0 : stage == 1 ? 0x02 : stage is 2 or 3 ? 0x08 : 0x40));
         _saveData.SetGlobalFlag(AgesGlobalFlag.SavedNayru, stage == 3);
         _saveData.SetGlobalFlag(AgesGlobalFlag.SawTwinrovaBeforeEndgame, stage == 5);
         _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, stage == 7);

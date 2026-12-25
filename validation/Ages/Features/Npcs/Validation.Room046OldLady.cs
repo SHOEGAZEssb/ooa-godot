@@ -15,7 +15,6 @@ public sealed partial class ValidationRoot
             _saveData.SetLinkedGame(linked);
             SetSharedNpcProgress(stage);
             LoadValidationRoom(0, 0x46);
-            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             var actors = _entities.Entities<NpcCharacter>().ToArray();
             FailIf(actors.Length != 3 ||
                 actors[0].Record is not { Id: AgesInteractionId.MiscMan, SubId: 2 } ||
@@ -24,14 +23,21 @@ public sealed partial class ValidationRoot
                 "Room 0:46 lost source $41:$02, $41:$05, $3d:$02 order.");
             var lady = actors[2];
             bool present = stage == 2;
+            var allocated = _entities.EntityAdapters<NpcRoomEntity>().Single(actor => actor.Npc == lady);
+            int slot = _entities.InteractionSlots.RequireIndex(allocated);
+            AssertNativeNpcAdmission(lady, slot, present);
+            Vector2 placement = lady.Position;
             FailIf(AgesNpcStoryState.GetGameProgress1(_saveData) != stage ||
-                lady.Active != present || lady.Visible != present ||
-                lady.Position != new Vector2(0x68, 0x38) ||
+                placement != new Vector2(0x68, 0x38) ||
                 lady.Record is not { TextId: 0x1809, Palette: 3, DefaultAnimation: 2 },
                 $"Room 0:46 $3d:$02 state ${stage:x2} lost its source placement, graphics or progress gate.");
+            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
+            bool Exists() => _entities.Entities<NpcCharacter>().Any(n => n.Record.Id == 0x3d && n.Record.SubId == 2);
+            FailIf(Exists() != present || present && (!lady.Active || !lady.Visible),
+                $"Room 0:46 $3d:$02 did not execute its original state-zero admission for state ${stage:x2}.");
             if (!present)
             {
-                FailIf(lady.CanTalkTo(_player) || _entities.BlocksLink(lady.Position),
+                FailIf(ReferenceEquals(_entities.InteractionSlots.At(slot), allocated) || _entities.BlocksLink(placement),
                     $"Room 0:46 $3d:$02 remained interactive outside state $02 (state ${stage:x2}).");
                 continue;
             }
@@ -58,7 +64,7 @@ public sealed partial class ValidationRoot
                 "Room 0:46 $3d:$02 repeated its state-zero deletion gate during the visit.");
             LoadValidationRoom(0, 0x46);
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            FailIf(_entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0x3d).Active,
+            FailIf(Exists(),
                 "Room 0:46 $3d:$02 did not delete on state $03 re-entry.");
             SetSharedNpcProgress(2);
             LoadValidationRoom(0, 0x46);

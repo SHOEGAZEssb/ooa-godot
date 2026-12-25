@@ -34,7 +34,10 @@ public sealed partial class ValidationRoot
                 cases++;
                 ReinitializeGameplayForValidation();
                 arrange?.Invoke();
-                LoadValidationRoom(group, room);
+                // the gathering event now starts on the placed $6b controller's
+                // first object visit rather than during room construction.
+                if (typeof(T) == typeof(NayruIntroEvent)) LoadNayruIntroValidationRoom();
+                else LoadValidationRoom(group, room);
                 IRoomEvent owner = _roomEvents.Get<T>();
                 try
                 {

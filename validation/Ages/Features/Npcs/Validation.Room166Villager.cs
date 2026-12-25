@@ -14,27 +14,31 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation();
             _saveData.SetLinkedGame(stage == 6);
-            _saveData.WriteWramByte(AgesWramAddress.wEssencesObtained,
-                (byte)(stage == 0 ? 0 : stage == 1 ? 0x02 : stage is 2 or 3 ? 0x08 : 0x40));
-            _saveData.CommitInventoryChange();
+            StageNpcEssences((byte)(stage == 0 ? 0 : stage == 1 ? 0x02 : stage is 2 or 3 ? 0x08 : 0x40));
             _saveData.SetGlobalFlag(AgesGlobalFlag.SavedNayru, stage == 3);
             _saveData.SetGlobalFlag(AgesGlobalFlag.SawTwinrovaBeforeEndgame, stage == 5);
             _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, stage == 7);
             if (stage == 6)
                 _saveData.SetRoomFlag(4, 0xfc, OracleSaveData.RoomFlag80);
             LoadValidationRoom(1, 0x66);
-            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             var npc = _entities.Entities<NpcCharacter>().Single(n =>
                 n.Record.Id == AgesInteractionId.MaleVillager && n.Record.SubId == 8);
+            var allocated = _entities.EntityAdapters<NpcRoomEntity>().Single(actor => actor.Npc == npc);
+            int slot = _entities.InteractionSlots.RequireIndex(allocated);
             bool present = stage >= 4;
+            AssertNativeNpcAdmission(npc, slot, present);
+            Vector2 placement = npc.Position;
             FailIf(AgesNpcStoryState.GetGameProgress2(_saveData) != stage ||
-                npc.Active != present || npc.Visible != present ||
-                npc.Position != new Vector2(0x58, 0x68) ||
+                placement != new Vector2(0x58, 0x68) ||
                 npc.Record is not { Palette: 1, DefaultAnimation: 2 },
                 $"Room 1:66 $3a:$08 state ${stage:x2} lost source placement, pose, or CP $04 deletion gate.");
+            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
+            bool Exists() => _entities.Entities<NpcCharacter>().Any(n => n.Record.Id == 0x3a && n.Record.SubId == 8);
+            FailIf(Exists() != present || present && (!npc.Active || !npc.Visible),
+                $"Room 1:66 $3a:$08 did not execute its original state-zero admission for state ${stage:x2}.");
             if (!present)
             {
-                FailIf(npc.CanTalkTo(_player) || _entities.BlocksLink(npc.Position),
+                FailIf(ReferenceEquals(_entities.InteractionSlots.At(slot), allocated) || _entities.BlocksLink(placement),
                     $"Room 1:66 $3a:$08 was interactive before state $04 (state ${stage:x2}).");
                 continue;
             }
@@ -63,11 +67,10 @@ public sealed partial class ValidationRoot
             _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, false);
             _saveData.SetGlobalFlag(AgesGlobalFlag.SawTwinrovaBeforeEndgame, false);
             _saveData.SetRoomFlag(4, 0xfc, OracleSaveData.RoomFlag80, false);
-            _saveData.WriteWramByte(AgesWramAddress.wEssencesObtained, 0);
-            _saveData.CommitInventoryChange();
+            StageNpcEssences(0);
             LoadValidationRoom(1, 0x66);
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            FailIf(_entities.Entities<NpcCharacter>().Single().Active,
+            FailIf(Exists(),
                 "Room 1:66 $3a:$08 did not delete on state $00 re-entry.");
         }
         GD.Print("Validated room 1:66 $3a:$08 states $00-$07, source TX_1414/$1415/$1418/$1417, geometry, repeat conversations, initialization lifetime, and re-entry.");

@@ -17,6 +17,9 @@ public sealed partial class ValidationRoot
             CompanionRuntimeState.Clear(_runtimeState, active.Id);
         }
         CompanionRuntimeState.ForgetRemembered(_runtimeState);
+        // this post-intro mount fixture can cross the real Impa encounter room.
+        // the rescued room flag prevents the earlier story owner being started.
+        _saveData.SetRoomFlag(0, 0x6a, OracleSaveData.RoomFlag40);
         _saveData.SetGlobalFlag(record.PrerequisiteGlobalFlag, true);
         _saveData.WriteWramByte(
             record.RickyStateAddress,
@@ -53,10 +56,7 @@ public sealed partial class ValidationRoot
             $"live ridden owner (phase={companion.Phase}, " +
             $"ride={_player.CompanionRideActive}, " +
             $"link={_player.PrecisePosition}, ricky={companion.PrecisePosition}).");
-        // this focused harness spawns the post-event riding owner directly;
-        // release cutscene control that LoadValidationRoom retained from the
-        // room-$6a event setup so Player executes its ordinary mounted state.
-        _player.EndCutsceneControl();
+        FailIf(_player.CutsceneControlled, "A post-intro riding fixture must not have an active Impa cutscene owner.");
 
         Vector2 movementStart = companion.PrecisePosition;
         for (int update = 0; update < behavior.HopDelay; update++)

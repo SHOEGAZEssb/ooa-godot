@@ -623,6 +623,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                                 or { Id: AgesInteractionId.MiscMan2, SubId: 0 or 2 or 3 or 4 }
                                 or { Id: AgesInteractionId.PastGuy, SubId: 1 or 2 }
                                 or { Id: AgesInteractionId.ImpaNpc, SubId: 1 or 2 or 3 }
+                                or { Id: AgesInteractionId.OldLady, SubId: 2 }
                                 or { Id: AgesInteractionId.Nayru, SubId: 0x0b or 0x0c or 0x0d or 0x0f });
                     BindGenericConversation(ordinary);
                     yield return ordinary;

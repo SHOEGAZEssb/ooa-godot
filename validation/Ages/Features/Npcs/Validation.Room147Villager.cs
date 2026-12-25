@@ -19,24 +19,29 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();
             SetNpcProgressStage(linked, stage);
             LoadValidationRoom(1, 0x47);
-            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             var villager = _entities.Entities<NpcCharacter>().Single(n =>
                 n.Record.Id == AgesInteractionId.MaleVillager && n.Record.SubId == 7);
+            var allocated = _entities.EntityAdapters<NpcRoomEntity>().Single(actor => actor.Npc == villager);
+            int slot = _entities.InteractionSlots.RequireIndex(allocated);
             bool present = stage >= 3;
+            AssertNativeNpcAdmission(villager, slot, present);
+            Vector2 placement = villager.Position;
             FailIf(AgesNpcStoryState.GetGameProgress2(_saveData) != stage ||
-                villager.Active != present || villager.Visible != present ||
-                villager.Position != new Vector2(0x48, 0x48) ||
+                placement != new Vector2(0x48, 0x48) ||
                 villager.Record is not { Palette: 1, DefaultAnimation: 2 },
                 $"Room 1:47 $3a:$07 state ${stage:x2} lost source placement, pose or @data4 gate.");
+            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
+            bool Exists() => _entities.Entities<NpcCharacter>().Any(n => n.Record.Id == 0x3a && n.Record.SubId == 7);
+            FailIf(Exists() != present || present && (!villager.Active || !villager.Visible),
+                $"Room 1:47 $3a:$07 did not execute its original state-zero admission for state ${stage:x2}.");
             if (!present)
             {
-                FailIf(villager.CanTalkTo(_player) || _entities.BlocksLink(villager.Position),
+                FailIf(ReferenceEquals(_entities.InteractionSlots.At(slot), allocated) || _entities.BlocksLink(placement),
                     $"Room 1:47 $3a:$07 was interactive before state $03 (state ${stage:x2}).");
                 _saveData.SetGlobalFlag(AgesGlobalFlag.SavedNayru);
-                _saveData.WriteWramByte(AgesWramAddress.wEssencesObtained, 0x08);
-                _saveData.CommitInventoryChange();
+                StageNpcEssences(0x08);
                 StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-                FailIf(villager.Active, "Room 1:47 $3a:$07 respawned without re-entry.");
+                FailIf(Exists(), "Room 1:47 $3a:$07 respawned without re-entry.");
                 LoadValidationRoom(1, 0x47);
                 StepGameplayUpdates(2, Vector2.Zero, batched: batched);
                 FailIf(!_entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0x3a).Active,
@@ -55,14 +60,13 @@ public sealed partial class ValidationRoot
             _saveData.SetGlobalFlag(AgesGlobalFlag.SawTwinrovaBeforeEndgame, false);
             _saveData.SetGlobalFlag(AgesGlobalFlag.SavedNayru, false);
             _saveData.SetRoomFlag(4, 0xfc, OracleSaveData.RoomFlag80, false);
-            _saveData.WriteWramByte(AgesWramAddress.wEssencesObtained, 0);
-            _saveData.CommitInventoryChange();
+            StageNpcEssences(0);
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             FailIf(!villager.Active || villager.TextId != text,
                 "Room 1:47 $3a:$07 repeated its state-zero script selection during the visit.");
             LoadValidationRoom(1, 0x47);
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            FailIf(_entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0x3a).Active,
+            FailIf(Exists(),
                 "Room 1:47 $3a:$07 did not delete on state $00 re-entry.");
         }
         GD.Print("Validated room 1:47 $3a:$07 source stages $00-$07, linked TX_1408, room geometry, repeated dialogue and state-zero lifetime.");
