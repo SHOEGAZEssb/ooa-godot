@@ -185,8 +185,7 @@ public sealed partial class RoomEntityManager
         // interaction allocation. It does not clear wNumTorchesLit.
         foreach (var entity in _activeEntities.OfType<LightableTorchRoomEntity>().ToArray())
         { _activeEntities.Remove(entity); FreeEntity(entity); }
-        if (!InteractionSlotAvailable) return;
-        AddEntity(AgesFactory.CreateLightableTorchScanner(state));
+        TryCreateLightableTorchScanner(state);
     }
     public void LoadCutsceneRoom(int group, OracleRoomData room, bool includeTimePortals)
     {

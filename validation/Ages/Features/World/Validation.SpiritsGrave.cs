@@ -575,31 +575,27 @@ public sealed partial class ValidationRoot
 
         _saveData.SetRoomFlag(4, 0x1b, OracleSaveData.RoomFlag80, false);
         PrepareRoom(0x1b);
-        SpiritsGraveTorchStairs torch =
-            _entities.Entities<SpiritsGraveTorchStairs>().Single();
+        var torchScript = _entities.EntityAdapters<AgesDungeonScriptRoomEntity>().Single();
+        StepEntities(2);
+        var torches = _entities.Entities<LightableTorchRoomEntity>().ToArray();
+        FailIf(torches.Length != 2 || !torches.All(torch => torch.Initialized) ||
+            !torches.Select(torch => torch.PackedPosition).SequenceEqual(new[] { 0x1a, 0x1c }),
+            "The original torch-stair script must allocate both shared PART $06 objects in layout order.");
         var directSpawns = new List<RoomEntitySpawn>();
-        foreach (int packed in torch.UnlitPositions.ToArray())
+        foreach (var torch in torches)
         {
-            Vector2 center = new(
-                (packed & 0x0f) * 16 + 8,
-                (packed >> 4) * 16 + 8);
-            FailIf(
-                torch.ApplySeedHit(
-                new Rect2(center - new Vector2(4, 4), new Vector2(8, 8)),
-                center,
-                ItemId.EmberSeed,
-                directSpawns) != SeedHitResult.Consume,
-                $"Room 4:1b torch ${packed:x2} rejected an Ember collision.");
-            torch.UpdateFrame(
-                new RoomEntityFrame(_player, _entities.FrameCounter, false),
-                directSpawns);
+            FailIf(torch.ApplySeedHit(torch.CollisionBounds, torch.Position, ItemId.EmberSeed, directSpawns) != SeedHitResult.Consume,
+                $"Room 4:1b torch ${torch.PackedPosition:x2} rejected an Ember collision.");
+            StepEntities();
         }
-        FailIf(
-            !torch.Finished || torch.LitCount != 2 ||
+        FailIf(torchScript.Finished || torches.Any(torch => !torch.Finished),
+            "Both torches must retire before the script completes its native reward commands.");
+        StepEntities(3);
+        FailIf(!torchScript.Finished || torches.Any(torch => !torch.Finished) ||
             !_saveData.HasRoomFlag(4, 0x1b, OracleSaveData.RoomFlag80) ||
             _currentRoom.GetMetatile(new Vector2(0xb8, 0x28)) != 0x45 ||
-            directSpawns.OfType<PuzzlePuffSpawn>().Count() != 1,
-            "Room 4:1b did not light two torches and reveal its persistent staircase.");
+            _entities.Entities<StationaryDebrisEffect>().Count != 1,
+            "Room 4:1b did not light both physical torch parts and reveal its persistent staircase through the native script.");
 
         var warps = new WarpDatabase(AgesGameContent.AssetRoot);
         _saveData.SetRoomFlag(4, 0x10, OracleSaveData.RoomFlagItem, false);

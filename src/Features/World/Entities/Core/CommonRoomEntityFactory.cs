@@ -355,7 +355,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         MinecartShutterOpenSpawn shutter=>CreateMinecartShutter(shutter.PackedPosition,shutter.ClosedTile,true,room),
         LightableTorchSpawn torch=>new LightableTorchRoomEntity(torch.State,torch.PackedPosition,
             LightableTorchDatabase.For(AssetRoot),owner.OnSoundRequested,(position,tile)=>SetPuzzleTile(room,position,tile),
-            room.Group, torch.LitQuarterTicks),
+            room.Group, torch.SubId, torch.Counter2),
         FireballShooterChildSpawn shooter => shooter.Parent.CreateChild(shooter.Position, shooter.TimingIndex),
         RespawnableBushSpawn bush => new RespawnableBushRoomEntity(bush.PackedPosition, bush.DropSubId,
             room, Puzzles, owner.Random, owner.AnimationTick, owner.OnRoomTileChanged),

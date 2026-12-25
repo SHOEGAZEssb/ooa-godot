@@ -3758,6 +3758,18 @@ public sealed partial class RoomEntityManager : IDisposable
 		return true;
 	}
 
+	internal bool TryCreateLightableTorchScanner(LightableTorchState state)
+	{
+		// scriptHelp.makeTorchesLightable allocates INTERAC $c7:$08; the
+		// scanner owns the subsequent PART births in native object order.
+		if (!InteractionSlotAvailable) return false;
+		var room = ActiveRoom;
+		AddEntity(new LightableTorchScannerRoomEntity(
+			new(room.Group, room.Id, 0, InteractionId.CreateObjectAtEachTileIndex, 0x08, 0x06, 0x10,
+				TriggerPredicate.None, true), room, state, LightableTorchDatabase.For(AssetRoot), TryCreateLightableTorch));
+		return true;
+	}
+
 	internal bool TryCreateLightableTorch(LightableTorchState state,int packedPosition)
 	{
 		if (PartSlots.FindFree() < 0) return false;

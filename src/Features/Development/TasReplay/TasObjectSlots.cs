@@ -755,7 +755,19 @@ internal sealed record TasObjectSlots(
                 var actor = entities.PartSlots.Resolve(i);
                 slot.occupied = actor is not null;
                 slot.owner = actor?.GetType().Name;
-                if (actor is TriforceStonePlacedRoomEntity stone)
+                if (actor is LightableTorchRoomEntity torch)
+                {
+                    slot.fields["id"] = PartId.LightableTorch;
+                    slot.fields["subid"] = torch.NativeSubId;
+                    slot.fields["state"] = torch.NativeState;
+                    slot.fields["counter1"] = torch.NativeCounter1;
+                    slot.fields["counter2"] = torch.NativeCounter2;
+                    slot.fields["hit_pending"] = torch.HitPending;
+                    slot.fields["z_fixed"] = 0;
+                    slot.fields["visible"] = false; // the part changes a background tile, not a sprite.
+                    SetPosition(slot, torch.Position);
+                }
+                else if (actor is TriforceStonePlacedRoomEntity stone)
                 {
                     slot.fields["id"] = stone.Id;
                     slot.fields["subid"] = stone.SubId;

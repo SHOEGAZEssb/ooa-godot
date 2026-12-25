@@ -201,7 +201,7 @@ spirits_grave_objects	415	1	moving-platform	always
 spirits_grave_objects	416	1	spawn-moving-platform	always
 spirits_grave_objects	418	2	miniboss-reward	flag80-clear
 spirits_grave_objects	418	4	giant-ghini	flag80-clear
-spirits_grave_objects	41b	0	torch-stairs	flag80-clear
+spirits_grave_objects	41b	0	torch-stairs	always
 spirits_grave_objects	41e	2	enemy-small-key	item-clear
 spirits_grave_objects	420	2	colored-cube	always
 spirits_grave_objects	420	3	cube-flame	always

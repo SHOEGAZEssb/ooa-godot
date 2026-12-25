@@ -1,10 +1,15 @@
 namespace Oracles;
 
 internal sealed class AgesDungeonScriptRoomEntity(RoomEntityManager owner, DungeonObjectRecord record,
-    IReadOnlyList<CutsceneCommand> commands, CommonRoomEntityFactory common, OracleRoomData room)
-    : DungeonScriptRoomEntity(owner, record, commands)
+    IReadOnlyList<CutsceneCommand> commands, CommonRoomEntityFactory common, OracleRoomData room,
+    RoomSession? rooms, LightableTorchState? torches)
+    : DungeonScriptRoomEntity(owner, record, commands, torches)
 {
     private const byte LadderTop = 0x19;
+    protected override (RoomSession Rooms, RoomEntityManager Entities) ScriptTileRoom =>
+        (rooms ?? throw UnsupportedCommand("set a room tile"), Owner);
+    public override byte ScriptTilePosition => (byte)room.GetPackedPosition(ScriptPosition);
+
 
     public override void RunNativeHandler(string handler)
     {

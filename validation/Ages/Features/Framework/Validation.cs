@@ -516,6 +516,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsJewelBridgeRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsJewelMoldormRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateAgesOverworldTorchRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSpiritsGraveTorchScriptRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeasonsHoronSquareRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsHoronPackArrivalGraphics, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsHoronSouthPackArrivalGraphics, usesAgesFixture: false);

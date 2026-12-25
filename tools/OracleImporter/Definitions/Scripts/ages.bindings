@@ -591,6 +591,11 @@ on setcoords actor=DungeonScript
 on writememory handler=@first
 use dungeonScripts:spiritsGraveScript_spawnBracelet
   at 1 handler=SpawnBracelet
+use dungeonScripts:spiritsGraveScript_stairsToBraceletRoom
+  at 1 handler=MakeTorchesLightable
+  at 2 handler=wNumTorchesLit
+  at 5 handler=CreatePuff
+  at 6 host=Default
 use dungeonScripts:dungeonScript_minibossDeath
   at 4 host=NativeYield handler=SpawnMinibossPortal
 use dungeonScripts:enableLinkAndMenu as=dungeonScript_minibossDeath

@@ -98,7 +98,7 @@ internal sealed partial class DarkRoomHandlerRoomEntity : Node2D,
         {
             if (_room.Layout[index] != _data.UnlitTile)
                 continue;
-            spawns.Add(new LightableTorchSpawn(_state, index, _record.SubId == 1 ? _record.Parameter : null));
+            spawns.Add(new LightableTorchSpawn(_state, index, _record.SubId, _record.Parameter));
             count++;
         }
         _state.SetTotalTorches(count);

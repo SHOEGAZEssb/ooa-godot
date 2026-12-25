@@ -16,7 +16,8 @@ internal sealed partial class LightableTorchRoomEntity : Node2D,
     private readonly Action<byte,byte> _setTile;
     private bool _initialized;
     private bool _hit;
-    private readonly int? _litQuarterTicks;
+    private readonly int _nativeSubId;
+    private readonly int _nativeCounter2;
     private readonly byte _litTile;
     private int _remaining;
 
@@ -27,6 +28,10 @@ internal sealed partial class LightableTorchRoomEntity : Node2D,
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     internal int PackedPosition { get; }
     internal bool HitPending => _hit;
+    internal int NativeSubId => _nativeSubId;
+    internal int NativeState => !_initialized ? 0 : _remaining != 0 ? 3 : 1;
+    internal int NativeCounter1 => _remaining;
+    internal int NativeCounter2 => _nativeCounter2;
     public int CollisionZ => 0; // native getFreePartSlot clears the torch's Z bytes.
     internal Rect2 CollisionBounds => new(
         Position - new Vector2(_data.TorchRadiusX, _data.TorchRadiusY),
@@ -37,12 +42,16 @@ internal sealed partial class LightableTorchRoomEntity : Node2D,
         int packedPosition,
         LightableTorchDatabase data,
         Action<int> playSound,
-        Action<byte,byte> setTile, int group, int? litQuarterTicks = null)
+        Action<byte,byte> setTile, int group, int subId = 0, int counter2 = 0)
     {
         _state = state;
-        _litQuarterTicks = litQuarterTicks;
+        if (subId is not (0 or 1) || counter2 is < 0 or > 255)
+            throw new ArgumentOutOfRangeException(nameof(subId), "Unsupported lightable torch state.");
+        _nativeSubId = subId;
+        // PART $08 copies counter2 even to permanent PART $06:$00.
+        _nativeCounter2 = counter2;
         // only permanent PART $06:$00 checks wActiveGroup before setTile.
-        _litTile = (byte)(group == 0 && litQuarterTicks is null ? data.OverworldLitTile : data.LitTile);
+        _litTile = (byte)(group == 0 && subId == 0 ? data.OverworldLitTile : data.LitTile);
         _data = data;
         _playSound = playSound;
         _setTile = setTile;
@@ -81,9 +90,9 @@ internal sealed partial class LightableTorchRoomEntity : Node2D,
         _state.IncrementLitCount();
         _playSound(_data.LightSound);
         _setTile((byte)PackedPosition, _litTile);
-        if (_litQuarterTicks is int duration)
+        if (_nativeSubId == 1)
         {
-            _remaining = Math.Max(1, duration);
+            _remaining = Math.Max(1, _nativeCounter2);
             _hit = false;
         }
         else Finished = true;

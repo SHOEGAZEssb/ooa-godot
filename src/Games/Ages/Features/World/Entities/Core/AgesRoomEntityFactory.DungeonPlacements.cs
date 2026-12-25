@@ -27,7 +27,8 @@ internal sealed partial class AgesRoomEntityFactory
             Resources.WingDungeon.GetRoomRecords(group, room.Id);
         IReadOnlyList<DungeonObjectRecord> moonlitGrottoRecords =
             Resources.MoonlitGrotto.GetRoomRecords(group, room.Id);
-        if (laterDungeonRecords.Any(record => record.Kind == DungeonObjectKind.MermaidTorchOrder))
+        if (laterDungeonRecords.Any(record => record.Kind == DungeonObjectKind.MermaidTorchOrder) ||
+            spiritsGraveRecords.Any(record => record.Kind == DungeonObjectKind.TorchStairs))
             lightableTorchState ??= new LightableTorchState();
         ColoredCubePuzzleState? spiritsGravePuzzle =
             group == 4 && room.Id == 0x20 ? CreateColoredCubePuzzleState() : null;
@@ -45,7 +46,7 @@ internal sealed partial class AgesRoomEntityFactory
                 enemyMechanicsSupported, placementContext, lightableTorchState) is { } actor ? [actor] : []);
         foreach (var record in sharedDungeonRecords)
             placements.Bind(record.Order, record.Id, record.SubId, () => [CreateSharedDungeonInteraction(record, room, placementContext)]);
-        Bind(spiritsGraveRecords, record => CreateSpiritsGraveInteraction(record, room, spiritsGravePuzzle, placementContext));
+        Bind(spiritsGraveRecords, record => CreateSpiritsGraveInteraction(record, room, spiritsGravePuzzle, placementContext, lightableTorchState));
         Bind(wingDungeonRecords, record => CreateWingDungeonInteraction(record, room, wingDungeonPuzzle, placementContext));
         Bind(moonlitGrottoRecords, record => CreateMoonlitGrottoInteraction(record, room, placementContext));
         foreach (var record in laterDungeonRecords)

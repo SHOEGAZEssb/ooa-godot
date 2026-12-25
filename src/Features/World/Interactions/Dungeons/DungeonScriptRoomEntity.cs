@@ -2,7 +2,7 @@ namespace Oracles;
 
 // INTERAC $20 runs the selected game's program against its live interaction slot.
 internal abstract class DungeonScriptRoomEntity(RoomEntityManager owner, DungeonObjectRecord record,
-    IReadOnlyList<CutsceneCommand> commands)
+    IReadOnlyList<CutsceneCommand> commands, LightableTorchState? torches = null)
     : CutsceneCommandHost, INativeInteractionRoomEntity, INativeInteractionCounter2RoomEntity,
     IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
@@ -11,6 +11,7 @@ internal abstract class DungeonScriptRoomEntity(RoomEntityManager owner, Dungeon
     private const int TriggerScratch1 = 0xcfc1, TriggerScratch2 = 0xcfc2;
     protected RoomEntityManager Owner => owner;
     protected DungeonObjectRecord Record => record;
+    protected LightableTorchState? TorchState => torches;
     protected Vector2 ScriptPosition => _state.Position;
     internal int Counter2Alias => _state[Counter2];
     private NativeInteractionState _state = null!;
@@ -82,6 +83,9 @@ internal abstract class DungeonScriptRoomEntity(RoomEntityManager owner, Dungeon
     public override void OrRoomFlag(int flag) => Save.SetRoomFlag(record.Group, record.Room, checked((byte)flag));
     public override void PlaySound(int sound) => owner.OnSoundRequested(sound);
     public override bool GateOpen(string gate) => gate == "NoEnemies" ? owner.RoomEnemyCount == 0 : throw UnsupportedCommand(gate);
+    public override bool MemoryEquals(string binding, int value) =>
+        binding == "wNumTorchesLit" && torches is not null ? torches.LitCount == value : base.MemoryEquals(binding, value);
+
 
     public override void WriteMemory(string binding, int value)
     {
@@ -100,6 +104,9 @@ internal abstract class DungeonScriptRoomEntity(RoomEntityManager owner, Dungeon
         switch (handler)
         {
             case "CreatePuff": owner.TryCreatePuzzlePuff(_state.Position); break;
+            case "MakeTorchesLightable":
+                owner.TryCreateLightableTorchScanner(torches ?? throw UnsupportedCommand(handler));
+                break;
             case "SpawnMinibossPortal": owner.TryCreateMinibossPortal(); break;
             case "SpawnHeartContainer":
                 owner.TryCreateGroundTreasure(new(record.Group, record.Room, record.Order,

@@ -873,7 +873,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         DungeonObjectRecord record,
         OracleRoomData room,
         ColoredCubePuzzleState? puzzle,
-        EnemyPlacementContext placementContext)
+        EnemyPlacementContext placementContext,
+        LightableTorchState? torches)
     {
         switch (record.Kind)
         {
@@ -894,13 +895,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     _runtimeState, owner.IsScriptTextActive,
                     owner.TryCreatePuzzlePuff, owner.TryCreateMovingPlatform);
             case DungeonObjectKind.TorchStairs:
-                return new SpiritsGraveTorchStairs(
-                    record, room, _saveData, owner.OnSoundRequested,
-                    owner.OnRoomTileChanged, _animationTick,
-                    Resources.SpiritsGrave.Constant("torch-count"),
-                    Resources.SpiritsGrave.Constant("torch-tile"),
-                    Resources.SpiritsGrave.Constant("solve-sound"),
-                    Resources.SpiritsGrave.Constant("light-torch-sound"));
+                return CreateDungeonReward(record, room, torches: torches ??
+                    throw new InvalidOperationException($"{record.Source}: torch script requires its room torch state."));
             case DungeonObjectKind.ColoredCube:
             case DungeonObjectKind.CubeFlame:
             case DungeonObjectKind.CubeLightSensor:
@@ -1103,10 +1099,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 owner.OnWallRetractionTriggered();
             });
     }
-
-    internal LightableTorchScannerRoomEntity CreateLightableTorchScanner(LightableTorchState state) => new(
-        new(owner.ActiveRoom.Group,owner.ActiveRoom.Id,0,InteractionId.CreateObjectAtEachTileIndex,0x08,0x06,0x10,TriggerPredicate.None,true),
-        owner.ActiveRoom,state,LightableTorchDatabase.For(AssetRoot),owner.TryCreateLightableTorch);
 
     internal MermaidChangingFloorWorkerRoomEntity CreateMermaidChangingFloorWorker(int subid) => new(
         subid,Resources.MermaidChangingFloor.Worker(subid),_runtimeState,(position,tile) =>
@@ -1664,11 +1656,12 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     private Dictionary<string, IReadOnlyList<CutsceneCommand>>? _rewardPrograms;
 
     private AgesDungeonScriptRoomEntity CreateDungeonReward(
-        DungeonObjectRecord record, OracleRoomData room, bool wingBoss = false)
+        DungeonObjectRecord record, OracleRoomData room, bool wingBoss = false, LightableTorchState? torches = null)
     {
         string label = record.Kind switch
         {
             DungeonObjectKind.BraceletReward => "spiritsGraveScript_spawnBracelet",
+            DungeonObjectKind.TorchStairs => "spiritsGraveScript_stairsToBraceletRoom",
             DungeonObjectKind.MinibossReward => "dungeonScript_minibossDeath",
             DungeonObjectKind.BossReward when wingBoss => "wingDungeonScript_bossDeath",
             DungeonObjectKind.BossReward => "dungeonScript_bossDeath",
@@ -1677,7 +1670,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         _rewardPrograms ??= CutsceneCommandCatalog.LoadPrograms(AssetRoot + "cutscenes/dungeon_scripts.tsv");
         if (!_rewardPrograms.TryGetValue(label, out var commands))
             throw new InvalidOperationException($"{record.Source}: missing INTERAC $20:${record.SubId:x2} program {label}.");
-        return new(owner, record, commands, _common, room);
+        return new(owner, record, commands, _common, room, rooms, torches);
     }
 
     private DungeonEssence CreateLaterDungeonEssence(DungeonObjectRecord record, OracleRoomData room)

@@ -4,7 +4,7 @@ internal sealed class SeasonsDungeonScriptRoomEntity(RoomEntityManager owner, Ro
     NativeObjectInstruction source, OracleRoomData room, SeasonsDungeonScriptDispatch scripts,
     SeasonsDungeonScriptDispatch.Entry entry, CommonRoomEntityFactory common, LightableTorchState torches)
     : DungeonScriptRoomEntity(owner, new(room.Group, room.Id, source.Address, DungeonObjectKind.SharedDungeonScript,
-        source.Id, source.SubId, source.Y, source.X, DungeonObjectCondition.Always, source.Source), scripts.Commands(entry))
+        source.Id, source.SubId, source.Y, source.X, DungeonObjectCondition.Always, source.Source), scripts.Commands(entry), torches)
 {
     private const byte Floor = 0xa0, Upstairs = 0x44, Downstairs = 0x45, EssenceDoorPosition = 0x07;
     private const byte SouthStairs = 0x50;
@@ -13,8 +13,7 @@ internal sealed class SeasonsDungeonScriptRoomEntity(RoomEntityManager owner, Ro
     public override bool MemoryEquals(string binding, int value) => binding switch
     {
         "wActiveTriggers" => Owner.ActiveTriggers == value,
-        "wNumTorchesLit" => torches.LitCount == value,
-        _ => throw UnsupportedCommand(binding)
+        _ => base.MemoryEquals(binding, value)
     };
 
     public override void WriteMemory(string binding, int value)
@@ -58,7 +57,7 @@ internal sealed class SeasonsDungeonScriptRoomEntity(RoomEntityManager owner, Ro
                     && Owner.InteractionSlotAvailable)
                 {
                     var door = source with { Id = InteractionId.DoorController, SubId = 0, Y = EssenceDoorPosition, X = 0 };
-                    Owner.AddEntity(common.TryCreateStreamInteraction(door, room, default, torches)
+                    Owner.AddEntity(common.TryCreateStreamInteraction(door, room, default, TorchState ?? throw UnsupportedCommand(handler))
                         ?? throw UnsupportedCommand(handler));
                 }
                 break;
