@@ -10,6 +10,9 @@ namespace Oracles.Importer;
 
 internal sealed partial class NativeRomAssets
 {
+    private static int PaletteFadeDispatchFrames(int delay, bool explicitCompletionCheck) =>
+        1 + delay * 32 + (explicitCompletionCheck ? 1 : 0);
+
     private void ReadScripts()
     {
         Table("objects/npc_visibility", new NpcVisibility(this).Read());
@@ -151,7 +154,9 @@ internal sealed partial class NativeRomAssets
                 case Receiver.DisabledContinue: Row("setdisabledobjectscontinue", "00"); continue;
                 case Receiver.NativeBlock: Row("nativeblock", Number(op switch
                     {
-                        0xe1 => 1 + c * 32, 0x8c or >= 0xec and <= 0xef => a, _ => 1
+                        // asm15 starts the palette thread; the subsequent explicit
+                        // checkpalettefadedone dispatch yields on the completed visit.
+                        0xe1 => PaletteFadeDispatchFrames(c, _rom[at + 4] == 0xd1), 0x8c or >= 0xec and <= 0xef => a, _ => 1
                     }), payload: handler); continue;
                 case Receiver.GenericInit: Row("initcollisions"); continue;
                 case Receiver.GenericCheck: Row("checkabutton"); continue;

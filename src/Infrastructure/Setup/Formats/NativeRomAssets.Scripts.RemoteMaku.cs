@@ -48,7 +48,7 @@ internal sealed partial class NativeRomAssets
             int essence = selector switch { 0 => 1, 1 or 2 or 6 => 0, _ => 1 << _rom[check + 1] };
             int treasure = selector == 2 ? _rom[check + 1] : byte.MaxValue;
             int flag = _rom[_symbols["interactionCode8a"] + 29];
-            string row = $"{group}\t{map:x2}\t{id:x2}\t{sub:x2}\t{selector:x2}\t{essence:x2}\t{treasure:x2}\t{flag:x2}\t{normal:x4}\t{linked:x4}\t{normal & 255:x2}\t{linked & 255:x2}\t{music:x2}\t{lockByte:x2}\t{delay}\t{delay * 32 + 1}\t{Wait(3)}\t{Wait(8)}\t{Wait(9)}\t{Wait(11)}";
+            string row = $"{group}\t{map:x2}\t{id:x2}\t{sub:x2}\t{selector:x2}\t{essence:x2}\t{treasure:x2}\t{flag:x2}\t{normal:x4}\t{linked:x4}\t{normal & 255:x2}\t{linked & 255:x2}\t{music:x2}\t{lockByte:x2}\t{delay}\t{PaletteFadeDispatchFrames(delay, explicitCompletionCheck: true)}\t{Wait(3)}\t{Wait(8)}\t{Wait(9)}\t{Wait(11)}";
             Table("cutscenes/" + table, header + "\n" + row + "\t" + MakuConfetti(sub) + "\n");
         }
     }

@@ -276,7 +276,7 @@ internal sealed record TasObjectSlots(
                 }
                 slot.occupied = actor is not null;
                 slot.owner = actor?.GetType().Name;
-                if (actor?.PresentationNode is InteractionSparkleEffect { Subid: 1 } sparkle)
+                if (actor is InteractionSparkleRoomEntity { Sparkle: { Subid: 1 or 2 } sparkle })
                 {
                     slot.fields["enabled"] = (entities.IsOutgoingEntity(actor!) ? 2 : 1) | (sparkle.NativeState == 1 ? 0x80 : 0);
                     slot.fields["id"] = InteractionId.Sparkle;
@@ -297,6 +297,12 @@ internal sealed record TasObjectSlots(
                     slot.fields["visible_flags"] = sparkle.NativeVisibleFlags;
                     slot.fields["z_fixed"] = sparkle.ZHigh * 256;
                     SetPosition(slot, sparkle.Position);
+                }
+                else if (actor is RemoteMakuConfettiEffect.ConfettiSlot)
+                {
+                    MirrorFields(slot);
+                    slot.fields["var30"] = Byte(slot, 0x30);
+                    slot.fields["var33"] = Byte(slot, 0x33);
                 }
                 else if (actor?.PresentationNode is PickaxeDirtChip dirt)
                 {

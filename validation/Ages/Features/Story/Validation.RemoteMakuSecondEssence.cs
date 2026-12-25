@@ -217,7 +217,7 @@ public sealed partial class ValidationRoot
                     ConfettiHold2: 60
                 } ||
                 cutscene.Database.Commands[7] is not
-                    CutsceneNativeCommand { Handler: "SpawnPastConfetti" },
+                    CutsceneNativeYieldCommand { Handler: "SpawnPastConfetti" },
                 "Room 1:83 did not select its imported $8a:$01/v$03 " +
                 "second-Essence lane and native past-confetti branch.");
 
@@ -241,7 +241,7 @@ public sealed partial class ValidationRoot
                 cutscene.Confetti is not
                 { SpawnedPieces: 0, LivePieces: 0 } ||
                 cutscene.CommandInstruction != 8 ||
-                cutscene.CommandCounter != record.ConfettiHold1 ||
+                cutscene.CommandCounter != 0 ||
                 !_hud.StatusBarHidden ||
                 _roomView.BackgroundFadeAlpha != 1.0f,
                 "Room 1:83 did not initialize $62:$01 after the exact " +
@@ -255,6 +255,7 @@ public sealed partial class ValidationRoot
             FailIf(
                 cutscene.Confetti is not
                 { SpawnedPieces: 1, LivePieces: 1 } ||
+                cutscene.CommandCounter != record.ConfettiHold1 ||
                 cutscene.Confetti.PiecePositions.Single() !=
                     cameraOrigin + new Vector2(0x10, 0x80) ||
                 _sound.PlayRequestsFor(

@@ -140,7 +140,7 @@ internal abstract class RemoteMakuEventDatabase
             {
                 InteractionId: AgesInteractionId.RemoteMakuCutscene, RoomFlag: 0x40,
                 Music: 0x1e, HudLockByte: 0x77, FadeDelay: 2,
-                FadeFrames: 65, InitialWait: 40,
+                FadeFrames: 66, InitialWait: 40,
                 ConfettiHold1: 240, PostTextWait: 1
             } &&
             _visuals.Count == 4 &&
@@ -216,8 +216,8 @@ internal abstract class RemoteMakuEventDatabase
                 { Binding: "DontUpdateStatusBar", Value: 0x77 } ||
             Commands[5] is not CutsceneNativeCommand { Handler: "HideHud" } ||
             Commands[6] is not CutsceneNativeBlockingCommand
-                { Handler: "FadeOutBlack", Frames: 65 } ||
-            Commands[7] is not CutsceneNativeCommand spawn ||
+                { Handler: "FadeOutBlack", Frames: 66 } ||
+            Commands[7] is not CutsceneNativeYieldCommand spawn ||
             spawn.Handler != confettiHandler ||
             Commands[8] is not CutsceneWaitCommand { Frames: 240 } ||
             Commands[9] is not CutsceneWaitCommand hold2 ||
@@ -230,7 +230,7 @@ internal abstract class RemoteMakuEventDatabase
             Commands[13] is not CutsceneNativeCommand
                 { Handler: "ClearFadingPalettes" } ||
             Commands[14] is not CutsceneNativeBlockingCommand
-                { Handler: "FadeInWhite", Frames: 65 } ||
+                { Handler: "FadeInWhite", Frames: 66 } ||
             Commands[15] is not CutsceneNativeCommand { Handler: "ResetMusic" } ||
             Commands[16] is not CutsceneOrRoomFlagCommand { Flag: 0x40 } ||
             Commands[17] is not CutsceneNativeCommand

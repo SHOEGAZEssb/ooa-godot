@@ -258,7 +258,11 @@ internal sealed partial class NativeRomAssets
                 int guard = A("soldierSubid02Script"), side = A("soldierSubid03Script"), gift = A("soldierSubid04Script");
                 Hex(obj.Room - 16, obj.Room - 32, obj.Room - 48, _rom[guard + 5], 0x10, _rom[guard + 1], _rom[side + 10], 0x19,
                     _rom[gift + 47], 0x50, _rom[side + 8]);
-                Add(10, 30, -448, "20", 8, 30, 40, 3, 97);
+                int fade = _symbols.Scripts.Single(x => x.Path == "cutscenes/deku_forest_palace_nayru_commands.tsv")
+                    .Sites.Single(x => x.Host == Receiver.NativeBlock).Offset;
+                int delay = _rom[fade + 3];
+                Add(10, 30, -448, "20", 8, 30, 40, delay,
+                    PaletteFadeDispatchFrames(delay, _rom[fade + 4] == 0xd1));
                 Hex(4, _rom[gift + 59], _rom[gift + 60]);
                 Add(_symbols.Treasures[(ushort)BigWord(gift + 59)]);
                 Hex(0x10, obj.Y, obj.X);

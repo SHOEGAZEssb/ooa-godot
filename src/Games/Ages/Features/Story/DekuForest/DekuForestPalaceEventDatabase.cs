@@ -185,7 +185,7 @@ internal sealed class DekuForestPalaceEventDatabase
                 ExitIdleFrames: 30,
                 ExitDownFrames: 40,
                 FadeDelay: 3,
-                FadeFrames: 97,
+                FadeFrames: 98,
                 TextboxFlags: 0x04,
                 RewardTreasure: TreasureId.Bombs,
                 RewardSubId: 0x02,

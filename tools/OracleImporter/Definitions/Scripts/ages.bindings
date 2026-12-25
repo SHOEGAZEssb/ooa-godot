@@ -2183,7 +2183,7 @@ use scripts:remoteMakuCutsceneScript take=7
   at 5 handler=HideHud
   at 6 host=NativeBlock handler=FadeOutBlack@end
 use scripts:remoteMakuCutsceneScript skip=13 take=7
-  at 0 host=Native handler=SpawnPastConfetti
+  at 0 host=NativeYield handler=SpawnPastConfetti
   at 3 host=RemoteMaku style=WithoutPosition group=interactionCode8a@val0a+9
   at 5 handler=ShowHud
   at 6 handler=ClearFadingPalettes
@@ -2201,7 +2201,7 @@ use scripts:remoteMakuCutsceneScript take=7
   at 5 handler=HideHud
   at 6 host=NativeBlock handler=FadeOutBlack@end
 use scripts:remoteMakuCutsceneScript skip=9 take=3
-  at 0 host=Native handler=SpawnPresentConfetti
+  at 0 host=NativeYield handler=SpawnPresentConfetti
 use scripts:remoteMakuCutsceneScript skip=16 take=4
   at 0 host=RemoteMaku group=interactionCode8a@val07+9
   at 2 handler=ShowHud
@@ -2221,7 +2221,7 @@ use scripts:remoteMakuCutsceneScript take=7
   at 5 handler=HideHud
   at 6 host=NativeBlock handler=FadeOutBlack@end
 use scripts:remoteMakuCutsceneScript skip=9 take=3
-  at 0 host=Native handler=SpawnPresentConfetti
+  at 0 host=NativeYield handler=SpawnPresentConfetti
 use scripts:remoteMakuCutsceneScript skip=16 take=4
   at 0 host=RemoteMaku group=interactionCode8a@val00+8
   at 2 handler=ShowHud
@@ -2240,7 +2240,7 @@ use scripts:remoteMakuCutsceneScript take=7
   at 5 handler=HideHud
   at 6 host=NativeBlock handler=FadeOutBlack@end
 use scripts:remoteMakuCutsceneScript skip=9 take=3
-  at 0 host=Native handler=SpawnPresentConfetti
+  at 0 host=NativeYield handler=SpawnPresentConfetti
 use scripts:remoteMakuCutsceneScript skip=16 take=4
   at 0 host=RemoteMaku group=interactionCode8a@val05+9
   at 2 handler=ShowHud
@@ -2259,7 +2259,7 @@ use scripts:remoteMakuCutsceneScript take=7
   at 5 handler=HideHud
   at 6 host=NativeBlock handler=FadeOutBlack@end
 use scripts:remoteMakuCutsceneScript skip=9 take=3
-  at 0 host=Native handler=SpawnPresentConfetti
+  at 0 host=NativeYield handler=SpawnPresentConfetti
 use scripts:remoteMakuCutsceneScript skip=16 take=4
   at 0 host=RemoteMaku group=interactionCode8a@val02+9
   at 2 handler=ShowHud
@@ -2278,7 +2278,7 @@ use scripts:remoteMakuCutsceneScript take=7
   at 5 handler=HideHud
   at 6 host=NativeBlock handler=FadeOutBlack@end
 use scripts:remoteMakuCutsceneScript skip=9 take=3
-  at 0 host=Native handler=SpawnPresentConfetti
+  at 0 host=NativeYield handler=SpawnPresentConfetti
 use scripts:remoteMakuCutsceneScript skip=16 take=4
   at 0 host=RemoteMaku group=interactionCode8a@val06+9
   at 2 handler=ShowHud
@@ -2297,7 +2297,7 @@ use scripts:remoteMakuCutsceneScript take=7
   at 5 handler=HideHud
   at 6 host=NativeBlock handler=FadeOutBlack@end
 use scripts:remoteMakuCutsceneScript skip=13 take=7
-  at 0 host=Native handler=SpawnPastConfetti
+  at 0 host=NativeYield handler=SpawnPastConfetti
   at 3 host=RemoteMaku group=interactionCode8a@val03+9
   at 5 handler=ShowHud
   at 6 handler=ClearFadingPalettes
@@ -2315,7 +2315,7 @@ use scripts:remoteMakuCutsceneScript take=7
   at 5 handler=HideHud
   at 6 host=NativeBlock handler=FadeOutBlack@end
 use scripts:remoteMakuCutsceneScript skip=9 take=3
-  at 0 host=Native handler=SpawnPresentConfetti
+  at 0 host=NativeYield handler=SpawnPresentConfetti
 use scripts:remoteMakuCutsceneScript skip=16 take=6
   at 0 host=RemoteMaku group=interactionCode8a@val09+9
   at 2 handler=ShowHud
@@ -2334,7 +2334,7 @@ use scripts:remoteMakuCutsceneScript take=7
   at 5 handler=HideHud
   at 6 host=NativeBlock handler=FadeOutBlack@end
 use scripts:remoteMakuCutsceneScript skip=13 take=7
-  at 0 host=Native handler=SpawnPastConfetti
+  at 0 host=NativeYield handler=SpawnPastConfetti
   at 3 host=RemoteMaku group=interactionCode8a@val08+9
   at 5 handler=ShowHud
   at 6 handler=ClearFadingPalettes
@@ -2352,7 +2352,7 @@ use scripts:remoteMakuCutsceneScript take=7
   at 5 handler=HideHud
   at 6 host=NativeBlock handler=FadeOutBlack@end
 use scripts:remoteMakuCutsceneScript skip=9 take=3
-  at 0 host=Native handler=SpawnPresentConfetti
+  at 0 host=NativeYield handler=SpawnPresentConfetti
 use scripts:remoteMakuCutsceneScript skip=16 take=4
   at 0 host=RemoteMaku group=interactionCode8a@val04+22
   at 2 handler=ShowHud
@@ -2371,7 +2371,7 @@ use scripts:remoteMakuCutsceneScript take=7
   at 5 handler=HideHud
   at 6 host=NativeBlock handler=FadeOutBlack@end
 use scripts:remoteMakuCutsceneScript skip=9 take=3
-  at 0 host=Native handler=SpawnPresentConfetti
+  at 0 host=NativeYield handler=SpawnPresentConfetti
 use scripts:remoteMakuCutsceneScript skip=16 take=4
   at 0 host=RemoteMaku group=interactionCode8a@val01+1
   at 2 handler=ShowHud

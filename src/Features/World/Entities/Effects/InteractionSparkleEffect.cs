@@ -16,6 +16,7 @@ internal sealed partial class InteractionSparkleEffect : FixedEffectNode2D
     internal int ElapsedUpdates { get; private set; }
     internal int SourceAngle { get; private set; }
     internal int Subid {get;private set;}
+    internal Texture2D CurrentTexture => _animation.CurrentTexture;
     internal int AnimationFrame => _animation.FrameIndex;
     internal int AnimationParameter => _initialized ? _animation.CurrentParameter : 0;
     internal int NativeState => _initialized ? 1 : 0;

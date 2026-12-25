@@ -305,19 +305,20 @@ public sealed partial class ValidationRoot
             StepRoomEventFrames(1);
             FailIf(
                 cutscene.CommandInstruction != 7,
-                "Remote Maku black-fade completion gate drifted from update 65.");
+                "Remote Maku black-fade completion gate drifted from update 66.");
 
             StepRoomEventFrames(1);
             FailIf(
                 cutscene.Confetti is not
                 { SpawnedPieces: 0, LivePieces: 0 } ||
                 cutscene.CommandInstruction != 8 ||
-                cutscene.CommandCounter != record.ConfettiHold1,
-                "Remote Maku did not initialize $62:$00 before beginning wait 240.");
+                cutscene.CommandCounter != 0,
+                "Remote Maku's spawninteraction must publish $62:$00 and yield before wait 240.");
             StepRoomEventFrames(1);
             FailIf(
                 cutscene.Confetti is not
                 { SpawnedPieces: 1, LivePieces: 1 } ||
+                cutscene.CommandCounter != record.ConfettiHold1 ||
                 _sound.PlayRequestsFor(SoundId.SndMagicPowder) != 1,
                 "Present Maku confetti did not spawn its first $e8/$38 piece " +
                 "and SND_MAGIC_POWDER one update after initialization.");
@@ -381,7 +382,7 @@ public sealed partial class ValidationRoot
             string[] expectedOpcodes =
             {
                 "disableinput", "writememory", "setmusic", "wait",
-                "writememory", "native", "nativeblock", "native", "wait",
+                "writememory", "native", "nativeblock", "nativeyield", "wait",
                 "wait", "showtextdifferentforlinked", "wait", "native",
                 "native", "nativeblock", "native", "orroomflag", "native",
                 "enableinput", "scriptend"

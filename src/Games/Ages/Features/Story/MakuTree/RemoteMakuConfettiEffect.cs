@@ -1,272 +1,243 @@
-
 namespace Oracles;
 
-/// <summary>
-/// Native INTERAC_MAKU_CONFETTI $62:$00/$01. Present flowers retain their
-/// $84:$02 sparkle trail; past leaves retain their separate rising component
-/// speed. Both variants preserve signed 8.8 arithmetic and slot-order update
-/// boundaries.
-/// </summary>
+/// <summary>Screen-layer presentation for the physically allocated $62 confetti and shared $84 sparkles.</summary>
 internal sealed partial class RemoteMakuConfettiEffect : Node2D
 {
-    private readonly List<ConfettiPiece> _pieces = new();
-    private readonly List<Sparkle> _sparkles = new();
+    private readonly List<ConfettiSlot> _pieces = [];
+    private readonly List<InteractionSparkleRoomEntity> _sparkles = [];
+    private ConfettiSlot? _spawner;
+    private RoomEntityManager _world = null!;
     private RemoteMakuEventRecord _record;
     private RemoteMakuEventDatabase _database = null!;
     private OracleSoundEngine _sound = null!;
     private Vector2 _cameraOrigin;
-    private int _frame;
     private int _spawnedPieces;
-    private int _spawnDelay;
-    private int _spawnerSoundCounter;
-    private bool _spawnerInitialized;
-    private bool _spawnerActive = true;
 
     internal int SpawnedPieces => _spawnedPieces;
-    internal int LivePieces => _pieces.Count;
-    internal bool Finished =>
-        !_spawnerActive && _pieces.Count == 0 && _sparkles.Count == 0;
-    internal IReadOnlyList<Vector2> PiecePositions
-    {
-        get
-        {
-            var result = new Vector2[_pieces.Count];
-            for (int index = 0; index < result.Length; index++)
-                result[index] = _pieces[index].Position;
-            return result;
-        }
-    }
+    internal int LivePieces => _pieces.Count(piece => !piece.Finished && piece.State == 2);
+    internal bool Finished => (_spawner is null || _spawner.Finished) &&
+        _pieces.All(piece => piece.Finished) && _sparkles.All(sparkle => sparkle.Finished);
+    internal IReadOnlyList<Vector2> PiecePositions => _pieces.Where(piece => !piece.Finished && piece.State == 2)
+        .Select(piece => piece.DrawPosition).ToArray();
 
-    internal void Initialize(
-        RemoteMakuEventDatabase database,
-        OracleSoundEngine sound,
-        Vector2 cameraOrigin)
+    internal void Initialize(RemoteMakuEventDatabase database, OracleSoundEngine sound,
+        Vector2 cameraOrigin, RoomEntityManager world)
     {
         _database = database;
         _record = database.Record;
         _sound = sound;
         _cameraOrigin = cameraOrigin;
+        _world = world;
+        _spawner = world.TryAllocateInteraction(() => new ConfettiSlot(this, 0));
     }
 
     internal void UpdateFrame()
     {
-        _frame++;
-        UpdateSpawner();
-
-        for (int index = 0; index < _pieces.Count; index++)
-        {
-            ConfettiPiece piece = _pieces[index];
-            if (piece.BornFrame == _frame)
-                continue;
-            if (!UpdatePiece(piece))
-            {
-                _pieces.RemoveAt(index);
-                index--;
-            }
-        }
-
-        for (int index = 0; index < _sparkles.Count; index++)
-        {
-            Sparkle sparkle = _sparkles[index];
-            if (sparkle.BornFrame == _frame)
-                continue;
-            // sparkle.s tests the previous frame's terminal parameter before
-            // calling interactionAnimate.
-            if (sparkle.Animation.CurrentParameter == 0xff)
-            {
-                _sparkles.RemoveAt(index);
-                index--;
-                continue;
-            }
-            sparkle.Animation.Advance();
-        }
+        _pieces.RemoveAll(piece => piece.Finished);
+        _sparkles.RemoveAll(sparkle => sparkle.Finished);
         QueueRedraw();
+    }
+
+    internal void Cancel()
+    {
+        if (_spawner != null) _world.RetireEntity(_spawner);
+        foreach (var piece in _pieces) _world.RetireEntity(piece);
+        foreach (var sparkle in _sparkles) _world.RetireEntity(sparkle);
+        _pieces.Clear();
+        _sparkles.Clear();
+    }
+
+    private bool TrySpawnPiece()
+    {
+        var piece = _world.TryAllocateInteraction(() => new ConfettiSlot(this, _spawnedPieces + 1));
+        if (piece == null) return false;
+        _pieces.Add(piece);
+        _spawnedPieces++;
+        return true;
+    }
+
+    private void TrySpawnSparkle(Vector2 position)
+    {
+        var visual = _database.Visual("sparkle");
+        var sparkle = _world.TryAllocateInteraction(() =>
+        {
+            var effect = new InteractionSparkleEffect { ZIndex = ObjectDrawPriority.FromVisible(0x82) };
+            effect.Initialize(position, 0, new(AgesGameContent.AssetRoot, visual.Sprite, visual.TileBase,
+                visual.Palette, visual.Animation), subid: 2);
+            return new InteractionSparkleRoomEntity(effect, externalPresentation: true);
+        });
+        if (sparkle != null) _sparkles.Add(sparkle);
     }
 
     public override void _Draw()
     {
-        foreach (ConfettiPiece piece in _pieces)
-        {
-            DrawTexture(
-                piece.Animation.CurrentTexture,
-                piece.Position - new Vector2(16, 16));
-        }
-        foreach (Sparkle sparkle in _sparkles)
-        {
-            DrawTexture(
-                sparkle.Animation.CurrentTexture,
-                sparkle.Position - new Vector2(16, 16));
-        }
+        // $84:02 visible82 is behind the $62 visible80 flowers.
+        foreach (var slot in _sparkles)
+            if (!slot.Finished && slot.Sparkle.NativeState == 1)
+            {
+                Vector2 origin = slot.Sparkle.RenderedTextureOrigin;
+                if (slot.Sparkle.Position.Y >= 0xd8) origin.Y -= 256;
+                DrawTexture(slot.Sparkle.CurrentTexture, origin);
+            }
+        foreach (var piece in _pieces)
+            if (!piece.Finished && piece.State == 2 && piece.Animation is { } animation)
+                DrawTexture(animation.CurrentTexture, piece.DrawPosition - new Vector2(16, 16));
     }
 
-    private void UpdateSpawner()
+    // One slot per source interaction, including the invisible spawner.
+    // The shared live interaction walk admits later-slot births immediately
+    // and leaves earlier-slot births to the next update.
+    internal sealed class ConfettiSlot(RemoteMakuConfettiEffect owner, int index) :
+        INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, INativeObjectGraphicsInitialization
     {
-        if (!_spawnerActive)
-            return;
-        if (!_spawnerInitialized)
-        {
-            _spawnerInitialized = true;
-            _spawnDelay = _record.SpawnDelays[0];
-            _spawnerSoundCounter = _record.SoundInitialCounter;
-            return;
-        }
-        if (_record.ConfettiKind == RemoteMakuConfettiKind.Past &&
-            --_spawnerSoundCounter == 0)
-        {
-            _spawnerSoundCounter = _record.SoundCounter;
-            _sound.PlaySound(_record.Sound);
-        }
-        if (--_spawnDelay != 0)
-            return;
-
-        SpawnPiece(_spawnedPieces);
-        _spawnedPieces++;
-        if (_record.ConfettiKind == RemoteMakuConfettiKind.Present)
-            _sound.PlaySound(_record.Sound);
-        if (_spawnedPieces >= _record.ConfettiPieces)
-        {
-            _spawnerActive = false;
-            return;
-        }
-        _spawnDelay = _record.SpawnDelays[_spawnedPieces];
-    }
-
-    private void SpawnPiece(int index)
-    {
-        RemoteMakuConfettiPieceRecord source = _record.Pieces[index];
-        bool past = _record.ConfettiKind == RemoteMakuConfettiKind.Past;
-        RemoteMakuVisualRecord first = _database.Visual(
-            past ? "confetti-past" : "confetti-left");
-        RemoteMakuVisualRecord second = past
-            ? first
-            : _database.Visual("confetti-right");
-        var animation = new EnemyAnimationPlayer(this, past ? 1 : 2);
-        animation.Load(
-            EnemyVisualSource.LoadComposite([first.Sprite], AgesGameContent.AssetRoot),
-            past
-                ? [first.Animation]
-                : [first.Animation, second.Animation],
-            first.TileBase,
-            first.Palette);
-        animation.SetAnimation(0);
-        var piece = new ConfettiPiece(
-            animation,
-            _frame,
-            ToFixed(_cameraOrigin.Y + source.Y),
-            ToFixed(_cameraOrigin.X + source.X),
-            source.AccelerationY,
-            source.AccelerationX,
-            _record.SoundCounter,
-            _record.SparkleInitialDelay,
-            past)
-        {
-            SpeedY = _record.InitialSpeedY,
-            SpeedX = _record.InitialSpeedX
-        };
-        _pieces.Add(piece);
-    }
-
-    private bool UpdatePiece(ConfettiPiece piece)
-    {
-        if (_record.ConfettiKind == RemoteMakuConfettiKind.Past)
-            return UpdatePastPiece(piece);
-
-        if (--piece.SoundCounter == 0)
-        {
-            piece.SoundCounter = _record.SoundCounter;
-            _sound.PlaySound(_record.Sound);
-        }
-        if (--piece.SparkleCounter == 0)
-        {
-            piece.SparkleCounter = _record.SparkleRepeatDelay;
-            SpawnSparkle(piece.Position);
-        }
-
-        var step=MakuConfettiMotion.Advance(piece.YFixed,piece.XFixed,piece.SpeedY,piece.SpeedX,
-            piece.AccelerationY,piece.AccelerationX,_record.YOffsetFixed,_record.YSpeedLimit,_record.XSpeedLimit,_record.DeleteY);
-        piece.YFixed=step.Y;piece.XFixed=step.X;piece.SpeedY=step.SpeedY;piece.SpeedX=step.SpeedX;
-        piece.AccelerationY=step.AccelerationY;piece.AccelerationX=step.AccelerationX;
-        if(!step.Alive)return false;
-
-        bool movingLeft = piece.SpeedX < 0;
-        if ((movingLeft && piece.Direction == 0) ||
-            (!movingLeft && piece.Direction != 0))
-        {
-            piece.Direction ^= 1;
-            piece.Animation.SetAnimation(piece.Direction);
-        }
-        return true;
-    }
-
-    private bool UpdatePastPiece(ConfettiPiece piece)
-    {
-        piece.SpeedX = AddWord(piece.SpeedX, _record.AccelerationX);
-        if (piece.SpeedX < 0)
-            return false;
-        piece.YFixed = AddWord(piece.YFixed, piece.SpeedY);
-        piece.XFixed = AddWord(piece.XFixed, piece.SpeedX);
-        return true;
-    }
-
-    private void SpawnSparkle(Vector2 position)
-    {
-        RemoteMakuVisualRecord visual = _database.Visual("sparkle");
-        var animation = new EnemyAnimationPlayer(this, 1);
-        animation.Load(
-            EnemyVisualSource.LoadComposite([visual.Sprite], AgesGameContent.AssetRoot),
-            [visual.Animation],
-            visual.TileBase,
-            visual.Palette);
-        animation.SetAnimation(0);
-        _sparkles.Add(new Sparkle(animation, position, _frame));
-    }
-
-    private static int ToFixed(float value) =>
-        unchecked((short)(Mathf.RoundToInt(value) << 8));
-
-    private static int AddWord(int left, int right) =>
-        unchecked((short)(left + right));
-
-    private sealed class ConfettiPiece(
-        EnemyAnimationPlayer animation,
-        int bornFrame,
-        int yFixed,
-        int xFixed,
-        int accelerationY,
-        int accelerationX,
-        int soundCounter,
-        int sparkleCounter,
-        bool unsignedPosition)
-    {
-        internal EnemyAnimationPlayer Animation { get; } = animation;
-        internal int BornFrame { get; } = bornFrame;
-        internal int YFixed { get; set; } = yFixed;
-        internal int XFixed { get; set; } = xFixed;
-        internal int SpeedY { get; set; }
-        internal int SpeedX { get; set; }
-        internal int AccelerationY { get; set; } = accelerationY;
-        internal int AccelerationX { get; set; } = accelerationX;
-        internal int SoundCounter { get; set; } = soundCounter;
-        internal int SparkleCounter { get; set; } = sparkleCounter;
-        internal int Direction { get; set; }
-        internal Vector2 Position
+        private NativeInteractionState? _native;
+        private NativeInteractionState Native => _native ?? throw new InvalidOperationException("Unbound $62 slot.");
+        private bool Past => owner._record.ConfettiKind == RemoteMakuConfettiKind.Past;
+        private int Subid => Past ? 1 : 0;
+        internal int State => _native?[0x44] ?? 0;
+        internal EnemyAnimationPlayer? Animation { get; private set; }
+        public bool Finished { get; private set; }
+        public bool NativeInitializationPending => State == 0 && !Finished;
+        public bool GraphicsOnlyOnRoomArrival => false;
+        public byte? PendingGraphicsHeader => index != 0 && NativeInitializationPending
+            ? InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(0x62, Subid) : null;
+        public Node2D? PresentationNode => null;
+        public void SetTransitionDrawOffset(Vector2 offset) { }
+        internal Vector2 DrawPosition
         {
             get
             {
-                int y = (byte)(YFixed >> 8);
-                // bank0.s::_getObjectPositionOnScreen uses byte coordinates,
-                // not signed positions: $80 is still on the right/bottom.
-                // Present flowers start at $e8 above the screen; makuConfetti.s
-                // reserves $d8..$ff for that negative-Y portion of their path.
-                if (!unsignedPosition && y >= 0xd8)
-                    y -= 0x100;
-                return new Vector2((byte)(XFixed >> 8), y);
+                int y = Native[0x4b];
+                if (!Past && y >= 0xd8) y -= 0x100;
+                return new(Native[0x4d], y);
             }
         }
-    }
 
-    private sealed record Sparkle(
-        EnemyAnimationPlayer Animation,
-        Vector2 Position,
-        int BornFrame);
+        public void BindNativeInteractionSlot(int slot)
+        {
+            _native = new(owner._world.RuntimeState, slot);
+            Native.Clear();
+            Native[0x40] = 1;
+            Native[0x41] = 0x62;
+            Native[0x42] = Subid;
+            Native[0x43] = index;
+            if (index != 0 && !Past) Native[0x47] = owner._record.SoundCounter;
+        }
+        public void ReleaseNativeInteractionSlot() => Delete();
+        private void Delete()
+        {
+            if (Finished) return;
+            Finished = true;
+            Native.Clear();
+        }
+
+        public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+        {
+            switch (State)
+            {
+                case 0:
+                    Native[0x44] = index == 0 ? 1 : 2;
+                    if (index == 0)
+                    {
+                        Native[0x77] = owner._record.SpawnDelays[0];
+                        if (Past) Native[0x47] = owner._record.SoundInitialCounter;
+                        return;
+                    }
+                    InitializePiece();
+                    return;
+                case 1:
+                    UpdateSpawner();
+                    return;
+                case 2:
+                    UpdatePiece();
+                    return;
+            }
+        }
+
+        private void InitializePiece()
+        {
+            var source = owner._record.Pieces[index - 1];
+            Native.Position = owner._cameraOrigin.Floor() + new Vector2(source.X, source.Y);
+            Native.SetWord(0x50, owner._record.InitialSpeedY);
+            Native.SetWord(0x52, owner._record.InitialSpeedX);
+            if (Past) Native.SetWord(0x54, owner._record.AccelerationX);
+            else
+            {
+                Native[0x7a] = owner._record.SparkleInitialDelay;
+                Native.SetWord(0x7c, source.AccelerationY);
+                Native.SetWord(0x7e, source.AccelerationX);
+            }
+            var first = owner._database.Visual(Past ? "confetti-past" : "confetti-left");
+            var second = Past ? first : owner._database.Visual("confetti-right");
+            Animation = new EnemyAnimationPlayer(owner, Past ? 1 : 2);
+            Animation.Load(EnemyVisualSource.LoadComposite([first.Sprite], AgesGameContent.AssetRoot),
+                Past ? [first.Animation] : [first.Animation, second.Animation], first.TileBase, first.Palette);
+            Animation.SetAnimation(0);
+            PublishAnimation();
+            Native[0x5a] = 0x80;
+        }
+
+        private void UpdateSpawner()
+        {
+            if (Past && --Native[0x47] == 0)
+            {
+                Native[0x47] = owner._record.SoundCounter;
+                owner._sound.PlaySound(owner._record.Sound);
+            }
+            if (--Native[0x77] != 0) return;
+            if (!Past) Native[0x77] = 1; // source retries present flowers at the next visit when full
+            if (!owner.TrySpawnPiece()) return;
+            Native[0x46] = owner._spawnedPieces;
+            if (!Past) owner._sound.PlaySound(owner._record.Sound);
+            if (owner._spawnedPieces == owner._record.ConfettiPieces) { Delete(); return; }
+            Native[0x77] = owner._record.SpawnDelays[owner._spawnedPieces];
+        }
+
+        private void UpdatePiece()
+        {
+            if (Past)
+            {
+                int speedX = unchecked((short)(Native.Word(0x52) + Native.Word(0x54)));
+                Native.SetWord(0x52, speedX);
+                if (speedX < 0) { Delete(); return; }
+                Native.SetWord(0x4a, Native.Word(0x4a) + Native.Word(0x50));
+                Native.SetWord(0x4c, Native.Word(0x4c) + speedX);
+                return;
+            }
+            if (--Native[0x47] == 0)
+            {
+                Native[0x47] = owner._record.SoundCounter;
+                owner._sound.PlaySound(owner._record.Sound);
+            }
+            if (--Native[0x7a] == 0)
+            {
+                Native[0x7a] = owner._record.SparkleRepeatDelay;
+                owner.TrySpawnSparkle(Native.Position.Floor());
+            }
+            var step = MakuConfettiMotion.Advance(Native.Word(0x4a), Native.Word(0x4c),
+                unchecked((short)Native.Word(0x50)), unchecked((short)Native.Word(0x52)),
+                unchecked((short)Native.Word(0x7c)), unchecked((short)Native.Word(0x7e)),
+                owner._record.YOffsetFixed, owner._record.YSpeedLimit, owner._record.XSpeedLimit, owner._record.DeleteY);
+            Native.SetWord(0x4a, step.Y);
+            Native.SetWord(0x4c, step.X);
+            Native.SetWord(0x50, step.SpeedY);
+            Native.SetWord(0x52, step.SpeedX);
+            Native.SetWord(0x7c, step.AccelerationY);
+            Native.SetWord(0x7e, step.AccelerationX);
+            if (!step.Alive) { Delete(); return; }
+            int direction = step.SpeedX < 0 ? 1 : 0;
+            if (Native[0x48] != direction)
+            {
+                Native[0x48] = direction;
+                Animation!.SetAnimation(direction);
+                PublishAnimation();
+            }
+        }
+
+        private void PublishAnimation()
+        {
+            Native[0x60] = Animation!.RemainingUpdates;
+            Native[0x61] = Animation.CurrentParameter;
+        }
+    }
 }

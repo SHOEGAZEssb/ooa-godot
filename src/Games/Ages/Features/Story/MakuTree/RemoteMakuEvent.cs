@@ -125,7 +125,7 @@ internal abstract class RemoteMakuEvent :
             ZIndex = Context.Hud.ZIndex + 1,
             Position = Context.Transitions.WorldToScreen(Vector2.Zero)
         };
-        _confetti.Initialize(_database, Context.Sound, cameraOrigin);
+        _confetti.Initialize(_database, Context.Sound, cameraOrigin, Context.Entities);
         // the script writes wDontUpdateStatusBar=$77: hideStatusBar_body
         // clears the HUD's BG priority attributes as well as its tiles, so
         // the $62 OBJ sprites and $84 sparkle trails can cross the HUD strip.
@@ -136,6 +136,7 @@ internal abstract class RemoteMakuEvent :
     {
         if (_confetti is null)
             return;
+        _confetti.Cancel();
         Node? parent = _confetti.GetParent();
         parent?.RemoveChild(_confetti);
         _confetti.QueueFree();
