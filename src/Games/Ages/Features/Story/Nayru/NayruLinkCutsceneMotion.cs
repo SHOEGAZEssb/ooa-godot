@@ -49,7 +49,7 @@ internal sealed class NayruLinkCutsceneMotion
         {
             // setLinkIDOverride becomes the normal object on the next
             // special-object dispatch, after the terminal mask/phase writes.
-            _context.Player.EndCutsceneControl(_owner); _releasePending=false;
+            _context.Player.RestoreNativeLinkAfterCutscene(_owner); _releasePending=false;
         }
         if(_kind==3 && !ReactionFinished) AdvanceReaction();
         else if(_kind==4 && !AftermathFinished) AdvanceAftermath();
@@ -83,7 +83,7 @@ internal sealed class NayruLinkCutsceneMotion
             case 2:
                 if(--_counter!=0) return;
                 _counter=_aftermath.DownCounter; _substate=3;
-                SetMotion(_aftermath.Speed,_aftermath.DownAngle); return;
+                SetMotion(_aftermath.Speed,_aftermath.DownAngle,updateFacing:false); return;
             case 3:
                 _context.Player.AnimateNativeCutsceneAnimation();
                 if(--_counter!=0) { Move(_aftermath.Speed,_aftermath.DownAngle); return; }
@@ -91,7 +91,7 @@ internal sealed class NayruLinkCutsceneMotion
             case 4:
                 if(--_counter!=0) return;
                 _counter=_aftermath.LeftCounter; _substate=5;
-                SetMotion(_aftermath.Speed,_aftermath.LeftAngle); return;
+                SetMotion(_aftermath.Speed,_aftermath.LeftAngle,updateFacing:false); return;
             case 5:
                 _context.Player.AnimateNativeCutsceneAnimation();
                 if(--_counter!=0) { Move(_aftermath.Speed,_aftermath.LeftAngle); return; }

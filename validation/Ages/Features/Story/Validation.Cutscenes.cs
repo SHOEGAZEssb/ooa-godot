@@ -4219,6 +4219,9 @@ public sealed partial class ValidationRoot
             .Any(command => !nayruTrace.Entries.Any(entry =>
             entry.Phase == CutsceneCommandTracePhase.Started && entry.Source == command.Source)),
             "Ralph must execute his independent source script through the phase-$1d handoff.");
+        FailIf(nayruDatabase.RalphAftermathCommands.Any(command => !nayruTrace.Entries.Any(entry =>
+            entry.Phase == CutsceneCommandTracePhase.Started && entry.Source == command.Source)),
+            "Ralph's full independent aftermath script must execute every source instruction.");
         FailIf(nayruDatabase.PortalTravelCommands.Any(command => !nayruTrace.Entries.Any(entry =>
             entry.Phase == CutsceneCommandTracePhase.Started && entry.Source == command.Source)),
             "Nayru must execute every source instruction of her independent portal travel script.");
@@ -4242,7 +4245,7 @@ public sealed partial class ValidationRoot
         CutsceneCommandTraceEntry[] nayruStarts = nayruTrace.Entries
             .Where(entry => entry.Phase == CutsceneCommandTracePhase.Started &&
                 !audienceSources.Contains(entry.Source.Script) &&
-                entry.Source.Script is not ("bearSubid00Script_part1" or "ghostVeranSubid1Script_part2" or "humanVeranScript" or "ghostVeranChargeTail" or "nayruPossessionRecovery" or "ralphPossessionRecovery" or "nayruPortalTravel" or
+                entry.Source.Script is not ("bearSubid00Script_part1" or "ghostVeranSubid1Script_part2" or "humanVeranScript" or "ghostVeranChargeTail" or "nayruPossessionRecovery" or "ralphPossessionRecovery" or "ralphSubid02Script" or "nayruPortalTravel" or
                     "birdScript_listeningToNayruGameStart" or "boySubid01Script" or "oldLadySubid1Script" or
                     "interaction6b_subid05Script" or "npcTurnedToOldManCutsceneScript" or "villagerGalSubid00Script"))
             .ToArray();

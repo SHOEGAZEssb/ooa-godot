@@ -44,7 +44,7 @@ internal sealed partial class NativeRomAssets
         Actor("GhostVeran", _rom[_symbols["impaSubid0@substateE"] + 17], 0, anchor, anchor, 1);
         Actor("HumanVeran", _rom[_symbols["runVeranGhostSubid0@substate2"] + 8], 0, anchor, anchor);
         Actor("RalphSword", 0x5e, 0, 0, 0);
-        Entry("AftermathRalph", "objectData7725", 0);
+        Entry("AftermathRalph", "objectData7725", 0, initial: 9);
         Entry("AftermathImpa", "objectData7725", 1, 10);
         Entry("VignetteGuy", "objectData7705", 0, initial: 3);
         Entry("VignetteOldMan", "objectData7705", 1, 5);

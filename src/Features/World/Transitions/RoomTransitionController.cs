@@ -157,6 +157,9 @@ public class RoomTransitionController : IDisposable
 	private OracleRoomData? _nativeDarkeningRoom;
 	private int _nativeDarkeningOffset;
 	private int _nativeRoomColorSpeed = 1;
+	private OracleRoomData? _nativePaletteMixRoom;
+	private Color[,]? _nativePaletteMixSource;
+	private int _nativePaletteMixCounter;
 	private int _scrollDarkness;
 	private bool _scrollRoomFade;
 	private int _nativeRoomColorTarget;
@@ -191,10 +194,10 @@ public class RoomTransitionController : IDisposable
 	// native graphics states with the status window off-screen render the
 	// room BG at display y=0 while retaining the original OBJ draw origin.
 	internal bool NativeRoomUsesFullScreen {get;set;}
-	internal bool NativePaletteFadeActive => _nativePaletteDirection != 0 || _nativeDarkeningRoom is not null;
+	internal bool NativePaletteFadeActive => _nativePaletteDirection != 0 || _nativeDarkeningRoom is not null || _nativePaletteMixRoom is not null;
 	internal bool ArrivalOwnsRoomDarkening => _warpActive && _warpPhase == WarpPhase.FadeIn &&
 		_arrivalRoomPaletteResolved && ReferenceEquals(_nativeDarkeningRoom, _rooms.CurrentRoom);
-	internal int NativePaletteThreadMode=>_nativeDarkeningRoom is not null ? (_nativeRoomColorTarget == 0 ? 6 : 5) : _nativePaletteDirection==0?0:
+	internal int NativePaletteThreadMode=>_nativePaletteMixRoom is not null ? 8 : _nativeDarkeningRoom is not null ? (_nativeRoomColorTarget == 0 ? 6 : 5) : _nativePaletteDirection==0?0:
 		(_nativePaletteColor==Colors.Black?(_nativePaletteDirection>0?3:4):(_nativePaletteDirection>0?1:2))|(_nativePaletteDelay>1?8:0);
 	internal void BeginNativeWhiteFade(bool fadeOut, int delay = 1, int speed = 1)
 		=> BeginNativePaletteFade(Colors.White, fadeOut, delay, speed);
@@ -204,6 +207,7 @@ public class RoomTransitionController : IDisposable
 	{
 		if(offset is < -31 or >= 0)throw new ArgumentOutOfRangeException(nameof(offset));
 		if(speed is < 1 or > 31)throw new ArgumentOutOfRangeException(nameof(speed));
+		ClearNativePaletteMix();
 		_nativeRoomColorSpeed = speed;
 		// bank0._darkenRoomHelper: BG 2-7 only, speed $01.
 		_nativePaletteDirection = 0;
@@ -236,6 +240,7 @@ public class RoomTransitionController : IDisposable
 	internal void BeginNativeRoomBrightening(int speed = 1)
 	{
 		if(speed is < 1 or > 31)throw new ArgumentOutOfRangeException(nameof(speed));
+		ClearNativePaletteMix();
 		_nativeRoomColorSpeed = speed;
 		_scrollRoomFade = false;
 		_nativePaletteDirection = 0;
@@ -266,6 +271,7 @@ public class RoomTransitionController : IDisposable
 		if (delay < 1) throw new ArgumentOutOfRangeException(nameof(delay));
 		if (speed < 1) throw new ArgumentOutOfRangeException(nameof(speed));
 		RestoreNativeBackgroundFade();_nativeDarkeningRoom = null;
+		ClearNativePaletteMix();
 		_nativeMaskedBackground=null;_nativeMaskedSprites=null;
 		_nativePaletteColor = color;
 		_nativePaletteSpeed = speed;
@@ -274,8 +280,34 @@ public class RoomTransitionController : IDisposable
 		// setPaletteThreadDelay starts at one, then refills with the delay.
 		_nativePaletteDelay = delay; _nativePaletteCounter = 1;
 	}
+	// bank0.startFadeBetweenTwoPalettes / bank1.paletteFadeHandler08.
+	// Own the native countdown independently of the caller's story state.
+	internal void BeginNativeBackgroundPaletteMix(Color[,] source)
+	{
+		CancelNativeWhiteFade();
+		_nativePaletteMixRoom = _rooms.CurrentRoom;
+		_nativePaletteMixSource = source;
+		_nativePaletteMixCounter = 32;
+		_nativePaletteMixRoom.SetTemporaryBackgroundPalette(source, 1);
+	}
+	private void ClearNativePaletteMix()
+	{
+		_nativePaletteMixRoom = null; _nativePaletteMixSource = null; _nativePaletteMixCounter = 0;
+	}
+	internal int NativePaletteMixCounter => _nativePaletteMixCounter;
+
 	internal void AdvanceNativeWhiteFade()
 	{
+		if (_nativePaletteMixRoom is { } mixRoom)
+		{
+			_nativePaletteMixCounter--;
+			mixRoom.SetTemporaryBackgroundPalette(_nativePaletteMixSource!, (_nativePaletteMixCounter >> 1) / 16.0f);
+			if (_nativePaletteMixCounter == 0)
+			{
+				ClearNativePaletteMix();
+			}
+			return;
+		}
 		if (_nativeDarkeningRoom is { } room)
 		{
 			if (_nativeDarkeningOffset == _nativeRoomColorTarget) { _nativeDarkeningRoom = null; return; }
@@ -330,6 +362,7 @@ public class RoomTransitionController : IDisposable
 		RestoreNativeBackgroundFade();
 		_nativePaletteDirection = 0;
 		_nativeDarkeningRoom = null;
+		ClearNativePaletteMix();
 		_nativeMaskedBackground=null;_nativeMaskedSprites=null;
 		if (clearPresentation) SetFade(0);
 	}

@@ -41,16 +41,19 @@ public sealed partial class ValidationRoot
             native.InitializeLinkGameplay(); native[0xcc6e]=1; native[0xcd00]=(byte)(wrap ? 0 : 1);
             native[0xd001]=8; native[0xd002]=(byte)kind; native[0xd004]=1;
             native[0xd005]=(byte)(kind==3 ? 4 : 2); native[0xd006]=(byte)(kind==3 ? 0 : 80);
-            native[0xd009]=16; native[0xd010]=40; native[0xcfd0]=(byte)(kind==3 ? 0x11 : 0x20);
+            native[0xd008]=2; native[0xd009]=16; native[0xd010]=40; native[0xcfd0]=(byte)(kind==3 ? 0x11 : 0x20);
             _runtimeState.SetWramByte(0xcfd0,native[0xcfd0]);
             native.Word(0xd00a,(int)(initial.Y*256)); native.Word(0xd00c,(int)(initial.X*256));
             var driver=SomariaPrivate<NayruLinkCutsceneMotion>(owner,"_linkMotion");
+            if (kind==4) driver.StartAftermath();
             int updates=0,probeVisits=0,moves=0,runtimeCueStart=0;
-            Vector2 sampledPosition=default; int sampledSpeed=0,sampledAngle=0,sampledCounter=-1,sampledSubstate=-1,sampledCues=0;
+            Vector2 sampledPosition=default; int sampledSpeed=0,sampledAngle=0,sampledCounter=-1,sampledSubstate=-1,sampledCues=0,sampledDirection=-1,sampledMode=-1;
             bool sampledControl=false; byte sampledMask=0,sampledMenu=0,sampledPhase=0; byte[] sampledBytes=new byte[4];
             var probe=new PartMovementScratchProbe(()=>
             {
                 probeVisits++; sampledPosition=_player.PrecisePosition; sampledSpeed=_player.NativePlanarSpeed; sampledAngle=_player.NativePlanarAngle;
+                sampledDirection=_player.FacingVector==Vector2I.Up?0:_player.FacingVector==Vector2I.Right?1:_player.FacingVector==Vector2I.Down?2:3;
+                sampledMode=_runtimeState.ReadWramByte(0xd030);
                 sampledControl=_player.CutsceneControlled; sampledMask=_runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects);
                 sampledMenu=_runtimeState.ReadWramByte(AgesWramAddress.wMenuDisabled);
                 sampledPhase=_runtimeState.ReadWramByte(0xcfd0);
@@ -67,7 +70,8 @@ public sealed partial class ValidationRoot
                 native.UpdateGameplay(0,0,0xff,_entities.FrameCounter,afterLink:()=>
                 {
                     bool cutscene=native[0xd001]==8;
-                    FailIf(sampledPosition!=new Vector2(native.Word(0xd00c)/256f,native.Word(0xd00a)/256f) || sampledControl!=cutscene ||
+                    FailIf(sampledPosition!=new Vector2(native.Word(0xd00c)/256f,native.Word(0xd00a)/256f) || sampledControl!=cutscene || (kind==4 || native[0xd005]<8) && sampledDirection!=native[0xd008] ||
+                        !cutscene && sampledMode!=native[0xd030] ||
                         cutscene && (sampledSpeed!=native[0xd010] || sampledAngle!=native[0xd009] ||
                             sampledCounter!=native[0xd006] || sampledSubstate!=native[0xd005]) ||
                         sampledMask!=native[0xcc8a] || sampledMenu!=native[0xcc02] || sampledPhase!=native[0xcfd0] ||
@@ -390,6 +394,7 @@ public sealed partial class ValidationRoot
             _player.WarpTo(new(80.25f,40.5f)); _player.BeginCutsceneControl(owner:owner);
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
             if (kind==3) _runtimeState.SetWramByte(0xcfd0,0x11);
+            else SomariaPrivate<NayruLinkCutsceneMotion>(owner,"_linkMotion").StartAftermath();
             StepGameplayUpdates(kind==3 ? 4 : 84,Vector2.Zero,batched:batched);
             var motion=SomariaPrivate<NayruLinkCutsceneMotion>(owner,"_linkMotion");
             FailIf(SomariaPrivate<int>(motion,"_counter")<=0,"Cancellation must reach a running native Link counter.");

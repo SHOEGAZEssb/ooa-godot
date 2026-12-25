@@ -32,7 +32,7 @@ internal sealed class NayruIntroEvent :
     private static readonly string[] AudienceContactOrder = ["Bear", "Monkey", "Rabbit", "Boy"];
     private readonly List<IRoomEntity> _vignetteExclamations = new();
     private readonly List<LightningRoomEntity> _nayruLightning = new();
-    private enum PortalControllerState { Inactive, WaitForRalph, WaitForLightning, Open, BeforeCaption, CaptionHold, VignetteFadeOut, VignetteFadeIn, VignetteReady, AftermathFadeIn, AftermathReady }
+    private enum PortalControllerState { Inactive, WaitForRalph, WaitForLightning, Open, BeforeCaption, CaptionHold, VignetteFadeOut, VignetteFadeIn, VignetteReady, AftermathFadeIn, AftermathWaitPalette, AftermathPalette, AftermathReady }
     private PortalControllerState _portalController;
     private readonly List<(FloatingMusicNoteRoomEntity Note, Vector2 Origin, bool Left)> _singingNotes = new();
     private readonly CutsceneCommandRunner _commandRunner;
@@ -48,6 +48,7 @@ internal sealed class NayruIntroEvent :
     private readonly ActorOwnedCutsceneScript _ghostChargeTail;
     private readonly ActorOwnedCutsceneScript _nayruPossessionScript;
     private readonly ActorOwnedCutsceneScript _ralphPossessionScript;
+    private readonly ActorOwnedCutsceneScript _ralphAftermathScript;
     private readonly ActorOwnedCutsceneScript _nayruTravelScript;
     private readonly ActorOwnedCutsceneScript _vignetteOldManScript, _vignetteGirlScript;
     private readonly LightningVillagerState _vignetteGuyState = new(), _vignetteGirlState = new();
@@ -89,13 +90,12 @@ internal sealed class NayruIntroEvent :
     private bool _nayruGhostRumbling;
     private int _nayruGhostShakeBaseX;
     private int _impaRecoveryElapsed = -1;
-    private bool _nayruTrackAftermathRalphFacing;
+    private bool _linkAftermathInitializationPending, _linkAftermathFacingAdmitted;
     private int _nayruVignetteIndex = -1;
     private int _nayruVignetteElapsed;
     private bool _vignetteLoadedThisUpdate;
     private int _nayruVignetteExclamationCount;
     private NayruStoneChildVignette? _stoneChildVignette;
-    private int _aftermathPaletteElapsed = -1;
     private bool _impaCollapsePending;
     private int _counter;
     private int _nativeZFixed;
@@ -145,6 +145,8 @@ internal sealed class NayruIntroEvent :
         _vignetteGirlScript = new ActorOwnedCutsceneScript(this, "VignetteGirl", _nayruDatabase.VignetteGirlCommands);
         _ralphPossessionScript = new ActorOwnedCutsceneScript(this, "Ralph", _nayruDatabase.RalphPossessionCommands,
             static _ => { }); // Native Ralph substate 1 retains the interaction.
+        _ralphAftermathScript = new ActorOwnedCutsceneScript(this, "AftermathRalph", _nayruDatabase.RalphAftermathCommands,
+            _ => FinishAftermathRalphDeparture());
         _ghostRiseCommand = _nayruDatabase.Commands.OfType<CutsceneNativeBlockingCommand>()
             .Single(command => command.Handler == "GhostInitialRise");
         var ghostOperands = _ghostRiseCommand.Payload.Split(',');
@@ -191,8 +193,34 @@ internal sealed class NayruIntroEvent :
             _player.SetNativeCutsceneAnimation(1);
             return;
         }
+        if (_linkAftermathInitializationPending)
+        {
+            _linkAftermathInitializationPending = false;
+            _player.SetNativeCutsceneCoordinates(0x38, 0x58);
+            _player.SetNativeCutsceneAnimation(0);
+            return;
+        }
         if (_nayruStage != NayruStage.Script)
             return;
+        if (_nayruActors.ContainsKey("AftermathRalph") && !_linkMotion.AftermathStarted)
+        {
+            int signal = _entities.RuntimeState.ReadWramByte(0xcfd0);
+            if (!_linkAftermathFacingAdmitted)
+                _linkAftermathFacingAdmitted = signal == 0x1f;
+            else if (signal == 0x20)
+            {
+                _linkMotion.StartAftermath();
+                return; // counter $50 is installed without decrementing.
+            }
+            else if ((_entities.FrameCounter & 7) == 0)
+            {
+                var target = new Vector2(_entities.RuntimeState.ReadWramByte(0xcfd6), _entities.RuntimeState.ReadWramByte(0xcfd5));
+                var angle = OracleObjectMovement.Shared.RelativeAngle(OracleObjectMath.ToPixelPosition(_player.Position), target);
+                var facing = FacingForDelta(OracleObjectMovement.Shared.Direction((angle+4)&0x18));
+                if (_player.FacingVector != facing) SetLinkCutsceneFacing(facing);
+                Observe("AftermathRalphFacing", "Player", DirectionMask(facing));
+            }
+        }
         // linkCutscene3 substates 1-3: Ralph writes $0a, Link installs
         // counter $1e on its own next visit and changes animation on zero.
         // Neither the wait nor specialObjectSetAnimation writes direction.
@@ -216,8 +244,6 @@ internal sealed class NayruIntroEvent :
                 _linkMotion.StartReaction();
                 return; // native setup installs counter$16 without moving.
             }
-            if (command.Handler == "LinkAftermathMotion" && !_linkMotion.AftermathStarted)
-                _linkMotion.StartAftermath();
         }
         // Link's special-object slot reads the last completed ghost
         // interaction visit, before that interaction publishes this update.
@@ -296,6 +322,7 @@ internal sealed class NayruIntroEvent :
         _ghostChargeTail.Clear();
         _nayruPossessionScript.Clear();
         _ralphPossessionScript.Clear();
+        _ralphAftermathScript.Clear();
         _nayruTravelScript.Clear();
         _vignetteOldManScript.Clear();
         _vignetteGirlScript.Clear();
@@ -306,7 +333,7 @@ internal sealed class NayruIntroEvent :
         _bearRunner.Clear();
         _bearTalked = false;
         ResetBirdConversation();
-        _nayruTrackAftermathRalphFacing = false;
+        _linkAftermathInitializationPending = _linkAftermathFacingAdmitted = false;
         _nayruVignetteIndex = -1;
         _nayruVignetteElapsed = 0;
         _nayruVignetteExclamationCount = 0;
@@ -1047,15 +1074,6 @@ internal sealed class NayruIntroEvent :
                 Observe("CollapsedImpaRendered", "CollapsedImpa", position: impa.Position);
             _impaCollapsePending = false;
         }
-        if (_aftermathPaletteElapsed >= 0)
-        {
-            int elapsed = ++_aftermathPaletteElapsed;
-            _nayruRoom!.SetTemporaryBackgroundPalette(_nayruDatabase.DarkBackgroundPalettes,
-                1.0f - Mathf.Min(16, (elapsed + 1) / 2) / 16.0f);
-            if (elapsed == 32)
-                _aftermathPaletteElapsed = -1;
-        }
-
         // runVeranGhostSubid0 emits SND_RUMBLE2 on global 16-update
         // boundaries while cfd0 remains $12, from the pre-charge threat
         // through the slow backward movement.
@@ -1113,18 +1131,6 @@ internal sealed class NayruIntroEvent :
             }
         }
 
-        // linkCutscene4 reads Ralph's cfd5/cfd6 position every eight updates
-        // until his subid $02 script signals cfd0=$20 and deletes itself.
-        if (_nayruTrackAftermathRalphFacing &&
-            (_entities.FrameCounter & 7) == 0 &&
-            _nayruActors.TryGetActive(
-                "AftermathRalph", out NpcCharacter aftermathRalph))
-        {
-            Vector2I facing = RoomEventResources.DirectionToward(
-                _player.Position, aftermathRalph.Position);
-            if (_player.FacingVector != facing) SetLinkCutsceneFacing(facing);
-            Observe("AftermathRalphFacing", "Player", DirectionMask(facing));
-        }
 
     }
 
@@ -1258,7 +1264,7 @@ internal sealed class NayruIntroEvent :
         // cutscene states 8–D run before updateAllObjects (also with text).
         // The palette thread precedes the main handler on every native visit.
         if (_portalController is PortalControllerState.VignetteFadeOut or PortalControllerState.VignetteFadeIn or
-            PortalControllerState.VignetteReady or PortalControllerState.AftermathFadeIn)
+            PortalControllerState.VignetteReady or PortalControllerState.AftermathFadeIn or PortalControllerState.AftermathPalette)
             _transitions.AdvanceNativeWhiteFade();
         var memory = _entities.RuntimeState;
         switch (_portalController)
@@ -1317,6 +1323,14 @@ internal sealed class NayruIntroEvent :
                 _transitions.BeginNativeWhiteFade(true);
                 break;
             case PortalControllerState.AftermathFadeIn when !_transitions.NativePaletteFadeActive:
+                _portalController = PortalControllerState.AftermathWaitPalette;
+                break;
+            case PortalControllerState.AftermathWaitPalette when memory.ReadWramByte(0xcfd0) == 0x1e:
+                BeginAftermathPaletteTransition();
+                _transitions.AdvanceNativeWhiteFade();
+                break;
+            case PortalControllerState.AftermathPalette when !_transitions.NativePaletteFadeActive:
+                memory.SetWramByte(0xcfd0, 0x1f);
                 _portalController = PortalControllerState.AftermathReady;
                 break;
         }
@@ -1798,16 +1812,23 @@ internal sealed class NayruIntroEvent :
     {
         ClearNayruActors();
         LoadNayruCutsceneRoom(
-            _nayruRecord.Group, _nayruRecord.Room, includeTimePortals: true);
+            _nayruRecord.Group, _nayruRecord.Room, includeTimePortals: false);
         // nayruSingingStateF installs PALH_99 again after loading room 0:39.
         // Signal $1e later starts the transition back to paletteData4a30.
         _nayruRoom!.SetTemporaryBackgroundPalette(_nayruDatabase.DarkBackgroundPalettes, 1.0f);
         _player.Visible = true;
         _nayruHud.Visible = true;
-        NpcCharacter ralph = _nayruActors.Spawn("AftermathRalph", "AftermathRalph");
-        // @initSubid02 selects animation $09 before ralphSubid02Script starts.
-        ralph.SetScriptAnimation(_nayruDatabase.Actor("AftermathRalph").Animation(9));
+        var ralph = _nayruDatabase.Actor("AftermathRalph");
+        var placement = new NativeObjectInstruction(0, 0, 2, false, 0,
+            ralph.Id, ralph.SubId, ralph.Y, ralph.X, 0, ralph.Var03, 0, 0, "objects/ages/extraData3.s:objectData7725");
+        _entities.AddEntity(_nayruActors.CreateVignettePlacement(placement, "AftermathRalph",
+            actor => { actor.SetAnimationRate(0); _ralphAftermathScript.Start(actor); },
+            UpdateAftermathRalph,
+            actor => new(1, OracleObjectPosition.FromPixels(actor.Position), true, 0, _ralphAftermathScript.Counter1, 0)));
         SpawnCollapsedImpa(new Vector2(0x38, 0x68), "AftermathImpaCollapsed");
+        // Source objectData7725 places the time portal after Ralph and Impa.
+        foreach (var portal in _entities.AgesFactory.CreateTimePortals(_nayruRecord.Group, _nayruRoom))
+            _entities.AddEntity(portal);
         _entities.RefreshRoomObjectGraphicsOwners();
         // state $0f issues these back-to-back after restoring room 0:39.
         _context.Sound.PlaySound(SoundId.SndCtrlMediumFadeOut);
@@ -1815,12 +1836,29 @@ internal sealed class NayruIntroEvent :
         _player.RequestNativeLinkInitialization();
         _player.SetNativeCutsceneCoordinates(0x38, 0x58);
         SetLinkCutsceneFacing(Vector2I.Up);
-        _nayruTrackAftermathRalphFacing = true;
+        _linkAftermathInitializationPending = true;
+        _linkAftermathFacingAdmitted = false;
     }
 
-    private void FinishAftermathRalphDeparture()
+    internal void BeginAftermathPaletteTransition()
     {
-        _nayruTrackAftermathRalphFacing = false;
+        _transitions.BeginNativeBackgroundPaletteMix(_nayruDatabase.DarkBackgroundPalettes);
+        _portalController = PortalControllerState.AftermathPalette;
+    }
+
+    private void UpdateAftermathRalph(NpcCharacter ralph)
+    {
+        var position = OracleObjectMath.ToPixelPosition(ralph.Position);
+        _entities.RuntimeState.SetWramByte(0xcfd5, (byte)position.Y);
+        _entities.RuntimeState.SetWramByte(0xcfd6, (byte)position.X);
+        ralph.AdvanceAnimationUpdates(_ralphAftermathScript.Counter2 != 0 ? 2 : 1);
+        _ralphAftermathScript.AdvanceFrame();
+    }
+
+    internal void FinishAftermathRalphDeparture()
+    {
+        // Ralph's source script has written cfd0=$20 before its own deletion.
+        _context.Sound.PlaySound(SoundId.SndCtrlMediumFadeOut);
         _nayruActors.Hide("AftermathRalph");
         _impaRecoveryElapsed = 0;
     }
@@ -1895,7 +1933,7 @@ internal sealed class NayruIntroEvent :
         _nayruTrackLinkVeranFacing = false;
         _nayruTrackRalphVeranFacing = false;
         _nayruUpdateVeranFacingTarget = false;
-        _nayruTrackAftermathRalphFacing = false;
+        _linkAftermathInitializationPending = _linkAftermathFacingAdmitted = false;
         _commandRunner.Clear();
         _linkCutsceneInitializationPending = _linkGreetingSignalPending = _linkRevealSignalPending = false;
         _linkRoomRestorePending = _roomRestoreFromSinging = _nayruPossessionAnimationPending = false;
@@ -1906,6 +1944,7 @@ internal sealed class NayruIntroEvent :
         _ghostChargeTail.Clear();
         _nayruPossessionScript.Clear();
         _ralphPossessionScript.Clear();
+        _ralphAftermathScript.Clear();
         _nayruTravelScript.Clear();
         _vignetteOldManScript.Clear();
         _vignetteGirlScript.Clear();
@@ -1922,6 +1961,7 @@ internal sealed class NayruIntroEvent :
     private void ClearNayruActors()
     {
         _ralphPossessionScript.Clear();
+        _ralphAftermathScript.Clear();
         _nayruTravelScript.Clear();
         _vignetteOldManScript.Clear();
         _vignetteGirlScript.Clear();
@@ -1935,7 +1975,6 @@ internal sealed class NayruIntroEvent :
         _vignetteLoadedThisUpdate = false;
         ClearNayruEffects(deactivateActors: true);
         _stoneChildVignette = null;
-        _aftermathPaletteElapsed = -1;
         _impaCollapsePending = false;
         _impa = null;
     }
@@ -1973,7 +2012,7 @@ internal sealed class NayruIntroEvent :
 
     internal void Cancel(bool deactivateActors)
     {
-        if (_portalController is PortalControllerState.VignetteFadeOut or PortalControllerState.VignetteFadeIn or PortalControllerState.AftermathFadeIn)
+        if (_portalController is PortalControllerState.VignetteFadeOut or PortalControllerState.VignetteFadeIn or PortalControllerState.AftermathFadeIn or PortalControllerState.AftermathPalette)
             _transitions.CancelNativeWhiteFade(clearPresentation: true);
         _portalController = PortalControllerState.Inactive;
         if (_player.IsCutsceneControlOwner(this) && !_player.NativeObjectSlotAllocated)
@@ -1998,7 +2037,6 @@ internal sealed class NayruIntroEvent :
         _vignetteLoadedThisUpdate = false;
         ClearNayruEffects(deactivateActors);
         _stoneChildVignette = null;
-        _aftermathPaletteElapsed = -1;
         _impaCollapsePending = false;
         RemoveNayruSwordEffect();
         _commandRunner.Clear();
@@ -2007,6 +2045,7 @@ internal sealed class NayruIntroEvent :
         _ghostChargeTail.Clear();
         _nayruPossessionScript.Clear();
         _ralphPossessionScript.Clear();
+        _ralphAftermathScript.Clear();
         _nayruTravelScript.Clear();
         _vignetteOldManScript.Clear();
         _vignetteGirlScript.Clear();
@@ -2021,7 +2060,7 @@ internal sealed class NayruIntroEvent :
         _nayruTrackLinkVeranFacing = false;
         _nayruTrackRalphVeranFacing = false;
         _nayruUpdateVeranFacingTarget = false;
-        _nayruTrackAftermathRalphFacing = false;
+        _linkAftermathInitializationPending = _linkAftermathFacingAdmitted = false;
         _nayruGhostRumbling = false;
         _impaRecoveryElapsed = -1;
         _nayruRoom = null;
@@ -2333,8 +2372,6 @@ internal sealed class NayruIntroEvent :
                 _nayruActors["VignetteOldMan"].SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
                 _nayruActors["VignetteOldMan"].SetScriptVisible(true);
                 break;
-            case "RestoreAftermathPalette": _aftermathPaletteElapsed = 0; break;
-            case "FinishAftermathRalphDeparture": FinishAftermathRalphDeparture(); break;
             case "RestoreAftermathImpa": RestoreAftermathImpa(); break;
             case "BeginNayruSwordGift": BeginNayruSwordGift(); break;
             case "GrantNayruSword": GrantNayruSword(); break;
@@ -2372,7 +2409,8 @@ internal sealed class NayruIntroEvent :
             "PossessionWhiteHold" => UpdatePossessionWhiteHold(commandUpdate, frames),
             "WaitForPossessionRecovery" => _nayruPossessionState is null,
             "WaitForImpaRecovery" => _impaRecoveryElapsed >= 182,
-            "WaitForVignettesComplete" => _portalController == PortalControllerState.AftermathReady,
+            "WaitForVignettesComplete" => _portalController is PortalControllerState.AftermathWaitPalette or PortalControllerState.AftermathPalette or PortalControllerState.AftermathReady,
+            "WaitForAftermathRalphDeparture" => _impaRecoveryElapsed >= 0,
             "RoomPalette" => UpdateNayruRoomPalette(commandUpdate, frames),
             "Fade" => UpdateNayruFade(commandUpdate, frames, payload),
             "Flicker" => UpdateNayruFlicker(actor, commandUpdate, frames, payload),

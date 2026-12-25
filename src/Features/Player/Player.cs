@@ -3065,6 +3065,17 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
+	// setLinkIDOverride restores the normal Link object on this dispatch,
+	// including state-zero animation initialization rather than one frame later.
+	internal void RestoreNativeLinkAfterCutscene(object owner)
+	{
+		if (!IsCutsceneControlOwner(owner)) return;
+		EndCutsceneControl(owner);
+		ClearNativeItemParents();
+		ResetLinkWalkAnimation();
+		Visible = true;
+	}
+
 	public override void _Process(double delta)
 	{
 		if (!ApplicationUpdateOwned)

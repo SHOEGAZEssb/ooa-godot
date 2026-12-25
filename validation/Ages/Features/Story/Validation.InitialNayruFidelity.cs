@@ -108,6 +108,7 @@ public sealed partial class ValidationRoot
             LoadNayruIntroValidationRoom();
             NayruIntroEvent intro = _roomEvents.Get<NayruIntroEvent>();
             ICutsceneCommandHost host = intro;
+            _player.BeginCutsceneControl(owner: intro);
             intro.BeginNayruAftermath();
             var database = new NayruIntroEventDatabase();
             FieldInfo stage = typeof(NayruIntroEvent).GetField("_nayruStage", BindingFlags.Instance | BindingFlags.NonPublic)!;
@@ -115,12 +116,13 @@ public sealed partial class ValidationRoot
             intro.CommandRunner.Start([new CutsceneWaitFramesCommand(database.Commands[0].Source, 1000)]);
             FailIf(_currentRoom.TemporaryBackgroundPaletteBlend != 1,
                 "Nayru aftermath did not reinstall PALH_99 on returning to room 0:39.");
-            host.RunNativeHandler("RestoreAftermathPalette");
+            intro.BeginAftermathPaletteTransition();
             StepGameplayUpdates(31, Vector2.Zero, batched: batched);
             StepGameplayUpdates(1, Vector2.Zero);
             FailIf(_currentRoom.TemporaryBackgroundPaletteBlend != 0,
                 "Signal $1e did not finish restoring the normal background palette in 32 updates.");
-            host.RunNativeHandler("FinishAftermathRalphDeparture");
+            _entities.RuntimeState.SetWramByte(0xcfd0, 0x20);
+            intro.FinishAftermathRalphDeparture();
             int randomCalls = _entities.RandomCalls;
             StepGameplayUpdates(1, Vector2.Zero);
             FailIf(_entities.RandomCalls != randomCalls,

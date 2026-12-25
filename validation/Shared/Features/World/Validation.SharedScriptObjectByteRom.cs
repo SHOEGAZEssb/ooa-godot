@@ -97,4 +97,30 @@ public sealed partial class ValidationRoot
                 }
             });
     }
+    private void ValidateSharedPaletteMixRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                var session = root._gameplaySession!;
+                var room = session.Rooms.CurrentRoom;
+                int mode = session.Rooms.RuntimeState.FieldAddress("wPaletteThread_mode");
+                const int offset = 0xc2ff;
+                var native = new LinkCollisionRom(bankedStack: true, game: game);
+                native[mode] = 8; native[offset] = 32;
+                var palette = new Color[6, 4];
+                session.Transitions.BeginNativeBackgroundPaletteMix(palette);
+                for (int visit = 1; visit <= 32; visit++)
+                {
+                    native.Call(game == OracleGame.Ages ? 0x580f : 0x5657, bank: 1);
+                    session.Transitions.AdvanceNativeWhiteFade();
+                    FailIf(session.Transitions.NativePaletteThreadMode != native[mode] ||
+                        session.Transitions.NativePaletteMixCounter != native[offset],
+                        $"{game} native palette mode 8 differs at visit {visit}.");
+                }
+                FailIf(session.Transitions.NativePaletteFadeActive || room.TemporaryBackgroundPaletteBlend != 0,
+                    $"{game} mode 8 must stop when its byte countdown reaches zero.");
+            });
+    }
+
 }

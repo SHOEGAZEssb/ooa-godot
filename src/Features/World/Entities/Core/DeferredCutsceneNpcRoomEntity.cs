@@ -36,7 +36,7 @@ internal sealed class DeferredCutsceneNpcRoomEntity(
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         if (!_initialized) Initialize();
-        else onUpdate?.Invoke(Entity);
+        else if (Entity.Active) onUpdate?.Invoke(Entity); // interactionDelete released the physical slot.
     }
 
     public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
