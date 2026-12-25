@@ -878,7 +878,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         switch (record.Kind)
         {
             case DungeonObjectKind.EnemySmallKey:
-                return CreateEnemySmallKeyReward(CreateFallingSmallKeyRequest(record) with { GrabMode = TreasureGrabMode.TwoHands });
+                return CreateEnemySmallKeyReward(CreateFallingSmallKeyRequest(record));
             case DungeonObjectKind.BraceletReward:
             case DungeonObjectKind.BossReward:
             case DungeonObjectKind.MinibossReward:

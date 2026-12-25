@@ -498,21 +498,24 @@ public sealed partial class ValidationRoot
             "The D1 Ghini did not update its facing animation after the source " +
             "screen-boundary bounce.");
         _sound.ClearPlayRequestAudit();
+        // Ghini now uses the native post-object collision lane. Exercise the
+        // actual shared item-column response rather than a pre-pass hit queue.
+        var ghiniCollision = _entities.EntityAdapters<GhiniRoomEntity>().Single();
+        var ghiniHitbox = new Rect2(Vector2.Zero, new Vector2(240, 176));
+        var ghiniSpawns = new List<RoomEntitySpawn>();
         FailIf(
-            !_entities.ApplySwordHit(
-                new Rect2(Vector2.Zero, new Vector2(240, 176)), damage: 2) ||
-            ghini.Health != 8 ||
+            !ghiniCollision.ApplyMeleeItemCollision(ItemCollisionType.L1Sword,
+                ghiniHitbox, ghiniHitbox.GetCenter(), 2, ghiniSpawns) ||
+            ghini.Health != 8 || !ghini.NativeHitPending ||
             _sound.PlayRequestsFor(SoundId.SndDamageEnemy) != 1,
-            "The room 4:1e Ghini did not request SND_DAMAGE_ENEMY for an " +
-            "accepted ordinary sword hit.");
+            "The room 4:1e Ghini did not request SND_DAMAGE_ENEMY and publish JUST_HIT for an accepted sword hit.");
         StepEntities(21);
         FailIf(
-            !_entities.ApplySwordHit(
-                new Rect2(Vector2.Zero, new Vector2(240, 176)), damage: 20) ||
-            !ghini.PendingKnockbackDeath ||
+            !ghiniCollision.ApplyMeleeItemCollision(ItemCollisionType.L1Sword,
+                ghiniHitbox, ghiniHitbox.GetCenter(), 20, ghiniSpawns) ||
+            !ghini.PendingKnockbackDeath || !ghini.NativeHitPending ||
             _sound.PlayRequestsFor(SoundId.SndDamageEnemy) != 2,
-            "The room 4:1e Ghini did not retain its collision-effect sound " +
-            "and begin recoil on the lethal sword hit.");
+            "The room 4:1e Ghini did not retain its collision-effect sound and native lethal recoil status.");
         while (ghini.KnockbackCounter > 0)
             ghini.UpdateFrame();
         ghini.UpdateFrame();
@@ -527,6 +530,7 @@ public sealed partial class ValidationRoot
                 Record:
                 {
                     TreasureObject: "TREASURE_OBJECT_SMALL_KEY_01",
+                    GrabMode: TreasureGrabMode.NoChange,
                     InventoryWrite:
                         GroundTreasureInventoryWrite.TreasureObject,
                     RoomFlagTiming:
@@ -560,16 +564,14 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndGetSeed) != 1 ||
             _sound.PlayRequestsFor(SoundId.SndGetItem) != 0,
             "Room 4:1e's touched key did not request its SND_GETSEED " +
-            "collection behavior before the held-item sound.");
+            "collection behavior without a held-item sound.");
         StepGameplayUpdates(1, Vector2.Zero);
         FailIf(
             !fallingKey.Finished || fallingKey.Held ||
-            _sound.PlayRequestsFor(SoundId.SndGetItem) != 1 ||
+            _sound.PlayRequestsFor(SoundId.SndGetItem) != 0 ||
             (_runtimeState.ReadField("wDisabledObjects") & 1) != 0 ||
-            _runtimeState.ReadField("wInstrumentsDisabledCounter") != 0x0f ||
-            _runtimeState.ReadField("wLinkForceState") != 4,
-            "Room $4:$1e's textless key must request state$04/play SND_GETITEM, " +
-            "then fall through to deletion and release bit0 on the same initializer visit.");
+            _runtimeState.ReadField("wLinkForceState") != 0,
+            "Room $4:$1e's grab-mode-zero small key must delete without interrupting Link's normal state.");
 
         _saveData.SetRoomFlag(4, 0x1b, OracleSaveData.RoomFlag80, false);
         PrepareRoom(0x1b);
