@@ -1423,6 +1423,18 @@ use scripts:boySubid00Script
   at 2 host=Native handler=AudienceFaceLink:Boy
   at 3 host=Native handler=AudienceMask:Boy:@hex3
 
+table cutscenes/nayru_ralph_possession_commands
+use scripts:ralphSubid00Script as=ralphPossessionRecovery skip=25
+  at 0,2,3,4,7,13,20,24,25,26,32,35 actor=Ralph
+  at 8,38 actor=Ralph animation=37/5a653
+  at 11,36 actor=Ralph animation=37/5a468
+  at 5,30,33,39,40 handler=NayruScenePhase
+  at 10 host=Native handler=SpawnRalphSword
+  at 21 actor=Ralph host=RelativeField
+  at 22 handler=NayruExtraGfxOwner
+  at 23 handler=NayruExtraGfxIndex
+  at 31 handler=NayruPortalSignal
+
 table cutscenes/nayru_possession_commands
 use scripts:nayruScript00_part1 as=nayruPossessionRecovery skip=21
   at 0,2,14 handler=NayruPossessionPhase

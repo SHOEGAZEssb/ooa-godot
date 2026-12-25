@@ -60,6 +60,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     private bool _nativeVisible;
     private bool _logicOnly;
     private bool _nativeDrawFlagsCleared;
+    private int? _nativeHiddenDrawFlags;
     private bool _terrainEffectsEnabled;
     int? ITerrainShadowSource.TerrainShadowZHigh =>
         _terrainEffectsEnabled ? (int)_scriptDrawOffset.Y : null;
@@ -149,7 +150,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     internal bool ScriptVisible => _scriptVisible;
     // native visibility owns the draw bit, terrain-effect bit and priority
     // bucket. The default uninitialized scene priority is not a native byte.
-    internal int? NativeDrawFlags => _nativeDrawFlagsCleared ? 0 : !_nativeVisible || ZIndex is not
+    internal int? NativeDrawFlags => _nativeDrawFlagsCleared ? 0 : !_nativeVisible ? _nativeHiddenDrawFlags : ZIndex is not
         (ObjectDrawPriority.FixedHighPriorityZIndex or ObjectDrawPriority.InFrontOfLinkZIndex or
         ObjectDrawPriority.BehindLinkZIndex or ObjectDrawPriority.FixedLowPriorityZIndex)
         ? null
@@ -278,6 +279,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         _logicOnly = false;
         _nativeGraphicsDeferred = false;
         _nativeDrawFlagsCleared = false;
+        _nativeHiddenDrawFlags = null;
         _terrainEffectsEnabled = false;
         _scriptDrawOffset = Vector2.Zero;
         Visible = false;
@@ -726,14 +728,24 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         RefreshVisibility();
     }
 
-    internal override void ClearNativeScrollVisibility()
+    internal override void ClearNativeScrollVisibility() => ClearNativeVisibility();
+
+    // native scroll rejection clears the entire visible byte.
+    internal void ClearNativeVisibility()
     {
-        // The native draw rejection clears the entire visible byte, not the
-        // interaction slot or its animation cursor.
         _nativeVisible = false;
         _nativeDrawFlagsCleared = true;
         _terrainEffectsEnabled = false;
         if (NativeState is { } state) state[0x5a] = 0;
+        RefreshVisibility();
+    }
+
+    // objectSetInvisible clears only bit 7, preserving priority and terrain bits.
+    internal void HideNativeSprite()
+    {
+        _nativeHiddenDrawFlags = NativeDrawFlags is int flags ? flags & 0x7f : null;
+        _nativeVisible = false;
+        if (NativeState is { } state) state[0x5a] &= 0x7f;
         RefreshVisibility();
     }
 

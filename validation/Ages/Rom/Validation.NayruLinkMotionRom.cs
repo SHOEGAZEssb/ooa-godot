@@ -10,6 +10,7 @@ public sealed partial class ValidationRoot
         CheckNayruGhostFacing();
         CheckRalphSameFacing();
         CheckNayruPossessionMotion();
+        CheckRalphPossessionMotion();
         foreach(int kind in new[]{3,4})
         foreach(int hold in new[]{5,180})
         foreach(bool batched in new[]{false,true})
@@ -242,6 +243,64 @@ public sealed partial class ValidationRoot
                 $"Nayru recovery visit {visits}: native script counters/coordinates/palette differ. port {nayru.Position} {lane.Counter1}/{lane.Counter2} phase{palette.PalettePhase}:{palette.PaletteCounter}/{palette.NormalPaletteFrames}/{palette.PossessedPaletteFrames}/{palette.PaletteHold}; ROM {expected} {native[at+6]}/{native[at+7]} phase{native[at+0x38]}:{native[at+0x39]}/{native[at+0x3a]}/{native[at+0x3b]}/{native[at+0x3c]}.");
         });
         owner.Cancel(); _entities.Clear();
+    }
+
+
+    private void CheckRalphPossessionMotion()
+    {
+        ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false); LoadNayruIntroValidationRoom();
+        var owner=_roomEvents.Get<NayruIntroEvent>();
+        var context=(ICutsceneCommandHost)owner;
+        // The placement registry is populated before physical initialization.
+        // Wait for Ralph's actual deferred handler before seeding later script state.
+        var adapter=_entities.EntityAdapters<DeferredCutsceneNpcRoomEntity>()
+            .Single(entity=>ReferenceEquals(entity.Node,owner.ActorRegistry["Ralph"]));
+        for(int i=0;i<20 && adapter.NativeInitializationPending;i++)
+            StepGameplayUpdates(1,Vector2.Zero);
+        FailIf(adapter.NativeInitializationPending,"Ralph's physical interaction must initialize before the isolated recovery test.");
+        StepGameplayUpdates(1,Vector2.Zero);
+        context.RunNativeHandler("SetupNayruPossessionScene");
+        context.RunNativeHandler("SpawnGhostVeran");
+        var ralph=owner.ActorRegistry["Ralph"];
+        owner.ActorRegistry["Nayru"].Position=new Vector2(120,24);
+        ralph.Position=new Vector2(136,79.5f);
+        var hold=new NayruIntroEventDatabase().Commands.OfType<CutsceneNativeBlockingCommand>()
+            .Single(command=>command.Handler=="PossessionWhiteHold");
+        F1Set(owner,"_nayruStage",NayruStage.Script);
+        _player.BeginCutsceneControl(owner:owner);
+        _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,1);
+        _runtimeState.SetWramByte(AgesWramAddress.wMenuDisabled,1);
+        owner.CommandRunner.Start([new CutsceneWaitFramesCommand(hold.Source with {CommandIndex=0,Opcode="waitframes"},1000),
+            new CutsceneEndCommand(hold.Source with {CommandIndex=1,Opcode="scriptend"})]);
+        var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,40,112);
+        native.InitializeLinkGameplay();native[0xcc6e]=1;native[0xcc8a]=1;
+        int at=0xd040+_entities.InteractionSlot(ralph)*256;
+        native[at]=1;native[at+1]=0x37;native.AdvanceInteractions();
+        native[at+5]=1;native[0xcfd0]=0x15;
+        native.Word(at+10,(int)(ralph.Position.Y*256));native.Word(at+12,(int)(ralph.Position.X*256));
+        const int address=0x582e;
+        var source=ValidationRom.LoadCleanUs().Span.Slice(0x0c*0x4000+address-0x4000,2);
+        FailIf(!source.SequenceEqual(new byte[]{0x8f,0x00}),"Ralph recovery entry no longer selects actual animation00.");
+        native.Word(at+0x18,address);
+        native[0xcc00]=(byte)_entities.FrameCounter; native.AdvanceInteractions();
+        context.UpdateNativeHandler(hold.Handler,null,hold.Frames-1,hold.Frames,hold.Payload);
+        var lane=SomariaPrivate<ActorOwnedCutsceneScript>(owner,"_ralphPossessionScript");
+        // This fixture isolates the admitted native Ralph handler. The full
+        // cold-boot TAS exercises object-pass admission and physical ordering.
+        // Match the source's leading animation call, script, and speed tail.
+        var advance=typeof(NayruIntroEvent).GetMethod("AdvanceRalphPossessionScript",
+            System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+        for(int visits=1;visits<=300;visits++)
+        {
+            adapter.Update(FixedUpdateClock.UpdateDelta,_player);
+            advance.Invoke(owner,null);
+            native[0xcc00]=(byte)(_entities.FrameCounter+visits); native.AdvanceInteractions();
+            Vector2 expected=new(native.Word(at+12)/256f,native.Word(at+10)/256f);
+            FailIf(ralph.Position!=expected || lane.Counter1!=native[at+6] || lane.Counter2!=native[at+7] ||
+                ralph.CurrentAnimationCounter!=native[at+0x20],
+                $"Ralph recovery visit {visits}: native script counters/coordinates/animation differ. port {ralph.Position} {lane.Counter1}/{lane.Counter2}/{ralph.CurrentAnimationCounter}; ROM {expected} {native[at+6]}/{native[at+7]}/{native[at+0x20]}.");
+        }
+        owner.Cancel();_entities.Clear();
     }
 
     private void CheckNayruLinkCoordinateHandoffs()

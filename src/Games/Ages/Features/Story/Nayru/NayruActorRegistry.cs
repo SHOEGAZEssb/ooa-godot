@@ -41,7 +41,7 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
 
     public bool TryGetActive(string name, out NpcCharacter actor)
     {
-        if (TryGetValue(name, out actor) && actor.Active)
+        if (TryGetValue(name, out actor) && !actor.IsRetired && GodotObject.IsInstanceValid(actor) && actor.Active)
             return true;
         actor = null!;
         return false;

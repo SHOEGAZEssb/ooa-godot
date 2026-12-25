@@ -53,6 +53,9 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
 
     public int ActorSpeed(CutsceneActorId actor) =>
         nativeState?[0x50] ?? (_speeds.TryGetValue(actor, out int speed) ? speed : 0);
+    internal int ActorObjectByte(CutsceneActorId actor, int address) =>
+        nativeState?[address] ?? _objectBytes.GetValueOrDefault((actor, address));
+
     internal void SetNativeActorSpeed(CutsceneActorId actor,int speed)
     {
         if(speed is <0 or >0xff)throw new ArgumentOutOfRangeException(nameof(speed));

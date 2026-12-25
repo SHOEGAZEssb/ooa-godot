@@ -29,6 +29,12 @@ public sealed partial class ValidationRoot
                 npc.UpdateNpc(1.0 / FixedUpdateClock.UpdatesPerSecond, new Vector2(80,40));
                 FailIf(native[slot+0x1a]!=0x83 || npc.NativeDrawFlags!=native[slot+0x1a],
                     $"{game}: generic NPC presentation must preserve the native fixed visible83 byte, including bit 6.");
+                native.Call(ages?0x1e7b:0x1e39,bank:0,objectPage:0xdf,objectOffset:0x40);
+                npc.HideNativeSprite();
+                FailIf(native[slot+0x1a]!=3 || npc.NativeDrawFlags!=native[slot+0x1a] || npc.Visible,
+                    $"{game}: objectSetInvisible must clear only bit 7 and retain the original priority bucket.");
+                npc.ClearNativeScrollVisibility();
+                FailIf(npc.NativeDrawFlags!=0, $"{game}: scroll rejection must clear the full visible byte.");
             }
             finally{npc.Free();}
             WithGameplayCheckpoint(game, (root, _) =>

@@ -54,10 +54,7 @@ internal static partial class NativeIndexCompiler
         Range(90, 2017, 2017, true);
         Range(91, 2022, 2022, true);
         Range(92, 2026, 2026, true);
-        Range(99, 2029, 2050);
-        Range(113, 2054, 2060);
         Range(122, 3160, 3160);
-        Range(124, 2067, 2073);
         Range(128, 1791, 1797);
         Range(132, 1799, 1799);
         Range(133, 1800, 1800);
@@ -82,7 +79,7 @@ internal static partial class NativeIndexCompiler
             // Human Veran has an independent interactionRunScript lane.
             // Its dialogue, animation and wait instructions are imported
             // from humanVeranScript, not flattened into the ghost script.
-            if (step is >= 72 and <= 77 or 95 or 96)
+            if (step is >= 72 and <= 77 or 95 or 96 or >= 100 and <= 116 or >= 125 and <= 127)
                 continue;
             var (program, line) = step switch
             {
@@ -145,6 +142,8 @@ internal static partial class NativeIndexCompiler
                 92 => (Receiver.NativeYield, "FinishGhostCharge"),
                 94 => (Receiver.IntroBlock, "PossessionWhiteHold"),
                 98 => (Receiver.IntroBlock, "WaitForPossessionRecovery"),
+                99 => (Receiver.IntroBlock, "WaitForRalphPortalSignal"),
+                124 => (Receiver.IntroBlock, "WaitForRalphCliffSignal"),
                 102 => (Receiver.NativeYield, "SpawnRalphSword"),
                 117 => (Receiver.NativeYield, "SpawnPortalLightning"),
                 119 => (Receiver.NativeYield, "ActivateNayruPortal"),
@@ -186,6 +185,8 @@ internal static partial class NativeIndexCompiler
                 80 => Symbol("runVeranGhostSubid0@substate6"),
                 94 => State("6"),
                 97 => State("7"),
+                99 => State("8"),
+                124 => Symbol("nayruSubid00@substate8"),
                 135 => State("A"),
                 137 or 138 or 139 => State("B"),
                 186 => Symbol("linkCutscene4@substate1"),

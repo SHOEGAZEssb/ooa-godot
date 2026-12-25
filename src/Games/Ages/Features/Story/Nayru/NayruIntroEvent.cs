@@ -45,7 +45,8 @@ internal sealed class NayruIntroEvent :
     private readonly ActorOwnedCutsceneScript _humanVeranScript;
     private readonly ActorOwnedCutsceneScript _ghostChargeTail;
     private readonly ActorOwnedCutsceneScript _nayruPossessionScript;
-    private bool _ghostChargeHidden, _ghostEmergencePending;
+    private readonly ActorOwnedCutsceneScript _ralphPossessionScript;
+    private bool _ghostChargeHidden, _ghostEmergencePending, _nayruPortalAnimationPending;
     private readonly CutsceneNativeBlockingCommand _ghostRiseCommand;
     private readonly int _ghostRiseSpeed, _ghostRevealUpdates;
     private readonly NayruLinkCutsceneMotion _linkMotion;
@@ -68,7 +69,6 @@ internal sealed class NayruIntroEvent :
     private int _nayruNoteSpawnCount;
     private int _nayruLightningSpawnCount;
     private int _nayruGhostRevealFlickerRemaining;
-    private int _nayruRalphSwordAnimation = -1;
     private bool _nayruTrackLinkVeranFacing;
     private bool _nayruTrackRalphVeranFacing;
     private bool _nayruUpdateVeranFacingTarget;
@@ -131,6 +131,8 @@ internal sealed class NayruIntroEvent :
             HideGhostVeranAfterPossession);
         _nayruPossessionScript = new ActorOwnedCutsceneScript(this, "Nayru", _nayruDatabase.PossessionCommands,
             static _ => { }); // Native Nayru substate 2 advances without deleting her.
+        _ralphPossessionScript = new ActorOwnedCutsceneScript(this, "Ralph", _nayruDatabase.RalphPossessionCommands,
+            static _ => { }); // Native Ralph substate 1 retains the interaction.
         _ghostRiseCommand = _nayruDatabase.Commands.OfType<CutsceneNativeBlockingCommand>()
             .Single(command => command.Handler == "GhostInitialRise");
         var ghostOperands = _ghostRiseCommand.Payload.Split(',');
@@ -206,7 +208,14 @@ internal sealed class NayruIntroEvent :
         }
         // Link's special-object slot reads the last completed ghost
         // interaction visit, before that interaction publishes this update.
-        if (_nayruTrackLinkVeranFacing && (_entities.FrameCounter & 7) == 0)
+        if (_nayruTrackLinkVeranFacing && _entities.RuntimeState.ReadWramByte(0xcfd2) != 0)
+        {
+            // linkCutscene3 substate8 selects animation03 without writing
+            // the retained direction byte.
+            _player.SetNativeCutsceneAnimation(3);
+            _nayruTrackLinkVeranFacing = false;
+        }
+        else if (_nayruTrackLinkVeranFacing && (_entities.FrameCounter & 7) == 0)
         {
             Vector2I facing = RoomEventResources.DirectionToward(_player.Position, _nayruVeranFacingTarget);
             if (_player.FacingVector != facing) SetLinkCutsceneFacing(facing);
@@ -260,7 +269,6 @@ internal sealed class NayruIntroEvent :
         _nayruLightningSpawnCount = 0;
         _nayruGhostRevealFlickerRemaining = 0;
         _ghostRiseCounter = -1;
-        _nayruRalphSwordAnimation = -1;
         _nayruTrackLinkVeranFacing = false;
         _nayruTrackRalphVeranFacing = false;
         _nayruUpdateVeranFacingTarget = false;
@@ -273,7 +281,8 @@ internal sealed class NayruIntroEvent :
         _humanVeranScript.Clear();
         _ghostChargeTail.Clear();
         _nayruPossessionScript.Clear();
-        _ghostChargeHidden = _ghostEmergencePending = false;
+        _ralphPossessionScript.Clear();
+        _ghostChargeHidden = _ghostEmergencePending = _nayruPortalAnimationPending = false;
         _bearRunner.Clear();
         _bearTalked = false;
         ResetBirdConversation();
@@ -328,7 +337,12 @@ internal sealed class NayruIntroEvent :
         }
         if (name == "Nayru" && actor.Active)
         {
-            if (_nayruPossessionAnimationPending)
+            if (_nayruPortalAnimationPending)
+            {
+                _nayruPortalAnimationPending = false;
+                _nayruActors.SetAnimation("Nayru", 2);
+            }
+            else if (_nayruPossessionAnimationPending)
             {
                 // @substate0 installs the script on the signal-$09 visit;
                 // nayruScript00_part1 starts on the following handler visit.
@@ -1590,8 +1604,9 @@ internal sealed class NayruIntroEvent :
         // animation; Ralph's script leaves its facing loop for animation $00.
         _entities.RuntimeState.SetWramByte(0xcfd0, 0x15);
         nayru.SetScriptPaletteOverride(null);
-        _nayruActors.SetAnimation("Ralph", 0);
         _nayruTrackRalphVeranFacing = false;
+        _ralphPossessionScript.Start(ralph);
+        _ralphPossessionScript.AdvanceFrame();
         if (_nayruActors.IsUsingAnimation("Ralph", 0))
         {
             // cfd0=$15 exits @faceVeranGhost and selects animation $00.
@@ -1611,6 +1626,7 @@ internal sealed class NayruIntroEvent :
             !_nayruActors.TryGetValue("Nayru", out NpcCharacter? nayru) ||
             !_nayruActors.TryGetValue("Ralph", out NpcCharacter? ralph))
         {
+            AdvanceRalphPossessionScript();
             return;
         }
 
@@ -1641,24 +1657,16 @@ internal sealed class NayruIntroEvent :
             UpdateNayruPossessionPalette(state, nayru);
         }
 
-        if (elapsed is >= 225 and <= 352)
-        {
-            if (state.RalphMoveStart < 0)
-                state.RalphMoveStart = elapsed;
-            int movementFrame = elapsed - 224;
-            float retreatPixels = movementFrame * 0x20 / 256.0f;
-            ralph.Position = state.RalphStart + Vector2.Down * retreatPixels;
-        }
-        else if (elapsed == 353)
-        {
-            ralph.Position = state.RalphStart + Vector2.Down * 16.0f;
-        }
+        Vector2 ralphBefore = ralph.Position;
+        AdvanceRalphPossessionScript();
+        if (ralphBefore.Y != ralph.Position.Y && state.RalphMoveStart < 0)
+            state.RalphMoveStart = elapsed;
 
         if (_nayruPossessionScript.Active)
             return;
 
         bool movementSynchronized =
-            state.NayruMoveStart == 154 && state.RalphMoveStart == 225 &&
+            state.NayruMoveStart == 154 && state.RalphMoveStart == 224 &&
             nayru.Position == new Vector2(0x78, 0x28) &&
             ralph.Position == state.RalphStart + Vector2.Down * 16.0f &&
             _nayruActors.IsUsingAnimation("Nayru", 2) &&
@@ -1666,6 +1674,17 @@ internal sealed class NayruIntroEvent :
         if (movementSynchronized)
             Observe("PossessionMovementSync", "Nayru");
         _nayruPossessionState = null;
+    }
+
+    private void AdvanceRalphPossessionScript()
+    {
+        if (!_ralphPossessionScript.Active) return;
+        _ralphPossessionScript.AdvanceFrame();
+        // ralphSubid00 runs a second animation update after the script
+        // whenever counter2 is nonzero and speed >= SPEED_100.
+        if (_ralphPossessionScript.Counter2 != 0 && _ralphPossessionScript.Speed >= ObjectSpeed.Speed100 &&
+            _nayruActors.TryGetActive("Ralph", out NpcCharacter ralph))
+            ralph.AdvanceAnimationUpdates(1);
     }
 
     private void UpdateNayruPossessionPalette(
@@ -1790,40 +1809,30 @@ internal sealed class NayruIntroEvent :
 
     private void SpawnRalphSword()
     {
-        NpcCharacter sword = _nayruActors.Spawn(
-            "RalphSword", "RalphSword", _nayruActors["Ralph"].Position);
-        sword.SetScriptAnimation(_nayruDatabase.Actor("RalphSword").Animation(0));
-        sword.SetActive(false);
-        _nayruRalphSwordAnimation = -1;
+        if (!_entities.InteractionSlotAvailable) return;
+        ActorRecord record = _nayruDatabase.Actor("RalphSword");
+        var sword = NpcCharacter.CreateFromRecord(
+            record.ToNpcRecord(_rooms.ActiveGroup, _rooms.CurrentRoom.Id), AgesGameContent.AssetRoot);
+        sword.Name = "NayruIntro_RalphSword";
+        sword.Position = _nayruActors["Ralph"].Position;
+        _nayruActors.Register("RalphSword", sword);
+        _entities.AddEntity(new LinkedSwordRoomEntity(sword,
+            () => _nayruActors.TryGetActive("Ralph", out NpcCharacter ralph) ? ralph : null,
+            record.Animation, () => _ralphPossessionScript.ObjectByte(0x3f)));
     }
 
     private void UpdateNayruRalphSword()
     {
-        if (!_nayruActors.TryGetValue("RalphSword", out NpcCharacter? sword) ||
+        // The shared linked-sword interaction owns position, animation,
+        // native allocation and visibility. This observer is diagnostic only.
+        if (!_nayruActors.TryGetActive("RalphSword", out NpcCharacter sword) || !sword.Visible ||
             !_nayruActors.TryGetActive("Ralph", out NpcCharacter ralph))
             return;
-        sword.Position = ralph.Position;
-        if (!_nayruActors.IsUsingAnimation("Ralph", 4))
-        {
-            sword.SetActive(false);
-            return;
-        }
-
-        int animation = Mathf.Clamp(ralph.CurrentAnimationFrame, 0, 4);
-        if (animation != _nayruRalphSwordAnimation)
-        {
-            sword.SetScriptAnimation(_nayruDatabase.Actor("RalphSword").Animation(animation));
-            _nayruRalphSwordAnimation = animation;
-        }
-        sword.SetActive(true);
-        sword.SetScriptVisible(true);
         if (sword.CurrentAnimationOpaquePixels > 0)
-            Observe("RalphSwordVisible", "RalphSword", animation, sword.Position);
+            Observe("RalphSwordVisible", "RalphSword", ralph.CurrentAnimationParameter & 0x7f, sword.Position);
         if (_nayruActors.TryGetValue("Nayru", out NpcCharacter? nayru) &&
             ralph.Position.DistanceTo(nayru.Position) >= 32.0f)
-        {
             Observe("RalphSwordSpacing", "RalphSword");
-        }
     }
 
     private NpcCharacter SpawnCollapsedImpa(Vector2 position, string name)
@@ -1856,16 +1865,8 @@ internal sealed class NayruIntroEvent :
     private void ActivateNayruPortal()
     {
         _entities.RuntimeState.SetWramByte(0xcfd2, 0xff);
-        // cfd2 becomes nonzero on this update. linkCutscene3 stops reading
-        // cfd5/cfd6 and forces left, while Ralph's script also selects $03.
-        _nayruTrackLinkVeranFacing = false;
-        SetLinkCutsceneFacing(Vector2I.Left);
-        _nayruActors.SetAnimation("Ralph", 3);
-        if (_player.FacingVector == Vector2I.Left &&
-            _nayruActors.IsUsingAnimation("Ralph", 3))
-        {
-            Observe("GhostTrackingPhase", "Ralph", 0x20);
-        }
+        // Link's next special-object visit and Ralph's own waiting
+        // script observe this signal; the controller does not set poses.
         _rooms.SaveData.SetRoomFlag(
             _nayruRecord.Group, _nayruRecord.Room,
             (byte)_nayruRecord.CompletionRoomFlag);
@@ -2054,7 +2055,8 @@ internal sealed class NayruIntroEvent :
         _humanVeranScript.Clear();
         _ghostChargeTail.Clear();
         _nayruPossessionScript.Clear();
-        _ghostChargeHidden = _ghostEmergencePending = false;
+        _ralphPossessionScript.Clear();
+        _ghostChargeHidden = _ghostEmergencePending = _nayruPortalAnimationPending = false;
         _bearRunner.Clear();
         _bearTalked = false;
         ResetBirdConversation();
@@ -2063,6 +2065,7 @@ internal sealed class NayruIntroEvent :
 
     private void ClearNayruActors()
     {
+        _ralphPossessionScript.Clear();
         _nayruActors.Clear(deactivateActors: true);
         _nayruFleeingAudience.Clear();
         ClearAudienceScripts();
@@ -2132,7 +2135,8 @@ internal sealed class NayruIntroEvent :
         _humanVeranScript.Clear();
         _ghostChargeTail.Clear();
         _nayruPossessionScript.Clear();
-        _ghostChargeHidden = _ghostEmergencePending = false;
+        _ralphPossessionScript.Clear();
+        _ghostChargeHidden = _ghostEmergencePending = _nayruPortalAnimationPending = false;
         _bearRunner.Clear();
         _bearTalked = false;
         ResetBirdConversation();
@@ -2182,9 +2186,12 @@ internal sealed class NayruIntroEvent :
                 position));
 
     public override RoomEventContext Context => _context;
-    public override int ReadMemory(string binding) => binding is "wram:cfd0" or "NayruPossessionPhase"
-        ? _entities.RuntimeState.ReadWramByte(0xcfd0)
-        : base.ReadMemory(binding);
+    public override int ReadMemory(string binding) => binding switch
+    {
+        "wram:cfd0" or "NayruPossessionPhase" or "NayruScenePhase" => _entities.RuntimeState.ReadWramByte(0xcfd0),
+        "NayruPortalSignal" => _entities.RuntimeState.ReadWramByte(0xcfd2),
+        _ => base.ReadMemory(binding)
+    };
 
 
     public override void WriteMemory(string binding, int value)
@@ -2194,9 +2201,16 @@ internal sealed class NayruIntroEvent :
             case "NayruHumanFormSignal":
                 _entities.RuntimeState.SetWramByte(0xcfd1, (byte)value);
                 break;
+            case "NayruScenePhase":
             case "NayruPossessionPhase":
                 _entities.RuntimeState.SetWramByte(0xcfd0, (byte)value);
                 if (value == 0x17) _ghostEmergencePending = true;
+                break;
+            case "NayruExtraGfxOwner":
+                _entities.RuntimeState.SetWramByte(AgesWramAddress.wInteractionIDToLoadExtraGfx, (byte)value);
+                break;
+            case "NayruExtraGfxIndex":
+                _entities.RuntimeState.SetWramByte(AgesWramAddress.wLoadedTreeGfxIndex, (byte)value);
                 break;
             case "NayruGhostChargeSignal":
                 _entities.RuntimeState.SetWramByte(0xcfd0, (byte)value);
@@ -2264,6 +2278,9 @@ internal sealed class NayruIntroEvent :
 
     public override void WriteObjectByte(string actor, int address, int value)
     {
+        // Ralph's retained var3f is owned by the script runner; the
+        // following source memory writes publish the graphics request.
+        if (actor == "Ralph" && address == 0x3f && value == 0xff) return;
         if (actor == "Nayru" && address == 0x1c && value == 6)
         {
             SetNayruPossessionPalette(_nayruActors[actor], possessed: true);
@@ -2282,8 +2299,13 @@ internal sealed class NayruIntroEvent :
     void ICutsceneCommandHost.SetActorAnimation(
         string actor,
         int animation,
-        string encodedAnimation) =>
+        string encodedAnimation)
+    {
         _nayruActors.SetAnimation(actor, animation);
+        if (actor == "Ralph" && animation == 3 && _entities.RuntimeState.ReadWramByte(0xcfd2) != 0 &&
+            _entities.RuntimeState.ReadWramByte(0xd030) == 3)
+            Observe("GhostTrackingPhase", "Ralph", 0x20);
+    }
 
     void ICutsceneCommandHost.SetActorMovementAnimation(
         string actor,
@@ -2433,7 +2455,10 @@ internal sealed class NayruIntroEvent :
                 SpawnNayruLightning(new Vector2(0x28, 0x24));
                 break;
             case "ActivateNayruPortal": ActivateNayruPortal(); break;
-            case "HideNayru": _nayruActors.Hide("Nayru"); break;
+            case "HideNayru":
+                _entities.RuntimeState.SetWramByte(0xcfd0, 0x1d);
+                _nayruActors.Hide("Nayru");
+                break;
             case "BeginNayruVignette0": BeginNayruVignette(0); break;
             case "BeginNayruVignette1": BeginNayruVignette(1); break;
             case "BeginNayruVignette2": BeginNayruVignette(2); break;
@@ -2472,6 +2497,8 @@ internal sealed class NayruIntroEvent :
             "LinkAftermathMotion" => _linkMotion.AftermathFinished,
             "WaitForGhostAppearance" => _nayruGhostRevealFlickerRemaining == 0,
             "WaitForHumanVeranSignal" => _entities.RuntimeState.ReadWramByte(0xcfd1) == 2,
+            "WaitForRalphPortalSignal" => _entities.RuntimeState.ReadWramByte(0xcfd0) == 0x18,
+            "WaitForRalphCliffSignal" => _entities.RuntimeState.ReadWramByte(0xcfd0) == 0x1c,
             "PossessionWhiteHold" => UpdatePossessionWhiteHold(commandUpdate, frames),
             "WaitForPossessionRecovery" => _nayruPossessionState is null,
             "WaitForImpaRecovery" => _impaRecoveryElapsed >= 182,
@@ -2664,6 +2691,7 @@ internal sealed class NayruIntroEvent :
             _nativeZFixed = 0;
             _nativePhase = 0;
             _nayruActors.SetAnimation(actor, 5);
+            nayru.SetAnimationRate(0);
             _context.Sound.PlaySound(SoundId.SndSwordSpin);
             return false;
         }
@@ -2695,7 +2723,9 @@ internal sealed class NayruIntroEvent :
             return false;
         }
         nayru.SetScriptDrawOffset(Vector2.Zero);
-        _nayruActors.SetAnimation(actor, 2);
+        _entities.RuntimeState.SetWramByte(0xcfd0, 0x1b);
+        _nayruPortalAnimationPending = true;
+        nayru.SetAnimationRate(1);
         _context.Sound.PlaySound(SoundId.SndSlash);
         if (nayru.Position == new Vector2(0x28, 0x38))
             Observe("PortalFlight", actor, position: nayru.Position);

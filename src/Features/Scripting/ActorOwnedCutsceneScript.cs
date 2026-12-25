@@ -23,6 +23,8 @@ internal sealed class ActorOwnedCutsceneScript : CutsceneCommandHost
     internal bool Active => _runner.Active;
     internal int Counter1 => _runner.NativeCounter1;
     internal int Counter2 => _runner.MovementCounter(new CutsceneActorId(_actorName));
+    internal int ObjectByte(int address) => _runner.ActorObjectByte(new CutsceneActorId(_actorName), address);
+    internal int Speed => _runner.ActorSpeed(new CutsceneActorId(_actorName));
     internal void Start(NpcCharacter actor)
     {
         if (_runner.Active) throw new InvalidOperationException($"Actor '{_actorName}' already owns an active script.");
@@ -47,6 +49,12 @@ internal sealed class ActorOwnedCutsceneScript : CutsceneCommandHost
         if (actor != _actorName || _actor is null) throw UnsupportedCommand($"animate actor '{actor}'");
         _roomHost.SetActorAnimation(actor, animation, encodedAnimation);
     }
+    public override void SetActorMovementAnimation(string actor, int angle, string encodedAnimation)
+    {
+        if (actor != _actorName || _actor is null) throw UnsupportedCommand($"animate actor '{actor}' movement");
+        _roomHost.SetActorMovementAnimation(actor, angle, encodedAnimation);
+    }
+    public override void RunNativeHandler(string handler) => _roomHost.RunNativeHandler(handler);
     public override void ShowText(int textId, string message, int? textboxPosition) =>
         _roomHost.ShowText(textId, message, textboxPosition);
     public override bool MemoryEquals(string binding, int value) => _roomHost.MemoryEquals(binding, value);
