@@ -45,6 +45,7 @@ public sealed partial class ValidationRoot
             const double frame = FixedUpdateClock.UpdateDelta;
             MainThreadClock.Advance(_saveData, _runtimeState);
             _transitions.BeginLinkUpdate();
+            bool wasTimeWarp = _transitions.TimeWarpActive;
             _transitions.UpdateWarp(frame);
             // Component checks count logical visits; graphics VBlanks must
             // finish the same transition-owned pass without another clock tick.
@@ -53,9 +54,15 @@ public sealed partial class ValidationRoot
                 FailIf(continuation >= ObjectSlotPool.Capacity, "Transition object pass did not finish its graphics transfers.");
                 _transitions.ResumeTransitionObjectPass();
             }
-            if (_transitions.TimeWarpActive)
-                _roomEvents.UpdateDuringTimeWarp(frame);
-            else
+            if (wasTimeWarp && !_transitions.TimeWarpActive)
+            {
+                // The application admits the ordinary object pass on the
+                // same update that warpTransition6 restores control.
+                using var pass = _entities.RunObjectPass(frame, _player);
+                for (int continuation = 0; pass.MoveNext(); continuation++)
+                    FailIf(continuation >= ObjectSlotPool.Capacity, "Final time-warp object pass did not finish its graphics transfers.");
+            }
+            if (!_transitions.TimeWarpActive)
                 _roomEvents.Update(frame);
             _transitions.CompleteWarpRequestAfterObjects();
         });

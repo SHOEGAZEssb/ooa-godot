@@ -550,7 +550,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
         {
             if (destinationUpdate)
                 StartTransitionObjectPass(_entities.RunObjectPass(FixedUpdateClock.UpdateDelta, _player,
-                    timeWarpArrival: true, enemiesDisabled: enemiesDisabled));
+                    timeWarpArrival: true, enemiesDisabled: enemiesDisabled, loadArrivalGraphics: true));
             else
             {
                 _entities.UpdateTimeWarpSource(_player, interactionsDisabled: TimeWarpCreatesPortal,

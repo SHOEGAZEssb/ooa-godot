@@ -367,11 +367,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     bool IGameplayObjectPhases.UpdateRoomInteractions(double delta, bool resuming)
     {
         if (resuming) _roomEvents.ResumeObjectUpdate();
-        else if (_transitions.TimeWarpActive)
-        {
-            _roomEvents.UpdateDuringTimeWarpFrame();
-            return true;
-        }
+        else if (_transitions.TimeWarpActive) return true;
         else if (_entities.FloorToggle?.Frozen == true) return true;
         else _roomEvents.UpdateFrame();
         if (_roomEvents.ObjectUpdateSuspended) return false;

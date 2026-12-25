@@ -541,10 +541,12 @@ public sealed partial class ValidationRoot
         UpdateRoomWarpTransition(1.0 / 60.0);
         FailIf(_player.Visible || _player.FacingVector != Vector2I.Down || _runtimeState.ReadWramByte(0xd030) != 0x10,
             "Link's first destination object visit must select direction Down and the native walking cursor.");
-        UpdateRoomWarpTransition((RoomTransitionController.WarpFadeFrames - 1) / 60.0);
+        // The original first destination visit transfers the villager
+        // and era-banner graphics in two VBlanks (native fade $1f -> $1c).
+        UpdateRoomWarpTransition((RoomTransitionController.WarpFadeFrames - 3) / 60.0);
         FailIf(
-            _transitions.TimeWarpPhaseName != "TimeWarpArrivalWait",
-            "The destination did not fade in from white for 32 updates.");
+            _transitions.TimeWarpPhaseName != "TimeWarpArrivalWait" || _transitions.TimeWarpPhaseFrame != 0,
+            "The destination palette must complete after 30 logical visits plus two graphics VBlanks.");
         UpdateRoomWarpTransition(30.0 / 60.0);
         TimeWarpEffect arrivalEffect = _transitions.ActiveTimeWarpEffect ??
             throw new InvalidOperationException("Destination INTERAC_TIMEWARP $dd:$01 was not created.");
@@ -601,7 +603,7 @@ public sealed partial class ValidationRoot
             _runtimeState.ReadField("wMenuDisabled") != 0x80 || !_roomEvents.Get<EnterPastEvent>().HasState ||
             ValidationEnterPastState.Stage(_roomEvents.Get<EnterPastEvent>()) != EnterPastEventStage.PreJumpWait ||
             _roomEvents.Get<EnterPastEvent>().Counter !=
-                33,
+                36,
             "The 30-update arrival flicker did not hand off to the partially elapsed " +
             "room 1:39 first-arrival script.");
 
@@ -917,8 +919,7 @@ public sealed partial class ValidationRoot
     {
         void StepRoomEventFrames(int frames)
         {
-            if(nativeMovement) StepGameplayUpdates(frames,Vector2.Zero,batched:batched);
-            else this.StepRoomEventFrames(frames);
+            StepGameplayUpdates(frames,Vector2.Zero,batched:batched);
         }
         ValidateTimeTravelCommandImports();
         _saveData.SetGlobalFlag(
@@ -929,7 +930,7 @@ public sealed partial class ValidationRoot
             if(source.SourceLine is not (2755 or 2756 or 2757 or 2759 or 2761))return null;
             var owner=_roomEvents.Get<EnterPastEvent>();
             return (source.SourceLine==2759?0x14:0x28,source.SourceLine==2756?8:0x10,
-                SomariaPrivate<Vector2>(owner,"_precisePosition"));
+                SomariaPrivate<NpcCharacter>(owner,"_villager").Position);
         }):null;
         _enterPastCommandTrace = new ValidationCutsceneTrace{Forward=motion};
         _roomEvents.CommandTraceSink = _enterPastCommandTrace;
@@ -968,7 +969,7 @@ public sealed partial class ValidationRoot
             record.GlobalFlag != AgesGlobalFlag.EnterPastCutsceneDone ||
             !enterPast.HasState || enterPast.Completed ||
             ValidationEnterPastState.Stage(enterPast) != EnterPastEventStage.PreJumpWait ||
-            enterPast.Counter != 33 ||
+            enterPast.Counter != 36 ||
             villager.Position != new Vector2(0x18, 0x28) || !villager.Active ||
             _player.NativeCutsceneControlled || _runtimeState.ReadField("wDisabledObjects") != 0x81 ||
             _runtimeState.ReadField("wMenuDisabled") != 0x80,
@@ -976,7 +977,7 @@ public sealed partial class ValidationRoot
             $"script values, initial position, or wait overlap (counter={enterPast.Counter}, XY={villager.Position}, objects=${_runtimeState.ReadField("wDisabledObjects"):x2}, menu=${_runtimeState.ReadField("wMenuDisabled"):x2}, control={_player.NativeCutsceneControlled}).");
 
         _sound.ClearPlayRequestAudit();
-        StepRoomEventFrames(33 - 1);
+        StepRoomEventFrames(36 - 1);
         FailIf(
             enterPast.Counter != 1 || ValidationEnterPastState.Stage(enterPast) != EnterPastEventStage.PreJumpWait ||
             enterPast.ZFixed != 0 || _sound.PlayRequestsFor(SoundId.SndJump) != 0,
@@ -1141,11 +1142,15 @@ public sealed partial class ValidationRoot
             "The first-past-arrival script did not set flag $41, delete the villager, and restore input.");
 
         LoadValidationRoom(record.Group, record.Room);
-        NpcCharacter? completedVillager = _npcNodes.Find(npc =>
-            npc.Record.Id == record.InteractionId && npc.Record.SubId == record.SubId);
-        FailIf(
-            completedVillager is null || completedVillager.Active || enterPast.HasState ||
-            _player.CutsceneControlled,
+        var completedVillager = _entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()
+            .SingleOrDefault(entity => entity.Npc.Record.Id == record.InteractionId &&
+                entity.Npc.Record.SubId == record.SubId);
+        FailIf(completedVillager is not { NativeInitializationPending: true },
+            "Completed villager must still allocate before its state-zero script predicate.");
+        StepRoomEventFrames(1);
+        FailIf(_entities.EntityAdapters<NativeEventScriptNpcRoomEntity>().Any(entity =>
+            entity.Npc.Record.Id == record.InteractionId && entity.Npc.Record.SubId == record.SubId) ||
+            enterPast.HasState || _player.CutsceneControlled,
             "villagerSubid0dScript did not redirect to stubScript and delete on re-entry.");
 
         ValidationCutsceneTrace commandTrace = _enterPastCommandTrace ??
@@ -4588,10 +4593,10 @@ public sealed partial class ValidationRoot
         // Direct entry allocates the placed $37 before its first handler
         // rejects the source direction and deletes it.
         LoadValidationRoom(0, 0x39);
-        FailIf(_entities.EntityAdapters<RalphRoomEntity>().SingleOrDefault() is not { NativeInitializationPending: true },
+        FailIf(_entities.EntityAdapters<NativeEventScriptNpcRoomEntity>().Where(entity => entity.Npc.Record is { Id: 0x37, SubId: 0x0d }).SingleOrDefault() is not { NativeInitializationPending: true },
             "Direct entry must retain Ralph's native state-zero allocation.");
         StepRoomEventFrames(1);
-        FailIf(_entities.EntityAdapters<RalphRoomEntity>().Any() || ralphEvent.HasState,
+        FailIf(_entities.EntityAdapters<NativeEventScriptNpcRoomEntity>().Where(entity => entity.Npc.Record is { Id: 0x37, SubId: 0x0d }).Any() || ralphEvent.HasState,
             "INTERAC_RALPH $37:$0d ignored its DIR_RIGHT room-entry guard.");
 
         LoadValidationRoom(0, 0x38);
@@ -4604,7 +4609,7 @@ public sealed partial class ValidationRoot
             StepRoomEventFrames(1);
         var ralph = _npcNodes.Find(npc => npc.Record is { Id: 0x37, SubId: 0x0d });
         FailIf(ralph is null || !ralph.Active || !ralphEvent.InitializationPending ||
-            _entities.EntityAdapters<RalphRoomEntity>().SingleOrDefault() is not { NativeInitializationPending: true },
+            _entities.EntityAdapters<NativeEventScriptNpcRoomEntity>().Where(entity => entity.Npc.Record is { Id: 0x37, SubId: 0x0d }).SingleOrDefault() is not { NativeInitializationPending: true },
             "Destination placement must retain Ralph's unvisited original slot at $28/$18.");
         StepRoomEventFrames(1);
         FailIf(_player.NativeCutsceneControlled || ralphEvent.Counter != 40 ||
@@ -4705,10 +4710,10 @@ public sealed partial class ValidationRoot
             "Ralph's departure did not set GLOBALFLAG_RALPH_ENTERED_PORTAL $40 and restore input.");
 
         LoadValidationRoom(0, 0x39);
-        FailIf(_entities.EntityAdapters<RalphRoomEntity>().SingleOrDefault() is not { NativeInitializationPending: true },
+        FailIf(_entities.EntityAdapters<NativeEventScriptNpcRoomEntity>().Where(entity => entity.Npc.Record is { Id: 0x37, SubId: 0x0d }).SingleOrDefault() is not { NativeInitializationPending: true },
             "Completed Ralph must still allocate before its state-zero rejection.");
         StepRoomEventFrames(1);
-        FailIf(_entities.EntityAdapters<RalphRoomEntity>().Any() || ralphEvent.HasState,
+        FailIf(_entities.EntityAdapters<NativeEventScriptNpcRoomEntity>().Where(entity => entity.Npc.Record is { Id: 0x37, SubId: 0x0d }).Any() || ralphEvent.HasState,
             "Ralph's one-shot portal event retriggered after flag $40.");
 
         CutsceneCommandTraceEntry[] starts = commandTrace.Entries

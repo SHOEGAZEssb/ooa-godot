@@ -88,7 +88,6 @@ public sealed partial class ValidationRoot
             update++)
         {
             _transitions.UpdateWarp(HarpFrame);
-            _roomEvents.UpdateDuringTimeWarp(HarpFrame);
         }
         FailIf(
             _harp.ActiveMusicNoteCount != 0,

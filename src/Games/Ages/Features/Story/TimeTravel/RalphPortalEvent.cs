@@ -9,9 +9,8 @@ internal sealed class RalphPortalEvent :
     private readonly RalphPortalEventDatabase _database = new();
     private readonly RalphPortalEventRecord _record;
     private CutsceneCommandRunner _runner;
-    private RalphRoomEntity? _entity;
+    private NativeEventScriptNpcRoomEntity? _entity;
     private NpcCharacter? _ralph;
-    private Vector2 _precisePosition;
     private bool _initializationPending;
     private bool _flickering;
 
@@ -49,10 +48,11 @@ internal sealed class RalphPortalEvent :
             _record.InteractionId,
             _record.SubId,
             "INTERAC_RALPH");
-        _precisePosition = _ralph.Position;
 
         _initializationPending = true;
-        _entity = new RalphRoomEntity(_ralph, _context, this);
+        _entity = new NativeEventScriptNpcRoomEntity(_ralph, _context.Entities.RuntimeState, _context.Player,
+            () => InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(AgesInteractionId.Ralph, 0x0d),
+            InitializeActor, AdvanceActor);
         _context.Entities.ReplaceEventOwnedNpc(_ralph, _entity);
     }
 
@@ -60,7 +60,7 @@ internal sealed class RalphPortalEvent :
 
     public void UpdateFrame() { }
 
-    internal bool InitializeActor(RalphRoomEntity actor)
+    internal bool InitializeActor(NativeEventScriptNpcRoomEntity actor)
     {
         _initializationPending = false;
         // ralph.s:@initSubid0d and the source script's one-shot flag branch
@@ -80,7 +80,7 @@ internal sealed class RalphPortalEvent :
         return true;
     }
 
-    internal void AdvanceActor(RalphRoomEntity actor)
+    internal void AdvanceActor(NativeEventScriptNpcRoomEntity actor)
     {
         if (_runner.Active) _runner.AdvanceFrame();
         if (!actor.Finished && actor.ReadByte(0x7f) == 0) actor.Npc.AdvanceAnimationUpdates(1);
@@ -90,7 +90,6 @@ internal sealed class RalphPortalEvent :
     {
         _ralph = null;
         _entity = null;
-        _precisePosition = Vector2.Zero;
         _runner.Clear();
         _initializationPending = false;
         _flickering = false;
@@ -131,9 +130,8 @@ internal sealed class RalphPortalEvent :
             throw new InvalidOperationException(
                 $"Unsupported Ralph object speed ${speed:x2}; expected SPEED_100 ($28).");
         }
-        NpcCharacter ralph = RequireRalph(actor);
-        ralph.Position = NativeObjectMovement.ApplySpeed(_context.Entities.RuntimeState,
-            ref _precisePosition, speed, angle);
+        RequireRalph(actor);
+        _entity!.Move(speed, angle);
     }
 
     void ICutsceneCommandHost.SetActorZ(string actor, int zFixed) =>

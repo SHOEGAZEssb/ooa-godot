@@ -10,9 +10,10 @@ internal sealed class EnterPastEvent :
     private readonly RoomEventContext _context;
     private readonly EnterPastEventDatabase _database = new();
     private readonly EnterPastEventRecord _record;
-    private readonly CutsceneCommandRunner _runner;
+    private CutsceneCommandRunner _runner;
+    private NativeEventScriptNpcRoomEntity? _entity;
+    private bool _initializationPending;
     private NpcCharacter? _villager;
-    private Vector2 _precisePosition;
 
     public EnterPastEvent(RoomEventContext context)
     {
@@ -26,8 +27,9 @@ internal sealed class EnterPastEvent :
         }
     }
 
-    public bool HasState => _runner.Active;
-    public bool BlocksGameplay => HasState;
+    public bool HasState => _initializationPending || _runner.Active;
+    public bool BlocksGameplay => false;
+    public bool RequiresRoomEventUpdate => false;
     internal bool Completed =>
         _context.Rooms.SaveData.HasGlobalFlag(_record.GlobalFlag);
     internal int Counter => _runner.Counter;
@@ -49,49 +51,54 @@ internal sealed class EnterPastEvent :
             _record.SubId,
             "INTERAC_MALE_VILLAGER");
 
-        // the leading jumpifglobalflagset redirects to stubScript, whose
-        // scriptend makes @runSubid0d delete the interaction on re-entry.
-        if (Completed)
-        {
-            _villager.SetActive(false);
-            return;
-        }
-
-        _precisePosition = _villager.Position;
-        _runner.Start(_database.Commands);
+        _initializationPending = true;
+        _entity = new NativeEventScriptNpcRoomEntity(_villager, _context.Entities.RuntimeState, _context.Player,
+            () => InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(_record.InteractionId, _record.SubId),
+            InitializeActor, AdvanceActor);
+        _context.Entities.ReplaceEventOwnedNpc(_villager, _entity);
     }
 
     void IRoomEntryEvent.Start(OracleRoomData _) => Start();
 
-    public void UpdateFrame()
+    public void UpdateFrame() { }
+
+    private bool InitializeActor(NativeEventScriptNpcRoomEntity actor)
     {
-        if (_villager is null || !_runner.Active)
-            return;
+        _initializationPending = false;
+        // villager.s: state zero loads its graphics and @initSubid0d jumps
+        // into @state1. The source script's flag branch deletes on that visit.
+        if (Completed)
+        {
+            actor.Delete();
+            return false;
+        }
+        actor.Npc.SetScriptAnimation(actor.Npc.Record.DownAnimation);
+        actor.Npc.SetAnimationRate(0);
+        actor.Npc.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
+        _runner = new CutsceneCommandRunner(this, actor.Npc.NativeState);
+        _runner.Start(_database.Commands);
+        return true;
+    }
 
-        _runner.AdvanceFrame();
-        if (!_runner.Active)
-            return;
+    private void AdvanceActor(NativeEventScriptNpcRoomEntity actor)
+    {
+        if (_runner.Active) _runner.AdvanceFrame();
+        if (actor.Finished) return;
 
-        // @runSubid0d calls interactionAnimateBasedOnSpeed after its script.
-        // It always advances once, plus once more at SPEED_100 while
-        // counter2 is nonzero.
+        // interactionAnimateBasedOnSpeed samples the actual movement counter,
+        // never the script's unrelated wait counter1.
         int animationUpdates = 1;
-        int speed = _runner.ActorSpeed(VillagerActor);
-        if (_runner.Counter != 0 && speed >= _record.AnimationDoubleSpeed)
+        if (actor.ReadByte(0x47) != 0 && actor.ReadByte(0x50) >= _record.AnimationDoubleSpeed)
             animationUpdates++;
-        _villager.AdvanceAnimationUpdates(animationUpdates);
-        _villager.PreventPlayerPassing(_context.Player);
-        _villager.UpdateDrawPriority(_context.Player);
+        actor.Npc.AdvanceAnimationUpdates(animationUpdates);
+        actor.Npc.PushPlayerAwayAndUpdateDrawPriority(_context.Player);
     }
 
     public void Cancel()
     {
-        if (_villager is not null)
-        {
-            _villager.SetScriptDrawOffset(Vector2.Zero);
-            _villager.SetAnimationRate(1.0f);
-        }
         _villager = null;
+        _entity = null;
+        _initializationPending = false;
         ResetState();
         ReleaseInputControl();
     }
@@ -112,7 +119,7 @@ internal sealed class EnterPastEvent :
     }
 
     public override void ShowText(int textId, string message) =>
-        _context.ShowDialogue(message);
+        _context.ShowDialogue(message, sourceTextId: textId);
 
     void ICutsceneCommandHost.SetActorAnimation(
         string actor,
@@ -134,21 +141,23 @@ internal sealed class EnterPastEvent :
 
     void ICutsceneCommandHost.MoveActorAtSpeed(string actor, int speed, int angle)
     {
-        RequireVillager(actor).Position =
-            NativeObjectMovement.ApplySpeed(_context.Entities.RuntimeState,
-                ref _precisePosition, speed, angle);
+        RequireVillager(actor);
+        _entity!.Move(speed, angle);
     }
 
-    void ICutsceneCommandHost.SetActorZ(string actor, int zFixed) =>
-        RequireVillager(actor).SetScriptDrawOffset(new Vector2(0, zFixed >> 8));
+    void ICutsceneCommandHost.SetActorZ(string actor, int zFixed)
+    {
+        RequireVillager(actor);
+        _entity!.SetZFixed(zFixed);
+    }
 
     void ICutsceneCommandHost.SetActorVisible(string actor, bool visible) =>
         RequireVillager(actor).SetScriptVisible(visible);
 
     void ICutsceneCommandHost.ScriptEnded()
     {
-        _villager!.SetScriptDrawOffset(Vector2.Zero);
-        _villager.SetActive(false);
+        _entity!.Delete();
+        _initializationPending = false;
     }
 
     private NpcCharacter RequireVillager(string actor)
@@ -161,6 +170,5 @@ internal sealed class EnterPastEvent :
     private void ResetState()
     {
         _runner.Clear();
-        _precisePosition = Vector2.Zero;
     }
 }

@@ -475,12 +475,6 @@ public sealed class RoomEventController
     /// Destination interactions continue during TRANSITION_DEST_TIMEWARP.
     /// Only the room $1:$39 entry event currently needs that overlap.
     /// </summary>
-    public void UpdateDuringTimeWarpFrame()
-    {
-        if (Get<EnterPastEvent>().HasState)
-            Get<EnterPastEvent>().UpdateFrame();
-    }
-
     private IRoomEvent? UpdateOwner => SelectUpdateOwner(
         _eventsByPriority, _context.Rooms.ActiveGroup, _context.Rooms.CurrentRoom.Id);
 

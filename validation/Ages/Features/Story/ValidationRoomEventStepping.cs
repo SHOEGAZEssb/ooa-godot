@@ -20,6 +20,4 @@ internal static class ValidationRoomEventStepping
             }
         });
 
-    internal static void UpdateDuringTimeWarp(this RoomEventController events, double delta) =>
-        Clocks.GetOrCreateValue(events).Advance(delta, events.UpdateDuringTimeWarpFrame);
 }
