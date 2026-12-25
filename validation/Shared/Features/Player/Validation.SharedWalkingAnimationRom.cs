@@ -59,5 +59,61 @@ public sealed partial class ValidationRoot
             FailIf(native.RandomUpdates!=0,"Native walking style selection must not consume game RNG.");
         }
         GD.Print($"Validated {count} both-ROM WALK selections: all override bytes, four directions, source priority, raw grab RET, live key/probe checks, underwater and vine side effects.");
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, CheckTopDownVines);
+    }
+
+    private static void CheckTopDownVines(FrontendValidationRoot root, bool batched)
+    {
+        var session = root._gameplaySession!;
+        var room = session.Rooms.CurrentRoom;
+        var player = root._scene.Player;
+        var entities = session.Entities;
+        var memory = session.Rooms.RuntimeState;
+        OracleGame game = session.Rooms.SaveData.Game;
+        var properties = TilePropertyDatabase.For(room.AssetRoot);
+        byte vine = Enumerable.Range(1, 255).Select(value => (byte)value)
+            .First(tile => properties.Type(room.ActiveCollisions, tile) == TerrainType.Vines);
+        byte floor = (byte)(game == OracleGame.Ages ? 0x3a : 0x04);
+        entities.Clear();
+        for (int y = 0; y < room.HeightInTiles; y++)
+        for (int x = 0; x < room.WidthInTiles; x++)
+            room.SetPositionTileAndCollision(new Vector2(x * 16 + 8, y * 16 + 8), floor, 0, 0);
+        room.SetPositionTileAndCollision(new Vector2(72, 72), vine, 0, 0);
+        Vector2 start = new(72, 56);
+        player.WarpTo(start);
+        player.Face(Vector2I.Down);
+        player.Inventory.EquipA(0);
+        player.Inventory.EquipB(0);
+        var native = new BraceletRom(room, start, 2, 0xff, game: game);
+        native.LoadSave(session.Rooms.SaveData);
+        native.InitializeWalkingAnimation();
+        native[0xcc2d] = (byte)session.Rooms.ActiveGroup;
+        native[0xcc2e] = 0;
+        native[0xcd00] = 1;
+        var random = entities.Random.CaptureState();
+        native[0xff94] = random.Rng1;
+        native[0xff95] = random.Rng2;
+        int vineAddress = memory.FieldAddress("wLinkClimbingVine");
+        int climbingUpdates = 0, updates = 0;
+        var app = new ApplicationValidationFixture(root);
+        app.Step(42, Vector2.Down, batched: batched, afterUpdate: () =>
+        {
+            updates++;
+            native.UpdateLinkItems(entities.FrameCounter, 0x80);
+            byte climbing = native.ReadNativeByte(vineAddress);
+            if (climbing == 0xff) climbingUpdates++;
+            Vector2 expected = new(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f);
+            FailIf(memory.ReadField("wLinkClimbingVine") != climbing ||
+                player.PrecisePosition != expected ||
+                CarriedObjectMotion.DirectionIndex(player.FacingVector) != native[0xd008],
+                $"{game} vine traversal update {updates}: XY {player.PrecisePosition}/{expected}, facing " +
+                $"{player.FacingVector}/{native[0xd008]}, climbing " +
+                $"{memory.ReadField("wLinkClimbingVine"):x2}/{climbing:x2}.");
+        });
+        FailIf(climbingUpdates == 0 || memory.ReadField("wLinkClimbingVine") != 0 ||
+            player.FacingVector != Vector2I.Down,
+            $"{game}: vine fixture must climb down facing up and restore ordinary facing on exit.");
+        GD.Print($"Validated {game} top-down vine entry, downhill facing, half-speed fractions, and exit over {updates} original-ROM updates.");
     }
 }

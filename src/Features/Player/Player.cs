@@ -3624,6 +3624,14 @@ public partial class Player : Node2D
 		else if (handler is TerrainType.Hole or TerrainType.WarpHole &&
 			memory.ReadField("wLastActiveTileType") == (byte)type && previousPosition != memory.ReadField("wActiveTilePos"))
 			memory.SetField("wStandingOnTileCounter",0x0e);
+		if (handler == TerrainType.Vines)
+		{
+			// commonCode.s:linkApplyTileTypes@tileType_vines.
+			// The shared walking-animation tail faces Link up from this
+			// published byte, independent of his actual movement angle.
+			DropHeldItemsForScript();
+			memory.SetField("wLinkClimbingVine", 0xff);
+		}
 		if (handler == TerrainType.Ice &&
 			!RingEffects.IgnoresIce(_inventory)) memory.SetField("wIsTileSlippery",0x40);
 		if (!normal && handler is TerrainType.Hole or TerrainType.WarpHole)
