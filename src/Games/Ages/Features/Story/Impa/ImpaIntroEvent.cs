@@ -100,7 +100,17 @@ internal sealed class ImpaIntroEvent :
         WaitingNpcInitialized && _waitingNpc.QueueObjectInteraction(target, player);
     internal StoneStage CurrentStoneStage => _stoneStage;
     internal ImpaIntroEventDatabase Database => _database;
-    internal NpcCharacter? Actor { get; set; }
+    private NpcCharacter? _actor;
+    internal NpcCharacter? Actor
+    {
+        get => _actor;
+        set
+        {
+            if (ReferenceEquals(_actor, value)) return;
+            _actor = value;
+            _precisePosition = value?.Position ?? Vector2.Zero;
+        }
+    }
     internal NpcCharacter? StoneActor { get; private set; }
     internal IReadOnlyList<NpcCharacter> FakeOctoroks
     {
@@ -212,8 +222,9 @@ internal sealed class ImpaIntroEvent :
     {
         if (_stage != ImpaIntroEventStage.InteractionInitialize)
             return;
-        Actor!.SetScriptVisible(true);
-        Actor!.SetSpritePalette(_database.PossessedPalette);
+        _precisePosition = Actor!.Position;
+        Actor.SetScriptVisible(true);
+        Actor.SetSpritePalette(_database.PossessedPalette);
         Actor.SetDirectionalAnimations(
             _record.UpAnimation,
             _record.RightAnimation,
@@ -360,6 +371,12 @@ internal sealed class ImpaIntroEvent :
     }
 
     internal Vector2 PreciseActorPosition => _precisePosition;
+
+    internal void SetCutsceneActorPosition(Vector2 position)
+    {
+        _precisePosition = position;
+        if (Actor is not null) Actor.Position = position;
+    }
 
     public void StopFollowing()
     {

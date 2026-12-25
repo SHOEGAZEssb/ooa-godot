@@ -694,9 +694,12 @@ internal sealed class NayruIntroEvent :
         if (!_commandRunner.Active && _nayruStage == NayruStage.Script)
             FinishNayruIntro();
     }
-    private Vector2 ActorPosition(string actor) => actor == "Player"
-        ? _player.Position
-        : _nayruActors[actor].Position;
+    private Vector2 ActorPosition(string actor) => actor switch
+    {
+        "Player" => _player.Position,
+        "Impa" => _impaEvent.PreciseActorPosition,
+        _ => _nayruActors[actor].Position
+    };
 
     private void SetActorPosition(
         string actor,
@@ -707,6 +710,10 @@ internal sealed class NayruIntroEvent :
         if (actor == "Player")
         {
             throw UnsupportedCommand("move Link outside his native special-object phase");
+        }
+        else if (actor == "Impa")
+        {
+            _impaEvent.SetCutsceneActorPosition(position);
         }
         else
         {
@@ -801,7 +808,7 @@ internal sealed class NayruIntroEvent :
         else
         {
             _nayruActors.Register("Impa", _impa);
-            _impa.Position = new Vector2(0x38, 0x68) + impaFraction;
+            _impaEvent.SetCutsceneActorPosition(new Vector2(0x38, 0x68) + impaFraction);
         }
         _nayruActors.SetAnimation("Impa", 2);
         _impa.SetBlocksLink(false);

@@ -7,11 +7,18 @@ internal sealed class ImpaEncounterRoomEntity(NpcCharacter npc, ImpaIntroEvent e
     : RoomEntityAdapter<NpcCharacter>(npc, npc.SetTransitionDrawOffset, NativeObjectPool.Interaction), INativeInteractionRoomEntity,
       IFixedRoomEntity, IVariableRoomEntity, IRoomEntityLifetime, IRoomBlocker, ITalkTarget,
       IOrdinaryNpcEntity, IScreenTransitionPreloadRoomEntity,
-      IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
+      IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization, ITasNpcSlotState
 {
     private bool _initialized;
     private bool _positionInitialized;
     internal int State => _initialized ? 1 : 0;
+    int ITasNpcSlotState.NativeState => State;
+    OracleObjectPosition? ITasNpcSlotState.NativeLogicalPosition => !_initialized
+        ? OracleObjectPosition.FromPixels(Entity.Position)
+        : ReferenceEquals(encounter.Actor, Entity)
+            ? OracleObjectPosition.FromPixels(encounter.PreciseActorPosition)
+            : null;
+    bool ITasNpcSlotState.HasNativeAnimation => _initialized;
     public bool NativeInitializationPending => !_initialized && !Finished;
     bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;
     byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader =>

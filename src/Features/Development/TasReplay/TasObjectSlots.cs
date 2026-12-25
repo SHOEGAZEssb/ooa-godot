@@ -6,6 +6,15 @@ internal interface ITasEnemySlotIdentity
     EnemyCombatSourceDescriptor? Source { get; }
 }
 
+// Managed NPC owners expose only state they actually retain. A missing
+// logical position stays unknown rather than being inferred from rendering.
+internal interface ITasNpcSlotState
+{
+    int NativeState { get; }
+    OracleObjectPosition? NativeLogicalPosition { get; }
+    bool HasNativeAnimation { get; }
+}
+
 // Sample the allocator and the live actor, not the presentation transform or a
 // reconstructed identifier. Raw bytes are a separate view of the clone's WRAM mirror.
 internal sealed record TasObjectSlots(
@@ -333,19 +342,21 @@ internal sealed record TasObjectSlots(
                     slot.fields["visible"] = grass.Visible;
                     SetPosition(slot, grass.Position);
                 }
-                else if (actor is DeferredCutsceneNpcRoomEntity deferred && actor.PresentationNode is NpcCharacter cutsceneNpc)
+                else if (actor is ITasNpcSlotState npcState && actor.PresentationNode is NpcCharacter cutsceneNpc)
                 {
                     slot.fields["id"] = cutsceneNpc.Record.Id;
                     slot.fields["subid"] = cutsceneNpc.Record.SubId;
                     slot.fields["var03"] = cutsceneNpc.Record.Var03;
-                    slot.fields["state"] = deferred.NativeState;
-                    // The deferred owner maintains its actual logical position and
-                    // animation cursor on the actor rather than in the WRAM mirror.
-                    var logicalPosition = deferred.NativeLogicalPosition;
-                    slot.fields["x_fixed"] = logicalPosition.XFixed;
-                    slot.fields["y_fixed"] = logicalPosition.YFixed;
+                    slot.fields["state"] = npcState.NativeState;
+                    // The owner retains actual logical position and animation
+                    // rather than fabricating a full native WRAM mirror.
+                    if (npcState.NativeLogicalPosition is OracleObjectPosition logicalPosition)
+                    {
+                        slot.fields["x_fixed"] = logicalPosition.XFixed;
+                        slot.fields["y_fixed"] = logicalPosition.YFixed;
+                    }
                     slot.fields["visible"] = cutsceneNpc.Visible;
-                    if (!deferred.NativeInitializationPending)
+                    if (npcState.HasNativeAnimation)
                     {
                         slot.fields["anim_counter"] = cutsceneNpc.CurrentAnimationCounter;
                         slot.fields["anim_parameter"] = cutsceneNpc.CurrentAnimationParameter;
