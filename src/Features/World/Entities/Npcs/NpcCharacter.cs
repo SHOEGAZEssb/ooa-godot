@@ -327,7 +327,9 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     internal static bool PreventPlayerPassing(Player player,Vector2 position,float collisionRadiusY,float collisionRadiusX)
     {
         if (player.PassesNpcs) return false;
-        Vector2 link = OracleObjectMath.ToPixelPosition(player.Position);
+        // objectPreventLinkFromPassing reads the logical Link high bytes.
+        // During scrolling, Godot Position is the screen-projected sprite.
+        Vector2 link = OracleObjectMath.ToPixelPosition(player.PrecisePosition);
         Vector2 obstacle = OracleObjectMath.ToPixelPosition(position);
         float radiusY = collisionRadiusY + LinkCollisionRadius;
         float radiusX = collisionRadiusX + LinkCollisionRadius;

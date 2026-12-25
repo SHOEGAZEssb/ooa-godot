@@ -62,6 +62,20 @@ public sealed partial class ValidationRoot
                 FailIf(expected.X == start.X || expected.Y == nativeMoved.Y || player.PrecisePosition != expected,
                     $"{game}: original post-object NPC clamp {expected} differs from {player.PrecisePosition} or lost the fractional movement.");
 
+                // During scroll the displayed sprite can overlap an incoming
+                // NPC even when the native logical coordinates do not.
+                var scrollLink = new Vector2(62941 / 256f, 24931 / 256f);
+                npc.Position = new Vector2(120, 104);
+                player.SetScrollingTransitionPosition(scrollLink, new Vector2(124, 0));
+                native.Word(0xd00c, (int)(scrollLink.X * 256));
+                native.Word(0xd00a, (int)(scrollLink.Y * 256));
+                native[npcPage + 0x0b] = 104; native[npcPage + 0x0d] = 120;
+                native.Call(game == OracleGame.Ages ? 0x2680 : 0x261d, bank: 0, objectPage: 0xd2, objectOffset: 0x40);
+                actor.UpdateFrame(frame, []);
+                var scrollExpected = new Vector2(native.Word(0xd00c), native.Word(0xd00a)) / 256;
+                FailIf(scrollExpected != scrollLink || player.PrecisePosition != scrollExpected,
+                    $"{game}: native collision must ignore screen-projected overlap during a scroll.");
+
                 // The native priority helper reads Link's logical high Y,
                 // not the screen-offset position during an active scroll.
                 player.SetScrollingTransitionPosition(new(96, 24), new(0, -32));
