@@ -453,7 +453,6 @@ public sealed class RoomEventController
         if (_context.Transitions.IsTransitioning)
         {
             if (inObjectPass) return;
-            Get<ImpaIntroEvent>().InitializeEncounterInteraction();
             Get<GoronCaveEvent>().InitializeDuringTransition();
             Get<TokayTheftEvent>().InitializeDuringTransition();
             Get<DefeatedMoblinEvent>().UpdateDuringWarpArrival();

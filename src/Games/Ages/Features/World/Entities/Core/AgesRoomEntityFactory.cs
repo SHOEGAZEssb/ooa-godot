@@ -262,7 +262,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     {
                         0x31 => new ImpaEncounterRoomEntity(NpcCharacter.CreateFromRecord(
                             NpcDatabase.For(AssetRoot).GetRoomNpcs(group, room.Id).Single(npc =>
-                                npc.Id == placement.Id && npc.SubId == placement.SubId), AssetRoot)),
+                                npc.Id == placement.Id && npc.SubId == placement.SubId), AssetRoot),
+                            ImpaIntro ?? throw new InvalidOperationException("Impa encounter requires its event owner.")),
                         0xdc => new RoomTileChangeWatcherRoomEntity(
                             Resources.TileChangeWatchers.GetRoomRecords(group, room.Id).Single(), room, _saveData),
                         0x71 when placement.SubId is 4 or 5 => new CompanionBarrierRoomEntity(
@@ -3376,7 +3377,10 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             ZIndex = ObjectDrawPriority.BehindLinkZIndex
         };
         npc.Initialize(spawn.Record, AgesGameContent.AssetRoot);
-        return new CutsceneNpcRoomEntity(npc, spawn.Talkable, spawn.Solid);
+        return spawn.GraphicsHeader is { } header
+            ? new DeferredCutsceneNpcRoomEntity(npc, spawn.Talkable, spawn.Solid, header,
+                spawn.InitialAnimation ?? throw new InvalidOperationException("Deferred NPC requires its initial animation."))
+            : new CutsceneNpcRoomEntity(npc, spawn.Talkable, spawn.Solid);
     }
 
     private IRoomEntity? CreateRoom5b6Interaction()
@@ -3734,7 +3738,9 @@ internal sealed record CutsceneNpcSpawn(
     NpcRecord Record,
     string Name,
     bool Talkable = false,
-    bool Solid = false)
+    bool Solid = false,
+    byte? GraphicsHeader = null,
+    string? InitialAnimation = null)
     : RoomEntitySpawn;
 
 

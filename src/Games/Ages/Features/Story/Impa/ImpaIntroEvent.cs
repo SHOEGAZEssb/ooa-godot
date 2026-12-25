@@ -28,8 +28,6 @@ internal sealed class ImpaIntroEvent :
     private HelpStage _helpStage;
     private NativeLogicOnlyRoomEntity? _helpInteraction;
     private bool _helpLinkDisabled;
-    private IEnumerator<bool>? _initialization;
-    public bool ObjectUpdateSuspended => _initialization is not null;
     private StoneStage _stoneStage;
     private Vector2 _precisePosition;
     private Vector2 _stonePrecisePosition;
@@ -213,23 +211,6 @@ internal sealed class ImpaIntroEvent :
     {
         if (_stage != ImpaIntroEventStage.InteractionInitialize)
             return;
-        if (_initialization is not null)
-            throw new InvalidOperationException("Impa's suspended object pass must resume before a new update.");
-        _initialization = InitializeEncounterObjects().GetEnumerator();
-        ResumeObjectUpdate();
-    }
-
-    public void ResumeObjectUpdate()
-    {
-        if (_initialization is null || _initialization.MoveNext()) return;
-        _initialization.Dispose();
-        _initialization = null;
-    }
-
-    private IEnumerable<bool> InitializeEncounterObjects()
-    {
-        if (_context.Entities.ObjectGraphics.Require(_database.ImpaGraphicsHeader))
-            yield return true;
         Actor!.SetScriptVisible(true);
         Actor!.SetSpritePalette(_database.PossessedPalette);
         Actor.SetDirectionalAnimations(
@@ -240,10 +221,14 @@ internal sealed class ImpaIntroEvent :
         _fakeOctoroks.Clear();
         foreach (FakeOctorokRecord record in _database.Octoroks)
         {
-            NpcCharacter actor = _context.Entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(
+            // parseGivenObjectData checks allocation before advancing to the next entry.
+            // Later slots initialize themselves in the same live interaction pass.
+            var child = _context.Entities.TryCreateInteractionEntity(new CutsceneNpcSpawn(
                 record.ToNpcRecord(_record.Group, _record.Room),
-                $"FakeOctorok_{record.Index}"));
-            actor.SetScriptVisible(false);
+                $"FakeOctorok_{record.Index}", GraphicsHeader: _database.OctorokGraphicsHeader,
+                InitialAnimation: record.InitialAnimation));
+            if (child is null) continue;
+            var actor = (NpcCharacter)child.Node;
             _fakeOctoroks.Add(new FakeOctorokState(record, actor));
         }
 
@@ -251,15 +236,7 @@ internal sealed class ImpaIntroEvent :
         _counter = 0;
         _context.Player.BeginCutsceneControl(owner: this);
         _encounterRunner.Start(_database.EncounterCommands);
-        // parseGivenObjectData appends all three slots before they receive
-        // their own state-0 calls. Only the first needs the shared $8f load.
-        foreach (FakeOctorokState state in _fakeOctoroks)
-        {
-            if (_context.Entities.ObjectGraphics.Require(_database.OctorokGraphicsHeader))
-                yield return true;
-            state.Actor.SetScriptAnimation(state.Record.InitialAnimation);
-            state.Actor.SetScriptVisible(true);
-        }
+
     }
 
     public void StartStoneRoom()
@@ -408,8 +385,6 @@ internal sealed class ImpaIntroEvent :
 
     public void Cancel()
     {
-        _initialization?.Dispose();
-        _initialization = null;
         foreach (FakeOctorokState state in _fakeOctoroks)
             if (GodotObject.IsInstanceValid(state.Actor)) state.Actor.SetActive(false);
         _fakeOctoroks.Clear();
@@ -440,11 +415,8 @@ internal sealed class ImpaIntroEvent :
 
     private void UpdateEncounterFrame()
     {
-        if (_stage == ImpaIntroEventStage.InteractionInitialize)
-        {
-            InitializeEncounterInteraction();
+        if (_stage is ImpaIntroEventStage.InteractionInitialize or ImpaIntroEventStage.LinkInitialize)
             return;
-        }
         EnsureImpaMusicOverride();
         // Link's special-object pass precedes these interaction slots.
         _encounterRunner.AdvanceFrame();
@@ -463,7 +435,6 @@ internal sealed class ImpaIntroEvent :
     {
         // LINK_STATE_08 dispatches before the normal-Link scroll gate.
         // Its counter continues while initialized room interactions freeze.
-        if (ObjectUpdateSuspended) return;
         if (_stage == ImpaIntroEventStage.Following)
         {
             AdvanceStoneLinkPositioning();

@@ -4,7 +4,7 @@ namespace Oracles;
 // script-created character interactions animate with the normal NPC renderer.
 // Solidity and talking are opt-in because objectSetVisible82-only actors and
 // followers do neither, while initialized NPC scripts call objectMarkSolidPosition.
-internal sealed class CutsceneNpcRoomEntity(NpcCharacter npc, bool talkable, bool solid)
+internal class CutsceneNpcRoomEntity(NpcCharacter npc, bool talkable, bool solid)
     : NpcCharacterRoomEntityAdapter(npc, npc.SetTransitionDrawOffset),
         IVariableRoomEntity, IRoomBlocker, ITalkTarget
 {

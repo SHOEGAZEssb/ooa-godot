@@ -1,0 +1,32 @@
+namespace Oracles;
+
+/// <summary>Initializes a script-created NPC on its own physical interaction visit.</summary>
+internal sealed class DeferredCutsceneNpcRoomEntity(
+    NpcCharacter npc, bool talkable, bool solid, byte graphicsHeader, string initialAnimation)
+    : CutsceneNpcRoomEntity(npc, talkable, solid), INativeInteractionRoomEntity,
+      INativeObjectGraphicsInitialization, IFixedRoomEntity,
+      IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+{
+    private bool _initialized;
+    public bool NativeInitializationPending => !_initialized;
+    public bool UpdatesDuringDialogue => !_initialized;
+    public bool UpdatesDuringRoomEntityFreeze => !_initialized;
+    bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;
+    byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader => _initialized ? null : graphicsHeader;
+
+    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Initialize();
+
+    public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        Initialize();
+        return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
+    }
+
+    private void Initialize()
+    {
+        if (_initialized) return;
+        _initialized = true;
+        Entity.SetScriptAnimation(initialAnimation);
+        Entity.SetScriptVisible(true);
+    }
+}
