@@ -1663,6 +1663,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedKeeseRevealGraphics, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedOctorokArrivalGraphics, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedNativeCutsceneWarpRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedNativeDirectRoomLoadRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDynamicEnemyGraphicsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDynamicPlacementRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedMeleeBumpRom, requiresRom: true, usesAgesFixture: false);

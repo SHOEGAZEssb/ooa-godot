@@ -190,6 +190,9 @@ internal sealed class BraceletRom
     internal void ApplyRequestedWarp() =>
         _rom.Call(_game == OracleGame.Ages ? 0x5e0e : 0x5c85, bank: 1, stackAddress: 0xc2dc);
 
+    internal void LoadRequestedRoom() =>
+        _rom.Call(_game == OracleGame.Ages ? 0x5a4f : 0x5892, bank: 1, stackAddress: 0xc2dc, instructionLimit: 1000000);
+
     internal void TriggerRoomReloadFade() =>
         _rom.Call(_game == OracleGame.Ages ? 0x5e06 : 0x5c7d, bank: 1, stackAddress: 0xc2dc);
 

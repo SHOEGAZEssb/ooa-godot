@@ -3,6 +3,49 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedNativeDirectRoomLoadRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                bool ages = game == OracleGame.Ages;
+                var source = rooms.CurrentRoom;
+                int target = ages ? 0xca : 0xc4;
+                var link = root._scene.Player;
+                var memory = rooms.RuntimeState;
+                var app = new ApplicationValidationFixture(root);
+                rooms.SaveData.SetGlobalFlag(GlobalFlag.IntroDone);
+                rooms.SaveData.SetGlobalFlag(ages ? AgesGlobalFlag.SuppressEraInfoOnce : 0x2f, true);
+                var native = new BraceletRom(source, link.PrecisePosition, 0, 0xff, game: game);
+                native.LoadSave(rooms.SaveData);
+                void Write(string field, byte value) => native.SetNativeByte(memory.FieldAddress(field), value);
+                Write("wActiveGroup", (byte)rooms.ActiveGroup);
+                Write("wActiveRoom", (byte)source.Id);
+                Write("wWarpDestGroup", 0x80);
+                Write("wWarpDestRoom", (byte)target);
+                Write("wWarpTransition", 0x80);
+                Write("wWarpDestPos", 0x44);
+                Write("wWarpTransition2", 1);
+                var initialPosition = link.PrecisePosition;
+                native.ApplyRequestedWarp();
+                session.Transitions.ApplyWarp(link, new Warp(rooms.ActiveGroup, source.Id, -1, 0, 0,
+                    0, target, 0x44, 0, WarpDestinationTransition.Basic, DirectRoomLoad: true));
+                FailIf(native.ReadNativeByte(0xc2ee) /* wGameState */ != 1 ||
+                    native.ReadNativeByte(memory.FieldAddress("wActiveRoom")) != source.Id ||
+                    !ReferenceEquals(rooms.CurrentRoom, source) || !session.Transitions.NativeRoomLoadPending ||
+                    link.PrecisePosition != initialPosition,
+                    $"{game}: direct request must select loadingRoom without initializing the destination yet.");
+                native.LoadRequestedRoom();
+                app.StepHostUpdates(1, Vector2.Zero, batched: batched);
+                FailIf(native.ReadNativeByte(memory.FieldAddress("wActiveRoom")) != target || rooms.CurrentRoom.Id != target ||
+                    link.PrecisePosition != new Vector2(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f) ||
+                    session.Transitions.PhaseName != "RoomLoadColumnReveal",
+                    $"{game}: native loadingRoom and the shared destination publication differ.");
+            });
+    }
+
     private void ValidateSharedNativeCutsceneWarpRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

@@ -2558,24 +2558,33 @@ public sealed partial class ValidationRoot
                 _transitions.IsTransitioning,
                 "Room 1:76 ignored checkLinkVulnerable's active-text gate.");
             _dialogue.Close();
+            var contact = _player.PrecisePosition;
             Visit();
             FailIf(
-                _activeGroup != 4 || _currentRoom.Id != destination ||
+                _activeGroup != group || _currentRoom.Id != roomId ||
                 native.ReadNativeByte(_runtimeState.FieldAddress("wWarpDestRoom")) != destination ||
                 native.ReadNativeByte(_runtimeState.FieldAddress("wWarpTransition2")) != 1 ||
-                !_transitions.IsTransitioning || !doorway.Finished ||
-                _player.Position != new Vector2(0x78, _currentRoom.Height) ||
-                _player.FacingVector != Vector2I.Up ||
+                !_transitions.NativeRoomLoadPending || !doorway.Finished ||
+                _player.PrecisePosition != contact ||
                 _sound.PlayRequestsFor(SoundId.SndEnterCave) != 1,
-                $"Room 1:76 flag ${record.RoomFlagMask:x2}={flagSet} did not enter 4:{destination:x2} through $93/$ff/$01 with SND_ENTERCAVE.");
-
-            UpdateRoomWarpTransition(RoomTransitionController.WarpFadeInFrames / 60.0);
-            FailIf(
-                _transitions.IsTransitioning ||
-                _player.Position != new Vector2(
-                    0x78, _currentRoom.Height - 27) ||
+                "The $01 request must retire the doorway but leave Link in the source room until loadingRoom.");
+            native.ApplyRequestedWarp();
+            FailIf(native.ReadNativeByte(0xc2ee) /* wGameState */ != 1,
+                "Native applyWarpTransition2 must select loadingRoom.");
+            StepGameplayUpdates(1, Vector2.Zero);
+            FailIf(_activeGroup != 4 || _currentRoom.Id != destination ||
+                !_transitions.IsTransitioning || _player.PrecisePosition != new Vector2(0xf8, 0xf8),
+                "loadingRoom must publish the original packed $ff position before Link's arrival visit.");
+            StepGameplayUpdates(1, Vector2.Zero);
+            FailIf(_player.Position != new Vector2(0x78, _currentRoom.Height) ||
                 _player.FacingVector != Vector2I.Up,
-                "The room 1:76 destination did not complete its 28-update middle-bottom entrance within the 33-update fade.");
+                "The following Link visit must initialize the native middle-bottom entrance.");
+            for (int visit = 0; _transitions.IsTransitioning && visit < 90; visit++)
+                StepGameplayUpdates(1, Vector2.Zero);
+            FailIf(_transitions.IsTransitioning ||
+                _player.Position != new Vector2(0x78, _currentRoom.Height - 27) ||
+                _player.FacingVector != Vector2I.Up,
+                "The destination must finish column reveal before its native 28-update entrance walk.");
         }
 
         _saveData.SetRoomFlag(

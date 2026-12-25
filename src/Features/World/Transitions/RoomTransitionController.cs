@@ -1393,12 +1393,12 @@ public class RoomTransitionController : IDisposable
 	{
 		RequireActive();
 		if (_warpActive) return;
-		if (!CanBeginWarp(player, warp, delayedFadeOut || forceFadeOut || warp.DirectFadeOut)) return;
+		if (!CanBeginWarp(player, warp, delayedFadeOut || forceFadeOut || warp.DirectFadeOut || warp.DirectRoomLoad)) return;
 		if (warp.DestinationIsIndex ? !Enumerable.Range(0,256).Any(room => _rooms.HasRoom(warp.DestinationGroup,room)) :
 			!_rooms.HasRoom(warp.DestinationGroup,warp.DestinationRoom))
 			throw new NotSupportedException($"bank4.applyWarpDest_b04: {AssetRoot} warp from ${warp.SourceGroup:x1}:${warp.SourceRoom:x2} " +
 				$"to ${warp.DestinationGroup:x1}:${warp.DestinationRoom:x2} {(warp.DestinationIsIndex ? "(native index)" : "room")} has no imported room content.");
-		RequireOrdinaryHandlers(warp,delayedFadeOut || forceFadeOut || warp.DirectFadeOut);
+		RequireOrdinaryHandlers(warp,delayedFadeOut || forceFadeOut || warp.DirectFadeOut || warp.DirectRoomLoad);
 		_dialogue.Close();
 		_pendingWarp = warp;
 		_roomPackArrival = null;
@@ -1417,6 +1417,22 @@ public class RoomTransitionController : IDisposable
 		_destinationFall = false;
 		_destinationFallInitializationPending = false;
 		_standingArrivalPending = false;
+		if (warp.DirectRoomLoad)
+		{
+			// setWarpDestVariables / applyWarpTransition2 $01 selects
+			// loadingRoom after the source object pass. Link remains live
+			// until the next main-thread room initialization visit.
+			var memory = _entities.RuntimeState;
+			memory.SetField("wWarpDestGroup", (byte)((warp.DestinationIsIndex ? 0 : 0x80) |
+                (warp.PreserveDestinationSeason ? 0x40 : 0) | warp.DestinationGroup));
+			memory.SetField("wWarpDestRoom", (byte)warp.DestinationRoom);
+			memory.SetField("wWarpDestPos", (byte)warp.DestinationPosition);
+			memory.SetField("wWarpTransition", (byte)(0x80 | warp.DestinationParameter << 4 | warp.DestinationTransition));
+			memory.SetField("wWarpTransition2", 0);
+			_warpPhase = WarpPhase.LoadRoom;
+			SetFade(0);
+			return;
+		}
 		// initiateWarp requests wLinkForceState=$0a; it does not dispatch
 		// warpTransition2 itself. State03 never calls checkLinkForceState,
 		// so lethal recoil can select a stair but cannot start its fade.

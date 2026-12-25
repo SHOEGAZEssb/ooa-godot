@@ -778,7 +778,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                         swapped ? doorway.SetDestinationGroup : doorway.ClearDestinationGroup,
                         swapped ? doorway.SetDestinationRoom : doorway.ClearDestinationRoom,
                         doorway.DestinationPosition, (doorway.WarpTransition >> 4) & 7,
-                        doorway.WarpTransition & 15, NativeSource: doorway.Source);
+                        doorway.WarpTransition & 15, NativeSource: doorway.Source,
+                        DirectRoomLoad: doorway.WarpTransition2 == 1);
                 }, doorway.Sound)]);
         }
 
