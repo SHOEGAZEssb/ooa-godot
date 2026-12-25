@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
             owner.Cancel();
             FailIf(_player.CreditsLinkState!=-1||_entities.EntityAdapters<ZeldaEndingRoomEntity>().Any()||
                 _entities.EntityAdapters<DinRoomEntity>().Any()||_entities.EntityAdapters<KissHeartRoomEntity>().Any()||
-                _entities.EntityAdapters<NayruRescueActorRoomEntity>().Any()||_entities.EntityAdapters<NayruRescueFlowerRoomEntity>().Any()||
+                _entities.EntityAdapters<NayruRescueActorRoomEntity>().Any()||_entities.EntityAdapters<MakuFlowerRoomEntity>().Any()||
                 _entities.EntityAdapters<ImpaCreditsRoomEntity>().Any(),"Cancelling reunion must retire its live actors, flower, hearts and special Link.");
             void Compare()
             {

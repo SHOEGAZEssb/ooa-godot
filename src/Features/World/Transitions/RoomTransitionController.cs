@@ -94,7 +94,7 @@ public class RoomTransitionController : IDisposable
 	private float _warpFadeOutFrames = WarpFadeFrames;
 	private int _warpFadeOutRate = 1;
 	private bool _roomReloadPaletteScheduled;
-	private bool _nativeLinkFade;
+	private bool _nativeFadeWaitsForPalettePoll;
 	private bool _directObjectFade;
 	private bool _roomLoadColumnReveal;
 	private bool _roomLoadPaletteStarted;
@@ -531,13 +531,13 @@ public class RoomTransitionController : IDisposable
 		if (request == 0) return;
 		// cutscene01 consumes Link's request after this update's object pass.
 		_entities.RuntimeState.SetField("wWarpTransition2", 0);
-		_nativeLinkFade = _warpPhase == WarpPhase.FadeSource;
+		_nativeFadeWaitsForPalettePoll = _warpPhase == WarpPhase.FadeSource;
 		_warpPhase = request == 1 ? WarpPhase.LoadRoom : WarpPhase.FadeOut;
 		_warpFrame = 0;
 		if (_warpPhase == WarpPhase.FadeOut)
 		{
 			SetFade(0);
-			if (_nativeLinkFade) AdvanceWarpUpdate(); // this source update ends with the first palette visit
+			if (_nativeFadeWaitsForPalettePoll) AdvanceWarpUpdate(); // this source update ends with the first palette visit
 		}
 	}
 
@@ -1272,7 +1272,7 @@ public class RoomTransitionController : IDisposable
 			// Link's wWarpTransition2=$03 is consumed after the object pass,
 			// with the first palette visit before the next main update. The
 			// terminal whiteout returns; cutscene03 loads on its next visit.
-			_nativeLinkFade = true;
+			_nativeFadeWaitsForPalettePoll = true;
 			AdvanceWarpUpdate();
 		}
 		return true;
@@ -1328,6 +1328,17 @@ public class RoomTransitionController : IDisposable
 	{
 		BeginWarp(player, warp, true,
 			suppressDestinationMusic: suppressDestinationMusic);
+	}
+
+	/// <summary>Starts a native cutscene03 fade whose terminal palette visit precedes the room-load handler.</summary>
+	internal void ApplyNativeCutsceneWarp(Player player, Warp warp)
+	{
+		if (_warpActive) return;
+		if (warp.NativeFadeDelay is not (1 or 4))
+			throw new InvalidOperationException($"Unsupported native warp fade delay {warp.NativeFadeDelay}.");
+		BeginWarp(player, warp, delayedFadeOut: warp.NativeFadeDelay == 4, forceFadeOut: true);
+		if (_warpActive && _warpPhase == WarpPhase.FadeOut)
+			_nativeFadeWaitsForPalettePoll = true;
 	}
 
 	/// <summary>Descends one floor at the same packed position via cutscene $03 and TRANSITION_DEST_FALL ($05).</summary>
@@ -1399,7 +1410,7 @@ public class RoomTransitionController : IDisposable
 		_warpFadeOutRate = delayedFadeOut ? 4 : 1;
 		_roomReloadPaletteScheduled = false;
 		_directObjectFade = directObjectFade;
-		_nativeLinkFade = false;
+		_nativeFadeWaitsForPalettePoll = false;
 		_warpTickAccumulator = 0;
 		ClearRoomLoadColumnReveal();
 		_destinationWalk = false;
@@ -1549,7 +1560,7 @@ public class RoomTransitionController : IDisposable
 					SetFade(1.0f);
 					// cutscene03 has already polled the palette on the update
 					// that stops it. Dispatch the room load on its next visit.
-					if (_nativeLinkFade || _roomReloadPaletteScheduled) _warpPhase = WarpPhase.LoadFadedRoom;
+					if (_nativeFadeWaitsForPalettePoll || _roomReloadPaletteScheduled) _warpPhase = WarpPhase.LoadFadedRoom;
 					else LoadWarpDestination();
 				}
 				break;
@@ -1876,7 +1887,7 @@ public class RoomTransitionController : IDisposable
 		// while screenTransitionState1 reveals the new room's columns.
 		_roomArrivalGraphicsInitialization = !ExtendedSequenceActive &&
 			(_warpPhase == WarpPhase.RoomLoadColumnReveal || _warpPhase == WarpPhase.FadeIn &&
-				(_nativeLinkFade || _directObjectFade || _roomPackArrival is not null || warp.MountedArrival ||
+				(_nativeFadeWaitsForPalettePoll || _directObjectFade || _roomPackArrival is not null || warp.MountedArrival ||
 				 _warpFadeOutFrames == DelayedWarpFadeFrames));
 		_warpFrame = 0.0f;
 		ResetCamera();

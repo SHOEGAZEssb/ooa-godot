@@ -2208,7 +2208,10 @@ public sealed partial class RoomEntityManager : IDisposable
 		int index = _activeEntities.IndexOf(original);
 		int slot = InteractionSlots.RequireIndex(original);
 		InteractionSlots.Release(original);
-		InteractionSlots.RestoreOwner(replacement, slot);
+		// the placed event adapter reserves the page but has no native
+		// byte owner. A native replacement binds that page on transfer.
+		if (replacement is INativeInteractionRoomEntity) InteractionSlots.Bind(replacement, slot);
+		else InteractionSlots.RestoreOwner(replacement, slot);
 		_activeEntities[index] = replacement;
 		BindNpcInput(replacement, actor);
 	}

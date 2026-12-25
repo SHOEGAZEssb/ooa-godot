@@ -9,6 +9,7 @@ internal sealed class NativeSimulatedInput(OracleRuntimeState runtime, Action cl
     internal const byte HoldLastKeyMask = 0x80;
     private IReadOnlyList<NativeSimulatedInputEntry>? _program;
     private int _index;
+    private object? _owner;
     internal bool Enabled => runtime.ReadField("wUseSimulatedInput") != 0;
     private int Counter
     {
@@ -20,15 +21,26 @@ internal sealed class NativeSimulatedInput(OracleRuntimeState runtime, Action cl
         }
     }
 
-    internal void Install(IReadOnlyList<NativeSimulatedInputEntry> program)
+    internal void Install(IReadOnlyList<NativeSimulatedInputEntry> program, object? owner = null)
     {
         _program = program;
+        _owner = owner;
         _index = 0;
         Counter = 0;
         SetEnabled(1);
         clearPegasus();
     }
-    internal void SetEnabled(int value) => runtime.SetField("wUseSimulatedInput", (byte)value);
+    internal void SetEnabled(int value)
+    {
+        runtime.SetField("wUseSimulatedInput", (byte)value);
+        if (value == 0) _owner = null;
+    }
+
+    // Cancellation must not clear a successor's already-installed stream.
+    internal void Cancel(object owner)
+    {
+        if (ReferenceEquals(_owner, owner)) SetEnabled(0);
+    }
     internal int Sample(int paletteMode)
     {
         // the source returns A=palette mode without touching its counter.

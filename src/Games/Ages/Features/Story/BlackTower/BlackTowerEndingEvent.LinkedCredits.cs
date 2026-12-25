@@ -9,7 +9,7 @@ internal sealed partial class BlackTowerEndingEvent
         context.Player.EndCutsceneControl();context.Player.WarpTo(position,recordSafe:false);context.Player.Face(Godot.Vector2I.Up);
         context.Player.Visible=true;context.Player.RequestNativeLinkInitialization();
         context.Inventory.SetScriptedActiveRing((int)RingId.Fist);context.Inventory.SetScriptedEquippedItems(0,0);
-        Simulated.Install(Data.Input(6));Write(AgesWramAddress.wDisabledObjects,0);_linkEnabled=true;
+        Simulated.Install(Data.Input(6), this);Write(AgesWramAddress.wDisabledObjects,0);_linkEnabled=true;
     }
     private void LoadLinkedCreditsScene(int index)
     {

@@ -11,8 +11,7 @@ internal sealed partial class BlackTowerEndingEvent(RoomEventContext context,Act
     private BlackTowerEndingDatabase Data=>_data??=new();
     private readonly RoomEventResources _resources=new(context,new object());
     private bool flash(int kind)=>nativeFlash(kind,0xcbb3);
-    private NativeSimulatedInput? _input;
-    private NativeSimulatedInput Simulated=>_input??=new(context.Entities.RuntimeState,context.Player.ClearNativePegasusCounter);
+    private NativeSimulatedInput Simulated => context.SimulatedInput;
     private bool _initialize,_linkEnabled;
     public bool HasState {get;private set;}
     public bool SkipsObjectUpdate {get;private set;}
@@ -84,8 +83,6 @@ internal sealed partial class BlackTowerEndingEvent(RoomEventContext context,Act
         context.Entities.AddEntity(new ExplosionWithDebrisRoomEntity(context.Entities,_explosions??=new(),
             Data.Table("explosion-positions"),Data.Table("debris-speeds"),0,1,Vector2.Zero));Write(0xcfd0,1);
     }
-    internal int? SampleGameKeys() => HasState && Simulated.Enabled ?
-        Simulated.Sample(context.Transitions.NativePaletteThreadMode) : null;
     internal void AdvanceBeforeObjects()
     {
         SkipsObjectUpdate=false;
@@ -124,11 +121,11 @@ internal sealed partial class BlackTowerEndingEvent(RoomEventContext context,Act
                 Write(0xcbb3,40);State=6;_linkEnabled=true;
                 context.Player.WarpTo(new(0x50,0x48),recordSafe:false);context.Player.Face(Vector2I.Down);context.Player.Visible=true;
                 context.Player.RequestNativeLinkInitialization();
-                Simulated.Install(Data.Input(1));Tiles("blackTowerEscapeCutscene_doorOpenReplacement");return;
+                Simulated.Install(Data.Input(1), this);Tiles("blackTowerEscapeCutscene_doorOpenReplacement");return;
             case 6:if(Decrement(0xcbb3))State=7;else Explosion();return;
             case 7:
                 if(Read(0xcfd0)!=4)return;
-                State=8;Write(AgesWramAddress.wDisabledObjects,0);Write(AgesWramAddress.wScrollMode,0);Simulated.Install(Data.Input(2));return;
+                State=8;Write(AgesWramAddress.wDisabledObjects,0);Write(AgesWramAddress.wScrollMode,0);Simulated.Install(Data.Input(2), this);return;
             case 8:
                 if(Read(0xcfd0)!=5)return;
                 State=9;context.Transitions.BeginNativeWhiteFade(true);return;
@@ -141,10 +138,10 @@ internal sealed partial class BlackTowerEndingEvent(RoomEventContext context,Act
                 if(context.Transitions.NativePaletteFadeActive||!Decrement(0xcbb3))return;
                 State=0x0b;_linkEnabled=true;context.Player.WarpTo(new(0x50,0x88),recordSafe:false);
                 context.Player.Face(Vector2I.Up);context.Player.Visible=true;context.Player.RequestNativeLinkInitialization();
-                Simulated.Install(Data.Input(3));Write(AgesWramAddress.wScrollMode,0);return;
+                Simulated.Install(Data.Input(3), this);Write(AgesWramAddress.wScrollMode,0);return;
             case 0x0b:
                 if(Read(0xcfd0)!=6)return;
-                State=0x0c;Simulated.Install(Data.Input(4));return;
+                State=0x0c;Simulated.Install(Data.Input(4), this);return;
             case 0x0c:
                 if(Read(0xcfd0)!=0x0a)return;
                 State=0x0d;Write(0xcfde,8);Write(0xcfdf,0);context.Transitions.BeginNativeWhiteFade(true);return;
@@ -184,7 +181,7 @@ internal sealed partial class BlackTowerEndingEvent(RoomEventContext context,Act
         if(_linkedWarpAfterObjects){_linkedWarpAfterObjects=false;context.Transitions.CancelRequestedNativeWarp();}
         bool wasRites=RitesCollapseActive;
         bool wasLinked=LinkedLeadInActive||_pendingLinked!=0;
-        if(!HasState)return;HasState=false;_initialize=false;_pendingLinked=0;SkipsObjectUpdate=false;Simulated.SetEnabled(0);Write(0xc2ef,0);
+        if(!HasState)return;HasState=false;_initialize=false;_pendingLinked=0;SkipsObjectUpdate=false;Simulated.Cancel(this);Write(0xc2ef,0);
         context.Transitions.CutsceneCameraFrozen=false;
         SetLinkedRoomScreen(false);
         if(wasLinked)
@@ -234,7 +231,7 @@ internal sealed partial class BlackTowerEndingEvent(RoomEventContext context,Act
         foreach(var debris in context.Entities.EntityAdapters<ExplosionWithDebrisRoomEntity>().ToArray())context.Entities.RetireEntity(debris);
         foreach(var actor in context.Entities.EntityAdapters<ImpaCreditsRoomEntity>().ToArray()){actor.Cancel();context.Entities.RetireEntity(actor);}
         foreach(var actor in context.Entities.EntityAdapters<NayruRescueActorRoomEntity>().Where(a=>a.Id==0x36&&a.SubId==5||a.Id==0x37&&a.SubId==7||a.Id==0x87&&a.SubId==4).ToArray())context.Entities.RetireEntity(actor);
-        foreach(var flower in context.Entities.EntityAdapters<NayruRescueFlowerRoomEntity>().ToArray())context.Entities.RetireEntity(flower);
+        foreach(var flower in context.Entities.EntityAdapters<MakuFlowerRoomEntity>().ToArray())context.Entities.RetireEntity(flower);
         foreach(var actor in context.Entities.EntityAdapters<CreditsLinkLoaderRoomEntity>().ToArray())context.Entities.RetireEntity(actor);
         foreach(var actor in context.Entities.EntityAdapters<CreditsHorizontalRoomEntity>().ToArray())context.Entities.RetireEntity(actor);
         foreach(var actor in context.Entities.EntityAdapters<CreditsVerticalRoomEntity>().ToArray())context.Entities.RetireEntity(actor);

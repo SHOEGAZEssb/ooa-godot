@@ -340,7 +340,7 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
         if (_flowerCreated) return;
         _flowerCreated=true;
         if(!_context.Entities.InteractionSlotAvailable)return;
-        _context.Entities.AddEntity(new NayruRescueFlowerRoomEntity(_data.Maku,this));
+        _context.Entities.AddEntity(new MakuFlowerRoomEntity(_context, _data.Maku, _actor, () => FlowerFrowning ? 4 : 0, () => SubId));
     }
     internal NpcCharacter Actor => _actor;
 }

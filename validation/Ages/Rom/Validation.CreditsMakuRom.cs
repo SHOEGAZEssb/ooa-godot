@@ -131,7 +131,7 @@ public sealed partial class ValidationRoot
                 }
                 int nativeBeads=Enumerable.Range(0,16).Count(slot=>rom[0xd0c0+slot*256]!=0&&rom[0xd0c1+slot*256]==0x53);
                 FailIf(_entities.EntityAdapters<BlueEnergyBeadRoomEntity>().Count()!=nativeBeads,$"Credits energy swirl update{update}: port{_entities.EntityAdapters<BlueEnergyBeadRoomEntity>().Count()}/ROM{nativeBeads} allocations.");
-                var flower=_entities.EntityAdapters<NayruRescueFlowerRoomEntity>().Single();int flowerAt=0xd040+_entities.InteractionSlot(flower.Node)*256;
+                var flower=_entities.EntityAdapters<MakuFlowerRoomEntity>().Single();int flowerAt=0xd040+_entities.InteractionSlot(flower.Node)*256;
                 FailIf(flowerAt!=0xd440||rom[flowerAt+1]!=0x86,"The Maku flower must reuse the earlier freed $a8 slot and wait until the next object pass.");
                 sawSwirl|=nativeBeads>0;sawFlash|=impa.Substate==2;sawImpaJumps|=impa.ZFixed!=0;
                 sawLinkJump|=_player.CreditsLinkSubstate==3;sawCompleted|=owner.State==2;
@@ -160,13 +160,13 @@ public sealed partial class ValidationRoot
                 FailIf(owner.State!=3||rom[0xcbb3]!=90||_runtimeState.ReadWramByte(0xcbb3)!=90||rom[0xcfdf]!=0||
                     _runtimeState.ReadWramByte(0xcfdf)!=0||!screen.Visible||_player.Visible||_player.CreditsLinkState!=-1||
                     _entities.EntityAdapters<ImpaCreditsRoomEntity>().Any()||_entities.EntityAdapters<NayruRescueActorRoomEntity>().Any()||
-                    _entities.EntityAdapters<NayruRescueFlowerRoomEntity>().Any()||_entities.EntityAdapters<MakuLinkStatueRoomEntity>().Any()||
+                    _entities.EntityAdapters<MakuFlowerRoomEntity>().Any()||_entities.EntityAdapters<MakuLinkStatueRoomEntity>().Any()||
                     Enumerable.Range(0,16).Any(slot=>rom[0xd040+slot*256]!=0)||rom[0xd000]!=0,
                     "The first caption card must clear the entire previous object bank, hide Link, reset $cfdf and begin its 90-update hold.");
             }
             owner.Cancel();
             FailIf(_player.CreditsLinkState!=-1||_player.CutsceneSpriteFrame is not null||_entities.EntityAdapters<ImpaCreditsRoomEntity>().Any()||
-                _entities.EntityAdapters<NayruRescueActorRoomEntity>().Any()||_entities.EntityAdapters<NayruRescueFlowerRoomEntity>().Any()||
+                _entities.EntityAdapters<NayruRescueActorRoomEntity>().Any()||_entities.EntityAdapters<MakuFlowerRoomEntity>().Any()||
                 _entities.EntityAdapters<BlueEnergyBeadRoomEntity>().Any()||
                 !_hud.Visible||!palettesBefore.Cast<Color>().SequenceEqual(_world.BackgroundPalettes.Capture().Cast<Color>()),
                 "Cancelling the Maku credits must release Link, all scene actors, presentation and shared palettes.");

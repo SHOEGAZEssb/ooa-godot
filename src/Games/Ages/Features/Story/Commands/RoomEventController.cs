@@ -329,11 +329,12 @@ public sealed class RoomEventController
     internal bool NativeCutsceneActive =>
         Get<RoomOfRitesBattleEvent>().NativeActive || Get<RoomOfRitesZeldaEvent>().WarpActive ||
         Get<BlackTowerEndingEvent>().HasState || Get<BlackTowerEscapeAttemptEvent>().HasState ||
-        Get<MakuSeedEvent>().OwnsGameLogic || Get<WallRetractionEvent>().HasState ||
+        Get<MakuSeedEvent>().OwnsGameLogic || Get<MakuTreeDisappearanceEvent>().OwnsGameLogic || Get<WallRetractionEvent>().HasState ||
         Get<PalaceBootEvent>().HasState || Get<PalacePassageEvent>().HasState ||
         Get<NayruRescueWarpEvent>().HasState || Get<JabuExteriorEvent>().Opening ||
         Get<CleanSeasEvent>().NativeActive || Get<PostD7Event>().NativeActive || Get<FairiesWoodsEvent>().NativeActive;
-    internal int? SampleSimulatedInput() => Get<BlackTowerEndingEvent>().SampleGameKeys();
+    internal int? SampleSimulatedInput() => _context.SimulatedInput.Enabled
+        ? _context.SimulatedInput.Sample(_context.Transitions.NativePaletteThreadMode) : null;
     internal void AdvanceNativeCutscenesAfterObjects()=>Get<BlackTowerEndingEvent>().AdvanceAfterObjects();
     internal bool AdvanceNativeCutscenesBeforeObjects()
     {
@@ -361,6 +362,7 @@ public sealed class RoomEventController
         cleanSeas.AdvanceBeforeObjects();
         postD7.AdvanceBeforeObjects();
         makuSeed.AdvanceBeforeObjects();
+        Get<MakuTreeDisappearanceEvent>().AdvanceBeforeObjects();
         fairies.AdvanceBeforeObjects();
         Get<SymmetryEvent>().AdvanceBeforeObjects();
         Get<WildTokayGameEvent>().AdvanceBeforeObjects();

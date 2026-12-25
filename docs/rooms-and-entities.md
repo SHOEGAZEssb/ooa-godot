@@ -733,8 +733,10 @@ full loads clear transient objects at their own boundary. Warps, scrolls,
 time travel, and development direct loads are distinct entry contexts.
 
 Ordinary and delayed warp fade-outs omit the object pass, including their
-terminal reload update. Destination placement leaves actors pending until the
-following arrival update. Standing-arrival palettes advance before objects; their
+terminal reload update. Direct native cutscene requests use the palette poll:
+the palette's terminal visit returns with the source room intact, and the next
+cutscene03 visit loads the destination. Destination placement leaves actors
+pending until the following arrival update. Standing-arrival palettes advance before objects; their
 terminal update releases handlers that wait for the palette thread to finish.
 The first destination Link dispatch applies native standing-handler facing,
 horizontal alignment and checkpoint writes before destination actors. Room

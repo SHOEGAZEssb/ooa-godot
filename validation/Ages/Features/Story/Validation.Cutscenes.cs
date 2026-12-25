@@ -2262,22 +2262,39 @@ public sealed partial class ValidationRoot
 
     private void ValidateMakuTreeDisappearanceCutscene()
     {
+        InitializeCompletedIntroRoom(4, 0x01, clearEntities: false);
         MakuTreeDisappearanceEvent makuEvent = _roomEvents.Get<MakuTreeDisappearanceEvent>();
         MakuTreeCutsceneDatabase makuDatabase = makuEvent.Database;
         MakuTreeCutsceneRecord makuRecord = makuDatabase.Record;
         ValidationCutsceneTrace commandTrace = new ValidationCutsceneTrace();
         _roomEvents.CommandTraceSink = commandTrace;
         _sound.ClearPlayRequestAudit();
-        LoadValidationRoom(0, 0x38);
-        // the event is entered through room position $52 (the open $dc tile),
-        // before its simulated right/up approach takes over.
-        _player.WarpTo(new Vector2(0x28, 0x58));
+        // Enter through the actual Lynna City tunnel's north exit.
+        // Standing directly on the destination warp tile in a debug reload
+        // does not carry the original arrival's deactivated warp marker.
+        _player.WarpTo(new Vector2(115, 18));
+        _player.Face(Vector2I.Up);
+        for (int visit = 0; visit < 30 && !IsTransitioning && _currentRoom.Id != 0x38; visit++)
+            StepGameplayUpdates(1, Vector2.Up);
+        for (int visit = 0; visit < 180 && _currentRoom.Id != 0x38; visit++)
+            StepGameplayUpdates(1, Vector2.Zero);
+        FailIf(_activeGroup != 0 || _currentRoom.Id != 0x38 || _player.Position != new Vector2(0x28, 0x58),
+            $"The tunnel must enter Maku tree room $0:38 at $52, got {_activeGroup:x}:{_currentRoom.Id:x2} {_player.Position}.");
         NpcCharacter? makuTree = _npcNodes.Find(npc =>
             npc.Record.Id == 0x87 && npc.Record.SubId == 0x00);
         FailIf(
-            makuTree is null || !_roomEvents.Active || !makuTree.Active ||
+            makuTree is null || !makuEvent.HasState || !makuTree.Active ||
             makuTree.Position != new Vector2(0x50, 0x40),
             "Room 0:38 did not start the $87:$01 Maku Tree entry event at $40/$50.");
+        FailIf(_entities.InteractionSlots.At(2) is not MakuTreeRoomEntity pending ||
+            !pending.NativeInitializationPending,
+            "The placed tree must retain its state-zero allocation until its first native visit.");
+        StepGameplayUpdates(1, Vector2.Zero);
+        FailIf(makuTree!.NativeState?[0x42] != 1 || makuTree.NativeState?[0x40] != 0x81 ||
+            _entities.EntityAdapters<MakuFlowerRoomEntity>().SingleOrDefault() is not { } flower ||
+            flower.Npc.NativeState?[0x40] != 0x81 ||
+            _player.FacingVector != Vector2I.Up,
+            "The native tree visit must reroute to subid $01, set direction up and initialize its related flower.");
         bool retainedPalettes = true;
         for (int header = 0; header < MakuTreeCutsceneDatabase.PaletteCount; header++)
         for (int palette = 4;
@@ -2321,97 +2338,102 @@ public sealed partial class ValidationRoot
             $"The Maku Tree face OAM was clipped to an ordinary NPC canvas " +
             $"(size={makuTree.CurrentAnimationTextureSize}, offset={makuTree.CurrentAnimationOffset}).");
 
+        void StepMaku(int count) => StepGameplayUpdates(count, Vector2.Zero);
         Vector2 inputStart = _player.Position;
-        StepRoomEventFrames(60);
+        for (int visit = 1; visit <= 60; visit++)
+        {
+            StepMaku(1);
+            FailIf(_player.Position != inputStart ||
+                _runtimeState.ReadField("wGameKeysPressed") != 0,
+                $"Maku Tree simulated neutral input at visit {visit}: {inputStart} -> {_player.Position}, " +
+                $"keys={_runtimeState.ReadField("wGameKeysPressed"):x2}, counter={_runtimeState.ReadField("wSimulatedInputCounter")}.");
+        }
+        StepMaku(48);
         FailIf(
-            _player.Position != inputStart,
-            "Maku Tree simulated input did not begin with 60 idle updates.");
-        StepRoomEventFrames(48);
-        FailIf(
-            makuEvent.InputFrame != 108 || _player.FacingVector != Vector2I.Right ||
+            _player.FacingVector != Vector2I.Right ||
             _player.Position.X <= inputStart.X,
             $"Maku Tree simulated input did not hold BTN_RIGHT for exactly 48 updates " +
-            $"(input={makuEvent.InputFrame}, facing={_player.FacingVector}, " +
+            $"(facing={_player.FacingVector}, " +
             $"start={inputStart}, current={_player.Position}).");
-        StepRoomEventFrames(4);
+        StepMaku(4);
         Vector2 beforeUp = _player.Position;
-        StepRoomEventFrames(14);
+        StepMaku(14);
         FailIf(
-            makuEvent.InputFrame != 126 || _player.FacingVector != Vector2I.Up ||
+            _player.FacingVector != Vector2I.Up ||
             _player.Position.Y >= beforeUp.Y,
             "Maku Tree simulated input did not hold BTN_UP for exactly 14 updates.");
-        StepRoomEventFrames(84);
+        StepMaku(84);
         FailIf(
             _dialogue.IsOpen || makuEvent.CurrentCommandIndex != 5 ||
-            makuEvent.Counter != 3,
+            makuEvent.Counter != 1,
             "The Maku Tree script preamble did not retain its collision/gate update boundaries.");
-        StepRoomEventFrames(3);
+        StepMaku(1);
         FailIf(
             !_dialogue.IsOpen || _dialogue.Position.Y != 96 ||
             !_dialogue.CurrentMessage.StartsWith("Pleased to meet\nyou, young hero."),
             "TX_0564 did not open after the script preamble and original 210-update wait.");
 
         _dialogue.Close();
-        StepRoomEventFrames(61);
+        StepMaku(61);
         FailIf(
             _sound.LastPlayRequestForValidation() !=
                 SoundId.SndCtrlStopMusic ||
             _sound.PlayRequestsFor(SoundId.SndCtrlStopMusic) != 1,
             "The Maku Tree did not stop its music after the 60-update post-text wait.");
-        StepRoomEventFrames(1);
+        StepMaku(1);
         FailIf(
             makuTree.CurrentAnimationFrame != 0 ||
             makuTree.CurrentAnimationOpaquePixels == 0,
             "The Maku Tree animation command did not reset the frown to visible frame zero.");
-        StepRoomEventFrames(3);
+        StepMaku(3);
         FailIf(
             makuTree.CurrentAnimationFrame != 1,
             "INTERAC_MAKU_TREE animation 4 did not use its original four-update first frame.");
-        StepRoomEventFrames(57);
+        StepMaku(57);
         FailIf(
             _sound.LastPlayRequestForValidation() !=
                 SoundId.SndMakuDisappear ||
             _sound.PlayRequestsFor(SoundId.SndMakuDisappear) != 1,
             "The first SND_MAKUDISAPPEAR did not start with the palette-cycling disappearance.");
 
-        StepRoomEventFrames(1);
+        StepMaku(1);
         int paletteBefore = makuEvent.PaletteHeader;
-        StepRoomEventFrames(8);
+        StepMaku(8);
         FailIf(
             makuEvent.PaletteHeader == paletteBefore,
             "The $9a/$c4/$8f/$c5 Maku Tree palettes did not cycle within eight updates.");
-        StepRoomEventFrames(202);
+        StepMaku(202);
         FailIf(
             !_dialogue.IsOpen || _dialogue.Position.Y != 96 || _dialogue.CurrentMessage != "Ahh...",
             "TX_0540 did not open after 210 disappearance updates.");
 
         _dialogue.Close();
-        StepRoomEventFrames(1);
+        StepMaku(1);
         FailIf(
             _sound.LastPlayRequestForValidation() !=
                 SoundId.SndMakuDisappear ||
             _sound.PlayRequestsFor(SoundId.SndMakuDisappear) != 2,
             "TX_0540 did not replay SND_MAKUDISAPPEAR when its textbox closed.");
-        StepRoomEventFrames(211);
+        StepMaku(211);
         FailIf(
             !_dialogue.IsOpen || _dialogue.Position.Y != 96 ||
             !_dialogue.CurrentMessage.StartsWith("I feel so weird.\nI'm vanishing!"),
             "TX_0541 did not follow the original 210-update pause.");
 
         _dialogue.Close();
-        StepRoomEventFrames(1);
+        StepMaku(1);
         FailIf(
             _sound.LastPlayRequestForValidation() !=
                 SoundId.SndMakuDisappear ||
             _sound.PlayRequestsFor(SoundId.SndMakuDisappear) != 3,
             "TX_0541 did not replay SND_MAKUDISAPPEAR when its textbox closed.");
-        StepRoomEventFrames(151);
+        StepMaku(151);
         FailIf(
             !makuEvent.HasState || makuEvent.Completed || IsTransitioning ||
             _saveData.MakuTreeState != 1 ||
             _saveData.HasGlobalFlag(AgesGlobalFlag.MakuTreeDisappeared),
             "The Maku Tree script did not increment wMakuTreeState and defer its native handler by one update.");
-        StepRoomEventFrames(1);
+        StepMaku(1);
         FailIf(
             !makuEvent.Completed || _roomEvents.Active || !IsTransitioning ||
             _activeGroup != 0 || _currentRoom.Id != 0x38 ||
@@ -2439,34 +2461,35 @@ public sealed partial class ValidationRoot
             $"for 124 updates (tileset={_currentRoom.TilesetId:x2}, " +
             $"alpha={_warpFade.Color.A}, gate={nearWhiteGate}).");
         UpdateRoomWarpTransition(1.0 / 60.0);
-        NpcCharacter? reloadedTree = _npcNodes.Find(npc =>
-            npc.Record.Id == 0x87 && npc.Record.SubId == 0x00);
+        FailIf(!ReferenceEquals(_currentRoom, unswappedRoom) ||
+            _transitions.PhaseName != "LoadFadedRoom" || _warpFade.Color.A != 1.0f,
+            "The native palette's terminal visit must return with the old room still allocated.");
+        UpdateRoomWarpTransition(1.0 / 60.0);
         Color retiredGate = unswappedRoom.GetRenderedPixelForValidation(gatePixelPosition);
-        FailIf(
-            reloadedTree is null || reloadedTree.Active || GateMatchesExpected(retiredGate) ||
-            !_rooms.IsLayoutSwapped(0, 0x38) || _currentRoom.TilesetId != 0x23 ||
-            _currentRoom.GetMetatile(new Vector2(0x48, 0x28)) != 0xf9,
-            $"Room flag bit 0 did not load group 2's tree-less room 0:38 layout and suppress $87 " +
-            $"(tree={reloadedTree is not null}/{reloadedTree?.Active}, " +
-            $"swap={_rooms.IsLayoutSwapped(0, 0x38)}, retiredGate={retiredGate}, " +
-            $"tileset={_currentRoom.TilesetId:x2}, " +
-            $"tile24={_currentRoom.GetMetatile(new Vector2(0x48, 0x28)):x2}).");
+        FailIf(_entities.InteractionSlots.At(2) is not MakuTreeRoomEntity reloaded ||
+            !reloaded.NativeInitializationPending || reloaded.Npc.Visible ||
+            GateMatchesExpected(retiredGate) || !_rooms.IsLayoutSwapped(0, 0x38) ||
+            _currentRoom.TilesetId != 0x23 || _currentRoom.GetMetatile(new Vector2(0x48, 0x28)) != 0xf9,
+            "The next cutscene03 visit must load group 2's layout and its hidden state-zero tree.");
+        StepMaku(1);
+        FailIf(_entities.InteractionSlots.At(2) is not null,
+            "Maku state01 must delete the allocated tree on the first arrival object pass.");
 
-        for (int frame = 0; frame < RoomTransitionController.WarpFadeInFrames; frame++)
-            UpdateRoomWarpTransition(1.0 / 60.0);
+        for (int visit = 0; visit < 60 && IsTransitioning; visit++) StepMaku(1);
         FailIf(
             IsTransitioning || _player.Position != new Vector2(0x58, 0x48),
             $"The room $38/$45 hardcoded warp did not remain at $48/$58; got {_player.Position}.");
-        _player._PhysicsProcess(1.0 / 60.0);
-        FailIf(
-            _activeGroup != 0 || _currentRoom.Id != 0x38 || IsTransitioning,
+        StepMaku(1);
+        FailIf(_activeGroup != 0 || _currentRoom.Id != 0x38 || IsTransitioning,
             "The $45 re-entry incorrectly walked Link into room 0:38's $ee/$ef warp to 5:cf.");
 
         LoadValidationRoom(0, 0x38);
-        reloadedTree = _npcNodes.Find(npc => npc.Record.Id == 0x87 && npc.Record.SubId == 0x00);
-        FailIf(
-            _roomEvents.Active || reloadedTree is null || reloadedTree.Active,
-            "The completed Maku Tree entry event retriggered on room reload.");
+        FailIf(_roomEvents.Active || _entities.InteractionSlots.At(2) is not MakuTreeRoomEntity repeat ||
+            !repeat.NativeInitializationPending || repeat.Npc.Visible,
+            "Completed Maku reload must retain only its hidden state-zero placement.");
+        StepMaku(1);
+        FailIf(_entities.InteractionSlots.At(2) is not null || makuEvent.HasState,
+            "The completed Maku Tree event must delete on its first visit without restarting the script.");
 
         CutsceneCommandTraceEntry[] starts = commandTrace.Entries
             .Where(entry => entry.Phase == CutsceneCommandTracePhase.Started)

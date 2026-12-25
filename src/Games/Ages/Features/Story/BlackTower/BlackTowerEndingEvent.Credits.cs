@@ -22,7 +22,7 @@ internal sealed partial class BlackTowerEndingEvent
         context.Player.EndCutsceneControl();context.Player.WarpTo(position,recordSafe:false);
         context.Player.Face(Godot.Vector2I.Down);context.Player.Visible=true;context.Player.RequestNativeLinkInitialization();
         context.Inventory.SetScriptedEquippedItems(TreasureId.Sword,0);Write(AgesWramAddress.wLinkObjectIndex,0xd0);
-        Simulated.Install(Data.Input(5));Write(AgesWramAddress.wDisabledObjects,0);_linkEnabled=true;
+        Simulated.Install(Data.Input(5), this);Write(AgesWramAddress.wDisabledObjects,0);_linkEnabled=true;
     }
     private bool DecrementWord(int address)
     {

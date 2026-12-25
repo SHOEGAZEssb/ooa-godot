@@ -3,6 +3,64 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedNativeCutsceneWarpRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                bool ages = game == OracleGame.Ages;
+                var source = rooms.CurrentRoom;
+                int target = ages ? 0xca : 0xc4;
+                var link = root._scene.Player;
+                var memory = rooms.RuntimeState;
+                var app = new ApplicationValidationFixture(root);
+                rooms.SaveData.SetGlobalFlag(GlobalFlag.IntroDone);
+                rooms.SaveData.SetGlobalFlag(ages ? AgesGlobalFlag.SuppressEraInfoOnce : 0x2f, true);
+                var native = new BraceletRom(source, link.PrecisePosition, 0, 0xff, game: game);
+                native.LoadSave(rooms.SaveData);
+                void Write(string field, byte value) => native.SetNativeByte(memory.FieldAddress(field), value);
+                int activeRoom = memory.FieldAddress("wActiveRoom"), mode = memory.FieldAddress("wPaletteThread_mode");
+                Write("wActiveGroup", (byte)rooms.ActiveGroup);
+                Write("wActiveRoom", (byte)source.Id);
+                Write("wWarpDestGroup", 0x80);
+                Write("wWarpDestRoom", (byte)target);
+                Write("wWarpTransition", 0);
+                Write("wWarpDestPos", 0x44);
+                Write("wWarpTransition2", 0x83);
+                if (ages) native.SetNativeByte(0xcc05, 0xff);
+                native.ApplyRequestedWarp();
+                FailIf(native.ReadNativeByte(mode) != 9,
+                    $"{game}: native $83 must select delayed whiteout mode $09.");
+
+                session.Transitions.ApplyNativeCutsceneWarp(link,
+                    new Warp(rooms.ActiveGroup, source.Id, -1, 0, 0, 0, target, 0x44, 0,
+                        WarpDestinationTransition.Basic, NativeFadeDelay: 4));
+                // The native handler polls the palette before its room load.
+                // Execute that handler, then the independent palette visit.
+                for (int visit = 1; visit <= 125; visit++)
+                {
+                    FailIf(native.ReadNativeByte(mode) == 0,
+                        $"{game}: source mode cleared before native visit {visit}.");
+                    native.UpdateFadeOutWarp();
+                    native.AdvancePaletteThread();
+                    app.StepHostUpdates(1, Vector2.Zero, batched: batched);
+                    FailIf(native.ReadNativeByte(activeRoom) != source.Id ||
+                        !ReferenceEquals(rooms.CurrentRoom, source),
+                        $"{game}: the delayed fade loaded the destination on palette visit {visit}.");
+                }
+                FailIf(native.ReadNativeByte(mode) != 0 ||
+                    session.Transitions.PhaseName != "LoadFadedRoom",
+                    $"{game}: terminal palette update must return before loading room.");
+                native.UpdateFadeOutWarp();
+                app.StepHostUpdates(1, Vector2.Zero, batched: batched);
+                FailIf(native.ReadNativeByte(activeRoom) != target || rooms.CurrentRoom.Id != target ||
+                    ReferenceEquals(rooms.CurrentRoom, source) || session.ObjectPassSuspended,
+                    $"{game}: next native cutscene03 visit must load destination without advancing its objects.");
+            });
+    }
+
     private void ValidateSharedStationaryArrivalMenuRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

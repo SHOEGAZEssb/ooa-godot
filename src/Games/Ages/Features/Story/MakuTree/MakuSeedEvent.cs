@@ -60,7 +60,7 @@ internal sealed class MakuSeedEvent : RoomCutsceneCommandHost, IRoomEntryEvent
     private void CreateFlower()
     {
         if (Context.Entities.InteractionSlotAvailable)
-            AddOwnedEntity(new MakuSeedFlowerRoomEntity(_data.Maku, this));
+            AddOwnedEntity(new MakuFlowerRoomEntity(Context, _data.Maku, _tree!, () => 0, () => 6));
     }
     private void AddOwnedEntity(IRoomEntity entity)
     { Context.Entities.AddEntity(entity); _ownedEntities.Add(entity); }

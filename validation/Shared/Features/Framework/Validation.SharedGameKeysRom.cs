@@ -111,6 +111,15 @@ public sealed partial class ValidationRoot
                     memory.ReadWramByte(0xcbc4) != native[0xcbc4] || memory.ReadWramByte(0xcbc5) != native[0xcbc5] ||
                     memory.ReadWramByte(0xcbc9) != native[0xcbc9], $"{game}: simulated-input stream differs at update {update}.");
             }
+            var previousOwner = new object();
+            var successorOwner = new object();
+            input.Install([new(2, 0x10), new(0xffff, 0)], previousOwner);
+            input.Install([new(2, 0x40), new(0xffff, 0)], successorOwner);
+            input.Cancel(previousOwner);
+            FailIf(!input.Enabled || input.Sample(0) != 0x40,
+                $"{game}: a retired cutscene must preserve its successor's live input program.");
+            input.Cancel(successorOwner);
+            FailIf(input.Enabled, $"{game}: cancellation of the current program must release simulated input.");
         }
         GD.Print($"Validated {cases} game-key samples against both clean-US ROMs, including physical/reversed/terminal input, fresh edges, raw angle bytes and death suppression.");
     }

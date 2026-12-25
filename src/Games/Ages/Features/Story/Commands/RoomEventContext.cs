@@ -28,6 +28,7 @@ internal sealed class RoomEventContext(
     private Action<bool>? _interruptBracelet;
     private Action? _advanceBracelet;
 
+    internal NativeSimulatedInput SimulatedInput { get; } = new(entities.RuntimeState, player.ClearNativePegasusCounter);
     public RoomSession Rooms { get; } = rooms;
     public RoomEntityManager Entities { get; } = entities;
     public AgesRoomTransitionController Transitions { get; } = transitions;
