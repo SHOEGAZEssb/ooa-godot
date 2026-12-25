@@ -9,6 +9,15 @@ public partial class Player
 
 	internal void DiscardCarriedItemsForRoomLoad() => InterruptCarriedItems(discard: true);
 
+	internal void ClearItemsForFullRoomLoad()
+	{
+		// loadingRoom/cutscene03 clear bank 1 before the destination is
+		// initialized. Unlike linkCancelAllItemUsage, both parent and physical
+		// child slots retire, including an independently flying ITEM $16.
+		DiscardCarriedItemsForRoomLoad();
+		ClearNativeItemParents();
+	}
+
 	internal void DisableInstruments(int frames) => _inventory.RuntimeState.SetField("wInstrumentsDisabledCounter", checked((byte)frames));
 
 	private void InterruptCarriedItems(bool discard, bool preserveSeedShooter = false, bool preserveBoomerang = false)

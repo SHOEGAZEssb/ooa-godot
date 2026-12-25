@@ -5,6 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidateSharedNativeDirectRoomLoadRom()
     {
+        foreach (bool carrying in new[] { false, true })
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
             WithGameplayCheckpoint(game, (root, batched) =>
             {
@@ -18,28 +19,79 @@ public sealed partial class ValidationRoot
                 var app = new ApplicationValidationFixture(root);
                 rooms.SaveData.SetGlobalFlag(GlobalFlag.IntroDone);
                 rooms.SaveData.SetGlobalFlag(ages ? AgesGlobalFlag.SuppressEraInfoOnce : 0x2f, true);
-                link.Face(Vector2I.Left);
-                var native = new BraceletRom(source, link.PrecisePosition, 3, 0xff, game: game);
+                var bracelet = ((PlayerWorld)link.World).Bracelet;
+                if (carrying)
+                {
+                    session.Entities.Clear();
+                    byte floor = ages ? (byte)0x3a : (byte)0x04;
+                    byte pot = ages ? (byte)0xc3 : (byte)0xe5;
+                    for (int y = 40; y <= 88; y += 16)
+                    for (int x = 56; x <= 120; x += 16)
+                        source.SetPositionTileAndCollision(new(x, y), floor, 0, 0);
+                    source.SetPositionTileAndCollision(new(88, 56), pot, 0x0f, 0);
+                    source.SetUnderlyingMetatile(new(88, 56), floor);
+                    link.WarpTo(new(88, 66));
+                    link.Face(Vector2I.Up);
+                    link.Inventory.GiveTreasure(TreasureId.Bracelet, 1);
+                    link.Inventory.EquipA(TreasureId.Bracelet);
+                    link.Inventory.EquipB(0);
+                    app.Step(1, Vector2.Zero, batched: batched);
+                }
+                else link.Face(Vector2I.Left);
+                var native = new BraceletRom(source, link.PrecisePosition, carrying ? 0 : 3, 0xff, game: game);
                 native.LoadSave(rooms.SaveData);
+                if (carrying)
+                {
+                    native.Probe();
+                    void Step(int angle = 0xff, bool held = false, bool pressed = false)
+                    {
+                        app.Step(1, angle == 0xff ? Vector2.Zero : OracleObjectMath.StrictCardinalVector(angle),
+                            held: held ? ["attack"] : [], pressed: pressed ? ["attack"] : [], batched: batched);
+                        native.Update(angle, held, pressed);
+                    }
+                    Step(held: true, pressed: true);
+                    for (int visit = 0; visit < 11; visit++) Step(16, held: true);
+                    for (int visit = 0; visit < 13; visit++) Step();
+                    FailIf(!bracelet.HoldingTile || native[0xd204] != 3 || !native.ChildActive,
+                        $"{game}: cave-warp fixture must begin with a real carried tile.");
+                    Step(held: true, pressed: true);
+                    FailIf(bracelet.State != BraceletState.Throwing || bracelet.LiftedObject is not { Thrown: true } ||
+                        native[0xd204] != 4 || native[0xdc04] != 3,
+                        $"{game}: source drop must leave the parent and physical child active until loadingRoom.");
+                }
                 void Write(string field, byte value) => native.SetNativeByte(memory.FieldAddress(field), value);
                 Write("wActiveGroup", (byte)rooms.ActiveGroup);
                 Write("wActiveRoom", (byte)source.Id);
                 Write("wWarpDestGroup", 0x80);
                 Write("wWarpDestRoom", (byte)target);
-                Write("wWarpTransition", 0x80);
-                Write("wWarpDestPos", 0x44);
+                var transition = carrying ? WarpDestinationTransition.EnterScreen : WarpDestinationTransition.Basic;
+                byte destination = carrying ? (byte)0xff : (byte)0x44;
+                Write("wWarpTransition", (byte)(0x80 | transition));
+                Write("wWarpDestPos", destination);
                 Write("wWarpTransition2", 1);
                 var initialPosition = link.PrecisePosition;
                 native.ApplyRequestedWarp();
                 session.Transitions.ApplyWarp(link, new Warp(rooms.ActiveGroup, source.Id, -1, 0, 0,
-                    0, target, 0x44, 0, WarpDestinationTransition.Basic, DirectRoomLoad: true));
+                    0, target, destination, 0, transition, DirectRoomLoad: true));
                 FailIf(native.ReadNativeByte(0xc2ee) /* wGameState */ != 1 ||
                     native.ReadNativeByte(memory.FieldAddress("wActiveRoom")) != source.Id ||
                     !ReferenceEquals(rooms.CurrentRoom, source) || !session.Transitions.NativeRoomLoadPending ||
                     link.PrecisePosition != initialPosition,
                     $"{game}: direct request must select loadingRoom without initializing the destination yet.");
+                if (carrying)
+                    FailIf(!native.ChildActive || native[0xd200] == 0 || bracelet.LiftedObject == null ||
+                        bracelet.State != BraceletState.Throwing,
+                        $"{game}: selecting loadingRoom must leave the source Bracelet slots intact.");
                 native.LoadRequestedRoom();
                 app.StepHostUpdates(1, Vector2.Zero, batched: batched);
+                if (carrying)
+                {
+                    var parents = new ParentItemSlotState[4];
+                    link.CollectLiveParentSlots(parents);
+                    FailIf(native.ChildActive || native[0xd200] != 0 || bracelet.State != BraceletState.Idle ||
+                        bracelet.LiftedObject != null || parents[0].Enabled != 0,
+                        $"{game}: full cave room load must clear both physical Bracelet slots before arrival objects.");
+                }
                 FailIf(native.ReadNativeByte(memory.FieldAddress("wActiveRoom")) != target || rooms.CurrentRoom.Id != target ||
                     link.PrecisePosition != new Vector2(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f) ||
                     session.Transitions.PhaseName != "RoomLoadColumnReveal",
@@ -48,7 +100,7 @@ public sealed partial class ValidationRoot
                 for (int visit = 0; session.Transitions.IsTransitioning && visit < 200; visit++)
                     app.StepHostUpdates(1, Vector2.Zero, batched: batched);
                 FailIf(session.Transitions.IsTransitioning, $"{game}: direct arrival did not complete.");
-                CompareLocalWarpRespawn(game, link, memory, native, "after basic arrival");
+                if (!carrying) CompareLocalWarpRespawn(game, link, memory, native, "after basic arrival");
             });
     }
 

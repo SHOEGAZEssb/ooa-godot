@@ -1723,6 +1723,7 @@ public class RoomTransitionController : IDisposable
 		// cutscene05 retains the object across room-pack changes.
 		if (_roomPackArrival is null && !ExtendedSequenceActive && !warp.MountedArrival)
 		{
+			_player.ClearItemsForFullRoomLoad();
 			_player.ResetSwimmingForRoomLoad();
 			_player.Face(Vector2I.Up);
 		}
