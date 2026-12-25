@@ -793,8 +793,17 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         QueueRedraw();
     }
 
-    internal void SetFacingDirection(Vector2I direction)
+    internal void SetFacingDirection(Vector2I direction, bool restartAnimation = false)
     {
+        if (restartAnimation)
+        {
+            SetFacingAndRestartAnimation(direction == Vector2I.Up ? NpcCharacterFacing.Up
+                : direction == Vector2I.Right ? NpcCharacterFacing.Right
+                : direction == Vector2I.Left ? NpcCharacterFacing.Left
+                : NpcCharacterFacing.Down);
+            QueueRedraw();
+            return;
+        }
         // leaving a scripted animation installs a new facing animation even
         // when the direction itself is unchanged (eg. Goron punching -> down).
         if (_scriptAnimationActive)

@@ -811,6 +811,10 @@ internal sealed class NayruIntroEvent :
             _impaEvent.SetCutsceneActorPosition(new Vector2(0x38, 0x68) + impaFraction);
         }
         _nayruActors.SetAnimation("Impa", 2);
+        // substate $0d resolves relative priority before the coordinate-high
+        // handoff. The next script substate does not update that priority.
+        if (followingImpa)
+            _impa.SetFixedDrawPriority(_impa.ZIndex, withTerrainEffects: true);
         _impa.SetBlocksLink(false);
     }
 

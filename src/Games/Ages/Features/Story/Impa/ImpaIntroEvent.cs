@@ -223,6 +223,9 @@ internal sealed class ImpaIntroEvent :
         if (_stage != ImpaIntroEventStage.InteractionInitialize)
             return;
         _precisePosition = Actor!.Position;
+        // interactionCode31 state0 publishes c2; substate0 only animates
+        // and runs its script, so no relative-priority recalculation yet.
+        Actor.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(0xc2), withTerrainEffects: true);
         Actor.SetScriptVisible(true);
         Actor.SetSpritePalette(_database.PossessedPalette);
         Actor.SetDirectionalAnimations(
@@ -1241,7 +1244,7 @@ internal sealed class ImpaIntroEvent :
         NpcCharacter impa = RequireImpaCommandActor(actor);
         Vector2 direction = OracleObjectMath.StrictCardinalVector(angle);
         impa.SetFacingDirection(new Vector2I(
-            Mathf.RoundToInt(direction.X), Mathf.RoundToInt(direction.Y)));
+            Mathf.RoundToInt(direction.X), Mathf.RoundToInt(direction.Y)), restartAnimation: true);
         SetImpaCoordinateHigh(impa.Position);
     }
 
@@ -1415,7 +1418,7 @@ internal sealed class ImpaIntroEvent :
         Actor.SetAnimationRate(0);
         _followerDirection = _context.Player.FacingVector;
         _followerLastPosition = Actor.Position;
-        Actor.UpdateDrawPriority(_context.Player);
+        Actor.UpdateDrawPriority(_context.Player, withTerrainEffects: true);
         _linkPath.Reset(_context.Player.FacingVector, _context.Player.Position);
         _followRoom = _context.Rooms.CurrentRoom;
         _stage = ImpaIntroEventStage.Following;
@@ -1432,7 +1435,7 @@ internal sealed class ImpaIntroEvent :
         if (Actor.Position != _followerLastPosition)
             Actor.AdvanceAnimationUpdates(2);
         _followerLastPosition = Actor.Position;
-        Actor.UpdateDrawPriority(_context.Player);
+        Actor.UpdateDrawPriority(_context.Player, withTerrainEffects: true);
         if (!_linkPath.Advance(_context.Player.FacingVector, linkPosition, out var old)) return;
         SetImpaCoordinateHigh(old.Position);
         _followerDirection = old.Direction;
@@ -1468,7 +1471,7 @@ internal sealed class ImpaIntroEvent :
         }
 
         Actor!.Position = _linkPath.ResetAfterScroll(direction, _context.Player.Position);
-        Actor.UpdateDrawPriority(_context.Player);
+        Actor.UpdateDrawPriority(_context.Player, withTerrainEffects: true);
         _resetFollowerAfterScroll = false;
     }
 
