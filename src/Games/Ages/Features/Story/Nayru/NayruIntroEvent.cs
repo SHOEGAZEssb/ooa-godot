@@ -793,6 +793,9 @@ internal sealed class NayruIntroEvent :
     private void AlarmNayruAudience()
     {
         _nayruActors.SetAnimation("Bear", 2);
+        // bear's common interactionAnimateAsNpc and shocked substate both
+        // advance animation, just as the boy's pair of calls does.
+        _nayruActors["Bear"].SetAnimationRate(2.0f);
         _nayruActors.SetAnimation("Monkey", 6);
         _nayruActors.SetAnimation("Rabbit", 2);
         _nayruActors.SetAnimation("Boy", 2);

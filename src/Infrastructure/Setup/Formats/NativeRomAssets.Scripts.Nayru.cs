@@ -47,6 +47,7 @@ internal sealed partial class NativeRomAssets
         {
             case "ObjectMovement":
             case "ObjectMovementWithSpeedSetup":
+            case "ObjectMovementWithAngleAndSpeedSetup":
                 int direction = op == 0x89 ? -1 : op - 0xec;
                 int angle = direction == -1 ? Read(1) : direction * 8;
                 int frames = Read(site.Size - 1);
@@ -57,6 +58,13 @@ internal sealed partial class NativeRomAssets
                         throw new InvalidDataException("A separate native setspeed command must directly precede movement.");
                     // setspeed yields before movedown installs its own counter.
                     setupVisits++;
+                }
+                else if (site.Handler == "ObjectMovementWithAngleAndSpeedSetup")
+                {
+                    if (op != 0x89 || _rom[site.Group] != 0x8b || site.Group != at + 2 ||
+                        Read(4) != 0x8c)
+                        throw new InvalidDataException("A native setangle and setspeed must precede applyspeed.");
+                    setupVisits += 2;
                 }
                 return ("nativeblock", Dec(frames + setupVisits),
                     $"ObjectMovement\0{_rom[site.Group + 1]},{angle},{direction},1,1,{setupVisits}");

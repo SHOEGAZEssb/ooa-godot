@@ -108,18 +108,19 @@ internal static partial class NativeIndexCompiler
                 142 or 146 or 150 or 154 => (Receiver.IntroBlock, "FadeIn"),
                 93 or 140 or 144 or 148 or 152 => (Receiver.IntroBlock, "FadeOut"),
                 3 or 15 => (Receiver.IntroBlock, "Jump"),
-                5 or 6 or 17 or 18 or 21 or 22 or 24 or 26 or 28 or 30 or 33 or 34 => (Receiver.Default, ""),
+                5 or 6 or 17 or 18 or 21 or 22 or 24 or 26 or 28 or 30 or 33 or 34 or 37 or 39 or 40 or 41 => (Receiver.Default, ""),
                 7 => (Receiver.NativeYield, "SignalNayruGreeting"),
                 8 => (Receiver.Default, "wram:{w}"),
                 19 or 23 => (Receiver.NativeYield, "StorySignal:{w}:{c}"),
                 20 => (Receiver.Default, "wram:{w}"),
                 10 or 27 => (Receiver.IntroBlock, "ObjectMovementWithSpeedSetup"),
-                29 or 43 or 82 or 88 or 100 or 103 or 113 or 125 or 127 or 131 or 158 or 167 or 168 or 177 or 183 or 216 or 218 => (Receiver.IntroBlock, "ObjectMovement"),
+                29 or 82 or 88 or 100 or 103 or 113 or 125 or 127 or 131 or 158 or 167 or 168 or 177 or 183 or 216 or 218 => (Receiver.IntroBlock, "ObjectMovement"),
                 14 => (Receiver.Native, "SetLinkAnimation:{c}"),
                 25 => (Receiver.NativeYield, "FastMusicFadeOut"),
                 31 => (Receiver.NativeYield, "PlaySideviewMusic"),
-                35 => (Receiver.NativeYield, "SignalImpaReveal"),
-                36 => (Receiver.NativeYield, "AlarmNayruAudience"),
+                35 => (Receiver.Native, "SignalImpaReveal"),
+                36 => (Receiver.Native, "AlarmNayruAudience"),
+                43 => (Receiver.IntroBlock, "ObjectMovementWithAngleAndSpeedSetup"),
                 44 => (Receiver.NativeYield, "SpawnGhostVeran"),
                 45 => (Receiver.IntroBlock, "RoomPalette"),
                 46 => (Receiver.NativeYield, "BeginNayruAudienceEscape"),
@@ -191,7 +192,7 @@ internal static partial class NativeIndexCompiler
             int length = script?.Length ?? 1;
             if (callback == "VeranReaction") speed = script!.Address;
             if (receiver == Receiver.IntroBlock && callback == "ParallelObjectMovement") speed = main[1760].Address;
-            if (receiver == Receiver.IntroBlock && callback == "ObjectMovement" && script!.Macro == "applyspeed")
+            if (receiver == Receiver.IntroBlock && callback is ("ObjectMovement" or "ObjectMovementWithAngleAndSpeedSetup") && script!.Macro == "applyspeed")
             {
                 var instructions = address / 0x4000 == 0x15 ? helper : main;
                 int angle = instructions.Values.Last(x => x.Address < address && x.Macro == "setangle").Address;
