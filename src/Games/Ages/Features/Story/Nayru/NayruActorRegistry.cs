@@ -81,7 +81,8 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
         Register(name, npc);
         byte header = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(instruction.Id, instruction.SubId);
         return new DeferredCutsceneNpcRoomEntity(npc, textId != 0, name is "Nayru" or "Ralph", header,
-            actor.Animation(actor.InitialAnimation), initialized => initialize(name, initialized), updated => update(name, updated));
+            actor.Animation(actor.InitialAnimation), initialized => initialize(name, initialized),
+            updated => update(name, updated), initialVisibleFlags: 0xc2);
     }
 
     public void Register(string name, NpcCharacter actor)

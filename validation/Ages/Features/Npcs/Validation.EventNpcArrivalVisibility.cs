@@ -79,7 +79,12 @@ public sealed partial class ValidationRoot
                         if (crowdPoses.TryGetValue(name, out var initial))
                             FailIf(pose != initial,
                                 $"Nayru gathering actor {name} advanced beyond state zero during scrolling.");
-                        else crowdPoses.Add(name, pose);
+                        else
+                        {
+                            FailIf(actor.NativeDrawFlags != 0xc2,
+                                $"Nayru gathering actor {name} must publish source objectSetVisiblec2 during state zero.");
+                            crowdPoses.Add(name, pose);
+                        }
                     }
                 }
             }

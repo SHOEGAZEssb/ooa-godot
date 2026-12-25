@@ -3,7 +3,8 @@ namespace Oracles;
 /// <summary>Initializes a script-created NPC on its own physical interaction visit.</summary>
 internal sealed class DeferredCutsceneNpcRoomEntity(
     NpcCharacter npc, bool talkable, bool solid, byte graphicsHeader, string initialAnimation,
-    Action<NpcCharacter>? onInitialize = null, Action<NpcCharacter>? onUpdate = null, int? fixedVisibleFlags = null)
+    Action<NpcCharacter>? onInitialize = null, Action<NpcCharacter>? onUpdate = null,
+    int? fixedVisibleFlags = null, int? initialVisibleFlags = null)
     : CutsceneNpcRoomEntity(npc, talkable, solid), INativeInteractionRoomEntity,
       INativeObjectGraphicsInitialization, IFixedRoomEntity,
       IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
@@ -42,8 +43,10 @@ internal sealed class DeferredCutsceneNpcRoomEntity(
         _initialized = true;
         onInitialize?.Invoke(Entity);
         Entity.SetScriptAnimation(initialAnimation);
-        if (fixedVisibleFlags is int flags)
-            Entity.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(flags), (flags & 0x40) != 0);
+        if (fixedVisibleFlags is int fixedFlags)
+            Entity.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(fixedFlags), (fixedFlags & 0x40) != 0);
+        else if (initialVisibleFlags is int initialFlags)
+            Entity.SetExplicitDrawPriority(ObjectDrawPriority.FromVisible(initialFlags), (initialFlags & 0x40) != 0);
         Entity.SetScriptVisible(true);
     }
 }
