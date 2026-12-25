@@ -10,7 +10,9 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     internal NpcInitializationTail InitializationTail { private get; set; } = NpcInitializationTail.RunScript;
     protected virtual bool Initialized { get; set; }
     internal byte? OrdinaryInitializationGraphics { private get; set; }
-    byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader => Initialized ? null : OrdinaryInitializationGraphics;
+    internal bool InitializationGraphicsBeforePredicate { private get; set; } = true;
+    byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader =>
+        Initialized || (!InitializationGraphicsBeforePredicate && !Entity.Active) ? null : OrdinaryInitializationGraphics;
     public bool Finished { get; protected set; }
     internal override bool ReservesInitializationSlot => _deleteIfInactiveOnInitialization && !Initialized;
     public virtual bool UpdatesDuringDialogue => _deleteIfInactiveOnInitialization && !Initialized;

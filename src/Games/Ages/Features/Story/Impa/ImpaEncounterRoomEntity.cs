@@ -23,7 +23,7 @@ internal sealed class ImpaEncounterRoomEntity(NpcCharacter npc, ImpaIntroEvent e
     public bool NativeInitializationPending => !_initialized && !Finished;
     bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;
     byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader =>
-        NativeInitializationPending && Entity.Active ? encounter.Database.ImpaGraphicsHeader : null;
+        NativeInitializationPending ? encounter.Database.ImpaGraphicsHeader : null;
     public bool Finished { get; private set; }
     public NpcCharacter Npc => Entity;
     public bool RefreshStoryState => !encounter.Following || !ReferenceEquals(encounter.Actor, Entity);

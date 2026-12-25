@@ -6,8 +6,13 @@ internal sealed class TriforceStonePlacedRoomEntity(NpcCharacter npc, NativeObje
     int id, int subId, ImpaStoneActorRecord record, Func<byte> roomFlags, Action<int> restoreTile)
     : RoomEntityAdapter<NpcCharacter>(npc, npc.SetTransitionDrawOffset, pool), IFixedRoomEntity,
       IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity,
-      IUpdatesDuringRoomEntityFreeze
+      IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
 {
+    public bool GraphicsOnlyOnRoomArrival => false;
+    // PART attributes precede its handler; the interaction checks its room flag first.
+    public byte? PendingGraphicsHeader => _initialized || Finished ? null
+        : NativePool == NativeObjectPool.Part ? PartGraphicsHeaders.For(AssetRoot).Get(id)
+        : Survives ? InteractionGraphicsHeaders.For(AssetRoot).Get(id, subId) : null;
     private bool _initialized;
     private bool IsMoved => (roomFlags() & (record.LeftRoomFlag | record.RightRoomFlag)) != 0;
     internal bool Survives => _initialized ? !Finished : IsMoved == (NativePool == NativeObjectPool.Part);

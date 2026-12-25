@@ -5,9 +5,13 @@ namespace Oracles;
 // its two RNG calls; each child initializes at its own physical slot visit.
 internal sealed class MonkeyRoomEntity : CutsceneCommandHost, IRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IPlayerInteractable, IRoomBlocker, IObjectCollisionHeightRoomEntity,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity,
+    INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !_initialized && !Finished
+        ? InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(_record.Id, _record.SubId) : null;
     private readonly DungeonObjectRecord _record;
     private readonly MonkeyDatabase _data;
     private readonly RoomEntityManager _owner;

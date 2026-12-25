@@ -13,6 +13,8 @@ internal sealed class LynnaShopItemRoomEntity(ShopItem item, OracleRuntimeState?
     // shopItemState5 deletes the purchased interaction once its text closes.
     // The slot lifetime follows the stock, not merely its hidden presentation.
     public bool Finished => _initializationFailed || Entity.Removed;
+    // shopItemPopStackAndDeleteSelf returns from updateInteractions itself.
+    public bool EndsInteractionPass => Finished;
     public bool NativeInitializationPending => !_initialized && !Finished;
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => NativeInitializationPending &&

@@ -3020,12 +3020,17 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         // villager.s, femaleVillager.s, ambi.s and ralph.s all initialize
         // graphics before dispatching their subid, even when the actor
         // immediately deletes itself. The shared transfer owner retains
-        // those warm headers for later actors. Hardhat workers likewise
-        // initialize graphics before their three script visits.
+        // those warm headers for later actors. Monkeys, boys and hardhat
+        // workers likewise request graphics before their state-zero dispatch.
+        // miscMan2 checks its progress predicate before requesting graphics.
         if (record.Id is AgesInteractionId.MaleVillager or AgesInteractionId.FemaleVillager
-                or AgesInteractionId.Ambi or AgesInteractionId.Ralph ||
+                or AgesInteractionId.Ambi or AgesInteractionId.Ralph or 0x39
+                or AgesInteractionId.Boy or AgesInteractionId.MiscMan2 ||
             record is { Id: AgesInteractionId.HardhatWorker, SubId: 1 })
+        {
             slot.OrdinaryInitializationGraphics = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(record.Id, record.SubId);
+            slot.InitializationGraphicsBeforePredicate = record.Id != AgesInteractionId.MiscMan2;
+        }
         slot.InitializationTail = record switch
         {
             // these native dispatchers return after selecting the state-1 script.

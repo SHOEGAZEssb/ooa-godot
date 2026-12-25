@@ -70,14 +70,23 @@ public sealed partial class ValidationRoot
                     {
                         native.InitializeNpcInteractions();
                         world.UpdateNativeInteractionPass(root._scene.Player, world.FrameCounter, lcdDisabled: true);
-                    }
-                    for (int offset = -2; offset < 16; offset++)
-                    {
-                        if (offset == -1) continue;
-                        int address = headers + offset;
-                        FailIf(memory.ReadWramByte(address) != native[address],
-                            $"{game}/{variant}: native stock graphics byte ${address:x4} " +
-                            $"clone ${memory.ReadWramByte(address):x2}, ROM ${native[address]:x2}.");
+                        for (int offset = -2; offset < 16; offset++)
+                        {
+                            if (offset == -1) continue;
+                            int address = headers + offset;
+                            FailIf(memory.ReadWramByte(address) != native[address],
+                                $"{game}/{variant}/{visit}: native stock graphics byte ${address:x4} " +
+                                $"clone ${memory.ReadWramByte(address):x2}, ROM ${native[address]:x2}.");
+                        }
+                        var live = world.EntityAdapters<IRoomEntity>().ToHashSet();
+                        for (int i = 0; i < stock.Length; i++)
+                        {
+                            int address = 0xd140 + i * 0x100;
+                            bool occupied = native[address] != 0;
+                            FailIf(live.Contains(stock[i]) != occupied ||
+                                occupied && ((ShopItem)stock[i].PresentationNode!).Initialized != (native[address + 4] != 0),
+                                $"{game}/{variant}/{visit}: native shop slot {i} must retire or initialize on the same visit.");
+                        }
                     }
                     var expected = Enumerable.Range(1, placements.Length)
                         .Select(i => 0xd040 + i * 0x100).Where(address => native[address] != 0)

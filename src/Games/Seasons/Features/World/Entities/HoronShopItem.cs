@@ -21,6 +21,8 @@ internal sealed class HoronShopItem : RoomEntityAdapter<ShopItem>, INativeIntera
     internal ShopItem Item => Entity;
     internal int Page => _state.Page;
     public bool Finished { get; private set; }
+    // shopItemPopStackAndDeleteSelf returns from updateInteractions itself.
+    public bool EndsInteractionPass => Finished;
     public bool NativeInitializationPending => !Finished && !Entity.Initialized;
     private bool ShopLoaded => (_session.Memory.ReadField("wInShop") & 2) != 0;
     public bool GraphicsOnlyOnRoomArrival => false;

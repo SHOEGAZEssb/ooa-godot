@@ -1143,6 +1143,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			if (entity is IFixedRoomEntity fixedEntity) fixedEntity.UpdateFrame(frame, _pendingSpawns);
 			ProcessSpawns(frame);
 			if (entity is IRoomInteractionChildSource children) children.UpdateChildren(frame, _pendingSpawns);
+			if (entity is INativeInteractionRoomEntity { EndsInteractionPass: true }) break;
 		}
 		RemoveFinishedEntities(frame);
 	}
@@ -1180,6 +1181,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				_updatedEntitiesThisFrame.Add(entity);
 			}
 			ProcessSpawns(frame);
+			if (phase == 2 && entity is INativeInteractionRoomEntity { EndsInteractionPass: true }) break;
 		}
 		RemoveFinishedEntities(frame);
 	}
@@ -1475,6 +1477,7 @@ public sealed partial class RoomEntityManager : IDisposable
 					ProcessSpawns(frame, interactionsOnly);
 					if (phase == 0 && entity is IRoomEntityLifetime { Finished: true })
 						EnemySlots.Release(entity);
+					if (phase == 2 && entity is INativeInteractionRoomEntity { EndsInteractionPass: true }) break;
 				}
 				if (phase == 2)
 				{
@@ -3451,13 +3454,18 @@ public sealed partial class RoomEntityManager : IDisposable
 					(!graphics.GraphicsOnlyOnRoomArrival || firstIncoming) && graphics.PendingGraphicsHeader is { } header &&
 					ObjectGraphics.RequireForRoomObject(entity, header))
 					yield return header;
-				if (firstIncoming && PrepareIncomingEntityForScreenTransition(entity, player)) continue;
+				if (firstIncoming && PrepareIncomingEntityForScreenTransition(entity, player))
+				{
+					if (phase == 2 && entity is INativeInteractionRoomEntity { EndsInteractionPass: true }) break;
+					continue;
+				}
 				if (entity is IAlwaysUpdateDuringScreenTransitionRoomEntity always)
 					always.UpdateDuringScreenTransition(frame);
 				else if ((restrictedPart || entity is INativeInteractionRoomEntity { NativeInitializationPending: true }) &&
 					entity is IFixedRoomEntity pending)
 					pending.UpdateFrame(frame, _pendingSpawns);
 				ProcessSpawns();
+				if (phase == 2 && entity is INativeInteractionRoomEntity { EndsInteractionPass: true }) break;
 			}
 		}
 	}
