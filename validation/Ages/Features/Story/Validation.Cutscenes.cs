@@ -1234,11 +1234,13 @@ public sealed partial class ValidationRoot
             octoroks[0].Position != new Vector2(0x48, 0x18) ||
             octoroks[1].Position != new Vector2(0x38, 0x38) ||
             octoroks[2].Position != new Vector2(0x58, 0x38) ||
+            octoroks.Any(actor => actor.NativeDrawFlags != 0x82) ||
             !impa.CurrentAnimationUsesColor(possessedHighlight),
             "Room 0:6a did not create possessed Impa and objectData.impaOctoroks " +
             $"with their original positions and PALH_97 palette 7 (impa={impa?.Position}, " +
             $"active={_roomEvents.Active}, octoroks={octoroks.Count}, " +
             $"positions={string.Join(',', octoroks.Select(actor => actor.Position))}, " +
+            $"visible={string.Join(',', octoroks.Select(actor => actor.NativeDrawFlags?.ToString("x2")))}, " +
             $"highlight={impa?.CurrentAnimationUsesColor(possessedHighlight)}).");
 
         Vector2 linkStart = _player.Position;

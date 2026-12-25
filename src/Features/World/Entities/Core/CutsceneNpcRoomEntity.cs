@@ -8,7 +8,7 @@ internal class CutsceneNpcRoomEntity(NpcCharacter npc, bool talkable, bool solid
     : NpcCharacterRoomEntityAdapter(npc, npc.SetTransitionDrawOffset),
         IVariableRoomEntity, IRoomBlocker, ITalkTarget
 {
-    public void Update(double delta, Player player) => Entity.UpdateNpc(delta, player.Position);
+    public virtual void Update(double delta, Player player) => Entity.UpdateNpc(delta, player.Position);
     public bool BlocksLink(Vector2 linkCenter) => solid && Entity.BlocksLinkCenter(linkCenter);
     public NpcCharacter? FindTalkTarget(Player player) =>
         talkable && Entity.CanTalkTo(player) ? Entity : null;

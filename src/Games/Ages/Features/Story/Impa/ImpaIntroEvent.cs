@@ -227,7 +227,7 @@ internal sealed class ImpaIntroEvent :
             var child = _context.Entities.TryCreateInteractionEntity(new CutsceneNpcSpawn(
                 record.ToNpcRecord(_record.Group, _record.Room),
                 $"FakeOctorok_{record.Index}", GraphicsHeader: _database.OctorokGraphicsHeader,
-                InitialAnimation: record.InitialAnimation));
+                InitialAnimation: record.InitialAnimation, FixedVisibleFlags: 0x82));
             if (child is null) continue;
             var actor = (NpcCharacter)child.Node;
             _fakeOctoroks.Add(new FakeOctorokState(record, actor));

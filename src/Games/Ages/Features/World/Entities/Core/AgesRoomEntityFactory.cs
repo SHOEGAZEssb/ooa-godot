@@ -3403,7 +3403,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         npc.Initialize(spawn.Record, AgesGameContent.AssetRoot);
         return spawn.GraphicsHeader is { } header
             ? new DeferredCutsceneNpcRoomEntity(npc, spawn.Talkable, spawn.Solid, header,
-                spawn.InitialAnimation ?? throw new InvalidOperationException("Deferred NPC requires its initial animation."))
+                spawn.InitialAnimation ?? throw new InvalidOperationException("Deferred NPC requires its initial animation."),
+                fixedVisibleFlags: spawn.FixedVisibleFlags)
             : new CutsceneNpcRoomEntity(npc, spawn.Talkable, spawn.Solid);
     }
 
@@ -3766,7 +3767,8 @@ internal sealed record CutsceneNpcSpawn(
     bool Talkable = false,
     bool Solid = false,
     byte? GraphicsHeader = null,
-    string? InitialAnimation = null)
+    string? InitialAnimation = null,
+    int? FixedVisibleFlags = null)
     : RoomEntitySpawn;
 
 

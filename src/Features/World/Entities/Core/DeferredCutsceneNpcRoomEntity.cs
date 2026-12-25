@@ -3,7 +3,7 @@ namespace Oracles;
 /// <summary>Initializes a script-created NPC on its own physical interaction visit.</summary>
 internal sealed class DeferredCutsceneNpcRoomEntity(
     NpcCharacter npc, bool talkable, bool solid, byte graphicsHeader, string initialAnimation,
-    Action<NpcCharacter>? onInitialize = null, Action<NpcCharacter>? onUpdate = null)
+    Action<NpcCharacter>? onInitialize = null, Action<NpcCharacter>? onUpdate = null, int? fixedVisibleFlags = null)
     : CutsceneNpcRoomEntity(npc, talkable, solid), INativeInteractionRoomEntity,
       INativeObjectGraphicsInitialization, IFixedRoomEntity,
       IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
@@ -15,6 +15,14 @@ internal sealed class DeferredCutsceneNpcRoomEntity(
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;
     byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader => _initialized ? null : graphicsHeader;
+
+    public override void Update(double delta, Player player)
+    {
+        if (!_initialized) return;
+        // Fixed objectSetVisibleXX owners retain their source priority and
+        // terrain bit; ordinary NPCs continue their relative-priority tail.
+        Entity.UpdateNpc(delta, player.Position, initializeVisibility: fixedVisibleFlags is null);
+    }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
@@ -34,6 +42,8 @@ internal sealed class DeferredCutsceneNpcRoomEntity(
         _initialized = true;
         onInitialize?.Invoke(Entity);
         Entity.SetScriptAnimation(initialAnimation);
+        if (fixedVisibleFlags is int flags)
+            Entity.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(flags), (flags & 0x40) != 0);
         Entity.SetScriptVisible(true);
     }
 }
