@@ -1386,29 +1386,33 @@ public partial class Player : Node2D
 
 	public void BeginTimeWarpTransition(Vector2 portalPosition, bool portalContact = true)
 	{
-		// interactionBeginTimewarp copies the portal position into w1Link and
-		// writes DIR_DOWN before disabling Link. Clear pose state at the same
-		// handoff so a pushing or item animation cannot survive underneath the
-		// time-warp beam.
-		Vector2 precisePosition = _precisePosition;
-		float invincibility = _enemyInvincibilityFrames;
-		int pendingDamage = _pendingContactDamageRaw;
-		bool contactSignal = _nativeContactSignal;
-		WarpTo(portalPosition, recordSafe: false);
-		BeginRoomWarpTransition();
 		if (portalContact)
+		{
+			// interactionBeginTimewarp calls resetLinkInvincibility and
+			// objectCopyPosition (only YH/XH/ZH), then writes DIR_DOWN.
+			// The current Link animation remains frozen until the cutscene
+			// deletes the object; a full WarpTo would discard its cursor.
+			ResetLinkInvincibility();
+			CopyNativeObjectPositionHighBytes(portalPosition);
+			BeginRoomWarpTransition();
 			_facing = Facing.Down;
+		}
 		else
 		{
 			// harpFluteParent calls putLinkOnGround, which selects the walk
 			// animation without changing direction, XY fractions or damage state.
+			Vector2 precisePosition = _precisePosition;
+			float invincibility = _enemyInvincibilityFrames;
+			int pendingDamage = _pendingContactDamageRaw;
+			bool contactSignal = _nativeContactSignal;
+			WarpTo(portalPosition, recordSafe: false);
+			BeginRoomWarpTransition();
 			_precisePosition = precisePosition;
 			_enemyInvincibilityFrames = invincibility;
 			_pendingContactDamageRaw = pendingDamage;
 			_nativeContactSignal = contactSignal;
+			ResetLinkWalkAnimation();
 		}
-
-		ResetLinkWalkAnimation();
 		_lastMovementInput = Vector2.Zero;
 		QueueRedraw();
 	}

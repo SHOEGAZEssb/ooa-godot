@@ -350,21 +350,34 @@ public sealed partial class ValidationRoot
             _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         FailIf(portal.CurrentFrame != 3, "The portal's three-frame animation loop restarted incorrectly.");
 
-        _player.WarpTo(portal.Position, recordSafe: false);
+        Vector2 retainedFractions = new(0.125f, 0.75f);
+        _player.WarpTo(portal.Position + retainedFractions, recordSafe: false);
         _player.Face(Vector2I.Left);
         // enter from a composite non-neutral pose. The sword previously hid a
         // stale pushing flag which became visible as soon as portal entry
         // cancelled the sword.
         _player.SetNativePushAnimationOverride(1);
         _player.StartSwordAttackForValidation(Vector2.Left);
+        // Native objectCopyPosition copies only coordinate high bytes, and
+        // does not restart the currently selected special-object animation.
+        var linkAnimations = LinkNativeAnimationDatabase.For(_player.AssetRoot);
+        linkAnimations.Set(_runtimeState, 0x10);
+        linkAnimations.Animate(_runtimeState);
+        linkAnimations.Animate(_runtimeState);
+        linkAnimations.Animate(_runtimeState);
+        byte retainedGraphic = _runtimeState.ReadWramByte(0xd031);
+        byte retainedCounter = _runtimeState.ReadWramByte(0xd020);
         _sound.ClearPlayRequestAudit();
         _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
         FailIf(
             !IsTransitioning || portal.Visible || _player.Position != portal.Position ||
+            _player.PrecisePosition != portal.Position + retainedFractions ||
+            _runtimeState.ReadWramByte(0xd031) != retainedGraphic ||
+            _runtimeState.ReadWramByte(0xd020) != retainedCounter ||
             _player.FacingVector != Vector2I.Down || _player.Walking || _player.IsPushing ||
             _player.IsAttacking || _player.IsHoldingItemOneHand || _sound.ActiveMusic != 0 ||
             _transitions.TimeWarpPhaseName != "TimeWarpInitialize",
-            "interactionBeginTimewarp did not delete the portal, center Link in a neutral " +
+            "interactionBeginTimewarp did not delete the portal, copy Link’s coordinate high bytes and retain the animation cursor in a " +
             "down-facing pose, restart sound, and trigger CUTSCENE_TIMEWARP.");
 
         // a long rendered frame must still service only state 0. In
