@@ -62,7 +62,10 @@ public partial class OracleSoundEngine : Node
     internal void WriteNativeAllocationAlias(int address, byte value) => _driver.WriteNativeAllocationAlias(address, value);
     internal bool OutputResourcesActiveForValidation => _player is not null || _playback is not null;
 
-    public OracleSoundEngine() : this(enableOutput: true) { }
+    // The headless display has no playback consumer. Keep the driver and
+    // hardware clocks, but use the existing non-mixing APU path. Explicit
+    // output fixtures can still request headless playback.
+    public OracleSoundEngine() : this(enableOutput: DisplayServer.GetName() != "headless") { }
 
     internal OracleSoundEngine(bool enableOutput)
     {
