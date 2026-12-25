@@ -3754,6 +3754,30 @@ public sealed partial class ValidationRoot
         predicateManager.RuntimeState.SetField("wScrollMode", 1);
         NpcCharacter soldier = predicateManager.Entities<NpcCharacter>().Single(npc =>
             npc.Record is { Id: AgesInteractionId.Soldier, SubId: 0x0c });
+        // A diagonal approach reaches both collision axes on the same visit.
+        // The native NPC helper resolves the tie horizontally after Link moves,
+        // retaining both fractional bytes rather than vetoing the displacement.
+        var contactStart = soldier.Position + new Vector2(2808 / 256f, 3080 / 256f);
+        var contactRom = new LinkCollisionRom(bankedStack: true);
+        contactRom[0xd000] = 3;
+        contactRom[0xd240] = 1;
+        contactRom.Word(0xd00c, (int)(contactStart.X * 256));
+        contactRom.Word(0xd00a, (int)(contactStart.Y * 256));
+        contactRom[0xd026] = contactRom[0xd027] = contactRom[0xd266] = contactRom[0xd267] = 6;
+        contactRom[0xd24b] = (byte)soldier.Position.Y;
+        contactRom[0xd24d] = (byte)soldier.Position.X;
+        contactRom.Call(LinkCollisionRom.Move, speed: 0x28, angle: 4);
+        var contactMoved = new Vector2(contactRom.Word(0xd00c), contactRom.Word(0xd00a)) / 256;
+        FailIf(!predicateManager.BlocksLink(contactMoved) || predicateManager.BlocksLink(contactMoved, beforeInteractions: true),
+            "Tower NPCs must admit native Link movement and separate him during their own visits.");
+        contactRom[0xffae] = 0x40; contactRom[0xffaf] = 0xd2;
+        contactRom.Call(0x2680, bank: 0, objectPage: 0xd2, objectOffset: 0x40);
+        _player.WarpTo(contactMoved);
+        var soldierSlot = predicateManager.EntityAdapters<BlackTowerSoldierRoomEntity>().Single();
+        soldierSlot.UpdateFrame(new RoomEntityFrame(_player, 0, false), []);
+        FailIf(_player.PrecisePosition != new Vector2(contactRom.Word(0xd00c), contactRom.Word(0xd00a)) / 256,
+            "Tower soldier's native post-movement clamp lost Link's subpixels.");
+        _player.WarpTo(new Vector2(0x18, 0x18));
         predicateSave.SetGlobalFlag(AgesGlobalFlag.Flag0b);
         predicateSave.SetGlobalFlag(AgesGlobalFlag.FinishedGame);
         FailIf(
