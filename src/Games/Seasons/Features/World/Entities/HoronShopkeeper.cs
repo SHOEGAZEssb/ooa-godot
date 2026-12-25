@@ -22,7 +22,12 @@ internal sealed class HoronShopkeeper : NativeNpcRoomEntity, IPlayerRestriction
         NativeObjectInstruction source, OracleRoomData room)
         : base(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => data.Animation(source.Id, index), data.Text)
-    { _session = session; _data = data; }
+    {
+        _session = session;
+        _data = data;
+        InitializationGraphics = () => InteractionGraphicsHeaders.For(AssetRoot).Get(source.Id, source.SubId);
+        InitializationGraphicsOnlyOnRoomArrival = false;
+    }
 
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {

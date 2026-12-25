@@ -3096,15 +3096,15 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
 
             var entity = new LynnaShopItemRoomEntity(item, _runtimeState, () =>
             {
-                StockRecord? selected = database.ResolveStock(_saveData).Where(stock => stock.Order == placement.Order)
-                    .Select(stock => (StockRecord?)stock).SingleOrDefault();
+                StockRecord? selected = database.ResolvePlacement(_saveData, placement, publish: true);
                 if (selected is not { } stock) return false;
                 priceDigits ??= ShopItem.BuildPriceDigitTextures(room);
                 item.Name = $"ShopItem_{stock.Order}_{stock.Item.SubId:x2}";
                 item.Initialize(stock, room, priceDigits);
                 item.Visible = true;
                 return true;
-            });
+            }, () => ShopRules.GraphicsHeader(room.AssetRoot,
+                database.ResolvePlacement(_saveData, placement, publish: false)));
 
             return entity;
         }

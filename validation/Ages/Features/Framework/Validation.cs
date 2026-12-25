@@ -664,6 +664,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateGetRandomBitsRom, requiresRom: true);
         RunIsolatedValidation(ValidateGoronRandomLayoutRom, requiresRom: true);
         RunIsolatedValidation(ValidateShopCheckoutRom, requiresRom: true);
+        RunIsolatedValidation(ValidateShopStockGraphicsRom, requiresRom: true);
         RunIsolatedValidation(ValidateShopPickupMovementRom, requiresRom: true);
         RunIsolatedValidation(ValidateAdvanceShopOfferRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsOwl, usesAgesFixture: false);

@@ -76,46 +76,35 @@ internal sealed class LynnaShopDatabase
 
     public IReadOnlyList<StockRecord> ResolveStock(OracleSaveData? save)
     {
-        UpdateStockMemory(save);
         var stock = new List<StockRecord>(_placements.Count);
         foreach (ItemRecord placement in _placements)
-        {
-            if (placement.SubId == ShopRules.Bombs &&
-                save is not null && !save.HasTreasure(TreasureId.Bombs))
-            {
-                continue;
-            }
-
-            int subId = placement.SubId;
-            if (subId == 0 && save?.HasTreasure(TreasureId.RingBox) == true &&
-                save.ReadWramByte(AgesWramAddress.wRingBoxLevel) != 1)
-                subId = 0x14;
-            if (subId == ShopRules.Shield && save?.IsLinkedGame == true)
-                subId = ShopRules.GashaSeed;
-
-            if (ShopRules.ResolveStock(save, subId, placement.Order, placement.Y, placement.X, Item) is { } item)
-            {
+            if (ResolvePlacement(save, placement, publish: true) is { } item)
                 stock.Add(item);
-            }
-        }
         return stock;
     }
 
-    private void UpdateStockMemory(OracleSaveData? save)
+    internal StockRecord? ResolvePlacement(OracleSaveData? save, ItemRecord placement, bool publish)
     {
-        if (save is null)
-            return;
+        int subId = placement.SubId;
+        if (subId == ShopRules.Bombs && save is not null && !save.HasTreasure(TreasureId.Bombs))
+            return null;
+        if (subId == 0 && save?.HasTreasure(TreasureId.RingBox) == true &&
+            save.ReadWramByte(AgesWramAddress.wRingBoxLevel) != 1)
+            subId = 0x14;
+        if (subId == ShopRules.Shield && save?.IsLinkedGame == true)
+            subId = ShopRules.GashaSeed;
 
-        byte bought2 = save.ReadWramByte(BoughtItems2Address);
-        bought2 &= unchecked((byte)~(FluteStockMask |
-            BombchuOwnedMask | BombchuMissingMask));
-        if (!save.HasTreasure(TreasureId.Flute) && save.HasGlobalFlag(GlobalCanBuyFlute))
-            bought2 |= (byte)FluteStockMask;
-        bought2 |= (byte)(save.HasTreasure(TreasureId.Bombchus)
-            ? BombchuOwnedMask
-            : BombchuMissingMask);
-        if (save.WriteWramByte(BoughtItems2Address, bought2))
-            save.CommitInventoryChange();
+        Func<int, byte>? readSave = null;
+        if (save is not null)
+        {
+            byte flags = ShopRules.StockFlags(save.ReadWramByte(BoughtItems2Address),
+                !save.HasTreasure(TreasureId.Flute) && save.HasGlobalFlag(GlobalCanBuyFlute),
+                save.HasTreasure(TreasureId.Bombchus));
+            if (publish && save.WriteWramByte(BoughtItems2Address, flags))
+                save.CommitInventoryChange();
+            readSave = address => address == BoughtItems2Address ? flags : save.ReadWramByte(address);
+        }
+        return ShopRules.ResolveStock(readSave, subId, placement.Order, placement.Y, placement.X, Item);
     }
 
     internal int Constant(string key) => _constants.TryGetValue(key, out int value)

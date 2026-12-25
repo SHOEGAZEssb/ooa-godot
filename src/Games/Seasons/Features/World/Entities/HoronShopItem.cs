@@ -3,7 +3,7 @@ namespace Oracles;
 // shopItem.s runs in placement order, before the shopkeeper's slot.
 internal sealed class HoronShopItem : RoomEntityAdapter<ShopItem>, INativeInteractionRoomEntity,
     IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IScreenTransitionPreloadRoomEntity
+    IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     private const int Enabled = 0x40, Id = 0x41, SubId = 0x42, State = 0x44, Substate = 0x45,
         VisibleFlags = 0x5a, RadiusY = 0x66, RadiusX = 0x67, ShelfY = 0x70, ShelfX = 0x71;
@@ -22,6 +22,10 @@ internal sealed class HoronShopItem : RoomEntityAdapter<ShopItem>, INativeIntera
     internal int Page => _state.Page;
     public bool Finished { get; private set; }
     public bool NativeInitializationPending => !Finished && !Entity.Initialized;
+    private bool ShopLoaded => (_session.Memory.ReadField("wInShop") & 2) != 0;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => NativeInitializationPending && ShopLoaded
+        ? ShopRules.GraphicsHeader(_room.AssetRoot, ResolveStock(publish: false)) : null;
     public bool UpdatesDuringDialogue => NativeInitializationPending;
     public bool UpdatesDuringRoomEntityFreeze => NativeInitializationPending || _state[State] is Purchase or Received;
 
@@ -62,25 +66,29 @@ internal sealed class HoronShopItem : RoomEntityAdapter<ShopItem>, INativeIntera
         return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
     }
 
-    private void Initialize()
+    private StockRecord? ResolveStock(bool publish)
     {
-        const int shopLoaded = 2, secondEssence = 2, rickyFlute = 0x20, fluteStock = 8,
-            hasBombchus = 0x10, noBombchus = 0x20;
-        if ((_session.Memory.ReadField("wInShop") & shopLoaded) == 0) return;
+        const int secondEssence = 2, rickyFlute = 0x20;
         var inventory = _session.Inventory;
-        if (!inventory.HasTreasure(TreasureId.Sword)) { Finished = true; return; }
+        if (!inventory.HasTreasure(TreasureId.Sword)) return null;
         var save = _session.Save;
         bool linked = _session.Memory.ReadField("wIsLinkedGame") != 0;
-        int flags = save.ReadField("wBoughtShopItems2") & ~(fluteStock | hasBombchus | noBombchus);
-        if (!linked && !inventory.HasTreasure(TreasureId.Flute) &&
-            (save.ReadField("wRickyState") & rickyFlute) == 0 && (save.ReadField("wEssencesObtained") & secondEssence) != 0)
-            flags |= fluteStock;
-        flags |= inventory.HasTreasure(TreasureId.Bombchus) ? hasBombchus : noBombchus;
-        save.WriteField("wBoughtShopItems2", (byte)flags);
-
+        bool canBuyFlute = !linked && !inventory.HasTreasure(TreasureId.Flute) &&
+            (save.ReadField("wRickyState") & rickyFlute) == 0 &&
+            (save.ReadField("wEssencesObtained") & secondEssence) != 0;
+        byte flags = ShopRules.StockFlags(save.ReadField("wBoughtShopItems2"),
+            canBuyFlute, inventory.HasTreasure(TreasureId.Bombchus));
+        if (publish) save.WriteField("wBoughtShopItems2", flags);
+        int flagsAddress = _session.Memory.FieldAddress("wBoughtShopItems2");
         int id = linked && _source.SubId == ShopRules.Shield ? ShopRules.GashaSeed : _source.SubId;
-        if (ShopRules.ResolveStock(save, id, Page, _source.Y, _source.X,
-            subId => _data.ShopItem(subId, _session.Entities.Treasures)) is not { } stock)
+        return ShopRules.ResolveStock(address => address == flagsAddress ? flags : save.ReadWramByte(address),
+            id, Page, _source.Y, _source.X, subId => _data.ShopItem(subId, _session.Entities.Treasures));
+    }
+
+    private void Initialize()
+    {
+        if (!ShopLoaded) return;
+        if (ResolveStock(publish: true) is not { } stock)
         {
             Finished = true;
             return;

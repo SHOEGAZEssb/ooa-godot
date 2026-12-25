@@ -2,6 +2,94 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateShopStockGraphicsRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var memory = session.Rooms.RuntimeState;
+                var save = session.Rooms.SaveData;
+                var inventory = root._inventory;
+                bool ages = game == OracleGame.Ages;
+                foreach (int variant in Enumerable.Range(0, ages ? 5 : 4))
+                {
+                    bool equipped = variant != 0, flute = variant == 2, linked = variant == 3;
+                    if (equipped)
+                    {
+                        inventory.GiveTreasure(TreasureId.Sword, 1);
+                        inventory.GiveTreasure(TreasureId.Bombs, 1);
+                    }
+                    if (ages) save.SetGlobalFlag(new LynnaShopDatabase().GlobalCanBuyFlute, flute);
+                    else save.WriteField("wEssencesObtained", flute ? (byte)2 : (byte)0);
+                    save.SetLinkedGame(linked);
+                    memory.SetField("wIsLinkedGame", linked ? (byte)1 : (byte)0);
+                    save.WriteField("wBoughtShopItems2", 0);
+                    bool advance = ages && variant == 4;
+                    int group = ages && !advance ? 2 : 3;
+                    int room = advance ? 0xfe : ages ? 0x5e : 0xa6;
+                    session.DebugRooms.Load(group, room);
+                    var stock = world.EntityAdapters<IRoomEntity>()
+                        .Where(actor => actor.PresentationNode is ShopItem).ToArray();
+                    FailIf(stock.Length != 3, $"{game}/{variant}: native shop placement count differs.");
+                    var keeper = world.EntityAdapters<IRoomEntity>().Single(actor =>
+                        actor.PresentationNode is NpcCharacter { Record.Id: InteractionId.Shopkeeper });
+                    foreach (var other in world.EntityAdapters<IRoomEntity>().Except(stock.Append(keeper)).ToArray())
+                        world.RetireEntity(other);
+                    world.ObjectGraphics.ClearResidentHeaders();
+                    int headers = memory.FieldAddress("wLoadedObjectGfx");
+                    memory.SetWramByte(headers - 2, 0);
+                    var native = new DialogueRom(save);
+                    native[memory.FieldAddress("wActiveGroup")] = (byte)group;
+                    native[memory.FieldAddress("wActiveRoom")] = (byte)room;
+                    native[memory.FieldAddress("wInShop")] = 2;
+                    native[memory.FieldAddress("wIsLinkedGame")] = linked ? (byte)1 : (byte)0;
+                    var placements = ages
+                        ? new LynnaShopDatabase(advance: advance).Placements.Select(p => (p.SubId, p.X, p.Y)).ToArray()
+                        : new[] { (1, 128, 40), (3, 104, 40), (4, 80, 40) };
+                    for (int i = 0; i < placements.Length; i++)
+                    {
+                        var (id, x, y) = placements[i];
+                        native.AddNpc(i + 1, InteractionId.ShopItem, id, x, y);
+                    }
+                    var keeperNpc = keeper.PresentationNode as NpcCharacter ??
+                        throw new InvalidOperationException("Missing native shopkeeper presentation.");
+                    native.AddNpc(placements.Length + 1, InteractionId.Shopkeeper, keeperNpc.Record.SubId,
+                        (int)keeperNpc.Position.X, (int)keeperNpc.Position.Y);
+                    // Pending header selection must be a pure predicate, even
+                    // when the flute or Bombchu bits will change on state zero.
+                    byte flags = save.ReadField("wBoughtShopItems2");
+                    foreach (var actor in stock.Cast<INativeObjectGraphicsInitialization>())
+                        _ = actor.PendingGraphicsHeader;
+                    FailIf(save.ReadField("wBoughtShopItems2") != flags,
+                        $"{game}/{variant}: querying a pending header mutated save memory.");
+                    // Same LCD-off object phase in the real room and bounded ROM.
+                    // Deletion can terminate the native interaction pass early.
+                    for (int visit = 0; visit < 4; visit++)
+                    {
+                        native.InitializeNpcInteractions();
+                        world.UpdateNativeInteractionPass(root._scene.Player, world.FrameCounter, lcdDisabled: true);
+                    }
+                    for (int offset = -2; offset < 16; offset++)
+                    {
+                        if (offset == -1) continue;
+                        int address = headers + offset;
+                        FailIf(memory.ReadWramByte(address) != native[address],
+                            $"{game}/{variant}: native stock graphics byte ${address:x4} " +
+                            $"clone ${memory.ReadWramByte(address):x2}, ROM ${native[address]:x2}.");
+                    }
+                    var expected = Enumerable.Range(1, placements.Length)
+                        .Select(i => 0xd040 + i * 0x100).Where(address => native[address] != 0)
+                        .Select(address => ((int)native[address + 2], (int)native[address + 0x0d])).ToArray();
+                    var actual = world.Entities<ShopItem>().Select(item => (item.Record.SubId, (int)item.Position.X)).ToArray();
+                    FailIf(!expected.SequenceEqual(actual) || save.ReadField("wBoughtShopItems2") !=
+                        native[memory.FieldAddress("wBoughtShopItems2")],
+                        $"{game}/{variant}: graphics selection must follow the actual native stock and replacements.");
+                }
+            });
+    }
+
     private void ValidateShopPickupMovementRom()
     {
         InitializeCompletedIntroRoom(2, 0x5e, clearEntities: false);

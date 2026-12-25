@@ -7,8 +7,14 @@ namespace Oracles;
 /// </summary>
 internal sealed class LynnaShopkeeperRoomEntity
     : NpcCharacterRoomEntityAdapter, IVariableRoomEntity, IFixedRoomEntity,
-        IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity, IPlayerRestriction, IUpdatesDuringDialogueRoomEntity
+        IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity, IPlayerRestriction, IUpdatesDuringDialogueRoomEntity,
+        INativeObjectGraphicsInitialization
 {
+    private bool _initialized;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !_initialized
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.Shopkeeper, Entity.Record.SubId) : null;
+
     public LynnaShopkeeperRoomEntity(
         NpcCharacter npc,
         LynnaShopDatabase database)
@@ -22,6 +28,7 @@ internal sealed class LynnaShopkeeperRoomEntity
         // for $01/$02; only the normal shop's $00 overrides it to $03.
         npc.SetScriptAnimation(database.Animation(InteractionId.Shopkeeper,
             npc.Record.SubId == 0 ? 3 : npc.BaseRecord.DefaultAnimation));
+        npc.ClearNativeVisibility();
     }
 
     public NpcCharacter Npc => Entity;
@@ -30,13 +37,30 @@ internal sealed class LynnaShopkeeperRoomEntity
     public bool DisablesItems => true;
     public bool DisablesRingTransformations => true;
 
-    public void Update(double delta, Player player) =>
-        Entity.UpdateNpc(delta, player.Position);
+    private bool InitializePresentation()
+    {
+        if (_initialized) return false;
+        _initialized = true;
+        Entity.ShowInitializedPresentation();
+        return true;
+    }
+
+    public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        InitializePresentation();
+        return base.PrepareForScreenTransition(spawns);
+    }
+
+    public void Update(double delta, Player player)
+    {
+        if (_initialized) Entity.UpdateNpc(delta, player.Position);
+    }
 
     public void UpdateFrame(
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns)
     {
+        if (InitializePresentation()) Entity.UpdateNpc(FixedUpdateClock.UpdateDelta, frame.Player.Position);
         Entity.PreventPlayerPassing(frame.Player);
         Entity.UpdateDrawPriority(frame.Player);
     }

@@ -7,7 +7,7 @@ internal static class ShopRules
     internal const int Hearts = 1, Shield = 3, Bombs = 4, Flute = 0x0d,
         IronShield = 0x11, MirrorShield = 0x12, GashaSeed = 0x13;
 
-    internal static StockRecord? ResolveStock(OracleSaveData? save, int subId, int order,
+    internal static StockRecord? ResolveStock(Func<int, byte>? readSave, int subId, int order,
         int y, int x, Func<int, ItemRecord> lookup)
     {
         const int unavailable = 0x80;
@@ -17,14 +17,24 @@ internal static class ShopRules
             if (!visited.Add(subId))
                 throw new InvalidOperationException($"shopItem.s: replacement cycle at $47:${subId:x2}.");
             var item = lookup(subId);
-            if (save is null || item.ReplacementMask == 0 ||
-                (save.ReadWramByte(item.ReplacementAddress) & item.ReplacementMask) == 0)
+            if (readSave is null || item.ReplacementMask == 0 ||
+                (readSave(item.ReplacementAddress) & item.ReplacementMask) == 0)
                 return new(item, order, y, x);
             x = unchecked((byte)(x + item.ReplacementXOffset));
             subId = item.ReplacementSubId;
         }
         return null;
     }
+
+    // shopItemState0 publishes these shared replacement predicates before
+    // choosing stock. A pending graphics query can evaluate the same values
+    // without mutating save memory before the handler's actual visit.
+    internal static byte StockFlags(byte previous, bool canBuyFlute, bool hasBombchus) =>
+        (byte)((previous & ~0x38) | (canBuyFlute ? 8 : 0) | (hasBombchus ? 0x10 : 0x20));
+
+    internal static byte? GraphicsHeader(string assetRoot, StockRecord? stock) =>
+        stock is { } selected ? InteractionGraphicsHeaders.For(assetRoot)
+            .Get(InteractionId.ShopItem, selected.Item.SubId) : null;
 
     // shopkeeperState2 publishes the price and both refusal predicates before
     // starting the purchase script. The rupee check has priority over capacity.

@@ -1,16 +1,22 @@
 
 namespace Oracles;
 
-internal sealed class LynnaShopItemRoomEntity(ShopItem item, OracleRuntimeState? memory = null, Func<bool>? initialize = null)
+internal sealed class LynnaShopItemRoomEntity(ShopItem item, OracleRuntimeState? memory = null, Func<bool>? initialize = null,
+    Func<byte?>? graphicsHeader = null)
     : RoomEntityAdapter<ShopItem>(item, item.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
-        IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
+        IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity,
+        INativeObjectGraphicsInitialization
 {
     private bool _initialized = initialize is null;
     private bool _initializationFailed;
     // shopItemState5 deletes the purchased interaction once its text closes.
     // The slot lifetime follows the stock, not merely its hidden presentation.
     public bool Finished => _initializationFailed || Entity.Removed;
+    public bool NativeInitializationPending => !_initialized && !Finished;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => NativeInitializationPending &&
+        (memory!.ReadField("wInShop") & 2) != 0 ? graphicsHeader?.Invoke() : null;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     private void Initialize()
