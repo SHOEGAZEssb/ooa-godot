@@ -42,7 +42,8 @@ internal sealed partial class NativeRomAssets
         void Hex(params int[] values) => fields.AddRange(values.Select(x => x.ToString("x2")));
         RoomPlacement Actor(int id, int subid = -1) =>
             _placements.First(x => x.Label == room && x.Id == id && (subid < 0 || subid == x.Sub) && x.Op is 1 or 2 or 9);
-        void Message(int id) => AddFields(id.ToString("x4"), Base64(ScriptText(id, MessageStyle.WithoutPosition)));
+        void Message(int id, MessageStyle style = MessageStyle.WithoutPosition) =>
+            AddFields(id.ToString("x4"), Base64(ScriptText(id, style)));
         void Frames() => fields.AddRange(animations.Select(RenderAnimation));
         int jump = At("beginJump"), gravity = B("updateGravity", 1);
         int jumpSpeed = (short)(_rom[jump + 4] | _rom[jump + 7] << 8);
@@ -68,7 +69,7 @@ internal sealed partial class NativeRomAssets
                     _rom[init + 17], _rom[init + 16], _rom[p + 44], _rom[p + 46]);
                 AddFields(70, Wait(p + 33), B("blackTowerExplanationCutsceneHandler@cbb8_00@state2", 15));
                 Hex(4, 12);
-                Message(Word(explain + 19));
+                Message(Word(explain + 19), MessageStyle.Normal);
                 break;
             }
             case "graveyard_gate":

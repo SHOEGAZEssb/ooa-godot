@@ -3461,6 +3461,9 @@ public sealed partial class ValidationRoot
             "A-button contact did not start hardhatWorkerSubid02Script's first lane.");
 
         bool sawExplanation = false;
+        int explanationStart = -1;
+        int explanationTextHold = 0;
+        FrontendRom? explanationEffects = null;
         bool sawExplanationText = false;
         bool sawAftermath = false;
         for (int frame = 0; frame < 1200 &&
@@ -3477,6 +3480,11 @@ public sealed partial class ValidationRoot
             {
                 if (!sawExplanation)
                 {
+                    explanationStart = frame;
+                    var seed = _random.CaptureState();
+                    explanationEffects = new FrontendRom();
+                    explanationEffects[0xff94] = seed.Rng1;
+                    explanationEffects[0xff95] = seed.Rng2;
                     var nativeClear = new FrontendRom();
                     const int bank1 = 0xd000, clearScreenAndBank1 = 0x35a3;
                     for (int address = bank1; address <= OracleRuntimeState.WramEnd; address++)
@@ -3485,6 +3493,14 @@ public sealed partial class ValidationRoot
                     FailIf(Enumerable.Range(bank1, OracleRuntimeState.WramEnd - bank1 + 1)
                         .Any(address => nativeClear[address] != _runtimeState.ReadWramByte(address)),
                         "The Black Tower explanation must execute the ROM's bank-one clear at screen entry.");
+                }
+                else
+                {
+                    explanationEffects![0xcc00] = _runtimeState.FrameCounter;
+                    explanationEffects.Call(0x6ef7, 3); // native func_6ef7 lightning state
+                    var current = _random.CaptureState();
+                    FailIf(current.Rng1 != explanationEffects[0xff94] || current.Rng2 != explanationEffects[0xff95],
+                        "Black Tower cutscene must preserve native global-frame RNG draws even while text is active.");
                 }
                 sawExplanation = true;
                 FailIf(_player.NativeObjectSlotAllocated || _player.PrecisePosition != Vector2.Zero ||
@@ -3509,6 +3525,16 @@ public sealed partial class ValidationRoot
                     BlackTowerEntranceEventStage.ExplanationDialogue &&
                 _dialogue.IsOpen)
             {
+                if (!sawExplanationText)
+                {
+                    var nativeText = new DialogueRom(_saveData);
+                    nativeText.Open(0x1005, _saveData.TextSpeed, 0, flags: 1);
+                    nativeText.AdvanceText(0, 0);
+                    FailIf(_dialogue.NativeTextboxPosition != nativeText[_runtimeState.FieldAddress("wTextboxPosition")] ||
+                        _dialogue.SourceTextId != 0x1005 || _dialogue.TextboxFlagsForValidation != 1 ||
+                        frame - explanationStart != 92,
+                        "Black Tower TX_1005 must preserve native top positioning, flags and palette-gated intro countdown.");
+                }
                 sawExplanationText =
                     _dialogue.CurrentMessage == DialogueBox.PlainText(
                         roomEvent.Database.Record.ExplanationText);
@@ -3521,7 +3547,8 @@ public sealed partial class ValidationRoot
                     "Room 1:86 did not restore MUS_BLACK_TOWER_ENTRANCE on its same-room return.");
                 sawAftermath = true;
             }
-            if (_dialogue.IsOpen)
+            if (_dialogue.IsOpen &&
+                (roomEvent.Stage != BlackTowerEntranceEventStage.ExplanationDialogue || explanationTextHold++ >= 64))
                 _dialogue.Close();
         }
 

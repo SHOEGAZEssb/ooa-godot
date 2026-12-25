@@ -6,16 +6,17 @@ namespace Oracles;
 /// room $1:$86. Room bits $40/$80 select the return and completed phases.
 /// </summary>
 internal sealed class BlackTowerEntranceEvent :
-    RoomCutsceneCommandHost, IRoomEntryEvent, ICutsceneCommandHost, IRoomEventDialogueContext
+    RoomCutsceneCommandHost, IRoomEntryEvent, ICutsceneCommandHost, IRoomEventDialogueContext,
+    IUpdatesDuringDialogueRoomEvent
 {
     public DialogueScreenContext? DialogueScreen => _screen is null ? null :
         _context.DialogueScreens.ClearedLink(0x09, _record.ScreenOffsetY);
 
-    private const int FadeFrames = 32;
     private readonly RoomEventContext _context;
     private readonly BlackTowerEntranceEventDatabase _database = new();
     private readonly BlackTowerEntranceEventDatabaseEventRecord _record;
     private readonly CutsceneCommandRunner _runner;
+    private readonly NativePaletteTransitionOwner _palette;
     private NpcCharacter? _guard;
     private BlackTowerExplanationScreen? _screen;
     private BlackTowerEntranceEventStage _stage;
@@ -23,7 +24,6 @@ internal sealed class BlackTowerEntranceEvent :
     private int _storedPackedPosition;
     private int _storedDirection;
     private int _phaseCounter;
-    private int _fadeFrame;
     private int _flashCounter;
     private int _simulatedDirectFrames;
     private int _simulatedTailPhase;
@@ -35,6 +35,7 @@ internal sealed class BlackTowerEntranceEvent :
         _context = context;
         _record = _database.Record;
         _runner = new CutsceneCommandRunner(this);
+        _palette = new(context.Transitions);
     }
 
     public bool HasState => _stage != BlackTowerEntranceEventStage.Inactive;
@@ -98,21 +99,17 @@ internal sealed class BlackTowerEntranceEvent :
                 break;
             case BlackTowerEntranceEventStage.ExplanationFadeIn:
                 UpdateExplanationEffects();
-                _fadeFrame++;
-                SetWhiteFade(1.0f - _fadeFrame / (float)FadeFrames);
-                if (_fadeFrame >= FadeFrames)
+                // state1 sees the previous native palette-thread visit;
+                // the intro countdown starts only once the thread is idle.
+                if (!_context.Transitions.NativePaletteFadeActive)
                 {
-                    _phaseCounter--;
                     _stage = BlackTowerEntranceEventStage.ExplanationIntroWait;
+                    AdvanceExplanationIntroWait();
                 }
                 break;
             case BlackTowerEntranceEventStage.ExplanationIntroWait:
                 UpdateExplanationEffects();
-                if (--_phaseCounter <= 0)
-                {
-                    _context.ShowDialogue(_record.ExplanationText);
-                    _stage = BlackTowerEntranceEventStage.ExplanationDialogue;
-                }
+                AdvanceExplanationIntroWait();
                 break;
             case BlackTowerEntranceEventStage.ExplanationDialogue:
                 UpdateExplanationEffects();
@@ -132,11 +129,30 @@ internal sealed class BlackTowerEntranceEvent :
                 _runner.AdvanceFrame();
                 break;
         }
+        _palette.Advance();
+    }
+
+    public void UpdateDuringDialogueFrame()
+    {
+        // The global cutscene handler's state2 runs the lightning and OAM
+        // effects before checking wTextIsActive. Actor scripts still wait.
+        if (_stage == BlackTowerEntranceEventStage.ExplanationDialogue)
+            UpdateFrame();
+    }
+
+    private void AdvanceExplanationIntroWait()
+    {
+        if (--_phaseCounter > 0) return;
+        // source $01 TEXTBOXFLAG_NOCOLORS and the imported text's $0c:$20
+        // positioning directive, resolved by the common textbox interpreter.
+        _context.ShowDialogue(_record.ExplanationText, textboxFlags: 1, sourceTextId: _record.ExplanationTextId);
+        _stage = BlackTowerEntranceEventStage.ExplanationDialogue;
     }
 
     public void Cancel()
     {
         _runner.Clear();
+        _palette.Cancel();
         bool ownedPresentation = _screen is not null;
         RemoveExplanationScreen();
         if (ownedPresentation && !_context.Transitions.IsTransitioning)
@@ -144,7 +160,6 @@ internal sealed class BlackTowerEntranceEvent :
         _guard = null;
         _stage = BlackTowerEntranceEventStage.Inactive;
         _phaseCounter = 0;
-        _fadeFrame = 0;
         _flashCounter = 0;
         _simulatedDirectFrames = 0;
         _simulatedTailPhase = 0;
@@ -171,10 +186,10 @@ internal sealed class BlackTowerEntranceEvent :
         EventResources.CaptureFullScreenFade(_context.Hud.ZIndex + 1);
         _context.Hud.Visible = false;
         _context.Sound.PlaySound(SoundId.MusDisaster);
-        _fadeFrame = 0;
         _phaseCounter = _record.IntroWait;
         _flashCounter = 0;
         SetWhiteFade(1.0f);
+        _palette.WhiteFade(false);
         _stage = BlackTowerEntranceEventStage.ExplanationFadeIn;
     }
 
@@ -192,7 +207,7 @@ internal sealed class BlackTowerEntranceEvent :
             }
             return;
         }
-        if ((_context.Entities.FrameCounter & 0x1f) != 0)
+        if ((_context.Entities.RuntimeState.FrameCounter & 0x1f) != 0)
             return;
         if ((_context.Entities.NextRandomValue() & 0x07) != 0)
             return;
