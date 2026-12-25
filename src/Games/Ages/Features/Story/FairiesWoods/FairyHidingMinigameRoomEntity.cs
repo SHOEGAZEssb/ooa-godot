@@ -142,9 +142,12 @@ internal sealed class FairyHidingMinigameRoomEntity : RoomCutsceneCommandHost,
         _controlTransferred = true;
         Owner.RequestNativeCutscene(EventResources.ScriptInput);
     }
-    internal void Cancel()
+    internal void Cancel(bool retainOutgoingSlot = false)
     {
-        _runner.Clear(); Finished = true;
+        _runner.Clear();
+        // Destination event cancellation stops the script, not the physical
+        // enabled-$02 object. The shared scroll cleanup owns its deletion.
+        if (!retainOutgoingSlot) Finished = true;
         if (!_controlTransferred) ReleaseInputControl();
         Context.Player.CancelNativeForcedMovement(this);
     }

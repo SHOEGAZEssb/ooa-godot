@@ -199,6 +199,62 @@ public sealed partial class ValidationRoot
             _roomEvents.Get<FairiesWoodsEvent>().Cancel();
         }
     }
+    private void ValidateFairyReturnScrollSlotsRom()
+    {
+        foreach (bool batched in new[] { false, true })
+        {
+            InitializeCompletedIntroRoom(0, 0x11);
+            _saveData.WriteWramByte(0xc6a2, 1);
+            _runtimeState.SetWramByte(0xcfd0, 1);
+            _runtimeState.SetWramByte(0xcfd1, 2);
+            _inventory.EquipA(0); _inventory.EquipB(0);
+            LoadValidationRoom(0, 0x92);
+            var parent = _entities.EntityAdapters<FairyHidingMinigameRoomEntity>().Single();
+            F1Retain(parent);
+            _player.WarpTo(new(80, 16)); _player.Face(Vector2I.Up);
+            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 80, 16);
+            native.InitializeLinkGameplay(); native[0xd000] = 3;
+            native[0xcfd0] = 1; native[0xcfd1] = 2;
+            native[0xd240] = 1; native[0xd241] = 0x6c; native[0xd242] = 2;
+            native[0xd24b] = 40; native[0xd24d] = 159;
+            var app = new ApplicationValidationFixture(this);
+            app.Step(3, Vector2.Zero, batched: batched, afterUpdate: () =>
+                native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter));
+            FailIf(parent.State != 1 || native[0xd244] != 1 || _entities.InteractionSlots.RequireIndex(parent) != 2,
+                "The invisible $6c:$02 must initialize in its room's original slot.");
+
+            const int destination = 0x82;
+            var next = _world.LoadRoom(0, destination);
+            _player.WarpTo(new(80, 5), recordSafe: false);
+            native.Word(0xd00a, 5 * 256); native.Word(0xd00c, 80 * 256);
+            native.ClearRoomVariables(scrolling: true); native.BeginObjectScroll();
+            native[0xcc30] = destination; native.CopyRoom(next);
+            native.InitializeRoomInteractions(); native[0xff70] = 0;
+            _transitions.BeginValidationScroll(_player, Vector2I.Up, destination);
+            void CompareOutgoing()
+            {
+                bool resident = _entities.InteractionSlots.IndexOf(parent) == 2 && !parent.Finished;
+                FailIf(resident != (native[0xd240] == 2) ||
+                    resident && !_entities.IsOutgoingEntity(parent),
+                    "The outgoing $6c:$02 must stay allocated until native scroll cleanup, not destination event cancellation.");
+            }
+            CompareOutgoing();
+            bool completed = false;
+            for (int limit = 0; limit < 96 && !completed; limit++)
+                app.Step(batched ? 3 : 1, Vector2.Zero, batched: batched, afterUpdate: () =>
+                {
+                    native.AdvanceInteractions(_entities.FrameCounter);
+                    if (!_transitions.ScrollActive && !completed)
+                    {
+                        native.FinishObjectScroll(); completed = true;
+                    }
+                    CompareOutgoing();
+                });
+            FailIf(!completed || _entities.InteractionSlots.IndexOf(parent) >= 0,
+                "The shared scroll cleanup must eventually free the marked outgoing slot.");
+        }
+    }
+
     private void ReleaseFairySlotFiller(SomariaRom native, IRoomEntity entity)
     {
         int at = 0xd040 + _entities.InteractionSlots.RequireIndex(entity) * 256;

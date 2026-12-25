@@ -967,6 +967,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateFairyControllerSlotsRom, requiresRom: true);
         RunIsolatedValidation(ValidateFairyRevealSlotsRom, requiresRom: true);
         RunIsolatedValidation(ValidateFairyExitSlotsRom, requiresRom: true);
+        RunIsolatedValidation(ValidateFairyReturnScrollSlotsRom, requiresRom: true);
         RunIsolatedValidation(ValidateFairyPendingCutsceneRom, requiresRom: true);
         RunIsolatedValidation(ValidateCompanionControllerSlotsRom, requiresRom: true);
         RunIsolatedValidation(ValidateCompanionRewardBirthSlotsRom, requiresRom: true);

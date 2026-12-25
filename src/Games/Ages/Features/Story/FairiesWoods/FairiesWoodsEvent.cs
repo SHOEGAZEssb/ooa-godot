@@ -248,7 +248,8 @@ internal sealed class FairiesWoodsEvent : RoomCutsceneCommandHost, IRoomEvent
             _runtime.SetWramByte(NativeCutsceneRequest.IndexAddress, 1);
         }
         if (_runtime.ReadField("wCutsceneTrigger") == 0x13) _runtime.SetField("wCutsceneTrigger", 0);
-        foreach (var controller in _controllers) controller.Cancel();
+        foreach (var controller in _controllers)
+            controller.Cancel(retainOutgoingSlot: !deactivateDiscoveredActors && _context.Entities.IsOutgoingEntity(controller));
         _controllers.Clear();
         foreach (var flight in _flights) flight.Deactivate();
         _flights.Clear();
