@@ -7,7 +7,7 @@ internal sealed class PumpkinHeadBossRoomEntity : INativeEnemyRoomEntity, IFixed
     IObjectCollisionHeightRoomEntity, IUpdatesDuringDialogueRoomEntity,
     IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity,
     INativeObjectGraphicsInitialization, ITasEnemySlotIdentity, IPostObjectMeleeCollisionRoomEntity,
-    ILinkSwordStateAwareRoomEntity
+    ILinkSwordStateAwareRoomEntity, IThrownObjectCollisionRoomEntity
 {
     private readonly PumpkinHeadBoss _boss;
     private readonly int _damage;
@@ -64,6 +64,20 @@ internal sealed class PumpkinHeadBossRoomEntity : INativeEnemyRoomEntity, IFixed
         if (effect != CollisionEffect.Effect21) throw new NotSupportedException($"Pumpkin body ENEMY $78 collision effect ${effect:x2}.");
         return MeleeReportsContact = _boss.ApplyBodySwordHit(hitbox, damage);
     }
+    public bool HasThrownObjectCollisionIdentity => true;
+    public bool ApplyThrownObjectCollision(ReservedBraceletCollision thrown, ICollection<RoomEntitySpawn> spawns)
+    {
+        if (!_boss.BodyTargetActive || !RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ, thrown.Z, thrown.Radius) ||
+            !RoomEntityManager.ObjectCollisionXYOverlaps(_boss.CollisionBounds, thrown.Bounds)) return false;
+        var collision = ObjectCollisionDatabase.For(_source.AssetRoot);
+        int item = collision.ItemType(ItemId.Bracelet);
+        if (!collision.EnemyEnabled(_source.Id, item)) return false;
+        int effect = collision.Effect(_source.CollisionMode, item);
+        if (effect == CollisionEffect.None) return true;
+        if (effect == CollisionEffect.Effect1c) { _boss.PublishBodyDeflection(); return true; }
+        if (effect != CollisionEffect.Effect21) throw new NotSupportedException($"Pumpkin body ENEMY $78 thrown collision effect ${effect:x2}.");
+        return _boss.ApplyBodySwordHit(thrown.Bounds, thrown.Damage);
+    }
     public SeedHitResult ApplySeedHit(
         Rect2 hitbox,
         Vector2 sourcePosition,
@@ -100,14 +114,20 @@ internal sealed class PumpkinHeadBossRoomEntity : INativeEnemyRoomEntity, IFixed
 // Each follower owns its ENEMY slot and state-zero admission. The encounter
 // shares presentation and combat data with the body; shadow allocation never
 // gates these two original handler visits.
-internal sealed class PumpkinHeadFollowerRoomEntity(PumpkinHeadBoss boss, EnemyCombatSourceDescriptor source)
+internal sealed class PumpkinHeadFollowerRoomEntity(PumpkinHeadBoss boss, EnemyCombatSourceDescriptor source,
+    RoomEntityManager world, OracleRoomData room, BossBraceletData data)
     : INativeEnemyRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
       INativeObjectGraphicsInitialization, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
       ITasEnemySlotIdentity, INativeBraceletRoomEntity, ISwordHittableRoomEntity,
-      IPostObjectMeleeCollisionRoomEntity, ILinkSwordStateAwareRoomEntity, IObjectCollisionHeightRoomEntity
+      IPostObjectMeleeCollisionRoomEntity, ILinkSwordStateAwareRoomEntity, IObjectCollisionHeightRoomEntity, IBraceletChildRoomEntity,
+      IReservedBraceletCollisionRoomEntity, IThrownObjectCollisionRoomEntity
 {
     private Action<INativeBraceletRoomEntity>? _publish;
     private Player? _holder;
+    private readonly NativeBraceletThrow? _throw = source.SubId == 3 ? new(room, 0,
+        () => boss.HeadHeld, () => boss.HeadThrown, () => boss.HeadPosition, () => boss.HeadZFixed,
+        boss.CopyHeadHigh, boss.ReleaseNativeHead, boss.FinishNativeHeadBounce, boss.ApplyNativeHeadMovement,
+        data.Weights, data.Bomb) : null;
     private int _swordCollision = ItemCollisionType.L1Sword;
     public bool MeleeReportsContact { get; private set; }
     public void SetLinkSwordState(SwordActionState state, int level, int? itemCollisionType = null) =>
@@ -144,20 +164,64 @@ internal sealed class PumpkinHeadFollowerRoomEntity(PumpkinHeadBoss boss, EnemyC
     public void BindGrabbablePublisher(Action<INativeBraceletRoomEntity> publish) => _publish = publish;
     public bool TryUseBracelet(Player player, Vector2I releaseDirection)
     {
-        if (source.SubId != 3 || !boss.TryUseBracelet(player, releaseDirection)) return false;
-        _holder = boss.HeadHeld ? player : null;
+        if (_throw is null) return false;
+        if (_holder == player)
+        {
+            _throw.Begin(CarriedObjectMotion.DirectionIndex(player.FacingVector),
+                releaseDirection == Vector2I.Zero ? 0xff : CarriedObjectMotion.DirectionIndex(releaseDirection) * 8,
+                RingEffects.UsesStrongThrow(player.Inventory));
+            player.EndCarriedObjectPose();
+            _holder = null;
+            return true;
+        }
+        if (!boss.TryBeginHeadGrab(player)) return false;
+        _holder = player;
         return true;
     }
     public void UpdateHeldPosition(Player player)
     {
-        if (_holder != player) return;
-        if (!player.IsCarryingObject) { boss.TryUseBracelet(player, Vector2I.Zero); _holder = null; return; }
-        boss.UpdateHeldHeadPosition(player);
+        if (_holder != player || _throw is null) return;
+        if (!player.IsCarryingObject) { TryUseBracelet(player, Vector2I.Zero); return; }
+        if (player.BraceletEntityOffset is Vector2I offset)
+            boss.CopyHeadHigh(new((byte)((int)player.Position.X + offset.X), (byte)(int)player.Position.Y), (sbyte)(player.EnemyContactZ + offset.Y));
+        else _throw.Hold(player.Position, player.EnemyContactZ, player.CarriedObjectAnimationFrame == 0 ? 2 : 3,
+            CarriedObjectMotion.DirectionIndex(player.FacingVector));
+    }
+    public bool ReservedBraceletChildActive => _throw?.Active == true;
+    public void WriteReservedBraceletAngle(int angle) => _throw?.SetAngle(angle);
+    public void UpdateBraceletChild(Player player, bool frozen = false)
+    {
+        if (!frozen && _holder == player && !player.IsCarryingObject) TryUseBracelet(player, Vector2I.Zero);
+        _throw?.Update(world.OnSoundRequested, frozen);
+    }
+    public bool TryGetReservedBraceletCollision(out ReservedBraceletCollision collision)
+    {
+        collision = default;
+        if (_throw?.Active != true) return false;
+        var size = boss.HeadCollisionBounds.Size;
+        collision = new(new(_throw.Position.Floor() - size / 2, size), _throw.ZFixed >> 8,
+            data.Bracelet.CollisionZRadius, data.Bracelet.Damage);
+        return true;
+    }
+    public bool HasThrownObjectCollisionIdentity => true;
+    public bool ApplyThrownObjectCollision(ReservedBraceletCollision thrown, ICollection<RoomEntitySpawn> spawns)
+    {
+        if (source.SubId != 2 || !boss.GhostWeaponTargetActive ||
+            !RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ, thrown.Z, thrown.Radius) ||
+            !RoomEntityManager.ObjectCollisionXYOverlaps(boss.CollisionBounds, thrown.Bounds)) return false;
+        var collision = ObjectCollisionDatabase.For(source.AssetRoot);
+        int item = collision.ItemType(ItemId.Bracelet);
+        if (!collision.EnemyEnabled(source.Id, item)) return false;
+        int effect = collision.Effect(source.CollisionMode, item);
+        if (effect == CollisionEffect.None) return true;
+        if (effect != CollisionEffect.Effect21) throw new NotSupportedException($"Pumpkin ghost ENEMY $78 thrown collision effect ${effect:x2}.");
+        return boss.ApplyGhostSwordHit(thrown.Bounds, thrown.Damage);
     }
     public void OnRetired()
     {
         _holder?.EndCarriedObjectPose();
         _holder = null;
+        _throw?.Cancel();
     }
     internal PumpkinHeadBoss Boss => boss;
     internal int SubId => source.SubId;

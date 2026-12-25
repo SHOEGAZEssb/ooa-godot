@@ -1190,15 +1190,26 @@ public sealed partial class ValidationRoot
         // keep this independent boss encounter reproducible when unrelated
         // ordinary-enemy checks above gain source-required RNG calls.
         RestoreOracleRandomForValidation(encounterRandom);
+        // The carried head now uses the real reserved item phase and the
+        // normal held-position tail/post-object collision dispatcher.
+        void StepPumpkinEntities(int count = 1)
+        {
+            for (int visit = 0; visit < count; visit++)
+            {
+                StepEntities();
+                _entities.UpdateHeldObjectPosition(_player);
+                _entities.ResolvePostObjectCollisions(_player);
+            }
+        }
         PrepareRoom(0x13);
         int pumpkinInitializationRandomCalls = _entities.RandomCalls;
-        StepEntities();
+        StepPumpkinEntities();
         FailIf(_entities.RandomCalls != pumpkinInitializationRandomCalls + 1,
             "Pumpkin Head state0 must consume its common enemy initialization RNG draw before the landing trace.");
         for (int visit = 0; visit < 240 && (_entities.Entities<PumpkinHeadBoss>().Count == 0 ||
             _entities.Entities<PumpkinHeadBoss>().Single().InitializationPending ||
             _entities.EntityAdapters<PumpkinHeadFollowerRoomEntity>().Any(f => f.UpdatesDuringDialogue)); visit++)
-            StepEntities();
+            StepPumpkinEntities();
         PumpkinHeadBoss pumpkin = _entities.Entities<PumpkinHeadBoss>().Single();
         FailIf(_entities.EntityAdapters<PumpkinHeadFollowerRoomEntity>().Count() != 2 ||
             _entities.RandomCalls != pumpkinInitializationRandomCalls + 4,
@@ -1207,7 +1218,7 @@ public sealed partial class ValidationRoot
         bool observedInitialPumpkinShake = false;
         for (int frame = 0; frame < 240 && pumpkin.IntroActive; frame++)
         {
-            StepEntities();
+            StepPumpkinEntities();
             if (!observedInitialPumpkinShake && _entities.ScreenShakeCounter > 0)
             {
                 observedInitialPumpkinShake = true;
@@ -1242,7 +1253,7 @@ public sealed partial class ValidationRoot
             _player.WarpTo(
                 pumpkin.Position +
                 OracleObjectMovement.Shared.Direction(pumpkin.Angle) * 32.0f);
-            StepEntities();
+            StepPumpkinEntities();
         }
         // ENEMY firing precedes PART$42 state0, so the checked primary and
         // its later-slot siblings initialize in this same object update.
@@ -1283,8 +1294,7 @@ public sealed partial class ValidationRoot
         for (int visit = 0; visit < 17 && pumpkin.BodyHealth == pumpkinHealth; visit++)
         {
             _player.AdvanceSwordForValidation(1, buttonHeld: false);
-            StepEntities();
-            _entities.ResolvePostObjectCollisions(_player);
+            StepPumpkinEntities();
         }
         FailIf(
             pumpkin.BodyHealth >= pumpkinHealth ||
@@ -1297,32 +1307,32 @@ public sealed partial class ValidationRoot
                 pumpkin.CollisionBounds, pumpkin.Position, damage: 20) ||
             pumpkin.BodyHealth != pumpkinHealthAfterHit,
             "Pumpkin Head accepted a second hit during boss invincibility.");
-        StepEntities(31);
+        StepPumpkinEntities(31);
         FailIf(
             pumpkin.ApplySwordHit(
                 pumpkin.CollisionBounds, pumpkin.Position, damage: 20) ||
             pumpkin.BodyHealth != pumpkinHealthAfterHit,
             "Pumpkin Head's source 32-update invincibility ended early.");
-        StepEntities();
+        StepPumpkinEntities();
         var bodyDestructionSpawns = new List<RoomEntitySpawn>();
         var existingBodyPuffs = _entities.Entities<StationaryDebrisEffect>().ToHashSet();
         pumpkin.ApplySwordHit(pumpkin.CollisionBounds, pumpkin.Position, damage: 20, bodyDestructionSpawns);
         FailIf(pumpkin.BodyHealth != 0 || !pumpkin.BodyHitPending || pumpkin.State == BossState.HeadExposed || bodyDestructionSpawns.Count != 0,
             "Lethal collision must publish JUST_HIT without allocating the puff.");
-        StepEntities();
+        StepPumpkinEntities();
         FailIf(pumpkin.BodyHealth != 0 || pumpkin.BodyHitPending || pumpkin.State == BossState.HeadExposed ||
             _entities.Entities<StationaryDebrisEffect>().Any(effect => !existingBodyPuffs.Contains(effect)),
             "Pumpkin Head must execute its JUST_HIT visit before NO_HEALTH.");
-        StepEntities();
+        StepPumpkinEntities();
         FailIf(pumpkin.State != BossState.HeadExposed || pumpkin.BodyHealth != 8 ||
             !_entities.Entities<StationaryDebrisEffect>().Any(effect => !existingBodyPuffs.Contains(effect)),
             "The next admitted NO_HEALTH visit must expose the head and allocate the original puff.");
         // the head and ghost first launch with speed -$120 and separate
         // gravities. The head only joins the grabbable buffer after landing.
         for (int frame = 0; frame < 60 && pumpkin.HeadZ < 0; frame++)
-            StepEntities();
+            StepPumpkinEntities();
         FailIf(pumpkin.HeadZ != 0, "Pumpkin Head's severed head did not finish its source airborne arc.");
-        StepEntities(); // state12 publishes its native grabbable slot on the following visit.
+        StepPumpkinEntities(); // state12 publishes its native grabbable slot on the following visit.
         // $0d keeps the lifted head on the ghost's source six-pixel-radius
         // collision path once the straight-up throw reaches matching Z.
         _player.WarpTo(pumpkin.HeadPosition + Vector2.Down * 13);
@@ -1341,7 +1351,7 @@ public sealed partial class ValidationRoot
                 primaryHeld: false, secondaryHeld: false,
                 itemButtonJustPressed: false),
                 "Pumpkin Head's shared Bracelet lift released Link before its 13-update boundary.");
-            StepEntities();
+            StepPumpkinEntities();
         }
         FailIf(
             _playerWorld.UpdateBracelet(
@@ -1352,14 +1362,14 @@ public sealed partial class ValidationRoot
             !_player.IsCarryingObject ||
             _sound.PlayRequestsFor(SoundId.SndPickup) != 1,
             "Pumpkin Head's shared Bracelet lift did not finish with its carried pose and SND_PICKUP.");
-        StepEntities();
+        StepPumpkinEntities();
 
         // send the first head across the room. The exposed ghost's $5e
         // collision row accepts a normal sword strike independently of the
         // thrown-head collision, so this cycle validates the ordinary sword
         // path without accidentally killing the ghost with its head.
         _player.Face(Vector2I.Right);
-        StepEntities();
+        StepPumpkinEntities();
 
         // state 3 accepts either newly pressed item button. The native entity
         // owns its body flight while the shared parent retains Link's throw.
@@ -1369,11 +1379,12 @@ public sealed partial class ValidationRoot
                 primaryHeld: true, secondaryHeld: false,
                 itemButtonJustPressed: true) ||
             pumpkin.HeadHeld ||
+            !_entities.ReservedBraceletChildActive ||
             pumpkin.HeadThrowDirection != Vector2I.Right ||
             _bracelet.State != BraceletState.Throwing ||
             _sound.PlayRequestsFor(SoundId.SndThrow) != 1,
             "Pumpkin Head's held head did not use the shared either-button Bracelet throw.");
-        StepEntities();
+        StepPumpkinEntities();
         for (int frame = 0; frame < 120 && pumpkin.HeadThrown; frame++)
         {
             if (_bracelet.State == BraceletState.Throwing)
@@ -1383,10 +1394,11 @@ public sealed partial class ValidationRoot
                     primaryHeld: false, secondaryHeld: false,
                     itemButtonJustPressed: false);
             }
-            StepEntities();
+            StepPumpkinEntities();
         }
         FailIf(
             pumpkin.HeadThrown ||
+            _entities.ReservedBraceletChildActive ||
             _bracelet.State != BraceletState.Idle ||
             pumpkin.GhostHealth != 8,
             "Pumpkin Head's source weight-zero Bracelet throw did not land " +
@@ -1403,8 +1415,7 @@ public sealed partial class ValidationRoot
         for (int visit = 0; visit < 17 && pumpkin.GhostHealth == 8; visit++)
         {
             _player.AdvanceSwordForValidation(1, buttonHeld: false);
-            StepEntities();
-            _entities.ResolvePostObjectCollisions(_player);
+            StepPumpkinEntities();
         }
         FailIf(
             pumpkin.GhostHealth != 6 ||
@@ -1424,7 +1435,7 @@ public sealed partial class ValidationRoot
              pumpkin.State != BossState.Active;
              frame++)
         {
-            StepEntities();
+            StepPumpkinEntities();
         }
         FailIf(
             pumpkin.State != BossState.Active ||
@@ -1449,15 +1460,15 @@ public sealed partial class ValidationRoot
                 pumpkin.BodyHealth != 0,
                 "Pumpkin Head's regenerated body did not enter another " +
                 "head-exposure cycle.");
-            StepEntities(2);
+            StepPumpkinEntities(2);
             FailIf(pumpkin.State != BossState.HeadExposed, "Pumpkin Head must dispatch NO_HEALTH after its JUST_HIT visit.");
             for (int frame = 0; frame < 60 && pumpkin.HeadZ < 0; frame++)
-                StepEntities();
+                StepPumpkinEntities();
             FailIf(
                 pumpkin.HeadZ != 0,
                 "Pumpkin Head's head did not become grabbable on a later " +
                 "exposure cycle.");
-            StepEntities();
+            StepPumpkinEntities();
 
             _player.WarpTo(pumpkin.HeadPosition + Vector2.Down * 13);
             _player.Face(Vector2I.Up);
@@ -1471,9 +1482,9 @@ public sealed partial class ValidationRoot
                     _player, Vector2.Zero,
                     primaryHeld: false, secondaryHeld: false,
                     itemButtonJustPressed: false);
-                StepEntities();
+                StepPumpkinEntities();
             }
-            StepEntities();
+            StepPumpkinEntities();
             FailIf(
                 !_playerWorld.UpdateBracelet(
                     _player, Vector2.Up,
@@ -1495,7 +1506,7 @@ public sealed partial class ValidationRoot
                         primaryHeld: false, secondaryHeld: false,
                         itemButtonJustPressed: false);
                 }
-                StepEntities();
+                StepPumpkinEntities();
             }
             FailIf(
                 pumpkin.GhostHealth != expectedHealth,
@@ -1516,7 +1527,7 @@ public sealed partial class ValidationRoot
                             primaryHeld: false, secondaryHeld: false,
                             itemButtonJustPressed: false);
                     }
-                    StepEntities();
+                    StepPumpkinEntities();
                 }
                 FailIf(
                     pumpkin.State != BossState.Active,
@@ -1536,7 +1547,7 @@ public sealed partial class ValidationRoot
         int pumpkinDeathEvents = 0;
         void RecordPumpkinDeath() => pumpkinDeathEvents++;
         _entities.EnemyDefeated += RecordPumpkinDeath;
-        StepEntities(120);
+        StepPumpkinEntities(120);
         BossDeathExplosionEffect pumpkinExplosion =
             _entities.Entities<BossDeathExplosionEffect>().Single();
         FailIf(

@@ -928,7 +928,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     owner.TryAllocateEnemy(_ => new PumpkinHeadBossRoomEntity(boss, pumpkin.DamageQuarters, pumpkinSource with { SubId = 1 }));
                     for (int subId = 2; subId <= 3; subId++)
                         owner.TryAllocateEnemy(_ => new PumpkinHeadFollowerRoomEntity(boss, pumpkinSource with
-                        { SubId = subId, CollisionMode = subId == 2 ? 0x5e : 0x5d, ObjectFlags = EnemyCombatSourceDescriptor.Uncounted }));
+                        { SubId = subId, CollisionMode = subId == 2 ? 0x5e : 0x5d, ObjectFlags = EnemyCombatSourceDescriptor.Uncounted }, owner, room, new BossBraceletData(AssetRoot)));
                 }, ready: owner.BossShuttersClosed, nativePosition: record.Position) { Position = record.Position };
             case DungeonObjectKind.Essence:
                 return new DungeonEssence(

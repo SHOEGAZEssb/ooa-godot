@@ -34,8 +34,6 @@ public sealed partial class ValidationRoot
                 // declared released-head state02 identity. Its distant arc
                 // cannot hit the ghost; no real Bracelet handoff is claimed.
                 F1Set(boss,"_headThrown",true);F1Set(boss,"_headPosition",new Vector2(200,144));F1Set(boss,"_headZ",-32);
-                F1Set(boss,"_thrownHeadXFixed",200*256);F1Set(boss,"_thrownHeadYFixed",144*256);
-                F1Set(boss,"_thrownHeadZFixed",-32*256);F1Set(boss,"_throwDirection",Vector2I.Right);F1Set(boss,"_thrownHeadRadiusX",6);
             }
             var animation=SomariaPrivate<EnemyAnimationPlayer>(boss,"_ghost");animation.SetAnimation(0x0a);
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,0,120,144)
