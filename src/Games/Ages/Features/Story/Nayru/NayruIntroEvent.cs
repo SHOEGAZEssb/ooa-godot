@@ -1508,8 +1508,11 @@ internal sealed class NayruIntroEvent :
         _entities.RuntimeState.SetWramByte(0xcfd0, 0x0f);
         _ghostReactionActors.Add("Nayru");
         _ghostReactionActors.Add("Ralph");
-        _nayruActors.Spawn("GhostVeran", "GhostVeran", position).SetScriptAnimation(
-            _nayruDatabase.Actor("GhostVeran").Animation(0));
+        NpcCharacter ghost = _nayruActors.Spawn("GhostVeran", "GhostVeran", position,
+            diagnostics: CaptureGhostSlot);
+        ghost.SetScriptAnimation(_nayruDatabase.Actor("GhostVeran").Animation(0));
+        ghost.SetScriptVisible(true);
+        ghost.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(0x83));
         // @subid0Init loads the page-relative Interaction.var38 byte.
         _nayruGhostRevealFlickerRemaining = _ghostRevealUpdates;
         _ghostRiseCounter = -1;
@@ -1520,6 +1523,19 @@ internal sealed class NayruIntroEvent :
         // Impa substate $0e creates INTERAC_GHOST_VERAN and plays this on
         // the same object update.
         _context.Sound.PlaySound(SoundId.SndBossDead);
+    }
+
+    private TasNpcSlotSnapshot CaptureGhostSlot(NpcCharacter ghost)
+    {
+        // The reveal and rise retain the native counter1 directly. Later
+        // flattened script portions do not yet retain the whole native
+        // state, so leave those fields unknown until their owners do.
+        int? substate = _nayruGhostRevealFlickerRemaining > 0 ? 0
+            : _ghostRiseCounter > 0 ? 1 : null;
+        int? counter = substate == 0 ? _nayruGhostRevealFlickerRemaining
+            : substate == 1 ? _ghostRiseCounter : null;
+        return new(1, OracleObjectPosition.FromPixels(ghost.Position), true,
+            Counter1: counter, Substate: substate);
     }
 
     private void BeginGhostRumble()

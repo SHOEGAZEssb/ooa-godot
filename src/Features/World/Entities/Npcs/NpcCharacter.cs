@@ -484,7 +484,10 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         if (initializeVisibility)
         {
             ShowInitializedPresentation();
-            _terrainEffectsEnabled = true;
+            // The native fixed-priority owner also owns bit 6. A generic
+            // presentation tick must not overwrite its objectSetVisibleXX.
+            if (_fixedDrawPriority is null)
+                _terrainEffectsEnabled = true;
         }
         SetDrawPriority(linkPosition.Y, 0);
         AdvanceAnimation(delta);

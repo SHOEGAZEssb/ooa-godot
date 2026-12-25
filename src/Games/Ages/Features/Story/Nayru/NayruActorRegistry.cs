@@ -54,12 +54,13 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
         string template,
         string name,
         Vector2? position = null,
-        bool solid = false)
+        bool solid = false,
+        Func<NpcCharacter, TasNpcSlotSnapshot>? diagnostics = null)
     {
         ActorRecord actor = _database.Actor(template);
         NpcCharacter npc = _entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(
             actor.ToNpcRecord(_rooms.ActiveGroup, _rooms.CurrentRoom.Id),
-            $"NayruIntro_{name}", Solid: solid));
+            $"NayruIntro_{name}", Solid: solid, Diagnostics: diagnostics));
         ApplyExtraGraphics(npc, actor);
         if (position.HasValue)
             npc.Position = position.Value;

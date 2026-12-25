@@ -24,6 +24,11 @@ public sealed partial class ValidationRoot
                 npc.UpdateDrawPriority(new Vector2(80,40),withTerrainEffects:true);
                 FailIf(native[slot+0x1a]!=0xc1 || npc.NativeDrawFlags!=native[slot+0x1a],
                     $"{game}: a later native relative-priority call must replace the explicit bucket.");
+                native.Call(ages?0x1e72:0x1e30,bank:0,objectPage:0xdf,objectOffset:0x40);
+                npc.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(native[slot+0x1a]));
+                npc.UpdateNpc(1.0 / FixedUpdateClock.UpdatesPerSecond, new Vector2(80,40));
+                FailIf(native[slot+0x1a]!=0x83 || npc.NativeDrawFlags!=native[slot+0x1a],
+                    $"{game}: generic NPC presentation must preserve the native fixed visible83 byte, including bit 6.");
             }
             finally{npc.Free();}
             WithGameplayCheckpoint(game, (root, _) =>

@@ -16,9 +16,8 @@ internal sealed class DeferredCutsceneNpcRoomEntity(
     internal int NativeState => _initialized ? 1 : 0;
     internal OracleObjectPosition NativeLogicalPosition => _initialized && logicalPosition is not null
         ? logicalPosition(Entity) : OracleObjectPosition.FromPixels(Entity.Position);
-    int ITasNpcSlotState.NativeState => NativeState;
-    OracleObjectPosition? ITasNpcSlotState.NativeLogicalPosition => NativeLogicalPosition;
-    bool ITasNpcSlotState.HasNativeAnimation => _initialized;
+    TasNpcSlotSnapshot? ITasNpcSlotState.CaptureNativeNpcSlot() =>
+        new(NativeState, NativeLogicalPosition, _initialized);
     public bool UpdatesDuringDialogue => !_initialized || alwaysUpdates?.Invoke(Entity) == true;
     public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
     bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;

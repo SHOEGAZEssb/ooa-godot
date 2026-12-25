@@ -10,11 +10,12 @@ internal interface ITasEnemySlotIdentity
 // logical position stays unknown rather than being inferred from rendering.
 internal interface ITasNpcSlotState
 {
-    int NativeState { get; }
-    OracleObjectPosition? NativeLogicalPosition { get; }
-    bool HasNativeAnimation { get; }
-    int? NativeZFixed => null;
+    TasNpcSlotSnapshot? CaptureNativeNpcSlot();
 }
+
+internal readonly record struct TasNpcSlotSnapshot(
+    int? State, OracleObjectPosition? Position, bool HasAnimation,
+    int? ZFixed = null, int? Counter1 = null, int? Substate = null);
 
 // Sample the allocator and the live actor, not the presentation transform or a
 // reconstructed identifier. Raw bytes are a separate view of the clone's WRAM mirror.
@@ -343,23 +344,26 @@ internal sealed record TasObjectSlots(
                     slot.fields["visible"] = grass.Visible;
                     SetPosition(slot, grass.Position);
                 }
-                else if (actor is ITasNpcSlotState npcState && actor.PresentationNode is NpcCharacter cutsceneNpc)
+                else if (actor is ITasNpcSlotState npcState && actor.PresentationNode is NpcCharacter cutsceneNpc &&
+                    npcState.CaptureNativeNpcSlot() is TasNpcSlotSnapshot snapshot)
                 {
                     slot.fields["id"] = cutsceneNpc.Record.Id;
                     slot.fields["subid"] = cutsceneNpc.Record.SubId;
                     slot.fields["var03"] = cutsceneNpc.Record.Var03;
-                    slot.fields["state"] = npcState.NativeState;
+                    if (snapshot.State is int state) slot.fields["state"] = state;
+                    if (snapshot.Substate is int substate) slot.fields["substate"] = substate;
+                    if (snapshot.Counter1 is int counter) slot.fields["counter1"] = counter;
                     // The owner retains actual logical position and animation
                     // rather than fabricating a full native WRAM mirror.
-                    if (npcState.NativeLogicalPosition is OracleObjectPosition logicalPosition)
+                    if (snapshot.Position is OracleObjectPosition logicalPosition)
                     {
                         slot.fields["x_fixed"] = logicalPosition.XFixed;
                         slot.fields["y_fixed"] = logicalPosition.YFixed;
                     }
-                    if (npcState.NativeZFixed is int z)
+                    if (snapshot.ZFixed is int z)
                         slot.fields["z_fixed"] = z;
                     slot.fields["visible"] = cutsceneNpc.Visible;
-                    if (npcState.HasNativeAnimation)
+                    if (snapshot.HasAnimation)
                     {
                         slot.fields["anim_counter"] = cutsceneNpc.CurrentAnimationCounter;
                         slot.fields["anim_parameter"] = cutsceneNpc.CurrentAnimationParameter;

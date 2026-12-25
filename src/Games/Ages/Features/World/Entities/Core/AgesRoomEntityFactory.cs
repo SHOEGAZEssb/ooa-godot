@@ -3405,7 +3405,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             ? new DeferredCutsceneNpcRoomEntity(npc, spawn.Talkable, spawn.Solid, header,
                 spawn.InitialAnimation ?? throw new InvalidOperationException("Deferred NPC requires its initial animation."),
                 fixedVisibleFlags: spawn.FixedVisibleFlags, logicalPosition: spawn.LogicalPosition)
-            : new CutsceneNpcRoomEntity(npc, spawn.Talkable, spawn.Solid);
+            : new CutsceneNpcRoomEntity(npc, spawn.Talkable, spawn.Solid, spawn.Diagnostics);
     }
 
     private IRoomEntity? CreateRoom5b6Interaction()
@@ -3769,7 +3769,8 @@ internal sealed record CutsceneNpcSpawn(
     byte? GraphicsHeader = null,
     string? InitialAnimation = null,
     int? FixedVisibleFlags = null,
-    Func<NpcCharacter, OracleObjectPosition>? LogicalPosition = null)
+    Func<NpcCharacter, OracleObjectPosition>? LogicalPosition = null,
+    Func<NpcCharacter, TasNpcSlotSnapshot>? Diagnostics = null)
     : RoomEntitySpawn;
 
 
