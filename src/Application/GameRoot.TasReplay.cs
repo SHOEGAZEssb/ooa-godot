@@ -184,6 +184,14 @@ public partial class GameRoot
             object_slots = diagnostics?.Slots,
             rng = new { h_rng1 = random.Rng1, h_rng2 = random.Rng2, calls = _random.Calls },
             graphics_residency = active && includeGameplay ? _gameplaySession!.Entities.ObjectGraphics.CaptureResidency() : null,
+            palette_timing = active && includeGameplay ? new
+            {
+                arrival_offset = _gameplaySession!.Transitions.NativeArrivalPaletteOffset,
+                palette_active = _gameplaySession.Transitions.PaletteFadeActive,
+                native_mode = _gameplaySession.Transitions.NativePaletteThreadMode,
+                cutscene_index = _gameplaySession.Rooms.RuntimeState.ReadWramByte(NativeCutsceneRequest.IndexAddress),
+                cutscene_state = _gameplaySession.Rooms.RuntimeState.ReadField("wCutsceneState")
+            } : null,
             gameplay = active && includeGameplay && _newGameIntro is null && !summoning && !initializingGame &&
                 !_gameplaySession!.Transitions.NativeRoomLoadPending ? TasGameplayState(_gameplaySession!) : null
         };

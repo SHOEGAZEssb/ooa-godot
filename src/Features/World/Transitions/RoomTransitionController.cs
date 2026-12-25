@@ -117,6 +117,13 @@ public class RoomTransitionController : IDisposable
 		StationaryArrivalFadeCanHandoff || _warpActive && _warpPhase == WarpPhase.FadeIn && _destinationFall &&
 		!_destinationFallInitializationPending;
 	internal bool AwaitingLinkWarpState => _warpActive && (_warpPhase == WarpPhase.AwaitingLinkState || _player.SubrosiaWarpPending);
+	// cutscene00 initializes the destination, then switches to cutscene01.
+	// That ordinary main handler can select a queued cutscene while the
+	// independent mode-$07 palette still owns the arrival presentation.
+	internal bool NativeOrdinaryArrivalPass => _warpActive && _warpPhase == WarpPhase.FadeIn &&
+		!ExtendedSequenceActive && !_roomArrivalGraphicsInitialization &&
+		!_standingArrivalPending && !_destinationFallInitializationPending &&
+		_entities.RuntimeState.ReadField("wScrollMode") == 1;
 	internal bool LinkArrivalActive => _warpActive && !ExtendedSequenceActive &&
 		_warpPhase is WarpPhase.FadeIn or WarpPhase.RoomLoadColumnReveal or WarpPhase.EnterScreen;
 	internal bool DeathUpdatesSuspendedByWarp => _warpActive && !AwaitingLinkWarpState;
@@ -366,6 +373,8 @@ public class RoomTransitionController : IDisposable
 		_nativeMaskedBackground=null;_nativeMaskedSprites=null;
 		if (clearPresentation) SetFade(0);
 	}
+	internal int? NativeArrivalPaletteOffset => _warpActive && _warpPhase == WarpPhase.FadeIn && _warpFrame < WarpFadeInFrames
+		? (int)Math.Max(0, WarpFadeFrames - _warpFrame) : null;
 	internal virtual bool PaletteFadeActive => NativePaletteFadeActive || _warpActive && (_warpPhase switch
 	{
 		WarpPhase.FadeOut => _warpFrame < _warpFadeOutFrames,
@@ -589,12 +598,19 @@ public class RoomTransitionController : IDisposable
 		if (!_warpActive || ExtendedSequenceActive || _warpPhase is not (WarpPhase.FadeOut or WarpPhase.LoadFadedRoom or WarpPhase.LoadRoom))
 			return false;
 		UpdateWarpAndEffects(delta);
-		// cutscene05 returns after enabling the LCD. The palette thread visits
-		// the newly started mode $07 before the first destination object pass.
-		if (_roomPackArrival is not null && _roomArrivalGraphicsInitialization)
+		// cutscene03 and room-pack cutscene05 start mode $07 while the LCD
+		// is off. Its first palette visit precedes the destination main pass.
+		if (_roomArrivalGraphicsInitialization && (_roomPackArrival is not null || _nativeFadeWaitsForPalettePoll))
 			AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
 		return true;
 	}
+
+	// A stationary cutscene03 arrival has no movement in its transition
+	// pass. The independent palette thread visits after all main-thread
+	// Link and interaction handlers, including their graphics continuations.
+	internal bool DefersNativeArrivalPaletteUntilTail => _warpActive &&
+		_warpPhase == WarpPhase.FadeIn && _nativeFadeWaitsForPalettePoll &&
+		_roomPackArrival is null && !_destinationWalk && !_destinationFall && !ExtendedSequenceActive;
 
 	internal bool AdvanceStandingArrivalPaletteBeforeObjects(double delta)
 	{
@@ -603,6 +619,12 @@ public class RoomTransitionController : IDisposable
 		// therefore permits the first normal Link update on this same tick.
 		if (!_warpActive || _warpPhase != WarpPhase.FadeIn || _destinationWalk ||
 			ExtendedSequenceActive) return false;
+		// Native cutscene03 has already consumed the load update's palette
+		// visit. Its destination main pass must read the published mode before
+		// the next palette visit; advancing here would unlock Link or an
+		// interaction one main update before the original. The shared object
+		// pass advances the stationary arrival at its tail instead.
+		if (DefersNativeArrivalPaletteUntilTail) return false;
 		// cutscene05 has already advanced the palette when it enables the LCD.
 		// This first destination pass uses that offset; only its actual VBlank
 		// continuations and the following main pass advance the thread again.
@@ -1250,7 +1272,16 @@ public class RoomTransitionController : IDisposable
 			throw new InvalidOperationException($"Unsupported native warp fade delay {warp.NativeFadeDelay}.");
 		// A direct room-object request goes straight to cutscene03, where
 		// the first destination object pass can wait for visible-LCD VRAM.
+		bool alreadyTransitioning = _warpActive;
 		BeginWarp(player, warp, warp.NativeFadeDelay == 4, directObjectFade: warp.DirectFadeOut);
+		if (!alreadyTransitioning && warp.DirectFadeOut && _warpActive && _warpPhase == WarpPhase.FadeOut)
+		{
+			// Room-object requests are consumed after updateAllObjects, like
+			// applyWarpTransition2. Its first palette visit belongs to this
+			// source update; cutscene03 polls the terminal palette next visit.
+			_nativeFadeWaitsForPalettePoll = true;
+			AdvanceWarpUpdate();
+		}
 	}
 
 	// setWarpDestVariables installs bytes only. A native cutscene may return

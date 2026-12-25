@@ -6,7 +6,8 @@ namespace Oracles;
 // once; initialized actors watch the live active byte for deletion.
 internal sealed class DiscoveredForestFairyRoomEntity : NpcCharacterRoomEntityAdapter,
     INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IRoomBlocker, ITalkTarget
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IRoomBlocker, ITalkTarget,
+    INativeObjectGraphicsInitialization
 {
     private readonly RoomEventContext _context;
     private readonly FairiesWoodsDatabase _data;
@@ -16,6 +17,11 @@ internal sealed class DiscoveredForestFairyRoomEntity : NpcCharacterRoomEntityAd
     internal NpcCharacter Actor => Entity;
     internal bool ButtonSensitive => Actor.ScriptButtonSensitive;
     public bool Finished => !Actor.Active;
+    public bool NativeInitializationPending => !_initialized && !Finished;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => NativeInitializationPending &&
+        (_context.Entities.RuntimeState.ReadWramByte(_data.Event.FoundAddress) & (1 << _index)) != 0
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(Entity.Record.Id, Entity.Record.SubId) : null;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     internal DiscoveredForestFairyRoomEntity(RoomEventContext context, FairiesWoodsDatabase data, int index)

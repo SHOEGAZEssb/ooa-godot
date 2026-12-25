@@ -294,6 +294,16 @@ public sealed partial class ValidationRoot
             else if (entity.PresentationNode is InteractionSparkleEffect sparkle) { id = 0x84; subid = sparkle.Subid; }
             else if (entity.PresentationNode is StationaryDebrisEffect puff) { id = puff.InteractionId; subid = 0; }
             else throw new InvalidOperationException($"{context}: undeclared interaction {entity.GetType().Name}.");
+            if (entity is DiscoveredForestFairyRoomEntity discovered && discovered.Actor.Visible)
+            {
+                bool resident = Enumerable.Range(0, 8).Any(index =>
+                    _runtimeState.ReadWramByte(0xcc08 + index * 2) == 0x4c &&
+                    _runtimeState.ReadWramByte(0xcc09 + index * 2) != 0);
+                bool nativeResident = Enumerable.Range(0, 8).Any(index =>
+                    native[0xcc08 + index * 2] == 0x4c && native[0xcc09 + index * 2] != 0);
+                FailIf(!resident || resident != nativeResident,
+                    $"{context}: found $49:$01 must acquire its original graphics header through the shared loader.");
+            }
             FailIf(id != native[at + 1] || subid != native[at + 2],
                 $"{context}: INTERACTION${0xd0 + slot:x2} identity ${id:x2}:${subid:x2} differs from ROM ${native[at + 1]:x2}:${native[at + 2]:x2}.");
         }

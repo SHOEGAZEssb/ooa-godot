@@ -67,7 +67,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     internal bool? SummonedArrivalLinkAllocated => _arrival?.LinkObjectAllocated;
     private bool _arrivalInitializing, _arrivalVisiting;
     private DungeonEssenceEvent? _essenceEvent;
-    private bool _foregroundScroll, _foregroundTransition, _arrivalPaletteAdvanced;
+    private bool _foregroundScroll, _foregroundTransition, _arrivalPaletteAdvanced, _foregroundOrdinaryArrivalPass;
     private bool _foregroundCollisions;
     internal bool CallsOrdinaryGameplay => Opening?.CallsOrdinaryGameplay ?? true;
     internal int LastText { get; private set; } = -1;
@@ -178,6 +178,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         ButtonConsumed = false;
         _foregroundScroll = Transitions.ScrollActive;
         _foregroundTransition = Transitions.IsTransitioning;
+        _foregroundOrdinaryArrivalPass = Transitions.NativeOrdinaryArrivalPass;
         _foregroundCollisions = CallsOrdinaryGameplay && !Transitions.SubrosiaWarpActive;
         Opening?.AdvanceFade();
         _arrivalInitializing = _arrival?.InitializingRoom == true;
@@ -275,7 +276,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         if (!_foregroundTransition && !Transitions.ScrollActive) UpdateRoomAnimation();
     }
     bool IGameplayForegroundPhases.CutsceneRequestsAllowed => _foregroundCollisions && CallsOrdinaryGameplay &&
-        !_foregroundScroll && !_foregroundTransition && !Transitions.IsTransitioning;
+        !_foregroundScroll && (!_foregroundTransition && !Transitions.IsTransitioning || _foregroundOrdinaryArrivalPass);
     void IGameplayForegroundPhases.AfterCutsceneRequests(double delta)
     {
         if (_arrivalInitializing || _arrivalVisiting || Transitions.BeginRequestedNativeWarp(Link)) return;

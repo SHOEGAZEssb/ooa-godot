@@ -236,7 +236,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     private bool _nativeResetRequested;
     private readonly record struct GameplayObjectPass(
         bool ArrivalOwnsUpdate, bool FinishingArrival, bool ToggleOwnedUpdate,
-        bool RoomTransitionOwnedUpdate, bool ScrollOwnedUpdate, bool NativeCutsceneOwnedUpdate = false,bool StatusBarUpdatesDisabled = false, bool InitializingArrival = false, bool ToggleOwnsPostObjects = false);
+        bool RoomTransitionOwnedUpdate, bool ScrollOwnedUpdate, bool NativeCutsceneOwnedUpdate = false,bool StatusBarUpdatesDisabled = false, bool InitializingArrival = false, bool ToggleOwnsPostObjects = false, bool OrdinaryArrivalPass = false);
 
     GameplayForegroundMode IGameplayForegroundPhases.BeginFrame(double delta)
     {
@@ -350,7 +350,8 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         _objectPass = _objectPass with
         {
             ScrollOwnedUpdate = _transitions.ScrollActive,
-            RoomTransitionOwnedUpdate = IsTransitioning
+            RoomTransitionOwnedUpdate = IsTransitioning,
+            OrdinaryArrivalPass = _transitions.NativeOrdinaryArrivalPass
         };
     }
 
@@ -405,9 +406,9 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     }
 
     bool IGameplayForegroundPhases.CutsceneRequestsAllowed =>
-        !_objectPass.ArrivalOwnsUpdate && !_objectPass.RoomTransitionOwnedUpdate &&
-        !_objectPass.ToggleOwnsPostObjects && !_objectPass.NativeCutsceneOwnedUpdate &&
-        !IsTransitioning && !_roomEvents.NativeCutsceneActive;
+        !_objectPass.ArrivalOwnsUpdate && !_objectPass.ToggleOwnsPostObjects &&
+        !_objectPass.NativeCutsceneOwnedUpdate && !_roomEvents.NativeCutsceneActive &&
+        (!_objectPass.RoomTransitionOwnedUpdate && !IsTransitioning || _objectPass.OrdinaryArrivalPass);
 
     void IGameplayForegroundPhases.SelectRequestedCutscene(int index)
     {

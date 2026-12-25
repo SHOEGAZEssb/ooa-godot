@@ -10,6 +10,7 @@ internal sealed class GameplayObjectDispatcher(
     private RoomTransitionController? _transitionOwner;
     private bool _nativeItemPostPending;
     private bool _initialRoomGraphicsAwaitingRefresh;
+    private bool _arrivalPaletteAtTail;
     private IEnumerator<byte>? _entityPass;
 
     internal void Cancel()
@@ -18,7 +19,7 @@ internal sealed class GameplayObjectDispatcher(
         _entityPass = null;
         _transitionOwner?.CancelTransitionObjectPass();
         _transitionOwner = null;
-        Suspended = _nativeItemPostPending = _initialRoomGraphicsAwaitingRefresh = false;
+        Suspended = _nativeItemPostPending = _initialRoomGraphicsAwaitingRefresh = _arrivalPaletteAtTail = false;
     }
 
     internal void Advance(double delta, RoomTransitionController transitions)
@@ -47,7 +48,9 @@ internal sealed class GameplayObjectDispatcher(
         phases.AfterLinkUpdate();
         entities.ClearSignalsAfterPlayer();
         // screenTransitionState1 runs at the object tail, after enemy/part/interaction passes.
-        if (phases.AdvanceWarpEffects && !transitions.RoomLoadColumnRevealActive) transitions.UpdateWarpAndEffects(delta);
+        _arrivalPaletteAtTail = phases.AdvanceWarpEffects && transitions.DefersNativeArrivalPaletteUntilTail;
+        if (phases.AdvanceWarpEffects && !_arrivalPaletteAtTail && !transitions.RoomLoadColumnRevealActive)
+            transitions.UpdateWarpAndEffects(delta);
         if (transitions.TransitionObjectPassSuspended)
         {
             _transitionOwner = transitions;
@@ -66,7 +69,7 @@ internal sealed class GameplayObjectDispatcher(
             _initialRoomGraphicsAwaitingRefresh |= arrivalGraphics;
             _entityPass = entities.RunObjectPass(delta, player, loadArrivalGraphics: arrivalGraphics,
                 interactionsOnly: !phases.FullNativeObjectPass);
-            if (ContinueEntityPass()) return;
+            if (ContinueEntityPass(transitions)) return;
         }
         StartInteractionTail(delta, transitions);
     }
@@ -98,8 +101,8 @@ internal sealed class GameplayObjectDispatcher(
         }
         if (_entityPass is not null)
         {
-            transitions.AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
-            if (ContinueEntityPass()) return;
+            if (!_arrivalPaletteAtTail) transitions.AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
+            if (ContinueEntityPass(transitions)) return;
             StartInteractionTail(delta, transitions);
             return;
         }
@@ -108,10 +111,16 @@ internal sealed class GameplayObjectDispatcher(
         Finish(delta, transitions);
     }
 
-    private bool ContinueEntityPass()
+    private bool ContinueEntityPass(RoomTransitionController transitions)
     {
         Suspended = _entityPass!.MoveNext();
-        if (Suspended) return true;
+        if (Suspended)
+        {
+            // A native stationary arrival palette visits the VBlank on which
+            // this pass yields, before the next host resumes the same slot.
+            if (_arrivalPaletteAtTail) transitions.AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
+            return true;
+        }
         _entityPass.Dispose();
         _entityPass = null;
         return false;
@@ -160,6 +169,12 @@ internal sealed class GameplayObjectDispatcher(
                 entities.RefreshRoomObjectGraphicsOwners();
                 _initialRoomGraphicsAwaitingRefresh = false;
             }
+        }
+        if (_arrivalPaletteAtTail)
+        {
+            _arrivalPaletteAtTail = false;
+            if (transitions.DefersNativeArrivalPaletteUntilTail)
+                transitions.UpdateWarpAndEffects(delta);
         }
         complete(delta);
     }

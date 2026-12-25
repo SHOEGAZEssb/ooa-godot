@@ -107,6 +107,8 @@ public sealed partial class ValidationRoot
     private void ValidateSharedNativeCutsceneWarpRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (int delay in new[] { 1, 4 })
+        foreach (bool direct in new[] { false, true })
             WithGameplayCheckpoint(game, (root, batched) =>
             {
                 var session = root._gameplaySession!;
@@ -130,18 +132,23 @@ public sealed partial class ValidationRoot
                 Write("wWarpDestRoom", (byte)target);
                 Write("wWarpTransition", 0);
                 Write("wWarpDestPos", 0x44);
-                Write("wWarpTransition2", 0x83);
+                Write("wWarpTransition2", delay == 4 ? (byte)0x83 : (byte)3);
                 if (ages) native.SetNativeByte(0xcc05, 0xff);
                 native.ApplyRequestedWarp();
-                FailIf(native.ReadNativeByte(mode) != 9,
-                    $"{game}: native $83 must select delayed whiteout mode $09.");
+                FailIf(native.ReadNativeByte(mode) != (delay == 4 ? 9 : 1),
+                    $"{game}: native warp delay {delay} must select its source palette mode.");
 
-                session.Transitions.ApplyNativeCutsceneWarp(link,
-                    new Warp(rooms.ActiveGroup, source.Id, -1, 0, 0, 0, target, 0x44, 0,
-                        WarpDestinationTransition.Basic, NativeFadeDelay: 4));
+                var warp = new Warp(rooms.ActiveGroup, source.Id, -1, 0, 0, 0, target, 0x44, 0,
+                    WarpDestinationTransition.Basic, DirectFadeOut: direct, NativeFadeDelay: delay);
+                if (direct)
+                {
+                    session.Transitions.ApplyWarp(link, warp);
+                    native.AdvancePaletteThread();
+                }
+                else session.Transitions.ApplyNativeCutsceneWarp(link, warp);
                 // The native handler polls the palette before its room load.
                 // Execute that handler, then the independent palette visit.
-                for (int visit = 1; visit <= 125; visit++)
+                for (int visit = direct ? 2 : 1; visit <= 1 + 31 * delay; visit++)
                 {
                     FailIf(native.ReadNativeByte(mode) == 0,
                         $"{game}: source mode cleared before native visit {visit}.");
@@ -150,19 +157,45 @@ public sealed partial class ValidationRoot
                     app.StepHostUpdates(1, Vector2.Zero, batched: batched);
                     FailIf(native.ReadNativeByte(activeRoom) != source.Id ||
                         !ReferenceEquals(rooms.CurrentRoom, source),
-                        $"{game}: the delayed fade loaded the destination on palette visit {visit}.");
+                        $"{game}: the source fade loaded the destination on palette visit {visit}.");
                 }
                 FailIf(native.ReadNativeByte(mode) != 0 ||
                     session.Transitions.PhaseName != "LoadFadedRoom",
                     $"{game}: terminal palette update must return before loading room.");
                 native.UpdateFadeOutWarp();
+                // The independent palette thread takes its first mode-$07 visit
+                // when the LCD is restored, before destination main dispatch.
+                native.AdvancePaletteThread();
                 app.StepHostUpdates(1, Vector2.Zero, batched: batched);
                 FailIf(native.ReadNativeByte(activeRoom) != target || rooms.CurrentRoom.Id != target ||
                     ReferenceEquals(rooms.CurrentRoom, source) || session.ObjectPassSuspended,
                     $"{game}: next native cutscene03 visit must load destination without advancing its objects.");
                 CompareLocalWarpRespawn(game, link, memory, native, "cutscene03");
-                for (int visit = 0; session.Transitions.IsTransitioning && visit < 200; visit++)
+                void CompareArrivalPalette(int visit)
+                {
+                    int? offset = native.ReadNativeByte(mode) == 7 ? native.ReadNativeByte(0xc2ff) : null;
+                    FailIf(session.Transitions.NativeArrivalPaletteOffset != offset,
+                        $"{game}, source delay {delay}, direct={direct}, arrival host {visit}: palette offset port={session.Transitions.NativeArrivalPaletteOffset}, ROM={offset}.");
+                }
+                CompareArrivalPalette(0);
+                var phases = SomariaPrivate<IGameplayForegroundPhases>(session, "_phases");
+                FailIf(session.Transitions.NativeOrdinaryArrivalPass,
+                    $"{game}: destination cutscene00 is not yet a cutscene01 request pass.");
+                int completedArrivalPasses = 0;
+                for (int visit = 1; session.Transitions.IsTransitioning && visit < 200; visit++)
+                {
+                    native.AdvancePaletteThread();
                     app.StepHostUpdates(1, Vector2.Zero, batched: batched);
+                    CompareArrivalPalette(visit);
+                    if (!session.ObjectPassSuspended && session.Transitions.NativeArrivalPaletteOffset is not null &&
+                        completedArrivalPasses < 2)
+                    {
+                        FailIf(phases.CutsceneRequestsAllowed != (completedArrivalPasses == 1),
+                            $"{game}: only the second destination main pass (cutscene01) may consume cutscene requests during mode-$07 fade.");
+                        completedArrivalPasses++;
+                    }
+                }
+                FailIf(completedArrivalPasses != 2, $"{game}: fixture must exercise both destination dispatch phases.");
                 FailIf(session.Transitions.IsTransitioning, $"{game}: faded arrival did not complete.");
                 CompareLocalWarpRespawn(game, link, memory, native, "after basic arrival");
             });
