@@ -36,6 +36,10 @@ public sealed partial class ValidationRoot
         spawner.UpdateFrame(frame, []);
         var parent = _entities.EntityAdapters<PumpkinHeadBossRoomEntity>().Single();
         F1Retain(parent);
+        // Isolated handler matrices declare their synthetic controller at $d080.
+        // Preserve the actual room allocation in the separate admission proof.
+        _entities.EnemySlots.Release(parent);
+        _entities.EnemySlots.Bind(parent, 0);
         _entities.RefreshRoomObjectGraphicsOwners();
         return parent;
     }

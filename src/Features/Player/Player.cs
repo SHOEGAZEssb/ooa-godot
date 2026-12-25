@@ -2600,6 +2600,16 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
+	// bank0.objectPushLinkAwayOnCollision: current XY overlap, retained enemy
+	// target for the angle, ordinary Link velocity and terrain response.
+	internal bool ApplyObjectPushOnOverlap(Vector2 source, Rect2 bounds, Vector2? linkTarget = null)
+	{
+		if (!EnemyCollisionOverlaps(EnemyContactPosition, bounds)) return false;
+		AdvanceInteractionVelocity(ObjectSpeed.Speed100,
+			OracleObjectMovement.Shared.RelativeAngle(source, linkTarget ?? EnemyContactPosition));
+		return true;
+	}
+
 	internal void AdvanceInteractionVelocity(int speed, int angle)
 	{
 		// native interactions call updateLinkPositionGivenVelocity, which applies

@@ -75,8 +75,8 @@ internal sealed partial class RamrockPart
         if (boss is null || boss.Health == 0) { if (_puller is not null) CancelBraceletPull(_puller); Delete(); return; }
         bool child = IsGloveChild;
         if (child && Counter1 == 0 && State != 4) Show(NativeVisible ^ 0x80);
-        if (!child && !player.GrabStateActive && Player.EnemyCollisionOverlaps(player.EnemyContactPosition, Bounds))
-            player.AdvanceInteractionVelocity(0x28, OracleObjectMovement.Shared.RelativeAngle(Position, target));
+        if (!child && !player.GrabStateActive)
+            player.ApplyObjectPushOnOverlap(Position, Bounds, target);
         _grabbable = false;
         switch (State)
         {

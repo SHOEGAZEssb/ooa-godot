@@ -154,9 +154,7 @@ internal sealed partial class LeverRoomEntity : NpcCharacter,
         // lever.s uses objectPushLinkAwayOnCollision, with byte half-open
         // overlap and SPEED_100 velocity, rather than a solid room blocker.
         Player player = frame.Player;
-        if (Player.EnemyCollisionOverlaps(player.EnemyContactPosition, ObjectCollisionBounds))
-            player.AdvanceInteractionVelocity(0x28,
-                OracleObjectMovement.Shared.RelativeAngle(Position, player.EnemyContactPosition));
+        player.ApplyObjectPushOnOverlap(Position, ObjectCollisionBounds, frame.LinkTarget);
     }
 
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) =>

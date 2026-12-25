@@ -304,6 +304,17 @@ internal sealed class BraceletRom
         _rom.Call(0x40dd, bank: 0x0d, objectPage: slotAddress >> 8, objectOffset: slotAddress & 0xff);
     }
 
+    internal void PushLinkAwayFromNativeObject(int address, Vector2 target)
+    {
+        bool ages = _game == OracleGame.Ages;
+        this[ages ? 0xcc2c : 0xcc48] = 0xd0;
+        this[ages ? 0xffae : 0xffac] = (byte)(address & 0xc0);
+        this[ages ? 0xffaf : 0xffad] = (byte)(address >> 8);
+        this[ages ? 0xffb0 : 0xffae] = (byte)target.Y;
+        this[ages ? 0xffb1 : 0xffaf] = (byte)target.X;
+        _rom.Call(ages ? 0x230e : 0x22c9, bank: 0, dataAddress: address);
+    }
+
     internal void AdvanceEnemies(int frameCounter)
     {
         this[0xcc00] = (byte)frameCounter;

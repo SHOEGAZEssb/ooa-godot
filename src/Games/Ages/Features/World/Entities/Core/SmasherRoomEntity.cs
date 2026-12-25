@@ -247,9 +247,7 @@ internal sealed class SmasherRoomEntity(SmasherCharacter actor, SmasherRoomEnvir
                 _publishGrabbable?.Invoke(this);
                 // objectPushLinkAwayOnCollision checks XY only, independently
                 // of collision enable, height and Link's post-object masks.
-                if (Player.EnemyCollisionOverlaps(frame.Player.EnemyContactPosition, Entity.CollisionBounds))
-                    frame.Player.AdvanceInteractionVelocity(0x28,
-                        OracleObjectMovement.Shared.RelativeAngle(Entity.Position, frame.Player.EnemyContactPosition));
+                frame.Player.ApplyObjectPushOnOverlap(Entity.Position, Entity.CollisionBounds, frame.LinkTarget);
             });
     }
 

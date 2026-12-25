@@ -33,6 +33,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
     private readonly Action<int> _startScreenShake;
     private readonly Action _disableLinkCollisionsAndMenu;
     private readonly Action _restoreRoomMusic;
+    private readonly BraceletGrabGeometry _grab = new(AgesGameContent.AssetRoot);
     private readonly BraceletDatabaseRecord _bracelet = new BraceletDatabase(AgesGameContent.AssetRoot).Data;
     private readonly int _bodyPalette;
     private readonly int _ghostPalette;
@@ -52,6 +53,9 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
     private int _walkCounter;
     private int _angle = ObjectAngle.Down;
     private int _invincibility;
+    private NativeEnemyHitLatch _bodyHit;
+    private int _ghostExposedState, _headExposedState, _ghostLandingCounter;
+    private bool _headRestedThisVisit;
     private int _ghostInvincibility;
     private int _headZ;
     private int _headSpeedZ;
@@ -212,6 +216,16 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
             PrepareForScreenTransition();
             return;
         }
+        // enemyCode78 runs its ordinary handler on JUST_HIT, even when
+        // collision just reduced HP to zero. NO_HEALTH is the following visit.
+        bool bodyHit = _bodyHit.Consume();
+        if (!bodyHit && BodyActive && _bodyHealth == 0)
+        {
+            ExposeHead();
+            spawns.Add(new PuzzlePuffSpawn(Position, SoundId.SndPoof));
+            QueueRedraw();
+            return;
+        }
         switch (_state)
         {
             case BossState.WaitingForDoors:
@@ -238,6 +252,8 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 }
                 if (unchecked((byte)_headZ) < 0xf0 || --_counter != 0) break;
                 _state = BossState.Active;
+                _stompGhostZFixed = _introGhostZFixed;
+                _stompHeadZFixed = _introHeadZFixed;
                 _ghostZ = 0;
                 ChooseStompSchedule();
                 ChooseWalk();
@@ -331,7 +347,8 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
             case BossState.HeadExposed:
                 if (UpdateExposedHead(player, spawns, linkTarget))
                     _ghost.Advance();
-                _head.Advance();
+                if (_exposedPhase is not (ExposedPhase.LaunchInit or ExposedPhase.Airborne or ExposedPhase.Grabbable))
+                    _head.Advance();
                 break;
             case BossState.Regenerating:
                 UpdateRegeneration(spawns);
@@ -442,30 +459,99 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         _ => 0
     };
 
-    internal bool ApplySwordHit(
-        Rect2 hitbox,
-        Vector2 sourcePosition,
-        int damage,
-        ICollection<RoomEntitySpawn>? spawns = null)
+    internal bool BodyHitPending => _bodyHit.Pending;
+    internal int BodyInvincibility => _invincibility;
+    internal int BodyNativeCounter => _state == BossState.Active ? _walkCounter : _counter;
+    internal int BodyNativeState => _state switch
     {
-        if (_state == BossState.HeadExposed && _ghostVisible)
-            return ApplyGhostHit(hitbox, damage);
-        if (!BodyActive || _invincibility > 0 ||
-            !hitbox.Intersects(CollisionBounds))
+        BossState.WaitingForDoors or BossState.Falling => IntroState(1),
+        BossState.Active => 0x0b, BossState.Firing => 0x0c,
+        BossState.PreparingStomp => 0x0d, BossState.Stomping => 0x0e,
+        BossState.StompLanded => 0x0f, BossState.HeadExposed => 0x10,
+        _ => -1
+    };
+    internal Rect2 HeadCollisionBounds
+    {
+        get
         {
-            return false;
+            int radiusX = (_head.AnimationIndex & 2) != 0 ? 6 : 8;
+            return new Rect2(_headPosition - new Vector2(radiusX, 6), new Vector2(radiusX * 2, 12));
         }
+    }
+
+    internal void UpdateFollower(int subId, RoomEntityFrame frame, Action publishGrabbable)
+    {
+        if (IntroActive) { UpdateFollowerIntro(subId); return; }
+        if (_state != BossState.HeadExposed) return;
+        if (subId == 2)
+        {
+            switch (_ghostExposedState)
+            {
+                case 0x0f:
+                    _ghostSpeedZ = -0x120; _ghostAirborne = true; _ghostExposedState = 0x10;
+                    break;
+                case 0x10:
+                    _ghostAirborne = !OracleObjectMath.UpdateSpeedZ(ref _exposedGhostZFixed, ref _ghostSpeedZ, 0x28);
+                    _ghostZ = _exposedGhostZFixed >> 8;
+                    if (!_ghostAirborne) { _ghostExposedState = 0x11; _ghostLandingCounter = 8; }
+                    break;
+                case 0x11:
+                    if (--_ghostLandingCounter == 0) _ghostExposedState = 0x12;
+                    break;
+            }
+        }
+        else if (subId == 3)
+        {
+            switch (_headExposedState)
+            {
+                case 0x10:
+                    _headSpeedZ = -0x120; _headAirborne = true; _headExposedState = 0x11;
+                    _exposedPhase = ExposedPhase.Airborne;
+                    break;
+                case 0x11:
+                    _headAirborne = !OracleObjectMath.UpdateSpeedZ(ref _exposedHeadZFixed, ref _headSpeedZ, 0x20);
+                    _headZ = _exposedHeadZFixed >> 8;
+                    if (!_headAirborne)
+                    {
+                        _headZ = 0; _headExposedState = 0x12; _headGrabbable = true;
+                        _counter = 120; _exposedPhase = ExposedPhase.Grabbable;
+                    }
+                    break;
+                case 0x12:
+                    if (--_counter == 0) { BeginRegeneration(); break; }
+                    goto case 0x16;
+                case 0x16:
+                    if (_headRestedThisVisit) { _headRestedThisVisit = false; break; }
+                    if (_headGrabbable && _ghostHealth != 0)
+                    {
+                        publishGrabbable();
+                        frame.Player.ApplyObjectPushOnOverlap(_headPosition, HeadCollisionBounds, frame.LinkTarget);
+                    }
+                    break;
+            }
+        }
+        QueueRedraw();
+    }
+
+    internal bool ApplySwordHit(Rect2 hitbox, Vector2 sourcePosition, int damage,
+        ICollection<RoomEntitySpawn>? spawns = null) =>
+        GhostTargetActive ? ApplyGhostHit(hitbox, damage) : ApplyBodySwordHit(hitbox, damage);
+
+    internal bool GhostTargetActive => _state == BossState.HeadExposed && _ghostVisible;
+    internal bool BodyTargetActive => BodyActive && !_bodyHit.Pending && _bodyHealth > 0 && _invincibility == 0;
+    internal bool GhostWeaponTargetActive => GhostTargetActive && _ghostHealth > 0 && _ghostInvincibility == 0;
+    internal bool ApplyBodySwordHit(Rect2 hitbox, int damage)
+    {
+        if (!BodyTargetActive || !RoomEntityManager.ObjectCollisionXYOverlaps(CollisionBounds, hitbox)) return false;
         _bodyHealth = Math.Max(0, _bodyHealth - Math.Max(1, damage));
         _invincibility = 0x20;
+        _bodyHit.Publish();
         _playSound(SoundId.SndBossDamage);
-        if (_bodyHealth == 0)
-        {
-            ExposeHead();
-            spawns?.Add(new PuzzlePuffSpawn(
-                Position, SoundId.SndPoof));
-        }
         return true;
     }
+
+    internal bool ApplyGhostSwordHit(Rect2 hitbox, int damage) => GhostWeaponTargetActive && ApplyGhostHit(hitbox, damage);
+    internal void PublishBodyDeflection() => _bodyHit.Publish();
 
     internal void HandleLinkContact(Player player, int damage)
     {
@@ -495,6 +581,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
             _headHeld = false;
             _headThrown = true;
             _headGrabbable = false;
+            _headExposedState = 2;
             _throwDirection = releaseDirection;
             _thrownHeadXFixed = Mathf.RoundToInt(_headPosition.X * 256.0f) +
                 player.FacingVector.X * 256;
@@ -509,15 +596,14 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
             player.EndCarriedObjectPose();
             return true;
         }
-        if (!_headGrabbable || _headThrown || player.IsCarryingObject ||
-            player.CutsceneControlled)
-            return false;
-        Vector2 point = player.Position + (Vector2)player.FacingVector * 6.0f;
-        Vector2 delta = _headPosition - point;
-        if (Mathf.Abs(delta.X) >= 13 || Mathf.Abs(delta.Y) >= 13)
+        if (!_headGrabbable || _headThrown || player.IsCarryingObject || !player.IsOnGroundForBracelet ||
+            !_grab.Overlaps(new(player.EnemyContactPosition - new Vector2(6, 6), new(12, 12)),
+                player.EnemyContactZ, CarriedObjectMotion.DirectionIndex(player.FacingVector), HeadCollisionBounds, _headZ, false))
             return false;
         _headHeld = true;
         _headGrabbable = false;
+        _headExposedState = 2;
+        _ghostExposedState = 0x13;
         // pumpkinHead_state_grabbed puts the ghost at Z=-8 with zero
         // vertical speed before its run-away/fall state begins.
         _ghostZ = -8;
@@ -601,50 +687,26 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         }
     }
 
+    internal void UpdateHeldHeadPosition(Player player)
+    {
+        if (!_headHeld) return;
+        Vector2I offset = player.BraceletEntityOffset ?? CarriedObjectMotion.HeldOffset(player);
+        _headPosition = CopyPositionHigh(player.Position + new Vector2(offset.X, 0), _headPosition);
+        _headZ = player.EnemyContactZ + offset.Y;
+    }
+
     private bool UpdateExposedHead(
         Player player,
         ICollection<RoomEntitySpawn> spawns,
         Vector2 linkTarget)
     {
-        if (_exposedPhase == ExposedPhase.LaunchInit)
-        {
-            _headSpeedZ = -0x120;
-            _ghostSpeedZ = -0x120;
-            _headAirborne = true;
-            _ghostAirborne = true;
-            _exposedPhase = ExposedPhase.Airborne;
-            return true;
-        }
-        if (_exposedPhase == ExposedPhase.Airborne)
-        {
-            if (_headAirborne)
-            {
-                _headAirborne = !OracleObjectMath.UpdateSpeedZ(
-                    ref _exposedHeadZFixed, ref _headSpeedZ, 0x20);
-                _headZ = _exposedHeadZFixed >> 8;
-                if (!_headAirborne)
-                {
-                    _headZ = 0;
-                    _headGrabbable = true;
-                    _counter = 120;
-                    _exposedPhase = ExposedPhase.Grabbable;
-                }
-            }
-            if (_ghostAirborne)
-            {
-                _ghostAirborne = !OracleObjectMath.UpdateSpeedZ(
-                    ref _exposedGhostZFixed, ref _ghostSpeedZ, 0x28);
-                _ghostZ = _exposedGhostZFixed >> 8;
-            }
-            return true;
-        }
+        // The airborne head and ghost each run in their own physical ENEMY
+        // slot after the body's state $10 visit.
+        if (_exposedPhase is ExposedPhase.LaunchInit or ExposedPhase.Airborne) return false;
 
         if (_headHeld)
         {
-            Vector2I offset = CarriedObjectMotion.HeldOffset(player);
-            _headPosition =
-                player.Position + new Vector2(offset.X, 0);
-            _headZ = offset.Y;
+            UpdateHeldHeadPosition(player);
         }
         else if (_headThrown)
         {
@@ -680,13 +742,10 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 _headZ = 0;
                 _headThrown = false;
                 _headGrabbable = true;
+                _headExposedState = 0x16;
+                _headRestedThisVisit = true;
                 _exposedPhase = ExposedPhase.GhostWaitInit;
             }
-        }
-        else if (_exposedPhase == ExposedPhase.Grabbable && --_counter == 0)
-        {
-            BeginRegeneration();
-            return true;
         }
 
         return UpdateExposedGhost(linkTarget);
@@ -696,13 +755,13 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
     {
         _state = BossState.HeadExposed;
         _bodyHealth = 8;
-        _ghostPosition = Position;
-        _ghostZ = 0;
+        _bodyZFixed &= 0xff;
         _ghostSpeedZ = 0;
-        _headPosition = Position;
-        _headZ = -16;
-        _exposedHeadZFixed = _headZ << 8;
-        _exposedGhostZFixed = 0;
+        _exposedHeadZFixed = (_headZ << 8) | (_stompHeadZFixed & 0xff);
+        _exposedGhostZFixed = (_ghostZ << 8) | (_stompGhostZFixed & 0xff);
+        _ghostExposedState = 0x0f;
+        _headExposedState = 0x10;
+        _headRestedThisVisit = false;
         _headHeld = false;
         _headThrown = false;
         _headGrabbable = false;
@@ -1036,7 +1095,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         int parameter = Mathf.Clamp(_body.CurrentParameter, 0, 2);
         EnemyBehaviorPair offset =
             _behavior.PumpkinHeadFollowOffsets[parameter];
-        _headPosition = CopyPositionHigh(Position + Vector2.Down * offset.First, _headPosition);
+        _headPosition = CopyPositionHigh(Position + Vector2.Right * offset.First, _headPosition);
         _headZ = offset.Second;
         _stompHeadZFixed = (_headZ << 8) | (_stompHeadZFixed & 0xff);
     }
@@ -1060,7 +1119,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
     private bool ApplyGhostHit(Rect2 hitbox, int damage)
     {
         if (_ghostInvincibility > 0 ||
-            !hitbox.Intersects(CollisionBounds))
+            !RoomEntityManager.ObjectCollisionXYOverlaps(CollisionBounds, hitbox))
         {
             return false;
         }

@@ -83,9 +83,9 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
     internal Func<Vector2, int, bool>? TryCreateKnockbackDust { private get; set; }
     internal int KnockbackAngle { get; private protected set; }
     internal bool PendingKnockbackDeath => _pendingKnockbackDeath;
-    private bool _nativeHitPending;
-    internal virtual bool NativeHitPending => _nativeHitPending;
-    internal virtual void DeferNativeHitStatus() => _nativeHitPending = true;
+    private NativeEnemyHitLatch _nativeHit;
+    internal virtual bool NativeHitPending => _nativeHit.Pending;
+    internal virtual void DeferNativeHitStatus() => _nativeHit.Publish();
     internal void DeferNativeItemDeflection(Vector2 sourcePosition)
     {
         // ENEMYDMG_44 writes JUST_HIT and a zero knockback count and the collision angle,
@@ -96,7 +96,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
             OracleObjectMath.ToPixelPosition(sourcePosition)) ^ ObjectAngle.HalfTurn;
         DeferNativeHitStatus();
     }
-    private protected virtual void ClearNativeHitStatus() => _nativeHitPending = false;
+    private protected virtual void ClearNativeHitStatus() => _nativeHit.Clear();
     internal virtual void ApplyBoomerangStun(int updates) => throw new NotSupportedException(
         $"{GetType().Name}: collisionEffect22 requires a native stun-counter owner.");
     private protected int ApplySeedDamageStatus(bool ember, int damage)

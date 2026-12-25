@@ -511,14 +511,17 @@ internal sealed record TasObjectSlots(
                     slot.fields["state"] = spawner.NativeState;
                     if (spawner.NativePosition is Vector2 position) SetPosition(slot, position);
                 }
-                if (actor is PumpkinHeadBossRoomEntity body && body.Node is PumpkinHeadBoss boss && boss.IntroActive)
+                if (actor is PumpkinHeadBossRoomEntity body && body.Node is PumpkinHeadBoss boss && boss.BodyNativeState >= 0)
                 {
                     SetPosition(slot, boss.NativeChildPosition(1));
-                    slot.fields["state"] = boss.IntroState(1);
-                    slot.fields["counter1"] = boss.IntroBodyCounter;
+                    slot.fields["state"] = boss.BodyNativeState;
+                    if (boss.BodyNativeState < 0x10) slot.fields["counter1"] = boss.BodyNativeCounter;
                     slot.fields["z_fixed"] = boss.IntroZFixed(1);
-                    slot.fields["visible"] = boss.IntroChildVisible(1);
                     slot.fields["health"] = boss.InitializationPending ? 0 : boss.BodyHealth;
+                    slot.fields["hit_pending"] = boss.BodyHitPending;
+                    slot.fields["invincibility_counter"] = boss.BodyInvincibility;
+                    if (boss.IntroActive) slot.fields["visible"] = boss.IntroChildVisible(1);
+                    else if (boss.BodyNativeState < 0x10) slot.fields["angle"] = boss.Angle;
                 }
                 if (actor is PumpkinHeadFollowerRoomEntity follower && follower.Boss.IntroActive)
                 {

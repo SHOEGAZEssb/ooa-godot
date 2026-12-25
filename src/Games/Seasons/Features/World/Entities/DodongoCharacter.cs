@@ -158,8 +158,7 @@ internal sealed partial class DodongoCharacter : CarryableBossCharacter
                 return;
             case 13:
                 publish();
-                if (Player.EnemyCollisionOverlaps(link, CollisionBounds))
-                    frame.Player.AdvanceInteractionVelocity(ObjectSpeed.Speed100, OracleObjectMovement.Shared.RelativeAngle(Position, link));
+                frame.Player.ApplyObjectPushOnOverlap(Position, CollisionBounds, frame.LinkTarget);
                 if (--Counter2 != 0) return;
                 if (SlimmedDown()) ResetMovement();
                 else RestartAnimation(Direction + 2 + (_slimming & 1));

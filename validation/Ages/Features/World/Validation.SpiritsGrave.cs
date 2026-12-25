@@ -1280,7 +1280,12 @@ public sealed partial class ValidationRoot
         _player.WarpTo(pumpkin.Position + Vector2.Down * 12.0f);
         _player.Face(Vector2I.Up);
         _player.StartSwordAttackForValidation(Vector2.Up);
-        _player.AdvanceSwordForValidation(17, buttonHeld: false);
+        for (int visit = 0; visit < 17 && pumpkin.BodyHealth == pumpkinHealth; visit++)
+        {
+            _player.AdvanceSwordForValidation(1, buttonHeld: false);
+            StepEntities();
+            _entities.ResolvePostObjectCollisions(_player);
+        }
         FailIf(
             pumpkin.BodyHealth >= pumpkinHealth ||
             _sound.PlayRequestsFor(SoundId.SndBossDamage) != 1,
@@ -1300,23 +1305,27 @@ public sealed partial class ValidationRoot
             "Pumpkin Head's source 32-update invincibility ended early.");
         StepEntities();
         var bodyDestructionSpawns = new List<RoomEntitySpawn>();
-        pumpkin.ApplySwordHit(
-            pumpkin.CollisionBounds, pumpkin.Position, damage: 20,
-            bodyDestructionSpawns);
-        FailIf(
-            pumpkin.State != BossState.HeadExposed ||
-            bodyDestructionSpawns is not
-                [PuzzlePuffSpawn { Sound: SoundId.SndPoof }],
-            "Pumpkin Head's body did not expose its grabbable head with " +
-            "the source INTERAC_PUFF/SND_POOF disappearance effect.");
+        var existingBodyPuffs = _entities.Entities<StationaryDebrisEffect>().ToHashSet();
+        pumpkin.ApplySwordHit(pumpkin.CollisionBounds, pumpkin.Position, damage: 20, bodyDestructionSpawns);
+        FailIf(pumpkin.BodyHealth != 0 || !pumpkin.BodyHitPending || pumpkin.State == BossState.HeadExposed || bodyDestructionSpawns.Count != 0,
+            "Lethal collision must publish JUST_HIT without allocating the puff.");
+        StepEntities();
+        FailIf(pumpkin.BodyHealth != 0 || pumpkin.BodyHitPending || pumpkin.State == BossState.HeadExposed ||
+            _entities.Entities<StationaryDebrisEffect>().Any(effect => !existingBodyPuffs.Contains(effect)),
+            "Pumpkin Head must execute its JUST_HIT visit before NO_HEALTH.");
+        StepEntities();
+        FailIf(pumpkin.State != BossState.HeadExposed || pumpkin.BodyHealth != 8 ||
+            !_entities.Entities<StationaryDebrisEffect>().Any(effect => !existingBodyPuffs.Contains(effect)),
+            "The next admitted NO_HEALTH visit must expose the head and allocate the original puff.");
         // the head and ghost first launch with speed -$120 and separate
         // gravities. The head only joins the grabbable buffer after landing.
         for (int frame = 0; frame < 60 && pumpkin.HeadZ < 0; frame++)
             StepEntities();
         FailIf(pumpkin.HeadZ != 0, "Pumpkin Head's severed head did not finish its source airborne arc.");
+        StepEntities(); // state12 publishes its native grabbable slot on the following visit.
         // $0d keeps the lifted head on the ghost's source six-pixel-radius
         // collision path once the straight-up throw reaches matching Z.
-        _player.WarpTo(pumpkin.Position + Vector2.Down * 13);
+        _player.WarpTo(pumpkin.HeadPosition + Vector2.Down * 13);
         _player.Face(Vector2I.Up);
         _sound.ClearPlayRequestAudit();
         FailIf(
@@ -1391,7 +1400,12 @@ public sealed partial class ValidationRoot
         _player.WarpTo(pumpkin.GhostPosition + Vector2.Down * 12);
         _player.Face(Vector2I.Up);
         _player.StartSwordAttackForValidation(Vector2.Up);
-        _player.AdvanceSwordForValidation(17, buttonHeld: false);
+        for (int visit = 0; visit < 17 && pumpkin.GhostHealth == 8; visit++)
+        {
+            _player.AdvanceSwordForValidation(1, buttonHeld: false);
+            StepEntities();
+            _entities.ResolvePostObjectCollisions(_player);
+        }
         FailIf(
             pumpkin.GhostHealth != 6 ||
             pumpkin.State != BossState.HeadExposed ||
@@ -1432,17 +1446,20 @@ public sealed partial class ValidationRoot
             FailIf(
                 !pumpkin.ApplySwordHit(
                     pumpkin.CollisionBounds, pumpkin.Position, damage: 20) ||
-                pumpkin.State != BossState.HeadExposed,
+                pumpkin.BodyHealth != 0,
                 "Pumpkin Head's regenerated body did not enter another " +
                 "head-exposure cycle.");
+            StepEntities(2);
+            FailIf(pumpkin.State != BossState.HeadExposed, "Pumpkin Head must dispatch NO_HEALTH after its JUST_HIT visit.");
             for (int frame = 0; frame < 60 && pumpkin.HeadZ < 0; frame++)
                 StepEntities();
             FailIf(
                 pumpkin.HeadZ != 0,
                 "Pumpkin Head's head did not become grabbable on a later " +
                 "exposure cycle.");
+            StepEntities();
 
-            _player.WarpTo(pumpkin.Position + Vector2.Down * 13);
+            _player.WarpTo(pumpkin.HeadPosition + Vector2.Down * 13);
             _player.Face(Vector2I.Up);
             FailIf(
                 !_playerWorld.TryUseBracelet(_player, primaryButton: false),
