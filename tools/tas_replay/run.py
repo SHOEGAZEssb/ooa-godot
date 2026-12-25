@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 from compare import read_trace
+import native_cache
 from timeline import Timeline, read_updates, write_capture_plan, update_trace_exists
 
 TOOLS = Path(__file__).resolve().parent
@@ -64,6 +65,7 @@ def main():
     parser.add_argument("--state-only", action="store_true", help="run headless without capturing video")
     parser.add_argument("--object-slots", action="store_true", help="also capture object slots for non-state diagnostic runs")
     parser.add_argument("--gameplay-only", action="store_true", help="diagnostic legacy comparison without the object slot gate")
+    parser.add_argument("--native-cache", type=Path, help="reuse an exact, verified native state reference; always replay the clone")
     parser.add_argument("--xvfb", action="store_true", help="Render on a virtual X11 display")
     args = parser.parse_args()
     capture_slots = args.object_slots or (args.compare == "state" and not args.verify_capcom and not args.gameplay_only)
@@ -75,6 +77,8 @@ def main():
         parser.error("--compare state requires --clock updates; use --compare pixels for display-clock diagnostics")
     if args.state_only and (args.compare != "state" or args.verify_capcom or args.xvfb):
         parser.error("--state-only requires the state criterion without --verify-capcom or --xvfb")
+    if args.native_cache and (not args.state_only or args.clock != "updates" or args.gameplay_only or not args.bios):
+        parser.error("--native-cache requires --state-only, --clock updates, the required object-slot gate and --bios")
     if args.frames < 0:
         parser.error("--frames cannot be negative")
     out = args.out.resolve()
@@ -86,18 +90,29 @@ def main():
         trace_clock = ["--trace-updates"] if args.clock == "updates" else []
         state_only = ["--state-only"] if args.state_only else []
         object_slots = ["--object-slots"] if capture_slots else []
-        subprocess.run([sys.executable, str(TOOLS / "native.py"),
-                        "--game", args.game, "--rom", str(args.rom.resolve()),
-                        "--movie", str(args.movie.resolve()), "--core", str(args.core.resolve()),
-                        "--out", str(native), "--frames", str(args.frames), *profile, *trace_clock, *state_only, *object_slots], check=True)
+        cache = args.native_cache.resolve() if args.native_cache else None
+        identity = native_cache.identity(args, TOOLS) if cache else None
+        cached = bool(cache and native_cache.restore(cache, identity, out))
+        if cached:
+            print("Reusing verified native state reference", file=sys.stderr)
+        else:
+            subprocess.run([sys.executable, str(TOOLS / "native.py"),
+                            "--game", args.game, "--rom", str(args.rom.resolve()),
+                            "--movie", str(args.movie.resolve()), "--core", str(args.core.resolve()),
+                            "--out", str(native), "--frames", str(args.frames), *profile, *trace_clock, *state_only, *object_slots], check=True)
 
         reference = json.loads((native / "native.meta.json").read_text(encoding="utf-8"))
         frames = reference["frames"]
         inputs = native / "inputs.tsv"
         if args.clock == "updates":
             inputs = out / "update-inputs.tsv"
-            with inputs.open("w", encoding="ascii") as output:
-                write_capture_plan(read_trace(native, "native"), Timeline(read_updates(native / "updates.jsonl")), output)
+            if not cached:
+                with inputs.open("w", encoding="ascii") as output:
+                    write_capture_plan(read_trace(native, "native"), Timeline(read_updates(native / "updates.jsonl")), output)
+                if cache:
+                    if native_cache.identity(args, TOOLS) != identity:
+                        raise ValueError("native reference inputs or capture tools changed while capturing")
+                    native_cache.publish(cache, identity, out)
         elif args.clock == "polled":
             inputs = out / "polled-inputs.tsv"
             with (native / "native.jsonl").open(encoding="utf-8") as trace, inputs.open("w", encoding="ascii") as output:

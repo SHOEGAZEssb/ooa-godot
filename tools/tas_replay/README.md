@@ -38,6 +38,15 @@ and renderer allow, without a real-time sleep, and reports the first mismatch.
 Captures can be rerendered independently from the recorded `inputs.tsv`;
 the clone's replay file slots are in-memory.
 
+When iterating on gameplay, add `--state-only --native-cache /path/to/cache`
+to reuse the already captured original trace and its input plan. The cache key
+includes the game, requested horizon, exact ROM, movie, emulator core and
+boot-ROM bytes, capture/projection code and Python runtime. Each stored file
+is hash-checked before reuse; a corrupt entry is rejected, not silently used.
+The clone still starts from a fresh isolated session and consumes every
+unchanged original update. This option requires the AGB BIOS and full
+object-slot state gate; it never caches the clone or comparison result.
+
 - Exit 0: the covered gameplay state and input match. This does not certify
   unmeasured fields or the full TAS.
 - Exit 1: a mismatch in input, update admission, or covered gameplay state.
