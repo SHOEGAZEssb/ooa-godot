@@ -16,12 +16,15 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
     private int _nativeSpeedRaw;
     private int _zFixed;
     private int _speedZ;
+    private int _stunCounter;
+    private bool _burnCollisionDisabled;
     private bool _jumpCollision = true;
     private EnemyTerrainMovement _movement = null!;
     private Action<int> _sound = static _ => { };
-    internal int ZFixed => _zFixed;
+    internal int ZFixed { get => _zFixed; set => _zFixed = value; }
+    internal int StunCounter => _stunCounter;
     internal int SpeedZ => _speedZ;
-    internal override bool CollisionEnabled => base.CollisionEnabled && _jumpCollision && _state != StalfosState.SwitchHook;
+    internal override bool CollisionEnabled => base.CollisionEnabled && !_burnCollisionDisabled && _jumpCollision && _state != StalfosState.SwitchHook;
     internal int SwitchHookSubstate { get; private set; }
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + new Vector2(0, _zFixed >> 8);
 
@@ -71,12 +74,23 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
     }
 
     internal bool UpdateFrame(Vector2 linkPosition, bool itemStarted = false,
-        Func<bool>? canSpawnPart = null, Vector2? cachedLinkTarget = null)
+        Func<bool>? canSpawnPart = null, Vector2? cachedLinkTarget = null, int frameCounter = 0)
     {
         if (IsDead)
             return false;
-        if (BeginFrame())
+        bool stunned = !NativeHitPending && !HasActiveKnockback && Health > 0 && _stunCounter != 0;
+        if (stunned)
+            Position = EnemyStunMotion.Update(Position, (int)_state, frameCounter, ref _stunCounter, ref _zFixed, ref _speedZ);
+        if (BeginFrame() || stunned)
             return false;
+        if (_burnCollisionDisabled && Health == 0)
+        {
+            // flame.s restores the zero health on its final PART visit;
+            // this next ENEMY visit runs the ordinary shared death lifecycle.
+            KillFromParent();
+            BeginFrame(advanceInvincibility: false);
+            return false;
+        }
         if (CheckHazards())
             return false;
 
@@ -225,6 +239,15 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
     {
         if (SwitchHookHeld) SwitchHookSubstate = 3;
     }
+
+    internal void BeginSeedStatus(bool ember, int damage)
+    {
+        _stunCounter = ApplySeedDamageStatus(ember, damage);
+        if (ember && Health == 0) _burnCollisionDisabled = true;
+    }
+
+    internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
+    internal void EnterGaleState() { _state = (StalfosState)5; _stunCounter = 0; }
 
     internal override bool TakeSwordHit(Vector2 sourcePosition, int damage)
     {

@@ -14,6 +14,7 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
     private int _speedZ;
     private int _remaining;
     private OracleRoomData _room = null!;
+    private OracleRandom _random = null!;
     private bool _active;
     private Player? _grabbedPlayer;
     private bool _warpRequested;
@@ -36,7 +37,7 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
         ImportedEnemyDefinition record,
         OracleRoomData room,
         Vector2 position,
-        int remaining)
+        int remaining, OracleRandom random)
     {
         AssetRoot = record.AssetRoot;
         if (remaining <= 0)
@@ -49,13 +50,24 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
         CollisionIdentity = record.Id;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record));
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         _room = room;
+        _random = random;
         _remaining = remaining;
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.Terrain);
         Visible = false;
+    }
+
+    internal void InitializeState()
+    {
+        if (_initialized) return;
+        // enemyStandardUpdate loads the spawner's properties and RNG on
+        // its state-zero visit, including the restricted scroll pass.
+        ConsumeNativeStandardInit(_random);
+        _initialized = true;
+        _counter = _behavior.InitialDelayFrames;
     }
 
     internal void UpdateFrame(Player player, Action<int> soundRequested)
@@ -66,10 +78,7 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
             return;
         if (!_initialized)
         {
-            // the subid-$00 spawner installs its 180-update counter in state
-            // 0, then begins decrementing it on the next object update.
-            _initialized = true;
-            _counter = _behavior.InitialDelayFrames;
+            InitializeState();
             return;
         }
         switch (_state)

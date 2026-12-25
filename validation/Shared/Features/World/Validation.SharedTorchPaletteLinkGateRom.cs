@@ -87,14 +87,17 @@ public sealed partial class ValidationRoot
                 world.Clear();
                 var data = LightableTorchDatabase.For(rooms.AssetRoot);
                 var state = new DarkRoomState(room, data);
+                // Declare the original nonzero duration encoding even with
+                // subtype zero; native PART $08 copies it to permanent torches.
                 var record = new DarkRoomDatabaseRecord(group, roomId, 0, DarkRoomDatabaseObjectKind.Handler,
-                    PartId.DarkRoomHandler, 0, 0, 0, 0, 0, "", "partCode08");
+                    PartId.DarkRoomHandler, 0, 0x50, 0, 0x50, 0, "", "partCode08");
                 var handler = new DarkRoomHandlerRoomEntity(record, room, data, state, world);
                 world.AddEntity(handler);
                 var native = SharedNativeEnemyReference(rooms, player, EnemyId.Rope);
                 const int parent = 0xd0c0;
                 native[parent] = 1;
                 native[parent + 1] = PartId.DarkRoomHandler;
+                native[parent + 11] = 0x50;
                 native[0xcbca] = 0;
                 // Execute the same native PART pass for scroll, external palette
                 // activity and the first update with both admission conditions met.
@@ -121,6 +124,13 @@ public sealed partial class ValidationRoot
                             int address = parent + slot * 0x100;
                             if (native[address] != 0 && native[address + 1] == PartId.LightableTorch)
                                 expected.Add((native[address + 11] & 0xf0) | (native[address + 13] >> 4));
+                        }
+                        foreach (var torch in world.PartSlots.OccupiedSlots().Select(slot => slot.Entity).OfType<LightableTorchRoomEntity>())
+                        {
+                            int address = parent + world.PartSlots.RequireIndex(torch) * 0x100;
+                            FailIf(torch.NativeSubId != native[address + 2] || torch.NativeCounter2 != native[address + 7] ||
+                                torch.NativeCounter2 != 0x50,
+                                $"{game}: permanent torch subtype/counter2 differs at native slot ${address:x4}.");
                         }
                         FailIf(handler.Initialized != (native[parent + 4] != 0) ||
                             state.TotalTorches != native[parent + 6] ||

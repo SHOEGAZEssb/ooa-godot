@@ -701,7 +701,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         {
             var stalfos=new StalfosCharacter{Name=$"Stalfos_{source.SubId:x2}_{source.Order}_{instance}",ZIndex=ObjectDrawPriority.BehindLinkZIndex};
             stalfos.Initialize(StalfosDatabase.For(AssetRoot).Get(source.SubId),room,position,owner.Random,owner.OnSoundRequested);
-            return new StalfosRoomEntity(stalfos,handler.CombatSource(source,killableEnemyIndex),owner.OnSoundRequested,()=>owner.PartSlotAvailable);
+            return new StalfosRoomEntity(stalfos,handler.CombatSource(source,killableEnemyIndex),owner.OnSoundRequested,owner);
         }
         if (handler.Handler is EnemyHandlerKind.ArrowMoblin or EnemyHandlerKind.SwordEnemy or EnemyHandlerKind.Lynel or EnemyHandlerKind.Wizzrobe)
             return CreateNativeEnemy(handler.CombatSource(source, killableEnemyIndex), room, position,

@@ -201,7 +201,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 };
                 stalfos.Initialize(stalfosRecord, room, position, _random, owner.OnSoundRequested, replacementZHigh);
                 return new StalfosRoomEntity(
-                    stalfos, combatSource, owner.OnSoundRequested, () => owner.PartSlotAvailable);
+                    stalfos, combatSource, owner.OnSoundRequested, owner);
 
             case EnemyHandlerKind.ArrowDarknut:
                 if (!enemies.TryGetImportedEnemyDefinition(source, out ImportedEnemyDefinition darknutRecord))
@@ -259,7 +259,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                     ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex
                 };
                 wallmaster.Initialize(
-                    wallmasterRecord, room, position, source.Y);
+                    wallmasterRecord, room, position, source.Y, owner.Random);
                 (int destinationGroup, int destinationRoom) =
                     ResolveWallmasterDestination(source);
                 return new WallmasterRoomEntity(

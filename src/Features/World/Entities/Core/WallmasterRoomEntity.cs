@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class WallmasterRoomEntity
-    : CombatEnemyRoomEntityAdapter<WallmasterCharacter>, IFixedRoomEntity
+    : CombatEnemyRoomEntityAdapter<WallmasterCharacter>, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity
 {
     private readonly Action<int> _soundRequested;
     private readonly Action<Warp> _warpRequested;
@@ -56,6 +56,12 @@ internal sealed class WallmasterRoomEntity
         _room = room;
         _destinationGroup = destinationGroup;
         _destinationRoom = destinationRoom;
+    }
+
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        Entity.InitializeState();
+        return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
     }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

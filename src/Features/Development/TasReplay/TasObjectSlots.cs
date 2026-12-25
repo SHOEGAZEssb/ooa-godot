@@ -524,6 +524,14 @@ internal sealed record TasObjectSlots(
                     slot.fields["counter2"] = beamos.Cooldown;
                     slot.fields["angle"] = beamos.Angle;
                 }
+                if (enemy is StalfosCharacter stalfos)
+                {
+                    slot.fields["state"] = (int)stalfos.State;
+                    slot.fields["counter1"] = stalfos.Counter1;
+                    slot.fields["angle"] = stalfos.Angle;
+                    slot.fields["z_fixed"] = stalfos.ZFixed;
+                    slot.fields["stun_counter"] = stalfos.StunCounter;
+                }
                 if (enemy is GiantGhiniBoss giant)
                 {
                     slot.fields["subid"] = giant.NativeSubId;

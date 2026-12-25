@@ -40,6 +40,49 @@ public sealed partial class ValidationRoot
         return (hand, adapter, native);
     }
 
+    private void ValidateWallmasterScrollAdmissionRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Ages, (root, _) =>
+        {
+            var session = root._gameplaySession!;
+            var rooms = session.Rooms;
+            var world = session.Entities;
+            var player = root._scene.Player;
+            var room = rooms.GetRoom(4, 0x12);
+            world.Clear();
+            world.BeginScreenTransition(4, room, Vector2.Right * room.Width, player);
+            var adapter = world.EntityAdapters<WallmasterRoomEntity>().Single();
+            var hand = (WallmasterCharacter)adapter.Node;
+            foreach (var actor in world.EntityAdapters<IRoomEntity>().Where(actor => actor != adapter).ToArray())
+                world.RetireEntity(actor);
+            rooms.RuntimeState.SetField("wScrollMode", 8);
+            int slot = world.EnemySlots.IndexOf(adapter);
+            int at = 0xd080 + slot * 0x100;
+            var seed = world.Random.CaptureState();
+            var native = new BraceletRom(room, player.PrecisePosition, ObjectDirection.Up, session.Inventory.ActiveRing);
+            native.LoadSave(rooms.SaveData);
+            native[0xcd00] = 8; native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
+            native[at] = 1; native[at+1] = EnemyId.Wallmaster; native[at+2] = 0;
+            native.Word(at+10, (int)(hand.Position.Y * 256)); native.Word(at+12, (int)(hand.Position.X * 256));
+            for(int visit = 1; visit <= 3; visit++)
+            {
+                if(visit == 3)
+                {
+                    world.FinishScreenTransition();
+                    rooms.RuntimeState.SetField("wScrollMode",1); native[0xcd00] = 1;
+                }
+                native.AdvanceEnemies(visit);
+                using(var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, player))
+                    while(pass.MoveNext()) { }
+                var rng = world.Random.CaptureState();
+                FailIf(hand.InitializationPending || hand.Visible || hand.Counter != native[at+6] ||
+                    hand.Health != native[at+0x29] || (visit <= 2 ? hand.Counter != 180 : hand.Counter != 179) ||
+                    rng.Rng1 != native[0xff94] || rng.Rng2 != native[0xff95],
+                    $"Wallmaster scroll visit {visit}: counter {hand.Counter}/{native[at+6]}, HP {hand.Health}/{native[at+0x29]}, RNG {rng.Rng1:x2}{rng.Rng2:x2}/{native[0xff94]:x2}{native[0xff95]:x2}.");
+            }
+        });
+    }
+
     private void ValidateWallmasterCollisionIdentityRom()
     {
         foreach (bool batched in new[] { false, true })

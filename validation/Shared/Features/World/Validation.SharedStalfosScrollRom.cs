@@ -106,6 +106,83 @@ public sealed partial class ValidationRoot
                 }
             });
     }
+    private void ValidateSharedStalfosEmberRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                const int at = 0xd080, part = 0xd0c0;
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var link = root._scene.Player;
+                var room = rooms.CurrentRoom;
+                world.Clear(); root._scene.Dialogue.Close();
+                var position = Enumerable.Range(2, 4)
+                    .SelectMany(y => Enumerable.Range(2, 6).Select(x => new Vector2(x * 16 + 8, y * 16 + 8)))
+                    .First(point => !room.IsSolid(point) && room.GetTerrainInfo(point).Hazard == HazardType.None);
+                link.WarpTo(position + Vector2.Down * 24);
+                link.BeginCutsceneControl(); world.DisableLinkCollisionsAndMenu();
+                FailIf(!world.TrySpawnDebugEnemy(EnemyId.Stalfos, 0, position, out string error), error);
+                var actor = world.Entities<StalfosCharacter>().Single();
+                var adapter = world.EntityAdapters<StalfosRoomEntity>().Single();
+                var random = world.Random.CaptureState();
+                var native = SharedNativeEnemyReference(rooms, link, EnemyId.Stalfos);
+                native[at] = 1; native[at + 1] = EnemyId.Stalfos; native[at + 2] = 0;
+                native.Word(at + 10, (int)position.Y * 256);
+                native.Word(at + 12, (int)position.X * 256);
+                native[0xff94] = random.Rng1; native[0xff95] = random.Rng2;
+                native[0xcd00] = 1;
+                var app = new ApplicationValidationFixture(root);
+                app.Step(2, Vector2.Zero, batched: batched,
+                    afterUpdate: () => native.AdvanceEnemies(world.FrameCounter));
+                FailIf(actor.State != StalfosState.Walking || native[at + 4] != 9,
+                    $"{game}: original Stalfos must reach walking before seed collision.");
+                FailIf(!new SeedSatchelDatabase(rooms.AssetRoot).TryGet(ItemId.EmberSeed, out var ember),
+                    $"{game}: missing original Ember Seed.");
+                int collision = ember.Collision & ObjectCollisionFlags.TypeMask;
+                int damage = -unchecked((sbyte)ember.Damage);
+                var radius = new Vector2(ember.CollisionRadiusX, ember.CollisionRadiusY);
+                native[0xcbca] = 0;
+                native.CheckDeclaredItemCollision(collision, damage, actor.Position, -2,
+                    (byte)ember.CollisionRadiusX, itemId: ItemId.EmberSeed);
+                var spawns = new List<RoomEntitySpawn>();
+                var response = adapter.ApplySeedCollision(new Rect2(actor.Position - radius, radius * 2),
+                    actor.Position, ember, collision, spawns);
+                FailIf(!response.Contact || response.Effect != SeedHitResult.Activate || response.DisableCollision != true ||
+                    spawns.SingleOrDefault() is not BurningEnemySpawn || native[part] == 0 || native[part + 1] != 0x12,
+                    $"{game}: shared Stalfos Ember must allocate the native burning part and consume the seed's collision.");
+                foreach (var spawn in spawns) FailIf(!world.TryCreatePart(spawn), $"{game}: expected a free flame part slot.");
+                void Compare(int visit)
+                {
+                    bool nativeAlive = native[at] != 0;
+                    FailIf(nativeAlive != (world.EnemySlots.Resolve(0) is StalfosRoomEntity) ||
+                        (native[part] != 0 && native[part + 1] == 0x12) != world.Entities<BurningEnemyPart>().Any(),
+                        $"{game}: Stalfos/Ember slot lifetime differs at visit {visit}.");
+                    if (!nativeAlive) return;
+                    FailIf(actor.Health != native[at + 0x29] || actor.NativeHitPending != ((native[at + 0x2a] & 0x80) != 0) ||
+                        unchecked((byte)actor.InvincibilityCounter) != native[at + 0x2b] || actor.StunCounter != native[at + 0x2e] ||
+                        actor.CollisionEnabled != ((native[at + 0x24] & 0x80) != 0) ||
+                        actor.ZFixed != unchecked((short)native.Word(at + 14)) ||
+                        actor.Position != new Vector2(native.Word(at + 12), native.Word(at + 10)) / 256 ||
+                        (int)actor.State != native[at + 4] || actor.Counter1 != native[at + 6],
+                        $"{game}: Stalfos Ember visit {visit} HP {actor.Health}/{native[at+0x29]}, invincibility {(byte)actor.InvincibilityCounter}/{native[at+0x2b]}, stun {actor.StunCounter}/{native[at+0x2e]}, state {actor.State}/{native[at+4]}.");
+                }
+                Compare(0);
+                bool survives = native[at + 0x29] != 0;
+                native[0xcbca] = 1;
+                int visit = 0;
+                app.Step(61, Vector2.Zero, batched: batched, afterUpdate: () =>
+                {
+                    native.AdvanceEnemies(world.FrameCounter); native.AdvanceParts();
+                    Compare(++visit);
+                });
+                FailIf((native[at] != 0) != survives || (world.EnemySlots.Resolve(0) is StalfosRoomEntity) != survives,
+                    $"{game}: source Ember remaining-health/death result differs.");
+                world.EnableLinkCollisionsAndMenu(); link.EndCutsceneControl();
+            });
+    }
+
     private void ValidateSharedStalfosWallRecoilRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
