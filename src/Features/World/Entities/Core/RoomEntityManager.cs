@@ -75,8 +75,11 @@ public sealed partial class RoomEntityManager : IDisposable
 		// cutscene00's final native refresh scans every live object's declared
 		// identity, including controllers that never initialize graphics.
 		ObjectGraphics.RefreshRoomOwners(_activeEntities.Concat(_outgoingEntities), scanDeclared: true);
-		ObjectGraphics.ApplyPendingExtraGraphics();
+		// refreshObjectGfx_body marks live identities before installing
+		// extra headers. The newly loaded chain stays pinned until a later refresh.
 		ObjectGraphics.RefreshNativeUsage();
+		ObjectGraphics.ApplyPendingExtraGraphics();
+		_runtimeState.SetField("wLoadedTreeGfxIndex", 0);
 	}
 
 	internal void ClearSignalsAfterPlayer()
@@ -1041,15 +1044,8 @@ public sealed partial class RoomEntityManager : IDisposable
 			AdoptRetainedEntity(entity);
 		}
 		ClearEntities(_outgoingEntities);
-		ObjectGraphics.RefreshRoomOwners(_activeEntities, scanDeclared: true);
-		// cutscene00 refreshLoadedTreeGfx precedes the final refreshObjectGfx.
-		// Apply any native requested multi-header chain before recomputing leases.
-		if (_runtimeState.ReadField("wEnemyIDToLoadExtraGfx") != 0 ||
-			_runtimeState.ReadField("wInteractionIDToLoadExtraGfx") != 0)
-		{
-			ObjectGraphics.ApplyPendingExtraGraphics();
-			ObjectGraphics.RefreshNativeUsage();
-		}
+		// cutscene00 always marks live identities after clearObjectsWithEnabled2.
+		RefreshRoomObjectGraphicsOwners();
 		CompanionRuntimeState.ClearMarkedForRoomDeletion(_runtimeState);
 		foreach (IRoomEntity entity in _activeEntities)
 			entity.SetTransitionDrawOffset(Vector2.Zero);

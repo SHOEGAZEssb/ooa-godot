@@ -15,6 +15,9 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
     internal object CaptureResidency() => new
     {
         cursor = (int)memory.ReadWramByte(Cursor),
+        scroll_mode = (int)memory.ReadField("wScrollMode"),
+        extra_enemy = (int)memory.ReadField("wEnemyIDToLoadExtraGfx"),
+        extra_interaction = (int)memory.ReadField("wInteractionIDToLoadExtraGfx"),
         slots = Enumerable.Range(0, 8).Select(slot => new[]
         {
             (int)memory.ReadWramByte(Headers + slot * 2),

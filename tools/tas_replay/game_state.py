@@ -85,7 +85,9 @@ def native_graphics_residency(read, game):
     # Diagnostic only: the native object graphics table retains unused headers.
     cursor = 0xcc06 if game == "ages" else 0xcc05
     return dict(cursor=read(cursor), slots=[[read(cursor + 2 + slot * 2),
-        read(cursor + 3 + slot * 2)] for slot in range(8)])
+        read(cursor + 3 + slot * 2)] for slot in range(8)],
+        scroll_mode=read(0xcd00), native_cutscene=read(CUTSCENE_INDEX),
+        extra_enemy=read(cursor + 0x17), extra_interaction=read(cursor + 0x18))
 
 
 def native_gameplay(read, game, phase):
