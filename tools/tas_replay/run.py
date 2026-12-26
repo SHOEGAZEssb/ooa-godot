@@ -4,7 +4,6 @@ import argparse
 import json
 from itertools import islice
 import os
-import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -47,38 +46,26 @@ def write_input_admission_report(out, clock, gate, reference):
 
 
 
-def playback_command(out, args):
-    """The same captures and comparison clock feed the optional local viewer."""
-    command = [sys.executable, str(TOOLS / "view.py"), str(out / "native"),
-               str(out / "clone"), "--play", "--trim-to-shorter", "--ffplay", args.ffplay,
-               "--start-frame", str(args.play_from_frame)]
-    if args.clock != "updates":
-        command.append("--pixels-only")
-    elif not args.play_slots:
-        command.append("--summary-only")
-    if args.play_scale is not None:
-        command.extend(("--scale", str(args.play_scale)))
-    return command
+MOVIES = {
+    "ages": "Scorpianman42OracleOfAges.zip",
+    "seasons": "SwordlessLinkTompaOracleOfSeasons.zip",
+}
 
 
-def finish_run(out, args, validation_status):
-    if not args.play or validation_status not in (0, 1):
-        return validation_status
-    # An admission mismatch still has a useful visual prefix. Preserve the
-    # original validation report and exit code rather than claiming success.
-    if not all((out / side / f"{side}.rgb.gz").is_file() for side in ("native", "clone")):
-        print("Playback unavailable: the run produced no paired RGB captures.", file=sys.stderr)
-        return 2
-    print("Opening local side-by-side replay (Space pause, S step, Q quit).", file=sys.stderr)
-    result = subprocess.run(playback_command(out, args))
-    return validation_status if result.returncode == 0 else 2
+def bundled_movie(game):
+    return TOOLS / "movies" / MOVIES[game]
+
+
+def live_playback_args(native, start_frame, scale):
+    return ["--resolution", f"{320 * scale + 96}x{144 * scale + 240}",
+            "--", f"--tas-live-native={native}", f"--tas-capture-start={start_frame}"]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game", choices=("ages", "seasons"), required=True)
     parser.add_argument("--rom", type=Path, required=True)
-    parser.add_argument("--movie", type=Path, required=True)
+    parser.add_argument("--movie", type=Path, help="override the bundled published movie")
     parser.add_argument("--core", type=Path, required=True)
     bios = parser.add_mutually_exclusive_group(required=True)
     bios.add_argument("--bios", type=Path)
@@ -95,12 +82,11 @@ def main():
     parser.add_argument("--gameplay-only", action="store_true", help="diagnostic legacy comparison without the object slot gate")
     parser.add_argument("--native-cache", type=Path, help="reuse an exact, verified native state reference; always replay the clone")
     parser.add_argument("--xvfb", action="store_true", help="Render on a virtual X11 display")
-    parser.add_argument("--play", action="store_true", help="open the captured ROM and clone at normal speed after validation")
-    parser.add_argument("--ffplay", default="ffplay", help="FFplay executable for --play")
-    parser.add_argument("--play-slots", action="store_true", help="include all 64 physical slot tables in local playback")
-    parser.add_argument("--play-from-frame", type=int, default=0, help="begin playback at the given captured comparison frame")
-    parser.add_argument("--play-scale", type=int, choices=range(1, 7), help="integer playback display scale")
+    parser.add_argument("--play", action="store_true", help="open a live Godot clone and ROM reference comparison")
+    parser.add_argument("--play-from-frame", type=int, default=0, help="fast-forward to this display frame without skipping updates")
+    parser.add_argument("--play-scale", type=int, choices=range(1, 7), default=None, help="initial gameplay display scale (default 3)")
     args = parser.parse_args()
+    args.movie = args.movie or bundled_movie(args.game)
     capture_slots = args.object_slots or (args.compare == "state" and not args.verify_capcom and not args.gameplay_only)
     if capture_slots and args.clock != "updates":
         parser.error("--object-slots requires --clock updates")
@@ -116,14 +102,12 @@ def main():
         parser.error("--frames cannot be negative")
     if args.play_from_frame < 0:
         parser.error("--play-from-frame cannot be negative")
-    if args.play and args.state_only:
-        parser.error("--play requires RGB capture; omit --state-only")
-    if not args.play and (args.play_slots or args.play_from_frame or args.play_scale is not None):
-        parser.error("--play-slots, --play-from-frame and --play-scale require --play")
-    if args.play_slots and not capture_slots:
-        parser.error("--play-slots requires the object slot capture")
-    if args.play and shutil.which(args.ffplay) is None:
-        parser.error("--play requires FFplay on PATH or an explicit --ffplay executable")
+    if args.play and (args.state_only or args.xvfb or args.clock != "updates" or args.verify_capcom):
+        parser.error("--play requires a window and the native updates clock")
+    if not args.play and (args.play_from_frame or args.play_scale is not None):
+        parser.error("--play-from-frame and --play-scale require --play")
+    if args.frames and args.play_from_frame >= args.frames:
+        parser.error("--play-from-frame must precede the end of the capture")
     out = args.out.resolve()
     try:
         out.mkdir(parents=True, exist_ok=False)
@@ -146,6 +130,8 @@ def main():
 
         reference = json.loads((native / "native.meta.json").read_text(encoding="utf-8"))
         frames = reference["frames"]
+        if args.play and args.play_from_frame >= frames:
+            raise ValueError("the requested playback start is beyond the captured movie")
         inputs = native / "inputs.tsv"
         if args.clock == "updates":
             inputs = out / "update-inputs.tsv"
@@ -171,9 +157,12 @@ def main():
                        APPDATA=home, LOCALAPPDATA=home)
             godot = (["xvfb-run", "-a"] if args.xvfb else []) + [
                 args.godot, "--path", str(PROJECT), "--rendering-method", "gl_compatibility",
-                "--resolution", "160x144", "--disable-vsync", "--audio-driver", "Dummy",
-                "--", f"--game={args.game}", f"--tas-input={inputs}",
-                f"--tas-output={clone}"]
+                "--disable-vsync", "--audio-driver", "Dummy"]
+            if args.play:
+                godot.extend(live_playback_args(native, args.play_from_frame, args.play_scale or 3))
+            else:
+                godot.extend(("--resolution", "160x144", "--"))
+            godot.extend((f"--game={args.game}", f"--tas-input={inputs}", f"--tas-output={clone}"))
             if capture_slots:
                 godot.append("--tas-object-slots")
             if args.state_only:
@@ -181,11 +170,15 @@ def main():
                 godot.append("--tas-state-only")
             with (out / "godot.log").open("w", encoding="utf-8") as log:
                 result = subprocess.run(godot, env=env, stdout=log, stderr=subprocess.STDOUT,
-                                        timeout=max(120, frames // 8))
+                                        timeout=None if args.play else max(120, frames // 8))
+        if args.play:
+            # Interactive viewing may end early; never label it a validation pass.
+            print(f"Playback closed; see {out / 'godot.log'}. Run without --play for strict validation.", file=sys.stderr)
+            return result.returncode
         if result.returncode == INPUT_ADMISSION_MISMATCH_EXIT:
             status = write_input_admission_report(out, args.clock,
                                                   "capcom" if args.verify_capcom else args.compare, reference)
-            return finish_run(out, args, status)
+            return status
         if result.returncode:
             print(f"Godot stopped before completion; see {out / 'godot.log'}.", file=sys.stderr)
             return 2
@@ -196,7 +189,7 @@ def main():
                                   str(out / "diff"), "--clock", args.clock, "--compare", args.compare, *state_only,
                                   *(["--verify-capcom"] if args.verify_capcom else []),
                                   *(["--gameplay-only"] if args.gameplay_only else [])])
-        return finish_run(out, args, compared.returncode)
+        return compared.returncode
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         parser.exit(2, f"TAS run did not complete: {error}. See {out / 'godot.log'} if created.\n")
 

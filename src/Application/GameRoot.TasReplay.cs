@@ -3,9 +3,19 @@ namespace Oracles;
 public partial class GameRoot
 {
     private TasReplayCapture? _tasReplay;
+    private TasLivePlaybackRoot? _tasLive;
     private bool _tasCapturePending;
     private bool? _tasPreviousRenderLoop;
     private int _tasRowsPerHost = 1;
+
+    internal void AttachTasLivePlayback(TasLivePlaybackRoot viewer) => _tasLive = viewer;
+
+    // Run the same capture plan up to the next LCD paint, not one tick per host frame.
+    internal bool AdvanceLiveTasFrame(int rowBudget)
+    {
+        AdvanceTasReplay(rowBudget);
+        return _tasCapturePending;
+    }
 
     private bool TryStartTasReplay()
     {
@@ -20,14 +30,14 @@ public partial class GameRoot
             var output = Array.Find(args, arg => arg.StartsWith(outputPrefix, StringComparison.Ordinal));
             if (output is null || output.Length == outputPrefix.Length || input.Length == inputPrefix.Length)
                 throw new ArgumentException("Supply both --tas-input=FILE and --tas-output=DIRECTORY.");
-            bool capturePixels = !args.Contains("--tas-state-only");
+            bool capturePixels = _tasLive is null && !args.Contains("--tas-state-only");
             // State-only captures can execute multiple original input/continuation
             // rows per host visit. Pixel captures still need each real LCD paint.
             string? batch = System.Environment.GetEnvironmentVariable("ORACLE_TAS_HOST_BATCH");
             if (!capturePixels && batch is not null &&
                 (!int.TryParse(batch, out _tasRowsPerHost) || _tasRowsPerHost is < 1 or > 32))
                 throw new ArgumentException("ORACLE_TAS_HOST_BATCH must be between 1 and 32.");
-            if (capturePixels && DisplayServer.GetName() == "headless")
+            if ((capturePixels || _tasLive is not null) && DisplayServer.GetName() == "headless")
                 throw new InvalidOperationException("Pixel replay needs a renderer. Use an offscreen display, not --headless.");
 
             const string firstFramePrefix = "--tas-capture-start=";
@@ -43,7 +53,7 @@ public partial class GameRoot
                 (!int.TryParse(firstSlotArg[firstSlotPrefix.Length..], out firstSlotUpdate) || firstSlotUpdate < 0))
                 throw new ArgumentException("Supply a nonnegative --tas-slot-start-update=UPDATE.");
             _tasReplay = new(input[inputPrefix.Length..], output[outputPrefix.Length..], capturePixels,
-                args.Contains("--tas-object-slots"), firstFrame, firstSlotUpdate);
+                args.Contains("--tas-object-slots"), firstFrame, firstSlotUpdate, _tasLive is not null);
             _persistSaveData = false;
             _selectedGame = _launchOptions.DirectGame;
             // Pin the movie's game without inheriting direct room/debug launch
@@ -54,10 +64,10 @@ public partial class GameRoot
             // The console's hardware bootstrap is outside the port. Both traces
             // begin with the first update of the game's Capcom intro.
             StartFrontend(startAtTitle: false);
-            if (capturePixels)
+            if (_tasReplay.DisplayFrames)
             {
                 RenderingServer.FramePostDraw += CaptureTasFrame;
-                if (firstFrame > 0)
+                if (capturePixels && firstFrame > 0)
                 {
                     _tasPreviousRenderLoop = RenderingServer.RenderLoopEnabled;
                     RenderingServer.RenderLoopEnabled = false;
@@ -71,9 +81,9 @@ public partial class GameRoot
         return true;
     }
 
-    private void AdvanceTasReplay()
+    private void AdvanceTasReplay(int? rowBudget = null)
     {
-        for (int row = 0; row < _tasRowsPerHost && _tasReplay is not null && !_tasCapturePending; row++)
+        for (int row = 0; row < (rowBudget ?? _tasRowsPerHost) && _tasReplay is not null && !_tasCapturePending; row++)
         {
             bool preparing = _loadingSavedGame || _gameplayPreparation is not null && !GameplayPrepared;
             AdvanceTasReplayRow();
@@ -96,8 +106,7 @@ public partial class GameRoot
             }
             if (!_tasReplay!.TryReadRow(out bool advance, out bool capture))
             {
-                StopTasReplay();
-                GetTree().Quit();
+                FinishTasReplay(0, "Movie finished");
                 return;
             }
             if (advance)
@@ -105,16 +114,21 @@ public partial class GameRoot
                 if (!TryAdmitTasUpdate(_tasReplay))
                 {
                     GD.PushError("TAS replay: a new input row arrived while the previous object pass was suspended.");
-                    StopTasReplay();
-                    GetTree().Quit(TasReplayCapture.InputAdmissionMismatchExitCode);
+                    FinishTasReplay(TasReplayCapture.InputAdmissionMismatchExitCode, "Input admission diverged");
                     return;
                 }
-                AdvanceApplicationUpdate(() => _tasReplay.RecordUpdate(
-                    TasState(includeGameplay: true, includeObjectSlots: _tasReplay.CaptureSlotsForNextUpdate)));
+                AdvanceApplicationUpdate(() =>
+                {
+                    var state = TasState(includeGameplay: true, includeObjectSlots: _tasReplay.CaptureSlotsForNextUpdate);
+                    _tasReplay.RecordUpdate(state);
+                    _tasLive?.ObserveUpdate(_tasReplay.UpdateCount, state);
+                });
             }
             else AdvanceTasDisplayContinuation();
             AdvanceGameplayPreparation();
             _tasCapturePending = _tasReplay.ShouldCaptureImage(capture);
+            if (_tasCapturePending)
+                _tasLive?.Present(_tasReplay.PlannedFrames - 1, _tasReplay.UpdateCount);
             if (_tasCapturePending && _tasPreviousRenderLoop.HasValue)
                 RenderingServer.RenderLoopEnabled = true;
         }
@@ -151,8 +165,12 @@ public partial class GameRoot
         if (!_tasCapturePending || _tasReplay is null) return;
         try
         {
-            using var image = GetViewport().GetTexture().GetImage();
-            _tasReplay.WriteImage(image, TasState());
+            if (_tasReplay.CapturePixels)
+            {
+                using var image = GetViewport().GetTexture().GetImage();
+                _tasReplay.WriteImage(image, TasState());
+            }
+            else _tasLive?.UpdateVisualSimilarity();
             _tasCapturePending = false;
         }
         catch (Exception exception)
@@ -246,14 +264,20 @@ public partial class GameRoot
     private void FailTasReplay(Exception exception)
     {
         GD.PushError($"TAS replay: {exception}");
+        FinishTasReplay(1, exception.Message);
+    }
+
+    private void FinishTasReplay(int exitCode, string status)
+    {
         StopTasReplay();
-        GetTree().Quit(1);
+        if (_tasLive is not null) _tasLive.Finish(exitCode, status);
+        else GetTree().Quit(exitCode);
     }
 
     private void StopTasReplay()
     {
         if (_tasReplay is null) return;
-        if (_tasReplay.CapturePixels) RenderingServer.FramePostDraw -= CaptureTasFrame;
+        if (_tasReplay.DisplayFrames) RenderingServer.FramePostDraw -= CaptureTasFrame;
         if (_tasPreviousRenderLoop is bool previous)
         {
             RenderingServer.RenderLoopEnabled = previous;

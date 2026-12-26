@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Play or render aligned Oracle TAS frame captures at normal game speed."""
+"""Render aligned Oracle TAS frame captures as a normal-speed comparison video."""
 
 import argparse
 import gzip
@@ -181,28 +181,14 @@ def ffmpeg_args(ffmpeg, scale, output, state=False, slot_tables=True):
     ]
 
 
-def ffplay_args(ffplay, scale, state=False, slot_tables=True):
-    width, height = frame_size(state, slot_tables)
-    return [
-        ffplay, "-hide_banner", "-loglevel", "error",
-        "-f", "rawvideo", "-pixel_format", "rgb24", "-video_size", f"{width}x{height}",
-        "-framerate", GBC_FRAME_RATE, "-i", "pipe:0",
-        "-vf", f"scale=iw*{scale}:ih*{scale}:flags=neighbor",
-        "-an", "-sn", "-sync", "video", "-noframedrop", "-autoexit",
-        "-window_title", "Oracle TAS comparison | Space pause | S step | Q quit",
-    ]
-
-
-def stream_frames(native_path, clone_path, output, trim_to_shorter, *, states=None,
-                  slot_tables=True, start_frame=0):
-    """Compose paired captures once, for either playback or encoding."""
+def render(native_path, clone_path, output, ffmpeg, scale, trim_to_shorter, *, states=None, slot_tables=True):
     expanded = states is not None and slot_tables
     width, height = frame_size(states is not None, slot_tables)
-    with gzip.open(native_path, "rb") as native, gzip.open(clone_path, "rb") as clone:
-        if start_frame:
-            offset = start_frame * FRAME_BYTES
-            if native.seek(offset) != offset or clone.seek(offset) != offset:
-                raise ValueError(f"start frame {start_frame} is outside the common capture")
+    with (
+        gzip.open(native_path, "rb") as native,
+        gzip.open(clone_path, "rb") as clone,
+        subprocess.Popen(ffmpeg_args(ffmpeg, scale, output, state=states is not None, slot_tables=slot_tables), stdin=subprocess.PIPE) as encoder,
+    ):
         count = 0
         trimmed = False
         labels = label_strip()
@@ -214,127 +200,68 @@ def stream_frames(native_path, clone_path, output, trim_to_shorter, *, states=No
             pair.extend(bytearray(STATE_ROWS * ROW_BYTES * 2))
         wide = slot_canvas(width, height) if expanded else None
         cached_state = None
-        while True:
-            index = start_frame + count
-            left = read_frame(native, native_path, index)
-            right = read_frame(clone, clone_path, index)
-            if not left or not right:
-                if left or right:
-                    ended = native_path if not left else clone_path
-                    reason = f"{ended} ended at comparison index {index} before the other capture"
-                    if not trim_to_shorter:
-                        raise ValueError(f"{reason}; use --trim-to-shorter to view the common prefix")
-                    print(f"{reason}; trimming to the common prefix", file=sys.stderr)
-                    trimmed = True
-                if states is not None and not trimmed:
-                    for side in states:
-                        side.check_end()
-                break
-            pair[:label_size] = labels
-            draw_label(pair, f"VIS {visual_similarity(left, right):.1f}%", WIDTH)
-            for row in range(0, FRAME_BYTES, ROW_BYTES):
-                start = label_size + row * 2
-                pair[start:start + ROW_BYTES] = left[row:row + ROW_BYTES]
-                pair[start + ROW_BYTES:start + 2 * ROW_BYTES] = right[row:row + ROW_BYTES]
-            if states is not None:
-                snapshots = tuple(side.next(index) for side in states)
-                if snapshots != cached_state:
-                    pair[state_start:] = state_strip(*snapshots)
-                    if expanded:
-                        (left_count, left_state), (right_count, right_state) = snapshots
-                        rows = slot_table(left_state, right_state, left_count == right_count, left_count - 1)
-                        for side, x in (("native", 0), ("clone", PANEL_WIDTH + WIDTH * 2)):
-                            panel = draw_slot_panel(rows, side, draw_text, STATE_COLORS, STATE_TEXT)
-                            copy_panel(wide, panel, PANEL_WIDTH, x, width)
-                    cached_state = snapshots
-            if expanded:
-                copy_panel(wide, pair, WIDTH * 2, PANEL_WIDTH, width)
-            output.write(wide if expanded else pair)
-            count += 1
-        if count == 0:
-            raise ValueError("the two captures have no complete frame in common at the requested start")
-        return count, trimmed
-
-
-def render(native_path, clone_path, output, ffmpeg, scale, trim_to_shorter, *, states=None, slot_tables=True):
-    with subprocess.Popen(ffmpeg_args(ffmpeg, scale, output, state=states is not None,
-                                      slot_tables=slot_tables), stdin=subprocess.PIPE) as encoder:
         try:
-            count, trimmed = stream_frames(native_path, clone_path, encoder.stdin, trim_to_shorter,
-                                           states=states, slot_tables=slot_tables)
+            while True:
+                left = read_frame(native, native_path, count)
+                right = read_frame(clone, clone_path, count)
+                if not left or not right:
+                    if left or right:
+                        ended = native_path if not left else clone_path
+                        reason = f"{ended} ended at comparison index {count} before the other capture"
+                        if not trim_to_shorter:
+                            raise ValueError(f"{reason}; use --trim-to-shorter to view the common prefix")
+                        print(f"{reason}; trimming to the common prefix", file=sys.stderr)
+                        trimmed = True
+                    if states is not None and not trimmed:
+                        for side in states:
+                            side.check_end()
+                    break
+                pair[:label_size] = labels
+                draw_label(pair, f"VIS {visual_similarity(left, right):.1f}%", WIDTH)
+                for row in range(0, FRAME_BYTES, ROW_BYTES):
+                    start = label_size + row * 2
+                    pair[start:start + ROW_BYTES] = left[row:row + ROW_BYTES]
+                    pair[start + ROW_BYTES:start + 2 * ROW_BYTES] = right[row:row + ROW_BYTES]
+                if states is not None:
+                    snapshots = tuple(side.next(count) for side in states)
+                    if snapshots != cached_state:
+                        pair[state_start:] = state_strip(*snapshots)
+                        if expanded:
+                            (left_count, left_state), (right_count, right_state) = snapshots
+                            rows = slot_table(left_state, right_state, left_count == right_count, left_count - 1)
+                            for side, x in (("native", 0), ("clone", PANEL_WIDTH + WIDTH * 2)):
+                                panel = draw_slot_panel(rows, side, draw_text, STATE_COLORS, STATE_TEXT)
+                                copy_panel(wide, panel, PANEL_WIDTH, x, width)
+                        cached_state = snapshots
+                if expanded:
+                    copy_panel(wide, pair, WIDTH * 2, PANEL_WIDTH, width)
+                encoder.stdin.write(wide if expanded else pair)
+                count += 1
+            if count == 0:
+                raise ValueError("the two captures have no complete frame in common")
             encoder.stdin.close()
             if encoder.wait() != 0:
                 raise ValueError("FFmpeg could not encode the comparison")
-            return count, trimmed
         except BrokenPipeError as error:
             raise ValueError("FFmpeg stopped accepting frames; see its diagnostic above") from error
         finally:
             if encoder.poll() is None:
                 encoder.kill()
-
-
-def play(native_path, clone_path, ffplay, scale, trim_to_shorter, *, states=None,
-         slot_tables=True, start_frame=0):
-    """Stream directly to FFplay; no intermediate MP4 or audio is generated."""
-    with subprocess.Popen(ffplay_args(ffplay, scale, states is not None, slot_tables),
-                          stdin=subprocess.PIPE) as player:
-        try:
-            count, trimmed = stream_frames(native_path, clone_path, player.stdin, trim_to_shorter,
-                                           states=states, slot_tables=slot_tables, start_frame=start_frame)
-            player.stdin.close()
-            if player.wait() != 0:
-                raise ValueError("FFplay could not display the comparison")
-            return count, trimmed
-        except BrokenPipeError as error:
-            # Q, Escape or closing the window interrupts the producer normally.
-            try:
-                player.stdin.close()
-            except BrokenPipeError:
-                pass
-            if player.wait() != 0:
-                raise ValueError("FFplay stopped accepting frames; see its diagnostic above") from error
-            return None, False
-        finally:
-            if player.poll() is None:
-                player.kill()
+        return count, trimmed
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("native_dir", type=Path, help="directory containing native.rgb.gz")
     parser.add_argument("clone_dir", type=Path, help="directory containing clone.rgb.gz")
-    parser.add_argument("output", type=Path, nargs="?", help="destination .mp4 (omit for --play)")
-    parser.add_argument("--play", action="store_true", help="open a normal-speed FFplay window instead of encoding a video")
-    parser.add_argument("--ffplay", default="ffplay", help="FFplay executable for --play")
-    parser.add_argument("--start-frame", type=int, default=0, help="start playback at this captured comparison frame")
+    parser.add_argument("output", type=Path, help="destination .mp4")
     parser.add_argument("--ffmpeg", default="ffmpeg", help="FFmpeg with libx264 support")
-    parser.add_argument("--scale", type=int, choices=range(1, 7), help="integer display scale (MP4: 3; playback: 1 with full slots, otherwise 3)")
+    parser.add_argument("--scale", type=int, default=3, choices=range(1, 7), help="integer display scale")
     parser.add_argument("--trim-to-shorter", action="store_true", help="allow a video of the common prefix only")
     parser.add_argument("--pixels-only", action="store_true", help="omit state; accepts older RGB-only captures")
     parser.add_argument("--summary-only", action="store_true", help="omit only the full slot side tables")
     parser.add_argument("--overwrite", action="store_true", help="replace an existing output video")
     args = parser.parse_args()
-    if args.start_frame < 0:
-        parser.error("--start-frame cannot be negative")
-    if args.play:
-        if args.output is not None or args.overwrite:
-            parser.error("--play does not create an output file")
-        scale = args.scale or (1 if not args.summary_only and not args.pixels_only else 3)
-        try:
-            print("Space: pause/resume | S: next frame while paused | Q/Esc: close")
-            count, trimmed = play(args.native_dir / "native.rgb.gz", args.clone_dir / "clone.rgb.gz",
-                                  args.ffplay, scale, args.trim_to_shorter,
-                                  states=None if args.pixels_only else state_sources(args.native_dir, args.clone_dir, args.start_frame),
-                                  slot_tables=not args.summary_only, start_frame=args.start_frame)
-            if count is not None:
-                print(f"Played {count} frame pairs" + (" (common prefix)" if trimmed else ""))
-        except (OSError, EOFError, ValueError) as error:
-            parser.exit(1, f"error: {error}\n")
-        return
-    if args.start_frame:
-        parser.error("--start-frame requires --play")
-    if args.output is None:
-        parser.error("specify an MP4 output or --play")
     if args.output.suffix.lower() != ".mp4":
         parser.error("output must end in .mp4")
     if args.output.exists() and not args.overwrite:
@@ -346,7 +273,7 @@ def main():
             temporary_output = Path(temp) / "comparison.mp4"
             count, trimmed = render(
                 args.native_dir / "native.rgb.gz", args.clone_dir / "clone.rgb.gz",
-                temporary_output, args.ffmpeg, args.scale or 3, args.trim_to_shorter,
+                temporary_output, args.ffmpeg, args.scale, args.trim_to_shorter,
                 states=None if args.pixels_only else state_sources(args.native_dir, args.clone_dir),
                 slot_tables=not args.summary_only,
             )

@@ -159,6 +159,56 @@ public sealed partial class ValidationRoot
                     row.GetProperty("advanced").GetBoolean() != (index == 0),
                     "Capture window must retain the global update index and exact display continuation.");
             }
+
+            // Interactive playback uses exactly the same plan without writing clone RGB.
+            string live = Path.Combine(directory.FullName, "live");
+            using (var replay = new TasReplayCapture(input, live, capturePixels: false,
+                firstCaptureFrame: 2, livePlayback: true))
+            {
+                bool[] expected = [false, false, false, true, true];
+                for (int row = 0; row < expected.Length; row++)
+                {
+                    FailIf(!replay.TryReadRow(out bool advance, out bool capture), "Live replay lost a plan row.");
+                    if (advance) replay.RecordUpdate(new { logical = row });
+                    FailIf(replay.ShouldCaptureImage(capture) != expected[row], $"Live replay paint {row} differs from capture.");
+                }
+                FailIf(replay.UpdateCount != 2 || replay.PlannedFrames != 4 ||
+                    replay.TryReadRow(out _, out _), "Live replay must preserve the update/display clock.");
+            }
+            FailIf(File.Exists(Path.Combine(live, "clone.rgb.gz")), "Live viewing must not record a clone video.");
+
+            // A reference stream can have repeated pictures at one consumed update.
+            using (var pixels = new System.IO.Compression.GZipStream(File.Create(Path.Combine(live, "native.rgb.gz")),
+                System.IO.Compression.CompressionLevel.Fastest))
+            {
+                var rgb = new byte[160 * 144 * 3];
+                for (int frame = 0; frame < 4; frame++)
+                {
+                    rgb[0] = (byte)frame;
+                    pixels.Write(rgb);
+                }
+            }
+            File.WriteAllText(Path.Combine(live, "native.jsonl"),
+                "{\"frame\":0,\"update_count\":1}\n{\"frame\":1,\"update_count\":1}\n" +
+                "{\"frame\":2,\"update_count\":2}\n{\"frame\":3,\"update_count\":2}\n");
+            File.WriteAllText(Path.Combine(live, "updates.jsonl"),
+                "{\"update\":0}\n{\"update\":1}\n");
+            using (var reference = new TasLiveReference(live))
+            {
+                reference.SkipTo(2);
+                using var first = reference.ReadFrame(2, 2);
+                using var repeat = reference.ReadFrame(3, 2);
+                FailIf(first.GetData()[0] != 2 || repeat.GetData()[0] != 3 ||
+                    reference.Snapshot.GetProperty("update").GetInt32() != 1,
+                    "Live playback must pair the exact reference image and the last consumed update.");
+            }
+            using (var reference = new TasLiveReference(live))
+            {
+                bool rejected = false;
+                try { using var image = reference.ReadFrame(0, 2); }
+                catch (InvalidDataException) { rejected = true; }
+                FailIf(!rejected, "Live playback must reject a different update count instead of shifting the reference.");
+            }
         }
         finally { directory.Delete(recursive: true); }
     }

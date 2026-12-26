@@ -33,13 +33,17 @@ internal sealed class TasReplayCapture : IDisposable
     private byte _held, _pressed;
 
     internal bool CapturePixels => _pixels is not null;
+    internal bool DisplayFrames { get; }
+    internal int PlannedFrames => _plannedFrame;
+    internal int UpdateCount => _updateCount;
     internal bool CaptureObjectSlots { get; }
     internal bool CaptureSlotsForNextUpdate => CaptureObjectSlots && _updateCount >= _firstSlotUpdate;
 
     internal TasReplayCapture(string input, string output, bool capturePixels, bool captureObjectSlots = false,
-        int firstCaptureFrame = 0, int firstSlotUpdate = 0)
+        int firstCaptureFrame = 0, int firstSlotUpdate = 0, bool livePlayback = false)
     {
-        if (firstCaptureFrame < 0 || !capturePixels && firstCaptureFrame != 0)
+        DisplayFrames = capturePixels || livePlayback;
+        if (firstCaptureFrame < 0 || !DisplayFrames && firstCaptureFrame != 0)
             throw new ArgumentOutOfRangeException(nameof(firstCaptureFrame));
         if (firstSlotUpdate < 0 || firstSlotUpdate != 0 && (!capturePixels || !captureObjectSlots || firstCaptureFrame == 0))
             throw new ArgumentOutOfRangeException(nameof(firstSlotUpdate), "Only a windowed pixel capture may omit earlier slot diagnostics.");
@@ -110,7 +114,7 @@ internal sealed class TasReplayCapture : IDisposable
     // before the requested frame range; state traces remain global.
     internal bool ShouldCaptureImage(bool scheduled)
     {
-        if (!scheduled || !CapturePixels) return false;
+        if (!scheduled || !DisplayFrames) return false;
         if (_plannedFrame++ >= _firstCaptureFrame)
         {
             // Every displayed picture must have its consumed update's complete slot diagnostics.

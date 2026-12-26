@@ -4,10 +4,10 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from types import SimpleNamespace
-from unittest.mock import patch
 
-from run import finish_run, playback_command, write_input_admission_report
+from run import bundled_movie, live_playback_args, write_input_admission_report
+import hashlib
+import zipfile
 
 
 class InputAdmissionReportTest(unittest.TestCase):
@@ -47,25 +47,20 @@ class InputAdmissionReportTest(unittest.TestCase):
 
 
 class LocalPlaybackTest(unittest.TestCase):
-    def test_preserves_validation_exit_status_after_viewing_partial_prefix(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp)
-            for side in ("native", "clone"):
-                (out / side).mkdir()
-                (out / side / f"{side}.rgb.gz").touch()
-            args = SimpleNamespace(play=True, clock="updates", ffplay="custom-ffplay",
-                                   play_from_frame=12, play_slots=False, play_scale=2)
-            with patch("run.subprocess.run") as launch:
-                launch.return_value.returncode = 0
-                self.assertEqual(finish_run(out, args, 1), 1)
-                launch.assert_called_once_with(playback_command(out, args))
-                command = launch.call_args.args[0]
-                self.assertIn("--play", command)
-                self.assertIn("--trim-to-shorter", command)
-                self.assertIn("--summary-only", command)
-                self.assertIn("12", command)
-                self.assertIn("custom-ffplay", command)
-                self.assertNotIn(".mp4", " ".join(command))
-            with patch("run.subprocess.run") as launch:
-                self.assertEqual(finish_run(out, args, 2), 2)
-                launch.assert_not_called()
+    def test_published_movies_are_exact_archives(self):
+        for game, expected in (
+            ("ages", "6e86bc9a4cf8330e2d4918d4807905377316230771f704dea4fd74c86b0a6978"),
+            ("seasons", "25cff7b4fda96793eb3bb47e42ec79b3006080c0ba48a064b74007a3fe22fc9a"),
+        ):
+            movie = bundled_movie(game)
+            self.assertEqual(hashlib.sha256(movie.read_bytes()).hexdigest(), expected)
+            with zipfile.ZipFile(movie) as archive:
+                self.assertIsNone(archive.testzip())
+                self.assertTrue(any(name.endswith(".txt") for name in archive.namelist()))
+
+    def test_live_playback_uses_godot_arguments(self):
+        args = live_playback_args(Path("native"), 123, 3)
+        self.assertIn("--tas-live-native=native", args)
+        self.assertIn("--tas-capture-start=123", args)
+        self.assertIn("--", args)
+        self.assertNotIn("ffplay", " ".join(args))

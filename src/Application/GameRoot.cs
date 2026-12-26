@@ -113,7 +113,7 @@ public partial class GameRoot : Node2D
 
     public override void _Input(InputEvent @event)
     {
-        if (_tasReplay is not null || _gameSelect is not null || _bootLoading is not null || _loadingSavedGame) return;
+        if (_tasLive is not null || _tasReplay is not null || _gameSelect is not null || _bootLoading is not null || _loadingSavedGame) return;
         if (@event is InputEventKey
             {
                 PhysicalKeycode: Key.F5, Pressed: true, Echo: false,
@@ -266,6 +266,7 @@ public partial class GameRoot : Node2D
 
     public override void _Process(double delta)
     {
+        if (_tasLive is not null) return;
         if (_tasReplay is not null)
         {
             AdvanceTasReplay();
