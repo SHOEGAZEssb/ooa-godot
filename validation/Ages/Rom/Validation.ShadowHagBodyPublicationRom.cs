@@ -3,6 +3,49 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateShadowHagDoorWaitRom()
+    {
+        foreach (bool full in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            LoadValidationRoom(4, 0x4a);
+            var template = _entities.Entities<ShadowHagBoss>().Single();
+            bool closed = false;
+            var boss = new ShadowHagBoss();
+            boss.Initialize(template.Record, _currentRoom, template.Position, _random,
+                _entities.OnSoundRequested, () => closed, _entities.DisableLinkCollisionsAndMenu,
+                _entities.EnableLinkCollisionsAndMenu, () => { }, _entities.OnRoomEntityDialogueRequested,
+                _entities.IsTextActive, "", _entities.InitializeBossRoom);
+            _entities.Clear();
+            _entities.EnableLinkCollisionsAndMenu();
+            F1Set(boss, "_initialized", true);
+            var adapter = new ShadowHagBossRoomEntity(boss);
+            _entities.AddEntity(adapter);
+            _player.WarpTo(new(210, 88));
+            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 3, 210, 88);
+            int address = 0xd080 + 256 * _entities.EnemySlots.IndexOf(adapter);
+            native[address] = 1; native[address + 1] = AgesEnemyId.ShadowHag;
+            native[address + 4] = 8; native[address + 16] = 0x14;
+            native[address + 0x29] = (byte)boss.Health;
+            native[address + 11] = (byte)boss.Position.Y; native[address + 13] = (byte)boss.Position.X;
+            native[0xcc08] = ValidationRom.LoadCleanUs().Span[0xfdd4b + 0x7a * 4];
+            if (full) F1Fill(0, native);
+            foreach (byte counter in new byte[] { 0x83, 0x82, 0x81, 0 })
+            {
+                closed = counter == 0;
+                native[0xcc93] = counter;
+                _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
+                native.AdvanceEnemies(_entities.FrameCounter);
+                bool locked = native[0xcc8a] != 0;
+                FailIf(adapter.DisablesMovement != locked || adapter.DisablesItems != locked ||
+                    adapter.DisablesMenus != locked || adapter.FreezesPlayerUpdates != locked ||
+                    _entities.PlayerUpdatesFrozen != locked || boss.IntroActive != locked ||
+                    (boss.State == ShadowHagState.IntroMovingToCenter) != (native[address + 5] == 1),
+                    $"Shadow Hag shutter counter {counter:x2}, full={full}: Link lock must begin only after native door wait, including failed shadow allocation.");
+            }
+        }
+    }
+
     private void ValidateShadowHagBodyPublicationRom()
     {
         int moves=0,ends=0,lateMoves=0;

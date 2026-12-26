@@ -30,6 +30,8 @@ internal sealed class ShadowHagBossRoomEntity
     {
     }
 
+    // The source wDisabledObjects=$01 freezes the entire Link update, including animation.
+    public bool FreezesPlayerUpdates => Entity.IntroActive;
     public bool DisablesSword => Entity.IntroActive || Entity.Defeated;
     public bool DisablesItems => DisablesSword;
     public bool DisablesMovement => DisablesSword;

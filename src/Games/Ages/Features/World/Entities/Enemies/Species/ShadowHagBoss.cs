@@ -35,7 +35,7 @@ internal sealed partial class ShadowHagBoss : EnemyCharacter
     private int _bugsAlive;
     private bool _initialized;
     private Action _initializeBossRoom = null!;
-    private bool _introActive = true;
+    private bool _introActive;
     private bool _spawnFailed;
     private bool _dying;
     private int _deathCounter;
@@ -139,9 +139,11 @@ internal sealed partial class ShadowHagBoss : EnemyCharacter
         switch (_state)
         {
             case ShadowHagState.IntroWaitingForDoors:
-                _disableLink();
                 if (!_shuttersClosed())
                     return;
+                // The native enemy sets wDisabledObjects only after wcc93 reaches zero.
+                _introActive = true;
+                _disableLink();
                 if (!TrySpawnNativePart(new BossShadowSpawn(
                     () => Position,
                     () => _zFixed >> 8,
