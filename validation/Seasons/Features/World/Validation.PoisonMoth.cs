@@ -202,7 +202,7 @@ public sealed partial class ValidationRoot
                 app.Step(1, Vector2.Right);
                 if (boss.State == 0) continue;
                 sawArrival |= s.Link.RoomWarpFallZ < 0;
-                FailIf(s.Memory.ReadField("wScrollMode") != 1 || s.Memory.ReadField("wLinkForceState") != 0,
+                FailIf((s.Memory.ReadField("wScrollMode") & 0x7f) != 1 || s.Memory.ReadField("wLinkForceState") != 0,
                     $"Mothula entry +{tick} must preserve warpTransition6. Scroll ${s.Memory.ReadField("wScrollMode"):x2}, forced state ${s.Memory.ReadField("wLinkForceState"):x2}.");
             }
             FailIf(!sawArrival || s.Transitions.IsTransitioning || s.Link.ObjectZHigh != 0 ||

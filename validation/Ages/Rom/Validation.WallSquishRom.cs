@@ -24,6 +24,7 @@ public sealed partial class ValidationRoot
             rom[0xd00a] = 0x80; rom[0xd00c] = 0x40;
             rom[0xcc21] = 136; rom[0xcc22] = 136; rom[0xcc23] = 0;
             rom.InitializeLinkGameplay(); rom[0xd004] = 0; rom[0xd009] = 0;
+            rom.SeedNativeCamera(-_transitions.WorldToGameplayScreen(Vector2.Zero));
             rom.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter);
             int slot = 0xd040 + _entities.InteractionSlot(detector) * 0x100;
             rom[slot] = 1; rom[slot + 1] = 0xdc; rom[slot + 2] = 0x17;
@@ -37,6 +38,7 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(count, movement, MenuRomActions(held), MenuRomActions(edge), batched, () =>
                 {
                     rom.UpdateGameplay(edge, held, angle, _saveData.ReadField("wPlaytimeCounter")); edge = 0; update++;
+                    rom.AdvanceNativePostObjectCamera();
                     string context = $"Crown squish 4:9b orientation=${orientation:x2} parity={parity} update={update} batch={batched}";
                     Vector2 expected = new(rom.Word(0xd00c) / 256.0f, rom.Word(0xd00a) / 256.0f);
                     FailIf(_player.PrecisePosition != expected || _player.HealthQuarters != rom[0xc6aa] ||

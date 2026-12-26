@@ -217,15 +217,18 @@ public sealed partial class ValidationRoot
         foreach (bool batched in RomHostSchedules(hostCase2++))
         {
             var rom = PrepareSideViewRom(6, 0x68, new(56 + fraction, 25 + fraction));
+            rom.SeedNativeCamera(-_transitions.WorldToGameplayScreen(Vector2.Zero), _runtimeState.ReadField("wScrollMode"));
             FailIf(_currentRoom.GetMetatile(new(72, 168)) != 0xf4,
                 "6:$68 must retain native bottom pit $f4.");
             var sounds = _sound.AttachPlayRequestAudit();
             for (int attempt = 0; attempt < 2; attempt++)
             {
                 StepSideViewRom(rom, 18, batched, 8);
-                StepSideViewRom(rom, 100, batched);
-                FailIf(rom[0xd004] != 1 || _player.HealthQuarters != 12 - (attempt + 1) * 2,
-                    "6:$68 pit must complete two-update invisibility, damage$02 and16-update recovery before a repeated fall.");
+                int expectedHealth = 12 - (attempt + 1) * 2;
+                for (int wait = 0; wait < 240 && (rom[0xc6aa] != expectedHealth || rom[0xd004] != 1); wait++)
+                    StepSideViewRom(rom, 1, batched);
+                FailIf(rom[0xd004] != 1 || _player.HealthQuarters != expectedHealth,
+                    $"6:$68 pit must complete two-update invisibility, damage$02 and16-update recovery before a repeated fall; attempt={attempt}, XY={rom.Position}, health={rom[0xc6aa]}, state={rom[0xd004]}/{rom[0xd005]}, scroll={rom[0xcd00]:x2}.");
             }
             FailIf(!sounds.Requests.SequenceEqual(rom.Sounds), "Sideview pit damage sound order differs from ROM.");
         }

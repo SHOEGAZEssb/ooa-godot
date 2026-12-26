@@ -112,7 +112,22 @@ public sealed partial class ValidationRoot
             "Side-view drowning did not enter its two-update invisible respawn after animation completion.");
         FailIf(_player.NativeNormalStateForInteraction,
             "Invisible side-view respawn remains non-normal for interaction state checks.");
-        StepGameplayUpdates(1, Vector2.Zero);
+        // Respawn camera follows the new position. Source state02/substate2
+        // reloads counter1=$04 while the preceding scroll bit7 is set.
+        int cameraVisits = 0;
+        while ((_runtimeState.ReadField("wScrollMode") & 0x80) != 0 && cameraVisits++ < 160)
+        {
+            StepGameplayUpdates(1, Vector2.Zero);
+            FailIf(_player.Visible || _inventory.HealthQuarters != health ||
+                _runtimeState.ReadWramByte(0xd006) != 4,
+                "Side-view respawn must retain counter$04 and stay hidden while the native camera moves.");
+        }
+        FailIf((_runtimeState.ReadField("wScrollMode") & 0x80) != 0,
+            "Side-view respawn camera did not reach its target.");
+        int counter = _runtimeState.ReadWramByte(0xd006);
+        FailIf(counter != (cameraVisits == 0 ? 2 : 4),
+            "Side-view respawn must retain the original two-update or camera-held four-update countdown.");
+        StepGameplayUpdates(counter - 1, Vector2.Zero);
         FailIf(_player.Visible || _inventory.HealthQuarters != health,
             "Side-view drowning applied damage before its invisible counter reached zero.");
         StepGameplayUpdates(1, Vector2.Zero);

@@ -188,6 +188,7 @@ public sealed partial class ValidationRoot
         var seed = _random.CaptureState(); enemy[0xff94] = seed.Rng1; enemy[0xff95] = seed.Rng2;
         var link = new SomariaRom(_saveData, seed, _currentRoom, 0, 0x78, 0x78);
         link.InitializeLinkGameplay(); link.InitializeLinkWalkingAnimation();
+        link.SeedNativeCamera(-_transitions.WorldToGameplayScreen(Vector2.Zero));
         for (int address = 0xd000; address < 0xd040; address++) enemy[address] = link[address];
         link[0xcc3e] = 0x91;
         _runtimeState.SetWramByte(AgesWramAddress.wDungeonWallmasterDestRoom, 0x91);
@@ -207,6 +208,7 @@ public sealed partial class ValidationRoot
             enemy[0xcba0] = link[0xcba0];
             enemy.Update(_entities.FrameCounter, _player.Position);
             enemy.ResolveLinkCollisions();
+            link.AdvanceNativePostObjectCamera();
             foreach (var hand in _entities.EntityAdapters<FloormasterRoomEntity>())
             {
                 var actor = (FloormasterCharacter)hand.Node;

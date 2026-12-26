@@ -425,19 +425,34 @@ public sealed partial class ValidationRoot
             FailIf(_rooms.ActiveGroup != rom[0xcc2d] || _currentRoom.Id != rom[0xcc30],
                 $"Ages $5:cc fade room {_rooms.ActiveGroup}:{_currentRoom.Id:x2} vs {rom[0xcc2d]}:{rom[0xcc30]:x2}.");
         });
-        StepGameplayUpdates(60, Vector2.Down, afterUpdate: () =>
+        // cutscene03's LCD restoration admits the first palette-thread
+        // visit. Every later graphics continuation advances that same
+        // independent palette thread without sampling another Link input.
+        rom.AdvancePaletteThread();
+        int completed = 0;
+        for (int host = 0; completed < 60 && host < 240; host++)
         {
+            bool continuation = _gameplaySession!.ObjectPassSuspended;
+            if (!continuation)
+            {
+                rom.UpdateLinkItems(++update, 0x80, interactions: true);
+                rom.AdvanceScreenBoundary();
+                rom.CheckTileWarps();
+            }
+            StepHostGameplayUpdates(1, Vector2.Down);
+            // cutscene03 stationary arrivals run the independent palette
+            // visit at the object tail or at a graphics-transfer yield.
             rom.AdvancePaletteThread();
-            rom.UpdateLinkItems(++update, 0x80, interactions: true);
-            rom.AdvanceScreenBoundary();
-            rom.CheckTileWarps();
+            if (_gameplaySession.ObjectPassSuspended) continue;
+            completed++;
             Vector2 expected = new Vector2(rom.Word(0xd00c), rom.Word(0xd00a)) / 256;
             FailIf(_player.PrecisePosition != expected || IsTransitioning != (rom[0xc4ab] != 0) ||
                 _player.SideScrollSwimmingState != rom[0xcc5d] ||
                 _player.SideScrollSwimming && (_player.SideScrollAngle != rom[0xd009] || _player.SideScrollSpeedRaw != rom[0xd010]),
                 $"Ages $7:05 dive update {update} Link {_player.PrecisePosition}/{expected}, angle {_player.SideScrollAngle}/{rom[0xd009]}, " +
-                $"swim {_player.SideScrollSwimmingState}/{rom[0xcc5d]}, fade {IsTransitioning}/{rom[0xc4ab]}.");
-        });
+                $"swim {_player.SideScrollSwimmingState}/{rom[0xcc5d]}, fade {IsTransitioning}/{rom[0xc4ab]}, palette={_transitions.NativeArrivalPaletteOffset}/{rom[0xc2ff]}.");
+        }
+        FailIf(completed != 60, "Ages dive fixture must complete all sixty destination logical visits.");
         FailIf(IsTransitioning || !_player.SideScrollSwimming || _player.Position.Y <= 8,
             "Ages $7:05 must let Link swim down after the initial upward drift.");
     }

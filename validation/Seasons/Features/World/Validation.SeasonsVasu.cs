@@ -262,7 +262,9 @@ public sealed partial class ValidationRoot
         {
             ApproachSeasonsVasu(session, app); PressSeasonsVasu(app);
             ChooseSeasonsVasu(session, app, 0); CloseSeasonsVasuText(session, app);
-            app.Step(2, Vector2.Zero, batched: batched);
+            // The shared native treasure lifecycle publishes the held pose
+            // after four completed visits, as in the tutorial regression.
+            app.Step(4, Vector2.Zero, batched: batched);
             FailIf(session.Inventory.RingBoxLevel != 1 || !session.Link.IsHoldingItemTwoHands,
                 "Cancellation fixture must reach the real held Ring Box grant.");
             session.DebugTravel(0, 0xe8);
@@ -305,23 +307,38 @@ public sealed partial class ValidationRoot
                 FailIf(session.Save.HasGlobalFlag(9) || session.Inventory.UnappraisedRingAt(0) != 0x78,
                     "The Hundredth Ring reward must clear flag $09 and grant concrete ring $38 once.");
             }
-            CloseSeasonsVasuText(session, app);
+            // The ring child owns its held-item text and completion. Finish
+            // its actual input lifecycle rather than guessing its duration.
+            for (int update = 0; session.Vasu.HasState && update < 240; update++)
+            {
+                if (session.Dialogue.IsOpen) CloseSeasonsVasuText(session, app);
+                else app.Step(1, Vector2.Zero);
+            }
             FailIf(session.Vasu.HasState || session.Menus!.Pause.IsLeased,
-                "Appraisal completion must release the conversation and menu owners.");
+                $"Appraisal completion must release the conversation and menu owners: kind={kind}, stage={session.Vasu.Stage}.");
             if (kind == 0)
             {
                 int[] texts = [0x3036, 0x3037, 0x3039];
                 for (int reward = 0; reward < 3; reward++)
                 {
                     session.Save.SetGlobalFlag(reward);
+                    // A native treasure pose can change Link's facing. Re-enter
+                    // the real A-button target before each new conversation.
+                    ApproachSeasonsVasu(session, app);
                     PressSeasonsVasu(app);
                     FailIf(session.Dialogue.SourceTextId != texts[reward] || !session.Save.HasGlobalFlag(4 + reward),
-                        "Vasu's Slayer/Wealth/Victory rewards must select the native text and mark their received flag before the grant.");
+                        $"Vasu special reward {reward}: expected text ${texts[reward]:x4} and flag {4+reward}, got text ${session.Dialogue.SourceTextId:x4}, flag={session.Save.HasGlobalFlag(4+reward)}, stage={session.Vasu.Stage}, inputDisabled={session.DisabledObjects:x2}.");
                     CloseSeasonsVasuText(session, app); app.Step(2, Vector2.Zero);
                     FailIf(session.Inventory.UnappraisedRingAt(reward) != 0x74 + reward,
                         "Vasu's special reward must grant the concrete ring $34/$35/$36 once.");
-                    CloseSeasonsVasuText(session, app);
+                    for (int update = 0; session.Vasu.HasState && update < 240; update++)
+                    {
+                        if (session.Dialogue.IsOpen) CloseSeasonsVasuText(session, app);
+                        else app.Step(1, Vector2.Zero);
+                    }
+                    FailIf(session.Vasu.HasState, $"Vasu special reward {reward} did not release its owner.");
                 }
+                ApproachSeasonsVasu(session, app);
                 PressSeasonsVasu(app); ChooseSeasonsVasu(session, app, 0);
                 app.Step(22, Vector2.Zero);
                 int unappraised = session.Inventory.UnappraisedRingCount;

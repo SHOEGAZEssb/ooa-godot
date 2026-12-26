@@ -52,6 +52,16 @@ internal sealed class BraceletRom
         return _rom[0xc200];
     }
     internal void SetNativeByte(int address, byte value) => _rom[address] = value;
+    internal void SeedNativeCamera(Vector2 origin)
+    {
+        int cameraY = _game == OracleGame.Ages ? 0xffaa : 0xffa8;
+        _rom[cameraY] = (byte)origin.Y;
+        _rom[cameraY + 2] = (byte)origin.X;
+        _rom[0xcd16] = 0;
+        _rom[0xcd17] = 0xd0;
+    }
+    internal void AdvanceNativePostObjectCamera() => _rom.Call(_game == OracleGame.Ages ? 0x12ae : 0x126c, 1);
+
     internal void ApplySeasonsSingleTileChanges() => _rom.Call(0x5fda, bank: 4);
     internal void ApplyRoomTileSubstitutions() => _rom.Call(_game == OracleGame.Ages ? 0x5fef : 0x5d94, bank: 4);
     internal void ApplySeasonsMoblinHouseLayout() => _rom.Call(0x6516, bank: 4);

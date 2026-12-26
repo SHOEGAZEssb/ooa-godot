@@ -53,7 +53,14 @@ public sealed partial class ValidationRoot
             {
                 rom.InitializeNpcInteractions();
                 app.Step(1, Vector2.Zero, batched: batched);
-                FailIf(actor.Finished || rom[0xd140] == 0 || actor.ReadByte(0x70) != rom[0xd170] || actor.ReadByte(0x73) != rom[0xd173],
+                // The text-page check is on the state-zero object handler,
+                // not on the room-loader/graphics admission visit preceding it.
+                if (visit == 1)
+                {
+                    for (int wait = 0; actor.NativeInitializationPending && wait < 8; wait++)
+                        app.Step(1, Vector2.Zero, batched: batched);
+                }
+                FailIf(actor.NativeInitializationPending || actor.Finished || rom[0xd140] == 0 || actor.ReadByte(0x70) != rom[0xd170] || actor.ReadByte(0x73) != rom[0xd173],
                     $"Seasons ${id:x2}:${subId:x2} visit {visit} useTextID/textID+1 " +
                     $"${actor.ReadByte(0x70):x2}/${actor.ReadByte(0x73):x2} ROM ${rom[0xd170]:x2}/${rom[0xd173]:x2}.");
             }

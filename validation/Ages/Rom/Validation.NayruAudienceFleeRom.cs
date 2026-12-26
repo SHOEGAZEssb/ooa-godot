@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
             var fleeing = SomariaPrivate<List<FleeingAudience>>(owner, "_nayruFleeingAudience");
             fleeing.RemoveAll(actor => !names.Contains(actor.Record.Actor));
             int visits = 0, moves = 0, releaseVisits = 0;
-            bool held = false, releaseDuringPass = false, openTextDuringPass = false;
+            bool held = false, releaseDuringPass = false, openTextDuringPass = false, monkeyRefreshRequested = false;
             _entities.AddEntity(new PartMovementScratchProbe(() =>
             {
                 if (releaseDuringPass)
@@ -85,7 +85,16 @@ public sealed partial class ValidationRoot
             void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 int[] before = names.Select(name => native.Word(addresses[name] + 10)).ToArray();
-                native[0xcc00] = (byte)_entities.FrameCounter; native.AdvanceInteractions(); visits++;
+                native[0xcc00] = (byte)_entities.FrameCounter;
+                native.RefreshLoadedTreeGraphics();
+                native.AdvanceInteractions(); visits++;
+                if (names.Contains("Monkey"))
+                {
+                    byte requestedTree = native[0xcc18];
+                    FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wLoadedTreeGfxIndex) != requestedTree,
+                        $"Native Monkey tree reload request must match at visit {visits}.");
+                    monkeyRefreshRequested |= requestedTree == 1;
+                }
                 // declared later-writer boundary: clearing a mask after the
                 // native walk must not retroactively admit the frozen actors.
                 if (releaseDuringPass) native[0xcc8a] = 1;
@@ -127,8 +136,8 @@ public sealed partial class ValidationRoot
             for (int limit = 0; fleeing.Any(actor => actor.Actor.Active) && limit < 220; limit += 2) Step(2);
             Step(2);
             if (names.Contains("Monkey"))
-                FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wLoadedTreeGfxIndex) != native[0xcc18] || native[0xcc18] != 1,
-                    "The native fleeing Monkey must restore loaded-tree graphics index1 on deletion.");
+                FailIf(!monkeyRefreshRequested || _runtimeState.ReadWramByte(AgesWramAddress.wLoadedTreeGfxIndex) != 0 || native[0xcc18] != 0,
+                    "The native fleeing Monkey must publish index1 on deletion and the next main visit must consume it.");
             FailIf(!held || moves < 10 || fleeing.Any(actor => actor.Actor.Active) || names.Any(name => native[addresses[name]] != 0),
                 "Audience must execute nonzero source flight, retire at the original boundary and stay retired.");
             owner.Cancel(); _entities.Clear();

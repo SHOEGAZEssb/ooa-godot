@@ -223,6 +223,8 @@ public sealed partial class ValidationRoot
             Cross(Vector2.Right, 4, 0x30);
             Fight<EnemyCharacter>();
             RecoverWithHeartRing(new(136, 88), new(152, 88));
+            FailIf(session.Inventory.HealthQuarters != session.Inventory.MaxHealthQuarters,
+                $"Recover with the equipped Heart Ring before exposing Link to the trap room: {Location}.");
             MoveTo(152, 88);
             app.StepLogicalUpdates(85, Vector2.Right);
             MoveTo(216, 40);
@@ -940,11 +942,18 @@ public sealed partial class ValidationRoot
             var goal = new Vector2I(x, y);
             const int clearance = 28;
             int room = session.RoomId;
+            int health = session.Inventory.HealthQuarters;
+            var hits = new List<string>();
             bool Inside(Vector2 point) => point.X >= 16 && point.Y >= 16 &&
                 point.X <= session.Room.Width - 16 && point.Y <= session.Room.Height - 16;
             for (int tick = 0; tick < 2400; tick++)
             {
-                FailIf(session.Link.IsDying, $"Link died while navigating traps toward {goal}: {Location}.");
+                if (session.Inventory.HealthQuarters != health)
+                {
+                    health = session.Inventory.HealthQuarters;
+                    hits.Add($"{tick}:{Link}/HP{health} traps={string.Join(';', session.Entities.Entities<GiantBladeTrapCharacter>().Select(t => $"{t.Position}/{t.Angle}/{t.State}"))}");
+                }
+                FailIf(session.Link.IsDying, $"Link died while navigating traps toward {goal}: {Location}; hits {string.Join(", ", hits)}.");
                 FailIf(session.RoomId != room || session.Transitions.IsTransitioning,
                     $"Trap navigation must stay in room {room:x2}: {Location}.");
                 if (Link.DistanceTo(goal) <= 2) return;
@@ -969,7 +978,7 @@ public sealed partial class ValidationRoot
                     continue;
                 }
                 var waypoint = NextWaypoint(point => point == goal, avoidEnemies: true, allowNoPath: true,
-                    avoidUnsafeFallback: true, enemyClearance: clearance, stayInsideRoom: true);
+                    avoidUnsafeFallback: true, enemyClearance: clearance, stayInsideRoom: true, trapNavigation: true);
                 if (waypoint != NoWaypoint)
                 {
                     app.StepLogicalUpdates(1, WaypointDirection(waypoint - Link));
@@ -994,10 +1003,10 @@ public sealed partial class ValidationRoot
 
         private Vector2I NextWaypoint(Func<Vector2I, bool> destination, bool avoidEnemies = false, Vector2I? fallback = null,
             bool avoidSpikes = false, bool allowNoPath = false, bool avoidUnsafeFallback = false, int enemyClearance = 20,
-            bool avoidFacadeHazards = false, bool stayInsideRoom = false)
+            bool avoidFacadeHazards = false, bool stayInsideRoom = false, bool trapNavigation = false)
         {
             var enemies = avoidEnemies ? session.Entities.Entities<EnemyCharacter>()
-                .Where(e => e.CollisionEnabled && !e.IsDead).Select(e => e.Position).ToArray() : [];
+                .Where(e => e.CollisionEnabled && !e.IsDead).Select(e => (e.Position, Clearance: trapNavigation && e is not GiantBladeTrapCharacter ? 12 : enemyClearance)).ToArray() : [];
             Vector2[] hazards = avoidFacadeHazards
                 ? session.Entities.Entities<VolcanoRock>().Where(rock => rock.Visible && !rock.Finished && rock.State >= 3).Select(rock => rock.Position)
                     .Concat(session.Entities.Entities<FacadeHoleRoomEntity>().Where(hole => hole.Visible && !hole.Finished).Select(hole => hole.Position)).ToArray()
@@ -1034,8 +1043,8 @@ public sealed partial class ValidationRoot
                         ApproachesRoller(point, next) || ApproachesRoller(point, point + direction * 4) ||
                         hazards.Any(hazard => hazard.DistanceSquaredTo(next) < 20 * 20 && hazard.DistanceSquaredTo(next) < hazard.DistanceSquaredTo(point)) ||
                         session.Room.GetTerrainInfo(next).Hazard != HazardType.None || avoidSpikes && session.Room.GetMetatile(next) == 0x60 ||
-                        enemies.Any(enemy => enemy.DistanceSquaredTo(next) < enemyClearance * enemyClearance &&
-                            enemy.DistanceSquaredTo(next) < enemy.DistanceSquaredTo(point))) continue;
+                        enemies.Any(enemy => enemy.Position.DistanceSquaredTo(next) < enemy.Clearance * enemy.Clearance &&
+                            enemy.Position.DistanceSquaredTo(next) < enemy.Position.DistanceSquaredTo(point))) continue;
                     parents.Add(next, point);
                     queue.Enqueue(next);
                 }

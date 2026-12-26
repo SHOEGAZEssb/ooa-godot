@@ -47,6 +47,8 @@ public sealed partial class ValidationRoot
                 native[0xcc2d] = (byte)rooms.ActiveGroup; native[0xcc2e] = 1; native[0xcc91] = 1;
                 native[0xcd0c] = (byte)(room.Width - 6); native[0xcd0d] = (byte)(room.Height - 7);
                 native[0xcc21] = 88; native[0xcc22] = 72; native[0xcc23] = 1;
+                native.SeedNativeCamera(-session.Transitions.WorldToGameplayScreen(Vector2.Zero));
+                native.SetNativeByte(memory.FieldAddress("wScrollMode"), memory.ReadField("wScrollMode"));
                 native[0xcc50] = memory.ReadField("wcc50"); native[0xcc52] = memory.ReadField("wcc52");
                 native.SetNativeByte(memory.FieldAddress("wLinkStateParameter"), memory.ReadField("wLinkStateParameter"));
                 var seed = entities.Random.CaptureState(); native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
@@ -55,6 +57,7 @@ public sealed partial class ValidationRoot
                 void Step(int count = 1, Vector2 movement = default) => app.Step(count, movement, batched: batched, afterUpdate: () =>
                 {
                     native.UpdateLinkItems(entities.FrameCounter, movement == Vector2.Right ? 0x10 : 0, interactions: true);
+                    native.AdvanceNativePostObjectCamera(); // state02 samples the preceding camera bit7.
                     string context = $"{game}/side-drown/lava{lava}/raw{rawMarker}/batch{batched}/update{++updates}";
                     FailIf(player.PrecisePosition != new Vector2(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f) ||
                         player.NativeNormalStateForInteraction != (native[0xd004] == 1) || player.Visible != ((native[0xd01a] & 0x80) != 0),
@@ -77,6 +80,8 @@ public sealed partial class ValidationRoot
                     foreach (string field in new[] { "wLinkForceState", "wLinkStateParameter", "wcc92", "wGameKeysPressed", "wForceLinkPushAnimation" })
                         FailIf(memory.ReadField(field) != native.ReadNativeByte(memory.FieldAddress(field)),
                             context + $": {field} runtime${memory.ReadField(field):x2}/native${native.ReadNativeByte(memory.FieldAddress(field)):x2}.");
+                    FailIf(memory.ReadField("wScrollMode") != native.ReadNativeByte(memory.FieldAddress("wScrollMode")),
+                        context + ": native post-object camera scroll bit differs.");
                     FailIf(player.HealthQuarters != native[game == OracleGame.Ages ? 0xc6aa : 0xc6a2] ||
                         player.PatchCollisionsEnabled != ((native[0xd024] & 0x80) != 0),
                         context + ": native health/collision lifetime differs.");

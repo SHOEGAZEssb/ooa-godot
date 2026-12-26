@@ -25,20 +25,21 @@ public sealed partial class ValidationRoot
                 _saveData.SetRoomFlag(4, 0xfc, OracleSaveData.RoomFlag80);
             LoadValidationRoom(1, 0x77);
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            var npc = _entities.Entities<NpcCharacter>().Single(n =>
+            var npc = _entities.Entities<NpcCharacter>().SingleOrDefault(n =>
                 n.Record.Id == AgesInteractionId.PastOldLady && n.Record.SubId == 1);
             bool present = stage < 4;
             FailIf(AgesNpcStoryState.GetGameProgress2(_saveData) != stage ||
-                npc.Active != present || npc.Visible != present ||
-                npc.Position != new Vector2(0x58, 0x48) ||
-                npc.Record.Palette != 3 || npc.Record.DefaultAnimation != 4,
-                $"Room 1:77 $45:$01 state ${stage:x2} lost source placement, presentation or CP $04 gate.");
+                (npc is not null) != present,
+                $"Room 1:77 $45:$01 state ${stage:x2} lost the native CP $04 allocation gate.");
             if (!present)
             {
-                FailIf(npc.CanTalkTo(_player) || _entities.BlocksLink(npc.Position),
-                    $"Room 1:77 $45:$01 remained interactive after deletion in state ${stage:x2}.");
+                FailIf(_entities.BlocksLink(new Vector2(0x58, 0x48)),
+                    $"Room 1:77 $45:$01 retained collision after deletion in state ${stage:x2}.");
                 continue;
             }
+            FailIf(!npc!.Active || !npc.Visible || npc.Position != new Vector2(0x58, 0x48) ||
+                npc.Record.Palette != 3 || npc.Record.DefaultAnimation != 4,
+                $"Room 1:77 $45:$01 state ${stage:x2} lost source placement or presentation.");
             int text = 0x1800 + stage;
             FailIf(npc.TextId != text ||
                 !npc.Message.Contains(sourceWords[stage], StringComparison.Ordinal) ||
@@ -64,8 +65,9 @@ public sealed partial class ValidationRoot
                 "Room 1:77 $45:$01 repeated its state-zero selection during the same visit.");
             LoadValidationRoom(1, 0x77);
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            FailIf(_entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0x45).Active,
-                "Room 1:77 $45:$01 did not delete on finished-game re-entry.");
+            FailIf(_entities.Entities<NpcCharacter>().Any(n => n.Record.Id == 0x45 && n.Record.SubId == 1) ||
+                _entities.BlocksLink(new Vector2(0x58, 0x48)),
+                "Room 1:77 $45:$01 did not free its interaction and collision on finished-game re-entry.");
         }
         GD.Print("Validated room 1:77 $45:$01 source script states $00-$03, deletion states $04-$07, geometry, repeated dialogue, selection lifetime and re-entry.");
     }

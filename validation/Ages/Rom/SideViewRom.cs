@@ -19,6 +19,13 @@ internal sealed class SideViewRom
     internal IReadOnlyList<int> Sounds => _rom.Sounds;
     internal int RandomCalls => _rom.RandomCalls;
     internal int InitialRandomCalls { get; }
+    private bool _cameraEnabled;
+    internal void SeedNativeCamera(Vector2 origin, byte scrollMode)
+    {
+        this[0xffaa] = (byte)origin.Y; this[0xffac] = (byte)origin.X;
+        this[0xcd16] = 0; this[0xcd17] = 0xd0; this[0xcd00] = scrollMode;
+        _cameraEnabled = true;
+    }
 
     internal void ApplyLinkDamage(byte rawDamage)
     {
@@ -82,6 +89,7 @@ internal sealed class SideViewRom
         this[0xcc61] &= 0x0f;
         this[0xd02a] = this[0xcc67] = this[0xccd8] = 0;
         _rom.Call(0x3b36, 0); // updateInteractions: native text/freeze/state0 gates
+        if (_cameraEnabled) _rom.Call(0x12ae, 1);
     }
 
     private void CallLink(int address, int bank = 5, int accumulator = 0)

@@ -78,6 +78,7 @@ public sealed partial class ValidationRoot
                 { HostilePartsEnabled = true };
             rom.Word(0xd00c, (int)(start.X * 256)); rom.Word(0xd00a, (int)(start.Y * 256));
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
+            rom.SeedNativeCamera(-_transitions.WorldToGameplayScreen(Vector2.Zero));
             rom[0xd009] = 0; // full room load clears angle independently of facing.
             rom[0xcc21] = (byte)start.Y; rom[0xcc22] = (byte)start.X; rom[0xcc23] = 3;
             rom[0xd0c0] = 1; rom[0xd0c1] = 0x2e;
@@ -92,6 +93,7 @@ public sealed partial class ValidationRoot
                     MenuRomActions(held), MenuRomActions(edge), batched: batch, afterUpdate: () =>
                     {
                         rom.UpdateGameplay(edge, held, angle, _entities.FrameCounter); edge = 0;
+                        rom.AdvanceNativePostObjectCamera();
                         string context = $"Suction room5:{fixture.Room:x2} tile${fixture.Tile:x2}, batch={batch}, update{++update}";
                         FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f) ||
                             pit.State != rom[0xd0c4] || pit.Counter != rom[0xd0c6] ||
@@ -150,8 +152,10 @@ public sealed partial class ValidationRoot
             // a later interaction's parameter2 write must replace the PART's
             // pending parameter0 request, rather than lose to another owner.
             _player.RequestForcedRespawn(); rom[0xcc51] = 2;
-            Step(22);
-            FailIf(_player.IsFallingInHole || _player.HealthQuarters != initialHealth - 4 ||
+            // Wait for the executed native force-state and respawn handler,
+            // including camera scroll holds; Step still compares every visit.
+            for (int wait = 0; wait < 160 && (wait == 0 || rom[0xcc4f] != 0 || rom[0xd004] != 1); wait++) Step();
+            FailIf(rom[0xcc4f] != 0 || rom[0xd004] != 1 || _player.IsFallingInHole || _player.HealthQuarters != initialHealth - 4 ||
                 sounds.Requests.Count(id => id == SoundId.SndLinkFall) != 1,
                 "A later forced-respawn writer must replace suction's pending fall without a second falling animation.");
         }

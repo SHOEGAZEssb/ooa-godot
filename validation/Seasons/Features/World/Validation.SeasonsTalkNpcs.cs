@@ -363,13 +363,29 @@ public sealed partial class ValidationRoot
             }
             foreach(bool finished in new[]{false,true})
             {
-                Stage(finished?10:0);Enter(0,0xd6);
+                Stage(finished?10:0);
+                bool extraRequested = false, treeIndexPublished = false;
+                void ObserveDinGraphics()
+                {
+                    extraRequested |= session.Memory.ReadField("wInteractionIDToLoadExtraGfx") == 0xa5;
+                    treeIndexPublished |= session.Memory.ReadField("wLoadedTreeGfxIndex") == 0xa5;
+                }
+                session.Memory.Changed += ObserveDinGraphics;
+                try { Enter(0,0xd6); }
+                finally { session.Memory.Changed -= ObserveDinGraphics; }
                 foreach(int id in new[]{0xa5,0x4e})FailIf(Actors().Any(actor=>actor.Npc.Record.Id==id)!=finished,
                     $"Seasons ending NPC ${id:x2} must sample GLOBALFLAG_FINISHEDGAME on initialization.");
                 if(finished)
                 {
-                    FailIf(session.Memory.ReadWramByte(0xcc1d)!=0xa5||session.Memory.ReadField("wLoadedTreeGfxIndex")!=0xa5,
-                        "Ending Din must publish her source extra-graphics request and loaded-tree slot.");
+                    // dinState0 publishes both requests, then cutscene01's
+                    // refreshLoadedTreeGfx consumes them on its next visit.
+                    FailIf(!extraRequested || !treeIndexPublished ||
+                        session.Memory.ReadField("wInteractionIDToLoadExtraGfx") != 0 ||
+                        session.Memory.ReadField("wLoadedTreeGfxIndex") != 0,
+                        "Ending Din must publish and consume her source extra-graphics request and loaded-tree index.");
+                    var din = Actors().Single(actor => actor.Npc.Record.Id == 0xa5);
+                    _ = session.Entities.ObjectGraphics.ResidentTileBase(
+                        InteractionGraphicsHeaders.For(din.Npc.AssetRoot).Get(0xa5, 0));
                 }
             }
 

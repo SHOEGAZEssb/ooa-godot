@@ -578,7 +578,7 @@ public sealed partial class ValidationRoot
             new Dictionary<NpcImplementationClassification, int>
             {
                 [NpcImplementationClassification.OrdinaryGeneric] = 89,
-                [NpcImplementationClassification.SpecializedNative] = 241,
+                [NpcImplementationClassification.SpecializedNative] = 243,
                 [NpcImplementationClassification.EventOwned] = 132
             };
         Dictionary<NpcImplementationClassification, int> actualCounts =
@@ -586,13 +586,13 @@ public sealed partial class ValidationRoot
                 .GroupBy(record => record.Implementation)
                 .ToDictionary(group => group.Key, group => group.Count());
         FailIf(
-            records.Count != 462 ||
+            records.Count != 464 ||
             actualCounts.Count != expectedCounts.Count ||
             expectedCounts.Any(expected =>
                 !actualCounts.TryGetValue(expected.Key, out int count) ||
                 count != expected.Value),
             "The generated NPC implementation manifest did not retain " +
-            "89 ordinary, 241 specialized, 132 event-owned, and 0 " +
+            "89 ordinary, 243 specialized, 132 event-owned, and 0 " +
             $"unsupported records (total={records.Count}; " +
             $"actual={string.Join(", ", actualCounts.OrderBy(pair => pair.Key))}).");
 

@@ -10,6 +10,9 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation();
             LoadValidationRoom(0, 0x7c);
+            // Both source Poe placements allocate before their state-zero
+            // predicates. Visit the real interaction pass before selecting it.
+            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             var actor = _entities.Entities<PoeCharacter>().Single(npc => npc.Active);
             var binding = new ScriptActorBinding<PoeCharacter>("Poe");
             binding.Bind(actor);

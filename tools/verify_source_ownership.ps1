@@ -17,6 +17,8 @@ foreach ($name in @(
         'WingDungeonStateController',
         'WingDungeonCollapseDatabase',
         'WingDungeonCollapseEvent',
+        # INTERAC_DUNGEON_EVENTS $dc:$02 is the unique placed collapse controller.
+        'WingDungeonCollapseRoomEntity',
         'WingDungeonCollapseMapRecord',
         'WingDungeonCollapseRecord',
         'WingDungeonCollapseStage'

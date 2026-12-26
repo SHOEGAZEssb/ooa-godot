@@ -12,6 +12,9 @@ public sealed partial class ValidationRoot
             _saveData.WriteWramByte(AgesWramAddress.wFileIsLinkedGame, linked ? (byte)1 : (byte)0);
             _inventory.GiveTreasure(TreasureId.Flippers, 0);
             _inventory.GiveTreasure(TreasureId.MermaidSuit, 0);
+            // Boarding requires a vulnerable Link; the story has already
+            // cleaned the polluted sea before this route.
+            _saveData.SetGlobalFlag(AgesGlobalFlag.WaterPollutionFixed);
             _saveData.WriteWramByte(0xc6ec, 0xd6);
             _saveData.WriteWramByte(0xc6ed, 0x18);
             _saveData.WriteWramByte(0xc6ee, 0x48);
@@ -25,9 +28,11 @@ public sealed partial class ValidationRoot
             FailIf(_entities.InteractionSlot(ship.Node) != 1 || !ship.Node.Visible ||
                 ((NpcCharacter)ship.Node).CurrentAnimationOpaquePixels == 0,
                 "$c2:$00 did not render in reserved interaction $d1.");
-            for (int update = 0; !IsTransitioning && update < 90; update++)
-                StepGameplayUpdates(1, Vector2.Left, ["move_left"], ["move_left"], batched);
-            FailIf(!IsTransitioning, $"Swimming into pirate ship did not board from actual sea geometry: {_player.Position}, ship={ship.Node.Position}.");
+            for (int update = 0; !IsTransitioning && update < 180; update++)
+                // Mermaid Suit movement is driven by fresh direction presses.
+                StepGameplayUpdates(1, update % 2 == 0 ? Vector2.Left : Vector2.Zero,
+                    update % 2 == 0 ? ["move_left"] : [], update % 2 == 0 ? ["move_left"] : [], batched);
+            FailIf(!IsTransitioning, $"Swimming into pirate ship did not board from actual sea geometry: {_player.Position}, ship={ship.Node.Position}, body={_player.NativeObjectVulnerable}, collision={_player.PatchCollisionsEnabled}, diving={_player.TopDownDiving}, swimming={_player.TopDownSwimming}, invincibility={_runtimeState.ReadWramByte(0xd02b):x2}, knockback={_runtimeState.ReadWramByte(0xd02d):x2}, state={_player.NativeNormalStateForInteraction}, scroll={_runtimeState.ReadField("wScrollMode"):x2}, mask={_runtimeState.ReadField("wDisabledObjects"):x2}, contact={_player.NativeContactSignal}, control={_player.CutsceneControlled}, actualInv={SomariaPrivate<float>(_player,"_enemyInvincibilityFrames")}, actualRecoil={SomariaPrivate<float>(_player,"_enemyKnockbackFrames")}, drowning={_player.IsDrowning}, falling={_player.IsFallingInHole}, pulling={SomariaPrivate<bool>(_player,"_pullingIntoHole")}, force={_runtimeState.ReadField("wLinkForceState"):x2}, swimState={_player.TopDownSwimmingState}.");
             for (int update = 0; IsTransitioning && update < 500; update++)
                 StepGameplayUpdates(1, Vector2.Zero, batched: batched);
             FailIf(IsTransitioning || _activeGroup != 5 || _currentRoom.Id != 0xf8 ||

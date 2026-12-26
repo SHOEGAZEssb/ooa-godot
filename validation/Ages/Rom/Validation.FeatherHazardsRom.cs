@@ -12,6 +12,7 @@ public sealed partial class ValidationRoot
         foreach (bool batched in RomHostSchedules(hostCase1++))
         {
             FeatherRom rom = PrepareFeatherRom(primary);
+            rom.SeedNativeCamera(-_transitions.WorldToGameplayScreen(Vector2.Zero), _runtimeState.ReadField("wScrollMode"));
             var sounds = _sound.AttachPlayRequestAudit();
             if (flippers)
             {

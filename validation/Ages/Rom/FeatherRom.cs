@@ -15,6 +15,13 @@ internal sealed class FeatherRom
     internal int SpeedZ => unchecked((short)Word(0xd014));
     internal bool Airborne => this[0xcc5c] != 0;
     internal void PutLinkOnGround() => _rom.Call(0x19ad, bank: 0); // clearAllItemsAndPutLinkOnGround
+    private bool _cameraEnabled;
+    internal void SeedNativeCamera(Vector2 origin, byte scrollMode)
+    {
+        this[0xffaa] = (byte)origin.Y; this[0xffac] = (byte)origin.X;
+        this[0xcd16] = 0; this[0xcd17] = 0xd0; this[0xcd00] = scrollMode;
+        _cameraEnabled = true;
+    }
 
     internal FeatherRom(OracleRoomData room, Vector2 link, bool primary)
     {
@@ -84,5 +91,6 @@ internal sealed class FeatherRom
         _rom.Call(LinkCollisionRom.Invincibility);
         this[0xcc61] &= 0x0f;
         this[0xd02a] = this[0xcc67] = this[0xccd8] = 0;
+        if (_cameraEnabled) _rom.Call(0x12ae, bank: 1);
     }
 }
