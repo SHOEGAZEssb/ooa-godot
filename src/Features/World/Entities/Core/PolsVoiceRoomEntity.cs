@@ -23,7 +23,8 @@ internal sealed class PolsVoiceRoomEntity
                 polsVoice.TakeBurnHit,
                 polsVoice.ApplyPolsVoiceBump,
                 soundRequested,
-                acceptedHitSound: 0),
+                acceptedHitSound: 0,
+                deathPuffZHigh: () => polsVoice.ZHigh),
             collisionZ: () => polsVoice.ZHigh)
     { }
 
