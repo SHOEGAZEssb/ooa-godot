@@ -90,6 +90,11 @@ internal sealed partial class NativeRomAssets
 
         void Record(string name, string header, string source, params object[] fields) =>
             Table("metadata/" + name, header + string.Join('\t', fields) + "\t" + source + "\n");
+        const string armos = "enemyCode1d";
+        Record("armos", "# palette\tspeed\tactivation-counter\tactivation-y-offset\tactive-collision-mode\tactive-radius\tmovement-counter\tspawn-y-offset\tspawn-x-offset\tsource\n",
+            "object_code/common/enemies/armos.s:subid00-state-operands",
+            Operand(armos, 0x6b), Operand(armos, 0x6c), Operand(armos, 0xb9), 2,
+            Operand(armos, 0xc8), Operand(armos, 0xd2), Operand(armos, 0xe1), Operand(armos, 0x18c), Operand(armos, 0x185));
         const string init = "enemyCode30@state_uninitialized", leap = "enemyCode30@stateA";
         int small = _symbols["enemyCode30@smallLeap"], big = _symbols["enemyCode30@bigLeap"];
         Record("tektite", "# even-wait\todd-wait\twait-mask\tcrouch\tspeed\tbig-leap-mask\tjump-sound\tsmall-speed-z\tsmall-gravity\tbig-speed-z\tbig-gravity\tsource\n", "object_code/common/enemies/tektite.s:enemyCode30",

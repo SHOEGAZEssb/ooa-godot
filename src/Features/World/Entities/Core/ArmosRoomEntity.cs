@@ -6,10 +6,8 @@ internal sealed class ArmosRoomEntity
         IItemCollisionHittableRoomEntity, ILinkSwordStateAwareRoomEntity,
         ISwordAttackerKnockbackRoomEntity
 {
-    private IReadOnlyList<EnemyBehaviorValue>? _collisionEffectsSourceCache;
-    private IReadOnlyList<EnemyBehaviorValue> _collisionEffects => _collisionEffectsSourceCache ??= EnemyBehaviorTables.For(AssetRoot).ArmosCollisionEffects;
     private ArmoredSwordAttackerKnockbackProfile? _attackerKnockbackSourceCache;
-    private ArmoredSwordAttackerKnockbackProfile _attackerKnockback => _attackerKnockbackSourceCache ??= EnemyBehaviorTables.For(AssetRoot).ArmoredSwordAttackerKnockback;
+    private ArmoredSwordAttackerKnockbackProfile _attackerKnockback => _attackerKnockbackSourceCache ??= BladeTrapDatabase.For(AssetRoot).ArmoredKnockback;
     private SwordActionState _swordState;
     private int _swordCollision=ItemCollisionType.L1Sword;
 
@@ -37,7 +35,10 @@ internal sealed class ArmosRoomEntity
                 countsAsEnemy: true,
                 killableEnemyIndex: 0,
                 completedOutcome: RoomEnemyOutcome.EnemyDieUncounted,
-                soundRequested: soundRequested))
+                soundRequested: soundRequested,
+                source: new(armos.AssetRoot, EnemyId.Armos, 0x80,
+                    ObjectCollisionDatabase.For(armos.AssetRoot).EnemyMode(EnemyId.Armos), 0, 0,
+                    "object_code/common/enemies/armos.s:armos_spawnArmosAtPosition")))
     {
     }
 
@@ -205,14 +206,10 @@ internal sealed class ArmosRoomEntity
 
     private void RequireCollisionEffect(int collisionType, int expectedEffect)
     {
-        EnemyBehaviorValue effect = _collisionEffects[collisionType];
-        if (effect.Value != expectedEffect)
-        {
+        int effect = ObjectCollisionDatabase.For(AssetRoot).Effect(DimitriCollisionMode, collisionType);
+        if (effect != expectedEffect)
             throw new InvalidOperationException(
-                $"{effect.Source} maps ENEMYCOLLISION_ACTIVE_RED_ARMOS $1e " +
-                $"item collision ${collisionType:x2} to effect " +
-                $"${effect.Value:x2}; runtime support requires " +
-                $"${expectedEffect:x2}.");
-        }
+                $"{AssetRoot}: ENEMYCOLLISION_ACTIVE_RED_ARMOS ${DimitriCollisionMode:x2} " +
+                $"item collision ${collisionType:x2} maps to effect ${effect:x2}; runtime requires ${expectedEffect:x2}.");
     }
 }

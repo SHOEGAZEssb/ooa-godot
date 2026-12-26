@@ -2242,6 +2242,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRoom44bMoonlitGrottoInteractions);
         RunIsolatedValidation(ValidateRoom44eMoonlitGrotto);
         RunIsolatedValidation(ValidateRoom44dSubterrorMiniboss);
+        RunIsolatedValidation(ValidateSharedArmosInitializationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateRoom456MoonlitGrotto);
         RunIsolatedValidation(ValidateRoom458MoonlitGrotto);
         RunIsolatedValidation(ValidateRoom45eMoonlitGrotto);

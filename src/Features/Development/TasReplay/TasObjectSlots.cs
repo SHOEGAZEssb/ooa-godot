@@ -735,6 +735,13 @@ internal sealed record TasObjectSlots(
                     slot.fields["anim_counter"] = pincer.InitializationPending ? 0 : pincer.Animation.RemainingUpdates;
                     slot.fields["anim_parameter"] = pincer.InitializationPending ? 0 : pincer.AnimationParameter;
                 }
+                if (enemy is ArmosCharacter armos)
+                {
+                    slot.fields["state"] = (int)armos.State;
+                    slot.fields["counter1"] = armos.Counter;
+                    slot.fields["angle"] = armos.Angle;
+                    slot.fields["speed"] = armos.InitializationPending ? 0 : armos.SpeedRaw;
+                }
                 if (enemy is TektiteCharacter tektite)
                 {
                     slot.fields["state"] = (int)tektite.State;

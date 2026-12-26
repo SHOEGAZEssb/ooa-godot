@@ -76,8 +76,6 @@ internal sealed class EnemyBehaviorTables
     internal IReadOnlyList<EnemyBehaviorValue> IronMaskMaskedEffects { get; }
     internal IReadOnlyList<EnemyBehaviorValue> IronMaskUnmaskedEffects { get; }
     internal IReadOnlyList<EnemyBehaviorValue> BladeTrapCollisionEffects { get; }
-    internal ArmosBehaviorProfile Armos { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> ArmosCollisionEffects { get; }
     internal PolsVoiceBehaviorProfile PolsVoice { get; }
     internal IReadOnlyList<EnemyBehaviorValue> PolsVoiceCollisionEffects { get; }
     internal ArmMimicBehaviorProfile ArmMimic { get; }
@@ -204,21 +202,6 @@ internal sealed class EnemyBehaviorTables
         GibdoCollisionEffects = TakeValues(groups, "gibdo", "collision-effects", 32);
         GibdoActiveCollisions = TakeValues(groups, "gibdo", "active-collisions", 32);
         BladeTrapCollisionEffects = TakeValues(groups, "blade-trap", "collision-effects", 32);
-        values = TakeValues(groups, "armos", "state-profile", 9);
-        Armos = new(
-            values[0].Value,
-            values[1].Value,
-            values[2].Value,
-            values[3].Value,
-            values[4].Value,
-            values[5].Value,
-            values[6].Value,
-            values[7].Value,
-            values[8].Value,
-            values);
-        ArmosCollisionEffects = TakeValues(
-            groups, "armos", "collision-effects", 32);
-
         values = TakeValues(groups, "pols-voice", "state-profile", 13);
         PolsVoice = new(
             values[0].Value,
@@ -393,7 +376,7 @@ internal sealed class EnemyBehaviorTables
             TakeValues(groups, "vire", "behaviors", 16), TakeValues(groups, "vire", "spawn-positions", 24),
             TakeValues(groups, "vire", "bat-z", 8), TakeValues(groups, "vire", "bat-offsets", 2),
             TakeValues(groups, "vire", "collision-effects", 32), TakeValues(groups, "vire", "active-collisions", 32));
-        const int expectedRows = 2516;
+        const int expectedRows = 2475;
         if (table.Rows.Count != expectedRows || groups.Count != 0)
         {
             throw new InvalidOperationException(
@@ -602,18 +585,6 @@ internal readonly record struct SandCrabBehaviorProfile(
 
 internal readonly record struct BoomerangMoblinBehaviorProfile(
     int SpeedRaw,
-    IReadOnlyList<EnemyBehaviorValue> Sources);
-
-internal readonly record struct ArmosBehaviorProfile(
-    int OamPalette,
-    int SpeedRaw,
-    int ActivationCounter,
-    int ActivationYOffset,
-    int ActiveCollisionMode,
-    int ActiveCollisionRadius,
-    int MovementCounter,
-    int SpawnYOffset,
-    int SpawnXOffset,
     IReadOnlyList<EnemyBehaviorValue> Sources);
 
 internal readonly record struct PolsVoiceBehaviorProfile(

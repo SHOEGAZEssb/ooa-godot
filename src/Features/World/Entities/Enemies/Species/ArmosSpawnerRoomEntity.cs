@@ -4,7 +4,7 @@ namespace Oracles;
 /// <summary>Spawner form of ENEMY_ARMOS $1d with bit 7 of subid clear.</summary>
 internal sealed partial class ArmosSpawnerRoomEntity : Node2D,
     INativeEnemyRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
 {
     private readonly OracleRoomData _room;
     private readonly int _sourceTile;
@@ -14,8 +14,9 @@ internal sealed partial class ArmosSpawnerRoomEntity : Node2D,
     internal int State { get; private set; }
     public bool UpdatesDuringDialogue => State == 0;
     public bool UpdatesDuringRoomEntityFreeze => State == 0;
-    private ArmosBehaviorProfile _behavior =>
-        EnemyBehaviorTables.For(_room.AssetRoot).Armos;
+    private ArmosBehaviorProfile _behavior => ArmosBehaviorProfile.For(_room.AssetRoot);
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => State == 0 ? EnemyDefinitionDatabase.For(_room.AssetRoot).GraphicsHeader(EnemyId.Armos) : null;
 
     public Node2D Node => this;
     public bool Finished { get; private set; }
@@ -59,7 +60,7 @@ internal sealed partial class ArmosSpawnerRoomEntity : Node2D,
             requested++;
             spawns.Add(new ArmosSpawn(
                 new Vector2(
-                    center.X,
+                    x * OracleRoomData.MetatileSize + _behavior.SpawnXOffset,
                     y * OracleRoomData.MetatileSize + _behavior.SpawnYOffset),
                 _replacementTile));
         }
@@ -68,3 +69,10 @@ internal sealed partial class ArmosSpawnerRoomEntity : Node2D,
 
     public void SetTransitionDrawOffset(Vector2 offset) { }
 }
+
+
+internal sealed record ArmosSpawn(Vector2 Position, int ReplacementTile)
+    : RoomEntitySpawn(UpdateThisFrame: true);
+
+internal sealed record ArmosSpawnerSpawn(int SourceTile, int ReplacementTile)
+    : RoomEntitySpawn(UpdateThisFrame: true);

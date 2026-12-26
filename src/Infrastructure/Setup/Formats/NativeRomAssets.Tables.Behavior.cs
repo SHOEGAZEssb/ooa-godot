@@ -339,11 +339,6 @@ internal sealed partial class NativeRomAssets
             B(0x14f), B(0x14d), B(0x17d), B(0x18d));
         Effects("blade-trap", "collision-effects", 0x13);
 
-        start = _symbols["enemyCode1d"];
-        Profile("armos", "state-profile", EnemySource + "armos.s:subid00-state-operands",
-            B(0x6b), B(0x6c), B(0xb9), 2, B(0xc8), B(0xd2), B(0xe1), B(0x18c), B(0x185));
-        Effects("armos", "collision-effects", 0x1e);
-
         Profile("pols-voice", "state-profile", EnemySource + "polsVoice.s:state-entry-operands", PolsVoiceProfile());
         Effects("pols-voice", "collision-effects", 0x21);
 

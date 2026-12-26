@@ -2156,10 +2156,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         FaroreSparkleSpawn faroreSparkle => new FaroreSparkleRoomEntity(faroreSparkle, owner),
         VolcanoHandlerSpawn volcano => new VolcanoEruptionRoomEntity(volcano.Position, Resources.Volcano.Steps,
             VolcanoRockKind.Falling, repeat: true, owner),
-        ArmosSpawn armos => CreateArmos(armos, room),
         FlyingTileSpawn tile => CreateFlyingTile(tile, room),
-        ArmosSpawnerSpawn spawner => new ArmosSpawnerRoomEntity(
-            room, spawner.SourceTile, spawner.ReplacementTile, _random, owner.CanAllocateEnemies),
         MoonlitGrottoOrbSpawn orb => new DungeonOrbRoomEntity(
             orb.Group,
             orb.Room,
@@ -3394,24 +3391,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         };
     }
 
-    private IRoomEntity CreateArmos(ArmosSpawn spawn, OracleRoomData room)
-    {
-        var armos = new ArmosCharacter
-        {
-            Name = "RedArmos",
-            ZIndex = ObjectDrawPriority.BehindLinkZIndex
-        };
-        armos.Initialize(
-            enemies.ImportedEnemy(EnemyId.Armos),
-            room,
-            spawn.Position,
-            spawn.ReplacementTile,
-            _runtimeState,
-            _random,
-            owner.OnRoomTileChanged);
-        return new ArmosRoomEntity(armos, owner.OnSoundRequested);
-    }
-
     private IRoomEntity CreateFlyingTile(
         FlyingTileSpawn spawn,
         OracleRoomData room)
@@ -3866,16 +3845,10 @@ internal sealed record HeadThwompBoulderSpawn()
 internal sealed record HeadThwompBombDropSpawn(Vector2 Position)
     : RoomEntitySpawn(UpdateThisFrame: true);
 
-internal sealed record ArmosSpawn(Vector2 Position, int ReplacementTile)
-    : RoomEntitySpawn(UpdateThisFrame: true);
-
 internal sealed record FlyingTileSpawn(
     ImportedEnemyDefinition Definition,
     Vector2 Position,
     bool CountsAsEnemy)
-    : RoomEntitySpawn(UpdateThisFrame: true);
-
-internal sealed record ArmosSpawnerSpawn(int SourceTile, int ReplacementTile)
     : RoomEntitySpawn(UpdateThisFrame: true);
 
 internal sealed record MoonlitGrottoOrbSpawn(int Group, int Room)

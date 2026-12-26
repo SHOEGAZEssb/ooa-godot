@@ -394,6 +394,9 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         SwordWallClinkSpawn clink => CreateClink(clink.Position,clink.Flickers,clink.ZHigh,"SwordWallClink",clink.PlaySound),
         MoldormChildSpawn child => child.Spawner.CreateChild(child.SubId),
         EnemyClinkSpawn clink => CreateEnemyClink(clink),
+        ArmosSpawn armos => CreateArmos(armos, room),
+        ArmosSpawnerSpawn spawner => new ArmosSpawnerRoomEntity(room, spawner.SourceTile, spawner.ReplacementTile,
+            owner.Random, owner.CanAllocateEnemies),
         ItemDropSpawn drop => CreateDrop(drop, room),
         FallingDownHoleSpawn hole => CreateHole(hole),
         EnemyDeathPuffSpawn puff => CreateDeathPuff(puff),
@@ -1186,6 +1189,14 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         if (!spawn.InitializeOnUpdate) owner.OnSoundRequested(SoundId.SndClink);
         else entity.Node.Visible = false;
         return entity;
+    }
+
+    private IRoomEntity CreateArmos(ArmosSpawn spawn, OracleRoomData room)
+    {
+        var actor = new ArmosCharacter { Name = "RedArmos", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
+        actor.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(EnemyId.Armos), room, spawn.Position,
+            spawn.ReplacementTile, owner.RuntimeState, owner.Random, owner.OnRoomTileChanged);
+        return new ArmosRoomEntity(actor, owner.OnSoundRequested);
     }
 
     private IRoomEntity CreateDrop(ItemDropSpawn spawn, OracleRoomData room)

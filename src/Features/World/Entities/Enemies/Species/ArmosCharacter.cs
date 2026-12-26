@@ -5,7 +5,7 @@ internal partial class ArmosCharacter : EnemyCharacter
 {
     internal override bool InitializationPending => _state == ArmosState.Uninitialized;
     private ArmosBehaviorProfile? _behaviorSourceCache;
-    private ArmosBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Armos;
+    private ArmosBehaviorProfile _behavior => _behaviorSourceCache ??= ArmosBehaviorProfile.For(AssetRoot);
     private OracleRuntimeState _runtime = null!;
     private OracleRoomData _room = null!;
     private Action _roomTileChanged = null!;
@@ -43,7 +43,7 @@ internal partial class ArmosCharacter : EnemyCharacter
                 Palette = _behavior.OamPalette,
                 DamagePalette = 2
             };
-        InitializeEnemy(position, configuration);
+        InitializeEnemy(position, configuration, deferNativeInitialization: true);
         _room = room;
         _replacementTile = replacementTile;
         _runtime = runtime;
@@ -69,6 +69,7 @@ internal partial class ArmosCharacter : EnemyCharacter
         switch (_state)
         {
             case ArmosState.Uninitialized:
+                ConsumeNativeStandardInit(_random); // enemyStandardUpdate before armos_uninitialized.
                 _state = ArmosState.Waiting;
                 return;
 
@@ -147,7 +148,7 @@ internal partial class ArmosCharacter : EnemyCharacter
 internal enum ArmosState
 {
     Uninitialized,
-    Waiting,
+    Waiting = 8,
     Activating,
     Flickering,
     ChoosingDirection,
