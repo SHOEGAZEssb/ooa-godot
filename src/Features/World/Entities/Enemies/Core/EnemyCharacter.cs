@@ -761,7 +761,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
 
     // The logical object coordinate is also the knockback origin; sprite
     // presentation may round it to pixels. Diagnostics must read this live value.
-    internal Vector2 NativeLogicalPosition => CurrentKnockbackPosition;
+    internal virtual Vector2 NativeLogicalPosition => CurrentKnockbackPosition;
 
     private Vector2 CurrentKnockbackPosition =>
         _knockbackPosition?.Invoke() ?? Position;

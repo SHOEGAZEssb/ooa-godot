@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
                     native[0xcdd1] = (byte)countBefore;
                     bool cancelled = false;
                     int updates = 0, contacts = 0;
-                    bool Pending() => (bool)typeof(FlyingTileCharacter).GetField("_collisionBreakPending", hidden)!.GetValue(tile)!;
+                    bool Pending() => tile.NativeHitPending;
                     void Compare()
                     {
                         native[0xcba0] = paused ? (byte)1 : (byte)0;

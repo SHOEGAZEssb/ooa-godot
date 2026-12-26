@@ -18,6 +18,7 @@ internal sealed partial class FlyingTileSpawnerRoomEntity : Node2D,
         FlyingTileBehaviorProfile.For(_definition.AssetRoot);
     private readonly FlyingTileLayout _layout;
     internal ImportedEnemyDefinition Definition => _definition;
+    internal int NativeSubId { get; }
     internal int ChildSubId => _layout.ChildSubId;
     internal byte? NativeStandardRandom { get; private set; }
     public bool GraphicsOnlyOnRoomArrival => false;
@@ -40,10 +41,13 @@ internal sealed partial class FlyingTileSpawnerRoomEntity : Node2D,
     internal FlyingTileSpawnerRoomEntity(
         int subId,
         ImportedEnemyDefinition definition,
+        Vector2 position,
         bool countsAsEnemy,
         OracleRandom random)
     {
         _definition = definition;
+        NativeSubId = subId;
+        Position = position;
         if (subId < 0 || subId >= _behavior.Layouts.Length)
         {
             throw new ArgumentOutOfRangeException(

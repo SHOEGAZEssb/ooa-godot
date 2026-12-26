@@ -5,6 +5,8 @@ namespace Oracles;
 internal partial class FlyingTileCharacter : EnemyCharacter, ITerrainShadowSource
 {
     internal override bool InitializationPending => _state == FlyingTileState.Initializing;
+    internal override Vector2 NativeLogicalPosition => _precisePosition;
+    internal override bool NativeHitPending => _collisionBreakPending || base.NativeHitPending;
 
     int? ITerrainShadowSource.TerrainShadowZHigh => ZHigh;
     private FlyingTileBehaviorProfile? _behaviorSourceCache;

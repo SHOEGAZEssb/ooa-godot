@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
                     _entities, 0),
                 0x50 => new FireballShooterRoomEntity(_currentRoom, new(80, 72), 0x80, 0, _random,
                     _entities.CanAllocateEnemies, () => _entities.PartSlotAvailable, () => _entities.RoomEnemyCount),
-                0x52 => new FlyingTileSpawnerRoomEntity(0, database.ImportedEnemy(0x52), false, _random),
+                0x52 => new FlyingTileSpawnerRoomEntity(0, database.ImportedEnemy(0x52), new(80, 72), false, _random),
                 0x62 => new VineSproutRoomEntity(vines, vines.Record(0), _currentRoom, _saveData,
                     vines.ResolvePosition(0, _currentRoom, _saveData), _sound.PlaySound, () => { }, () => _entities.FrameCounter, _random),
                 _ => Crystal()

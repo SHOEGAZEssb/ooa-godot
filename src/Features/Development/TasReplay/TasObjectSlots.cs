@@ -547,6 +547,17 @@ internal sealed record TasObjectSlots(
                     slot.fields["id"] = source.Id;
                     slot.fields["subid"] = source.SubId;
                 }
+                if (actor is FlyingTileSpawnerRoomEntity tileSpawner)
+                {
+                    slot.fields["id"] = tileSpawner.Definition.Id;
+                    slot.fields["subid"] = tileSpawner.NativeSubId;
+                    slot.fields["state"] = tileSpawner.State == FlyingTileSpawnerState.Uninitialized ? 0 : 1;
+                    slot.fields["substate"] = tileSpawner.State == FlyingTileSpawnerState.Waiting ? 1 : 0;
+                    slot.fields["var03"] = tileSpawner.State == FlyingTileSpawnerState.Waiting ? tileSpawner.ChildSubId : 0;
+                    slot.fields["counter1"] = tileSpawner.Counter;
+                    slot.fields["visible"] = tileSpawner.Visible;
+                    SetPosition(slot, tileSpawner.Position);
+                }
                 if (actor is MultipartBossSpawner spawner)
                 {
                     slot.fields["state"] = spawner.NativeState;
@@ -628,6 +639,18 @@ internal sealed record TasObjectSlots(
                     slot.fields["counter1"] = beamos.Counter;
                     slot.fields["counter2"] = beamos.Cooldown;
                     slot.fields["angle"] = beamos.Angle;
+                }
+                if (enemy is FlyingTileCharacter flyingTile)
+                {
+                    slot.fields["id"] = flyingTile.Record.Id;
+                    slot.fields["subid"] = flyingTile.Record.SubId;
+                    slot.fields["state"] = (int)flyingTile.State;
+                    slot.fields["counter1"] = flyingTile.Counter;
+                    slot.fields["angle"] = flyingTile.Angle;
+                    slot.fields["z_fixed"] = flyingTile.ZFixed;
+                    slot.fields["speed"] = flyingTile.InitializationPending ? 0 : flyingTile.SpeedRaw;
+                    slot.fields["anim_counter"] = flyingTile.InitializationPending ? 0 : flyingTile.Animation.RemainingUpdates;
+                    slot.fields["anim_parameter"] = flyingTile.InitializationPending ? 0 : flyingTile.AnimationParameter;
                 }
                 if (enemy is BabyCuccoCharacter baby)
                 {

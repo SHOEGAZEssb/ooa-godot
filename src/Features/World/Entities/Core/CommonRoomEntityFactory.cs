@@ -549,7 +549,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         if (!handler.SupportsOrderedConstruction) return null;
         if (handler.Handler == EnemyHandlerKind.FlyingTile)
             return new FlyingTileSpawnerRoomEntity(source.SubId,
-                EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId),
+                EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId), position,
                 handler.CombatSource(source, killableEnemyIndex).CountsAsEnemy, owner.Random);
         if (handler.Handler == EnemyHandlerKind.BabyCucco)
         {

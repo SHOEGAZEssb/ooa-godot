@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
                 int oldMoves=native.MovementCalls;
                 native.Update(_entities.FrameCounter,_player.Position,afterEnemies:()=>
                 {for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];});updates++;moves+=native.MovementCalls-oldMoves;
-                var precise=SomariaPrivate<Vector2>(actor,"_precisePosition");
+                var precise=actor.NativeLogicalPosition;
                 FailIf(actor.IsDead!=(native[at]==0)||!actor.IsDead&&(
                     NativeState()!=native[at+4]||precise!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
                     actor.Counter!=native[at+6]||actor.Angle!=native[at+9]||actor.ZFixed!=unchecked((short)native.Word(at+14))||
