@@ -106,6 +106,11 @@ public sealed partial class ValidationRoot
                 native[0xd141] = 0xb6;
                 native[0xd143] = (byte)spot.SubId;
                 native[0xd144] = 5;
+                int nutSlot = entities.InteractionSlots.RequireIndex(
+                    entities.EntityAdapters<GashaSpotRoomEntity>().Single());
+                int nutAddress = 0xd040 + nutSlot * 0x100;
+                foreach (int offset in new[] { 0x0a, 0x0c, 0x0e })
+                    native[0xd140 + offset] = memory.ReadWramByte(nutAddress + offset);
                 native.AdvanceInteractions(entities.FrameCounter);
                 root._scene.Dialogue.Close();
                 app.Step(1, Vector2.Zero);
@@ -113,8 +118,22 @@ public sealed partial class ValidationRoot
                     inventory.UnappraisedRingAt(0) != native.ReadNativeByte(memory.FieldAddress("wUnappraisedRings")) ||
                     entities.Random.Calls - rng.Calls != native.RandomCalls || native.RandomCalls != 1,
                     $"{game} first harvest must use exactly one random draw and grant the same tier 3 ring as the ROM.");
+                for (int offset = 0x0a; offset <= 0x0f; offset++)
+                    FailIf(native[0xd140 + offset] != memory.ReadWramByte(nutAddress + offset),
+                        $"{game} Gasha held item coordinate byte {offset:x2} differs from ROM.");
+                FailIf(memory.ReadField("wLinkForceState") != 4 || player.IsHoldingItemTwoHands,
+                    $"{game} Gasha state5 must queue Link state04 without cancelling item parents.");
+                app.Step(1, Vector2.Zero);
+                FailIf(player.NativeNormalStateForInteraction || player.IsHoldingItemTwoHands,
+                    $"{game} Link must consume state04 before initializing its pose.");
+                app.Step(1, Vector2.Zero);
+                FailIf(!player.IsHoldingItemTwoHands,
+                    $"{game} state04 must initialize the two-handed reward pose while text is active.");
                 root._scene.Dialogue.Close();
-                app.Step(100, Vector2.Zero);
+                app.Step(1, Vector2.Zero);
+                FailIf(nut.State != InteractionState.Disappearing || !player.IsHoldingItemTwoHands,
+                    $"{game} state6 starts disappearance immediately and retains state04 until objects are enabled.");
+                app.Step(99, Vector2.Zero);
                 int tile = rooms.CurrentRoom.GetMetatile(spot.TreeTopLeft);
                 FailIf(save.IsGashaSpotPlanted(spot.SubId) || rooms.CurrentRoom.IsSolid(spot.TreeTopLeft) ||
                     entities.EntityAdapters<GashaTreePart>().Any() || memory.ReadField("wDisabledObjects") != 0 ||
@@ -158,8 +177,10 @@ public sealed partial class ValidationRoot
         var treasures = new TreasureDatabase(AgesGameContent.AssetRoot);
         var inventory = new InventoryState(treasures, save, () => -1);
         long tick = 0;
-        var rooms = AgesRoomContent.CreateSession(0, 0x7b, () => tick, () => { }, save);
-        SpotRecord spot = database.GetSpot(3);
+        // This isolated fixture has no story-script owner. Use the exposed
+        // grass spot in past room $55; the complete session test covers $7b.
+        SpotRecord spot = database.GetSpot(12);
+        var rooms = AgesRoomContent.CreateSession(spot.Group, spot.Room, () => tick, () => { }, save);
         if (save.GashaMaturity != 5 ||
             rooms.CurrentRoom.GetMetatile(spot.Position) != database.SoftSoilTile)
         {
@@ -195,7 +216,6 @@ public sealed partial class ValidationRoot
         plantingRoot.AddChild(plantingView);
         plantingRoot.AddChild(plantingDialogue);
         AddChild(plantingRoot);
-        save.SetRoomFlag(0, 0x7b, OracleSaveData.RoomFlag40);
         using var plantingFixture = RoomEntityValidationFixture.ForRoot(
             plantingWorld, new()
             {
@@ -211,7 +231,7 @@ public sealed partial class ValidationRoot
             treasures, plantingDialogue, plantingWorld, plantingView,
             static position => position, () => tick, inventory,
             plantingInterface, sounds.Add);
-        plantingManager.LoadRoom(0, rooms.CurrentRoom);
+        plantingManager.LoadRoom(spot.Group, rooms.CurrentRoom);
         _player.WarpTo(spot.Position + new Vector2(0, 19), recordSafe: false);
         _player.Face(Vector2I.Down);
         void VisitPlantingSlot() => plantingManager.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
@@ -300,7 +320,7 @@ public sealed partial class ValidationRoot
         {
             RoomEntityManager transitionManager = transitionFixture.Manager;
             transitionManager.LoadRoom(
-                spot.Group, rooms.GetRoom(spot.Group, 0x7a));
+                spot.Group, rooms.GetRoom(spot.Group, spot.Room - 1));
             transitionManager.BeginScreenTransition(
                 spot.Group,
                 nutRoom,
@@ -371,15 +391,16 @@ public sealed partial class ValidationRoot
             "The first Gasha nut did not force a class-1 ring with one tier RNG call and no maturity debit.");
         harvest.BeginReward(first.RewardType, first.Reward, _player);
         FailIf(
-            !_player.IsHoldingItemTwoHands ||
+            _player.IsHoldingItemTwoHands ||
+            _runtimeState.ReadField("wLinkForceState") != 4 ||
             harvest.State != InteractionState.RewardHeld ||
             sounds.Count(sound => sound == SoundId.SndGetItem) != 1,
-            "Gasha reward presentation did not use Link's two-hand pose.");
+            "Gasha reward did not queue Link's native two-hand state.");
+        _player.CancelGetItemState(); // isolated object fixture does not run Link's state04 dispatch
         harvest.BeginDisappearance();
         FailIf(
-            _player.IsHoldingItemTwoHands ||
             sounds.Count(sound => sound == SoundId.SndFairyCutscene) != 1,
-            "Gasha tree disappearance did not release Link and play its cue.");
+            "Gasha tree disappearance did not play its cue.");
         var disappearanceChecksums = new HashSet<ulong>
         {
             nutRoom.GetAnimationChecksum(tick)

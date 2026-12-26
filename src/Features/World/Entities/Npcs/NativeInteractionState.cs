@@ -22,6 +22,13 @@ internal sealed class NativeInteractionState(OracleRuntimeState memory, int slot
         get => new(Word(0x4c) / 256f, Word(0x4a) / 256f);
         set { var position = OracleObjectPosition.FromPixels(value); SetWord(0x4c, position.XFixed); SetWord(0x4a, position.YFixed); }
     }
+    // objectTakePositionWithOffset copies only yh/xh/zh, retaining destination fractions.
+    internal void SetPositionHighBytes(Vector2 position, int? z = null)
+    {
+        this[0x4b] = OracleObjectPosition.HighByte(position.Y);
+        this[0x4d] = OracleObjectPosition.HighByte(position.X);
+        if (z is int height) this[0x4f] = height;
+    }
     internal void Clear()
     { for (int offset = 0x40; offset < 0x80; offset++) this[offset] = 0; }
 }

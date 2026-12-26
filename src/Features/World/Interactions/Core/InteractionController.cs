@@ -516,7 +516,7 @@ public sealed class InteractionController : IDisposable
                 if (_dialogue.IsOpen)
                     return;
                 _gashaState = GashaState.AwaitDisplayedCounters;
-                return;
+                goto case GashaState.AwaitDisplayedCounters;
 
             case GashaState.AwaitDisplayedCounters:
                 if (!_gashaCountersCaughtUp())

@@ -30,7 +30,6 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
     private Vector2 _textureOffset;
     private int _disappearanceCounter;
     private int _disappearancePhase;
-    private Player? _heldBy;
     private RoomEntityManager _owner = null!;
     private NativeInteractionState _native = null!;
     private NativeScriptInputControl _control = null!;
@@ -208,11 +207,6 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
                 QueueRedraw();
                 return;
 
-            case InteractionState.RewardHeld when _heldBy is not null:
-                _native.Position = Position = _heldBy.Position + new Vector2(0, -13);
-                QueueRedraw();
-                return;
-
             case InteractionState.Disappearing:
                 UpdateDisappearance();
                 return;
@@ -282,10 +276,10 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
             throw new InvalidOperationException("Gasha reward began from the wrong state.");
         RewardType = rewardType;
         _native[SubId] = rewardType;
-        _heldBy = player;
-        player.BeginGetItemTwoHandPose();
-        _native.Position = Position = player.Position + new Vector2(0, -13);
-        _native.SetWord(Z, 0);
+        player.RequestGetItemState(1);
+        _native.SetPositionHighBytes(player.Position + new Vector2(0, -13),
+            _owner.RuntimeState.ReadWramByte(0xd00f));
+        Position = _native.Position;
         _native[Visibility] = VisibleHigh;
         SetVisual(reward.Visual);
         Visible = true;
@@ -296,11 +290,10 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
 
     internal void BeginDisappearance()
     {
-        if (State != InteractionState.RewardHeld || _heldBy is null)
+        if (State != InteractionState.RewardHeld)
             throw new InvalidOperationException("Gasha disappearance began without a held reward.");
-        _heldBy.EndGetItemTwoHandPose();
-        _heldBy = null;
-        _native.Position = Position = new Vector2(_native[SoilX], _native[SoilY]);
+        _native.SetPositionHighBytes(new Vector2(_native[SoilX], _native[SoilY]));
+        Position = _native.Position;
         _native[Visibility] = 0;
         Visible = false;
         _soundRequested(SoundId.SndFairyCutscene);
