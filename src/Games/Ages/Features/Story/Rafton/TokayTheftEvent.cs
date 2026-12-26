@@ -163,7 +163,7 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent
         bool releaseControl = _active;
         foreach (TokayThiefScriptHost thief in _thieves)
         {
-            if (thief.Accessory is { } accessory && GodotObject.IsInstanceValid(accessory)) accessory.SetActive(false);
+            if (thief.Accessory is { } accessory) _context.Entities.RetireEntity(accessory);
             _context.Entities.RetireEntity(thief.Entity);
         }
         _thieves.Clear();
@@ -215,23 +215,13 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent
         if (_context.Entities.InteractionSlotAvailable) thief.Accessory = SpawnAccessory(thief);
     }
 
-    private NpcCharacter SpawnAccessory(TokayThiefScriptHost thief)
+    private NativeStaticAccessoryRoomEntity SpawnAccessory(TokayThiefScriptHost thief)
     {
         TokayAccessoryRecord visual = _database.Accessory(thief.SubId);
-        Vector2 position = thief.Actor.Position + new Vector2(0, -12);
-        var npc = new NpcRecord(
-            _database.Record.Group, _database.Record.Room, AgesInteractionId.Accessory, visual.SubId,
-            Mathf.FloorToInt(position.Y), Mathf.FloorToInt(position.X), 0, 0,
-            visual.Sprite, visual.TileBase, visual.Palette, 0, false,
-            visual.Animation, visual.Animation, visual.Animation, visual.Animation,
-            string.Empty, NpcImplementationClassification.EventOwned);
-        NpcCharacter accessory = _context.Entities.Spawn<NpcCharacter>(
-            new CutsceneNpcSpawn(npc, $"TokayTheftAccessory{thief.SubId}"));
-        accessory.Position = position;
-        accessory.SetScriptAnimation(visual.Animation);
-        accessory.SetAnimationRate(0.0f);
-        accessory.SetBlocksLink(false);
-        accessory.SetFixedDrawPriority(ObjectDrawPriority.FixedHighPriorityZIndex); // accessory.s state 0: objectSetVisible80
+        var accessory = new NativeStaticAccessoryRoomEntity(_context.Entities, thief.Actor,
+            visual.SubId, visual.Sprite, visual.TileBase, visual.Palette, visual.Animation,
+            () => thief.Actor.Active, $"TokayTheftAccessory{thief.SubId}");
+        _context.Entities.AddEntity(accessory);
         return accessory;
     }
 
@@ -283,7 +273,6 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent
                 {
                     Complete();
                     thief.Delete();
-                    thief.Accessory?.SetActive(false);
                     completed = true;
                 }
                 break;
@@ -291,8 +280,6 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent
         if (thief.Actor.Active)
         {
             thief.PublishAnimation();
-            if (thief.Accessory?.Active == true)
-                thief.Accessory.Position = thief.Actor.Position + thief.Actor.ScriptDrawOffset + new Vector2(0, -12);
         }
         UpdatingThief=null;
         if (completed)
@@ -349,7 +336,6 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent
         else
         {
             thief.Delete();
-            thief.Accessory?.SetActive(false);
         }
     }
 

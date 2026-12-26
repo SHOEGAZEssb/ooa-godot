@@ -4,15 +4,19 @@ namespace Oracles;
 internal sealed class TokayNpcRoomEntity(TokayCharacter npc, Action<TokayCharacter> initializeAccessory)
     : NpcCharacterRoomEntityAdapter(npc, npc.SetTransitionDrawOffset),
       IFixedRoomEntity, IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity,
-      IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IRoomEntityLifetime
+      IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IRoomEntityLifetime, INativeObjectGraphicsInitialization
 {
     private bool _deleted;
+    private bool _graphicsAdmitted;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !_graphicsAdmitted && !Finished
+        ? InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(npc.Record.Id, npc.Record.SubId) : null;
     public bool Finished=>_deleted;
     internal void DeleteActor(){_deleted=true;Entity.SetActive(false);}
     internal TokayNpcScriptHost? Script { get; set; }
     private bool _scriptInitialized;
     internal Action? NativeUpdate { get; set; }
-    internal override bool ReservesInitializationSlot => npc.Record.SubId is 0x0f or 0x10;
+    internal override bool ReservesInitializationSlot => npc.Record.SubId is 0x0b or 0x0f or 0x10;
     public NpcCharacter Npc => Entity;
     // $0b/$0f/$10 test their visibility predicates only in state0. Publishing
     // room flag80 or wDimitriState bit1 must
@@ -21,8 +25,24 @@ internal sealed class TokayNpcRoomEntity(TokayCharacter npc, Action<TokayCharact
     public bool RefreshVisibility => Entity.Record.SubId is not (0x0b or 0x0f or 0x10);
     public bool UpdatesDuringDialogue => (Script is not null||NativeUpdate is not null) && !_scriptInitialized || Entity.Record.SubId is 0x05 or 0x0e or 0x0f or 0x10 or 0x11 or 0x1e;
     public bool UpdatesDuringRoomEntityFreeze => ReservesInitializationSlot&&!_scriptInitialized || NativeUpdate is not null && (!_scriptInitialized||Entity.Record.SubId==5) || Script is not null && (!_scriptInitialized || Entity.Record.SubId is 0x0e or 0x0f or 0x10 or 0x11 or 0x1e);
+    public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        // The rejected linked-game predicate still has a state-zero visit
+        // after graphics admission, before freeing its source placement.
+        _graphicsAdmitted = true;
+        if (ReservesInitializationSlot && !npc.Active) { _scriptInitialized = true; DeleteActor(); return ScreenTransitionPresentation.Hidden; }
+        // Holder state zero allocates its accessory before the next physical
+        // interaction page is visited, including during incoming scrolling.
+        if (npc is TokayHoldingItemCharacter && npc.Active && !_scriptInitialized)
+        {
+            _scriptInitialized = true;
+            initializeAccessory(npc);
+        }
+        return base.PrepareForScreenTransition(spawns);
+    }
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
+        _graphicsAdmitted = true;
         if(!npc.Active){if(ReservesInitializationSlot){_scriptInitialized=true;_deleted=true;}return;}
         if(NativeUpdate is not null){_scriptInitialized=true;NativeUpdate();return;}
         if (Script is not null)

@@ -3242,7 +3242,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         if (parent is TokayHoldingItemCharacter { HeldItemVisible: true } holder)
         {
             if (owner.InteractionSlotAvailable)
-                owner.AddEntity(new TokayHeldAccessoryRoomEntity(holder) { Visible = false });
+                owner.AddEntity(new TokayHeldAccessoryRoomEntity(holder, owner));
             else
                 holder.RemoveHeldItem();
         }

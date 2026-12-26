@@ -1464,6 +1464,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateWildTokayMeatRom, requiresRom: true);
         RunIsolatedValidation(ValidateWildTokayParticipantRom, requiresRom: true);
         RunIsolatedValidation(ValidateWildTokayResultRom, requiresRom: true);
+        RunIsolatedValidation(ValidateTokayFleeingPlacementRom, requiresRom: true);
         RunIsolatedValidation(ValidateTokayEscapePublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateTokaySeedlingPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidatePolsVoiceInstrumentGatesRom, requiresRom: true);

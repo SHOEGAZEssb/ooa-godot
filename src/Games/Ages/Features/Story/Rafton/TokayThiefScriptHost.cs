@@ -10,7 +10,7 @@ internal sealed class TokayThiefScriptHost : RoomCutsceneCommandHost
     internal NativeEventScriptNpcRoomEntity Entity { get; }
     private NativeInteractionState Native { get; }
     internal Vector2 Position => Native.Position;
-    internal NpcCharacter? Accessory;
+    internal NativeStaticAccessoryRoomEntity? Accessory;
     internal int Stage { get => Native[0x45]; set => Native[0x45] = value; }
     internal int Counter { get => Native[0x46]; set => Native[0x46] = value; }
     internal int ZFixed { get => (short)Native.Word(0x4e); set => Native.SetWord(0x4e, value); }

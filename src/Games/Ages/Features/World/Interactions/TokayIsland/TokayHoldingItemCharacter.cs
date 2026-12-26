@@ -15,6 +15,7 @@ internal partial class TokayHoldingItemCharacter : TokayCharacter
     private Vector2 _heldItemFrameOffset;
     private bool _heldItemVisible;
 
+    internal TokayHeldItemRecord HeldItem { get; private set; }
     internal bool HeldItemVisible => _heldItemVisible && Active;
     internal Vector2 HeldItemPosition => Position + HeldItemOffset;
     internal Vector2I HeldItemTextureSize => _heldItemTexture is null
@@ -42,6 +43,7 @@ internal partial class TokayHoldingItemCharacter : TokayCharacter
         bool itemReturned)
     {
         AssetRoot = AgesGameContent.AssetRoot;
+        HeldItem = item;
         Initialize(record, AgesGameContent.AssetRoot);
         if (record.Id != AgesInteractionId.Tokay || record.SubId != item.SubId ||
             record.SubId is < 0x06 or > 0x0a)

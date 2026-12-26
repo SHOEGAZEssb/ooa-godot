@@ -3,6 +3,38 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateTokayFleeingPlacementRom()
+    {
+        foreach (bool linked in new[] { false, true })
+        foreach (bool shovel in new[] { false, true })
+        foreach (bool completed in new[] { false, true })
+        {
+            var save = OracleSaveData.CreateStandardGame(OracleGame.Ages);
+            save.SetLinkName("Link"); save.SetLinkedGame(linked);
+            save.SetGlobalFlag(AgesGlobalFlag.PregameIntroDone); save.SetGlobalFlag(GlobalFlag.IntroDone);
+            InitializeTransientSession(save);
+            if (shovel) _inventory.GiveTreasure(TreasureId.Shovel, 0); else _inventory.LoseTreasure(TreasureId.Shovel);
+            _saveData.SetRoomFlag(1, 0xbb, 0x80, completed);
+            LoadValidationRoom(1, 0xbb);
+            var actor = _entities.EntityAdapters<TokayNpcRoomEntity>().Single(slot => slot.Npc.Record.SubId == 0x0b);
+            int slotIndex = _entities.InteractionSlot(actor.Npc), at = 0xd040 + slotIndex * 256;
+            var native = new BraceletRom(_currentRoom, _player.PrecisePosition, 0, 0xff);
+            native.LoadSave(_saveData);
+            native[0xcc01] = linked ? (byte)1 : (byte)0;
+            native[0xcc2d] = 1; native[0xcc30] = 0xbb;
+            native.ParseObjectAddress(0x61d2); // group1MapbbObjectData, bank $12
+            FailIf(slotIndex != 3 || native[at] != 1 || native[at + 1] != 0x48 || native[at + 2] != 0x0b,
+                "Fleeing Tokay must reserve the original slot, even when its state-zero predicate will reject it.");
+            _runtimeState.SetWramByte(0xcd00, 8); native[0xcd00] = 8;
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            native.AdvanceInteractions(_entities.FrameCounter);
+            bool survives = linked && !shovel && !completed;
+            FailIf((_entities.InteractionSlots.Resolve(slotIndex) is not null) != survives || (native[at] != 0) != survives,
+                $"Fleeing Tokay native state-zero predicate differs: linked={linked}, shovel={shovel}, completed={completed}.");
+        }
+        ReinitializeGameplayForValidation();
+    }
+
     private void ValidateTokayEscapePublicationRom()
     {
         foreach(bool fractional in new[]{false,true})

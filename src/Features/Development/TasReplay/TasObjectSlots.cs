@@ -308,7 +308,7 @@ internal sealed record TasObjectSlots(
                     slot.fields["z_fixed"] = sparkle.ZHigh * 256;
                     SetPosition(slot, sparkle.Position);
                 }
-                else if (actor is DustPuffEmitterRoomEntity or PlayHarpSongRoomEntity or AnimatedDecorationRoomEntity or TokayEyeballSlotRoomEntity)
+                else if (actor is DustPuffEmitterRoomEntity or PlayHarpSongRoomEntity or AnimatedDecorationRoomEntity or TokayEyeballSlotRoomEntity or NativeStaticAccessoryRoomEntity)
                 {
                     MirrorFields(slot);
                 }

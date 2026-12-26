@@ -69,6 +69,9 @@ public sealed partial class ValidationRoot
                 FailIf(child.Node.Position!=new Vector2(native[childAt+13],native[childAt+11])||
                     child.Node.ZIndex!=ObjectDrawPriority.FromVisible(native[childAt+0x1a]),
                     source+": state-zero accessory position/draw priority differs under text and object freeze.");
+                foreach (int offset in new[] { 0, 1, 2, 4, 10, 11, 12, 13, 14, 15, 22, 23, 24, 25, 26, 32, 33 })
+                    FailIf(_runtimeState.ReadWramByte(childAt + offset) != native[childAt + offset],
+                        $"{source}: native static accessory byte ${offset:x2} differs.");
             }
             _dialogue.Close();native[0xcba0]=0;
             _runtimeState.SetWramByte(0xcc8a,0);native[0xcc8a]=0;Step(3);
