@@ -38,6 +38,21 @@ class InputAdmissionReportTest(unittest.TestCase):
         self.assertEqual(report["logic"]["first_input_admission_difference"],
                          self.event | {"samples": 120})
 
+    def test_concurrent_partial_report_preserves_the_full_compared_prefix(self):
+        logic = {"native_updates": 2, "clone_updates": 1,
+                 "first_input_difference": {"update": 1,
+                    "native": {"update": 1, "samples": 120, "held": 0x11, "pressed": 1},
+                    "clone": None},
+                 "first_gameplay_difference": None}
+        # A concurrent comparison has already validated this native input.
+        (self.out / "native/updates.jsonl").unlink()
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(write_input_admission_report(self.out, "updates", "state", {}, logic), 1)
+        result = json.loads((self.out / "diff/report.json").read_text(encoding="utf-8"))
+        self.assertFalse(result["capture_complete"])
+        self.assertEqual({key: result["logic"][key] for key in logic}, logic)
+        self.assertEqual(result["logic"]["first_input_admission_difference"]["samples"], 120)
+
     def test_rejected_input_must_match_the_reference_update(self):
         self.event["pressed"] = 0
         self.write_event()

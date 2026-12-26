@@ -14,6 +14,7 @@ import zipfile
 from pathlib import Path
 
 from slot_state import POOLS as OBJECT_POOLS, decode_native_fields
+from slot_transport import SlotDeltaEncoder
 from game_state import native_gameplay, native_prologue_dialogue, native_dialogue_position, native_rng, native_graphics_residency, native_room_dialogue
 from ui_state import native_hud, native_text_content
 
@@ -221,18 +222,24 @@ class Gambatte:
 
 
 
-def native_object_slots(wram, *, compact=False):
+def native_object_slots(wram, *, compact=False, previous=None):
     """Snapshot every physical slot; compact empty slots retain their exact raw bytes."""
     pools = {}
     for pool, addresses in OBJECT_POOLS.items():
         slots = pools[pool] = []
-        for address in addresses:
+        for index, address in enumerate(addresses):
             offset = address - 0xC000
             raw = bytes(wram[offset:offset + 0x40])
             if len(raw) != 0x40:
                 raise RuntimeError("incomplete Gambatte object-slot WRAM")
+            raw_hex = raw.hex()
+            # Native live fields are a pure decode of these same 64 bytes.
+            # Reuse an identical observation before constructing dictionaries.
+            if previous is not None and previous[pool][index]["raw"] == raw_hex:
+                slots.append(previous[pool][index])
+                continue
             fields = {} if compact and raw[0] == 0 else decode_native_fields(raw)
-            slots.append(dict(address=address, occupied=raw[0] != 0, fields=fields, raw=raw.hex()))
+            slots.append(dict(address=address, occupied=raw[0] != 0, fields=fields, raw=raw_hex))
     return pools
 
 
@@ -250,6 +257,7 @@ class UpdateTrace:
         self.game = game
         self.object_slots = object_slots
         self.compact_slots = compact_slots
+        self.slot_encoder = SlotDeltaEncoder() if compact_slots else None
 
     def visit(self, core, samples):
         returned = self.return_markers.get(core.marker)
@@ -290,7 +298,9 @@ class UpdateTrace:
                 row["graphics_residency"] = native_graphics_residency(core.read_game_wram, self.game)
         row["rng"] = native_rng(core.read)
         if self.object_slots:
-            row["object_slots"] = native_object_slots(core.wram, compact=self.compact_slots)
+            slots = native_object_slots(core.wram, compact=self.compact_slots,
+                                        previous=self.slot_encoder.previous if self.slot_encoder else None)
+            row["object_slots"] = self.slot_encoder.encode(slots, self.count) if self.slot_encoder else slots
         self.writer.write(json.dumps(row, separators=(",", ":")) + "\n")
         self.count += 1
         self.phase_counts[phase] += 1
@@ -461,7 +471,7 @@ def main():
                           core_sha256=hashlib.sha256(args.core.read_bytes()).hexdigest(),
                           samples_per_frame=FRAME_SAMPLES, sample_rate=2097152, movie_events=len(events))
             if args.object_slots:
-                result["object_slots_schema"] = 2 if args.state_only else 1
+                result["object_slots_schema"] = 3 if args.state_only else 1
             (tmp / "native.meta.json").write_text(json.dumps(result, indent=2) + "\n", encoding="ascii")
             names = ["native.jsonl", "inputs.tsv", "native.meta.json"]
             if not args.state_only:

@@ -8,10 +8,11 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 
-from compare import read_trace
+from compare import read_trace, logical_comparison, compare as compare_capture
 import native_cache
-from timeline import Timeline, read_updates, write_capture_plan, update_trace_exists
+from timeline import Timeline, read_updates, read_streaming_updates, write_capture_plan, update_trace_exists
 
 TOOLS = Path(__file__).resolve().parent
 PROJECT = TOOLS.parents[1]
@@ -19,7 +20,7 @@ PROJECT = TOOLS.parents[1]
 INPUT_ADMISSION_MISMATCH_EXIT = 3
 
 
-def write_input_admission_report(out, clock, gate, reference):
+def write_input_admission_report(out, clock, gate, reference, logic=None):
     """Report a refused planned update without treating a partial capture as complete."""
     path = out / "clone" / "input-admission-mismatch.json"
     mismatch = json.loads(path.read_text(encoding="utf-8"))
@@ -30,13 +31,15 @@ def write_input_admission_report(out, clock, gate, reference):
                    for key in ("held", "pressed"))):
         raise ValueError(f"{path.name}: invalid input admission mismatch")
     if clock == "updates":
-        native = next(islice(read_updates(out / "native" / "updates.jsonl"), index, None), None)
+        first = logic.get("first_input_difference") if logic else None
+        native = first["native"] if first and first["update"] == index else next(
+            islice(read_updates(out / "native" / "updates.jsonl"), index, None), None)
         if native is None or any(native[key] != mismatch[key] for key in ("held", "pressed")):
             raise ValueError(f"{path.name}: rejected input does not match native update {index}")
         mismatch["samples"] = native["samples"]
     report = {
         "clock": clock, "gate": gate, "status": "timing_mismatch", "capture_complete": False,
-        "reference": reference, "logic": {"first_input_admission_difference": mismatch},
+        "reference": reference, "logic": {**(logic or {}), "first_input_admission_difference": mismatch},
     }
     diff = out / "diff"
     diff.mkdir()
@@ -44,6 +47,29 @@ def write_input_admission_report(out, clock, gate, reference):
     print(json.dumps(report))
     return 1
 
+
+
+def replay_and_compare(command, env, log, native, clone, timeout):
+    with subprocess.Popen(command, env=env, stdout=log, stderr=subprocess.STDOUT) as child:
+        deadline = time.monotonic() + timeout
+
+        def running():
+            if child.poll() is not None:
+                return False
+            if time.monotonic() >= deadline:
+                raise subprocess.TimeoutExpired(command, timeout)
+            return True
+
+        try:
+            rows = read_streaming_updates(clone / "clone-updates.jsonl.gz", running)
+            logic = logical_comparison(native, clone, verify_state=True, verify_slots=True,
+                                       clone_rows=rows)
+            return logic, child.wait(timeout=max(0.01, deadline - time.monotonic()))
+        except BaseException:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+            raise
 
 
 MOVIES = {
@@ -168,23 +194,32 @@ def main():
             if args.state_only:
                 godot[1:1] = ["--headless", "--fixed-fps", "60", "--disable-render-loop"]
                 godot.append("--tas-state-only")
+            logic = None
             with (out / "godot.log").open("w", encoding="utf-8") as log:
-                result = subprocess.run(godot, env=env, stdout=log, stderr=subprocess.STDOUT,
-                                        timeout=None if args.play else max(120, frames // 8))
+                if args.state_only and capture_slots:
+                    # Independent CPU work: compare each complete emitted
+                    # update while the clone continues its cold-boot replay.
+                    logic, returncode = replay_and_compare(godot, env, log, native, clone, max(120, frames // 8))
+                else:
+                    returncode = subprocess.run(godot, env=env, stdout=log, stderr=subprocess.STDOUT,
+                                                timeout=None if args.play else max(120, frames // 8)).returncode
         if args.play:
             # Interactive viewing may end early; never label it a validation pass.
             print(f"Playback closed; see {out / 'godot.log'}. Run without --play for strict validation.", file=sys.stderr)
-            return result.returncode
-        if result.returncode == INPUT_ADMISSION_MISMATCH_EXIT:
+            return returncode
+        if returncode == INPUT_ADMISSION_MISMATCH_EXIT:
             status = write_input_admission_report(out, args.clock,
-                                                  "capcom" if args.verify_capcom else args.compare, reference)
+                                                  "capcom" if args.verify_capcom else args.compare, reference, logic)
             return status
-        if result.returncode:
+        if returncode:
             print(f"Godot stopped before completion; see {out / 'godot.log'}.", file=sys.stderr)
             return 2
         expected = "clone-updates.jsonl" if args.state_only else "clone.jsonl"
         if not update_trace_exists(clone / expected):
             raise ValueError(f"Godot did not create a capture; see {out / 'godot.log'}")
+        if logic is not None:
+            return compare_capture(native, clone, out / "diff", args.clock, gate=args.compare,
+                                   state_only=True, precomputed_logic=logic)
         compared = subprocess.run([sys.executable, str(TOOLS / "compare.py"), str(native), str(clone),
                                   str(out / "diff"), "--clock", args.clock, "--compare", args.compare, *state_only,
                                   *(["--verify-capcom"] if args.verify_capcom else []),

@@ -3,7 +3,6 @@
 Only the published live fields are compared; raw WRAM mirror bytes are a
 diagnostic, not evidence that the managed runtime owns the same field.
 """
-from collections import Counter
 
 # Physical bank 1: four 0x40-byte regions in each $dXxx page
 # (oracles-disasm include/wram.s and include/structs.s). The special
@@ -27,6 +26,8 @@ FIELDS = (
 )
 
 
+FIELD_NAMES = frozenset(FIELDS)
+
 OBJECT_FIELDS = (
     "enabled", "id", "subid", "var03", "state", "substate", "counter1", "counter2",
     "direction", "angle", "y", "yh", "x", "xh", "z", "zh",
@@ -48,7 +49,7 @@ def decode_native_fields(raw):
     return fields
 
 
-def inventory(snapshot, side, index):
+def inventory(snapshot, side, index, previous=None):
     if snapshot is None or "object_slots" not in snapshot:
         raise ValueError(f"{side}: missing object_slots at update {index}; record both captures with object slots")
     data = snapshot["object_slots"]
@@ -56,19 +57,26 @@ def inventory(snapshot, side, index):
         if side == "native":
             raise ValueError(f"native: unavailable object_slots at update {index}")
         return None  # The clone explicitly has no mapped object state for this phase.
+    if data is previous:
+        return data
     if not isinstance(data, dict) or set(data) != set(POOLS):
         raise ValueError(f"{side}: incomplete object slot pools at update {index}")
     for pool, addresses in POOLS.items():
         slots = data[pool]
+        prior = previous[pool] if previous is not None else None
+        if slots is prior:
+            continue
         if not isinstance(slots, list) or len(slots) != len(addresses):
             raise ValueError(f"{side}: incomplete {pool} slot pool at update {index}")
-        for slot, address in zip(slots, addresses):
+        for offset, (slot, address) in enumerate(zip(slots, addresses)):
+            if prior is not None and slot is prior[offset]:
+                continue
             if (not isinstance(slot, dict) or slot.get("address") != address
                     or "occupied" not in slot
                     or not (type(slot["occupied"]) is bool or side == "clone" and slot["occupied"] is None)
                     or not isinstance(slot.get("fields"), dict)):
                 raise ValueError(f"{side}: invalid {pool} slot 0x{address:04x} at update {index}")
-            if side == "native" and slot["occupied"] and any(field not in slot["fields"] for field in FIELDS):
+            if side == "native" and slot["occupied"] and not FIELD_NAMES.issubset(slot["fields"]):
                 raise ValueError(f"native: incomplete occupied slot 0x{address:04x} at update {index}")
     return data
 
@@ -101,48 +109,106 @@ def slot_comparison(left, right):
                 missing.append(field)
                 continue
             covered += 1
-            if not equal(lfields[field], value):
-                delta[field] = {"native": lfields[field], "clone": value}
+            original = lfields[field]
+            if type(original) is not type(value) or original != value:
+                delta[field] = {"native": original, "clone": value}
     return delta, missing, covered
 
 
-def compare_slots(native, clone, index):
-    """Summarize every slot and return exact differing and uncovered fields."""
-    a, b = inventory(native, "native", index), inventory(clone, "clone", index)
-    counts = Counter(match=0, difference=0, unknown=0)
-    active = Counter(native=0, clone=0)
+class SlotComparisonCache:
+    """Reuse exact immutable observations decoded from lossless delta rows.
+
+    The cache is scoped to one pair of sequential traces. Every changed pool
+    is recomputed; unchanged pools keep their already-validated exact result.
+    Full observations and the ordinary single-row comparison remain valid.
+    """
+    def __init__(self):
+        self.native = self.clone = None
+        self.pools = {}
+        self.summary = None
+
+
+def _pool_comparison(pool, addresses, a, b):
+    matches = mismatched = unknown_slots = native_active = clone_active = 0
     covered_fields = 0
     occupancy_complete = True
-    unknown_fields = Counter()
+    unknown_fields = {}
+    mismatches = []
+    first_uncovered = None
+    for offset, address in enumerate(addresses):
+        left = a[offset]
+        native_active += left["occupied"]
+        right = b[offset] if b is not None else None
+        if right is None or right["occupied"] is None:
+            occupancy_complete = False
+        elif right["occupied"]:
+            clone_active += 1
+        if right is not None and left["occupied"] is False and right["occupied"] is False:
+            matches += 1
+            continue
+        delta, missing, covered = slot_comparison(left, right)
+        covered_fields += covered
+        if missing:
+            for field in missing:
+                unknown_fields[field] = unknown_fields.get(field, 0) + 1
+            if first_uncovered is None:
+                first_uncovered = {"pool": pool, "address": address, "fields": missing}
+        if delta:
+            mismatched += 1
+        elif missing:
+            unknown_slots += 1
+        else:
+            matches += 1
+        if delta:
+            mismatches.append({"pool": pool, "address": address,
+                               "native_owner": left.get("owner"),
+                               "clone_owner": right.get("owner"), "fields": delta})
+    return (matches, mismatched, unknown_slots, native_active, clone_active, covered_fields,
+            occupancy_complete, unknown_fields, first_uncovered, mismatches)
+
+
+def compare_slots(native, clone, index, *, cache=None):
+    """Summarize every slot and return exact differing and uncovered fields."""
+    a = inventory(native, "native", index, cache.native if cache else None)
+    b = inventory(clone, "clone", index, cache.clone if cache else None)
+    if cache is not None and cache.summary is not None and a is cache.native and b is cache.clone:
+        return cache.summary
+    matches = mismatched = unknown_slots = native_active = clone_active = 0
+    covered_fields = 0
+    occupancy_complete = True
+    unknown_fields = {}
     mismatches = []
     first_uncovered = None
     for pool, addresses in POOLS.items():
-        for offset, address in enumerate(addresses):
-            left = a[pool][offset]
-            active["native"] += left["occupied"]
-            right = b[pool][offset] if b is not None else None
-            if right is None or right["occupied"] is None:
-                occupancy_complete = False
-            elif right["occupied"]:
-                active["clone"] += 1
-            if right is not None and left["occupied"] is False and right["occupied"] is False:
-                counts["match"] += 1
-                continue
-            delta, missing, covered = slot_comparison(left, right)
-            covered_fields += covered
-            if missing:
-                unknown_fields.update(missing)
-                if first_uncovered is None:
-                    first_uncovered = {"pool": pool, "address": address, "fields": missing}
-            counts["difference" if delta else "unknown" if missing else "match"] += 1
-            if delta:
-                mismatches.append({"pool": pool, "address": address,
-                                   "native_owner": left.get("owner"),
-                                   "clone_owner": right.get("owner"), "fields": delta})
-    return {"slots": dict(counts), "active": dict(active), "coverage_available": b is not None,
-            "occupancy_complete": occupancy_complete,
-            "fields_compared": covered_fields, "unknown_fields": dict(unknown_fields),
-            "first_uncovered": first_uncovered, "differences": mismatches}
+        left, right = a[pool], b[pool] if b is not None else None
+        prior = cache.pools.get(pool) if cache else None
+        if prior is not None and left is prior[0] and right is prior[1]:
+            result = prior[2]
+        else:
+            result = _pool_comparison(pool, addresses, left, right)
+            if cache is not None:
+                cache.pools[pool] = left, right, result
+        pm, pd, pu, na, ca, fields, complete, unknown, uncovered, differences = result
+        matches += pm
+        mismatched += pd
+        unknown_slots += pu
+        native_active += na
+        clone_active += ca
+        covered_fields += fields
+        occupancy_complete &= complete
+        for field, count in unknown.items():
+            unknown_fields[field] = unknown_fields.get(field, 0) + count
+        if first_uncovered is None:
+            first_uncovered = uncovered
+        mismatches.extend(differences)
+    summary = {"slots": {"match": matches, "difference": mismatched, "unknown": unknown_slots},
+               "active": {"native": native_active, "clone": clone_active},
+               "coverage_available": b is not None, "occupancy_complete": occupancy_complete,
+               "fields_compared": covered_fields, "unknown_fields": unknown_fields,
+               "first_uncovered": first_uncovered, "differences": mismatches}
+    if cache is not None:
+        cache.native, cache.clone, cache.summary = a, b, summary
+    return summary
 
 
 def slot_table(native, clone, aligned, index):

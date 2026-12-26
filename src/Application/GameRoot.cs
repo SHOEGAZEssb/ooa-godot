@@ -321,7 +321,8 @@ public partial class GameRoot : Node2D
         if (_newGameIntro is not null) { AdvancePregameFrame(); return; }
         AdvanceDebugSavestateStatus(delta);
         _gameplaySession?.Advance();
-        UpdateRoomDebugLabel();
+        // This label is presentation-only and no display frame is requested.
+        if (_tasReplay is not { DisplayFrames: false }) UpdateRoomDebugLabel();
     }
 
     // file selection and gameplay commit through the same store, including on hosts with isolated saves.

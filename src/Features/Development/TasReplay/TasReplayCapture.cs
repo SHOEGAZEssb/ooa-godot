@@ -4,6 +4,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Threading.Channels;
+using System.Threading.Tasks;
 
 namespace Oracles;
 
@@ -14,12 +16,18 @@ internal sealed class TasReplayCapture : IDisposable
     internal const int InputAdmissionMismatchExitCode = 3;
     private static readonly string[] Actions =
         ["attack", "item", "map", "inventory", "move_right", "move_left", "move_up", "move_down"];
+    private static readonly string[][] ActionMasks = Enumerable.Range(0, 256)
+        .Select(mask => Actions.Where((_, bit) => (mask & (1 << bit)) != 0).ToArray()).ToArray();
     private readonly StreamReader _input;
     private readonly string _output;
     private readonly StreamWriter? _trace;
     private readonly Stream _logic;
     private readonly ArrayBufferWriter<byte> _logicBuffer = new(0x8000);
     private readonly Utf8JsonWriter _logicWriter;
+    private readonly bool _compactSlotRows;
+    private readonly Channel<LogicRow>? _queuedRows;
+    private readonly Task? _logicTask;
+    private Dictionary<string, TasObjectSlot[]>? _previousSlots;
     private readonly GZipStream? _pixels;
     private readonly byte[] _rgb = new byte[Width * Height * 3];
     private readonly Dictionary<(OracleGame, int), OracleSaveData> _files = [];
@@ -40,7 +48,8 @@ internal sealed class TasReplayCapture : IDisposable
     internal bool CaptureSlotsForNextUpdate => CaptureObjectSlots && _updateCount >= _firstSlotUpdate;
 
     internal TasReplayCapture(string input, string output, bool capturePixels, bool captureObjectSlots = false,
-        int firstCaptureFrame = 0, int firstSlotUpdate = 0, bool livePlayback = false)
+        int firstCaptureFrame = 0, int firstSlotUpdate = 0, bool livePlayback = false,
+        bool fullSlotRows = false)
     {
         DisplayFrames = capturePixels || livePlayback;
         if (firstCaptureFrame < 0 || !DisplayFrames && firstCaptureFrame != 0)
@@ -52,12 +61,24 @@ internal sealed class TasReplayCapture : IDisposable
         Directory.CreateDirectory(output);
         _output = output;
         CaptureObjectSlots = captureObjectSlots;
+        _compactSlotRows = captureObjectSlots && !DisplayFrames && !fullSlotRows;
         _input = File.OpenText(input);
         string logicPath = Path.Combine(output, captureObjectSlots ? "clone-updates.jsonl.gz" : "clone-updates.jsonl");
-        Stream logicStream = File.Open(logicPath, FileMode.CreateNew);
+        Stream logicStream = new FileStream(logicPath, FileMode.CreateNew, System.IO.FileAccess.Write, FileShare.Read);
         _logic = captureObjectSlots
             ? new GZipStream(logicStream, CompressionLevel.Fastest) : logicStream;
         _logicWriter = new Utf8JsonWriter(_logicBuffer);
+        if (_compactSlotRows)
+        {
+            // Complete snapshots are captured synchronously on the update
+            // thread. Only serialization and lossless file compression move
+            // to a bounded producer/consumer queue.
+            _queuedRows = Channel.CreateBounded<LogicRow>(new BoundedChannelOptions(512)
+            {
+                SingleReader = true, SingleWriter = true
+            });
+            _logicTask = Task.Run(WriteQueuedRows);
+        }
         if (capturePixels)
         {
             _trace = new StreamWriter(File.Open(Path.Combine(output, "clone.jsonl"), FileMode.CreateNew));
@@ -128,17 +149,10 @@ internal sealed class TasReplayCapture : IDisposable
 
     internal void ApplyInput(ApplicationInputBuffer input)
     {
-        var held = new List<string>(8);
-        var pressed = new List<string>(8);
-        for (int bit = 0; bit < Actions.Length; bit++)
-        {
-            if ((_held & (1 << bit)) != 0) held.Add(Actions[bit]);
-            if ((_pressed & (1 << bit)) != 0) pressed.Add(Actions[bit]);
-        }
         var movement = new Vector2(((_held >> 4) & 1) - ((_held >> 5) & 1),
             ((_held >> 7) & 1) - ((_held >> 6) & 1));
         input.Clear();
-        input.CaptureSample(held, pressed, movement);
+        input.CaptureSample(ActionMasks[_held], ActionMasks[_pressed], movement);
     }
 
     internal void RecordInputAdmissionMismatch(object state)
@@ -155,19 +169,59 @@ internal sealed class TasReplayCapture : IDisposable
         }));
     }
 
+    /// <summary>Lossless consecutive-update transport for state-only captures.
+    /// No slot observation is skipped; unchanged records retain their exact prior value.</summary>
+    internal object? EncodeObjectSlots(Dictionary<string, TasObjectSlot[]>? slots)
+    {
+        if (!_compactSlotRows) return slots;
+        var previous = _previousSlots;
+        _previousSlots = slots;
+        if (slots is null || previous is null) return slots;
+        var changed = new List<TasObjectSlot>();
+        foreach (var (pool, records) in slots)
+        {
+            var prior = previous[pool];
+            for (int i = 0; i < records.Length; i++)
+                if (!records[i].SameSnapshot(prior[i])) changed.Add(records[i]);
+        }
+        return new { delta_from = _updateCount - 1, changed };
+    }
+
+    private readonly record struct LogicRow(int update, byte held, byte pressed, object state);
+
     internal void RecordUpdate(object state)
+    {
+        var row = new LogicRow(_updateCount++, _held, _pressed, state);
+        if (_queuedRows is null) WriteLogicRow(row);
+        else if (!_queuedRows.Writer.TryWrite(row))
+            _queuedRows.Writer.WriteAsync(row).AsTask().GetAwaiter().GetResult();
+    }
+
+    private async Task WriteQueuedRows()
+    {
+        try
+        {
+            await foreach (var row in _queuedRows!.Reader.ReadAllAsync())
+            {
+                WriteLogicRow(row);
+                // Permit a concurrent reader to consume completed rows.
+                if ((row.update & 0x1ff) == 0x1ff) _logic.Flush();
+            }
+        }
+        catch (Exception error)
+        {
+            _queuedRows!.Writer.TryComplete(error);
+            throw;
+        }
+    }
+
+    private void WriteLogicRow(LogicRow row)
     {
         // Preserve the full JSON row while avoiding a UTF-16 intermediate
         // string and reusing the UTF-8 staging buffer between updates.
         _logicBuffer.ResetWrittenCount();
         _logicWriter.Reset(_logicBuffer);
-        JsonSerializer.Serialize(_logicWriter, new
-        {
-            update = _updateCount++,
-            held = _held,
-            pressed = _pressed,
-            state
-        });
+        JsonSerializer.Serialize(_logicWriter, row);
         _logicWriter.Flush();
         _logicBuffer.GetSpan(1)[0] = (byte)'\n';
         _logicBuffer.Advance(1);
@@ -200,8 +254,13 @@ internal sealed class TasReplayCapture : IDisposable
     {
         _input.Dispose();
         _trace?.Dispose();
-        _logicWriter.Dispose();
-        _logic.Dispose();
+        _queuedRows?.Writer.TryComplete();
+        try { _logicTask?.GetAwaiter().GetResult(); }
+        finally
+        {
+            _logicWriter.Dispose();
+            _logic.Dispose();
+        }
         _pixels?.Dispose();
     }
 }

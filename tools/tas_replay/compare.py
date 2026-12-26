@@ -10,7 +10,7 @@ import zlib
 from timeline import read_updates
 from ui_state import HUD_FIELDS, ui_differences
 from game_state import FIELDS, RNG_FIELDS, differences, rng_differences, validate_dialogue_position
-from slot_state import SLOT_COUNT, FIELDS as SLOT_FIELDS, compare_slots
+from slot_state import SLOT_COUNT, FIELDS as SLOT_FIELDS, compare_slots, SlotComparisonCache
 
 WIDTH, HEIGHT = 160, 144
 FRAME_BYTES = WIDTH * HEIGHT * 3
@@ -70,13 +70,13 @@ def write_comparison(out, original, clone, diff, prefix=""):
     png(out / f"{prefix}comparison.png", panes, width=WIDTH * 3)
 
 
-def logical_comparison(original_dir, clone_dir, *, verify_state=False, verify_slots=None):
+def logical_comparison(original_dir, clone_dir, *, verify_state=False, verify_slots=None, clone_rows=None):
     if verify_slots is None:
         verify_slots = verify_state
     result = {"native_updates": 0, "clone_updates": 0, "capcom_updates_compared": 0,
               "first_input_difference": None, "first_capcom_logic_difference": None}
     native = read_updates(original_dir / "updates.jsonl")
-    clone = read_updates(clone_dir / "clone-updates.jsonl")
+    clone = read_updates(clone_dir / "clone-updates.jsonl") if clone_rows is None else clone_rows
     if verify_state:
         result.update(gameplay_fields=FIELDS, gameplay_updates_compared=0,
                       gameplay_mismatch_updates=0, first_gameplay_difference=None,
@@ -86,6 +86,7 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False, verify_sl
                       hud_fields=HUD_FIELDS, hud_updates_compared=0, hud_mismatch_updates=0,
                       first_hud_difference=None, text_content_updates_compared=0,
                       text_content_mismatch_updates=0, first_text_content_difference=None)
+    slot_cache = SlotComparisonCache() if verify_slots else None
     if verify_slots:
         result.update(object_slots_per_update=SLOT_COUNT, object_slot_fields=SLOT_FIELDS,
                       object_slot_raw_bytes_compared=False, object_slot_updates_compared=0,
@@ -94,6 +95,16 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False, verify_sl
                       object_slot_occupancy_unavailable_updates=0,
                       first_object_slot_difference=None, first_object_slot_uncovered=None,
                       first_difference_by_slot={}, object_slot_mismatch_updates=0)
+    previous_unknown = None
+    repeated_unknown = 0
+
+    def accumulate_unknown():
+        if previous_unknown is None:
+            return
+        aggregate = result["object_slot_unknown_fields"]
+        for field, count in previous_unknown.items():
+            aggregate[field] = aggregate.get(field, 0) + count * repeated_unknown
+
     for index, (a, b) in enumerate(zip_longest(native, clone)):
         result["native_updates"] += a is not None
         result["clone_updates"] += b is not None
@@ -101,15 +112,20 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False, verify_sl
             if result["first_input_difference"] is None:
                 result["first_input_difference"] = {"update": index, "native": a, "clone": b}
         if verify_slots and a is not None and b is not None:
-            slots = compare_slots(a, b["state"], index)
+            slots = compare_slots(a, b["state"], index, cache=slot_cache)
             result["object_slot_updates_compared"] += 1
             result["object_slot_occupancy_unavailable_updates"] += not slots["occupancy_complete"]
             for status, count in slots["slots"].items():
                 result["object_slot_counts"][status] += count
             result["object_slot_fields_compared"] += slots["fields_compared"]
-            for field, count in slots["unknown_fields"].items():
-                unknown = result["object_slot_unknown_fields"]
-                unknown[field] = unknown.get(field, 0) + count
+            # Coverage frequently stays identical even as positions and counters
+            # change. Sum the exact per-update counts in runs, not by resampling.
+            unknown = slots["unknown_fields"]
+            if previous_unknown == unknown:
+                repeated_unknown += 1
+            else:
+                accumulate_unknown()
+                previous_unknown, repeated_unknown = unknown, 1
             result["object_slot_mismatch_updates"] += bool(slots["differences"])
             for difference in slots["differences"]:
                 address = f"{difference['address']:04X}"
@@ -175,6 +191,7 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False, verify_sl
         if not same and result["first_capcom_logic_difference"] is None:
             result["first_capcom_logic_difference"] = {"update": index, "native": a, "clone": b}
     if verify_slots:
+        accumulate_unknown()
         result["object_slot_coverage"] = (
             "incomplete" if result["object_slot_updates_compared"] != result["native_updates"]
             or result["native_updates"] != result["clone_updates"]
@@ -196,7 +213,7 @@ def state_result(logic):
 
 
 def compare(original_dir, clone_dir, out, clock="video", verify_capcom=False, *,
-            gate="pixels", state_only=False, verify_slots=None):
+            gate="pixels", state_only=False, verify_slots=None, precomputed_logic=None):
     verify_state = gate == "state" and not verify_capcom
     if verify_slots is None:
         verify_slots = verify_state
@@ -222,7 +239,8 @@ def compare(original_dir, clone_dir, out, clock="video", verify_capcom=False, *,
     if metadata.is_file():
         results["reference"] = json.loads(metadata.read_text(encoding="utf-8"))
     if clock == "updates":
-        results["logic"] = logical_comparison(original_dir, clone_dir, verify_state=verify_state, verify_slots=verify_slots)
+        results["logic"] = (logical_comparison(original_dir, clone_dir, verify_state=verify_state, verify_slots=verify_slots)
+                            if precomputed_logic is None else precomputed_logic)
     if state_only:
         results["visual_capture"] = False
         (out / "report.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")

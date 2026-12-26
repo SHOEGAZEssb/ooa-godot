@@ -101,6 +101,12 @@ public sealed class OracleRuntimeState
         return _wram[address - WramStart];
     }
 
+    internal void CopyWramBytes(int address, Span<byte> destination)
+    {
+        ValidateAddress(address);
+        _wram.AsSpan(address - WramStart, destination.Length).CopyTo(destination);
+    }
+
     /// <summary>
     /// Even same-value writes to disable gates advance their versions so cancellation can detect later
     /// owners.

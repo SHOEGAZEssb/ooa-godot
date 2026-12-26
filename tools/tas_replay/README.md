@@ -47,7 +47,16 @@ boot-ROM bytes, capture/projection code and Python runtime. Each stored file
 is hash-checked before reuse; a corrupt entry is rejected, not silently used.
 The clone still starts from a fresh isolated session and consumes every
 unchanged original update. This option requires the AGB BIOS and full
-object-slot state gate; it never caches the clone or comparison result.
+object-slot state gate; it never caches the clone or comparison result. State-only captures use lossless consecutive-update slot deltas: each full state
+is observed before serialization, and unchanged slots (including raw bytes) are
+decoded to their exact prior values. The native reference and clone both keep
+all per-update input, gameplay, RNG, HUD, text and slot observations. The
+comparison consumes completed rows concurrently with the headless clone; an
+incomplete capture is never a pass. The headless host batches 128 plan rows
+by default (override with `ORACLE_TAS_HOST_BATCH=1..256` for diagnosis).
+Pixel and live viewer paths retain full snapshots and their original display
+clock. The first run with changed capture tools regenerates the verified
+native cache; subsequent cold-boot clone runs reuse it.
 State-only native traces retain all 64 raw bytes of each physical slot,
 but omit redundant decoded fields for empty slots. The strict live-field
 comparison is unchanged; `inspect_slots.py` reconstructs stale empty-slot

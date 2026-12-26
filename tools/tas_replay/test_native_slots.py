@@ -48,6 +48,17 @@ class NativeSlotsTests(unittest.TestCase):
         self.assertEqual(compare_slots(full, full, 0), compare_slots(compact, full, 0))
         self.assertEqual(diagnostic_inventory(full, "native"), diagnostic_inventory(compact, "native"))
 
+    def test_unchanged_native_raw_bytes_reuse_only_identical_observations(self):
+        wram = bytearray(0x8000)
+        first = native_object_slots(wram, compact=True)
+        wram[0x1081] = 9  # stale raw byte on an empty slot is still observable
+        wram[0x1fc0] = 1  # another slot becomes occupied
+        second = native_object_slots(wram, compact=True, previous=first)
+        self.assertEqual(second, native_object_slots(wram, compact=True))
+        self.assertIs(first["special"][0], second["special"][0])
+        self.assertIsNot(first["enemy"][0], second["enemy"][0])
+        self.assertIsNot(first["part"][-1], second["part"][-1])
+
     def test_trace_always_writes_rng_and_slots_only_when_requested(self):
         class FakeCore:
             marker = 0

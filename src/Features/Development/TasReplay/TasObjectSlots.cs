@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace Oracles;
 
 // Some clone objects own managed state rather than a byte-for-byte WRAM struct.
@@ -25,19 +27,26 @@ internal sealed record TasObjectSlots(
     private static readonly string EmptyRawSlot = new('0', 0x80);
     internal static TasObjectSlots Capture(GameplaySession session, Player player, bool? linkOccupied)
     {
+        // Preserve the exact pre-capture WRAM view without allocating and
+        // copying unrelated persistent/room bytes and seed-tree state.
+        var wram = ArrayPool<byte>.Shared.Rent(0x1000);
+        try
+        {
+            session.Inventory.RuntimeState.CopyWramBytes(0xd000, wram.AsSpan(0, 0x1000));
+            return Capture(session, player, linkOccupied, wram);
+        }
+        finally { ArrayPool<byte>.Shared.Return(wram); }
+    }
+
+    private static TasObjectSlots Capture(GameplaySession session, Player player, bool? linkOccupied, byte[] wram)
+    {
         var entities = session.Entities;
-        var memory = session.Inventory.RuntimeState;
-        var wram = memory.CaptureState().Wram;
         const int baseAddress = 0xd000, pageStride = 0x100, slotBytes = 0x40;
 
-        TasObjectSlot Read(int page, int offset)
+        string Raw(int address)
         {
-            int address = baseAddress + page * pageStride + offset;
-            var bytes = wram.AsSpan(address - OracleRuntimeState.WramStart, slotBytes);
-            // Empty physical slots remain lossless without allocating the
-            // identical hex string for every unused slot on every update.
-            return new(address, bytes.IndexOfAnyExcept((byte)0) < 0
-                ? EmptyRawSlot : Convert.ToHexStringLower(bytes)) { occupied = false };
+            var bytes = wram.AsSpan(address - baseAddress, slotBytes);
+            return bytes.IndexOfAnyExcept((byte)0) < 0 ? EmptyRawSlot : Convert.ToHexStringLower(bytes);
         }
 
         TasObjectSlot[] Pages(int first, int count, int offset, Action<int,TasObjectSlot> inspect)
@@ -45,15 +54,15 @@ internal sealed record TasObjectSlots(
             var slots = new TasObjectSlot[count];
             for (int i = 0; i < count; i++)
             {
-                int page = first + i;
-                var slot = Read(page, offset);
+                int page = first + i, address = baseAddress + page * pageStride + offset;
+                var slot = new TasObjectSlot(address, Raw(address)) { occupied = false };
                 inspect(page, slot);
                 slots[i] = slot;
             }
             return slots;
         }
 
-        int Byte(TasObjectSlot s, int offset) => wram[s.address - OracleRuntimeState.WramStart + offset];
+        int Byte(TasObjectSlot s, int offset) => wram[s.address - baseAddress + offset];
         int Word(TasObjectSlot s, int offset) => Byte(s, offset) | Byte(s, offset + 1) << 8;
         void MirrorFields(TasObjectSlot s)
         {
@@ -300,6 +309,7 @@ internal sealed record TasObjectSlots(
                 }
                 slot.occupied = actor is not null;
                 slot.owner = actor?.GetType().Name;
+                if (actor is null) return;
                 if (actor is InteractionSparkleRoomEntity { Sparkle: { Subid: 1 or 2 } sparkle })
                 {
                     slot.fields["enabled"] = (entities.IsOutgoingEntity(actor!) ? 2 : 1) | (sparkle.NativeState == 1 ? 0x80 : 0);
@@ -557,6 +567,7 @@ internal sealed record TasObjectSlots(
                 slot.occupied = entities.EnemySlots.IsReserved(i);
                 var actor = entities.EnemySlots.At(i);
                 slot.owner = actor?.GetType().Name;
+                if (actor is null) return;
                 if (actor is ITasEnemySlotIdentity { Source: { } source })
                 {
                     slot.fields["id"] = source.Id;
@@ -981,6 +992,7 @@ internal sealed record TasObjectSlots(
                 var actor = entities.PartSlots.Resolve(i);
                 slot.occupied = actor is not null;
                 slot.owner = actor?.GetType().Name;
+                if (actor is null) return;
                 if (actor is SuctionPitRoomEntity sea)
                 {
                     slot.fields["enabled"] = entities.IsOutgoingEntity(sea) ? 2 : 1;
@@ -1166,5 +1178,19 @@ internal sealed record TasObjectSlot(int address, string raw)
 {
     public bool? occupied { get; set; }
     public string? owner { get; set; }
-    public Dictionary<string, object> fields { get; } = new();
+    private Dictionary<string, object>? _fields;
+    public Dictionary<string, object> fields => _fields ??= new();
+
+    internal bool SameSnapshot(TasObjectSlot other)
+    {
+        if (ReferenceEquals(this, other)) return true;
+        if (address != other.address || raw != other.raw || occupied != other.occupied || owner != other.owner)
+            return false;
+        int count = _fields?.Count ?? 0;
+        if (count != (other._fields?.Count ?? 0)) return false;
+        if (count == 0) return true;
+        foreach (var (key, value) in _fields!)
+            if (!other._fields!.TryGetValue(key, out var previous) || !Equals(value, previous)) return false;
+        return true;
+    }
 }

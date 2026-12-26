@@ -42,9 +42,13 @@ public partial class GameRoot
             // State-only captures can execute multiple original input/continuation
             // rows per host visit. Pixel captures still need each real LCD paint.
             string? batch = System.Environment.GetEnvironmentVariable("ORACLE_TAS_HOST_BATCH");
-            if (!capturePixels && batch is not null &&
-                (!int.TryParse(batch, out _tasRowsPerHost) || _tasRowsPerHost is < 1 or > 32))
-                throw new ArgumentException("ORACLE_TAS_HOST_BATCH must be between 1 and 32.");
+            if (!capturePixels && _tasLive is null)
+            {
+                _tasRowsPerHost = 128;
+                if (batch is not null &&
+                    (!int.TryParse(batch, out _tasRowsPerHost) || _tasRowsPerHost is < 1 or > 256))
+                    throw new ArgumentException("ORACLE_TAS_HOST_BATCH must be between 1 and 256.");
+            }
             if ((capturePixels || _tasLive is not null) && DisplayServer.GetName() == "headless")
                 throw new InvalidOperationException("Pixel replay needs a renderer. Use an offscreen display, not --headless.");
 
@@ -61,7 +65,8 @@ public partial class GameRoot
                 (!int.TryParse(firstSlotArg[firstSlotPrefix.Length..], out firstSlotUpdate) || firstSlotUpdate < 0))
                 throw new ArgumentException("Supply a nonnegative --tas-slot-start-update=UPDATE.");
             _tasReplay = new(input[inputPrefix.Length..], output[outputPrefix.Length..], capturePixels,
-                args.Contains("--tas-object-slots"), firstFrame, firstSlotUpdate, _tasLive is not null);
+                args.Contains("--tas-object-slots"), firstFrame, firstSlotUpdate, _tasLive is not null,
+                fullSlotRows: args.Contains("--tas-full-slot-rows"));
             _persistSaveData = false;
             _selectedGame = _launchOptions.DirectGame;
             // Pin the movie's game without inheriting direct room/debug launch
@@ -127,7 +132,8 @@ public partial class GameRoot
                 }
                 AdvanceApplicationUpdate(() =>
                 {
-                    var state = TasState(includeGameplay: true, includeObjectSlots: _tasReplay.CaptureSlotsForNextUpdate);
+                    var state = TasState(includeGameplay: true, includeObjectSlots: _tasReplay.CaptureSlotsForNextUpdate,
+                        encodeSlotRows: true);
                     _tasReplay.RecordUpdate(state);
                     _tasLive?.ObserveUpdate(_tasReplay.UpdateCount, state);
                 });
@@ -187,7 +193,7 @@ public partial class GameRoot
         }
     }
 
-    private object TasState(bool includeGameplay = false, bool includeObjectSlots = false)
+    private object TasState(bool includeGameplay = false, bool includeObjectSlots = false, bool encodeSlotRows = false)
     {
         var active = _gameplaySession is { Active: true };
         // A room is already mounted before bank1's linkSummonedCutscene
@@ -231,7 +237,7 @@ public partial class GameRoot
             text_content = prologueActive
                 ? _newGameIntroScreen?.Dialogue.CaptureTasTextContent()
                 : active && _newGameIntro is null ? _scene.Dialogue.CaptureTasTextContent() : null,
-            object_slots = diagnostics?.Slots,
+            object_slots = encodeSlotRows ? _tasReplay!.EncodeObjectSlots(diagnostics?.Slots) : diagnostics?.Slots,
             rng = new { h_rng1 = random.Rng1, h_rng2 = random.Rng2, calls = _random.Calls },
             graphics_residency = active && includeGameplay ? _gameplaySession!.Entities.ObjectGraphics.CaptureResidency() : null,
             palette_timing = active && includeGameplay ? new
