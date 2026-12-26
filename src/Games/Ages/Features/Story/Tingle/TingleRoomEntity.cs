@@ -2,9 +2,8 @@
 namespace Oracles;
 
 /// <summary>
-/// INTERAC_TINGLE $c8:$00 and its linked PART_TINGLE_BALLOON $44. The root
-/// keeps both source objects in one collision/lifetime owner while exposing
-/// only grounded Tingle to the NPC interaction pass.
+/// INTERAC_TINGLE $c8:$00. The independently dispatched balloon PART
+/// owns its native slot, bobbing motion and hit detection.
 /// </summary>
 internal sealed partial class TingleRoomEntity : Node2D,
     IRoomEntity,
@@ -15,11 +14,12 @@ internal sealed partial class TingleRoomEntity : Node2D,
     IRoomBlocker,
     ITalkTarget,
     IOrdinaryNpcEntity,
-    ISwordHittableRoomEntity,
-    IItemCollisionHittableRoomEntity,
-    IObjectCollisionHeightRoomEntity
+    IObjectCollisionHeightRoomEntity, INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
+    public byte? PendingGraphicsHeader => _state == 0
+        ? InteractionGraphicsHeaders.For(_tingle.AssetRoot).Get(_tingle.Record.Id, _tingle.Record.SubId) : null;
+    private readonly RoomEntityManager _world;
     private readonly TingleDatabase _database;
     private readonly TingleRecord _record;
     private readonly NpcCharacter _tingle;
@@ -28,18 +28,18 @@ internal sealed partial class TingleRoomEntity : Node2D,
     private int _counter;
     private int _zFixed;
     private int _speedZ;
-    private bool _balloonActive = true;
+    private TingleBalloonPartRoomEntity? _balloonPart;
     private bool _koolooActive;
     private bool _koolooJumpStarted;
 
     public Node2D Node => this;
     public NpcCharacter Npc => _tingle;
     internal bool Grounded => _state == 4;
-    internal bool BalloonActive => _balloonActive;
+    internal bool BalloonActive => _balloonPart is { Finished: false };
     internal int State => _state;
     internal int ZFixed => _zFixed;
-    internal int BalloonCounter => _counter;
-    internal int BalloonSpeedZ => _speedZ;
+    internal int BalloonCounter => BalloonActive ? _balloonPart!.Counter : _counter;
+    internal int BalloonSpeedZ => BalloonActive ? _balloonPart!.SpeedZ : _speedZ;
     internal bool KoolooActive => _koolooActive;
     internal bool KoolooComplete { get; private set; }
     public int CollisionZ => _zFixed >> 8;
@@ -49,7 +49,7 @@ internal sealed partial class TingleRoomEntity : Node2D,
     internal TingleRoomEntity(
         NpcRecord record,
         TingleDatabase database,
-        InventoryState inventory)
+        InventoryState inventory, RoomEntityManager world)
     {
         if (!database.Matches(record) || record.Implementation !=
             NpcImplementationClassification.SpecializedNative)
@@ -59,6 +59,7 @@ internal sealed partial class TingleRoomEntity : Node2D,
                 $"${record.Id:x2}:${record.SubId:x2} cannot use Tingle's native owner.");
         }
 
+        _world = world;
         _database = database;
         _record = database.Record;
         int seedTypes = 0;
@@ -70,9 +71,7 @@ internal sealed partial class TingleRoomEntity : Node2D,
                 seedTypes++;
         }
         HasEnoughSeedTypes = seedTypes >= _record.SeedThreshold;
-        _zFixed = _record.InitialZ << 8;
-        _speedZ = _record.BalloonSpeedZ;
-        _counter = _record.BalloonCounter;
+        // Tingle's state zero does not set Z; the balloon publishes its high byte.
 
         _tingle = new NpcCharacter
         {
@@ -86,8 +85,7 @@ internal sealed partial class TingleRoomEntity : Node2D,
         _tingle.SetScriptAnimation(database.Animation("tingle", 0));
         _tingle.SetScriptButtonSensitive(false);
         _tingle.SetBlocksLink(false);
-        _tingle.SetScriptDrawOffset(new Vector2(0, _record.InitialZ));
-        _tingle.ShowInitializedPresentation();
+        _tingle.SetScriptVisible(false);
 
         string balloonAnimation = database.Animation("balloon", 0);
         NpcRecord balloonRecord = record with
@@ -111,25 +109,28 @@ internal sealed partial class TingleRoomEntity : Node2D,
         _balloon.Initialize(balloonRecord, AgesGameContent.AssetRoot);
         _balloon.SetScriptAnimation(balloonAnimation);
         _balloon.SetBlocksLink(false);
-        _balloon.SetScriptDrawOffset(new Vector2(0, _record.InitialZ));
-        _balloon.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex); // PART $44: objectSetVisible81
+        _balloon.SetScriptVisible(false);
 
         AddChild(_tingle);
-        AddChild(_balloon);
         Name = "TingleInteraction";
     }
 
     public ScreenTransitionPresentation PrepareForScreenTransition(
         ICollection<RoomEntitySpawn> spawns)
     {
-        _ = spawns;
+        if (_state == 0) InitializeNative();
         return ScreenTransitionPresentation.Visible;
     }
 
     public void SetTransitionDrawOffset(Vector2 offset)
     {
         _tingle.SetTransitionDrawOffset(offset);
-        _balloon.SetTransitionDrawOffset(offset);
+    }
+
+    public void OnRetired()
+    {
+        if (_balloonPart is null && GodotObject.IsInstanceValid(_balloon))
+            _balloon.Free();
     }
 
     public void UpdateDuringScreenTransition(RoomEntityFrame frame) =>
@@ -153,50 +154,31 @@ internal sealed partial class TingleRoomEntity : Node2D,
             ? _tingle
             : null;
 
-    public bool ApplySwordHit(
-        Rect2 hitbox,
-        Vector2 sourcePosition,
-        int damage,
-        EnemyKnockbackStrength knockbackStrength,
-        ICollection<RoomEntitySpawn> spawns)
-    {
-        _ = sourcePosition;
-        _ = damage;
-        _ = knockbackStrength;
-        if (!_balloonActive || _state != 1)
-            return false;
-        Rect2 collision = new(
-            _balloon.Position - new Vector2(4, 4),
-            new Vector2(8, 8));
-        if (!collision.Intersects(hitbox))
-            return false;
+    // Existing component fixtures call the source collision helper directly.
+    public bool ApplySwordHit(Rect2 hitbox, Vector2 sourcePosition, int damage,
+        EnemyKnockbackStrength knockbackStrength, ICollection<RoomEntitySpawn> spawns) =>
+        _balloonPart?.ApplySwordHit(hitbox, sourcePosition, damage, knockbackStrength, spawns) == true;
 
-        _balloonActive = false;
-        _balloon.SetScriptVisible(false);
-        _state = 2;
-        spawns.Add(new TingleBalloonExplosionSpawn(
-            _balloon.Position + new Vector2(
-                _record.ExplosionXOffset,
-                _record.ExplosionYOffset),
-            _zFixed >> 8, _database.ExplosionVisual));
-        return true;
+    public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 hitbox,
+        Vector2 sourcePosition, int damage, ICollection<RoomEntitySpawn> spawns) =>
+        _balloonPart?.ApplyItemCollision(collision, hitbox, sourcePosition, damage, spawns) == true;
+
+    internal void PublishBalloonZ(int z)
+    {
+        // partCode44 copies only Part.zh to Interaction.zh.
+        _zFixed = unchecked((short)(z & 0xff00));
+        UpdateZOffsets();
     }
 
-    public bool ApplyItemCollision(
-        RoomEntityItemCollision collision,
-        Rect2 hitbox,
-        Vector2 sourcePosition,
-        int damage,
-        ICollection<RoomEntitySpawn> spawns)
+    internal void BalloonPopped() => _state = 2;
+
+    private void InitializeNative()
     {
-        if (!_record.BalloonAcceptsItemCollision((int)collision))
-            return false;
-        return ApplySwordHit(
-            hitbox,
-            sourcePosition,
-            damage,
-            EnemyKnockbackStrength.Normal,
-            spawns);
+        _state = 1;
+        _tingle.SetScriptVisible(true);
+        if (!_world.PartSlotAvailable) return;
+        _balloonPart = new TingleBalloonPartRoomEntity(this, _balloon, _database);
+        _world.AddEntity(_balloonPart);
     }
 
     internal void SetInteractionEnabled(bool enabled) =>
@@ -221,12 +203,9 @@ internal sealed partial class TingleRoomEntity : Node2D,
         switch (_state)
         {
             case 0:
-                // interaction state 0 and balloon state 0 both execute on
-                // their first ordered update.
-                _state = 1;
+                InitializeNative();
                 return;
             case 1:
-                AdvanceBalloon();
                 return;
             case 2:
                 _state = 3;
@@ -265,21 +244,6 @@ internal sealed partial class TingleRoomEntity : Node2D,
                 throw new InvalidOperationException(
                     $"INTERAC_TINGLE entered unsupported state ${_state:x2}.");
         }
-    }
-
-    private void AdvanceBalloon()
-    {
-        if (!_balloonActive)
-            return;
-        _counter--;
-        if (_counter == 0)
-        {
-            _counter = _record.BalloonCounter;
-            _speedZ = unchecked((short)-_speedZ);
-        }
-        OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, 0);
-        _balloon.AdvanceAnimationUpdates(1);
-        UpdateZOffsets();
     }
 
     private void AdvanceKooloo(ICollection<RoomEntitySpawn>? spawns)
@@ -321,8 +285,7 @@ internal sealed partial class TingleRoomEntity : Node2D,
     {
         Vector2 offset = new(0, _zFixed >> 8);
         _tingle.SetScriptDrawOffset(offset);
-        if (_balloonActive)
-            _balloon.SetScriptDrawOffset(offset);
+
     }
 }
 

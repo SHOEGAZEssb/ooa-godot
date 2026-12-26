@@ -40,10 +40,9 @@ public sealed partial class ValidationRoot
                 TileBase: 4, Palette: 0,
                 Implementation: NpcImplementationClassification.SpecializedNative
             } ||
-            tingleEntity.State != 0 || !tingleEntity.BalloonActive ||
-            tingleEntity.ZFixed != tingleRecord.InitialZ << 8 ||
-            tingleEntity.BalloonCounter != tingleRecord.BalloonCounter ||
-            tingleEntity.BalloonSpeedZ != tingleRecord.BalloonSpeedZ ||
+            tingleEntity.State != 0 || tingleEntity.BalloonActive ||
+            tingleEntity.ZFixed != 0 || tingleEntity.BalloonCounter != 0 ||
+            tingleEntity.BalloonSpeedZ != 0 ||
             tingleEntity.Npc.ZIndex != ObjectDrawPriority.InFrontOfLinkZIndex ||
             tingleEntity.Grounded || tingleEntity.HasEnoughSeedTypes ||
             tutorial079.Record != room079Tutorial ||
@@ -54,17 +53,40 @@ public sealed partial class ValidationRoot
         StepRoomEventFrames(1);
         FailIf(
             tingleEntity.State != 1 || tutorial079.State != 1 ||
+            _entities.PartSlots.Resolve(0) is not TingleBalloonPartRoomEntity { State: 0 } ||
             _dialogue.IsOpen ||
             tingleEntity.Npc.ZIndex != ObjectDrawPriority.InFrontOfLinkZIndex,
             "Room 0:79 state-0 objects did not consume exactly one initial " +
             "update while retaining Tingle's source priority $00 above Link.");
-        StepRoomEventFrames(55);
+        var balloonPart = (TingleBalloonPartRoomEntity)_entities.PartSlots.Resolve(0)!;
+        var nativeBalloon = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0,
+            (int)_player.Position.X, (int)_player.Position.Y);
+        int nativeParent = 0xd040 + _entities.InteractionSlots.RequireIndex(tingleEntity) * 256;
+        nativeBalloon[nativeParent] = 0x81;
+        nativeBalloon[nativeParent + 1] = 0xc8;
+        nativeBalloon[nativeParent + 0x0b] = (byte)tingleEntity.Npc.Position.Y;
+        nativeBalloon[nativeParent + 0x0d] = (byte)tingleEntity.Npc.Position.X;
+        nativeBalloon.AdvanceInteractions(_entities.FrameCounter);
+        FailIf(nativeBalloon[0xd0c1] != PartId.TingleBalloon || nativeBalloon[0xd0c4] != 0,
+            "The original Tingle handler must allocate its uninitialized PART.");
+        for (int tick = 0; tick < 55; tick++)
+        {
+            StepRoomEventFrames(1);
+            nativeBalloon.AdvanceParts(_entities.FrameCounter);
+            FailIf(balloonPart.State != nativeBalloon[0xd0c4] ||
+                balloonPart.Counter != nativeBalloon[0xd0c6] ||
+                balloonPart.ZFixed != unchecked((short)nativeBalloon.Word(0xd0ce)) ||
+                balloonPart.SpeedZ != unchecked((short)nativeBalloon.Word(0xd0d4)) ||
+                tingleEntity.ZFixed != unchecked((short)nativeBalloon.Word(nativeParent + 0x0e)),
+                $"PART $44 native position/counter publication differs on update {tick + 1}.");
+        }
         RickyCompanionRoomEntity room079Ricky = _entities.Entities<RickyCompanionRoomEntity>().Single();
         FailIf(
             tingleEntity.BalloonCounter != 1 ||
             tingleEntity.BalloonSpeedZ != -0x10,
             "PART_TINGLE_BALLOON reversed before its source $38-update counter.");
         StepRoomEventFrames(1);
+        nativeBalloon.AdvanceParts(_entities.FrameCounter);
         FailIf(
             tingleEntity.BalloonCounter != 0x38 ||
             tingleEntity.BalloonSpeedZ != 0x10,
@@ -147,7 +169,12 @@ public sealed partial class ValidationRoot
             "and source frame " +
             $"0 (texture={balloonExplosion.TexturePixelHash:x16}).");
 
+        // A hit sets Tingle's state to two and retires the PART. Start the
+        // original parent continuation from exactly that published boundary.
+        nativeBalloon[nativeParent + 4] = 2;
+        nativeBalloon[0xd0c0] = 0;
         StepRoomEventFrames(1);
+        nativeBalloon.AdvanceInteractions(_entities.FrameCounter);
         FailIf(
             balloonExplosion.ElapsedUpdates != 1 ||
             balloonExplosion.AnimationFrame != 0 ||
@@ -162,7 +189,11 @@ public sealed partial class ValidationRoot
             tingleEntity.Npc.CurrentScriptAnimationSource !=
                 tingleDatabase.Animation("tingle", 2),
             "Tingle's popped-balloon state did not install animation $02/wait 15.");
-        StepRoomEventFrames(tingleRecord.FallWait);
+        for (int tick = 0; tick < tingleRecord.FallWait; tick++)
+        {
+            StepRoomEventFrames(1);
+            nativeBalloon.AdvanceInteractions(_entities.FrameCounter);
+        }
         FailIf(
             tingleEntity.Grounded || tingleEntity.BalloonCounter != 0,
             "Tingle began falling before all 15 source wait updates elapsed.");
@@ -176,17 +207,21 @@ public sealed partial class ValidationRoot
         while (!tingleEntity.Grounded && fallUpdates < 100)
         {
             StepRoomEventFrames(1);
+            nativeBalloon.AdvanceInteractions(_entities.FrameCounter);
             fallUpdates++;
+            FailIf(tingleEntity.State != nativeBalloon[nativeParent + 4] ||
+                tingleEntity.ZFixed != unchecked((short)nativeBalloon.Word(nativeParent + 0x0e)),
+                $"Tingle's native fall differs on update {fallUpdates}.");
         }
         FailIf(
-            fallUpdates != 25 || !tingleEntity.Grounded ||
+            fallUpdates != 26 || !tingleEntity.Grounded ||
             tingleEntity.ZFixed != 0 ||
             tingleEntity.Npc.ZIndex != ObjectDrawPriority.InFrontOfLinkZIndex ||
             _entities.Entities<InteractionExplosionEffect>().Count != 0 ||
             tingleEntity.Npc.CurrentScriptAnimationSource !=
                 tingleDatabase.Animation("tingle", 1),
             $"Tingle's $10-gravity fall landed after {fallUpdates} updates " +
-            "instead of 25 or changed priority before state 4 ran.");
+            "instead of 26 or changed priority before state 4 ran.");
 
         StepRoomEventFrames(1);
         FailIf(
@@ -478,7 +513,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(0, 0x79);
             TingleRoomEntity upgradeTingle =
                 _entities.Entities<TingleRoomEntity>().Single();
-            StepRoomEventFrames(1);
+            StepRoomEventFrames(2);
             var upgradeHitSpawns = new List<RoomEntitySpawn>();
             upgradeTingle.ApplySwordHit(
                 new Rect2(

@@ -47,6 +47,8 @@ public static class PartId
     // constants/common/parts.s: PART_WALL_ARROW_SHOOTER
     public const int WallArrowShooter = 0x25;
     public const int Lightning = 0x27;
+    // constants/ages/parts.s: PART_TINGLE_BALLOON
+    public const int TingleBalloon = 0x44;
     // constants/ages/parts.s: PART_TRIFORCE_STONE
     public const int TriforceStone = 0x5a;
 }

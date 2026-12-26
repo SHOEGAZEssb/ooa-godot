@@ -883,6 +883,19 @@ internal sealed record TasObjectSlots(
                     slot.fields["counter1"] = sea.Counter;
                     slot.fields["visible"] = false;
                 }
+                else if (actor is TingleBalloonPartRoomEntity balloon)
+                {
+                    slot.fields["id"] = PartId.TingleBalloon;
+                    slot.fields["subid"] = 0;
+                    slot.fields["state"] = balloon.State;
+                    slot.fields["counter1"] = balloon.Counter;
+                    slot.fields["counter2"] = balloon.State == 0 ? 0 : 0xff;
+                    slot.fields["visible"] = balloon.Visible;
+                    slot.fields["visible_flags"] = balloon.VisibleFlags;
+                    slot.fields["z_fixed"] = balloon.ZFixed;
+                    slot.fields["anim_counter"] = balloon.AnimationCounter;
+                    SetPosition(slot, balloon.Position);
+                }
                 else if (actor is LightableTorchRoomEntity torch)
                 {
                     slot.fields["id"] = PartId.LightableTorch;

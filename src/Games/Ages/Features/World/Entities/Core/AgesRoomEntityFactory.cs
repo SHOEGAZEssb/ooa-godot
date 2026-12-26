@@ -2444,7 +2444,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         {
             if (_inventory is null)
                 throw new InvalidOperationException("Tingle requires live inventory state.");
-            return new TingleRoomEntity(record, Resources.Tingle, _inventory);
+            return new TingleRoomEntity(record, Resources.Tingle, _inventory, owner);
         }
 
         if (record is { Id: AgesInteractionId.Tokay, SubId: >= 0x06 and <= 0x0a })

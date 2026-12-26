@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             TreasureId.EmberSeeds + 1, TreasureId.EmberSeeds + 2 })
             _inventory.GiveTreasure(treasure, 1);
         LoadValidationRoom(0, 0x79);
-        StepGameplayUpdates(1, Vector2.Zero);
+        StepGameplayUpdates(2, Vector2.Zero);
         TingleRoomEntity tingle = _entities.Entities<TingleRoomEntity>().Single();
         Rect2 balloon = new(tingle.Npc.Position - new Vector2(4, 4), new Vector2(8, 8));
         FailIf(!_entities.ApplySwordHit(balloon, tingle.Npc.Position, 1,
@@ -103,7 +103,7 @@ public sealed partial class ValidationRoot
             TreasureId.EmberSeeds + 1, TreasureId.EmberSeeds + 2 })
             _inventory.GiveTreasure(treasure, 1);
         LoadValidationRoom(0, 0x79);
-        StepGameplayUpdates(1, Vector2.Zero);
+        StepGameplayUpdates(2, Vector2.Zero);
         tingle = _entities.Entities<TingleRoomEntity>().Single();
         balloon = new Rect2(tingle.Npc.Position - new Vector2(4, 4), new Vector2(8, 8));
         FailIf(!_entities.ApplySwordHit(balloon, tingle.Npc.Position, 1,
