@@ -32,21 +32,32 @@ public sealed partial class ValidationRoot
             _saveData.SetRoomFlag(4, 0xfc, OracleSaveData.RoomFlag80, stage == 6);
             _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, stage == 7);
             LoadValidationRoom(1, 0x68);
-            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            NpcCharacter npc = _entities.Entities<NpcCharacter>().Single(n =>
+            var allocated = _entities.EntityAdapters<NpcRoomEntity>().Single(n =>
+                n.Npc.Record.Id == AgesInteractionId.Subrosian && n.Npc.Record.SubId == 0);
+            int slot = _entities.InteractionSlots.RequireIndex(allocated);
+            AssertNativeNpcAdmission(allocated.Npc, slot, present);
+            var position = allocated.Npc.Position;
+            // Direct room loading bypasses the LCD-off native room initialization.
+            // Supply that interaction pass before normal gameplay resumes.
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            var npc = _entities.Entities<NpcCharacter>().SingleOrDefault(n =>
                 n.Record.Id == AgesInteractionId.Subrosian && n.Record.SubId == 0);
             FailIf(AgesNpcStoryState.GetGameProgress2(_saveData) != stage ||
-                npc.Active != present || npc.Visible != present ||
-                npc.Position != new Vector2(0x38, 0x48),
+                (npc is not null) != present || present &&
+                    (!npc!.Active || !npc.Visible || npc.Position != new Vector2(0x38, 0x48)),
                 $"Room 1:68 $4e:$00 wrong linked/getGameProgress_2 ${stage:x2} admission or source pose.");
+            // interactionInitGraphics precedes checkIsLinkedGame, even for the rejected actor.
+            _ = _entities.ObjectGraphics.ResidentTileBase(
+                InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(AgesInteractionId.Subrosian, 0));
             if (!present)
             {
-                FailIf(npc.CanTalkTo(_player) || _entities.BlocksLink(npc.Position),
-                    $"Room 1:68 $4e:$00 remained interactive in excluded state ${stage:x2}.");
+                FailIf(ReferenceEquals(_entities.InteractionSlots.At(slot), allocated) || _entities.BlocksLink(position),
+                    $"Room 1:68 $4e:$00 retained its native allocation or collision in excluded state ${stage:x2}.");
                 continue;
             }
 
-            FailIf(npc.TextId != text || PlainWords(npc.Message) != words ||
+            FailIf(npc!.TextId != text || PlainWords(npc.Message) != words ||
                 npc.CurrentAnimationOpaquePixels == 0 || !_entities.BlocksLink(npc.Position),
                 $"Room 1:68 $4e:$00 lost TX_{text:x4}, sprite, or NPC collision.");
             ApproachLibraryActor(npc, batched);
