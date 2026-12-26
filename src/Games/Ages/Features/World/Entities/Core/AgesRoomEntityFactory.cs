@@ -638,6 +638,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                                 or { Id: AgesInteractionId.Ralph, SubId: 0x12 }
                                 or { Id: AgesInteractionId.HardhatWorker, SubId: 1 }
                                 or { Id: AgesInteractionId.Soldier, SubId: 0 or 1 }
+                                or { Id: AgesInteractionId.PastOldLady, SubId: 0 or 1 }
                                 // Rosa $68:$01 initializes graphics and runs a linked-game
                                 // script predicate before deleting its physical slot.
                                 or { Id: AgesInteractionId.Rosa, SubId: 1 }
@@ -3029,14 +3030,16 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     private NpcRoomEntity BindGenericConversation(NpcRoomEntity slot)
     {
         var record = slot.Npc.BaseRecord;
-        // The villager.s/femaleVillager.s/pastGirl.s ordinary subid handlers
+        // The audited villager, girl, soldier, miscellaneous man and old lady handlers
         // end in npcFaceLinkAndAnimate or interactionAnimateAsNpc. Reuse that
         // shared post-movement collision rather than a pre-movement blocker.
         slot.NativePostMovementCollision = record is
             { Id: AgesInteractionId.MaleVillager, SubId: 1 or >= 3 and <= 8 } or
             { Id: AgesInteractionId.FemaleVillager, SubId: >= 1 and <= 5 or 7 or 8 } or
             { Id: AgesInteractionId.PastGirl, SubId: 0 } or
-            { Id: AgesInteractionId.Soldier, SubId: 0 or 1 };
+            { Id: AgesInteractionId.Soldier, SubId: 0 or 1 } or
+            { Id: AgesInteractionId.MiscMan, SubId: <= 6 } or
+            { Id: AgesInteractionId.PastOldLady, SubId: 0 or 1 };
         // these placements start linkedGameNpcScript and use the secret handler.
         if (record is { Id: AgesInteractionId.FemaleVillager, SubId: 6 } or { Id: AgesInteractionId.OldLady, SubId: 4 or 5 }
             or { Id: AgesInteractionId.Subrosian, SubId: 3 or 4 } or { Id: AgesInteractionId.Goron, SubId: 0x0f }
@@ -3051,16 +3054,16 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         // immediately deletes itself. The shared transfer owner retains
         // those warm headers for later actors. Monkeys, boys and hardhat
         // workers likewise request graphics before their state-zero dispatch.
-        // miscMan2 and soldier subids 0/1 check their progress predicate
+        // miscMan, miscMan2, pastOldLady and soldier subids 0/1 check their progress predicate
         // before requesting graphics; rejected placements still own state zero.
         if (record.Id is AgesInteractionId.MaleVillager or AgesInteractionId.FemaleVillager
                 or AgesInteractionId.Ambi or AgesInteractionId.Ralph or 0x39
-                or AgesInteractionId.Boy or AgesInteractionId.MiscMan2 ||
+                or AgesInteractionId.Boy or AgesInteractionId.MiscMan or AgesInteractionId.MiscMan2 or AgesInteractionId.PastOldLady ||
             record is { Id: AgesInteractionId.Soldier, SubId: 0 or 1 } ||
             record is { Id: AgesInteractionId.HardhatWorker, SubId: 1 } or { Id: AgesInteractionId.Rosa, SubId: 1 })
         {
             slot.OrdinaryInitializationGraphics = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(record.Id, record.SubId);
-            slot.InitializationGraphicsBeforePredicate = record.Id is not (AgesInteractionId.MiscMan2 or AgesInteractionId.Soldier);
+            slot.InitializationGraphicsBeforePredicate = record.Id is not (AgesInteractionId.MiscMan or AgesInteractionId.MiscMan2 or AgesInteractionId.PastOldLady or AgesInteractionId.Soldier);
         }
         slot.InitializationTail = record switch
         {

@@ -10,6 +10,40 @@ public sealed partial class ValidationRoot
         protected override void AdvanceNpc(RoomEntityFrame frame) => Entity.PreventPlayerPassing(frame.Player);
     }
 
+    private void ValidateAgesConditionalNpcGraphicsRom()
+    {
+        foreach (bool finished in new[] { false, true })
+        foreach (var (room, id, header) in new[] { (0x83,0x41,0x42), (0x74,0x45,0x49) })
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, finished);
+            _saveData.SetGlobalFlag(0x0b, false);
+            LoadValidationRoom(1, room);
+            var actor = _entities.EntityAdapters<NpcRoomEntity>().Single(n => n.Npc.Record.Id == id && n.Npc.Record.SubId == 0);
+            int slot = _entities.InteractionSlot(actor.Npc), address = 0xd040 + slot * 256;
+            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom,
+                0, (int)_player.PrecisePosition.X, (int)_player.PrecisePosition.Y);
+            native[0xcc05] = 1; native.InitializeRoomInteractions();
+            _entities.ObjectGraphics.ClearResidentHeaders();
+            const int headers = 0xcc08;
+            for (int i = 0; i < 16; i++) native[headers+i] = 0;
+            native[0xcc06] = 0;
+            byte? pending = ((INativeObjectGraphicsInitialization)actor).PendingGraphicsHeader;
+            FailIf(slot < 0 || native[address] != 1 || native[address+1] != id || native[address+4] != 0 ||
+                !actor.ReservesInitializationSlot || pending != (finished ? null : (byte?)header),
+                $"NPC ${id:x2}: story predicate must select native graphics before its first physical visit.");
+            // With LCD off, neither side yields a VBlank for the graphics transfer.
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            native[0xcd00] = 1; native.AdvanceInteractions();
+            bool nativeResident = Enumerable.Range(0, 8).Any(i=>native[headers + i*2] == header);
+            bool cloneResident = Enumerable.Range(0, 8).Any(i=>_runtimeState.ReadWramByte(headers + i*2) == header);
+            FailIf(nativeResident != !finished || cloneResident != nativeResident ||
+                (native[address] != 0) != !finished || (_entities.InteractionSlots.Resolve(slot) is not null) != !finished,
+                $"NPC ${id:x2}: original state-zero retention and header ${header:x2} residency must agree; native={nativeResident}, clone={cloneResident}.");
+        }
+        ReinitializeGameplayForValidation();
+    }
+
     private void ValidateAgesSoldierStateZeroAdmissionRom()
     {
         foreach (bool storyFlag in new[] { false, true })
