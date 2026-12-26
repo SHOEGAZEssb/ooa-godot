@@ -419,6 +419,18 @@ public partial class Player
 			LinkNativeAnimationDatabase.For(AssetRoot).Set(_inventory.RuntimeState, 0x18);
 			_airborneLinkAnimationMode = AirborneLinkAnimationMode.Jump;
 		}
+		else
+		{
+			// linkUpdateInAir preserves the current native animation when
+			// a parent item or held object locks turning on the launch visit.
+			_airborneLinkAnimationMode = _inventory.RuntimeState.ReadWramByte(0xd030) switch
+			{
+				0x10 => AirborneLinkAnimationMode.Walk,
+				0x18 => AirborneLinkAnimationMode.Jump,
+				0x19 => AirborneLinkAnimationMode.RocsCape,
+				_ => AirborneLinkAnimationMode.None
+			};
+		}
 	}
 
 	private void AdvanceNativeLinkAnimation() =>

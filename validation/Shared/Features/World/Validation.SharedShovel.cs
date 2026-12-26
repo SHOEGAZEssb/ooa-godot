@@ -3,6 +3,48 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedShovelFeatherAnimationRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                world.Clear(); player.ClearNativeItemParents();
+                byte floor = game == OracleGame.Ages ? (byte)0x3a : (byte)0x04;
+                for (int y=40; y<=120; y+=16)
+                for (int x=40; x<=120; x+=16)
+                    rooms.CurrentRoom.SetPositionTileAndCollision(new(x,y), floor, 0, 0);
+                player.WarpTo(new(72, 72)); player.Face(Vector2I.Right);
+                player.Inventory.GiveTreasure(TreasureId.Shovel, 0);
+                player.Inventory.GiveTreasure(TreasureId.Feather, 1);
+                player.Inventory.EquipA(TreasureId.Feather);
+                player.Inventory.EquipB(TreasureId.Shovel);
+                var app = new ApplicationValidationFixture(root);
+                app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                var native = new BraceletRom(rooms.CurrentRoom, player.PrecisePosition, 1, 0xff, game: game);
+                native.LoadSave(rooms.SaveData);
+                native.InitializeWalkingAnimation();
+                native[0xcd00] = 1;
+                int turning = rooms.RuntimeState.FieldAddress("wLinkTurningDisabled");
+                for (int update = 0; update < 36; update++)
+                {
+                    int keys = update == 0 ? 2 : update == 1 ? 1 : 0;
+                    string[] actions = keys == 2 ? ["item"] : keys == 1 ? ["attack"] : [];
+                    app.StepLogicalUpdates(1, Vector2.Zero, actions, actions, batched);
+                    native.UpdateLinkItems(world.FrameCounter, keys);
+                    FailIf(rooms.RuntimeState.ReadField("wLinkTurningDisabled") != native[turning] ||
+                        rooms.RuntimeState.ReadWramByte(0xd030) != native[0xd030],
+                        $"{game} shovel/Feather +{update}: native turning mask or Link animation differs.");
+                    if (update == 2)
+                        FailIf(!player.TopDownAirborne || native[0xd030] != 0x10,
+                            $"{game}: a Feather launch during the shovel parent's lock must retain WALK.");
+                }
+            });
+    }
+
     private void ValidateSharedShovelDuringRecoilRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
