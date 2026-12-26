@@ -216,7 +216,7 @@ public partial class Player
 	{
 		// the native collision caller has already checked target XY/Z.
 		// Ordinary Feather air does not disable Link's collision flag.
-		if (_braceletLiftCollisionsDisabled || !PatchCollisionsEnabled ||
+		if (!PatchCollisionsEnabled ||
 			IsDying || _enemyInvincibilityFrames != 0.0f ||
 			_enemyKnockbackFrames > 0.0f || quarters < 0 || quarters == 0 && !allowZeroDamage)
 			return false;
@@ -291,7 +291,7 @@ public partial class Player
 
 	internal bool TryApplyHarmlessContactRecoil(Vector2 sourcePosition, int invincibilityFrames = 0x0f, int knockbackFrames = 0x13)
 	{
-		if (_braceletLiftCollisionsDisabled || !PatchCollisionsEnabled || IsDying ||
+		if (!PatchCollisionsEnabled || IsDying ||
 			_enemyInvincibilityFrames != 0 || _enemyKnockbackFrames != 0) return false;
 		ApplyCollisionRecoil(sourcePosition, invincibilityFrames, knockbackFrames);
 		return true;

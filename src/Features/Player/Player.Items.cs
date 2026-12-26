@@ -174,10 +174,12 @@ public partial class Player
 		}
 		UpdateShieldState(Input.IsActionPressed("attack"), Input.IsActionPressed("item"));
 		if (immobilized && _world.PlayingInstrument == 0 && !_topDownAirborne && !_world.SideScrolling &&
+			_enemyKnockbackFrames == 0 &&
 			!_world.RidingObject && !_world.DialogueOpen)
 		{
 			// the shared lift/throw parent holds Link's coordinates, not his
-			// underlying walk cursor. Other early item returns retain their
+			// underlying walk cursor. Native recoil takes its own animation
+			// path instead of advancing WALK during a locked item visit. Other early item returns retain their
 			// own animation policy.
 			if (_world.BombParentActive || _world.BraceletParentActive || IsUsingPunch)
 				AdvanceGroundWalkAnimation(input, movementLocked: true);

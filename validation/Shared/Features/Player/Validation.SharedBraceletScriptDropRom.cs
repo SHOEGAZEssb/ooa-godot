@@ -51,8 +51,10 @@ public sealed partial class ValidationRoot
                 Step(fullLink: true);
                 FailIf(bracelet.State != BraceletState.Lifting || bracelet.LiftedObject is null || native[0xdc04] != 2,
                     $"{game}: the script must interrupt a real partially lifted object.");
-                FailIf(!native.LinkVulnerable() || player.NativeScriptLinkVulnerable != native.LinkVulnerable(),
-                    $"{game}: full grounded Link visit must restore the native script gate despite the lift animation; collision={native[0xd024]:x2}, native={native.LinkVulnerable()}, clone={player.NativeScriptLinkVulnerable}.");
+                FailIf(!native.LinkVulnerable() || player.NativeScriptLinkVulnerable != native.LinkVulnerable() ||
+                    player.NativeObjectVulnerable != native.LinkVulnerable() ||
+                    player.PatchCollisionsEnabled != ((native[0xd024] & 0x80) != 0),
+                    $"{game}: full grounded Link visit must restore both native collision gates despite the lift animation; collision={native[0xd024]:x2}, native={native.LinkVulnerable()}, clone={player.NativeScriptLinkVulnerable}.");
 
                 void CompareChild(string stage)
                 {
@@ -67,6 +69,20 @@ public sealed partial class ValidationRoot
                 }
 
                 CompareChild("before drop");
+                // Declare the original collisionEffects body-contact result on
+                // both Links while the real Bracelet lift is still active.
+                // linkUpdateKnockback then takes its own animation branch;
+                // the held parent still advances, not the underlying WALK.
+                FailIf(!player.ApplyEnemyContactDamage(player.Position + Vector2.Down, 2,
+                    RingDamageSource.Generic, invincibilityFrames: 0x22, knockbackFrames: 0x0f),
+                    $"{game}: native collisionType has been restored during the lift.");
+                native[0xd025] = 0xfc; native[0xd02a] = 1; native[0xd02b] = 0x22;
+                native[0xd02c] = 0; native[0xd02d] = 0x0f;
+                Step(fullLink: true);
+                FailIf(player.LinkAnimationCounter != native[0xd020] ||
+                    player.PrecisePosition != new Vector2(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f),
+                    $"{game}: recoil during a lift must use native Link movement and animation, XY={player.PrecisePosition}/{new Vector2(native.Word(0xd00c), native.Word(0xd00a)) / 256}, WALK={player.LinkAnimationCounter}/{native[0xd020]}.");
+                CompareChild("after recoil");
                 memory.SetField("wDisabledObjects", 0x21); native[0xcc8a] = 0x21;
                 player.DropHeldItemsForScript(); player.ClearNativeItemParents();
                 native.DropHeldItem(); native.ClearItemParents();

@@ -207,11 +207,13 @@ public sealed partial class ValidationRoot
                         memory.ReadWramByte(0xd030) != rom[0xd030] ||
                         player.LinkAnimationCounter != rom[0xd020] ||
                         memory.ReadWramByte(0xd031) != rom[0xd031] ||
-                        memory.ReadField("wLinkGrabState") != rom.ReadNativeByte(memory.FieldAddress("wLinkGrabState")),
+                        memory.ReadField("wLinkGrabState") != rom.ReadNativeByte(memory.FieldAddress("wLinkGrabState")) ||
+                        player.PatchCollisionsEnabled != ((rom[0xd024] & 0x80) != 0),
                         $"{memory.Game}, batch={batched}, Bomb lift update {update}: " +
                         $"XY {player.PrecisePosition}/{expectedXY}, underlying WALK counter " +
                         $"{player.LinkAnimationCounter}/{rom[0xd020]}, graphic {memory.ReadWramByte(0xd031):x2}/{rom[0xd031]:x2}, " +
-                        $"grab {memory.ReadField("wLinkGrabState"):x2}/{rom.ReadNativeByte(memory.FieldAddress("wLinkGrabState")):x2}.");
+                        $"grab {memory.ReadField("wLinkGrabState"):x2}/{rom.ReadNativeByte(memory.FieldAddress("wLinkGrabState")):x2}, " +
+                        $"collisions {player.PatchCollisionsEnabled}/{((rom[0xd024] & 0x80) != 0)}.");
                 });
         }
     }

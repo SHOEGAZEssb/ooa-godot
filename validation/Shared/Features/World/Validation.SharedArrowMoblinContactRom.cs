@@ -6,6 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedArrowMoblinContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.ArrowMoblin);
     private void ValidateSharedWhispBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Whisp);
     private void ValidateSharedRopeBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Rope);
+    private void ValidateSharedLeeverBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Leever);
     private void ValidateSharedHardhatBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.HardhatBeetle);
     private void ValidateSharedSpikedBeetleBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.SpikedBeetle);
     private void ValidateSharedSwordEnemyContactRom()
@@ -48,6 +49,7 @@ public sealed partial class ValidationRoot
                     ArrowMoblinCharacter moblin => ((int)moblin.State, moblin.Counter),
                     StalfosCharacter stalfos => ((int)stalfos.State, stalfos.Counter1),
                     RopeCharacter rope => ((int)rope.State, rope.Counter),
+                    LeeverCharacter leever => ((int)leever.State, leever.Counter),
                     HardhatBeetleCharacter beetle => (beetle.Initialized ? 8 : 0, 0),
                     SpikedBeetleCharacter spiked => ((int)spiked.State, spiked.Counter1),
                     WhispCharacter whisp => (whisp.TransformationState, whisp.Counter1),
@@ -60,12 +62,29 @@ public sealed partial class ValidationRoot
                 var rng = world.Random.CaptureState();
                 native[0xff94] = rng.Rng1; native[0xff95] = rng.Rng2;
                 var app = new ApplicationValidationFixture(root);
+                if (enemyId == EnemyId.Leever)
+                {
+                    world.DisableLinkCollisionsAndMenu();
+                    native.SetNativeByte(rooms.RuntimeState.FieldAddress("wDisableLinkCollisionsAndMenu"), 1);
+                }
                 app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                 native.UpdateCombatFrame(world.FrameCounter, 0);
                 if (enemyId == EnemyId.Rope)
                 {
                     app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                     native.UpdateCombatFrame(world.FrameCounter, 0);
+                }
+                if (enemyId == EnemyId.Leever)
+                {
+                    for (int visit = 0; visit < 200 && !actor.CollisionEnabled; visit++)
+                    {
+                        app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                        native.UpdateCombatFrame(world.FrameCounter, 0);
+                    }
+                    FailIf(!actor.CollisionEnabled || native[slot + 4] != 0x0a,
+                        $"{game}: native Leever must have surfaced before bodily contact.");
+                    world.EnableLinkCollisionsAndMenu();
+                    native.SetNativeByte(rooms.RuntimeState.FieldAddress("wDisableLinkCollisionsAndMenu"), 0);
                 }
                 // Stage only the contact position after native state zero;
                 // subsequent object walks and body collision are ordinary.

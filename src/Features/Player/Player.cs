@@ -357,6 +357,8 @@ public partial class Player : Node2D
 	private Action? _onLiftInterrupted;
 	private BraceletActionPose? _braceletActionPose;
 	private bool _braceletLiftCollisionsDisabled;
+	// Separate temporary bit-7 collision suppression from the lift/grab pose.
+	private bool _braceletLiftContactSuppressed;
 	private CutsceneSpriteRenderer? _newGameFallRenderer;
 	private CutsceneSpriteRenderer? _cutsceneSpriteRenderer;
 	private ObjectSpriteFrame? _cutsceneSpriteFrame;
@@ -570,7 +572,7 @@ public partial class Player : Node2D
 		_ledgeJumpState == LedgeJumpState.None && !TopDownDiving &&
 		!SideScrollDrowningCollisionsDisabled && !IsUsingHarp &&
 		_squishAnimation is not { State: > 0 } && !_nativeGroundCollisionDisabled;
-	internal bool PatchCollisionsEnabled => NativeCollisionGate && !_braceletLiftCollisionsDisabled;
+	internal bool PatchCollisionsEnabled => NativeCollisionGate && !_braceletLiftContactSuppressed;
 	private bool NativeVulnerabilityGate => !_nativeContactSignal &&
 		_enemyInvincibilityFrames == 0 && _enemyKnockbackFrames == 0 &&
 		!_drowning && !_fallingInHole && !_pullingIntoHole && !CutsceneControlled;
@@ -675,7 +677,7 @@ public partial class Player : Node2D
 		_getItemStatePhase >= 2 || _forcedRespawnPhase >= 2 || _forcedState08Phase >= 2 || SpringLaunchActive;
 	internal bool CanAcceptShieldCollision =>
 		IsUsingShield && PatchCollisionsEnabled &&
-		!_braceletLiftCollisionsDisabled && !IsDying &&
+		!IsDying &&
 		_enemyInvincibilityFrames == 0.0f &&
 		_enemyKnockbackFrames == 0.0f;
 	internal int LedgeZ => _ledgeZFixed >> 8;
@@ -1076,6 +1078,7 @@ public partial class Player : Node2D
 		BraceletObjectWeight = 0;
 		_braceletActionPose = null;
 		_braceletLiftCollisionsDisabled = false;
+		_braceletLiftContactSuppressed = false;
 		CancelNativeForcedMovement();
 		if (SpringLaunchActive || _inventory.RuntimeState.ReadField("wLinkForceState") == SpringLaunchState)
 			EndSpringLaunch();
@@ -2435,6 +2438,7 @@ public partial class Player : Node2D
 	internal void SetBraceletLiftCollisionsDisabled(bool disabled)
 	{
 		_braceletLiftCollisionsDisabled = disabled;
+		_braceletLiftContactSuppressed = disabled;
 		// bombsBraceletParent publishes the grab byte before the later object
 		// slots run. The same byte gates contact, not just Link's animation.
 		var memory = _inventory.RuntimeState;
@@ -3968,6 +3972,11 @@ public partial class Player : Node2D
 		if (_world.SideScrolling || _topDownAirborne || _enemyKnockbackFrames != 0 ||
 			(_inventory.RuntimeState.ReadField("wMagnetGloveState") & 0x40) != 0) return;
 		_nativeGroundCollisionDisabled = false;
+		// The live bomb/Bracelet parent clears collisionType bit 7 while
+		// starting a lift. This source Link state sets it again before the
+		// enemy/part collision pass, without ending the active lift pose.
+		if (_world.BombParentActive || _world.BraceletParentActive)
+			_braceletLiftContactSuppressed = false;
 		if (!TopDownSwimming) Visible = true;
 	}
 

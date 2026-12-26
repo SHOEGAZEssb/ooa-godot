@@ -33,6 +33,8 @@ internal sealed class LeeverRoomEntity
             frame.Counter,
             frame.LinkTarget ?? frame.Player.EnemyContactPosition);
 
+    public override void HandleLinkContact(Player player) => HandleNativeLinkContact(player, Entity.Record.DamageQuarters);
+
     public ScreenTransitionPresentation PrepareForScreenTransition(
         ICollection<RoomEntitySpawn> spawns)
     {
