@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedExtraGraphicsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, (root, batched) =>
             {
                 var session = root._gameplaySession!;
                 session.Entities.Clear();
@@ -46,6 +46,24 @@ public sealed partial class ValidationRoot
                     Check("subsequent native lease refresh");
                 }
                 finally { parent.Node.Free(); child.Node.Free(); }
+
+                // The ordinary main visit refreshes pending extra graphics
+                // before menus/objects, not when the next room is initialized.
+                session.Entities.ObjectGraphics.ClearResidentHeaders();
+                for (int i = 0; i < 16; i++) native.SetNativeByte(headers + i, 0);
+                native[0xd080] = 0; native[0xd0c0] = 0;
+                memory.SetWramByte(cursor, 0);
+                native.SetNativeByte(cursor, 0);
+                memory.SetWramByte(headers + 14, header);
+                native.SetResidentObjectGraphics(7, header);
+                memory.SetField("wEnemyIDToLoadExtraGfx", enemy);
+                memory.SetField("wLoadedTreeGfxIndex", enemy);
+                native.SetNativeByte(memory.FieldAddress("wEnemyIDToLoadExtraGfx"), enemy);
+                native.RefreshObjectGraphics();
+                root.Step(1, batched);
+                Check("ordinary foreground refresh");
+                FailIf(memory.ReadField("wLoadedTreeGfxIndex") != 0,
+                    $"{game}: ordinary gameplay must consume the pending refresh before the next objects.");
 
                 void Check(string phase)
                 {

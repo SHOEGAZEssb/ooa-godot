@@ -207,6 +207,11 @@ internal sealed class GameplaySession : IDisposable
         if (mode == GameplayForegroundMode.Handled) return;
         if (mode == GameplayForegroundMode.Normal)
         {
+            // cutscene01 starts with refreshLoadedTreeGfx in both games.
+            // A request made by an interaction is not processed until the
+            // following main visit; graphics continuations never repeat it.
+            if (_memory.ReadField("wLoadedTreeGfxIndex") != 0)
+                _entities.RefreshRoomObjectGraphicsOwners();
             Menus.Collision.Update();
             if (Menus.Spawner.Update()) return;
             Menus.Flags.Update();
