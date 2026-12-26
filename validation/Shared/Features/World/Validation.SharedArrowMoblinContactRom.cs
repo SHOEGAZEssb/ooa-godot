@@ -7,6 +7,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedWhispBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Whisp);
     private void ValidateSharedRopeBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Rope);
     private void ValidateSharedHardhatBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.HardhatBeetle);
+    private void ValidateSharedSpikedBeetleBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.SpikedBeetle);
     private void ValidateSharedSwordEnemyContactRom()
     {
         CompareSharedEnemyBodyContactRom(EnemyId.SwordDarknut, OracleGame.Ages);
@@ -48,6 +49,7 @@ public sealed partial class ValidationRoot
                     StalfosCharacter stalfos => ((int)stalfos.State, stalfos.Counter1),
                     RopeCharacter rope => ((int)rope.State, rope.Counter),
                     HardhatBeetleCharacter beetle => (beetle.Initialized ? 8 : 0, 0),
+                    SpikedBeetleCharacter spiked => ((int)spiked.State, spiked.Counter1),
                     WhispCharacter whisp => (whisp.TransformationState, whisp.Counter1),
                     SwordEnemyCharacter sword => ((int)sword.State, sword.Counter1),
                     _ => throw new InvalidOperationException("Unsupported body contact fixture.")

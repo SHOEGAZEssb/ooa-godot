@@ -71,7 +71,7 @@ internal sealed class SpikedBeetleRoomEntity
             return;
         }
 
-        base.HandleLinkContact(player);
+        HandleNativeLinkContact(player, Entity.Record.DamageQuarters);
     }
 
     public bool ApplyShovelHit(Rect2 hitbox, Vector2 sourcePosition)
