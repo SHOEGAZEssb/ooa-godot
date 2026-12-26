@@ -1708,6 +1708,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedKeeseFlightRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedKeeseSwordRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedWaterTektiteSwordRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedLandTektiteSwordRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedGelDispatchRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedGelSwordRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedTriggerChestScriptRom, requiresRom: true, usesAgesFixture: false);

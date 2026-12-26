@@ -2,13 +2,15 @@
 namespace Oracles;
 
 internal sealed class TektiteRoomEntity : CombatEnemyRoomEntityAdapter<TektiteCharacter>,
-    IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, ISeedHeightAwareHittableRoomEntity
+    IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, ISeedHeightAwareHittableRoomEntity, IPostObjectMeleeCollisionRoomEntity
 {
+    public bool MeleeReportsContact => true;
+
     internal TektiteRoomEntity(TektiteCharacter enemy, EnemyCombatSourceDescriptor source,
         Action<int> soundRequested)
         : base(enemy, enemy.SetTransitionDrawOffset,
             EnemyCombatDescriptor.WithContactDamage(source, enemy, enemy.Record.DamageQuarters,
-                enemy.TakeSwordHit, enemy.TakeBurnHit, enemy.ApplySwordKnockback,
+                enemy.TakeDeferredSwordHit, enemy.TakeBurnHit, enemy.ApplySwordKnockback,
                 soundRequested), collisionZ: () => enemy.ZHigh) { }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) =>
