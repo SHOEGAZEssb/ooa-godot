@@ -11,7 +11,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();
             StageRidingRaftForValidation(new(96,118),3);
             LoadValidationRoom(1,0xa8);_inventory.SetScriptedEquippedItems(0,0);
-            var owner=_roomEvents.Get<RaftwreckEvent>();
+            var owner=_roomEvents.Get<RaftwreckEvent>(); VisitRaftwreckControllerForValidation();
             var runner=SomariaPrivate<CutsceneCommandRunner>(owner,"_runner");
             var raft=_entities.Entities<RaftRoomEntity>().Single();
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
                 _entities.Entities<NpcCharacter>().Any(actor=>actor.Active&&actor.Name.ToString().StartsWith("Raftwreck",StringComparison.Ordinal)),
                 $"Raftwreck cancellation stage{stage} must retire script/children and release control while retaining the live raft.");
             // an unfinished room still admits the original controller again.
-            LoadValidationRoom(1,0xa8);
+            LoadValidationRoom(1,0xa8); VisitRaftwreckControllerForValidation();
             FailIf(!owner.HasState||!_player.CutsceneControlled,
                 "An unfinished raftwreck must restart on re-entry after cancellation.");
             owner.Cancel();

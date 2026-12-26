@@ -13,8 +13,9 @@ public sealed partial class ValidationRoot
         foreach(bool batched in new[]{false,true})
         {
             ReinitializeGameplayForValidation();LoadValidationRoom(1,0xa8);
-            var owner=_roomEvents.Get<RaftwreckEvent>();F1Set(owner,"_initializing",false);F1Set(owner,"_scriptEnded",true);
+            var owner=_roomEvents.Get<RaftwreckEvent>();
             _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(80,104));
+            VisitRaftwreckControllerForValidation(); F1Set(owner,"_initializing",false); F1Set(owner,"_scriptEnded",true);
             _runtimeState.SetWramByte(0xcd00,0);_runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
             var row=new RaftwreckHelperRecord(3,0,248,x,sub,0);
             typeof(RaftwreckEvent).GetMethod("SpawnWind",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(owner,[row,speed]);
@@ -82,7 +83,7 @@ public sealed partial class ValidationRoot
             if(mounted)((INativeSpecialObjectRoomEntity)raft!).NativeSpecialObjectPosition = new Vector2(96.25f,118.5f);
             _inventory.SetScriptedEquippedItems(0,0);
             _player.WarpTo(mounted?new(96.75f,113.25f):new(initialX+0.25f,118.5f));
-            var owner=_roomEvents.Get<RaftwreckEvent>();owner.Start(_currentRoom);
+            var owner=_roomEvents.Get<RaftwreckEvent>();VisitRaftwreckControllerForValidation();
             var runner=SomariaPrivate<CutsceneCommandRunner>(owner,"_runner");
             var sourceMotion=new (int Index,int Speed,int Angle,int Counter)[]{(4,0x14,0,0x6c),(23,0x14,24,0x61),
                 (28,0x1e,8,0x41),(35,0x32,24,0x31),(41,0x14,8,0xff)};
@@ -112,7 +113,8 @@ public sealed partial class ValidationRoot
             // at centered X$50. Surrounding mounted Link setup is separate.
             if(!complete)
             {
-                owner.UpdateFrame();native.AdvanceInteractions();owner.UpdateFrame();native.AdvanceInteractions();
+                VisitRaftwreckControllerForValidation();native.AdvanceInteractions();
+                VisitRaftwreckControllerForValidation();native.AdvanceInteractions();
                 _runtimeState.SetWramByte(0xcd00,0);native[0xcd00]=0;
             }
             int updates=0,finishedMotionVisits=0;bool finished=false;

@@ -218,6 +218,10 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(1, 0xa8);
         RaftRoomEntity raft = _entities.Entities<RaftRoomEntity>().Single();
         int mountedAnimation = raft.AnimationIndex;
+        FailIf(raftwreck.HasState || !_entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()
+            .Any(actor => actor.Npc.Record.Id == record.InteractionId && actor.NativeInitializationPending),
+            "Raftwreck must reserve its physical interaction before state-zero dispatch.");
+        VisitRaftwreckControllerForValidation();
         FailIf(
             !raft.LinkRiding || !raftwreck.HasState ||
             !_player.CutsceneControlled ||

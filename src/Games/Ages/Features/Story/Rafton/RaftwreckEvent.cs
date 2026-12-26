@@ -2,20 +2,22 @@
 namespace Oracles;
 
 /// <summary>Runs INTERAC_RAFTWRECK_CUTSCENE $9b:$00 in room $1:$a8.</summary>
-internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEntryEvent, IUpdatesDuringDialogueRoomEvent,
+internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEvent, IUpdatesDuringDialogueRoomEvent,
     ICutsceneCommandHost
 {
     private const string Actor = "Raftwreck";
     private const string StateBinding = "wTmpcfc0.genericCutscene.state";
     private readonly RoomEventContext _context;
     private readonly RaftwreckEventDatabase _database = new();
-    private readonly CutsceneCommandRunner _runner;
+    private CutsceneCommandRunner _runner;
+    private readonly NativeScriptInputControl _input;
+    private NativeEventScriptNpcRoomEntity? _controller;
     private readonly List<HelperState> _helpers = [];
     private readonly List<InteractionEffectState> _interactionEffects = [];
     private readonly List<LightningState> _lightningParts = [];
     private OracleRoomData? _room;
     private RaftRoomEntity? _raft;
-    private Vector2 _position;
+    private Vector2 _lastPosition;
     private int _direction;
     private int _centerCounter;
     private int State
@@ -39,6 +41,7 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     {
         _context = context;
         _runner = new CutsceneCommandRunner(this);
+        _input = new(context.Entities.RuntimeState);
     }
 
     public bool HasState => _active;
@@ -50,57 +53,75 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     internal int FlashFrame => _flashFrame;
     internal int FlashPhase => _flashPhase;
     internal int CenterCounter => _centerCounter;
-    internal Vector2 PrecisePosition => _position;
+    internal Vector2 PrecisePosition => _controller?.Npc.NativeState?.Position ?? _lastPosition;
     internal int Direction => _direction;
     internal RaftwreckEventDatabase Database => _database;
 
-    public bool Matches(int group, OracleRoomData room) =>
-        group == _database.Record.Group && room.Id == _database.Record.Room;
+    internal IRoomEntity CreatePlacedActor(OracleRoomData room, NativeObjectInstruction source) =>
+        new NativeEventScriptNpcRoomEntity(NpcCharacter.CreateLogicOnly(room, source),
+            _context.Entities.RuntimeState, _context.Player, () => null,
+            actor => InitializePlacedActor(actor, room), AdvancePlacedActor);
 
-    public void Start(OracleRoomData room)
+    private bool InitializePlacedActor(NativeEventScriptNpcRoomEntity actor, OracleRoomData room)
     {
-        Cancel();
         RaftwreckEventRecord record = _database.Record;
-        if (_context.Rooms.SaveData.HasRoomFlag(
-            record.Group, record.Room, record.RoomFlag))
-            return;
-
+        if (_context.Rooms.SaveData.HasRoomFlag(record.Group, record.Room, record.RoomFlag))
+        {
+            actor.Delete();
+            return false;
+        }
+        Cancel();
+        _controller = actor;
         _room = room;
         _raft = _context.Entities.Entities<RaftRoomEntity>()
             .Concat(_context.Entities.OutgoingEntities<RaftRoomEntity>())
             .SingleOrDefault(entity => entity.LinkRiding);
         float ownerX = _raft?.PrecisePosition.X ?? _context.Player.PrecisePosition.X;
-        _position = new Vector2(Mathf.Floor(ownerX), _database.Record.InitialY);
+        SetPosition(new(Mathf.Floor(ownerX), record.InitialY));
         _direction = _raft?.Direction ?? CarriedObjectMotion.DirectionIndex(_context.Player.FacingVector);
-        _context.Player.BeginCutsceneControl(owner: this);
+        _input.SetDisabledObjects(1);
+        _input.SetMenuDisabled(1);
+        _context.Player.RequestNativeState08Control(this);
         _context.Entities.RuntimeState.SetWramByte(0xcfd0, 0);
+        _runner = new CutsceneCommandRunner(this, actor.Npc.NativeState!);
         _active = true;
         _initializing = true;
+        // state-zero increments state without the state-one position copy.
+        return false;
     }
 
+    private void SetPosition(Vector2 position)
+    {
+        if (_controller?.Npc.NativeState is { } native) native.Position = position;
+        _lastPosition = position;
+    }
+
+    // The part pass still owns lightning and the always-update debris tail.
+    // The physical interaction now owns all controller/script visits.
     public void UpdateFrame()
     {
-        if (!_context.Entities.InitializedInteractionUpdatesAllowed)
-        {
-            // debris$08:$00 has its own always-update bit; ordinary wind
-            // and helpers share the frozen INTERACTION category admission.
-            AdvanceInteractionEffects();
-            return;
-        }
+        if (!_context.Entities.InitializedInteractionUpdatesAllowed) AdvanceInteractionEffects();
+    }
+
+    private void AdvancePlacedActor(NativeEventScriptNpcRoomEntity actor)
+    {
+        if (!_active || !ReferenceEquals(_controller, actor)) return;
         if (_initializing)
         {
             if ((_context.Entities.RuntimeState.ReadWramByte(AgesWramAddress.wScrollMode) & 1) != 0)
                 Initialize();
-            _raft?.BeginRaftwreckControl(_context.Player, _position);
+            _raft?.BeginRaftwreckControl(_context.Player, PrecisePosition);
             SynchronizeOwner();
             return;
         }
         if (_centerCounter > 0)
         {
             _centerCounter--;
-            NativeObjectMovement.ApplySpeed(
-                _context.Entities.RuntimeState, ref _position,
+            actor.WriteByte(0x46, _centerCounter);
+            Vector2 position = PrecisePosition;
+            NativeObjectMovement.ApplySpeed(_context.Entities.RuntimeState, ref position,
                 _database.Record.InitialSpeed, _direction * 8);
+            SetPosition(position);
             SynchronizeOwner();
             return;
         }
@@ -108,15 +129,14 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         {
             _runner.Start(_database.Commands);
             _runner.SetInitialMotionRegisters(
-                new CutsceneActorId(Actor), _database.Record.InitialSpeed, ObjectAngle.Up);
+                new CutsceneActorId(Actor), _database.Record.InitialSpeed, _direction * 8);
+            actor.WriteByte(0x45, 2);
             // Substate1 installs the script after its move-on-zero update.
-            // The first interactionRunScript belongs to the next update.
             SynchronizeOwner();
             return;
         }
 
-        if (_runner.Active)
-            _runner.AdvanceFrame();
+        if (_runner.Active) _runner.AdvanceFrame();
         AdvancePaletteFade();
         AdvanceScreenFlashes();
         AdvanceFinish();
@@ -124,7 +144,11 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
             AdvanceOscillation();
         AdvanceHelpers();
         AdvanceInteractionEffects();
-        if (HasState) SynchronizeOwner();
+        if (HasState)
+        {
+            actor.WriteByte(0x45, _finishing ? 8 : _flashPhase == 0 ? 2 : _flashPhase + 2);
+            SynchronizeOwner();
+        }
     }
 
     public void Cancel()
@@ -137,12 +161,19 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         _interactionEffects.Clear();
         _lightningParts.Clear();
         _helpers.Clear();
+        _lastPosition = PrecisePosition;
         _runner.Clear();
+        if (_controller is { Finished: false } controller && GodotObject.IsInstanceValid(controller.Npc))
+            controller.Delete();
+        _controller = null;
+        _runner = new CutsceneCommandRunner(this);
         if (releaseControl)
         {
             _raft?.CancelRaftwreckControl(_context.Player);
+            _context.Player.CancelOwnedNativeState08(this);
             _context.Player.EndCutsceneControl(this);
         }
+        _input.Cancel();
         _room?.ClearTemporaryBackgroundPalette(_context.AnimationTick());
         _room = null;
         _raft = null;
@@ -164,17 +195,21 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     private void Initialize()
     {
         _initializing = false;
-        float delta = _position.X - _database.Record.CenterX;
+        float delta = PrecisePosition.X - _database.Record.CenterX;
         _direction = delta < 0 ? 1 : 3;
         _centerCounter = (Mathf.Abs(Mathf.FloorToInt(delta)) * 2) & 0xff;
+        _controller!.WriteByte(0x45, 1);
+        _controller.WriteByte(0x46, _centerCounter);
+        _controller.WriteByte(0x49, _direction * 8);
+        _controller.WriteByte(0x50, _database.Record.InitialSpeed);
     }
 
     private void SynchronizeOwner()
     {
         if (_raft is null)
-            _context.Player.SetRaftwreckCutscenePosition(_position, _direction);
+            _context.Player.SetRaftwreckCutscenePosition(PrecisePosition, _direction);
         else
-            _raft.SetRaftwreckPosition(_context.Player, _position, _direction);
+            _raft.SetRaftwreckPosition(_context.Player, PrecisePosition, _direction);
     }
 
     private void AdvancePaletteFade()
@@ -244,7 +279,7 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         if (!_oscillating || (_context.Entities.FrameCounter & 7) != 0)
             return;
         int index = (_context.Entities.FrameCounter & 0x38) >> 3;
-        _position.Y += unchecked((sbyte)_database.Record.YOscillation[index]);
+        SetPosition(PrecisePosition + new Vector2(0, unchecked((sbyte)_database.Record.YOscillation[index])));
     }
 
     private void AdvanceFinish()
@@ -265,7 +300,7 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         _context.Rooms.SaveData.SetRoomFlag(
             record.Group, record.Room, record.RoomFlag);
         if (_raft is null)
-            _context.Player.SetRaftwreckCutscenePosition(_position, _direction);
+            _context.Player.SetRaftwreckCutscenePosition(PrecisePosition, _direction);
         else
             _raft.FinishRaftwreck(_context.Player);
         _context.Player.EndCutsceneControl(this);
@@ -275,6 +310,7 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
             record.DestinationParameter, record.DestinationTransition);
         _scriptEnded = false;
         _active = false;
+        _input.Relinquish(); // the native load owns the terminal mask clearing.
         _context.Transitions.ApplyWarpWithFadeOut(_context.Player, warp);
     }
 
@@ -515,7 +551,9 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     void ICutsceneCommandHost.MoveActorAtSpeed(string actor, int speed, int angle)
     {
         if (actor != Actor) throw new InvalidOperationException($"Unknown raftwreck actor '{actor}'.");
-        NativeObjectMovement.ApplySpeed(_context.Entities.RuntimeState, ref _position, speed, angle);
+        Vector2 position = PrecisePosition;
+        NativeObjectMovement.ApplySpeed(_context.Entities.RuntimeState, ref position, speed, angle);
+        SetPosition(position);
     }
     void ICutsceneCommandHost.WriteObjectByte(string actor, int address, int value)
     {

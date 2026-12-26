@@ -57,6 +57,16 @@ public partial class Player
         _cutsceneControlOwner = owner;
         QueueRedraw();
     }
+    internal void CancelOwnedNativeState08(object owner)
+    {
+        if (!IsCutsceneControlOwner(owner) || _scriptControl != ScriptControl.ForcedState08) return;
+        bool active = _forcedState08Phase >= 2;
+        RetireState08Control(cancelRequest: true);
+        if (active) NativeLinkSubstate = 0;
+        SetScriptedLinkAnimationMode(null);
+        QueueRedraw();
+    }
+
     private void RetireState08Control(bool cancelRequest=false)
     {
         if(cancelRequest && _inventory.RuntimeState.ReadField("wLinkForceState")==8)

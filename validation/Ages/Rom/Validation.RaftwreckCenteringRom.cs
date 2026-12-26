@@ -3,6 +3,53 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private NativeEventScriptNpcRoomEntity VisitRaftwreckControllerForValidation()
+    {
+        var actor = _entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()
+            .Single(candidate => candidate.Npc.Record.Id == AgesInteractionId.RaftwreckCutscene);
+        actor.UpdateFrame(new(_player, _entities.FrameCounter, false, null), []);
+        return actor;
+    }
+
+    private void ValidateRaftwreckPlacedEntryRom()
+    {
+        foreach (bool completed in new[] { false, true })
+        foreach (bool mounted in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            if (mounted) StageRidingRaftForValidation(new(80,118), ObjectDirection.Up);
+            _saveData.SetRoomFlag(1, 0xa8, 0x40, completed);
+            LoadValidationRoom(1, 0xa8);
+            var owner = _roomEvents.Get<RaftwreckEvent>();
+            var controller = _entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()
+                .Single(actor => actor.Npc.Record.Id == AgesInteractionId.RaftwreckCutscene);
+            int slot = _entities.InteractionSlot(controller.Npc), at = 0xd040 + slot * 256;
+            FailIf(slot != 2 || owner.HasState || !controller.NativeInitializationPending || controller.Npc.Visible,
+                "The original unconditional $9b placement must reserve hidden $d240 even with completion flag set.");
+            var native = new BraceletRom(_currentRoom, _player.PrecisePosition, 0, 0xff);
+            native.LoadSave(_saveData);
+            native[0xcc2d] = 1; native[0xcc30] = 0xa8;
+            native[0xcc2c] = mounted ? (byte)0xd1 : (byte)0xd0;
+            native[0xd10d] = 80;
+            native.ParseObjectAddress(0x6197); // group1Mapa8ObjectData: obj_Interaction $9b,$00
+            foreach (int i in new[] { 0,1,2,4,5,6,9,10,11,12,13,16,26 })
+                FailIf(_runtimeState.ReadWramByte(at+i) != native[at+i],
+                    $"Raftwreck placement byte {i:x2}: runtime {_runtimeState.ReadWramByte(at+i):x2}/ROM {native[at+i]:x2}.");
+            _runtimeState.SetWramByte(0xcd00, 8); native[0xcd00] = 8;
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            native.AdvanceInteractions(_entities.FrameCounter);
+            foreach (int i in new[] { 0,1,2,4,5,6,9,10,11,12,13,16,26 })
+                FailIf(_runtimeState.ReadWramByte(at+i) != native[at+i],
+                    $"Native state-zero byte {i:x2}, mounted={mounted}, completed={completed}: runtime {_runtimeState.ReadWramByte(at+i):x2}/ROM {native[at+i]:x2}.");
+            foreach (int address in new[] { 0xcc4f,0xcc8a,0xcc02,0xcfd0 })
+                FailIf(_runtimeState.ReadWramByte(address) != native[address],
+                    $"Native state-zero global byte {address:x4} differs.");
+            FailIf(owner.HasState == completed || _player.NativeState08Active,
+                "State-zero must reject completed room or queue state08 without consuming it during scroll.");
+            owner.Cancel();
+        }
+    }
+
     private void ValidateRaftwreckCenteringRom()
     {
         foreach(int x in new[]{0,64,80,96,208,255})
@@ -14,7 +61,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(1,0xa8);_inventory.SetScriptedEquippedItems(0,0);
             var owner=_roomEvents.Get<RaftwreckEvent>();var raft=_entities.Entities<RaftRoomEntity>().SingleOrDefault();
             if(raft is not null)((INativeSpecialObjectRoomEntity)raft).NativeSpecialObjectPosition = new Vector2(x+0.25f,118.5f);
-            _player.WarpTo(new(x+0.75f,113.25f));owner.Start(_currentRoom);
+            _player.WarpTo(new(x+0.75f,113.25f));VisitRaftwreckControllerForValidation();
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);_runtimeState.SetWramByte(0xcd00,0);
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,3,x,113);
             const int at=0xd240;int copy=mounted?0xd100:0xd000;
@@ -50,7 +97,8 @@ public sealed partial class ValidationRoot
                 // the original readiness initializer, then omit the unrelated
                 // post-object boundary clamp before comparing actual updates.
                 _runtimeState.SetWramByte(0xcd00,1);native[0xcd00]=1;
-                owner.UpdateFrame();native.AdvanceInteractions();
+                VisitRaftwreckControllerForValidation();
+                native.AdvanceInteractions();
             }
             else
             {
@@ -82,6 +130,7 @@ public sealed partial class ValidationRoot
             }
             finally{_runtimeState.Changed-=Observe;}
             owner.Cancel();
+            _runtimeState.SetWramByte(0xcc8a,0); // release the fixture's later explicit mask write.
             if(raft is not null)
             {
                 // cancellation retains the live ride; explicitly dismantle

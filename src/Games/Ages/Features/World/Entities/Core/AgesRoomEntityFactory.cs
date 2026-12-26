@@ -20,6 +20,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     internal Func<NpcRecord, IRoomEntity>? PostD7AmbiFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? PoeFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? RaftonFactory { get; set; }
+    internal Func<OracleRoomData, NativeObjectInstruction, IRoomEntity>? RaftwreckFactory { get; set; }
     internal VasuShopEvent? VasuScript { get; set; }
     internal Func<NpcRecord, IRoomEntity>? GhostKidsFactory { get; set; }
     internal Func<OracleRoomData, NativeObjectInstruction, IRoomEntity>? RemoteMakuFactory { get; set; }
@@ -858,6 +859,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 (instruction.Id == AgesInteractionId.PlayNayruMusic || instruction is { Id: AgesInteractionId.Miscellaneous1, SubId: 1 }))
                 return 0;
             if (instruction.IsInteraction && instruction.Id == AgesInteractionId.HarpOfAgesSpawner && HarpEvent is not null) return 0;
+            if (instruction.IsInteraction && instruction.Id == AgesInteractionId.RaftwreckCutscene && RaftwreckFactory is not null) return 0;
             if (instruction.IsInteraction && instruction.Id == AgesInteractionId.RemoteMakuCutscene &&
                 RemoteMakuFactory is not null) return 0;
             // other main-data interactions have typed construction bindings above.
@@ -868,6 +870,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     public IRoomEntity CreateStreamInteraction(NativeObjectInstruction source, OracleRoomData room, EnemyPlacementContext placement) =>
         source.Id == AgesInteractionId.HarpOfAgesSpawner && HarpEvent is not null
             ? HarpEvent.CreateSpawner(room, source) :
+        source.Id == AgesInteractionId.RaftwreckCutscene && RaftwreckFactory is not null
+            ? RaftwreckFactory(room, source) :
         source.Id == AgesInteractionId.RemoteMakuCutscene && RemoteMakuFactory is not null
             ? RemoteMakuFactory(room, source) :
         source is { Id: AgesInteractionId.Miscellaneous1, SubId: 1 } ?

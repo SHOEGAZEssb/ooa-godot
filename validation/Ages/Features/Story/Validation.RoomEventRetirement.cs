@@ -49,6 +49,13 @@ public sealed partial class ValidationRoot
                             "The Harp spawner must wait for its first physical interaction visit.");
                         _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
                     }
+                    if (owner is RaftwreckEvent wreck)
+                    {
+                        FailIf(wreck.HasState || !_entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()
+                            .Any(actor => actor.NativeInitializationPending && actor.Npc.Record.Id == AgesInteractionId.RaftwreckCutscene),
+                            "Raftwreck must have an allocated, unstarted physical controller.");
+                        VisitRaftwreckControllerForValidation();
+                    }
                     if (owner is PoeEvent or GraveyardGhostKidsEvent)
                     {
                         var pending = _entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()

@@ -1435,6 +1435,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidatePatchCartPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidatePoePublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateRaftonPublicationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateRaftwreckPlacedEntryRom, requiresRom: true);
         RunIsolatedValidation(ValidateRaftwreckCenteringRom, requiresRom: true);
         RunIsolatedValidation(ValidateRaftwreckWindRom, requiresRom: true);
         RunIsolatedValidation(ValidateRaftwreckFlashCountersRom, requiresRom: true);
