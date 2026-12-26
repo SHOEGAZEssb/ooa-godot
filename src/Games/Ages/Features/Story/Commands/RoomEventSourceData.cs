@@ -29,5 +29,6 @@ internal sealed class RoomEventSourceData
     internal RemoteMakuSeventhEssenceDatabase MakuSeventh { get; } = new();
     internal RemoteMakuEighthEssenceDatabase MakuEighth { get; } = new();
     internal RemoteMakuHarpDatabase MakuHarp { get; } = new();
+    internal HarpOfAgesEventDatabase HarpOfAges { get; } = new();
     internal RemoteMakuWingDungeonDatabase MakuWing { get; } = new();
 }

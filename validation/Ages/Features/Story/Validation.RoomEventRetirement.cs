@@ -43,6 +43,12 @@ public sealed partial class ValidationRoot
                 {
                     // The native actor-owned events now reserve placements in
                     // state zero, then start during the actual interaction pass.
+                    if (owner is HarpOfAgesEvent)
+                    {
+                        FailIf(owner.HasState || !_entities.EntityAdapters<HarpOfAgesSpawnerRoomEntity>().Any(),
+                            "The Harp spawner must wait for its first physical interaction visit.");
+                        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+                    }
                     if (owner is PoeEvent or GraveyardGhostKidsEvent)
                     {
                         var pending = _entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()

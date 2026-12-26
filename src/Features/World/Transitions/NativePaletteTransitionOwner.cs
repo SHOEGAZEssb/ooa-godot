@@ -12,6 +12,15 @@ internal sealed class NativePaletteTransitionOwner(RoomTransitionController tran
         _owned = true;
     }
 
+    internal void MaskedFade(Color color, bool fadeOut, int backgroundMask, int spriteMask,
+        Color[,] background, IReadOnlyDictionary<int, Color[]> sprites, int delay = 1)
+    {
+        transitions.BeginNativeMaskedFade(color, fadeOut, backgroundMask, spriteMask, background, sprites, delay);
+        _owned = true;
+    }
+
+    internal void Relinquish() => _owned = false;
+
     internal void Darken(int offset)
     {
         transitions.BeginNativeRoomDarkening(offset);

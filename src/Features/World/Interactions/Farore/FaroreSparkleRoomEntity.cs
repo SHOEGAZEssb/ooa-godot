@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>Native $11:$x1 orbiters and the parent-following $84:$0c chest glow.</summary>
+/// <summary>Native $11:$x1 orbiting chest-creation sparkles.</summary>
 internal sealed class FaroreSparkleRoomEntity : IRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
@@ -17,13 +17,12 @@ internal sealed class FaroreSparkleRoomEntity : IRoomEntity, IFixedRoomEntity,
     public Node2D Node => _actor;
     public bool Finished { get; private set; }
     // $11 does not set the always-update bit; state zero alone bypasses text.
-    public bool UpdatesDuringDialogue => State == 0 || _spawn.Id == InteractionId.Sparkle;
-    public bool UpdatesDuringRoomEntityFreeze => State == 0 || _spawn.Id == InteractionId.Sparkle;
+    public bool UpdatesDuringDialogue => State == 0;
+    public bool UpdatesDuringRoomEntityFreeze => State == 0;
 
     internal FaroreSparkleRoomEntity(FaroreSparkleSpawn spawn, RoomEntityManager entities)
     {
-        if (spawn.Id != InteractionId.FaroreMakeChest &&
-            (spawn.Id != InteractionId.Sparkle || spawn.SubId != 0x0c))
+        if (spawn.Id != InteractionId.FaroreMakeChest)
             throw new System.InvalidOperationException($"faroreMakeChest.s: unsupported sparkle ${spawn.Id:x2}:${spawn.SubId:x2}.");
         _spawn = spawn; _entities = entities;
         _actor = spawn.Data.Actor(spawn.Id, spawn.SubId, spawn.Position);
@@ -37,19 +36,8 @@ internal sealed class FaroreSparkleRoomEntity : IRoomEntity, IFixedRoomEntity,
         if (State == 0)
         {
             State = 1; _counter = 0x30;
-            _actor.SetFixedDrawPriority(_spawn.Id == InteractionId.FaroreMakeChest
-                ? ObjectDrawPriority.FixedHighPriorityZIndex : ObjectDrawPriority.BehindLinkZIndex);
+            _actor.SetFixedDrawPriority(ObjectDrawPriority.FixedHighPriorityZIndex);
             _actor.SetScriptVisible(true);
-            return;
-        }
-        if (_spawn.Id == InteractionId.Sparkle)
-        {
-            // $84:$0c compares the related slot's ID before copying it.
-            if (_spawn.Parent is not { Finished: false }) { Delete(); return; }
-            _actor.SetStatePosition(_spawn.Parent.Position);
-            if ((_entities.RuntimeState.ReadField("wTmpcfc0") & 1) != 0) { Delete(); return; }
-            _actor.SetScriptVisible((frame.Counter & 1) == 0);
-            _actor.AdvanceAnimationUpdates(1);
             return;
         }
         if (State is 1 or 3)
@@ -89,4 +77,4 @@ internal sealed class FaroreSparkleRoomEntity : IRoomEntity, IFixedRoomEntity,
 }
 
 internal sealed record FaroreSparkleSpawn(FaroreVisualDatabase Data, int Id, int SubId,
-    Vector2 Position, int Angle = 0, FaroreMakeChestRoomEntity? Parent = null) : RoomEntitySpawn;
+    Vector2 Position, int Angle = 0) : RoomEntitySpawn;

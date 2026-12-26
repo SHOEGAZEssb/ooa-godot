@@ -12,13 +12,17 @@ internal sealed class HarpOfAgesEvent :
     ICutsceneCommandHost,
     IUpdatesDuringDialogueRoomEvent
 {
-    private static readonly int[] NoteSwaySteps =
-        [-1, -2, -1, 0, 1, 2, 1, 0];
-
     private readonly RoomEventContext _context;
-    private readonly HarpOfAgesEventDatabase _database = new();
-    private readonly CutsceneCommandRunner _runner;
-    private readonly List<HarpMusicNoteState> _notes = new();
+    private readonly HarpOfAgesEventDatabase _database = RoomEventSourceData.Shared.HarpOfAges;
+    private CutsceneCommandRunner _runner;
+    private readonly NativeScriptInputControl _spawnerInput;
+    private readonly NativePaletteTransitionOwner _palette;
+    private NativeEventScriptNpcRoomEntity? _visionActor;
+    private OracleRoomData? _fadeSourceRoom;
+    private Color[,]? _fadeBackground;
+    private IReadOnlyDictionary<int, Color[]>? _fadeSprites;
+    private PlayHarpSongRoomEntity? _song;
+    private readonly List<FloatingMusicNoteRoomEntity> _notes = new();
     private HarpOfAgesEventStage _stage;
     private GroundTreasurePickup? _harp;
     private GroundTreasurePickup? _echoReward;
@@ -26,17 +30,15 @@ internal sealed class HarpOfAgesEvent :
     private NpcCharacter? _nayru;
     private int _stageCounter;
     private int _textboxFlags;
-    private int _nayruDirection = 2;
-    private int _nayruLastNoteFrame = -1;
     private int _noteSerial;
-    private bool _nayruAnimationEnabled = true;
-    private bool _harpCollected;
-    private Vector2 _harpPosition;
+    private int _songNotesRetired;
 
     internal HarpOfAgesEvent(RoomEventContext context)
     {
         _context = context;
         _runner = new CutsceneCommandRunner(this);
+        _spawnerInput = new(context.Entities.RuntimeState);
+        _palette = new(context.Transitions);
         _context.Entities.GroundTreasureCollected += OnGroundTreasureCollected;
     }
 
@@ -59,7 +61,7 @@ internal sealed class HarpOfAgesEvent :
     internal int CommandCounter => _runner.Counter;
     internal int TextboxFlags => _textboxFlags;
     internal int MusicNoteCount => _notes.Count;
-    internal int MusicNotesSpawned => _noteSerial;
+    internal int MusicNotesSpawned => _noteSerial + _songNotesRetired + (_song?.NotesSpawned ?? 0);
     internal HarpOfAgesEventDatabase Database => _database;
 
     public bool Matches(int group, OracleRoomData room)
@@ -71,9 +73,15 @@ internal sealed class HarpOfAgesEvent :
                 record.Group, record.Room, (byte)record.RoomFlag);
     }
 
-    public void Start(OracleRoomData _)
+    public void Start(OracleRoomData _) => Cancel();
+
+    internal IRoomEntity CreateSpawner(OracleRoomData room, NativeObjectInstruction source) =>
+        new HarpOfAgesSpawnerRoomEntity(_context, room, source, this);
+
+    internal bool TryInitializePlacedSpawner()
     {
-        Cancel();
+        _context.Entities.RuntimeState.SetField("wTmpcfc0", 0);
+        if (!_context.Entities.InteractionSlotAvailable) return false;
         HarpOfAgesEventRecord record = _database.Record;
         TreasureObjectRecord treasure =
             _context.Treasures.GetObject(record.HarpObject);
@@ -103,25 +111,66 @@ internal sealed class HarpOfAgesEvent :
             SpawnMode: TreasureSpawnMode.Instant,
             GrabMode: TreasureGrabMode.TwoHands,
             SourceGrayscaleInverted: visual.SourceGrayscaleInverted);
-        _harp = _context.Entities.Spawn<GroundTreasurePickup>(
-            new GroundTreasureSpawn(pickupRecord));
-        _harpPosition = _harp.Position;
+        var parent = _context.Entities.TryCreateInteractionEntity(new GroundTreasureSpawn(pickupRecord));
+        if (parent?.PresentationNode is not GroundTreasurePickup harp) return false;
+        _harp = harp;
 
         HarpOfAgesVisualRecord sparkle = _database.Visual("Sparkle");
-        _sparkle = _context.Entities.Spawn<NpcCharacter>(
-            new CutsceneNpcSpawn(
-                sparkle.ToNpcRecord(
-                    record.Group,
-                    record.Room,
-                    record.HarpY,
-                    record.HarpX,
-                    animation: 0),
-                "HarpOfAgesSparkle"));
-        _sparkle.SetGraphicsSourceOffset(sparkle.SourceOffset);
-        _sparkle.SetScriptAnimation(sparkle.Animation0);
-        _sparkle.SetBlocksLink(false);
-        _sparkle.SetFixedDrawPriority(ObjectDrawPriority.FixedLowPriorityZIndex);
+        var attached = _context.Entities.TryAllocateInteraction(() =>
+        {
+            var actor = NpcCharacter.CreateFromRecord(sparkle.ToNpcRecord(record.Group, record.Room, 0, 0, animation: 0),
+                AgesGameContent.AssetRoot);
+            actor.Name = "HarpOfAgesSparkle";
+            actor.SetGraphicsSourceOffset(sparkle.SourceOffset);
+            actor.SetScriptAnimation(sparkle.Animation0);
+            return new AttachedInteractionSparkleRoomEntity(actor, _context.Entities, _context.Player, parent!);
+        });
+        _sparkle = attached?.Npc;
         _stage = HarpOfAgesEventStage.AwaitingPickup;
+        return true;
+    }
+
+    internal bool AdvancePlacedSpawner()
+    {
+        switch (_stage)
+        {
+            case HarpOfAgesEventStage.AwaitingPickup:
+            case HarpOfAgesEventStage.PickupDelay:
+                if (_context.Rooms.SaveData.HasRoomFlag(_database.Record.Group, _database.Record.Room,
+                    (byte)_database.Record.RoomFlag))
+                {
+                    BeginPickupCutscene();
+                    // The native state1 handler falls through directly into
+                    // state2 when the treasure text was already open.
+                    if (_context.DialogueOpen)
+                    {
+                        _context.Player.Face(Vector2I.Up);
+                        _stage = HarpOfAgesEventStage.AwaitingTextClose;
+                    }
+                }
+                return true;
+            case HarpOfAgesEventStage.AwaitingTextOpen:
+                if (_context.DialogueOpen)
+                {
+                    _context.Player.Face(Vector2I.Up);
+                    _stage = HarpOfAgesEventStage.AwaitingTextClose;
+                }
+                return true;
+            case HarpOfAgesEventStage.AwaitingTextClose:
+                if (!_context.DialogueOpen) BeginFadeOut();
+                return true;
+            case HarpOfAgesEventStage.FadeOut:
+                UpdateFadeOut();
+                return true;
+            case HarpOfAgesEventStage.BlackHold:
+                if (_stageCounter > 0) _stageCounter--;
+                if (_stageCounter != 0) return true;
+                if (!_context.Entities.InteractionSlotAvailable) { _stageCounter = 1; return true; }
+                SpawnNayru();
+                return false;
+            default:
+                return false;
+        }
     }
 
     public void UpdateFrame()
@@ -130,54 +179,20 @@ internal sealed class HarpOfAgesEvent :
             return;
 
         UpdateMusicNotes();
-        UpdateAttachedSparkle();
 
         switch (_stage)
         {
             case HarpOfAgesEventStage.AwaitingPickup:
-                if (!_harpCollected)
-                    return;
-                // the spawner owns an earlier interaction slot than the
-                // treasure it creates, so state 1 observes ROOMFLAG_ITEM on
-                // the update after the treasure's collection handler.
-                _stage = HarpOfAgesEventStage.PickupDelay;
-                return;
-
             case HarpOfAgesEventStage.PickupDelay:
-                BeginPickupCutscene();
-                return;
-
             case HarpOfAgesEventStage.AwaitingTextOpen:
-                if (!_context.DialogueOpen)
-                    return;
-                _context.Player.Face(Vector2I.Up);
-                _stage = HarpOfAgesEventStage.AwaitingTextClose;
-                return;
-
             case HarpOfAgesEventStage.AwaitingTextClose:
-                if (_context.DialogueOpen)
-                    return;
-                BeginFadeOut();
-                return;
-
             case HarpOfAgesEventStage.FadeOut:
-                UpdateFadeOut();
-                return;
-
             case HarpOfAgesEventStage.BlackHold:
-                _stageCounter--;
-                if (_stageCounter == 0)
-                    SpawnNayru();
-                return;
+                return; // the physical $b3 interaction owns these visits
 
             case HarpOfAgesEventStage.NayruFlicker:
-                UpdateNayruFlicker();
-                return;
-
             case HarpOfAgesEventStage.Script:
-                _runner.AdvanceFrame();
-                UpdateNayruScriptAnimation();
-                return;
+                return; // the physical $36:$07 interaction owns these visits
 
             case HarpOfAgesEventStage.FadeInTail:
                 UpdateFadeInTail();
@@ -190,9 +205,17 @@ internal sealed class HarpOfAgesEvent :
 
     public void UpdateDuringDialogueFrame() => UpdateFrame();
 
+    // The independent palette lane runs after the main object pass, even
+    // when the $b3/$36 source actor is waiting on its completion.
+    internal void AdvanceAfterObjects() => _palette.Advance();
+
     public void Cancel()
     {
         _runner.Clear();
+        _spawnerInput.Cancel();
+        if (_song is { Finished: false }) _song.ReleaseNativeInteractionSlot();
+        _song = null;
+        _visionActor = null;
         _context.Player.EndHarpPose();
         _context.Player.EndCutsceneControl(this);
         _context.Hud.ShowStatusBar();
@@ -200,8 +223,12 @@ internal sealed class HarpOfAgesEvent :
         RestoreFadePresentation();
         if (GodotObject.IsInstanceValid(_sparkle)) _sparkle!.SetActive(false);
         if (GodotObject.IsInstanceValid(_nayru)) _nayru!.SetActive(false);
-        foreach (HarpMusicNoteState note in _notes)
-            if (GodotObject.IsInstanceValid(note.Actor)) note.Actor.SetActive(false);
+        foreach (var note in _notes)
+        {
+            if (note.Finished) continue;
+            note.ReleaseNativeInteractionSlot();
+            if (note.Node is NpcCharacter actor && GodotObject.IsInstanceValid(actor)) actor.SetActive(false);
+        }
         _notes.Clear();
         _harp = null;
         _echoReward = null;
@@ -209,12 +236,8 @@ internal sealed class HarpOfAgesEvent :
         _nayru = null;
         _stageCounter = 0;
         _textboxFlags = 0;
-        _nayruDirection = 2;
-        _nayruLastNoteFrame = -1;
         _noteSerial = 0;
-        _nayruAnimationEnabled = true;
-        _harpCollected = false;
-        _harpPosition = Vector2.Zero;
+        _songNotesRetired = 0;
         _stage = HarpOfAgesEventStage.Inactive;
         _context.Player.EndCutsceneControl(this);
     }
@@ -226,23 +249,8 @@ internal sealed class HarpOfAgesEvent :
         if (_stage == HarpOfAgesEventStage.AwaitingPickup &&
             ReferenceEquals(treasure, _harp))
         {
-            _harpCollected = true;
+            _stage = HarpOfAgesEventStage.PickupDelay;
         }
-    }
-
-    private void UpdateAttachedSparkle()
-    {
-        if (_sparkle is not { Active: true })
-            return;
-        if (_harp is not null)
-        {
-            if (GodotObject.IsInstanceValid(_harp))
-                _harpPosition = _harp.Position;
-            else
-                _harp = null;
-        }
-        _sparkle.Position = _harpPosition;
-        _sparkle.SetScriptVisible((_context.Entities.FrameCounter & 1) == 0);
     }
 
     private void BeginPickupCutscene()
@@ -255,222 +263,167 @@ internal sealed class HarpOfAgesEvent :
                 "begin the pickup cutscene before ROOMFLAG_ITEM was set");
         }
         _context.Sound.PlaySound(SoundId.SndCtrlStopMusic);
-        _context.Player.BeginCutsceneControl(owner: this);
+        _spawnerInput.SetDisabledObjects(0x80);
+        _spawnerInput.SetMenuDisabled(0x80);
         _stage = HarpOfAgesEventStage.AwaitingTextOpen;
     }
 
     private void BeginFadeOut()
     {
-        _sparkle?.SetActive(false);
+        _context.Entities.RuntimeState.SetField("wTmpcfc0",
+            (byte)(_context.Entities.RuntimeState.ReadField("wTmpcfc0") | 1));
         _stageCounter = 0;
+        _fadeSourceRoom = _context.Rooms.CurrentRoom;
+        _fadeBackground = _context.Rooms.BackgroundPalettes.Capture();
+        _fadeSprites = Enumerable.Range(0, 8).ToDictionary(index => index,
+            index => _context.Entities.NativeObjectPalettes?.TryGetValue(index, out var palette) == true
+                ? (Color[])palette.Clone() : OracleOamCompositor.GetStandardSpritePalette(index));
         _context.Hud.HideStatusBar();
-        _context.RoomView.SetBackgroundFade(Colors.Black, 0.0f);
+        // Native fadeoutToBlackWithDelay(2) excludes sprite palette zero.
+        _palette.MaskedFade(Colors.Black, true, 0xff, 0xfe,
+            _fadeBackground, _fadeSprites, _database.Record.FadeDelay);
         _stage = HarpOfAgesEventStage.FadeOut;
     }
 
     private void UpdateFadeOut()
     {
-        HarpOfAgesEventRecord record = _database.Record;
-        int steps = Math.Min(
-            32,
-            (_stageCounter + 1) / record.FadeDelay);
-        float progress = steps / 32.0f;
-        _context.RoomView.SetBackgroundFade(
-            Colors.Black,
-            progress);
-        _context.Hud.SetHiddenStatusBarFade(Colors.Black, progress);
         _stageCounter++;
-        if (_stageCounter < record.FadeFrames)
-            return;
-        _stageCounter = record.BlackHold;
+        if (_context.Transitions.NativePaletteFadeActive) return;
+        // $b3 state4 consumes the first decrement on the same visit that
+        // observes wPaletteThread_mode=0.
+        _stageCounter = _database.Record.BlackHold - 1;
         _stage = HarpOfAgesEventStage.BlackHold;
     }
 
     private void SpawnNayru()
     {
         HarpOfAgesEventRecord record = _database.Record;
-        HarpOfAgesVisualRecord visual = _database.Visual("Nayru");
-        _nayru = _context.Entities.Spawn<NpcCharacter>(
-            new CutsceneNpcSpawn(
-                visual.ToNpcRecord(
-                    record.Group,
-                    record.Room,
-                    record.SpawnerY,
-                    record.SpawnerX,
-                    animation: 2),
-                "HarpOfAgesNayru"));
-        _nayru.AppendScriptGraphics(visual.ExtraSprite);
-        _nayru.SetScriptAnimation(visual.Animation(2));
-        // the native wrapper calls interactionAnimate itself only after the
-        // flicker and only when cfc0 bit 0 is clear.
-        _nayru.SetAnimationRate(0.0f);
-        _nayru.SetScriptVisible(true);
-        _stageCounter = record.NayruFlicker;
+        var visual = _database.Visual("Nayru");
+        _visionActor = _context.Entities.TryAllocateInteraction(() =>
+        {
+            var actor = NpcCharacter.CreateFromRecord(visual.ToNpcRecord(record.Group, record.Room,
+                record.SpawnerY, record.SpawnerX, animation: 2), AgesGameContent.AssetRoot);
+            actor.Name = "HarpOfAgesNayru";
+            actor.AppendScriptGraphics(visual.ExtraSprite);
+            actor.SetScriptAnimation(visual.Animation(2));
+            actor.SetAnimationRate(0.0f);
+            var native = new NativeEventScriptNpcRoomEntity(actor, _context.Entities.RuntimeState, _context.Player,
+                () => InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(AgesInteractionId.Nayru, 7),
+                InitializeNayruVision, AdvanceNayruVision);
+            native.InitializationGraphicsOnlyOnRoomArrival = false;
+            return native;
+        }) ?? throw new InvalidOperationException("The checked Harp vision interaction allocation unexpectedly failed.");
+        _nayru = _visionActor.Npc;
+    }
+
+    private bool InitializeNayruVision(NativeEventScriptNpcRoomEntity actor)
+    {
+        _stageCounter = _database.Record.NayruFlicker;
+        actor.WriteByte(0x46, _stageCounter);
+        actor.WriteByte(0x40, 0x81);
+        actor.Npc.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
+        actor.Npc.SetScriptVisible(true);
+        var memory = _context.Entities.RuntimeState;
+        memory.SetField("wInteractionIDToLoadExtraGfx", AgesInteractionId.Nayru);
+        memory.SetWramByte(AgesWramAddress.wLoadedTreeGfxIndex, AgesInteractionId.Nayru);
         _stage = HarpOfAgesEventStage.NayruFlicker;
+        return false;
     }
 
-    private void UpdateNayruFlicker()
+    private void AdvanceNayruVision(NativeEventScriptNpcRoomEntity actor)
     {
-        _stageCounter--;
-        if (_stageCounter != 0)
+        if (_stage == HarpOfAgesEventStage.NayruFlicker)
         {
-            _nayru!.SetScriptVisible(!_nayru.Visible);
-            return;
-        }
-
-        _nayru!.SetScriptVisible(true);
-        _nayruAnimationEnabled = true;
-        _nayruDirection = 2;
-        _context.Sound.PlaySound(_database.Record.NayruMusic);
-        _runner.Start(_database.Commands);
-        _stage = HarpOfAgesEventStage.Script;
-    }
-
-    private void UpdateNayruScriptAnimation()
-    {
-        if (_stage != HarpOfAgesEventStage.Script ||
-            _nayru is not { Active: true } ||
-            !_nayruAnimationEnabled)
-        {
-            return;
-        }
-
-        int parameter = _nayru.CurrentAnimationParameter;
-        int frame = _nayru.CurrentAnimationFrame;
-        if (_nayruDirection == 7 && parameter != 0)
-        {
-            if (_nayruLastNoteFrame != frame)
+            actor.WriteByte(0x46, --_stageCounter);
+            if (_stageCounter != 0)
             {
-                float xOffset = parameter == 1 ? -6.0f : 8.0f;
-                SpawnMusicNote(
-                    _nayru.Position + new Vector2(xOffset, -4),
-                    floatsLeft: parameter == 1);
-                _nayruLastNoteFrame = frame;
+                actor.Npc.SetScriptVisible(!actor.Npc.Visible);
+                return;
             }
+
+            _context.Entities.RuntimeState.SetField("wTmpcfc0", 0);
+            actor.WriteByte(0x45, 1);
+            actor.Npc.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+            actor.Npc.SetScriptVisible(true);
+                _context.Sound.PlaySound(_database.Record.NayruMusic);
+            _runner = new(this, actor.Npc.NativeState!);
+            _runner.Start(_database.Commands);
+            _stage = HarpOfAgesEventStage.Script;
+            return;
         }
-        else
+        if (_stage != HarpOfAgesEventStage.Script) { actor.Delete(); return; }
+        _runner.AdvanceFrame();
+        if (_stage != HarpOfAgesEventStage.Script) { actor.Delete(); return; }
+        if ((_context.Entities.RuntimeState.ReadField("wTmpcfc0") & 1) != 0) return;
+        if (actor.ReadByte(0x48) == 7)
         {
-            _nayruLastNoteFrame = -1;
+            int parameter = actor.Npc.ConsumeAnimationParameter();
+            if (parameter != 0)
+                SpawnMusicNote(actor.Npc.Position + new Vector2(parameter == 1 ? -6 : 8, -4), parameter == 1);
         }
-        _nayru.AdvanceAnimationUpdates(1);
+        actor.Npc.AdvanceAnimationUpdates(1);
     }
 
     private void SpawnMusicNote(Vector2 position, bool floatsLeft)
     {
-        EffectRecord effect = _database.MusicNote;
-        NpcCharacter actor = _context.Entities.Spawn<NpcCharacter>(
-            new CutsceneNpcSpawn(
-                effect.ToNpcRecord(
-                    _database.Record.Group,
-                    _database.Record.Room,
-                    Mathf.RoundToInt(position.Y),
-                    Mathf.RoundToInt(position.X)),
-                $"HarpMusicNote{_noteSerial}"));
-        actor.Position = position;
-        actor.SetScriptAnimation(effect.Animation);
-        actor.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex);
-        float velocityX = effect.VelocityXFixed / 256.0f;
-        if (floatsLeft)
-            velocityX = -velocityX;
-        _notes.Add(new HarpMusicNoteState(
-            actor,
-            effect.Duration,
-            new Vector2(velocityX, effect.VelocityYFixed / 256.0f),
-            effect.Sway));
+        if (FloatingMusicNoteRoomEntity.Spawn(_context.Entities, position, floatsLeft, $"HarpMusicNote{_noteSerial}") is not { } note)
+            return;
+        _notes.Add(note);
         _noteSerial++;
     }
 
-    private void UpdateMusicNotes()
-    {
-        for (int index = _notes.Count - 1; index >= 0; index--)
-        {
-            HarpMusicNoteState note = _notes[index];
-            note.Actor.Position += note.Velocity;
-            if (note.Sway && (_context.Entities.FrameCounter & 7) == 0)
-            {
-                note.Actor.Position += Vector2.Right *
-                    NoteSwaySteps[(_context.Entities.FrameCounter >> 3) & 7];
-            }
-            note.Remaining--;
-            if (note.Remaining > 0)
-                continue;
-            note.Actor.SetActive(false);
-            _notes.RemoveAt(index);
-        }
-    }
+    private void UpdateMusicNotes() => _notes.RemoveAll(note => note.Finished);
 
     private bool UpdatePlayHarpSong(int commandUpdate, int frames)
     {
-        HarpOfAgesEventRecord record = _database.Record;
-        if (frames != record.SongNativeFrames)
-            throw UnsupportedCommand($"play a {frames}-update response song");
-        if (commandUpdate == 0)
-            return false; // state 0
-        if (commandUpdate < record.SongInitialDelay)
-            return false; // state 1, counter remains nonzero
-        if (commandUpdate == record.SongInitialDelay)
+        if (frames != _database.Record.SongNativeFrames) throw UnsupportedCommand("unexpected harp song source length");
+        if (_song is null)
         {
-            _context.Player.BeginHarpPose();
-            _context.Sound.PlaySound(record.SongSound);
+            _song = _context.Entities.TryAllocateInteraction(() =>
+                new PlayHarpSongRoomEntity(_context, 0, _database.Record));
             return false;
         }
-
-        int songUpdate = commandUpdate - record.SongInitialDelay - 1;
-        int phraseUpdates = record.SongPhaseFrames * record.SongPhases;
-        if (songUpdate < phraseUpdates)
-        {
-            int phrase = songUpdate / record.SongPhaseFrames;
-            if ((_context.Entities.FrameCounter & 0x1f) == 0)
-            {
-                bool floatsLeft = (phrase & 1) == 0;
-                SpawnMusicNote(
-                    _context.Player.Position +
-                        new Vector2(floatsLeft ? -8 : 8, -8),
-                    floatsLeft);
-            }
-            _context.Player.AdvanceHarpPose();
-            return false;
-        }
-
-        _context.Player.EndHarpPose();
-        return commandUpdate + 1 >= frames;
+        if ((_context.Entities.RuntimeState.ReadField("wTmpcfc0") & 0x80) == 0) return false;
+        _songNotesRetired += _song.NotesSpawned;
+        _song = null;
+        return true;
     }
 
     private void BeginFadeInTail()
     {
+        _spawnerInput.SetDisabledObjects(0);
+        _spawnerInput.SetMenuDisabled(0);
         _context.Player.EndHarpPose();
         _context.Player.EndCutsceneControl(this);
-        _context.Sound.PlayRoomMusic(
-            _database.Record.Group,
-            _database.Record.Room);
+        _context.Sound.PlayRoomMusic(_database.Record.Group, _database.Record.Room);
         _context.Hud.ShowStatusBar();
-        _context.RoomView.ClearBackgroundFade();
-        _nayru?.SetActive(false);
+        if (_fadeBackground is null || _fadeSprites is null) throw UnsupportedCommand("missing source palettes for Harp return fade");
+        _palette.MaskedFade(Colors.White, false, 0xff, 0xff,
+            _fadeBackground, _fadeSprites, _database.Record.FinalFadeDelay);
         _stageCounter = 0;
-        EventResources.CaptureFullScreenFade(_context.Hud.ZIndex + 1);
-        _context.Fade.Color = Colors.White;
         _stage = HarpOfAgesEventStage.FadeInTail;
     }
 
     private void UpdateFadeInTail()
     {
-        HarpOfAgesEventRecord record = _database.Record;
-        int steps = Math.Min(
-            32,
-            (_stageCounter + 1) / record.FinalFadeDelay);
-        _context.Fade.Color = new Color(
-            1, 1, 1, 1.0f - steps / 32.0f);
         _stageCounter++;
-        if (_stageCounter < record.FinalFadeFrames)
-            return;
+        if (_context.Transitions.NativePaletteFadeActive) return;
         RestoreFadePresentation();
         _stage = HarpOfAgesEventStage.Inactive;
     }
 
     private void RestoreFadePresentation()
     {
-        _context.Fade.Color = new Color(1, 1, 1, 0);
-        EventResources.ReleaseFullScreenFade(restoreColor: false);
+        if (ReferenceEquals(_fadeSourceRoom, _context.Rooms.CurrentRoom) && _fadeBackground is not null)
+        {
+            _palette.Cancel();
+            _context.Rooms.BackgroundPalettes.Restore(_fadeBackground);
+            if (_fadeSprites is not null) _context.Entities.SetNativeObjectPalette(_fadeSprites);
+        }
+        _palette.Relinquish();
+        _fadeSourceRoom = null;
+        _fadeBackground = null;
+        _fadeSprites = null;
     }
 
     public override RoomEventContext Context => _context;
@@ -498,7 +451,6 @@ internal sealed class HarpOfAgesEvent :
         }
         _nayru.SetScriptAnimation(encodedAnimation);
         _nayru.SetAnimationRate(0.0f);
-        _nayruLastNoteFrame = -1;
     }
 
     void ICutsceneCommandHost.WriteObjectByte(
@@ -512,7 +464,7 @@ internal sealed class HarpOfAgesEvent :
             throw UnsupportedCommand(
                 $"write actor '{actor}' byte ${address:x2}=${value:x2}");
         }
-        _nayruDirection = value;
+        if (_visionActor is { Finished: false }) _visionActor.WriteByte(0x48, value);
     }
 
     void ICutsceneCommandHost.WriteMemory(string binding, int value)
@@ -532,7 +484,8 @@ internal sealed class HarpOfAgesEvent :
     {
         if (handler != "ToggleNayruAnimation")
             throw UnsupportedCommand($"run native handler '{handler}'");
-        _nayruAnimationEnabled = !_nayruAnimationEnabled;
+        var memory = _context.Entities.RuntimeState;
+        memory.SetField("wTmpcfc0", (byte)(memory.ReadField("wTmpcfc0") ^ 1));
     }
 
     bool ICutsceneCommandHost.UpdateNativeHandler(
@@ -553,18 +506,6 @@ internal sealed class HarpOfAgesEvent :
 
     void ICutsceneCommandHost.ScriptEnded() => BeginFadeInTail();
 
-}
-
-internal sealed class HarpMusicNoteState(
-    NpcCharacter actor,
-    int remaining,
-    Vector2 velocity,
-    bool sway)
-{
-    internal NpcCharacter Actor { get; } = actor;
-    internal int Remaining { get; set; } = remaining;
-    internal Vector2 Velocity { get; } = velocity;
-    internal bool Sway { get; } = sway;
 }
 
 internal enum HarpOfAgesEventStage

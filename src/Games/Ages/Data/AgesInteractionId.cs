@@ -175,4 +175,8 @@ public static class AgesInteractionId
     public const int KnowItAllBird = 0xe3;
     // constants/ages/interactions.s: INTERAC_RAFT
     public const int Raft = 0xe6;
+    // constants/ages/interactions.s: INTERAC_HARP_OF_AGES_SPAWNER
+    public const int HarpOfAgesSpawner = 0xb3;
+    // constants/ages/interactions.s: INTERAC_PLAY_HARP_SONG
+    public const int PlayHarpSong = 0xc5;
 }

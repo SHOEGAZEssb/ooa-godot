@@ -5,9 +5,12 @@ namespace Oracles;
 internal sealed partial class FaroreMakeChestRoomEntity(
     FaroreScriptHost parent, RoomEntityManager entities) : Node2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IAttachedSparkleParent
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
+    int IAttachedSparkleParent.SparkleParentId => InteractionId.FaroreMakeChest;
+    Vector2 IAttachedSparkleParent.SparkleParentPosition => Position;
+    int IAttachedSparkleParent.SparkleParentZHigh => 0;
     private int _state;
     private int _counter;
     public Node2D Node => this;
@@ -54,7 +57,8 @@ internal sealed partial class FaroreMakeChestRoomEntity(
             case 4: _counter = 0x28; break;
             case 5:
                 entities.RuntimeState.SetWramByte(FaroreScriptHost.SparkleFlyawayAddress, 1);
-                if (entities.TryCreateInteraction(new FaroreSparkleSpawn(parent.Visuals, InteractionId.Sparkle, 0x0c, Position, Parent: this)) is null)
+                if (entities.TryAllocateInteraction(() => new AttachedInteractionSparkleRoomEntity(
+                    parent.Visuals.Actor(InteractionId.Sparkle, 0x0c, Vector2.Zero), entities, frame.Player, this)) is null)
                 {
                     // the unchecked relatedObj1 write retains HL=$e040 from
                     // getFreeInteractionSlot. $e056/$e057 alias sound WRAM.

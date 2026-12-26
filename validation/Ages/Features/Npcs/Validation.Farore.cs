@@ -233,7 +233,7 @@ public sealed partial class ValidationRoot
                     FailIf(parent.State != 6 || _entities.RuntimeState.ReadWramByte(0xcfd9) != 1 ||
                         children.Any(c => c.State != 3) ||
                         _currentRoom.GetMetatile(new Vector2(0x58, 0x78)) != 0xf1 ||
-                        !_entities.EntityAdapters<FaroreSparkleRoomEntity>().Any(c => c.SubId == 0x0c),
+                        !_entities.EntityAdapters<AttachedInteractionSparkleRoomEntity>().Any(),
                         "$11:$00 chest creation lost the flyaway signal, $84:$0c glow or tile $f1.");
                     Step(8 + 16 * 3);
                     FailIf(parent.State != 10 || !_transitions.NativePaletteFadeActive || parent.Finished ||
@@ -260,6 +260,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(5, 0xd0);
             FailIf(_transitions.NativePaletteFadeActive || _transitions.NativeCameraFocus is not null ||
                 _entities.EntityAdapters<FaroreSparkleRoomEntity>().Any() ||
+                _entities.EntityAdapters<AttachedInteractionSparkleRoomEntity>().Any() ||
                 _entities.RuntimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) == 0x91,
                 $"Farore cancellation at state ${cancelState:x2} retained palette, camera, children or object mask.");
         }

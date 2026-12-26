@@ -270,6 +270,7 @@ public sealed class RoomEventController
         entityFactory.NativeCompanions = Get<AgesCompanionScriptController>();
         entityFactory.FairiesWoods = Get<FairiesWoodsEvent>();
         entityFactory.WingDungeonCollapse = Get<WingDungeonCollapseEvent>();
+        entityFactory.HarpEvent = Get<HarpOfAgesEvent>();
         entityFactory.CompanionForest = Get<CompanionForestEvent>();
         entityFactory.VireEntranceFactory = data => new VireEntranceRoomEntity(_context, data);
         entityFactory.PostD7AmbiFactory = Get<PostD7Event>().CreatePlacedAmbi;
@@ -348,6 +349,7 @@ public sealed class RoomEventController
     {
         Get<BlackTowerEndingEvent>().AdvanceAfterObjects();
         Get<FairiesWoodsEvent>().AdvanceAfterObjects();
+        Get<HarpOfAgesEvent>().AdvanceAfterObjects();
     }
     internal bool AdvanceNativeCutscenesBeforeObjects()
     {

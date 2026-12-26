@@ -10,8 +10,13 @@ internal sealed class GroundTreasureRoomEntity(
         treasure, treasure.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, IRoomEntityLifetime, INativeInteractionRoomEntity,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-        IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity, INativeObjectGraphicsInitialization
+        IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity, INativeObjectGraphicsInitialization,
+        IAttachedSparkleParent
 {
+    int IAttachedSparkleParent.SparkleParentId => InteractionId.Treasure;
+    Vector2 IAttachedSparkleParent.SparkleParentPosition => Entity.Position;
+    int IAttachedSparkleParent.SparkleParentZHigh => Entity.ZFixed >> 8;
+
     private int _address;
     private bool _retired;
     public bool Finished => _retired || Entity.Finished || _address!=0 && memory.ReadWramByte(_address)==0;

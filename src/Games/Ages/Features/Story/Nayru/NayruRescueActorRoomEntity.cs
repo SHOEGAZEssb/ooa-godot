@@ -327,7 +327,7 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
             case "PublishTarget":PublishTarget(pieces.Length==1?0:unchecked((sbyte)int.Parse(pieces[1])));break;
             case "Disabled11":Write(AgesWramAddress.wDisabledObjects,0x11);break;
             case "ResetMusic":_context.Sound.PlayRoomMusic(_context.Rooms.ActiveGroup,_context.Rooms.CurrentRoom.Id,_context.Rooms.SaveData);break;
-            case "HarpSong":if(_context.Entities.InteractionSlotAvailable)_context.Entities.AddEntity(new NayruRescueHarpRoomEntity(_context));break;
+            case "HarpSong":_context.Entities.TryAllocateInteraction(() => new PlayHarpSongRoomEntity(_context, 2, RoomEventSourceData.Shared.HarpOfAges.Record));break;
             case "Music":int music=int.Parse(pieces[1]);_context.Sound.SetNativeActiveMusic(music);_context.Sound.PlaySound(music);break;
             case "EscapeClink":if(_context.Entities.InteractionSlotAvailable)
                 _context.Entities.Spawn(new SwordWallClinkSpawn(new(0x78,0x74),Flickers:false));break;

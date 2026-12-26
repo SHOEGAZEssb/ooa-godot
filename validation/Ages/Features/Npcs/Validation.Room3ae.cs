@@ -66,6 +66,24 @@ public sealed partial class ValidationRoot
             var trace = new ValidationCutsceneTrace();
             _roomEvents.CommandTraceSink = trace;
             LoadValidationRoom(group, room);
+            FailIf(_entities.EntityAdapters<HarpOfAgesSpawnerRoomEntity>().Count() != 1 ||
+                _entities.Entities<GroundTreasurePickup>().Any(),
+                "Room parsing must reserve only the original $b3 placement before its state-zero visit.");
+            _player.WarpTo(new Vector2(0x18, 0x78), recordSafe: false);
+            var controller = _entities.EntityAdapters<HarpOfAgesSpawnerRoomEntity>().Single();
+            int slot = _entities.InteractionSlots.RequireIndex(controller);
+            var source = new DialogueRom(_saveData);
+            source.InitializeGameplay(_currentRoom, _random.CaptureState(), 0x18, 0x78);
+            source.AddNpc(slot, record.SpawnerId, record.SpawnerSubId, record.SpawnerX, record.SpawnerY);
+            source.InitializeNpcInteractions();
+            StepRoomEventFrames(1);
+            FailIf(source[0xd040 + slot * 0x100] != 0x81 ||
+                source[0xd041 + (slot + 1) * 0x100] != InteractionId.Treasure ||
+                source[0xd041 + (slot + 2) * 0x100] != InteractionId.Sparkle ||
+                _entities.InteractionSlots.At(slot + 1) is not GroundTreasureRoomEntity ||
+                _entities.InteractionSlots.At(slot + 2) is not AttachedInteractionSparkleRoomEntity,
+                "The actual $b3 state-zero dispatch must allocate treasure then attached sparkle in the next physical slots.");
+            StepRoomEventFrames(1);
 
             GroundTreasurePickup harp =
                 _entities.Entities<GroundTreasurePickup>().Single();
@@ -130,13 +148,20 @@ public sealed partial class ValidationRoot
                 !harp.Held ||
                 _player.IsHoldingItemTwoHands ||
                 harp.Position != _player.Position + new Vector2(0, -14) ||
-                sparkle.Position != harp.Position ||
-                harpEvent.Stage != HarpOfAgesEventStage.AwaitingTextOpen ||
-                !_player.CutsceneControlled ||
+                sparkle.Position != OracleObjectMath.ToPixelPosition(harp.Position) ||
+                harpEvent.Stage != HarpOfAgesEventStage.AwaitingTextClose ||
+                _player.FacingVector != Vector2I.Up ||
+                _player.CutsceneControlled ||
+                // $b3 writes $80, then the later treasure state3 sets bit0.
+                _runtimeState.ReadField("wDisabledObjects") != 0x81 ||
+                _runtimeState.ReadField("wMenuDisabled") != 0x80 ||
                 _sound.PlayRequestsFor(
                     SoundId.SndCtrlStopMusic) != 1,
                 "Harp state 1 did not lift the reward, keep the sparkle " +
-                "attached, stop music, and disable Link on the following update.");
+                "attached, stop music, and disable Link on the following update. " +
+                $"Held={harp.Held}, two-hand={_player.IsHoldingItemTwoHands}, harp={harp.Position}, sparkle={sparkle.Position}, " +
+                $"Link={_player.Position}, stage={harpEvent.Stage}, mask={_runtimeState.ReadField("wDisabledObjects"):x2}, " +
+                $"menu={_runtimeState.ReadField("wMenuDisabled"):x2}.");
             InitializeGetItemStateForValidation();
             FailIf(!_player.IsHoldingItemTwoHands, "State04 initialization must select the Harp's two-hand pose.");
 
@@ -158,38 +183,27 @@ public sealed partial class ValidationRoot
             FailIf(
                 harpEvent.Stage != HarpOfAgesEventStage.FadeOut ||
                 harpEvent.StageCounter != 0 ||
-                sparkle.Active ||
+                GodotObject.IsInstanceValid(sparkle) && sparkle.Active ||
                 _player.IsHoldingItemTwoHands ||
                 _entities.Entities<GroundTreasurePickup>().Count != 0 ||
-                !_hud.StatusBarHidden ||
-                _hud.HiddenStatusBarFadeAlphaForValidation != 0.0f ||
-                _hud.HiddenStatusBarColorForValidation !=
-                    _hud.HiddenStatusBarBaseColorForValidation ||
-                !Mathf.IsEqualApprox(
-                    _roomView.BackgroundFadeAlpha, 0.0f),
-                "Closing TX_0071 did not clear cfc0 bit 0, delete the held " +
-                "Harp, hide the HUD, and begin the delay-2 background fade.");
+                !_hud.StatusBarHidden || !_transitions.NativePaletteFadeActive ||
+                _transitions.NativePaletteThreadMode != 11,
+                "Closing TX_0071 must retire held actors, hide HUD and start the source black palette thread.");
 
-            StepRoomEventFrames(record.FadeFrames - 1);
-            FailIf(
-                harpEvent.Stage != HarpOfAgesEventStage.FadeOut ||
-                harpEvent.StageCounter != record.FadeFrames - 1 ||
-                !Mathf.IsEqualApprox(
-                    _roomView.BackgroundFadeAlpha, 1.0f) ||
-                !Mathf.IsEqualApprox(
-                    _hud.HiddenStatusBarFadeAlphaForValidation,
-                    _roomView.BackgroundFadeAlpha),
-                "Room 3:ae fadeoutToBlackWithDelay(2) did not reach black " +
-                "across the room and hidden status bar one update before its " +
-                "65-update completion gate.");
+            // The isolated fixture supplies the independent palette visit
+            // after the interaction pass, including the trigger update.
+            harpEvent.AdvanceAfterObjects(); // tail of the isolated trigger update
+            StepGameplayUpdates(record.FadeFrames - 1, Vector2.Zero);
+            FailIf(harpEvent.Stage != HarpOfAgesEventStage.FadeOut ||
+                _transitions.NativePaletteFadeActive ||
+                _rooms.BackgroundPalettes.Capture().Cast<Color>().Any(color => color.R > 0 || color.G > 0 || color.B > 0),
+                "The actual delayed palette thread must finish black before the spawner's next state-four visit.");
             StepRoomEventFrames(1);
-            FailIf(
-                harpEvent.Stage != HarpOfAgesEventStage.BlackHold ||
-                harpEvent.StageCounter != record.BlackHold,
-                "Room 3:ae black fade did not install counter $28 exactly " +
-                "after update 65.");
+            FailIf(harpEvent.Stage != HarpOfAgesEventStage.BlackHold ||
+                harpEvent.StageCounter != record.BlackHold - 1,
+                "The first state-four visit observing palette mode zero must consume counter $28 immediately.");
 
-            StepRoomEventFrames(record.BlackHold - 1);
+            StepRoomEventFrames(record.BlackHold - 2);
             FailIf(
                 harpEvent.Stage != HarpOfAgesEventStage.BlackHold ||
                 harpEvent.StageCounter != 1 ||
@@ -313,7 +327,7 @@ public sealed partial class ValidationRoot
 
             _dialogue.Close();
             StepRoomEventFrames(1);
-            StepRoomEventFrames(record.SongInitialDelay - 1);
+            StepRoomEventFrames(record.SongInitialDelay);
             FailIf(
                 _player.HarpPoseActive ||
                 harpEvent.CommandInstruction != 16,
@@ -421,36 +435,21 @@ public sealed partial class ValidationRoot
                 harpEvent.Stage != HarpOfAgesEventStage.FadeInTail ||
                 _roomEvents.Active ||
                 _player.CutsceneControlled ||
-                !_hud.Visible ||
-                _hud.StatusBarHidden ||
-                !Mathf.IsEqualApprox(
-                    _roomView.BackgroundFadeAlpha, 0.0f) ||
-                nayru.Active ||
-                !Mathf.IsEqualApprox(_warpFade.Color.A, 1.0f) ||
-                _warpFade.Position != Vector2.Zero ||
-                _warpFade.Size != new Vector2(
-                    OracleRoomData.ViewportWidth,
-                    OracleRoomData.ScreenHeight) ||
-                _warpFade.ZIndex <= _hud.ZIndex ||
+                !_hud.Visible || _hud.StatusBarHidden ||
+                GodotObject.IsInstanceValid(nayru) && nayru.Active ||
+                !_transitions.NativePaletteFadeActive ||
+                _transitions.NativePaletteThreadMode != 10 ||
                 _sound.ActiveMusic != _sound.Data.RoomMusic(group, room),
-                "nayruScript07 scriptend did not restore room music, input, " +
-                "HUD/background palette, remove Nayru, and begin the full-screen " +
-                "white fade in one update.");
+                "nayruScript07 scriptend must restore room music, input and HUD, retire the physical actor, and start native white fade-in.");
 
-            StepRoomEventFrames(record.FinalFadeFrames - 1);
-            FailIf(
-                harpEvent.Stage != HarpOfAgesEventStage.FadeInTail ||
-                !Mathf.IsEqualApprox(_warpFade.Color.A, 0.0f),
-                "fadeinFromWhiteWithDelay(4) did not reach the visible " +
-                "palette one update before its 129-update completion gate.");
+            harpEvent.AdvanceAfterObjects(); // tail of the isolated scriptend update
+            StepGameplayUpdates(record.FinalFadeFrames - 1, Vector2.Zero);
             StepRoomEventFrames(1);
-            FailIf(
-                harpEvent.HasState ||
+            FailIf(harpEvent.HasState || _transitions.NativePaletteFadeActive ||
                 _warpFade.Position != originalFadePosition ||
                 _warpFade.Size != originalFadeSize ||
                 _warpFade.ZIndex != originalFadeZ,
-                "Room 3:ae's final fade did not restore the shared fade " +
-                "rectangle and retire its controller on update 129.");
+                "Room 3:ae final source palette thread did not retire the vision controller.");
 
             CutsceneCommandTraceEntry[] starts = trace.Entries
                 .Where(entry =>

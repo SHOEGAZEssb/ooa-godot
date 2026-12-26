@@ -28,7 +28,7 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
     void IDetectionSource.SignalDetection() => WriteByte(0x7b, 0xff);
     public override bool RefreshStoryState => false;
     protected virtual int InitialNativeTextId => Entity.Record.TextId;
-    public void BindNativeInteractionSlot(int slot)
+    public virtual void BindNativeInteractionSlot(int slot)
     {
         // Preserve the placed coordinates before clearing a slot. The
         // physical owner may be explicitly rebound to the same or another
