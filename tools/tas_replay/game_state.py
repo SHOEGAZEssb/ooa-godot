@@ -5,7 +5,7 @@ TEXT_DISPLAY_MODE, OPENED_MENU_TYPE = 0xCBA1, 0xCBCB
 TEXTBOX_POSITION = 0xCBAC
 RNG1, RNG2 = 0xFF94, 0xFF95
 RNG_FIELDS = ("h_rng1", "h_rng2")
-INVENTORY_MENU, INVENTORY_TEXT_MODE = 1, 2
+INVENTORY_MENU, RING_MENU, INVENTORY_TEXT_MODE = 1, 4, 2
 STANDARD_GAMEPLAY = 2
 PREGAME_INTRO = 0x0D
 LINK_DIRECTION, LINK_Y, LINK_X = 0xD008, 0xD00A, 0xD00C
@@ -39,10 +39,11 @@ def native_prologue_dialogue(read, phase):
 
 
 def native_room_dialogue(read):
-    # showItemText2 uses the text thread for the inventory's scrolling
-    # description. It is not the in-world DialogueBox captured by Godot.
+    # showItemText2 uses inventory text mode for item descriptions and
+    # the ring list's title line. These are drawn by the menu, not by
+    # DialogueBox. Both menus still use standard mode for real textboxes.
     return bool(read(TEXT_ACTIVE)) and not (
-        read(OPENED_MENU_TYPE) == INVENTORY_MENU and
+        read(OPENED_MENU_TYPE) in (INVENTORY_MENU, RING_MENU) and
         read(TEXT_DISPLAY_MODE) == INVENTORY_TEXT_MODE)
 
 

@@ -64,18 +64,24 @@ class GameStateTest(unittest.TestCase):
                                           "scroll_mode": 2, "native_cutscene": 4,
                                           "extra_enemy": 0x79, "extra_interaction": 0x6a})
 
-    def test_inventory_text_thread_is_not_room_dialogue(self):
+    def test_inventory_and_ring_title_threads_are_not_room_dialogue(self):
         for game in RAM_LAYOUT:
-            with self.subTest(game=game):
-                memory = {GAME_STATE: STANDARD_GAMEPLAY, TEXT_ACTIVE: 1,
-                          OPENED_MENU_TYPE: 1, TEXT_DISPLAY_MODE: 2}
-                read = lambda address: memory.get(address, 0)
-                self.assertFalse(native_gameplay(read, game, "gameplay")["dialogue_open"])
-                memory[TEXT_DISPLAY_MODE] = 0
-                self.assertTrue(native_gameplay(read, game, "gameplay")["dialogue_open"])
-                memory[TEXT_DISPLAY_MODE] = 2
-                memory[OPENED_MENU_TYPE] = 0
-                self.assertTrue(native_gameplay(read, game, "gameplay")["dialogue_open"])
+            for menu in (1, 4):
+                with self.subTest(game=game, menu=menu):
+                    memory = {GAME_STATE: STANDARD_GAMEPLAY, TEXT_ACTIVE: 1,
+                              OPENED_MENU_TYPE: menu, TEXT_DISPLAY_MODE: 2,
+                              TEXTBOX_POSITION: 4}
+                    read = lambda address: memory.get(address, 0)
+                    title = native_gameplay(read, game, "gameplay")
+                    self.assertFalse(title["dialogue_open"])
+                    self.assertIsNone(title["dialogue_position"])
+                    memory[TEXT_DISPLAY_MODE] = 0
+                    description = native_gameplay(read, game, "gameplay")
+                    self.assertTrue(description["dialogue_open"])
+                    self.assertEqual(description["dialogue_position"], 4)
+                    memory[TEXT_DISPLAY_MODE] = 2
+                    memory[OPENED_MENU_TYPE] = 0
+                    self.assertTrue(native_gameplay(read, game, "gameplay")["dialogue_open"])
 
     def test_pregame_link_is_not_ordinary_gameplay(self):
         for game in RAM_LAYOUT:
