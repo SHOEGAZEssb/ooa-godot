@@ -64,6 +64,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     internal HarpOfAgesEvent? HarpEvent { get; set; }
     internal ToiletHandEvent? ToiletHandEvent { get; set; }
     internal CompanionForestEvent? CompanionForest { get; set; }
+    internal Func<CarpenterExitRoomEntity>? CarpenterExitFactory { get; set; }
     internal Action? BeginPalacePassage { get; set; }
     internal AgesRoomEnemyFactory EnemyFactory { get; }
 
@@ -241,6 +242,9 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         if (_saveData is not null)
             foreach (var record in Resources.CompanionForest.RoomObjects(group, room.Id))
                 placements.Bind(record.Order, record.Id, record.SubId, () => [CreateForestObject(record, room)]);
+        if (_saveData is not null && group == 0 && room.Id == Resources.Carpenters.Constant("search-exit-room"))
+            placements.Bind(null, AgesInteractionId.Carpenter, 0xff, () =>
+                [CarpenterExitFactory?.Invoke() ?? throw new InvalidOperationException("carpenter.s: $9a:$ff requires its room context.")]);
         if (_saveData is not null && Resources.KeyholeControllers.TryGet(group, room.Id, out var keyhole))
             placements.Bind(keyhole.Order, keyhole.Id, keyhole.SubId, () => [new KeyholeControllerRoomEntity(keyhole, _saveData, rooms)]);
         int activeGroup = group;

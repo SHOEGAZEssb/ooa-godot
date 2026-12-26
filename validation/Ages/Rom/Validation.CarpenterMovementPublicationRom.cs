@@ -3,6 +3,52 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateCarpenterExitControllerRom()
+    {
+        foreach (bool linked in new[] { false, true })
+        foreach (bool zelda in new[] { false, true })
+        foreach (bool bridge in new[] { false, true })
+        foreach (int mode in new[] { 1, 8 })
+        {
+            ReinitializeGameplayForValidation();
+            var data = _roomEvents.Get<CarpenterEvent>().Database;
+            _saveData.SetLinkedGame(linked);
+            _saveData.SetGlobalFlag(data.Constant("zelda-flag"), zelda);
+            _saveData.SetGlobalFlag(data.Constant("bridge-flag"), bridge);
+            LoadValidationRoom(0, data.Constant("search-exit-room"));
+            var actor = _entities.EntityAdapters<CarpenterExitRoomEntity>().Single();
+            int address = 0xd040 + _entities.InteractionSlots.RequireIndex(actor) * 256;
+            var native = new BraceletRom(_currentRoom, _player.Position, 2, 0xff);
+            native.LoadSave(_saveData);
+            native.SetNativeByte(_runtimeState.FieldAddress("wIsLinkedGame"), linked ? (byte)1 : (byte)0);
+            native.SetNativeByte(_runtimeState.FieldAddress("wActiveGroup"), 0);
+            native.SetNativeByte(_runtimeState.FieldAddress("wActiveRoom"), (byte)_currentRoom.Id);
+            native.SetNativeByte(_runtimeState.FieldAddress("wScrollMode"), (byte)mode);
+            _runtimeState.SetField("wScrollMode", (byte)mode);
+            native.SetNativeByte(data.Constant("state-address"), 1);
+            _runtimeState.SetWramByte(data.Constant("state-address"), 1);
+            for (int i = 0; i < 64; i++)
+                native.SetNativeByte(address + i, _runtimeState.ReadWramByte(address + i));
+            FailIf(native.ReadNativeByte(address) != 1 ||
+                native.ReadNativeByte(address + 1) != 0x9a ||
+                native.ReadNativeByte(address + 2) != 0xff ||
+                native.ReadNativeByte(address + 4) != 0,
+                "Carpenter $9a:$ff must allocate before its state-zero gate.");
+            for (int visit = 0; visit < 2; visit++)
+            {
+                native.AdvanceInteractions(_entities.FrameCounter + visit);
+                _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter + visit, lcdDisabled: true);
+                bool live = native.ReadNativeByte(address) != 0;
+                FailIf(live != (!bridge && (!linked || zelda)) ||
+                    live != (_entities.InteractionSlots.Resolve((address >> 8) - 0xd0) == actor) ||
+                    live && Enumerable.Range(0, 64).Any(i =>
+                        native.ReadNativeByte(address + i) != _runtimeState.ReadWramByte(address + i)),
+                    $"Carpenter $9a:$ff state-zero visit {visit}: linked={linked}, Zelda={zelda}, bridge={bridge}, scroll={mode:x2}, native live={live}.");
+            }
+        }
+        ReinitializeGameplayForValidation();
+    }
+
     private void ValidateCarpenterScriptPublicationRom()
     {
         foreach (bool batched in new[] { false, true })

@@ -10,9 +10,6 @@ internal sealed class CarpenterEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     private readonly CutsceneCommandLaneScheduler _lanes;
     private readonly List<CarpenterScriptHost> _actors = new();
     private CarpenterRoomEntity? _blocker;
-    private bool _exitController;
-    private bool _exitChoice;
-    private int _mountLock;
     public bool ScreenTransitionsDisabled => BlocksGameplay;
     public bool HasState { get; private set; }
     public bool BlocksGameplay => InputControlHeld;
@@ -25,14 +22,11 @@ internal sealed class CarpenterEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     }
 
     public bool Matches(int group, OracleRoomData room) => group == 0 &&
-        (room.Id == Database.Constant("search-exit-room") || Context.Entities.EntityAdapters<CarpenterRoomEntity>().Any());
+        Context.Entities.EntityAdapters<CarpenterRoomEntity>().Any();
 
     public void Start(OracleRoomData room)
     {
         Cancel();
-        _exitController = room.Id == Database.Constant("search-exit-room") &&
-            !Context.Rooms.SaveData.HasGlobalFlag(Database.Constant("bridge-flag")) &&
-            (!Context.Rooms.SaveData.IsLinkedGame || Context.Rooms.SaveData.HasGlobalFlag(Database.Constant("zelda-flag")));
         foreach (var entity in Context.Entities.EntityAdapters<CarpenterRoomEntity>())
         {
             if (!entity.Npc.Active) continue;
@@ -56,13 +50,12 @@ internal sealed class CarpenterEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
                     actor.UpdateNative();
                 });
         }
-        HasState = _actors.Count != 0 || _blocker is not null || _exitController;
+        HasState = _actors.Count != 0 || _blocker is not null;
     }
 
     public void UpdateFrame()
     {
         if (!HasState) return;
-        if (_exitController) { UpdateExit(); return; }
         foreach (var actor in _actors)
             if (actor.Departing && actor.Npc.Active) actor.UpdateDeparture();
         _lanes.AdvanceFrame();
@@ -91,10 +84,6 @@ internal sealed class CarpenterEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         _actors.Clear();
         _blocker = null;
         HasState = false;
-        _exitController = false;
-        _exitChoice = false;
-        _mountLock = 0;
-        CompanionRuntimeState.SetMountingLock(Context.Entities.RuntimeState, 0);
     }
 
     internal int SearchState
@@ -122,41 +111,6 @@ internal sealed class CarpenterEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
             Context.Transitions.ApplyWarpWithFadeOut(Context.Player,
                 new Warp(0, Context.Rooms.CurrentRoom.Id, -1, 0, 0, 0,
                     Database.Constant("return-room"), Database.Constant("return-position"), 0, WarpDestinationTransition.Basic));
-    }
-
-    private void UpdateExit()
-    {
-        if (SearchState == 0) return;
-        if (_mountLock > 0)
-            CompanionRuntimeState.SetMountingLock(Context.Entities.RuntimeState, --_mountLock);
-        if (_exitChoice)
-        {
-            if (Context.DialogueOpen || !Context.TryTakeDialogueChoice(out int choice)) return;
-            _exitChoice = false;
-            if (choice != 1)
-            {
-                int address = Database.Constant("state-address");
-                for (int i = 0; i < 0x10; i++) Context.Entities.RuntimeState.SetWramByte(address + i, 0);
-                _exitController = HasState = false;
-                return;
-            }
-            Context.Player.ApplyInteractionInvincibility(Database.Constant("exit-invincibility"));
-            _mountLock = Database.Constant("mount-lock-frames");
-            CompanionRuntimeState.SetMountingLock(Context.Entities.RuntimeState, _mountLock);
-            var mounted = Context.Entities.PlayerScreenTransitionOwner;
-            if (mounted is not null)
-            {
-                mounted.SetScreenTransitionBoundaryCoordinate(true, Database.Constant("exit-push-x"), Context.Player);
-                if (mounted is RickyCompanionRoomEntity ricky) ricky.StopAtCarpenterSearchBoundary();
-                if (mounted is DimitriCompanionRoomEntity dimitri) dimitri.StopAtCarpenterSearchBoundary();
-            }
-            else Context.Player.SetScrollingTransitionPosition(new Vector2(Database.Constant("exit-push-x"), Context.Player.Position.Y), Vector2.Zero);
-            return;
-        }
-        Vector2 position = Context.Entities.PlayerScreenTransitionOwner?.ScreenTransitionPosition ?? Context.Player.Position;
-        if (position.X > Database.Constant("exit-boundary") || Context.DialogueOpen) return;
-        _exitChoice = true;
-        Context.ShowChoiceDialogue(Database.LeaveMessage);
     }
 
     private void UpdateBlocker()

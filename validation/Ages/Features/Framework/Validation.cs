@@ -809,6 +809,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidatePreTowerMovementPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidatePreTowerConditionalPlacementRom, requiresRom: true);
         RunIsolatedValidation(ValidateRalphMovementPublicationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateCarpenterExitControllerRom, requiresRom: true);
         RunIsolatedValidation(ValidateCarpenterScriptPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateCarpenterDeparturePublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidatePalaceActorMovementPublicationRom, requiresRom: true);

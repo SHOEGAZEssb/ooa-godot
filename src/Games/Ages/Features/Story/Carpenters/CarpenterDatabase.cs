@@ -8,6 +8,7 @@ internal sealed class CarpenterDatabase
     private readonly Dictionary<int, string> _facing = new();
     public IReadOnlyList<CutsceneCommand> Commands { get; }
     internal string LeaveMessage { get; }
+    internal int LeaveTextId { get; }
 
     public CarpenterDatabase()
     {
@@ -21,6 +22,7 @@ internal sealed class CarpenterDatabase
         var text = GeneratedTable.Load(AgesGameContent.AssetRoot + "objects/carpenter_leave_text.tsv",
             new GeneratedTableSchema("carpenter.s TX_2307", GeneratedTableKeySemantics.Unique,
                 ["text-id", "message"], ["text-id"], headerRequired: true));
+        LeaveTextId = text.Rows[0].HexWord(0);
         LeaveMessage = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(text.Rows[0].RequiredString(1)));
         Commands = CutsceneCommandCatalog.Load(AgesGameContent.AssetRoot + "cutscenes/carpenter_commands.tsv");
         var facing = GeneratedTable.Load(AgesGameContent.AssetRoot + "objects/carpenter_facing.tsv",
