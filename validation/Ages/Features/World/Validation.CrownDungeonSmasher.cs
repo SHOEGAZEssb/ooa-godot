@@ -218,7 +218,9 @@ public partial class ValidationRoot
     {
         foreach (bool batch in new[] { false, true })
         foreach (bool directionless in new[] { false, true })
+        foreach (bool protectLift in new[] { false, true })
         {
+            ReinitializeGameplayForValidation();
             LoadValidationRoom(4,0xb4); _entities.Clear();
             _player.WarpTo(new(120,88));
             _inventory.GiveTreasure(TreasureId.Bracelet,1);
@@ -238,11 +240,17 @@ public partial class ValidationRoot
                 StepGameplayUpdates(count, movement, press ? ["attack"] : [], press ? ["attack"] : [], batched: batch);
             Step(2); Step(40, Vector2.Left);
             FailIf(_player.Position != new Vector2(100,88) || ball.State != 9,
-                "$4:$b4 bracelet fixture must approach the ground ball through actual room geometry.");
+                $"$4:$b4 bracelet fixture must approach the ground ball through actual room geometry: protect={protectLift}, batch={batch}, directionless={directionless}, Link={_player.PrecisePosition}, ball={ball.Position}/{ball.State}.");
             _entities.ClearSignalsAfterPlayer();
             FailIf(_entities.TryUseBracelet(_player,Vector2I.Zero),
                 "$74 pickup must require an object-phase publication, not scan eligible actors directly.");
             Step(1);
+            // Isolate lift/throw kinematics with a normal native damage-immunity
+            // interval; the unprotected case below independently checks the
+            // actual low-lift contact pass against the original ROM.
+            if (protectLift)
+                typeof(Player).GetField("_enemyInvincibilityFrames", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .SetValue(_player, 34f);
             Step(1, press:true);
             FailIf(!_player.IsCarryingObject || ball.State != 2 || ball.GrabSubstate != 1 ||
                 ball.Position != new Vector2(92,88) || ball.ZFixed >> 8 != 0 || !_player.BraceletLiftCollisionsDisabled,
@@ -250,6 +258,37 @@ public partial class ValidationRoot
             // state2 animates before reading the offset parameter. The
             // $03 prelude falls through into animationData19f5e's $04 low
             // segment, so the middle/high markers appear on updates 7/11.
+            if (!protectLift)
+            {
+                // Native collisionEffect02 is active for ENEMY $74 in low
+                // lift state even though the Bracelet parent locks movement.
+                var native = new BraceletRom(_currentRoom, _player.PrecisePosition, 3, 0xff);
+                native.LoadSave(_saveData);
+                const int at = 0xd080;
+                native[at] = 3; native[at + 1] = AgesEnemyId.Smasher;
+                native[at + 4] = 2; native[at + 5] = 1;
+                native[at + 0x24] = 0xf4; native[at + 0x25] = EnemyCollisionMode.SmasherBall;
+                native[at + 0x26] = (byte)(ball.CollisionBounds.Size.Y / 2);
+                native[at + 0x27] = (byte)(ball.CollisionBounds.Size.X / 2);
+                native[at + 0x28] = unchecked((byte)(-2 * ball.DamageQuarters));
+                native[at + 0x3e] = 1; // enemyStandardUpdate contact publication byte.
+                native.Word(at + 0x0a, (int)(ball.Position.Y * 256));
+                native.Word(at + 0x0c, (int)(ball.Position.X * 256));
+                native.Word(at + 0x0e, ball.ZFixed);
+                native.CheckEnemyAndPartCollisions();
+                FailIf(native[0xd02a] == 0 || !_player.NativeContactSignal ||
+                    _player.PendingContactDamageRaw != unchecked((sbyte)native[0xd025]) ||
+                    _player.InvincibilityFrames != native[0xd02b] || _player.KnockbackFrames != native[0xd02d],
+                    $"$74 unprotected low lift must publish native body contact: ROM signal={native[0xd02a]}, damage={(sbyte)native[0xd025]}, clone signal={_player.NativeContactSignal}, damage={_player.PendingContactDamageRaw}.");
+                Step(1);
+                native.UpdateLinkItems(_entities.FrameCounter, 0);
+                var expected = new Vector2(native.Word(0xd00c), native.Word(0xd00a)) / 256;
+                FailIf(_player.PrecisePosition != expected || !_player.IsCarryingObject ||
+                    !_player.BraceletLiftCollisionsDisabled,
+                    $"$74 native recoil must advance independently of the held lift: clone={_player.PrecisePosition}, ROM={expected}.");
+                _entities.Clear(); parent.QueueFree();
+                continue;
+            }
             Step(6);
             FailIf(ball.Position != new Vector2(92,88) || ball.ZFixed >> 8 != 0,
                 "$74 first six lift updates must retain the low X-8/Z0 offset.");
@@ -293,7 +332,7 @@ public partial class ValidationRoot
                 "$74 cancelled pickup must return to ordinary ground dispatch without restoring Link's carry pose.");
             _entities.Clear(); parent.QueueFree();
         }
-        GD.Print("Validated isolated Smasher approach, pickup, 7/11/13-update lift boundaries, reserved throw/drop, occupancy, landing, repeat pickup and cancellation in single/batched gameplay updates.");
+        GD.Print("Validated isolated Smasher approach, ROM low-lift contact and recoil, protected 7/11/13-update lift boundaries, reserved throw/drop, occupancy, landing, repeat pickup and cancellation in single/batched gameplay updates.");
     }
 
     private void ValidateCrownDungeonSmasherLinkResponses()

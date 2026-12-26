@@ -50,6 +50,7 @@ public sealed partial class ValidationRoot
                 (EnemyId.ArmMimic, 0, EnemyHandlerKind.ArmMimic, 0xb7),
                 (EnemyId.Moldorm, 0, EnemyHandlerKind.Moldorm, 0xb8),
                 (EnemyId.SandCrab, 0, EnemyHandlerKind.SandCrab, 0x90),
+                (EnemyId.FlyingTile, 0, EnemyHandlerKind.FlyingTile, 0x3a),
                 (0x4a, 0, EnemyHandlerKind.SwordEnemy, 0xb4), (0x4a, 1, EnemyHandlerKind.SwordEnemy, 0xb4),
                 (0x25, 0, EnemyHandlerKind.GopongaFlower, 0xa3), (0x30, 0, EnemyHandlerKind.Tektite, 0x91),
                 (0x30, 1, EnemyHandlerKind.Tektite, 0x91), (0x3a, 0, EnemyHandlerKind.WaterTektite, 0x90),
@@ -64,7 +65,7 @@ public sealed partial class ValidationRoot
                     preview.GetTexture(entry, false) is null,
                     $"Seasons debug enemy ${id:x2}:${subId:x2} requires its native handler, collision mode and preview.");
             }
-            FailIf(native.Length != 179 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 68 ||
+            FailIf(native.Length != 179 || native.Count(entry => entry.Classification == EnemyHandlerClassification.Unimplemented) != 67 ||
                 native.Single(entry => entry.Id == 0x33) is not { SubId: 0, Handler: EnemyHandlerKind.BabyCucco,
                     CollisionMode: 0, SupportsOrderedConstruction: true, SupportsCombatSource: false, SupportsStandaloneConstruction: false } ||
                 catalog.Enemies.Single(entry => entry.Id == 0x33 && entry.SubId == 0).Supported ||

@@ -44,6 +44,10 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(40, Vector2.Left, batched: batched);
                 FailIf(ball.State != 9 || _currentRoom.IsSolid(_player.Position),
                     "Bracelet bounce fixture must approach its ground ball through actual room geometry.");
+                // Isolate the native weight-$20 throw from the independent
+                // low-lift body contact/recoil tested in the Smasher loop.
+                typeof(Player).GetField("_enemyInvincibilityFrames", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                    .SetValue(_player, 34f);
                 StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"], batched);
                 StepGameplayUpdates(13, Vector2.Zero, batched: batched);
                 FailIf(!_player.IsCarryingObject || _player.BraceletLiftCollisionsDisabled,
@@ -51,9 +55,10 @@ public sealed partial class ValidationRoot
                 // carry into open floor before throwing. The later native
                 // enemy wall/rebound handler runs; boss contact is excluded
                 // by the declared parent invincibility below.
+                Vector2 beforeCarry = _player.PrecisePosition;
                 StepGameplayUpdates(24, Vector2.Right, batched: batched);
                 FailIf(_player.Position != new Vector2(124, 88),
-                    "The carried ball must reach the open arena through floor movement.");
+                    $"The carried ball must reach the open arena through floor movement: before={beforeCarry}, after={_player.PrecisePosition}, ball={ball.Position}, Z={ball.ZFixed}, state={ball.State}:{ball.GrabSubstate}.");
                 var rom = new BraceletRom(_currentRoom, _player.Position, 1, ring);
                 rom[0xcc2d] = 4;
                 rom[0xcc2e] = 1;

@@ -28,6 +28,12 @@ public sealed partial class ValidationRoot
                 "objects/ages/enemyData.s:group5Map4fEnemyObjectData[0] regression", out string error), error);
             crabs = _entities.Entities<SandCrabCharacter>();
             SandCrabCharacter target = crabs[0];
+            // The native state-zero visit loads health and initializes the
+            // common RNG byte. Do not compare a live enemy to allocation HP=0.
+            Step();
+            FailIf(target.InitializationPending || target.Health != target.Record.Health,
+                "Sand Crab native initialization must publish health before the hook fixture.");
+
             for (int repetition = 0; repetition < 3; repetition++)
             {
                 // choose an unobstructed corridor in the actual reported room,
@@ -94,7 +100,7 @@ public sealed partial class ValidationRoot
                         "$1a must choose its next random route on the update after hook landing.");
                 }
                 FailIf(target.Health != health || _entities.RoomEnemyCount != count || _entities.SwitchHook.ExchangeActive,
-                    "$1a hook completion/cancellation must preserve health and counted-enemy ownership.");
+                    $"$1a L{level} repeat={repetition} hook completion/cancellation must preserve health and counted-enemy ownership: health={target.Health}/{health}, count={_entities.RoomEnemyCount}/{count}, exchange={_entities.SwitchHook.ExchangeActive}.");
                 for (int i = 0; _player.IsUsingSwitchHook && i < 8; i++) Step();
             }
         }

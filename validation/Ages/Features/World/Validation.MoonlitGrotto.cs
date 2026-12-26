@@ -140,6 +140,16 @@ public sealed partial class ValidationRoot
             "D3's Essence did not finish its source warp to 0:ba/$55 with " +
             "the held pose and white fade cleaned up.");
 
+        // $6b:$06 is a physical state-zero room actor. Initial room
+        // construction no longer starts its event before that actor visits.
+        var postD3 = _roomEvents.Get<PostD3RemoteMakuEvent>();
+        var controller = _entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()
+            .Single(candidate => candidate.Npc.Record is { Id: 0x6b, SubId: 6 });
+        FailIf(postD3.HasState || !controller.NativeInitializationPending,
+            "Room 0:ba must allocate the post-D3 controller before its first visit.");
+        StepRoomEventFrames(1);
+        FailIf(!postD3.HasState, "The original post-D3 controller must start on its admitted state-zero visit.");
+
         for (int frame = 0; frame < 2000 && _roomEvents.Active; frame++)
         {
             if (_dialogue.IsOpen)
