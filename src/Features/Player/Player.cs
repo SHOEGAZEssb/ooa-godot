@@ -219,7 +219,6 @@ public partial class Player : Node2D
 	private double _linkPhysicsDelta;
 	private bool _lowerParentsUpdatedInPhysics;
 	private bool _bombchuParentInitializedThisUpdate;
-	private bool _shovelChildContactPending;
 	private bool _swordChildInitializationPending;
 	private bool _swordParentBeforeMovement;
 	private readonly bool?[] _capeParents = new bool?[2];
@@ -1025,7 +1024,6 @@ public partial class Player : Node2D
 		if (!preserveSword)
 			CancelSwordAttack();
 		CancelShovelAction();
-		_shovelChildContactPending = false; // full room replacement clears physical children.
 		EndNewGameSlowFall();
 		EndRoomWarpFall();
 		EndHarpPose();
@@ -1980,6 +1978,12 @@ public partial class Player : Node2D
 			// when a parent immobilizes Link. Later interaction movement
 			// (including lever pulling) consumes these retained probes.
 			NativeAdjacentWalls = _world.GetAdjacentWallsBitset(_precisePosition);
+			// linkState01@normalMovement copies wLinkAngle before testing
+			// wLinkImmobilized. A stationary item parent can leave angle $ff
+			// for a later child even while Link's facing stays cardinal.
+			if (!_world.SideScrolling && !_topDownAirborne && !TopDownSwimming && !_world.Underwater &&
+				(!UsesTopDownIcePhysics || (_inventory.RuntimeState.ReadField("wLinkGrabState") & 0x0f) is 1 or 2))
+				_topDownMovementAngle = ApplicationUpdateOwned ? _inventory.RuntimeState.ReadField("wLinkAngle") : AngleForVector(input);
 			RestoreNormalGroundFlags();
 			if (!_topDownAirborne && TryRequestRingTransformation()) return;
 			return;

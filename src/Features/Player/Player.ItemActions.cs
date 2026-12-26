@@ -266,7 +266,7 @@ public partial class Player
 		if(_parentItemUsage.ChooseSlot(TreasureId.BiggoronSword,slots)!=2) return;
 		if (IsUsingRodOfSeasons) ClearRodParent();
 		CancelSwordAttack(); CancelPunchAction();
-		_usingShovel=false; _shovelFrame=0; _shovelFrameAccumulator=0; _shovelChildContactPending=false;
+		_usingShovel=false; _shovelFrame=0; _shovelFrameAccumulator=0;
 		if(_world.SwordDisabled || _world.SwordJinxed)
 		{
 			CancelSomaria(); _world.PlaySound(SoundId.SndError); return;
@@ -609,9 +609,7 @@ public partial class Player
 		{
 			// shovelParent creates its child before movement; itemCode15
 			// performs the tile contact in the following updateItems pass.
-			if (_linkPhysicsActive)
-				_shovelChildContactPending = true;
-			else if (!_world.TryCreateShovelChild(this, _precisePosition + ShovelChildOffset))
+			if (!_world.TryCreateShovelChild(this, _precisePosition + ShovelChildOffset))
 				ClearShovelParent();
 		}
 		if (_shovelFrame >= _linkItems.Constants.ShovelActionFrames)

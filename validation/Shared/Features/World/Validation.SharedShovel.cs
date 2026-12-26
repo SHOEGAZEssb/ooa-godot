@@ -3,6 +3,59 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedShovelDuringRecoilRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                world.Clear(); player.ClearNativeItemParents();
+                byte floor = game == OracleGame.Ages ? (byte)0x3a : (byte)0x04;
+                for (int y=40; y<=120; y+=16)
+                for (int x=40; x<=120; x+=16)
+                    rooms.CurrentRoom.SetPositionTileAndCollision(new(x,y), floor, 0, 0);
+                Vector2 start = new Vector2(18949,36306)/256 - new Vector2(0,64);
+                player.WarpTo(start); player.Face(Vector2I.Right);
+                player.SetNativeCutsceneAngle(8, updateFacing: false);
+                player.Inventory.GiveTreasure(TreasureId.Shovel, 0);
+                player.Inventory.EquipA(0); player.Inventory.EquipB(TreasureId.Shovel);
+                var native = new BraceletRom(rooms.CurrentRoom,start,1,0xff,game:game);
+                native.LoadSave(rooms.SaveData); native.InitializeWalkingAnimation();
+                native[0xcd00] = 1; native[0xd009] = 8;
+                native.Word(0xd00a,(int)(start.Y*256)); native.Word(0xd00c,(int)(start.X*256));
+                var app = new ApplicationValidationFixture(root);
+                app.StepLogicalUpdates(1,Vector2.Zero,["item"],["item"],batched);
+                native.UpdateLinkItems(world.FrameCounter,2);
+                FailIf(native[0xd009] != 0xff || player.NativePlanarAngle != native[0xd009],
+                    $"{game}: stationary shovel parent must publish the native stopped angle before recoil.");
+                const int recoil = 12, recoilAngle = 19;
+                player.TransferItemKnockback(recoil,recoilAngle);
+                native[0xd02c] = recoilAngle; native[0xd02d] = recoil;
+                bool allocated = false;
+                for (int visit=0; visit<16 && !allocated; visit++)
+                {
+                    Vector2 prior = player.PrecisePosition;
+                    app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                    native.UpdateLinkItems(world.FrameCounter,0);
+                    int slot = Enumerable.Range(0xd7,5).Select(page=>page<<8).FirstOrDefault(address=>native[address]!=0 && native[address+1]==ItemId.Shovel);
+                    FailIf(player.PrecisePosition != new Vector2(native.Word(0xd00c),native.Word(0xd00a))/256,
+                        $"{game}: native recoil position at shovel update {visit} differs.");
+                    var shovel = ((PlayerWorld)player.World).Shovel;
+                    FailIf(shovel.ChildActive != (slot!=0), $"{game}: shovel allocation differs at recoil update {visit}.");
+                    if (slot==0) continue;
+                    allocated = true;
+                    Vector2 expected = new Vector2(native.Word(slot+0x0c),native.Word(slot+0x0a))/256;
+                    FailIf(expected != prior + new Vector2(6,4) || shovel.ChildPosition != expected ||
+                        world.RuntimeState.ReadWramByte(slot+9) != native[slot+9] || native[slot+9] != 0xff || player.PrecisePosition==prior,
+                        $"{game}: shovel must copy Link's pre-recoil pose/angle; expected {expected}, clone {shovel.ChildPosition}.");
+                }
+                FailIf(!allocated, $"{game}: staged shovel parent did not create its child while moving in recoil.");
+            });
+    }
+
     private void ValidateBuriedTreasureRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

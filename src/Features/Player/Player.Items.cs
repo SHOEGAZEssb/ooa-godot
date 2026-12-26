@@ -70,11 +70,6 @@ public partial class Player
 
 		if (!ApplicationUpdateOwned) TransferSwordCollisionKnockback();
 		AdvancePendingSwordChildInitialization();
-		if (_shovelChildContactPending)
-		{
-			_shovelChildContactPending = false;
-			if (!_world.TryCreateShovelChild(this, _precisePosition + ShovelChildOffset)) ClearShovelParent();
-		}
 
 		bool itemParentsFrozen = _world.DialogueOpen || _world.NativePaletteChanging || _world.RoomExitPending || _ledgeUpdatedInPhysics || _ringUpdatedInPhysics;
 		if (!itemParentsFrozen && _world.SwordDisabled)
