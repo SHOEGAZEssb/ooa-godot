@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
                 var data = new DungeonMechanicDatabase();
                 var record = data.GetRoomRecords(4, 0xa6).Single(row => row.Id == 0x33 && row.SubId == 0x08);
                 reflector = new(record, data, new DungeonInteractionVisualDatabase(AgesGameContent.AssetRoot).Visual("rotatable-seed-thing"),
-                    _currentRoom, _runtimeState, () => _entities.FrameCounter, _entities.TryCreateSeedReflectorChild);
+                    _currentRoom, _runtimeState, () => _entities.FrameCounter, _entities.TryCreateSeedReflectorChild, () => _entities.ActiveTriggers);
                 _entities.AddEntity(reflector);
                 // independent seeds.s Satchel XY offsets. Start within the
                 // PART's combined radii at Z=-2, through the real item parent.

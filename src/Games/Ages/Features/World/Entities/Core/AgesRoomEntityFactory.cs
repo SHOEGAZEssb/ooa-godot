@@ -1831,7 +1831,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 owner.OnRoomTileChanged,
                 owner.OnSoundRequested);
         }
-        if (record.Id == AgesInteractionId.SmogBoss)
+        if (record.Id == PartId.RotatableSeedThing)
         {
             // obj_Part skips an allocation failure before any
             // object state or constructor side effects can run.
@@ -1842,7 +1842,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 Resources.DungeonVisuals.Visual("rotatable-seed-thing"),
                 room,
                 _runtimeState,
-                _animationTick,owner.TryCreateSeedReflectorChild);
+                _animationTick, owner.TryCreateSeedReflectorChild, () => owner.ActiveTriggers);
         }
         if (record.Id == AgesInteractionId.TriggerTranslator && record.SubId == 0x02)
         {

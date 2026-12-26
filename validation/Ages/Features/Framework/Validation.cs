@@ -2110,6 +2110,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateWallSquish);
         RunIsolatedValidation(ValidateButtonBridge, requiresRom: true);
         RunIsolatedValidation(ValidateTimedSeedReflectors);
+        RunIsolatedValidation(ValidateTriggerSeedReflectorsRom, requiresRom: true);
         RunIsolatedValidation(ValidateCrownTorches);
         RunIsolatedValidation(ValidateCrownTorchTileQueue);
         RunIsolatedValidation(ValidateCrownRetractableChest);

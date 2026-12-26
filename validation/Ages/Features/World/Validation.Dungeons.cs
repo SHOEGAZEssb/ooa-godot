@@ -292,14 +292,14 @@ public sealed partial class ValidationRoot
                 orbCount += record.Id == 0x03 ? 1 : 0;
                 extendableBridgeCount += record.Id == 0x23 ? 1 : 0;
                 rotatableSeedThingCount += record is
-                    { Id: AgesInteractionId.SmogBoss, SubId: 0x0a or 0x08 or 0x88 } ? 1 : 0;
+                    { Id: PartId.RotatableSeedThing, SubId: 0x0a or 0x08 or 0x88 or 0x1a } ? 1 : 0;
                 respawnableBushScannerCount += record is
                     { Id: InteractionId.CreateObjectAtEachTileIndex, SubId: 0x04 } ? 1 : 0;
                 respawnableBushPlacementCount += record.Id == 0x0f ? 1 : 0;
             }
         }
         FailIf(
-            database.RecordCount != 244 || switchRecordCount != 7 ||
+            database.RecordCount != 248 || switchRecordCount != 7 ||
             buttonRecordCount != 49 ||
             triggerDoorRecordCount != 20 ||
             enemyFallingKeyCount != 2 ||
@@ -312,7 +312,7 @@ public sealed partial class ValidationRoot
             tilePatternFallingKeyCount != 1 ||
             torchTranslatorCount != 2 || torchScannerCount != 8 ||
             orbCount != 17 || extendableBridgeCount != 7 ||
-            rotatableSeedThingCount != 4 || respawnableBushScannerCount != 3 || respawnableBushPlacementCount != 2 ||
+            rotatableSeedThingCount != 8 || respawnableBushScannerCount != 3 || respawnableBushPlacementCount != 2 ||
             database.GetRoomRecords(4, 0x0c).Select(record => record.Order)
                 .ToArray() is not [0, 1],
             "Expected two shared enemy-clear falling keys, 12 enemy-clear chests, " +
@@ -321,7 +321,7 @@ public sealed partial class ValidationRoot
             "chests, two Moonlit orb/button Armos events, four Moonlit crystal " +
             "handlers/parts, one direct-layout and one tile-pattern falling key, " +
             "two torch-count translators, eight tile-$08 torch scanners, " +
-            "17 orbs, seven extendable bridges, two rotating seed bouncers, " +
+            "17 orbs, seven extendable bridges, eight rotating seed bouncers, " +
             "three respawnable-bush scanners and two direct PART$0f placements, " +
             "and 73 ordered $13:$01/enemy-shutter dungeon placements.");
 

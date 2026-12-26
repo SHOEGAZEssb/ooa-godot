@@ -103,7 +103,7 @@ internal sealed class DungeonMechanicDatabase : DungeonPuzzleDatabase
                     _ => throw row.Invalid(7, "one of none, bit, exact")
                 },
                 row.Boolean01(8));
-            if (record.Id is not (PartId.RespawnableBush or InteractionId.Splash or InteractionId.Puff or InteractionId.SnowDebris or InteractionId.DungeonStuff or InteractionId.PushBlockTrigger or InteractionId.DoorController or InteractionId.DungeonScript or AgesInteractionId.DungeonEvents or AgesInteractionId.ExtendableBridge or AgesInteractionId.TriggerTranslator or AgesInteractionId.SmogBoss or AgesInteractionId.Miscellaneous1 or InteractionId.CreateObjectAtEachTileIndex or AgesInteractionId.Miscellaneous2) ||
+            if (record.Id is not (PartId.RespawnableBush or InteractionId.Splash or InteractionId.Puff or InteractionId.SnowDebris or InteractionId.DungeonStuff or InteractionId.PushBlockTrigger or InteractionId.DoorController or InteractionId.DungeonScript or AgesInteractionId.DungeonEvents or AgesInteractionId.ExtendableBridge or AgesInteractionId.TriggerTranslator or PartId.RotatableSeedThing or AgesInteractionId.Miscellaneous1 or InteractionId.CreateObjectAtEachTileIndex or AgesInteractionId.Miscellaneous2) ||
                 record.Id == PartId.RespawnableBush && record.SubId is not (0x04 or 0x06) ||
                 record.Id == AgesInteractionId.Miscellaneous1 && record.SubId != OverworldSwitchBridge.Nuun ||
                 record.Id == AgesInteractionId.Miscellaneous2 && (record.SubId is not (0x0c or 0x0d or 0x0e or 0x12 or 0x15 or 0x16) ||
@@ -115,7 +115,7 @@ internal sealed class DungeonMechanicDatabase : DungeonPuzzleDatabase
                 record.Id == AgesInteractionId.DungeonEvents && record.SubId is not (0x09 or 0x0a or 0x0c or 0x0d or 0x0e or 0x17) ||
                 record.Id == AgesInteractionId.ExtendableBridge && record.SubId > 0x07 ||
                 record.Id == AgesInteractionId.TriggerTranslator && record.SubId is not (0x02 or 0x10 or 0x20 or 0x40 or 0x80) ||
-                record.Id == AgesInteractionId.SmogBoss && record.SubId is not (0x0a or 0x08 or 0x88) ||
+                record.Id == PartId.RotatableSeedThing && (record.SubId & 3) is not (0 or 2) ||
                 record.Id == InteractionId.CreateObjectAtEachTileIndex && record.SubId is not (0x04 or 0x08))
                 throw row.Invalid(3, "a supported dungeon mechanic interaction id");
             List<DungeonMechanicDatabaseRecord> records =
@@ -201,7 +201,7 @@ internal sealed class DungeonMechanicDatabase : DungeonPuzzleDatabase
         IReadOnlyList<DungeonMechanicDatabaseRecord> room7a = GetRoomRecords(4, 0x7a);
         IReadOnlyList<DungeonTilePatternRecord> room64Pattern =
             TilePattern(AgesInteractionId.DungeonEvents, 0x09);
-        if (RecordCount != 244 || _constants.Count != 50 || _texts.Count != 2 ||
+        if (RecordCount != 248 || _constants.Count != 50 || _texts.Count != 2 ||
             Constant("ancient-tomb-grave-tile") != 0x02 || Constant("ancient-tomb-solve-wait") != 45 ||
             GetRoomRecords(1, 0x8c) is not [{ Id: AgesInteractionId.Miscellaneous2, SubId: 0x0e, Order: 0, PackedPosition: 0x34 }] ||
             TilePattern(AgesInteractionId.Miscellaneous2, 0x0e).Count != 4 ||
@@ -263,7 +263,7 @@ internal sealed class DungeonMechanicDatabase : DungeonPuzzleDatabase
                 PackedPosition: 0x3d } ||
             room4e[5] is not { Order: 5, Id: InteractionId.Puff, SubId: 0x02,
                 PackedPosition: 0x68 } ||
-            room4e[6] is not { Order: 6, Id: AgesInteractionId.SmogBoss, SubId: 0x0a,
+            room4e[6] is not { Order: 6, Id: PartId.RotatableSeedThing, SubId: 0x0a,
                 PackedPosition: 0x18, Parameter: 0x0c } ||
             room4e[7] is not { Order: 7, Id: InteractionId.CreateObjectAtEachTileIndex, SubId: 0x04,
                 PackedPosition: 0x0f, Parameter: 0x16 } ||

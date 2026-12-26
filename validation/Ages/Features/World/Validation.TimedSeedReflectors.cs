@@ -73,7 +73,7 @@ public partial class ValidationRoot
             bool allocate=false; int attempts=0;
             var isolated = new RotatableSeedThingRoomEntity(records[0],data,
                 new DungeonInteractionVisualDatabase(AgesGameContent.AssetRoot).Visual("rotatable-seed-thing"),_currentRoom,_runtimeState,
-                ()=>0,(_,_,_)=>{ attempts++; return allocate; });
+                ()=>0,(_,_,_)=>{ attempts++; return allocate; }, () => _entities.ActiveTriggers);
             var frame = new RoomEntityFrame(_player,0,false);
             for(int i=0;i<4;i++) isolated.UpdateFrame(frame,empty);
             FailIf(isolated.Initialized || isolated.Counter!=60 || attempts!=4 || isolated.Orientation!=2,
@@ -109,4 +109,63 @@ public partial class ValidationRoot
             FailIf(_entities.Entities<SeedReflectorChildRoomEntity>().Count!=0,"Room departure must remove reflector children.");
         }
     }
+
+    private void ValidateTriggerSeedReflectorsRom()
+    {
+        foreach (bool batch in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            LoadValidationRoom(4, 0x53);
+            var placed = _entities.Entities<RotatableSeedThingRoomEntity>().OrderBy(p => p.Position.X).ToArray();
+            FailIf(placed.Length != 2 || placed[0].Position != new Vector2(200, 56) ||
+                placed[1].Position != new Vector2(216, 56), "Room 4:53 must import both $33:$1a source placements.");
+            // Isolate the source parents in the first two slots, so their children
+            // are reached later in this same native PART pass.
+            _entities.Clear();
+            var data = new DungeonMechanicDatabase();
+            var visual = new DungeonInteractionVisualDatabase(AgesGameContent.AssetRoot).Visual("rotatable-seed-thing");
+            foreach (var record in data.GetRoomRecords(4, 0x53).Where(r => r.Id == PartId.RotatableSeedThing))
+                _entities.AddEntity(new RotatableSeedThingRoomEntity(record, data, visual, _currentRoom, _runtimeState,
+                    () => _entities.FrameCounter, _entities.TryCreateSeedReflectorChild, () => _entities.ActiveTriggers));
+            var parents = _entities.Entities<RotatableSeedThingRoomEntity>().OrderBy(p => p.Position.X).ToArray();
+            _player.WarpTo(new(120, 88));
+            var rom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 120, 88);
+            foreach (var parent in parents)
+            {
+                int address = 0xd0c0 + 256 * _entities.PartSlots.RequireIndex(parent);
+                rom[address] = 1; rom[address + 1] = PartId.RotatableSeedThing; rom[address + 2] = 0x1a;
+                rom[address + 3] = 1; rom[address + 11] = (byte)parent.Position.Y; rom[address + 13] = (byte)parent.Position.X;
+            }
+            foreach (int mask in new[] { 0, 0, 2, 1, 1, 3, 0, 1, 0 })
+            {
+                // The unrelated toggle source is deliberately different.
+                _runtimeState.SetWramByte(AgesGameContent.ToggleBlocksStateAddress, (byte)(mask ^ 1));
+                _entities.WriteActiveTriggers((byte)mask);
+                rom[0xcca0] = (byte)mask;
+                rom[AgesGameContent.ToggleBlocksStateAddress] = (byte)(mask ^ 1);
+                Application.StepLogicalUpdates(1, Vector2.Zero, batched: batch,
+                    afterUpdate: () => rom.AdvanceParts(_entities.FrameCounter));
+                foreach (var parent in parents)
+                {
+                    int address = 0xd0c0 + 256 * _entities.PartSlots.RequireIndex(parent);
+                    FailIf(!parent.Initialized || parent.Counter != rom[address + 6] ||
+                        parent.Orientation != rom[address + 8] || parent.SeedBounceOrientation != rom[address + 0x21] ||
+                        parent.CollisionRadii != new Vector2(rom[address + 0x27], rom[address + 0x26]),
+                        $"Trigger reflector mask {mask:x2}, slot {address:x4}: native state, timer, orientation or collision differs.");
+                }
+                var children = _entities.Entities<SeedReflectorChildRoomEntity>();
+                FailIf(children.Count != 2, "Both native reflector parents must allocate their own child slots.");
+                foreach (var child in children)
+                {
+                    int address = 0xd0c0 + 256 * _entities.PartSlots.RequireIndex(child);
+                    FailIf(rom[address + 1] != PartId.RotatableSeedThing || rom[address + 2] != 3 ||
+                        child.Position != new Vector2(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f) ||
+                        child.CollisionRadii != new Vector2(rom[address + 0x27], rom[address + 0x26]) ||
+                        child.SeedBounceOrientation != rom[address + 0x21] || child.Visible,
+                        $"Trigger reflector child mask {mask:x2}, slot {address:x4}: native allocation or collision differs.");
+                }
+            }
+        }
+    }
+
 }

@@ -85,7 +85,7 @@ internal sealed partial class NativeRomAssets
                 case 8 when id is 3 or 5 or 9 or 0xf or 0x24:
                     position = obj.Position;
                     break;
-                case 9 when id == 0x33 && sub is 0xa or 8 or 0x88:
+                case 9 when id == 0x33 && (sub & 3) is 0 or 2:
                     position = packed;
                     parameter = obj.Parameter;
                     break;

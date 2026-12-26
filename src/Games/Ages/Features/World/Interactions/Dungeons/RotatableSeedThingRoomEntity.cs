@@ -15,6 +15,7 @@ internal sealed partial class RotatableSeedThingRoomEntity :
     public NativeObjectPool NativePool => NativeObjectPool.Part;
     private readonly DungeonMechanicDatabaseRecord _record;
     private readonly OracleRuntimeState _runtime;
+    private readonly Func<int> _activeTriggers;
     private readonly EnemyAnimationPlayer _animation;
     private readonly int _rotationStep;
     private readonly Vector2 _childOffset;
@@ -50,16 +51,18 @@ internal sealed partial class RotatableSeedThingRoomEntity :
         OracleRoomData room,
         OracleRuntimeState runtime,
         Func<long> animationTick,
-        Func<RotatableSeedThingRoomEntity,Vector2,int,bool> createChild)
+        Func<RotatableSeedThingRoomEntity,Vector2,int,bool> createChild,
+        Func<int> activeTriggers)
     {
         AssetRoot = visual.AssetRoot;
-        if (record.Id != AgesInteractionId.SmogBoss || record.SubId is not (0x0a or 0x08 or 0x88) ||
+        if (record.Id != PartId.RotatableSeedThing || (record.SubId & 3) is not (0 or 2) ||
             (record.SubId & 3) == 2 && record.Parameter == 0)
         {
             throw new ArgumentOutOfRangeException(nameof(record));
         }
         _record = record;
         _runtime = runtime;
+        _activeTriggers = activeTriggers;
         _createChild = createChild;
         _period = data.SeedBouncerPeriod * ((record.SubId & 0x40) != 0 ? 2 : 1);
         _childOffset = new Vector2(
@@ -101,7 +104,7 @@ internal sealed partial class RotatableSeedThingRoomEntity :
     {
         AssetRoot = AgesGameContent.AssetRoot;
         _loadedProperties = true;
-        Counter = _period;
+        Counter = (_record.SubId & 3) == 0 ? _period : 0;
         Orientation = (_record.SubId >> 2) & 3;
         _animation.SetAnimation(Orientation);
         _initializeTile();
@@ -190,8 +193,9 @@ internal sealed partial class RotatableSeedThingRoomEntity :
         DrawTexture(CurrentTexture, offset);
     }
 
-    private byte StateSource() => _runtime.ReadWramByte(
-        AgesGameContent.ToggleBlocksStateAddress);
+    private byte StateSource() => (_record.SubId & 0x10) != 0
+        ? (byte)_activeTriggers()
+        : _runtime.ReadWramByte(AgesGameContent.ToggleBlocksStateAddress);
 
     private static Vector2 Point(int packedPosition) => new(
         (packedPosition & 0x0f) * OracleRoomData.MetatileSize + 8,
