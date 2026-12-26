@@ -12,6 +12,9 @@ internal sealed class EraOrSeasonInfoRoomEntity(EraOrSeasonInfoDisplay display)
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
 {
     public bool Finished => Entity.Finished;
+    // Source state zero requests graphics at its physical slot visit even when
+    // the banner was allocated after the arrival flag was consumed.
+    public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => Entity.PendingGraphicsHeader;
 
     public void UpdateFrame(

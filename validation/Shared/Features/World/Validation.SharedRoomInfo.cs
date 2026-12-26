@@ -6,6 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedLcdOffInteractionGraphicsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (bool lcdOff in new[] { true, false })
             WithGameplayCheckpoint(game, (root, batched) =>
             {
                 bool ages = game == OracleGame.Ages;
@@ -32,15 +33,26 @@ public sealed partial class ValidationRoot
                 int headers = memory.FieldAddress("wLoadedObjectGfx");
                 FailIf(memory.ReadWramByte(headers) != 0 || native.GraphicsByte(0) != 0,
                     $"{game}: banner starts with genuinely cold graphics.");
-                entities.UpdateNativeInteractionPass(player, entities.FrameCounter, lcdDisabled: true);
-                native.Update();
                 byte expected = (byte)(ages ? 0x70 : 0x55);
+                if (lcdOff)
+                    entities.UpdateNativeInteractionPass(player, entities.FrameCounter, lcdDisabled: true);
+                else
+                {
+                    // The running object dispatcher, not a room-load fixture,
+                    // must suspend and resume the original state-zero visit.
+                    using var pass = entities.RunObjectPass(FixedUpdateClock.UpdateDelta, player, interactionsOnly: true);
+                    FailIf(!pass.MoveNext() || pass.Current != expected ||
+                        banner.Stage != EraOrSeasonInfoStage.Initializing || banner.Visible,
+                        $"{game}: cold banner must request graphics without an arrival flag.");
+                    FailIf(pass.MoveNext(), $"{game}: banner initialization must resume after one graphics transfer.");
+                }
+                native.Update();
                 FailIf(native.GraphicsByte(0) != expected || native.GraphicsByte(1) != 1 ||
                     banner.Stage != EraOrSeasonInfoStage.Entering || native[4] != 1 || !banner.Visible,
-                    $"{game}: the LCD-off native handler must complete graphics and state zero synchronously.");
+                    $"{game}: the native handler must complete graphics and state zero.");
                 for (int offset = 0; offset < 16; offset++)
                     FailIf(memory.ReadWramByte(headers + offset) != native.GraphicsByte(offset),
-                        $"{game}: LCD-off interaction graphics residency byte {offset} differs.");
+                        $"{game}: interaction graphics residency byte {offset} differs.");
             });
     }
 
