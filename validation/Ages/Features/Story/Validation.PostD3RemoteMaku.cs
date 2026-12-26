@@ -159,14 +159,15 @@ public sealed partial class ValidationRoot
             StepRoomEventFrames(record.FlashFrames);
             FailIf(
                 postD3.Stage != PostD3RemoteMakuStage.PreludeFadeOut ||
-                _warpFade.Color.A != 0.0f,
-                "Room 0:ba initial 13-update lightning flash drifted.");
-            StepRoomEventFrames(record.FadeFrames);
+                !_transitions.NativePaletteFadeActive,
+                "Room 0:ba initial lightning flash did not arm fadeoutToWhite.");
+            // The first palette visit occurs on the update that arms the
+            // fade, and the original source loads on the next ready visit.
+            StepRoomEventFrames(record.FadeFrames - 1);
             FailIf(
-                postD3.Stage != PostD3RemoteMakuStage.LoadPalace ||
-                _warpFade.Color.A != 1.0f,
-                "Room 0:ba did not complete fadeoutToWhite in 32 updates.");
-            Vector2 entrancePosition = _player.Position;
+                postD3.Stage != PostD3RemoteMakuStage.PreludeFadeOut ||
+                _transitions.NativePaletteFadeActive || _warpFade.Color.A != 1.0f,
+                "Room 0:ba did not complete the native 32-update palette fade.");
             StepRoomEventFrames(1);
             FailIf(
                 postD3.Stage != PostD3RemoteMakuStage.PalaceFadeIn ||
@@ -176,12 +177,20 @@ public sealed partial class ValidationRoot
                 postD3.Ambi.Position != new Vector2(0x48, 0x28) ||
                 postD3.Nayru is not { Record.Id: 0x36, Record.SubId: 0x0e } ||
                 postD3.Nayru.Position != new Vector2(0x58, 0x28) ||
-                _player.Position != entrancePosition ||
+                _player.NativeObjectSlotAllocated || _player.Position != new Vector2(6, 6) ||
                 _player.Visible ||
                 _sound.ActiveMusic != SoundId.MusDisaster,
                 "The cutscene-only room 1:16 load did not create Ambi " +
                 "$4d:$08 and possessed Nayru $36:$0e in source order.");
-            StepRoomEventFrames(record.FadeFrames);
+            FailIf(_entities.InteractionSlot(postD3.Ambi!) != 2 || _entities.InteractionSlot(postD3.Nayru!) != 3 ||
+                _runtimeState.ReadWramByte(0xd244) != 0 || _runtimeState.ReadWramByte(0xd344) != 1 ||
+                _runtimeState.ReadWramByte(0xd340) != 1 || _runtimeState.ReadWramByte(0xd000) != 0 ||
+                postD3.Nayru!.CurrentAnimationCounter != 16,
+                "Native load leaves Ambi state zero in the just-visited slot, initializes Nayru in the later slot, and clears Link.");
+            StepRoomEventFrames(1);
+            FailIf(_runtimeState.ReadWramByte(0xd244) != 1 || postD3.Nayru!.CurrentAnimationCounter != 15,
+                $"The next native pass initializes Ambi and advances Nayru once: Ambi state {_runtimeState.ReadWramByte(0xd244)}, Nayru animation {postD3.Nayru!.CurrentAnimationCounter}.");
+            StepRoomEventFrames(record.FadeFrames - 1);
             StepRoomEventFrames(record.PalaceWait);
             FailIf(
                 postD3.Stage != PostD3RemoteMakuStage.PalaceDialogue ||
@@ -213,7 +222,7 @@ public sealed partial class ValidationRoot
             StepRoomEventFrames(record.ExplanationWait);
             FailIf(
                 postD3.Stage != PostD3RemoteMakuStage.TowerDialogue ||
-                _player.Position != entrancePosition || _player.Visible ||
+                _player.NativeObjectSlotAllocated || _player.Visible ||
                 _dialogue.Position.Y != 80 ||
                 !_dialogue.IsOpen ||
                 _dialogue.CurrentMessage != DialogueBox.PlainText(
@@ -306,13 +315,19 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(group, room);
             VisitPlacedController();
             Vector2 beforeCancelledCutscene = _player.Position;
+            postD3.Cancel();
+            FailIf(!_player.Visible || !_player.NativeObjectSlotAllocated || _player.Position != beforeCancelledCutscene || _player.CutsceneControlled,
+                "Cancellation before the room replacement must preserve live Link.");
+            LoadValidationRoom(group, room);
+            VisitPlacedController();
             StepRoomEventFrames(record.InitialWait + record.FlashFrames + record.FadeFrames + 1);
             FailIf(postD3.DialogueScreen is null,
                 "Post-D3 palace did not expose its native textbox screen context.");
+            Vector2 retiredLinkPosition = _player.Position;
             postD3.Cancel();
-            FailIf(postD3.DialogueScreen is not null || !_player.Visible ||
-                _player.Position != beforeCancelledCutscene || _player.CutsceneControlled,
-                "Cancelling the post-D3 palace retained textbox context or changed live Link.");
+            FailIf(postD3.DialogueScreen is not null || _player.Visible || _player.NativeObjectSlotAllocated ||
+                _player.Position != retiredLinkPosition || _player.CutsceneControlled,
+                "Cancelling the palace must retire its textbox context without resurrecting cleared Link.");
         }
         finally
         {

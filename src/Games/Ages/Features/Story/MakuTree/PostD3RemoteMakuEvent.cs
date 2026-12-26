@@ -18,6 +18,7 @@ internal sealed class PostD3RemoteMakuEvent :
     private readonly BlackTowerEntranceEventDatabase _towerDatabase = new();
     private readonly RemoteMakuThirdEssenceEvent _remoteMaku;
     private readonly NativeScriptInputControl _input;
+    private readonly NativePaletteTransitionOwner _palette;
     private NativeEventScriptNpcRoomEntity? _controller;
     private PostD3RemoteMakuStage _stage;
     private int _counter;
@@ -35,6 +36,7 @@ internal sealed class PostD3RemoteMakuEvent :
         _context = context;
         _remoteMaku = remoteMaku;
         _input = new(context.Entities.RuntimeState);
+        _palette = new(context.Transitions);
     }
 
     public bool HasState => _stage != PostD3RemoteMakuStage.Inactive;
@@ -97,6 +99,7 @@ internal sealed class PostD3RemoteMakuEvent :
     {
         if (!ReferenceEquals(actor, _controller)) return;
         AdvanceStage();
+        _palette.Advance();
         if (actor.Finished) return; // disableLcdAndLoadRoom retires the source slot.
         actor.WriteByte(0x46, _counter);
         actor.WriteByte(0x45, _stage switch
@@ -137,11 +140,9 @@ internal sealed class PostD3RemoteMakuEvent :
                 UpdateInitialFlash();
                 return;
             case PostD3RemoteMakuStage.PreludeFadeOut:
-                if (UpdateFade(fadeOut: true))
-                    _stage = PostD3RemoteMakuStage.LoadPalace;
-                return;
-            case PostD3RemoteMakuStage.LoadPalace:
-                LoadPalace();
+                // interaction6b_subid06 observes the completed palette
+                // thread on its own physical visit and replaces the room.
+                if (!_context.Transitions.NativePaletteFadeActive) LoadPalace();
                 return;
             case PostD3RemoteMakuStage.PalaceFadeIn:
                 if (UpdateFade(fadeOut: false))
@@ -243,16 +244,21 @@ internal sealed class PostD3RemoteMakuEvent :
             controller.Delete();
         _controller = null;
         _input.Cancel();
+        _palette.Cancel();
         RemoveTowerScreen();
         if (GodotObject.IsInstanceValid(_ambi)) _ambi!.SetActive(false);
         if (GodotObject.IsInstanceValid(_nayru)) _nayru!.SetActive(false);
         _ambi = null;
         _nayru = null;
-        _context.Player.Visible = true;
         _context.Hud.Visible = true;
         RestoreFade();
         if (controlled)
+        {
+            // Cancellation releases this owner, not a retired Link slot.
+            // A subsequent room load owns the new object allocation.
+            _context.Player.Visible = _context.Player.NativeObjectSlotAllocated;
             _context.Player.EndCutsceneControl(this);
+        }
         _stage = PostD3RemoteMakuStage.Inactive;
         _counter = 0;
         _fadeFrame = 0;
@@ -271,6 +277,7 @@ internal sealed class PostD3RemoteMakuEvent :
         _initialFlashCounter = 0;
         SetWhiteFade(0.0f);
         _fadeFrame = 0;
+        _palette.WhiteFade(true);
         _stage = PostD3RemoteMakuStage.PreludeFadeOut;
     }
 
@@ -286,6 +293,9 @@ internal sealed class PostD3RemoteMakuEvent :
     private void LoadPalace()
     {
         PostD3RemoteMakuRecord record = _database.Record;
+        // disableLcdAndLoadRoom retires the complete old bank-one set,
+        // including w1Link, before parsing the two source placements.
+        _context.Entities.ClearFullscreenCutsceneObjects(_context.Rooms, _context.Player);
         OracleRoomData loaded = _context.Rooms.LoadCutsceneRoom(
             record.PalaceGroup, record.PalaceRoom);
         _context.RoomView.SetRoom(loaded);
@@ -295,14 +305,39 @@ internal sealed class PostD3RemoteMakuEvent :
         _context.Transitions.ResetCamera();
         _context.Player.Visible = false;
 
-        _ambi = _context.Entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(
-            _database.CreateAmbiRecord(), "PostD3Ambi"));
-        _nayru = _context.Entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(
-            _database.CreateNayruRecord(), "PostD3Nayru"));
-        _nayru.SetScriptPaletteOverride(_database.PossessedNayruPalette);
+        _ambi = AllocatePalaceActor(_database.CreateAmbiRecord());
+        _nayru = AllocatePalaceActor(_database.CreateNayruRecord());
         _context.Sound.PlaySound(record.Music);
         _fadeFrame = 0;
         _stage = PostD3RemoteMakuStage.PalaceFadeIn;
+    }
+
+    private NpcCharacter AllocatePalaceActor(NpcRecord record)
+    {
+        var entity = _context.Entities.TryAllocateInteraction(() =>
+        {
+            var npc = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
+            var native = new NativeEventScriptNpcRoomEntity(npc, _context.Entities.RuntimeState,
+                _context.Player, () => InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(record.Id, record.SubId),
+                InitializePalaceActor, actor => actor.Npc.AdvanceAnimationUpdates(1));
+            native.InitializationGraphicsOnlyOnRoomArrival = false;
+            return native;
+        }) ?? throw new InvalidOperationException("Post-D3 palace source interaction allocation failed.");
+        return entity.Npc;
+    }
+
+    private bool InitializePalaceActor(NativeEventScriptNpcRoomEntity actor)
+    {
+        actor.Npc.SetScriptAnimation(actor.Npc.Record.DownAnimation);
+        actor.Npc.SetAnimationRate(0);
+        actor.Npc.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
+        actor.Npc.SetScriptVisible(true);
+        if (actor.Npc.Record.Id == _database.Record.NayruId)
+        {
+            actor.WriteByte(0x5c, 6);
+            actor.Npc.SetScriptPaletteOverride(_database.PossessedNayruPalette);
+        }
+        return false;
     }
 
     private void LoadTower()
@@ -358,7 +393,6 @@ internal sealed class PostD3RemoteMakuEvent :
         _context.Entities.LoadCutsceneRoom(
             record.Group, loaded, includeTimePortals: false);
         _context.Transitions.ResetCamera();
-        _context.Player.Visible = true;
         _context.Player.WarpTo(
             new Vector2(record.ReturnX, record.ReturnY), recordSafe: false);
         _context.Player.Face(record.ReturnDirection switch
@@ -382,6 +416,10 @@ internal sealed class PostD3RemoteMakuEvent :
                 "Dynamic remote Maku $8a:$00/v$04 could not initialize in " +
                 "room 0:ba after the post-D3 return.");
         }
+        // The global cutscene's load state is followed by updateAllObjects.
+        // Link was absent during the earlier pass in this visit, so dispatch
+        // the new state-zero allocation here, without another movement visit.
+        _context.Player.AdvanceApplicationUpdate();
         _fadeFrame = 0;
         SetWhiteFade(1.0f);
         _stage = PostD3RemoteMakuStage.ReturnFadeIn;
@@ -433,7 +471,6 @@ internal enum PostD3RemoteMakuStage
     InitialWait,
     InitialFlash,
     PreludeFadeOut,
-    LoadPalace,
     PalaceFadeIn,
     PalaceWait,
     PalaceDialogue,
