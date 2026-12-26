@@ -1408,7 +1408,7 @@ public sealed partial class RoomEntityManager : IDisposable
 						InitializedObjectsDisabledSource() || (NativeObjectMask&0x02) != 0 || FloorToggle?.Frozen == true || _activeEntities.Any(entity => entity is IRoomEntityUpdateFreeze
 							{ FreezesRoomEntities: true, FreezesInteractions: true }));
 				if (phase == 2 && ReservedPushBlock is { Active: true } push &&
-					(!push.NativeInitialized || !textActive && !categoryFrozen))
+					(!push.NativeInitialized || !textActive && !interactionsDisabled))
 					push.Advance(FixedUpdateClock.UpdateDelta,player);
 				foreach (IRoomEntity entity in EntitiesForUpdatePhase(phase))
 				{

@@ -99,6 +99,22 @@ public sealed partial class ValidationRoot
             $"{game}: restoring native transition bytes must invalidate old cancellation ownership.");
         first.SetScreenTransitionsDisabled(0);
 
+        first.SetWarpTilesDisabled(1);
+        second.SetWarpTilesDisabled(1);
+        first.Cancel();
+        FailIf(memory.ReadField("wDisableWarpTiles") != 1,
+            $"{game}: a superseded script must not clear the successor's identical warp-tile lock.");
+        second.Cancel();
+        FailIf(memory.ReadField("wDisableWarpTiles") != 0,
+            $"{game}: the current owner must release its native warp-tile lock.");
+        first.SetWarpTilesDisabled(1);
+        var warpSnapshot = memory.CaptureState();
+        memory.RestoreState(warpSnapshot);
+        first.Cancel();
+        FailIf(memory.ReadField("wDisableWarpTiles") != 1,
+            $"{game}: restoring WRAM must invalidate stale warp-tile cancellation authority.");
+        first.SetWarpTilesDisabled(0);
+
         first.SetDisabledObjects(0x11); native[0xcc8a] = 0x11;
         ulong objectWrite = memory.ObjectsDisabledWriteVersion;
         first.SetMenuEnabled(player, false); native.SetScriptMenuEnabled(false);

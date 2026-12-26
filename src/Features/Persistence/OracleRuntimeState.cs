@@ -8,10 +8,12 @@ public sealed class OracleRuntimeState
     private readonly int _objectsDisabledAddress;
     private readonly int _menuDisabledAddress;
     private readonly int _screenTransitionsDisabledAddress;
+    private readonly int _warpTilesDisabledAddress;
     private readonly int _linkCollisionsAndMenuDisabledAddress;
     internal ulong ObjectsDisabledWriteVersion { get; private set; }
     internal ulong MenuDisabledWriteVersion { get; private set; }
     internal ulong ScreenTransitionsDisabledWriteVersion { get; private set; }
+    internal ulong WarpTilesDisabledWriteVersion { get; private set; }
     internal ulong LinkCollisionsAndMenuDisabledWriteVersion { get; private set; }
     // clock ticks do not invalidate NPC story-state bindings.
     internal byte FrameCounter
@@ -39,6 +41,7 @@ public sealed class OracleRuntimeState
         _objectsDisabledAddress = FieldAddress("wDisabledObjects");
         _menuDisabledAddress = FieldAddress("wMenuDisabled");
         _screenTransitionsDisabledAddress = FieldAddress("wDisableScreenTransitions");
+        _warpTilesDisabledAddress = FieldAddress("wDisableWarpTiles");
         _linkCollisionsAndMenuDisabledAddress=FieldAddress("wDisableLinkCollisionsAndMenu");
     }
     // include/structs.s: state byte of the reserved w1Companion special-object slot.
@@ -108,6 +111,7 @@ public sealed class OracleRuntimeState
         if (address == _objectsDisabledAddress) ObjectsDisabledWriteVersion++;
         if (address == _menuDisabledAddress) MenuDisabledWriteVersion++;
         if (address == _screenTransitionsDisabledAddress) ScreenTransitionsDisabledWriteVersion++;
+        if (address == _warpTilesDisabledAddress) WarpTilesDisabledWriteVersion++;
         if(address==_linkCollisionsAndMenuDisabledAddress)LinkCollisionsAndMenuDisabledWriteVersion++;
         int offset = address - WramStart;
         if (_wram[offset] == value)
@@ -160,6 +164,7 @@ public sealed class OracleRuntimeState
         ObjectsDisabledWriteVersion++;
         MenuDisabledWriteVersion++;
         ScreenTransitionsDisabledWriteVersion++;
+        WarpTilesDisabledWriteVersion++;
         LinkCollisionsAndMenuDisabledWriteVersion++;
         snapshot.SeedTreeRefillRooms.CopyTo(_seedTreeRefillRooms, 0);
         Changed?.Invoke();

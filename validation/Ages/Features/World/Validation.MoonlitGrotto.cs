@@ -2749,7 +2749,11 @@ public sealed partial class ValidationRoot
             !crystal.Broken ||
             roomEvent.Phase != MoonlitCrystalEventPhase.FirstWait ||
             roomEvent.Counter != data.MoonlitFirstWait ||
-            !roomEvent.FreezesRoomEntities,
+            !roomEvent.FreezesRoomEntities || roomEvent.FreezesInteractions ||
+            _runtimeState.ReadField("wDisabledObjects") != 0x81 ||
+            _runtimeState.ReadField("wMenuDisabled") != 0x80 ||
+            _runtimeState.ReadField("wDisableScreenTransitions") != 1 ||
+            _runtimeState.ReadField("wDisableWarpTiles") != 1,
             "Room 4:5f's crystal hit did not enter the source disableinput " +
             "freeze before moonlitGrottoScript_brokeCrystal wait 30.");
 
@@ -2922,20 +2926,29 @@ public sealed partial class ValidationRoot
                 AgesGameContent.SwitchStateAddress) & 0x40) != 0,
             "PART_GROTTO_CRYSTAL `$24 accepted thrown-object `$16 or bomb " +
             "`$18 despite both bits being clear in active-collision row `$24.");
+        // A reserved block already moving when the crystal is hit remains
+        // live under disableinput's $81 mask.
+        _pushBlocks.StartNativeMovement(0x59, 8, 1);
+        FailIf(!_pushBlocks.Active, "Room 4:61 requires the native pushable tile at $59.");
+        int pushCounter = _pushBlocks.NativeCounter;
         crystal.ApplySwordHit(
             crystalHitbox,
             crystal.Position,
             damage: 2,
             EnemyKnockbackStrength.Low,
             collisionSpawns);
-        FailIf(
-            !crystal.Broken || crystal.CrystalAnimation != 1 ||
-            !crystal.BreakEffectActive ||
-            (_runtimeState.ReadWramByte(
-                AgesGameContent.SwitchStateAddress) & 0x40) == 0,
-            "A sword collision did not break PART_GROTTO_CRYSTAL `$24, " +
-            "select animation 1, create its break effect, and XOR mask `$40.");
+        FailIf(crystal.Broken || !crystal.BreakPending || crystal.BreakEffectActive ||
+            (_runtimeState.ReadWramByte(AgesGameContent.SwitchStateAddress) & 0x40) != 0,
+            "PART_GROTTO_CRYSTAL $24 must latch collision until its next physical PART dispatch.");
         Step(_entities, _player);
+        var breakChild = _entities.Entities<SarcophagusRoomEntity>().Single(actor => actor.State == 3);
+        FailIf(!crystal.Broken || crystal.CrystalAnimation != 1 ||
+            !crystal.BreakEffectActive || breakChild.Counter != 2 ||
+            _entities.InteractionSlot(breakChild) < 2 ||
+            (_runtimeState.ReadWramByte(AgesGameContent.SwitchStateAddress) & 0x40) == 0,
+            "The PART visit must XOR mask $40 and allocate the real $82:$80 child at its original interaction pass.");
+        FailIf(_pushBlocks.NativeCounter != pushCounter - 1,
+            "The crystal event must not suppress the reserved pushblock visit.");
         FailIf(
             roomEvent.Phase != MoonlitCrystalEventPhase.FirstWait ||
             roomEvent.Counter != data.MoonlitFirstWait ||
@@ -2946,6 +2959,7 @@ public sealed partial class ValidationRoot
             "following interaction update and disable player control.");
         Step(_entities, _player, data.MoonlitBreakSoundDelay);
         FailIf(
+            _pushBlocks.NativeCounter != pushCounter - 1 - data.MoonlitBreakSoundDelay ||
             _sound.PlayRequestsFor(data.MoonlitBreakSound) != 1,
             "The crystal's INTERAC_SARCOPHAGUS `$82:$80 break effect did " +
             "not emit SND_KILLENEMY after its source two-update delay.");
@@ -3045,7 +3059,11 @@ public sealed partial class ValidationRoot
         ScriptStep();
         FailIf(
             !scriptedEvent.Finished || scriptedEvent.RestrictsPlayer ||
-            !eventSave.HasGlobalFlag(data.MoonlitGlobalFlag),
+            !eventSave.HasGlobalFlag(data.MoonlitGlobalFlag) ||
+            eventRuntime.ReadField("wDisabledObjects") != 0 ||
+            eventRuntime.ReadField("wMenuDisabled") != 0 ||
+            eventRuntime.ReadField("wDisableScreenTransitions") != 0 ||
+            eventRuntime.ReadField("wDisableWarpTiles") != 0,
             "Closing TX_1201 did not set GLOBALFLAG_D3_CRYSTALS `$0f and " +
             "release every player restriction.");
         scriptedEvent.Free();

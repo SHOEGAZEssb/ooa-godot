@@ -7,23 +7,25 @@ namespace Oracles;
 /// </summary>
 internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetNode2D,
     IRoomEntity, IFixedRoomEntity, ISwordHittableRoomEntity,
-    IItemCollisionHittableRoomEntity, ISeedHittableRoomEntity,
-    IObjectCollisionHeightRoomEntity, IUpdatesDuringRoomEntityFreeze
+    IPostObjectMeleeCollisionRoomEntity, IPostObjectItemCollisionRoomEntity, ISeedCollisionTarget,
+    IObjectCollisionHeightRoomEntity
 {
     private readonly DungeonMechanicDatabaseRecord _record;
     private readonly DungeonMechanicDatabase _data;
     private readonly OracleRuntimeState _runtime;
-    private readonly Action<int> _playSound;
+    private readonly Func<Vector2, SarcophagusRoomEntity?> _createBreakEffect;
     private readonly EnemyAnimationPlayer _crystal;
-    private readonly EnemyAnimationPlayer _breakEffect;
+    private SarcophagusRoomEntity? _breakEffect;
     private bool _broken;
-    private bool _breakActive;
-    private int _breakSoundCounter;
+    private bool _hitPending;
 
     public Node2D Node => this;
     public int CollisionZ => 0;
+    public NativeObjectPool NativePool => NativeObjectPool.Part;
+    public bool MeleeReportsContact => false;
     internal bool Broken => _broken;
-    internal bool BreakEffectActive => _breakActive;
+    internal bool BreakEffectActive => _breakEffect is { Finished: false };
+    internal bool BreakPending => _hitPending;
     internal int CrystalAnimation => _crystal.AnimationIndex;
     internal Texture2D CrystalTexture => _crystal.CurrentTexture;
     internal int SwitchMask => _record.SubId;
@@ -39,12 +41,11 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
         DungeonMechanicDatabaseRecord record,
         DungeonMechanicDatabase data,
         DungeonInteractionVisual crystalVisual,
-        DungeonInteractionVisual breakVisual,
         OracleRoomData room,
         OracleSaveData? save,
         OracleRuntimeState runtime,
         Func<long> animationTick,
-        Action<int> playSound)
+        Func<Vector2, SarcophagusRoomEntity?> createBreakEffect)
     {
         AssetRoot = crystalVisual.AssetRoot;
         if (record.Id != AgesInteractionId.TriggerTranslator ||
@@ -56,17 +57,15 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
         _record = record;
         _data = data;
         _runtime = runtime;
-        _playSound = playSound;
+        _createBreakEffect = createBreakEffect;
         Name = $"GrottoCrystal_{record.Room:x2}_{record.SubId:x2}";
         Position = Point(record.PackedPosition);
         ZIndex = ObjectDrawPriority.BehindLinkZIndex;
 
         _crystal = Load(crystalVisual);
-        _breakEffect = Load(breakVisual);
         _broken = save?.HasRoomFlag(
             record.Group, record.Room, (byte)data.MoonlitRoomFlag) == true;
         _crystal.SetAnimation(_broken ? 1 : 0);
-        _breakEffect.SetAnimation(0);
 
         // objectMakeTileSolid is immediately narrowed to collision byte $0a.
         // The visual metatile is untouched because the crystal is an OBJ.
@@ -82,18 +81,16 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns)
     {
-        if (!_breakActive)
-            return;
-
-        if (_breakSoundCounter > 0 && --_breakSoundCounter == 0)
-            _playSound(_data.MoonlitBreakSound);
-        if (_breakEffect.CurrentParameter == 0xff)
-        {
-            _breakActive = false;
-            QueueRedraw();
-            return;
-        }
-        _breakEffect.Advance();
+        if (!_hitPending) return;
+        // partCode24 consumes its post-collision status on the following
+        // physical PART visit. The spawned $82:$80 has a separate checked
+        // INTERACTION allocation and runs at its own later slot.
+        _hitPending = false;
+        byte switchState = _runtime.ReadWramByte(AgesGameContent.SwitchStateAddress);
+        _runtime.SetWramByte(AgesGameContent.SwitchStateAddress, (byte)(switchState ^ _record.SubId));
+        _broken = true;
+        _crystal.SetAnimation(1);
+        _breakEffect = _createBreakEffect(Position.Floor());
         QueueRedraw();
     }
 
@@ -133,22 +130,15 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
         ICollection<RoomEntitySpawn> spawns) =>
         TryBreak(hitbox) ? SeedHitResult.Consume : SeedHitResult.None;
 
+    public SeedCollisionResponse ApplySeedCollision(Rect2 hitbox, Vector2 sourcePosition,
+        SeedRecord seed, int collisionType, ICollection<RoomEntitySpawn> spawns) =>
+        TryBreak(hitbox) ? new(true, SeedHitResult.Consume, true) : default;
+
     private bool TryBreak(Rect2 hitbox)
     {
-        if (_broken || !hitbox.Intersects(CollisionBounds))
+        if (_broken || _hitPending || !hitbox.Intersects(CollisionBounds))
             return false;
-
-        byte switchState = _runtime.ReadWramByte(
-            AgesGameContent.SwitchStateAddress);
-        _runtime.SetWramByte(
-            AgesGameContent.SwitchStateAddress,
-            (byte)(switchState ^ _record.SubId));
-        _broken = true;
-        _crystal.SetAnimation(1);
-        _breakEffect.SetAnimation(0);
-        _breakActive = true;
-        _breakSoundCounter = _data.MoonlitBreakSoundDelay;
-        QueueRedraw();
+        _hitPending = true;
         return true;
     }
 
@@ -162,12 +152,6 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
         DrawTexture(
             _crystal.CurrentTexture,
             _crystal.CurrentOffset + TransitionDrawOffset);
-        if (_breakActive)
-        {
-            DrawTexture(
-                _breakEffect.CurrentTexture,
-                _breakEffect.CurrentOffset + TransitionDrawOffset);
-        }
     }
 
     private EnemyAnimationPlayer Load(DungeonInteractionVisual visual)

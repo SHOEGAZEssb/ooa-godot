@@ -14,6 +14,7 @@ internal sealed partial class MoonlitGrottoCrystalEventRoomEntity : Node2D,
     private readonly DungeonMechanicDatabase _data;
     private readonly OracleSaveData? _save;
     private readonly OracleRuntimeState _runtime;
+    private readonly NativeScriptInputControl _input;
     private readonly Action<int> _playSound;
     private readonly Action<int> _beginScreenShake;
     private readonly Action<int, string, Vector2> _showText;
@@ -32,6 +33,7 @@ internal sealed partial class MoonlitGrottoCrystalEventRoomEntity : Node2D,
     public bool DisablesScreenTransitions => RestrictsPlayer;
     internal bool RestrictsPlayer => !Finished && _phase != MoonlitCrystalEventPhase.Waiting;
     public bool FreezesRoomEntities => RestrictsPlayer;
+    public bool FreezesInteractions => false; // disableinput writes $81, not the interaction-mask bit $02.
     internal MoonlitCrystalEventPhase Phase => _phase;
     internal int Counter => _counter;
 
@@ -51,6 +53,7 @@ internal sealed partial class MoonlitGrottoCrystalEventRoomEntity : Node2D,
         _data = data;
         _save = save;
         _runtime = runtime;
+        _input = new(runtime);
         _playSound = playSound;
         _beginScreenShake = beginScreenShake;
         _showText = showText;
@@ -76,6 +79,9 @@ internal sealed partial class MoonlitGrottoCrystalEventRoomEntity : Node2D,
                 if (current == _observedSwitchState || frame.Player.IsDying)
                     return;
                 _observedSwitchState = current;
+                _input.SetScreenTransitionsDisabled(1);
+                _input.SetWarpTilesDisabled(1);
+                _input.SetEnabled(frame.Player, false);
                 _dialoguePosition = frame.Player.Position;
                 _counter = _data.MoonlitFirstWait;
                 _phase = MoonlitCrystalEventPhase.FirstWait;
@@ -111,6 +117,7 @@ internal sealed partial class MoonlitGrottoCrystalEventRoomEntity : Node2D,
                      _data.MoonlitAllCrystalsMask) !=
                     _data.MoonlitAllCrystalsMask)
                 {
+                    _input.Cancel();
                     Finished = true;
                     return;
                 }
@@ -147,6 +154,7 @@ internal sealed partial class MoonlitGrottoCrystalEventRoomEntity : Node2D,
                 if (_dialogueOpen())
                     return;
                 _save?.SetGlobalFlag(_data.MoonlitGlobalFlag);
+                _input.Cancel();
                 Finished = true;
                 break;
 
@@ -157,6 +165,7 @@ internal sealed partial class MoonlitGrottoCrystalEventRoomEntity : Node2D,
     }
 
     public void SetTransitionDrawOffset(Vector2 offset) { }
+    public void OnRetired() => _input.Cancel();
 }
 
 internal enum MoonlitCrystalEventPhase

@@ -1930,16 +1930,16 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         }
         if (record.Id == AgesInteractionId.TriggerTranslator)
         {
+            if (!owner.PartSlotAvailable) return null;
             return new MoonlitGrottoCrystalRoomEntity(
                 record,
                 Resources.DungeonMechanics,
                 Resources.DungeonVisuals.Visual("grotto-crystal"),
-                Resources.DungeonVisuals.Visual("grotto-crystal-break"),
                 room,
                 _saveData,
                 _runtimeState,
                 _animationTick,
-                owner.OnSoundRequested);
+                position => TryCreateCrystalBreak(room, position));
         }
         if (record.Id == InteractionId.Puff)
         {

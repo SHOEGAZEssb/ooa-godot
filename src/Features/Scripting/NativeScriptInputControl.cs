@@ -5,6 +5,7 @@ internal sealed class NativeScriptInputControl(OracleRuntimeState memory)
     private ulong? _objectsWrite;
     private ulong? _menuWrite;
     private ulong? _transitionsWrite;
+    private ulong? _warpTilesWrite;
     private ulong? _linkMenuWrite;
     // a granted treasure can replace the mask while the script still awaits enableinput.
     internal bool LinkDisabled => _objectsWrite.HasValue &&
@@ -41,6 +42,12 @@ internal sealed class NativeScriptInputControl(OracleRuntimeState memory)
         _transitionsWrite = value == 0 ? null : memory.ScreenTransitionsDisabledWriteVersion;
     }
 
+    internal void SetWarpTilesDisabled(byte value)
+    {
+        memory.SetField("wDisableWarpTiles", value);
+        _warpTilesWrite = value == 0 ? null : memory.WarpTilesDisabledWriteVersion;
+    }
+
     internal void SetLinkCollisionsAndMenuDisabled(byte value)
     {
         memory.SetField("wDisableLinkCollisionsAndMenu",value);
@@ -52,11 +59,12 @@ internal sealed class NativeScriptInputControl(OracleRuntimeState memory)
         if (_objectsWrite == memory.ObjectsDisabledWriteVersion) memory.SetField("wDisabledObjects", 0);
         if (_menuWrite == memory.MenuDisabledWriteVersion) memory.SetField("wMenuDisabled", 0);
         if (_transitionsWrite == memory.ScreenTransitionsDisabledWriteVersion) memory.SetField("wDisableScreenTransitions", 0);
+        if (_warpTilesWrite == memory.WarpTilesDisabledWriteVersion) memory.SetField("wDisableWarpTiles", 0);
         if(_linkMenuWrite==memory.LinkCollisionsAndMenuDisabledWriteVersion)memory.SetField("wDisableLinkCollisionsAndMenu",0);
         Relinquish();
     }
 
-    internal void Relinquish() => _objectsWrite = _menuWrite = _transitionsWrite = _linkMenuWrite = null;
+    internal void Relinquish() => _objectsWrite = _menuWrite = _transitionsWrite = _warpTilesWrite = _linkMenuWrite = null;
 
     // scripting.s:scriptCmd_disableInput / scriptCmd_enableInput and
     // func_0c_4177. Keep the normal Link object; the shared mask gates it.

@@ -2,6 +2,24 @@ namespace Oracles;
 
 internal sealed partial class AgesRoomEntityFactory
 {
+    private SarcophagusRoomEntity CreateSarcophagus(DungeonObjectRecord record, OracleRoomData room) =>
+        new(record, Resources.DungeonVisuals.Visual("sarcophagus"),
+            Resources.DungeonVisuals.Visual("grotto-crystal-break"), room, _saveData!, _runtimeState,
+            (position, tile) =>
+            {
+                if (rooms!.TrySetTile((byte)room.GetPackedPosition(position), tile)) owner.OnRoomTileChanged();
+            }, owner.OnNativeSoundRequested);
+
+    private SarcophagusRoomEntity? TryCreateCrystalBreak(OracleRoomData room, Vector2 position)
+    {
+        if (!owner.InteractionSlotAvailable) return null;
+        var actor = CreateSarcophagus(new(room.Group, room.Id, -1, DungeonObjectKind.Sarcophagus,
+            0x82, 0x80, (int)position.Y, (int)position.X, DungeonObjectCondition.Always,
+            "grottoCrystal.s:partCode24 objectCreateInteraction"), room);
+        owner.AddEntity(actor);
+        return actor;
+    }
+
     private void BindDungeonPlacements(AgesRoomPlacements placements, int group, OracleRoomData room,
         EnemyPlacementContext placementContext, IReadOnlyList<DungeonObjectRecord> laterDungeonRecords)
     {
@@ -118,11 +136,7 @@ internal sealed partial class AgesRoomEntityFactory
                 DungeonObjectKind.EyePuzzleExit => new EyePuzzleExitRoomEntity(_runtimeState, placementContext.ScrollDirection, owner.OnSoundRequested),
                 DungeonObjectKind.TileScript => CreateDungeonTileScript(record, lightableTorchState),
                 DungeonObjectKind.EnemyAttachedKey => CreateEnemyAttachedKey(record),
-                DungeonObjectKind.Sarcophagus => new SarcophagusRoomEntity(record,
-                    Resources.DungeonVisuals.Visual("sarcophagus"), Resources.DungeonVisuals.Visual("grotto-crystal-break"),
-                    room, _saveData!, _runtimeState, (position, tile) => {
-                        if (rooms!.TrySetTile((byte)room.GetPackedPosition(position), tile)) owner.OnRoomTileChanged();
-                    }, owner.OnNativeSoundRequested),
+                DungeonObjectKind.Sarcophagus => CreateSarcophagus(record, room),
                 DungeonObjectKind.StonePanel => new StonePanelRoomEntity(record,
                     Resources.DungeonVisuals.Visual(record.SubId == 0 ? "stone-panel-left" : "stone-panel-right"),
                     Resources.AncientTomb.PanelPalette,room,_saveData!,_runtimeState,() => owner.ActiveTriggers,
