@@ -7,20 +7,33 @@ internal sealed class Room149NpcRoomEntity(
     Action<NpcCharacter, RoomEntityFrame> updateFrame,
     Action? createBall)
     : NpcCharacterRoomEntityAdapter(npc, npc.SetTransitionDrawOffset),
-        IFixedRoomEntity, IRoomBlocker, ITalkTarget, IRoomSaveStateEntity
+        IFixedRoomEntity, IRoomBlocker, ITalkTarget, IRoomSaveStateEntity,
+        INativeInteractionRoomEntity, INativeObjectGraphicsInitialization
 {
     private FamilyState? _state;
     private bool _ballAttempted;
+    private bool _initialized;
+    public bool NativeInitializationPending => !_initialized;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !_initialized
+        ? InteractionGraphicsHeaders.For(Entity.AssetRoot).Get(Entity.Record.Id, Entity.Record.SubId) : null;
+
+    private void InitializeNative()
+    {
+        if (_initialized) return;
+        _initialized = true;
+        InitializeBall();
+    }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        InitializeBall();
+        InitializeNative();
         updateFrame(Entity, frame);
     }
 
     public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
-        InitializeBall();
+        InitializeNative();
         return base.PrepareForScreenTransition(spawns);
     }
 

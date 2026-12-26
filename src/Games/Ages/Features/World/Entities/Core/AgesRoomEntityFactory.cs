@@ -19,6 +19,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     internal Func<NpcRecord, IRoomEntity>? VeranFaceFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? PostD7AmbiFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? PoeFactory { get; set; }
+    internal Func<NpcRecord, IRoomEntity>? RaftonFactory { get; set; }
     internal VasuShopEvent? VasuScript { get; set; }
     internal Func<NpcRecord, IRoomEntity>? GhostKidsFactory { get; set; }
     internal Func<OracleRoomData, NativeObjectInstruction, IRoomEntity>? RemoteMakuFactory { get; set; }
@@ -611,6 +612,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                                 or { Id: AgesInteractionId.MaleVillager, SubId: 7 }
                                 or { Id: AgesInteractionId.FemaleVillager, SubId: 3 }
                                 or { Id: AgesInteractionId.FemaleVillager, SubId: 4 }
+                                or { Id: AgesInteractionId.PastGirl, SubId: 0 }
                                 or { Id: AgesInteractionId.Subrosian, SubId: 0 }
                                 or { Id: AgesInteractionId.Subrosian, SubId: 2 }
                                 or { Id: AgesInteractionId.Zelda, SubId: 8 }
@@ -630,6 +632,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                                 or { Id: AgesInteractionId.MaleVillager, SubId: >= 4 and <= 8 }
                                 or { Id: AgesInteractionId.FemaleVillager, SubId: >= 1 and <= 5 }
                                 or { Id: AgesInteractionId.Boy, SubId: 2 }
+                                or { Id: AgesInteractionId.PastGirl, SubId: 0 }
                                 or { Id: AgesInteractionId.MiscMan, SubId: <= 6 }
                                 or { Id: AgesInteractionId.MiscMan2, SubId: 0 or 2 or 3 or 4 }
                                 or { Id: AgesInteractionId.PastGuy, SubId: 1 or 2 }
@@ -2618,15 +2621,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             return new RalphAfterRaftonRoomEntity(ralph);
         }
         if (Resources.Rafton.Matches(record))
-        {
-            var rafton = new RaftonCharacter
-            {
-                Name = $"Npc_{record.Id:x2}_{record.SubId:x2}",
-                ZIndex = ObjectDrawPriority.BehindLinkZIndex
-            };
-            rafton.InitializeRafton(record, Resources.Rafton.Record);
-            return new RaftonRoomEntity(rafton);
-        }
+            return RaftonFactory?.Invoke(record) ?? throw new InvalidOperationException(
+                "INTERAC_RAFTON requires its native script owner.");
         if (record.Group == Resources.DepressedBoy.Record.Group &&
             record.Room == Resources.DepressedBoy.Record.Room &&
             record.Id == Resources.DepressedBoy.Record.InteractionId &&
@@ -3035,12 +3031,13 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         // graphics before dispatching their subid, even when the actor
         // immediately deletes itself. The shared transfer owner retains
         // those warm headers for later actors. Monkeys, boys and hardhat
-        // workers likewise request graphics before their state-zero dispatch.
+        // workers, past girls and ordinary Nayru actors likewise request
+        // graphics before their state-zero dispatch.
         // miscMan, miscMan2, pastOldLady and soldier subids 0/1 check their progress predicate
         // before requesting graphics; rejected placements still own state zero.
         if (record.Id is AgesInteractionId.MaleVillager or AgesInteractionId.FemaleVillager
-                or AgesInteractionId.Ambi or AgesInteractionId.Ralph or 0x39
-                or AgesInteractionId.Boy or AgesInteractionId.MiscMan or AgesInteractionId.MiscMan2 or AgesInteractionId.PastOldLady ||
+                or AgesInteractionId.Ambi or AgesInteractionId.Ralph or AgesInteractionId.Nayru or 0x39
+                or AgesInteractionId.PastGirl or AgesInteractionId.Boy or AgesInteractionId.MiscMan or AgesInteractionId.MiscMan2 or AgesInteractionId.PastOldLady ||
             record is { Id: AgesInteractionId.Soldier, SubId: 0 or 1 } ||
             record is { Id: AgesInteractionId.HardhatWorker, SubId: 1 } or { Id: AgesInteractionId.Rosa, SubId: 1 }
                 or { Id: AgesInteractionId.Subrosian, SubId: 0 })

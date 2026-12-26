@@ -48,7 +48,8 @@ public sealed partial class ValidationRoot
             {
                 int x=native.Word(at+12),y=native.Word(at+10);native.AdvanceInteractions(_entities.FrameCounter);updates++;
                 bool moved=native[at]!=0&&(x!=native.Word(at+12)||y!=native.Word(at+10));if(moved)movementUpdates++;
-                FailIf(actor.Active!=(native[at]!=0)||actor.Active&&(
+                bool active=GodotObject.IsInstanceValid(actor)&&actor.Active;
+                FailIf(active!=(native[at]!=0)||active&&(
                     actor.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
                     actor.CurrentAnimationCounter!=native[at+0x20]||runner.MovementCounter("Poe")!=native[at+7])||
                     moved&&(observing||Enumerable.Range(0,4).Any(i=>observed[i]!=native[0xcec0+i]))||!moved&&!observing,
@@ -93,6 +94,7 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation();_inventory.GiveTreasure(0x54,0);LoadValidationRoom(2,0x1e);
             var owner=_roomEvents.Get<RaftonEvent>();var actor=_entities.Entities<RaftonCharacter>().Single();
+            StepGameplayUpdates(1, Vector2.Zero, batched:batched);
             _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(40,24));owner.SetInputEnabled(false);
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,40,24);
@@ -103,7 +105,7 @@ public sealed partial class ValidationRoot
             // native moveright$40 at0c:$7179 and the real flag26/enable/end
             // tail. No synthetic post-motion wait changes counter1/counter2.
             native.Word(at+0x18,0x7179);native[at+16]=0x28;native.Word(at+10,0x4080);native.Word(at+12,0xf840);
-            F1Set(owner,"_precisePosition",new Vector2(248.25f,64.5f));actor.Position=new(248,64);
+            actor.Position=new(248.25f,64.5f);
             var runner=(CutsceneCommandRunner)typeof(InteractiveInfiniteScriptHost<RaftonCharacter>).GetField("_runner",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(owner)!;
             runner.Start(owner.Database.LeftCommands,45);runner.SetInitialMotionRegisters("Rafton",0x28,8);
             FailIf(owner.Database.LeftCommands[45] is not CutsceneMoveCommand{Angle:8,Counter:0x40},"Rafton source moveright$40 changed.");
@@ -113,13 +115,14 @@ public sealed partial class ValidationRoot
             {
                 int previous=native.Word(at+12);native.AdvanceInteractions(_entities.FrameCounter);updates++;
                 if(native[at]!=0&&previous!=native.Word(at+12))moves++;
-                FailIf(actor.Active!=(native[at]!=0)||actor.Active&&(
-                    SomariaPrivate<Vector2>(owner,"_precisePosition")!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
+                bool active=GodotObject.IsInstanceValid(actor)&&actor.Active;
+                FailIf(active!=(native[at]!=0)||active&&(
+                    actor.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
                     actor.CurrentAnimationCounter!=native[at+0x20]||runner.MovementCounter("Rafton")!=native[at+7]||
                     actor.ZIndex!=ObjectDrawPriority.FromVisible(native[at+0x1a]))||
                     _saveData.HasGlobalFlag(0x26)!=((native[AgesWramAddress.wGlobalFlags+4]&0x40)!=0)||
                     Enumerable.Range(0,4).Any(i=>_runtimeState.ReadWramByte(0xcec0+i)!=native[0xcec0+i]),
-                    $"Rafton update{updates}: native move/counter/animation/priority/flag/publication differs (XY={SomariaPrivate<Vector2>(owner,"_precisePosition")}/{native.Word(at+12)/256f},{native.Word(at+10)/256f}, animation={actor.CurrentAnimationCounter}/{native[at+0x20]}, priority={actor.ZIndex}/{ObjectDrawPriority.FromVisible(native[at+0x1a])}, scratch={string.Join(',',Enumerable.Range(0,4).Select(i=>_runtimeState.ReadWramByte(0xcec0+i).ToString("x2")))}/{native.Word(0xcec0):x4},{native.Word(0xcec2):x4}).");
+                    $"Rafton update{updates}: native move/counter/animation/priority/flag/publication differs (XY={(active ? actor.Position : Vector2.Zero)}/{native.Word(at+12)/256f},{native.Word(at+10)/256f}, animation={(active?actor.CurrentAnimationCounter:-1)}/{native[at+0x20]}, priority={(active?actor.ZIndex:-1)}/{ObjectDrawPriority.FromVisible(native[at+0x1a])}, scratch={string.Join(',',Enumerable.Range(0,4).Select(i=>_runtimeState.ReadWramByte(0xcec0+i).ToString("x2")))}/{native.Word(0xcec0):x4},{native.Word(0xcec2):x4}).");
                 Seed();
             });
             Seed();Step(4);
@@ -128,8 +131,8 @@ public sealed partial class ValidationRoot
                 _dialogue.ShowMessage("Ordinary Rafton entry hold.",_player.Position.Y);native[0xcba0]=1;Step(3);_dialogue.Close();native[0xcba0]=0;
                 _runtimeState.SetWramByte(0xcc8a,2);native[0xcc8a]=2;Step(3);_runtimeState.SetWramByte(0xcc8a,0);native[0xcc8a]=0;
                 _runtimeState.SetWramByte(0xcd00,8);native[0xcd00]=8;Step(3);_runtimeState.SetWramByte(0xcd00,1);native[0xcd00]=1;
-                while(actor.Active&&updates<100)Step(1);
-                FailIf(actor.Active||moves!=63||!_saveData.HasGlobalFlag(0x26)||_player.CutsceneControlled,
+                while(GodotObject.IsInstanceValid(actor)&&actor.Active&&updates<100)Step(1);
+                FailIf(GodotObject.IsInstanceValid(actor)&&actor.Active||moves!=63||!_saveData.HasGlobalFlag(0x26)||_player.CutsceneControlled,
                     "Rafton must publish63 moves and set flag$26/release input/delete on the zero update.");
                 Step(2);
             }

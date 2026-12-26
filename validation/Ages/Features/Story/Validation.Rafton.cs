@@ -555,18 +555,18 @@ public sealed partial class ValidationRoot
         Configure();
         LoadValidationRoom(group, leftRoom);
         _entities.BeginScreenTransition(
-            group, rightRoomData, new Vector2(rightRoomData.Width, 0));
-        RaftonCharacter hiddenIncoming = Rafton();
+            group, rightRoomData, new Vector2(rightRoomData.Width, 0), _player);
+        _entities.DispatchScrollingObjects(_player);
         FailIf(
-            hiddenIncoming.Active || hiddenIncoming.Visible,
-            "Rafton did not explicitly retain his flag-suppressed hidden " +
-            "presentation while scrolling into room 2:1f.");
+            _entities.Entities<RaftonCharacter>().Count != 0,
+            "Rafton's rejected incoming slot was not deleted on its native scroll state-zero visit.");
         _entities.FinishScreenTransition();
 
         Configure(changedRooms: true);
         LoadValidationRoom(group, leftRoom);
         _entities.BeginScreenTransition(
-            group, rightRoomData, new Vector2(rightRoomData.Width, 0));
+            group, rightRoomData, new Vector2(rightRoomData.Width, 0), _player);
+        _entities.DispatchScrollingObjects(_player);
         RaftonCharacter visibleIncoming = Rafton();
         FailIf(
             !visibleIncoming.Active || !visibleIncoming.Visible,
@@ -582,9 +582,9 @@ public sealed partial class ValidationRoot
             left.Position != new Vector2(0x68, 0x48) ||
             left.Record.SpriteName != "spr_masksalesman_rafton" ||
             left.Record.TileBase != 0x10 || left.Record.Palette != 1 ||
-            left.CurrentAnimationTextureSize != new Vector2I(32, 32) ||
-            left.AnimationRate != 0.0f || !raftonEvent.HasState ||
-            raftonEvent.Behaviour != 0 || raftonEvent.CurrentCommandIndex != 0 ||
+            left.Visible || left.CurrentAnimationTextureSize != Vector2I.Zero ||
+            left.AnimationRate != 0.0f || raftonEvent.HasState ||
+            raftonEvent.CurrentCommandIndex != -1 ||
             raftonEvent.ButtonSensitive,
             "Room 2:1e did not preserve INTERAC_RAFTON's placement, visual, " +
             "zero-update initialization, or pre-D2 behaviour " +
@@ -598,6 +598,13 @@ public sealed partial class ValidationRoot
         FailIf(
             _entities.FindTalkTarget(_player) is not null,
             "Rafton became A-sensitive before initcollisions ran.");
+        StepRoomEventFrames(1);
+        FailIf(!left.Visible || left.CurrentAnimationTextureSize != new Vector2I(32, 32) ||
+            !raftonEvent.HasState || raftonEvent.CurrentCommandIndex != 0 || raftonEvent.ButtonSensitive,
+            "Rafton must initialize source graphics and its script pointer without executing state one.");
+        StepRoomEventFrames(1);
+        FailIf(raftonEvent.LoadedTextId != 0 || !raftonEvent.ButtonSensitive,
+            "Rafton state zero and native jump-table yield must precede the loaded-text loop.");
         StepRoomEventFrames(1);
         FailIf(
             !raftonEvent.ButtonSensitive ||
@@ -624,7 +631,7 @@ public sealed partial class ValidationRoot
 
         Configure(d2: true);
         LoadValidationRoom(group, leftRoom);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(3);
         FailIf(
             raftonEvent.Behaviour != 1 || raftonEvent.CurrentCommandIndex != 9,
             "D2 essence bit 1 did not select Rafton behaviour 1.");
@@ -644,7 +651,7 @@ public sealed partial class ValidationRoot
 
         Configure(chevalRope: true);
         LoadValidationRoom(group, leftRoom);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(3);
         FailIf(
             raftonEvent.Behaviour != 2 || raftonEvent.CurrentCommandIndex != 15,
             "Cheval Rope did not select Rafton behaviour 2.");
@@ -683,7 +690,7 @@ public sealed partial class ValidationRoot
         _dialogue.Close();
         StepRoomEventFrames(31);
         ExpectDialogue(0x2703, "rope request");
-        FailIf(!_dialogue.ChoiceActive || exclamation.Active,
+        FailIf(!_dialogue.ChoiceActive || _entities.Entities<NpcCharacter>().Any(npc => npc.Record.Id == record.EffectId && npc.Active),
             "TX_2703 did not expose Rafton's OK/Sorry options.");
         _dialogue.SubmitChoiceForValidation(1);
         StepRoomEventFrames(20);
@@ -732,7 +739,7 @@ public sealed partial class ValidationRoot
 
         Configure(islandChart: true);
         LoadValidationRoom(group, leftRoom);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(3);
         left = Rafton();
         FailIf(
             raftonEvent.Behaviour != 4 ||
@@ -749,7 +756,7 @@ public sealed partial class ValidationRoot
         StepRoomEventFrames(1);
         FailIf(
             raftonEvent.CurrentCommandIndex != 42 ||
-            raftonEvent.Counter != record.FreezeCounter,
+            left.CurrentAnimationCounter != record.FreezeCounter - 1,
             "Rafton's wait 100 did not write Interaction.animCounter=$7f.");
         StepRoomEventFrames(1);
         ExpectDialogue(0x2707, "completed raft announcement");
@@ -788,7 +795,7 @@ public sealed partial class ValidationRoot
         StepRoomEventFrames(1);
         FailIf(
             !_saveData.HasGlobalFlag(record.ChangedRoomsFlag) ||
-            raftonEvent.HasState || left.Active ||
+            raftonEvent.HasState || _entities.Entities<RaftonCharacter>().Any(actor => actor.Active) ||
             raftonEvent.BlocksGameplay || _player.CutsceneControlled,
             "Rafton's departure did not set flag $26, restore input, end script, " +
             "and delete $69:$00 on the following update.");
@@ -810,7 +817,7 @@ public sealed partial class ValidationRoot
 
         Configure(changedRooms: true);
         LoadValidationRoom(group, rightRoom);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(2);
         FailIf(
             raftonEvent.CurrentCommandIndex != 3 ||
             raftonEvent.LoadedTextId != 0,
@@ -839,7 +846,7 @@ public sealed partial class ValidationRoot
 
         Configure(d3: true, changedRooms: true);
         LoadValidationRoom(group, rightRoom);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(2);
         FailIf(
             raftonEvent.CurrentCommandIndex != 11,
             "D3 essence bit 2 did not select Rafton's trade loop.");
@@ -856,7 +863,7 @@ public sealed partial class ValidationRoot
 
         Configure(d3: true, changedRooms: true, magicOar: true);
         LoadValidationRoom(group, rightRoom);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(2);
         Talk(0x28, 1, 0x2710, "Magic Oar introduction");
         _dialogue.Close();
         StepRoomEventFrames(32);
@@ -911,7 +918,7 @@ public sealed partial class ValidationRoot
             "Sea Ukulele cleanup did not restore Rafton's trade loop and input.");
 
         LoadValidationRoom(group, rightRoom);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(2);
         Talk(0x28, 1, 0x2714, "completed-trade greeting");
         _dialogue.Close();
         StepRoomEventFrames(1);
@@ -934,7 +941,7 @@ public sealed partial class ValidationRoot
                 "rafton_subid00Script" or "rafton_subid01Script").ToArray();
         string[] requiredOpcodes =
         [
-            "jumptablememory", "writememory", "showloadedtext", "callscript",
+            "jumptablememoryyield", "writememory", "showloadedtext", "callscript",
             "writeobjectbyte", "move", "setglobalflag",
             "jumpifmemoryeqyieldonmiss", "jumpiftradeitemeq",
             "jumpiftextoptioneq", "giveitem"

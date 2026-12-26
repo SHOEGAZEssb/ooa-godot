@@ -2111,7 +2111,7 @@ on checkabutton actor=Rafton
 on settextid host=SpecialWrite handler=LoadedText
 use scripts:rafton_subid00Script
   at 0,44 actor=Rafton
-  at 1 host=JumpTable handler=RaftonBehaviour group=Count5
+  at 1 host=JumpTableYield handler=RaftonBehaviour group=Count5
   at 4,50 handler=TurnToFaceLink
   at 7,27 actor=Rafton animation=96/5a60c
   at 18 handler=CreateExclamationMark

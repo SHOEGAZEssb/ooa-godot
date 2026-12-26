@@ -209,7 +209,7 @@ internal sealed class RaftonEventDatabase
         if (LeftCommands.Count != 53 ||
             LeftCommands[0] is not CutsceneInitCollisionsCommand
                 { Actor: "Rafton" } ||
-            LeftCommands[1] is not CutsceneMemoryJumpTableCommand leftTable ||
+            LeftCommands[1] is not CutsceneMemoryJumpTableYieldCommand leftTable ||
             leftTable.Binding != "RaftonBehaviour" ||
             !leftTable.TargetCommands.SequenceEqual([2, 9, 15, 37, 39]) ||
             LeftCommands[18] is not CutsceneNativeCommand
