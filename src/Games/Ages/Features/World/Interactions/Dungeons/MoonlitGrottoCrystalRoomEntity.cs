@@ -10,6 +10,8 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
     IPostObjectMeleeCollisionRoomEntity, IPostObjectItemCollisionRoomEntity, ISeedCollisionTarget,
     IObjectCollisionHeightRoomEntity, INativeObjectGraphicsInitialization, IScreenTransitionPreloadRoomEntity
 {
+    private const int NativePartId = 0x24; // constants/ages/parts.s: PART_GROTTO_CRYSTAL
+    private const int NativeCollisionMode = 0x03; // data/ages/partData.s
     private readonly DungeonMechanicDatabaseRecord _record;
     private readonly DungeonMechanicDatabase _data;
     private readonly OracleRuntimeState _runtime;
@@ -25,7 +27,7 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
     public NativeObjectPool NativePool => NativeObjectPool.Part;
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => !_nativeInitialized
-        ? PartGraphicsHeaders.For(AssetRoot).Get(0x24) : null; // PART_GROTTO_CRYSTAL (Ages)
+        ? PartGraphicsHeaders.For(AssetRoot).Get(NativePartId) : null;
 
     public bool MeleeReportsContact => false;
     internal bool Broken => _broken;
@@ -139,16 +141,31 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
         Rect2 hitbox,
         Vector2 sourcePosition,
         int seedItem,
-        ICollection<RoomEntitySpawn> spawns) =>
-        TryBreak(hitbox) ? SeedHitResult.Consume : SeedHitResult.None;
+        ICollection<RoomEntitySpawn> spawns)
+    {
+        if (seedItem == ItemId.MysterySeed)
+            throw new InvalidOperationException("PART_GROTTO_CRYSTAL requires Mystery's live collision type.");
+        return new SeedSatchelDatabase(AssetRoot).TryGet(seedItem, out var seed)
+            ? ApplySeedCollision(hitbox, sourcePosition, seed, seed.Collision & ObjectCollisionFlags.TypeMask, spawns).Effect
+            : SeedHitResult.None;
+    }
 
     public SeedCollisionResponse ApplySeedCollision(Rect2 hitbox, Vector2 sourcePosition,
-        SeedRecord seed, int collisionType, ICollection<RoomEntitySpawn> spawns) =>
-        TryBreak(hitbox) ? new(true, SeedHitResult.Consume, true) : default;
+        SeedRecord seed, int collisionType, ICollection<RoomEntitySpawn> spawns)
+    {
+        var collisions = ObjectCollisionDatabase.For(AssetRoot);
+        if (!collisions.PartEnabled(NativePartId, collisionType) ||
+            collisions.Effect(NativeCollisionMode, collisionType) != CollisionEffect.Effect20 ||
+            !TryBreak(hitbox))
+            return default;
+        // effect20 disables the item's collision and publishes LINKDMG_24;
+        // the seed's own next visit selects its ordinary impact animation.
+        return new(true, seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate, true);
+    }
 
     private bool TryBreak(Rect2 hitbox)
     {
-        if (_broken || _hitPending || !hitbox.Intersects(CollisionBounds))
+        if (_broken || _hitPending || !RoomEntityManager.ObjectCollisionXYOverlaps(CollisionBounds, hitbox))
             return false;
         _hitPending = true;
         return true;
