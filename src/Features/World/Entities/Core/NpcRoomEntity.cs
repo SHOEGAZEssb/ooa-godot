@@ -11,6 +11,11 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     protected virtual bool Initialized { get; set; }
     internal byte? OrdinaryInitializationGraphics { private get; set; }
     internal bool InitializationGraphicsBeforePredicate { private get; set; } = true;
+    // Native handlers that end in interactionAnimateAsNpc resolve physical
+    // overlap during the interaction visit, after Link has already moved.
+    internal bool NativePostMovementCollision { private get; set; }
+    private bool ResolvesPostMovementCollision => _scripted || NativePostMovementCollision ||
+        (_initializeStoryOnce && !Entity.Record.CanFace);
     byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader =>
         Initialized || (!InitializationGraphicsBeforePredicate && !Entity.Active) ? null : OrdinaryInitializationGraphics;
     public bool Finished { get; protected set; }
@@ -104,11 +109,11 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     {
         if (_initializeStoryOnce && !Entity.Record.CanFace)
             Entity.AnimateAsNpcOneUpdate(frame.Player);
-        else Entity.FaceLinkAndAnimateOneUpdate(frame.Player, preventPassing: _scripted);
+        else Entity.FaceLinkAndAnimateOneUpdate(frame.Player, preventPassing: ResolvesPostMovementCollision);
     }
     public bool TryQueueDialogue(Func<bool> tryShowDialogue)
     { if (_scripted) return false; _pendingDialogue = tryShowDialogue; return true; }
-    public virtual bool BlocksBeforeInteractions => !_scripted && !(_initializeStoryOnce && !Entity.Record.CanFace);
+    public virtual bool BlocksBeforeInteractions => !ResolvesPostMovementCollision;
     public virtual bool BlocksLink(Vector2 linkCenter) => Entity.BlocksLinkCenter(linkCenter);
     public bool TryRunTalkScript(NpcInteractionTarget target, Player player, DialogueBox dialogue) =>
         Script?.TryInteract(target, player, dialogue) == true;

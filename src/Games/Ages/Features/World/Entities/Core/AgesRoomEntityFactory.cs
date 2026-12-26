@@ -3028,6 +3028,13 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     private NpcRoomEntity BindGenericConversation(NpcRoomEntity slot)
     {
         var record = slot.Npc.BaseRecord;
+        // The villager.s/femaleVillager.s/pastGirl.s ordinary subid handlers
+        // end in npcFaceLinkAndAnimate or interactionAnimateAsNpc. Reuse that
+        // shared post-movement collision rather than a pre-movement blocker.
+        slot.NativePostMovementCollision = record is
+            { Id: AgesInteractionId.MaleVillager, SubId: 1 or >= 3 and <= 8 } or
+            { Id: AgesInteractionId.FemaleVillager, SubId: >= 1 and <= 5 or 7 or 8 } or
+            { Id: AgesInteractionId.PastGirl, SubId: 0 };
         // these placements start linkedGameNpcScript and use the secret handler.
         if (record is { Id: AgesInteractionId.FemaleVillager, SubId: 6 } or { Id: AgesInteractionId.OldLady, SubId: 4 or 5 }
             or { Id: AgesInteractionId.Subrosian, SubId: 3 or 4 } or { Id: AgesInteractionId.Goron, SubId: 0x0f }

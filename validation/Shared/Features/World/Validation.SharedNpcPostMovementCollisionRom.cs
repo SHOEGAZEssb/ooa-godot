@@ -10,6 +10,46 @@ public sealed partial class ValidationRoot
         protected override void AdvanceNpc(RoomEntityFrame frame) => Entity.PreventPlayerPassing(frame.Player);
     }
 
+    private void ValidateAgesOrdinaryNpcPostMovementCollisionRom()
+    {
+        LoadValidationRoom(1, 0x48);
+        StepGameplayUpdates(8, Vector2.Zero);
+        var placements = _entities.EntityAdapters<NpcRoomEntity>().Where(actor =>
+            actor.Npc.Record is { Id: AgesInteractionId.MaleVillager, SubId: 6 } or
+                { Id: AgesInteractionId.PastGirl, SubId: 0 }).ToArray();
+        FailIf(placements.Length != 2 || placements.Any(actor => !actor.Npc.Active),
+            "Room $1:48 must admit the original script-bound villager and girl.");
+        foreach (var actor in placements)
+        {
+            var center = actor.Npc.Position;
+            // Actual Ages TAS start relative to $3a:$06. A 1.5px downward
+            // movement crosses the integer collision radius; the object visit
+            // writes back only the high Y byte, keeping the half-pixel carry.
+            var start = center + new Vector2(-9.765625f, -11.796875f);
+            _player.WarpTo(start);
+            const int speed=0x3c, angle=16, slot=0xd240, radius=6;
+            var native = new LinkCollisionRom(bankedStack: true, game: OracleGame.Ages);
+            native[0xd000] = 3; native[slot] = 1;
+            native.Word(0xd00c, (int)(start.X*256)); native.Word(0xd00a, (int)(start.Y*256));
+            native[0xd026] = native[0xd027] = radius;
+            native[slot+0x26] = native[slot+0x27] = radius;
+            native[slot+0x0b] = (byte)center.Y; native[slot+0x0d] = (byte)center.X;
+            native.Call(0x5d9f, speed: speed, angle: angle);
+            Vector2 moved = new Vector2(native.Word(0xd00c),native.Word(0xd00a))/256;
+            Vector2 resolved = _player.World.ResolveNativeMovement(start, speed, angle, allowWallSlide: true, adjacentWalls: 0);
+            FailIf(start+resolved != moved || !_entities.BlocksLink(moved) || _entities.BlocksLink(moved, beforeInteractions: true),
+                $"Ordinary NPC ${actor.Npc.Record.Id:x2}:${actor.Npc.Record.SubId:x2} vetoed the native Link movement.");
+            _player.SetScriptedPosition(start + resolved);
+            native[0xffae] = 0x40; native[0xffaf] = 0xd2;
+            native.Call(0x2680, bank: 0, objectPage: 0xd2, objectOffset: 0x40);
+            actor.UpdateFrame(new(_player, 0, false, null), []);
+            Vector2 expected = new Vector2(native.Word(0xd00c), native.Word(0xd00a))/256;
+            FailIf(expected != start + new Vector2(0, .5f) || _player.PrecisePosition != expected,
+                $"Ordinary NPC ${actor.Npc.Record.Id:x2}:${actor.Npc.Record.SubId:x2}: ROM post-movement clamp {expected}, clone {_player.PrecisePosition}.");
+        }
+        ReinitializeGameplayForValidation();
+    }
+
     private void ValidateSharedNpcPostMovementCollisionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
