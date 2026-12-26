@@ -1,4 +1,5 @@
 import unittest
+import io
 import json
 import gzip
 import tempfile
@@ -6,7 +7,7 @@ from pathlib import Path
 
 from game_state import FIELDS, INTEGER_FIELDS, RNG_FIELDS
 from view import CHANNELS, HEIGHT, LABEL_ROWS, STATE_COLORS, STATE_ROWS, WIDTH
-from view import ffmpeg_args, state_strip, frame_size, copy_panel, slot_canvas, draw_text, STATE_TEXT
+from view import ffmpeg_args, ffplay_args, stream_frames, state_strip, frame_size, copy_panel, slot_canvas, draw_text, STATE_TEXT
 from view_slots import PANEL_WIDTH, PANEL_HEIGHT, draw_slot_panel, FIRST_LINE, SECOND_LINE
 from slot_state import slot_table, FIELDS as SLOT_FIELDS
 from native import native_object_slots
@@ -22,6 +23,48 @@ def state(**changes):
 
 
 class PictureUpdateTests(unittest.TestCase):
+    def test_ffplay_arguments_keep_native_display_cadence_and_silent_playback(self):
+        args = ffplay_args("ffplay", 2, state=True, slot_tables=False)
+        self.assertIn("4194304/70224", args)
+        self.assertIn("-noframedrop", args)
+        self.assertIn("-an", args)
+        self.assertIn("scale=iw*2:ih*2:flags=neighbor", args)
+        self.assertIn(f"{WIDTH * 2}x{HEIGHT + LABEL_ROWS + STATE_ROWS}", args)
+        self.assertNotIn("libx264", args)
+
+    def test_local_stream_start_frame_uses_original_aligned_pixels(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            files = [Path(tmp) / f"{side}.rgb.gz" for side in ("native", "clone")]
+            for side, path in enumerate(files):
+                with gzip.open(path, "wb") as stream:
+                    for i in range(3):
+                        stream.write(bytes((i + side * 10, 0, 0)) * WIDTH * HEIGHT)
+            output = io.BytesIO()
+            count, trimmed = stream_frames(*files, output, False, start_frame=1)
+            self.assertEqual((count, trimmed), (2, False))
+            width, height = frame_size(False)
+            result = output.getvalue()
+            frame_bytes = width * height * CHANNELS
+            self.assertEqual(len(result), 2 * frame_bytes)
+            base = LABEL_ROWS * width * CHANNELS
+            for index in range(2):
+                start = index * frame_bytes + base
+                self.assertEqual(result[start:start + 3], bytes((index + 1, 0, 0)))
+                start += WIDTH * CHANNELS
+                self.assertEqual(result[start:start + 3], bytes((index + 11, 0, 0)))
+            with self.assertRaisesRegex(ValueError, "outside|no complete frame"):
+                stream_frames(*files, io.BytesIO(), False, start_frame=3)
+
+    def test_local_playback_can_trim_a_valid_partial_capture(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = [Path(tmp) / f"{side}.rgb.gz" for side in ("native", "clone")]
+            for path, frames in zip(paths, (3, 2)):
+                with gzip.open(path, "wb") as stream:
+                    stream.write(bytes(WIDTH * HEIGHT * CHANNELS * frames))
+            with self.assertRaisesRegex(ValueError, "ended at comparison index 2"):
+                stream_frames(*paths, io.BytesIO(), False)
+            self.assertEqual(stream_frames(*paths, io.BytesIO(), True), (2, True))
+
     def test_consumed_counts_pick_last_entry_and_repeat(self):
         pictures = [{"update_count": n} for n in (0, 1, 1, 3)]
         updates = list(map(lambda x: state(x_fixed=x), (0x1234, 0x2345, 0x3456)))
@@ -55,6 +98,9 @@ class PictureUpdateTests(unittest.TestCase):
             self.assertEqual([normal.next(i) for i in range(3)], [fast.next(i) for i in range(3)])
             normal.check_end()
             fast.check_end()
+            later = window_source(directory, "clone", "clone-updates.jsonl", start_frame=2)
+            self.assertEqual(later.next(2), (6, rows[5]["state"]))
+            later.check_end()
             rows[3]["update"] = 2
             with gzip.open(directory / "clone-updates.jsonl.gz", "wt") as file:
                 file.writelines(json.dumps(row) + "\n" for row in rows)

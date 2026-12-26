@@ -129,7 +129,38 @@ tick, repeat an input or pad a load. Use both games' movies. The report still
 preserves the first exact RGB8 mismatch anywhere in the capture; the targeted
 Capcom gate cannot certify another scene or the whole TAS.
 
-## Normal-speed viewer
+## Local normal-speed playback
+
+Install FFmpeg with **FFplay** on your PATH, or supply `--ffplay` with the
+path to its executable. On Windows, from the repository root, for example:
+
+```powershell
+py -3 tools/tas_replay/run.py --game ages --rom "C:\roms\ages.gbc" --movie "C:\tas\Scorpianman42OracleOfAges.zip" --core "C:\tas\gambatte.dll" --bios "C:\tas\GBC_agb_gambatte.bin" --godot "C:\Godot\Godot_mono.exe" --out "C:\tas\ages-playback" --frames 18000 --play
+```
+
+This runs the same cold-boot capture with unchanged TAS inputs at full
+capture speed, writes the validation report, then opens a side-by-side
+window at the original 59.727 LCD frames per second. It does not encode an
+MP4. The window shows the visual similarity and color-coded state summary;
+**Space** pauses/resumes, **S** advances one frame while paused, and **Q** or
+**Esc** closes it. A validation mismatch still opens the available common
+prefix and retains the original validation exit code. The optional
+`--play-slots` adds all 64 physical slot tables (use `--play-scale 1` for a
+smaller window). `--play-from-frame N` begins viewing at frame N of the
+capture without changing any input or skipping emulation.
+
+To replay a previously captured run without running Godot or Gambatte again:
+
+```powershell
+py -3 tools/tas_replay/view.py "C:\tas\ages-playback\native" "C:\tas\ages-playback\clone" --play --summary-only --trim-to-shorter
+```
+
+Use `--start-frame N` to start at a later captured frame, `--scale N` to
+change window size, or omit `--summary-only` to display full slot tables.
+Playback uses RGB captures, not `--state-only` output. Starts at a late frame
+still require reading the compressed capture prefix.
+
+## Normal-speed comparison video
 
 ```sh
 python3 tools/tas_replay/view.py /tmp/ages-tas/native /tmp/ages-tas/clone \

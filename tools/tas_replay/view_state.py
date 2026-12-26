@@ -1,6 +1,6 @@
 """Map each picture to the logical snapshots used by the comparison gate."""
 
-from itertools import chain
+from itertools import chain, islice
 
 from compare import read_trace
 from game_state import RNG_FIELDS, validate_snapshot, validate_dialogue_position, validate_rng
@@ -45,8 +45,8 @@ class PictureUpdates:
             raise ValueError(f"{self.side}: picture trace has more frames than the RGB capture")
 
 
-def window_source(directory, side, update_name):
-    pictures = iter(read_trace(directory, side))
+def window_source(directory, side, update_name, start_frame=0):
+    pictures = islice(read_trace(directory, side), start_frame, None)
     first = next(pictures, None)
     if first is None:
         return PictureUpdates((), (), side)
@@ -62,10 +62,10 @@ def window_source(directory, side, update_name):
                           side, initial_count=start)
 
 
-def state_sources(native, clone):
+def state_sources(native, clone, start_frame=0):
     return (
-        window_source(native, "native", "updates.jsonl"),
-        window_source(clone, "clone", "clone-updates.jsonl"),
+        window_source(native, "native", "updates.jsonl", start_frame),
+        window_source(clone, "clone", "clone-updates.jsonl", start_frame),
     )
 
 

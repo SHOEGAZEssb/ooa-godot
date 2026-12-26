@@ -4,8 +4,10 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
-from run import write_input_admission_report
+from run import finish_run, playback_command, write_input_admission_report
 
 
 class InputAdmissionReportTest(unittest.TestCase):
@@ -42,3 +44,28 @@ class InputAdmissionReportTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "does not match native update"):
             write_input_admission_report(self.out, "updates", "state", {})
         self.assertFalse((self.out / "diff").exists())
+
+
+class LocalPlaybackTest(unittest.TestCase):
+    def test_preserves_validation_exit_status_after_viewing_partial_prefix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            for side in ("native", "clone"):
+                (out / side).mkdir()
+                (out / side / f"{side}.rgb.gz").touch()
+            args = SimpleNamespace(play=True, clock="updates", ffplay="custom-ffplay",
+                                   play_from_frame=12, play_slots=False, play_scale=2)
+            with patch("run.subprocess.run") as launch:
+                launch.return_value.returncode = 0
+                self.assertEqual(finish_run(out, args, 1), 1)
+                launch.assert_called_once_with(playback_command(out, args))
+                command = launch.call_args.args[0]
+                self.assertIn("--play", command)
+                self.assertIn("--trim-to-shorter", command)
+                self.assertIn("--summary-only", command)
+                self.assertIn("12", command)
+                self.assertIn("custom-ffplay", command)
+                self.assertNotIn(".mp4", " ".join(command))
+            with patch("run.subprocess.run") as launch:
+                self.assertEqual(finish_run(out, args, 2), 2)
+                launch.assert_not_called()
