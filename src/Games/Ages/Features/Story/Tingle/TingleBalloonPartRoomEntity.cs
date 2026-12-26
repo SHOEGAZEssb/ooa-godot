@@ -4,12 +4,16 @@ namespace Oracles;
 internal sealed class TingleBalloonPartRoomEntity(TingleRoomEntity parent,
     NpcCharacter sprite, TingleDatabase database) : IRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IScreenTransitionPreloadRoomEntity, ISwordHittableRoomEntity, IItemCollisionHittableRoomEntity,
-    IObjectCollisionHeightRoomEntity
+    IScreenTransitionPreloadRoomEntity, ISwordHittableRoomEntity, IPostObjectItemCollisionRoomEntity,
+    IPostObjectMeleeCollisionRoomEntity, ILinkSwordStateAwareRoomEntity, IObjectCollisionHeightRoomEntity
 {
     public NativeObjectPool NativePool => NativeObjectPool.Part;
     public Node2D Node => sprite;
     public bool Finished { get; private set; }
+    internal bool HitPending { get; private set; }
+    private int _swordType = ItemCollisionType.L1Sword;
+    public bool MeleeReportsContact => true;
+    public SwordContactFlags MeleeContactFlags => SwordContactFlags.Part;
     public bool UpdatesDuringDialogue => State == 0;
     public bool UpdatesDuringRoomEntityFreeze => State == 0;
     internal int State { get; private set; }
@@ -26,15 +30,26 @@ internal sealed class TingleBalloonPartRoomEntity(TingleRoomEntity parent,
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
-        if (State == 0) Advance();
+        if (State == 0) Advance(spawns);
         return Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
     }
 
-    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Advance();
+    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Advance(spawns);
 
-    private void Advance()
+    private void Advance(ICollection<RoomEntitySpawn> spawns)
     {
         if (Finished) return;
+        if (HitPending)
+        {
+            HitPending = false;
+            Finished = true;
+            sprite.SetScriptVisible(false);
+            parent.BalloonPopped();
+            spawns.Add(new TingleBalloonExplosionSpawn(
+                Position + new Vector2(database.Record.ExplosionXOffset, database.Record.ExplosionYOffset),
+                CollisionZ, database.ExplosionVisual));
+            return;
+        }
         if (State == 0)
         {
             State = 1;
@@ -59,23 +74,26 @@ internal sealed class TingleBalloonPartRoomEntity(TingleRoomEntity parent,
         parent.PublishBalloonZ(ZFixed);
     }
 
-    public bool ApplySwordHit(Rect2 hitbox, Vector2 sourcePosition, int damage,
-        EnemyKnockbackStrength knockbackStrength, ICollection<RoomEntitySpawn> spawns)
+    public void SetLinkSwordState(SwordActionState state, int swordLevel, int? itemCollisionType = null) =>
+        _swordType = itemCollisionType ?? SwordCollision.Type(state, swordLevel);
+
+    private bool Contact(Rect2 bounds, int collision)
     {
-        if (Finished || State != 1 || parent.State != 1 ||
-            !new Rect2(Position - new Vector2(4, 4), new Vector2(8, 8)).Intersects(hitbox))
+        if (Finished || HitPending || State != 1 || parent.State != 1 ||
+            !database.Record.BalloonAcceptsItemCollision(collision) ||
+            !RoomEntityManager.ObjectCollisionXYOverlaps(new(Position - new Vector2(4,4), new(8,8)), bounds))
             return false;
-        Finished = true;
-        sprite.SetScriptVisible(false);
-        parent.BalloonPopped();
-        spawns.Add(new TingleBalloonExplosionSpawn(
-            Position + new Vector2(database.Record.ExplosionXOffset, database.Record.ExplosionYOffset),
-            CollisionZ, database.ExplosionVisual));
+        // collisionEffects.s sets the PART hit status after the object pass.
+        // partCode44 consumes it in the next physical PART dispatch.
+        HitPending = true;
         return true;
     }
 
+    public bool ApplySwordHit(Rect2 hitbox, Vector2 sourcePosition, int damage,
+        EnemyKnockbackStrength knockbackStrength, ICollection<RoomEntitySpawn> spawns) =>
+        Contact(hitbox, _swordType);
+
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 hitbox,
         Vector2 sourcePosition, int damage, ICollection<RoomEntitySpawn> spawns) =>
-        database.Record.BalloonAcceptsItemCollision((int)collision) &&
-        ApplySwordHit(hitbox, sourcePosition, damage, EnemyKnockbackStrength.Normal, spawns);
+        Contact(hitbox, (int)collision);
 }

@@ -25,8 +25,8 @@ public sealed partial class ValidationRoot
         StepGameplayUpdates(2, Vector2.Zero);
         TingleRoomEntity tingle = _entities.Entities<TingleRoomEntity>().Single();
         Rect2 balloon = new(tingle.Npc.Position - new Vector2(4, 4), new Vector2(8, 8));
-        FailIf(!_entities.ApplySwordHit(balloon, tingle.Npc.Position, 1,
-                EnemyKnockbackStrength.Normal, itemZ: tingle.CollisionZ),
+        FailIf(!tingle.ApplySwordHit(balloon, tingle.Npc.Position, 1,
+                EnemyKnockbackStrength.Normal, []),
             "Tingle secret fixture could not pop PART_TINGLE_BALLOON $44.");
         int falling = 0;
         while (!tingle.Grounded && falling++ < 120)
@@ -106,8 +106,8 @@ public sealed partial class ValidationRoot
         StepGameplayUpdates(2, Vector2.Zero);
         tingle = _entities.Entities<TingleRoomEntity>().Single();
         balloon = new Rect2(tingle.Npc.Position - new Vector2(4, 4), new Vector2(8, 8));
-        FailIf(!_entities.ApplySwordHit(balloon, tingle.Npc.Position, 1,
-                EnemyKnockbackStrength.Normal, itemZ: tingle.CollisionZ),
+        FailIf(!tingle.ApplySwordHit(balloon, tingle.Npc.Position, 1,
+                EnemyKnockbackStrength.Normal, []),
             "Tingle invalid-secret fixture could not pop PART_TINGLE_BALLOON $44.");
         falling = 0;
         while (!tingle.Grounded && falling++ < 120)

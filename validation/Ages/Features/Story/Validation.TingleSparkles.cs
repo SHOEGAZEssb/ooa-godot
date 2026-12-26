@@ -17,8 +17,8 @@ public partial class ValidationRoot
             var tingle = _entities.Entities<TingleRoomEntity>().Single();
             // arrange only the balloon prerequisite; all subsequent actor and
             // child timing runs through the actual application update loop.
-            FailIf(!_entities.ApplySwordHit(new Rect2(tingle.Npc.Position - new Vector2(4,4), new(8,8)),
-                tingle.Npc.Position, 1, EnemyKnockbackStrength.Normal, itemZ: tingle.CollisionZ),
+            FailIf(!tingle.ApplySwordHit(new Rect2(tingle.Npc.Position - new Vector2(4,4), new(8,8)),
+                tingle.Npc.Position, 1, EnemyKnockbackStrength.Normal, []),
                 "Tingle sparkle fixture failed to pop PART $44 at its live Z.");
             Step(80);
             FailIf(!tingle.Grounded, $"Tingle sparkle fixture must finish the source balloon fall: batch={batched}, capacity={capacity}, state={tingle.State}, z={tingle.ZFixed}, dying={_player.IsDying}, room=${_currentRoom.Id:x2}, text={_dialogue.IsOpen}.");

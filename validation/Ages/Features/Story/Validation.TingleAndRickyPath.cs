@@ -115,8 +115,9 @@ public sealed partial class ValidationRoot
             damage: 1,
             EnemyKnockbackStrength.Normal,
             itemZ: -2);
+        _entities.ResolvePostObjectCollisions(_player);
         FailIf(
-            groundedBalloonHit || tingleEntity.State != 1 ||
+            groundedBalloonHit || balloonPart.HitPending || tingleEntity.State != 1 ||
             !tingleEntity.BalloonActive ||
             tingleEntity.CollisionZ != tingleEntity.ZFixed >> 8,
             "A grounded Link sword reached PART_TINGLE_BALLOON despite the " +
@@ -127,19 +128,26 @@ public sealed partial class ValidationRoot
         int explosionSounds =
             _sound.PlayRequestsFor(SoundId.SndExplosion);
         int balloonZAtHit = tingleEntity.CollisionZ;
-        bool balloonHit = _entities.ApplySwordHit(
+        _entities.ApplySwordHit(
             balloonHitbox,
             tingleEntity.Npc.Position,
             damage: 1,
             EnemyKnockbackStrength.Normal,
             itemZ: tingleEntity.CollisionZ);
-        FailIf(
-            !balloonHit || tingleEntity.State != 2 ||
-            tingleEntity.BalloonActive ||
-            _entities.Entities<InteractionExplosionEffect>().Count !=
-                explosionCount + 1,
-            "An airborne Link sword at the balloon's live Z did not increment " +
-            "Tingle to state 2 and create the source-positioned explosion.");
+        _entities.ResolvePostObjectCollisions(_player);
+        FailIf(!balloonPart.HitPending || tingleEntity.State != 1 || !tingleEntity.BalloonActive ||
+            _entities.Entities<InteractionExplosionEffect>().Count != explosionCount,
+            "An airborne sword hit must publish the balloon's pending PART status before its next visit.");
+
+        // Execute the original PART's hit handler, then the parent visit.
+        nativeBalloon[0xd0ea] = 0x84;
+        StepRoomEventFrames(1);
+        nativeBalloon.AdvanceParts(_entities.FrameCounter);
+        nativeBalloon.AdvanceInteractions(_entities.FrameCounter);
+        FailIf(tingleEntity.State != 3 || nativeBalloon[nativeParent + 4] != 3 ||
+            tingleEntity.BalloonActive || nativeBalloon[0xd0c0] != 0 ||
+            _entities.Entities<InteractionExplosionEffect>().Count != explosionCount + 1,
+            "The next PART visit must pop the balloon, allocate the explosion and let Tingle start his fall wait.");
 
         InteractionExplosionEffect balloonExplosion =
             _entities.Entities<InteractionExplosionEffect>().Single();
@@ -158,30 +166,16 @@ public sealed partial class ValidationRoot
                     new Vector2(-16, -16) ||
             balloonExplosion.ZIndex != ObjectDrawPriority.InFrontOfLinkZIndex ||
             !balloonExplosion.Visible ||
-            balloonExplosion.ElapsedUpdates != 0 ||
+            balloonExplosion.ElapsedUpdates != 1 ||
             balloonExplosion.AnimationFrame != 0 ||
             balloonExplosion.TextureSize != new Vector2(32, 32) ||
             balloonExplosion.TexturePixelHash != 0x510f3c7716debcb4UL ||
             _sound.PlayRequestsFor(SoundId.SndExplosion) !=
-                explosionSounds,
+                explosionSounds + 1,
             "PART_TINGLE_BALLOON did not allocate visible INTERAC_EXPLOSION " +
             "$56 at offset `$f000, copied Object.z, var03 `$01 priority, " +
             "and source frame " +
             $"0 (texture={balloonExplosion.TexturePixelHash:x16}).");
-
-        // A hit sets Tingle's state to two and retires the PART. Start the
-        // original parent continuation from exactly that published boundary.
-        nativeBalloon[nativeParent + 4] = 2;
-        nativeBalloon[0xd0c0] = 0;
-        StepRoomEventFrames(1);
-        nativeBalloon.AdvanceInteractions(_entities.FrameCounter);
-        FailIf(
-            balloonExplosion.ElapsedUpdates != 1 ||
-            balloonExplosion.AnimationFrame != 0 ||
-            _sound.PlayRequestsFor(SoundId.SndExplosion) !=
-                explosionSounds + 1,
-            "INTERAC_EXPLOSION $56 did not initialize visibly and request " +
-            "SND_EXPLOSION on its state-0 update.");
 
         FailIf(
             tingleEntity.State != 3 ||

@@ -894,6 +894,7 @@ internal sealed record TasObjectSlots(
                     slot.fields["visible_flags"] = balloon.VisibleFlags;
                     slot.fields["z_fixed"] = balloon.ZFixed;
                     slot.fields["anim_counter"] = balloon.AnimationCounter;
+                    slot.fields["hit_pending"] = balloon.HitPending;
                     SetPosition(slot, balloon.Position);
                 }
                 else if (actor is LightableTorchRoomEntity torch)
