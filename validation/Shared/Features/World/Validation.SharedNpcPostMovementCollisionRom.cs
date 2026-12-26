@@ -10,6 +10,39 @@ public sealed partial class ValidationRoot
         protected override void AdvanceNpc(RoomEntityFrame frame) => Entity.PreventPlayerPassing(frame.Player);
     }
 
+    private void ValidateAgesSoldierStateZeroAdmissionRom()
+    {
+        foreach (bool storyFlag in new[] { false, true })
+        foreach (bool finished in new[] { false, true })
+        foreach (int room in new[] { 0x72, 0x73, 0x84, 0x93 })
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetGlobalFlag(0x0b, storyFlag);
+            _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, finished);
+            LoadValidationRoom(1, room);
+            var actor = _entities.EntityAdapters<NpcRoomEntity>().Single(n =>
+                n.Npc.Record is { Id: AgesInteractionId.Soldier, SubId: 0 or 1 });
+            int slot = _entities.InteractionSlot(actor.Npc), address = 0xd040 + slot * 256;
+            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom,
+                0, (int)_player.PrecisePosition.X, (int)_player.PrecisePosition.Y);
+            native[0xcc05] = 1;
+            native.InitializeRoomInteractions();
+            bool expected = !finished && (actor.Npc.Record.Var03 != 0) == storyFlag;
+            FailIf(slot < 0 || native[address] != 1 || native[address+1] != 0x40 ||
+                native[address+2] != actor.Npc.Record.SubId || native[address+3] != actor.Npc.Record.Var03 ||
+                native[address+4] != 0 || !actor.ReservesInitializationSlot || actor.Npc.Active != expected,
+                $"Soldier room $1:{room:x2}: native placement must reserve its state-zero slot before the story predicate; active={expected}.");
+            var provider = (INativeObjectGraphicsInitialization)actor;
+            FailIf(provider.PendingGraphicsHeader.HasValue != expected,
+                $"Soldier room $1:{room:x2}: graphics are requested only after the native story predicate accepts.");
+            StepGameplayUpdates(1, Vector2.Zero);
+            native[0xcd00] = 1; native.AdvanceInteractions();
+            FailIf((native[address] != 0) != expected || (_entities.InteractionSlots.Resolve(slot) is not null) != expected,
+                $"Soldier room $1:{room:x2}: first state-zero visit differs from the native retain/delete decision.");
+        }
+        ReinitializeGameplayForValidation();
+    }
+
     private void ValidateAgesOrdinaryNpcPostMovementCollisionRom()
     {
         LoadValidationRoom(1, 0x48);

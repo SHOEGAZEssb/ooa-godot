@@ -765,6 +765,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedFollowingLinkTailRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedNpcPostMovementCollisionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateAgesOrdinaryNpcPostMovementCollisionRom, requiresRom: true);
+        RunIsolatedValidation(ValidateAgesSoldierStateZeroAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedLogicOnlyInteractionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidatePlacementBufferRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoomPlacementRom, requiresRom: true);
