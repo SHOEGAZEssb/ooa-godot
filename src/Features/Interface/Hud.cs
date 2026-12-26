@@ -336,6 +336,50 @@ public partial class Hud : Node2D
             isA ? new Vector2(56, 8) : new Vector2(16, 8));
     }
 
+    internal object CaptureTasState(bool layoutVisible)
+    {
+        bool shown = layoutVisible && !_statusBarHidden;
+        bool big = EquippedB == TreasureId.BiggoronSword;
+        return new
+        {
+            mode = !layoutVisible ? "absent" : _statusBarHidden ? "hidden" : "visible",
+            updates_enabled = layoutVisible ? (bool?)(_inventory?.RuntimeState.ReadField("wDontUpdateStatusBar") == 0) : null,
+            displayed_health = layoutVisible ? (int?)HealthQuarters : null,
+            displayed_money = layoutVisible ? (int?)Rupees : null,
+            money_selector = layoutVisible && Currency.SelectorAddress >= 0
+                ? (int?)_inventory?.RuntimeState.ReadWramByte(Currency.SelectorAddress) : null,
+            key_count = shown && DungeonKeyDisplayActive ? (int?)_inventory?.GetDungeonSmallKeys(DungeonIndex) : null,
+            item_a = shown && !big && _treasures is not null && _inventory is not null
+                ? (int?)_treasures.GetButtonDisplay(EquippedA, _inventory).TreasureId : null,
+            item_b = shown && !big && _treasures is not null && _inventory is not null
+                ? (int?)_treasures.GetButtonDisplay(EquippedB, _inventory).TreasureId : null,
+            item_a_tiles = shown && !big ? CaptureTasItemTiles(EquippedA, true) : null,
+            item_b_tiles = shown && !big ? CaptureTasItemTiles(EquippedB, false) : null,
+            layout = !shown ? null : big ? "biggoron" : MaxHealthQuarters >= 57 ? "extra_hearts" : "normal"
+        };
+    }
+
+    internal static object AbsentTasState() => new
+    {
+        mode = "absent", updates_enabled = (bool?)null, displayed_health = (int?)null,
+        displayed_money = (int?)null, money_selector = (int?)null, key_count = (int?)null,
+        item_a = (int?)null, item_b = (int?)null, item_a_tiles = (string?)null, item_b_tiles = (string?)null, layout = (string?)null
+    };
+
+    private string? CaptureTasItemTiles(int item, bool isA)
+    {
+        if (_inventory is null || _treasures is null) return null;
+        int offset = isA ? 0x27 + StatusBarLayout.ExtraHeartOffset(MaxHealthQuarters) : 0x22;
+        byte[] map = BuildStatusMap();
+        Span<byte> pair = stackalloc byte[2] { map[offset], map[offset + 1] };
+        Span<TreasureExtraTile> tiles = stackalloc TreasureExtraTile[4];
+        int count = TreasureExtraTiles.Write(OracleAssetPack.GameFor(AssetRoot),
+            _treasures.GetButtonDisplay(item, _inventory), _inventory, true, tiles);
+        foreach (var tile in tiles[..count])
+            if (tile.Y == 0 && tile.X is 0 or 8) pair[tile.X >> 3] = (byte)tile.Tile;
+        return Convert.ToHexStringLower(pair);
+    }
+
     internal bool DungeonKeyDisplayActive =>
         DungeonIndex is >= 0 and < 16 && Currency.ShowsKeys(TilesetFlags);
     internal bool StatusBarHidden => _statusBarHidden;

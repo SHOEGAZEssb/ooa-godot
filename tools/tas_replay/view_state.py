@@ -100,6 +100,9 @@ FIELDS_BY_ROW = (
     (("RUPEES", ("rupees",), str), ("SWORD", ("sword_level",), str)),
     (("ITEM A", ("equipped_a",), hex_byte), ("ITEM B", ("equipped_b",), hex_byte)),
     (("BOX", ("dialogue_position",), textbox_position),),
+    (("HUD", ("hud_mode",), lambda v: {"visible":"SHOW","hidden":"HIDE","absent":"OFF"}[v]), ("TICK", ("hud_updates_enabled",), lambda v: "ON" if v else "OFF")),
+    (("DHP", ("hud_displayed_health",), str), ("MONEY", ("hud_displayed_money",), str)),
+    (("KEYS", ("hud_key_count",), str), ("GLYPH", ("text_content",), lambda v: hashlib.sha256(bytes.fromhex(v)).hexdigest()[:6].upper())),
     (("RNG1", ("h_rng1",), hex_byte), ("RNG2", ("h_rng2",), hex_byte)),
 )
 
@@ -107,6 +110,12 @@ FIELDS_BY_ROW = (
 def field_value(snapshot, keys):
     if snapshot is None:
         return None, None
+    if len(keys) == 1 and keys[0].startswith("hud_"):
+        value = (snapshot.get("hud") or {}).get(keys[0][4:])
+        return ("hud", value) if value is not None else (None, None)
+    if keys == ("text_content",):
+        value = snapshot.get("text_content")
+        return ("text", value) if value is not None else (None, None)
     if len(keys) == 1 and keys[0] in RNG_FIELDS:
         rng = snapshot.get("rng")
         return ("rng", rng[keys[0]]) if rng is not None else (None, None)

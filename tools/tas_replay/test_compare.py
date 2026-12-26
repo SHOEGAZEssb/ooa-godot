@@ -8,6 +8,7 @@ import unittest
 
 from compare import FRAME_BYTES, compare
 from game_state import INTEGER_FIELDS
+from ui_state import HUD_ABSENT, EMPTY_TEXT
 
 
 class CompareTest(unittest.TestCase):
@@ -45,9 +46,9 @@ class CompareTest(unittest.TestCase):
             rng_state = dict(h_rng1=pair[0], h_rng2=pair[1])
             row = dict(update=0, held=0, pressed=0)
             if side == "native":
-                row.update(phase="gameplay", samples=0, gameplay=snapshot, prologue_dialogue_open=None, prologue_dialogue_position=None, rng=rng_state)
+                row.update(phase="gameplay", samples=0, gameplay=snapshot, prologue_dialogue_open=None, prologue_dialogue_position=None, rng=rng_state, hud=HUD_ABSENT, text_content=EMPTY_TEXT if snapshot and snapshot["dialogue_open"] else None)
             else:
-                row.update(state={"gameplay": snapshot, "prologue_dialogue_open": None, "prologue_dialogue_position": None, "rng": rng_state})
+                row.update(state={"gameplay": snapshot, "prologue_dialogue_open": None, "prologue_dialogue_position": None, "rng": rng_state, "hud": HUD_ABSENT, "text_content": EMPTY_TEXT if snapshot and snapshot["dialogue_open"] else None})
             previous = []
             if prologue is not None:
                 row["update"] = 1
@@ -55,10 +56,10 @@ class CompareTest(unittest.TestCase):
                 initial = dict(update=0, held=0, pressed=1)
                 if side == "native":
                     initial.update(phase="gameplay", samples=0, gameplay=None, prologue_dialogue_open=prologue[0],
-                                   prologue_dialogue_position=positions[0] if prologue[0] else None, rng=rng_state)
+                                   prologue_dialogue_position=positions[0] if prologue[0] else None, rng=rng_state, hud=HUD_ABSENT, text_content=EMPTY_TEXT if prologue[0] else None)
                 else:
                     initial.update(state={"gameplay": None, "prologue_dialogue_open": prologue[1],
-                                          "prologue_dialogue_position": positions[1] if prologue[1] else None, "rng": rng_state})
+                                          "prologue_dialogue_position": positions[1] if prologue[1] else None, "rng": rng_state, "hud": HUD_ABSENT, "text_content": EMPTY_TEXT if prologue[1] else None})
                 previous.append(initial)
             (self.root / side / filename).write_text("".join(json.dumps(record) + "\n" for record in [*previous, row]))
 
@@ -104,7 +105,7 @@ class CompareTest(unittest.TestCase):
                 if side == "clone" and index == 1:
                     rng = {"h_rng1": 0x38, "h_rng2": 0x0e}
                 state = {"gameplay": gameplay, "prologue_dialogue_open": None,
-                         "prologue_dialogue_position": None, "rng": rng}
+                         "prologue_dialogue_position": None, "rng": rng, "hud": HUD_ABSENT, "text_content": None}
                 row = dict(update=index, held=0, pressed=0)
                 rows.append(row | (dict(phase="gameplay", samples=index, **state) if side == "native" else {"state": state}))
             (self.root / side / name).write_text("".join(json.dumps(row) + "\n" for row in rows))
@@ -119,6 +120,21 @@ class CompareTest(unittest.TestCase):
         for frame in range(2):
             left, right = (source.next(frame)[1] for source in sources)
             self.assertTrue(all(cell[-1] == "match" for cell in list(state_rows(left, right, True))[-1]))
+
+    def test_hud_and_text_content_are_independent_strict_gates(self):
+        snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False, "dialogue_position": None}
+        self.write_gameplay(snapshot, snapshot, same_pixels=True)
+        path = self.root / "clone/clone-updates.jsonl"
+        row = json.loads(path.read_text())
+        row["state"]["hud"] = dict(mode="visible", updates_enabled=True, displayed_health=12,
+            displayed_money=42, money_selector=None, key_count=None, item_a=0, item_b=0, item_a_tiles="0000", item_b_tiles="0000", layout="normal")
+        row["state"]["text_content"] = EMPTY_TEXT[:2] + "80" + EMPTY_TEXT[4:]
+        path.write_text(json.dumps(row) + "\n")
+        status, report = self.report_gameplay()
+        self.assertEqual(status, 1)
+        self.assertIsNotNone(report["logic"]["first_hud_difference"])
+        self.assertIsNotNone(report["logic"]["first_text_content_difference"])
+        self.assertIsNone(report["logic"]["first_gameplay_difference"])
 
     def test_textbox_placement_fails_even_with_identical_pixels(self):
         snapshot = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": True, "dialogue_position": 0}

@@ -8,20 +8,30 @@ internal partial class TasLivePlaybackRoot : Control
 {
     // One GBC LCD interval: 154 scanlines of 456 dots at 4,194,304 Hz.
     private const double DisplayIntervalSeconds = 70224.0 / 4194304;
-    private static readonly Color Match = new("89e5c4"), Difference = new("ff8080"), Unknown = new("aab3c4");
+    private const string Green = TasLiveSlotPanels.Green, Red = TasLiveSlotPanels.Red, Gray = TasLiveSlotPanels.Gray;
     private TasLiveReference? _reference;
     private GameRoot? _game;
     private SubViewport _clone = null!;
     private TextureRect _original = null!;
     private ImageTexture? _nativeTexture;
     private Label _status = null!;
-    private RichTextLabel _state = null!;
+    private RichTextLabel _romState = null!, _cloneState = null!;
+    private RichTextLabel[] _romSlots = null!, _cloneSlots = null!;
     private Button _pauseButton = null!;
     private Button _stepButton = null!;
+    private OptionButton _speedSelector = null!;
+    private static readonly double[] SpeedMultipliers = [0.25, 0.5, 1, 2, 4, 8];
+    private int _speedIndex = 2;
+    private double FrameInterval => DisplayIntervalSeconds / SpeedMultipliers[_speedIndex];
     private object? _cloneSnapshot;
     private int _cloneUpdateCount;
     private int _startFrame;
     private int _displayedFrame = -1;
+    private int _totalFrames;
+    private Image? _queuedNativeImage;
+    private JsonElement _queuedNativeState;
+    private object? _queuedCloneState;
+    private int _queuedFrame, _queuedUpdateCount;
     private double _elapsed = DisplayIntervalSeconds;
     private bool _paused, _step, _finished;
     private int _exitCode;
@@ -38,7 +48,10 @@ internal partial class TasLivePlaybackRoot : Control
                 ?? throw new ArgumentException("Supply a native reference directory.");
             string? first = Array.Find(args, value => value.StartsWith(firstFramePrefix, StringComparison.Ordinal));
             _startFrame = first is null ? 0 : int.Parse(first[firstFramePrefix.Length..]);
-            _reference = new TasLiveReference(reference[referencePrefix.Length..]);
+            string directory = reference[referencePrefix.Length..];
+            using var metadata = JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(directory, "native.meta.json")));
+            _totalFrames = metadata.RootElement.GetProperty("frames").GetInt32();
+            _reference = new TasLiveReference(directory);
             _reference.SkipTo(_startFrame);
             _game = GD.Load<PackedScene>("res://scenes/main.tscn").Instantiate<GameRoot>();
             _game.AttachTasLivePlayback(this);
@@ -56,9 +69,9 @@ internal partial class TasLivePlaybackRoot : Control
     {
         var window = GetWindow();
         window.Title = "Oracle TAS | ROM vs clone";
-        window.ContentScaleSize = new Vector2I(800, 570);
+        window.ContentScaleSize = new Vector2I(1600, 880);
         window.ContentScaleAspect = Window.ContentScaleAspectEnum.Expand;
-        window.MinSize = new Vector2I(640, 450);
+        window.MinSize = new Vector2I(1000, 600);
         Engine.MaxFps = 120;
 
         var background = new ColorRect { Color = new Color("171b25"), MouseFilter = MouseFilterEnum.Ignore };
@@ -82,14 +95,27 @@ internal partial class TasLivePlaybackRoot : Control
         _stepButton = new Button { Text = "Step [S]", Disabled = true };
         _stepButton.Pressed += Step;
         toolbar.AddChild(_stepButton);
+        _speedSelector = new OptionButton { TooltipText = "Playback speed (+ / -)" };
+        foreach (double speed in SpeedMultipliers) _speedSelector.AddItem($"{speed:g}×");
+        _speedSelector.Select(_speedIndex);
+        _speedSelector.ItemSelected += index => SetSpeed((int)index);
+        toolbar.AddChild(_speedSelector);
         var quit = new Button { Text = "Close [Q]" };
         quit.Pressed += Close;
         toolbar.AddChild(quit);
         var games = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        games.AddThemeConstantOverride("separation", 12);
+        games.AddThemeConstantOverride("separation", 8);
         column.AddChild(games);
-        _original = AddGamePane(games, "ORIGINAL ROM · Gambatte");
-        var cloneImage = AddGamePane(games, "CLONE · live Godot");
+        var mono = new SystemFont { FontNames = ["Consolas", "DejaVu Sans Mono", "monospace"] };
+        _romSlots = AddSlots(games, "ORIGINAL ROM · 64 SLOTS", mono);
+        _original = AddGamePane(games, "ORIGINAL ROM · Gambatte", out _romState, mono);
+        var cloneImage = AddGamePane(games, "CLONE · live Godot", out _cloneState, mono);
+        _cloneSlots = AddSlots(games, "GODOT CLONE · 64 SLOTS", mono);
+        column.AddChild(new Label
+        {
+            Text = "S special   I item   N interaction   E enemy   P part    |    Coordinates: 8.8 hex    |    Gray = unknown",
+            HorizontalAlignment = HorizontalAlignment.Center
+        });
         _clone = new SubViewport
         {
             Size = new Vector2I(TasReplayCapture.Width, TasReplayCapture.Height),
@@ -99,18 +125,39 @@ internal partial class TasLivePlaybackRoot : Control
         };
         AddChild(_clone);
         cloneImage.Texture = _clone.GetTexture();
-        _state = new RichTextLabel
-        {
-            CustomMinimumSize = new Vector2(0, 170),
-            BbcodeEnabled = true, ScrollActive = false, MouseFilter = MouseFilterEnum.Ignore
-        };
-        _state.AddThemeFontSizeOverride("normal_font_size", 15);
-        column.AddChild(_state);
     }
 
-    private static TextureRect AddGamePane(HBoxContainer parent, string title)
+    private static RichTextLabel TextPanel(Font font, int size, float width, float height = 0)
+    {
+        var panel = new RichTextLabel
+        {
+            CustomMinimumSize = new Vector2(width, height),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
+            BbcodeEnabled = true, ScrollActive = false, AutowrapMode = TextServer.AutowrapMode.Off, MouseFilter = MouseFilterEnum.Ignore
+        };
+        panel.AddThemeFontOverride("normal_font", font);
+        panel.AddThemeFontSizeOverride("normal_font_size", size);
+        return panel;
+    }
+
+    private static RichTextLabel[] AddSlots(HBoxContainer parent, string title, Font font)
+    {
+        var side = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        side.SizeFlagsStretchRatio = 1.65f;
+        parent.AddChild(side);
+        side.AddChild(new Label { Text = title, HorizontalAlignment = HorizontalAlignment.Center });
+        var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        columns.AddThemeConstantOverride("separation", 6);
+        side.AddChild(columns);
+        var panels = new[] { TextPanel(font, 9, 248), TextPanel(font, 9, 248) };
+        foreach (var panel in panels) columns.AddChild(panel);
+        return panels;
+    }
+
+    private static TextureRect AddGamePane(HBoxContainer parent, string title, out RichTextLabel state, Font font)
     {
         var pane = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        pane.SizeFlagsStretchRatio = 1f;
         parent.AddChild(pane);
         pane.AddChild(new Label { Text = title, HorizontalAlignment = HorizontalAlignment.Center });
         var texture = new TextureRect
@@ -118,9 +165,12 @@ internal partial class TasLivePlaybackRoot : Control
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             TextureFilter = TextureFilterEnum.Nearest,
-            SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore
+            SizeFlagsVertical = SizeFlags.Fill, CustomMinimumSize = new Vector2(260, 234), MouseFilter = MouseFilterEnum.Ignore
         };
         pane.AddChild(texture);
+        state = TextPanel(font, 16, 260, 345);
+        state.SizeFlagsVertical = SizeFlags.ExpandFill;
+        pane.AddChild(state);
         return texture;
     }
 
@@ -130,13 +180,24 @@ internal partial class TasLivePlaybackRoot : Control
         // Never skip an LCD picture to catch up with the wall clock or add game
         // updates to compensate for host loading. Only present one paint at a time.
         bool seeking = _displayedFrame < 0 && _startFrame > 0;
-        _elapsed = Math.Min(DisplayIntervalSeconds * 2, _elapsed + delta);
-        if (!seeking && !_step && _elapsed < DisplayIntervalSeconds) return;
-        if (_game.AdvanceLiveTasFrame(seeking ? 256 : 32))
+        bool accelerated = !seeking && !_step && SpeedMultipliers[_speedIndex] > 1;
+        int maximumPaints = accelerated ? 16 : 1;
+        _elapsed = Math.Min(FrameInterval * Math.Max(2, maximumPaints), _elapsed + delta);
+        if (!seeking && !_step && _elapsed < FrameInterval) return;
+        bool consumedPaint = false;
+        for (int paint = 0; paint < maximumPaints; paint++)
         {
-            _elapsed = Math.Max(0, _elapsed - DisplayIntervalSeconds);
+            if (!_game.AdvanceLiveTasFrame(seeking ? 256 : 32, replacePendingPaint: consumedPaint))
+            {
+                consumedPaint = false;
+                break;
+            }
+            consumedPaint = true;
+            _elapsed = Math.Max(0, _elapsed - FrameInterval);
             _step = false;
+            if (_elapsed < FrameInterval || _queuedFrame + 1 >= _totalFrames) break;
         }
+        if (consumedPaint) PublishQueuedPicture();
     }
 
     internal void ObserveUpdate(int count, object snapshot)
@@ -147,17 +208,42 @@ internal partial class TasLivePlaybackRoot : Control
 
     internal void Present(int frame, int count)
     {
-        using var image = _reference!.ReadFrame(frame, count);
-        if (_nativeTexture is null)
+        _queuedNativeImage?.Dispose();
+        _queuedNativeImage = _reference!.ReadFrame(frame, count);
+        _queuedNativeState = _reference.Snapshot;
+        _queuedCloneState = _cloneSnapshot;
+        _queuedFrame = frame;
+        _queuedUpdateCount = count;
+    }
+
+    private void PublishQueuedPicture()
+    {
+        if (_queuedNativeImage is not { } image) return;
+        using (image)
         {
-            _nativeTexture = ImageTexture.CreateFromImage(image);
-            _original.Texture = _nativeTexture;
+            if (_nativeTexture is null)
+            {
+                _nativeTexture = ImageTexture.CreateFromImage(image);
+                _original.Texture = _nativeTexture;
+            }
+            else _nativeTexture.Update(image);
         }
-        else _nativeTexture.Update(image);
-        _displayedFrame = frame;
-        _status.Text = $"LCD {frame:N0}   ·   updates {count:N0}";
-        var clone = _cloneSnapshot is null ? default : JsonSerializer.SerializeToElement(_cloneSnapshot);
-        _state.Text = FormatState(_reference.Snapshot, clone, count == _cloneUpdateCount);
+        _queuedNativeImage = null;
+        _displayedFrame = _queuedFrame;
+        int count = _queuedUpdateCount;
+        _status.Text = $"LCD {_displayedFrame:N0}   ·   updates {count:N0}";
+        var clone = _queuedCloneState is null ? default : JsonSerializer.SerializeToElement(_queuedCloneState);
+        bool aligned = count == _cloneUpdateCount;
+        var native = _queuedNativeState;
+        _romState.Text = FormatState(native, clone, aligned, true);
+        _cloneState.Text = FormatState(native, clone, aligned, false);
+        var left = TasLiveSlotPanels.Format(native, clone, aligned, true);
+        var right = TasLiveSlotPanels.Format(native, clone, aligned, false);
+        for (int column = 0; column < 2; column++)
+        {
+            if (_romSlots[column].Text != left[column]) _romSlots[column].Text = left[column];
+            if (_cloneSlots[column].Text != right[column]) _cloneSlots[column].Text = right[column];
+        }
     }
 
     internal void UpdateVisualSimilarity()
@@ -167,9 +253,9 @@ internal partial class TasLivePlaybackRoot : Control
         _status.Text = $"LCD {_displayedFrame:N0}   ·   updates {_cloneUpdateCount:N0}   ·   VIS {similarity:F1}%";
     }
 
-    private static string FormatState(JsonElement native, JsonElement clone, bool aligned)
+    private static string FormatState(JsonElement native, JsonElement clone, bool aligned, bool original)
     {
-        var text = new StringBuilder("[b]Last consumed update entry[/b]  ·  ROM / clone  ·  [color=#89e5c4]match[/color]  [color=#ff8080]difference[/color]  [color=#aab3c4]unknown[/color]\n");
+        var text = new StringBuilder("[b]LAST CONSUMED UPDATE[/b]\n");
         string[] fields = ["group", "room", "x_fixed", "y_fixed", "facing", "link_anim_mode", "link_anim_graphic",
             "link_anim_counter", "health_quarters", "max_health_quarters", "rupees", "equipped_a", "equipped_b",
             "sword_level", "dialogue_open", "dialogue_position", "h_rng1", "h_rng2"];
@@ -179,10 +265,31 @@ internal partial class TasLivePlaybackRoot : Control
         {
             var a = Field(native, fields[i]);
             var b = Field(clone, fields[i]);
-            var color = !aligned || a.Mode == "" || a.Mode != b.Mode ? Unknown : a.Value == b.Value ? Match : Difference;
-            text.Append($"[color=#{color.ToHtml(false)}]{names[i]} {a.Value}/{b.Value}[/color]");
-            text.Append(i % 3 == 2 ? "\n" : "     ");
+            var color = !aligned || a.Mode == "" || a.Mode != b.Mode ? Gray : a.Value == b.Value ? Green : Red;
+            text.Append($"[color={color}]{names[i]} {(original ? a.Value : b.Value)}[/color]");
+            text.Append(i % 2 == 1 ? "\n" : "   ");
         }
+        text.Append("\n[b]HUD[/b]\n");
+        var ah = TasLiveSlotPanels.Property(native, "hud");
+        var bh = TasLiveSlotPanels.Property(clone, "hud");
+        string[] hudFields = ["mode", "updates_enabled", "displayed_health", "displayed_money",
+            "key_count", "item_a", "item_b", "layout", "item_a_tiles", "item_b_tiles"];
+        string[] hudNames = ["MODE", "TICK", "HP/4", "MONEY", "KEYS", "A", "B", "LAYOUT", "A COUNT", "B COUNT"];
+        for (int i = 0; i < hudFields.Length; i++)
+        {
+            var a = TasLiveSlotPanels.Property(ah, hudFields[i]);
+            var b = TasLiveSlotPanels.Property(bh, hudFields[i]);
+            var val = original ? a : b;
+            text.Append(TasLiveSlotPanels.Color($"{hudNames[i]} {(TasLiveSlotPanels.Known(val) ? val.ToString() : "—")}",
+                TasLiveSlotPanels.Compare(a, b, aligned)));
+            text.Append(i % 2 == 1 ? "\n" : "   ");
+        }
+        var contentA = TasLiveSlotPanels.Property(native, "text_content");
+        var contentB = TasLiveSlotPanels.Property(clone, "text_content");
+        var content = original ? contentA : contentB;
+        string digest = TasLiveSlotPanels.Known(content) ? Convert.ToHexStringLower(
+            System.Security.Cryptography.SHA256.HashData(Convert.FromHexString(content.GetString()!)))[..8] : "—";
+        text.Append(TasLiveSlotPanels.Color($"TEXT CONTENT {digest}", TasLiveSlotPanels.Compare(contentA, contentB, aligned)));
         return text.ToString();
     }
 
@@ -212,6 +319,10 @@ internal partial class TasLivePlaybackRoot : Control
         {
             case Key.Space: TogglePause(); break;
             case Key.S: Step(); break;
+            case Key.Equal:
+            case Key.KpAdd: SetSpeed(_speedIndex + 1); break;
+            case Key.Minus:
+            case Key.KpSubtract: SetSpeed(_speedIndex - 1); break;
             case Key.Q:
             case Key.Escape: Close(); break;
             default: return;
@@ -224,7 +335,7 @@ internal partial class TasLivePlaybackRoot : Control
         if (_finished) return;
         _paused = !_paused;
         _step = false;
-        _elapsed = DisplayIntervalSeconds;
+        _elapsed = FrameInterval;
         _pauseButton.Text = _paused ? "Resume [Space]" : "Pause [Space]";
         _stepButton.Disabled = !_paused;
     }
@@ -234,16 +345,32 @@ internal partial class TasLivePlaybackRoot : Control
         if (_paused && !_finished) _step = true;
     }
 
+    private void SetSpeed(int index)
+    {
+        if (_finished) return;
+        _speedIndex = Math.Clamp(index, 0, SpeedMultipliers.Length - 1);
+        _speedSelector.Select(_speedIndex);
+        _elapsed = FrameInterval;
+        // Batched fast-forward retains the native clock and every input row.
+        Engine.MaxFps = 120;
+    }
+
     private void Close() => GetTree().Quit(_exitCode);
 
     internal void Finish(int exitCode, string status)
     {
+        PublishQueuedPicture();
         _exitCode = exitCode;
         _finished = true;
         _status.Text = $"{status} · LCD {_displayedFrame:N0}";
         _pauseButton.Disabled = true;
         _stepButton.Disabled = true;
+        _speedSelector.Disabled = true;
     }
 
-    public override void _ExitTree() => _reference?.Dispose();
+    public override void _ExitTree()
+    {
+        _queuedNativeImage?.Dispose();
+        _reference?.Dispose();
+    }
 }

@@ -11,8 +11,16 @@ public partial class GameRoot
     internal void AttachTasLivePlayback(TasLivePlaybackRoot viewer) => _tasLive = viewer;
 
     // Run the same capture plan up to the next LCD paint, not one tick per host frame.
-    internal bool AdvanceLiveTasFrame(int rowBudget)
+    internal bool AdvanceLiveTasFrame(int rowBudget, bool replacePendingPaint = false)
     {
+        if (replacePendingPaint)
+        {
+            // Interactive fast-forward may replace an intermediate paint
+            // with a later one, but never changes or omits a capture-plan row.
+            if (_tasLive is null || _tasReplay?.CapturePixels != false)
+                throw new InvalidOperationException("Only live viewing may replace an intermediate paint.");
+            _tasCapturePending = false;
+        }
         AdvanceTasReplay(rowBudget);
         return _tasCapturePending;
     }
@@ -217,6 +225,12 @@ public partial class GameRoot
             room = active ? (int?)_rooms.CurrentRoom.Id : null,
             link_x = active ? (float?)_scene.Player.Position.X : null,
             link_y = active ? (float?)_scene.Player.Position.Y : null,
+            hud = active && !prologueActive && _newGameIntro is null
+                ? _scene.Hud.CaptureTasState(_scene.Hud.IsVisibleInTree() && !_scene.MapScreen.IsVisibleInTree() && !_scene.SecretListScreen.IsVisibleInTree())
+                : Hud.AbsentTasState(),
+            text_content = prologueActive
+                ? _newGameIntroScreen?.Dialogue.CaptureTasTextContent()
+                : active && _newGameIntro is null ? _scene.Dialogue.CaptureTasTextContent() : null,
             object_slots = diagnostics?.Slots,
             rng = new { h_rng1 = random.Rng1, h_rng2 = random.Rng2, calls = _random.Calls },
             graphics_residency = active && includeGameplay ? _gameplaySession!.Entities.ObjectGraphics.CaptureResidency() : null,

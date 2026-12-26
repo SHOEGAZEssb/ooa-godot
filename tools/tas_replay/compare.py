@@ -8,6 +8,7 @@ from pathlib import Path
 import zlib
 
 from timeline import read_updates
+from ui_state import HUD_FIELDS, ui_differences
 from game_state import FIELDS, RNG_FIELDS, differences, rng_differences, validate_dialogue_position
 from slot_state import SLOT_COUNT, FIELDS as SLOT_FIELDS, compare_slots
 
@@ -81,7 +82,10 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False, verify_sl
                       gameplay_mismatch_updates=0, first_gameplay_difference=None,
                       prologue_updates_compared=0, first_prologue_difference=None,
                       first_difference_by_field={}, rng_fields=RNG_FIELDS,
-                      rng_updates_compared=0, rng_mismatch_updates=0, first_rng_difference=None)
+                      rng_updates_compared=0, rng_mismatch_updates=0, first_rng_difference=None,
+                      hud_fields=HUD_FIELDS, hud_updates_compared=0, hud_mismatch_updates=0,
+                      first_hud_difference=None, text_content_updates_compared=0,
+                      text_content_mismatch_updates=0, first_text_content_difference=None)
     if verify_slots:
         result.update(object_slots_per_update=SLOT_COUNT, object_slot_fields=SLOT_FIELDS,
                       object_slot_raw_bytes_compared=False, object_slot_updates_compared=0,
@@ -144,6 +148,13 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False, verify_sl
             for field, values in rng_delta.items():
                 result["first_difference_by_field"].setdefault(
                     field, {"update": index, "samples": a["samples"], **values})
+            hud_delta, text_delta = ui_differences(a, b["state"], index)
+            for name, changes in (("hud", hud_delta), ("text_content", text_delta)):
+                result[name + "_updates_compared"] += 1
+                result[name + "_mismatch_updates"] += bool(changes)
+                first = "first_" + name + "_difference"
+                if changes and result[first] is None:
+                    result[first] = {"update": index, "samples": a["samples"], "fields": changes}
             original, port = a["gameplay"], b["state"]["gameplay"]
             delta = differences(original, port, index)
             result["gameplay_updates_compared"] += original is not None and port is not None
@@ -175,7 +186,7 @@ def state_result(logic):
     if logic["native_updates"] != logic["clone_updates"]:
         return 2
     if any(logic[key] is not None for key in
-           ("first_input_difference", "first_gameplay_difference", "first_prologue_difference", "first_rng_difference")):
+           ("first_input_difference", "first_gameplay_difference", "first_prologue_difference", "first_rng_difference", "first_hud_difference", "first_text_content_difference")):
         return 1
     if logic.get("first_object_slot_difference") is not None:
         return 1

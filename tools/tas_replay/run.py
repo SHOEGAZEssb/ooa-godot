@@ -57,7 +57,7 @@ def bundled_movie(game):
 
 
 def live_playback_args(native, start_frame, scale):
-    return ["--resolution", f"{320 * scale + 96}x{144 * scale + 240}",
+    return ["--resolution", f"{1280 + 240 * scale}x{640 + 120 * scale}",
             "--", f"--tas-live-native={native}", f"--tas-capture-start={start_frame}"]
 
 

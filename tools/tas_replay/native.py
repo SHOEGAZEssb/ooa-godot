@@ -14,7 +14,8 @@ import zipfile
 from pathlib import Path
 
 from slot_state import POOLS as OBJECT_POOLS, decode_native_fields
-from game_state import native_gameplay, native_prologue_dialogue, native_dialogue_position, native_rng, native_graphics_residency
+from game_state import native_gameplay, native_prologue_dialogue, native_dialogue_position, native_rng, native_graphics_residency, native_room_dialogue
+from ui_state import native_hud, native_text_content
 
 WIDTH, HEIGHT = 160, 144
 FRAME_SAMPLES = 35112
@@ -26,6 +27,7 @@ GBI_OFFSET = 124
 GAME_BOY_PLAYER_BOOT_SIZE, GAME_BOY_PLAYER_BOOT_CRC = 0x900, 0x4D680E67
 CGB_MODE, GBA_MODE, READ_ONLY_SAVE, NO_BIOS = 1, 2, 16, 32
 WRAM_REGION, WRAM_BYTES = 2, 0x8000
+VRAM_REGION, VRAM_BYTES = 0, 0x4000
 BG_PALETTE_REGION, CGB_BG_COLORS = 6, 32
 # Physical WRAM offsets in bank 2: $de80 source, $df80 faded, $df00
 # hardware upload buffer (with the original's GBA color lookup if enabled).
@@ -134,6 +136,10 @@ class Gambatte:
             # Matches the published Oracle verification setup, not an in-game patch.
             C.memset(wram, 0, WRAM_BYTES)
             self.wram = C.cast(wram, C.POINTER(C.c_ubyte * WRAM_BYTES)).contents
+            vram, length = pointer(), integer()
+            if not self.memory_area(self.handle, VRAM_REGION, C.byref(vram), C.byref(length)) or length.value != VRAM_BYTES:
+                raise RuntimeError("Gambatte did not expose both CGB video RAM banks")
+            self.vram = C.cast(vram, C.POINTER(C.c_ubyte * VRAM_BYTES)).contents
             self.set_input(self.handle, self.input_callback, None)
             self.marker = None
             self.markers = None
@@ -277,6 +283,9 @@ class UpdateTrace:
             row["prologue_dialogue_open"] = native_prologue_dialogue(core.read_game_wram, phase)
             row["prologue_dialogue_position"] = native_dialogue_position(core.read_game_wram, row["prologue_dialogue_open"])
             row["gameplay"] = native_gameplay(core.read_game_wram, self.game, phase)
+            row["hud"] = native_hud(core.read_game_wram, core.wram, self.game, phase)
+            row["text_content"] = native_text_content(core.read_game_wram, core.wram, core.vram,
+                phase == "gameplay" and native_room_dialogue(core.read_game_wram))
             if row["gameplay"] is not None:
                 row["graphics_residency"] = native_graphics_residency(core.read_game_wram, self.game)
         row["rng"] = native_rng(core.read)

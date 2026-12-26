@@ -71,7 +71,7 @@ class PictureUpdateTests(unittest.TestCase):
 
     def test_fields_have_independent_comparison_and_exact_values(self):
         displayed = [key for row in FIELDS_BY_ROW for _, keys, _ in row for key in keys]
-        self.assertCountEqual(displayed, (*FIELDS, *RNG_FIELDS))
+        self.assertCountEqual(displayed, (*FIELDS, *RNG_FIELDS, "hud_mode", "hud_updates_enabled", "hud_displayed_health", "hud_displayed_money", "hud_key_count", "text_content"))
         rows = list(state_rows(state(x_fixed=0x9a3e, dialogue_open=True, dialogue_position=2),
                                state(x_fixed=0x9a3f), True))
         self.assertEqual(rows[1][0], ("X8.8", "9A3E", "9A3F", "difference"))
@@ -90,13 +90,13 @@ class PictureUpdateTests(unittest.TestCase):
     def test_box_placement_is_independent_and_closed_is_neutral(self):
         left = state(dialogue_open=True, dialogue_position=0)
         right = state(dialogue_open=True, dialogue_position=2)
-        self.assertEqual(list(state_rows(left, right, True))[-2][0],
+        self.assertEqual(list(state_rows(left, right, True))[7][0],
                          ("BOX", "0 TOP", "2 BTM", "difference"))
-        self.assertEqual(list(state_rows(left, left, True))[-2][0][-1], "match")
-        self.assertEqual(list(state_rows(state(), state(), True))[-2][0],
+        self.assertEqual(list(state_rows(left, left, True))[7][0][-1], "match")
+        self.assertEqual(list(state_rows(state(), state(), True))[7][0],
                          ("BOX", "--", "--", "unknown"))
         prologue = {"gameplay": None, "prologue_dialogue_open": True, "prologue_dialogue_position": 0}
-        self.assertEqual(list(state_rows(prologue, dict(prologue, prologue_dialogue_position=2), True))[-2][0][-1],
+        self.assertEqual(list(state_rows(prologue, dict(prologue, prologue_dialogue_position=2), True))[7][0][-1],
                          "difference")
 
     def test_rng_is_visible_outside_gameplay_and_uses_independent_colors(self):

@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 from compare import logical_comparison, state_result
+from ui_state import HUD_ABSENT
 from game_state import INTEGER_FIELDS
 from native import native_object_slots
 from slot_state import SLOT_COUNT, FIELDS, compare_slots, slot_table
@@ -15,7 +16,7 @@ from view_state import slot_rows
 def state(slots):
     return {"object_slots": slots, "gameplay": {
         **dict.fromkeys(INTEGER_FIELDS, 0), "dialogue_open": False, "dialogue_position": None},
-        "prologue_dialogue_open": None, "prologue_dialogue_position": None,
+        "prologue_dialogue_open": None, "prologue_dialogue_position": None, "hud": HUD_ABSENT, "text_content": None,
         "rng": {"h_rng1": 0, "h_rng2": 0}}
 
 

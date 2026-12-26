@@ -92,6 +92,8 @@ public partial class DialogueBox : Node2D
     private ImageTexture? _composedTexture;
     private Image? _retainedPresentation;
     private Image? _scrollStartPresentation;
+    private bool _tasCaptureGlyphs;
+    private byte[]? _tasScrollStartGlyphs;
     private Texture2D _symbolTexture = null!;
     private Image? _tradeItemSource;
     private Texture2D? _tradeItemTexture;
@@ -370,6 +372,7 @@ public partial class DialogueBox : Node2D
         _retainedPresentation = null;
         _scrollStartPresentation?.Dispose();
         _scrollStartPresentation = null;
+        _tasScrollStartGlyphs = null;
         SourceTextId = sourceTextId;
         using var diagnostics = DialogueLoadDiagnostics.Begin("open", sourceTextId);
         _diagnoseFirstDraw = OracleRoomLoadDiagnostics.IsEnabled;
@@ -802,6 +805,7 @@ public partial class DialogueBox : Node2D
     {
         _scrollStartPresentation?.Dispose();
         _scrollStartPresentation = ComposeImage();
+        _tasScrollStartGlyphs = _tasCaptureGlyphs ? BuildTasGlyphPlane() : null;
         // state 5 jumps into state b's code, which increments the CURRENT
         // state to 6 (not c). States 6-9/a draw the first new line; a then
         // enters b-c-d-e/3/4 to draw the second without another button press.
@@ -876,6 +880,63 @@ public partial class DialogueBox : Node2D
 
         DrawHeartPieceDisplay(output);
         return output.ToImage();
+    }
+
+    /// <summary>Visible glyph ink in tile order, independent of palette colors and cursor decoration.</summary>
+    internal string? CaptureTasTextContent()
+    {
+        _tasCaptureGlyphs = true;
+        if (!_open) return null;
+        byte[] glyphs = _scrollingText && _textScrollState == 0 && _tasScrollStartGlyphs is not null
+            ? _tasScrollStartGlyphs : BuildTasGlyphPlane();
+        return Convert.ToHexStringLower(glyphs);
+    }
+
+    private byte[] BuildTasGlyphPlane()
+    {
+        // The native textbox publishes 16 characters across four 8px tile
+        // rows. Pack each horizontal eight-pixel group into one bitmask.
+        var content = new byte[CharactersPerLine * TextAreaHeight];
+        if (!_open || _ownerClosing) return content;
+        if (_scrollingText)
+            CopyTasGlyphLine(content, CurrentLine(1), 8, CurrentLine(1).Glyphs.Count);
+        else
+        {
+            int visible = _visibleGlyphs;
+            for (int line = 0; line < LinesPerPage; line++)
+            {
+                var current = CurrentLine(line);
+                CopyTasGlyphLine(content, current, line * LineSpacing, Math.Min(visible, current.Glyphs.Count));
+                visible = Math.Max(0, visible - current.Glyphs.Count);
+            }
+        }
+        return content;
+    }
+
+    private void CopyTasGlyphLine(byte[] content, TextLine line, int destinationY, int visibleGlyphs)
+    {
+        int count = Math.Min(CharactersPerLine, Math.Min(visibleGlyphs, line.Glyphs.Count));
+        for (int column = 0; column < count; column++)
+        {
+            var glyph = line.Glyphs[column];
+            if (glyph.Code == 0x20) continue;
+            int sourceX = (glyph.Code & 15) * 8, sourceY = (glyph.Code >> 4) * 16;
+            if (glyph.Source == FontSource.TradeItem)
+            {
+                var source = TradeItemSource();
+                for (int y = 0; y < 16 && destinationY + y < TextAreaHeight; y++)
+                for (int x = 0; x < 8; x++)
+                    if (OracleGraphicsData.TwoBitShade(source.GetPixel(sourceX + x, sourceY + y)) != 3)
+                        content[(destinationY + y) * CharactersPerLine + column] |= (byte)(0x80 >> x);
+                continue;
+            }
+            if (!OracleGraphicsCache.TryGetFontPixels(TextureFor(glyph), out var font))
+                throw new InvalidOperationException("The prepared glyph atlas has no CPU font pixels.");
+            for (int y = 0; y < 16 && destinationY + y < TextAreaHeight; y++)
+            for (int x = 0; x < 8; x++)
+                if (font.Pixels[((sourceY + y) * font.Width + sourceX + x) * 4 + 3] != 0)
+                    content[(destinationY + y) * CharactersPerLine + column] |= (byte)(0x80 >> x);
+        }
     }
 
     internal void AdvanceArrowClockForValidation(double delta)

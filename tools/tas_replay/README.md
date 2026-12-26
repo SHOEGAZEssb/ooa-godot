@@ -131,6 +131,17 @@ tick, repeat an input or pad a load. Use both games' movies. The report still
 preserves the first exact RGB8 mismatch anywhere in the capture; the targeted
 Capcom gate cannot certify another scene or the whole TAS.
 
+## HUD and textbox checks
+
+Strict state validation also checks HUD layout/visibility, enabled updates,
+displayed health and currency (including their animated counts), key count,
+displayed item identities and their extra level/ammo tiles. A fully hidden
+or absent HUD is distinguished from a visible one. Textbox content uses the
+published 16-column, four-tile-row glyph plane, independently of RGB color,
+including gradual reveal, substituted names, and scroll presentation.
+It excludes arrow/cursor decoration. Both UI checks are sampled at the
+native update-entry boundary; older captures must be regenerated.
+
 ## Native Godot comparison window
 
 No FFmpeg, FFplay or encoded movie is required for local playback. The exact
@@ -147,14 +158,18 @@ The runner first prepares the original ROM reference and native update plan
 at full emulator speed. Godot then opens one resizable window: the original
 LCD stream on the left and the **live running clone** on the right, with
 nearest-neighbor scaling, an approximate RGB5 visual similarity percentage,
-and color-coded update-entry state beneath. It
+color-coded update-entry state beneath each picture, and address-ordered
+64-slot tables on the left and right. It
 advances one LCD picture at a time at the original 59.7275 Hz rate without
 changing admitted input or padding load times. The clone is not recorded to
 video. The reference is generated before playback (the emulator does not
 run concurrently with the window).
 
 **Space** pauses/resumes, **S** advances one LCD picture while paused, and
-**Q** or **Esc** closes. `--play-from-frame N` fast-forwards the clone from
+**Q** or **Esc** closes. The speed selector (or **+ / -**) changes playback
+from 0.25× through 8×. At accelerated speeds it batches sequential LCD
+samples into the latest displayed picture, while consuming every original
+input and game update. Single-step and ordinary speed show every picture. `--play-from-frame N` fast-forwards the clone from
 cold boot without skipping updates; `--play-scale N` sets the initial
 window size. Use `--game seasons` for the other bundled movie.
 The viewer stops on an input-admission failure and keeps the last picture
