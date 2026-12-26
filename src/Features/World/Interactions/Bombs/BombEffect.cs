@@ -647,7 +647,9 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
         int radius = parameter & 0x1f;
         _explosionRadius = radius;
         if (_explosionCollisionEnabled && !_linkHit &&
-            ZOverlaps(_zFixed >> 8, 0, radius) &&
+            // explosionCheckAndApplyLinkCollision compares Item.zh to the
+            // live w1Link.zh, even while Link jumps over the blast.
+            ZOverlaps(_zFixed >> 8, player.ObjectZHigh, radius) &&
             RoomEntityManager.ObjectCollisionXYOverlaps(
                 ExplosionBounds, new Rect2(player.Position - new Vector2(6, 6), new Vector2(12, 12))) &&
             player.ApplyEnemyContactDamage(

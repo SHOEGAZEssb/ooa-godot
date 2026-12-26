@@ -19,8 +19,6 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
     private readonly TimeWarpEffectDatabase _timeWarpEffects = new();
     private readonly TimeWarpLandingDatabase _timeWarpLanding = new();
     private readonly FairiesWoodsScramblerDatabase _fairiesWoodsScrambler = new();
-    private DiveWarpDatabase? _diveWarpsSourceCache;
-    private DiveWarpDatabase _diveWarps => _diveWarpsSourceCache ??= new(AssetRoot);
     private CollapsingFloorDatabase? _collapsingFloorsSourceCache;
     private CollapsingFloorDatabase _collapsingFloors => _collapsingFloorsSourceCache ??= new(AssetRoot);
     private bool _deepWaterDiveRequested;
@@ -178,12 +176,6 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
         EyePuzzleDatabase.For(AssetRoot).CommitTransition(_entities.RuntimeState,_rooms.ActiveGroup,_rooms.CurrentRoom.Id,direction);
     private protected override bool TryGetSpecialHoleWarp(int packedPosition, out Warp warp) =>
         _collapsingFloors.TryGetHoleWarp(_rooms.ActiveGroup,_rooms.CurrentRoom.Id,packedPosition,out warp);
-    private protected override bool TryGetInteractionTileWarp(Player player, Vector2 point, out Warp warp)
-    {
-        if (player.CanTriggerDiveWarp && _diveWarps.TryGetDiveWarp(_rooms.ActiveGroup,_rooms.CurrentRoom.Id,point,out DiveWarp dive))
-        { warp = dive.ToWarp(); return true; }
-        warp = default; return false;
-    }
     private protected override bool TryResolveTileWarp(OracleRoomData room, int position, byte tile, out Warp warp, out bool staircaseCue)
     {
         staircaseCue = false;

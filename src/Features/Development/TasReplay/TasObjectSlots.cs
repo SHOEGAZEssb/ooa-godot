@@ -396,7 +396,7 @@ internal sealed record TasObjectSlots(
                     slot.fields["anim_parameter"] = mark.Initialized ? markNpc.CurrentAnimationParameter : 0;
                     SetPosition(slot, markNpc.Position);
                 }
-                else if (actor is ContactWarpRoomEntity)
+                else if (actor is ContactWarpRoomEntity or DiveWarpRoomEntity)
                 {
                     // The contact warp owns an actual initialized interaction
                     // record and never publishes animation or visible bits.

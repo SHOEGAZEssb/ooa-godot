@@ -932,6 +932,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateBombPickupThrowRom, requiresRom: true);
         RunIsolatedValidation(ValidateBombGameplayRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedBombLiftWalkingRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedBombHeightRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateBraceletGrabLiftRom, requiresRom: true);
         RunIsolatedValidation(ValidateBraceletCarryThrowRom, requiresRom: true);
         RunIsolatedValidation(ValidateBraceletGameplayRom, requiresRom: true);

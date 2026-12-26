@@ -149,6 +149,61 @@ public sealed partial class ValidationRoot
         }
     }
 
+    private void ValidateSharedBombHeightRom()
+    {
+        foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                var inventory = player.Inventory;
+                var origin = FindDryItemDropApproach(player) ?? throw new InvalidOperationException("Bomb height fixture needs dry floor.");
+                session.Entities.Clear();
+                var data = new BombDatabase(rooms.AssetRoot).Data;
+                foreach (int height in new[] { -30, -15, -14, -10, -6, -5, 0, 5, 6, 10, 14, 15, 30 })
+                {
+                    player.WarpTo(origin);
+                    player.ClearInteractionKnockback(clearInvincibility: true);
+                    inventory.SetScriptedHealth(inventory.MaxHealthQuarters);
+                    inventory.SetScriptedActiveRing(0xff);
+                    var native = new BombRom(game: game);
+                    native[0xd004] = native[0xd029] = 1;
+                    native[0xd00b] = (byte)player.Position.Y; native[0xd00d] = (byte)player.Position.X;
+                    native[0xc6aa] = (byte)inventory.HealthQuarters; native[0xc6ab] = (byte)inventory.MaxHealthQuarters;
+                    var bomb = new BombEffect();
+                    var spawns = new List<RoomEntitySpawn>();
+                    try
+                    {
+                        bomb.Initialize(data, rooms.CurrentRoom, new BreakableTileDatabase(rooms.AssetRoot), player,
+                            rooms.ActiveGroup, b => b.ReleaseExploding(player, Vector2I.Zero),
+                            _ => { }, (_, _, _) => { }, () => { }, () => 0, _ => null, null, null);
+                        bomb.SetHeldOffset(player, Vector2I.Zero);
+                        bomb.UpdateFrame(player, spawns);
+                        native.Update(true, true);
+                        native[0xd70f] = 0;
+                        for (int visit = 1; visit < 116; visit++)
+                        { bomb.UpdateFrame(player, spawns); native.Call(7, 0x4872); }
+                        FailIf(bomb.State != BombState.Exploding || native[0xd704] != 0xff,
+                            $"{game}: native and shared bomb must reach the same explosion boundary.");
+                        // Declared w1Link.zh is the actual height of the jumping
+                        // Link slot, not the z=0 plane. Keep XY equal to isolate it.
+                        player.SetScriptedZHigh(unchecked((byte)height));
+                        native[0xd00f] = unchecked((byte)height);
+                        native[0xd024] = 0x80;
+                        for (int visit = 0; visit < 24 && !bomb.Finished; visit++)
+                        {
+                            bomb.UpdateFrame(player, spawns); native.Call(7, 0x4872);
+                            FailIf(player.HealthQuarters != native[0xc6aa] || player.InvincibilityFrames != native[0xd02b] ||
+                                player.KnockbackFrames != native[0xd02d],
+                                $"{game}: own-bomb at Link.zh={height}, explosion visit {visit}: health {player.HealthQuarters}/{native[0xc6aa]}, counters {player.InvincibilityFrames}/{native[0xd02b]}, {player.KnockbackFrames}/{native[0xd02d]}.");
+                        }
+                    }
+                    finally { bomb.Free(); player.SetScriptedZHigh(0); }
+                }
+            });
+    }
+
     private static void CheckSharedBombNativeData(OracleGame game, BombRecord data)
     {
         var rom = ValidationRom.LoadCleanUs(game);

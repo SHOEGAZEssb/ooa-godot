@@ -504,8 +504,6 @@ public class RoomTransitionController : IDisposable
 		_warpPhase = _roomLoadColumnReveal ? WarpPhase.RoomLoadColumnReveal : WarpPhase.FadeIn;
 	}
 	private protected virtual void OnWarpFinished() { }
-	private protected virtual bool TryGetInteractionTileWarp(Player player, Vector2 point, out Warp warp)
-	{ warp = default; return false; }
 	private protected virtual bool TryResolveTileWarp(OracleRoomData room, int position, byte tile, out Warp warp, out bool staircaseCue)
 	{
 		staircaseCue = false;
@@ -772,9 +770,8 @@ public class RoomTransitionController : IDisposable
 		if (_entities.NativeWarpTilesDisabled) return false;
 		OracleRoomData room = _rooms.CurrentRoom;
 		Vector2 linkPosition = OracleObjectMath.ToPixelPosition(player.Position);
-		bool hasInteractionWarp = TryGetInteractionTileWarp(player,linkPosition,out Warp interactionWarp);
-		if (!hasInteractionWarp && (player.TopDownAirborne || _entities.TextActiveSource() ||
-			_entities.RuntimeState.ReadField("wWarpsDisabled") != 0))
+		if (player.TopDownAirborne || _entities.TextActiveSource() ||
+			_entities.RuntimeState.ReadField("wWarpsDisabled") != 0)
 			return false;
 		Vector2 standingPoint = linkPosition + new Vector2(0, 4);
 		int position = room.GetPackedPosition(standingPoint);
@@ -793,12 +790,6 @@ public class RoomTransitionController : IDisposable
 		if (deactivatedWarp != 0xff)
 			ClearDeactivatedWarp();
 
-		// interaction warps can proceed without a matching source tile.
-		if (hasInteractionWarp)
-		{
-			ApplyWarp(player, interactionWarp);
-			return true;
-		}
 
 		// unlike func_60e9's earlier wLinkInAir check, checkTileWarps rejects
 		// nonzero Link.zh and wLinkGrabState after updating the entered-warp

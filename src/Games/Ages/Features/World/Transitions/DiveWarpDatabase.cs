@@ -46,6 +46,9 @@ internal sealed class DiveWarpDatabase
         }
     }
 
+    internal IReadOnlyList<DiveWarp> ForRoom(int group, int room) =>
+        _diveWarps.TryGetValues((group, room), out IReadOnlyList<DiveWarp> records) ? records : [];
+
     internal bool TryGetDiveWarp(
         int group,
         int room,

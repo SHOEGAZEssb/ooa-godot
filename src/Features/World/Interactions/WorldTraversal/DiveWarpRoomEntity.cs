@@ -1,11 +1,13 @@
 namespace Oracles;
 
-// specialWarp_subid8 through D share the dive check and differ only in destination data.
-internal sealed class SeasonsDiveWarpRoomEntity(OracleRuntimeState memory, OracleRoomData room,
-    NativeObjectInstruction source, Action<Warp> requestWarp) : INativeInteractionRoomEntity,
+// Both games' $1f diving handlers allocate a physical interaction and use
+// the same contact test. Ages additionally unpacks its source coordinates
+// and route index during state zero, then returns before checking contact.
+internal sealed class DiveWarpRoomEntity(OracleRuntimeState memory, int id, int subId,
+    Vector2 birthPosition, int radiusPixels, Vector2? unpackedPosition,
+    Func<Vector2, Warp> destination, Action<Warp> requestWarp) : INativeInteractionRoomEntity,
     IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity
 {
-    private const int RadiusPixels = 2;
     private NativeInteractionState _state = null!;
     public bool Finished { get; private set; }
     public bool NativeInitializationPending => !Finished && _state[0x44] == 0;
@@ -17,9 +19,9 @@ internal sealed class SeasonsDiveWarpRoomEntity(OracleRuntimeState memory, Oracl
         _state = new(memory, slot);
         _state.Clear();
         _state[0x40] = 1;
-        _state[0x41] = source.Id;
-        _state[0x42] = source.SubId;
-        _state.Position = new(source.X, source.Y);
+        _state[0x41] = id;
+        _state[0x42] = subId;
+        _state.Position = birthPosition;
     }
 
     public void ReleaseNativeInteractionSlot() => _state.Clear();
@@ -33,17 +35,26 @@ internal sealed class SeasonsDiveWarpRoomEntity(OracleRuntimeState memory, Oracl
     private void Initialize()
     {
         _state[0x44] = 1;
-        _state[0x66] = _state[0x67] = RadiusPixels;
+        _state[0x66] = _state[0x67] = radiusPixels;
+        if (unpackedPosition is Vector2 center)
+        {
+            _state[0x43] = _state[0x4d]; // source xh stores the Ages route index.
+            _state.SetPositionHighBytes(center);
+        }
     }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         // unlike Ages $1f:$00, state zero falls through to the dive check.
-        if (NativeInitializationPending) Initialize();
+        if (NativeInitializationPending)
+        {
+            Initialize();
+            if (unpackedPosition is not null) return;
+        }
         if (!frame.Player.CanTriggerDiveWarp) return;
         Vector2 radius = new(_state[0x67], _state[0x66]);
         if (!Player.EnemyCollisionOverlaps(frame.Player.Position, new Rect2(_state.Position - radius, radius * 2))) return;
-        requestWarp(SeasonsInteractionWarps.Create(source, room, _state.Position));
+        requestWarp(destination(_state.Position));
         Finished = true;
     }
 }

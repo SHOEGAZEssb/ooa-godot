@@ -529,7 +529,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, _) => new SeasonsWaterfallWarpRoomEntity(factory.Session.Memory, row,
                 SeasonsWaterfallRoutes.BySubId[row.SubId], factory.Session.Entities.SetNativeActiveMusic),
         { Id: SeasonsInteractionId.SpecialWarp } when SeasonsInteractionWarps.HasDestination(source) =>
-            static (factory, row, room) => new SeasonsDiveWarpRoomEntity(factory.Session.Memory, room, row,
+            static (factory, row, room) => new DiveWarpRoomEntity(factory.Session.Memory, row.Id, row.SubId,
+                new(row.X, row.Y), radiusPixels: 2, unpackedPosition: null,
+                position => SeasonsInteractionWarps.Create(row, room, position),
                 warp => factory.Session.Transitions.RequestNativeFadeOutWarp(warp)),
         { Id: SeasonsInteractionId.Miscellaneous2, SubId: SeasonsToggleBlocksResetRoomEntity.SubId } =>
             static (factory, _, _) => new SeasonsToggleBlocksResetRoomEntity(factory.Session.Memory),

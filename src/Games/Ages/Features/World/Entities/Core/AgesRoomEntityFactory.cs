@@ -246,6 +246,10 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         Resources.KingMoblin.ApplyRoomLayout(group,room,_animationTick());
         if (group == Resources.Patch.ResetGroup && room.Id == Resources.Patch.ResetRoom)
             for (int address = 0xcfd0; address < 0xcfd8; address++) _runtimeState.SetWramByte(address, 0);
+        foreach (var dive in Resources.DiveWarps.ForRoom(group, room.Id))
+            placements.Bind(dive.Order, 0x1f, 0, () => [new DiveWarpRoomEntity(_runtimeState, 0x1f, 0,
+                new(dive.RouteIndex, dive.SourcePosition), dive.CollisionRadius, dive.SourceCenter,
+                _ => dive.ToWarp(), owner.OnRoomWarpRequested)]);
         foreach (var waterfall in Resources.WaterfallWarps.Records)
             if (waterfall.Group == group && waterfall.Room == room.Id && _saveData is not null)
                 placements.Bind(null, 0x1f, waterfall.Subid, () => [new WaterfallWarpRoomEntity(waterfall, _saveData, _runtimeState,
