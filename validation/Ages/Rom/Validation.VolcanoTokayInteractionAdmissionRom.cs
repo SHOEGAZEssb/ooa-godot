@@ -90,6 +90,7 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation(); _saveData.SetRoomFlag(1, 0xba, OracleSaveData.RoomFlag80, false);
             _inventory.GiveTreasure(TreasureId.TokayEyeball, 0); LoadValidationRoom(1, 0xba); _inventory.SetScriptedEquippedItems(0, 0);
+            VisitTokayEntranceStateZeroForValidation();
             var parent = _entities.Entities<TokayEyeballSlotRoomEntity>().Single();
             var eye = _entities.Entities<TokayEntranceEyeRoomEntity>().Single();
             int parentAt = 0xd040 + _entities.InteractionSlot(parent) * 256, eyeAt = 0xd040 + _entities.InteractionSlot(eye) * 256;

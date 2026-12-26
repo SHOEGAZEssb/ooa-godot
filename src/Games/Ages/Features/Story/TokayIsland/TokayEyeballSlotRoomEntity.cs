@@ -6,7 +6,7 @@ namespace Oracles;
 /// loop share the Tokay Eyeball insertion sequence.
 /// </summary>
 internal sealed partial class TokayEyeballSlotRoomEntity : Node2D,
-    IRoomEntity,
+    INativeInteractionRoomEntity,
     IFixedRoomEntity,
     IRoomBlocker,
     IRoomPushableEntity,
@@ -31,13 +31,15 @@ internal sealed partial class TokayEyeballSlotRoomEntity : Node2D,
     private readonly Func<long> _animationTick;
     private TokayEyeballSlotState _state;
     private readonly RoomEntityManager _entities;
-    private readonly CutsceneCommandRunner _runner;
+    private CutsceneCommandRunner _runner;
+    private NativeInteractionState? _native;
     private Player? _player;
     private ICollection<RoomEntitySpawn> _spawns = [];
     private bool _inputHeld;
-    private int _pushCounter;
+    private int _pushCounter { get => _native?[0x7f] ?? 0; set => _native![0x7f] = value; }
     private Vector2 _pushInput;
-    private readonly bool _scriptHasEyeball;
+    private bool _scriptHasEyeball;
+    public bool NativeInitializationPending => !Finished && (_native?[0x44] ?? 0) == 0;
 
     public Node2D Node => this;
     public bool Finished => _state == TokayEyeballSlotState.Finished;
@@ -73,7 +75,6 @@ internal sealed partial class TokayEyeballSlotRoomEntity : Node2D,
         _room = room;
         _save = save;
         _inventory = inventory;
-        _scriptHasEyeball = inventory.HasTreasure(_record.Treasure);
         _showText = showText;
         _playSound = playSound;
         _beginScreenShake = beginScreenShake;
@@ -88,12 +89,30 @@ internal sealed partial class TokayEyeballSlotRoomEntity : Node2D,
         Name = "TokayEyeballSocket";
         Position = new Vector2(placement.X, placement.Y);
         Visible = false;
+    }
+
+    public void BindNativeInteractionSlot(int slot)
+    {
+        _native = new(_entities.RuntimeState, slot);
+        _native.Clear();
+        _native[0x40] = 1; _native[0x41] = _record.Id; _native[0x42] = _record.SubId;
+        _native.Position = Position;
+        _runner = new(new TokayEyeballSlotScriptHost(this), _native);
+    }
+
+    public void ReleaseNativeInteractionSlot()
+    {
+        _runner.Clear(); ReleaseInput();
+        _native?.Clear(); _state = TokayEyeballSlotState.Finished;
+    }
+
+    private void InitializeNative()
+    {
+        if (_save.HasRoomFlag(_record.Group, _record.Room, (byte)_record.RoomFlag))
+        { ReleaseNativeInteractionSlot(); return; }
+        _native![0x44] = 3;
         _pushCounter = _record.PushDelay;
-        if (save.HasRoomFlag(_record.Group, _record.Room,
-                checked((byte)_record.RoomFlag)))
-        {
-            _state = TokayEyeballSlotState.Finished;
-        }
+        _scriptHasEyeball = _inventory.HasTreasure(_record.Treasure);
     }
 
     public void UpdatePushAttempt(
@@ -139,7 +158,7 @@ internal sealed partial class TokayEyeballSlotRoomEntity : Node2D,
 
     public bool TryInteract(Player player)
     {
-        if (_state != TokayEyeballSlotState.Waiting || !CollisionsEnabled(player))
+        if (NativeInitializationPending || _state != TokayEyeballSlotState.Waiting || !CollisionsEnabled(player))
             return false;
         Vector2 point = OracleObjectMath.ToPixelPosition(player.Position) +
             player.FacingVector * NpcCharacter.AButtonPointOffset;
@@ -159,6 +178,7 @@ internal sealed partial class TokayEyeballSlotRoomEntity : Node2D,
         ICollection<RoomEntitySpawn> spawns)
     {
         _player = frame.Player; _spawns = spawns;
+        if (NativeInitializationPending) { InitializeNative(); return; }
         switch (_state)
         {
             case TokayEyeballSlotState.Waiting:
@@ -188,7 +208,7 @@ internal sealed partial class TokayEyeballSlotRoomEntity : Node2D,
 
     public bool BlocksLink(Vector2 linkCenter)
     {
-        if (_state != TokayEyeballSlotState.Waiting)
+        if (NativeInitializationPending || _state != TokayEyeballSlotState.Waiting)
             return false;
         Vector2 delta = linkCenter - Position;
         return Mathf.Abs(delta.X) < CombinedLinkRadius &&
@@ -199,6 +219,7 @@ internal sealed partial class TokayEyeballSlotRoomEntity : Node2D,
         ICollection<RoomEntitySpawn> spawns)
     {
         _ = spawns;
+        if (NativeInitializationPending) InitializeNative();
         return ScreenTransitionPresentation.Hidden;
     }
 
@@ -232,7 +253,8 @@ internal sealed partial class TokayEyeballSlotRoomEntity : Node2D,
         }
         return true;
     }
-    internal void CompleteScript() { _state = TokayEyeballSlotState.Finished; _runner.Clear(); ReleaseInput(); }
+    internal void CompleteScript() => ReleaseNativeInteractionSlot();
+    internal void SetNativePosition(Vector2 position) { Position = position; _native!.Position = position; }
     internal void EnableScriptInput()
     {
         // scriptCmd_enableInput unconditionally clears both live bytes.

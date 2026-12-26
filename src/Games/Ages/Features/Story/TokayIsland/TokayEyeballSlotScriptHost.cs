@@ -12,7 +12,7 @@ internal sealed class TokayEyeballSlotScriptHost(TokayEyeballSlotRoomEntity owne
         if (music != 0xff) throw UnsupportedCommand($"set socket music ${music:x2}");
         owner.ResetScriptMusic();
     }
-    public override void SetActorCoordinates(string actor, int y, int x) => owner.Position = new(x, y);
+    public override void SetActorCoordinates(string actor, int y, int x) => owner.SetNativePosition(new(x, y));
     public override void RunNativeHandler(string handler)
     {
         if (!owner.RunScriptNative(handler)) throw UnsupportedCommand($"run socket handler '{handler}'");

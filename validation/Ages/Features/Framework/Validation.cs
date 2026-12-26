@@ -1453,6 +1453,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateNativeScreenBoundaryRom, requiresRom: true);
         RunIsolatedValidation(ValidateGalleryReflectionRom, requiresRom: true);
         RunIsolatedValidation(ValidateGalleryDebrisRom, requiresRom: true);
+        RunIsolatedValidation(ValidateTokayEntrancePlacementRom, requiresRom: true);
         RunIsolatedValidation(ValidateTokaySocketScriptRom, requiresRom: true);
         RunIsolatedValidation(ValidateTokayCookPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateRosaShovelPublicationRom, requiresRom: true);

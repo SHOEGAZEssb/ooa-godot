@@ -23,6 +23,9 @@ public sealed partial class ValidationRoot
         _saveData.WriteWramByte(0xc8f2, 0x16);
         _inventory.LoseTreasure(TreasureId.TokayEyeball);
         LoadValidationRoom(1, 0xba);
+        FailIf(_entities.Entities<TokayEntranceEyeRoomEntity>().Count != 2,
+            "Both native eyes must reserve their source slots before state zero.");
+        VisitTokayEntranceStateZeroForValidation();
         FailIf(
             _entities.Entities<TokayEntranceEyeRoomEntity>() is not
                 [{ Record.SubId: 0x05 }] ||

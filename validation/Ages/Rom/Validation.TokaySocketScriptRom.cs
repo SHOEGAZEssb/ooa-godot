@@ -3,6 +3,43 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void VisitTokayEntranceStateZeroForValidation() =>
+        _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+
+    private void ValidateTokayEntrancePlacementRom()
+    {
+        foreach (bool completed in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetRoomFlag(1, 0xba, 0x80, completed);
+            LoadValidationRoom(1, 0xba);
+            var eyes = _entities.Entities<TokayEntranceEyeRoomEntity>().OrderBy(eye => eye.Record.SubId).ToArray();
+            var socket = _entities.Entities<TokayEyeballSlotRoomEntity>().Single();
+            FailIf(eyes.Length != 2 || _entities.InteractionSlot(eyes[0]) != 2 ||
+                _entities.InteractionSlot(eyes[1]) != 3 || _entities.InteractionSlot(socket) != 4,
+                "Both source decoration placements must reserve their pages before the pirate socket.");
+            var native = new BraceletRom(_currentRoom, _player.PrecisePosition, 0, 0xff);
+            native.LoadSave(_saveData);
+            native[0xcc2d] = 1; native[0xcc30] = 0xba;
+            native.ParseObjectAddress(0x5e36); // group1MapbaObjectData, bank $12
+            void Compare(bool initialized)
+            {
+                foreach (int slot in new[] { 0xd240, 0xd340, 0xd440 })
+                foreach (int offset in new[] { 0, 1, 2, 4, 5, 6, 7, 10, 11, 12, 13, 26, 32, 33, 63 })
+                    FailIf(_runtimeState.ReadWramByte(slot + offset) != native[slot + offset],
+                        $"Tokay entrance physical slot ${slot:x4}+${offset:x2} initialized={initialized}, completed={completed}: " +
+                        $"runtime ${_runtimeState.ReadWramByte(slot + offset):x2}/ROM ${native[slot + offset]:x2}.");
+            }
+            Compare(false);
+            _runtimeState.SetWramByte(0xcd00, 8); native[0xcd00] = 8;
+            VisitTokayEntranceStateZeroForValidation(); native.AdvanceInteractions(_entities.FrameCounter);
+            Compare(true);
+            FailIf(_entities.Entities<TokayEntranceEyeRoomEntity>().Count != (completed ? 2 : 1) ||
+                _entities.Entities<TokayEyeballSlotRoomEntity>().Count != (completed ? 0 : 1),
+                "The state-zero flag predicates must retire the complementary eye/socket, not change initial allocation.");
+        }
+    }
+
     private void ValidateTokaySocketScriptRom()
     {
         foreach (bool batch in new[] { false, true })
@@ -13,6 +50,7 @@ public sealed partial class ValidationRoot
             _saveData.SetRoomFlag(1, 0xba, OracleSaveData.RoomFlag80, false);
             _inventory.GiveTreasure(TreasureId.TokayEyeball, 0); LoadValidationRoom(1, 0xba);
             _inventory.SetScriptedEquippedItems(0, 0);
+            VisitTokayEntranceStateZeroForValidation();
             var parent = _entities.Entities<TokayEyeballSlotRoomEntity>().Single();
             var eye = _entities.Entities<TokayEntranceEyeRoomEntity>().Single();
             Vector2 socketPosition = parent.Position;

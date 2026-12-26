@@ -448,18 +448,9 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         foreach (var record in Resources.SeedTrees.GetRoomRecords(group, room.Id))
             placements.Bind(record.Order, record.Id, record.SubId, () => [SeedTreeController.Create(Resources.SeedTrees, record, owner, room)]);
 
-        foreach (TokayEntranceEyeRecord eye in
-            Resources.TokayEntranceEyes.GetRoomEyes(group, room.Id))
-        {
-            if (eye.RequiredRoomFlag == 0 ||
-                _saveData is not null && _saveData.HasRoomFlag(
-                    eye.Group,
-                    eye.Room,
-                    checked((byte)eye.RequiredRoomFlag)))
-            {
-                placements.Bind(eye.Order, eye.Id, eye.SubId, () => [new TokayEntranceEyeRoomEntity(eye)]);
-            }
-        }
+        foreach (TokayEntranceEyeRecord eye in Resources.TokayEntranceEyes.GetRoomEyes(group, room.Id))
+            placements.Bind(eye.Order, eye.Id, eye.SubId, () => [new TokayEntranceEyeRoomEntity(eye,
+                _runtimeState, _saveData ?? throw new InvalidOperationException("Tokay eye requires save state."))]);
 
         // rooms 2:ea/2:eb place only the $ac family spawner at this point in
         // their source object streams. Execute its state writes and expansion
@@ -781,15 +772,9 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         // decoration immediately after the $48:$11 Tokay. Its initial state
         // deletes it while bit $80 is clear; the planting script recreates it
         // dynamically after setting that flag.
-        if (_saveData is not null &&
-            Resources.TokaySeedlingPlot.MatchesRoom(group, room.Id) &&
-            _saveData.HasRoomFlag(
-                group,
-                room.Id,
-                checked((byte)Resources.TokaySeedlingPlot.Record.RoomFlag)))
-        {
-            placements.Bind(null, 0x80, 4, () => [new TokaySeedlingDecorationRoomEntity(Resources.TokaySeedlingPlot.Record)]);
-        }
+        if (_saveData is not null && Resources.TokaySeedlingPlot.MatchesRoom(group, room.Id))
+            placements.Bind(null, 0x80, 4, () => [new TokaySeedlingDecorationRoomEntity(
+                Resources.TokaySeedlingPlot.Record, _runtimeState, _saveData)]);
 
         var doorway = Resources.BlackTowerDoorway.Data;
         if (_saveData is not null && group == doorway.Group && room.Id == doorway.Room)
@@ -2212,9 +2197,9 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             _common.CreateInteractionExplosion(new(explosion.Position, explosion.ZOffset, explosion.Visual)),
         WildTokayMeatSpawn => CreateWildTokayMeat(),
         TokayEntranceEyeSpawn eye =>
-            new TokayEntranceEyeRoomEntity(eye.Record),
+            new TokayEntranceEyeRoomEntity(eye.Record, _runtimeState, _saveData!),
         TokaySeedlingDecorationSpawn seedling =>
-            new TokaySeedlingDecorationRoomEntity(seedling.Record),
+            new TokaySeedlingDecorationRoomEntity(seedling.Record, _runtimeState, _saveData!),
         CutsceneNpcSpawn npc => CreateCutsceneNpc(npc),
         GroundTreasureSpawn treasure => _common.CreateGroundTreasure(new(treasure.Record, 0), room, hideUntilFirstUpdate: true),
         PickaxeDirtChipSpawn debris => CreatePickaxeDirtChip(debris),
