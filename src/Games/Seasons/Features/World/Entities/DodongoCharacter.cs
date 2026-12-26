@@ -63,8 +63,7 @@ internal sealed partial class DodongoCharacter : CarryableBossCharacter
         {
             case 0:
                 if (!TrySpawnNativePart(new BossShadowSpawn(() => Position, () => ZFixed >> 8, () => !IsDead, 2, 8), spawns)) return;
-                _world.RuntimeState.SetField("wEnemyIDToLoadExtraGfx", SeasonsEnemyId.Dodongo);
-                _world.InitializeBossRoom();
+                _world.InitializeBossRoomWithExtraGraphics(SeasonsEnemyId.Dodongo);
                 Lives = 4;
                 RestartAnimation(4);
                 State = 8;

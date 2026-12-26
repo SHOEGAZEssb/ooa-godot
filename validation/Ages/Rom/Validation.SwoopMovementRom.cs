@@ -130,6 +130,23 @@ public sealed partial class ValidationRoot
         }
     }
 
+    private void ValidateSwoopExtraGraphicsRom()
+    {
+        ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x34);
+        var owner = _entities.EntityAdapters<IRoomEntity>().Single(entity => entity.PresentationNode is SwoopBoss);
+        F1Retain(owner);
+        var boss = (SwoopBoss)owner.Node;
+        var native = F1Native(0x71, 0, 0, boss.Position);
+        native[0xcd00] = 8;
+        _runtimeState.SetField("wScrollMode", 8);
+        boss.PrepareForScreenTransition([]);
+        F1Enemy(native);
+        int request = _runtimeState.FieldAddress("wEnemyIDToLoadExtraGfx");
+        FailIf(native[request] != 0x71 || _runtimeState.ReadWramByte(request) != native[request] ||
+            _entities.ObjectGraphics.PendingExtraGraphicsWaits() != 2,
+            "Swoop state zero must publish the native $71 request with the $af/$b0 graphics chain, before its entrance.");
+    }
+
     private void CompareSwoopMovementRom(int kind)
     {
         foreach (bool batched in new[] { false, true })

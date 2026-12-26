@@ -6,7 +6,6 @@ internal sealed partial class SwoopBoss : EnemyCharacter
 {
     internal override bool InitializationPending => !_initialized;
     private bool _initialized;
-    private Action _initializeBossRoom = null!;
 
     private static readonly int[] Speeds = { 0x14, 0x28, 0x3c };
     private static readonly int[] FramesBeforeAttack = { 255, 150, 60 };
@@ -89,8 +88,7 @@ internal sealed partial class SwoopBoss : EnemyCharacter
         Action<int, string, Vector2> showDialogue,
         Func<bool> dialogueOpen,
         Func<long> animationTick,
-        string introMessage,
-        Action initializeBossRoom)
+        string introMessage)
     {
         AssetRoot = record.AssetRoot;
         Record = record;
@@ -108,7 +106,6 @@ internal sealed partial class SwoopBoss : EnemyCharacter
         _dialogueOpen = dialogueOpen;
         _animationTick = animationTick;
         _introMessage = introMessage;
-        _initializeBossRoom = initializeBossRoom;
         InitializeEnemy(
             position,
             EnemyCharacterConfiguration.FromImported(record),
@@ -123,7 +120,7 @@ internal sealed partial class SwoopBoss : EnemyCharacter
         if (_initialized) return;
         ConsumeNativeStandardInit(_random);
         _initialized = true;
-        _initializeBossRoom();
+        _world.InitializeBossRoomWithExtraGraphics((byte)Record.Id);
         TrySpawnNativePart(new BossShadowSpawn(() => Position, () => _zFixed >> 8,
             () => !IsDead, Size: 1, YOffset: 8), spawns);
     }

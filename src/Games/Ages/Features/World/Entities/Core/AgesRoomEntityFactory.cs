@@ -1249,7 +1249,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     owner.OnRoomEntityDialogueRequested,
                     owner.IsTextActive,
                     _animationTick,
-                    Resources.WingDungeon.SwoopMessage,owner.InitializeBossRoom);
+                    Resources.WingDungeon.SwoopMessage);
                 return new SwoopBossRoomEntity(
                     swoop);
             case DungeonObjectKind.BossReward:

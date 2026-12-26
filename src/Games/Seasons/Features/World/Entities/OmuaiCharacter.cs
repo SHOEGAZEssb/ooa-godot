@@ -70,8 +70,7 @@ internal sealed partial class OmuaiCharacter : CarryableBossCharacter, ITerrainS
         switch (State)
         {
             case 0:
-                _world.RuntimeState.SetField("wEnemyIDToLoadExtraGfx", SeasonsEnemyId.Omuai);
-                _world.InitializeBossRoom();
+                _world.InitializeBossRoomWithExtraGraphics(SeasonsEnemyId.Omuai);
                 State = 8;
                 return;
             case 2:

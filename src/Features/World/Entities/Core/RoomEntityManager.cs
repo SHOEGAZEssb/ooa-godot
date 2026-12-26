@@ -659,6 +659,13 @@ public sealed partial class RoomEntityManager : IDisposable
 	internal void ClearScreenShakeCounters() => SetScreenShake(0, 0, _screenShakeMagnitude);
 	internal void BeginBossEntrySignal() => _bossShutterSignal.BeginBossEntry();
 	internal void InitializeBossRoom() => InitializeBossRoomWithResult();
+    internal void InitializeBossRoomWithExtraGraphics(byte enemyId)
+    {
+        // enemyBoss_initializeRoom publishes this before the room-entry
+        // signal; the common foreground refresh loads the chained headers.
+        _runtimeState.SetField("wEnemyIDToLoadExtraGfx", enemyId);
+        InitializeBossRoom();
+    }
 	// Smog consumes commonBossCode's returned A: normal-mode1 or the scrolling angle.
 	internal int InitializeBossRoomWithResult()
 	{
