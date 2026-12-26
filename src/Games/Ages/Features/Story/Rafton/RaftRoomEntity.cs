@@ -446,6 +446,9 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
         _transitionDestination = null;
         _precisePosition = position;
         Position = OracleObjectMath.ToPixelPosition(position);
+        // finishScrollingTransition wraps the active object and synchronizes
+        // the rider's high bytes on this same update, just like animal/minecart scrolls.
+        player.SetRaftRidePosition(position, _mountedAnimation.CurrentParameter, Vector2.Zero);
         // finishScrollingTransition writes local respawn and last mount point,
         // but does not overwrite wRememberedCompanion until a later dismount.
         Vector2 pixels = OracleObjectMath.ToPixelPosition(position);

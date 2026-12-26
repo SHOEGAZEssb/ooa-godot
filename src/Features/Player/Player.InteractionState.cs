@@ -44,13 +44,15 @@ public partial class Player
 				_newGameSlowFalling ||
 				_roomWarpFallActive || _roomWarpFallCollapsed ||
 				_drowning && !_world.SideScrolling && _topDownDrownPhase == 0 ||
-				_companionRideControlled || _raftRideControlled)
+				_companionRideControlled)
 				throw new NotSupportedException("INTERAC$33 Link state gate reached a control mode whose native state boundary is not represented.");
 			// pending death/grab/gale/state08 requests do not change state
 			// until Link consumes them. Shock, normal item use, knockback,
 			// swimming, jumping and minecart riding are owned by linkState01.
 			// Minecart movement stays in w1Companion; Link can consume a
 			// forced state02 request while that cart keeps updating.
+			// SPECIALOBJECT_RAFT also changes wLinkObjectIndex, not
+			// w1Link.state; seaEffects explicitly probes its active D1 body.
 			return true;
 		}
 	}

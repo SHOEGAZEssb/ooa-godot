@@ -197,6 +197,9 @@ public sealed partial class ValidationRoot
                         _player.HealthQuarters != rom[0xc6aa] || _player.TopDownSwimming || _player.IsDrowning ||
                         CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008],
                         $"{context}: Link motion/ride/facing differs: runtime={_player.PrecisePosition}, native={expected}, facing={_player.FacingVector}/${rom[0xd008]:x2}, HP={_player.HealthQuarters}/${rom[0xc6aa]:x2}, swimming={_player.TopDownSwimming}, drowning={_player.IsDrowning}, companion=${rom[0xd100]:x2}:${rom[0xd101]:x2}/${rom[0xd104]:x2}, raftXY={rom.Word(0xd10c) / 256.0f},{rom.Word(0xd10a) / 256.0f}, parameter=${rom[0xd121]:x2}, interactionXY={rom[slot + 0x0d]},{rom[slot + 0x0b]}, rider=${rom[0xcc2c]:x2}.");
+                    if (_player.RaftRideActive && rom[0xd104] == 1)
+                        FailIf(_player.NativeNormalStateForInteraction != (rom[0xd004] == 1),
+                            context + ": the mounted active-object index must not change Link's native normal state.");
                     if (rom[0xd100] != 0 && rom[0xd104] != 0)
                     {
                         if (admission.HasValue && rom[0xd104] == 1)

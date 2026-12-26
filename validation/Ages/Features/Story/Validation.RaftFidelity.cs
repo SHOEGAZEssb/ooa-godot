@@ -203,7 +203,11 @@ public sealed partial class ValidationRoot
         raft.SetScreenTransitionBoundaryCoordinate(true, 143, _player);
         FailIf(raft.PrecisePosition.X != 143.5f,
             "SPECIALOBJECT_RAFT $13 boundary clamp discarded the source fractional byte.");
+        Vector2 expectedRider = _player.PrecisePosition - new Vector2(144, 85) + new Vector2(8, 85);
         raft.FinishScreenTransition(new Vector2(8.5f, 85.25f), _player);
+        FailIf(_player.PrecisePosition != expectedRider || _player.Position != expectedRider.Floor() ||
+            !_player.NativeNormalStateForInteraction,
+            "The final scroll update must wrap the normal-state rider with D1 while preserving Link's own fractions.");
         FailIf(CompanionRuntimeState.ReadRemembered(_entities.RuntimeState) != remembered ||
             SomariaPrivate<OracleRoomData>(raft, "_room").Id != 0xa8 ||
             _player.LocalRespawnPosition != new Vector2(8, 85) ||
