@@ -2369,6 +2369,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		// bank0.s:clearAllItemsAndPutLinkOnGround clears the physical Item
 		// slots without collision, explosion, loot, or ordinary finish effects.
 		Shovel?.ClearChild();
+		Bracelet?.ClearPhysicalChild();
 		Somaria?.Cancel();
 		Biggoron?.Cancel();
 		RodOfSeasons?.Cancel();
@@ -2476,6 +2477,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	{
         NativePunchWeapon.Clear(_runtimeState);
 		Shovel?.ClearChild();
+		Bracelet?.ClearPhysicalChild();
 		_platformRiding.BeginUpdate(0);
 		ReservedKeyDoor?.Cancel();
 		ReservedPushBlock?.Cancel();

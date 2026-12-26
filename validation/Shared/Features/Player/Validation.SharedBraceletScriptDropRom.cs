@@ -78,6 +78,16 @@ public sealed partial class ValidationRoot
                 CompareChild("next item visit");
                 FailIf(bracelet.LiftedObject is not { Thrown: true } || native[0xdc04] != 3,
                     $"{game}: the native item visit must start the drop, not the initiating script.");
+
+                // Both full object retirement (e.g. Ages timewarp dissolve)
+                // and the physical-item-only clear must delete the reserved C child.
+                native.ClearPhysicalItemSlots();
+                if (batched) session.Entities.Clear();
+                else session.Entities.ClearPhysicalPlayerItems();
+                var cleared = TasObjectSlots.Capture(session, player, true).Slots["item"][6];
+                FailIf(native[0xdc00] != 0 || cleared.occupied != false ||
+                    bracelet.LiftedObject is not null || bracelet.State != BraceletState.Idle,
+                    $"{game}: clearItems must delete the airborne reserved Bracelet child without an impact.");
             });
     }
 }

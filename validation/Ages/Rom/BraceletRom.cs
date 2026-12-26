@@ -163,6 +163,7 @@ internal sealed class BraceletRom
     internal void CancelLinkItemUsage() => _rom.Call(_game == OracleGame.Ages ? 0x4f49 : 0x4df1, bank: 5, objectPage: 0xd0);
     internal void ReassignParentButtons() => _rom.Call(_game == OracleGame.Ages ? 0x4890 : 0x4842, bank: 6);
     internal void ClearScreenVariables() => _rom.Call(_game == OracleGame.Ages ? 0x35a6 : 0x3528, bank: 0);
+    internal void ClearPhysicalItemSlots() => _rom.Call(_game == OracleGame.Ages ? 0x35e3 : 0x3566, bank: 0); // clearItems.
     internal void ClearPhysicalItems() => _rom.Call(_game == OracleGame.Ages ? 0x19ad : 0x1986, bank: 0); // clearAllItemsAndPutLinkOnGround.
     internal void CheckAndSpawnMaple() => _rom.Call(_game == OracleGame.Ages ? 0x76d3 : 0x5ed0,
         bank: _game == OracleGame.Ages ? 2 : 0x10);

@@ -707,6 +707,15 @@ public sealed class BraceletController
         FinishProjectileState();
     }
 
+    // clearItems removes the reserved physical slot without a collision,
+    // drop, break effect or change to a still-running throw animation.
+    internal void ClearPhysicalChild()
+    {
+        DeleteObject();
+        if (_state == BraceletState.Projectile)
+            _state = BraceletState.Idle;
+    }
+
     private void DeleteObject()
     {
         if (_object is null)
