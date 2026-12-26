@@ -35,7 +35,7 @@ internal sealed class PlayHarpSongRoomEntity(RoomEventContext context, int subId
         int state = _state[0x44];
         if (state == 0)
         {
-            context.Player.RequestState08Control(this);
+            context.Player.RequestNativeState08Control(this);
             _state.Position = OracleObjectMath.ToPixelPosition(context.Player.Position);
             _state[0x4f] = context.Player.ObjectZHigh;
             _state[0x46] = data.SongInitialDelay;
@@ -47,6 +47,7 @@ internal sealed class PlayHarpSongRoomEntity(RoomEventContext context, int subId
             if (--_state[0x46] != 0) return;
             _state[0x46] = data.SongPhaseFrames;
             _state[0x44] = 2;
+            context.Entities.RuntimeState.SetField("wcc50", Player.NativeHarpSongAnimation);
             context.Player.BeginHarpPose();
             context.Sound.PlaySound(subId switch
             {
@@ -60,6 +61,7 @@ internal sealed class PlayHarpSongRoomEntity(RoomEventContext context, int subId
         {
             var memory = context.Entities.RuntimeState;
             memory.SetField("wTmpcfc0", (byte)(memory.ReadField("wTmpcfc0") | 0x80));
+            memory.SetField("wcc50", 0x10);
             context.Player.EndHarpPose();
             ReleaseNativeInteractionSlot();
             return;

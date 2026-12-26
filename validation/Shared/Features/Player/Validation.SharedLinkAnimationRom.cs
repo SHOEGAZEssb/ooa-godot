@@ -151,5 +151,28 @@ public sealed partial class ValidationRoot
             FailIf(native.RandomUpdates != 0, "Native Link animation must not consume RNG.");
         }
         GD.Print($"Validated {comparisons} both-ROM Link animation states and all native Link graphics: all $38 modes, long-frame fallthrough, signed loops, repeated initialization and live cursor/counter/mode aliases.");
+
+        // Ages-only INTERAC $c5 reuses the already verified special-object
+        // animation machinery, including the final retained-tile Harp pose.
+        WithGameplayCheckpoint(OracleGame.Ages, (root, _) =>
+        {
+            var player = root._scene.Player;
+            var memory = root._gameplaySession!.Rooms.RuntimeState;
+            var native = new LinkCollisionRom(game: OracleGame.Ages);
+            player.BeginHarpPose();
+            player.SetScriptedLinkAnimationMode(Player.NativeHarpSongAnimation);
+            native.Call(0x2b0a, bank: 0, accumulator: Player.NativeHarpSongAnimation);
+            for (int visit = 1; visit <= 208; visit++)
+            {
+                player.AdvanceHarpPose();
+                native.Call(0x2aef, bank: 0);
+                foreach (int address in new[] { 0xd020, 0xd021, 0xd022, 0xd023, 0xd030, 0xd031 })
+                    FailIf(memory.ReadWramByte(address) != native[address],
+                        $"Scripted Harp, visit {visit}: native Link animation ${address:x4} differs.");
+            }
+            FailIf(player.HarpPoseFrame != 12, "Scripted Harp must reach native frame twelve before retirement.");
+            player.EndHarpPose();
+            player.SetScriptedLinkAnimationMode(null);
+        });
     }
 }

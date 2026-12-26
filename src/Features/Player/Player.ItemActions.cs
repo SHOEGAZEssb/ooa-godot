@@ -35,6 +35,8 @@ public partial class Player
 		_world.ClearBombchuParent();
 	}
 
+	internal const int NativeHarpSongAnimation = 0x1e;
+
 	/// <summary>
 	/// LINK_ANIM_MODE_HARP_2 ($1e) shows one frame after four 52-update phrases before INTERAC_PLAY_HARP_SONG
 	/// enters state 6.
@@ -82,6 +84,20 @@ public partial class Player
 	{
 		if (!_harpPoseActive || _harpFrames is null)
 			return;
+
+        // The script interaction calls specialObjectAnimate on Link after
+        // state08 consumes wcc50. Its cursor owns the pose and counter;
+        // the playable harp/flute parent has a separate native animation.
+        var memory = _inventory.RuntimeState;
+        if (!IsUsingHarp && memory.ReadWramByte(0xd030) == NativeHarpSongAnimation)
+        {
+            var animation = LinkNativeAnimationDatabase.For(AssetRoot);
+            animation.Animate(memory);
+            _harpFrame = animation.FrameIndex(memory, NativeHarpSongAnimation, _harpFrames.Length);
+            _harpFrameTicks = memory.ReadWramByte(0xd020);
+            QueueRedraw();
+            return;
+        }
 
 		_harpFrameTicks--;
 		if (_harpFrameTicks > 0)

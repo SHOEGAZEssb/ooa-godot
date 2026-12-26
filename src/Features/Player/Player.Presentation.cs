@@ -374,6 +374,15 @@ public partial class Player
 
 	private void DrawScriptedLinkAnimation(int mode)
 	{
+        if (mode == NativeHarpSongAnimation && _harpRenderer is not null && _cutsceneHarpFrames is not null)
+        {
+            // State6 requests WALK; the previous native Harp frame remains
+            // published until Link next consumes the request.
+            int frame = LinkNativeAnimationDatabase.For(AssetRoot).FrameIndex(
+                _inventory.RuntimeState, mode, _cutsceneHarpFrames.Length);
+            _harpRenderer.DrawRelativeFrame(this, _cutsceneHarpFrames[frame], z: 0);
+            return;
+        }
 		if (mode is 0x04 or 0x18)
 		{
 			var frame = NativeLinkBodyFrame;
