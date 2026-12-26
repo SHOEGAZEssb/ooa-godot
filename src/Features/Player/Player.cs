@@ -1616,6 +1616,16 @@ public partial class Player : Node2D
 			_nativeInitializationPending = false;
 			ClearNativeItemParents();
 			ResetLinkWalkAnimation();
+			// linkState00 falls back to the saved animal mount point only
+			// for a fully solid tile, unless a warp/ring transition owns Link.
+			var memory = _inventory.RuntimeState;
+			if (memory.ReadField("wLinkForceState") != WarpingState &&
+				memory.ReadField("wDisableRingTransformations") == 0 &&
+				_world.GetTerrainAtPosition(_precisePosition).Collision == 0x0f)
+			{
+				SetScriptedCoordinateHigh(false, _inventory.SaveData.LastAnimalMountY);
+				SetScriptedCoordinateHigh(true, _inventory.SaveData.LastAnimalMountX);
+			}
 			Visible = true;
 			return;
 		}

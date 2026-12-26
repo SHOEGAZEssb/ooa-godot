@@ -157,10 +157,11 @@ public sealed class RoomCollision
         }
         var velocity = NativeObjectMovement.Velocity(_memory, speed, angle);
         Vector2 movement = new(velocity.XFixed / 256.0f, velocity.YFixed / 256.0f);
-        return ResolveMaskedMovement(position, movement, angle, walls);
+        return ResolveMaskedMovement(position, movement, angle, walls, nativeCoordinates: true);
     }
 
-    private Vector2 ResolveMaskedMovement(Vector2 playerPosition, Vector2 movement, int angle, int walls)
+    private Vector2 ResolveMaskedMovement(Vector2 playerPosition, Vector2 movement, int angle, int walls,
+        bool nativeCoordinates = false)
     {
         int relevantWalls = walls & SpecialObjectMovement.BitsToCheck(angle);
         Vector2 resolved = movement;
@@ -168,7 +169,7 @@ public sealed class RoomCollision
             resolved.Y = 0.0f;
         if ((relevantWalls & 0x0f) != 0)
             resolved.X = 0.0f;
-        if (resolved == Vector2.Zero || !CanApplyMovement(playerPosition + resolved))
+        if (resolved == Vector2.Zero || !CanApplyMovement(playerPosition + resolved, nativeCoordinates))
             return Vector2.Zero;
         return resolved;
     }
@@ -261,8 +262,13 @@ public sealed class RoomCollision
         };
     }
 
-    private bool CanApplyMovement(Vector2 position)
+    private bool CanApplyMovement(Vector2 position, bool nativeCoordinates)
     {
+        // specialObjectUpdatePositionGivenVelocity writes 8.8 words, even
+        // across $00/$ff. The subsequent screen boundary handler clamps
+        // unsigned high bytes. Do not preempt it with the host room rectangle.
+        if (nativeCoordinates)
+            return !_blocksLink(OracleObjectPosition.FromPixels(position).PrecisePosition, true);
         OracleRoomData room = _room();
         // moving INTERAC$14 blocks clamp after objectApplySpeed. Testing stale positions adds a frame of
         // lag. With wScrollMode bit 0 set, escape scripts may walk beyond the viewport.

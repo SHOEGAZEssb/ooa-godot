@@ -577,8 +577,13 @@ public class RoomTransitionController : IDisposable
 		// Native initializeGame calls initializeRoom and parses the object
 		// stream (including the placement RNG) on this first main-thread visit.
 		_rooms.CurrentRoom.PublishNativeCollisionPadding(_entities.RuntimeState);
+		// initializeGame clears wWarpDestPos in both builds. Only Seasons
+		// then writes Link's saved short position before initializeRoom.
+		var memory = _entities.RuntimeState;
+		memory.SetField("wWarpDestPos", memory.Game == OracleGame.Seasons
+			? (byte)_rooms.CurrentRoom.GetPackedPosition(_player.PrecisePosition) : (byte)0);
 		_entities.LoadRoom(_rooms.ActiveGroup, _rooms.CurrentRoom,
-			EnemyPlacementContext.Warp(_rooms.CurrentRoom.GetPackedPosition(_player.PrecisePosition)));
+			EnemyPlacementContext.FromRuntime(memory));
 		CheckDisplayEraInfoAfterFullRoomLoad();
 		_player.ClearAnimationForRoomLoad();
 		_player.RequestNativeLinkInitialization();
