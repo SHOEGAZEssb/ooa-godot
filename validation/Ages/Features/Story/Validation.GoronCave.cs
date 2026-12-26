@@ -3,6 +3,48 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateGoronArrivalGraphicsRom()
+    {
+        LoadValidationRoom(2, 0xfd);
+        StepGameplayUpdates(4, Vector2.Zero);
+        _saveData.SetRoomFlag(2, 0xfd, 0x80);
+        // The original reference has Goron header $2a already resident.
+        // Preserve the warm base across the warp; the two waits belong to
+        // refreshObjectGfx_body's base and extra-header redraw, not a cold load.
+        byte header = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(AgesInteractionId.Goron, 0x0c);
+        _entities.ObjectGraphics.Require(header);
+        FailIf(!WarpDatabase.For(AgesGameContent.AssetRoot).TryGetTileWarpSource(2, 0xfd, 0x48, out var warp),
+            "Goron guard source room lost its native cave warp.");
+        _player.WarpTo(new(132, 76));
+        _transitions.ApplyWarp(_player, warp);
+        for (int i = 0; i < 80 && _rooms.ActiveGroup != 5; i++)
+            Application.StepHostUpdates(1, Vector2.Zero);
+        FailIf(_rooms.ActiveGroup != 5 || _rooms.CurrentRoom.Id != 0xdd,
+            "Goron cave native warp must reach room $5:dd.");
+        var memory = _entities.RuntimeState;
+        // The native capture publishes offset $1f on loading, then $1c
+        // after the first complete object pass: refreshObjectGfx_body's
+        // unconditional base wait and each appended header's redraw wait.
+        FailIf(_transitions.NativeArrivalPaletteOffset != 31,
+            "Goron cave fade must start from the native visible offset $1f.");
+        Application.StepHostUpdates(1, Vector2.Zero);
+        int waits = 0;
+        byte playtime = _saveData.ReadField("wPlaytimeCounter");
+        while (_gameplaySession!.ObjectPassSuspended && waits < 8)
+        {
+            waits++;
+            Application.StepHostUpdates(1, Vector2.Zero);
+            FailIf(_saveData.ReadField("wPlaytimeCounter") != playtime,
+                "A native graphics transfer resampled the logical update clock.");
+        }
+        FailIf(waits != 2 || _transitions.NativeArrivalPaletteOffset != 28,
+            $"Goron cave first pass must contain two native VBlank waits, then offset $1c; got {waits}/{_transitions.NativeArrivalPaletteOffset}.");
+        FailIf(memory.ReadField("wInteractionIDToLoadExtraGfx") != 0 ||
+            memory.ReadField("wLoadedTreeGfxIndex") != 0,
+            "The original extra graphics request must be consumed by the arrival refresh.");
+        ReinitializeGameplayForValidation();
+    }
+
     private void ValidateGoronDanceScrollEntry()
     {
         var results = new List<string>();

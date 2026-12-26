@@ -38,8 +38,16 @@ public sealed partial class ValidationRoot
                     native[0xd0c0] = 1; native[0xd0c1] = PartId.Shadow;
                     memory.SetField("wEnemyIDToLoadExtraGfx", enemy);
                     native.SetNativeByte(memory.FieldAddress("wEnemyIDToLoadExtraGfx"), enemy);
+                    // Original header chains $bc/$bd/$be (Ages) and
+                    // $a8..$ac (Seasons) wait once on the base and once
+                    // after each additional header's sprite-base redraw.
+                    int waits = game == OracleGame.Ages ? 3 : 5;
+                    FailIf(graphics.PendingExtraGraphicsWaits() != waits,
+                        $"{game}: extra graphics native VBlank chain must have {waits} waits.");
                     native.RefreshObjectGraphics();
                     graphics.ApplyPendingExtraGraphics();
+                    FailIf(graphics.PendingExtraGraphicsWaits() != 0,
+                        $"{game}: a completed extra graphics request must not schedule another wait.");
                     Check("chain insertion and relocation");
                     native.RefreshObjectGraphics();
                     graphics.RefreshNativeUsage();

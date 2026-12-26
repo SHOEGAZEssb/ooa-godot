@@ -32,6 +32,7 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
     private bool Past => (Context.Rooms.CurrentRoom.TilesetFlags & (int)TilesetFlags.Past) != 0;
     private int _explosionCounter, _explosionIndex, _soundCounter;
     private Vector2 _position;
+    internal bool Initialized => _initialized;
     internal bool InputLocked => InputControlHeld;
     internal int CommandIndex => _runner.Instruction;
     internal int Counter => _runner.Counter;
@@ -74,9 +75,13 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
         }
         if(Actor.Record.Id==AgesInteractionId.Goron)
         {
-            // goron_initGraphics loads headers $2a/$2b. Animation $06 uses
-            // tiles $20/$22 in the second graphics slot. Support dancers
-            // share the instructor's loaded graphics in the original VRAM.
+            // goron_initGraphics requests the extra header chain. Subid1
+            // shares the instructor's resident graphics and requests no chain.
+            if (Actor.Record.SubId != 1)
+            {
+                Wram.SetField("wInteractionIDToLoadExtraGfx", AgesInteractionId.Goron);
+                Wram.SetField("wLoadedTreeGfxIndex", AgesInteractionId.Goron);
+            }
             Actor.AppendScriptGraphics(Data.ExtraSprite(AgesInteractionId.Goron));
         }
         if(Actor.Record.SubId==0&&Actor.Record.Id==AgesInteractionId.Goron)

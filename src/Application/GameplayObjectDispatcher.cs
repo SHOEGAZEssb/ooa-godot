@@ -6,11 +6,12 @@ internal sealed class GameplayObjectDispatcher(
     Player player, RoomEntityManager entities, RoomSession rooms, IGameplayObjectPhases phases, Action<double> complete)
 {
     internal bool Suspended { get; private set; }
-    internal bool GraphicsSuspended => Suspended && (_entityPass is not null || _transitionOwner is not null);
+    internal bool GraphicsSuspended => Suspended && (_entityPass is not null || _transitionOwner is not null || _arrivalRefreshWaits > 0);
     private RoomTransitionController? _transitionOwner;
     private bool _nativeItemPostPending;
     private bool _initialRoomGraphicsAwaitingRefresh;
     private bool _arrivalPaletteAtTail;
+    private int _arrivalRefreshWaits;
     private IEnumerator<byte>? _entityPass;
 
     internal void Cancel()
@@ -20,6 +21,7 @@ internal sealed class GameplayObjectDispatcher(
         _transitionOwner?.CancelTransitionObjectPass();
         _transitionOwner = null;
         Suspended = _nativeItemPostPending = _initialRoomGraphicsAwaitingRefresh = _arrivalPaletteAtTail = false;
+        _arrivalRefreshWaits = 0;
     }
 
     internal void Advance(double delta, RoomTransitionController transitions)
@@ -99,6 +101,18 @@ internal sealed class GameplayObjectDispatcher(
             StartEntityPass(delta, transitions);
             return;
         }
+        if (_arrivalRefreshWaits > 0)
+        {
+            if (!_arrivalPaletteAtTail) transitions.AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
+            if (--_arrivalRefreshWaits > 0)
+            {
+                if (_arrivalPaletteAtTail) transitions.AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
+                return;
+            }
+            Suspended = false;
+            FinishArrivalGraphicsAndComplete(delta, transitions);
+            return;
+        }
         if (_entityPass is not null)
         {
             if (!_arrivalPaletteAtTail) transitions.AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
@@ -158,6 +172,21 @@ internal sealed class GameplayObjectDispatcher(
         // cutscene00 retires unused object graphics after updateAllObjects
         // returns and the room's scroll mode reaches 1. Cold uploads have
         // completed at this point, including actors that immediately delete.
+        if (_initialRoomGraphicsAwaitingRefresh && rooms.RuntimeState.ReadField("wLoadedTreeGfxIndex") != 0)
+        {
+            _arrivalRefreshWaits = entities.ObjectGraphics.PendingExtraGraphicsWaits();
+            if (_arrivalRefreshWaits > 0)
+            {
+                Suspended = true;
+                if (_arrivalPaletteAtTail) transitions.AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
+                return;
+            }
+        }
+        FinishArrivalGraphicsAndComplete(delta, transitions);
+    }
+
+    private void FinishArrivalGraphicsAndComplete(double delta, RoomTransitionController transitions)
+    {
         if (_initialRoomGraphicsAwaitingRefresh)
         {
             // cutscene00 calls refreshLoadedTreeGfx after every object pass,

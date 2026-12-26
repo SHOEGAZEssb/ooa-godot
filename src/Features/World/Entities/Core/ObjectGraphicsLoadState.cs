@@ -96,17 +96,44 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
     // refreshObjectGfx loads the requested base and consecutive native headers.
     // Inserting a header at its mandated following slot preserves any displaced
     // live header by admitting it through the ordinary cyclic allocator.
-    internal void ApplyPendingExtraGraphics()
+    private byte PendingExtraGraphicsHeader()
     {
         byte enemy = memory.ReadField("wEnemyIDToLoadExtraGfx");
         byte interaction = memory.ReadField("wInteractionIDToLoadExtraGfx");
-        if (enemy == 0 && interaction == 0) return;
+        if (enemy == 0 && interaction == 0) return 0;
         string root = OracleAssetPack.ForGame(memory.Game);
         byte header = enemy != 0 ? EnemyDefinitionDatabase.For(root).GraphicsHeader(enemy) :
             InteractionGraphicsHeaders.For(root).Get(interaction,
                 memory.ReadWramByte(memory.FieldAddress("wInteractionIDToLoadExtraGfx") + 1));
         if (header == 0) throw new InvalidOperationException("Extra graphics request has no native base header.");
-        var ends = OracleAssetCache.ReadBytes(root + "metadata/object_graphics_header_ends.bin");
+        return header;
+    }
+
+    private byte[] ExtraGraphicsEnds() => OracleAssetCache.ReadBytes(
+        OracleAssetPack.ForGame(memory.Game) + "metadata/object_graphics_header_ends.bin");
+
+    // refreshObjectGfx_body waits after its base header, then calls
+    // updateTileIndexBaseForAllObjects for each extra header, each of
+    // which redraws all sprites and yields to another VBlank if LCD is on.
+    internal int PendingExtraGraphicsWaits()
+    {
+        int header = PendingExtraGraphicsHeader();
+        if (header == 0) return 0;
+        var ends = ExtraGraphicsEnds();
+        int waits = 1;
+        do
+        {
+            if (++header >= ends.Length) throw new InvalidOperationException("Unterminated native extra graphics chain.");
+            waits++;
+        } while (ends[header] == 0);
+        return waits;
+    }
+
+    internal void ApplyPendingExtraGraphics()
+    {
+        byte header = PendingExtraGraphicsHeader();
+        if (header == 0) return;
+        var ends = ExtraGraphicsEnds();
         Require(header);
         int slot = Enumerable.Range(0, 8).Single(index => memory.ReadWramByte(Headers + index * 2) == header);
         do

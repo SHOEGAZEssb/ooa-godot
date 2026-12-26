@@ -1797,6 +1797,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRoom5c3Gorons);
         RunIsolatedValidation(ValidateRoom5c3GoronBoundaries);
         RunIsolatedValidation(ValidateRoom5c3GoronEntry);
+        RunIsolatedValidation(ValidateGoronArrivalGraphicsRom, requiresRom: true);
         RunIsolatedValidation(ValidateGoronDanceScrollEntry);
         RunIsolatedValidation(ValidateGoronFileLoad);
         RunIsolatedValidation(ValidateRoom2ffDanceSubrosians);

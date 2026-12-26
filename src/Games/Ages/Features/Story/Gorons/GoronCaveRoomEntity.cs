@@ -4,9 +4,15 @@ namespace Oracles;
 internal sealed class GoronCaveRoomEntity(NpcCharacter actor, bool interactive = true)
     : RoomEntityAdapter<NpcCharacter>(actor, actor.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity, IRoomEntityLifetime,
-        IScreenTransitionPreloadRoomEntity
+        IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     internal GoronCaveScriptHost? Host { get; set; }
+    // goron_initGraphics loads the base header even when its state-zero
+    // script immediately deletes. The invisible dance-jump helper is exempt.
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => interactive && Host is { Initialized: false } &&
+        Entity.Record is not { Id: AgesInteractionId.Goron, SubId: 2 }
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(Entity.Record.Id, Entity.Record.SubId) : null;
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         // updateInteractions dispatches state zero during scrolling. The Goron
