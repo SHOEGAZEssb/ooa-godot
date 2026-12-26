@@ -1,92 +1,109 @@
 
 namespace Oracles;
 
-/// <summary>
-/// INTERAC_MISCELLANEOUS_1 $6b:$0a-$0c and its shared source script. Unlike
-/// an ordinary $60 treasure, it can be touched on its first update and keeps
-/// input disabled for a source-defined wait after the get-item command ends.
-/// </summary>
-internal sealed class MiscellaneousTreasureRoomEntity(
-    GroundTreasurePickup pickup,
-    Func<bool> collectionAllowed,
-    Action<GroundTreasurePickup, Player> collected,
-    int postGrantWait,
-    int pickupDistance,
-    Action? postGrantCompleted = null,
-    Action? preGrant = null)
-    : RoomEntityAdapter<GroundTreasurePickup>(
-        pickup, pickup.SetTransitionDrawOffset, NativeObjectPool.Interaction),
-        IFixedRoomEntity, ILinkContactEntity, IRoomEntityLifetime,
-        IUpdatesDuringDialogueRoomEntity, IPlayerRestriction
+/// <summary>INTERAC $6b:$0a-$0c: visible native producer for the imported shared pickup script.</summary>
+internal sealed class MiscellaneousTreasureRoomEntity : NativeNpcRoomEntity, IScreenTransitionPreloadRoomEntity
 {
-    private bool _initialized;
-    private bool _collectionStarted;
-    private bool _postGrantHandled;
-    private int _postGrantCounter;
+    private readonly RoomEntityManager _entities;
+    internal GroundTreasureDatabaseRecord RewardRecord { get; }
 
-    public bool Finished { get; private set; }
-    public bool DisablesSword => _collectionStarted && !Finished;
-    public bool DisablesItems => DisablesSword;
-    public bool DisablesMovement => DisablesSword;
-    public bool DisablesMenus => DisablesSword;
-    public bool DisablesRingTransformations => DisablesSword;
-    public bool DisablesScreenTransitions => DisablesSword;
-    bool IUpdatesDuringDialogueRoomEntity.UpdatesDuringDialogue => true;
-
-    public void UpdateFrame(
-        RoomEntityFrame frame,
-        ICollection<RoomEntitySpawn> spawns)
+    internal MiscellaneousTreasureRoomEntity(GroundTreasureDatabaseRecord record, int id, int subid,
+        int animation, RoomEntityManager entities)
+        : base(CreateActor(record, id, subid, animation, entities.AssetRoot), entities.RuntimeState,
+            null, _ => record.Animation, _ => throw new InvalidOperationException("The treasure child owns text."))
     {
-        _ = spawns;
-        bool heldItemFinished = Entity.Finished;
-        if (!_initialized)
-        {
-            // $6b state 0 loads the script, then falls through to state 1.
-            Entity.UpdateFrame(frame.Player);
-            Entity.UpdateFrame(frame.Player);
-            _initialized = true;
-        }
-        else
-        {
-            Entity.UpdateFrame(frame.Player);
-        }
-
-        if (!_collectionStarted || !heldItemFinished)
-            return;
-        if (!_postGrantHandled)
-        {
-            // resume the producer after its $60 child has finished. Following
-            // commands execute before wait30's first decrement.
-            postGrantCompleted?.Invoke();
-            _postGrantHandled = true;
-            // the producer's script visit precedes the $60 child's deletion;
-            // its following visit installs wait30 without decrementing it.
-            return;
-        }
-        _postGrantCounter++;
-        if (_postGrantCounter >= postGrantWait)
-            Finished = true;
+        if (id != 0x6b || subid is < 0x0a or > 0x0c)
+            throw new ArgumentException("Expected a native miscellaneous treasure producer.");
+        _entities = entities;
+        RewardRecord = record;
+        InitializationGraphics = () => InteractionGraphicsHeaders.For(entities.AssetRoot).Get(id, subid);
+        Npc.ClearNativeVisibility();
     }
 
-    public void HandleLinkContact(Player player)
+    private static NpcCharacter CreateActor(GroundTreasureDatabaseRecord record, int id, int subid, int animation, string root)
     {
-        // objectCheckLinkWithinDistance subtracts the absolute Y difference
-        // from c before comparing X, using the objects' high-byte positions.
-        int deltaX = Math.Abs(
-            Mathf.FloorToInt(player.PrecisePosition.X) -
-            Mathf.FloorToInt(Entity.Position.X));
-        int deltaY = Math.Abs(
-            Mathf.FloorToInt(player.PrecisePosition.Y) -
-            Mathf.FloorToInt(Entity.Position.Y));
-        if (deltaX + deltaY >= pickupDistance ||
-            !collectionAllowed() ||
-            !Entity.TryCollectAfterSourceCheck(player))
+        var npc = NpcCharacter.CreateFromRecord(new NpcRecord(record.Group, record.Room, id, subid,
+            record.Y, record.X, 0, 0, record.Sprite, record.TileBase, record.Palette,
+            animation, false, record.Animation, record.Animation, record.Animation, record.Animation,
+            string.Empty, NpcImplementationClassification.SpecializedNative), root);
+        npc.SetScriptAnimation(record.Animation);
+        return npc;
+    }
+
+    public override void BindNativeInteractionSlot(int slot)
+    {
+        base.BindNativeInteractionSlot(slot);
+        Npc.SetCollisionRadii(0, 0);
+    }
+
+    protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+    {
+        WriteByte(0x43, Npc.Record.SubId - 0x0a);
+        SetAnimation(Npc.Record.DefaultAnimation);
+        Script = new MiscellaneousTreasureScriptHost(this, _entities);
+        return true;
+    }
+
+    protected override bool UpdateNativeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+    {
+        Script!.AdvanceObjectUpdate(frame.Player);
+        if (!Finished && ReadByte(0x45) == 0) Npc.AnimateAsNpcOneUpdate(frame.Player);
+        return true;
+    }
+
+    public override bool BlocksBeforeInteractions => false;
+    public override bool BlocksLink(Vector2 center) =>
+        !NativeInitializationPending && !Finished && ReadByte(0x45) == 0 && base.BlocksLink(center);
+    public override NpcCharacter? FindTalkTarget(Player player) => null;
+
+    ScreenTransitionPresentation IScreenTransitionPreloadRoomEntity.PrepareForScreenTransition(
+        Player? player, ICollection<RoomEntitySpawn> spawns)
+    {
+        if (NativeInitializationPending && player is not null)
+            UpdateFrame(new(player, _entities.FrameCounter, false, null), spawns);
+        return Npc.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
+    }
+}
+
+internal sealed class MiscellaneousTreasureScriptHost(
+    MiscellaneousTreasureRoomEntity owner, RoomEntityManager entities)
+    : NpcInteractionCommandHost(owner, entities,
+        CutsceneCommandCatalog.Load(entities.AssetRoot + "cutscenes/miscellaneous_treasure_commands.tsv"))
+{
+    public override bool ScriptExecutionBlocked => base.ScriptExecutionBlocked || Entities.IsScriptTextActive();
+    public override int ReadMemory(string binding) => binding == "Interaction.var03"
+        ? owner.ReadByte(0x43) : throw UnsupportedCommand(binding);
+
+    public override void WriteMemory(string binding, int value)
+    {
+        if (binding != "wRememberedCompanionId" || value != 0) throw UnsupportedCommand(binding);
+        CompanionRuntimeState.ForgetRemembered(Entities.RuntimeState);
+    }
+
+    public override void RunNativeHandler(string handler)
+    {
+        switch (handler)
         {
-            return;
+            case "interaction6b_checkLinkCanCollect":
+                if (ScriptPlayer.ObjectZHigh != 0 || Entities.RuntimeState.ReadField("wLinkGrabState") != 0) return;
+                Vector2 delta = (ScriptPlayer.PrecisePosition.Floor() - ScriptActor.Position.Floor()).Abs();
+                owner.WriteByte(0x78, delta.X + delta.Y < 0x0e ? 1 : 0);
+                return;
+            case "objectSetInvisible":
+                ScriptActor.HideNativeSprite();
+                return;
+            case "interaction6b_refillBombs":
+                ScriptPlayer.Inventory.RefillBombs();
+                return;
+            default:
+                throw UnsupportedCommand(handler);
         }
-        _collectionStarted = true;
-        preGrant?.Invoke();
-        collected(Entity, player);
-        Entity.UpdateFrame(player);
+    }
+
+    public override void ScriptEnded()
+    {
+        InputControl.SetDisabledObjects(0);
+        InputControl.SetMenuDisabled(0);
+        base.ScriptEnded();
     }
 }

@@ -3527,22 +3527,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             ExpectedSubId = record.TreasureSubId,
             ExpectedObjectParameter = record.TreasureParameter
         };
-        var pickup = new GroundTreasurePickup
-        {
-            Name = "Room5b6ChevalRope",
-            ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex
-        };
-        pickup.Initialize(_runtimeState, AgesGameContent.AssetRoot,
-            request.Resolve(_treasures),
-            owner.OnSoundRequested,
-            owner.ToScreen);
-        return new MiscellaneousTreasureRoomEntity(
-            pickup,
-            owner.CanCollectGroundTreasure,
-            owner.OnGroundTreasureCollected,
-            record.PostGrantWait,
-            record.PickupDistance,
-            () => CompanionRuntimeState.ForgetRemembered(_runtimeState));
+        return new MiscellaneousTreasureRoomEntity(request.Resolve(_treasures), record.Id,
+            record.SubId, record.AnimationIndex, owner);
     }
 
     private IRoomEntity? CreateRoom2e3Interaction()
@@ -3574,25 +3560,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             ExpectedSubId = record.TreasureSubId,
             ExpectedObjectParameter = record.TreasureParameter
         };
-        var pickup = new GroundTreasurePickup
-        {
-            Name = "Room2e3Bombs",
-            ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex
-        };
-        pickup.Initialize(_runtimeState, AgesGameContent.AssetRoot,
-            request.Resolve(_treasures),
-            owner.OnSoundRequested,
-            owner.ToScreen);
-        return new MiscellaneousTreasureRoomEntity(
-            pickup,
-            owner.CanCollectGroundTreasure,
-            owner.OnGroundTreasureCollected,
-            record.PostGrantWait,
-            record.PickupDistance,
-            preGrant: () =>
-                (_inventory ?? throw new InvalidOperationException(
-                    $"{record.Source} cannot refill Bombs without live inventory."))
-                .RefillBombs());
+        return new MiscellaneousTreasureRoomEntity(request.Resolve(_treasures), record.Id,
+            record.SubId, record.AnimationIndex, owner);
     }
 
     private void BindRoom5bfInteractions(AgesRoomPlacements placements)
@@ -3634,21 +3603,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                         ExpectedObjectParameter =
                             Resources.Room5bf.Constants.TreasureParameter
                     };
-                    var pickup = new GroundTreasurePickup
-                    {
-                        Name = "Room5bfFlippers",
-                        ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex
-                    };
-                    pickup.Initialize(_runtimeState, AgesGameContent.AssetRoot,
-                        request.Resolve(_treasures),
-                        owner.OnSoundRequested,
-                        owner.ToScreen);
-                    return new MiscellaneousTreasureRoomEntity(
-                        pickup,
-                        owner.CanCollectGroundTreasure,
-                        owner.OnGroundTreasureCollected,
-                        Resources.Room5bf.Constants.PostGrantWait,
-                        Resources.Room5bf.Constants.PickupDistance);
+                    return new MiscellaneousTreasureRoomEntity(request.Resolve(_treasures), record.Id,
+                        record.SubId, record.AnimationIndex, owner);
 
                 case Room5bfInteractionKind.SlidingBlock:
                     var block = Resources.Room5bf.Constants;

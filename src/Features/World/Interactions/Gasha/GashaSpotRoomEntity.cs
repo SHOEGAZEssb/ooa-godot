@@ -6,7 +6,7 @@ internal sealed class GashaSpotRoomEntity(GashaSpotInteraction interaction)
         interaction, interaction.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, INativeInteractionRoomEntity, INativeAButtonRoomEntity,
         IPlayerRestriction, IRoomEntityLifetime,
-        IScreenTransitionPreloadRoomEntity
+        IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     public bool DisablesSword => Entity.RestrictsPlayer;
     public bool DisablesItems => Entity.RestrictsPlayer;
@@ -15,6 +15,8 @@ internal sealed class GashaSpotRoomEntity(GashaSpotInteraction interaction)
     public bool DisablesRingTransformations => Entity.RestrictsPlayer;
     public bool Finished => Entity.Finished;
     public bool NativeInitializationPending => Entity.State == InteractionState.Initializing;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => Entity.PendingNutGraphics;
     public void BindNativeInteractionSlot(int slot) => Entity.BindSlot(slot);
     public void ReleaseNativeInteractionSlot() => Entity.ReleaseSlot();
 

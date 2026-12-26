@@ -50,18 +50,18 @@ public sealed partial class ValidationRoot
             value: false);
         LoadValidationRoom(record.Group, record.Room);
 
-        GroundTreasurePickup pickup =
-            _entities.Entities<GroundTreasurePickup>().Single();
+        MiscellaneousTreasureRoomEntity pickup =
+            _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Single();
         FailIf(
-            pickup.Name.ToString() != "Room5b6ChevalRope" ||
-            pickup.Position != new Vector2(0x28, 0x48) ||
-            pickup.Record.TreasureObject != record.TreasureObject ||
-            pickup.Record.Sprite != "spr_quest_items_2" ||
-            pickup.Record.TileBase != 0x10 ||
-            pickup.Record.Palette != 0x03 ||
-            pickup.Record.Animation != record.Animation ||
-            pickup.Record.Source != "mainData.s:group5Mapb6ObjectData" ||
-            pickup.PixelHash == 0,
+            pickup.Npc.Record.Id != 0x6b || pickup.Npc.Record.SubId != 0x0b ||
+            pickup.Npc.Position != new Vector2(0x28, 0x48) ||
+            pickup.RewardRecord.TreasureObject != record.TreasureObject ||
+            pickup.RewardRecord.Sprite != "spr_quest_items_2" ||
+            pickup.RewardRecord.TileBase != 0x10 ||
+            pickup.RewardRecord.Palette != 0x03 ||
+            pickup.RewardRecord.Animation != record.Animation ||
+            pickup.RewardRecord.Source != "mainData.s:group5Mapb6ObjectData" ||
+            pickup.Npc.CurrentAnimationPixelHash == 0,
             "Room 5:b6 did not create the source-positioned and source-drawn " +
             "$6b:$0b Cheval Rope interaction.");
 
@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
             checked((byte)record.ItemRoomFlag));
         LoadValidationRoom(record.Group, record.Room);
         FailIf(
-            _entities.Entities<GroundTreasurePickup>().Count != 0,
+            _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Count() != 0,
             "ROOMFLAG_ITEM did not suppress room 5:b6's $6b:$0b interaction " +
             "on re-entry.");
 
@@ -81,29 +81,30 @@ public sealed partial class ValidationRoot
             checked((byte)record.ItemRoomFlag),
             value: false);
         LoadValidationRoom(record.Group, record.Room);
-        pickup = _entities.Entities<GroundTreasurePickup>().Single();
+        pickup = _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Single();
         _player.WarpTo(new Vector2(0x36, 0x48), recordSafe: false);
         _entities.AdvanceEntityFrames(frame, _player);
+        _entities.AdvanceEntityFrames(frame, _player);
         FailIf(
-            pickup.State != PickupState.Waiting ||
+            pickup.NativeInitializationPending || pickup.ReadByte(0x78) != 0 || pickup.ReadByte(0x45) != 0 ||
             _inventory.HasTreasure(record.TreasureId),
             "Room 5:b6's $6b:$0b collected at objectCheckLinkWithinDistance's " +
             "excluded Manhattan-distance $0e boundary.");
         _player.WarpTo(new Vector2(0x2f, 0x4f), recordSafe: false);
         _entities.AdvanceEntityFrames(frame, _player);
         FailIf(
-            pickup.State != PickupState.Waiting ||
+            pickup.NativeInitializationPending || pickup.ReadByte(0x78) != 0 || pickup.ReadByte(0x45) != 0 ||
             _inventory.HasTreasure(record.TreasureId),
             "Room 5:b6's $6b:$0b lost objectCheckLinkWithinDistance's " +
             "Manhattan geometry at the $07+$07 diagonal boundary.");
 
         _player.WarpTo(new Vector2(0x35, 0x48), recordSafe: false);
-        _entities.AdvanceEntityFrames(frame, _player);
+        GroundTreasurePickup child = AdvanceMiscellaneousTreasureToHeld(pickup);
         RememberedCompanion duringHeldItem =
             CompanionRuntimeState.ReadRemembered(_entities.RuntimeState);
         FailIf(
-            pickup.State != PickupState.Collected ||
-            !pickup.Held ||
+            child.State != PickupState.Collected ||
+            !child.Held ||
             !_inventory.HasTreasure(record.TreasureId) ||
             !_saveData.HasRoomFlag(
                 record.Group,
@@ -116,10 +117,9 @@ public sealed partial class ValidationRoot
                 "Cheval", StringComparison.Ordinal) ||
             !_dialogue.CurrentMessage.Contains(
                 "Rope", StringComparison.Ordinal) ||
-            !_entities.PlayerMovementDisabled ||
+            !_player.World.MovementDisabled ||
             !_entities.PlayerItemUsageDisabled ||
-            !_entities.PlayerMenusDisabled ||
-            !_entities.ScreenTransitionsDisabled,
+            !_entities.PlayerMenusDisabled,
             "Touching room 5:b6's $6b:$0b did not grant and display " +
             "TREASURE_CHEVAL_ROPE $52:$00, set ROOMFLAG_ITEM, clear the " +
             "death-respawn companion ID, and retain the source input lease.");
@@ -128,7 +128,7 @@ public sealed partial class ValidationRoot
         _dialogue.Close();
         StepGameplayUpdates(1, Vector2.Zero);
         FailIf(
-            !pickup.Finished ||
+            !child.Finished || pickup.Finished ||
             CompanionRuntimeState.ReadRemembered(_entities.RuntimeState).Id !=
                 SpecialObjectId.Moosh,
             "The room 5:b6 Rope did not finish its held-item command before " +
@@ -143,7 +143,7 @@ public sealed partial class ValidationRoot
             afterScriptWrite.Room != remembered.Room ||
             afterScriptWrite.Y != remembered.Y ||
             afterScriptWrite.X != remembered.X ||
-            _entities.Entities<GroundTreasurePickup>().Count != 1,
+            _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Count() != 1,
             "Room 5:b6 did not write only wRememberedCompanionId after " +
             "giveitem returned and before wait 30 began.");
         for (int update = 0;
@@ -153,13 +153,13 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(1, Vector2.Zero);
         }
         FailIf(
-            _entities.Entities<GroundTreasurePickup>().Count != 1 ||
-            !_entities.PlayerMovementDisabled,
+            _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Count() != 1 ||
+            !_player.World.MovementDisabled,
             "Room 5:b6's $6b:$0b released input before wait 30 completed.");
         StepGameplayUpdates(1, Vector2.Zero);
         FailIf(
-            _entities.Entities<GroundTreasurePickup>().Count != 0 ||
-            _entities.PlayerMovementDisabled ||
+            _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Count() != 0 ||
+            _player.World.MovementDisabled ||
             _entities.PlayerItemUsageDisabled ||
             _entities.PlayerMenusDisabled,
             "Room 5:b6's $6b:$0b did not delete and release input on the " +

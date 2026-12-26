@@ -51,6 +51,11 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
     internal bool Finished { get; private set; }
     internal int RewardType { get; private set; } = -1;
     internal int DisappearancePhase => _disappearancePhase;
+    internal byte? PendingNutGraphics => State == InteractionState.Initializing &&
+        _save.IsGashaSpotPlanted(Spot.SubId) && _save.GetGashaSpotKillCounter(Spot.SubId) >= _database.NutKills &&
+        _owner.PartSlotAvailable
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.GashaSpot, NutGraphic) : null;
+
 
     internal static IRoomEntity Create(GashaSpotDatabase database, SpotRecord spot, OracleRoomData room,
         OracleSaveData save, RoomEntityManager owner)
@@ -276,6 +281,11 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
             throw new InvalidOperationException("Gasha reward began from the wrong state.");
         RewardType = rewardType;
         _native[SubId] = rewardType;
+        // state5 switches interaction subid before interactionInitGraphics.
+        // Publish the real header to native residency, not merely the new texture.
+        if (_owner.InteractionSlots.At(_slot) is { } actor)
+            _owner.ObjectGraphics.RequireForRoomObject(actor,
+                InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.GashaSpot, rewardType));
         player.RequestGetItemState(1);
         _native.SetPositionHighBytes(player.Position + new Vector2(0, -13),
             _owner.RuntimeState.ReadWramByte(0xd00f));

@@ -2818,3 +2818,10 @@ table cutscenes/pickaxe_worker_03_commands
 on initcollisions,checkabutton actor=Self
 use scripts:pickaxeWorkerSubid03Script
   at 0,3 handler=@helper
+
+table cutscenes/miscellaneous_treasure_commands
+on setcollisionradii,jumpifobjectbyteeq,writeobjectbyte actor=Self
+on asm15 handler=@helper
+on jumptable_objectbyte host=JumpTableYield handler=@first group=Count3
+on writememory handler=@first
+use scripts:interaction6b_subid0aScript

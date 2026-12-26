@@ -49,19 +49,19 @@ public sealed partial class ValidationRoot
             value: false);
         LoadValidationRoom(record.Group, record.Room);
 
-        GroundTreasurePickup pickup =
-            _entities.Entities<GroundTreasurePickup>().Single();
+        MiscellaneousTreasureRoomEntity pickup =
+            _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Single();
         BabyCuccoCharacter[] cuccos =
             _entities.Entities<BabyCuccoCharacter>().ToArray();
         FailIf(
-            pickup.Name.ToString() != "Room2e3Bombs" ||
-            pickup.Position != new Vector2(0x28, 0x28) ||
-            pickup.Record.TreasureObject != "TREASURE_OBJECT_BOMBS_04" ||
-            pickup.Record.Sprite != "spr_common_items" ||
-            pickup.Record.TileBase != 0x10 ||
-            pickup.Record.Palette != 0x04 ||
-            pickup.Record.Animation != record.Animation ||
-            pickup.PixelHash == 0 ||
+            pickup.Npc.Record.Id != 0x6b || pickup.Npc.Record.SubId != 0x0a ||
+            pickup.Npc.Position != new Vector2(0x28, 0x28) ||
+            pickup.RewardRecord.TreasureObject != "TREASURE_OBJECT_BOMBS_04" ||
+            pickup.RewardRecord.Sprite != "spr_common_items" ||
+            pickup.RewardRecord.TileBase != 0x10 ||
+            pickup.RewardRecord.Palette != 0x04 ||
+            pickup.RewardRecord.Animation != record.Animation ||
+            pickup.Npc.CurrentAnimationPixelHash == 0 ||
             cuccos.Length != 3 ||
             _entities.RoomEnemyCount != 3 ||
             !cuccos.Select(cucco => cucco.Position).SequenceEqual(
@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
             checked((byte)record.ItemRoomFlag));
         LoadValidationRoom(record.Group, record.Room);
         FailIf(
-            _entities.Entities<GroundTreasurePickup>().Count != 0 ||
+            _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Count() != 0 ||
             _entities.Entities<BabyCuccoCharacter>().Count != 3,
             "ROOMFLAG_ITEM did not suppress only room 2:e3's Bombs pickup.");
 
@@ -100,17 +100,18 @@ public sealed partial class ValidationRoot
             checked((byte)record.ItemRoomFlag),
             value: false);
         LoadValidationRoom(record.Group, record.Room);
-        pickup = _entities.Entities<GroundTreasurePickup>().Single();
+        pickup = _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Single();
         _player.WarpTo(new Vector2(0x36, 0x28), recordSafe: false);
         _entities.AdvanceEntityFrames(frame, _player);
+        _entities.AdvanceEntityFrames(frame, _player);
         FailIf(
-            pickup.State != PickupState.Waiting ||
+            pickup.NativeInitializationPending || pickup.ReadByte(0x78) != 0 || pickup.ReadByte(0x45) != 0 ||
             _inventory.Bombs != 0x02,
             "Room 2:e3's Bombs collected at the excluded Manhattan-$0e boundary.");
         _player.WarpTo(new Vector2(0x35, 0x28), recordSafe: false);
-        _entities.AdvanceEntityFrames(frame, _player);
+        GroundTreasurePickup child = AdvanceMiscellaneousTreasureToHeld(pickup);
         FailIf(
-            pickup.State != PickupState.Collected ||
+            child.State != PickupState.Collected ||
             _inventory.Bombs != _inventory.MaxBombs ||
             !_saveData.HasRoomFlag(
                 record.Group,
@@ -119,7 +120,7 @@ public sealed partial class ValidationRoot
             !_dialogue.IsOpen ||
             !_dialogue.CurrentMessage.Contains(
                 "Bombs back", StringComparison.Ordinal) ||
-            !_entities.PlayerMovementDisabled ||
+            !_player.World.MovementDisabled ||
             !_entities.PlayerItemUsageDisabled ||
             !_entities.PlayerMenusDisabled,
             "Room 2:e3 did not refill wNumBombs before the $03:$04 grant, " +
@@ -135,12 +136,12 @@ public sealed partial class ValidationRoot
         {
             StepGameplayUpdates(1, Vector2.Zero);
         }
-        FailIf(_entities.Entities<GroundTreasurePickup>().Count != 1 || !_entities.PlayerMovementDisabled,
+        FailIf(_entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Count() != 1 || !_player.World.MovementDisabled,
             "Room 2:e3's $6b:$0a released its source wait before the 30th decrement.");
         StepGameplayUpdates(1, Vector2.Zero);
         FailIf(
-            _entities.Entities<GroundTreasurePickup>().Count != 0 ||
-            _entities.PlayerMovementDisabled ||
+            _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Count() != 0 ||
+            _player.World.MovementDisabled ||
             _entities.PlayerItemUsageDisabled ||
             _entities.PlayerMenusDisabled,
             "Room 2:e3's $6b:$0a did not release input and delete on its " +

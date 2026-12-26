@@ -49,6 +49,32 @@ public sealed partial class ValidationRoot
         }
     }
 
+    private GroundTreasurePickup AdvanceMiscellaneousTreasureToHeld(MiscellaneousTreasureRoomEntity producer)
+    {
+        void Visit() => _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
+        Visit();
+        FailIf(producer.ReadByte(0x78) != 1 || producer.ReadByte(0x45) != 0 || _dialogue.IsOpen,
+            "The native miscellaneous treasure contact probe must yield for one update.");
+        Visit();
+        FailIf(producer.ReadByte(0x45) != 1 || producer.Npc.Visible || _dialogue.IsOpen ||
+            _entities.Entities<GroundTreasurePickup>().Any(),
+            "Native writeobjectbyte hides the producer and yields before the item command.");
+        Visit();
+        FailIf(_dialogue.IsOpen || _entities.Entities<GroundTreasurePickup>().Any(),
+            "Native jumptable_objectbyte must yield before allocating the treasure child.");
+        Visit();
+        var child = _entities.Entities<GroundTreasurePickup>().Single();
+        FailIf(_dialogue.IsOpen || child.State != PickupState.Spawning,
+            "Native giveitem allocates and initializes the child before its grant visit.");
+        Visit();
+        FailIf(!_dialogue.IsOpen || child.State != PickupState.Collected || child.Held,
+            "The native treasure child's first collection visit opens text before the held pose.");
+        Visit();
+        FailIf(!child.Held || producer.Finished,
+            "Native treasure presentation is owned by the independent child, not its producer.");
+        return child;
+    }
+
     private void ValidateRoom5bfInteractions()
     {
         const int group = 5;
@@ -84,8 +110,8 @@ public sealed partial class ValidationRoot
             group, roomId, OracleSaveData.RoomFlagItem, value: false);
         LoadValidationRoom(group, roomId);
 
-        GroundTreasurePickup pickup =
-            _entities.Entities<GroundTreasurePickup>().Single();
+        MiscellaneousTreasureRoomEntity pickup =
+            _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Single();
         LeverSlidingBlockRoomEntity[] blocks = _entities
             .Entities<LeverSlidingBlockRoomEntity>()
             .OrderBy(block => block.BaseRecord.X)
@@ -97,9 +123,9 @@ public sealed partial class ValidationRoot
         LeverConnectionRoomEntity connection =
             _entities.Entities<LeverConnectionRoomEntity>().Single();
         FailIf(
-            pickup.Record.TreasureObject != "TREASURE_OBJECT_FLIPPERS_00" ||
-            pickup.Record.Source != "mainData.s:group5MapbfObjectData" ||
-            pickup.Position != new Vector2(0xb8, 0x1c) ||
+            pickup.RewardRecord.TreasureObject != "TREASURE_OBJECT_FLIPPERS_00" ||
+            pickup.RewardRecord.Source != "mainData.s:group5MapbfObjectData" ||
+            pickup.Npc.Position != new Vector2(0xb8, 0x1c) ||
             blocks.Length != 2 ||
             blocks[0].Position != new Vector2(0xb0, 0x38) ||
             blocks[1].Position != new Vector2(0xc0, 0x38) ||
@@ -108,7 +134,7 @@ public sealed partial class ValidationRoot
             !blocks[0].CurrentAnimationUsesColor(database.BlockPalette[1]),
             "Room 5:bf did not create the source-positioned flippers, two " +
             "PALH_a3 blocks, lever, and source-created connection " +
-            $"(pickup={pickup.Position}, blocks={blocks.Length}/" +
+            $"(pickup={pickup.Npc.Position}, blocks={blocks.Length}/" +
             $"{string.Join(',', blocks.Select(block => block.Position))}, " +
             $"lever={lever.Position}, connection={connection.Position}, " +
             $"opaque={blocks[0].CurrentAnimationOpaquePixels}, " +
@@ -122,7 +148,7 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(group, roomId);
         _entities.AdvanceEntityFrames(frame, _player);
         FailIf(
-            _entities.Entities<GroundTreasurePickup>().Count != 0 ||
+            _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Count() != 0 ||
             _entities.Entities<LeverSlidingBlockRoomEntity>().Count != 2 ||
             _entities.Entities<LeverRoomEntity>().Count != 1 ||
             _entities.Entities<LeverConnectionRoomEntity>().Count != 1,
@@ -136,51 +162,51 @@ public sealed partial class ValidationRoot
         _saveData.SetRoomFlag(
             group, roomId, OracleSaveData.RoomFlagItem, value: false);
         LoadValidationRoom(group, roomId);
-        pickup = _entities.Entities<GroundTreasurePickup>().Single();
+        pickup = _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Single();
         _player.WarpTo(new Vector2(0xbf, 0x23), recordSafe: false);
         _entities.AdvanceEntityFrames(frame, _player);
+        _entities.AdvanceEntityFrames(frame, _player);
         FailIf(
-            pickup.State != PickupState.Waiting ||
+            pickup.NativeInitializationPending || pickup.ReadByte(0x78) != 0 || pickup.ReadByte(0x45) != 0 ||
             _inventory.HasTreasure(TreasureId.Flippers),
             "Room 5:bf's $6b:$0c collected at objectCheckLinkWithinDistance's " +
             "excluded Manhattan-distance $0e boundary.");
         _player.WarpTo(new Vector2(0xbf, 0x22), recordSafe: false);
-        _entities.AdvanceEntityFrames(frame, _player);
+        GroundTreasurePickup child = AdvanceMiscellaneousTreasureToHeld(pickup);
         FailIf(
-            pickup.State != PickupState.Collected ||
-            !pickup.Held ||
+            child.State != PickupState.Collected ||
+            !child.Held ||
             !_inventory.HasTreasure(TreasureId.Flippers) ||
             !_saveData.HasRoomFlag(
                 group, roomId, OracleSaveData.RoomFlagItem) ||
             !_dialogue.IsOpen ||
             !_dialogue.CurrentMessage.Contains(
                 "Flippers", StringComparison.Ordinal) ||
-            !_entities.PlayerMovementDisabled ||
+            !_player.World.MovementDisabled ||
             !_entities.PlayerItemUsageDisabled ||
-            !_entities.PlayerMenusDisabled ||
-            !_entities.ScreenTransitionsDisabled,
-            "Touching room 5:bf's $6b:$0c did not immediately grant and " +
+            !_entities.PlayerMenusDisabled,
+            "Touching room 5:bf's $6b:$0c did not grant and " +
             "display TREASURE_FLIPPERS $2e:$00 under the source input lease.");
 
         StepGameplayUpdates(3, Vector2.Zero);
         _dialogue.Close();
         StepGameplayUpdates(1, Vector2.Zero);
         FailIf(
-            !pickup.Finished ||
-            _entities.Entities<GroundTreasurePickup>().Count != 1,
+            !child.Finished || pickup.Finished ||
+            _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Count() != 1,
             "Closing the room 5:bf Flippers textbox did not end the held " +
             "treasure while retaining its source 30-update script wait.");
         StepGameplayUpdates(1, Vector2.Zero); // producer installs wait30 after its child has retired.
         for (int update = 0; update < database.Constants.PostGrantWait - 1; update++)
             StepGameplayUpdates(1, Vector2.Zero);
         FailIf(
-            _entities.Entities<GroundTreasurePickup>().Count != 1 ||
-            !_entities.PlayerMovementDisabled,
+            _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Count() != 1 ||
+            !_player.World.MovementDisabled,
             "Room 5:bf's $6b:$0c released input before wait 30 completed.");
         StepGameplayUpdates(1, Vector2.Zero);
         FailIf(
-            _entities.Entities<GroundTreasurePickup>().Count != 0 ||
-            _entities.PlayerMovementDisabled ||
+            _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Count() != 0 ||
+            _player.World.MovementDisabled ||
             _entities.PlayerItemUsageDisabled ||
             _entities.PlayerMenusDisabled,
             "Room 5:bf's $6b:$0c did not delete and release input on the " +

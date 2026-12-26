@@ -85,6 +85,8 @@ public sealed partial class ValidationRoot
                         $"{game} Gasha Ring kill {kills}: sprout, mature tree or collectible nut differs.");
                 }
                 var nut = entities.Entities<GashaSpotInteraction>().Single();
+                byte nutHeader = InteractionGraphicsHeaders.For(rooms.AssetRoot).Get(InteractionId.GashaSpot, 0x0a);
+                _ = entities.ObjectGraphics.ResidentTileBase(nutHeader);
                 inventory.GiveTreasure(TreasureId.Sword, 1);
                 inventory.EquipA(TreasureId.Sword);
                 inventory.EquipB(0);
@@ -121,6 +123,8 @@ public sealed partial class ValidationRoot
                 for (int offset = 0x0a; offset <= 0x0f; offset++)
                     FailIf(native[0xd140 + offset] != memory.ReadWramByte(nutAddress + offset),
                         $"{game} Gasha held item coordinate byte {offset:x2} differs from ROM.");
+                byte rewardHeader = InteractionGraphicsHeaders.For(rooms.AssetRoot).Get(InteractionId.GashaSpot, 4);
+                _ = entities.ObjectGraphics.ResidentTileBase(rewardHeader);
                 FailIf(memory.ReadField("wLinkForceState") != 4 || player.IsHoldingItemTwoHands,
                     $"{game} Gasha state5 must queue Link state04 without cancelling item parents.");
                 app.Step(1, Vector2.Zero);
