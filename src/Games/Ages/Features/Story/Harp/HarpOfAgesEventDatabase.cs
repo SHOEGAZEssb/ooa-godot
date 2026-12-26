@@ -168,10 +168,10 @@ internal sealed class HarpOfAgesEventDatabase
             Commands[2] is not CutsceneShowTextCommand { TextId: 0x1d10 } ||
             Commands[4] is not CutsceneSetAnimationCommand
                 { Actor: "Nayru", Animation: 0x07 } ||
-            Commands[6] is not CutscenePlaySoundCommand
+            Commands[6] is not CutscenePlaySoundContinueCommand
                 { Sound: SoundId.SndTuneOfEchoes } ||
             Commands[7] is not CutsceneWaitCommand { Frames: 210 } ||
-            Commands[8] is not CutsceneNativeCommand
+            Commands[8] is not CutsceneNativeYieldCommand
                 { Handler: "ToggleNayruAnimation" } ||
             Commands[9] is not CutsceneWaitCommand { Frames: 75 } ||
             Commands[11] is not CutsceneSetAnimationCommand

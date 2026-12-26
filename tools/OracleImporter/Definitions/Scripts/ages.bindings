@@ -918,8 +918,8 @@ on writememory handler=TextboxFlags
 use scriptHelper:nayruScript07 take=17
   at 4 actor=Nayru animation=36/5a8e8
   at 5,12 actor=Nayru host=RelativeField
-  at 6 host=PlaySound
-  at 8,10 host=Native handler=ToggleNayruAnimation
+  at 6 host=PlaySoundContinue
+  at 8,10 host=NativeYield handler=ToggleNayruAnimation
   at 11 actor=Nayru animation=96/5a60c
   at 16 host=HarpSong handler=PlayHarpSong group=HarpSong
 use scriptHelper:nayruScript07 skip=18

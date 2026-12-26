@@ -148,6 +148,7 @@ internal sealed partial class NativeRomAssets
                 case Receiver.PreviousField: Row("writeobjectbyte", (a - 1).ToString("x2"), B); continue;
                 case Receiver.NativeAnimation: Row("setanimationcontinue", C, payload: animation); continue;
                 case Receiver.PlaySound: Row("playsound", C); continue;
+                case Receiver.PlaySoundContinue: Row("playsoundcontinue", C); continue;
                 case Receiver.GlobalFlag: Row("setglobalflag", op == 0xe0 ? _rom[Helper(at) + 1].ToString("x2") : C); continue;
                 case Receiver.Entry: Row("scriptjump", "0"); continue;
                 case Receiver.End: Row("scriptend"); continue;

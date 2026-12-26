@@ -17,7 +17,7 @@ internal sealed partial class NativeSymbols
         NativeAnimation, LocalAnimation, External, DisabledContinue, Flicker, RemoteMaku, ImpaHelp,
         TradeChoice, TradeJump,
         // keep the serialized receiver IDs after the retired Maku shortcut ($2c).
-        GenericText = 45, HarpSong, Intro, IntroBlock, AngleAndAnimation
+        GenericText = 45, HarpSong, Intro, IntroBlock, AngleAndAnimation, PlaySoundContinue
     }
 
     internal enum MessageStyle : byte { Normal, Raw, WithoutPosition, RawWithoutPosition, Shop, None, Key, Native, SingleLine }

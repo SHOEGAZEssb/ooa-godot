@@ -53,6 +53,7 @@ getrandombits	getrandombits	3	CutsceneGetRandomBitsCommand	required	hex	hex	none
 writememory	writememory	4	CutsceneWriteMemoryCommand	none	hex	none	required	continue	-	memory-write	Write one WRAM byte and continue.
 giveitem	giveitem	3	CutsceneGiveItemCommand	none	hex	hex	none	yield	-	item-give	Create a treasure for immediate collection.
 playsound	scriptCmd_playsound	2	CutscenePlaySoundCommand	none	hex	none	none	yield	-	sound	Queue a sound effect.
+playsoundcontinue	asm15:playSound	4	CutscenePlaySoundContinueCommand	none	hex	none	none	continue	-	sound	Queue a sound through the continuing native asm return.
 setmusic	setmusic	2	CutsceneSetMusicCommand	none	hex	none	none	yield	-	music	Select the active music track.
 flicker	asm15:objectFlickerVisibility	runtime	CutsceneFlickerCommand	required	hex	hex	none	block|continue	ActorId	actor-visible|frame-counter	Run the recognized visibility flicker loop.
 translate	controller:translate	runtime	CutsceneTranslateCommand	required	positive-decimal	decimal	translation	block|yield	ActorId	actor-position|actor-animation	Translate one actor over fixed updates.

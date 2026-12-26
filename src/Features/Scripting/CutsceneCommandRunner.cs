@@ -638,6 +638,12 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
                 Observe(command, "Sound", value: sound.Sound);
                 return CommandResult.Yield;
 
+            // asm15 returns through _scriptCmd_asmRetFunc with carry set.
+            case CutscenePlaySoundContinueCommand sound:
+                host.PlaySound(sound.Sound);
+                Observe(command, "Sound", value: sound.Sound);
+                return CommandResult.Continue;
+
             case CutsceneSetMusicCommand music:
                 host.SetMusic(music.Music);
                 Observe(command, "Music", value: music.Music);

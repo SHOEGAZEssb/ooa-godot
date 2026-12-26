@@ -11,8 +11,68 @@ public sealed partial class ValidationRoot
         public override void ScriptEnded() { }
     }
 
+    private sealed class SoundDispatchFixtureHost : CutsceneCommandHost
+    {
+        public override bool DialogueOpen => false;
+        public List<int> Sounds { get; } = [];
+        public int Signal { get; private set; }
+        public override void PlaySound(int sound) => Sounds.Add(sound);
+        public override void RunNativeHandler(string handler)
+        {
+            if (handler != "Toggle") throw new InvalidOperationException(handler);
+            Signal ^= 1;
+        }
+        public override void ScriptEnded() { }
+    }
+
+    private void ValidateSharedScriptSoundDispatch(OracleGame game)
+    {
+        bool ages = game == OracleGame.Ages;
+        var native = new LinkCollisionRom(bankedStack: true, game: game);
+        const int at = 0xd240, script = 0xc300, tone = 0x4c, secondTone = 0x4d;
+        int queueTail = ages ? 0xffb5 : 0xffb3;
+        native[queueTail] = 0xa0;
+        native[at] = 1;
+        native.Word(at + 0x18, script);
+        native[ages ? 0xffae : 0xffac] = 0x40;
+        native[ages ? 0xffaf : 0xffad] = 0xd2;
+        int playSound = ages ? 0x0c98 : 0x0c74;
+        // $e1 asm15 returns carry set, $a8 xor clears it, $e3 playsound clears it.
+        byte[] program = [0xe1, (byte)(playSound & 255), (byte)(playSound >> 8), tone,
+            0xd7, 3, 0xa8, 0xd7, 2, 0xe3, secondTone, 0xd7, 2, 0];
+        for (int i = 0; i < program.Length; i++) native[script + i] = program[i];
+        var state = new NativeInteractionState(new OracleRuntimeState(game), 2);
+        state[0x40] = 1;
+        var host = new SoundDispatchFixtureHost();
+        var runner = new CutsceneCommandRunner(host, state);
+        CutsceneCommandSource Source(int index, string op) => new("sound-fixture", "sound-fixture", index, 1, op);
+        runner.Start([
+            new CutscenePlaySoundContinueCommand(Source(0, "playsoundcontinue"), tone),
+            new CutsceneWaitCommand(Source(1, "wait"), 3),
+            new CutsceneNativeYieldCommand(Source(2, "nativeyield"), "Toggle"),
+            new CutsceneWaitCommand(Source(3, "wait"), 2),
+            new CutscenePlaySoundCommand(Source(4, "playsound"), secondTone),
+            new CutsceneWaitCommand(Source(5, "wait"), 2),
+            new CutsceneEndCommand(Source(6, "scriptend"))]);
+        for (int visit = 1; visit <= 10; visit++)
+        {
+            native.Call(ages ? 0x2552 : 0x250c, bank: 0, objectPage: 0xd2, objectOffset: 0x40);
+            runner.AdvanceFrame();
+            FailIf(state[0x46] != native[at + 6] || host.Signal != native[0xcfc0] ||
+                host.Sounds.Count != (native[queueTail] & 0x0f) ||
+                host.Sounds.Where((sound, index) => sound != native[0xc0a0 + index]).Any() ||
+                runner.Active == ((native[0xc201] & 0x10) != 0),
+                $"{game} script sound dispatch visit {visit}: counter1, XOR signal or retirement differs.");
+            if (!runner.Active) break;
+        }
+        FailIf(runner.Active || !host.Sounds.SequenceEqual([tone, secondTone]),
+            $"{game} inline and ordinary sound commands lost their native order.");
+    }
+
     private void ValidateSharedScriptObjectByteRom()
     {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            ValidateSharedScriptSoundDispatch(game);
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
         foreach (byte initial in new byte[] { 0xff, 0x00 })
         {

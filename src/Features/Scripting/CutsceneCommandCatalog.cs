@@ -235,6 +235,8 @@ internal static class CutsceneCommandCatalog
                 Hex(path, physicalLine, "arg1", arg1)),
             "playsound" => new CutscenePlaySoundCommand(
                 source, Hex(path, physicalLine, "arg0", arg0)),
+            "playsoundcontinue" => new CutscenePlaySoundContinueCommand(
+                source, Hex(path, physicalLine, "arg0", arg0)),
             "setmusic" => new CutsceneSetMusicCommand(
                 source, Hex(path, physicalLine, "arg0", arg0)),
             "flicker" => new CutsceneFlickerCommand(
@@ -693,6 +695,11 @@ internal sealed record CutsceneBranchYieldCommand(
     : CutsceneCommand(Source);
 
 internal sealed record CutscenePlaySoundCommand(
+    CutsceneCommandSource Source,
+    int Sound)
+    : CutsceneCommand(Source);
+
+internal sealed record CutscenePlaySoundContinueCommand(
     CutsceneCommandSource Source,
     int Sound)
     : CutsceneCommand(Source);

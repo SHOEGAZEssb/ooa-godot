@@ -277,7 +277,6 @@ public sealed partial class ValidationRoot
             StepRoomEventFrames(1);
             _sound.ClearPlayRequestAudit();
             StepRoomEventFrames(1);
-            StepRoomEventFrames(1);
             FailIf(
                 harpEvent.CommandInstruction != 7 ||
                 harpEvent.CommandCounter != 210 ||
@@ -286,6 +285,9 @@ public sealed partial class ValidationRoot
                 "and install wait 210 in source command order.");
 
             StepRoomEventFrames(210);
+            FailIf(harpEvent.CommandInstruction != 9 || harpEvent.CommandCounter > 0,
+                "Native xorcfc0bit yields before loading the next wait.");
+            StepRoomEventFrames(1);
             FailIf(
                 harpEvent.CommandInstruction != 9 ||
                 harpEvent.CommandCounter != 75 ||
@@ -303,6 +305,8 @@ public sealed partial class ValidationRoot
                 harpEvent.MusicNotesSpawned != pausedNotes,
                 "cfc0 bit 0 did not pause Nayru's animation and new notes " +
                 "through the first 74 updates of wait 75.");
+            StepRoomEventFrames(1);
+            FailIf(harpEvent.CommandInstruction != 11, "Unpause xor yields before animation dispatch.");
             StepRoomEventFrames(1);
             FailIf(
                 harpEvent.CommandInstruction != 12 ||
@@ -458,8 +462,8 @@ public sealed partial class ValidationRoot
             string[] expectedOpcodes =
             [
                 "wait", "writememory", "showtext", "wait",
-                "setanimation", "writeobjectbyte", "playsound", "wait",
-                "native", "wait", "native", "setanimation",
+                "setanimation", "writeobjectbyte", "playsoundcontinue", "wait",
+                "nativeyield", "wait", "nativeyield", "setanimation",
                 "writeobjectbyte", "wait", "writememory", "showtext",
                 "nativeblock", "wait", "writememory", "giveitem",
                 "wait", "scriptend"
