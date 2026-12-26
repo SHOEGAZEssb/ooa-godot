@@ -114,6 +114,38 @@ public sealed partial class ValidationRoot
             FailIf(expected != start + new Vector2(0, .5f) || _player.PrecisePosition != expected,
                 $"Ordinary NPC ${actor.Npc.Record.Id:x2}:${actor.Npc.Record.SubId:x2}: ROM post-movement clamp {expected}, clone {_player.PrecisePosition}.");
         }
+        // The Tokay item-holder source branches to the same shared tail
+        // in both borrowed and retrieved-item states. Use a fractional
+        // diagonal approach grazing the actual $1:bb NPC.
+        foreach (bool returned in new[] { false, true })
+        {
+            _saveData.SetRoomFlag(1, 0xbb, OracleSaveData.RoomFlag40, returned);
+            LoadValidationRoom(1, 0xbb);
+            StepGameplayUpdates(8, Vector2.Zero);
+            var actor = _entities.EntityAdapters<TokayNpcRoomEntity>().Single(n => n.Npc.Record.SubId == 0x0a);
+            var center = actor.Npc.Position;
+            var start = center + new Vector2(6.4453125f, 12.515625f);
+            _player.WarpTo(start);
+            const int speed = 0x28, angle = 28, slot = 0xd240, radius = 6;
+            var native = new LinkCollisionRom(bankedStack: true, game: OracleGame.Ages);
+            native[0xd000] = 3; native[slot] = 1;
+            native.Word(0xd00c, (int)(start.X * 256)); native.Word(0xd00a, (int)(start.Y * 256));
+            native[0xd026] = native[0xd027] = radius;
+            native[slot + 0x26] = native[slot + 0x27] = radius;
+            native[slot + 0x0b] = (byte)center.Y; native[slot + 0x0d] = (byte)center.X;
+            native.Call(0x5d9f, speed: speed, angle: angle);
+            Vector2 moved = new Vector2(native.Word(0xd00c), native.Word(0xd00a)) / 256;
+            Vector2 resolved = _player.World.ResolveNativeMovement(start, speed, angle, allowWallSlide: true, adjacentWalls: 0);
+            FailIf(start + resolved != moved || !_entities.BlocksLink(moved) || _entities.BlocksLink(moved, beforeInteractions: true),
+                $"Tokay holder, returned={returned}: Link movement must precede NPC separation, {start + resolved}/{moved}.");
+            _player.SetScriptedPosition(start + resolved);
+            native[0xffae] = 0x40; native[0xffaf] = 0xd2;
+            native.Call(0x2680, bank: 0, objectPage: 0xd2, objectOffset: 0x40);
+            actor.UpdateFrame(new(_player, 0, false, null), []);
+            Vector2 expected = new Vector2(native.Word(0xd00c), native.Word(0xd00a)) / 256;
+            FailIf(_player.PrecisePosition != expected,
+                $"Tokay holder, returned={returned}: original post-movement clamp {expected}, clone {_player.PrecisePosition}.");
+        }
         ReinitializeGameplayForValidation();
     }
 

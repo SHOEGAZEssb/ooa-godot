@@ -68,6 +68,11 @@ internal sealed class TokayNpcRoomEntity(TokayCharacter npc, Action<TokayCharact
         }
         npc.UpdateNative(frame.Player);
     }
+    // These tokayState1 handlers call interactionAnimateAsNpc or its
+    // facing variant: Link moves first, then the native NPC tail separates
+    // overlapping high coordinates, retaining the fractional movement.
+    public bool BlocksBeforeInteractions => Entity.Record.SubId is not
+        (>= 0x05 and <= 0x0a or >= 0x0d and <= 0x19 or >= 0x1d and <= 0x1f);
     public bool BlocksLink(Vector2 center) => Entity.BlocksLinkCenter(center);
     public NpcCharacter? FindTalkTarget(Player player) =>
         Entity.CanTalkTo(player) ? Entity : null;
