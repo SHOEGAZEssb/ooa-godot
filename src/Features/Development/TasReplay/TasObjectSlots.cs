@@ -1108,6 +1108,16 @@ internal sealed record TasObjectSlots(
                     slot.fields["visible"] = detector.Node.Visible;
                     SetPosition(slot, detector.Node.Position);
                 }
+                else if (actor?.PresentationNode is ShadowHagShadowEffect hagShadow)
+                {
+                    slot.fields["id"] = PartId.ShadowHagShadow;
+                    slot.fields["state"] = hagShadow.NativeState;
+                    slot.fields["counter1"] = hagShadow.NativeCounter;
+                    slot.fields["angle"] = hagShadow.NativeAngle;
+                    slot.fields["speed"] = hagShadow.NativeSpeed;
+                    slot.fields["visible"] = hagShadow.Visible;
+                    SetPosition(slot, hagShadow.Position);
+                }
                 else if (actor?.PresentationNode is BossShadowEffect shadow)
                 {
                     slot.fields["id"] = PartId.Shadow;

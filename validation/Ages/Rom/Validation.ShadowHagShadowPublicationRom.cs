@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
             // keep the parent present but freeze only ENEMY updates. PARTs
             // still consume the current global Link target in this phase.
             F1Set(boss,"_initialized",true);F1Set(boss,"_introActive",false);F1Set(boss,"_state",ShadowHagState.ShadowsChasing);
-            F1Set(boss,"_counter1",150);F1Set(boss,"_counter2",4);boss.Position=new(120,88);
+            F1Set(boss,"_counter1",150);F1Set(boss,"_counter2",4);boss.Position=fractional?new(120.25f,88.5f):new(120,88);
             _runtimeState.SetWramByte(0xcc8a,4);_runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
             var actor=_entities.Spawn<ShadowHagShadowEffect>(new ShadowHagShadowSpawn(boss,index));
             var adapter=_entities.EntityAdapters<ShadowHagShadowRoomEntity>().Single();_player.BeginCutsceneControl(owner:actor);
@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
             _player.WarpTo(target);F1Set(boss,"_linkPosition",target);
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,(int)target.X,(int)target.Y);
             const int parent=0xd080;native[parent]=1;native[parent+1]=0x7a;native[parent+6]=150;native[parent+7]=4;
-            native[parent+11]=88;native[parent+13]=120;
+            native.Word(parent+10,(int)(boss.Position.Y*256));native.Word(parent+12,(int)(boss.Position.X*256));
             int at=0xd0c0+F1Parts.RequireIndex(adapter)*256;native[at]=1;native[at+1]=0x41;native[at+9]=(byte)index;
             native[at+11]=88;native[at+13]=120;native.Word(at+0x16,parent);
             var observedCapture = new MovementScratchCapture(_runtimeState);int updates=0;

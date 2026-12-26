@@ -49,6 +49,8 @@ public static class PartId
     public const int Lightning = 0x27;
     // constants/ages/parts.s: PART_ROTATABLE_SEED_THING
     public const int RotatableSeedThing = 0x33;
+    // constants/ages/parts.s: PART_SHADOW_HAG_SHADOW
+    public const int ShadowHagShadow = 0x41;
     // constants/ages/parts.s: PART_TINGLE_BALLOON
     public const int TingleBalloon = 0x44;
     // constants/ages/parts.s: PART_TRIFORCE_STONE

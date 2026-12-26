@@ -17,6 +17,10 @@ internal sealed partial class ShadowHagShadowEffect : TransitionOffsetNode2D
     internal bool Finished { get; private set; }
     internal ShadowHagShadowState State => _state;
     internal int Angle => _angle;
+    internal int NativeState => _initialized ? (int)_state + 1 : 0;
+    internal int NativeCounter => _counter1;
+    internal int NativeAngle => _initialized ? _angle : _angleIndex;
+    internal int NativeSpeed => _initialized ? 0x28 : 0;
 
     internal void Initialize(
         ShadowHagBoss owner,
@@ -36,7 +40,9 @@ internal sealed partial class ShadowHagShadowEffect : TransitionOffsetNode2D
         _owner = owner;
         _runtime = runtime;
         _angleIndex = angleIndex;
-        Position = owner.Position;
+        // ecom_spawnProjectile calls objectCopyPosition, which copies high bytes only.
+        Position = new Vector2(OracleObjectPosition.HighByte(owner.Position.X),
+            OracleObjectPosition.HighByte(owner.Position.Y));
         ZIndex = ObjectDrawPriority.BehindLinkZIndex;
         Visible = false;
         _animation = new EnemyAnimationPlayer(this, visual.Animations.Length);
@@ -92,8 +98,8 @@ internal sealed partial class ShadowHagShadowEffect : TransitionOffsetNode2D
                 Vector2 pixels = OracleObjectMath.ToPixelPosition(Position);
                 Vector2 targetPixels =
                     OracleObjectMath.ToPixelPosition(targetPosition);
-                if (Mathf.Abs(pixels.X - targetPixels.X) <= 4 &&
-                    Mathf.Abs(pixels.Y - targetPixels.Y) <= 4)
+                if (unchecked((byte)((int)pixels.X - (int)targetPixels.X + 4)) < 9 &&
+                    unchecked((byte)((int)pixels.Y - (int)targetPixels.Y + 4)) < 9)
                 {
                     _owner.ShadowReturned();
                     _state = ShadowHagShadowState.DeletePending;
