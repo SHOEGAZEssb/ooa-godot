@@ -155,8 +155,7 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
                 UpdateIntro(spawns);
                 break;
             case SubterrorState.Digging:
-                AdvanceAnimation();
-                if (AnimationParameter == 0)
+                if (AdvanceTransitionAnimation())
                     BeginUndergroundMovement(spawns);
                 break;
             case SubterrorState.UndergroundMoving:
@@ -249,8 +248,7 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
                 return;
 
             case 1:
-                AdvanceAnimation();
-                if (AnimationParameter != 0)
+                if (!AdvanceTransitionAnimation())
                     return;
                 spawns.Add(new RockDebrisSpawn(Position, InteractionId.RockDebris));
                 _substate = 2;
@@ -405,8 +403,7 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
             return;
         }
 
-        AdvanceAnimation();
-        if (AnimationParameter != 0)
+        if (!AdvanceTransitionAnimation())
             return;
         BeginUndergroundMovement(spawns);
         _dirtEnabled = false;
@@ -531,6 +528,14 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
     private static int DecrementByte(int value) => (value - 1) & 0xff;
     private static int DecrementCounter2(int value) =>
         value == 0 ? 0 : value - 1;
+
+    // subterror_retFromCallerIfAnimationUnfinished returns to its caller
+    // only when the freshly advanced animation parameter is nonzero.
+    private bool AdvanceTransitionAnimation()
+    {
+        AdvanceAnimation();
+        return AnimationParameter != 0;
+    }
 }
 
 internal enum SubterrorState

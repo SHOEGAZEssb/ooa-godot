@@ -7,6 +7,7 @@ internal sealed class SubterrorBossRoomEntity
         IScreenTransitionPreloadRoomEntity
 {
     protected override int GaleCollisionMode => ObjectCollisionDatabase.For(AgesGameContent.AssetRoot).EnemyMode(Entity.Record.Id);
+    protected override int? NativeGraphicsEnemyId => Entity.Record.Id;
 
     internal SubterrorBossRoomEntity(
         SubterrorBoss boss)

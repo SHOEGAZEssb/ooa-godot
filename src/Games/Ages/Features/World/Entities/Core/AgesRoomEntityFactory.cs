@@ -1340,7 +1340,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     owner.OnRoomEntityDialogueRequested,
                     owner.IsTextActive,
                     _animationTick,
-                    Resources.MoonlitGrotto.SubterrorMessage,owner.InitializeBossRoom);
+                    Resources.MoonlitGrotto.SubterrorMessage,
+                    () => owner.InitializeBossRoomWithExtraGraphics((byte)definition.Id));
                 return new SubterrorBossRoomEntity(
                     subterror);
             case DungeonObjectKind.ShadowHag:

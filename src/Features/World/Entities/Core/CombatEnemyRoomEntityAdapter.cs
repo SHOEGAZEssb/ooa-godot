@@ -24,10 +24,11 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
     private bool _seedBurning;
     // updateEnemy always uses enemyStandardUpdate before dispatch. The live
     // state-zero visit owns the imported header, including in-room births.
+    protected virtual int? NativeGraphicsEnemyId => combatDescriptor.Source?.Id;
     bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;
     byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader =>
-        Entity.InitializationPending && combatDescriptor.Source is { } source
-            ? EnemyDefinitionDatabase.For(source.AssetRoot).GraphicsHeader(source.Id) : null;
+        Entity.InitializationPending && NativeGraphicsEnemyId is int id
+            ? EnemyDefinitionDatabase.For(Entity.AssetRoot).GraphicsHeader(id) : null;
     // bank0.enemyStandardUpdate initializes var3e to $01.
     protected virtual int NativeItemReactionFlags => 1;
     public virtual bool ApplyMinecartCollision(MinecartCollisionRoomEntity item, ICollection<RoomEntitySpawn> spawns)

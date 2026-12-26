@@ -6,6 +6,99 @@ public sealed partial class ValidationRoot
     private void ValidateSubterrorDrillDistanceRom() => CompareSubterrorDrillMovementRom(distance: true);
     private void ValidateSubterrorDrillFractionsRom() => CompareSubterrorDrillMovementRom(distance: false);
 
+    private void ValidateSubterrorExtraGraphicsRom()
+    {
+        foreach (bool warm in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x4d);
+            var owner = _entities.EntityAdapters<IRoomEntity>().Single(actor => actor.PresentationNode is SubterrorBoss);
+            F1Retain(owner);
+            var boss = (SubterrorBoss)owner.Node;
+            var native = new BraceletRom(_currentRoom, _player.PrecisePosition, 0, 0xff, game: OracleGame.Ages);
+            native.LoadSave(_saveData);
+            native[0xcc2d] = 4;
+            native[0xcd00] = 8;
+            native[0xd080] = 1;
+            native[0xd081] = 0x72;
+            native[0xd08b] = (byte)boss.Position.Y;
+            native[0xd08d] = (byte)boss.Position.X;
+            _runtimeState.SetField("wScrollMode", 8);
+            const int cursor = 0xcc06, headers = 0xcc08;
+            _entities.ObjectGraphics.ClearResidentHeaders();
+            for (int i = 0; i < 16; i++) native.SetNativeByte(headers + i, 0);
+            _runtimeState.SetWramByte(cursor, 6); native.SetNativeByte(cursor, 6);
+            if (warm)
+            {
+                _runtimeState.SetWramByte(headers + 10, 0xb1);
+                native.SetResidentObjectGraphics(5, 0xb1);
+            }
+            native.AdvanceEnemies(_entities.FrameCounter);
+            var transfers = new List<byte>();
+            using (var pass = _entities.RunObjectPass(FixedUpdateClock.UpdateDelta, _player))
+                while (pass.MoveNext()) transfers.Add(pass.Current);
+            int request = _runtimeState.FieldAddress("wEnemyIDToLoadExtraGfx");
+            FailIf(native[request] != 0x72 || _runtimeState.ReadWramByte(request) != native[request] ||
+                _entities.ObjectGraphics.PendingExtraGraphicsWaits() != 3 ||
+                !transfers.SequenceEqual(warm ? Array.Empty<byte>() : new byte[] { 0xb1 }),
+                $"Subterror state zero must load the base $b1 header and request its $b1/$b2/$b3 chain, warm={warm}.");
+            Check("base initialization");
+            native.RefreshObjectGraphics();
+            _entities.RefreshRoomObjectGraphicsOwners();
+            Check("extra graphics refresh");
+            FailIf(_runtimeState.ReadWramByte(request) != native[request] || native[request] != 0,
+                "The common refresh must consume Subterror's native request exactly once.");
+
+            void Check(string phase)
+            {
+                FailIf(_runtimeState.ReadWramByte(cursor) != native.ReadNativeByte(cursor), $"Subterror {phase}: cursor differs.");
+                for (int i = 0; i < 16; i++)
+                    FailIf(_runtimeState.ReadWramByte(headers + i) != native.ReadNativeByte(headers + i),
+                        $"Subterror {phase}: resident byte {i:x2}, warm={warm}.");
+            }
+        }
+    }
+
+    private void ValidateSubterrorTransitionAnimationRom()
+    {
+        foreach (var (state, substate, animation) in new[]
+        {
+            (SubterrorState.WaitingForDoors, 1, 6),
+            (SubterrorState.Digging, 0, 4),
+            (SubterrorState.Drilling, 1, 7),
+        })
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x4d);
+            var owner = _entities.EntityAdapters<IRoomEntity>().Single(actor => actor.PresentationNode is SubterrorBoss);
+            F1Retain(owner);
+            var boss = (SubterrorBoss)owner.Node;
+            boss.Position = new(120, 88); boss.Health = 20;
+            F1Set(boss, "_initialized", true);
+            F1Set(boss, "_state", state); F1Set(boss, "_substate", substate);
+            F1Set(boss, "_dirtEnabled", false);
+            boss.Animation.SetAnimation(animation);
+            var native = F1Native(0x72, 0, (int)state, boss.Position);
+            native[0xd085] = (byte)substate; native[0xd0a9] = 20;
+            native.SetEnemyAnimation(0, animation);
+            bool completed = false;
+            for (int visit = 1; visit <= 120; visit++)
+            {
+                F1Enemy(native);
+                var spawns = new List<RoomEntitySpawn>();
+                boss.UpdateFrame(_player, spawns);
+                FailIf((int)boss.State != native[0xd084] || boss.Substate != native[0xd085] ||
+                    boss.Animation.RemainingUpdates != native[0xd0a0] || boss.AnimationParameter != native[0xd0a1],
+                    $"Subterror ${((int)state):x2}:{substate}, visit {visit}: the native animation parameter must gate the next state.");
+                if (boss.State == state && boss.Substate == substate) continue;
+                FailIf(visit == 1 || (state == SubterrorState.WaitingForDoors ?
+                    spawns.Count(s => s is RockDebrisSpawn) != 1 : spawns.Count(s => s is SubterrorDirtSpawn) != 1),
+                    "Subterror must wait through its animation and create the source child on completion.");
+                completed = true;
+                break;
+            }
+            FailIf(!completed, "Subterror animation transition never completed.");
+        }
+    }
+
     private void ValidateSubterrorPlanarPublicationRom()
     {
         foreach (bool batched in new[] { false, true })
