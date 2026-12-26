@@ -845,7 +845,6 @@ use scripts:goron_subid07_pressedAFromNappingLoop
   at 19 animation=96/5a5a6
 use scripts:goron_subid08Script
 use scripts:goron_subid08_pressedAFromNappingLoop
-  at 0 host=BranchYield
 use scripts:goron_subid09Script_A
   at 13 handler=@call
   at 19,26,30,37 handler=@operands

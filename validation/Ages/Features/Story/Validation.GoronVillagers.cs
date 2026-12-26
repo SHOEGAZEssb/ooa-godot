@@ -101,6 +101,13 @@ public sealed partial class ValidationRoot
             _inventory.GiveTreasure(TreasureId.BrotherEmblem,0); _inventory.GiveTreasure(past?TreasureId.GoronVase:TreasureId.RockBrisket,0);
             Vector2 start=guard.Actor.Position;
             ApproachGoronFromFloor(guard); StepGameplayUpdates(1,Vector2.Zero,["attack"],["attack"]);
+            // Native $83 loadScript returns carry set, enters disableinput,
+            // then pressedAButton's write yields until the next object visit.
+            FailIf(!guard.InputLocked || _dialogue.IsOpen,
+                $"Guard 2:{room:x2} must lock Link in the same visit as the A press.");
+            StepGameplayUpdates(1,Vector2.Zero);
+            FailIf(!_dialogue.IsOpen,
+                $"Guard 2:{room:x2} must open the first textbox on the next visit.");
             AdvanceGoronDialogue(400,1);
             FailIf(!_saveData.HasRoomFlag(2,room,0x80)||_saveData.HasRoomFlag(2,room,0x40)||
                 guard.Actor.Position!=start+Vector2.Left*16||_entities.RuntimeState.ReadWramByte(AgesWramAddress.wTmpcfc0)!=1,
