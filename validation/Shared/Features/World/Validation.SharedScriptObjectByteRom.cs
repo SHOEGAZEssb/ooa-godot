@@ -183,4 +183,33 @@ public sealed partial class ValidationRoot
             });
     }
 
+    private void ValidateSharedCutscenePaletteTransferRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                var session = root._gameplaySession!;
+                var memory = session.Rooms.RuntimeState;
+                int mode = memory.FieldAddress("wPaletteThread_mode");
+                int speed = memory.FieldAddress("wPaletteThread_speed");
+                const int offset = 0xc2ff;
+                var native = new BraceletRom(session.Rooms.CurrentRoom, Vector2.Zero, 0, 0xff, game: game);
+                native.SetNativeByte(mode, 2); native.SetNativeByte(speed, 1); native.SetNativeByte(offset, 32);
+                var owner = new NativePaletteTransitionOwner(session.Transitions);
+                owner.WhiteFade(false, advanceDuringGraphicsTransfer: true);
+                for (int visit = 1; visit <= 33; visit++)
+                {
+                    native.AdvancePaletteThread();
+                    // A suspended object-graphics pass visits the same native
+                    // VBlank palette thread, without another gameplay visit.
+                    if (visit is 2 or 4 or 7) session.Transitions.AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
+                    else owner.Advance();
+                    FailIf(session.Transitions.NativePaletteThreadMode != native.ReadNativeByte(mode) ||
+                        session.Transitions.NativePaletteFadeOffset != native.ReadNativeByte(offset),
+                        $"{game}: native white fade mode/offset differs at VBlank {visit}.");
+                }
+                FailIf(session.Transitions.NativePaletteFadeActive, $"{game}: native white fade did not end.");
+            });
+    }
+
 }

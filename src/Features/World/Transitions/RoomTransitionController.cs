@@ -165,6 +165,7 @@ public class RoomTransitionController : IDisposable
 	// palette-thread lifetime, including its terminal update. A held black
 	// screen or a landing animation after fade-in is not an active fade.
 	private int _nativePaletteDirection, _nativePaletteOffset, _nativePaletteDelay = 1, _nativePaletteCounter = 1;
+	private bool _nativePaletteDuringGraphicsTransfer;
 	private Color _nativePaletteColor = Colors.White;
 	private int _nativePaletteSpeed = 1;
 	private Color[,]? _nativeBackgroundFadeSource;
@@ -209,13 +210,17 @@ public class RoomTransitionController : IDisposable
 	// native graphics states with the status window off-screen render the
 	// room BG at display y=0 while retaining the original OBJ draw origin.
 	internal bool NativeRoomUsesFullScreen {get;set;}
+	internal int NativePaletteFadeOffset => _nativePaletteDirection == 0 ? 0 : _nativePaletteOffset;
 	internal bool NativePaletteFadeActive => _nativePaletteDirection != 0 || _nativeDarkeningRoom is not null || _nativePaletteMixRoom is not null;
 	internal bool ArrivalOwnsRoomDarkening => _warpActive && _warpPhase == WarpPhase.FadeIn &&
 		_arrivalRoomPaletteResolved && ReferenceEquals(_nativeDarkeningRoom, _rooms.CurrentRoom);
 	internal int NativePaletteThreadMode=>_nativePaletteMixRoom is not null ? 8 : _nativeDarkeningRoom is not null ? (_nativeRoomColorTarget == 0 ? 6 : 5) : _nativePaletteDirection==0?0:
 		(_nativePaletteColor==Colors.Black?(_nativePaletteDirection>0?3:4):(_nativePaletteDirection>0?1:2))|(_nativePaletteDelay>1?8:0);
-	internal void BeginNativeWhiteFade(bool fadeOut, int delay = 1, int speed = 1)
-		=> BeginNativePaletteFade(Colors.White, fadeOut, delay, speed);
+	internal void BeginNativeWhiteFade(bool fadeOut, int delay = 1, int speed = 1, bool advanceDuringGraphicsTransfer = false)
+	{
+		BeginNativePaletteFade(Colors.White, fadeOut, delay, speed);
+		_nativePaletteDuringGraphicsTransfer = advanceDuringGraphicsTransfer;
+	}
 	internal void BeginNativeLightRoomDarkening()
 		=> BeginNativeRoomDarkening(-9); // darkenRoomLightly: target $f7.
 	internal void BeginNativeRoomDarkening(int offset, int speed = 1)
@@ -288,6 +293,7 @@ public class RoomTransitionController : IDisposable
 		RestoreNativeBackgroundFade();_nativeDarkeningRoom = null;
 		ClearNativePaletteMix();
 		_nativeMaskedBackground=null;_nativeMaskedSprites=null;
+		_nativePaletteDuringGraphicsTransfer = false;
 		_nativePaletteColor = color;
 		_nativePaletteSpeed = speed;
 		_nativePaletteDirection = fadeOut ? 1 : -1;
@@ -693,7 +699,9 @@ public class RoomTransitionController : IDisposable
 	{
 		// the palette thread keeps running while the room's first object pass
 		// yields to VBlank for object graphics, without another Link update.
-		if (_warpPhase == WarpPhase.FadeIn && !ExtendedSequenceActive)
+		if (_nativePaletteDuringGraphicsTransfer && _nativePaletteDirection != 0)
+			AdvanceNativeWhiteFade();
+		else if (_warpPhase == WarpPhase.FadeIn && !ExtendedSequenceActive)
 			AdvanceWarpUpdate(paletteOnly: true);
 	}
 

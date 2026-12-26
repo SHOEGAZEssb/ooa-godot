@@ -7,19 +7,20 @@ namespace Oracles;
 /// remote Maku interaction $8a:$00/v$04.
 /// </summary>
 internal sealed class PostD3RemoteMakuEvent :
-    IRoomEvent,
+    RoomCutsceneCommandHost, IRoomEvent,
     IUpdatesDuringDialogueRoomEvent,
     IRoomEventDialogueContext
 {
     private readonly RoomEventContext _context;
-    private RoomEventResources? _resources;
-    private RoomEventResources EventResources => _resources ??= new(_context, this);
+    public override RoomEventContext Context => _context;
     private readonly PostD3RemoteMakuDatabase _database = new();
     private readonly BlackTowerEntranceEventDatabase _towerDatabase = new();
     private readonly RemoteMakuThirdEssenceEvent _remoteMaku;
     private readonly NativeScriptInputControl _input;
     private readonly NativePaletteTransitionOwner _palette;
     private NativeEventScriptNpcRoomEntity? _controller;
+    private CutsceneCommandRunner? _palaceScript;
+    private bool _towerPending;
     private PostD3RemoteMakuStage _stage;
     private int _counter;
     private int _fadeFrame;
@@ -119,7 +120,9 @@ internal sealed class PostD3RemoteMakuEvent :
             _controller = null;
             return;
         }
+        if (_towerPending) { _towerPending = false; return; }
         AdvanceStage();
+        _palette.Advance();
     }
 
     private void AdvanceStage()
@@ -145,37 +148,11 @@ internal sealed class PostD3RemoteMakuEvent :
                 if (!_context.Transitions.NativePaletteFadeActive) LoadPalace();
                 return;
             case PostD3RemoteMakuStage.PalaceFadeIn:
-                if (UpdateFade(fadeOut: false))
-                {
-                    _counter = _database.Record.PalaceWait;
-                    _stage = PostD3RemoteMakuStage.PalaceWait;
-                }
-                return;
             case PostD3RemoteMakuStage.PalaceWait:
-                if (--_counter == 0)
-                {
-                    _context.ShowDialogue(_database.Record.PalaceText);
-                    _stage = PostD3RemoteMakuStage.PalaceDialogue;
-                }
-                return;
             case PostD3RemoteMakuStage.PalaceDialogue:
-                if (!_context.DialogueOpen)
-                {
-                    _counter = _database.Record.PalacePostWait;
-                    _stage = PostD3RemoteMakuStage.PalacePostWait;
-                }
-                return;
             case PostD3RemoteMakuStage.PalacePostWait:
-                if (--_counter == 0)
-                {
-                    _fadeFrame = 0;
-                    _stage = PostD3RemoteMakuStage.PalaceFadeOut;
-                }
-                return;
             case PostD3RemoteMakuStage.PalaceFadeOut:
-                if (UpdateFade(fadeOut: true))
-                    _stage = PostD3RemoteMakuStage.LoadTower;
-                return;
+                return; // Ambi's physical slot runs the imported script.
             case PostD3RemoteMakuStage.LoadTower:
                 LoadTower();
                 return;
@@ -243,6 +220,9 @@ internal sealed class PostD3RemoteMakuEvent :
         if (_controller is { Finished: false } controller && GodotObject.IsInstanceValid(controller.Npc))
             controller.Delete();
         _controller = null;
+        _palaceScript?.Clear();
+        _palaceScript = null;
+        _towerPending = false;
         _input.Cancel();
         _palette.Cancel();
         RemoveTowerScreen();
@@ -308,7 +288,7 @@ internal sealed class PostD3RemoteMakuEvent :
         _ambi = AllocatePalaceActor(_database.CreateAmbiRecord());
         _nayru = AllocatePalaceActor(_database.CreateNayruRecord());
         _context.Sound.PlaySound(record.Music);
-        _fadeFrame = 0;
+        _palette.WhiteFade(false, advanceDuringGraphicsTransfer: true);
         _stage = PostD3RemoteMakuStage.PalaceFadeIn;
     }
 
@@ -319,7 +299,7 @@ internal sealed class PostD3RemoteMakuEvent :
             var npc = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
             var native = new NativeEventScriptNpcRoomEntity(npc, _context.Entities.RuntimeState,
                 _context.Player, () => InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(record.Id, record.SubId),
-                InitializePalaceActor, actor => actor.Npc.AdvanceAnimationUpdates(1));
+                InitializePalaceActor, AdvancePalaceActor);
             native.InitializationGraphicsOnlyOnRoomArrival = false;
             return native;
         }) ?? throw new InvalidOperationException("Post-D3 palace source interaction allocation failed.");
@@ -337,7 +317,51 @@ internal sealed class PostD3RemoteMakuEvent :
             actor.WriteByte(0x5c, 6);
             actor.Npc.SetScriptPaletteOverride(_database.PossessedNayruPalette);
         }
+        else
+        {
+            _palaceScript = new CutsceneCommandRunner(this, actor.Npc.NativeState);
+            _palaceScript.Start(_database.PalaceCommands);
+        }
         return false;
+    }
+
+    private void AdvancePalaceActor(NativeEventScriptNpcRoomEntity actor)
+    {
+        actor.Npc.AdvanceAnimationUpdates(1); // ambi_updateAnimationAndRunScript
+        if (actor.Npc.Record.Id != _database.Record.AmbiId || _palaceScript is null) return;
+        if (_stage == PostD3RemoteMakuStage.PalaceDialogue && !_context.DialogueOpen)
+            _stage = PostD3RemoteMakuStage.PalacePostWait;
+        _palaceScript.AdvanceFrame();
+        if (!_palaceScript.Active) actor.Delete();
+    }
+
+    public override bool GateOpen(string gate)
+    {
+        if (gate != "PaletteDone") throw UnsupportedCommand(gate);
+        if (_context.Transitions.NativePaletteFadeActive) return false;
+        if (_stage == PostD3RemoteMakuStage.PalaceFadeIn) _stage = PostD3RemoteMakuStage.PalaceWait;
+        return true;
+    }
+
+    public override void ShowText(int id, string message)
+    {
+        _context.ShowDialogue(message, sourceTextId: id);
+        _stage = PostD3RemoteMakuStage.PalaceDialogue;
+    }
+
+    public override void RunNativeHandler(string handler)
+    {
+        if (handler != "FadeOutWhite") throw UnsupportedCommand(handler);
+        _palette.WhiteFade(true, advanceDuringGraphicsTransfer: true);
+        _stage = PostD3RemoteMakuStage.PalaceFadeOut;
+    }
+
+    public override void ScriptEnded()
+    {
+        _stage = PostD3RemoteMakuStage.LoadTower;
+        // interactionCode4d selects the next foreground handler after this
+        // object pass, so do not update it in the current interaction tail.
+        _towerPending = true;
     }
 
     private void LoadTower()

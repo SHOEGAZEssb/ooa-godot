@@ -1982,6 +1982,10 @@ use scriptHelper:poeScript skip=12
   at 7 actor=Poe animation=59/5a60c
   at 10 actor=Poe animation=59/5a5a6
 
+table cutscenes/post_d3_ambi_commands
+use scripts:ambiSubid08Script
+  at 4 handler=FadeOutWhite
+
 table cutscenes/post_d7_ambi_commands
 use scripts:ambiSubid04Script
   at 0 actor=Actor animation=4d/5a3da

@@ -190,8 +190,21 @@ public sealed partial class ValidationRoot
             StepRoomEventFrames(1);
             FailIf(_runtimeState.ReadWramByte(0xd244) != 1 || postD3.Nayru!.CurrentAnimationCounter != 15,
                 $"The next native pass initializes Ambi and advances Nayru once: Ambi state {_runtimeState.ReadWramByte(0xd244)}, Nayru animation {postD3.Nayru!.CurrentAnimationCounter}.");
-            StepRoomEventFrames(record.FadeFrames - 1);
-            StepRoomEventFrames(record.PalaceWait);
+            // The component pass has no LCD waits; the palette thread is
+            // nevertheless the same mode/offset gate as the live replay.
+            for (int visit = 0; visit < 34 && _transitions.NativePaletteFadeActive; visit++)
+                StepRoomEventFrames(1);
+            FailIf(_transitions.NativePaletteFadeActive || _runtimeState.ReadWramByte(0xd246) != 0,
+                "Ambi must not arm his wait while the native palette thread is active.");
+            StepRoomEventFrames(1); // checkpalettefadedone yields on success.
+            FailIf(_runtimeState.ReadWramByte(0xd246) != 0, "Palette gate must yield before WAIT.");
+            StepRoomEventFrames(1);
+            FailIf(_runtimeState.ReadWramByte(0xd246) != record.PalaceWait,
+                "The imported WAIT must own Ambi's physical counter1.");
+            StepRoomEventFrames(record.PalaceWait - 1);
+            FailIf(_runtimeState.ReadWramByte(0xd246) != 1 || _dialogue.IsOpen,
+                "Ambi must wait all native updates before showing TX_1316.");
+            StepRoomEventFrames(1);
             FailIf(
                 postD3.Stage != PostD3RemoteMakuStage.PalaceDialogue ||
                 _dialogue.Position.Y != 96 ||
@@ -202,10 +215,17 @@ public sealed partial class ValidationRoot
                 "the imported 60-update wait.");
             _dialogue.Close();
             StepRoomEventFrames(1);
+            FailIf(_runtimeState.ReadWramByte(0xd246) != record.PalacePostWait,
+                "After TX_1316 the native actor must arm its second WAIT.");
             StepRoomEventFrames(record.PalacePostWait);
-            StepRoomEventFrames(record.FadeFrames);
+            FailIf(!_transitions.NativePaletteFadeActive || postD3.Stage != PostD3RemoteMakuStage.PalaceFadeOut,
+                "Ambi's imported asm15 must start the native fadeoutToWhite thread.");
+            for (int visit = 0; visit < 33 && _transitions.NativePaletteFadeActive; visit++)
+                StepRoomEventFrames(1);
+            FailIf(_transitions.NativePaletteFadeActive, "Ambi's second palette gate never opened.");
+            StepRoomEventFrames(2); // palette gate, then scriptend.
             FailIf(
-                postD3.Stage != PostD3RemoteMakuStage.LoadTower,
+                postD3.Stage != PostD3RemoteMakuStage.LoadTower || _runtimeState.ReadWramByte(0xd240) != 0,
                 "Ambi's post-TX_1316 wait/fade did not reach the tower scene.");
             StepRoomEventFrames(1);
             using Image? towerBackground = postD3.TowerScreen?.Background.GetImage();

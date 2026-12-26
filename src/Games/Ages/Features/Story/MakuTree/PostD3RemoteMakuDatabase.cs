@@ -12,6 +12,8 @@ internal sealed class PostD3RemoteMakuDatabase
 
     internal PostD3RemoteMakuRecord Record { get; }
     internal Color[] PossessedNayruPalette { get; }
+    internal IReadOnlyList<CutsceneCommand> PalaceCommands { get; } =
+        CutsceneCommandCatalog.Load(Root + "post_d3_ambi_commands.tsv");
 
     internal PostD3RemoteMakuDatabase()
     {

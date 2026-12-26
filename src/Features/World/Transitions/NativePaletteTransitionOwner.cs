@@ -6,9 +6,9 @@ internal sealed class NativePaletteTransitionOwner(RoomTransitionController tran
 {
     private bool _owned;
 
-    internal void WhiteFade(bool fadeOut, int delay = 1)
+    internal void WhiteFade(bool fadeOut, int delay = 1, bool advanceDuringGraphicsTransfer = false)
     {
-        transitions.BeginNativeWhiteFade(fadeOut, delay);
+        transitions.BeginNativeWhiteFade(fadeOut, delay, advanceDuringGraphicsTransfer: advanceDuringGraphicsTransfer);
         _owned = true;
     }
 
