@@ -155,7 +155,9 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
             _explosionFrames,
             record.ExplosionTileBase,
             record.ExplosionPalette);
-        _precisePosition = player.Position;
+        // itemCreateChildWithID copies all eight direction/angle/XYZ bytes,
+        // including the fractional position later carried through a throw.
+        _precisePosition = player.PrecisePosition;
         Position = OracleObjectMath.ToPixelPosition(_precisePosition);
         ResetFuseAnimation();
         _state = BombState.Held;

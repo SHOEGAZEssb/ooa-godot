@@ -149,7 +149,7 @@ public sealed partial class ValidationRoot
         inventory.GiveTreasure(TreasureId.Sword, 1);
         inventory.EquipB(TreasureId.Sword);
         inventory.SetScriptedActiveRing(ring);
-        player.WarpTo(dry!.Value);
+        player.WarpTo(dry!.Value + new Vector2(0.3125f, 0.6875f));
         player.Face(Vector2I.Right);
         app.Step(1, Vector2.Zero, batched: batched);
         var rom = new BraceletRom(rooms.CurrentRoom, player.PrecisePosition, 1, inventory.ActiveRing, game: memory.Game);
@@ -193,6 +193,13 @@ public sealed partial class ValidationRoot
                     rom.UpdateLinkItems(entities.FrameCounter, (movement == Vector2.Right ? 0x10 : 0) | button);
                     update++;
                     bool lifting = rom[0xd201] == ItemId.Bomb && rom[0xd204] == 2;
+                    if (rom[0xd700] != 0 && rom[0xd701] == ItemId.Bomb && rom[0xd705] == 1)
+                    {
+                        var bomb = entities.Entities<BombEffect>().First();
+                        var expected = new Vector2(rom.Word(0xd70c) / 256f, rom.Word(0xd70a) / 256f);
+                        FailIf(bomb.PrecisePosition != expected,
+                            $"{memory.Game}, batch={batched}: held Bomb must copy native full XY at update {update}: {bomb.PrecisePosition}/{expected}.");
+                    }
                     if (lifting) liftVisits++;
                     resumed |= rom[0xd201] == ItemId.Bomb && rom[0xd204] == 3 && rom[0xd010] != 0;
                     var expectedXY = new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f);

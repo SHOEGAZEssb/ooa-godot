@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
         FailIf(!rejected,"Bomb input must reject a foreign pack's item metadata.");
         foreach (bool primary in new[] { true,false })
         {
-            entities.Clear(); player.WarpTo(origin!.Value); player.Face(Vector2I.Up);
+            entities.Clear(); player.WarpTo(origin!.Value + new Vector2(0.3125f, 0.6875f)); player.Face(Vector2I.Up);
             inventory.GiveTreasure(TreasureId.Bombs,0x10);
             inventory.EquipA(primary ? TreasureId.Bombs : 0); inventory.EquipB(primary ? 0 : TreasureId.Bombs);
             inventory.SetScriptedHealth(inventory.MaxHealthQuarters); session.StatusBar.SynchronizeHealth();
@@ -48,7 +48,9 @@ public sealed partial class ValidationRoot
             var random = entities.Random.CaptureState();
             var native = new BombRom(bombs:inventory.Bombs,seed:random.Rng1 | random.Rng2 << 8,game:rooms.SaveData.Game);
             native[0xd004] = 1; native[0xd029] = 1;
-            native[0xd00b] = (byte)player.Position.Y; native[0xd00d] = (byte)player.Position.X;
+            int yFixed = (int)(player.PrecisePosition.Y * 256), xFixed = (int)(player.PrecisePosition.X * 256);
+            native[0xd00a] = (byte)yFixed; native[0xd00b] = (byte)(yFixed >> 8);
+            native[0xd00c] = (byte)xFixed; native[0xd00d] = (byte)(xFixed >> 8);
             native[0xc6aa] = (byte)inventory.HealthQuarters; native[0xc6ab] = (byte)inventory.MaxHealthQuarters;
             native[0xcc2d] = (byte)rooms.ActiveGroup; native[0xcc30] = (byte)rooms.CurrentRoom.Id;
             native[0xcc2e] = (byte)(rooms.CurrentRoom.Width > 160 ? 1 : 0);
