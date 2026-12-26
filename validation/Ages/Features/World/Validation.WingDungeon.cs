@@ -2169,6 +2169,7 @@ public sealed partial class ValidationRoot
             swoop.CollisionBounds.Grow(1),
             _player.Position,
             damage: 2);
+        _entities.ResolvePostObjectCollisions(_player);
         FailIf(
             swoop.State != SwoopState.Stomping ||
             swoopAttackStartZ > -8 ||
@@ -2195,6 +2196,7 @@ public sealed partial class ValidationRoot
         {
             _player.WarpTo(swoop.Position, recordSafe: false);
             Step();
+            _entities.ResolvePostObjectCollisions(_player);
             int z = swoop.ZFixed >> 8;
             if (_player.PendingContactDamageRaw == 0)
             {
@@ -2207,8 +2209,8 @@ public sealed partial class ValidationRoot
             }
             firstContactZ = z;
         }
-        FailIf(_player.HealthQuarters != swoopContactHealth || (_player.PendingContactDamageRaw & 0xff) != 0xfc,
-            "Swoop $71 must publish raw damage $fc before the next Link update.");
+        FailIf(_player.HealthQuarters != swoopContactHealth || (_player.PendingContactDamageRaw & 0xff) != 0xfc || !swoop.NativeHitPending,
+            "Swoop $71 must publish raw damage $fc and native ENEMYDMG_1c status before the next Link update.");
         FailIf(
             firstContactZ < -7 ||
             _sound.PlayRequestsFor(SoundId.SndDamageLink) !=
@@ -2269,14 +2271,17 @@ public sealed partial class ValidationRoot
             "crush-impact arcs while continuing the exact screen shake.");
 
         int swoopHealthBeforeLowSword = swoop.Health;
-        bool lowSwordAccepted = _entities.ApplySwordHit(
+        bool earlyLowSwordAccepted = _entities.ApplySwordHit(
             swoop.CollisionBounds.Grow(1),
             _player.Position,
             damage: 2);
+        FailIf(earlyLowSwordAccepted || swoop.Health != swoopHealthBeforeLowSword,
+            "Native boss melee must wait for the shared post-object collision pass.");
+        _entities.ResolvePostObjectCollisions(_player);
         FailIf(
             !RoomEntityManager.ObjectCollisionZOverlaps(
                 swoop.ZFixed >> 8, _player.MeleeItemZ, radius: 0x07) ||
-            !lowSwordAccepted ||
+            !swoop.NativeHitPending ||
             swoop.Health != swoopHealthBeforeLowSword - 2 ||
             _sound.PlayRequestsFor(SoundId.SndBossDamage) !=
                 swoopBossDamageSounds + 1,

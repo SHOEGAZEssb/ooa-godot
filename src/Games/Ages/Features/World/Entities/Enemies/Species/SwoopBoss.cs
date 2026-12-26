@@ -20,7 +20,7 @@ internal sealed partial class SwoopBoss : EnemyCharacter
     private Action<int> _screenShake = null!;
     private Action _disableLink = null!;
     private Action _enableLink = null!;
-    private Action _restoreRoomMusic = null!;
+    private RoomEntityManager _world = null!;
     private Action<int, string, Vector2> _showDialogue = null!;
     private Func<bool> _dialogueOpen = null!;
     private Func<long> _animationTick = null!;
@@ -36,11 +36,12 @@ internal sealed partial class SwoopBoss : EnemyCharacter
     private Vector2 _stompTarget;
     private bool _introStarted;
     private bool _introActive = true;
-    private bool _acceptedGroundHit;
+    private bool _deathReady;
     private bool _dying;
     private int _deathCounter;
 
     internal ImportedEnemyDefinition Record { get; private set; }
+    internal RoomEntityManager World => _world;
     internal SwoopState State => _state;
     internal int ZFixed => _zFixed;
     internal bool IntroActive => _introActive;
@@ -84,7 +85,7 @@ internal sealed partial class SwoopBoss : EnemyCharacter
         Action<int> screenShake,
         Action disableLink,
         Action enableLink,
-        Action restoreRoomMusic,
+        RoomEntityManager world,
         Action<int, string, Vector2> showDialogue,
         Func<bool> dialogueOpen,
         Func<long> animationTick,
@@ -102,7 +103,7 @@ internal sealed partial class SwoopBoss : EnemyCharacter
         _screenShake = screenShake;
         _disableLink = disableLink;
         _enableLink = enableLink;
-        _restoreRoomMusic = restoreRoomMusic;
+        _world = world;
         _showDialogue = showDialogue;
         _dialogueOpen = dialogueOpen;
         _animationTick = animationTick;
@@ -111,7 +112,7 @@ internal sealed partial class SwoopBoss : EnemyCharacter
         InitializeEnemy(
             position,
             EnemyCharacterConfiguration.FromImported(record),
-            initialAnimation: 2);
+            initialAnimation: 2, deferNativeInitialization: true);
         Name = "Swoop";
         ZIndex = ObjectDrawPriority.BehindLinkZIndex;
         Visible = false;
@@ -120,7 +121,7 @@ internal sealed partial class SwoopBoss : EnemyCharacter
     internal void PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         if (_initialized) return;
-        _random.Next(); // enemyStandardUpdate's state-zero initialization.
+        ConsumeNativeStandardInit(_random);
         _initialized = true;
         _initializeBossRoom();
         TrySpawnNativePart(new BossShadowSpawn(() => Position, () => _zFixed >> 8,
@@ -131,21 +132,15 @@ internal sealed partial class SwoopBoss : EnemyCharacter
         Player player,
         ICollection<RoomEntitySpawn> spawns)
     {
-        if (IsDead)
+        // enemyCode71 runs normal AI on JUST_HIT, then enemyBoss_dead
+        // on NO_HEALTH. The common death owner retains the original slot.
+        int invincibilityAtEntry = InvincibilityCounter;
+        if (IsDead || BeginFrame(continueDuringHitAndKnockback: true) && !_deathReady)
             return;
-        BeginFrame();
         if (!_initialized) { PrepareForScreenTransition(spawns); return; }
-        if (_dying)
+        if (_deathReady || _dying)
         {
-            Visible = (_deathCounter & 1) != 0;
-            if (--_deathCounter == 0)
-            {
-                if (!TrySpawnNativePart(new BossDeathExplosionSpawn(Position, Record.Id), spawns))
-                { _deathCounter = 1; return; }
-                Finish();
-                _restoreRoomMusic();
-            }
-            QueueRedraw();
+            _deathCounter = AdvanceBossDeath(_world, Record.Id, ref _dying, _deathCounter, spawns, _zFixed >> 8);
             return;
         }
 
@@ -193,7 +188,7 @@ internal sealed partial class SwoopBoss : EnemyCharacter
                 break;
 
             case SwoopState.Grounded:
-                UpdateGrounded();
+                UpdateGrounded(invincibilityAtEntry);
                 break;
 
             case SwoopState.Bouncing:
@@ -203,26 +198,13 @@ internal sealed partial class SwoopBoss : EnemyCharacter
         QueueRedraw();
     }
 
-    internal override bool TakeSwordHit(Vector2 sourcePosition, int damage)
-    {
-        if (_dying || !base.TakeSwordHit(sourcePosition, damage))
-            return false;
-        _acceptedGroundHit = true;
-        _playSound(SoundId.SndBossDamage);
-        if (IsDead)
-            BeginDeath();
-        return true;
-    }
+    protected override void CompleteKnockbackDeath() => _deathReady = true;
 
-    internal override bool TakeBurnHit(int damage)
-    {
-        if (_dying || !base.TakeBurnHit(damage))
-            return false;
-        _acceptedGroundHit = true;
-        if (IsDead)
-            BeginDeath();
-        return true;
-    }
+    internal override bool TakeSwordHit(Vector2 sourcePosition, int damage) =>
+        !_dying && TakeDeferredNoKnockbackHit(sourcePosition, damage);
+
+    internal override bool TakeBurnHit(int damage) =>
+        !_dying && TakeDeferredNoKnockbackHit(Position, damage);
 
     public override void _Draw()
     {
@@ -383,7 +365,6 @@ internal sealed partial class SwoopBoss : EnemyCharacter
         {
             _state = SwoopState.Grounded;
             ZIndex = ObjectDrawPriority.BehindLinkZIndex; // swoop_setVisible: visible82.
-            _counter = 90;
             Visible = true;
             return;
         }
@@ -395,16 +376,13 @@ internal sealed partial class SwoopBoss : EnemyCharacter
         _speedZ = -0x100;
     }
 
-    private void UpdateGrounded()
+    private void UpdateGrounded(int invincibilityAtEntry)
     {
         AdvanceAnimation();
-        if (!_acceptedGroundHit &&
-            AnimationParameter == 0 &&
-            --_counter != 0)
-        {
+        // swoop_stomp_substate2 checks the current invincibility byte.
+        // A hit during a previous bounce does not survive beyond its timer.
+        if ((invincibilityAtEntry & 0x7f) == 0 && AnimationParameter == 0)
             return;
-        }
-        _acceptedGroundHit = false;
         _speedZ = 0;
         BeginFlyingUp();
     }
@@ -427,7 +405,6 @@ internal sealed partial class SwoopBoss : EnemyCharacter
         }
         _state = SwoopState.Grounded;
         ZIndex = ObjectDrawPriority.BehindLinkZIndex; // stomp_substate3: visible82.
-        _counter = 90;
         Visible = true;
     }
 
@@ -465,14 +442,6 @@ internal sealed partial class SwoopBoss : EnemyCharacter
     private int AngerLevel() =>
         Health >= 0x0a ? 0 : Health >= 0x06 ? 1 : 2;
 
-    private void BeginDeath()
-    {
-        Revive(1);
-        _dying = true;
-        _deathCounter = 120;
-        _disableLink();
-        _playSound(SoundId.SndBossDead);
-    }
 }
 
 internal enum SwoopState

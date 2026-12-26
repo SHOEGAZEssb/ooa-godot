@@ -14,17 +14,43 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(4, test.Room);
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(16, 112)); _player.BeginCutsceneControl();
-            IRoomEntity parent = test.Id == 0x78 ? StagePumpkinBody() : _entities.EntityAdapters<IRoomEntity>().Single(actor => actor.PresentationNode?.GetType() == test.Type);
+            IRoomEntity parent;
+            Node2D boss;
+            if (test.Id == 0x78)
+            {
+                // Pumpkin Head's physical ghost (subid 2), not the body,
+                // owns enemyBoss_dead after the related actors retire.
+                var spawner = _entities.EntityAdapters<MultipartBossSpawner>().Single();
+                F1Retain(spawner);
+                var frame = new RoomEntityFrame(_player, _entities.FrameCounter, false);
+                spawner.UpdateFrame(frame, []); spawner.UpdateFrame(frame, []);
+                _entities.RetireEntity(spawner);
+                boss = _entities.EntityAdapters<PumpkinHeadBossRoomEntity>().Single().Node;
+                parent = _entities.EntityAdapters<PumpkinHeadFollowerRoomEntity>().Single(f => f.SubId == 2);
+                F1Set(boss, "_bodyRetired", true); F1Set(boss, "_headRetired", true);
+                F1Set(boss, "_relatedDeathRequested", true);
+                F1Set(boss, "_ghostPosition", new Vector2(80,72)); F1Set(boss, "_ghostZ", 0);
+                F1Set(boss, "_ghostHealth", 0);
+            }
+            else
+            {
+                parent = _entities.EntityAdapters<IRoomEntity>().Single(actor => actor.PresentationNode?.GetType() == test.Type);
+                boss = parent.Node;
+            }
             F1Retain(parent);
-            var boss = parent.Node; boss.Position = new(80, 72);
+            boss.Position = new(80, 72);
             test.Type.GetField("_initialized", F1Hidden)?.SetValue(boss, true);
             parent.GetType().GetField("_initialized", F1Hidden)?.SetValue(parent, true);
             if (boss is PumpkinHeadBoss)
-            { F1Set(boss, "_state", BossState.Dying); F1Set(boss, "_counter", 2); }
+            {
+                F1Set(boss, "_state", BossState.Dying);
+                F1Set(boss, "_ghostDeathStarted", true);
+                F1Set(boss, "_ghostDeathCounter", 2);
+            }
             else
             {
                 F1Set(boss, "_dying", true); F1Set(boss, "_deathCounter", 2);
-                ((EnemyCharacter)boss).Health = boss is GiantGhiniBoss ? 0 : 1;
+                ((EnemyCharacter)boss).Health = boss is GiantGhiniBoss or SwoopBoss ? 0 : 1;
             }
             var native = F1Native(test.Id, test.Id == 0x78 ? 2 : 0, 8, boss.Position);
             native[0xd0a9] = 0; native[0xd0a4] = 0; native[0xd086] = 2;
@@ -47,8 +73,8 @@ public sealed partial class ValidationRoot
                     $"ENEMY${test.Id:x2} boss-death admission must retain the parent until PART$04 succeeds, free={free}, update={updates}.");
                 if (!Dead())
                 {
-                    int timer = boss is PumpkinHeadBoss ? SomariaPrivate<int>(boss, "_counter") : SomariaPrivate<int>(boss, "_deathCounter");
-                    FailIf(timer != native[0xd086], "Boss explosion failure must reload the source counter1=$01 retry.");
+                    int timer = boss is PumpkinHeadBoss ? SomariaPrivate<int>(boss, "_ghostDeathCounter") : SomariaPrivate<int>(boss, "_deathCounter");
+                    FailIf(timer != native[0xd086], $"ENEMY${test.Id:x2} boss explosion timer {timer}/{native[0xd086]} at update {updates} free={free}; failure must reload source counter1=$01 retry.");
                 }
             }
             void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: Compare);

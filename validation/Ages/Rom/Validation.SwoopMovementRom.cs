@@ -16,6 +16,7 @@ public sealed partial class ValidationRoot
             F1Retain(owner);
             var boss = (SwoopBoss)owner.Node;
             boss.Position = new(120,88);
+            boss.Health = boss.Record.Health;
             _player.WarpTo(new(210,122));
             _transitions.SetCutsceneCameraOrigin(new(0,cameraY));
             F1Set(boss, "_initialized", true);
@@ -25,6 +26,7 @@ public sealed partial class ValidationRoot
             F1Set(boss, "_screenShake", (Action<int>)(value => shake = value));
             F1Set(boss, "_showDialogue", (Action<int,string,Vector2>)((id, _, _) => text = id));
             var native = F1Native(0x71, 0, 8, boss.Position);
+            native[0xd0a9] = (byte)boss.Health;
             native[0xffaa] = (byte)cameraY;
             native[0xcc93] = 0;
             native[0xd085] = 0;
@@ -58,6 +60,72 @@ public sealed partial class ValidationRoot
             }
             FailIf(boss.IntroActive || boss.State != SwoopState.Flying || native[0xd084] != 0x0a,
                 "Swoop must release Link after the three native 48-update flaps.");
+            _entities.Clear();
+        }
+    }
+
+    private void ValidateSwoopGroundedDeathRom()
+    {
+        foreach (bool batched in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x34);
+            _inventory.SetScriptedEquippedItems(0, 0);
+            var owner = _entities.EntityAdapters<IRoomEntity>().Single(entity => entity.PresentationNode is SwoopBoss);
+            F1Retain(owner);
+            var boss = (SwoopBoss)owner.Node;
+            FillValidationRoom(0xa2);
+            _player.WarpTo(new(16,112)); _player.BeginCutsceneControl();
+            var position = new Vector2(80,72);
+            boss.Position = position;
+            boss.Health = 8; boss.Visible = true;
+            F1Set(boss, "_initialized", true); F1Set(boss, "_introStarted", true);
+            F1Set(boss, "_introActive", false);
+            F1Set(boss, "_state", SwoopState.Bouncing);
+            F1Set(boss, "_zFixed", -0x80); F1Set(boss, "_speedZ", 0x80);
+            F1Set(boss, "_bounces", 1); F1Set(boss, "_angle", 8);
+            boss.Animation.SetAnimation(2);
+
+            // Declare the real end-of-recoil boundary for a hit on the
+            // previous bounce. It must not become a persistent ascent flag.
+            FailIf(!boss.TakeSwordHit(position, 4), "Swoop must accept a hit at its descending collision height.");
+            boss.DeferNativeHitStatus();
+            boss.InvincibilityCounter = 1;
+            var native = F1Native(0x71, 0, 0x0b, position);
+            native[0xd085] = 3; native[0xd086] = 1; native[0xd089] = 8;
+            native[0xd090] = 0x28; native[0xd0a4] = (byte)(0x80 | ObjectCollisionDatabase.For(boss.AssetRoot).EnemyMode(0x71));
+            native[0xd0a9] = 4; native[0xd0aa] = 0x80; native[0xd0ab] = 1;
+            native.Word(0xd08e, -0x80); native.Word(0xd094, 0x80);
+            native.SetEnemyAnimation(0, 2);
+
+            int update = 0;
+            void Visit(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
+            {
+                update++;
+                native.AdvanceEnemies(_entities.FrameCounter);
+                FailIf(boss.IsDead != (native[0xd080] == 0) ||
+                    (!boss.IsDead && (boss.Health != native[0xd0a9] ||
+                    boss.ZFixed != unchecked((short)native.Word(0xd08e)) ||
+                    boss.InvincibilityCounter != native[0xd0ab] ||
+                    boss.State == SwoopState.Grounded != (native[0xd084] == 0x0b && native[0xd085] == 2))),
+                    $"Swoop grounded/death update {update}: runtime {boss.State}, HP {boss.Health}, Z {boss.ZFixed}, invincibility {boss.InvincibilityCounter}, dead {boss.IsDead}; native {native[0xd084]:x2}:{native[0xd085]}, HP {native[0xd0a9]}, Z {unchecked((short)native.Word(0xd08e))}, invincibility {native[0xd0ab]}, enabled {native[0xd080]}.");
+            });
+            Visit();
+            FailIf(boss.State != SwoopState.Grounded || boss.InvincibilityCounter != 0,
+                "Swoop must arrive on the ground with the expired invincibility byte.");
+            Visit(20);
+            FailIf(boss.State != SwoopState.Grounded, "Expired bounce damage must not start the next ascent.");
+
+            FailIf(!boss.TakeSwordHit(boss.Position, 4), "Swoop must admit the lethal native boss hit.");
+            boss.DeferNativeHitStatus();
+            FailIf(boss.Health != 0 || !boss.NativeHitPending || boss.IsDead,
+                "Lethal Swoop damage must publish JUST_HIT with zero HP, not start death in the collision pass.");
+            native[0xd0a9] = 0; native[0xd0aa] = 0x80; native[0xd0ab] = 0x20;
+            Visit();
+            FailIf(boss.State != SwoopState.FlyingUp || native[0xd084] != 9,
+                "The lethal JUST_HIT visit still executes the grounded ascent branch before NO_HEALTH.");
+            Visit();
+            FailIf(SomariaPrivate<int>(boss,"_deathCounter") != native[0xd086] || native[0xd086] != 119,
+                $"Shared enemyBoss_dead must start the 120-update wait on NO_HEALTH, not on collision: clone {SomariaPrivate<int>(boss,"_deathCounter")}, native {native[0xd086]}.");
             _entities.Clear();
         }
     }

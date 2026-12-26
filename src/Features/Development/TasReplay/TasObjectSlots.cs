@@ -627,6 +627,7 @@ internal sealed record TasObjectSlots(
                 if (enemy is SwoopBoss swoop)
                 {
                     slot.fields["id"] = swoop.Record.Id;
+                    slot.fields["subid"] = swoop.Record.SubId;
                     slot.fields["z_fixed"] = swoop.ZFixed;
                     if (swoop.IntroNativeSubstate is int substate)
                     {
