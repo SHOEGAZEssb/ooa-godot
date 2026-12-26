@@ -5,21 +5,16 @@ namespace Oracles;
 // visits and its post-object sword-arc geometry independently.
 internal static class NativePunchWeapon
 {
-    internal const int Address = 0xd600;
+    internal const int Address = NativeWeaponSlot.Address;
     internal static bool Active(OracleRuntimeState memory) =>
-        Read(memory, 0) != 0 && Read(memory, 1) == ItemId.Punch;
+        NativeWeaponSlot.Active(memory, ItemId.Punch);
     internal static bool Expert(OracleRuntimeState memory) => (Read(memory, 2) & 1) != 0;
     internal static int Damage(OracleRuntimeState memory) => -unchecked((sbyte)Read(memory, 0x28));
     internal static int Z(OracleRuntimeState memory) => unchecked((sbyte)Read(memory, 0x0f));
 
     internal static void Allocate(OracleRuntimeState memory, NativeItemChildPose pose, bool expert)
     {
-        Write(memory, 0, 1);
-        Write(memory, 1, ItemId.Punch);
-        Write(memory, 2, expert ? 1 : 0);
-        for (int offset = 3; offset <= 7; offset++) Write(memory, offset, 0);
-        Write(memory, 0x1a, 0);
-        pose.WriteTo(memory, Address);
+        NativeWeaponSlot.Allocate(memory, ItemId.Punch, expert ? 1 : 0, 1, pose);
     }
 
     // Returns true only on the native state-zero visit, for its sound/tile hit.
@@ -68,10 +63,10 @@ internal static class NativePunchWeapon
 
     internal static void Clear(OracleRuntimeState memory)
     {
-        if (Active(memory)) Write(memory, 0, 0);
+        NativeWeaponSlot.Clear(memory, ItemId.Punch);
     }
 
-    private static int Read(OracleRuntimeState memory, int offset) => memory.ReadWramByte(Address + offset);
+    private static int Read(OracleRuntimeState memory, int offset) => NativeWeaponSlot.Read(memory, offset);
     private static void Write(OracleRuntimeState memory, int offset, int value) =>
-        memory.SetWramByte(Address + offset, unchecked((byte)value));
+        NativeWeaponSlot.Write(memory, offset, value);
 }

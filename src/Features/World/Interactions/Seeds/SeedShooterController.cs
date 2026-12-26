@@ -56,6 +56,8 @@ public sealed class SeedShooterController
         _shooterPostShotCounter = 0;
         _shooterFired = false;
         player.FaceShooterDirection(DirectionForAngle(_shooterAngle));
+        PublishParentState();
+        NativeShooterWeapon.Allocate(_inventory.RuntimeState, player.CaptureNativeItemChildPose());
         return true;
     }
 
@@ -80,6 +82,7 @@ public sealed class SeedShooterController
                 player.FaceShooterDirection(DirectionForAngle(_shooterAngle));
                 ClearShooter();
             }
+            else PublishParentState();
             return true;
         }
 
@@ -101,6 +104,7 @@ public sealed class SeedShooterController
         // seedsParent @determineBaseAnimation republishes priority4 while
         // aiming; release and the post-shot wait retain a cart-cleared claim.
         _inventory.RuntimeState.SetWramByte(0xd23f, 4);
+        PublishParentState();
         return true;
     }
 
@@ -145,6 +149,7 @@ public sealed class SeedShooterController
         _playSound(_shooter.Sound);
         _shooterFired = true;
         _shooterPostShotCounter = _shooter.PostShotWait;
+        PublishParentState();
     }
 
     private bool UpdateShooterAngle(Vector2 input, bool directionJustPressed)
@@ -166,6 +171,14 @@ public sealed class SeedShooterController
             return true;
         }
         return false;
+    }
+
+    private void PublishParentState()
+    {
+        var memory = _inventory.RuntimeState;
+        memory.SetWramByte(0xd204, _shooterFired ? (byte)2 : (byte)1);
+        memory.SetWramByte(0xd207, (byte)(_shooterFired ? _shooterPostShotCounter : _shooterAimCounter));
+        memory.SetWramByte(0xd209, (byte)_shooterAngle);
     }
 
     private void ClearShooter()

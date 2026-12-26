@@ -358,6 +358,9 @@ public partial class Player
 				this, input, primaryPressed, secondaryPressed,
 				DirectionalInputJustPressed()))
 		{
+			// The terminal parent visit clears its own movement lock before
+			// linkState01 integrates input. Do not retry parent allocation here.
+			if (!_world.SeedShooterActive) return false;
 			if (_raftRideControlled && input.LengthSquared() > 0.01f)
 				UpdateFacing(input);
 			_walking = false;

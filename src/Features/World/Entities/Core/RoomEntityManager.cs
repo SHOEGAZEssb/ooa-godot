@@ -1293,6 +1293,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				bool itemPassFrozen = textActive || _runtimeState.ReadField("wScrollMode")==8 || (NativeObjectMask&0x90) != 0 ||
 					NativeObjectMask == 0 && roomEntityFreezeActive || DoorPaletteFadeActive;
 	            player.AdvancePunchWeapon(itemPassFrozen);
+            player.AdvanceShooterWeapon();
 				// companionCreateWeaponItem owns $d6, before dynamic $d7-$db.
 				// These children use updateItems' $90/palette/text admission,
 				// independently of their companion and INTERACTION $02 gates.
@@ -2378,6 +2379,7 @@ public sealed partial class RoomEntityManager : IDisposable
 
 	internal void ClearPhysicalPlayerItems()
 	{
+        NativeShooterWeapon.Clear(_runtimeState);
 		// bank0.s:clearAllItemsAndPutLinkOnGround clears the physical Item
 		// slots without collision, explosion, loot, or ordinary finish effects.
 		Shovel?.ClearChild();
@@ -2488,6 +2490,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	public void Clear()
 	{
         NativePunchWeapon.Clear(_runtimeState);
+        NativeShooterWeapon.Clear(_runtimeState);
 		Shovel?.ClearChild();
 		Bracelet?.ClearPhysicalChild();
 		_platformRiding.BeginUpdate(0);

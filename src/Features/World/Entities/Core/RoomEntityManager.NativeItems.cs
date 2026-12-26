@@ -7,6 +7,7 @@ public sealed partial class RoomEntityManager
     {
         player.UpdateSwordItemPost();
         player.UpdatePunchWeaponPost();
+        player.UpdateShooterWeaponPost();
         Biggoron?.UpdatePost(player);
         RodOfSeasons?.UpdatePost();
         foreach (object owner in _dynamicItems.LiveOwners())
@@ -19,6 +20,7 @@ public sealed partial class RoomEntityManager
             _runtimeState.ReadField("wPaletteThread_mode") != 0 || _runtimeState.ReadField("wScrollMode") == 8 ||
             (NativeObjectMask & 0x90) != 0;
         frame.Player.AdvancePunchWeapon(frozen);
+        frame.Player.AdvanceShooterWeapon();
         foreach (object owner in _dynamicItems.LiveOwners())
             if (owner is INativeItemRoomEntity item && owner is IFixedRoomEntity handler &&
                 (!frozen || item.NativeInitializationPending)) handler.UpdateFrame(frame, _pendingSpawns);

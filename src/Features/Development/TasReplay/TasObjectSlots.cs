@@ -91,6 +91,12 @@ internal sealed record TasObjectSlots(
                     // a full WRAM record. Raw bytes remain a separate diagnostic.
                     if (Byte(slot, 0) != 0) MirrorFields(slot);
                     slot.fields["id"] = (int)parent.Id;
+                    if (parent.Id == TreasureId.Shooter)
+                    {
+                        slot.fields["state"] = Byte(slot, 4);
+                        slot.fields["counter2"] = Byte(slot, 7);
+                        slot.fields["angle"] = Byte(slot, 9);
+                    }
                     if (parent.Id == TreasureId.Sword)
                     {
                         if (player.NativeSwordParentEnabled is int enabled) slot.fields["enabled"] = enabled;
@@ -127,6 +133,14 @@ internal sealed record TasObjectSlots(
                     slot.fields["state"] = 1;
                     SetPosition(slot, player.PrecisePosition);
                     slot.fields["z_fixed"] = player.ObjectZFixed;
+                }
+                else if (i == 6 && player.NativeShooterChildActive)
+                {
+                    slot.occupied = true;
+                    slot.owner = nameof(NativeShooterWeapon);
+                    MirrorFields(slot);
+                    slot.fields["health"] = Byte(slot, 0x29);
+                    slot.fields["var30"] = Byte(slot, 0x30);
                 }
                 else if (i == 6 && player.NativePunchChildActive)
                 {

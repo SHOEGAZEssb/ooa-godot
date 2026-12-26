@@ -480,6 +480,20 @@ public partial class Player
 			CancelPunchAction();
 	}
 
+    internal bool NativeShooterChildActive => NativeShooterWeapon.Active(_inventory.RuntimeState);
+
+    internal void AdvanceShooterWeapon()
+    {
+        if (!NativeShooterChildActive) return;
+        NativeShooterWeapon.Advance(_inventory.RuntimeState, ObjectCollisionDatabase.For(AssetRoot).ItemAttributes(ItemId.Shooter));
+    }
+
+    internal void UpdateShooterWeaponPost()
+    {
+        if (!NativeShooterChildActive) return;
+        NativeShooterWeapon.Publish(_inventory.RuntimeState, PrecisePosition, _world.RaisedFloorOffset, ObjectZHigh);
+    }
+
     internal bool NativePunchChildActive => NativePunchWeapon.Active(_inventory.RuntimeState);
     internal bool NativePunchChildExpert => NativePunchChildActive && NativePunchWeapon.Expert(_inventory.RuntimeState);
 

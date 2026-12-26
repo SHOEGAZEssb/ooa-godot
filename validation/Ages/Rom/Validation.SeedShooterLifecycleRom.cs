@@ -125,10 +125,14 @@ public sealed partial class ValidationRoot
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData, seed, _currentRoom, minecart ? cartDirection : 0, (int)linkPosition.X, (int)linkPosition.Y)
                 { HostilePartsEnabled = eyes || reflectors, CompanionDispatchEnabled = raft || minecart, NativeGameKeysEnabled = true };
-            rom[0xd00a] = 0x80; rom[0xd00c] = 0x40; rom.InitializeLinkGameplay();
+            rom[0xd00a] = 0x80; rom[0xd00c] = 0x40;
+            // WarpTo declares a fresh stationary pose rather than executing
+            // a native room reload. Stage the same prior no-motion angle;
+            // itemCreateChild copies it before the new aim input is applied.
+            rom[0xd009] = 0xff; rom.InitializeLinkGameplay();
             if (raft)
             {
-                rom[0xd004] = 0; rom[0xd009] = 0;
+                rom[0xd004] = 0; rom[0xd009] = 0xff;
                 rom[0xd240] = 1; rom[0xd241] = 0xe6; rom[0xd242] = 1;
                 rom[0xd24b] = 56; rom[0xd24d] = 80;
                 rom.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter);
@@ -136,7 +140,7 @@ public sealed partial class ValidationRoot
             }
             if (minecart)
             {
-                rom[0xd004] = 0; rom[0xd009] = 0;
+                rom[0xd004] = 0; rom[0xd009] = 0xff;
                 rom[0xd100] = 3; rom[0xd101] = 0x0a;
                 rom[0xd108] = (byte)cartDirection; rom[0xd109] = (byte)(cartDirection * 8);
                 rom[0xd10b] = 72; rom[0xd10d] = 88;
@@ -157,6 +161,7 @@ public sealed partial class ValidationRoot
             }
             var sounds = _sound.AttachPlayRequestAudit();
             int button = primary ? 1 : 2, update = 0, hits = 0;
+            bool lastWeaponActive = false;
             if (capacity)
             {
                 var bombs = new BombDatabase(AgesGameContent.AssetRoot).Data;
@@ -182,9 +187,24 @@ public sealed partial class ValidationRoot
                     CompareParentAnimationPublicationRom(_player, address => rom[address], context);
                     int parent = Enumerable.Range(0xd2, 4).Select(page => page << 8)
                         .SingleOrDefault(slot => rom[slot] != 0 && rom[slot + 1] == 0x0f);
-                    FailIf(_player.IsUsingSeedShooter != (parent != 0) ||
-                        (rom[0xd600] != 0 && rom[0xd601] == 0x0f) != _player.IsUsingSeedShooter,
+                    bool nativeWeaponActive = rom[0xd600] != 0 && rom[0xd601] == ItemId.Shooter;
+                    FailIf(_player.IsUsingSeedShooter != (parent != 0) || nativeWeaponActive != _player.NativeShooterChildActive,
                         context + ": parent/reserved weapon lifecycle differs.");
+                    if (nativeWeaponActive)
+                        foreach (int offset in new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x1a, 0x20, 0x21, 0x29, 0x30 })
+                            FailIf(_runtimeState.ReadWramByte(0xd600 + offset) != rom[0xd600 + offset],
+                                $"{context}: real Shooter weapon byte ${0xd600 + offset:x4} differs: clone=${_runtimeState.ReadWramByte(0xd600 + offset):x2}, native=${rom[0xd600 + offset]:x2}.");
+                    if (nativeWeaponActive != lastWeaponActive)
+                    {
+                        var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["item"][0];
+                        FailIf(physical.occupied != nativeWeaponActive || nativeWeaponActive &&
+                            (Convert.ToInt32(physical.fields["id"]) != ItemId.Shooter ||
+                             Convert.ToInt32(physical.fields["state"]) != rom[0xd604] ||
+                             Convert.ToInt32(physical.fields["x_fixed"]) != rom.Word(0xd60c) ||
+                             Convert.ToInt32(physical.fields["y_fixed"]) != rom.Word(0xd60a)),
+                            context + ": physical TAS weapon slot must expose real admission and retirement, not infer from the parent pose.");
+                    }
+                    lastWeaponActive = nativeWeaponActive;
                     if (eye is not null)
                     {
                         FailIf(eye.Counter != rom[0xd0c6] || eye.Invincibility != unchecked((sbyte)rom[0xd0eb]) ||
@@ -364,6 +384,13 @@ public sealed partial class ValidationRoot
                 _dialogue.ShowMessage("Shooter flight pause.", _player.Position.Y); rom[0xcba0] = 1;
                 Step(6);
                 _dialogue.Close(); rom[0xcba0] = 0;
+                if (!capacity && !eyes && !ammunition && !otherSeeds && !exclusive && !reflectors && !raft && !minecart && !airborne && !walls && canonical)
+                {
+                    Vector2 beforeRelease = _player.PrecisePosition;
+                    Step(9, angle: 12);
+                    FailIf(_player.IsUsingSeedShooter || _player.NativeShooterChildActive || _player.PrecisePosition == beforeRelease,
+                        "Shooter terminal parent visit must release the physical child and admit movement on the same update.");
+                }
                 if (exclusive && repeat == 0)
                 {
                     Step(9);

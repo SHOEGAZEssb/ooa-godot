@@ -21,6 +21,8 @@ public static class ItemId
     public const int RodOfSeasons = 0x07;
     // constants/common/items.s: ITEM_SWITCH_HOOK
     public const int SwitchHook = 0x0a;
+    // constants/common/items.s: ITEM_SHOOTER
+    public const int Shooter = 0x0f;
     // constants/common/items.s: ITEM_HARP
     public const int Harp = 0x11;
     // constants/common/items.s: ITEM_SHOVEL
