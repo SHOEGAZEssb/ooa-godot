@@ -1685,7 +1685,7 @@ public sealed partial class ValidationRoot
         };
         var expectedArmosMovement = new EnemyTerrainMovement(
             expectedArmosPosition, _currentRoom);
-        expectedArmosMovement.MoveUsingAdjacentWalls(
+        bool expectedArmosMoved = expectedArmosMovement.MoveUsingAdjacentWalls(
             expectedArmosAngle,
             armos.SpeedRaw,
             allowHoles: false,
@@ -1696,7 +1696,8 @@ public sealed partial class ValidationRoot
         FailIf(
             _random.Calls != beforeArmosDirection.Calls + 1 ||
             armos.Angle != expectedArmosAngle ||
-            armos.State != ArmosState.Moving || armos.Counter != 60 ||
+            armos.State != (expectedArmosMoved ? ArmosState.Moving : ArmosState.ChoosingDirection) ||
+            armos.Counter != 60 ||
             !armos.Position.IsEqualApprox(expectedArmosMovementPosition),
             "Red Armos did not use ecom_setRandomCardinalAngle's returned " +
             "RNG byte and immediately perform the first SPEED_80 movement " +

@@ -15,6 +15,7 @@ internal partial class ArmosCharacter : EnemyCharacter
     private int _counter;
     private int _angle;
     private ArmosState _state;
+    private bool _linkContactPending;
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal ArmosState State => _state;
@@ -22,6 +23,7 @@ internal partial class ArmosCharacter : EnemyCharacter
     internal int Angle => _angle;
     internal int SpeedRaw => _behavior.SpeedRaw;
     internal int ActiveCollisionMode => _behavior.ActiveCollisionMode;
+    internal bool StatueContactEnabled => _state is ArmosState.Waiting or ArmosState.Activating or ArmosState.Flickering;
     internal override bool CollisionEnabled =>
         (_state is ArmosState.ChoosingDirection or ArmosState.Moving) &&
         base.CollisionEnabled;
@@ -61,8 +63,17 @@ internal partial class ArmosCharacter : EnemyCharacter
     {
         if (IsDead)
             return;
-        if (BeginFrame())
+        // armos.s handles JUST_HIT from Link differently from weapon hits:
+        // the first touch activates a red statue, later touches retain normal AI.
+        bool linkHit = NativeHitPending && _linkContactPending;
+        _linkContactPending = false;
+        if (BeginFrame(continueDuringJustHit: linkHit))
             return;
+        if (linkHit && _state == ArmosState.Waiting)
+        {
+            _state = ArmosState.Activating;
+            return;
+        }
         if (CheckHazards())
             return;
 
@@ -120,22 +131,20 @@ internal partial class ArmosCharacter : EnemyCharacter
                 goto case ArmosState.Moving;
 
             case ArmosState.Moving:
-                _counter--;
-                if (_counter != 0)
-                {
-                    _movement.MoveUsingAdjacentWalls(
-                        _angle,
-                        _behavior.SpeedRaw,
-                        allowHoles: false,
-                        topDown: true);
-                }
-                else
-                {
+                // armos_subid00_stateC reselects its direction immediately
+                // when the common top-down wall probe returns Z.
+                if (--_counter == 0 || !_movement.MoveUsingAdjacentWalls(
+                        _angle, _behavior.SpeedRaw, allowHoles: false, topDown: true))
                     _state = ArmosState.ChoosingDirection;
-                }
                 AdvanceAnimation();
                 return;
         }
+    }
+
+    internal void MarkNativeLinkContact()
+    {
+        _linkContactPending = true;
+        DeferNativeHitStatus();
     }
 
     internal bool TakeArmoredHit() => AcceptArmoredSwordHit(0x1c);

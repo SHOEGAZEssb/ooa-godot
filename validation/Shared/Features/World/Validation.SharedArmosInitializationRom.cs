@@ -42,12 +42,22 @@ public sealed partial class ValidationRoot
                 var seed = world.Random.CaptureState();
                 native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
 
+                bool linkContactFixture = false;
                 void Step()
                 {
                     int frame = world.IncrementNativeFrameCounter();
+                    if (linkContactFixture)
+                    {
+                        // Run the two real Link dispatchers before the enemy
+                        // pass; they clear the previous harmless contact signal.
+                        link.AdvanceApplicationUpdate();
+                        native.UpdateLinkItems(frame, 0);
+                    }
                     native.AdvanceEnemies(frame);
                     using var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, link);
                     while (pass.MoveNext()) { }
+                    native.CheckEnemyAndPartCollisions();
+                    world.ResolvePostObjectCollisions(link);
                     var rng = world.Random.CaptureState();
                     FailIf(rng.Rng1 != native[0xff94] || rng.Rng2 != native[0xff95],
                         $"{game}: shared Armos native RNG differs after visit {frame}.");
@@ -71,11 +81,48 @@ public sealed partial class ValidationRoot
                     $"{game}: initialized Armos must wait under the restricted enemy pass.");
                 memory.SetField("wDisabledObjects", 0);
                 native.SetNativeByte(memory.FieldAddress("wDisabledObjects"), 0);
-                memory.SetField("wcca2", 1);
-                native.SetNativeByte(memory.FieldAddress("wcca2"), 1);
-                for (int visit = 0; visit < 64; visit++)
+                // Touch the actual statue, rather than forcing its script trigger.
+                // The native Podoboo mask accepts Link only, regardless of flicker.
+                memory.SetField("wcca2", 0);
+                native.SetNativeByte(memory.FieldAddress("wcca2"), 0);
+                world.EnableLinkCollisionsAndMenu();
+                native.SetNativeByte(memory.FieldAddress("wDisableLinkCollisionsAndMenu"), 0);
+                native.SetNativeByte(memory.FieldAddress("wMenuDisabled"), 0);
+                native[0xcbca] = 0;
+                native[0xcdd1] = 1;
+                Vector2 touch = center + Vector2.Right * 10;
+                link.WarpTo(touch);
+                native.Word(0xd00a, (int)touch.Y * 256);
+                native.Word(0xd00c, (int)touch.X * 256);
+                int health = link.Inventory.HealthQuarters;
+                linkContactFixture = true;
+                Step();
+                FailIf(actor.State != ArmosState.Waiting || !actor.NativeHitPending ||
+                    native[child + 0x2a] != 0x80 || native[0xd02b] != 0 ||
+                    !link.NativeContactSignal || native[0xd02a] == 0 ||
+                    link.Inventory.HealthQuarters != health,
+                    $"{game}: statue contact must latch a harmless Link hit before activation.");
+                for (int visit = 0; visit < 68; visit++)
                 {
+                    if (visit == 8)
+                    {
+                        link.WarpTo(new(120, 24));
+                        native.Word(0xd00a, 24 * 256);
+                        native.Word(0xd00c, 120 * 256);
+                    }
+                    if (visit == 62)
+                    {
+                        // Surround the activated statue with solid terrain. A
+                        // blocked movement must reselect its native direction.
+                        foreach (Vector2 offset in new[] { Vector2.Up, Vector2.Down, Vector2.Left, Vector2.Right })
+                            room.SetPositionTileAndCollision(center + offset * 16, statueTile, 15, 0);
+                        native.CopyRoom(room);
+                    }
                     Step();
+                    FailIf(actor.NativeHitPending != ((native[child + 0x2a] & 0x80) != 0) ||
+                        link.NativeContactSignal != (native[0xd02a] != 0) ||
+                        link.Inventory.HealthQuarters != health,
+                        $"{game}: statue contact latch/health differs on visit {visit + 1}.");
                     FailIf((int)actor.State != native[child + 4] || actor.Counter != native[child + 6] ||
                         actor.Position != new Vector2(native.Word(child + 0x0c), native.Word(child + 0x0a)) / 256,
                         $"{game}: shared red Armos visit {visit + 1} state/counter/position differs from the original.");

@@ -4,15 +4,16 @@ namespace Oracles;
 internal sealed class ArmosRoomEntity
     : CombatEnemyRoomEntityAdapter<ArmosCharacter>, IFixedRoomEntity,
         IItemCollisionHittableRoomEntity, ILinkSwordStateAwareRoomEntity,
-        ISwordAttackerKnockbackRoomEntity
+        ISwordAttackerKnockbackRoomEntity, IPostObjectLinkContactRoomEntity
 {
     private ArmoredSwordAttackerKnockbackProfile? _attackerKnockbackSourceCache;
     private ArmoredSwordAttackerKnockbackProfile _attackerKnockback => _attackerKnockbackSourceCache ??= BladeTrapDatabase.For(AssetRoot).ArmoredKnockback;
     private SwordActionState _swordState;
     private int _swordCollision=ItemCollisionType.L1Sword;
 
-    public override int DimitriCollisionMode => Entity.ActiveCollisionMode;
-    public override int DimitriCollisionType => 0x1d;
+    public override int DimitriCollisionMode => Entity.StatueContactEnabled
+        ? ObjectCollisionDatabase.For(AssetRoot).EnemyMode(EnemyId.Armos) : Entity.ActiveCollisionMode;
+    public override int DimitriCollisionType => Entity.StatueContactEnabled ? EnemyId.Podoboo : EnemyId.Armos;
     public override BombchuTarget BombchuTarget => new(Entity.Record.Id, Entity.Visible, Entity.Position, Entity.CollisionBounds, Entity.Health);
 
     internal ArmosRoomEntity(ArmosCharacter armos, Action<int>? soundRequested = null)
@@ -45,6 +46,30 @@ internal sealed class ArmosRoomEntity
     public void UpdateFrame(
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns) => Entity.UpdateFrame();
+
+    public override void HandleLinkContact(Player player)
+    {
+        if (!Entity.StatueContactEnabled)
+        {
+            HandleNativeLinkContact(player, Entity.Record.DamageQuarters);
+            return;
+        }
+
+        // armos_uninitialized borrows the Podoboo mask but retains the original
+        // Armos mode. Link-only contact publishes JUST_HIT with no damage,
+        // even on invisible flicker frames.
+        var collisions = ObjectCollisionDatabase.For(AssetRoot);
+        if (!Entity.NativeHitPending && player.NativeObjectVulnerable &&
+            collisions.EnemyEnabled(DimitriCollisionType, ItemCollisionType.Link) &&
+            collisions.Effect(DimitriCollisionMode, ItemCollisionType.Link) == CollisionEffect.Effect1c &&
+            player.OverlapsEnemyCollision(Entity.CollisionBounds, CollisionZ))
+        {
+            player.PublishNativeHarmlessContact(Entity.Position);
+            Entity.MarkNativeLinkContact();
+        }
+    }
+
+    protected override void OnNativeLinkHit() => Entity.MarkNativeLinkContact();
 
     public void SetLinkSwordState(SwordActionState state, int swordLevel,int? itemCollisionType=null)
     {
@@ -206,10 +231,10 @@ internal sealed class ArmosRoomEntity
 
     private void RequireCollisionEffect(int collisionType, int expectedEffect)
     {
-        int effect = ObjectCollisionDatabase.For(AssetRoot).Effect(DimitriCollisionMode, collisionType);
+        int effect = ObjectCollisionDatabase.For(AssetRoot).Effect(Entity.ActiveCollisionMode, collisionType);
         if (effect != expectedEffect)
             throw new InvalidOperationException(
-                $"{AssetRoot}: ENEMYCOLLISION_ACTIVE_RED_ARMOS ${DimitriCollisionMode:x2} " +
+                $"{AssetRoot}: ENEMYCOLLISION_ACTIVE_RED_ARMOS ${Entity.ActiveCollisionMode:x2} " +
                 $"item collision ${collisionType:x2} maps to effect ${effect:x2}; runtime requires ${expectedEffect:x2}.");
     }
 }

@@ -68,6 +68,8 @@ public static class EnemyId
     public const int DekuScrub = 0x27;
     // constants/common/enemies.s: ENEMY_WALLMASTER
     public const int Wallmaster = 0x28;
+    // constants/common/enemies.s: ENEMY_PODOBOO
+    public const int Podoboo = 0x29;
     // constants/common/enemies.s: ENEMY_GIANT_BLADE_TRAP
     public const int GiantBladeTrap = 0x2a;
     // constants/common/enemies.s: ENEMY_CHEEP_CHEEP

@@ -206,6 +206,22 @@ public partial class Player
 		_enemyKnockbackFrames = 0;
 	}
 
+    // LINKDMG_1c publishes the contact signal and angle without changing
+    // damage, invincibility, knockback duration, animation or sound.
+    internal void PublishNativeHarmlessContact(Vector2 sourcePosition)
+    {
+        int angle = OracleObjectMovement.Shared.RelativeAngle(sourcePosition, EnemyContactPosition);
+        if (_companionRideControlled || _minecartRideControlled)
+        {
+            var memory = _inventory.RuntimeState;
+            memory.SetWramByte(CompanionRuntimeState.ContactSignal, 1);
+            memory.SetWramByte(CompanionRuntimeState.KnockbackAngle, (byte)angle);
+            return;
+        }
+        _nativeContactSignal = true;
+        _enemyKnockbackAngle = angle;
+    }
+
 	internal bool ApplyEnemyContactDamage(
 		Vector2 sourcePosition,
 		int quarters,
