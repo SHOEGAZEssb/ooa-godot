@@ -1042,8 +1042,9 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 switch (handler)
                 {
                     case "SpawnSmallKey": owner.TryCreateGroundTreasure(CreateFallingSmallKeyRequest(record)); break;
-                    case "SpawnRupees": owner.TryCreateGroundTreasure(new(record.Group, record.Room, record.Order,
-                        record.Y, record.X, "TREASURE_OBJECT_RUPEES_0c", record.Source) {
+                    case "SpawnRupees":
+                    case "SpawnFeather": owner.TryCreateGroundTreasure(new(record.Group, record.Room, record.Order,
+                        record.Y, record.X, handler == "SpawnRupees" ? "TREASURE_OBJECT_RUPEES_0c" : "TREASURE_OBJECT_FEATHER_00", record.Source) {
                             SpawnMode = TreasureSpawnMode.Instant, GrabMode = TreasureGrabMode.TwoHands }); break;
                     case "CreatePuff": owner.TryCreatePuzzlePuff(record.Position); break;
                     case "SetStairs": case "SetChest":
@@ -1161,11 +1162,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         switch (record.Kind)
         {
             case DungeonObjectKind.RupeeReward:
-                return CreateImmediateDungeonReward(
-                    record, "TREASURE_OBJECT_RUPEES_0c");
             case DungeonObjectKind.FeatherReward:
-                return CreateImmediateDungeonReward(
-                    record, "TREASURE_OBJECT_FEATHER_00");
+                return CreateSharedDungeonScript(record, null);
             case DungeonObjectKind.FloorPatternKey:
             case DungeonObjectKind.ColoredBlockKey:
                 return new DungeonPatternKeyRoomEntity(
@@ -1280,25 +1278,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 throw new ArgumentOutOfRangeException(
                     nameof(record), record, "Unsupported Wing Dungeon object.");
         }
-    }
-
-    private ImmediateDungeonRewardRoomEntity CreateImmediateDungeonReward(
-        DungeonObjectRecord record,
-        string treasureName)
-    {
-        var request = new GroundTreasureGrantRequest(
-            record.Group,
-            record.Room,
-            record.Order,
-            record.Y,
-            record.X,
-            treasureName,
-            record.Source)
-        {
-            SpawnMode = TreasureSpawnMode.Instant,
-            GrabMode = TreasureGrabMode.TwoHands
-        };
-        return new ImmediateDungeonRewardRoomEntity(record, request);
     }
 
     private IRoomEntity CreateMoonlitGrottoInteraction(

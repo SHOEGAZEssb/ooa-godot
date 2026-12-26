@@ -76,6 +76,56 @@ public sealed partial class ValidationRoot
         }
     }
 
+    private void ValidateWingRewardScriptSlotsRom()
+    {
+        foreach (bool batched in new[] { false, true })
+        foreach (bool full in new[] { false, true })
+        foreach (var (room, subid, name) in new[]
+        {
+            (0x27, 1, "TREASURE_OBJECT_RUPEES_0c"),
+            (0x28, 0, "TREASURE_OBJECT_FEATHER_00")
+        })
+        {
+            ReinitializeGameplayForValidation();
+            LoadValidationRoom(6, room);
+            var script = _entities.Entities<SharedDungeonScriptRoomEntity>().Single();
+            F1Retain(script);
+            _player.WarpTo(new(24, 24));
+            _player.BeginCutsceneControl();
+            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom,
+                0, (int)_player.Position.X, (int)_player.Position.Y);
+            native[0xcc39] = 2;
+            int slot = _entities.InteractionSlot(script);
+            int parent = 0xd040 + slot * 256;
+            native[parent] = 1; native[parent+1] = 0x20; native[parent+2] = (byte)subid;
+            native[parent+11] = (byte)script.Position.Y; native[parent+13] = (byte)script.Position.X;
+            native[0xcfc1] = 0xa5; native[0xcfc2] = 0x5a;
+            _runtimeState.SetWramByte(0xcfc1, 0xa5); _runtimeState.SetWramByte(0xcfc2, 0x5a);
+            if (full) FillClinkSlots(_entities, address => native[address], (address,value) => native[address] = value, 40);
+            void Step() => StepGameplayUpdates(1, Vector2.Zero, batched: batched,
+                afterUpdate: () => native.AdvanceInteractions());
+            Step();
+            var child = _entities.Entities<GroundTreasurePickup>().SingleOrDefault();
+            var nativeChildren = Enumerable.Range(2, 14).Select(i => 0xd040+i*256)
+                .Where(address => native[address] != 0 && native[address+1] == 0x60).ToArray();
+            FailIf(script.Finished || native[parent+4] != 1 || _entities.InteractionSlot(script) != slot ||
+                _runtimeState.ReadWramByte(0xcfc1) != native[0xcfc1] || _runtimeState.ReadWramByte(0xcfc2) != native[0xcfc2] ||
+                (child is null) != full || nativeChildren.Length != (full ? 0 : 1),
+                $"Wing reward $20:{subid:x2} full={full}: first visit must retain its parent, clear scratch, and allocate only if a separate child slot is available.");
+            if (!full)
+            {
+                int childAddress = 0xd040+_entities.InteractionSlot(child!)*256;
+                FailIf(childAddress != nativeChildren[0] || childAddress == parent ||
+                    child!.Record.TreasureObject != name || (int)child.State != native[childAddress+4],
+                    $"Wing reward $20:{subid:x2}: original treasure must initialize from a distinct physical slot on the same visit.");
+            }
+            Step();
+            FailIf(!script.Finished || native[parent] != 0 || _entities.InteractionSlots.Resolve(slot) is not null ||
+                _entities.Entities<GroundTreasurePickup>().Count != (full ? 0 : 1),
+                $"Wing reward $20:{subid:x2} full={full}: source scriptend must release the parent on the following visit with no retry or duplicate child.");
+        }
+    }
+
     private void ValidateSharedSwitchesAndSarcophagi()
     {
         foreach (bool batch in new[] { false, true })

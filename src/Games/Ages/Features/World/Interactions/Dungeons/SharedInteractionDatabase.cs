@@ -82,6 +82,8 @@ internal sealed class SharedInteractionDatabase
             (0 or 13, 1) => "makuPathScript_spawnDownStairsWhenEnemiesKilled",
             (0 or 13, 2) => "makuPathScript_spawn30Rupees",
             (0 or 13, 3) => "makuPathScript_keyFallsFromCeilingWhen1TorchLit",
+            (2, 0) => "wingDungeonScript_spawnFeather",
+            (2, 1) => "wingDungeonScript_spawn30Rupees",
             (3, 2) => "moonlitGrottoScript_spawnChestWhen2TorchesLit",
             _ => throw new InvalidOperationException($"Unmapped shared dungeon ${dungeon:x2} script ${subid:x2}.")
         }) + ".tsv");

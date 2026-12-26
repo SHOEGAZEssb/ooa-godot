@@ -1087,6 +1087,14 @@ table cutscenes/makuPathScript_spawn30Rupees
 use dungeonScripts:makuPathScript_spawn30Rupees
   at 1 handler=SpawnRupees
 
+table cutscenes/wingDungeonScript_spawnFeather
+use dungeonScripts:wingDungeonScript_spawnFeather
+  at 1 handler=SpawnFeather
+
+table cutscenes/wingDungeonScript_spawn30Rupees
+use dungeonScripts:wingDungeonScript_spawn30Rupees
+  at 1 handler=SpawnRupees
+
 table cutscenes/makuPathScript_spawnDownStairsWhenEnemiesKilled
 use dungeonScripts:makuPathScript_spawnDownStairsWhenEnemiesKilled
   at 2 host=Gate handler=NoEnemies

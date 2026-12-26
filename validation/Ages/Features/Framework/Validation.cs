@@ -1954,6 +1954,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateCrownDungeonArrowMoblins);
         RunIsolatedValidation(ValidateHerosCavePuzzles);
         RunIsolatedValidation(ValidateSharedDungeonScripts);
+        RunIsolatedValidation(ValidateWingRewardScriptSlotsRom, requiresRom: true);
         RunIsolatedValidation(ValidateSavedMonkeysRom);
         RunIsolatedValidation(ValidateSavedMonkeyAdmissionRom);
         RunIsolatedValidation(ValidateSavedMonkeyTalkRom);
