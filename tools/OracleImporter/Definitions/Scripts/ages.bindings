@@ -609,6 +609,13 @@ use dungeonScripts:spawnHeartContainer as=wingDungeonScript_bossDeath
   at 0 handler=SpawnHeartContainer
 use dungeonScripts:enableLinkAndMenu as=wingDungeonScript_bossDeath
 
+table cutscenes/moonlit_grotto_crystal_commands
+on shakescreen host=NativeYield handler=ShakeScreen@dec1
+use dungeonScripts:moonlitGrottoScript_brokeCrystal
+  at 8 handler=CompleteFirst
+use dungeonScripts:moonlitGrottoScript_brokeAllCrystals
+  at 9 handler=ReleaseControl
+
 table cutscenes/enemy_clear_chest_commands
 use commonScripts:createChestWhenNoEnemiesScript
   at 1 actor=Chest

@@ -2747,7 +2747,7 @@ public sealed partial class ValidationRoot
         Step();
         FailIf(
             !crystal.Broken ||
-            roomEvent.Phase != MoonlitCrystalEventPhase.FirstWait ||
+            roomEvent.NativeState != 2 ||
             roomEvent.Counter != data.MoonlitFirstWait ||
             !roomEvent.FreezesRoomEntities || roomEvent.FreezesInteractions ||
             _runtimeState.ReadField("wDisabledObjects") != 0x81 ||
@@ -2771,26 +2771,28 @@ public sealed partial class ValidationRoot
             "Room 4:5f advanced enemies during the frozen pre-shake wait.");
 
         Step();
-        FailIf(
-            roomEvent.Phase != MoonlitCrystalEventPhase.Rumbling ||
-            roomEvent.Counter != data.MoonlitRumbleWait ||
-            _entities.ScreenShakeCounter != data.MoonlitRumbleWait - 1,
-            "Room 4:5f did not begin its 180-update shake on the wait-30 boundary.");
+        FailIf(roomEvent.Counter != 0 || _entities.HorizontalScreenShakeCounter != 0,
+            "The sound-stop command must yield before the horizontal shake.");
+        Step();
+        FailIf(_entities.HorizontalScreenShakeCounter != data.MoonlitRumbleWait - 1 ||
+            _entities.ScreenShakeCounter != 0 || roomEvent.Counter != 0,
+            "shakescreen writes only the horizontal counter and yields.");
+        Step(2);
+        FailIf(roomEvent.Counter != data.MoonlitRumbleWait ||
+            _entities.HorizontalScreenShakeCounter != data.MoonlitRumbleWait - 3,
+            "The rumble sound yields before the second wait starts.");
         Step(60);
         FailIf(
             !frozenPeahats.SequenceEqual(peahats.Select(enemy =>
                 (enemy.State, enemy.Counter, enemy.Position))) ||
             !frozenZols.SequenceEqual(zols.Select(enemy =>
                 (enemy.State, enemy.Counter1, enemy.Counter2, enemy.Position))) ||
-            roomEvent.Phase != MoonlitCrystalEventPhase.Rumbling ||
             roomEvent.Counter != data.MoonlitRumbleWait - 60 ||
-            _entities.ScreenShakeCounter != data.MoonlitRumbleWait - 61,
-            "Room 4:5f advanced Peahats or Zols while the crystal screen " +
-            "shake continued.");
+            _entities.HorizontalScreenShakeCounter != data.MoonlitRumbleWait - 63,
+            "Room 4:5f advanced enemies during the native horizontal shake.");
 
         Step(data.MoonlitRumbleWait - 60);
         FailIf(
-            roomEvent.Phase != MoonlitCrystalEventPhase.FirstDialogue ||
             !_dialogue.IsOpen || !roomEvent.FreezesRoomEntities ||
             !frozenPeahats.SequenceEqual(peahats.Select(enemy =>
                 (enemy.State, enemy.Counter, enemy.Position))) ||
@@ -2800,10 +2802,16 @@ public sealed partial class ValidationRoot
 
         _dialogue.Close();
         Step();
-        FailIf(
-            _entities.Entities<MoonlitGrottoCrystalEventRoomEntity>().Count != 0 ||
-            !_saveData.HasRoomFlag(4, 0x5f, OracleSaveData.RoomFlag40),
-            "Closing TX_1200 did not persist the crystal and release its event.");
+        FailIf(!_saveData.HasRoomFlag(4, 0x5f, OracleSaveData.RoomFlag40) ||
+            !roomEvent.RestrictsPlayer || roomEvent.NativeState != 2,
+            "orroomflag must yield before the state increment.");
+        Step();
+        FailIf(roomEvent.NativeState != 3 || !roomEvent.RestrictsPlayer,
+            "setstate $ff must advance to state 3 before returning control.");
+        Step();
+        FailIf(roomEvent.RestrictsPlayer ||
+            _entities.Entities<MoonlitGrottoCrystalEventRoomEntity>().Count != 1,
+            "State 3 releases control without deleting the native interaction slot.");
         Step();
         FailIf(
             frozenPeahats.SequenceEqual(peahats.Select(enemy =>
@@ -2950,7 +2958,7 @@ public sealed partial class ValidationRoot
         FailIf(_pushBlocks.NativeCounter != pushCounter - 1,
             "The crystal event must not suppress the reserved pushblock visit.");
         FailIf(
-            roomEvent.Phase != MoonlitCrystalEventPhase.FirstWait ||
+            roomEvent.NativeState != 2 ||
             roomEvent.Counter != data.MoonlitFirstWait ||
             !_entities.PlayerMovementDisabled ||
             !_entities.PlayerItemUsageDisabled ||
@@ -2981,6 +2989,7 @@ public sealed partial class ValidationRoot
             eventRuntime,
             sounds.Add,
             shakes.Add,
+            magnitude => FailIf(magnitude != 2, "All-crystal branch must select native shake magnitude 2."),
             (textId, _, _) =>
             {
                 texts.Add(textId);
@@ -3001,71 +3010,64 @@ public sealed partial class ValidationRoot
         eventRuntime.SetWramByte(AgesGameContent.SwitchStateAddress, 0xf0);
         ScriptStep();
         ScriptStep(29);
-        FailIf(
-            scriptedEvent.Phase != MoonlitCrystalEventPhase.FirstWait ||
-            scriptedEvent.Counter != 1 || !scriptedEvent.RestrictsPlayer,
-            "moonlitGrottoScript_brokeCrystal ended wait 30 early.");
+        FailIf(scriptedEvent.NativeState != 2 || scriptedEvent.Counter != 1 ||
+            !scriptedEvent.RestrictsPlayer, "The first native wait ended early.");
         ScriptStep();
-        FailIf(
-            scriptedEvent.Phase != MoonlitCrystalEventPhase.Rumbling ||
-            scriptedEvent.Counter != 180 ||
-            !sounds.SequenceEqual(
-                [SoundId.SndCtrlStopSfx, data.MoonlitRumbleSound]) ||
-            !shakes.SequenceEqual([180]),
-            "The first crystal script did not stop SFX, shake 180, and play " +
-            "SND_RUMBLE2 on the wait-30 boundary.");
+        FailIf(scriptedEvent.Counter != 0 ||
+            !sounds.SequenceEqual([SoundId.SndCtrlStopSfx]) || shakes.Count != 0,
+            "Sound-stop must yield at the wait-30 boundary.");
+        ScriptStep();
+        FailIf(!shakes.SequenceEqual([180]) || sounds.Count != 1,
+            "Horizontal shake must have its own script update.");
+        ScriptStep();
+        FailIf(sounds[^1] != data.MoonlitRumbleSound || scriptedEvent.Counter != 0,
+            "Rumble sound must yield before wait 180.");
+        ScriptStep();
+        FailIf(scriptedEvent.Counter != 180, "Wait 180 starts after rumble sound.");
         ScriptStep(179);
-        FailIf(
-            texts.Count != 0 || scriptedEvent.Counter != 1,
+        FailIf(texts.Count != 0 || scriptedEvent.Counter != 1,
             "The first crystal script showed TX_1200 before wait 180 ended.");
         ScriptStep();
-        FailIf(
-            texts is not [0x1200] ||
-            scriptedEvent.Phase != MoonlitCrystalEventPhase.FirstDialogue,
-            "The first crystal script did not show TX_1200 after 180 updates.");
+        FailIf(texts is not [0x1200], "The first crystal script did not show TX_1200.");
         ScriptStep(3);
-        FailIf(
-            eventSave.HasRoomFlag(4, 0x61, OracleSaveData.RoomFlag40),
+        FailIf(eventSave.HasRoomFlag(4, 0x61, OracleSaveData.RoomFlag40),
             "TX_1200 did not suspend the crystal script until dialogue closed.");
         dialogueOpen = false;
         ScriptStep();
-        FailIf(
-            !eventSave.HasRoomFlag(4, 0x61, OracleSaveData.RoomFlag40) ||
-            scriptedEvent.Phase != MoonlitCrystalEventPhase.AllWait ||
-            scriptedEvent.Counter != 30 ||
-            eventRuntime.ReadWramByte(
-                AgesGameContent.SpinnerStateAddress) != 0,
-            "Closing TX_1200 did not set room flag `$40, select the all-four " +
-            "script, and clear wSpinnerState.");
+        FailIf(!eventSave.HasRoomFlag(4, 0x61, OracleSaveData.RoomFlag40) || scriptedEvent.NativeState != 2,
+            "orroomflag must persist the flag and yield.");
+        ScriptStep();
+        FailIf(scriptedEvent.NativeState != 3, "setstate $ff must enter native state 3.");
+        ScriptStep();
+        FailIf(scriptedEvent.NativeState != 2 || scriptedEvent.Counter != 0 ||
+            eventRuntime.ReadWramByte(AgesGameContent.SpinnerStateAddress) != 0,
+            "State 3 selects the all-crystals script and clears the spinner.");
+        ScriptStep();
+        FailIf(scriptedEvent.Counter != 30, "All-crystal script starts at its following visit.");
         ScriptStep(30);
-        FailIf(
-            scriptedEvent.Phase != MoonlitCrystalEventPhase.ExplosionWait ||
-            scriptedEvent.Counter != 90 ||
-            !shakes.SequenceEqual([180, 100]) ||
-            sounds[^1] != data.MoonlitBigExplosionSound,
-            "moonlitGrottoScript_brokeAllCrystals did not shake 100 and play " +
-            "SND_BIG_EXPLOSION after wait 30.");
+        FailIf(!shakes.SequenceEqual([180, 100]) || scriptedEvent.Counter != 0 ||
+            sounds[^1] != data.MoonlitRumbleSound, "The all-crystal shake yields.");
+        ScriptStep();
+        FailIf(sounds[^1] != data.MoonlitBigExplosionSound, "The explosion sound follows the shake.");
+        ScriptStep();
+        FailIf(scriptedEvent.Counter != 90, "Wait 90 follows the explosion sound.");
         ScriptStep(90);
-        FailIf(
-            scriptedEvent.Phase != MoonlitCrystalEventPhase.SolveWait ||
-            scriptedEvent.Counter != 30 || sounds[^1] != data.MoonlitSolveSound,
-            "The all-crystals script did not wait 90 before SND_SOLVEPUZZLE.");
+        FailIf(scriptedEvent.Counter != 0 || sounds[^1] != data.MoonlitSolveSound,
+            "SND_SOLVEPUZZLE must yield at the wait-90 boundary.");
+        ScriptStep();
+        FailIf(scriptedEvent.Counter != 30, "Wait 30 follows solve sound.");
         ScriptStep(30);
-        FailIf(
-            texts is not [0x1200, 0x1201] ||
-            scriptedEvent.Phase != MoonlitCrystalEventPhase.AllDialogue,
-            "The all-crystals script did not wait 30 before TX_1201.");
+        FailIf(texts is not [0x1200, 0x1201], "All-crystals script did not show TX_1201.");
         dialogueOpen = false;
         ScriptStep();
         FailIf(
-            !scriptedEvent.Finished || scriptedEvent.RestrictsPlayer ||
+            !scriptedEvent.ScriptComplete || scriptedEvent.RestrictsPlayer ||
             !eventSave.HasGlobalFlag(data.MoonlitGlobalFlag) ||
             eventRuntime.ReadField("wDisabledObjects") != 0 ||
             eventRuntime.ReadField("wMenuDisabled") != 0 ||
             eventRuntime.ReadField("wDisableScreenTransitions") != 0 ||
             eventRuntime.ReadField("wDisableWarpTiles") != 0,
-            "Closing TX_1201 did not set GLOBALFLAG_D3_CRYSTALS `$0f and " +
-            "release every player restriction.");
+            "TX_1201 must set GLOBALFLAG_D3_CRYSTALS and release the native restrictions.");
         scriptedEvent.Free();
 
         _saveData.SetRoomFlag(

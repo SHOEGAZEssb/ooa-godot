@@ -1912,7 +1912,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 _saveData,
                 _runtimeState,
                 owner.OnSoundRequested,
-                owner.BeginScreenShake,
+                owner.BeginHorizontalScreenShake,
+                owner.SetScreenShakeMagnitude,
                 owner.OnRoomEntityDialogueRequested,
                 owner.IsTextActive);
         }

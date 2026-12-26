@@ -1,51 +1,45 @@
-
 namespace Oracles;
 
-/// <summary>
-/// INTERAC_DUNGEON_EVENTS $21:$0d and the two original Moonlit Grotto
-/// scripts. The handler watches the shared crystal bitfield, owns both timed
-/// dialogue sequences, and persists the per-room/global completion flags.
-/// </summary>
+/// <summary>INTERAC_DUNGEON_EVENTS $21:$0d dispatches the imported crystal scripts.</summary>
 internal sealed partial class MoonlitGrottoCrystalEventRoomEntity : Node2D,
-    IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IPlayerRestriction,
-    IRoomEntityUpdateFreeze
+    IRoomEntity, IFixedRoomEntity, IPlayerRestriction, IRoomEntityUpdateFreeze
 {
+    private static readonly Dictionary<string, IReadOnlyList<CutsceneCommand>> Programs =
+        CutsceneCommandCatalog.LoadPrograms(AgesGameContent.AssetRoot + "cutscenes/moonlit_grotto_crystal_commands.tsv");
     private readonly DungeonMechanicDatabaseRecord _record;
     private readonly DungeonMechanicDatabase _data;
     private readonly OracleSaveData? _save;
     private readonly OracleRuntimeState _runtime;
     private readonly NativeScriptInputControl _input;
+    private readonly CutsceneCommandRunner _script;
     private readonly Action<int> _playSound;
-    private readonly Action<int> _beginScreenShake;
+    private readonly Action<int> _shakeHorizontal;
+    private readonly Action<int> _shakeMagnitude;
     private readonly Action<int, string, Vector2> _showText;
     private readonly Func<bool> _dialogueOpen;
-    private byte _observedSwitchState;
-    private int _counter;
+    private readonly byte _observedSwitchState;
+    private Player? _link;
     private Vector2 _dialoguePosition;
-    private MoonlitCrystalEventPhase _phase;
 
     public Node2D Node => this;
-    public bool Finished { get; private set; }
+    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public bool DisablesSword => RestrictsPlayer;
     public bool DisablesItems => RestrictsPlayer;
     public bool DisablesMovement => RestrictsPlayer;
     public bool DisablesMenus => RestrictsPlayer;
     public bool DisablesScreenTransitions => RestrictsPlayer;
-    internal bool RestrictsPlayer => !Finished && _phase != MoonlitCrystalEventPhase.Waiting;
+    internal bool RestrictsPlayer { get; private set; }
     public bool FreezesRoomEntities => RestrictsPlayer;
-    public bool FreezesInteractions => false; // disableinput writes $81, not the interaction-mask bit $02.
-    internal MoonlitCrystalEventPhase Phase => _phase;
-    internal int Counter => _counter;
+    public bool FreezesInteractions => false;
+    internal int NativeState { get; private set; } = 1;
+    internal int Counter => _script.Counter;
+    internal bool ScriptComplete => !_script.Active;
 
     internal MoonlitGrottoCrystalEventRoomEntity(
-        DungeonMechanicDatabaseRecord record,
-        DungeonMechanicDatabase data,
-        OracleSaveData? save,
-        OracleRuntimeState runtime,
-        Action<int> playSound,
-        Action<int> beginScreenShake,
-        Action<int, string, Vector2> showText,
-        Func<bool> dialogueOpen)
+        DungeonMechanicDatabaseRecord record, DungeonMechanicDatabase data,
+        OracleSaveData? save, OracleRuntimeState runtime, Action<int> playSound,
+        Action<int> shakeHorizontal, Action<int> shakeMagnitude,
+        Action<int, string, Vector2> showText, Func<bool> dialogueOpen)
     {
         if (record.Id != AgesInteractionId.DungeonEvents || record.SubId != 0x0d)
             throw new ArgumentOutOfRangeException(nameof(record));
@@ -54,128 +48,94 @@ internal sealed partial class MoonlitGrottoCrystalEventRoomEntity : Node2D,
         _save = save;
         _runtime = runtime;
         _input = new(runtime);
+        _script = new(new ScriptHost(this));
         _playSound = playSound;
-        _beginScreenShake = beginScreenShake;
+        _shakeHorizontal = shakeHorizontal;
+        _shakeMagnitude = shakeMagnitude;
         _showText = showText;
         _dialogueOpen = dialogueOpen;
-        _observedSwitchState = runtime.ReadWramByte(
-            AgesGameContent.SwitchStateAddress);
+        _observedSwitchState = runtime.ReadWramByte(AgesGameContent.SwitchStateAddress);
         Name = $"MoonlitCrystalEvent_{record.Room:x2}";
     }
 
-    public void UpdateFrame(
-        RoomEntityFrame frame,
-        ICollection<RoomEntitySpawn> spawns)
+    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        if (Finished)
-            return;
-
-        switch (_phase)
+        _link = frame.Player;
+        switch (NativeState)
         {
-            case MoonlitCrystalEventPhase.Waiting:
-            {
-                byte current = _runtime.ReadWramByte(
-                    AgesGameContent.SwitchStateAddress);
-                if (current == _observedSwitchState || frame.Player.IsDying)
+            case 1:
+                if (_runtime.ReadWramByte(AgesGameContent.SwitchStateAddress) == _observedSwitchState || frame.Player.IsDying)
                     return;
-                _observedSwitchState = current;
+                RestrictsPlayer = true;
+                _input.SetDisabledObjects(1);
+                _input.SetMenuDisabled(1);
                 _input.SetScreenTransitionsDisabled(1);
                 _input.SetWarpTilesDisabled(1);
-                _input.SetEnabled(frame.Player, false);
                 _dialoguePosition = frame.Player.Position;
-                _counter = _data.MoonlitFirstWait;
-                _phase = MoonlitCrystalEventPhase.FirstWait;
+                NativeState = 2;
+                _script.Start(Programs["moonlitGrottoScript_brokeCrystal"]);
+                _script.AdvanceFrame();
                 break;
-            }
-
-            case MoonlitCrystalEventPhase.FirstWait:
-                if (--_counter != 0)
-                    return;
-                _playSound(SoundId.SndCtrlStopSfx);
-                _beginScreenShake(_data.MoonlitRumbleWait);
-                _playSound(_data.MoonlitRumbleSound);
-                _counter = _data.MoonlitRumbleWait;
-                _phase = MoonlitCrystalEventPhase.Rumbling;
+            case 2:
+                _script.AdvanceFrame();
                 break;
-
-            case MoonlitCrystalEventPhase.Rumbling:
-                if (--_counter != 0)
-                    return;
-                _showText(0x1200, _data.Text(0x1200), _dialoguePosition);
-                _phase = MoonlitCrystalEventPhase.FirstDialogue;
-                break;
-
-            case MoonlitCrystalEventPhase.FirstDialogue:
-                if (_dialogueOpen())
-                    return;
-                _save?.SetRoomFlag(
-                    _record.Group,
-                    _record.Room,
-                    (byte)_data.MoonlitRoomFlag);
-                if ((_runtime.ReadWramByte(
-                        AgesGameContent.SwitchStateAddress) &
-                     _data.MoonlitAllCrystalsMask) !=
-                    _data.MoonlitAllCrystalsMask)
+            case 3:
+                if ((_runtime.ReadWramByte(AgesGameContent.SwitchStateAddress) & _data.MoonlitAllCrystalsMask) == _data.MoonlitAllCrystalsMask)
                 {
-                    _input.Cancel();
-                    Finished = true;
-                    return;
+                    _shakeMagnitude(2);
+                    NativeState = 2;
+                    _runtime.SetWramByte(AgesGameContent.SpinnerStateAddress, 0);
+                    _script.Start(Programs["moonlitGrottoScript_brokeAllCrystals"]);
                 }
-                _runtime.SetWramByte(AgesGameContent.SpinnerStateAddress, 0);
-                _counter = _data.MoonlitAllWait;
-                _phase = MoonlitCrystalEventPhase.AllWait;
+                else ReleaseControl();
                 break;
-
-            case MoonlitCrystalEventPhase.AllWait:
-                if (--_counter != 0)
-                    return;
-                _beginScreenShake(100);
-                _playSound(_data.MoonlitBigExplosionSound);
-                _counter = _data.MoonlitExplosionWait;
-                _phase = MoonlitCrystalEventPhase.ExplosionWait;
-                break;
-
-            case MoonlitCrystalEventPhase.ExplosionWait:
-                if (--_counter != 0)
-                    return;
-                _playSound(_data.MoonlitSolveSound);
-                _counter = _data.MoonlitSolveWait;
-                _phase = MoonlitCrystalEventPhase.SolveWait;
-                break;
-
-            case MoonlitCrystalEventPhase.SolveWait:
-                if (--_counter != 0)
-                    return;
-                _showText(0x1201, _data.Text(0x1201), _dialoguePosition);
-                _phase = MoonlitCrystalEventPhase.AllDialogue;
-                break;
-
-            case MoonlitCrystalEventPhase.AllDialogue:
-                if (_dialogueOpen())
-                    return;
-                _save?.SetGlobalFlag(_data.MoonlitGlobalFlag);
-                _input.Cancel();
-                Finished = true;
-                break;
-
             default:
-                throw new InvalidOperationException(
-                    $"Unsupported Moonlit Grotto crystal phase {_phase}.");
+                throw new InvalidOperationException($"Unexpected crystal interaction state {NativeState}.");
         }
     }
 
-    public void SetTransitionDrawOffset(Vector2 offset) { }
-    public void OnRetired() => _input.Cancel();
-}
+    private void ReleaseControl()
+    {
+        _input.Cancel();
+        RestrictsPlayer = false;
+    }
 
-internal enum MoonlitCrystalEventPhase
-{
-    Waiting,
-    FirstWait,
-    Rumbling,
-    FirstDialogue,
-    AllWait,
-    ExplosionWait,
-    SolveWait,
-    AllDialogue
+    public void SetTransitionDrawOffset(Vector2 offset) { }
+    public void OnRetired()
+    {
+        _script.Clear();
+        ReleaseControl();
+    }
+
+    private sealed class ScriptHost(MoonlitGrottoCrystalEventRoomEntity owner) : CutsceneCommandHost
+    {
+        public override bool DialogueOpen => owner._dialogueOpen();
+        public override bool ScriptExecutionBlocked => DialogueOpen || owner._link!.IsDying;
+        public override void SetInputEnabled(bool enabled) => owner._input.SetEnabled(owner._link!, enabled);
+        public override void PlaySound(int sound) => owner._playSound(sound);
+        public override void ShowText(int textId, string message) => owner._showText(textId, message, owner._dialoguePosition);
+        public override void OrRoomFlag(int flag) => owner._save?.SetRoomFlag(owner._record.Group, owner._record.Room, (byte)flag);
+        public override void SetGlobalFlag(int flag) => owner._save?.SetGlobalFlag(flag);
+        public override void RunNativeHandler(string handler)
+        {
+            if (handler.StartsWith("ShakeScreen", StringComparison.Ordinal) &&
+                int.TryParse(handler.AsSpan("ShakeScreen".Length), out int frames))
+            {
+                owner._shakeHorizontal(frames);
+                return;
+            }
+            switch (handler)
+            {
+                case "CompleteFirst":
+                    owner.NativeState = 3;
+                    break;
+                case "ReleaseControl":
+                    owner.ReleaseControl();
+                    break;
+                default:
+                    throw UnsupportedCommand($"crystal script handler '{handler}'");
+            }
+        }
+        public override void ScriptEnded() { }
+    }
 }
