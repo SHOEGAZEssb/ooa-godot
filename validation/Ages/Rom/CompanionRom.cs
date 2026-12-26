@@ -87,15 +87,17 @@ internal sealed class CompanionRom
         this[0xd108] = (byte)direction; this[0xd109] = (byte)(direction * 8);
         this[0xc646] = 0x80; this[0xc647] = 0x80; this[0xc648] = 0x80;
     }
-    internal void ThrowDimitri(Vector2 heldPosition, int z, Vector2 link, int direction, bool drop)
+    internal void ThrowDimitri(Vector2 heldPosition, int z, Vector2 link, int direction, bool drop, int? retainedDirection = null, int? retainedAngle = null)
     {
         WaitForMount(link);
         this[0xd100] = 3; // retained until dimitriState2Substate2's first eligible visit.
         this[0xd104] = 2; this[0xd105] = 2; this[0xd13f] = 0xff;
-        this[0xd108] = this[0xd008] = (byte)direction;
+        this[0xd008] = (byte)direction;
+        this[0xd108] = (byte)(retainedDirection ?? direction);
+        if (retainedAngle is int angle) this[0xd109] = (byte)angle;
         Word(0xd10c, (int)(heldPosition.X * 256)); Word(0xd10a, (int)(heldPosition.Y * 256));
         Word(0xd10e, z * 256);
-        _rom.Call(0x2b0a, objectPage: 0xd1, accumulator: 0x18 + direction);
+        _rom.Call(0x2b0a, objectPage: 0xd1, accumulator: 0x18 + (retainedDirection ?? direction));
         this[0xdc00] = 1; this[0xdc01] = 0x16;
         Word(0xdc18, 0xd100);
         Word(0xdc0c, (int)heldPosition.X * 256); Word(0xdc0a, (int)heldPosition.Y * 256);

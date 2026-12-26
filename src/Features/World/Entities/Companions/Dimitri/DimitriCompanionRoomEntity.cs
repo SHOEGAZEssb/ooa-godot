@@ -8,7 +8,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     IRoomEntity, IFixedRoomEntity, IPlayerRestriction, IPlayerForcedMovement,
     IPlayerRideableRoomEntity, IPlayerScreenTransitionRoomEntity,
     IRoomEntityLifetime, ICompanionBarrierTarget,
-    IBraceletInteractableRoomEntity, IBraceletChildRoomEntity, IRoomInitializedCompanion, INativeSpecialObjectRoomEntity
+    INativeBraceletRoomEntity, IBraceletChildRoomEntity, IRoomInitializedCompanion, INativeSpecialObjectRoomEntity
 {
     int? ITerrainShadowSource.TerrainShadowZHigh => CompanionNativeTerrain.ShadowZHigh(_runtime, ZFixed);
 
@@ -154,6 +154,10 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     private BombRecord _throwing => _throwingSourceCache ??= new BombDatabase(AssetRoot).Data;
     private LedgeJumpDatabase? _ledgesSourceCache;
     private LedgeJumpDatabase _ledges => _ledgesSourceCache ??= new(AssetRoot);
+    private BraceletGrabGeometry? _grabGeometry;
+    private BraceletGrabGeometry GrabGeometry => _grabGeometry ??= new(AssetRoot);
+    private Action<INativeBraceletRoomEntity>? _publishGrabbable;
+    public void BindGrabbablePublisher(Action<INativeBraceletRoomEntity> publish) => _publishGrabbable = publish;
     private CarriedObjectMotion _carried;
     private CarriedObjectMotion _braceletChildMotion;
     private bool _braceletChildStarting;
@@ -296,6 +300,8 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
                     player.BeginCompanionMount(player.PrecisePosition);
                     _mountStarted = true;
                 }
+                else if (Distance(player.Position) >= 9 && _runtime.ReadWramByte(0xd13b) == 0)
+                    PublishBraceletCandidate(player);
                 break;
             case DimitriPhase.Mounting:
                 if (CompanionRuntimeState.MountingDisabled(_runtime) || player.CompanionMountInterrupted)
@@ -372,11 +378,25 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
                 }
                 break;
             case DimitriPhase.AwaitingDistance:
+                PublishBraceletCandidate(player);
                 if (Distance(player.PrecisePosition) >= 9)
                 {_phase=DimitriPhase.Waiting;_runtime.SetWramByte(0xd105,0);_runtime.SetWramByte(0xd13b,0);}
                 break;
             case DimitriPhase.Carried:
-                UpdateCarried(player);
+                if (_runtime.ReadWramByte(0xd105) == 0)
+                {
+                    // dimitriState2Substate0 is the next special-object visit,
+                    // not the Bracelet parent's initial pickup visit.
+                    player.BraceletObjectWeight = 4;
+                    _runtime.SetWramByte(0xd105, 1);
+                    _runtime.SetField("wDisableWarpTiles", 0);
+                    _water = 0;
+                    _runtime.SetWramByte(0xd13f, 0xff);
+                    _runtime.SetWramByte(0xd11a, 0xc0);
+                    _save.WriteField("wCompanionTutorialTextShown", (byte)(_save.ReadField("wCompanionTutorialTextShown") | 4));
+                    SetAnimation(0x18);
+                }
+                else UpdateCarried(player);
                 break;
             case DimitriPhase.Thrown:
                 UpdateThrown(player);
@@ -624,40 +644,39 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
         if (_phase == DimitriPhase.Carried)
         {
             // wcc67 prevents the Bracelet parent from throwing toward a wall.
-            int angle = CompanionMovement.AngleForInput(releaseDirection);
-            if (CompanionMovement.FacingWallMask(angle, AdjacentWalls()) != 0) return false;
+            if (_runtime.ReadField("wcc67") != 0) return false;
             ReleaseCarried(player, releaseDirection);
             return true;
         }
         if (_phase is not (DimitriPhase.Waiting or DimitriPhase.AwaitingDistance) ||
-            player.IsCarryingObject || player.TopDownAirborne || _carried.ZFixed != 0 || !CanBeCarried(player)) return false;
-        Vector2 point = OracleObjectMath.ToPixelPosition(player.Position) + player.FacingVector * NpcCharacter.AButtonPointOffset;
-        Vector2 difference = _precisePosition - point;
-        if (difference.X is < -6 or >= 6 || difference.Y is < -6 or >= 6) return false;
+            player.IsCarryingObject || player.TopDownAirborne || _carried.ZFixed != 0) return false;
+        var radii = CompanionRuntimeState.ReadCollisionRadii(_runtime);
+        if (!GrabGeometry.Overlaps(new(player.EnemyContactPosition - Vector2.One * 6, Vector2.One * 12),
+            player.EnemyContactZ, CarriedObjectMotion.DirectionIndex(player.FacingVector),
+            new(_precisePosition - radii, radii * 2), _carried.ZFixed >> 8,
+            (_runtime.ReadWramByte(0xd12a) & 0x80) != 0)) return false;
         _phase = DimitriPhase.Carried;
-        _runtime.SetWramByte(0xd105,1);
+        _runtime.SetWramByte(0xd105, 0);
         _holder = player;
-        _water = 0;
-        _direction = CarriedObjectMotion.DirectionIndex(player.FacingVector);
         CompanionRuntimeState.Begin(_runtime, SpecialObjectId.Dimitri, _precisePosition, _direction);
-        SetAnimation(0x18);
+        _runtime.SetWramByte(0xd018, 0);
+        _runtime.SetWramByte(0xd019, 0xd1);
         _carried = new CarriedObjectMotion(_precisePosition);
-        player.BraceletObjectWeight = 4; // dimitriState2Substate0: wLinkGrabState2=$40.
+        player.BraceletObjectWeight = 0; // the parent clears grabState2 until Dimitri's substate zero.
         player.BeginCarriedObjectPose();
-        _save.WriteField("wCompanionTutorialTextShown", (byte)(_save.ReadField("wCompanionTutorialTextShown") | 4));
-        _carried.Hold(player);
-        _precisePosition = OracleObjectMath.ToPixelPosition(_carried.GroundPosition) +
-            _precisePosition - OracleObjectMath.ToPixelPosition(_precisePosition);
         return true;
+    }
+
+    private void PublishBraceletCandidate(Player player)
+    {
+        if (CanBeCarried(player)) _publishGrabbable?.Invoke(this);
     }
 
     private bool CanBeCarried(Player player, bool initialGrab = true)
     {
         int collision = _room.GetTerrainInfo(player.Position).Collision;
-        int tile = _room.GetMetatile(player.Position);
-        if ((initialGrab && collision is 0x0c or 0x0f or 0x11 or 0x19) ||
-            tile == _native.VineMiddle || tile == _native.VineBottom) return false;
-        int angle = CompanionMovement.AngleForInput(Input.GetVector("move_left", "move_right", "move_up", "move_down"));
+        if (_runtime.ReadField("wLinkClimbingVine") != 0 || initialGrab && collision is 0x0c or 0x0f or 0x11 or 0x19) return false;
+        int angle = player.NativePlanarAngle;
         if (!initialGrab && angle == 0xff) return true;
         int direction = CarriedObjectMotion.DirectionIndex(player.FacingVector);
         if (!CarryDirectionAllowed(direction)) return false;
@@ -685,11 +704,26 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
             ReleaseCarried(player, Vector2I.Zero);
             return;
         }
-        if (CompanionMovement.AngleForInput(Input.GetVector("move_left", "move_right", "move_up", "move_down")) != 0xff)
+        if (player.NativePlanarAngle != 0xff)
+        {
             _direction = CarriedObjectMotion.DirectionIndex(player.FacingVector);
+            _angle = player.NativePlanarAngle;
+        }
+        int walls = AdjacentWalls();
+        _runtime.SetWramByte(0xd133, (byte)walls);
+        int mask = CompanionMovement.FacingWallMask(_angle, walls);
+        if (mask != 0) _runtime.SetField("wcc67", (byte)mask);
+    }
+
+    public void UpdateHeldPosition(Player player)
+    {
+        if (_phase != DimitriPhase.Carried || !player.IsCarryingObject) return;
+        Vector2 fraction = _precisePosition - OracleObjectMath.ToPixelPosition(_precisePosition);
         _carried.Hold(player);
-        _precisePosition = OracleObjectMath.ToPixelPosition(_carried.GroundPosition) +
-            _precisePosition - OracleObjectMath.ToPixelPosition(_precisePosition);
+        _precisePosition = OracleObjectMath.ToPixelPosition(_carried.GroundPosition) + fraction;
+        _carried.ZFixed = ((player.ObjectZFixed + _carried.ZFixed) & ~0xff) | (_runtime.ReadWramByte(0xd10e));
+        _runtime.SetWramByte(0xd10f, unchecked((byte)(_carried.ZFixed >> 8)));
+        Position = OracleObjectMath.ToPixelPosition(_precisePosition);
         CompanionRuntimeState.Update(_runtime, SpecialObjectId.Dimitri, _precisePosition, _direction);
     }
 
@@ -738,12 +772,8 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
         // ITEM_BRACELET copies only the high XYZ bytes after Link and the item
         // parents. The companion handler has already observed the previous copy.
         Vector2 fraction = _precisePosition - OracleObjectMath.ToPixelPosition(_precisePosition);
-        if (_phase == DimitriPhase.Carried)
-        {
-            _carried.Hold(player);
-            _precisePosition = OracleObjectMath.ToPixelPosition(_carried.GroundPosition) + fraction;
-        }
-        else if (_phase == DimitriPhase.Thrown)
+        if (_phase == DimitriPhase.Carried) return; // common held-object copy owns this visit.
+        if (_phase == DimitriPhase.Thrown)
         {
             _braceletChildStarting = false;
             _angle = _braceletChildMotion.Angle;
@@ -840,7 +870,8 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     {
         player.SetScrollingTransitionPosition(position, -screenOffset);
         Vector2I offset = CarriedObjectMotion.HeldOffset(player);
-        _precisePosition = position + new Vector2(offset.X, 0);
+        Vector2 fraction = _precisePosition - OracleObjectMath.ToPixelPosition(_precisePosition);
+        _precisePosition = OracleObjectMath.ToPixelPosition(position) + new Vector2(offset.X, 0) + fraction;
         _carried.GroundPosition = _precisePosition;
         Position = OracleObjectMath.ToPixelPosition(_precisePosition);
     }

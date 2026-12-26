@@ -136,10 +136,14 @@ public sealed partial class ValidationRoot
             new DimitriCompanionSpawn(new Vector2(72, 56), ObjectDirection.Down, 0, 0x2a));
         _player.WarpTo(new Vector2(72, 72), recordSafe: false);
         _player.Face(Vector2I.Up);
+        _entities.UpdateSpecialObjectsBeforePlayer(_player);
         FailIf(!_bracelet.TryUse(_player, primaryButton: false) || !_player.IsCarryingObject ||
-            dimitri.Phase != DimitriPhase.Carried || (_saveData.ReadWramByte(AgesWramAddress.wCompanionTutorialTextShown) & 4) == 0 ||
-            dimitri.AnimationIndex != 0x18,
-            "Dimitri did not enter native carried state through the shared Bracelet parent.");
+            dimitri.Phase != DimitriPhase.Carried || _runtimeState.ReadWramByte(0xd105) != 0,
+            "Dimitri did not enter native substate zero through the shared Bracelet parent.");
+        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+        FailIf(_runtimeState.ReadWramByte(0xd105) != 1 || (_saveData.ReadWramByte(AgesWramAddress.wCompanionTutorialTextShown) & 4) == 0 ||
+            dimitri.AnimationIndex != 0x1a || _player.BraceletObjectWeight != 4,
+            "Dimitri's next special-object visit must publish curled pose, weight and tutorial flag.");
         for (int update = 0; update < 40; update++)
         {
             _bracelet.Update(_player, Vector2.Zero, false, true, false);
@@ -186,6 +190,7 @@ public sealed partial class ValidationRoot
             new DimitriCompanionSpawn(new Vector2(72, 56), ObjectDirection.Down, 0, 0x2a));
         _player.WarpTo(new Vector2(72, 72), recordSafe: false);
         _player.Face(Vector2I.Up);
+        _entities.UpdateSpecialObjectsBeforePlayer(_player);
         FailIf(!_bracelet.TryUse(_player, primaryButton: false), "Dimitri water-return fixture could not lift him.");
         for (int update = 0; update < 40; update++)
         {

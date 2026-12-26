@@ -44,6 +44,7 @@ internal static class ValidationEntityUpdates
             // component checks measure game updates, not LCD paints.
             using var pass = entities.RunObjectPass(elapsed, player, timeWarpArrival, enemiesDisabled);
             while (pass.MoveNext()) { }
+            entities.UpdateHeldObjectPosition(player);
         }
     }
 }

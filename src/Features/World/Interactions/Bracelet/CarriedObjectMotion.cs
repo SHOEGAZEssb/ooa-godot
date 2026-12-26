@@ -44,7 +44,9 @@ internal struct CarriedObjectMotion
     internal void Hold(Player player)
     {
         Vector2I offset = HeldOffset(player);
-        GroundPosition = player.Position + new Vector2(offset.X, 0);
+        // updateGrabbedObjectPosition copies Link's logical high coordinates.
+        // During scrolling Position is the camera-relative presentation.
+        GroundPosition = OracleObjectMath.ToPixelPosition(player.PrecisePosition) + new Vector2(offset.X, 0);
         ZFixed = offset.Y << 8;
     }
 

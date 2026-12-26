@@ -920,6 +920,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedBraceletHeldAdmissionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBraceletScriptDropRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBraceletLateWeightRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedDimitriBraceletPickupRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBraceletEntityParentRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedExtraGraphicsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSeedAndSwordOverlapRom, requiresRom: true, usesAgesFixture: false);

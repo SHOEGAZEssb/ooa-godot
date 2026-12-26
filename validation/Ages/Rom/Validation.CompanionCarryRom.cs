@@ -75,7 +75,10 @@ public sealed partial class ValidationRoot
             FailIf(actor.PrecisePosition != link + fraction || actor.ZFixed != heldZ * 256,
                 $"Dimitri held pose {actor.PrecisePosition}/{actor.ZFixed:x4} differs from native weight-$40 up-facing offset; Link={_player.Position}.");
             var rom = new CompanionRom(0x0c, link, facing, _currentRoom);
-            rom.ThrowDimitri(link + fraction, heldZ, link, facing, drop);
+            // The idle carried companion keeps its own direction/angle until
+            // the source sees Link actually moving. Declare that carried state.
+            rom.ThrowDimitri(link + fraction, heldZ, link, facing, drop,
+                _runtimeState.ReadWramByte(0xd108), _runtimeState.ReadWramByte(0xd109));
             rom[0xc6aa] = (byte)_player.HealthQuarters;
             if (terrain != 0)
             {

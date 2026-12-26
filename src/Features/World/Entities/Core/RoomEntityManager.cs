@@ -90,6 +90,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	internal void ClearSignalsAfterPlayer()
 	{
 		_grabbableObjects.Clear();
+		_runtimeState.SetField("wcc67", 0); // specialObjects.s clears the throw gate after Link.
 		foreach (var entity in _activeEntities.OfType<IAfterPlayerUpdateRoomEntity>())
 			entity.AfterPlayerUpdate();
 	}

@@ -2,6 +2,96 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedDimitriBraceletPickupRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var entities = session.Entities;
+                var memory = rooms.RuntimeState;
+                var player = root._scene.Player;
+                entities.Clear();
+                CompanionRuntimeState.Clear(memory, SpecialObjectId.Dimitri);
+                CompanionRuntimeState.ForgetRemembered(memory);
+                rooms.SaveData.WriteField("wDimitriState", 0x80);
+                player.Inventory.AssignAnimalCompanion(SpecialObjectId.Dimitri);
+                player.Inventory.GiveTreasure(TreasureId.Bracelet, 1);
+                player.Inventory.EquipA(TreasureId.Bracelet);
+                player.Inventory.EquipB(0);
+                for (int y = 8; y < 128; y += 16)
+                for (int x = 8; x < 160; x += 16)
+                    rooms.CurrentRoom.SetPositionTileAndCollision(new(x, y), 0, 0, 0);
+                Vector2 origin = new(104, 72);
+                player.WarpTo(origin);
+                player.Face(Vector2I.Down);
+                memory.SetWramByte(0xd104, 6);
+                memory.SetWramByte(0xd105, 2);
+                memory.SetWramByte(0xd108, 2);
+                memory.SetWramByte(0xd109, 16);
+                memory.SetWramByte(0xd11a, 0xc1);
+                memory.SetWramByte(0xd126, 4);
+                memory.SetWramByte(0xd127, 8);
+                var actor = entities.Spawn<DimitriCompanionRoomEntity>(new DimitriCompanionSpawn(origin, 2, rooms.ActiveGroup, rooms.CurrentRoom.Id));
+                var native = new BraceletRom(rooms.CurrentRoom, origin, 2, 0xff, game: game);
+                native.LoadSave(rooms.SaveData);
+                native[0xcd00] = 1;
+                native[0xd100] = 1;
+                native[0xd101] = SpecialObjectId.Dimitri;
+                native[0xd103] = 1;
+                native[0xd104] = 6;
+                native[0xd105] = 2;
+                native[0xd108] = 2;
+                native[0xd109] = 16;
+                native[0xd11a] = 0xc1;
+                native[0xd126] = 4;
+                native[0xd127] = 8;
+                native.Word(0xd10a, (int)origin.Y * 256);
+                native.Word(0xd10c, (int)origin.X * 256);
+                native.SetSpecialObjectAnimation(0x1e, 0xd1);
+                native.InitializeWalkingAnimation();
+                var fixture = new ApplicationValidationFixture(root);
+                int update = 0;
+                void Compare(int keys)
+                {
+                    native.UpdateLinkItems(entities.FrameCounter, keys);
+                    update++;
+                    FailIf(player.PrecisePosition != new Vector2(native.Word(0xd00c), native.Word(0xd00a)) / 256 ||
+                        CarriedObjectMotion.DirectionIndex(player.FacingVector) != native[0xd008],
+                        $"{game}: Dimitri lift visit {update}: Link position/turning differs.");
+                    foreach (int address in new[] { 0xd100, 0xd104, 0xd105, 0xd108, 0xd10b, 0xd10d, 0xd10f, 0xd11a })
+                        FailIf(memory.ReadWramByte(address) != native[address],
+                            $"{game}: Dimitri lift visit {update}: ${address:x4} is {memory.ReadWramByte(address):x2}/{native[address]:x2}.");
+                    FailIf(player.BraceletObjectWeight != native[0xcc5b] >> 4 || player.IsCarryingObject != ((native[0xcc5a] & 0x80) != 0),
+                        $"{game}: Dimitri lift ownership/weight differs on visit {update}.");
+                    FailIf(actor.ZFixed != unchecked((short)native.Word(0xd10e)),
+                        $"{game}: Dimitri lift visit {update}: held Z differs.");
+                }
+                fixture.Step(1, Vector2.Right, held: ["attack"], pressed: ["attack"], batched: batched,
+                    afterUpdate: () => Compare(0x11));
+                FailIf(native[0xd104] != 2 || native[0xd105] != 0 || native[0xd204] != 2 || player.BraceletObjectWeight != 0,
+                    $"{game}: overlapping, dismounted Dimitri must be grabbed before the simultaneous movement.");
+                fixture.Step(12, Vector2.Zero, batched: batched, afterUpdate: () => Compare(0));
+                FailIf(native[0xd105] != 1 || player.BraceletObjectWeight != 4,
+                    $"{game}: Dimitri must publish weight $40 on his next eligible visit.");
+                // The native held-copy routine also runs during scroll. The
+                // player's screen-relative position must not leak into D1.
+                Vector2 logicalPosition = new(147.75f, 66.5f);
+                native.Word(0xd00c, (int)(logicalPosition.X * 256));
+                native.Word(0xd00a, (int)(logicalPosition.Y * 256));
+                native[0xcd00] = 8;
+                native.Call(6, 0x54df);
+                actor.BeginScreenTransition(rooms.CurrentRoom);
+                actor.SetScreenTransitionPosition(logicalPosition, new(-64, 0), player);
+                entities.UpdateHeldObjectPosition(player);
+                FailIf(player.PrecisePosition != logicalPosition || player.Position == logicalPosition.Floor() ||
+                    actor.PrecisePosition != new Vector2(native.Word(0xd10c), native.Word(0xd10a)) / 256 ||
+                    actor.ZFixed != unchecked((short)native.Word(0xd10e)),
+                    $"{game}: held companion must retain native logical high bytes through scrolling, not the camera-relative pose.");
+            });
+    }
+
     private void ValidateSharedBraceletEntityParentRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
