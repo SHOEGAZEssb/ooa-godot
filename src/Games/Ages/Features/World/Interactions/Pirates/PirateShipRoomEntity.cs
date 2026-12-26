@@ -4,7 +4,7 @@ namespace Oracles;
 /// <summary>INTERAC_PIRATE_SHIP $c2; subid $00 occupies w1ReservedInteraction1 ($d140).</summary>
 internal sealed class PirateShipRoomEntity : NpcCharacterRoomEntityAdapter,
     IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity,
-    IPlayerRestriction, IRoomEntityUpdateFreeze, IScreenTransitionPreloadRoomEntity, IRoomEntity
+    IPlayerRestriction, IRoomEntityUpdateFreeze, IScreenTransitionPreloadRoomEntity, IRoomEntity, ITasNpcSlotState
 {
     // object_code/ages/interactions/pirateShip.s native operands.
     internal const byte DepartureCompletedRoomFlag = 0x40;
@@ -21,6 +21,9 @@ internal sealed class PirateShipRoomEntity : NpcCharacterRoomEntityAdapter,
     private Vector2 _position;
     internal int State => _state;
     internal int Counter => _counter;
+    TasNpcSlotSnapshot? ITasNpcSlotState.CaptureNativeNpcSlot() =>
+        new(_state, OracleObjectPosition.FromPixels(_subid == 0 ? Entity.Position : _position),
+            _state != 0, ZFixed: 0, Counter1: _counter);
     public bool Finished { get; private set; }
     public bool UpdatesDuringDialogue => _state == 0;
     public bool FreezesRoomEntities => _controlledPlayer is not null && !Finished;

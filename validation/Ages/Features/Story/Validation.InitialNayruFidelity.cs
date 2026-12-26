@@ -121,6 +121,24 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(1, Vector2.Zero);
             FailIf(_currentRoom.TemporaryBackgroundPaletteBlend != 0,
                 "Signal $1e did not finish restoring the normal background palette in 32 updates.");
+            // Clean US cold-boot visits 12768–12769: palette idle is visible
+            // while state11 still owns the main handler. Its final visit
+            // publishes $1f without advancing the cutscene01 pirate course.
+            FailIf(!intro.OwnsGameLogic,
+                "Nayru state11 must retain its main handler until the next idle-palette poll.");
+            _saveData.SetGlobalFlag(AgesGlobalFlag.PiratesGone, false);
+            _saveData.WriteWramByte(AgesWramAddress.wPirateShipRoom, 0xb6);
+            _saveData.WriteWramByte(AgesWramAddress.wPirateShipY, 0x48);
+            _saveData.WriteWramByte(AgesWramAddress.wPirateShipX, 0x48);
+            _saveData.WriteWramByte(AgesWramAddress.wPirateShipAngle, 2);
+            _saveData.WriteWramByte(AgesWramAddress.wPlaytimeCounter, 1);
+            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            FailIf(intro.OwnsGameLogic || _runtimeState.ReadWramByte(0xcfd0) != 0x1f ||
+                _saveData.ReadWramByte(AgesWramAddress.wPirateShipY) != 0x48,
+                "State11 must select ordinary gameplay on its terminal visit without moving the offscreen ship.");
+            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
+            FailIf(_saveData.ReadWramByte(AgesWramAddress.wPirateShipY) != 0x49,
+                "The next even ordinary cutscene01 visit must advance the offscreen ship during aftermath dialogue scripting.");
             _entities.RuntimeState.SetWramByte(0xcfd0, 0x20);
             intro.FinishAftermathRalphDeparture();
             int randomCalls = _entities.RandomCalls;

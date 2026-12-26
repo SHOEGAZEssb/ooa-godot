@@ -164,9 +164,12 @@ internal sealed class NayruIntroEvent :
     public bool BlocksGameplay =>
         _nayruStage == NayruStage.BearLead ? _player.IsCutsceneControlOwner(this) :
             _nayruStage is not (NayruStage.None or NayruStage.Crowd);
+    // nayruSingingState11 returns to cutscene01 at the palette handoff.
+    // Ralph and Impa's remaining scripts continue as ordinary interactions.
     public bool OwnsGameLogic => _nayruStage is NayruStage.SingingFadeIn or NayruStage.Singing or
-        NayruStage.SingingFadeOut or NayruStage.Script or NayruStage.SingingRequested or
-        NayruStage.SingingSetup or NayruStage.SingingRestoreRoom;
+        NayruStage.SingingFadeOut or NayruStage.SingingRequested or
+        NayruStage.SingingSetup or NayruStage.SingingRestoreRoom ||
+        _nayruStage == NayruStage.Script && _portalController != PortalControllerState.AftermathReady;
     internal bool IntroCompleted => _rooms.SaveData.HasGlobalFlag(_nayruRecord.IntroFlag);
     internal int Counter => _counter;
     internal NayruGhostScriptHost GhostScript => _ghostScript;
@@ -1251,6 +1254,10 @@ internal sealed class NayruIntroEvent :
     {
         // cutscene states 8–D run before updateAllObjects (also with text).
         // The palette thread precedes the main handler on every native visit.
+        // State11 polls the previously published palette-thread state.
+        // On the visit that finishes the mix it still owns the cutscene;
+        // the next visit writes cfd0=$1f and selects ordinary gameplay.
+        bool aftermathPaletteWasBusy = _transitions.NativePaletteFadeActive;
         if (_portalController is PortalControllerState.VignetteFadeOut or PortalControllerState.VignetteFadeIn or
             PortalControllerState.VignetteReady or PortalControllerState.AftermathFadeIn or PortalControllerState.AftermathPalette)
             _transitions.AdvanceNativeWhiteFade();
@@ -1317,7 +1324,7 @@ internal sealed class NayruIntroEvent :
                 BeginAftermathPaletteTransition();
                 _transitions.AdvanceNativeWhiteFade();
                 break;
-            case PortalControllerState.AftermathPalette when !_transitions.NativePaletteFadeActive:
+            case PortalControllerState.AftermathPalette when !aftermathPaletteWasBusy:
                 memory.SetWramByte(0xcfd0, 0x1f);
                 _portalController = PortalControllerState.AftermathReady;
                 break;

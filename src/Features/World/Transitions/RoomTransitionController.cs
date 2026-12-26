@@ -124,6 +124,13 @@ public class RoomTransitionController : IDisposable
 		!ExtendedSequenceActive && !_roomArrivalGraphicsInitialization &&
 		!_standingArrivalPending && !_destinationFallInitializationPending &&
 		_entities.RuntimeState.ReadField("wScrollMode") == 1;
+	// The native cutscene01 main handler still executes on Link-owned
+	// source warp visits and on ordinary arrival fades, even while the
+	// presentation considers the room transition in progress.
+	internal bool NativeOrdinaryTransitionPass => !ExtendedSequenceActive &&
+		(_warpActive && _warpPhase is (WarpPhase.AwaitingLinkState or WarpPhase.InstantSource or
+			WarpPhase.WalkSource or WarpPhase.FadeSource or WarpPhase.HoleFall or WarpPhase.LeaveScreen or WarpPhase.EnterScreen) ||
+		 NativeOrdinaryArrivalPass);
 	internal bool LinkArrivalActive => _warpActive && !ExtendedSequenceActive &&
 		_warpPhase is WarpPhase.FadeIn or WarpPhase.RoomLoadColumnReveal or WarpPhase.EnterScreen;
 	internal bool DeathUpdatesSuspendedByWarp => _warpActive && !AwaitingLinkWarpState;

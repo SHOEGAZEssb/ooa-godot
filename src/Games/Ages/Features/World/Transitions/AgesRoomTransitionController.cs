@@ -66,6 +66,11 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
         TimeWarpPhase.TimeWarpArrivalEffect or TimeWarpPhase.TimeWarpArrivalFlicker or
         TimeWarpPhase.TimeWarpRejectedFlicker or TimeWarpPhase.TimeWarpRejectedEffect or
         TimeWarpPhase.TimeWarpRejectedWait or TimeWarpPhase.TimeWarpReturnFadeOut;
+    // After cutscene03's load and the single cutscene00 destination
+    // object visit, warpTransition6 runs inside ordinary cutscene01.
+    internal bool NativeOrdinaryTimeWarpArrivalPass => TimeWarpDestinationActive &&
+        _timeWarpPhase != TimeWarpPhase.TimeWarpReturnFadeOut &&
+        (_timeWarpPhase != TimeWarpPhase.TimeWarpArrivalFadeIn || _timeWarpPhaseFrame != 0);
     internal int TimeWarpPhaseFrame => _timeWarpPhaseFrame;
     internal int TimeWarpDissolveStep => _timeWarpDissolveStep;
     internal int TimeWarpDissolveBufferStep => _timeWarpDissolveBufferStep;

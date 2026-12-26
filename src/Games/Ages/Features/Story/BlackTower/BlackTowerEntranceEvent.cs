@@ -40,6 +40,12 @@ internal sealed class BlackTowerEntranceEvent :
 
     public bool HasState => _stage != BlackTowerEntranceEventStage.Inactive;
     public bool BlocksGameplay => HasState;
+    // Only the global explanation replaces cutscene01. The hardhat's
+    // opening and return scripts are ordinary room interactions.
+    public bool OwnsGameLogic => _explanationPending || _stage is
+        BlackTowerEntranceEventStage.ExplanationFadeIn or BlackTowerEntranceEventStage.ExplanationIntroWait or
+        BlackTowerEntranceEventStage.ExplanationDialogue or BlackTowerEntranceEventStage.ExplanationPostWait or
+        BlackTowerEntranceEventStage.Returning;
     internal BlackTowerEntranceEventStage Stage => _stage;
     internal BlackTowerExplanationScreen? Screen => _screen;
     internal BlackTowerEntranceEventDatabase Database => _database;

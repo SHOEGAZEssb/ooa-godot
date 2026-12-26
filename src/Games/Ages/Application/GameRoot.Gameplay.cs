@@ -236,7 +236,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     private bool _nativeResetRequested;
     private readonly record struct GameplayObjectPass(
         bool ArrivalOwnsUpdate, bool FinishingArrival, bool ToggleOwnedUpdate,
-        bool RoomTransitionOwnedUpdate, bool ScrollOwnedUpdate, bool NativeCutsceneOwnedUpdate = false,bool StatusBarUpdatesDisabled = false, bool InitializingArrival = false, bool ToggleOwnsPostObjects = false, bool OrdinaryArrivalPass = false);
+        bool RoomTransitionOwnedUpdate, bool ScrollOwnedUpdate, bool NativeCutsceneOwnedUpdate = false,bool StatusBarUpdatesDisabled = false, bool InitializingArrival = false, bool ToggleOwnsPostObjects = false, bool OrdinaryArrivalPass = false, bool CutsceneOwnedCoursePass = false);
 
     GameplayForegroundMode IGameplayForegroundPhases.BeginFrame(double delta)
     {
@@ -302,6 +302,9 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
             (!_transitions.NativePaletteFadeActive || _transitions.ArrivalOwnsRoomDarkening) &&
             _transitions.AdvanceStandingArrivalPaletteBeforeObjects(delta);
         _npcInteractionScripts.AdvanceFarorePaletteBeforeObjects();
+        // cutscene01's global pirate course belongs to the handler selected
+        // at dispatch, not the state left behind by a terminating cutscene.
+        bool cutsceneOwnedCoursePass = _roomEvents.OwnsGameLogic;
         bool nativeCutsceneOwnedUpdate = _roomEvents.AdvanceNativeCutscenesBeforeObjects();
         if(_nativeResetRequested)return GameplayObjectUpdateMode.Handled;
         if (_roomEvents.SkipsObjectUpdate)
@@ -309,7 +312,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
             return GameplayObjectUpdateMode.Handled;
         }
         _objectPass = _objectPass with { NativeCutsceneOwnedUpdate = nativeCutsceneOwnedUpdate,
-            StatusBarUpdatesDisabled = statusBarUpdatesDisabled };
+            StatusBarUpdatesDisabled = statusBarUpdatesDisabled, CutsceneOwnedCoursePass = cutsceneOwnedCoursePass };
         return GameplayObjectUpdateMode.Full;
     }
 
@@ -333,11 +336,13 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         // a cutscene selected before this pass starts its palette next update.
         if (!_objectPass.NativeCutsceneOwnedUpdate && _transitions.AdvanceRoomLoadBeforeObjects(delta))
             return false;
-        if (!_objectPass.ArrivalOwnsUpdate && !IsTransitioning && !_objectPass.ToggleOwnedUpdate && !_roomEvents.OwnsGameLogic)
+        if (!_objectPass.ArrivalOwnsUpdate && (!IsTransitioning || _transitions.NativeOrdinaryTransitionPass ||
+            _transitions.NativeOrdinaryTimeWarpArrivalPass) &&
+            !_objectPass.ToggleOwnedUpdate && !_objectPass.CutsceneOwnedCoursePass)
         {
             _entities.AgesFactory.CheckLoadPirateShip();
             (_pirateShipCourse ??= new PirateShipCourse()).Update(
-                _saveData, _runtimeState, DialogueOpen, _harp.PlayingInstrument != 0);
+                _saveData, _runtimeState, _dialogue.NativeTextActive, _harp.PlayingInstrument != 0);
         }
         return true;
     }
