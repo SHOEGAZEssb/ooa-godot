@@ -26,6 +26,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     internal VasuShopEvent? VasuScript { get; set; }
     internal Func<NpcRecord, IRoomEntity>? GhostKidsFactory { get; set; }
     internal Func<OracleRoomData, NativeObjectInstruction, IRoomEntity>? RemoteMakuFactory { get; set; }
+    internal Func<OracleRoomData, NativeObjectInstruction, IRoomEntity>? PostD3Factory { get; set; }
     internal Func<VireEntranceDatabase, IRoomEntity>? VireEntranceFactory { get; set; }
     internal AgesCompanionScriptController? NativeCompanions { get; set; }
     private AgesCompanionScriptController CompanionScripts => NativeCompanions ??
@@ -859,6 +860,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             if (instruction.IsInteraction && instruction is { Id: AgesInteractionId.Miscellaneous1, SubId: 8 } && TokayTheft is not null) return 0;
             if (instruction.IsInteraction && instruction.Id == AgesInteractionId.RemoteMakuCutscene &&
                 RemoteMakuFactory is not null) return 0;
+            if (instruction.IsInteraction && instruction is { Id: AgesInteractionId.Miscellaneous1, SubId: 6 } &&
+                PostD3Factory is not null) return 0;
             // other main-data interactions have typed construction bindings above.
             return enemies.PlacementOrder(group, room.Id, instruction.Address);
         }
@@ -873,6 +876,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             ? TokayTheft.CreateWave(room, source) :
         source.Id == AgesInteractionId.RemoteMakuCutscene && RemoteMakuFactory is not null
             ? RemoteMakuFactory(room, source) :
+        source is { Id: AgesInteractionId.Miscellaneous1, SubId: 6 } && PostD3Factory is not null
+            ? PostD3Factory(room, source) :
         source is { Id: AgesInteractionId.Miscellaneous1, SubId: 1 } ?
             (NayruIntro ?? throw new InvalidOperationException($"{source.Source}: gathering controller requires the Ages story session."))
                 .CreateCrowdController(room, source) :

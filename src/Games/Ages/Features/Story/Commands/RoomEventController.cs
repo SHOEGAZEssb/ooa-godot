@@ -275,6 +275,7 @@ public sealed class RoomEventController
         entityFactory.PoeFactory = Get<PoeEvent>().CreatePlacedActor;
         entityFactory.RaftonFactory = Get<RaftonEvent>().CreatePlacedActor;
         entityFactory.RaftwreckFactory = Get<RaftwreckEvent>().CreatePlacedActor;
+        entityFactory.PostD3Factory = Get<PostD3RemoteMakuEvent>().CreatePlacedActor;
         entityFactory.TokayTheft = Get<TokayTheftEvent>();
         entityFactory.TokayTrading = Get<TokayTradingEvent>();
         entityFactory.VasuScript = Get<VasuShopEvent>();

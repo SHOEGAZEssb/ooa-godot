@@ -7,7 +7,7 @@ namespace Oracles;
 /// remote Maku interaction $8a:$00/v$04.
 /// </summary>
 internal sealed class PostD3RemoteMakuEvent :
-    IRoomEntryEvent,
+    IRoomEvent,
     IUpdatesDuringDialogueRoomEvent,
     IRoomEventDialogueContext
 {
@@ -17,6 +17,8 @@ internal sealed class PostD3RemoteMakuEvent :
     private readonly PostD3RemoteMakuDatabase _database = new();
     private readonly BlackTowerEntranceEventDatabase _towerDatabase = new();
     private readonly RemoteMakuThirdEssenceEvent _remoteMaku;
+    private readonly NativeScriptInputControl _input;
+    private NativeEventScriptNpcRoomEntity? _controller;
     private PostD3RemoteMakuStage _stage;
     private int _counter;
     private int _fadeFrame;
@@ -32,10 +34,12 @@ internal sealed class PostD3RemoteMakuEvent :
     {
         _context = context;
         _remoteMaku = remoteMaku;
+        _input = new(context.Entities.RuntimeState);
     }
 
     public bool HasState => _stage != PostD3RemoteMakuStage.Inactive;
     public bool BlocksGameplay => HasState;
+    public bool RequiresRoomEventUpdate => _controller is null || _stage >= PostD3RemoteMakuStage.PalaceFadeIn;
     internal PostD3RemoteMakuStage Stage => _stage;
     internal int Counter => _counter;
     internal int InitialFlashCounter => _initialFlashCounter;
@@ -65,22 +69,57 @@ internal sealed class PostD3RemoteMakuEvent :
             !save.HasRoomFlag(record.Group, record.Room, (byte)record.RoomFlag);
     }
 
-    public void Start(OracleRoomData room)
+    internal IRoomEntity CreatePlacedActor(OracleRoomData room, NativeObjectInstruction source) =>
+        new NativeEventScriptNpcRoomEntity(NpcCharacter.CreateLogicOnly(room, source),
+            _context.Entities.RuntimeState, _context.Player, () => null,
+            actor => InitializePlacedActor(actor, room), AdvancePlacedActor);
+
+    private bool InitializePlacedActor(NativeEventScriptNpcRoomEntity actor, OracleRoomData room)
     {
+        // interaction6b_subid06 owns the first visit even when its guard fails.
         if (!Matches(_context.Rooms.ActiveGroup, room))
         {
-            throw new InvalidOperationException(
-                $"Room {_context.Rooms.ActiveGroup:x}:{room.Id:x2} cannot " +
-                "start interaction $6b:$06's post-D3 route.");
+            actor.Delete();
+            return false;
         }
         Cancel();
+        _controller = actor;
         OwnFade();
-        _context.Player.BeginCutsceneControl(owner: this);
+        _input.SetDisabledObjects(1);
+        _input.SetMenuDisabled(1);
         _counter = _database.Record.InitialWait;
+        actor.WriteByte(0x46, _counter);
         _stage = PostD3RemoteMakuStage.InitialWait;
+        return false; // state 0 installs counter1; the next visit decrements it.
+    }
+
+    private void AdvancePlacedActor(NativeEventScriptNpcRoomEntity actor)
+    {
+        if (!ReferenceEquals(actor, _controller)) return;
+        AdvanceStage();
+        if (actor.Finished) return; // disableLcdAndLoadRoom retires the source slot.
+        actor.WriteByte(0x46, _counter);
+        actor.WriteByte(0x45, _stage switch
+        {
+            PostD3RemoteMakuStage.InitialWait => 0,
+            PostD3RemoteMakuStage.InitialFlash => 1,
+            _ => 2
+        });
     }
 
     public void UpdateFrame()
+    {
+        // the first global cutscene update follows the physical interaction's
+        // room-load visit; do not dispatch the new palace phase twice.
+        if (_controller is not null)
+        {
+            _controller = null;
+            return;
+        }
+        AdvanceStage();
+    }
+
+    private void AdvanceStage()
     {
         switch (_stage)
         {
@@ -200,6 +239,10 @@ internal sealed class PostD3RemoteMakuEvent :
     public void Cancel()
     {
         bool controlled = HasState;
+        if (_controller is { Finished: false } controller && GodotObject.IsInstanceValid(controller.Npc))
+            controller.Delete();
+        _controller = null;
+        _input.Cancel();
         RemoveTowerScreen();
         if (GodotObject.IsInstanceValid(_ambi)) _ambi!.SetActive(false);
         if (GodotObject.IsInstanceValid(_nayru)) _nayru!.SetActive(false);
@@ -248,6 +291,7 @@ internal sealed class PostD3RemoteMakuEvent :
         _context.RoomView.SetRoom(loaded);
         _context.Entities.LoadCutsceneRoom(
             record.PalaceGroup, loaded, includeTimePortals: false);
+        _context.Player.BeginCutsceneControl(owner: this);
         _context.Transitions.ResetCamera();
         _context.Player.Visible = false;
 
@@ -348,6 +392,7 @@ internal sealed class PostD3RemoteMakuEvent :
         RestoreFade();
         _stage = PostD3RemoteMakuStage.Inactive;
         _context.Player.EndCutsceneControl(this);
+        _input.Relinquish(); // the successor's script owns the input flags.
         _remoteMaku.StartPrepared();
         // the global cutscene handler reaches updateAllObjects after state 7,
         // so the new interaction runs its first script update in this same

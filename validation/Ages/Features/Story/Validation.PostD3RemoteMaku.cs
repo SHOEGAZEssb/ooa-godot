@@ -42,6 +42,15 @@ public sealed partial class ValidationRoot
             }
         }
 
+        void VisitPlacedController()
+        {
+            var actor = _entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()
+                .Single(candidate => candidate.Npc.Record is { Id: 0x6b, SubId: 6 });
+            FailIf(postD3.HasState || !actor.NativeInitializationPending,
+                "$6b:$06 must reserve a physical slot before state-zero admission.");
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+        }
+
         void SetEssences(int value)
         {
             if (_saveData.WriteWramByte(AgesWramAddress.wEssencesObtained, (byte)value))
@@ -101,6 +110,7 @@ public sealed partial class ValidationRoot
             SetCompletionFlag(false);
             SetEssences(originalEssences & ~record.EssenceMask);
             LoadValidationRoom(group, room);
+            VisitPlacedController();
             FailIf(
                 postD3.HasState || remote.HasState || _roomEvents.Active,
                 "Room 0:ba interaction $6b:$06 ignored Essence bit $04.");
@@ -108,6 +118,7 @@ public sealed partial class ValidationRoot
             SetEssences(originalEssences | record.EssenceMask);
             SetCompletionFlag(true);
             LoadValidationRoom(group, room);
+            VisitPlacedController();
             FailIf(
                 postD3.HasState || remote.HasState || _roomEvents.Active,
                 "Room 0:ba post-D3 route replayed with room flag $40 set.");
@@ -124,10 +135,12 @@ public sealed partial class ValidationRoot
             _saveData.SetMakuMapTextPresent(0);
             _sound.ClearPlayRequestAudit();
             LoadValidationRoom(group, room);
+            VisitPlacedController();
             FailIf(
                 postD3.Stage != PostD3RemoteMakuStage.InitialWait ||
                 postD3.Counter != record.InitialWait ||
-                !_player.CutsceneControlled || remote.HasState,
+                _runtimeState.ReadField("wDisabledObjects") != 1 ||
+                _runtimeState.ReadField("wMenuDisabled") != 1 || remote.HasState,
                 "Room 0:ba did not initialize its exact 90-update locked wait.");
 
             StepRoomEventFrames(record.InitialWait - 1);
@@ -254,6 +267,7 @@ public sealed partial class ValidationRoot
             FinishRemote(5, remoteRecord.StandardMapText);
 
             LoadValidationRoom(group, room);
+            VisitPlacedController();
             FailIf(
                 postD3.HasState || remote.HasState || _roomEvents.Active,
                 "Completed room 0:ba post-D3 route replayed on re-entry.");
@@ -269,6 +283,7 @@ public sealed partial class ValidationRoot
             _saveData.SetMakuTreeState(9);
             _saveData.SetMakuMapTextPresent(0);
             LoadValidationRoom(group, room);
+            VisitPlacedController();
             RunPreludeToRemote();
             FailIf(
                 _saveData.HasGlobalFlag(record.StandardGlobalFlag) ||
@@ -289,6 +304,7 @@ public sealed partial class ValidationRoot
 
             SetCompletionFlag(false);
             LoadValidationRoom(group, room);
+            VisitPlacedController();
             Vector2 beforeCancelledCutscene = _player.Position;
             StepRoomEventFrames(record.InitialWait + record.FlashFrames + record.FadeFrames + 1);
             FailIf(postD3.DialogueScreen is null,

@@ -2475,6 +2475,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRemoteMakuHudPlacement);
         RunIsolatedValidation(ValidateRemoteMakuHarpCutscene);
         RunIsolatedValidation(ValidatePostD3RemoteMakuCutscene);
+        RunIsolatedValidation(ValidatePostD3PlacedEntryRom, requiresRom: true);
         RunIsolatedValidation(ValidateFairiesWoodsSequence, requiresRom: true);
         RunIsolatedValidation(ValidateFairiesWoodsNativeControl, requiresRom: true);
         RunIsolatedValidation(ValidateGameOverRestart);

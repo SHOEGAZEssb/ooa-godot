@@ -63,6 +63,13 @@ public sealed partial class ValidationRoot
                             "Raftwreck must have an allocated, unstarted physical controller.");
                         VisitRaftwreckControllerForValidation();
                     }
+                    if (owner is PostD3RemoteMakuEvent)
+                    {
+                        FailIf(owner.HasState || !_entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()
+                            .Any(actor => actor.NativeInitializationPending && actor.Npc.Record is { Id: 0x6b, SubId: 6 }),
+                            "The post-D3 controller must reserve its state-zero physical slot.");
+                        _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+                    }
                     if (owner is PoeEvent or GraveyardGhostKidsEvent)
                     {
                         var pending = _entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()
