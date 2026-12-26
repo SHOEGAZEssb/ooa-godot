@@ -226,7 +226,7 @@ public partial class GameRoot
             link_x = active ? (float?)_scene.Player.Position.X : null,
             link_y = active ? (float?)_scene.Player.Position.Y : null,
             hud = active && !prologueActive && _newGameIntro is null
-                ? _scene.Hud.CaptureTasState(_scene.Hud.IsVisibleInTree() && !_scene.MapScreen.IsVisibleInTree() && !_scene.SecretListScreen.IsVisibleInTree())
+                ? _scene.Hud.CaptureTasState(_scene.StatusStripPresented)
                 : Hud.AbsentTasState(),
             text_content = prologueActive
                 ? _newGameIntroScreen?.Dialogue.CaptureTasTextContent()

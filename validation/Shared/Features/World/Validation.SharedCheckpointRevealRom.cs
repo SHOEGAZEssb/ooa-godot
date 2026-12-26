@@ -22,8 +22,8 @@ public sealed partial class ValidationRoot
                 var allocation = new FrontendRom(game);
                 for(int address=0xc5b0;address<0xcb00;address++) allocation[address]=root._saveData.ReadWramByte(address);
                 FailIf(!transitions.NativeRoomLoadPending || !transitions.IsTransitioning ||
-                    link.NativeObjectSlotAllocated || link.Visible || allocation[0xd000]!=0,
-                    $"{game}: no live Link slot may exist before native initializeGame.");
+                    link.NativeObjectSlotAllocated || link.Visible || allocation[0xd000]!=0 || root._scene.StatusStripPresented,
+                    $"{game}: no live Link slot or room status strip may exist before native initializeGame.");
                 allocation.InitializeSavedGame();
                 FailIf(!allocation.InitializationHandoff || allocation[0xd000]!=3,
                     $"{game}: native initializeGame must allocate w1Link before the room object visits.");
@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
                     clock[0xc622] != unchecked((byte)(savedCounter + 1)) ||
                     memory.FrameCounter != clock[0xcc00] || clock[0xcc00] != 0,
                     $"{game}: initializeGame must advance saved playtime once then clear the live counter.");
-                FailIf(transitions.NativeRoomLoadPending || !link.NativeObjectSlotAllocated ||
+                FailIf(transitions.NativeRoomLoadPending || !link.NativeObjectSlotAllocated || !root._scene.StatusStripPresented ||
                     link.Visible!=((allocation[0xd01a]&0x80)!=0), $"{game}: checkpoint initialization must publish the allocated but not yet initialized Link slot.");
                 Compare(0, 0, 0);
                 clock.AdvanceMainThreadClock();
@@ -88,6 +88,14 @@ public sealed partial class ValidationRoot
                     memory.ReadField("wScreenTransitionState") != 2 || memory.ReadField("wScrollMode") != 1 ||
                     memory.ReadField("wInstrumentsDisabledCounter") != 8 || link.PrecisePosition != position,
                     $"{game}: initial room reveal released on the wrong logical visit.");
+                var menu = new MenuRom(session.Rooms.SaveData, session.Rooms.CurrentRoom);
+                menu.OpenImmediately(3);
+                session.Menus.Inventory.OpenSaveImmediatelyForValidation();
+                FailIf(root._scene.StatusStripPresented || menu[0xc486] == 0xf0 || menu[0xc48a] < 0x20,
+                    $"{game}: saveQuitMenu_state0 replaces the status strip with register state $05.");
+                session.Menus.Inventory.CloseImmediatelyForValidation();
+                FailIf(!root._scene.StatusStripPresented,
+                    $"{game}: leaving the save menu must restore the room status strip.");
             }, waitForReveal: false);
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
             WithGameplayCheckpoint(game, (root, batched) =>

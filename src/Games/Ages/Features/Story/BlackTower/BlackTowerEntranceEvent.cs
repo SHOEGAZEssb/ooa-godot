@@ -224,7 +224,9 @@ internal sealed class BlackTowerEntranceEvent :
 
     private void ReturnToRoom()
     {
-        RemoveExplanationScreen();
+        // func_6733 requests the warp without changing the full-screen
+        // register layout. loadingRoom restores the status strip at white.
+        RemoveExplanationScreen(restoreHud: false);
         _context.Sound.PlaySound(SoundId.SndCtrlMediumFadeOut);
         Warp warp = new Warp(
             _record.Group,
@@ -246,7 +248,7 @@ internal sealed class BlackTowerEntranceEvent :
         _context.Transitions.ApplyNativeCutsceneWarp(_context.Player, warp);
     }
 
-    private void RemoveExplanationScreen()
+    private void RemoveExplanationScreen(bool restoreHud = true)
     {
         if (_screen is null)
             return;
@@ -254,7 +256,7 @@ internal sealed class BlackTowerEntranceEvent :
             _context.InterfaceLayer.RemoveChild(_screen);
         _screen.QueueFree();
         _screen = null;
-        _context.Hud.Visible = true;
+        if (restoreHud) _context.Hud.Visible = true;
         EventResources.ReleaseFullScreenFade(restoreColor: false);
     }
 

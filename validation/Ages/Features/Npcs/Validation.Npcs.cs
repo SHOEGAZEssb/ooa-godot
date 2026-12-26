@@ -3586,15 +3586,16 @@ public sealed partial class ValidationRoot
                 _transitions.PhaseName == "LoadFadedRoom")
             {
                 sawReturnWhiteout = true;
-                FailIf(_player.NativeObjectSlotAllocated || _entities.InteractionSlots.OccupiedSlots().Any(),
-                    "The native terminal palette visit must finish before rebuilding the destination room.");
+                FailIf(_player.NativeObjectSlotAllocated || _entities.InteractionSlots.OccupiedSlots().Any() ||
+                    _hud.Visible,
+                    "The native terminal palette visit must keep the fullscreen layout until rebuilding the destination room.");
             }
             if (roomEvent.Stage == BlackTowerEntranceEventStage.Aftermath)
             {
                 FailIf(
                     !sawAftermath &&
-                    _sound.ActiveMusic != SoundId.MusBlackTowerEntrance,
-                    "Room 1:86 did not restore MUS_BLACK_TOWER_ENTRANCE on its same-room return.");
+                    (_sound.ActiveMusic != SoundId.MusBlackTowerEntrance || !_hud.Visible),
+                    "Room 1:86 did not restore the HUD and MUS_BLACK_TOWER_ENTRANCE on its same-room return.");
                 sawAftermath = true;
             }
             if (_dialogue.IsOpen &&

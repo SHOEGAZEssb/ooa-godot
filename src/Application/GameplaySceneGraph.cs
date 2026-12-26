@@ -119,6 +119,12 @@ public partial class GameplaySceneGraph : Node2D
         }
     }
 
+    // Menus with full-screen register layouts replace the status strip.
+    // Inventory and ring screens instead include a live HUD in their layout.
+    internal bool StatusStripPresented => Hud.IsVisibleInTree() &&
+        !MapScreen.IsVisibleInTree() && !SaveQuitScreen.IsVisibleInTree() &&
+        !SecretListScreen.IsVisibleInTree();
+
     internal int ApplyHudPlacement(bool bottom, bool nativeRoomUsesFullScreen)
     {
         // full-screen layouts can embed a HUD at y=0. Move only the gameplay field.

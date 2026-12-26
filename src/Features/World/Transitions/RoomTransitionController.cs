@@ -563,6 +563,7 @@ public class RoomTransitionController : IDisposable
 		RequireActive();
 		if (IsTransitioning) throw new InvalidOperationException("Checkpoint entry cannot replace another transition.");
 		_player.StageCheckpointLinkAllocation();
+		_hud.Hide(); // the file-menu display persists until func_593a selects the room registers.
 		_checkpointRoomLoad = true;
 		_warpActive = true;
 		_warpPhase = WarpPhase.LoadRoom;
@@ -592,6 +593,7 @@ public class RoomTransitionController : IDisposable
 		CheckDisplayEraInfoAfterFullRoomLoad();
 		_player.ClearAnimationForRoomLoad();
 		_player.RequestNativeLinkInitialization();
+		_hud.ShowStatusBar(); // func_593a loads common graphics and register state $02.
 		_roomLoadColumnReveal = true;
 		_roomLoadReveal.SetReveal(_rooms.CurrentRoom.ClearedTilemapTexture, 0);
 		_roomArrivalGraphicsInitialization = true;
