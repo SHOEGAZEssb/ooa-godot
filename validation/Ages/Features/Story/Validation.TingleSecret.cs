@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
             _dialogue.CurrentMessage != DialogueBox.PlainText(source.Text(0x1e0e)),
             "Valid Tingle secret did not show TX_1e0e and set flag $6b.");
         _dialogue.Close();
-        StepGameplayUpdates(1, Vector2.Zero);
+        StepGameplayUpdates(3, Vector2.Zero);
         FailIf(quest.Stage != TingleEventStage.UpgradeAnnouncement ||
             _dialogue.CurrentMessage != DialogueBox.PlainText(source.Text(0x1e0c)),
             "Valid Tingle secret did not enter the Satchel upgrade animation.");

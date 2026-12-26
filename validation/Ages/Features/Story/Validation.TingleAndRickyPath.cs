@@ -315,6 +315,9 @@ public sealed partial class ValidationRoot
                 DialogueBox.PlainText(tingleDatabase.Text(0x1e03)),
             "Declining Tingle's friendship did not select TX_1e03.");
         _dialogue.Close();
+        StepRoomEventFrames(4);
+        FailIf(_dialogue.IsOpen || !tingleEntity.KoolooActive,
+            "Kooloo text opened before native checktext/callscript/write/setanimation visits.");
         StepRoomEventFrames(1);
         FailIf(
             tingleEvent.Stage != TingleEventStage.KoolooText ||
@@ -373,6 +376,9 @@ public sealed partial class ValidationRoot
                 DialogueBox.PlainText(tingleDatabase.Text(0x1e04)),
             "Closing the Island Chart reward did not advance to TX_1e04.");
         _dialogue.Close();
+        StepRoomEventFrames(3);
+        FailIf(_dialogue.IsOpen || !tingleEntity.KoolooActive,
+            "Kooloo text opened before native callscript/write/setanimation visits.");
         StepRoomEventFrames(1);
         FailIf(
             tingleEvent.Stage != TingleEventStage.KoolooText ||
@@ -552,6 +558,9 @@ public sealed partial class ValidationRoot
                     DialogueBox.PlainText(tingleDatabase.Text(0x1e07)),
                 "Accepting Tingle's Satchel offer did not set global flag $46 and show TX_1e07.");
             _dialogue.Close();
+            StepRoomEventFrames(2);
+            FailIf(_dialogue.IsOpen || !upgradeTingle.KoolooActive,
+                "Upgrade textbox opened before native write/setanimation visits.");
             StepRoomEventFrames(1);
             FailIf(
                 upgradeEvent.Stage != TingleEventStage.UpgradeAnnouncement ||

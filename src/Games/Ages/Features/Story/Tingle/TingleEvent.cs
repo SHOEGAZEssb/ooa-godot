@@ -127,7 +127,22 @@ internal sealed class TingleEvent : IRoomEvent
                 BeginKooloo(TingleAfterKooloo.PostChartWait);
                 break;
             case TingleEventStage.EndText:
+                _stage = TingleEventStage.EndCheckText;
+                break; // checktext yields before callscript.
+            case TingleEventStage.EndCheckText:
                 BeginKooloo(TingleAfterKooloo.Finish);
+                break;
+            case TingleEventStage.KoolooSignal:
+                // writeobjectbyte var3f yields independently of setanimation.
+                _stage = TingleEventStage.KoolooSetAnimation;
+                break;
+            case TingleEventStage.KoolooSetAnimation:
+                RequireActor().StartKooloo();
+                _stage = TingleEventStage.KoolooShowText;
+                break;
+            case TingleEventStage.KoolooShowText:
+                Show(0x1e05);
+                _stage = TingleEventStage.KoolooText;
                 break;
             case TingleEventStage.KoolooText:
                 _stage = TingleEventStage.KoolooAnimation;
@@ -149,7 +164,15 @@ internal sealed class TingleEvent : IRoomEvent
                 ResolveSatchelChoice(_choice);
                 break;
             case TingleEventStage.UpgradeAcceptedText:
-                BeginUpgradeAnimation();
+                _stage = TingleEventStage.UpgradeSetAnimation;
+                break; // writeobjectbyte var3f.
+            case TingleEventStage.UpgradeSetAnimation:
+                RequireActor().StartKooloo();
+                _stage = TingleEventStage.UpgradeShowText;
+                break;
+            case TingleEventStage.UpgradeShowText:
+                Show(0x1e0c);
+                _stage = TingleEventStage.UpgradeAnnouncement;
                 break;
             case TingleEventStage.UpgradeAnnouncement:
                 _stage = TingleEventStage.UpgradeAnimation;
@@ -279,13 +302,6 @@ internal sealed class TingleEvent : IRoomEvent
         _stage = TingleEventStage.UpgradeAcceptedText;
     }
 
-    private void BeginUpgradeAnimation()
-    {
-        RequireActor().StartKooloo();
-        Show(0x1e0c);
-        _stage = TingleEventStage.UpgradeAnnouncement;
-    }
-
     private void GrantSatchelUpgrade()
     {
         var reward = _context.Entities.TrySpawnScriptTreasure(_record.SatchelTreasure, 4, _context.Player, "tingleScript:$de");
@@ -346,9 +362,7 @@ internal sealed class TingleEvent : IRoomEvent
     private void BeginKooloo(TingleAfterKooloo after)
     {
         _afterKooloo = after;
-        RequireActor().StartKooloo();
-        Show(0x1e05);
-        _stage = TingleEventStage.KoolooText;
+        _stage = TingleEventStage.KoolooSignal; // callscript yields.
     }
 
     private void FinishKooloo()
@@ -421,12 +435,18 @@ internal enum TingleEventStage
     ChartCheckText,
     PostChartText,
     EndText,
+    EndCheckText,
+    KoolooSignal,
+    KoolooSetAnimation,
+    KoolooShowText,
     KoolooText,
     KoolooAnimation,
     PostChartWait,
     SatchelPrompt,
     SatchelChoice,
     UpgradeAcceptedText,
+    UpgradeSetAnimation,
+    UpgradeShowText,
     UpgradeAnnouncement,
     UpgradeAnimation,
     UpgradeGlowWait,
