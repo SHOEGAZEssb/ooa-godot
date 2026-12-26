@@ -1496,7 +1496,16 @@ public class RoomTransitionController : IDisposable
 		bool sourceAlreadyHandled = delayedFadeOut || forceFadeOut || warp.DirectFadeOut;
 		if (sourceAlreadyHandled || sourceHandler != WarpTransitionHandler.Hole &&
 			!(warp.EdgeMask != 0 && sourceHandler == WarpTransitionHandler.Walk))
-			player.BeginRoomWarpTransition(preserveItemParentsUntilReload);
+		{
+			// warpTransition2/4 only request the load; initiateWarp has already
+			// frozen item dispatch with $1e. clearItems/clearAllParentItems
+			// belong to the subsequent destination reload, not the source tile.
+			// The dungeon-stair fallback writes the same fade request directly.
+			// Sources which explicitly clear items (chimney, hole) already do so
+			// before entering this common fade lifecycle.
+			bool retainSourceItems = sourceHandler is WarpTransitionHandler.FadeOut or WarpTransitionHandler.Instant;
+			player.BeginRoomWarpTransition(preserveItemParentsUntilReload || retainSourceItems);
+		}
 		if (delayedFadeOut || forceFadeOut || warp.DirectFadeOut)
 		{
 			_warpPhase = WarpPhase.FadeOut;

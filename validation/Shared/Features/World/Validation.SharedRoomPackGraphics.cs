@@ -12,6 +12,90 @@ public sealed partial class ValidationRoot
         WithGameplayCheckpoint(OracleGame.Seasons, CheckOutgoingHoronNpcPackFade);
     }
 
+    private void ValidateSharedOrdinaryWarpItemRetentionRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (var (kind, direct) in new[] { (WarpSourceTransition.FadeOut, false),
+            (WarpSourceTransition.Instant, false), (WarpSourceTransition.FadeOut, true) })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                int group = 4, roomId = ages ? 0x35 : 0x34;
+                if (ages) root.LoadDebugRoom(group, roomId);
+                else root._seasonsGameplay!.DebugTravel(group, roomId);
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                var room = rooms.CurrentRoom;
+                session.Entities.Clear();
+                var position = Enumerable.Range(2, room.HeightInTiles-4)
+                    .SelectMany(y => Enumerable.Range(2, room.WidthInTiles-4)
+                        .Select(x => new Vector2(x*16+8,y*16+8)))
+                    .First(point => room.GetTerrainInfo(point) is { Collision: 0, Hazard: HazardType.None });
+                player.WarpTo(position);
+                player.Face(Vector2I.Down);
+                player.Inventory.GiveTreasure(TreasureId.Sword, 1);
+                player.Inventory.EquipA(0); player.Inventory.EquipB(TreasureId.Sword);
+                var app = new ApplicationValidationFixture(root);
+                app.Step(1, Vector2.Zero, held:["item"], pressed:["item"], batched:batched);
+                for (int i = 0; i < 80 && player.NativeSwordParentState != 3; i++)
+                    app.Step(1, Vector2.Zero, held:["item"], batched:batched);
+                FailIf(player.NativeSwordParentState != 3 || player.NativeSwordChildState != 3,
+                    $"{game}: source-warp fixture requires a live charged sword.");
+
+                var native = new FrontendRom(game);
+                native[0xd200] = 0xe1; native[0xd201] = 5; native[0xd204] = 3;
+                native[0xd600] = 3; native[0xd601] = 5; native[0xd604] = 3;
+                native[ages ? 0xcc49 : 0xcc65] = (byte)kind;
+                native.Call(ages ? 0x6163 : 0x5ffe, bank: 1); // initiateWarp
+                int sourceHandler = kind == WarpSourceTransition.FadeOut
+                    ? ages ? 0x4a9b : 0x4a54
+                    : ages ? 0x4b68 : 0x4b21;
+                native.Call(sourceHandler, bank: 5);
+                FailIf(native[0xd200] != 0xe1 || native[0xd600] != 3,
+                    $"{game}: native source transition {kind} must retain the parent and blade.");
+
+                int packed = room.GetPackedPosition(position);
+                int visits = 0;
+                bool destinationLoading = false;
+                void RequireSourceSlots()
+                {
+                    var slots = TasObjectSlots.Capture(session, player, true).Slots;
+                    FailIf(slots["special"][2].occupied != true || slots["item"][0].occupied != true ||
+                        player.NativeSwordParentState != native[0xd204] || player.NativeSwordChildState != native[0xd604],
+                        $"{game}: source transition {kind} direct={direct} visit {visits} cleared or advanced the frozen sword before destination reload.");
+                }
+                void AtReload()
+                {
+                    RequireSourceSlots();
+                    destinationLoading = true;
+                }
+                // Instant room loads may reveal columns rather than entering
+                // FadeIn. Observe the actual common reload boundary.
+                session.Transitions.WarpDestinationLoading += AtReload;
+                try
+                {
+                    session.Transitions.ApplyWarp(player, new Warp(group, roomId, packed, 0,
+                        kind, group, roomId, packed, 0, WarpDestinationTransition.Basic, DirectFadeOut: direct));
+                    while (session.Transitions.IsTransitioning && !destinationLoading && visits < 50)
+                    {
+                        RequireSourceSlots();
+                        app.StepHostUpdates(1, Vector2.Zero, batched: batched);
+                        visits++;
+                    }
+                }
+                finally { session.Transitions.WarpDestinationLoading -= AtReload; }
+                FailIf(!destinationLoading || visits == 0 || visits == 50,
+                    $"{game}: source transition {kind} must dispatch a real full-room reload.");
+                native.Call(ages ? 0x35e3 : 0x3566, bank:0); // clearItems
+                native.Call(ages ? 0x2c10 : 0x2b57, bank:0); // clearAllParentItems
+                var loaded = TasObjectSlots.Capture(session, player, true).Slots;
+                FailIf(loaded["special"][2].occupied != (native[0xd200] != 0) ||
+                    loaded["item"][0].occupied != (native[0xd600] != 0),
+                    $"{game}: source transition {kind} must clear weapon slots at the native reload boundary.");
+            });
+    }
+
     private static void CheckRoomPackSwordRetention(FrontendValidationRoot root, bool batched)
     {
         var session = root._gameplaySession!;

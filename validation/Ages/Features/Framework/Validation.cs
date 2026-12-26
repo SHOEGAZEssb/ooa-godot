@@ -412,6 +412,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedShutterSourceLayoutRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateAirborneBoundaryRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedEdgeWarpWalkRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedOrdinaryWarpItemRetentionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStationaryArrivalMenuRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRewardMenuAdmissionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPackedWalkArrivalRom, requiresRom: true, usesAgesFixture: false);
