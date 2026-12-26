@@ -1898,14 +1898,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         }
         if (record.Id == AgesInteractionId.DungeonEvents && record.SubId == 0x0d)
         {
-            if (_saveData?.HasGlobalFlag(Resources.DungeonMechanics.MoonlitGlobalFlag) == true ||
-                _saveData?.HasRoomFlag(
-                    group,
-                    room.Id,
-                    (byte)Resources.DungeonMechanics.MoonlitRoomFlag) == true)
-            {
-                return null;
-            }
+            if (!owner.InteractionSlotAvailable) return null;
             return new MoonlitGrottoCrystalEventRoomEntity(
                 record,
                 Resources.DungeonMechanics,

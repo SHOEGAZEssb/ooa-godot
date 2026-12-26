@@ -2,7 +2,8 @@ namespace Oracles;
 
 /// <summary>INTERAC_DUNGEON_EVENTS $21:$0d dispatches the imported crystal scripts.</summary>
 internal sealed partial class MoonlitGrottoCrystalEventRoomEntity : Node2D,
-    IRoomEntity, IFixedRoomEntity, IPlayerRestriction, IRoomEntityUpdateFreeze
+    IRoomEntity, IFixedRoomEntity, IPlayerRestriction, IRoomEntityUpdateFreeze, IRoomEntityLifetime,
+    IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     private static readonly Dictionary<string, IReadOnlyList<CutsceneCommand>> Programs =
         CutsceneCommandCatalog.LoadPrograms(AgesGameContent.AssetRoot + "cutscenes/moonlit_grotto_crystal_commands.tsv");
@@ -17,7 +18,7 @@ internal sealed partial class MoonlitGrottoCrystalEventRoomEntity : Node2D,
     private readonly Action<int> _shakeMagnitude;
     private readonly Action<int, string, Vector2> _showText;
     private readonly Func<bool> _dialogueOpen;
-    private readonly byte _observedSwitchState;
+    private byte _observedSwitchState;
     private Player? _link;
     private Vector2 _dialoguePosition;
 
@@ -31,8 +32,13 @@ internal sealed partial class MoonlitGrottoCrystalEventRoomEntity : Node2D,
     internal bool RestrictsPlayer { get; private set; }
     public bool FreezesRoomEntities => RestrictsPlayer;
     public bool FreezesInteractions => false;
-    internal int NativeState { get; private set; } = 1;
+    internal int NativeState { get; private set; }
+    internal int NativeCounter2 => _observedSwitchState;
+    public bool Finished { get; private set; }
+    public bool UpdatesDuringDialogue => NativeState == 0;
+    public bool UpdatesDuringRoomEntityFreeze => NativeState == 0;
     internal int Counter => _script.Counter;
+    internal int NativeCounter1 => _script.NativeCounter1;
     internal bool ScriptComplete => !_script.Active;
 
     internal MoonlitGrottoCrystalEventRoomEntity(
@@ -54,15 +60,40 @@ internal sealed partial class MoonlitGrottoCrystalEventRoomEntity : Node2D,
         _shakeMagnitude = shakeMagnitude;
         _showText = showText;
         _dialogueOpen = dialogueOpen;
-        _observedSwitchState = runtime.ReadWramByte(AgesGameContent.SwitchStateAddress);
+        Visible = false;
         Name = $"MoonlitCrystalEvent_{record.Room:x2}";
+    }
+
+    private void Initialize()
+    {
+        if (NativeState != 0 || Finished) return;
+        // interaction21_subid0d state0 deletes an already-completed event
+        // only after its physical slot has been allocated and admitted.
+        if (_save?.HasGlobalFlag(_data.MoonlitGlobalFlag) == true ||
+            _save?.HasRoomFlag(_record.Group, _record.Room, (byte)_data.MoonlitRoomFlag) == true)
+        {
+            Finished = true;
+            return;
+        }
+        _observedSwitchState = _runtime.ReadWramByte(AgesGameContent.SwitchStateAddress);
+        NativeState = 1;
+    }
+
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        Initialize();
+        return ScreenTransitionPresentation.Hidden;
     }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         _link = frame.Player;
+        if (Finished) return;
         switch (NativeState)
         {
+            case 0:
+                Initialize();
+                break;
             case 1:
                 if (_runtime.ReadWramByte(AgesGameContent.SwitchStateAddress) == _observedSwitchState || frame.Player.IsDying)
                     return;
@@ -73,7 +104,7 @@ internal sealed partial class MoonlitGrottoCrystalEventRoomEntity : Node2D,
                 _input.SetWarpTilesDisabled(1);
                 _dialoguePosition = frame.Player.Position;
                 NativeState = 2;
-                _script.Start(Programs["moonlitGrottoScript_brokeCrystal"]);
+                StartScript("moonlitGrottoScript_brokeCrystal");
                 _script.AdvanceFrame();
                 break;
             case 2:
@@ -85,13 +116,21 @@ internal sealed partial class MoonlitGrottoCrystalEventRoomEntity : Node2D,
                     _shakeMagnitude(2);
                     NativeState = 2;
                     _runtime.SetWramByte(AgesGameContent.SpinnerStateAddress, 0);
-                    _script.Start(Programs["moonlitGrottoScript_brokeAllCrystals"]);
+                    StartScript("moonlitGrottoScript_brokeAllCrystals");
                 }
                 else ReleaseControl();
                 break;
             default:
                 throw new InvalidOperationException($"Unexpected crystal interaction state {NativeState}.");
         }
+    }
+
+    private void StartScript(string program)
+    {
+        // interactionSetScript resets both physical counters. The runner
+        // resets its wait counter; the state-one switch snapshot owns counter2.
+        _observedSwitchState = 0;
+        _script.Start(Programs[program]);
     }
 
     private void ReleaseControl()

@@ -339,6 +339,14 @@ internal sealed record TasObjectSlots(
                     slot.fields["anim_parameter"] = 0;
                     SetPosition(slot, dirt.PrecisePosition);
                 }
+                else if (actor is MoonlitGrottoCrystalEventRoomEntity crystalEvent)
+                {
+                    slot.fields["id"] = AgesInteractionId.DungeonEvents;
+                    slot.fields["subid"] = 0x0d;
+                    slot.fields["state"] = crystalEvent.NativeState;
+                    slot.fields["counter1"] = crystalEvent.NativeCounter1;
+                    slot.fields["counter2"] = crystalEvent.NativeCounter2;
+                }
                 else if (actor is TimeWarpInteractionRoomEntity timeWarp)
                 {
                     slot.fields["enabled"] = 1;

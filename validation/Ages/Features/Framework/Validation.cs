@@ -2252,6 +2252,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateFlyingTileBombIdentityRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoom461MoonlitGrotto);
         RunIsolatedValidation(ValidateMoonlitGrottoCrystalCutsceneFreeze);
+        RunIsolatedValidation(ValidateMoonlitCrystalEventAdmissionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateRoom464MoonlitGrotto, requiresRom:true);
         RunIsolatedValidation(ValidateDungeonSpinner, requiresRom: true);
         RunIsolatedValidation(ValidateSharedSpinnerPegasusEntryRom, requiresRom: true, usesAgesFixture: false);

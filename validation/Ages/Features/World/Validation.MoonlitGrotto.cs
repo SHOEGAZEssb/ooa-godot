@@ -3015,11 +3015,13 @@ public sealed partial class ValidationRoot
             }
         }
 
+        ScriptStep(); // native state zero snapshots the current switch mask.
         eventRuntime.SetWramByte(AgesGameContent.SwitchStateAddress, 0xf0);
         ScriptStep();
         ScriptStep(29);
         FailIf(scriptedEvent.NativeState != 2 || scriptedEvent.Counter != 1 ||
-            !scriptedEvent.RestrictsPlayer, "The first native wait ended early.");
+            scriptedEvent.NativeCounter2 != 0 || !scriptedEvent.RestrictsPlayer,
+            "interactionSetScript must reset counter2 and preserve the first native wait.");
         ScriptStep();
         FailIf(scriptedEvent.Counter != 0 ||
             !sounds.SequenceEqual([SoundId.SndCtrlStopSfx]) || shakes.Count != 0,
