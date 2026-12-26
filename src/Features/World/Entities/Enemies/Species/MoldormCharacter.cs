@@ -87,7 +87,8 @@ internal partial class MoldormCharacter : EnemyCharacter
             checksHazards: true,
             precisePosition: () => _preciseHeadPosition,
             setPrecisePosition: SetPreciseHeadPosition,
-            knockbackHoleAnimation: true);
+            knockbackHoleAnimation: true,
+            nativeSpeed: () => _behavior.SpeedRaw);
         ConfigureHazards(room, animateWhileFallingInHole: false);
     }
 

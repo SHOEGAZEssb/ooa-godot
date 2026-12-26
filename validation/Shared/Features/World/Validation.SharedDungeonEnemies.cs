@@ -436,6 +436,56 @@ public sealed partial class ValidationRoot
             $"{context}: expected all four tails to move, a complete Peahat flight or a Whisp bounce.");
         if (id != EnemyId.Moldorm) return;
 
+        // A lethal Moldorm head still uses SPEED_100 as the wall-slide
+        // threshold while knockback supplies SPEED_200 as velocity.
+        var sliding = entities.Entities<MoldormCharacter>().Single(actor => actor.NativeSlot != 2);
+        int slideAddress = first + sliding.NativeSlot * pageSize;
+        const int down = 0x10;
+        var start = Enumerable.Range(16, room.Height - 32)
+            .SelectMany(y => Enumerable.Range(16, room.Width - 32).Select(x => new Vector2(x + 224/256f, y + 118/256f)))
+            .FirstOrDefault(p => EnemyAdjacentWallResolver.Shared.Probe(p, down, point => room.IsSolid(point)).Bitset == 4 &&
+                !room.IsSolid(p) && room.GetTerrainInfo(p + new Vector2(-4, 3)).Hazard == HazardType.None &&
+                room.GetTerrainInfo(p + new Vector2(4, 3)).Hazard == HazardType.None);
+        FailIf(start == Vector2.Zero, $"{context}: the room must contain a one-sided south wall for lethal recoil.");
+        F1Set(sliding, "_preciseHeadPosition", start);
+        sliding.Position = OracleObjectMath.ToPixelPosition(start);
+        native.Word(slideAddress + 12, (int)(start.X * 256));
+        native.Word(slideAddress + 10, (int)(start.Y * 256));
+        var origin = start - new Vector2(0, 16);
+        FailIf(!sliding.TakeSwordHit(origin, sliding.Health), $"{context}: failed to apply lethal recoil.");
+        sliding.ApplySwordKnockback(origin, EnemyKnockbackStrength.Normal);
+        FailIf(sliding.KnockbackAngle != down || !sliding.HasActiveKnockback || !sliding.PendingKnockbackDeath,
+            $"{context}: expected a pending lethal south recoil.");
+        // stage the post-collision bytes on the native engine, then execute
+        // enemyCode4f and updateEnemies rather than reimplementing recoil.
+        native[slideAddress + 0x29] = 0;
+        native[slideAddress + 0x24] &= 0x7f;
+        native[slideAddress + 0x2a] |= 0x80;
+        native[slideAddress + 0x2b] = (byte)sliding.InvincibilityCounter;
+        native[slideAddress + 0x2c] = down;
+        native[slideAddress + 0x2d] = (byte)sliding.KnockbackCounter;
+        int slideSlot = sliding.NativeSlot, visit = 0;
+        while (native[slideAddress] != 0 && visit < 40)
+        {
+            app.Step(1, Vector2.Zero, batched: batched, afterUpdate: () =>
+            {
+                visit++;
+                native.AdvanceEnemies(entities.FrameCounter);
+                native.AdvanceParts();
+                bool occupied = native[slideAddress] != 0;
+                FailIf((entities.EnemySlots.Resolve(slideSlot) != null) != occupied,
+                    $"{context}: lethal wall recoil retired slot {slideSlot} on the wrong visit {visit}.");
+                if (!occupied) return;
+                Vector2 expected = new(native.Word(slideAddress + 12) / 256f, native.Word(slideAddress + 10) / 256f);
+                FailIf(sliding.NativeLogicalPosition != expected || sliding.KnockbackCounter != native[slideAddress + 0x2d],
+                    $"{context}: wall recoil visit {visit}, XY {sliding.NativeLogicalPosition}/{expected}, counter {sliding.KnockbackCounter}/{native[slideAddress + 0x2d]}.");
+                if (visit == 2)
+                    FailIf(expected != start - new Vector2(96/256f, 0) || sliding.KnockbackCounter == 0,
+                        $"{context}: one-sided wall must slide the head left by $60 and retain recoil.");
+            });
+        }
+        FailIf(native[slideAddress] != 0, $"{context}: lethal wall recoil did not reach native death.");
+
         // neither dungeon head may publish the Seasons overworld jewel signal.
         // stage the zero-health dispatch after recoil, with unrelated scratch bits live.
         const int scratch = 0xcfc0, marker = 0x82;
