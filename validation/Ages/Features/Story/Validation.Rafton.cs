@@ -308,8 +308,8 @@ public sealed partial class ValidationRoot
         FailIf(
             frames != 1078 ||
             !_saveData.HasRoomFlag(1, 0xa8, record.RoomFlag) ||
-            CompanionRuntimeState.IsActive(
-                _entities.RuntimeState, SpecialObjectId.Raft) ||
+            _runtimeState.ReadWramByte(0xd100) != 1 || raft.Finished || raft.LinkRiding || !raft.Visible ||
+            CompanionRuntimeState.ControlsLink(_runtimeState) ||
             _rooms.ActiveGroup != 1 || _rooms.CurrentRoom.Id != 0xa8 ||
             !_transitions.IsTransitioning || flashMismatch ||
             _random.Calls != randomCallsBefore + 31 ||
@@ -339,11 +339,15 @@ public sealed partial class ValidationRoot
             $"lightning-positions={string.Join(';', lightningPositions)}, " +
             $"shakes={lightningShakes}, position={raftwreck.PrecisePosition}).");
 
+        byte[] retainedRaft = Enumerable.Range(0, 0x40).Select(i => _runtimeState.ReadWramByte(0xd100 + i)).ToArray();
         for (int update = 0; update < RoomTransitionController.WarpFadeFrames - 1; update++)
         {
             UpdateRoomWarpTransition(1.0 / 60.0);
             FailIf(_rooms.CurrentRoom.Id != 0xa8,
                 "Cutscene $03 loaded room 1:aa before 32 white-fade updates.");
+            FailIf(Enumerable.Range(0, 0x40).Any(i => _runtimeState.ReadWramByte(0xd100 + i) != retainedRaft[i]) ||
+                !raft.Visible || raft.LinkRiding,
+                "Released raft must retain its frozen visible slot throughout the warp fade.");
             float expectedAlpha = Math.Min(
                 update + 1,
                 RoomTransitionController.WarpFadeMaximumOffset) /
@@ -355,6 +359,7 @@ public sealed partial class ValidationRoot
         UpdateRoomWarpTransition(1.0 / 60.0);
         TokayTheftEvent tokayTheft = _roomEvents.Get<TokayTheftEvent>();
         FailIf(_rooms.ActiveGroup != 1 || _rooms.CurrentRoom.Id != 0xaa ||
+            CompanionRuntimeState.IsActive(_runtimeState, SpecialObjectId.Raft) ||
             !tokayTheft.HasState || tokayTheft.ActiveThiefCount != 5 ||
             tokayTheft.ScriptCounter != 0 ||
             !_player.CutsceneControlled,

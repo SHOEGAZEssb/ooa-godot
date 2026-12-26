@@ -71,7 +71,8 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
     public bool DisablesMenus => !Finished && NativeState == DismountingState;
     public bool DisablesRingTransformations => !Finished && NativeState is InitializingState or RidingState;
     internal bool UsesSpecialObjectSlot => !Finished;
-    public bool LinkRiding => !Finished && _nativeBound && NativeState == RidingState;
+    public bool LinkRiding => !Finished && _nativeBound && NativeState == RidingState &&
+        CompanionRuntimeState.ControlsLink(_runtime);
     public bool ControlsPlayerScreenTransition => LinkRiding;
     public bool BypassesScreenTransitionInputGate => false;
     public Vector2 ScreenTransitionPosition => _precisePosition;
@@ -338,10 +339,10 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
         Vector2 linkPosition = _precisePosition.Floor() + player.PrecisePosition - player.PrecisePosition.Floor();
         int direction = _direction;
         _cutsceneControlled = false;
-        CompanionRuntimeState.Clear(_runtime, SpecialObjectId.Raft);
+        // interactionCode9b clears bit 1 only. The room load, not the
+        // cutscene controller, retires the still-allocated SPECIALOBJECT.
+        CompanionRuntimeState.ReleaseCarried(_runtime, SpecialObjectId.Raft);
         player.EndRaftRide(linkPosition, direction);
-        Finished = true;
-        Visible = false;
     }
 
     internal void CancelRaftwreckControl(Player player)

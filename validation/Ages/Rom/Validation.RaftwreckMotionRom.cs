@@ -153,7 +153,14 @@ public sealed partial class ValidationRoot
                         owner.FlashPhase!=phase||_runtimeState.ReadWramByte(AgesWramAddress.wTmpcfc0)!=native[0xcfc0],
                         $"Raftwreck controller update{updates}: source script/native state differs (command={runner.Instruction}, counter1={counter1}/{native[at+6]}, counter2={runner.MovementCounter("Raftwreck")}/{native[at+7]}, phase={owner.FlashPhase}/{phase}, XY={owner.PrecisePosition}/{native.Word(at+12)/256f},{native.Word(at+10)/256f}).");
                     finished=(native[AgesWramAddress.wGroup0RoomFlags+0x100+0xa8]&0x40)!=0;
-                    if(finished)finishedMotionVisits=trace.MotionVisits;
+                    if(finished)
+                    {
+                        finishedMotionVisits=trace.MotionVisits;
+                        if (mounted)
+                            foreach (int offset in new[] { 0, 1, 4, 8, 10, 11, 12, 13, 16, 26, 32, 33 })
+                                FailIf(_runtimeState.ReadWramByte(0xd100 + offset) != native[0xd100 + offset],
+                                    $"Raftwreck terminal retained raft byte ${offset:x2}: runtime ${_runtimeState.ReadWramByte(0xd100 + offset):x2}/ROM ${native[0xd100 + offset]:x2}.");
+                    }
                     FailIf(_saveData.HasRoomFlag(1,0xa8,0x40)!=finished||complete&&owner.HasState==finished,
                         $"Raftwreck update{updates}: source flag/retirement differs (flag={_saveData.HasRoomFlag(1,0xa8,0x40)}/{finished}, active={owner.HasState}).");
                     FailIf(_random.Calls-randomStart.Calls!=native.RandomCalls||
