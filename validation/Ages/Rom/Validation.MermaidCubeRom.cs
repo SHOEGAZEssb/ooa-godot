@@ -49,6 +49,70 @@ public sealed partial class ValidationRoot
         });
     }
 
+    private void ValidateColoredCubeEndpointCollisionRom()
+    {
+        LoadValidationRoom(4, 0x43);
+        var cube = _entities.Entities<ColoredCubeRoomEntity>().Single();
+        var initial = cube.Position;
+        var endpoint = initial + Vector2.Right * 16;
+        var start = initial + new Vector2(-9.61328125f, 2.8984375f);
+        _player.WarpTo(start);
+        _player.Face(Vector2I.Right);
+        var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom,
+            1, (int)start.X, (int)start.Y);
+        native.InitializeLinkGameplay();
+        int slot = 0xd040 + _entities.InteractionSlot(cube) * 256;
+        native[slot] = 1; native[slot+1] = 0x19; native[slot+2] = (byte)cube.Orientation;
+        native[slot+11] = (byte)initial.Y; native[slot+13] = (byte)initial.X;
+        var spawns = new List<RoomEntitySpawn>();
+
+        void Pose(Vector2 position)
+        {
+            _player.SetScriptedPosition(position);
+            native.Word(0xd00c, (int)(position.X*256));
+            native.Word(0xd00a, (int)(position.Y*256));
+        }
+        void Visit(int angle, int held)
+        {
+            _runtimeState.SetField("wLinkAngle", (byte)angle);
+            _runtimeState.SetField("wGameKeysPressed", (byte)held);
+            _runtimeState.SetField("wGameKeysJustPressed", 0);
+            _runtimeState.SetField("wLinkGrabState", 0);
+            native[_runtimeState.FieldAddress("wLinkAngle")] = (byte)angle;
+            native[_runtimeState.FieldAddress("wGameKeysPressed")] = (byte)held;
+            native[0xd008] = 1;
+            native.AdvanceInteractions();
+            cube.UpdateFrame(new(_player, _entities.FrameCounter, false, null), spawns);
+            FailIf(_player.PrecisePosition != new Vector2(native.Word(0xd00c),native.Word(0xd00a))/256 ||
+                cube.Position != new Vector2(native[slot+13],native[slot+11]) || cube.Moving != (native[slot+4] == 2),
+                $"Cube endpoint native visit differs: Link {_player.PrecisePosition*256}/{native.Word(0xd00c)},{native.Word(0xd00a)}, cube {cube.Position}/{native[slot+13]},{native[slot+11]}, moving {cube.Moving}/{native[slot+4]}.");
+        }
+
+        Pose(start);
+        Visit(0xff, 0);
+        FailIf(_player.PrecisePosition.X != initial.X - 12 + 99/256f,
+            "Cube initialization must clamp Link once, preserving subpixels.");
+
+        Pose(initial + new Vector2(-14, 2.8984375f));
+        for (int i = 0; i < 20; i++) Visit(8, 0x10);
+        FailIf(!cube.Moving, "Fixture must initiate the actual native rightward roll.");
+        var overlap = endpoint + new Vector2(-9.61328125f, 2.8984375f);
+        Pose(overlap);
+        int movingVisits = 0;
+        for (int i = 0; i < 32 && cube.Moving; i++)
+        {
+            Visit(8, 0x10);
+            if (cube.Moving)
+            {
+                movingVisits++;
+                FailIf(_player.PrecisePosition != overlap, "Intermediate cube roll must not clamp Link.");
+            }
+        }
+        FailIf(movingVisits == 0 || cube.Moving || cube.Position != endpoint ||
+            _player.PrecisePosition != endpoint + new Vector2(-12+99/256f,2.8984375f),
+            "Cube completion must clamp Link at native endpoint with its fractional coordinates unchanged.");
+    }
+
     private void ValidateColoredCubePushAdmissionRom()
     {
         LoadValidationRoom(4, 0x20);

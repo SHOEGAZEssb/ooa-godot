@@ -324,37 +324,8 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         float collisionRadiusX)
         =>PreventPlayerPassing(player,Position,collisionRadiusY,collisionRadiusX);
 
-    internal static bool PreventPlayerPassing(Player player,Vector2 position,float collisionRadiusY,float collisionRadiusX)
-    {
-        if (player.PassesNpcs) return false;
-        // objectPreventLinkFromPassing reads the logical Link high bytes.
-        // During scrolling, Godot Position is the screen-projected sprite.
-        Vector2 link = OracleObjectMath.ToPixelPosition(player.PrecisePosition);
-        Vector2 obstacle = OracleObjectMath.ToPixelPosition(position);
-        float radiusY = collisionRadiusY + LinkCollisionRadius;
-        float radiusX = collisionRadiusX + LinkCollisionRadius;
-        float differenceY = Mathf.Abs(link.Y - obstacle.Y);
-        float differenceX = Mathf.Abs(link.X - obstacle.X);
-        // checkObjectsCollidedFromVariables compares the unsigned byte
-        // (Link-object+radius) against radius*2: -radius is included, while
-        // +radius is excluded. This matters at slow, fractional approaches.
-        if (!OracleObjectMath.ObjectAxisOverlaps((int)(link.Y - obstacle.Y), (int)collisionRadiusY, (int)LinkCollisionRadius) ||
-            !OracleObjectMath.ObjectAxisOverlaps((int)(link.X - obstacle.X), (int)collisionRadiusX, (int)LinkCollisionRadius))
-            return false;
-
-        // the assembly resolves the axis with less overlap. Its CP tie falls
-        // through to horizontal resolution.
-        float overlapY = radiusY - differenceY;
-        float overlapX = radiusX - differenceX;
-        bool horizontal = overlapY >= overlapX;
-        float linkCoordinate = horizontal ? link.X : link.Y;
-        float obstacleCoordinate = horizontal ? obstacle.X : obstacle.Y;
-        int side = linkCoordinate > obstacleCoordinate ? 1 : -1;
-        int coordinate = Mathf.FloorToInt(obstacleCoordinate) +
-            side * Mathf.RoundToInt(horizontal ? radiusX : radiusY);
-        player.SetScriptedCoordinateHigh(horizontal, coordinate);
-        return true;
-    }
+    internal static bool PreventPlayerPassing(Player player, Vector2 position, float collisionRadiusY, float collisionRadiusX)
+        => LinkObjectBlocking.PreventPassing(player, position, collisionRadiusY, collisionRadiusX);
 
     internal void SetCollisionRadii(float radiusY, float radiusX)
     {

@@ -7,14 +7,17 @@ internal static class LinkObjectBlocking
     internal static bool PreventPassing(Player player, Vector2 obstacle, float collisionRadiusY, float collisionRadiusX)
     {
         if (player.PassesNpcs) return false;
-        Vector2 link = OracleObjectMath.ToPixelPosition(player.Position);
+        // The native collision routine uses logical high bytes even when
+        // Godot projects Link to a different position during scrolling.
+        Vector2 link = OracleObjectMath.ToPixelPosition(player.PrecisePosition);
+        obstacle = OracleObjectMath.ToPixelPosition(obstacle);
         float radiusY = collisionRadiusY + 6;
         float radiusX = collisionRadiusX + 6;
         float differenceY = Mathf.Abs(link.Y - obstacle.Y);
         float differenceX = Mathf.Abs(link.X - obstacle.X);
         // the unsigned comparison includes -radius and excludes +radius.
-        if (((int)(link.Y - obstacle.Y + radiusY) & 0xff) >= radiusY * 2 ||
-            ((int)(link.X - obstacle.X + radiusX) & 0xff) >= radiusX * 2)
+        if (!OracleObjectMath.ObjectAxisOverlaps((int)(link.Y - obstacle.Y), (int)collisionRadiusY, 6) ||
+            !OracleObjectMath.ObjectAxisOverlaps((int)(link.X - obstacle.X), (int)collisionRadiusX, 6))
             return false;
         // CP's equal-overlap path resolves horizontally. Only the coordinate
         // high byte is written; a fractional approach retains its low byte.

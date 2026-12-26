@@ -76,7 +76,7 @@ internal sealed partial class ColoredCubeRoomEntity : DungeonInteractionVisualEn
             return;
         if (!_initialized)
         {
-            InitializeCube();
+            InitializeCube(frame.Player);
             return;
         }
         if (_moving)
@@ -85,7 +85,7 @@ internal sealed partial class ColoredCubeRoomEntity : DungeonInteractionVisualEn
             if (AnimationFrame != _lastFrame)
             {
                 _lastFrame = AnimationFrame;
-                ApplyAnimationParameter(AnimationParameter);
+                ApplyAnimationParameter(AnimationParameter, frame.Player);
             }
             QueueRedraw();
             return;
@@ -126,19 +126,22 @@ internal sealed partial class ColoredCubeRoomEntity : DungeonInteractionVisualEn
         _moving = true;
         SetAnimation(RollAnimations[_orientation, directionIndex]);
         _lastFrame = AnimationFrame;
-        ApplyAnimationParameter(AnimationParameter);
+        ApplyAnimationParameter(AnimationParameter, frame.Player);
     }
 
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) =>
         SetTransitionDrawOffset(offset);
 
-    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns) =>
+        PrepareForScreenTransition(null, spawns);
+
+    public ScreenTransitionPresentation PrepareForScreenTransition(Player? player, ICollection<RoomEntitySpawn> spawns)
     {
-        if (!_initialized) InitializeCube();
+        if (!_initialized) InitializeCube(player);
         return ScreenTransitionPresentation.Visible;
     }
 
-    private void InitializeCube()
+    private void InitializeCube(Player? player)
     {
         AssetRoot = AgesGameContent.AssetRoot;
         // INTERAC$19 state0 runs even under text or object freeze. Its shared
@@ -147,7 +150,7 @@ internal sealed partial class ColoredCubeRoomEntity : DungeonInteractionVisualEn
         ResetCounters();
         SetAnimation(_orientation);
         SetCubeCollision(0x0f);
-        UpdatePuzzleState();
+        UpdatePuzzleState(player);
         Visible = true;
     }
 
@@ -170,7 +173,7 @@ internal sealed partial class ColoredCubeRoomEntity : DungeonInteractionVisualEn
         return terrain.Collision == 0;
     }
 
-    private void ApplyAnimationParameter(int parameter)
+    private void ApplyAnimationParameter(int parameter, Player player)
     {
         if ((parameter & 0x80) != 0)
         {
@@ -182,7 +185,7 @@ internal sealed partial class ColoredCubeRoomEntity : DungeonInteractionVisualEn
                 Mathf.Floor(Position.Y / 16.0f) * 16.0f + 8.0f);
             SetAnimation(_orientation);
             SetCubeCollision(0x0f);
-            UpdatePuzzleState();
+            UpdatePuzzleState(player);
             _playSound(_data.Constant("move-block-sound"));
             return;
         }
@@ -197,10 +200,14 @@ internal sealed partial class ColoredCubeRoomEntity : DungeonInteractionVisualEn
         Position += offset;
     }
 
-    private void UpdatePuzzleState()
+    private void UpdatePuzzleState(Player? player)
     {
         _puzzle.CubePosition = _room.GetPackedPosition(Position);
         _puzzle.CubeColor = Colors[_orientation];
+        // The native endpoint publication calls objectPreventLinkFromPassing
+        // once after restoring collision, not during the intermediate roll.
+        if (player is not null)
+            LinkObjectBlocking.PreventPassing(player, Position, 6, 6);
     }
 
     private void SetCubeCollision(byte collision) =>
