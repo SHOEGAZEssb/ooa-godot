@@ -53,7 +53,7 @@ internal sealed class ToiletHandEvent :
         _reactionFinished = false;
         _holeReaction = -1;
         _pendingHoleReaction = -1;
-        StartInfiniteScript(actor, _database.Commands, bindNativeState: true);
+        StartInfiniteScript(actor, _database.Commands, bindNativeState: true, retainOutgoingNativeActor: true);
         AdvancePlacedHand(owner); // state0 falls through to state1.
         return false;
     }
@@ -85,7 +85,7 @@ internal sealed class ToiletHandEvent :
             _holeReaction = -1;
             _pendingHoleReaction = -1;
             owner.WriteByte(0x44, 1);
-            StartInfiniteScript(actor, _database.Commands, bindNativeState: true);
+            StartInfiniteScript(actor, _database.Commands, bindNativeState: true, retainOutgoingNativeActor: true);
             return; // state2 reloads the normal script without dispatching it.
         }
         actor.UpdateVisibleState(Context.Player, _reactionActive ? 2 : 1);
@@ -219,7 +219,9 @@ internal sealed class ToiletHandEvent :
                 ClearPendingActorButton();
                 break;
             case "toiletHand_checkLinkIsClose":
-                _linkClose = IsLinkClose(Context.Player.Position);
+                // w1Link.yh/xh are logical room coordinates, not the
+                // camera-relative presentation during an outgoing scroll.
+                _linkClose = IsLinkClose(Context.Player.PrecisePosition);
                 break;
             case "toiletHand_retreatIntoToiletIfNotAlready":
                 if (actor.Direction != 2)
@@ -256,7 +258,7 @@ internal sealed class ToiletHandEvent :
         _pendingHoleReaction = -1;
         _reactionActive = true;
         _reactionFinished = false;
-        StartInfiniteScript(actor, _database.ReactionCommands, bindNativeState: true);
+        StartInfiniteScript(actor, _database.ReactionCommands, bindNativeState: true, retainOutgoingNativeActor: true);
     }
 
     private bool IsLinkClose(Vector2 position)

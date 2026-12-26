@@ -71,6 +71,9 @@ public partial class Player : Node2D
 			CancelSwordAttack();
 			CancelShovelAction();
 			_startedParentItemAnimations = 0;
+			// linkState0d substate0 clears animMode without loading a new
+			// animation; the captured graphics and cursor remain unchanged.
+			_inventory.RuntimeState.SetWramByte(0xd030, 0);
 		}
 		else if (_enemyGrabSubstate == 2) StartGrabRelease();
 		else if (_enemyGrabSubstate == 3) AdvanceGrabRelease();

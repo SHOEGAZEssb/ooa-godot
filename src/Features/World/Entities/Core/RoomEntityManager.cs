@@ -3446,7 +3446,13 @@ public sealed partial class RoomEntityManager : IDisposable
 				// always-update PART slots, including retained outgoing ones.
 				bool restrictedPart = entity.NativePool == NativeObjectPool.Part &&
 					entity is IUpdatesDuringRoomEntityFreeze { UpdatesDuringRoomEntityFreeze: true };
-				bool admitted = firstIncoming || restrictedPart || entity is IAlwaysUpdateDuringScreenTransitionRoomEntity or
+				// updateInteractions' scroll pass admits enabled bit 7
+				// regardless of whether a physical actor is incoming or
+				// outgoing. The original slot is the source of eligibility.
+				int interactionSlot = entity is INativeInteractionRoomEntity ? InteractionSlots.IndexOf(entity) : -1;
+				bool nativeAlways = interactionSlot >= 0 &&
+				    (_runtimeState.ReadWramByte(((0xd0 + interactionSlot) << 8) | 0x40) & 0x80) != 0;
+				bool admitted = firstIncoming || restrictedPart || nativeAlways || entity is IAlwaysUpdateDuringScreenTransitionRoomEntity or
 					INativeInteractionRoomEntity { NativeInitializationPending: true };
 				if (admitted && entity is INativeObjectGraphicsInitialization graphics &&
 					(!graphics.GraphicsOnlyOnRoomArrival || firstIncoming) && graphics.PendingGraphicsHeader is { } header &&
@@ -3459,7 +3465,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				}
 				if (entity is IAlwaysUpdateDuringScreenTransitionRoomEntity always)
 					always.UpdateDuringScreenTransition(frame);
-				else if ((restrictedPart || entity is INativeInteractionRoomEntity { NativeInitializationPending: true }) &&
+				else if ((restrictedPart || nativeAlways || entity is INativeInteractionRoomEntity { NativeInitializationPending: true }) &&
 					entity is IFixedRoomEntity pending)
 					pending.UpdateFrame(frame, _pendingSpawns);
 				ProcessSpawns();

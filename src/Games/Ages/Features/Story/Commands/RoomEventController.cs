@@ -571,7 +571,8 @@ public sealed class RoomEventController
     private void CancelAll(int group, OracleRoomData room)
     {
         foreach (IRoomEvent roomEvent in _eventsByPriority)
-            if (roomEvent is not IRoomInitializationEvent initialization || !initialization.Matches(group, room))
+            if (!roomEvent.RetainsOutgoingState &&
+                (roomEvent is not IRoomInitializationEvent initialization || !initialization.Matches(group, room)))
                 roomEvent.Cancel();
     }
 }

@@ -29,6 +29,8 @@ internal interface IRoomEvent
     // composite sequences own their children's dispatch, including reduced
     // dialogue passes. Retained state alone must never silently lose updates.
     bool OwnsUpdatesOf(IRoomEvent other) => false;
+    // native-slot-owned scripts may outlive room entry until their physical object retires.
+    bool RetainsOutgoingState => false;
     void ReleaseOutgoingActors(int group, OracleRoomData room) { }
     void UpdateFrame();
     // safe before initialization, after entity retirement/native disposal and

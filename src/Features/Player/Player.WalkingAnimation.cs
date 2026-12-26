@@ -52,7 +52,7 @@ public partial class Player
         {
             if (!Visible || _deathAnimationActive || _roomWarpFallActive || _newGameSlowFalling ||
                 _nativeCutsceneAnimationActive || _cutsceneSpriteFrame is not null || _cutsceneIdleFacing is not null || _harpPoseActive && !IsUsingHarp ||
-                CollapsedActive && _collapseParameter == 0) return false;
+                CollapsedActive && _collapseParameter == 0 || EnemyGrabActive && !NativeWalkMode) return false;
             if (_scriptedLinkAnimationMode is { } mode) return mode == 0x10;
             if (_companionRideControlled || _activeTransformation != 0 || _publishedParentPage != 0xd0) return false;
             if (_drowning && !_drownRespawning) return NativeWalkMode;

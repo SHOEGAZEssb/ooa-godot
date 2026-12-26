@@ -438,6 +438,36 @@ public sealed partial class ValidationRoot
             "Toilet Hand typed traces lost source lines or a required " +
             "room-specific script opcode.");
 
+        // The native always-update interaction stays alive after the destination
+        // loads; only its physical slot retirement ends the script binding.
+        hand = Hand();
+        _roomEvents.NotifyObjectFellInHole(ObjectFellInHoleKind.PushBlock);
+        AdvanceUntil(() => _dialogue.IsOpen, 120, "Outgoing hand did not reach its pot response.");
+        _dialogue.Close();
+        int slot = _entities.InteractionSlot(hand);
+        int address = ((0xd0 + slot) << 8) | 0x40;
+        var memory = _entities.RuntimeState;
+        memory.SetField("wScrollMode", 8);
+        var destination = _world.LoadRoom(group, 0x4e);
+        _entities.BeginScreenTransition(group, destination, new(0, destination.Height), _player);
+        FailIf(!toiletEvent.ReactionActive || !toiletEvent.RetainsOutgoingState ||
+            memory.ReadWramByte(address + 4) != 2,
+            "Room entry cancelled the outgoing physical script before its native slot retired.");
+        _entities.DispatchScrollingObjects(_player);
+        FailIf(toiletEvent.ReactionActive || memory.ReadWramByte(address + 4) != 1,
+            "The outgoing always-update hand did not return to native state1 on the scroll visit.");
+        // The presentation position crosses the proximity tiles while the
+        // physical Link object remains well outside the native table.
+        _player.SetScrollingTransitionPosition(new(117, 124), new(0, 32));
+        for (int visit = 0; visit < 12; visit++)
+            _entities.DispatchScrollingObjects(_player);
+        FailIf(toiletEvent.LinkClose || hand.ScriptVisible || memory.ReadWramByte(address + 6) != 1,
+            "The outgoing hand used screen-relative presentation instead of native Link coordinates.");
+        _entities.FinishScreenTransition();
+        FailIf(toiletEvent.HasState || toiletEvent.RetainsOutgoingState || !hand.IsRetired,
+            "Physical slot retirement did not release the outgoing script host.");
+        memory.SetField("wScrollMode", 1);
+
         LoadValidationRoom(0, 0x55);
         _saveData.WriteWramBytes(AgesWramAddress.wInventoryB, inventorySnapshot);
         _saveData.CommitInventoryChange();

@@ -110,6 +110,14 @@ public sealed partial class ValidationRoot
                         $"{where} RNG draws {rng.Calls - seed.Calls}/{rom.RandomCalls}.");
                     int damageSounds = sounds.Requests.Count(cue => cue == SoundId.SndDamageLink) - initialSounds;
                     int nativeSounds = rom.Sounds.Count(cue => cue == damageCue);
+                    if (rom[linkSlot + 4] == grabbed && rom[linkSlot + 5] == 1)
+                    {
+                        var memory = session.Rooms.RuntimeState;
+                        FailIf(memory.ReadWramByte(linkSlot + 0x30) != rom[linkSlot + 0x30] ||
+                            memory.ReadWramByte(linkSlot + 0x31) != rom[linkSlot + 0x31] ||
+                            memory.ReadWramByte(linkSlot + 0x20) != rom[linkSlot + 0x20],
+                            $"{where} held Link must retain the native cleared animation mode and frozen graphics cursor.");
+                    }
                     FailIf(link.PrecisePosition != Position(linkSlot) || link.EnemyGrabPending != (rom[forceState] == grabbed) ||
                         link.EnemyGrabActive != (rom[linkSlot + 4] == grabbed) ||
                         link.EnemyGrabActive && link.EnemyGrabSubstate != rom[linkSlot + 5] ||

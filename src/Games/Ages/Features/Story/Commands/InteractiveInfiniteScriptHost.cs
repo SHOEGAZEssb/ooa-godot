@@ -14,6 +14,7 @@ internal abstract class InteractiveInfiniteScriptHost<TActor> :
     private readonly ScriptActorBinding<TActor> _binding;
     private CutsceneCommandRunner _runner;
     private readonly CutsceneActorId _actorId;
+    private bool _retainOutgoingNativeActor;
 
     protected InteractiveInfiniteScriptHost(
         RoomEventContext context,
@@ -26,6 +27,8 @@ internal abstract class InteractiveInfiniteScriptHost<TActor> :
     }
 
     public bool HasState => _runner.Active;
+    public bool RetainsOutgoingState => _retainOutgoingNativeActor && _binding.Actor is { IsRetired: false } actor &&
+        Context.Entities.OutgoingEntities<TActor>().Contains(actor);
     public virtual bool BlocksGameplay => InputControlHeld;
     public override RoomEventContext Context => _context;
     protected TActor? ScriptActor => _binding.Actor;
@@ -48,10 +51,12 @@ internal abstract class InteractiveInfiniteScriptHost<TActor> :
         ReleaseInputControl();
         if (_binding.Actor is { } actor)
         {
+            actor.Retired -= OnPhysicalActorRetired;
             ReleaseScriptActor(actor);
             actor.SetAnimationRate(1.0f);
         }
 
+        _retainOutgoingNativeActor = false;
         _binding.Clear();
         _runner.Clear();
         ResetEventState();
@@ -80,8 +85,14 @@ internal abstract class InteractiveInfiniteScriptHost<TActor> :
         IReadOnlyList<CutsceneCommand> commands,
         int initialScriptUpdates = 0,
         int firstCommand = 0,
-        bool bindNativeState = false)
+        bool bindNativeState = false,
+        bool retainOutgoingNativeActor = false)
     {
+        if (_binding.Actor is { } previous) previous.Retired -= OnPhysicalActorRetired;
+        _retainOutgoingNativeActor = retainOutgoingNativeActor;
+        if (retainOutgoingNativeActor && !bindNativeState)
+            throw new ArgumentException("Retained physical script lifetime requires native state.");
+        if (retainOutgoingNativeActor) actor.Retired += OnPhysicalActorRetired;
         _runner.Clear();
         if (bindNativeState)
             _runner = new CutsceneCommandRunner(this, actor.NativeState ??
@@ -92,6 +103,11 @@ internal abstract class InteractiveInfiniteScriptHost<TActor> :
 
         for (int update = 0; update < initialScriptUpdates; update++)
             _runner.AdvanceFrame();
+    }
+
+    private void OnPhysicalActorRetired(NpcCharacter actor)
+    {
+        if (ReferenceEquals(_binding.Actor, actor)) Cancel();
     }
 
     protected void AdvanceInfiniteScript() => _runner.AdvanceFrame();
