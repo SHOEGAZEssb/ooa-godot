@@ -22,6 +22,7 @@ internal readonly record struct TasNpcSlotSnapshot(
 internal sealed record TasObjectSlots(
     Dictionary<string, TasObjectSlot[]> Slots)
 {
+    private static readonly string EmptyRawSlot = new('0', 0x80);
     internal static TasObjectSlots Capture(GameplaySession session, Player player, bool? linkOccupied)
     {
         var entities = session.Entities;
@@ -32,7 +33,11 @@ internal sealed record TasObjectSlots(
         TasObjectSlot Read(int page, int offset)
         {
             int address = baseAddress + page * pageStride + offset;
-            return new(address, Convert.ToHexStringLower(wram.AsSpan(address - OracleRuntimeState.WramStart, slotBytes))) { occupied = false };
+            var bytes = wram.AsSpan(address - OracleRuntimeState.WramStart, slotBytes);
+            // Empty physical slots remain lossless without allocating the
+            // identical hex string for every unused slot on every update.
+            return new(address, bytes.IndexOfAnyExcept((byte)0) < 0
+                ? EmptyRawSlot : Convert.ToHexStringLower(bytes)) { occupied = false };
         }
 
         TasObjectSlot[] Pages(int first, int count, int offset, Action<int,TasObjectSlot> inspect)

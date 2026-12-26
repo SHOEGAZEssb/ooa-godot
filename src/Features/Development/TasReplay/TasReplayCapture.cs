@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
@@ -16,7 +17,9 @@ internal sealed class TasReplayCapture : IDisposable
     private readonly StreamReader _input;
     private readonly string _output;
     private readonly StreamWriter? _trace;
-    private readonly StreamWriter _logic;
+    private readonly Stream _logic;
+    private readonly ArrayBufferWriter<byte> _logicBuffer = new(0x8000);
+    private readonly Utf8JsonWriter _logicWriter;
     private readonly GZipStream? _pixels;
     private readonly byte[] _rgb = new byte[Width * Height * 3];
     private readonly Dictionary<(OracleGame, int), OracleSaveData> _files = [];
@@ -48,8 +51,9 @@ internal sealed class TasReplayCapture : IDisposable
         _input = File.OpenText(input);
         string logicPath = Path.Combine(output, captureObjectSlots ? "clone-updates.jsonl.gz" : "clone-updates.jsonl");
         Stream logicStream = File.Open(logicPath, FileMode.CreateNew);
-        _logic = new StreamWriter(captureObjectSlots
-            ? new GZipStream(logicStream, CompressionLevel.Fastest) : logicStream);
+        _logic = captureObjectSlots
+            ? new GZipStream(logicStream, CompressionLevel.Fastest) : logicStream;
+        _logicWriter = new Utf8JsonWriter(_logicBuffer);
         if (capturePixels)
         {
             _trace = new StreamWriter(File.Open(Path.Combine(output, "clone.jsonl"), FileMode.CreateNew));
@@ -149,13 +153,21 @@ internal sealed class TasReplayCapture : IDisposable
 
     internal void RecordUpdate(object state)
     {
-        _logic.WriteLine(JsonSerializer.Serialize(new
+        // Preserve the full JSON row while avoiding a UTF-16 intermediate
+        // string and reusing the UTF-8 staging buffer between updates.
+        _logicBuffer.ResetWrittenCount();
+        _logicWriter.Reset(_logicBuffer);
+        JsonSerializer.Serialize(_logicWriter, new
         {
             update = _updateCount++,
             held = _held,
             pressed = _pressed,
             state
-        }));
+        });
+        _logicWriter.Flush();
+        _logicBuffer.GetSpan(1)[0] = (byte)'\n';
+        _logicBuffer.Advance(1);
+        _logic.Write(_logicBuffer.WrittenSpan);
     }
 
     internal void WriteImage(Image image, object state)
@@ -184,6 +196,7 @@ internal sealed class TasReplayCapture : IDisposable
     {
         _input.Dispose();
         _trace?.Dispose();
+        _logicWriter.Dispose();
         _logic.Dispose();
         _pixels?.Dispose();
     }
