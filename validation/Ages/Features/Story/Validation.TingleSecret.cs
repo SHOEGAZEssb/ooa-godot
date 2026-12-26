@@ -35,12 +35,13 @@ public sealed partial class ValidationRoot
             "Tingle did not ground with three source seed types before secret entry.");
         ApproachLibraryActor(tingle.Npc, false);
         StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
+        StepGameplayUpdates(1, Vector2.Zero);
         TingleEvent quest = _roomEvents.Get<TingleEvent>();
         FailIf(quest.Stage != TingleEventStage.PostgamePrompt ||
             _dialogue.CurrentMessage != DialogueBox.PlainText(source.Text(0x1e09)),
             $"Tingle's finished-game level-2 Satchel prompt was unreachable: stage {quest.Stage}, text '{_dialogue.CurrentMessage}', chart {_inventory.HasTreasure(record.IslandChartTreasure)}, satchel {_inventory.SeedSatchelLevel}, flag {_saveData.HasGlobalFlag(AgesGlobalFlag.FinishedGame)}, actor {tingle.Grounded}, player {_player.Position}.");
         _dialogue.SubmitChoiceForValidation(0);
-        StepGameplayUpdates(1, Vector2.Zero);
+        StepGameplayUpdates(2, Vector2.Zero);
         FailIf(quest.Stage != TingleEventStage.SecretEntry ||
             !_secretEntry.IsActive || !_gameplayPause.IsLeased,
             "Tingle's askforsecret did not acquire MENU_SECRET for index $07.");
@@ -114,11 +115,12 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(1, Vector2.Zero);
         ApproachLibraryActor(tingle.Npc, false);
         StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
+        StepGameplayUpdates(1, Vector2.Zero);
         quest = _roomEvents.Get<TingleEvent>();
         FailIf(quest.Stage != TingleEventStage.PostgamePrompt,
             "Tingle's postgame prompt was unreachable on the invalid-secret path.");
         _dialogue.SubmitChoiceForValidation(0);
-        StepGameplayUpdates(1, Vector2.Zero);
+        StepGameplayUpdates(2, Vector2.Zero);
         for (int frame = 0; frame < 22; frame++) _secretEntry.Update(1.0 / 60.0);
         _secretEntry.Screen!.SelectSecretLowerOption(2);
         Input.BeginOriginalUpdate(new ApplicationInputSnapshot(

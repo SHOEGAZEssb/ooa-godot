@@ -294,9 +294,13 @@ public sealed partial class ValidationRoot
             $"after 37 updates including the deferred $d2 birth (actual={koolooCleanupUpdates}).");
 
         TingleEvent tingleEvent = _roomEvents.Get<TingleEvent>();
+        FailIf(!ReferenceEquals(tingleEvent.Actor, tingleEntity) ||
+            !tingleEvent.TryInteractNpc(tingleEntity.Npc), "Tingle's native A-button request was rejected.");
+        StepRoomEventFrames(1);
+        FailIf(_dialogue.IsOpen || tingleEvent.Stage != TingleEventStage.ItemChecked,
+            "jumpifitemobtained must yield before first-meeting text.");
+        StepRoomEventFrames(1);
         FailIf(
-            !ReferenceEquals(tingleEvent.Actor, tingleEntity) ||
-            !tingleEvent.TryInteractNpc(tingleEntity.Npc) ||
             !_dialogue.ChoiceActive ||
             _dialogue.CurrentMessage !=
                 DialogueBox.PlainText(tingleDatabase.Text(0x1e00)) ||
@@ -304,7 +308,7 @@ public sealed partial class ValidationRoot
             "Tingle's first A-button interaction did not set GLOBALFLAG_MET_TINGLE " +
             "and open TX_1e00's friendship choice.");
         _dialogue.SubmitChoiceForValidation(1);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(3);
         FailIf(
             tingleEvent.Stage != TingleEventStage.EndText ||
             _dialogue.CurrentMessage !=
@@ -333,14 +337,15 @@ public sealed partial class ValidationRoot
             tingleEntity.KoolooActive || !tingleEntity.KoolooComplete,
             "The declined-friend kooloo-limpah animation did not return to Tingle's loop.");
 
+        FailIf(!tingleEvent.TryInteractNpc(tingleEntity.Npc), "Tingle's repeat A-button request was rejected.");
+        StepRoomEventFrames(2);
         FailIf(
-            !tingleEvent.TryInteractNpc(tingleEntity.Npc) ||
             !_dialogue.ChoiceActive ||
             _dialogue.CurrentMessage !=
                 DialogueBox.PlainText(tingleDatabase.Text(0x1e01)),
             "Met Tingle did not use TX_1e01 for the repeated friendship offer.");
         _dialogue.SubmitChoiceForValidation(0);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(3);
         FailIf(
             tingleEvent.Stage != TingleEventStage.FriendAcceptedText ||
             _dialogue.CurrentMessage !=
@@ -530,15 +535,16 @@ public sealed partial class ValidationRoot
                 "Tingle did not snapshot three obtained seed types with a level-1 Satchel.");
 
             TingleEvent upgradeEvent = _roomEvents.Get<TingleEvent>();
+            FailIf(!upgradeEvent.TryInteractNpc(upgradeTingle.Npc), "Tingle's upgrade A-button request was rejected.");
+            StepRoomEventFrames(2);
             FailIf(
-                !upgradeEvent.TryInteractNpc(upgradeTingle.Npc) ||
                 upgradeEvent.Stage != TingleEventStage.SatchelPrompt ||
                 !_dialogue.ChoiceActive ||
                 _dialogue.CurrentMessage !=
                     DialogueBox.PlainText(tingleDatabase.Text(0x1e06)),
                 "The chart-owned, three-seed-type path did not open TX_1e06.");
             _dialogue.SubmitChoiceForValidation(0);
-            StepRoomEventFrames(1);
+            StepRoomEventFrames(2);
             FailIf(
                 upgradeEvent.Stage != TingleEventStage.UpgradeAcceptedText ||
                 !_saveData.HasGlobalFlag(tingleRecord.UpgradeFlag) ||
@@ -567,13 +573,21 @@ public sealed partial class ValidationRoot
                 upgradeEvent.Counter != tingleRecord.UpgradeGlowWait,
                 "The Satchel animation did not install the exact wait 120.");
             TimedSparkleRoomEntity glow = _entities.Entities<TimedSparkleRoomEntity>().Single();
+            int glowBirthDelay = glow.NativeInitializationPending ? 1 : 0;
+            if (glowBirthDelay != 0)
+            {
+                FailIf(glow.Visible || _entities.InteractionSlots.RequireIndex(glow) >=
+                    _entities.InteractionSlots.RequireIndex(upgradeTingle),
+                    "A reused earlier glow slot must wait for its next state-zero visit.");
+                StepRoomEventFrames(1);
+            }
             Vector2 glowPosition = _player.Position.Floor();
             FailIf(glow.Position != glowPosition || !glow.Visible ||
                 glow.RemainingUpdates != 120 || glow.AnimationFrame != 0 ||
                 tingleDatabase.UpgradeGlowVisual.SourceOffset != 0x1c00 ||
                 glow.CurrentTexture.GetSize() != new Vector2(48, 48) ||
                 glow.TextureOffset != new Vector2(-24, -24) ||
-                glow.ZIndex != ObjectDrawPriority.InFrontOfLinkZIndex ||
+                glow.ZIndex != ObjectDrawPriority.FixedHighPriorityZIndex ||
                 !glow.CurrentTexture.GetImage().GetUsedRect().HasArea(),
                 "Room 0:79 must initialize visible $84:$04 at Link's Y/X, above Link, without consuming counter1.");
             if (cancelGlow)
@@ -591,7 +605,7 @@ public sealed partial class ValidationRoot
                 return;
             }
             ulong firstGlowPixels = OracleGraphicsCache.PixelHash(glow.CurrentTexture.GetImage());
-            for (int elapsed = 1; elapsed < 120; elapsed++)
+            for (int elapsed = 1; elapsed < 120 - glowBirthDelay; elapsed++)
             {
                 StepRoomEventFrames(1);
                 FailIf(glow.RemainingUpdates != 120 - elapsed ||

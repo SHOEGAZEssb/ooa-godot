@@ -3,10 +3,16 @@ namespace Oracles;
 
 /// <summary>INTERAC_SPARKLE $84:$04: stationary, timed, animated flickering glow.</summary>
 internal sealed partial class TimedSparkleRoomEntity : TransitionOffsetNode2D,
-    IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+    INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity,
+    IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly EnemyAnimationPlayer _animation;
+    private bool _initialized;
+    public bool NativeInitializationPending => !_initialized && !Finished;
+    public byte? PendingGraphicsHeader => !_initialized
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(0x84, 4) : null;
+    public bool GraphicsOnlyOnRoomArrival => false;
     public Node2D Node => this;
     public bool Finished => RemainingUpdates == 0;
     internal int RemainingUpdates { get; private set; }
@@ -30,16 +36,23 @@ internal sealed partial class TimedSparkleRoomEntity : TransitionOffsetNode2D,
             positionedOam: true,
             animationSourceOffsets: [Enumerable.Repeat(spawn.Visual.SourceOffset, frameCount).ToArray()]);
         _animation.SetAnimation(0);
-        // state 0 initializes graphics and objectSetVisible80, then returns
-        // without consuming counter1. The event creates this in its script pass.
-        ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
-        Visible = true;
+        // Allocation does not dispatch state zero: a later physical slot can
+        // initialize this visit, while a reused earlier slot waits.
+        ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex;
+        Visible = false;
     }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         if (Finished)
             return;
+        if (!_initialized)
+        {
+            _initialized = true;
+            Visible = true; // interactionCode84 state0 returns without touching counter1.
+            QueueRedraw();
+            return;
+        }
         if (--RemainingUpdates == 0)
         {
             Visible = false;

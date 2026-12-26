@@ -11,6 +11,7 @@ internal sealed partial class TingleRoomEntity : Node2D,
     IScreenTransitionPreloadRoomEntity,
     IAlwaysUpdateDuringScreenTransitionRoomEntity,
     IUpdatesDuringDialogueRoomEntity,
+    IUpdatesDuringRoomEntityFreeze,
     IRoomBlocker,
     ITalkTarget,
     IOrdinaryNpcEntity,
@@ -29,10 +30,13 @@ internal sealed partial class TingleRoomEntity : Node2D,
     private int _zFixed;
     private int _speedZ;
     private TingleBalloonPartRoomEntity? _balloonPart;
+    private TingleEvent? _script;
     private bool _koolooActive;
     private bool _koolooJumpStarted;
 
     public Node2D Node => this;
+    public bool UpdatesDuringRoomEntityFreeze => true;
+    internal void BindScript(TingleEvent? script) => _script = script;
     public NpcCharacter Npc => _tingle;
     internal bool Grounded => _state == 4;
     internal bool BalloonActive => _balloonPart is { Finished: false };
@@ -234,6 +238,7 @@ internal sealed partial class TingleRoomEntity : Node2D,
                 UpdateZOffsets();
                 return;
             case 4:
+                _script?.UpdateActor(this);
                 if (player is null)
                     _tingle.AdvanceAnimationUpdates(1);
                 else

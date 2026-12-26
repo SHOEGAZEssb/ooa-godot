@@ -14,6 +14,8 @@ internal sealed class TingleEvent : IRoomEvent
     private TingleEventStage _stage;
     private TingleAfterKooloo _afterKooloo;
     private int _counter;
+    private int _choice;
+    private bool _alreadyHasChart;
     private int _secretGeneration;
     private bool _secretPending;
     private bool _secretValid;
@@ -36,6 +38,7 @@ internal sealed class TingleEvent : IRoomEvent
     {
         if (HasState)
             Cancel();
+        _actor?.BindScript(null);
         _actor = null;
         if (group != _record.Group || room.Id != _record.Room)
             return;
@@ -43,6 +46,7 @@ internal sealed class TingleEvent : IRoomEvent
         _actor = _context.Entities.Entities<TingleRoomEntity>().SingleOrDefault() ??
             throw new InvalidOperationException(
                 "Room 0:79 did not instantiate INTERAC_TINGLE `$c8:$00.");
+        _actor.BindScript(this);
     }
 
     internal bool TryInteractNpc(NpcCharacter npc)
@@ -56,30 +60,51 @@ internal sealed class TingleEvent : IRoomEvent
         }
 
         _actor.SetInteractionEnabled(false);
-        if (!_context.Inventory.HasTreasure(_record.IslandChartTreasure))
-        {
-            bool met = _context.Rooms.SaveData.HasGlobalFlag(_record.MetFlag);
-            if (!met)
-                _context.Rooms.SaveData.SetGlobalFlag(_record.MetFlag);
-            ShowChoice(met ? 0x1e01 : 0x1e00);
-            _stage = TingleEventStage.FriendPrompt;
-            return true;
-        }
-
-        EventResources.ScriptInput.SetEnabled(_context.Player, false);
-        BeginOwnedChartConversation();
+        _stage = TingleEventStage.ItemCheck;
         return true;
     }
 
-    public void UpdateFrame()
+    public bool RequiresRoomEventUpdate => false;
+    void IRoomEvent.UpdateFrame() { }
+
+    internal void UpdateActor(TingleRoomEntity actor)
     {
-        if (_context.DialogueOpen)
+        if (!ReferenceEquals(actor, _actor) ||
+            _context.DialogueOpen && !_context.Dialogue.AllowsNativeScriptCommands)
             return;
 
         switch (_stage)
         {
+            case TingleEventStage.ItemCheck:
+                // checkabutton proceeds to jumpifitemobtained, whose native
+                // handler yields before either chart branch executes.
+                _alreadyHasChart = _context.Inventory.HasTreasure(_record.IslandChartTreasure);
+                _stage = TingleEventStage.ItemChecked;
+                break;
+            case TingleEventStage.ItemChecked:
+                if (_alreadyHasChart)
+                {
+                    EventResources.ScriptInput.SetEnabled(_context.Player, false);
+                    BeginOwnedChartConversation();
+                }
+                else
+                {
+                    bool met = _context.Rooms.SaveData.HasGlobalFlag(_record.MetFlag);
+                    if (!met) _context.Rooms.SaveData.SetGlobalFlag(_record.MetFlag);
+                    ShowChoice(met ? 0x1e01 : 0x1e00);
+                    _stage = TingleEventStage.FriendPrompt;
+                }
+                break;
             case TingleEventStage.FriendPrompt:
-                ResolveFriendChoice(TakeChoice());
+                EventResources.ScriptInput.SetDisabledObjects(0x11);
+                _stage = TingleEventStage.FriendChoiceTable;
+                break; // setdisabledobjectsto11 itself yields.
+            case TingleEventStage.FriendChoiceTable:
+                _choice = TakeChoice();
+                _stage = TingleEventStage.FriendChoice;
+                break; // jumptable_memoryaddress ends this native visit.
+            case TingleEventStage.FriendChoice:
+                ResolveFriendChoice(_choice);
                 break;
             case TingleEventStage.FriendAcceptedText:
                 _stage = TingleEventStage.ChartOfferCheckText;
@@ -117,7 +142,11 @@ internal sealed class TingleEvent : IRoomEvent
                     BeginRickyDeparture();
                 break;
             case TingleEventStage.SatchelPrompt:
-                ResolveSatchelChoice(TakeChoice());
+                _choice = TakeChoice();
+                _stage = TingleEventStage.SatchelChoice;
+                break;
+            case TingleEventStage.SatchelChoice:
+                ResolveSatchelChoice(_choice);
                 break;
             case TingleEventStage.UpgradeAcceptedText:
                 BeginUpgradeAnimation();
@@ -155,7 +184,11 @@ internal sealed class TingleEvent : IRoomEvent
                     Finish();
                 break;
             case TingleEventStage.PostgamePrompt:
-                ResolvePostgameChoice(TakeChoice());
+                _choice = TakeChoice();
+                _stage = TingleEventStage.PostgameChoice;
+                break;
+            case TingleEventStage.PostgameChoice:
+                ResolvePostgameChoice(_choice);
                 break;
             case TingleEventStage.SecretEntry:
                 if (_secretPending) break;
@@ -348,10 +381,12 @@ internal sealed class TingleEvent : IRoomEvent
     }
 
     private void Show(int textId) =>
-        _context.ShowDialogue(_database.Text(textId));
+        _context.ShowDialogue(_database.Text(textId), sourceTextId: textId);
 
     private void ShowChoice(int textId) =>
-        _context.ShowChoiceDialogue(_database.Text(textId));
+        _context.ShowChoiceDialogue(_database.Text(textId),
+            textboxFlags: textId is 0x1e00 or 0x1e01 or 0x1e06 ? DialogueBox.NonExitableFlag : 0,
+            sourceTextId: textId);
 
     private int TakeChoice() =>
         EventResources.RequireDialogueChoice("Tingle prompt closed without a choice result.");
@@ -374,7 +409,11 @@ internal sealed class TingleEvent : IRoomEvent
 internal enum TingleEventStage
 {
     Inactive,
+    ItemCheck,
+    ItemChecked,
     FriendPrompt,
+    FriendChoiceTable,
+    FriendChoice,
     FriendAcceptedText,
     ChartOfferCheckText,
     ChartReward,
@@ -386,6 +425,7 @@ internal enum TingleEventStage
     KoolooAnimation,
     PostChartWait,
     SatchelPrompt,
+    SatchelChoice,
     UpgradeAcceptedText,
     UpgradeAnnouncement,
     UpgradeAnimation,
@@ -393,6 +433,7 @@ internal enum TingleEventStage
     UpgradeReward,
     UpgradeCheckText,
     PostgamePrompt,
+    PostgameChoice,
     SecretEntry,
     SecretWait
 }
