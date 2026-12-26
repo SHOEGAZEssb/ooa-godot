@@ -56,6 +56,12 @@ internal sealed class PartOrbDatabase
     }
     private DungeonInteractionVisual LoadVisual()
     {
+        // Ages already imports the native PART$03 visual in its dungeon
+        // visual table. Reuse that selected-ROM record instead of requiring
+        // the Seasons-only standalone table or duplicating the asset.
+        if (OracleAssetPack.GameFor(AssetRoot) == OracleGame.Ages)
+            return new DungeonInteractionVisualDatabase(AssetRoot).Visual("grotto-orb");
+
         var row = GeneratedTable.Load(AssetRoot + "objects/part_orb_visual.tsv", new("PART$03 visual", GeneratedTableKeySemantics.Ordered,
             ["sprite","tile-base","palette","inverted","animation-base64","source"], headerRequired:true)).SingleRow();
         _ = row.RequiredString(5);

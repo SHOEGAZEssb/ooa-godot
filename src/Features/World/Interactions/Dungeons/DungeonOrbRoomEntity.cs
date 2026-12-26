@@ -7,9 +7,13 @@ internal sealed partial class DungeonOrbRoomEntity : TransitionOffsetNode2D,
     IPostObjectItemCollisionRoomEntity, ISeedCollisionTarget,
     IObjectCollisionHeightRoomEntity, IPostObjectMeleeCollisionRoomEntity,
     ISwitchHookHittableRoomEntity, IScreenTransitionPreloadRoomEntity,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativePartHealthRoomEntity
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativePartHealthRoomEntity,
+    INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Part;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !_initialized
+        ? PartGraphicsHeaders.For(AssetRoot).Get(PartId.Orb) : null;
     private readonly int _switchSound;
     private PartOrbDatabase? _orbDataSourceCache;
     private PartOrbDatabase _orbData => _orbDataSourceCache ??= PartOrbDatabase.For(AssetRoot);

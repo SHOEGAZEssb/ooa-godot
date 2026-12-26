@@ -8,7 +8,7 @@ namespace Oracles;
 internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetNode2D,
     IRoomEntity, IFixedRoomEntity, ISwordHittableRoomEntity,
     IPostObjectMeleeCollisionRoomEntity, IPostObjectItemCollisionRoomEntity, ISeedCollisionTarget,
-    IObjectCollisionHeightRoomEntity
+    IObjectCollisionHeightRoomEntity, INativeObjectGraphicsInitialization, IScreenTransitionPreloadRoomEntity
 {
     private readonly DungeonMechanicDatabaseRecord _record;
     private readonly DungeonMechanicDatabase _data;
@@ -18,10 +18,15 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
     private SarcophagusRoomEntity? _breakEffect;
     private bool _broken;
     private bool _hitPending;
+    private bool _nativeInitialized;
 
     public Node2D Node => this;
     public int CollisionZ => 0;
     public NativeObjectPool NativePool => NativeObjectPool.Part;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !_nativeInitialized
+        ? PartGraphicsHeaders.For(AssetRoot).Get(0x24) : null; // PART_GROTTO_CRYSTAL (Ages)
+
     public bool MeleeReportsContact => false;
     internal bool Broken => _broken;
     internal bool BreakEffectActive => _breakEffect is { Finished: false };
@@ -77,10 +82,17 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
             preserveRenderedTile: true);
     }
 
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        _nativeInitialized = true;
+        return ScreenTransitionPresentation.Visible;
+    }
+
     public void UpdateFrame(
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns)
     {
+        _nativeInitialized = true;
         if (!_hitPending) return;
         // partCode24 consumes its post-collision status on the following
         // physical PART visit. The spawned $82:$80 has a separate checked

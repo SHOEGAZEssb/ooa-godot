@@ -2738,6 +2738,13 @@ public sealed partial class ValidationRoot
             "and Zols for the wDisabledObjects freeze regression.");
 
         Step(3);
+        byte crystalHeader = PartGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(0x24);
+        int graphicsStart = _runtimeState.FieldAddress("wLoadedObjectGfx");
+        FailIf(crystal.PendingGraphicsHeader != null ||
+            !Enumerable.Range(0, 8).Any(slot =>
+                _runtimeState.ReadWramByte(graphicsStart + slot * 2) == crystalHeader &&
+                _runtimeState.ReadWramByte(graphicsStart + slot * 2 + 1) != 0),
+            "Native PART_GROTTO_CRYSTAL state zero must retain its selected graphics lease.");
         var spawns = new List<RoomEntitySpawn>();
         crystal.ApplySwordHit(
             crystal.CollisionBounds,
