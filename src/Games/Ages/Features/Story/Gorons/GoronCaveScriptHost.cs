@@ -212,6 +212,18 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
         else Actor.SetFacingDirection(index switch
         { 0 => Vector2I.Up, 1 => Vector2I.Right, 3 => Vector2I.Left, _ => Vector2I.Down });
     }
+    // scriptHelper.s goron_setLinkPositionAndDirection and the gallery
+    // entry helpers share direct high-byte copies, putLinkOnGround, and
+    // the queued state08 request. WarpTo would discard position fractions.
+    private void SetMinigameLinkPosition(int x, int y, Vector2I direction)
+    {
+        Context.Player.SetScriptedCoordinateHigh(horizontal: false, y);
+        Context.Player.SetScriptedCoordinateHigh(horizontal: true, x);
+        Context.Player.Face(direction);
+        Context.Player.PutOnGroundForScript();
+        Context.Player.RequestNativeState08Control(this);
+    }
+
     private void FaceDown()
     {
         _angle = ObjectAngle.Down;
@@ -334,8 +346,8 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
             case "Spawn:INTERAC_MINECART": Carts!.SpawnCart(); return;
             case "goron_targetCarts_beginGame": Carts!.Begin(); return;
             case "goron_targetCarts_endGame": Carts!.End(); return;
-            case "goron_targetCarts_setLinkPositionToCartPlatform": Context.Player.SetScriptedPosition(new(0x38,0x88)); Context.Player.Face(Vector2I.Up); return;
-            case "goron_targetCarts_setLinkPositionAfterGame": Context.Player.SetScriptedPosition(new(0xa8,0x78)); Context.Player.Face(Vector2I.Right); return;
+            case "goron_targetCarts_setLinkPositionToCartPlatform": SetMinigameLinkPosition(0x38, 0x88, Vector2I.Up); return;
+            case "goron_targetCarts_setLinkPositionAfterGame": SetMinigameLinkPosition(0xa8, 0x78, Vector2I.Right); return;
             case "goron_checkLinkNotInAir": _zero=!Context.Player.MinecartJumpActive; return;
             case "goron_targetCarts_setupNumTargetsHitText":
                 int hits=Wram.ReadWramByte(0xcfde); Wram.SetWramByte(AgesWramAddress.wTextNumberSubstitution,(byte)((hits/10)*16+hits%10)); Wram.SetWramByte(0xcba9,0); return;
@@ -348,7 +360,7 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
                 _owner.DisplayPrize(new[]{"TREASURE_OBJECT_OLD_MERMAID_KEY_01","TREASURE_OBJECT_RUPEES_12","TREASURE_OBJECT_RUPEES_13","TREASURE_OBJECT_GASHA_SEED_06","TREASURE_OBJECT_RING_12","TREASURE_OBJECT_RING_13"}[prize],new(0x50,0x38),-16); return;
             case "goron_bigBang_hideSelf": _var3e=1; Actor.SetCollisionRadii(0,0); Actor.SetScriptVisible(false); return;
             case "goron_bigBang_unhideSelf": _var3e=0; Actor.SetCollisionRadii(6,6); Actor.SetScriptVisible(true); return;
-            case "goron_bigBang_initLinkPosition": Context.Player.SetScriptedPosition(new(0x50,0x48)); Context.Player.Face(Vector2I.Up); Context.Player.SetScriptedLinkAnimationMode(null); return;
+            case "goron_bigBang_initLinkPosition": SetMinigameLinkPosition(0x50, 0x48, Vector2I.Up); return;
             case "goron_bigBang_blockOrRestoreExit": BigBang!.Exit(arg); return;
             case "goron_bigBang_loadMinigameLayout1_topHalf": BigBang!.Layout("minigameLayout1_topHalf",false); return;
             case "goron_bigBang_loadMinigameLayout1_bottomHalf": BigBang!.Layout("minigameLayout1_bottomHalf",true); return;
@@ -384,9 +396,9 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
             case "shootingGallery_removeAllTargets": Gallery!.RemoveTargets(); return;
             case "shootingGallery_beginGame": Gallery!.Begin(); return;
             case "EnableAllObjects": if(Gallery is not null) Gallery.EnableObjects(); else SetInputEnabled(true); return;
-            case "shootingGallery_initLinkPosition": Context.Player.SetScriptedPosition(new Vector2(0x50,0x60)); Context.Player.Face(Vector2I.Up); return;
-            case "shootingGallery_initLinkPositionAfterGame": Context.Player.SetScriptedPosition(new Vector2(0x68,0x68)); Context.Player.Face(Vector2I.Right); return;
-            case "shootingGallery_initLinkPositionAfterBiggoronGame": Context.Player.SetScriptedPosition(new Vector2(0x38,0x68)); Context.Player.Face(Vector2I.Left); return;
+            case "shootingGallery_initLinkPosition": SetMinigameLinkPosition(0x50, 0x60, Vector2I.Up); return;
+            case "shootingGallery_initLinkPositionAfterGame": SetMinigameLinkPosition(0x68, 0x68, Vector2I.Right); return;
+            case "shootingGallery_initLinkPositionAfterBiggoronGame": SetMinigameLinkPosition(0x38, 0x68, Vector2I.Left); return;
             case "shootingGallery_cpScore": _zero=Gallery!.Score>=new[]{350,250,150,50,400,300,200,100,300}[arg]; return;
             case "Write:Interaction.var31": _pending=arg!=0; return;
             case "ResetMusic": Context.Sound.PlayRoomMusic(Context.Rooms.ActiveGroup,Context.Rooms.CurrentRoom.Id,Context.Rooms.SaveData); return;
@@ -394,7 +406,7 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
             case "fadeoutToWhite": _owner.BeginFade(true,1); return;
             case "setScreenShakeCounter": Context.Entities.BeginScreenShake(arg); return;
             case "clearAllItemsAndPutLinkOnGround": Context.Entities.ClearPhysicalPlayerItems(); Context.Player.PutOnGroundForScript(); return;
-            case "goronDance_initLinkPosition": Context.Player.WarpTo(new Vector2(0x50,0x5c)); Context.Player.Face(Vector2I.Down); return;
+            case "goronDance_initLinkPosition": SetMinigameLinkPosition(0x50, 0x5c, Vector2I.Down); return;
             case "goronDance_clearVariables": Dance!.Clear(); return;
             case "goronDance_restartGame": Dance!.Restart(); return;
             case "goronDance_checkNumFailedRounds":

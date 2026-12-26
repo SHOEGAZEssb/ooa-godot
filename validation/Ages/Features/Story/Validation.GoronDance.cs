@@ -3,6 +3,39 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateGoronMinigamePlacementRom()
+    {
+        LoadValidationRoom(2, 0xed);
+        StepGameplayUpdates(4, Vector2.Zero);
+        var host = _roomEvents.Get<GoronCaveEvent>().Actors.Single(a => a.Actor.Record.SubId == 0);
+        var helpers = new (string Name, int Entry)[]
+        {
+            ("goronDance_initLinkPosition", 0x6331),
+            ("goron_targetCarts_setLinkPositionToCartPlatform", 0x6338),
+            ("goron_targetCarts_setLinkPositionAfterGame", 0x633f),
+            ("goron_bigBang_initLinkPosition", 0x6346),
+            ("shootingGallery_initLinkPosition", 0x515c),
+            ("shootingGallery_initLinkPositionAfterGame", 0x5163),
+            ("shootingGallery_initLinkPositionAfterBiggoronGame", 0x516a)
+        };
+        foreach (var (name, entry) in helpers)
+        {
+            var start = new Vector2(0x58 + 193 / 256f, 0x54 + 71 / 256f);
+            _player.WarpTo(start);
+            var native = new LinkCollisionRom(bankedStack: true, game: OracleGame.Ages);
+            native.Word(0xd00c, (int)MathF.Round(start.X * 256));
+            native.Word(0xd00a, (int)MathF.Round(start.Y * 256));
+            native.Call(entry, bank: 0x15, restoresBank: false);
+            host.RunNativeHandler(name);
+            var expected = new Vector2(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f);
+            var facing = new[] { Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left }[native[0xd008]];
+            FailIf(_player.PrecisePosition != expected || _player.FacingVector != facing ||
+                _runtimeState.ReadField("wLinkForceState") != native[0xcc4f] || native[0xcc4f] != 8,
+                $"{name} ROM position / direction / state request differs: {_player.PrecisePosition}/{expected}.");
+        }
+        ReinitializeGameplayForValidation();
+    }
+
     private void ValidateGoronDance()
     {
         RunGoronDance(0xed,false);
@@ -23,6 +56,14 @@ public sealed partial class ValidationRoot
         _inventory.AddRupees(100);
         int before=_inventory.Rupees;
         ApproachGoronFromFloor(host);
+        // Keep nonzero fractions in the real entry, then execute the
+        // original bank15 helper against those same bytes.
+        _player.SetScriptedPosition(_player.PrecisePosition + new Vector2(0.75f, 0.5f));
+        var nativePosition = new LinkCollisionRom(bankedStack: true, game: OracleGame.Ages);
+        nativePosition.Word(0xd00a, (int)MathF.Round(_player.PrecisePosition.Y * 256));
+        nativePosition.Word(0xd00c, (int)MathF.Round(_player.PrecisePosition.X * 256));
+        nativePosition[0xcc2c] = 0xd0;
+        nativePosition.Call(0x6331, bank: 0x15, restoresBank: false);
         StepGameplayUpdates(1,Vector2.Zero,["attack"],["attack"]);
         FailIf(_dialogue.IsOpen, "The original $df item-obtained branch yields before the instructor opens text.");
         for(int i=0;i<800&&host.Dance!.State==1;i++)
@@ -35,6 +76,10 @@ public sealed partial class ValidationRoot
         FailIf(host.Dance!.State!=2||host.Dance.Counter!=29||_inventory.Rupees!=before-(past?20:10),
             "Goron dance fee, script handoff, or initial 30-update counter diverged.");
         var wram=_entities.RuntimeState;
+        FailIf(_player.PrecisePosition != new Vector2(nativePosition.Word(0xd00c) / 256f,
+            nativePosition.Word(0xd00a) / 256f) || _player.FacingVector != Vector2I.Down ||
+            nativePosition[0xcc4f] != 8 || _player.NativeNormalStateForInteraction,
+            "The original Goron minigame helper preserves position fractions and requests Link state08.");
         int[] patterns=cave.Database.Bytes(past?"dance-silver":"dance-bronze");
         int[] firstSourcePattern=past?[2,2,2,0,2,2,1,255]:[2,2,1,255];
         FailIf(patterns.Length!=160||!patterns.Take(firstSourcePattern.Length).SequenceEqual(firstSourcePattern),
