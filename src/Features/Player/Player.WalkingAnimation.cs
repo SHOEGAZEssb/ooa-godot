@@ -40,7 +40,9 @@ public partial class Player
         // Held direction still advances the underlying WALK cursor; the
         // parent independently publishes the visible action pose.
         bool itemLocksTranslation = movementLocked || (IsAttacking && !SwordAllowsMovement);
-        if (_walking || (itemLocksTranslation && !NativeMovementSuppressed && AngleForVector(input) < 0x80))
+        // An early item return never ran the movement integrator; its
+        // previous-update _walking flag must not override this visit's input.
+        if ((!movementLocked && _walking) || (itemLocksTranslation && !NativeMovementSuppressed && AngleForVector(input) < 0x80))
             AdvanceLinkWalkAnimation();
         else
             ResetLinkWalkAnimation();

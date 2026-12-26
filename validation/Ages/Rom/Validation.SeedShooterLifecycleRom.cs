@@ -31,6 +31,9 @@ public sealed partial class ValidationRoot
                     _runtimeState.ReadWramByte(0xd031) != rom[0xd031] || _player.LinkAnimationCounter != rom[0xd020],
                     $"Shooter walk-lock visit {visit}, batch={batched}: XY {_player.PrecisePosition}/{rom.Word(0xd00c)/256f},{rom.Word(0xd00a)/256f}, walk {_player.LinkAnimationCounter}/{rom[0xd020]}, graphic {_runtimeState.ReadWramByte(0xd031):x2}/{rom[0xd031]:x2}.");
             }
+            // Walk into a stationary aim, then steer without translation.
+            Step(0x40, 0x40, Vector2.Up);
+            Step(0x40, 0, Vector2.Up);
             Step(1, 1, Vector2.Zero);
             Step(0x41, 0x40, Vector2.Up);
             for (int i = 0; i < 7; i++) Step(0x41, 0, Vector2.Up);
