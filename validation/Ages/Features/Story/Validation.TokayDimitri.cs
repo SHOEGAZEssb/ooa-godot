@@ -139,6 +139,12 @@ public sealed partial class ValidationRoot
         {
             BeginTokayDimitriTrade(batched,stopAtSeeds:true);
             var effects=_entities.Entities<TokayRescueEmberRoomEntity>().ToArray();
+            int headers = _runtimeState.FieldAddress("wLoadedObjectGfx");
+            byte header = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(AgesInteractionId.TokayCutsceneEmberSeed, 0);
+            FailIf(header != 0x78 || !Enumerable.Range(0, 8).Any(i =>
+                _runtimeState.ReadWramByte(headers + i * 2) == header &&
+                _runtimeState.ReadWramByte(headers + i * 2 + 1) != 0),
+                "Both native $8f ember effects must admit their shared graphics header $78.");
             bool Opaque(Texture2D t)=>t.GetImage().GetData().Where((_,i)=>(i&3)==3).Any(a=>a!=0);
             FailIf(effects.Length!=2||effects[0].Position!=new Vector2(24,72)||effects[1].Position!=new Vector2(56,88)||
                 effects[0].ZFixed!=-256||effects[1].ZFixed!=0||effects.Any(e=>e.Phase!=1||!e.Visible||!Opaque(e.CurrentTexture)),

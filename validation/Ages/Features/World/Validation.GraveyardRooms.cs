@@ -7,12 +7,21 @@ public sealed partial class ValidationRoot
 {
     private void ValidateLinkedSecretNpcAdmissionRom()
     {
+        foreach (var (group, room, id, subid, essenceMask) in new[]
+        {
+            (0, 0x5d, (int)AgesInteractionId.LinkedGameGhini, 0, 1),
+            (0, 0x78, (int)AgesInteractionId.OldLady, 4, 8),
+            (1, 0x96, (int)AgesInteractionId.FemaleVillager, 6, 0),
+            (1, 0x2d, (int)AgesInteractionId.Subrosian, 4, 0),
+            (0, 0xa0, (int)AgesInteractionId.MasterDiver, 0, 0),
+            (3, 0x5e, (int)AgesInteractionId.Subrosian, 3, 0)
+        })
         foreach (bool linked in new[] { false, true })
         foreach (bool hasEssence in new[] { false, true })
         {
             _saveData.SetLinkedGame(linked);
-            _saveData.WriteWramByte(AgesWramAddress.wEssencesObtained, hasEssence ? (byte)1 : (byte)0);
-            LoadValidationRoom(0, 0x5d);
+            _saveData.WriteWramByte(AgesWramAddress.wEssencesObtained, hasEssence ? (byte)essenceMask : (byte)0);
+            LoadValidationRoom(group, room);
             var memory = _entities.RuntimeState;
             var actor = _entities.EntityAdapters<LinkedSecretNpcRoomEntity>().Single();
             int address = ((0xd0 + _entities.InteractionSlots.RequireIndex(actor)) << 8) | 0x40;
@@ -20,23 +29,23 @@ public sealed partial class ValidationRoot
             native.LoadSave(_saveData);
             // The file flag is copied to runtime wIsLinkedGame during game initialization.
             native.SetNativeByte(memory.FieldAddress("wIsLinkedGame"), linked ? (byte)1 : (byte)0);
-            native.SetNativeByte(memory.FieldAddress("wActiveGroup"), 0);
-            native.SetNativeByte(memory.FieldAddress("wActiveRoom"), 0x5d);
+            native.SetNativeByte(memory.FieldAddress("wActiveGroup"), (byte)group);
+            native.SetNativeByte(memory.FieldAddress("wActiveRoom"), (byte)room);
             foreach (int offset in new[] { 0, 1, 2, 3, 0x0b, 0x0d })
                 native.SetNativeByte(address + offset, (byte)memory.ReadWramByte(address + offset));
             FailIf(native.ReadNativeByte(address) != 1 || actor.Npc.Visible,
-                "The linked-secret placement must allocate before its visibility predicate.");
+                $"Linked-secret ${id:x2}:${subid:x2} linked={linked}, essence={hasEssence}: state-zero allocation/visibility differs (native={native.ReadNativeByte(address):x2}, visible={actor.Npc.Visible}, clone={memory.ReadWramByte(address):x2}).");
 
-            byte header = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(AgesInteractionId.LinkedGameGhini, 0);
+            byte header = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(id, subid);
             int headers = memory.FieldAddress("wLoadedObjectGfx");
             native.SetNativeByte(headers, header);
             native.AdvanceInteractions(_entities.FrameCounter);
             _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
             bool admitted = native.ReadNativeByte(address) != 0;
-            FailIf(admitted != (linked && hasEssence) ||
+            FailIf(admitted != (linked && (essenceMask == 0 || hasEssence)) ||
                 admitted != (memory.ReadWramByte(address) != 0) ||
                 admitted != _entities.EntityAdapters<LinkedSecretNpcRoomEntity>().Any(),
-                $"Linked-secret state zero: linked={linked}, D1={hasEssence}, native admitted={admitted}.");
+                $"Linked-secret ${id:x2}:${subid:x2} state zero: linked={linked}, essence={hasEssence}, native admitted={admitted}.");
             FailIf(!Enumerable.Range(0, 8).Any(slot =>
                     memory.ReadWramByte(headers + slot * 2) == header),
                 "Even a rejected linked-secret NPC must initialize its graphics.");
@@ -46,7 +55,7 @@ public sealed partial class ValidationRoot
                 {
                     foreach (int offset in new[] { 4, 0x1c, 0x30, 0x32, 0x33, 0x3f })
                         FailIf(memory.ReadWramByte(address + offset) != native.ReadNativeByte(address + offset),
-                            $"Linked-secret NPC visit {visit}, offset ${offset:x2}: ROM ${native.ReadNativeByte(address + offset):x2}, clone ${memory.ReadWramByte(address + offset):x2}.");
+                            $"Linked-secret ${id:x2}:${subid:x2} visit {visit}, offset ${offset:x2}: ROM ${native.ReadNativeByte(address + offset):x2}, clone ${memory.ReadWramByte(address + offset):x2}.");
                 }
                 Compare(1);
                 native.AdvanceInteractions(_entities.FrameCounter + 1);

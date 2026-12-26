@@ -28,15 +28,13 @@ public sealed partial class ValidationRoot
             _saveData.SetLinkedGame(false);
             LoadValidationRoom(0, 0x78);
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            NpcCharacter npc = _entities.Entities<NpcCharacter>().Single();
-            FailIf(npc.Active || npc.Visible,
+            FailIf(_entities.EntityAdapters<LinkedSecretNpcRoomEntity>().Any(),
                 "Room 0:78 $3d:$04 appeared in an unlinked file after D4.");
             _saveData.SetLinkedGame(true);
             _saveData.WriteWramByte(AgesWramAddress.wEssencesObtained, 0);
             LoadValidationRoom(0, 0x78);
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            npc = _entities.Entities<NpcCharacter>().Single();
-            FailIf(npc.Active || npc.Visible,
+            FailIf(_entities.EntityAdapters<LinkedSecretNpcRoomEntity>().Any(),
                 "Room 0:78 $3d:$04 appeared in a linked file before D4.");
 
             _saveData.WriteWramByte(AgesWramAddress.wEssencesObtained, 0x08);
@@ -45,7 +43,7 @@ public sealed partial class ValidationRoot
             _saveData.SetGlobalFlag(0x50, false);
             LoadValidationRoom(0, 0x78);
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            npc = _entities.Entities<NpcCharacter>().Single();
+            NpcCharacter npc = _entities.Entities<NpcCharacter>().Single();
             FailIf(!npc.Active || !npc.Visible || npc.Position != new Vector2(0x28, 0x18),
                 "Room 0:78 $3d:$04 did not appear at source Y/X $18/$28 after linked+D4.");
             ApproachLibraryActor(npc, batched);

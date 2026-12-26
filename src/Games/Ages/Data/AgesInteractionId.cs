@@ -127,6 +127,8 @@ public static class AgesInteractionId
     public const int RemoteMakuCutscene = 0x8a;
     // constants/ages/interactions.s: INTERAC_GORON_ELDER
     public const int GoronElder = 0x8b;
+    // constants/ages/interactions.s: INTERAC_TOKAY_CUTSCENE_EMBER_SEED
+    public const int TokayCutsceneEmberSeed = 0x8f;
     // constants/ages/interactions.s: INTERAC_MISC_PUZZLES
     public const int MiscPuzzles = 0x90;
     // constants/ages/interactions.s: INTERAC_PATCH

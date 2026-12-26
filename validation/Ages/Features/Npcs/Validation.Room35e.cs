@@ -30,8 +30,8 @@ public sealed partial class ValidationRoot
             _saveData.CommitInventoryChange();
             LoadValidationRoom(3, 0x5e);
             StepGameplayUpdates(2, Vector2.Zero);
-            NpcCharacter actor = _entities.Entities<NpcCharacter>().Single();
-            FailIf(actor.Active != linked || actor.Visible != linked ||
+            NpcCharacter? actor = _entities.EntityAdapters<LinkedSecretNpcRoomEntity>().SingleOrDefault()?.Npc;
+            FailIf((actor is { Active: true, Visible: true }) != linked ||
                 _entities.TimeWarpPositionOccupied(landing, 0x35) != linked,
                 $"3:5e $4e:$03 spawn must require only linked state: linked={linked}, essences=${essences:x2}.");
         }
@@ -49,6 +49,7 @@ public sealed partial class ValidationRoot
             _saveData.WriteWramByte(AgesWramAddress.wShortSecretIndex, 0);
             _saveData.CommitInventoryChange();
             LoadValidationRoom(3, 0x5e);
+            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             NpcCharacter npc = _entities.Entities<NpcCharacter>().Single();
             FailIf(!npc.Active || !npc.Visible || npc.Position != new Vector2(0x50, 0x38) ||
                 npc.CurrentAnimationOpaquePixels == 0,

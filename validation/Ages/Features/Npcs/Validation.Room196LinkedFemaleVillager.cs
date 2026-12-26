@@ -26,8 +26,7 @@ public sealed partial class ValidationRoot
             _saveData.SetLinkedGame(false);
             LoadValidationRoom(1, 0x96);
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            NpcCharacter npc = _entities.Entities<NpcCharacter>().Single();
-            FailIf(npc.Active || npc.Visible,
+            FailIf(_entities.EntityAdapters<LinkedSecretNpcRoomEntity>().Any(),
                 "Room 1:96 $3b:$06 appeared in an unlinked file.");
 
             _saveData.SetLinkedGame(true);
@@ -37,7 +36,7 @@ public sealed partial class ValidationRoot
             _saveData.SetGlobalFlag(0x55, false);
             LoadValidationRoom(1, 0x96);
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            npc = _entities.Entities<NpcCharacter>().Single();
+            NpcCharacter npc = _entities.Entities<NpcCharacter>().Single();
             FailIf(!npc.Active || !npc.Visible || npc.Position != new Vector2(0x28, 0x48) ||
                 npc.CurrentAnimationOpaquePixels == 0,
                 "Room 1:96 linked $3b:$06 did not publish its source pose without an essence gate.");

@@ -3,9 +3,12 @@ namespace Oracles;
 
 /// <summary>INTERAC_TOKAY_CUTSCENE_EMBER_SEED $8f; stepped after its source Tokay slots.</summary>
 internal sealed partial class TokayRescueEmberRoomEntity : TransitionOffsetNode2D, IRoomEntity, IRoomEntityLifetime,
-    IFixedRoomEntity,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
+    IFixedRoomEntity,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze,INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => Phase == 0
+        ? InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(AgesInteractionId.TokayCutsceneEmberSeed, 0) : null;
     private readonly TokayRescueEmberRecord _record;
     private readonly EnemyAnimationPlayer _seed;
     private readonly EnemyAnimationPlayer _flame;

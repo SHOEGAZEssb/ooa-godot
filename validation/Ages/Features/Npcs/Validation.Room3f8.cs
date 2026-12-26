@@ -77,6 +77,7 @@ public sealed partial class ValidationRoot
             _saveData.SetGlobalFlag(GlobalFlag.BeganRuulSecret, false);
             _saveData.CommitInventoryChange();
             LoadValidationRoom(3, 0xf8);
+            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             var lady = _entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0x3d);
             FailIf(lady.Position != new Vector2(0x58, 0x38) || !lady.Active ||
                 lady.TextId != 0x4d2d || lady.CurrentAnimationOpaquePixels == 0,

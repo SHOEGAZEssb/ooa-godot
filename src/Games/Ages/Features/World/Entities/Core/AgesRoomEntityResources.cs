@@ -13,6 +13,8 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
         return source;
     });
     internal static void PrepareSources() => _ = PreparedSource.Value;
+    private LinkedGameNpcDatabase? _linkedNpcs;
+    internal LinkedGameNpcDatabase LinkedNpcs => _linkedNpcs ??= new(AssetRoot);
     private static readonly Lazy<IReadOnlyList<DungeonObjectRecord>[]> LaterDungeonRecipes = new(() =>
     {
         var source = new AgesRoomEntityResources(null);

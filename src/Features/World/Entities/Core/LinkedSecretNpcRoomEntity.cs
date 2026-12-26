@@ -4,13 +4,18 @@ namespace Oracles;
 internal sealed class LinkedSecretNpcRoomEntity : NativeNpcRoomEntity, IScreenTransitionPreloadRoomEntity
 {
     private readonly LinkedGameNpcDatabaseRecord _secret;
+    private readonly bool _runSecondInitializationScript;
+    private readonly int _palette;
     private bool _conversationReady;
 
     internal LinkedSecretNpcRoomEntity(NpcCharacter npc, OracleRuntimeState memory,
-        LinkedGameNpcDatabaseRecord secret, Func<byte?> graphics)
+        LinkedGameNpcDatabaseRecord secret, Func<byte?> graphics,
+        bool runSecondInitializationScript, int palette)
         : base(npc, memory, null, _ => npc.Record.DownAnimation, _ => npc.Message)
     {
         _secret = secret;
+        _runSecondInitializationScript = runSecondInitializationScript;
+        _palette = palette;
         InitializationGraphics = graphics;
         InitializationGraphicsOnlyOnRoomArrival = false;
         npc.ClearNativeVisibility();
@@ -23,14 +28,24 @@ internal sealed class LinkedSecretNpcRoomEntity : NativeNpcRoomEntity, IScreenTr
 
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        if (Admit()) AdvanceNpc(frame);
-        // jumpifmemoryset misses on admitted linked NPCs and yields at
-        // initcollisions. State zero still animates; the next visit can
-        // register the conversation and load its text.
+        if (Admit())
+        {
+            // The common script yields at initcollisions. Direct NPC
+            // dispatchers run it again during state zero; Ghini falls
+            // through only once and registers the button next visit.
+            if (_runSecondInitializationScript) RegisterConversation();
+            AdvanceNpc(frame);
+        }
         return false;
     }
 
     protected override bool UpdateNativeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+    {
+        RegisterConversation();
+        return false;
+    }
+
+    private void RegisterConversation()
     {
         if (!_conversationReady && Npc.RegisterScriptButton(replace: true))
         {
@@ -38,7 +53,6 @@ internal sealed class LinkedSecretNpcRoomEntity : NativeNpcRoomEntity, IScreenTr
             SetHighTextIndex(_secret.OfferTextId >> 8);
             WriteByte(0x72, _secret.OfferTextId & 0xff);
         }
-        return false;
     }
 
     public override NpcCharacter? FindTalkTarget(Player player) =>
@@ -46,7 +60,7 @@ internal sealed class LinkedSecretNpcRoomEntity : NativeNpcRoomEntity, IScreenTr
 
     private bool Admit()
     {
-        WriteByte(0x5c, 2);
+        WriteByte(0x5c, _palette);
         WriteByte(0x7f, _secret.SecretIndex);
         if (!Npc.Active)
         {

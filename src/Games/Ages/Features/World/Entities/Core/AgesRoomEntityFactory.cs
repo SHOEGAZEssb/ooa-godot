@@ -590,6 +590,11 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             switch (record.Implementation)
             {
                 case NpcImplementationClassification.OrdinaryGeneric:
+                    if (Resources.LinkedNpcs.TryGet(record, out var linkedSecret))
+                    {
+                        yield return CreateLinkedSecretNpc(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), linkedSecret);
+                        break;
+                    }
                     if (record.Id == AgesInteractionId.Tokay)
                     {
                         var tokay = new TokayCharacter { Name=$"Npc_48_{record.SubId:x2}" };
@@ -2764,9 +2769,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 Var03: 0x00
             })
         {
-            return new LinkedSecretNpcRoomEntity(npc, _runtimeState,
-                new LinkedGameNpcDatabase(AgesGameContent.AssetRoot).Get(record.Group, record.Room, record.Id, record.SubId),
-                () => InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(record.Id, record.SubId));
+            return CreateLinkedSecretNpc(npc,
+                Resources.LinkedNpcs.Get(record.Group, record.Room, record.Id, record.SubId));
         }
         if (record is { Id: InteractionId.Bipin, SubId: 0 or 0x0a } ||
             record.Group == 2 && record.Room is 0xea or 0xeb &&
@@ -3004,6 +3008,15 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 "Room 1:48 is missing interaction $57:$00.");
     }
 
+    private LinkedSecretNpcRoomEntity CreateLinkedSecretNpc(NpcCharacter npc, LinkedGameNpcDatabaseRecord secret)
+    {
+        var record = npc.BaseRecord;
+        bool ghini = record.Id == AgesInteractionId.LinkedGameGhini;
+        return new(npc, _runtimeState, secret,
+            () => InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(record.Id, record.SubId),
+            runSecondInitializationScript: !ghini, palette: ghini ? 2 : record.Palette);
+    }
+
     private NpcRoomEntity BindGenericConversation(NpcRoomEntity slot)
     {
         var record = slot.Npc.BaseRecord;
@@ -3017,11 +3030,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             { Id: AgesInteractionId.Soldier, SubId: 0 or 1 } or
             { Id: AgesInteractionId.MiscMan, SubId: <= 6 } or
             { Id: AgesInteractionId.PastOldLady, SubId: 0 or 1 };
-        // these placements start linkedGameNpcScript and use the secret handler.
-        if (record is { Id: AgesInteractionId.FemaleVillager, SubId: 6 } or { Id: AgesInteractionId.OldLady, SubId: 4 or 5 }
-            or { Id: AgesInteractionId.Subrosian, SubId: 3 or 4 } or { Id: AgesInteractionId.Goron, SubId: 0x0f }
-            or { Id: AgesInteractionId.MasterDiver, SubId: 0 }) return slot;
-
         bool direct = record is { Id: AgesInteractionId.Zora or AgesInteractionId.Nayru or
                 AgesInteractionId.Zelda or AgesInteractionId.ImpaNpc }
             or { Id: AgesInteractionId.FemaleVillager, SubId: 8 } or { Id: AgesInteractionId.MustacheMan, SubId: 1 };

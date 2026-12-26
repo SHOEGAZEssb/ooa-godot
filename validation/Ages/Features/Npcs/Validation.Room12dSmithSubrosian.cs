@@ -26,8 +26,7 @@ public sealed partial class ValidationRoot
             _saveData.SetLinkedGame(false);
             LoadValidationRoom(1, 0x2d);
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            NpcCharacter npc = _entities.Entities<NpcCharacter>().Single();
-            FailIf(npc.Active || npc.Visible,
+            FailIf(_entities.EntityAdapters<LinkedSecretNpcRoomEntity>().Any(),
                 "1:2d $4e:$04 appeared in an unlinked file.");
 
             _saveData.SetLinkedGame(true);
@@ -38,7 +37,7 @@ public sealed partial class ValidationRoot
             _saveData.SetGlobalFlag(0x54, false);
             LoadValidationRoom(1, 0x2d);
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
-            npc = _entities.Entities<NpcCharacter>().Single();
+            NpcCharacter npc = _entities.Entities<NpcCharacter>().Single();
             FailIf(!npc.Active || !npc.Visible || npc.Position != new Vector2(0x88, 0x38) ||
                 npc.CurrentAnimationOpaquePixels == 0 || !_entities.BlocksLink(npc.Position),
                 "1:2d linked $4e:$04 did not publish its solid source pose without an essence gate.");
