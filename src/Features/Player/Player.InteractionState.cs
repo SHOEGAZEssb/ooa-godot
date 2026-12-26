@@ -43,12 +43,13 @@ public partial class Player
 				_getItemOneHandPose || _getItemTwoHandPose ||
 				_newGameSlowFalling ||
 				_roomWarpFallActive || _roomWarpFallCollapsed ||
-				_drowning && !_world.SideScrolling && _topDownDrownPhase == 0 ||
-				_companionRideControlled)
+				_drowning && !_world.SideScrolling && _topDownDrownPhase == 0)
 				throw new NotSupportedException("INTERAC$33 Link state gate reached a control mode whose native state boundary is not represented.");
 			// pending death/grab/gale/state08 requests do not change state
 			// until Link consumes them. Shock, normal item use, knockback,
 			// swimming, jumping and minecart riding are owned by linkState01.
+			// linkRidingAnimal.s changes Link's ID to $09, initializes
+			// state01 on mounting, and retains that state while riding.
 			// Minecart movement stays in w1Companion; Link can consume a
 			// forced state02 request while that cart keeps updating.
 			// SPECIALOBJECT_RAFT also changes wLinkObjectIndex, not

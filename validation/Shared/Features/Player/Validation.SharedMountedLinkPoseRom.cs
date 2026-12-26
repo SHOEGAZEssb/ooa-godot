@@ -29,6 +29,9 @@ public sealed partial class ValidationRoot
                     int graphic = parameter & 0x3f;
                     player.FinishCompanionMount(player.PrecisePosition, Vector2.Zero, ObjectDirection.Down, 0,
                         frames.Textures[graphic], frames.DamageTextures[graphic], frames.Offsets[graphic], parameter);
+                    FailIf(!player.CompanionRideActive ||
+                        player.NativeNormalStateForInteraction != (native[0xd004] == 1),
+                        $"{game}: mounted Link must retain the original normal-state interaction gate.");
                     foreach (int address in new[] { 0xd020, 0xd030, 0xd031 })
                         FailIf(memory.ReadWramByte(address) != native[address],
                             $"{game}: native mounted Link byte ${address:x4} {memory.ReadWramByte(address):x2}/{native[address]:x2}.");

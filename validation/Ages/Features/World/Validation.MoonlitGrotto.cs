@@ -147,9 +147,11 @@ public sealed partial class ValidationRoot
             .Single(candidate => candidate.Npc.Record is { Id: 0x6b, SubId: 6 });
         FailIf(postD3.HasState || !controller.NativeInitializationPending,
             "Room 0:ba must allocate the post-D3 controller before its first visit.");
-        StepRoomEventFrames(1);
+        StepGameplayUpdates(1, Vector2.Zero);
         FailIf(!postD3.HasState, "The original post-D3 controller must start on its admitted state-zero visit.");
 
+        // The Black Tower handler owns the global foreground dispatch.
+        // Drive the same production scheduler as the actual return route.
         for (int frame = 0; frame < 2000 && _roomEvents.Active; frame++)
         {
             if (_dialogue.IsOpen)
@@ -160,7 +162,7 @@ public sealed partial class ValidationRoot
                     "event's dialogue finished.");
                 _dialogue.Close();
             }
-            StepRoomEventFrames(1);
+            StepGameplayUpdates(1, Vector2.Zero);
         }
         FailIf(
             _roomEvents.Active ||
