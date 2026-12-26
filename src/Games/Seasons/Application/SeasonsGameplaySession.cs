@@ -308,7 +308,8 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         _pregameScreen?.QueueFree(); _pregameScreen = null;
         var opening = ActiveOpening;
         opening.Phase = SeasonsOpeningPhase.Arrival;
-        RoomView.Show(); Hud.HideStatusBar();
+        // linkSummonedCutscene loads common graphics and selects the normal status strip.
+        RoomView.Show(); Hud.ShowStatusBar();
         _arrival = new(Rooms, Link, RoomView, opening.Overlay, Entities,
             () => Mathf.FloorToInt(Transitions.WorldToGameplayScreen(Link.Position).Y), Sound,
             () => { DisabledObjects = 0; opening.NativeLink.Begin(false); });

@@ -347,7 +347,8 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                 // cannot create effects gated on its ordinary-room bit.
                 _entities.RuntimeState.SetField("wScrollMode", 0);
                 _entities.ObjectGraphics.ClearResidentHeaders();
-                _hud.Visible = false;
+                _hud.HideStatusBar();
+                _hud.SetHiddenStatusBarFade(Colors.Black, _timeWarpPhaseFrame / FastPaletteFadeFrames);
                 _roomView.SetBackgroundFade(
                     Colors.Black,
                     _timeWarpPhaseFrame / FastPaletteFadeFrames);
@@ -370,6 +371,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                     Math.Min(1.0f,
                         (TimeWarpInitializeFrames + _timeWarpPhaseFrame) /
                         FastPaletteFadeFrames));
+                _hud.SetHiddenStatusBarFade(Colors.Black, _roomView.BackgroundFadeAlpha);
                 if (_timeWarpPhaseFrame >= TimeWarpDissolveFrames)
                 {
                     _entities.Clear();

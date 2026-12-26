@@ -388,7 +388,8 @@ public sealed partial class ValidationRoot
             _transitions.TimeWarpPhaseName != "TimeWarpDissolve" ||
             _transitions.TimeWarpDissolveStep != 0 ||
             _transitions.TimeWarpDissolveBufferStep != -1 ||
-            _transitions.TimeWarpAppliedDissolveStep != -1 || _hud.Visible ||
+            _transitions.TimeWarpAppliedDissolveStep != -1 || !_hud.Visible || !_hud.StatusBarHidden ||
+            _runtimeState.ReadField("wDontUpdateStatusBar") != 0xff ||
             _runtimeState.ReadField("wScrollMode") != 0 ||
             !_player.Visible ||
             !Mathf.IsEqualApprox(
@@ -534,7 +535,7 @@ public sealed partial class ValidationRoot
         FailIf(
             _activeGroup != 1 || _currentRoom.Id != 0x39 ||
             _currentRoom.GetPackedPosition(_player.Position) != 0x22 ||
-            _player.Visible || !_hud.Visible || _player.FacingVector != Vector2I.Up ||
+            _player.Visible || !_hud.Visible || _hud.StatusBarHidden || _player.FacingVector != Vector2I.Up ||
             _runtimeState.ReadWramByte(0xd030) != 0 ||
             _transitions.TimeWarpPhaseName != "TimeWarpArrivalFadeIn" ||
             _transitions.TimeWarpDissolveStep != -1,

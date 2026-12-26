@@ -161,6 +161,10 @@ public sealed partial class ValidationRoot
                 bool sawForestFade = false, sawTroupeLoad = false;
                 var application = new ApplicationValidationFixture(root, () =>
                 {
+                    if (session.Phase == SeasonsOpeningPhase.Arrival)
+                        FailIf(!session.Hud.Visible || session.Hud.StatusBarHidden ||
+                            session.Memory.ReadField("wDontUpdateStatusBar") != 0,
+                            "linkSummonedCutscene must present the normal HUD from its initial room load.");
                     if (!sawTroupeLoad && session.Phase == SeasonsOpeningPhase.Troupe)
                     {
                         // Clean US $0a:$670b installs $80,$97,$00,$44,$83.
