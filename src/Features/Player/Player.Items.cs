@@ -265,6 +265,37 @@ public partial class Player
 			_parentItemUsage.ChooseSlot(id, slots) == 2;
 	}
 
+	// The native allocator visits A/B before ParentItem2 runs, then dispatches
+	// Feather in ParentItem3/4. A released throw retains its animation and
+	// movement lock but no longer owns wLinkGrabState.
+	private bool FinishGrabParentUpdate(bool checkTileWarps,
+		bool releasedThrowAtInput, bool primarySuppressed)
+	{
+		if (releasedThrowAtInput)
+		{
+			if (!_itemAllocationBlockedThisUpdate && !_world.ItemUsageDisabled &&
+				!_world.SwordDisabled && _activeTransformation == 0)
+			{
+				if (!primarySuppressed && _inventory.EquippedA == TreasureId.Feather &&
+					Input.IsActionJustPressed("attack") && _world.AdmitEquippedItem(this, TreasureId.Feather))
+					TryStartFeatherJump("attack");
+				if (!SecondaryItemAllocationSuppressed && _inventory.EquippedB == TreasureId.Feather &&
+					Input.IsActionJustPressed("item") && _world.AdmitEquippedItem(this, TreasureId.Feather))
+					TryStartFeatherJump("item");
+			}
+			// linkState01 always reaches linkUpdateInAir before its grounded
+			// immobilization check. The throw animation itself remains owned by
+			// ParentItem2, and the original air path preserves turning locks.
+			if (_topDownAirborne || _sideScrollAirborne) return false;
+		}
+		_walking = false;
+		Position = OracleObjectMath.ToPixelPosition(_precisePosition);
+		// item-owned ground movement does not suppress func_60e9.
+		if (checkTileWarps && !_topDownAirborne) _world.CheckTileWarp(this);
+		QueueRedraw();
+		return true;
+	}
+
 	private bool ProcessOtherItemParents(Vector2 input, bool checkTileWarps)
 	{
 		bool primaryItemInputSuppressed =
@@ -282,6 +313,7 @@ public partial class Player
 				!primaryItemInputSuppressed) ||
 			Input.IsActionJustPressed("item");
 		ReleaseThrowParentForReplacement(primaryItemInputSuppressed);
+		bool releasedThrowAtInput = _world.ReleasedThrowParentItem != 0;
 		// satchel selector 2 can allocate beside an existing ParentItem2 or
 		// Boomerang. Its $22 state0 clears itself without changing Link's
 		// animation or movement locks, so it remains usable during those
@@ -304,14 +336,7 @@ public partial class Player
 		{
 			if (_raftRideControlled && input.LengthSquared() > 0.01f)
 				UpdateFacing(input);
-			_walking = false;
-
-			Position = OracleObjectMath.ToPixelPosition(_precisePosition);
-			// item-owned movement does not suppress func_60e9. Releasing
-			// a held item clears wLinkGrabState before its post-object check.
-			if (checkTileWarps && !_topDownAirborne) _world.CheckTileWarp(this);
-			QueueRedraw();
-			return true;
+			return FinishGrabParentUpdate(checkTileWarps, releasedThrowAtInput, primaryItemInputSuppressed);
 		}
 		if (!_raftRideControlled && _world.UpdateBracelet(
 				this,
@@ -319,14 +344,7 @@ public partial class Player
 				primaryPressed,
 				secondaryPressed,
 				itemButtonJustPressed))
-		{
-			_walking = false;
-
-			Position = OracleObjectMath.ToPixelPosition(_precisePosition);
-			if (checkTileWarps && !_topDownAirborne) _world.CheckTileWarp(this);
-			QueueRedraw();
-			return true;
-		}
+			return FinishGrabParentUpdate(checkTileWarps, releasedThrowAtInput, primaryItemInputSuppressed);
 		if (IsUsingSwitchHook)
 		{
 			AdvanceSwitchHookAirState();

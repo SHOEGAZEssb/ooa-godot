@@ -2060,7 +2060,7 @@ public partial class Player : Node2D
 		// linkState01 still reaches linkUpdateInAir. Apply that first-update
 		// lock to ground/side-view input without bypassing gravity or landing.
 		bool movementAllowed = !_bombchuParentInitializedThisUpdate &&
-			!IsUsingBoomerang && (!IsUsingItem || SwordAllowsMovement);
+			_world.ReleasedThrowParentItem == 0 && !IsUsingBoomerang && (!IsUsingItem || SwordAllowsMovement);
 		if (_world.SideScrolling)
 		{
 			UpdateSideScrollMovement(delta, input, movementAllowed);

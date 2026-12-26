@@ -177,7 +177,37 @@ public sealed partial class ValidationRoot
                             }
                         }
                     }
-                    else for (int visit = 0; visit < 60; visit++) StepChild();
+                    else
+                    {
+                        // A new Feather edge is admitted while the released
+                        // Bracelet still owns ParentItem2 state4. The native
+                        // full Link dispatcher runs independent air momentum
+                        // and gravity without prematurely clearing the throw.
+                        player.Inventory.GiveTreasure(TreasureId.Feather, 1);
+                        player.Inventory.EquipA(TreasureId.Feather);
+                        wallNative.LoadSave(rooms.SaveData);
+                        FailIf(bracelet.State != BraceletState.Throwing || wallNative[0xd204] != 4,
+                            $"{game}: jump fixture must begin during the released throw animation.");
+                        var parents = new ParentItemSlotState[4];
+                        for (int visit = 0; visit < 60; visit++)
+                        {
+                            bool moving = visit < 12;
+                            fixture.Step(1, moving ? Vector2.Left : Vector2.Zero,
+                                held: visit == 0 ? ["attack"] : [], pressed: visit == 0 ? ["attack"] : [],
+                                batched: batched);
+                            wallNative.UpdateLinkItems(session.Entities.FrameCounter, (moving ? 0x20 : 0) | (visit == 0 ? 1 : 0));
+                            CompareChild();
+                            player.CollectLiveParentSlots(parents);
+                            FailIf(player.PrecisePosition != new Vector2(wallNative.Word(0xd00c) / 256f,
+                                    wallNative.Word(0xd00a) / 256f) ||
+                                player.ObjectZFixed != unchecked((short)wallNative.Word(0xd00e)) ||
+                                (parents[0].Enabled != 0) != (wallNative[0xd200] != 0),
+                                $"{game}: thrown/Feather overlap visit {visit}: clone XY {player.PrecisePosition}, " +
+                                $"Z {player.ObjectZFixed}, parent {parents[0].Enabled}; native XY " +
+                                $"{wallNative.Word(0xd00c)/256f},{wallNative.Word(0xd00a)/256f}, " +
+                                $"Z {unchecked((short)wallNative.Word(0xd00e))}, parent {wallNative[0xd200]}.");
+                        }
+                    }
                     FailIf(!seenThrown || wallNative.ChildActive || bracelet.LiftedObject is not null,
                         $"{game}: original thrown Bracelet child must retire on impact.");
                 }

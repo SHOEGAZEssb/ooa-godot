@@ -3,8 +3,9 @@
 This opt-in tool replays Game Boy input captured from the published
 [Oracle of Ages](https://runs.tas.bot/movies/Scorpianman42OracleOfAges.zip)
 and [Oracle of Seasons](https://runs.tas.bot/movies/SwordlessLinkTompaOracleOfSeasons.zip)
-console verification movies. It does not import ROMs, emulator binaries, or movie
-archives into the repository. It isn't part of the ordinary validation suite.
+console verification movies. The original input archives are bundled under
+[movies](movies/README.md); ROMs, BIOS files and emulator binaries are not.
+It isn't part of the ordinary validation suite.
 
 ## Setup and run
 
@@ -19,7 +20,8 @@ archives into the repository. It isn't part of the ordinary validation suite.
    checks the boot ROM and records its profile in `native.meta.json`.
    `--experimental-no-bios` is diagnostic only and cannot establish that the
    published run synchronizes.
-3. Download the matching movie ZIP. Use `--state-only` for a headless check.
+3. The runner selects the matching bundled movie automatically; `--movie`
+   overrides it. Use `--state-only` for a headless check.
    To capture a side-by-side replay, run on a display or, on Linux, use
    `--xvfb` with Xvfb on PATH or point `DISPLAY` at a virtual display.
    The renderer must support the Compatibility backend. Godot's dummy headless
@@ -27,7 +29,7 @@ archives into the repository. It isn't part of the ordinary validation suite.
 
 ```sh
 python3 tools/tas_replay/run.py --game ages --rom /path/ages.gbc \
-  --movie /path/Scorpianman42OracleOfAges.zip --core /path/libgambatte.so \
+  --core /path/libgambatte.so \
   --bios /path/agb_gambatte_bios.bin --godot /path/Godot_mono --out /tmp/ages-tas \
   --frames 5300 --xvfb
 ```
