@@ -84,7 +84,8 @@ internal partial class SpikedBeetleCharacter : EnemyCharacter, ITerrainShadowSou
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.Terrain,
-            checksHazards: true);
+            checksHazards: true,
+            nativeSpeed: () => _speed);
         ConfigureHazards(room, zPosition: () => ZHigh);
     }
 

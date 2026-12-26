@@ -8,6 +8,73 @@ public sealed partial class ValidationRoot
             WithGameplayCheckpoint(game, (root, batched) => CheckSpikedBeetle(root, game, batched));
     }
 
+    private void ValidateSharedSpikedBeetleWallRecoilRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                if (game == OracleGame.Ages) root.LoadDebugRoom(4, 0x70);
+                else root._seasonsGameplay!.DebugTravel(4, 0x34);
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var world = session.Entities;
+                var link = root._scene.Player;
+                world.Clear();
+                var room = rooms.CurrentRoom;
+                byte floor = game == OracleGame.Ages ? (byte)0x3a : (byte)0x04;
+                for (int y = 40; y <= 120; y += 16)
+                for (int x = 24; x <= 152; x += 16)
+                    room.SetPositionTileAndCollision(new(x, y), floor, 0, 0);
+
+                link.WarpTo(new(40, 72));
+                var enemy = new SpikedBeetleCharacter();
+                try
+                {
+                    var definition = EnemyDefinitionDatabase.For(rooms.AssetRoot).Get(EnemyId.SpikedBeetle, 0);
+                    enemy.Initialize(definition, room, new(120, 72), world.Random, session.Sound.PlaySound);
+                    var native = SharedNativeEnemyReference(rooms, link, EnemyId.SpikedBeetle);
+                    const int slot = 0xd080;
+                    native[slot] = 1; native[slot+1] = EnemyId.SpikedBeetle;
+                    native.Word(slot+0x0c, 120*256); native.Word(slot+0x0a, 72*256);
+                    var seed = world.Random.CaptureState();
+                    native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
+                    for (int i = 0; i < 50 && enemy.Speed != 0x3c; i++)
+                    {
+                        enemy.UpdateFrame(link.Position);
+                        native.AdvanceEnemies(world.FrameCounter+i);
+                        FailIf(enemy.Speed != native[slot+0x10] ||
+                            enemy.Position != new Vector2(native.Word(slot+0x0c), native.Word(slot+0x0a))/256,
+                            $"{game}: charge fixture diverged at {i}: speed {enemy.Speed}/{native[slot+0x10]}, position {enemy.Position*256}/{native.Word(slot+0x0c)},{native.Word(slot+0x0a)}.");
+                    }
+                    FailIf(enemy.Speed != 0x3c || enemy.State != SpikedBeetleState.Charging,
+                        $"{game}: recoil fixture must reach native maximum charge speed.");
+
+                    // one blocked Y endpoint: the native routine slides left by $60
+                    // before applying the $c3 X component. Stored speed makes the
+                    // partial movement return zero, ending recoil on this visit.
+                    var position = new Vector2(33355, 39608-64*256)/256;
+                    room.SetPositionTileAndCollision(new(136,104), floor, 0x0f, 0);
+                    enemy.Position = position;
+                    native.Word(slot+0x0c, 33355); native.Word(slot+0x0a, 39608-64*256);
+                    native.CopyRoom(room);
+                    enemy.ApplySwordKnockback(new(154,44), EnemyKnockbackStrength.Low);
+                    int walls = EnemyAdjacentWallResolver.Shared.Probe(position, 18, p => room.IsSolid(p)).Bitset;
+                    FailIf(enemy.KnockbackAngle != 18 || walls != 0x04,
+                        $"{game}: expected angle 18 and one blocked Y endpoint: angle {enemy.KnockbackAngle}, walls ${walls:x2}.");
+                    native[slot+0x2b] = (byte)enemy.InvincibilityCounter;
+                    native[slot+0x2c] = 18;
+                    native[slot+0x2d] = (byte)enemy.KnockbackCounter;
+                    enemy.UpdateFrame(link.Position);
+                    native.AdvanceEnemies(world.FrameCounter+51);
+                    FailIf(enemy.Position != new Vector2(33064,39608-64*256)/256 ||
+                        enemy.Position != new Vector2(native.Word(slot+0x0c), native.Word(slot+0x0a))/256 ||
+                        enemy.KnockbackCounter != native[slot+0x2d] || enemy.KnockbackCounter != 0,
+                        $"{game}: native wall recoil differs: position {enemy.Position*256}/{native.Word(slot+0x0c)},{native.Word(slot+0x0a)}, counter {enemy.KnockbackCounter}/{native[slot+0x2d]}.");
+                }
+                finally { enemy.Free(); }
+            });
+    }
+
     private static void CheckSpikedBeetle(FrontendValidationRoot root, OracleGame game, bool batched)
     {
         if (game == OracleGame.Ages) root.LoadDebugRoom(0, 0x43);
