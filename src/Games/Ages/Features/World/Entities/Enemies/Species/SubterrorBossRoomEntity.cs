@@ -11,7 +11,9 @@ internal sealed class SubterrorBossRoomEntity(SubterrorBoss boss, RoomEntityMana
     public override int DimitriCollisionMode => Entity.NativeCollisionMode;
     protected override bool NativeShovelCollisionEnabled => Entity.ShovelCollisionModeActive;
 
-    public bool DisablesSword => Entity.IntroActive || Entity.Defeated;
+    // enemyBoss_dead sets wDisableLinkCollisionsAndMenu, not wDisabledObjects.
+    // The global death owner already handles the menu; Link can still move/use items.
+    public bool DisablesSword => Entity.IntroActive;
     public bool DisablesItems => DisablesSword;
     public bool DisablesMovement => DisablesSword;
     public bool DisablesMenus => DisablesSword;

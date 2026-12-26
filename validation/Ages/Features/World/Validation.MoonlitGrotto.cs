@@ -850,9 +850,9 @@ public sealed partial class ValidationRoot
             "two-call shared-RNG movement phase.");
 
         boss.InvincibilityCounter = 0;
-        FailIf(!boss.TakeSwordHit(boss.Position, damage: 0x7f),
+        FailIf(!shovelTarget.ApplySwordHit(boss.CollisionBounds, boss.Position, 0x7f, EnemyKnockbackStrength.Low, []),
             "Subterror rejected a lethal vulnerable validation hit.");
-        Step(120);
+        Step(121);
         BossDeathExplosionEffect explosion =
             _entities.Entities<BossDeathExplosionEffect>().Single();
         FailIf(

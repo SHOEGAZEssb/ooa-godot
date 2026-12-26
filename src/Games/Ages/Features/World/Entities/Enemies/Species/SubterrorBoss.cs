@@ -17,7 +17,7 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
     private Func<bool> _shuttersClosed = null!;
     private Action _disableLink = null!;
     private Action _enableLink = null!;
-    private Action _restoreRoomMusic = null!;
+    private RoomEntityManager _world = null!;
     private Action<int, string, Vector2> _showDialogue = null!;
     private Func<bool> _dialogueOpen = null!;
     private Func<long> _animationTick = null!;
@@ -38,21 +38,21 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
     private bool _acceptedHit;
     private bool _shovelHitPending;
     private bool _dying;
+    private bool _deathReady;
     private int _deathCounter;
     private Vector2 _linkPosition;
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal SubterrorState State => _state;
     internal int Substate => _substate;
-    internal int Counter1 => _counter1;
+    internal int Counter1 => _dying ? _deathCounter : _counter1;
     internal int Counter2 => _counter2;
     internal int Speed => _speed;
     internal int ZFixed => _zFixed;
     internal int NativeAngle => _angle;
-    protected override int SwordInvincibilityFrames => 0x20; // ENEMYDMG_30
     internal int DirtCounter => _dirtCounter;
     internal bool IntroActive => _introActive;
-    internal bool Defeated => _dying || IsDead;
+    internal bool DeathControlsLocked => _dying;
     internal bool ShovelCollisionEnabled =>
         !_dying && _state == SubterrorState.UndergroundMoving &&
         _substate == 1;
@@ -66,8 +66,8 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
         !_dying && _state == SubterrorState.Drilling &&
         _substate == 0 && _counter2 == 0;
     internal bool Vulnerable =>
-        !_dying && _state == SubterrorState.AboveGround &&
-        (_substate != 0 || _counter1 == 0);
+        !_dying && (_state == SubterrorState.Digging ||
+        _state == SubterrorState.AboveGround && (_substate != 0 || _counter1 == 0));
     internal int NativeCollisionMode => ShovelCollisionModeActive ? EnemyCollisionMode.SubterrorUnderground :
         _state == SubterrorState.Drilling ? EnemyCollisionMode.SubterrorDrilling : EnemyCollisionMode.StandardMiniboss;
     internal override bool CollisionEnabled =>
@@ -85,7 +85,7 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
         Func<bool> shuttersClosed,
         Action disableLink,
         Action enableLink,
-        Action restoreRoomMusic,
+        RoomEntityManager world,
         Action<int, string, Vector2> showDialogue,
         Func<bool> dialogueOpen,
         Func<long> animationTick,
@@ -101,7 +101,7 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
         _shuttersClosed = shuttersClosed;
         _disableLink = disableLink;
         _enableLink = enableLink;
-        _restoreRoomMusic = restoreRoomMusic;
+        _world = world;
         _showDialogue = showDialogue;
         _dialogueOpen = dialogueOpen;
         _animationTick = animationTick;
@@ -140,18 +140,10 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
         _linkPosition = player.Position;
         bool shovelHit = _shovelHitPending;
         _shovelHitPending = false;
-        BeginFrame();
-        if (_dying)
+        if (BeginFrame(continueDuringHitAndKnockback: true) && !_deathReady) return;
+        if (_deathReady || _dying)
         {
-            Visible = (_deathCounter & 1) != 0;
-            if (--_deathCounter == 0)
-            {
-                if (!TrySpawnNativePart(new BossDeathExplosionSpawn(Position, Record.Id), spawns))
-                { _deathCounter = 1; return; }
-                Finish();
-                _restoreRoomMusic();
-            }
-            QueueRedraw();
+            _deathCounter = AdvanceBossDeath(_world, Record.Id, ref _dying, _deathCounter, spawns, _zFixed >> 8);
             return;
         }
 
@@ -226,23 +218,14 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
 
     internal override bool TakeSwordHit(Vector2 sourcePosition, int damage)
     {
-        if (!Vulnerable || _dying || !base.TakeSwordHit(sourcePosition, damage))
+        if (!Vulnerable || _dying || !TakeDeferredNoKnockbackHit(sourcePosition, damage))
             return false;
         _acceptedHit = true;
-        if (IsDead)
-            BeginDeath();
         return true;
     }
 
-    internal override bool TakeBurnHit(int damage)
-    {
-        if (!Vulnerable || _dying || !base.TakeBurnHit(damage))
-            return false;
-        _acceptedHit = true;
-        if (IsDead)
-            BeginDeath();
-        return true;
-    }
+    internal override bool TakeBurnHit(int damage) => TakeSwordHit(Position, damage);
+    protected override void CompleteKnockbackDeath() => _deathReady = true;
 
     private void UpdateIntro(ICollection<RoomEntitySpawn> spawns)
     {
@@ -541,15 +524,6 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
     private int AngerLevel() =>
         Health >= 0x0a ? 0 : Health >= 0x06 ? 1 : 2;
 
-    private void BeginDeath()
-    {
-        Revive(1);
-        _dying = true;
-        _deathCounter = 120;
-        _dirtEnabled = false;
-        _disableLink();
-        _playSound(SoundId.SndBossDead);
-    }
 
     private static int DecrementByte(int value) => (value - 1) & 0xff;
     private static int DecrementCounter2(int value) =>

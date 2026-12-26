@@ -708,7 +708,8 @@ internal sealed record TasObjectSlots(
                     // adapter. Publish its actual handler state, including state zero.
                     bool pending = subterror.InitializationPending;
                     slot.fields["health"] = pending ? 0 : subterror.Health;
-                    if (!subterror.Defeated)
+                    // The native death helper retains state/substate and replaces counter1.
+                    if (!subterror.IsDead)
                     {
                         slot.fields["state"] = pending ? 0 : (int)subterror.State;
                         slot.fields["substate"] = subterror.Substate;

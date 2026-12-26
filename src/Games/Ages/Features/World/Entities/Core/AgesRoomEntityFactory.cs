@@ -1336,7 +1336,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     owner.BossShuttersClosed,
                     owner.DisableLinkCollisionsAndMenu,
                     owner.EnableLinkCollisionsAndMenu,
-                    () => owner.OnRoomMusicRequested(record.Group, record.Room),
+                    owner,
                     owner.OnRoomEntityDialogueRequested,
                     owner.IsTextActive,
                     _animationTick,

@@ -783,6 +783,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSubterrorTransitionAnimationRom, requiresRom: true);
         RunIsolatedValidation(ValidateSubterrorShovelHandoffRom, requiresRom: true);
         RunIsolatedValidation(ValidateSubterrorBombEmergenceRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSubterrorLethalDiggingRom, requiresRom: true);
         RunIsolatedValidation(ValidateSwoopFlyingMovementRom, requiresRom: true);
         RunIsolatedValidation(ValidateSwoopIntroFallRom, requiresRom: true);
         RunIsolatedValidation(ValidateSwoopExtraGraphicsRom, requiresRom: true);

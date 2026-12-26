@@ -200,6 +200,59 @@ public sealed partial class ValidationRoot
         }
     }
 
+    private void ValidateSubterrorLethalDiggingRom()
+    {
+        ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x4d);
+        var owner = _entities.EntityAdapters<SubterrorBossRoomEntity>().Single();
+        F1Retain(owner);
+        var boss = (SubterrorBoss)owner.Node;
+        boss.Position = new(80, 80); boss.Health = 4; boss.Visible = true;
+        F1Set(boss, "_initialized", true); F1Set(boss, "_introActive", false);
+        F1Set(boss, "_state", SubterrorState.Digging); F1Set(boss, "_substate", 2);
+        F1Set(boss, "_counter1", 0); F1Set(boss, "_angle", 0x14); F1Set(boss, "_speed", 0x14);
+        boss.Animation.SetAnimation(4);
+        var native = F1Native(0x72, 0, 9, boss.Position);
+        native[0xd085] = 2; native[0xd086] = 0; native[0xd089] = 0x14; native[0xd090] = 0x14;
+        native[0xd09a] = 0xc2; native[0xd0a4] = 0xf2; native[0xd0a5] = 0x44;
+        native[0xd0a6] = native[0xd0a7] = 6; native[0xd0a9] = 4; native[0xd0be] = 1;
+        native.SetEnemyAnimation(0, 4);
+        Vector2 origin = new(88, 80);
+        native.HitEnemyWithItem(0, 0x0b, 4, 0x02, origin);
+        var sounds = _sound.AttachPlayRequestAudit();
+        FailIf(!owner.ApplyMeleeItemCollision(ItemCollisionType.ExpertPunch,
+                new(origin - new Vector2(6, 6), new(12, 12)), origin, 4, []),
+            "Native standard miniboss mode remains vulnerable during the digging animation.");
+        FailIf(boss.IsDead || boss.Health != native[0xd0a9] || boss.Health != 0 ||
+            !boss.NativeHitPending || boss.DeathControlsLocked,
+            "The lethal punch must publish zero HP and JUST_HIT without early teardown.");
+        int disable = _runtimeState.FieldAddress("wDisableLinkCollisionsAndMenu");
+        bool retired = false;
+        for (int visit = 1; visit <= 122; visit++)
+        {
+            native.AdvanceEnemies(_entities.FrameCounter);
+            var spawns = new List<RoomEntitySpawn>();
+            boss.UpdateFrame(_player, spawns);
+            FailIf(boss.IsDead != (native[0xd080] == 0), $"Subterror death retirement visit {visit} differs.");
+            if (boss.IsDead)
+            {
+                FailIf(visit != 121 || native[0xd0c1] != 4 || native[0xd0c2] != 0x72 ||
+                    _entities.PartSlots.Resolve(0)?.PresentationNode is not BossDeathExplosionEffect { BossId: 0x72 },
+                    "The common death clock must allocate the native boss explosion at visit 121.");
+                retired = true;
+                break;
+            }
+            FailIf(boss.Counter1 != native[0xd086] || boss.Health != native[0xd0a9] ||
+                boss.NativeHitPending != ((native[0xd0aa] & 0x80) != 0) ||
+                boss.InvincibilityCounter != native[0xd0ab] || boss.Visible != ((native[0xd09a] & 0x80) != 0) ||
+                boss.DeathControlsLocked != (native[disable] != 0) ||
+                owner.DisablesMovement || owner.DisablesItems ||
+                _entities.PlayerMenusDisabled != (native[disable] != 0),
+                $"Subterror death visit {visit}: counter={boss.Counter1}/{native[0xd086]}, pending={boss.NativeHitPending}/{((native[0xd0aa] & 0x80) != 0)}, inv={boss.InvincibilityCounter}/{native[0xd0ab]}, visible={boss.Visible}/{((native[0xd09a] & 0x80) != 0)}, locked={boss.DeathControlsLocked}/{native[disable]}.");
+        }
+        FailIf(!retired || sounds.Requests.Count(sound => sound == SoundId.SndBossDead) != 1,
+            "The native boss-death sequence must finish and request its death cue once.");
+    }
+
     private void ValidateSubterrorPlanarPublicationRom()
     {
         foreach (bool batched in new[] { false, true })
