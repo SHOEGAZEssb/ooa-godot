@@ -7,18 +7,26 @@ internal sealed class TokayThiefScriptHost : RoomCutsceneCommandHost
     public override RoomEventContext Context { get; }
     internal NpcCharacter Actor { get; }
     internal int SubId { get; }
-    internal Vector2 Position;
+    internal NativeEventScriptNpcRoomEntity Entity { get; }
+    private NativeInteractionState Native { get; }
+    internal Vector2 Position => Native.Position;
     internal NpcCharacter? Accessory;
-    internal int Stage, Counter, ZFixed, SpeedZ;
-    internal bool AnimationFrozen;
+    internal int Stage { get => Native[0x45]; set => Native[0x45] = value; }
+    internal int Counter { get => Native[0x46]; set => Native[0x46] = value; }
+    internal int ZFixed { get => (short)Native.Word(0x4e); set => Native.SetWord(0x4e, value); }
+    internal int SpeedZ { get => (short)Native.Word(0x54); set => Native.SetWord(0x54, value); }
+    internal int StealCounter { get => Native[0x78]; set => Native[0x78] = value; }
+    internal int StolenCount { get => Native[0x7a]; set => Native[0x7a] = value; }
+    internal bool AnimationFrozen { get => Native[0x79] != 0; set => Native[0x79] = value ? 1 : 0; }
     internal CutsceneCommandRunner Runner { get; }
     private readonly Action _makeLinkJump;
 
     internal TokayThiefScriptHost(RoomEventContext context, TokayTheftEventDatabase database,
-        NpcCharacter actor, int subId, Action makeLinkJump)
+        NativeEventScriptNpcRoomEntity entity, int subId, Action makeLinkJump)
     {
-        Context=context; Actor=actor; SubId=subId; Position=actor.Position; _makeLinkJump=makeLinkJump;
-        Runner=new(this);
+        Context=context; Entity=entity; Actor=entity.Npc; SubId=subId; _makeLinkJump=makeLinkJump;
+        Native=Actor.NativeState!;
+        Runner=new(this, Native);
         Runner.Start(database.Commands, subId == database.Record.MainSubId ? database.MainScriptEntry : 0);
     }
 
@@ -27,8 +35,18 @@ internal sealed class TokayThiefScriptHost : RoomCutsceneCommandHost
         Context.Entities.RuntimeState.SetWramByte(AgesWramAddress.wMenuDisabled, enabled ? (byte)0 : (byte)0x80);
     public override void SetActorAnimation(string actor, int animation, string encodedAnimation) => Actor.SetScriptAnimation(encodedAnimation);
     public override void MoveActorAtSpeed(string actor, int speed, int angle) => Move(speed,angle);
-    internal void Move(int speed,int angle) =>
-        Actor.SetStatePosition(NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState,ref Position,speed,angle));
+    internal void Move(int speed,int angle)
+    {
+        Vector2 position = Position;
+        NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState, ref position, speed, angle);
+        Actor.Position = position;
+    }
+    internal void PublishAnimation()
+    {
+        Native[0x60] = Actor.CurrentAnimationCounter;
+        Native[0x61] = Actor.CurrentAnimationParameter;
+    }
+    internal void Delete() => Entity.Delete();
     public override void WriteObjectByte(string actor,int address,int value)
     {
         if(address != 0x39 || value is <0 or >1) throw UnsupportedCommand($"write Tokay object byte${address:x2}=${value:x2}");

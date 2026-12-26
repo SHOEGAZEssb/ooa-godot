@@ -156,6 +156,8 @@ public partial class Player
 			throw new InvalidOperationException("A scripted Link jump requires its existing control owner.");
 		_topDownAirSpeedZ=speedZ;
 		_topDownAirborne=true;
+		_topDownAirIgnoresWalls=true;
+		_inventory.RuntimeState.SetField("wLinkInAir", TerrainAirStarting);
 		_topDownJumpSoundPending=true;
 	}
 

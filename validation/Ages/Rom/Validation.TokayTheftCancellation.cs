@@ -12,6 +12,7 @@ public sealed partial class ValidationRoot
             _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(40,88));
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);_runtimeState.SetWramByte(0xcd00,0);
             var owner=_roomEvents.Get<TokayTheftEvent>();
+            _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter,lcdDisabled:true);
             int updates=0;
             bool Reached()=>stage switch
             {
@@ -33,6 +34,7 @@ public sealed partial class ValidationRoot
                 states.Any(thief=>thief.Accessory?.Active==true),
                 $"Tokay cancellation boundary{stage} must stop its runners and shared Link air state without completing the event.");
             LoadValidationRoom(0,0x11);LoadValidationRoom(1,0xaa);
+            _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter,lcdDisabled:true);
             FailIf(!owner.HasState||owner.Thieves.Count!=5||owner.ScriptCounter!=0,
                 "Unfinished Tokay theft must restart with five fresh, unstarted scripts on re-entry.");
             owner.Cancel();

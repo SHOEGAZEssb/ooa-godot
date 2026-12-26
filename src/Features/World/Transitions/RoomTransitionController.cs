@@ -2038,7 +2038,12 @@ public class RoomTransitionController : IDisposable
 		// Completing the palette must not run the ordinary Link warp reset.
 		bool retainedMount = (_roomPackArrival is not null || _pendingWarp.MountedArrival) &&
 			CompanionRuntimeState.ControlsLink(_entities.RuntimeState);
-		if (!retainedMount)
+		// A destination interaction can select Link's native special-object
+		// handler while the palette is still fading in. Completing the palette
+		// cannot reinitialize that object's state, counters or animation.
+		bool retainedLinkSpecialObject = _player.NativeObjectSlotAllocated &&
+			_entities.RuntimeState.ReadWramByte(0xd001) == SpecialObjectId.LinkCutscene;
+		if (!retainedMount && !retainedLinkSpecialObject)
 		{
 			// Full room loads clear Object.angle. Ordinary standing handlers do
 			// not write it; warpTransition3 explicitly selects up/down even for
@@ -2075,7 +2080,8 @@ public class RoomTransitionController : IDisposable
 		_warpPhase = WarpPhase.None;
 		// link.s warpTransitionF keeps objectSetInvisible after arrival;
 		// FinishRoomWarpTransition/WarpTo must not publish Link again.
-		_player.Visible = _pendingWarp.DestinationTransition != WarpDestinationTransition.Invisible;
+		if (!retainedLinkSpecialObject)
+			_player.Visible = _pendingWarp.DestinationTransition != WarpDestinationTransition.Invisible;
 		ClearRoomLoadColumnReveal();
 		SetFade(0.0f);
 	}

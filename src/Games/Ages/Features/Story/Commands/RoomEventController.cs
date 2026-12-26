@@ -278,6 +278,7 @@ public sealed class RoomEventController
         entityFactory.PoeFactory = Get<PoeEvent>().CreatePlacedActor;
         entityFactory.RaftonFactory = Get<RaftonEvent>().CreatePlacedActor;
         entityFactory.RaftwreckFactory = Get<RaftwreckEvent>().CreatePlacedActor;
+        entityFactory.TokayTheft = Get<TokayTheftEvent>();
         entityFactory.VasuScript = Get<VasuShopEvent>();
         entityFactory.GhostKidsFactory = Get<GraveyardGhostKidsEvent>().CreatePlacedActor;
         entityFactory.RemoteMakuFactory = (room, source) =>
@@ -476,7 +477,6 @@ public sealed class RoomEventController
         {
             if (inObjectPass) return;
             Get<GoronCaveEvent>().InitializeDuringTransition();
-            Get<TokayTheftEvent>().InitializeDuringTransition();
             Get<DefeatedMoblinEvent>().UpdateDuringWarpArrival();
             if (!_context.Transitions.LinkArrivalActive || UpdateOwner is not { UpdatesDuringWarpArrival: true }) return;
         }

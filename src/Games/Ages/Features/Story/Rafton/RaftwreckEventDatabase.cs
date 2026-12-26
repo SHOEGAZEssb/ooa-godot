@@ -108,7 +108,7 @@ internal sealed class RaftwreckEventDatabase
                 InitialSpeed: 0x14, FirstFlashWait: 0x78,
                 SecondFlashWait: 0x78, FinishWait: 0x14,
                 DestinationRoom: 0xaa, DestinationPosition: 0x42,
-                DestinationParameter: 0, DestinationTransition: WarpDestinationTransition.EnterScreen
+                WarpTransition: 0, WarpTransition2: 3, DestinationTransition: WarpDestinationTransition.Basic
             } || Record.YOscillation is not [0xff, 0xfe, 0xff, 0, 1, 2, 1, 0] ||
             Record.AnglePreset is not
                 [(0x15, 0x0c), (0x16, 0x0c), (0x17, 0x12),
@@ -151,11 +151,18 @@ internal readonly record struct RaftwreckEventRecord(
     int Group, int Room, int InteractionId, int SubId, byte RoomFlag,
     int InitialY, int CenterX, int InitialSpeed, int FirstFlashWait,
     int SecondFlashWait, int FinishWait, int DestinationRoom,
-    int DestinationPosition, int DestinationParameter,
-    int DestinationTransition, int[] YOscillation,
+    int DestinationPosition, int WarpTransition,
+    int WarpTransition2, int[] YOscillation,
     (int Angle, int Counter)[] AnglePreset, int[] LightningZ,
     (int Duration, int Parameter)[] LightningFrames,
-    int LightningShake, (int Y, int X)[] DebrisOffsets, string Source);
+    int LightningShake, (int Y, int X)[] DebrisOffsets, string Source)
+{
+    // The existing TSV stores the raw m_HardcodedWarpA bytes in its legacy
+    // destination-parameter/transition columns. wWarpTransition2 selects the
+    // white fade, not Link's destination handler.
+    internal int DestinationParameter => (WarpTransition >> 4) & 7;
+    internal int DestinationTransition => WarpTransition & 0x0f;
+}
 
 internal readonly record struct RaftwreckHelperRecord(
     int HelperSubId, int Index, int Y, int X, int EffectSubId, int Counter);

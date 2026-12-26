@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
             }
             // declared original state0 initialization before compared script
             // updates. The native Link override is adopted on its next pass.
-            native.AdvanceInteractions();owner.UpdateFrame();
+            native.AdvanceInteractions();_entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter,lcdDisabled:true);
             int[] soundIds=[SoundId.SndJump,SoundId.SndLand,SoundId.SndStrike,SoundId.SndUnknown5,SoundId.SndGetItem];
             var sounds=soundIds.ToDictionary(sound=>sound,sound=>(Port:_sound.PlayRequestsFor(sound),Rom:native.Sounds.Count(value=>value==sound)));
             var states=owner.Thieves.ToArray();
@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
             int updates=0,hold=0,holdKind=0,plan=0,lateHold=0,lateCount=0;
             bool lateWait=false,lateMove=false,lateExit=false,injecting=false;
             const int writer=0xd140;
-            _entities.AddEntity(new PartMovementScratchProbe(()=>
+            var textProbe = new PartMovementScratchProbe(()=>
             {
                 if(!late||lateHold!=0||native[0xcba0]!=0)return;
                 bool inject=false;
@@ -53,7 +53,9 @@ public sealed partial class ValidationRoot
                 native.Word(writer+0x18,0xc180);native[0xc180]=0x98;native[0xc181]=0x57;native[0xc182]=3;
                 _dialogue.ShowMessage("Earlier interaction opens text.",_player.Position.Y);
                 injecting=true;lateHold=3;lateCount++;
-            }));
+            }, NativeObjectPool.Interaction);
+            _entities.InteractionSlots.Bind(textProbe, 1); // same earlier $d140 page as the native writer
+            _entities.AddEntity(textProbe);
             while((native[0xc8aa]&0x40)==0&&updates<1000)
                 StepGameplayUpdates(3,Vector2.Zero,batched:batched,afterUpdate:()=>
                 {
@@ -73,6 +75,10 @@ public sealed partial class ValidationRoot
                             state.ZFixed!=unchecked((short)native.Word(at+14))||state.SpeedZ!=unchecked((short)native.Word(at+0x14))||
                             actors[sub].CurrentAnimationCounter!=native[at+0x20]||actors[sub].CurrentAnimationParameter!=native[at+0x21]),
                             $"Tokay thief$48:${sub:x2} update{updates}: original independent script/native continuation differs (XY={state.Position}/{native.Word(at+12)/256f},{native.Word(at+10)/256f}, state={state.Stage}/{native[at+5]}, counter={c1}/{native[at+6]}, animation={actors[sub].CurrentAnimationCounter}/{native[at+0x20]}).");
+                        if (actors[sub].Active)
+                            foreach (int offset in new[] { 0, 1, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 26, 32, 33, 56, 57, 58 })
+                                FailIf(_runtimeState.ReadWramByte(at + offset) != native[at + offset],
+                                    $"Tokay physical thief ${sub:x2} byte ${offset:x2} update {updates}: runtime ${_runtimeState.ReadWramByte(at + offset):x2}/ROM ${native[at + offset]:x2}.");
                         FailIf(new[]{0x20,0x21,0x22,0x23,0x30,0x31}.Any(offset=>
                             _runtimeState.ReadWramByte(page+offset)!=native[page+offset]),
                             $"Tokay thief$48:${sub:x2} update{updates}: specialObject animation ABI page-prefix writes differ.");
@@ -80,8 +86,11 @@ public sealed partial class ValidationRoot
                     foreach(int sound in soundIds)
                         FailIf(_sound.PlayRequestsFor(sound)-sounds[sound].Port!=native.Sounds.Count(value=>value==sound)-sounds[sound].Rom,
                             $"Tokay update{updates}: original sound${sound:x2} order/cadence differs.");
-                    if(SomariaPrivate<int>(owner,"_linkWait")!=0)
-                        FailIf(owner.LinkFrameCounter!=native[0xd020],$"Link's independent washed-up animation clock differs at update{updates}: {owner.LinkFrameCounter}/{native[0xd020]}, ID/state=${native[0xd001]:x2}/${native[0xd004]:x2}, wait={SomariaPrivate<int>(owner,"_linkWait")}/{native[0xd006]}.");
+                    if (native[0xd001] == SpecialObjectId.LinkCutscene && native[0xd002] == 7)
+                        FailIf(owner.LinkFrameCounter != native[0xd020] || _runtimeState.ReadWramByte(0xd006) != native[0xd006],
+                            $"Link's original special-object animation/wait differs at update {updates}.");
+                    FailIf(_runtimeState.ReadField("wLinkInAir") != native[_runtimeState.FieldAddress("wLinkInAir")],
+                        $"Tokay Link jump update {updates}: native air classification differs.");
                     if(injecting){native[writer]=0;injecting=false;}
                     if(lateHold!=0&&--lateHold==0){_dialogue.Close();native[0xcba0]=0;}
                     if(paused)

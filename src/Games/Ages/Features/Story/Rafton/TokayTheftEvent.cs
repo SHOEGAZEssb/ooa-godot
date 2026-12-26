@@ -5,23 +5,16 @@ namespace Oracles;
 /// Runs the five INTERAC_TOKAY $48:$00-$04 thieves reached directly from the
 /// room $1:$a8 raftwreck warp.
 /// </summary>
-internal sealed class TokayTheftEvent : IRoomEntryEvent, IUpdatesDuringDialogueRoomEvent
+internal sealed class TokayTheftEvent : IRoomEntryEvent
 {
-    private const int ThiefCount = 5;
     private readonly RoomEventContext _context;
     private readonly TokayTheftEventDatabase _database = new();
     private readonly TokayNativeDatabase _native = new();
-    private int _waveCounter;
+    private NativeEventScriptNpcRoomEntity? _wave;
     private readonly List<TokayThiefScriptHost> _thieves = [];
     private bool _active;
-    private bool _initializing;
-    private int _stealCounter;
-    private int _stolenCount;
     private int _linkFrame;
     private int _linkFrameCounter;
-    private int _linkWait;
-    private bool _linkInitialized;
-    private bool _linkNormalPending;
 
     internal TokayTheftEvent(RoomEventContext context) => _context = context;
 
@@ -34,7 +27,7 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent, IUpdatesDuringDialogueR
     internal int ScriptCounter => _thieves.Find(thief => thief.SubId == _database.Record.MainSubId)?.Runner.Counter ?? 0;
     internal int LinkFrame => _linkFrame;
     internal int LinkFrameCounter => _linkFrameCounter;
-    internal int StolenCount => _stolenCount;
+    internal int StolenCount => _thieves.Find(thief => thief.SubId == _database.Record.MainSubId)?.StolenCount ?? 0;
     internal int ActiveThiefCount => _thieves.FindAll(thief => thief.Actor.Active).Count;
     internal int AccessoryCount => _thieves.FindAll(thief => thief.Accessory?.Active == true).Count;
     internal Vector2I[] AccessoryTextureSizes
@@ -54,110 +47,114 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent, IUpdatesDuringDialogueR
     public bool Matches(int group, OracleRoomData room) =>
         group == _database.Record.Group && room.Id == _database.Record.Room;
 
-    public void Start(OracleRoomData room)
+    public void Start(OracleRoomData room) => Cancel();
+
+    internal IRoomEntity CreateThief(NpcRecord record)
     {
-        Cancel();
+        var actor = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
+        actor.SetBlocksLink(false);
+        actor.SetAnimationRate(0);
+        return new NativeEventScriptNpcRoomEntity(actor, _context.Entities.RuntimeState, _context.Player,
+            () => InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(record.Id, record.SubId),
+            InitializeThief, slot => AdvanceThief(_thieves.Single(thief => ReferenceEquals(thief.Entity, slot))));
+    }
+
+    private bool InitializeThief(NativeEventScriptNpcRoomEntity entity)
+    {
         TokayTheftEventRecord record = _database.Record;
-        for (int subId = 0; subId < ThiefCount; subId++)
+        if (_context.Rooms.SaveData.HasRoomFlag(record.Group, record.Room, record.RoomFlag))
         {
-            NpcCharacter actor = _context.RequireNpc(
-                record.Group, record.Room, record.InteractionId, subId,
-                "Tokay thief");
-            actor.SetBlocksLink(false);
-            if (_context.Rooms.SaveData.HasRoomFlag(
-                    record.Group, record.Room, record.RoomFlag))
+            entity.Delete(); return false;
+        }
+        int subId = entity.Npc.Record.SubId;
+        entity.SetHighTextIndex(0x0a);
+        entity.Npc.SetScriptAnimation(_database.Animation(record.InitialAnimations[subId]));
+        entity.Npc.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
+        entity.Npc.SetScriptVisible(true);
+        entity.WriteByte(0x5a, 0xc2);
+        var thief = new TokayThiefScriptHost(_context, _database, entity, subId, MakeLinkJump);
+        _thieves.Add(thief);
+        thief.PublishAnimation();
+        if (subId == record.MainSubId)
+        {
+            _active = true;
+            thief.StealCounter = record.StealFirstWait;
+            _context.Player.BeginCutsceneControl(owner: this);
+            _context.Player.RequestNativeLinkId(SpecialObjectId.LinkCutscene);
+            _context.Entities.RuntimeState.SetWramByte(0xd002, 7);
+            _context.Sound.PlaySound(SoundId.SndCtrlStopMusic);
+        }
+        return false;
+    }
+
+    internal IRoomEntity CreateWave(OracleRoomData room, NativeObjectInstruction source) =>
+        new NativeEventScriptNpcRoomEntity(NpcCharacter.CreateLogicOnly(room, source), _context.Entities.RuntimeState,
+            _context.Player, () => null, actor =>
             {
-                actor.SetActive(false);
-                continue;
-            }
+                if (_context.Rooms.SaveData.HasRoomFlag(room.Group, room.Id, _database.Record.RoomFlag)) actor.Delete();
+                else _wave = actor;
+                return false;
+            }, AdvanceWave);
 
-            actor.SetAnimationRate(0.0f);
-            actor.SetScriptAnimation(
-                _database.Animation(record.InitialAnimations[subId]));
-            _thieves.Add(new TokayThiefScriptHost(_context, _database, actor, subId, MakeLinkJump));
-        }
-        if (_thieves.Count == 0)
-            return;
-        if (_thieves.Count != ThiefCount)
-            throw new InvalidOperationException(
-                $"Room 1:aa instantiated {_thieves.Count} of 5 Tokay thieves.");
-
-        _context.Player.BeginCutsceneControl(owner: this);
-        _active = true;
-        _initializing = true;
-        _stealCounter = record.StealFirstWait;
-        _linkFrame = 0;
-        _context.Sound.PlaySound(SoundId.SndCtrlStopMusic);
-    }
-
-    internal void InitializeDuringTransition()
+    private void AdvanceWave(NativeEventScriptNpcRoomEntity actor)
     {
-        if (!_active || !_initializing) return;
-        _initializing = false;
-        foreach (TokayThiefScriptHost thief in _thieves)
-            thief.Actor.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex); // tokay.s state 0: objectSetVisiblec2
-    }
-
-    public void UpdateFrame()
-    {
-        if (!_active) return;
-        if (_initializing)
+        if (_context.Entities.RuntimeState.ReadWramByte(0xcfd1) != 0) { actor.Delete(); return; }
+        int counter = actor.ReadByte(0x46);
+        if (counter != 0) actor.WriteByte(0x46, counter - 1);
+        else
         {
-            InitializeDuringTransition();
-            return;
-        }
-        if (!_context.Entities.InitializedInteractionUpdatesAllowed) return;
-
-        AdvanceThieves();
-        SynchronizeAccessories();
-        // $6b:$08 follows all five thieves and the cliff NPC in the object
-        // stream. The main thief's cfd1 signal deletes it before this pass
-        // once Link jumps. Each wave consumes exactly one shared RNG byte.
-        if (_context.Entities.RuntimeState.ReadWramByte(0xcfd1) == 0)
-        {
-            if (_waveCounter != 0) _waveCounter--;
-            else
-            {
-                _context.Sound.PlaySound(SoundId.SndWave); // SND_WAVE
-                _waveCounter = _native.Constant($"wave-{_context.Entities.NextRandomValue() & 3}");
-            }
+            _context.Sound.PlaySound(SoundId.SndWave);
+            actor.WriteByte(0x46, _native.Constant($"wave-{_context.Entities.NextRandomValue() & 3}"));
         }
     }
 
-    public void UpdateDuringDialogueFrame() => UpdateFrame();
+    public bool RequiresRoomEventUpdate => false;
+    public void UpdateFrame() { }
 
     public void UpdateSpecialObjectFrame()
     {
-        if (!_active || _initializing) return;
-        if (!_linkInitialized)
+        if (!_active) return;
+        var memory = _context.Entities.RuntimeState;
+        int requested = memory.ReadField("wLinkIDOverride");
+        if (requested == (0x80 | SpecialObjectId.LinkCutscene))
         {
-            _linkInitialized=true; _linkWait=_database.Record.LinkWait;
-            _linkFrame=0; _linkFrameCounter=_database.LinkFrames[0].Duration;
-            _context.Player.SetCutsceneSpriteFrame(_database.LinkFrames[0]);
+            memory.SetField("wLinkIDOverride", 0);
+            memory.SetWramByte(0xd001, SpecialObjectId.LinkCutscene);
+            memory.SetWramByte(0xd004, 1);
+            memory.SetWramByte(0xd01a, 0xc1);
+            memory.SetWramByte(0xd006, (byte)_database.Record.LinkWait);
+            _context.Player.SetNativeCutsceneAnimation(0x14);
+            PublishWashedUpAnimation();
             return;
         }
-        if (_linkNormalPending)
+        if (requested == 0x80)
         {
-            _linkNormalPending=false;
             _context.Player.SetCutsceneSpriteFrame(null);
+            memory.SetField("wLinkIDOverride", 0);
+            memory.SetWramByte(0xd001, SpecialObjectId.Link);
+            memory.SetWramByte(0xd004, 1);
+            _context.Player.RestoreNativeLinkAfterCutscene(this);
             _context.Player.BeginSimulatedInputControl(this);
-            // the adopted normal ID runs linkState00's setup and returns.
-            // A jump requested by the main thief on the preceding update
-            // retains its speedZ/in-air request until state01 runs next.
+            // linkState00 returns after initializing the adopted normal ID.
             return;
         }
-        if (_linkWait != 0)
+        if (memory.ReadWramByte(0xd001) == SpecialObjectId.LinkCutscene)
         {
-            AdvanceWashedUpLinkAnimation();
-            if (--_linkWait == 0)
+            _context.Player.AnimateNativeCutsceneAnimation();
+            PublishWashedUpAnimation();
+            byte remaining = unchecked((byte)(memory.ReadWramByte(0xd006) - 1));
+            memory.SetWramByte(0xd006, remaining);
+            if (remaining == 0)
             {
-                _linkNormalPending=true;
+                _context.Player.RequestNativeLinkId(SpecialObjectId.Link);
+                _context.SimulatedInput.EnableClearedCursor(this);
                 _context.Player.Face(Vector2I.Down);
-                _context.Entities.RuntimeState.SetWramByte(AgesWramAddress.wMenuDisabled,1);
+                memory.SetWramByte(AgesWramAddress.wMenuDisabled, 1);
             }
+            return;
         }
         // normal linkState01 rejects scroll-mode bits$0e before its air path.
-        if ((_context.Entities.RuntimeState.ReadWramByte(0xcd00)&0x0e)==0)
+        if ((memory.ReadWramByte(0xcd00) & 0x0e) == 0)
             _context.Player.AdvanceControlledTopDownAir(this);
     }
 
@@ -166,37 +163,40 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent, IUpdatesDuringDialogueR
         bool releaseControl = _active;
         foreach (TokayThiefScriptHost thief in _thieves)
         {
-            thief.Accessory?.SetActive(false);
-            thief.Actor.SetScriptDrawOffset(Vector2.Zero);
+            if (thief.Accessory is { } accessory && GodotObject.IsInstanceValid(accessory)) accessory.SetActive(false);
+            _context.Entities.RetireEntity(thief.Entity);
         }
         _thieves.Clear();
+        if (_wave is not null) _context.Entities.RetireEntity(_wave);
+        _wave = null;
         _active = false;
-        _initializing = false;
-        _stealCounter = 0;
-        _stolenCount = 0;
-        _waveCounter = 0;
         _linkFrame = 0;
         _linkFrameCounter = 0;
-        _linkWait=0; _linkInitialized=false; _linkNormalPending=false;
-        _context.Player.SetCutsceneDrawZFixed(0);
-        _context.Player.SetCutsceneSpriteFrame(null);
         if (releaseControl)
         {
+            _context.Player.SetCutsceneDrawZFixed(0);
+            _context.Player.SetCutsceneSpriteFrame(null);
             _context.Player.CancelControlledTopDownAir(this);
+            var memory = _context.Entities.RuntimeState;
+            memory.SetField("wLinkIDOverride", 0);
+            _context.SimulatedInput.Cancel(this);
+            memory.SetWramByte(0xd001, SpecialObjectId.Link);
+            memory.SetWramByte(0xd002, 0);
+            memory.SetWramByte(0xd004, 1);
             _context.Player.EndCutsceneControl(this);
             _context.Entities.RuntimeState.SetWramByte(AgesWramAddress.wMenuDisabled,0);
         }
     }
 
-    private void AdvanceTheft()
+    private void AdvanceTheft(TokayThiefScriptHost thief)
     {
-        if (--_stealCounter != 0)
+        if (--thief.StealCounter != 0)
             return;
-        _stealCounter = _database.Record.StealRepeatWait;
-        if (_stolenCount >= _database.Record.StolenItems.Length)
+        thief.StealCounter = _database.Record.StealRepeatWait;
+        if (thief.StolenCount >= _database.Record.StolenItems.Length)
             return;
 
-        int treasure = _database.Record.StolenItems[_stolenCount++];
+        int treasure = _database.Record.StolenItems[thief.StolenCount++];
         _context.Inventory.LoseTreasure(treasure);
         if (treasure == TreasureId.SeedSatchel)
         {
@@ -235,61 +235,64 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent, IUpdatesDuringDialogueR
         return accessory;
     }
 
-    private void AdvanceThieves()
+    private void AdvanceThief(TokayThiefScriptHost thief)
     {
         bool completed = false;
-        foreach (TokayThiefScriptHost thief in _thieves)
+        UpdatingThief=thief;
+        switch (thief.Stage)
         {
-            UpdatingThief=thief;
-            switch (thief.Stage)
-            {
-                case 0:
-                    if (thief.SubId == _database.Record.MainSubId) AdvanceTheft();
-                    thief.AdvanceScript();
-                    if (!thief.Runner.Active) FinishScript(thief);
+            case 0:
+                if (thief.SubId == _database.Record.MainSubId) AdvanceTheft(thief);
+                thief.AdvanceScript();
+                if (!thief.Runner.Active) FinishScript(thief);
+                break;
+            case 1:
+                if (--thief.Counter == 0)
+                {
+                    thief.Counter = (thief.SubId << 4) + 0x14;
+                    thief.Stage = 2;
+                }
+                break;
+            case 2:
+                thief.Actor.AdvanceAnimationUpdates(3);
+                if (--thief.Counter == 0)
+                    BeginThiefJump(thief, 3);
+                break;
+            case 3:
+                if (!AdvanceThiefJump(thief, moveWhileAirborne: true))
                     break;
-                case 1:
-                    if (--thief.Counter == 0)
-                    {
-                        thief.Counter = (thief.SubId << 4) + 0x14;
-                        thief.Stage = 2;
-                    }
+                thief.Actor.SetScriptAnimation(_database.Animation(5));
+                thief.Counter = 6;
+                thief.Stage = 4;
+                break;
+            case 4:
+                if (--thief.Counter == 0)
+                    BeginThiefJump(thief, 5);
+                break;
+            case 5:
+                Move(thief, _database.Record.JumpSpeed, _database.Record.JumpAngle);
+                if (!OracleObjectMath.IsInsideOriginalScreenBoundary(thief.Position))
+                {
+                    RetireThief(thief);
                     break;
-                case 2:
-                    thief.Actor.AdvanceAnimationUpdates(3);
-                    if (--thief.Counter == 0)
-                        BeginThiefJump(thief, 3);
-                    break;
-                case 3:
-                    if (!AdvanceThiefJump(thief, moveWhileAirborne: true))
-                        break;
-                    thief.Actor.SetScriptAnimation(_database.Animation(5));
-                    thief.Counter = 6;
-                    thief.Stage = 4;
-                    break;
-                case 4:
-                    if (--thief.Counter == 0)
-                        BeginThiefJump(thief, 5);
-                    break;
-                case 5:
-                    Move(thief, _database.Record.JumpSpeed, _database.Record.JumpAngle);
-                    if (!OracleObjectMath.IsInsideOriginalScreenBoundary(thief.Position))
-                    {
-                        RetireThief(thief);
-                        break;
-                    }
-                    AdvanceThiefZ(thief);
-                    break;
-                case 6:
-                    if (--thief.Counter == 0)
-                    {
-                        Complete();
-                        thief.Actor.SetActive(false);
-                        thief.Accessory?.SetActive(false);
-                        completed = true;
-                    }
-                    break;
-            }
+                }
+                AdvanceThiefZ(thief);
+                break;
+            case 6:
+                if (--thief.Counter == 0)
+                {
+                    Complete();
+                    thief.Delete();
+                    thief.Accessory?.SetActive(false);
+                    completed = true;
+                }
+                break;
+        }
+        if (thief.Actor.Active)
+        {
+            thief.PublishAnimation();
+            if (thief.Accessory?.Active == true)
+                thief.Accessory.Position = thief.Actor.Position + thief.Actor.ScriptDrawOffset + new Vector2(0, -12);
         }
         UpdatingThief=null;
         if (completed)
@@ -305,6 +308,11 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent, IUpdatesDuringDialogueR
     private void BeginThiefJump(TokayThiefScriptHost thief, int stage)
     {
         thief.Stage = stage;
+        if (stage == 3)
+        {
+            thief.Entity.WriteByte(0x49, _database.Record.JumpAngle);
+            thief.Entity.WriteByte(0x50, _database.Record.JumpSpeed);
+        }
         thief.SpeedZ = _database.Record.JumpZFixed;
         // the source calls the SPECIALOBJECT animation ABI with an
         // INTERACTION page. Its actual Interaction.animCounter is forced to
@@ -323,9 +331,9 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent, IUpdatesDuringDialogueR
 
     private bool AdvanceThiefZ(TokayThiefScriptHost thief)
     {
-        bool landed = OracleObjectMath.UpdateSpeedZ(
-            ref thief.ZFixed, ref thief.SpeedZ,
-            _database.Record.JumpGravityFixed);
+        int z = thief.ZFixed, speed = thief.SpeedZ;
+        bool landed = OracleObjectMath.UpdateSpeedZ(ref z, ref speed, _database.Record.JumpGravityFixed);
+        thief.ZFixed = z; thief.SpeedZ = speed;
         thief.Actor.SetScriptDrawOffset(
             landed ? Vector2.Zero : new Vector2(0, thief.ZFixed / 256.0f));
         return landed;
@@ -340,9 +348,8 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent, IUpdatesDuringDialogueR
         }
         else
         {
-            thief.Actor.SetActive(false);
+            thief.Delete();
             thief.Accessory?.SetActive(false);
-            thief.Stage = 7;
         }
     }
 
@@ -359,6 +366,7 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent, IUpdatesDuringDialogueR
             Mathf.Clamp(Mathf.FloorToInt(_context.Player.Position.X), 0, 0xff));
         _context.Player.SetCutsceneDrawZFixed(0);
         _context.Player.EndCutsceneControl(this);
+        _context.SimulatedInput.Cancel(this);
         _context.Entities.RuntimeState.SetWramByte(AgesWramAddress.wDisabledObjects,0);
         _context.Entities.RuntimeState.SetWramByte(AgesWramAddress.wMenuDisabled,0);
         _active = false;
@@ -370,27 +378,13 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent, IUpdatesDuringDialogueR
         _context.Sound.PlaySound(SoundId.SndJump);
     }
 
-    private void AdvanceWashedUpLinkAnimation()
+    private void PublishWashedUpAnimation()
     {
-        if (--_linkFrameCounter != 0)
-            return;
-        _linkFrame++;
-        if (_linkFrame >= _database.LinkFrames.Length)
-            _linkFrame = _database.LinkLoopStart;
-        _linkFrameCounter = _database.LinkFrames[_linkFrame].Duration;
-        _context.Player.SetCutsceneSpriteFrame(_database.LinkFrames[_linkFrame]);
-    }
-
-    private void SynchronizeAccessories()
-    {
-        foreach (TokayThiefScriptHost thief in _thieves)
-        {
-            if (thief.Accessory?.Active == true)
-            {
-                thief.Accessory.Position = thief.Actor.Position +
-                    thief.Actor.ScriptDrawOffset + new Vector2(0, -12);
-            }
-        }
+        var memory = _context.Entities.RuntimeState;
+        _linkFrameCounter = memory.ReadWramByte(0xd020);
+        _linkFrame = LinkNativeAnimationDatabase.For(AgesGameContent.AssetRoot).SpecialObjectFrameIndex(
+            memory, SpecialObjectId.LinkCutscene, 0x14, _database.LinkFrames.Length);
+        _context.Player.PublishNativeCutsceneSprite(_database.LinkFrames);
     }
 
     private static void Move(TokayThiefScriptHost thief,int speed,int angle) => thief.Move(speed,angle);

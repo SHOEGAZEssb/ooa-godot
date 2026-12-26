@@ -111,6 +111,22 @@ public sealed partial class ValidationRoot
                     memory.ReadWramByte(0xcbc4) != native[0xcbc4] || memory.ReadWramByte(0xcbc5) != native[0xcbc5] ||
                     memory.ReadWramByte(0xcbc9) != native[0xcbc9], $"{game}: simulated-input stream differs at update {update}.");
             }
+            // linkCutscene7 enables the zeroed cursor without a call to
+            // setSimulatedInputAddress. The actual ROM reads $e187 from $0000,
+            // stops consuming the stream and retains the prior key byte.
+            for (int address = 0xcbc3; address <= 0xcbc9; address++)
+            {
+                native[address] = 0;
+                memory.SetWramByte(address, 0);
+            }
+            native[0xcbc3] = 1;
+            var clearedOwner = new object();
+            input.EnableClearedCursor(clearedOwner);
+            native.Call(game == OracleGame.Ages ? 0x2a33 : 0x297a, bank: 1);
+            FailIf(input.Sample(0) != native[0xc200] || Enumerable.Range(0xcbc3, 7).Any(address =>
+                memory.ReadWramByte(address) != native[address]),
+                $"{game}: zero-address simulated-input terminal word differs from executed ROM.");
+            input.Cancel(clearedOwner);
             var previousOwner = new object();
             var successorOwner = new object();
             input.Install([new(2, 0x10), new(0xffff, 0)], previousOwner);

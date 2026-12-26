@@ -21,6 +21,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     internal Func<NpcRecord, IRoomEntity>? PoeFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? RaftonFactory { get; set; }
     internal Func<OracleRoomData, NativeObjectInstruction, IRoomEntity>? RaftwreckFactory { get; set; }
+    internal TokayTheftEvent? TokayTheft { get; set; }
     internal VasuShopEvent? VasuScript { get; set; }
     internal Func<NpcRecord, IRoomEntity>? GhostKidsFactory { get; set; }
     internal Func<OracleRoomData, NativeObjectInstruction, IRoomEntity>? RemoteMakuFactory { get; set; }
@@ -721,6 +722,11 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                         yield return new OceanScriptNpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot));
                         break;
                     }
+                    if (record is { Id: AgesInteractionId.Tokay, SubId: < 5 } && TokayTheft is not null)
+                    {
+                        yield return TokayTheft.CreateThief(record);
+                        break;
+                    }
                     yield return record is { Id: 0x6d, SubId: 0 }
                         ? new PalacePossessionRoomEntity(owner,Resources.PalacePossession,0x6d,0,new(record.X,record.Y),
                             entryDirection: placementContext.BossEntryDirection==Vector2I.Down?2:
@@ -860,6 +866,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 return 0;
             if (instruction.IsInteraction && instruction.Id == AgesInteractionId.HarpOfAgesSpawner && HarpEvent is not null) return 0;
             if (instruction.IsInteraction && instruction.Id == AgesInteractionId.RaftwreckCutscene && RaftwreckFactory is not null) return 0;
+            if (instruction.IsInteraction && instruction is { Id: AgesInteractionId.Miscellaneous1, SubId: 8 } && TokayTheft is not null) return 0;
             if (instruction.IsInteraction && instruction.Id == AgesInteractionId.RemoteMakuCutscene &&
                 RemoteMakuFactory is not null) return 0;
             // other main-data interactions have typed construction bindings above.
@@ -872,6 +879,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             ? HarpEvent.CreateSpawner(room, source) :
         source.Id == AgesInteractionId.RaftwreckCutscene && RaftwreckFactory is not null
             ? RaftwreckFactory(room, source) :
+        source is { Id: AgesInteractionId.Miscellaneous1, SubId: 8 } && TokayTheft is not null
+            ? TokayTheft.CreateWave(room, source) :
         source.Id == AgesInteractionId.RemoteMakuCutscene && RemoteMakuFactory is not null
             ? RemoteMakuFactory(room, source) :
         source is { Id: AgesInteractionId.Miscellaneous1, SubId: 1 } ?

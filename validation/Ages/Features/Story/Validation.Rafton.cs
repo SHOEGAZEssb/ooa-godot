@@ -203,7 +203,7 @@ public sealed partial class ValidationRoot
                 RoomFlag: 0x40, InitialY: 0x76, CenterX: 0x50,
                 FirstFlashWait: 0x78, SecondFlashWait: 0x78,
                 DestinationRoom: 0xaa, DestinationPosition: 0x42,
-                DestinationTransition: WarpDestinationTransition.EnterScreen
+                WarpTransition2: 3, DestinationTransition: WarpDestinationTransition.Basic
             } || raftwreck.Database.Commands.Count != 44 ||
             raftwreck.Database.Helper(3).Count != 5 ||
             raftwreck.Database.Helper(4).Count != 16 ||
@@ -360,17 +360,16 @@ public sealed partial class ValidationRoot
         TokayTheftEvent tokayTheft = _roomEvents.Get<TokayTheftEvent>();
         FailIf(_rooms.ActiveGroup != 1 || _rooms.CurrentRoom.Id != 0xaa ||
             CompanionRuntimeState.IsActive(_runtimeState, SpecialObjectId.Raft) ||
-            !tokayTheft.HasState || tokayTheft.ActiveThiefCount != 5 ||
-            tokayTheft.ScriptCounter != 0 ||
-            !_player.CutsceneControlled,
-            "Cutscene $03 did not install the five unstarted Tokay scripts " +
-            "on white-fade update32.");
-        StepRoomEventFrames(5);
-        FailIf(tokayTheft.ScriptCounter != 0,
-            "Room 1:aa Tokay scripts advanced during the destination fade.");
+            tokayTheft.HasState || _entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()
+                .Count(actor => actor.NativeInitializationPending && actor.Npc.Record is { Id: 0x48, SubId: < 5 }) != 5 ||
+            tokayTheft.ScriptCounter != 0,
+            "Cutscene $03 did not reserve the five unstarted native Tokay slots on white-fade update32.");
+        StepGameplayUpdates(5, Vector2.Zero);
+        FailIf(tokayTheft.StolenCount != 0,
+            "Room 1:aa Tokay theft must not remove items during the first five destination updates.");
         int transitionFrames = 32;
         while (_transitions.IsTransitioning && transitionFrames++ < 120)
-            UpdateRoomWarpTransition(1.0 / 60.0);
+            StepGameplayUpdates(1, Vector2.Zero);
         FailIf(_transitions.IsTransitioning,
             "Room 1:aa destination transition did not complete.");
 
@@ -406,11 +405,11 @@ public sealed partial class ValidationRoot
         _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1); _runtimeState.SetWramByte(0xcd00,0);
         NpcCharacter[] firstEntryThieves=_npcNodes.Where(npc=>
             npc.Record is {Id:0x48,SubId:<5}).ToArray();
-        FailIf(!tokay.HasState||tokay.ActiveThiefCount!=5||firstEntryThieves.Length!=5||
-            tokay.ScriptCounter!=0||!_player.CutsceneControlled,
-            "Tokay entry must install five independent, unstarted ROM scripts.");
+        FailIf(tokay.HasState||firstEntryThieves.Length!=5||
+            tokay.ScriptCounter!=0||_player.CutsceneControlled,
+            "Tokay entry must reserve five native slots before state-zero dispatch.");
         StepGameplayUpdates(1,Vector2.Zero); // INTERACTION state0, no theft/script decrement.
-        FailIf(tokay.StolenCount!=0||tokay.ScriptCounter!=0,
+        FailIf(!tokay.HasState||tokay.ActiveThiefCount!=5||!_player.CutsceneControlled||tokay.StolenCount!=0||tokay.ScriptCounter!=0,
             "Tokay state0 must not execute its installed scripts.");
         StepGameplayUpdates(69,Vector2.Zero);
         FailIf(tokay.StolenCount!=0,"Tokay stole the sword before var38 update70.");
@@ -445,6 +444,7 @@ public sealed partial class ValidationRoot
             if(GodotObject.IsInstanceValid(thief)) thief.Free();
         LoadValidationRoom(1,0xaa);
         NpcCharacter[] reentryThieves=_npcNodes.Where(npc=>npc.Record is {Id:0x48,SubId:<5}).ToArray();
+        _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter,lcdDisabled:true);
         FailIf(tokay.HasState||tokay.ActiveThiefCount!=0||reentryThieves.Length!=5||
             reentryThieves.Any(thief=>thief.Active||thief.Visible),
             "Room flag$40 must suppress fresh Tokay thieves after prior actors are disposed.");

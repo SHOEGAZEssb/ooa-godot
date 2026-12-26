@@ -49,6 +49,13 @@ public sealed partial class ValidationRoot
                             "The Harp spawner must wait for its first physical interaction visit.");
                         _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
                     }
+                    if (owner is TokayTheftEvent)
+                    {
+                        FailIf(owner.HasState || _entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()
+                            .Count(actor => actor.NativeInitializationPending && actor.Npc.Record is { Id: 0x48, SubId: < 5 }) != 5,
+                            "Tokay theft must reserve five physical state-zero actors.");
+                        _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+                    }
                     if (owner is RaftwreckEvent wreck)
                     {
                         FailIf(wreck.HasState || !_entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()
