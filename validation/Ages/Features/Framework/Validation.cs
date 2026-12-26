@@ -2392,6 +2392,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRoom2e3Interactions);
         RunIsolatedValidation(ValidateRoom5b6Interactions);
         RunIsolatedValidation(ValidateRoom5bfInteractions);
+        RunIsolatedValidation(ValidateLeverSlidingBlockPreloadRom, requiresRom: true);
         RunIsolatedValidation(ValidateSpiritsGraveEntranceInteractions);
         RunIsolatedValidation(ValidateEyePuzzleRom, requiresRom: true);
         RunIsolatedValidation(ValidateFinalDungeonEntryRom, requiresRom: true);

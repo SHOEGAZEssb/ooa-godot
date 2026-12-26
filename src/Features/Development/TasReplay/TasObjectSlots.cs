@@ -472,7 +472,7 @@ internal sealed record TasObjectSlots(
                             slot.fields["visible_flags"] = flags;
                     }
                 }
-                else if (actor is (NativeNpcRoomEntity or EventOwnedNpcRoomEntity) && Byte(slot, 0) != 0)
+                else if (actor is (NativeNpcRoomEntity or EventOwnedNpcRoomEntity or LeverSlidingBlockRoomEntity) && Byte(slot, 0) != 0)
                 {
                     MirrorFields(slot);
                     // Native slot allocation starts with zero animation/visibility.

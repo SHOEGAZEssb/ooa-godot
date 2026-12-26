@@ -3,6 +3,52 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateLeverSlidingBlockPreloadRom()
+    {
+        LoadValidationRoom(5, 0xbf);
+        _player.WarpTo(new Vector2(28, 168), recordSafe: false);
+        var memory = _entities.RuntimeState;
+        var native = new BraceletRom(_rooms.CurrentRoom, _player.Position, 2, 0xff);
+        native.LoadSave(_saveData);
+        int scrollAddress = memory.FieldAddress("wScrollMode");
+        memory.SetField("wScrollMode", 8);
+        native.SetNativeByte(scrollAddress, 8);
+        var blocks = _entities.Entities<LeverSlidingBlockRoomEntity>()
+            .OrderBy(block => block.BaseRecord.X).ToArray();
+        FailIf(blocks.Length != 2, "The imported lever-linked shape requires two blocks.");
+        for (int i = 0; i < blocks.Length; i++)
+        {
+            var block = blocks[i];
+            int address = 0xd140 + i * 0x100;
+            native[address] = 1;
+            native[address + 1] = 0x6b;
+            native[address + 2] = 0x0d;
+            native[address + 0x0b] = (byte)block.Position.Y;
+            native[address + 0x0d] = (byte)block.Position.X;
+            FailIf(!block.NativeInitializationPending || block.Visible || block.NativeState![0x43] != 0,
+                "Lever block placement must remain hidden in native state0.");
+        }
+        native.AdvanceInteractions(_entities.FrameCounter);
+        for (int i = 0; i < blocks.Length; i++)
+        {
+            var block = blocks[i];
+            int address = 0xd140 + i * 0x100;
+            var presentation = block.PrepareForScreenTransition(_player, []);
+            FailIf(presentation != ScreenTransitionPresentation.Visible ||
+                block.NativeState![0x44] != native[address + 4] ||
+                block.NativeState[0x43] != native[address + 3] ||
+                block.NativeState[0x7d] != native[address + 0x3d] ||
+                block.NativeDrawFlags != native[address + 0x1a] ||
+                block.CurrentAnimationCounter != native[address + 0x20] ||
+                block.Position != new Vector2(native[address + 0x0d], native[address + 0x0b]),
+                $"Lever-linked block {i} native scrolling state0 fallthrough differs.");
+            int animation = block.CurrentAnimationCounter;
+            block.PrepareForScreenTransition(_player, []);
+            FailIf(block.CurrentAnimationCounter != animation,
+                "An initialized lever block must freeze during subsequent scrolling visits.");
+        }
+    }
+
     private void ValidateRoom5bfInteractions()
     {
         const int group = 5;
@@ -40,8 +86,8 @@ public sealed partial class ValidationRoot
 
         GroundTreasurePickup pickup =
             _entities.Entities<GroundTreasurePickup>().Single();
-        Room5bfSlidingBlock[] blocks = _entities
-            .Entities<Room5bfSlidingBlock>()
+        LeverSlidingBlockRoomEntity[] blocks = _entities
+            .Entities<LeverSlidingBlockRoomEntity>()
             .OrderBy(block => block.BaseRecord.X)
             .ToArray();
         LeverRoomEntity lever = _entities.Entities<LeverRoomEntity>().Single();
@@ -77,7 +123,7 @@ public sealed partial class ValidationRoot
         _entities.AdvanceEntityFrames(frame, _player);
         FailIf(
             _entities.Entities<GroundTreasurePickup>().Count != 0 ||
-            _entities.Entities<Room5bfSlidingBlock>().Count != 2 ||
+            _entities.Entities<LeverSlidingBlockRoomEntity>().Count != 2 ||
             _entities.Entities<LeverRoomEntity>().Count != 1 ||
             _entities.Entities<LeverConnectionRoomEntity>().Count != 1,
             "ROOMFLAG_ITEM did not suppress only room 5:bf's $6b:$0c " +
@@ -144,7 +190,7 @@ public sealed partial class ValidationRoot
         _saveData.SetRoomFlag(
             group, roomId, OracleSaveData.RoomFlagItem, value: false);
         LoadValidationRoom(group, roomId);
-        blocks = _entities.Entities<Room5bfSlidingBlock>()
+        blocks = _entities.Entities<LeverSlidingBlockRoomEntity>()
             .OrderBy(block => block.BaseRecord.X)
             .ToArray();
         lever = _entities.Entities<LeverRoomEntity>().Single();

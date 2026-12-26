@@ -3651,10 +3651,10 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                         Resources.Room5bf.Constants.PickupDistance);
 
                 case Room5bfInteractionKind.SlidingBlock:
-                    return new Room5bfSlidingBlock(
-                        record,
-                        state,
-                        Resources.Room5bf.Constants,
+                    var block = Resources.Room5bf.Constants;
+                    return new LeverSlidingBlockRoomEntity(record.ToNpcRecord(), _runtimeState, state,
+                        new LeverSlidingBlockBehavior(block.BlockRadius, block.DistanceMask,
+                            block.DistanceShift, new Vector2(block.SquishX, block.SquishY), block.SquishRange),
                         Resources.Room5bf.BlockPalette);
 
                 case Room5bfInteractionKind.Lever:
