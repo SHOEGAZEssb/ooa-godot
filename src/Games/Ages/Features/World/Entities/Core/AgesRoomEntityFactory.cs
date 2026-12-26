@@ -19,6 +19,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     internal Func<NpcRecord, IRoomEntity>? VeranFaceFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? PostD7AmbiFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? PoeFactory { get; set; }
+    internal VasuShopEvent? VasuScript { get; set; }
     internal Func<NpcRecord, IRoomEntity>? GhostKidsFactory { get; set; }
     internal Func<OracleRoomData, NativeObjectInstruction, IRoomEntity>? RemoteMakuFactory { get; set; }
     internal Func<VireEntranceDatabase, IRoomEntity>? VireEntranceFactory { get; set; }
@@ -3087,7 +3088,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     $"Unsupported Vasu Jewelers interaction ${record.Id:x2}:${record.SubId:x2}.");
             }
             placements.BindNpc(record, () => new VasuShopNpcRoomEntity(
-                NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), Resources.VasuShop));
+                NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), VasuScript ??
+                    throw new InvalidOperationException("Vasu script owner was not bound.")));
         }
     }
 

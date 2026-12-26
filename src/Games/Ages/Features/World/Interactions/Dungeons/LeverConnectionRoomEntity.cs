@@ -4,7 +4,7 @@ namespace Oracles;
 /// <summary>The source-created $61:$80 graphical lever connection.</summary>
 internal sealed partial class LeverConnectionRoomEntity : NpcCharacter,
     IRoomEntity, IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity,
-    IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
+    IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private static readonly int[] DownwardYOffsets = [0, 8, 16, 24, 32];
@@ -17,6 +17,9 @@ internal sealed partial class LeverConnectionRoomEntity : NpcCharacter,
 
     public Node2D Node => this;
     internal int Phase => _phase;
+    public byte? PendingGraphicsHeader => !_initialized
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(Record.Id, Record.SubId) : null;
+    public bool GraphicsOnlyOnRoomArrival => false;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
 

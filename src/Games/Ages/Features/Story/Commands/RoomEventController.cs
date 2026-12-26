@@ -276,6 +276,7 @@ public sealed class RoomEventController
         entityFactory.VireEntranceFactory = data => new VireEntranceRoomEntity(_context, data);
         entityFactory.PostD7AmbiFactory = Get<PostD7Event>().CreatePlacedAmbi;
         entityFactory.PoeFactory = Get<PoeEvent>().CreatePlacedActor;
+        entityFactory.VasuScript = Get<VasuShopEvent>();
         entityFactory.GhostKidsFactory = Get<GraveyardGhostKidsEvent>().CreatePlacedActor;
         entityFactory.RemoteMakuFactory = (room, source) =>
             _eventsByPriority.OfType<IRemoteMakuPlacedEvent>().Single(owner =>

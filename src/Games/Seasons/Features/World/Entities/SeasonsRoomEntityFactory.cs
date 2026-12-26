@@ -729,7 +729,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         var npc = TalkNpcs.Create(source, room, session.World.SpritePalettes);
         npc.SetScriptVisible(true);
         if (source.Id == InteractionId.RingHelpBook) npc.SetBasePalette(npc.Record.Palette + source.SubId);
-        return new VasuShopNpcRoomEntity(npc, session.Vasu.Database);
+        return new VasuShopNpcRoomEntity(npc, session.Vasu);
     }
 
     private static bool BoundExteriorPart(int id) => id is PartId.Switch or PartId.OwlStatue or MoblinCannonRoomEntity.PartId;

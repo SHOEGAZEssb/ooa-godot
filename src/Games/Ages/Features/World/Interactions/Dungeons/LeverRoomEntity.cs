@@ -5,7 +5,7 @@ namespace Oracles;
 internal sealed partial class LeverRoomEntity : NpcCharacter,
     IRoomEntity, IFixedRoomEntity,
     IBraceletPullInteractableRoomEntity, IUpdatesDuringDialogueRoomEntity,
-    IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
+    IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly LeverState _state;
@@ -27,6 +27,9 @@ internal sealed partial class LeverRoomEntity : NpcCharacter,
     internal int PullDistance => _state.PullDistance;
     internal int BaseY => _baseY;
     internal int DirectionSign => _sign;
+    public byte? PendingGraphicsHeader => !_initialized
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(Record.Id, Record.SubId) : null;
+    public bool GraphicsOnlyOnRoomArrival => false;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
 

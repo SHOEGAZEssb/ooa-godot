@@ -18,7 +18,6 @@ internal partial class SeasonsGameplaySession : INpcInteractionScripts
     }
     void INpcInteractionScripts.Update(double delta)
     {
-        Vasu.UpdateFrame();
         _businessScrub.UpdateFrame();
     }
     internal RingMenuController RingMenu => Menus!.Rings;

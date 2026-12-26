@@ -22,6 +22,9 @@ public sealed partial class ValidationRoot
                 !actors.Select(npc => npc.Record.Id * 256 + npc.Record.SubId).SequenceEqual(new[] { 0x8900, 0x8901, 0x8906, 0xe500, 0xe501 }) ||
                 actors.Any(npc => !npc.Visible || npc.Record.Group != 3 || npc.AssetRoot != SeasonsGameContent.AssetRoot),
                 "$3:91 must construct Vasu, blue snake, red snake and both books in native order using Seasons graphics.");
+            foreach (var actor in actors)
+                _ = session.Entities.ObjectGraphics.ResidentTileBase(
+                    InteractionGraphicsHeaders.For(actor.AssetRoot).Get(actor.Record.Id, actor.Record.SubId));
             FailIf(session.Vasu.Database.RingsAppraisedAddress != 0xc6c8 || session.Vasu.Database.GlobalFinishedGame != 0x28,
                 "Seasons Vasu must use wNumRingsAppraised=$c6c8 and GLOBALFLAG_FINISHEDGAME=$28.");
             scenario(session, app);
@@ -90,16 +93,22 @@ public sealed partial class ValidationRoot
             FailIf(session.Dialogue.SourceTextId != 0x303a, "Vasu must repeat TX_303a when Link does not understand.");
             ChooseSeasonsVasu(session, app, 0);
             FailIf(session.Dialogue.SourceTextId != 0x303b, "Vasu must offer the source L-1 Ring Box text.");
-            CloseSeasonsVasuText(session, app); app.Step(2, Vector2.Zero, batched: batched);
+            CloseSeasonsVasuText(session, app);
+            FailIf(session.Dialogue.IsOpen || session.Entities.Entities<GroundTreasurePickup>().Single(treasure => !treasure.Finished).State != PickupState.Spawning,
+                "Vasu must initialize a native treasure child before its textbox.");
+            app.Step(4, Vector2.Zero, batched: batched);
             FailIf(session.Vasu.Stage != EventStage.VasuRingBoxReward || session.Inventory.RingBoxLevel != 1 ||
                 !session.Link.IsHoldingItemTwoHands || session.Save.HasGlobalFlag(8),
                 "Vasu must grant one two-hand Ring Box before committing his tutorial flag.");
-            CloseSeasonsVasuText(session, app);
+            CloseSeasonsVasuText(session, app); app.Step(1, Vector2.Zero);
             FailIf(session.Dialogue.SourceTextId != 0x303f, "Vasu must introduce the Friendship Ring after the box.");
-            CloseSeasonsVasuText(session, app); app.Step(2, Vector2.Zero, batched: batched);
+            CloseSeasonsVasuText(session, app);
+            FailIf(session.Dialogue.IsOpen || session.Entities.Entities<GroundTreasurePickup>().Single(treasure => !treasure.Finished).State != PickupState.Spawning,
+                "Vasu must initialize a native treasure child before its textbox.");
+            app.Step(4, Vector2.Zero, batched: batched);
             FailIf(session.Inventory.UnappraisedRingCount != 1 || session.Inventory.UnappraisedRingAt(0) != 0x40 ||
                 !session.Link.IsHoldingItemOneHand, "Vasu must grant unidentified Friendship Ring $00 through its one-hand treasure owner.");
-            CloseSeasonsVasuText(session, app);
+            CloseSeasonsVasuText(session, app); app.Step(1, Vector2.Zero);
             FailIf(session.Dialogue.SourceTextId != 0x3033, "Vasu must hand off to the mandatory appraisal explanation.");
             CloseSeasonsVasuText(session, app);
             FailIf(session.Vasu.Stage != EventStage.VasuFirstAppraisalMenu || !session.RingMenu.IsActive,

@@ -7,7 +7,7 @@ namespace Oracles;
 /// </summary>
 internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entities,
     InventoryState inventory, Player player, DialogueBox dialogue,
-    Action<int, string, int, bool, int> showText) : IRoomEvent, INpcInteractionScripts, IUpdatesDuringDialogueRoomEvent
+    Action<int, string, int, bool, int> showText) : IRoomEvent, INpcInteractionScripts
 {
     private string AssetRoot => rooms.AssetRoot;
     private readonly NativeScriptInputControl _input = new(entities.RuntimeState);
@@ -28,10 +28,18 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
         NpcInteractionHandler.ForNpc("vasu.s", (target, _) => TryInteractNpc(target.Npc)),
         NpcInteractionHandler.ForEntityScripts(dialogue)
     ];
-    void INpcInteractionScripts.Update(double delta) => UpdateFrame();
-    public void UpdateDuringDialogueFrame()
+    // The active physical actor owns its script dispatch, before later interaction slots.
+    public bool RequiresRoomEventUpdate => false;
+    void INpcInteractionScripts.Update(double delta) { }
+    void IRoomEvent.UpdateFrame() { }
+
+    internal void UpdateActor(NpcCharacter npc)
     {
-        if (dialogue.AllowsNativeScriptCommands) UpdateFrame();
+        if (!ReferenceEquals(_npc, npc)) return;
+        // The tutorial's wait 1; setdisabledobjectsto11 precedes checktext.
+        if (_reward is not null && _counter > 0 && --_counter == 0)
+            _input.SetDisabledObjects(0x11);
+        if (DialogueClosed()) UpdateScript();
     }
 
     public bool HasState => _stage != EventStage.Inactive;
@@ -70,7 +78,7 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
         return true;
     }
 
-    public void UpdateFrame()
+    private void UpdateScript()
     {
         switch (_stage)
         {
@@ -86,7 +94,7 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
                 }
                 break;
             case EventStage.VasuRingBoxReward:
-                if (DialogueClosed())
+                if (_reward is { Finished: true })
                 {
                     RemoveReward();
                     ShowText(0x303f);
@@ -101,7 +109,7 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
                 }
                 break;
             case EventStage.VasuFriendshipReward:
-                if (DialogueClosed())
+                if (_reward is { Finished: true })
                 {
                     RemoveReward();
                     ShowText(0x3033);
@@ -173,7 +181,7 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
                 }
                 break;
             case EventStage.VasuLinkedRingBoxReward:
-                if (DialogueClosed())
+                if (_reward is { Finished: true })
                 {
                     RemoveReward();
                     CompleteLinkedIntroduction();
@@ -208,7 +216,7 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
                 }
                 break;
             case EventStage.VasuSpecialReward:
-                if (DialogueClosed())
+                if (_reward is { Finished: true })
                 {
                     RemoveReward();
                     Finish();
@@ -729,15 +737,18 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
             InventoryWrite = inventoryWrite,
             InventoryParameter = inventoryParameter,
             RoomFlagTiming = GroundTreasureRoomFlagTiming.Never,
-            DialogueTiming = GroundTreasureDialogueTiming.AfterGrab,
-            CompletionOwner = GroundTreasureCompletionOwner.Caller,
             TextboxPosition = _database.TextboxPosition,
             ExpectedTreasureId = treasure.TreasureId,
             ExpectedSubId = treasure.SubId,
             ExpectedObjectParameter = treasure.Parameter
         };
-        _reward = entities.GrantGroundTreasure(
-            request, player);
+        // asm15 allocates INTERAC_TREASURE; it owns initialization, text, pose and retirement.
+        if (!entities.InteractionSlotAvailable)
+            throw new InvalidOperationException("Vasu has no interaction slot for the reward.");
+        _reward = entities.SpawnGroundTreasure(request);
+        _reward.QueueNativeGrant();
+        if (_stage is EventStage.VasuRingBoxOffer or EventStage.VasuLinkedRingBoxOffer or EventStage.VasuFriendshipOffer)
+            _counter = 1;
     }
 
     private void RemoveReward()

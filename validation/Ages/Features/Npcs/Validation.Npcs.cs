@@ -3048,6 +3048,9 @@ public sealed partial class ValidationRoot
 
         // exercise the ordinary first-time Vasu reward chain through both
         // mandatory ring menus, including the free appraisal and box move.
+        foreach (var actor in _entities.EntityAdapters<VasuShopNpcRoomEntity>())
+            _ = _entities.ObjectGraphics.ResidentTileBase(
+                InteractionGraphicsHeaders.For(actor.Npc.AssetRoot).Get(actor.Npc.Record.Id, actor.Npc.Record.SubId));
         int unappraisedBefore = _inventory.UnappraisedRingCount;
         _sound.ClearPlayRequestAudit();
         FailIf(
@@ -3068,6 +3071,9 @@ public sealed partial class ValidationRoot
         GroundTreasurePickup vasuRingBox =
             _entities.Entities<GroundTreasurePickup>()
                 .Single(treasure => !treasure.Finished);
+        FailIf(vasuRingBox.State != PickupState.Spawning || _dialogue.IsOpen || _inventory.RingBoxLevel != 0,
+            "Vasu must allocate and initialize the native reward before granting its contents.");
+        StepRoomEventFrames(2);
         InitializeGetItemStateForValidation();
         FailIf(
             shop.Stage != EventStage.VasuRingBoxReward ||
@@ -3078,21 +3084,24 @@ public sealed partial class ValidationRoot
                 InventoryWrite: GroundTreasureInventoryWrite.TreasureObject,
                 RoomFlagTiming: GroundTreasureRoomFlagTiming.Never,
                 SoundOrder: GroundTreasureSoundOrder.BehaviourThenGrab,
-                DialogueTiming: GroundTreasureDialogueTiming.AfterGrab,
-                CompletionOwner: GroundTreasureCompletionOwner.Caller,
+                DialogueTiming: GroundTreasureDialogueTiming.BeforeGrab,
+                CompletionOwner: GroundTreasureCompletionOwner.SharedInteraction,
                 TextboxPosition: 2
             } ||
             _sound.PlayRequestsFor(SoundId.SndGetItem) != 2,
-            "vasu_giveRingBox did not use the manager-owned, caller-completed " +
+            "vasu_giveRingBox did not use the native child-owned " +
             "L-1 Ring Box grant with two-hand audio.");
         _dialogue.Close();
         _player.AdvanceApplicationUpdate();
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(2);
         _dialogue.Close();
         StepRoomEventFrames(1);
         GroundTreasurePickup vasuRing =
             _entities.Entities<GroundTreasurePickup>()
                 .Single(treasure => !treasure.Finished);
+        FailIf(vasuRing.State != PickupState.Spawning || _dialogue.IsOpen || _inventory.UnappraisedRingCount != unappraisedBefore,
+            "Vasu must allocate the friendship-ring interaction before granting it.");
+        StepRoomEventFrames(2);
         InitializeGetItemStateForValidation();
         FailIf(
             shop.Stage != EventStage.VasuFriendshipReward ||
@@ -3105,15 +3114,15 @@ public sealed partial class ValidationRoot
                 InventoryWrite: GroundTreasureInventoryWrite.UnappraisedRing,
                 InventoryParameter: 0,
                 RoomFlagTiming: GroundTreasureRoomFlagTiming.Never,
-                DialogueTiming: GroundTreasureDialogueTiming.AfterGrab,
-                CompletionOwner: GroundTreasureCompletionOwner.Caller
+                DialogueTiming: GroundTreasureDialogueTiming.BeforeGrab,
+                CompletionOwner: GroundTreasureCompletionOwner.SharedInteraction
             } ||
             _sound.PlayRequestsFor(SoundId.SndGetSeed) != 1,
             "vasu_giveFriendshipRing did not perform its concrete ring-$00 " +
             "inventory write through one-hand TREASURE_RING.");
         _dialogue.Close();
         _player.AdvanceApplicationUpdate();
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(2);
         FailIf(
             shop.Stage != EventStage.VasuAppraisalHandoff ||
             !_dialogue.CurrentMessage.Contains("Let's appraise", StringComparison.Ordinal),
@@ -3237,13 +3246,15 @@ public sealed partial class ValidationRoot
             !_saveData.HasGlobalFlag(database.GlobalGotSlayer),
             "Vasu did not claim the first earned unreceived special ring before TX_3036.");
         _dialogue.Close();
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(3);
+        InitializeGetItemStateForValidation();
         FailIf(
             _inventory.UnappraisedRingCount != ringsBeforeSpecial + 1 ||
             _inventory.UnappraisedRingAt(ringsBeforeSpecial) !=
                 (database.RingSlayer | 0x40),
             "Vasu did not pass SLAYERS_RING $34 through giveRingToLink.");
         _dialogue.Close();
+        _player.AdvanceApplicationUpdate();
         StepRoomEventFrames(2);
         FailIf(shop.HasState, "Vasu's special-ring reward did not return to idle.");
 

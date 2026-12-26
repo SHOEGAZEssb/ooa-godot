@@ -8,19 +8,22 @@ namespace Oracles;
 internal sealed class VasuShopNpcRoomEntity
     : NpcCharacterRoomEntityAdapter, IVariableRoomEntity, IFixedRoomEntity,
         IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity, IPlayerRestriction,
-        IUpdatesDuringDialogueRoomEntity
+        IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
 {
     private readonly VasuShopDatabase _database;
+    private readonly VasuShopEvent _script;
     private readonly bool _vasu;
     private readonly bool _snake;
     private readonly string _idleAnimation;
+    private bool _initialized;
 
     public VasuShopNpcRoomEntity(
         NpcCharacter npc,
-        VasuShopDatabase database)
+        VasuShopEvent script)
         : base(npc, npc.SetTransitionDrawOffset)
     {
-        _database = database;
+        _script = script;
+        var database = _database = script.Database;
         _vasu = npc.Record is { Id: InteractionId.Vasu, SubId: 0x00 };
         _snake = npc.Record.Id == InteractionId.Vasu && npc.Record.SubId != 0;
         // vasu.s ends subid $00 with interactionPushLinkAwayAndUpdateDrawPriority.
@@ -52,6 +55,16 @@ internal sealed class VasuShopNpcRoomEntity
     }
 
     public NpcCharacter Npc => Entity;
+    public byte? PendingGraphicsHeader => !_initialized
+        ? InteractionGraphicsHeaders.For(Entity.AssetRoot).Get(Entity.Record.Id, Entity.Record.SubId) : null;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public bool UpdatesDuringRoomEntityFreeze => true;
+
+    public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        _initialized = true;
+        return base.PrepareForScreenTransition(spawns);
+    }
     public bool DisablesSword => false;
     public bool DisablesItems => true;
     public bool DisablesRingTransformations => true;
@@ -63,6 +76,8 @@ internal sealed class VasuShopNpcRoomEntity
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns)
     {
+        _initialized = true;
+        _script.UpdateActor(Entity);
         if (_vasu)
         {
             Entity.PreventPlayerPassing(frame.Player);

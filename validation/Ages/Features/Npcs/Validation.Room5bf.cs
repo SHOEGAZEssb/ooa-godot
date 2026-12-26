@@ -122,6 +122,10 @@ public sealed partial class ValidationRoot
         _entities.AdvanceEntityFrames(frame, _player);
         LeverConnectionRoomEntity connection =
             _entities.Entities<LeverConnectionRoomEntity>().Single();
+        // interactionCode61 calls interactionInitGraphics for both parent and child.
+        byte leverHeader = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(0x61, 0);
+        FailIf(leverHeader != 0x72, "The ROM lever graphics header must be $72.");
+        _ = _entities.ObjectGraphics.ResidentTileBase(leverHeader);
         FailIf(
             pickup.RewardRecord.TreasureObject != "TREASURE_OBJECT_FLIPPERS_00" ||
             pickup.RewardRecord.Source != "mainData.s:group5MapbfObjectData" ||
