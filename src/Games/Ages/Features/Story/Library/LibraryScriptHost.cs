@@ -216,9 +216,9 @@ internal sealed class LibraryScriptHost : RoomCutsceneCommandHost
                 if (!Context.Entities.InteractionSlotAvailable) break;
                 int level = Context.Inventory.HasTreasure(TreasureId.Shield) ? Context.Inventory.ShieldLevel : 0;
                 if (level >= 3) level = 2;
-                Context.GrantNativeHelperTreasure(Npc.Record.Group, Npc.Record.Room, TreasureId.Shield, level,
+                Context.SpawnNativeHelperTreasure(Npc.Record.Group, Npc.Record.Room, TreasureId.Shield, level,
                     $"TREASURE_OBJECT_SHIELD_{level:x2}", "scriptHelper.s:oldManGiveShieldUpgradeToLink",
-                    objectParameter: level + 1, nativeDispatch: true);
+                    objectParameter: level + 1, zHigh: Context.Player.ObjectZHigh);
                 break;
             case "createSparkle": Context.Entities.TryCreateOwlSparkle(new(Npc.Position, new OwlStatueDatabase(AgesGameContent.AssetRoot).Record(0).Sparkle)); break;
             case "func_50e4": Context.Entities.CreateEnergySwirl(Context.Player.Position, 0x6e); break;

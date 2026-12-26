@@ -65,6 +65,42 @@ public sealed partial class ValidationRoot
             Visit(5);
             FailIf(_runtimeState.ReadWramByte(0xcc8a) != 0 || !_inventory.HasTreasure(TreasureId.Shovel),
                 source + ": declined trade did not return to native idle.");
+
+            // Accept the exchange. Its ASM routine only allocates $60 at Link;
+            // it does not set the treasure's force-collection variable.
+            FailIf(!stock.TryQueueAButton(_player), source + ": repeat trade selection failed.");
+            native[selected+0x31] = 1;
+            Visit(2);
+            _dialogue.SubmitChoiceForValidation(0); native[0xcba0] = 0; native[0xcba5] = 0;
+            Visit(2);
+            var reward = _entities.Entities<GroundTreasurePickup>().Single();
+            int child = 0xd040 + _entities.InteractionSlot(reward) * 256;
+            int treasure = original == 0 ? TreasureId.Feather : TreasureId.Bracelet;
+            FailIf(native[child] == 0 || native[child+1] != 0x60 || native[child+4] != 1 ||
+                _inventory.HasTreasure(treasure) || _inventory.HasTreasure(TreasureId.Shovel),
+                source + ": exchange helper must allocate before the ordinary treasure contact phase.");
+            void ObjectVisit()
+            {
+                native.AdvanceInteractions(_entities.FrameCounter);
+                using var pass = _entities.RunObjectPass(FixedUpdateClock.UpdateDelta, _player, interactionsOnly: true);
+                while (pass.MoveNext()) { }
+                native[0xcba0] = _dialogue.IsOpen ? (byte)1 : (byte)0;
+            }
+            // An input-enabled Link can begin holding a bomb before the next
+            // live treasure visit, exactly as the published Ages replay does.
+            _runtimeState.SetField("wLinkGrabState", 0x83); native[0xcc5a] = 0x83;
+            for (int visit = 0; visit < 3; visit++)
+            {
+                ObjectVisit();
+                FailIf(reward.State != PickupState.Waiting || native[child+4] != 2 || _dialogue.IsOpen ||
+                    _inventory.HasTreasure(treasure), source + ": a held object must prevent native treasure collection.");
+            }
+            _runtimeState.SetField("wLinkGrabState", 0); native[0xcc5a] = 0;
+            ObjectVisit();
+            FailIf(reward.State != PickupState.Collected || native[child+4] != 3 ||
+                !_inventory.HasTreasure(treasure) || !_dialogue.IsOpen,
+                source + ": ordinary source contact must collect on the first ungrabbed visit.");
+            _dialogue.Close();
         }
         ReinitializeGameplayForValidation();
     }

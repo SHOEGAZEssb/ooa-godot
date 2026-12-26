@@ -140,7 +140,7 @@ internal sealed class RoomEventContext(
         (id, message, choice, flags) => _dialogue.ShowShopMessage(id, message, CurrentDialogueScreen(), choice, flags));
     internal void CloseDialogue()=>_dialogue.Close();
 
-    public GroundTreasurePickup GrantNativeHelperTreasure(
+    public GroundTreasurePickup SpawnNativeHelperTreasure(
         int group,
         int room,
         int treasureId,
@@ -148,7 +148,7 @@ internal sealed class RoomEventContext(
         string treasureObject,
         string source,
         int? objectParameter = null,
-        bool nativeDispatch = false)
+        byte zHigh = 0)
     {
         Vector2 position = Player.Position;
         var request = new GroundTreasureGrantRequest(
@@ -166,10 +166,9 @@ internal sealed class RoomEventContext(
             ExpectedSubId = parameter,
             ExpectedObjectParameter = objectParameter ?? parameter
         };
-        if (!nativeDispatch) return Entities.GrantGroundTreasure(request, Player);
-        var treasure = Entities.SpawnGroundTreasure(request);
-        treasure.QueueNativeGrant();
-        return treasure;
+        // The native helper allocates $60, not an inventory grant. Its normal
+        // physical contact handler still owns the collection and text gates.
+        return Entities.Spawn<GroundTreasurePickup>(new GroundTreasureGrantSpawn(request, zHigh));
     }
 
     private static bool Matches(NpcCharacter npc, int interactionId, int subId) =>

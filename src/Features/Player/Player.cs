@@ -2393,6 +2393,7 @@ public partial class Player : Node2D
 		ParentItemAnimationState.SetPriority(_inventory.RuntimeState, 2, TreasureId.Bombs, 0);
 		ParentItemAnimationState.SetPriority(_inventory.RuntimeState, 2, TreasureId.Bracelet, 0);
 		_carriedObjectPose = true;
+		_inventory.RuntimeState.SetField("wLinkGrabState", 0x83);
 
 		QueueRedraw();
 	}
@@ -2431,8 +2432,16 @@ public partial class Player : Node2D
 	internal void SetBraceletEntityLiftFrame(int? frame) =>
 		_braceletEntityLiftFrame = frame;
 
-	internal void SetBraceletLiftCollisionsDisabled(bool disabled) =>
+	internal void SetBraceletLiftCollisionsDisabled(bool disabled)
+	{
 		_braceletLiftCollisionsDisabled = disabled;
+		// bombsBraceletParent publishes the grab byte before the later object
+		// slots run. The same byte gates contact, not just Link's animation.
+		var memory = _inventory.RuntimeState;
+		if (disabled) memory.SetField("wLinkGrabState", 0xc2);
+		else if (memory.ReadField("wLinkGrabState") == 0xc2)
+			memory.SetField("wLinkGrabState", _carriedObjectPose ? (byte)0x83 : (byte)0);
+	}
 
 	internal void ClearBraceletActionPose()
 	{
@@ -2449,6 +2458,7 @@ public partial class Player : Node2D
 		var onInterrupted = _onLiftInterrupted;
 		_onLiftInterrupted = null;
 		_carriedObjectPose = false;
+		_inventory.RuntimeState.SetField("wLinkGrabState", 0);
 		BraceletObjectWeight = 0;
 		if (interrupted) onInterrupted?.Invoke();
 		QueueRedraw();

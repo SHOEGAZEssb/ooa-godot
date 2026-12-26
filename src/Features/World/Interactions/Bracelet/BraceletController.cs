@@ -380,6 +380,7 @@ public sealed class BraceletController
             room.ActiveCollisions, _targetTile, out _targetRecord);
         _counter = 0;
         _state = BraceletState.GrabbingWall;
+        _rooms.RuntimeState.SetField("wLinkGrabState", 0x41);
         ParentItemAnimationState.Begin(_rooms.RuntimeState, 2, TreasureId.Bracelet,
             LinkItemDatabase.For(AssetRoot).ParentAnimationPriority(TreasureId.Bracelet));
         player.SetBraceletActionPose(BraceletActionPose.Pull);
@@ -734,6 +735,7 @@ public sealed class BraceletController
 
     private void ResetParent(Player player)
     {
+        if (_state == BraceletState.GrabbingWall) _rooms.RuntimeState.SetField("wLinkGrabState", 0);
         ParentItemAnimationState.Clear(_rooms.RuntimeState, 2, TreasureId.Bracelet);
         player.SetBraceletLiftCollisionsDisabled(false);
         player.ClearBraceletActionPose();

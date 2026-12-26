@@ -199,10 +199,12 @@ public sealed partial class ValidationRoot
                     FailIf(player.PrecisePosition != expectedXY ||
                         memory.ReadWramByte(0xd030) != rom[0xd030] ||
                         player.LinkAnimationCounter != rom[0xd020] ||
-                        memory.ReadWramByte(0xd031) != rom[0xd031],
+                        memory.ReadWramByte(0xd031) != rom[0xd031] ||
+                        memory.ReadField("wLinkGrabState") != rom.ReadNativeByte(memory.FieldAddress("wLinkGrabState")),
                         $"{memory.Game}, batch={batched}, Bomb lift update {update}: " +
                         $"XY {player.PrecisePosition}/{expectedXY}, underlying WALK counter " +
-                        $"{player.LinkAnimationCounter}/{rom[0xd020]}, graphic {memory.ReadWramByte(0xd031):x2}/{rom[0xd031]:x2}.");
+                        $"{player.LinkAnimationCounter}/{rom[0xd020]}, graphic {memory.ReadWramByte(0xd031):x2}/{rom[0xd031]:x2}, " +
+                        $"grab {memory.ReadField("wLinkGrabState"):x2}/{rom.ReadNativeByte(memory.FieldAddress("wLinkGrabState")):x2}.");
                 });
         }
     }

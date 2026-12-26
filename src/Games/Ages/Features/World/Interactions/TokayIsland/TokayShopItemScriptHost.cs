@@ -116,9 +116,9 @@ internal sealed class TokayShopItemScriptHost : RoomCutsceneCommandHost
         {
             _state[0x7c] = id;
             if (Context.Entities.InteractionSlotAvailable)
-                _reward = Context.GrantNativeHelperTreasure(Context.Rooms.ActiveGroup, Context.Rooms.CurrentRoom.Id,
+                _reward = Context.SpawnNativeHelperTreasure(Context.Rooms.ActiveGroup, Context.Rooms.CurrentRoom.Id,
                     id, subid, name, "scripts/ages:tokayShopItemScript",
-                    objectParameter: TokayTradingEvent.ShopRewardObjectParameter(id, subid), nativeDispatch: true);
+                    objectParameter: TokayTradingEvent.ShopRewardObjectParameter(id, subid));
             _stage = TokayTradingStage.ShopReward;
         }
     }
