@@ -49,7 +49,7 @@ internal sealed partial class IronMaskCharacter : EnemyCharacter, ISwitchHookEne
     {
         AssetRoot = record.AssetRoot;
         Record=record; _random=random; _sound=sound; _createChild=createChild;
-        InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         KnockbackAngle=knockbackAngle;
         _movement=new(this,room);
         ConfigureHazards(room,zPosition:()=>ZFixed);
@@ -60,7 +60,7 @@ internal sealed partial class IronMaskCharacter : EnemyCharacter, ISwitchHookEne
     internal void InitializeState()
     {
         if (State != 0) return;
-        _random.Next(); State=8; Counter1=(Counter1+_data.IronMaskState[1].Value)&255; Visible=true;
+        ConsumeNativeStandardInit(_random); State=8; Counter1=(Counter1+_data.IronMaskState[1].Value)&255; Visible=true;
         CollisionMode=_data.IronMaskState[2].Value;
         if (Record.SubId == 0) return;
         CollisionMode=_data.IronMaskState[3].Value;

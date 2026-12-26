@@ -28,6 +28,8 @@ public sealed partial class ValidationRoot
                 int address=0xd080+slot*256;
                 rom[address]=(byte)(1|(slot<<4));rom[address+1]=0x1c;
                 rom.Word(address+10,(int)entity.Node.Position.Y*256);rom.Word(address+12,(int)entity.Node.Position.X*256);
+                FailIf(((IronMaskCharacter)entity.Node).Health != rom[address+0x29],
+                    "An allocated Iron Mask state-zero page has no HP until enemyStandardUpdate loads its properties.");
             }
             bool frozen=true;_entities.TextActiveSource=()=>frozen;int update=0,turns=0;
             void Compare()
@@ -36,7 +38,7 @@ public sealed partial class ValidationRoot
                 foreach(var (entity,slot) in masks)
                 {
                     var enemy=(IronMaskCharacter)entity.Node;int address=0xd080+slot*256;
-                    FailIf(enemy.State!=rom[address+4] || enemy.Counter1!=rom[address+6] || enemy.Angle!=rom[address+9] ||
+                    FailIf(enemy.Health != rom[address+0x29] || enemy.State!=rom[address+4] || enemy.Counter1!=rom[address+6] || enemy.Angle!=rom[address+9] ||
                         enemy.CollisionMode!=rom[address+0x25] || enemy.Position!=new Vector2(rom.Word(address+12)/256f,rom.Word(address+10)/256f) ||
                         SomariaPrivate<int>(enemy.Animation,"_frameCounter")!=rom[address+0x20] || enemy.AnimationParameter!=rom[address+0x21],
                         $"Iron Mask$1c:$00 slot${slot:x2}, update{update}, batch={batch}: runtime state/counter/angle/mode={enemy.State}/{enemy.Counter1}/${enemy.Angle:x2}/${enemy.CollisionMode:x2}, XY={enemy.Position}, animation={SomariaPrivate<int>(enemy.Animation,"_frameCounter")}/{enemy.AnimationParameter}; ROM={rom[address+4]}/{rom[address+6]}/${rom[address+9]:x2}/${rom[address+0x25]:x2}, XY={rom.Word(address+12)/256f},{rom.Word(address+10)/256f}, animation={rom[address+0x20]}/{rom[address+0x21]}.");

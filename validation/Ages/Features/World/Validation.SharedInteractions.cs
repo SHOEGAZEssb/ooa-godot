@@ -151,7 +151,16 @@ public sealed partial class ValidationRoot
                 int[] rooms = [0x5d, 0x5f, 0x61, 0x63];
                 for (int i = 0; i < 4; i++) _saveData.SetRoomFlag(4, rooms[i], 0x40, (mask & (1 << i)) != 0);
                 _runtimeState.SetWramByte(0xcdd3, 0x05);
-                LoadValidationRoom(4, 0x66); Step();
+                LoadValidationRoom(4, 0x66);
+                var restore = _entities.Entities<DungeonCrystalRestoreRoomEntity>().Single();
+                // exercise the actual incoming preload entry separately from ordinary dispatch.
+                if (mask == 15)
+                {
+                    var presentation = restore.PrepareForScreenTransition([]);
+                    FailIf(presentation != ScreenTransitionPresentation.Hidden || restore.Visible || !restore.Finished,
+                        "The native crystal restore interaction must delete without exposing a visible root during scrolling.");
+                }
+                Step();
                 FailIf(_runtimeState.ReadWramByte(0xcdd3) != (0x05 | mask << 4) || _entities.Entities<DungeonCrystalRestoreRoomEntity>().Count != 0,
                     $"INTERAC $21:$18 must OR the four crystal flags into bits 4..7 and delete, mask=${mask:x2}.");
             }
