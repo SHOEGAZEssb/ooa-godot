@@ -42,8 +42,9 @@ internal sealed class ForestNpcRoomEntity
     {
         Entity.SetCollisionRadii(4, 4);
         Entity.SetScriptDrawOffset(new Vector2(0, -4));
-        if (Entity.Record.SubId == 0x0b)
-            Entity.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex);
+        // Every placed forest fairy state-zero handler ends in objectSetVisiblec1,
+        // and standardUpdate never rewrites those priority/terrain bits.
+        Entity.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex, withTerrainEffects: true);
         Entity.ShowInitializedPresentation();
     }
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

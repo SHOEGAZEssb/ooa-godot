@@ -33,6 +33,13 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(1, Vector2.Zero, batched: batched);
             native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter);
             CompareFairyInteractionSlotsRom(native, "forest hints after state0");
+            if (wanted)
+                foreach (var hint in hints)
+                {
+                    int address = 0xd040 + _entities.InteractionSlots.RequireIndex(hint) * 256;
+                    FailIf(native[address + 0x1a] != 0xc1 || hint.Npc.NativeDrawFlags != native[address + 0x1a],
+                        "Forest hint state zero must publish objectSetVisiblec1, including terrain and priority bits.");
+                }
             FailIf(hints.Any(n => n.NativeInitializationPending || n.Finished == wanted ||
                 wanted && !n.Npc.Visible || !wanted && !n.Npc.IsRetired),
                 "The shared state0 handler must show or retire all three hint fairies on the native visit.");
