@@ -174,7 +174,7 @@ internal sealed partial class NativeRomAssets
             const string impa = "impaNpc.s:getImpaNpcState";
             var flame = Global("FLAME_OF_DESPAIR_LIT");
             var tower = Global("PRE_BLACK_TOWER_CUTSCENE_DONE");
-            foreach (int variant in new[] {0,1,2,5,9,10,11,13,14})
+            foreach (int variant in new[] {0,1,2,3,4,5,9,10,11,13,14})
             {
                 bool linked = variant >= 9;
                 int state = linked ? variant - 9 : variant;
@@ -188,7 +188,7 @@ internal sealed partial class NativeRomAssets
                 else
                 {
                     Variant(0x4f,0,variant,0,impa,Global("GOT_RING_FROM_ZELDA",state == 4));
-                    if (state == 2) Variant(0x4f,0,variant,0,impa,Essence(4,false));
+                    if (state is 2 or 3) Variant(0x4f,0,variant,0,impa,Essence(4,state == 3));
                 }
             }
             for (int sub = 1; sub <= 2; sub++)

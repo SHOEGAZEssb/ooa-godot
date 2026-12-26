@@ -37,16 +37,20 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
         _initializeStoryOnce=initializeStoryOnce; _animateBeforeDialogue=animateBeforeDialogue;
         _deleteIfInactiveOnInitialization=deleteIfInactiveOnInitialization;
     }
-    protected NpcRoomEntity(NpcCharacter npc) : base(npc,npc.SetTransitionDrawOffset)
-    { _initializeStoryOnce=true; _scripted=true; }
+    protected NpcRoomEntity(NpcCharacter npc) : this(npc, deleteInactiveScripted: false) { }
+    protected NpcRoomEntity(NpcCharacter npc, bool deleteInactiveScripted) : base(npc,npc.SetTransitionDrawOffset)
+    { _initializeStoryOnce=true; _scripted=true; _deleteIfInactiveOnInitialization=deleteInactiveScripted; }
     protected virtual bool CanUpdateNpc => true;
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        if (!CanUpdateNpc || Finished || Script is GenericNpcScriptHost && !Entity.Active && !_deleteIfInactiveOnInitialization) return;
+        if ((!CanUpdateNpc && !ReservesInitializationSlot) || Finished ||
+            Script is GenericNpcScriptHost && !Entity.Active && !_deleteIfInactiveOnInitialization) return;
         if (!Initialized)
         {
             Initialized=true;
-            if (!InitializeNpc(frame,spawns)) return;
+            BeforeInitializationPredicate(frame, spawns);
+            DeleteIfRejectedByInitialization();
+            if (Finished || !InitializeNpc(frame,spawns)) return;
         }
         if (Finished || UpdateNativeNpc(frame,spawns)) return;
         // Link sets pressedAButton in its earlier update. Most ordinary
@@ -60,9 +64,9 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
         if (!_animateBeforeDialogue) AdvanceNpc(frame);
         Entity.ProjectNativePosition();
     }
+    protected virtual void BeforeInitializationPredicate(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) { }
     protected virtual bool InitializeNpc(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {
-        DeleteIfRejectedByInitialization();
         if (Finished || InitializationTail == NpcInitializationTail.Return) return false;
         if (InitializationTail == NpcInitializationTail.Animate)
         {
@@ -83,7 +87,10 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     protected virtual bool UpdateNativeNpc(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns) => false;
     ScreenTransitionPresentation IScreenTransitionPreloadRoomEntity.PrepareForScreenTransition(Player? player, ICollection<RoomEntitySpawn> spawns)
     {
-        if (player is not null && !Initialized && Script is GenericNpcScriptHost)
+        // The restricted incoming pass admits pending state-zero handlers,
+        // including scripted actors which may delete on their source predicate.
+        if (player is not null && !Initialized && (Script is GenericNpcScriptHost ||
+            _scripted && _deleteIfInactiveOnInitialization))
             UpdateFrame(new(player, 0, false, null), spawns);
         return PrepareForScreenTransition(spawns);
     }

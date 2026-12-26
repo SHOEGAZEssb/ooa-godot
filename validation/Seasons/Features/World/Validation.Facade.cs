@@ -75,6 +75,39 @@ public sealed partial class ValidationRoot
                 var entities = session.Entities;
                 var app = new ApplicationValidationFixture(root);
                 session.DebugTravel(4, 0x21);
+                if (attack == 1)
+                {
+                    // Labelled source-handler fixture: visit PART $2e state
+                    // zero, then its actual two animParameter layout writes.
+                    var layoutOnlyFixture = session.Rooms.GetRoom(4, 0x21);
+                    var point = Enumerable.Range(0, layoutOnlyFixture.WidthInTiles * layoutOnlyFixture.HeightInTiles)
+                        .Select(i => new Vector2((i % layoutOnlyFixture.WidthInTiles) * 16 + 8,
+                            (i / layoutOnlyFixture.WidthInTiles) * 16 + 8))
+                        .First(pos => layoutOnlyFixture.GetTerrainInfo(pos).Collision == 0 &&
+                            layoutOnlyFixture.GetMetatile(pos) != 0xf3);
+                    int packed = layoutOnlyFixture.GetPackedPosition(point);
+                    byte initialTile = layoutOnlyFixture.GetMetatile(point);
+                    byte[] displayed = BackgroundMetatile(layoutOnlyFixture, packed);
+                    var reference = new BraceletRom(layoutOnlyFixture, point, ObjectDirection.Down, 0xff, game: OracleGame.Seasons);
+                    const int part = 0xd0c0;
+                    reference[part] = 1; reference[part + 1] = 0x2e;
+                    reference[part + 0x0b] = (byte)point.Y; reference[part + 0x0d] = (byte)point.X;
+                    reference.AdvanceParts();
+                    FailIf(reference[part] == 0 || reference[part + 4] != 1,
+                        "Facade hole fixture must initialize the native PART $2e on the selected floor.");
+                    foreach (byte parameter in new byte[] { 1, 2 })
+                    {
+                        reference[part + 0x21] = parameter;
+                        reference.AdvanceParts();
+                        byte sourceTile = reference[0xcf00 + packed];
+                        layoutOnlyFixture.SetLayoutTileOnly(point, sourceTile, 0);
+                        FailIf(sourceTile != (parameter == 1 ? 0xf3 : initialTile) ||
+                            layoutOnlyFixture.GetMetatile(point) != sourceTile ||
+                            layoutOnlyFixture.GetTerrainInfo(point).Collision != reference[0xce00 + packed] ||
+                            !BackgroundMetatile(layoutOnlyFixture, packed).SequenceEqual(displayed),
+                            "Facade native direct-layout operation must preserve collision and rendered tiles.");
+                    }
+                }
                 session.Link.WarpTo(new(120, 120));
                 session.Link.BeginCutsceneControl();
                 session.Transitions.ResetCamera();
@@ -146,7 +179,9 @@ public sealed partial class ValidationRoot
                         int addr = first + index * 256;
                         var xy = new Vector2(native[addr + 13], native[addr + 11]);
                         int pos = session.Room.GetPackedPosition(hole.Position);
-                        FailIf(native[addr] == 0 || hole.Position != xy || session.Room.GetMetatile(hole.Position) != native[0xcf00 + pos],
+                        byte nativeTile = native[0xcf00 + pos];
+                        FailIf(native[addr] == 0 || hole.Position != xy || session.Room.GetMetatile(hole.Position) != nativeTile ||
+                            session.Room.GetTerrainInfo(hole.Position).Collision != native[0xce00 + pos],
                             $"Facade hole {index} update {tick}: {hole.Position}/{xy}, layout[{pos:x2}] {session.Room.GetMetatile(hole.Position):x2}/{native[0xcf00 + pos]:x2}, native state {native[addr + 4]}, parameter {native[addr + 0x21]:x2}, target {session.Link.Position}.");
                     }
                     FailIf(count != retailCount, $"Facade attack {attack}, update {tick}: child count {count}/{retailCount}.");

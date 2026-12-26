@@ -129,9 +129,34 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation(); _saveData.SetLinkedGame(linked);
             _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, false);
-            LoadValidationRoom(0, 0x3a); StepGameplayUpdates(3, Vector2.Zero, batched: batched);
+            LoadValidationRoom(0, 0x3a);
+            int[] sourceSlots = [3, 4, 5, 7, 8];
+            for (int i = 0; i < ids.Length; i++)
+            {
+                var actor = _entities.EntityAdapters<AgesScriptNpcRoomEntity>().Single(a => a.Npc.Record.Id == ids[i]);
+                int physicalSlot = _entities.InteractionSlots.RequireIndex(actor);
+                FailIf(physicalSlot != sourceSlots[i] || actor.Npc.Visible,
+                    $"Postgame actor ${ids[i]:x2} must reserve native slot D{sourceSlots[i]:x}40 before its state-zero predicate.");
+                if (!batched) AssertNativeNpcAdmission(actor.Npc, physicalSlot, expected: false);
+            }
+            StepGameplayUpdates(3, Vector2.Zero, batched: batched);
+            FailIf(sourceSlots.Any(slot => _entities.InteractionSlots.At(slot) is not null),
+                "Rejected postgame audience did not release its source slots on state-zero dispatch.");
             FailIf(_entities.Entities<NpcCharacter>().Any(n => ids.Contains(n.Record.Id) && n.Active),
                 "Postgame audience existed before GLOBALFLAG_FINISHEDGAME.");
+            if (!batched)
+            {
+                LoadValidationRoom(0, 0x4a);
+                var incoming = _world.LoadRoom(0, 0x3a);
+                _entities.BeginScreenTransition(0, incoming, Vector2.Up * incoming.Height, _player);
+                var pending = _entities.EntityAdapters<AgesScriptNpcRoomEntity>().Where(a => ids.Contains(a.Npc.Record.Id)).ToArray();
+                FailIf(pending.Length != ids.Length || pending.Any(a => _entities.InteractionSlots.IndexOf(a) < 0),
+                    "Incoming postgame NPCs must occupy their physical slots before the restricted state-zero pass.");
+                _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+                FailIf(pending.Any(a => _entities.InteractionSlots.IndexOf(a) >= 0),
+                    "The first incoming object pass must retire all five rejected source actors, not wait for scroll completion.");
+                _entities.FinishScreenTransition();
+            }
             _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame);
             FailIf(_entities.Entities<NpcCharacter>().Any(n => ids.Contains(n.Record.Id) && n.Active),
                 "Postgame audience respawned without re-entry after its state-zero deletion.");

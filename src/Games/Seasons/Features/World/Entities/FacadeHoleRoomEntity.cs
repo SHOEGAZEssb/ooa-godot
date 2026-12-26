@@ -52,8 +52,7 @@ internal sealed partial class FacadeHoleRoomEntity : TransitionOffsetNode2D, IRo
         if (parameter is 1 or 2)
         {
             if (parameter == 1) _originalTile = _room.GetMetatile(Position);
-            _room.SetPositionTileAndCollision(Position, parameter == 1 ? (byte)0xf3 : _originalTile,
-                _room.GetTerrainInfo(Position).Collision, _world.AnimationTick(), preserveRenderedTile: true);
+            _room.SetLayoutTileOnly(Position, parameter == 1 ? (byte)0xf3 : _originalTile, _world.AnimationTick());
         }
         _pose.Advance();
         QueueRedraw();

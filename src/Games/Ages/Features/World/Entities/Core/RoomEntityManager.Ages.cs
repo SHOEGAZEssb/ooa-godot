@@ -68,6 +68,9 @@ public sealed partial class RoomEntityManager
     internal bool ShouldShowAgesNpc(NpcCharacter npc) => _saveData is null
         ? npc.Active : _npcVisibility.ShouldShow(npc.BaseRecord, _saveData, _runtimeState);
 
+    internal bool ShouldShowAgesNpc(NpcRecord record) => _saveData is null ||
+        _npcVisibility.ShouldShow(record, _saveData, _runtimeState);
+
     internal void RefreshAgesNpcState(IEnumerable<IRoomEntity> entities)
     {
         if (_saveData is null)

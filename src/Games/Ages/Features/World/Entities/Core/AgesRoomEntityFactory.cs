@@ -2870,14 +2870,14 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         }
 
         int[] expectedImpaVariants =
-            [0x00, 0x01, 0x02, 0x05, 0x09, 0x0a, 0x0b, 0x0d, 0x0e];
+            [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x09, 0x0a, 0x0b, 0x0d, 0x0e];
         impas.Sort(static (left, right) => left.Var03.CompareTo(right.Var03));
         if (impas.Count != expectedImpaVariants.Length ||
             nayru is null ||
             zelda is null)
         {
             throw new InvalidOperationException(
-                "Room 3:9e requires nine Impa states, Nayru $36:$0b, and " +
+                "Room 3:9e requires eleven Impa states, Nayru $36:$0b, and " +
                 "Zelda $ad:$07.");
         }
         for (int index = 0; index < expectedImpaVariants.Length; index++)
@@ -2890,7 +2890,16 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     $"${impas[index].Var03:x2}.");
             }
         }
-        placements.Bind(0, AgesInteractionId.ImpaNpc, 0, () => impas.Select(record => CreateNayruHouseNpc(record, room)));
+        placements.Bind(0, AgesInteractionId.ImpaNpc, 0, () =>
+        {
+            // The one placed $4f:$00 page selects its imported state-zero
+            // variant. Other possible presentations are not placed objects.
+            NpcRecord[] selected = _saveData is null ? [impas[0]] : impas.Where(owner.ShouldShowAgesNpc).ToArray();
+            if (selected.Length > 1)
+                throw new InvalidOperationException("Impa state-zero predicates are not mutually exclusive.");
+            // Even a rejected actor owns its native slot until state zero.
+            return [CreateNayruHouseNpc(selected.Length == 0 ? impas[0] : selected[0], room)];
+        });
         placements.BindNpc(nayru.Value, () => CreateNayruHouseNpc(nayru.Value, room));
         placements.BindNpc(zelda.Value, () => CreateNayruHouseNpc(zelda.Value, room));
 

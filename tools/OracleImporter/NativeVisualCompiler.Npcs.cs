@@ -43,10 +43,10 @@ internal static partial class NativeIndexCompiler
             switch (origin)
             {
                 case NpcOrigin.Impa:
-                    foreach (byte variant in new byte[] { 0, 1, 2, 5, 9, 10, 11, 13, 14 })
+                    foreach (byte variant in new byte[] { 0, 1, 2, 3, 4, 5, 9, 10, 11, 13, 14 })
                     {
                         Bind($"impaNpc_determineTextAndPositionInHouse@val{variant:x2}");
-                        ushort text = variant switch { 0 or 9 => 0x0120, 1 or 10 => 0x0121, 2 or 11 => 0x0122, 13 => 0x012c, _ => 0x0123 };
+                        ushort text = variant switch { 0 or 9 => 0x0120, 1 or 10 => 0x0121, 2 or 3 or 4 or 11 => 0x0122, 13 => 0x012c, _ => 0x0123 };
                         Register(new(Specialized, text, Facing, variant));
                     }
                     break;

@@ -878,6 +878,12 @@ public sealed class OracleRoomData
         ReplaceRoomTexture(activeHeaders);
     }
 
+    // A direct wRoomLayout write does not touch wRoomCollisions or the
+    // displayed tilemap; retain both independent owners.
+    internal void SetLayoutTileOnly(Vector2 localPoint, byte tile, long animationTick) =>
+        SetPositionTileAndCollision(localPoint, tile, GetTerrainInfo(localPoint).Collision,
+            animationTick, preserveRenderedTile: true);
+
     internal void SetPositionTileAndCollision(
         Vector2 localPoint,
         byte tile,
