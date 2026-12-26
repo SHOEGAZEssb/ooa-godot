@@ -5,6 +5,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedDimitriBraceletPickupRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (bool throwAfterPickup in new[] { false, true })
             WithGameplayCheckpoint(game, (root, batched) =>
             {
                 var session = root._gameplaySession!;
@@ -75,6 +76,21 @@ public sealed partial class ValidationRoot
                 fixture.Step(12, Vector2.Zero, batched: batched, afterUpdate: () => Compare(0));
                 FailIf(native[0xd105] != 1 || player.BraceletObjectWeight != 4,
                     $"{game}: Dimitri must publish weight $40 on his next eligible visit.");
+                if (throwAfterPickup)
+                {
+                    for (int wait = 0; wait < 80 && native[0xd204] != 3; wait++)
+                        fixture.Step(1, Vector2.Zero, batched: batched, afterUpdate: () => Compare(0));
+                    FailIf(native[0xd204] != 3, $"{game}: native lift must finish before the throw.");
+                    fixture.Step(1, Vector2.Down, held: ["attack"], pressed: ["attack"], batched: batched,
+                        afterUpdate: () => Compare(0x81));
+                    FailIf(native[0xd105] != 2 || native[0xdc00] == 0,
+                        $"{game}: throw must allocate the physical Bracelet child and change Dimitri's substate.");
+                    for (int wait = 0; wait < 180 && native[0xd104] == 2; wait++)
+                        fixture.Step(1, Vector2.Zero, batched: batched, afterUpdate: () => Compare(0));
+                    FailIf(native[0xd104] != 1 || actor.Phase != DimitriPhase.Waiting || native[0xdc00] != 0,
+                        $"{game}: throw and landing must retire the native child and restore the waiting companion.");
+                    return;
+                }
                 // The native held-copy routine also runs during scroll. The
                 // player's screen-relative position must not leak into D1.
                 Vector2 logicalPosition = new(147.75f, 66.5f);

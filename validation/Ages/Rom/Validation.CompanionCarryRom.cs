@@ -115,7 +115,7 @@ public sealed partial class ValidationRoot
             StepCompanionRom(actor, rom, 90, Vector2.Zero, batched, compare: () =>
             {
                 update++;
-                foreach (int address in new[] { 0xd100, 0xd101, 0xd108, 0xd10a, 0xd10b, 0xd10c, 0xd10d })
+                foreach (int address in new[] { 0xd100, 0xd101, 0xd108, 0xd10a, 0xd10b, 0xd10c, 0xd10d, 0xd10e, 0xd10f })
                     FailIf(_runtimeState.ReadWramByte(address) != rom[address],
                         $"Dimitri throw update={update}, drop={drop}, direction={direction}, terrain={terrain}: live byte${address:x4} differs from the retained native animal.");
                 if (rom[0xdc00] != 0 && rom[0xdc04] == 3)

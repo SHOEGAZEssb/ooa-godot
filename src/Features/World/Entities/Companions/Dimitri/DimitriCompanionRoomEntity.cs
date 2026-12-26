@@ -402,7 +402,15 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
                 UpdateThrown(player);
                 break;
             case DimitriPhase.ThrownLanding:
-                if (!OracleObjectMath.UpdateSpeedZ(ref _carried.ZFixed, ref _carried.SpeedZ, 0x40)) break;
+                CompanionRuntimeState.ReleaseCarried(_runtime, SpecialObjectId.Dimitri);
+                bool landed = OracleObjectMath.UpdateSpeedZ(ref _carried.ZFixed, ref _carried.SpeedZ, 0x40);
+                // The related SPECIALOBJECT owns its full Z and velocity again
+                // once the Bracelet child has retired in substate three.
+                _runtime.SetWramByte(0xd10e, unchecked((byte)_carried.ZFixed));
+                _runtime.SetWramByte(0xd10f, unchecked((byte)(_carried.ZFixed >> 8)));
+                _runtime.SetWramByte(0xd114, unchecked((byte)_carried.SpeedZ));
+                _runtime.SetWramByte(0xd115, unchecked((byte)(_carried.SpeedZ >> 8)));
+                if (!landed) break;
                 _tileBreaker.TryBreak(_precisePosition + new Vector2(0, 5), 0x13, spawns);
                 CheckHazard();
                 if (_phase == DimitriPhase.Hazard) break;
@@ -790,6 +798,9 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
             }
             _precisePosition = OracleObjectMath.ToPixelPosition(_braceletChildMotion.GroundPosition) + fraction;
             _carried.ZFixed = (_braceletChildMotion.ZFixed & ~0xff) | (_carried.ZFixed & 0xff);
+            // ITEM_BRACELET objectCopyPosition writes the related object's
+            // high Z byte, preserving its previously allocated fraction.
+            _runtime.SetWramByte(0xd10f, unchecked((byte)(_carried.ZFixed >> 8)));
         }
         Position = OracleObjectMath.ToPixelPosition(_precisePosition);
         CompanionRuntimeState.Update(_runtime, SpecialObjectId.Dimitri, _precisePosition, _direction);
