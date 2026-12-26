@@ -89,7 +89,7 @@ public sealed partial class ValidationRoot
 
         void RunPreludeToRemote()
         {
-            for (int frame = 0; frame < 700 + BlackTowerExplanationScroll.CountForStage(1) * BlackTowerExplanationScroll.DelayUpdates + BlackTowerExplanationScroll.HoldUpdates && !remote.HasState; frame++)
+            for (int frame = 0; frame < 700 + BlackTowerExplanationScroll.CountForStage(1) * BlackTowerExplanationScroll.DelayUpdates + BlackTowerExplanationScroll.HoldUpdates && (postD3.HasState || !remote.HasState); frame++)
             {
                 if (_dialogue.IsOpen)
                     _dialogue.Close();
@@ -278,15 +278,17 @@ public sealed partial class ValidationRoot
                 _rooms.ActiveGroup != group || _rooms.CurrentRoom.Id != room ||
                 _player.Position != new Vector2(record.ReturnX, record.ReturnY) ||
                 _player.FacingVector != Vector2I.Down || !_player.Visible ||
-                !_hud.Visible || !remote.Prepared ||
+                !_hud.Visible || !remote.HasState ||
+                remote.CommandInstruction != 3 || remote.CommandCounter != 0 ||
+                _runtimeState.ReadWramByte(0xd241) != AgesInteractionId.RemoteMakuCutscene ||
                 !_saveData.HasRoomFlag(
                     record.PastFlagGroup,
                     record.PastFlagRoom,
                     (byte)record.PastRoomFlag) ||
                 !_saveData.HasGlobalFlag(record.StandardGlobalFlag) ||
-                _sound.ActiveMusic != 0,
+                _sound.ActiveMusic != SoundId.MusMakuTree,
                 "The stage-1 return did not restore room 0:ba, Link at " +
-                "$65,$58 facing down, status bar, STOPMUSIC, past room 1:76 " +
+                "$65,$58 facing down, status bar, physical remote script, past room 1:76 " +
                 "bit $01, and the unlinked flute-purchase flag.");
             StepRoomEventFrames(record.FadeFrames + 1);
             FailIf(
@@ -296,12 +298,14 @@ public sealed partial class ValidationRoot
                     Group: group, Room: room, InteractionId: AgesInteractionId.RemoteMakuCutscene,
                     SubId: 0, Var03: 4, EssenceMask: 0x04,
                     ConfettiKind: RemoteMakuConfettiKind.Present
-                } || _runtimeState.ReadField("wDisabledObjects") != 0x81 ||
-                _runtimeState.ReadField("wMenuDisabled") != 0x80 ||
-                remote.CommandInstruction != 3 ||
+                } || _runtimeState.ReadField("wDisabledObjects") != 1 ||
+                _runtimeState.ReadField("wMenuDisabled") != 1 ||
+                remote.CommandInstruction != 3 || remote.CommandCounter != 8 ||
                 _sound.ActiveMusic != SoundId.MusMakuTree,
                 "Room 0:ba did not transfer ownership to imported " +
-                "$8a:$00/v$04 after the return fade.");
+                $"$8a:$00/v$04 after the return fade: stage={postD3.Stage}, " +
+                $"remote={remote.Stage}, masks={_runtimeState.ReadField("wDisabledObjects"):x2}/{_runtimeState.ReadField("wMenuDisabled"):x2}, " +
+                $"command={remote.CommandInstruction}, counter={remote.CommandCounter}, music={_sound.ActiveMusic:x2}.");
             StepToRemoteDialogue();
             FailIf(
                 _dialogue.Position.Y != 24 || postD3.DialogueScreen is not null ||

@@ -53,7 +53,11 @@ internal abstract class RemoteMakuEvent :
 
     protected void Begin(NativeInteractionState? state = null)
     {
-        Cancel();
+        // A newly allocated interaction can start while a different
+        // cutscene still owns the return fade. Only clean up our own prior run.
+        if (HasState) Cancel();
+        _textboxFlags = 0;
+        _dontUpdateStatusBar = 0;
         _physicalScript = state is not null;
         _runner = new(this, state);
         _stage = RemoteMakuEventStage.Running;

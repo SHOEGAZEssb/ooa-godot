@@ -7,7 +7,6 @@ namespace Oracles;
 internal sealed class RemoteMakuThirdEssenceEvent : RemoteMakuEvent
 {
     private readonly RemoteMakuThirdEssenceDatabase _database;
-    private bool _prepared;
 
     internal RemoteMakuThirdEssenceEvent(RoomEventContext context)
         : this(context, RoomEventSourceData.Shared.MakuThird)
@@ -23,49 +22,32 @@ internal sealed class RemoteMakuThirdEssenceEvent : RemoteMakuEvent
     }
 
     internal RemoteMakuThirdEssenceDatabase Database => _database;
-    internal bool Prepared => _prepared;
-
-    internal bool PrepareAfterPostD3(
+    internal bool AllocateAfterPostD3(
         int pastFlagGroup,
         int pastFlagRoom,
         int pastRoomFlag,
         int standardGlobalFlag)
     {
         RemoteMakuEventRecord record = _database.Record;
-        OracleSaveData save = Context.Rooms.SaveData;
-        if (Context.Rooms.ActiveGroup != record.Group ||
-            Context.Rooms.CurrentRoom.Id != record.Room ||
-            (save.ReadWramByte(AgesWramAddress.wEssencesObtained) & record.EssenceMask) == 0 ||
-            save.HasRoomFlag(record.Group, record.Room, (byte)record.RoomFlag))
-        {
-            return false;
-        }
+        var room = Context.Rooms.CurrentRoom;
+        var source = new NativeObjectInstruction(0, 0, 2, false, 0,
+            record.InteractionId, record.SubId, 0, 0, 0, record.Var03, 0, 0,
+            "miscCutscenes.s:blackTowerExplanationCutsceneHandler@cbb8_01@state6");
 
-        // @val04 performs these writes during the dynamic interaction's
-        // state-0 update, while the return room is still hidden by white.
-        save.SetRoomFlag(
-            pastFlagGroup, pastFlagRoom, checked((byte)pastRoomFlag));
-        if (!save.IsLinkedGame)
-            save.SetGlobalFlag(standardGlobalFlag);
-        _prepared = true;
-        return true;
-    }
-
-    internal void StartPrepared()
-    {
-        if (!_prepared)
-        {
-            throw new System.InvalidOperationException(
-                "Room 0:ba remote Maku event was not initialized by the " +
-                "post-D3 controller.");
-        }
-        _prepared = false;
-        Begin();
-    }
-
-    public override void Cancel()
-    {
-        _prepared = false;
-        base.Cancel();
+        return Context.Entities.TryAllocateInteraction(() =>
+            new RemoteMakuPlacedInteraction(Context, room, source, record,
+                () =>
+                {
+                    OracleSaveData save = Context.Rooms.SaveData;
+                    if ((save.ReadWramByte(AgesWramAddress.wEssencesObtained) & record.EssenceMask) == 0)
+                        return false;
+                    // remoteMakuCutscene.s @val04 writes these flags before
+                    // the common admission check for room flag $40.
+                    save.SetRoomFlag(pastFlagGroup, pastFlagRoom, checked((byte)pastRoomFlag));
+                    if (!save.IsLinkedGame)
+                        save.SetGlobalFlag(standardGlobalFlag);
+                    return MatchesEssenceRoom(Context.Rooms.ActiveGroup, room);
+                },
+                state => Begin(state), AdvancePlacedScript)) is not null;
     }
 }

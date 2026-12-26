@@ -522,11 +522,14 @@ public sealed partial class ValidationRoot
                     adjacentHeartControls +=
                         CountOccurrences(message, "\\heartpromised");
                     byteEscapes += CountOccurrences(message, "\\x20");
+                    // A native textbox-position command may precede the
+                    // slowdown (TX_0010); printable text must never do so.
+                    bool leadingSlow = message.StartsWith(@"\slow()", StringComparison.Ordinal) ||
+                        System.Text.RegularExpressions.Regex.IsMatch(message, @"^\\pos\([0-3]\)\\slow\(\)");
                     FailIf(
-                        message.Contains("\\slow()", StringComparison.Ordinal) &&
-                        !message.StartsWith("\\slow()", StringComparison.Ordinal),
+                        message.Contains(@"\slow()", StringComparison.Ordinal) && !leadingSlow,
                         $"Generated text in {relative} moved \\slow() away from " +
-                        "the source-supported leading position.");
+                        "the source-supported leading control position.");
 
                     foreach (string command in
                              DialogueBox.UnresolvedCommandsForValidation(message))

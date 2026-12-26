@@ -247,7 +247,7 @@ internal sealed class PostD3RemoteMakuEvent :
                 return;
             case PostD3RemoteMakuStage.ReturnFadeIn:
                 if (!_context.Transitions.NativePaletteFadeActive)
-                    FinishAndStartRemoteMaku();
+                    FinishReturn();
                 return;
             default:
                 throw new InvalidOperationException(
@@ -489,7 +489,7 @@ internal sealed class PostD3RemoteMakuEvent :
         _context.Sound.PlaySound(SoundId.SndCtrlStopMusic);
         _context.Hud.ShowStatusBar();
         _context.Hud.Visible = true;
-        if (!_remoteMaku.PrepareAfterPostD3(
+        if (!_remoteMaku.AllocateAfterPostD3(
                 record.PastFlagGroup,
                 record.PastFlagRoom,
                 record.PastRoomFlag,
@@ -506,14 +506,16 @@ internal sealed class PostD3RemoteMakuEvent :
         _stage = PostD3RemoteMakuStage.ReturnFadeIn;
     }
 
-    private void FinishAndStartRemoteMaku()
+    private void FinishReturn()
     {
         RestoreFade();
         _stage = PostD3RemoteMakuStage.Inactive;
         Memory.SetWramByte(NativeCutsceneRequest.IndexAddress, 1);
         _context.Player.EndCutsceneControl(this);
-        _input.Relinquish(); // the successor's script owns the input flags.
-        _remoteMaku.StartPrepared();
+        // Native state 7 writes these masks before updateAllObjects.
+        _input.SetDisabledObjects(1);
+        _input.SetMenuDisabled(1);
+        _input.Relinquish();
         // The global handler now runs before updateAllObjects; the normal
         // interaction tail drives the successor in this same update.
     }
