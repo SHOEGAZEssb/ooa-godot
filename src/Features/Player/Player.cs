@@ -883,7 +883,9 @@ public partial class Player : Node2D
 	private bool JustGrabbedShopStock(bool wasGrabbing) =>
 		_world.InShop && !wasGrabbing && GrabStateActive;
 	internal Vector2 PrecisePosition => _precisePosition;
-	internal int CarriedObjectAnimationFrame => GetWalkAnimationFrame();
+	// bank6.updateGrabbedObjectPosition reads the low nibble of
+    // w1Link.animParameter, even when scrolling suppresses walking updates.
+    internal int CarriedObjectAnimationFrame => (_inventory.RuntimeState.ReadWramByte(0xd021) & 0x0f) >> 2;
 	private int? _braceletEntityLiftFrame;
 	// updateGrabbedObjectPosition runs after the enemy/part/interaction
 	// visits. Read the current weight and facing here, not at parent admission.
