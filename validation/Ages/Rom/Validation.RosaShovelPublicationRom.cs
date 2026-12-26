@@ -5,6 +5,36 @@ public sealed partial class ValidationRoot
 {
     private void ValidateRosaShovelPublicationRom()
     {
+        // Both placed objects reserve pages before the first handler visit.
+        // In an unlinked file Tokay $07 allocates his $63 accessory before
+        // Rosa $68:$00 deletes herself, so the child must take the next page.
+        foreach (bool batched in new[] { false, true })
+        {
+            var save = OracleSaveData.CreateStandardGame(OracleGame.Ages);
+            save.SetLinkName("Link");
+            save.SetGlobalFlag(AgesGlobalFlag.PregameIntroDone); save.SetGlobalFlag(GlobalFlag.IntroDone);
+            InitializeTransientSession(save);
+            _saveData.SetRoomFlag(1, 0xcb, OracleSaveData.RoomFlag40, false);
+            LoadValidationRoom(1, 0xcb);
+            var rosa = _entities.EntityAdapters<RosaNpcRoomEntity>().Single();
+            var tokay = _entities.EntityAdapters<TokayNpcRoomEntity>().Single();
+            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0,
+                (int)_player.Position.X, (int)_player.Position.Y);
+            foreach (var actor in new[] { rosa.Npc, tokay.Npc })
+            {
+                int page = 0xd040 + _entities.InteractionSlot(actor) * 256;
+                native[page] = 1; native[page + 1] = (byte)actor.Record.Id;
+                native[page + 2] = (byte)actor.Record.SubId;
+                native[page + 11] = (byte)actor.Position.Y; native[page + 13] = (byte)actor.Position.X;
+            }
+            FailIf(_entities.InteractionSlots.IndexOf(rosa) != 3 || _entities.InteractionSlots.IndexOf(tokay) != 2 || rosa.Npc.Active,
+                "Rosa and Tokay must reserve their source pages before Rosa's linked-game predicate.");
+            StepGameplayUpdates(1, Vector2.Zero, batched: batched, afterUpdate: () => native.AdvanceInteractions(_entities.FrameCounter));
+            var accessory = _entities.EntityAdapters<TokayHeldAccessoryRoomEntity>().Single();
+            FailIf(native[0xd340] != 0 || native[0xd441] != 0x63 || _entities.InteractionSlots.IndexOf(rosa) >= 0 ||
+                _entities.InteractionSlots.IndexOf(accessory) != 4,
+                "Tokay must allocate his held accessory before Rosa's state-zero rejection releases page $d3.");
+        }
         foreach(bool batched in new[]{false,true})
         {
             var save=OracleSaveData.CreateStandardGame(OracleGame.Ages);save.SetLinkName("Link");save.SetLinkedGame(true);
