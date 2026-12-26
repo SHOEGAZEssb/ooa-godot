@@ -51,7 +51,9 @@ internal sealed class GameplayObjectDispatcher(
         entities.ClearSignalsAfterPlayer();
         // screenTransitionState1 runs at the object tail, after enemy/part/interaction passes.
         _arrivalPaletteAtTail = phases.AdvanceWarpEffects && transitions.DefersNativeArrivalPaletteUntilTail;
-        if (phases.AdvanceWarpEffects && !_arrivalPaletteAtTail && !transitions.RoomLoadColumnRevealActive)
+        if (_arrivalPaletteAtTail)
+            transitions.AdvanceDeferredFallingArrivalBeforeObjects();
+        else if (phases.AdvanceWarpEffects && !transitions.RoomLoadColumnRevealActive)
             transitions.UpdateWarpAndEffects(delta);
         if (transitions.TransitionObjectPassSuspended)
         {

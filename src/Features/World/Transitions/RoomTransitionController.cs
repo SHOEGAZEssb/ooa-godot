@@ -107,6 +107,7 @@ public class RoomTransitionController : IDisposable
 	private int _destinationWalkFrame;
 	private bool _destinationFall;
 	private bool _destinationFallInitializationPending;
+	private bool? _deferredFallArrivalReady;
 	private bool _standingArrivalPending;
 	public bool IsTransitioning => !_disposed && (_warpActive || _scroll.Active || _roomView.IsTransitioning);
 	// cutscene00 becomes cutscene01 after the first destination object
@@ -631,12 +632,21 @@ public class RoomTransitionController : IDisposable
 		return true;
 	}
 
-	// A stationary cutscene03 arrival has no movement in its transition
-	// pass. The independent palette thread visits after all main-thread
-	// Link and interaction handlers, including their graphics continuations.
+	// cutscene03's independent palette thread visits after the main-thread
+	// object pass, including its graphics continuations. A falling Link
+	// still runs warpTransition5 before the enemy pass.
 	internal bool DefersNativeArrivalPaletteUntilTail => _warpActive &&
 		_warpPhase == WarpPhase.FadeIn && _nativeFadeWaitsForPalettePoll &&
-		_roomPackArrival is null && !_destinationWalk && !_destinationFall && !ExtendedSequenceActive;
+		_roomPackArrival is null && !_destinationWalk && !ExtendedSequenceActive;
+
+	internal void AdvanceDeferredFallingArrivalBeforeObjects()
+	{
+		if (!DefersNativeArrivalPaletteUntilTail || !_destinationFall) return;
+		if (_deferredFallArrivalReady.HasValue)
+			throw new InvalidOperationException("The falling arrival has already visited Link this update.");
+		_deferredFallArrivalReady = AdvanceDestinationFall(_destinationFallInitializationPending);
+		_destinationFallInitializationPending = false;
+	}
 
 	internal bool AdvanceStandingArrivalPaletteBeforeObjects(double delta)
 	{
@@ -1470,6 +1480,7 @@ public class RoomTransitionController : IDisposable
 		_destinationWalk = false;
 		_destinationFall = false;
 		_destinationFallInitializationPending = false;
+		_deferredFallArrivalReady = null;
 		_standingArrivalPending = false;
 		if (warp.DirectRoomLoad)
 		{
@@ -1662,12 +1673,14 @@ public class RoomTransitionController : IDisposable
 				}
 				break;
 			case WarpPhase.FadeIn:
-				bool destinationReady = !paletteOnly && (!_destinationFall || AdvanceDestinationFall(_destinationFallInitializationPending));
+				bool destinationReady = !paletteOnly && (!_destinationFall ||
+					(_deferredFallArrivalReady ?? AdvanceDestinationFall(_destinationFallInitializationPending)));
 				// A graphics-transfer VBlank runs the palette thread, not Link's
 				// destination handler. Preserve the fall's fixed point and first
 				// visit until the next real object update.
 				if (!paletteOnly)
 				{
+					_deferredFallArrivalReady = null;
 					_destinationFallInitializationPending = false;
 					if (_destinationWalk)
 					{

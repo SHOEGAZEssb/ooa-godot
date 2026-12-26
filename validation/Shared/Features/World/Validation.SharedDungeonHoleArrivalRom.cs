@@ -7,6 +7,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedDungeonHoleArrivalRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (bool withEnemy in new[] { false, true })
             WithGameplayCheckpoint(game, (root, batched) =>
             {
                 bool seasons = game == OracleGame.Seasons;
@@ -40,6 +41,12 @@ public sealed partial class ValidationRoot
                 FailIf(rooms.CurrentRoom.Id != destination || link.Visible,
                     $"{game}: first cutscene03 room load must stage a hidden Link at the packed destination.");
 
+                if (withEnemy)
+                {
+                    ValidateFallingArrivalEnemyPalette(game, session, link, app, batched);
+                    return;
+                }
+
                 // Room load clears native Link and camera ownership; the
                 // next warpTransition5 visit initializes the actual fall.
                 var arrival = new BraceletRom(rooms.CurrentRoom, link.PrecisePosition, 0, 0xff, game: game);
@@ -61,5 +68,68 @@ public sealed partial class ValidationRoot
                     app.Step(1, Vector2.Zero, batched: batched);
                 }
             });
+    }
+
+    private static void ValidateFallingArrivalEnemyPalette(OracleGame game,
+        GameplaySession session, Player link, ApplicationValidationFixture app, bool batched)
+    {
+        // Stage a single common ENEMY_TEKTITE on a real bright dungeon
+        // destination. The native palette thread is advanced after each
+        // object pass (and once per graphics continuation), independently
+        // of the Link fall handler.
+        var rooms = session.Rooms;
+        var world = session.Entities;
+        var room = rooms.CurrentRoom;
+        world.Clear();
+        var position = Enumerable.Range(1, room.HeightInTiles - 2)
+            .SelectMany(y => Enumerable.Range(1, room.WidthInTiles - 2)
+                .Select(x => new Vector2(x * 16 + 8, y * 16 + 8)))
+            .Where(p => !room.IsSolid(p) && room.GetTerrainInfo(p).Hazard == HazardType.None)
+            .OrderByDescending(p => p.DistanceSquaredTo(link.PrecisePosition)).First();
+        FailIf(!world.TrySpawnEnemy(EnemyId.Tektite, 0, position, "Falling arrival palette fixture", out string error), error);
+        var tektite = world.Entities<TektiteCharacter>().Single();
+        var seed = world.Random.CaptureState();
+        var native = new BraceletRom(room, link.PrecisePosition, ObjectDirection.Up, 0xff, game: game);
+        native.LoadSave(rooms.SaveData);
+        native.SetNativeByte(rooms.RuntimeState.FieldAddress("wActiveGroup"), (byte)rooms.ActiveGroup);
+        native.SetNativeByte(0xcd00, 1);
+        int screenY = (int)session.Transitions.WorldToGameplayScreen(Vector2.Zero).Y;
+        native.SetNativeByte(game == OracleGame.Seasons ? 0xffa8 : 0xffaa, unchecked((byte)-screenY));
+        native.InitializeWarpArrival(5, 0);
+        const int mode = 0xc4ab, offset = 0xc2ff, slot = 0xd080;
+        native[mode] = 7; native[0xc4ac] = 1; native[offset] = 31;
+        native[slot] = 1; native[slot + 1] = EnemyId.Tektite;
+        native.Word(slot + 0x0a, (int)position.Y << 8);
+        native.Word(slot + 0x0c, (int)position.X << 8);
+        native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
+        long rngStart = native.RandomCalls;
+        int ordinaryVisits = 0;
+        bool sawTerminalPalette = false;
+        for (int visit = 0; visit < 70 && ordinaryVisits < 2; visit++)
+        {
+            if (visit != 0) native.UpdateLinkItems(world.FrameCounter + 1, 0);
+            bool paletteActive = native[mode] != 0;
+            int counterBefore = native[slot + 6];
+            native.AdvanceEnemies(world.FrameCounter + 1);
+            long start = app.UpdateCount;
+            app.Step(1, Vector2.Zero, batched: batched);
+            for (long host = start; host < app.UpdateCount; host++) native.AdvancePaletteThread();
+            int? expectedOffset = native[mode] == 7 ? native[offset] : null;
+            var random = world.Random.CaptureState();
+            FailIf(session.Transitions.NativeArrivalPaletteOffset != expectedOffset ||
+                (int)tektite.State != native[slot + 4] || tektite.Counter1 != native[slot + 6] ||
+                random.Rng1 != native[0xff94] || random.Rng2 != native[0xff95] ||
+                random.Calls - seed.Calls != native.RandomCalls - rngStart,
+                $"{game}: falling arrival visit {visit + 1} must sample palette before ENEMY dispatch; " +
+                $"counter {tektite.Counter1}/{native[slot + 6]}, palette {session.Transitions.NativeArrivalPaletteOffset}/{expectedOffset}.");
+            if (paletteActive && native[mode] == 0)
+            {
+                sawTerminalPalette = true;
+                FailIf(tektite.Counter1 != counterBefore, $"{game}: terminal palette update must not admit initialized enemies.");
+            }
+            if (!paletteActive) ordinaryVisits++;
+        }
+        FailIf(!sawTerminalPalette || ordinaryVisits != 2,
+            $"{game}: fixture must exercise the terminal palette and two normal enemy visits.");
     }
 }
