@@ -177,11 +177,11 @@ public partial class Player
 			_enemyKnockbackFrames == 0 &&
 			!_world.RidingObject && !_world.DialogueOpen)
 		{
-			// the shared lift/throw parent holds Link's coordinates, not his
+			// the shared lift/throw and aiming parents lock Link's coordinates, not his
 			// underlying walk cursor. Native recoil takes its own animation
 			// path instead of advancing WALK during a locked item visit. Other early item returns retain their
 			// own animation policy.
-			if (_world.BombParentActive || _world.BraceletParentActive || IsUsingPunch)
+			if (_world.BombParentActive || _world.BraceletParentActive || IsUsingPunch || IsUsingSeedShooter)
 				AdvanceGroundWalkAnimation(input, movementLocked: true);
 			else
 				ResetLinkWalkAnimation();

@@ -4,6 +4,41 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSeedShooterWalkLockRom()
+    {
+        foreach (bool batched in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(0, 0x33); _entities.Clear();
+            FillValidationRoom(0xa0, width: 10, height: 8);
+            _inventory.GiveTreasure(TreasureId.Shooter, 1);
+            _inventory.GiveTreasure(ItemId.EmberSeed, 0x20);
+            _inventory.SelectShooterSeeds(0); _inventory.EquipA(TreasureId.Shooter); _inventory.EquipB(0);
+            var start = new Vector2(80, 72);
+            _player.WarpTo(start); _player.Face(Vector2I.Up);
+            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            var rom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, (int)start.X, (int)start.Y)
+                { NativeGameKeysEnabled = true };
+            rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation(); rom[0xd009] = 0xff;
+            int visit = 0;
+            void Step(int held, int pressed, Vector2 movement)
+            {
+                int angle = movement == Vector2.Zero ? 0xff : 0;
+                StepGameplayUpdates(1, movement, MenuRomActions(held), MenuRomActions(pressed), batched,
+                    afterUpdate: () => rom.UpdateGameplay(pressed, held, angle, _entities.FrameCounter));
+                visit++;
+                FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f) ||
+                    _runtimeState.ReadWramByte(0xd030) != rom[0xd030] ||
+                    _runtimeState.ReadWramByte(0xd031) != rom[0xd031] || _player.LinkAnimationCounter != rom[0xd020],
+                    $"Shooter walk-lock visit {visit}, batch={batched}: XY {_player.PrecisePosition}/{rom.Word(0xd00c)/256f},{rom.Word(0xd00a)/256f}, walk {_player.LinkAnimationCounter}/{rom[0xd020]}, graphic {_runtimeState.ReadWramByte(0xd031):x2}/{rom[0xd031]:x2}.");
+            }
+            Step(1, 1, Vector2.Zero);
+            Step(0x41, 0x40, Vector2.Up);
+            for (int i = 0; i < 7; i++) Step(0x41, 0, Vector2.Up);
+            Step(0x40, 0, Vector2.Up);
+            for (int i = 0; i < 14; i++) Step(0x40, 0, Vector2.Up);
+        }
+    }
+
     private void ValidateSeedShooterLifecycleRom() => ValidateSeedShooterGameplayRom(false);
 
     private void ValidateSeedShooterCapacityRom() => ValidateSeedShooterGameplayRom(true);
