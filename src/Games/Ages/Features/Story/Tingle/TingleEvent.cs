@@ -149,12 +149,19 @@ internal sealed class TingleEvent : IRoomEvent
                 break;
             case TingleEventStage.KoolooAnimation:
                 if (_actor is { KoolooComplete: true })
-                    FinishKooloo();
+                    _stage = TingleEventStage.KoolooReturn;
+                break; // retscript yields before the caller resumes.
+            case TingleEventStage.KoolooReturn:
+                FinishKooloo();
                 break;
             case TingleEventStage.PostChartWait:
                 _counter--;
                 if (_counter == 0)
                     BeginRickyDeparture();
+                break;
+            case TingleEventStage.RickyDepartureState:
+                _context.Entities.RuntimeState.SpecialObjectSlotState = AnimalCompanionState.Scripted;
+                Finish(enableInput: false);
                 break;
             case TingleEventStage.SatchelPrompt:
                 _choice = TakeChoice();
@@ -383,9 +390,10 @@ internal sealed class TingleEvent : IRoomEvent
         var memory=_context.Entities.RuntimeState;
         // tingleScript writes these bytes even if the physical companion slot is inactive.
         memory.SetWramByte(0xd103,2);
-        memory.SetField("wDisabledObjects",1);memory.SetField("wMenuDisabled",1);
-        memory.SpecialObjectSlotState = AnimalCompanionState.Scripted;
-        Finish(enableInput: false);
+        // writememory continues; setdisabledobjectsto11 yields before the
+        // script writes the companion's state. Do not touch the menu byte.
+        EventResources.ScriptInput.SetDisabledObjects(0x11);
+        _stage = TingleEventStage.RickyDepartureState;
     }
 
     private void ShowEndText(int textId)
@@ -441,7 +449,9 @@ internal enum TingleEventStage
     KoolooShowText,
     KoolooText,
     KoolooAnimation,
+    KoolooReturn,
     PostChartWait,
+    RickyDepartureState,
     SatchelPrompt,
     SatchelChoice,
     UpgradeAcceptedText,

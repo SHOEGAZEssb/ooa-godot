@@ -402,13 +402,21 @@ public sealed partial class ValidationRoot
             tingleEvent.Counter != 1 ||
             room079Ricky.Phase != RickyCompanionPhase.Waiting,
             "tingleScript retired Ricky before all 60 post-chart updates elapsed.");
+        byte priorMenu = _runtimeState.ReadField("wMenuDisabled");
+        StepRoomEventFrames(1);
+        FailIf(
+            tingleEvent.Stage != TingleEventStage.RickyDepartureState ||
+            room079Ricky.Phase != RickyCompanionPhase.Waiting ||
+            _runtimeState.ReadWramByte(0xd103) != 2 || _runtimeState.ReadField("wDisabledObjects") != 0x11 ||
+            _runtimeState.ReadField("wMenuDisabled") != priorMenu,
+            "Tingle's native var03 write and disabled-object command must precede the state write.");
         StepRoomEventFrames(1);
         FailIf(
             tingleEvent.Stage != TingleEventStage.Inactive ||
             room079Ricky.Phase != RickyCompanionPhase.Scripted ||
-            _runtimeState.ReadWramByte(0xd103)!=2 || _runtimeState.ReadField("wDisabledObjects")!=1 ||
-            _runtimeState.ReadField("wMenuDisabled")!=1,
-            "tingleScript did not write Ricky's departure state after wait 60.");
+            _runtimeState.ReadWramByte(0xd103) != 2 || _runtimeState.ReadField("wDisabledObjects") != 0x11 ||
+            _runtimeState.ReadField("wMenuDisabled") != priorMenu,
+            "tingleScript did not write Ricky's departure state on the visit after wait 60.");
         StepRoomEventFrames(1);
         FailIf(
             !_dialogue.IsOpen ||
@@ -491,10 +499,11 @@ public sealed partial class ValidationRoot
         typeof(TingleEvent).GetField("_counter",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(tingleEvent,1);
         try
         {
-            StepRoomEventFrames(1);
+            byte inactiveMenu = _runtimeState.ReadField("wMenuDisabled");
+            StepRoomEventFrames(2);
             FailIf(_runtimeState.ReadWramByte(0xd100)!=0 || _runtimeState.ReadWramByte(0xd101)!=0 ||
                 _runtimeState.ReadWramByte(0xd103)!=2 || _runtimeState.ReadWramByte(0xd104)!=0x0a ||
-                _runtimeState.ReadField("wDisabledObjects")!=1 || _runtimeState.ReadField("wMenuDisabled")!=1 ||
+                _runtimeState.ReadField("wDisabledObjects")!=0x11 || _runtimeState.ReadField("wMenuDisabled")!=inactiveMenu ||
                 _entities.IsSpecialObjectOwner(room079Ricky),
                 "tingleScript must preserve its unchecked native writes without allocating a body in an inactive D1 slot.");
         }
