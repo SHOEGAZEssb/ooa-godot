@@ -143,7 +143,7 @@ internal sealed partial class NativeRomAssets
                     AddFields((short)Word(jump + 1));
                     Hex(_rom[State(2) + 4], _rom[jump + 7], _rom[State(2) + 15]);
                     int text = Word(State(3) + 10);
-                    AddFields(text.ToString("x4"), Base64(ScriptText(text, MessageStyle.WithoutPosition)));
+                    AddFields(text.ToString("x4"), Base64(ScriptText(text, MessageStyle.Normal)));
                     Hex(_rom[State(3) + 5], _rom[State(4) + 5], _rom[State(4) + 16], _rom[State(4) + 12],
                         _rom[State(5) + 10], Arg(0x8b), Arg(0xec), Arg(0xe3), _rom[State(8) + 5]);
                     AddFields(0);

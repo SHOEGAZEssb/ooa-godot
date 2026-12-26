@@ -190,7 +190,7 @@ internal sealed class RalphAfterRaftonEvent :
             throw new InvalidOperationException(
                 $"ralphSubid03Script TX_{textId:x4} payload changed.");
         }
-        _context.ShowDialogue(message);
+        _context.ShowDialogue(message, sourceTextId: textId);
     }
 
     public override void SetActorAnimation(
@@ -319,7 +319,7 @@ internal sealed class RalphAfterRaftonEvent :
             return;
         _counter = _record.PostTextWait;
         _substate = 4;
-        _context.ShowDialogue(_record.NativeText);
+        _context.ShowDialogue(_record.NativeText, sourceTextId: _record.NativeTextId);
     }
 
     private void UpdatePostTextWait()

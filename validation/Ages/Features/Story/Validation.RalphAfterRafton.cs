@@ -19,13 +19,27 @@ public sealed partial class ValidationRoot
         RalphAfterRaftonCharacter Ralph() =>
             _entities.Entities<RalphAfterRaftonCharacter>().Single();
 
+        void AssertRejectedAllocation()
+        {
+            var actor = _entities.EntityAdapters<RalphAfterRaftonRoomEntity>().Single();
+            int slot = _entities.InteractionSlots.RequireIndex(actor);
+            AssertNativeNpcAdmission(actor.Npc, slot, expected: false);
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            FailIf(_entities.InteractionSlots.At(slot) == actor,
+                "Ralph's rejected state-zero visit must release its physical slot.");
+            _ = _entities.ObjectGraphics.ResidentTileBase(
+                InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(0x37, 3));
+        }
+
+
         _saveData.SetRoomFlag(
             group, roomId, (byte)record.RoomFlag, value: false);
         _saveData.SetGlobalFlag(record.RequiredGlobalFlag, value: false);
         LoadValidationRoom(group, roomId);
         FailIf(
             Ralph().Active || roomEvent.HasState,
-            "Room 1:97 did not delete Ralph while global flag $15 was clear.");
+            "Room 1:97 did not reject Ralph while global flag $15 was clear.");
+        AssertRejectedAllocation();
 
         _saveData.SetGlobalFlag(record.RequiredGlobalFlag);
         _saveData.SetRoomFlag(group, roomId, (byte)record.RoomFlag);
@@ -33,6 +47,7 @@ public sealed partial class ValidationRoot
         FailIf(
             Ralph().Active || roomEvent.HasState,
             "Room flag $40 did not suppress Ralph $37:$03 in room 1:97.");
+        AssertRejectedAllocation();
 
         _saveData.SetRoomFlag(
             group, roomId, (byte)record.RoomFlag, value: false);
@@ -128,6 +143,7 @@ public sealed partial class ValidationRoot
         FailIf(
             !_dialogue.IsOpen ||
             _dialogue.CurrentMessage != DialogueBox.PlainText(record.NativeText) ||
+            _dialogue.NativeTextboxPosition != 2 || _dialogue.SourceTextId != record.NativeTextId ||
             roomEvent.Substate != 4 ||
             roomEvent.Counter != record.PostTextWait,
             "Ralph did not display imported TX_2a0a on the landing zero update.");
