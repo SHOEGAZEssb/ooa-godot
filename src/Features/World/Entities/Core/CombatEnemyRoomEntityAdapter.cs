@@ -627,6 +627,8 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         return true;
     }
 
+    protected virtual ObjectFellInHoleKind? HoleEventKind => null;
+
     public virtual void OnFinished(ICollection<RoomEntitySpawn> spawns)
     {
         if (Entity.TakeCompletedKnockbackDeath() &&
@@ -646,7 +648,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
                     new EnemySplashSpawn(
                         hazardEffect.Position, hazardEffect.Hazard),
                 HazardType.Hole =>
-                    new FallingDownHoleSpawn(hazardEffect.Position),
+                    new FallingDownHoleSpawn(hazardEffect.Position, ObjectKind: HoleEventKind),
                 _ => throw new InvalidOperationException(
                     "A completed enemy hazard must be water, hole, or lava.")
             });

@@ -1099,7 +1099,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                 if (owner.ActiveRoom.Group == spawn.Record.HazardGroup && owner.ActiveRoom.Id == spawn.Record.HazardRoom)
                     owner.RuntimeState.SetWramByte(spawn.Record.HazardSignal,1);
                 if (hazard is HazardType.Water or HazardType.Lava) owner.OnItemDropEnteredHazard(position,hazard);
-                else if (hazard == HazardType.Hole) owner.OnObjectFellInHole(kind);
+
             },owner.OnRoomTileChanged,owner.AnimationTick,
             drop => owner.ItemDrops.DecideBreakableDrop(drop,owner.Random,inventory,owner.SaveData),owner.SaveData,
             rooms is null ? null : direction => rooms.TryGetNeighbor(owner.ActiveRoom.Group,owner.ActiveRoom.Id,direction,out int neighbor) ? neighbor : null);
@@ -1142,7 +1142,8 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             owner.OnSoundRequested,owner.OnItemDropEnteredHazard,owner.OnRoomTileChanged,owner.AnimationTick,
             drop => owner.ItemDrops.DecideBreakableDrop(drop,owner.Random,inventory,owner.SaveData),owner.SaveData,
             spawn.Group,rooms is null ? null : direction => rooms.TryGetNeighbor(spawn.Group,room.Id,direction,out int neighbor) ? neighbor : null,
-            objectFellInHole:owner.OnObjectFellInHole,launchKind:spawn.LaunchKind,angle:spawn.Angle,linkZFixed:spawn.LinkZFixed,
+            objectFellInHole: (position, kind) => owner.SpawnItemHazardEffect(position, HazardType.Hole, kind),
+            launchKind:spawn.LaunchKind,angle:spawn.Angle,linkZFixed:spawn.LinkZFixed,
             mysteryEffectSource:() => owner.Random.Next().Value, toScreen: owner.ToScreen);
         return new EmberSeedRoomEntity(seed);
     }
@@ -1195,7 +1196,8 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private IRoomEntity CreateHole(FallingDownHoleSpawn spawn)
     {
         var effect = new FallingDownHoleEffect { Name = "FallingDownHole", ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex };
-        effect.Initialize(owner.RuntimeState, AssetRoot,spawn.Position,owner.OnSoundRequested,spawn.Silent);
+        effect.Initialize(owner.RuntimeState, AssetRoot, spawn.Position, owner.OnSoundRequested, spawn.Silent,
+            spawn.ObjectKind is { } kind ? () => owner.OnObjectFellInHole(kind) : null);
         return new FallingDownHoleRoomEntity(effect);
     }
 }

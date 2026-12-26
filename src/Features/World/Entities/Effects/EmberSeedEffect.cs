@@ -13,7 +13,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
     private BreakableTileDatabase _breakables = null!;
     private Action<int> _playSound = null!;
     private Action<Vector2, HazardType> _enteredHazard = null!;
-    private Action<ObjectFellInHoleKind> _objectFellInHole = null!;
+    private Action<Vector2, ObjectFellInHoleKind> _objectFellInHole = null!;
     private Action _roomTileChanged = null!;
     private Func<long> _animationTick = null!;
     private Func<int, int?> _decideBreakableDrop = null!;
@@ -113,7 +113,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
         int group,
         Func<Vector2I, int?>? linkedRoomNeighbor = null,
         int mysteryEffect = 0,
-        Action<ObjectFellInHoleKind>? objectFellInHole = null,
+        Action<Vector2, ObjectFellInHoleKind>? objectFellInHole = null,
         SeedLaunchKind launchKind = SeedLaunchKind.Satchel,
         int angle = ObjectAngle.Up,
         int linkZFixed = 0,
@@ -128,7 +128,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
         _breakables = breakables;
         _playSound = playSound;
         _enteredHazard = enteredHazard;
-        _objectFellInHole = objectFellInHole ?? (_ => { });
+        _objectFellInHole = objectFellInHole ?? ((_, _) => { });
         _roomTileChanged = roomTileChanged;
         _animationTick = animationTick;
         _decideBreakableDrop = decideBreakableDrop;
@@ -339,7 +339,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
             if (hazard is HazardType.Water or HazardType.Lava)
                 _enteredHazard(Position, hazard);
             else if (hazard == HazardType.Hole)
-                _objectFellInHole(SeedHoleKind());
+                _objectFellInHole(Position, SeedHoleKind());
             Finish();
             return;
         }
@@ -580,7 +580,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
             if (hazard is HazardType.Water or HazardType.Lava)
                 _enteredHazard(Position, hazard);
             else if (hazard == HazardType.Hole)
-                _objectFellInHole(ObjectFellInHoleKind.ScentSeed);
+                _objectFellInHole(Position, ObjectFellInHoleKind.ScentSeed);
             Finish();
             return;
         }

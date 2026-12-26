@@ -16,6 +16,7 @@ internal partial class FallingDownHoleEffect : FixedEffectNode2D
     private int _animationFrame;
     private int _animationCounter;
     private Action<int>? _playSound;
+    private Action? _onInitialized;
     private bool _silent;
     internal bool Initialized { get; private set; }
 
@@ -28,7 +29,7 @@ internal partial class FallingDownHoleEffect : FixedEffectNode2D
     internal Vector2 PrecisePosition => _precisePosition;
 
 
-    internal void Initialize(OracleRuntimeState memory, string assetRoot, Vector2 position, Action<int>? playSound = null, bool silent = false)
+    internal void Initialize(OracleRuntimeState memory, string assetRoot, Vector2 position, Action<int>? playSound = null, bool silent = false, Action? onInitialized = null)
     {
         _movementMemory = memory;
         AssetRoot = assetRoot;
@@ -41,6 +42,7 @@ internal partial class FallingDownHoleEffect : FixedEffectNode2D
         _animationCounter = _activeDefinition.Frames[0].Duration;
         _playSound = playSound;
         _silent = silent;
+        _onInitialized = onInitialized;
         Visible = false;
         QueueRedraw();
     }
@@ -57,6 +59,9 @@ internal partial class FallingDownHoleEffect : FixedEffectNode2D
             Initialized = true;
             Visible = true;
             if (!_silent) _playSound?.Invoke(SoundId.SndFallInHole);
+            // INTERAC $0f writes the hole event buffer on state0, not when
+            // the item or interaction allocates this effect.
+            _onInitialized?.Invoke();
             return;
         }
 

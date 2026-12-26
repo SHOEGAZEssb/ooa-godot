@@ -2521,7 +2521,7 @@ use scripts:symmetryNpcSubidCScript as=symmetry
 
 table cutscenes/toilet_hand_commands
 on jumpifmemoryset handler=ToiletHandClose
-on writeobjectbyte host=Native handler=toiletHand_clearPressedAButton
+on writeobjectbyte host=NativeYield handler=toiletHand_clearPressedAButton
 use scripts:toiletHandScript
   at 0 handler=toiletHand_setInvisible
   at 1 actor=ToiletHand
@@ -2540,7 +2540,7 @@ table cutscenes/toilet_hand_reaction_commands
 use scripts:toiletHandScript_reactToObjectInHole
   at 0,4 handler=@helper
   at 1 handler=ToiletHandPriority
-  at 7 host=JumpTable handler=ToiletHandHoleReaction group=Count8
+  at 7 host=JumpTableYield handler=ToiletHandHoleReaction group=Count8
   at 10 handler=toiletHand_setScreenShake@dec3
   at 11 handler=toiletHand_playExplosion
 use scripts:toiletHandScriptFunc_waitUntilFullyRetreated as=toiletHandScript_reactToObjectInHole

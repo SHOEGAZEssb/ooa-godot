@@ -134,7 +134,7 @@ public sealed class InteractionController : IDisposable
         // DialogueOpen gameplay lease: held rewards and naming/menu states do
         // not select the original reduced object dispatcher by themselves.
         _priorTextActive = _entities.TextActiveSource;
-        _textActive = () => _dialogue.IsOpen ||
+        _textActive = () => _dialogue.NativeTextActive ||
             _entities.RuntimeState.ReadField("wTextIsActive") != 0;
         _entities.TextActiveSource = _textActive;
         _priorTextChoice = _entities.TextChoiceSource;

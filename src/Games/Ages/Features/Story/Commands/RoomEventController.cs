@@ -271,6 +271,7 @@ public sealed class RoomEventController
         entityFactory.FairiesWoods = Get<FairiesWoodsEvent>();
         entityFactory.WingDungeonCollapse = Get<WingDungeonCollapseEvent>();
         entityFactory.HarpEvent = Get<HarpOfAgesEvent>();
+        entityFactory.ToiletHandEvent = Get<ToiletHandEvent>();
         entityFactory.CompanionForest = Get<CompanionForestEvent>();
         entityFactory.VireEntranceFactory = data => new VireEntranceRoomEntity(_context, data);
         entityFactory.PostD7AmbiFactory = Get<PostD7Event>().CreatePlacedAmbi;

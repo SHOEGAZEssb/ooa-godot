@@ -101,5 +101,63 @@ public sealed partial class ValidationRoot
                 FailIf(!selected || !transitions.IsTransitioning || session.Rooms.CurrentRoom.Id != room.Id,
                     $"{game}: source walk must remain in the old room for all fifteen moves.");
             });
+
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                if (ages) root.LoadDebugRoom(4, 0xbb);
+                else root._seasonsGameplay!.DebugTravel(0, 0xd9);
+                var session = root._gameplaySession!;
+                var room = session.Rooms.CurrentRoom;
+                var memory = session.Rooms.RuntimeState;
+                var player = root._scene.Player;
+                var direction = ages ? Vector2I.Down : Vector2I.Up;
+                Vector2 lip = ages ? new(120, ScreenBoundaryController.Bottom(room)) : new(67, 6);
+                player.WarpTo(lip);
+                FailIf(!WarpDatabase.For(session.Rooms.AssetRoot).TryGetEdgeWarp(
+                    session.Rooms.ActiveGroup, room.Id, direction, lip, out _),
+                    $"{game}: pending-text fixture requires a real edge-warp source.");
+                memory.SetField("wLinkForceState", 0);
+                memory.SetField("wScrollMode", 4);
+                memory.SetField("wScreenTransitionState", 3);
+                memory.SetField("wScreenTransitionDirection", ages ? (byte)2 : (byte)0);
+                root._scene.Dialogue.ShowMessage("Pending text.", lip.Y);
+                FailIf(root._scene.Dialogue.IsOpen || !root._scene.Dialogue.NativeTextActive,
+                    $"{game}: rejected text must retain the main-thread request only.");
+                root._scene.Dialogue.AdvanceApplicationUpdate();
+                FailIf(root._scene.Dialogue.NativeTextActive, $"{game}: rejected request did not retire.");
+                memory.SetField("wScrollMode", 1);
+                root._scene.Dialogue.ShowMessage("Text requested before the boundary.", lip.Y);
+                FailIf(!root._scene.Dialogue.NativeTextActive,
+                    $"{game}: showText must immediately publish the main-thread flag.");
+                memory.SetField("wScrollMode", 4);
+
+                var native = new LinkCollisionRom(bankedStack: true, game: game);
+                native[memory.FieldAddress("wScrollMode")] = 4;
+                native[memory.FieldAddress("wScreenTransitionDirection")] = ages ? (byte)2 : (byte)0;
+                native[memory.FieldAddress("wActiveGroup")] = (byte)session.Rooms.ActiveGroup;
+                native[memory.FieldAddress("wActiveRoom")] = (byte)room.Id;
+                native[memory.FieldAddress("wLinkObjectIndex")] = 0xd0;
+                native[0xd000] = 3; native[0xd004] = 1;
+                native[0xd00b] = (byte)lip.Y; native[0xd00d] = (byte)lip.X;
+                native[memory.FieldAddress("wTextIsActive")] = 1;
+                native.Call(ages ? 0x60e9 : 0x5f84, bank: 1);
+                session.Transitions.CommitRoomExit(player);
+                FailIf(native[memory.FieldAddress("wLinkForceState")] == Player.WarpingState ||
+                    memory.ReadField("wLinkForceState") == Player.WarpingState ||
+                    session.Transitions.AwaitingLinkWarpState,
+                    $"{game}: pending text must suppress the edge warp: native force={native[memory.FieldAddress("wLinkForceState")]:x2}, clone force={memory.ReadField("wLinkForceState"):x2}, awaiting={session.Transitions.AwaitingLinkWarpState}.");
+                native[memory.FieldAddress("wTextIsActive")] = 0;
+                native.Call(ages ? 0x60e9 : 0x5f84, bank: 1);
+                FailIf(native[memory.FieldAddress("wLinkForceState")] != Player.WarpingState,
+                    $"{game}: the same original-ROM source must select its warp without the text request.");
+                // Complete the text-thread visit against the admitted
+                // scrolling mode even if this fixture has no map neighbor.
+                if (!session.Transitions.ScrollActive) memory.SetField("wScrollMode", 4);
+                root._scene.Dialogue.AdvanceApplicationUpdate();
+                FailIf(root._scene.Dialogue.NativeTextActive || root._scene.Dialogue.IsOpen,
+                    $"{game}: the following text-thread visit must discard the request.");
+            });
     }
 }

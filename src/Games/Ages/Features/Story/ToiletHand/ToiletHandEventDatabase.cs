@@ -161,7 +161,7 @@ internal sealed class ToiletHandEventDatabase
                     Value: 1,
                     TargetCommand: 4
                 } ||
-            ReactionCommands[7] is not CutsceneMemoryJumpTableCommand jumpTable ||
+            ReactionCommands[7] is not CutsceneMemoryJumpTableYieldCommand jumpTable ||
             !jumpTable.TargetCommands.SequenceEqual(
                 [10, 8, 15, 17, 19, 21, 23, 25]) ||
             ReactionCommands[10] is not CutsceneNativeCommand

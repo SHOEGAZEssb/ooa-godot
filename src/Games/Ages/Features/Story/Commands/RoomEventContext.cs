@@ -42,10 +42,10 @@ internal sealed class RoomEventContext(
     public TreasureDatabase Treasures { get; } = treasures;
     public OracleSoundEngine Sound { get; } = sound;
     public Camera2D RoomCamera { get; } = roomCamera;
-    public bool DialogueOpen => _dialogue.IsOpen;
+    public bool DialogueOpen => _dialogue.NativeTextActive;
     internal DialogueBox Dialogue => _dialogue;
     internal bool TextPrintingComplete => _dialogue.PrintingComplete;
-    internal bool ScriptDialogueOpen => _dialogue.IsOpen && !_dialogue.AllowsNativeScriptCommands;
+    internal bool ScriptDialogueOpen => _dialogue.NativeTextActive && !_dialogue.AllowsNativeScriptCommands;
     internal void RegisterHeartPiecePresentation(Action filled, Action accepted)
     {
         _dialogue.HeartPieceSetFilled += filled;

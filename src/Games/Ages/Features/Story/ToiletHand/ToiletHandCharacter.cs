@@ -53,6 +53,7 @@ internal sealed partial class ToiletHandCharacter : NpcCharacter
         }
 
         Direction = animation;
+        if (NativeState is { } memory) memory[0x48] = animation;
         SetScriptAnimation(encodedAnimation);
     }
 
@@ -61,32 +62,31 @@ internal sealed partial class ToiletHandCharacter : NpcCharacter
         if (!ScriptVisible)
             return;
 
-        AdvanceAnimationUpdates(animationUpdates);
-        PreventPlayerPassing(
-            player,
-            _metadata.CollisionRadiusY,
-            _metadata.CollisionRadiusX);
-        UpdateDrawPriority(player);
+        AnimateAsNpcOneUpdate(player);
+        if (animationUpdates == 2) AdvanceAnimationUpdates(1);
         HasVisiblePriority = true;
     }
 }
 
-internal sealed class ToiletHandRoomEntity(ToiletHandCharacter toiletHand)
-    : RoomEntityAdapter<ToiletHandCharacter>(
-        toiletHand, toiletHand.SetTransitionDrawOffset, NativeObjectPool.Interaction),
-        IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity
+internal sealed class ToiletHandRoomEntity(ToiletHandCharacter hand, ToiletHandEvent script)
+    : NativeEventScriptNpcRoomEntity(hand, script.Context.Entities.RuntimeState, script.Context.Player,
+        () => InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(hand.Record.Id, hand.Record.SubId),
+        script.InitializePlacedHand, script.AdvancePlacedHand)
 {
-    public NpcCharacter Npc => Entity;
+    public override void BindNativeInteractionSlot(int slot)
+    {
+        base.BindNativeInteractionSlot(slot);
+        // interactionInitGraphics does not set the collision radii;
+        // the first initcollisions opcode owns those bytes.
+        WriteByte(0x66, 0);
+        WriteByte(0x67, 0);
+    }
 
-    public bool BlocksLink(Vector2 linkCenter) =>
-        Entity.ScriptVisible && Entity.BlocksLinkCenter(linkCenter);
+    public override bool BlocksLink(Vector2 linkCenter) =>
+        hand.ScriptVisible && base.BlocksLink(linkCenter);
 
-    public NpcCharacter? FindTalkTarget(Player player) =>
-        Entity.CanScriptTalkTo(
-            player,
-            Entity.NativeCollisionRadiusY,
-            Entity.NativeCollisionRadiusX,
-            NpcCharacter.AButtonPointOffset)
-            ? Entity
-            : null;
+    public override NpcCharacter? FindTalkTarget(Player player) =>
+        NativeInitializationPending ? null :
+        hand.CanScriptTalkTo(player, hand.NativeCollisionRadiusY, hand.NativeCollisionRadiusX,
+            NpcCharacter.AButtonPointOffset) ? hand : null;
 }

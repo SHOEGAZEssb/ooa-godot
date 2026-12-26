@@ -59,5 +59,38 @@ public sealed partial class ValidationRoot
             });
             FailIf(!effect.Finished,"INTERAC$0f must delete on update34 including its state0 yield.");
         }
+
+        // The hole buffer belongs to INTERAC $0f's first dispatch, not
+        // the allocation made by a thrown pot in ITEM_BRACELET.
+        ReinitializeGameplayForValidation();
+        LoadValidationRoom(2, 0x3e);
+        _entities.Clear();
+        _inventory.EquipA(0); _inventory.EquipB(0);
+        _player.WarpTo(new(120, 40));
+        var signalRom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 2, 120, 40);
+        signalRom.InitializeLinkGameplay(); signalRom.InitializeLinkWalkingAnimation();
+        for (int i = 0; i < 8; i++) signalRom[0xcfd8 + i] = 0xff;
+        var events = new List<ObjectFellInHoleKind>();
+        Action<ObjectFellInHoleKind> observe = events.Add;
+        _entities.ObjectFellInHole += observe;
+        try
+        {
+            _entities.SpawnItemHazardEffect(new(88, 88), HazardType.Hole, ObjectFellInHoleKind.BraceletObject);
+            var effect = _entities.Entities<FallingDownHoleEffect>().Single();
+            int slot = 0xd000 + _entities.InteractionSlot(effect) * 256 + 0x40;
+            signalRom[slot] = 1; signalRom[slot + 1] = 0x0f;
+            signalRom[slot + 6] = 1; signalRom[slot + 7] = ItemId.Bracelet;
+            signalRom[slot + 0xb] = 88; signalRom[slot + 0xd] = 88;
+            FailIf(events.Count != 0 || signalRom[0xcfd8] != 0xff,
+                "A newly allocated hole effect must not yet publish its event.");
+            StepSomariaMotionRom(signalRom, 1, false);
+            FailIf(!events.SequenceEqual([ObjectFellInHoleKind.BraceletObject]) ||
+                signalRom[0xcfd8] != 1 || signalRom[0xcfd9] != ItemId.Bracelet,
+                "INTERAC $0f must publish the original item type and ID on state0.");
+            StepSomariaMotionRom(signalRom, 1, false);
+            FailIf(events.Count != 1 || signalRom[0xcfda] != 0xff,
+                "Later hole visits must not publish the same event again.");
+        }
+        finally { _entities.ObjectFellInHole -= observe; }
     }
 }

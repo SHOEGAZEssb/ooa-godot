@@ -11,7 +11,7 @@ internal sealed class HardhatBeetleRoomEntity
         HardhatBeetleCharacter beetle,
         EnemyCombatSourceDescriptor combatSource,
         Action<int> soundRequested,
-        Action? fellInHole = null)
+        ObjectFellInHoleKind? holeEventKind = null)
         : base(
             beetle,
             beetle.SetTransitionDrawOffset,
@@ -24,9 +24,9 @@ internal sealed class HardhatBeetleRoomEntity
                 beetle.ApplySwordBump,
                 soundRequested,
                 acceptedHitSound: 0))
-    { _fellInHole = fellInHole; }
+    { HoleEventKind = holeEventKind; }
 
-    private readonly Action? _fellInHole;
+    protected override ObjectFellInHoleKind? HoleEventKind { get; }
     public override bool ApplySwordHit(Rect2 hitbox, Vector2 sourcePosition, int damage,
         EnemyKnockbackStrength strength, ICollection<RoomEntitySpawn> spawns)
     {
@@ -58,12 +58,6 @@ internal sealed class HardhatBeetleRoomEntity
             player.OverlapsEnemyCollision(Entity.CollisionBounds) && player.TryApplyHarmlessContactRecoil(Entity.Position))
             CombatDescriptor.RequestSound(SoundId.SndBombLand);
     }
-    public override void OnFinished(ICollection<RoomEntitySpawn> spawns)
-    {
-        if (Entity.DeathHazard == HazardType.Hole) _fellInHole?.Invoke();
-        base.OnFinished(spawns);
-    }
-
     public void UpdateFrame(
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns) =>

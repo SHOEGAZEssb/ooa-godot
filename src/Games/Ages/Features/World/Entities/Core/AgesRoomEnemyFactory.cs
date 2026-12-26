@@ -294,10 +294,8 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 hardhatBeetle.Initialize(
                     hardhatBeetleRecord, room, position, owner.Random);
                 return new HardhatBeetleRoomEntity(
-                    hardhatBeetle, combatSource, owner.OnSoundRequested, () =>
-                    {
-                        if (source.Id == 0x5f) owner.OnObjectFellInHole(ObjectFellInHoleKind.HarmlessHardhatBeetle);
-                    });
+                    hardhatBeetle, combatSource, owner.OnSoundRequested,
+                    source.Id == 0x5f ? ObjectFellInHoleKind.HarmlessHardhatBeetle : null);
 
 
 

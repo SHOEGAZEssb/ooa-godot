@@ -56,6 +56,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     internal FairiesWoodsEvent? FairiesWoods { get; set; }
     internal WingDungeonCollapseEvent? WingDungeonCollapse { get; set; }
     internal HarpOfAgesEvent? HarpEvent { get; set; }
+    internal ToiletHandEvent? ToiletHandEvent { get; set; }
     internal CompanionForestEvent? CompanionForest { get; set; }
     internal Action? BeginPalacePassage { get; set; }
     internal AgesRoomEnemyFactory EnemyFactory { get; }
@@ -2701,7 +2702,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             };
             toiletHand.InitializeToiletHand(
                 record, Resources.ToiletHand.Record);
-            return new ToiletHandRoomEntity(toiletHand);
+            return new ToiletHandRoomEntity(toiletHand, ToiletHandEvent ??
+                throw new InvalidOperationException("Missing physical Toilet Hand script owner."));
         }
 
         NpcCharacter npc = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);

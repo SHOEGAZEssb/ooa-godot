@@ -98,6 +98,12 @@ public sealed partial class ValidationRoot
         _roomEvents.CommandTraceSink = trace;
         LoadValidationRoom(group, room);
 
+        // Placed state0 runs in its native object visit. The initial pressed-A
+        // write yields at the wait opcode; counter1 is loaded on the next visit.
+        StepRoomEventFrames(1);
+        FailIf(toiletEvent.CurrentCommandIndex != 3 || toiletEvent.Counter > 0,
+            "The hidden Toilet Hand's state-zero script must end at the first wait.");
+        StepRoomEventFrames(1);
         ToiletHandCharacter hand = Hand();
         FailIf(
             hand.Record is not
@@ -143,6 +149,9 @@ public sealed partial class ValidationRoot
         // test is zero and the object-in-hole script takes its 90-update path.
         _roomEvents.NotifyObjectFellInHole(ObjectFellInHoleKind.PushBlock);
         StepRoomEventFrames(1);
+        FailIf(!toiletEvent.ReactionActive || toiletEvent.CurrentCommandIndex != 0,
+            "State1 must install the reaction script without executing it.");
+        StepRoomEventFrames(1);
         FailIf(
             !toiletEvent.ReactionActive ||
             toiletEvent.CurrentCommandIndex != 2 ||
@@ -163,8 +172,8 @@ public sealed partial class ValidationRoot
             "on the update after jumpifmemoryset yielded.");
         AdvanceUntil(
             () => _dialogue.IsOpen,
-            90,
-            "The hidden pushblock reaction did not finish its 90-update wait.");
+            91,
+            "The hidden pushblock reaction did not finish its 90-update wait and yielding jump table.");
         ExpectDialogue(0x0b0a, "pushblock reaction");
         _dialogue.Close();
         AdvanceUntil(
@@ -222,6 +231,9 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndExplosion);
         _roomEvents.NotifyObjectFellInHole(ObjectFellInHoleKind.Bomb);
         StepRoomEventFrames(1);
+        FailIf(!toiletEvent.ReactionActive || toiletEvent.CurrentCommandIndex != 0,
+            "Visible state1 must yield before the reaction's retreat command.");
+        StepRoomEventFrames(1);
         FailIf(
             !toiletEvent.ReactionActive ||
             hand.Direction != 2 ||
@@ -234,8 +246,10 @@ public sealed partial class ValidationRoot
             64,
             "The visible bomb reaction did not retreat, wait 45 updates, " +
             "and request SND_EXPLOSION.");
+        // The physical interaction runs before updateCamera, which consumes
+        // the first shake update on the same native visit.
         FailIf(
-            _entities.ScreenShakeCounter != 60 ||
+            _entities.ScreenShakeCounter != 59 ||
             _sound.PlayRequestsFor(SoundId.SndExplosion) !=
                 explosionRequests + 1,
             "The bomb reaction did not start the source 60-update screen " +
@@ -257,6 +271,9 @@ public sealed partial class ValidationRoot
             !_interactions.TryInteract(_player),
             "The emerged Toilet Hand was not reachable through the normal " +
             "A-button interaction path.");
+        StepRoomEventFrames(1);
+        FailIf(_dialogue.IsOpen || !toiletEvent.BlocksGameplay,
+            "The native pressed-A clear yields after disabling input, before the text opcode.");
         StepRoomEventFrames(1);
         ExpectDialogue(0x0b07, "paper request");
         FailIf(
@@ -300,7 +317,7 @@ public sealed partial class ValidationRoot
         FailIf(
             !_interactions.TryInteract(_player),
             "The Toilet Hand did not accept the Stationery interaction.");
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(2); // disableinput, write pressed-A (yield), then showtext.
         ExpectDialogue(0x0b07, "Stationery preamble");
         _dialogue.Close();
         AdvanceUntil(
@@ -392,7 +409,7 @@ public sealed partial class ValidationRoot
         FailIf(
             !_interactions.TryInteract(_player),
             "Completed room 2:3e did not retain the Toilet Hand talk target.");
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(2);
         ExpectDialogue(0x0b09, "completed-trade branch");
         FailIf(
             _entities.Entities<GroundTreasurePickup>().Count != 0,
@@ -411,7 +428,7 @@ public sealed partial class ValidationRoot
         [
             "initcollisions", "jumpifmemoryeq",
             "jumpifmemoryeqyieldonmiss", "jumpifroomflagset",
-            "jumpiftradeitemeq", "jumpiftextoptioneq", "jumptablememory",
+            "jumpiftradeitemeq", "jumpiftextoptioneq", "jumptablememoryyield",
             "giveitem"
         ];
         FailIf(

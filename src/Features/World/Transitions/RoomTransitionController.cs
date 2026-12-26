@@ -761,7 +761,7 @@ public class RoomTransitionController : IDisposable
 		OracleRoomData room = _rooms.CurrentRoom;
 		Vector2 linkPosition = OracleObjectMath.ToPixelPosition(player.Position);
 		bool hasInteractionWarp = TryGetInteractionTileWarp(player,linkPosition,out Warp interactionWarp);
-		if (!hasInteractionWarp && (player.TopDownAirborne || _dialogue.IsOpen ||
+		if (!hasInteractionWarp && (player.TopDownAirborne || _entities.TextActiveSource() ||
 			_entities.RuntimeState.ReadField("wWarpsDisabled") != 0))
 			return false;
 		Vector2 standingPoint = linkPosition + new Vector2(0, 4);
@@ -931,7 +931,7 @@ public class RoomTransitionController : IDisposable
 		// bank4.findScreenEdgeWarpSource requires scroll bit $04 and uses
 		// the accepted boundary direction, not Link's clamped coordinate.
 		Vector2I direction = RoomExitPending ? _screenBoundary.PendingDirection : Vector2I.Zero;
-		if (!AllScreenTransitionsDisabledSource() && direction.Y != 0 &&
+		if (!AllScreenTransitionsDisabledSource() && !_entities.TextActiveSource() && direction.Y != 0 &&
 			TrySelectScreenEdgeWarp(room, direction, pixel, out Warp warp))
 		{
 			_screenBoundary.ClearDelay();

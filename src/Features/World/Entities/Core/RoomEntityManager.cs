@@ -2359,10 +2359,8 @@ public sealed partial class RoomEntityManager : IDisposable
 		}
 		else if (hazard == HazardType.Hole)
 		{
-			if (objectKind.HasValue)
-				ObjectFellInHole?.Invoke(objectKind.Value);
-			Spawn<FallingDownHoleEffect>(
-				new FallingDownHoleSpawn(position));
+            if (InteractionSlotAvailable)
+                Spawn<FallingDownHoleEffect>(new FallingDownHoleSpawn(position, ObjectKind: objectKind));
 		}
 	}
 
@@ -4173,7 +4171,8 @@ internal sealed record ItemDropSpawn(
 	int ZHigh = 0,
 	int InvincibilityCounter = 0) : RoomEntitySpawn(UpdateThisFrame);
 
-internal sealed record FallingDownHoleSpawn(Vector2 Position, bool Silent = false) : RoomEntitySpawn;
+internal sealed record FallingDownHoleSpawn(Vector2 Position, bool Silent = false,
+    ObjectFellInHoleKind? ObjectKind = null) : RoomEntitySpawn;
 
 internal enum ObjectFellInHoleKind
 {

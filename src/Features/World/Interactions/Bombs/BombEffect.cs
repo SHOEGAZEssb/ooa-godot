@@ -583,7 +583,7 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
         Vector2 position = Position;
         _enteredHazard(position, hazard, ObjectFellInHoleKind.Bomb);
         if (hazard == HazardType.Hole)
-            spawns.Add(new FallingDownHoleSpawn(position));
+            spawns.Add(new FallingDownHoleSpawn(position, ObjectKind: ObjectFellInHoleKind.Bomb));
         Finish();
         return true;
     }

@@ -67,12 +67,7 @@ internal sealed class GameplaySession : IDisposable
     private void TileInfoRequested(string message) => Interactions.ShowRoomInteractionMessage(message,_scene.Player);
     private void PushBlockEnteredHazard(Vector2 position,HazardType hazard)
     {
-        if (hazard is HazardType.Water or HazardType.Lava) _entities.TryCreateSplash(position,hazard);
-        else if (hazard == HazardType.Hole && _entities.InteractionSlotAvailable)
-        {
-            _entities.Spawn<FallingDownHoleEffect>(new FallingDownHoleSpawn(position));
-            _entities.OnObjectFellInHole(ObjectFellInHoleKind.PushBlock);
-        }
+        _entities.SpawnItemHazardEffect(position, hazard, ObjectFellInHoleKind.PushBlock);
     }
     internal RoomSession Rooms => _rooms;
     internal RoomEntityManager Entities => _entities;

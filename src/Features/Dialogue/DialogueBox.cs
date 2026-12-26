@@ -25,6 +25,8 @@ public partial class DialogueBox : Node2D
 
     private Func<float> _gameplayCameraY = () => 0;
     private Func<bool> _nativeTextAdmission = static () => true;
+    private bool _discardedTextRequestPending;
+    private bool _textThreadStartPending;
 
     // bank0.textThreadStart discards a pending textbox on a nonzero
     // scroll mode whose bit 0 is clear (whiteout/scrolling).
@@ -156,6 +158,10 @@ public partial class DialogueBox : Node2D
     internal event Action? HeartPieceRefillRequested;
 
     public bool IsOpen => _open;
+    // showText publishes wTextIsActive immediately. textThreadStart may
+    // discard the request later, but the remaining main-thread warp/object
+    // checks must still observe it on the requesting visit.
+    internal bool NativeTextActive => _open || _discardedTextRequestPending;
 
     internal int? NativeTextboxPosition => _open ? _nativeTextboxPosition : null;
     internal bool ApplicationUpdateOwned { get; set; }
@@ -355,8 +361,11 @@ public partial class DialogueBox : Node2D
         if (!_nativeTextAdmission())
         {
             if (_open || Visible) Close();
+            _discardedTextRequestPending = true;
             return;
         }
+        _discardedTextRequestPending = false;
+        _textThreadStartPending = true;
         _retainedPresentation?.Dispose();
         _retainedPresentation = null;
         _scrollStartPresentation?.Dispose();
@@ -541,6 +550,8 @@ public partial class DialogueBox : Node2D
 
     public void Close()
     {
+        _discardedTextRequestPending = false;
+        _textThreadStartPending = false;
         _retainedPresentation?.Dispose();
         _retainedPresentation = null;
         _scrollStartPresentation?.Dispose();
@@ -585,6 +596,21 @@ public partial class DialogueBox : Node2D
 
     private void Advance(double delta)
     {
+        // The text-thread visit clears the rejected request after the main
+        // thread has finished its object and warp-selection checks.
+        _discardedTextRequestPending = false;
+        if (_textThreadStartPending)
+        {
+            _textThreadStartPending = false;
+            // Link or an interaction can request a scroll between showText
+            // and the first text-thread visit. The cartridge discards that
+            // request here even if scroll mode allowed it at the call site.
+            if (!_nativeTextAdmission())
+            {
+                Close();
+                return;
+            }
+        }
         if (_consumeClosingInput &&
             !Input.IsPhysicalActionPressed("attack") && !Input.IsPhysicalActionPressed("item"))
         {
