@@ -18,7 +18,9 @@ internal sealed class RickyGloveSpawnerRoomEntity(GroundTreasureDatabaseRecord r
         _address=((0xd0+slot)<<8)|0x40;
         Write(0,1);Write(1,0x74);Write(2,0);Write(0x0b,record.Y);Write(0x0d,record.X);
     }
-    public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
+    public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns) => Initialize();
+
+    private void Initialize()
     {
         if(Finished)return;
         if(GroundTreasureDatabase.ShouldSpawn(record,save,inventory))
@@ -38,5 +40,9 @@ internal sealed class RickyGloveSpawnerRoomEntity(GroundTreasureDatabaseRecord r
     private int Read(int offset)=>owner.RuntimeState.ReadWramByte(_address+offset);
     private void Write(int offset,int value)=>owner.RuntimeState.SetWramByte(_address+offset,unchecked((byte)value));
     public void SetTransitionDrawOffset(Vector2 offset) { }
-    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)=>ScreenTransitionPresentation.Hidden;
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        Initialize();
+        return ScreenTransitionPresentation.Hidden;
+    }
 }

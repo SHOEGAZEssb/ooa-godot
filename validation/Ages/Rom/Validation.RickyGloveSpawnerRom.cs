@@ -65,6 +65,32 @@ public sealed partial class ValidationRoot
             FailIf(!parent.Finished || _entities.Entities<GroundTreasurePickup>().Any()!=eligible,
                 "$74 must finish its flag/treasure gates or retry successfully after $71:$06 frees D3.");
         }
+        foreach (bool batched in new[] { false, true })
+        {
+            var save = OracleSaveData.CreateStandardGame(OracleGame.Ages);
+            save.SetGlobalFlag(AgesGlobalFlag.PregameIntroDone); save.SetGlobalFlag(GlobalFlag.IntroDone);
+            InitializeTransientSession(save);
+            _saveData.WriteField("wRickyState", 1);
+            _inventory.LoseTreasure(0x48);
+            LoadValidationRoom(0, 0x99);
+            _entities.Clear();
+            _transitions.BeginValidationScroll(_player, Vector2I.Left, 0x98);
+            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 2,
+                (int)_player.Position.X, (int)_player.Position.Y);
+            native[0xcd00] = 8;
+            native[0xd240] = 1; native[0xd241] = 0x74; native[0xd24b] = 0x28; native[0xd24d] = 0x48;
+            native[0xd340] = 1; native[0xd341] = 0x71; native[0xd342] = 6;
+            // both state-zero parents run during the first incoming walk,
+            // then the later $D440 child initializes in that same pass.
+            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            native.AdvanceInteractions(_entities.FrameCounter);
+            for (int slot = 2; slot <= 4; slot++)
+                FailIf((_entities.InteractionSlots.At(slot) is not null) != (native[0xd040 + slot * 256] != 0),
+                    $"Incoming $0:98 slot $d{slot:x}40 must match the ROM on the first scrolling visit.");
+            var child = _entities.Entities<GroundTreasurePickup>().Single();
+            FailIf(_entities.InteractionSlot(child) != 4 || child.State != PickupState.Spawning || native[0xd444] != 1,
+                "Incoming $74 must allocate and initialize the native treasure child in its birth pass.");
+        }
         GD.Print("Validated native $74 gates, full-pool retry, parent-held first-free child admission, XYZ copy, same-pass $60:$48 dispatch and repeated split/batched gameplay.");
     }
 }

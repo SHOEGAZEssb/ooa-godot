@@ -55,6 +55,12 @@ internal sealed class DimitriDepartureRoomEntity : INativeInteractionRoomEntity,
     private int Read(int offset)=>Memory.ReadWramByte(_address+offset);
     private void Write(int offset,int value)=>Memory.SetWramByte(_address+offset,unchecked((byte)value));
     public void SetTransitionDrawOffset(Vector2 offset) { }
-    // no graphics preload. The D1-dependent request belongs to the physical interaction visit.
+    // No sprite; the incoming state-zero visit still evaluates the D1 gate.
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)=>ScreenTransitionPresentation.Hidden;
+    public ScreenTransitionPresentation PrepareForScreenTransition(Player? player, ICollection<RoomEntitySpawn> spawns)
+    {
+        if (player is not null && NativeInitializationPending)
+            UpdateFrame(new(player, _entities.FrameCounter, false, null), spawns);
+        return ScreenTransitionPresentation.Hidden;
+    }
 }
