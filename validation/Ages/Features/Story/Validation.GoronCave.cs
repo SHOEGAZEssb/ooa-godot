@@ -14,7 +14,22 @@ public sealed partial class ValidationRoot
             for (int repeat = 0; repeat < 2; repeat++)
             {
                 LoadValidationRoom(2, 0xfd);
+                var rosa = _entities.EntityAdapters<NpcRoomEntity>().Single(actor =>
+                    actor.Npc.Record is { Id: AgesInteractionId.Rosa, SubId: 1 });
+                int rosaSlot = _entities.InteractionSlot(rosa.Npc);
+                int address = 0xd040 + rosaSlot * 256;
+                var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom,
+                    0, (int)_player.PrecisePosition.X, (int)_player.PrecisePosition.Y);
+                native[0xcc05] = 1;
+                native.InitializeRoomInteractions();
+                FailIf(native[address] != 1 || native[address + 1] != 0x68 ||
+                    native[address + 2] != 1 || native[address + 4] != 0 || !rosa.ReservesInitializationSlot,
+                    "Unlinked Rosa must reserve its original room-placement slot until state zero.");
                 StepGameplayUpdates(1, Vector2.Zero);
+                native[0xcd00] = 1;
+                native.AdvanceInteractions();
+                FailIf(native[address] != 0 || _entities.InteractionSlots.Resolve(rosaSlot) is not null,
+                    "Unlinked Rosa did not retire on the first native interaction visit.");
                 // the open north passage in group2Mapfd leads to group2Maped.
                 _player.WarpTo(new Vector2(0x58, 0x18));
                 FailIf(_rooms.CurrentRoom.GetTerrainInfo(_player.Position).Collision != 0,

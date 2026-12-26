@@ -4166,10 +4166,10 @@ public sealed partial class ValidationRoot
             "movement or animation-toggle contract.");
 
         FailIf(
-            new NpcVisibilityRuleDatabase(AgesGameContent.AssetRoot).RuleCount != 395 ||
+            new NpcVisibilityRuleDatabase(AgesGameContent.AssetRoot).RuleCount != 408 ||
             new NpcDialogueRuleDatabase(AgesGameContent.AssetRoot).RuleCount != 195 ||
             new NpcPositionRuleDatabase(AgesGameContent.AssetRoot).RuleCount != 2,
-            "Expected 394 NPC visibility, 195 NPC dialogue, and two NPC " +
+            "Expected 408 NPC visibility, 195 NPC dialogue, and two NPC " +
             "position state predicates.");
 
         // rosa_subid01Script branches to stubScript on CPU_ZFLAG from

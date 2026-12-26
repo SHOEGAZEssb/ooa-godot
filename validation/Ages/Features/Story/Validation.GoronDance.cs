@@ -24,6 +24,7 @@ public sealed partial class ValidationRoot
         int before=_inventory.Rupees;
         ApproachGoronFromFloor(host);
         StepGameplayUpdates(1,Vector2.Zero,["attack"],["attack"]);
+        FailIf(_dialogue.IsOpen, "The original $df item-obtained branch yields before the instructor opens text.");
         for(int i=0;i<800&&host.Dance!.State==1;i++)
         {
             if(_dialogue.IsOpen)

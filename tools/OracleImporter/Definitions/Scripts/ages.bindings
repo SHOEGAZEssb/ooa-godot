@@ -749,7 +749,7 @@ on applyspeed actor=Goron host=NativeBlock handler=ApplySpeed
 on asm15 handler=@helper
 on checkabutton,initcollisions,setcoords actor=Goron
 on jumpifglobalflagset,jumpifmemoryeq,jumpifobjectbyteeq,writememory handler=@first
-on jumpifitemobtained handler=Treasure:@hex1
+on jumpifitemobtained host=BranchYield handler=Treasure:@hex1
 on jumpifmemoryset handler=@pair
 on jumptable_memoryaddress group=Count3
 on resetmusic host=NativeYield handler=ResetMusic
