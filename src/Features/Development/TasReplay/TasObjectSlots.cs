@@ -645,6 +645,11 @@ internal sealed record TasObjectSlots(
                 slot.fields["knockback_angle"] = enemy.KnockbackAngle;
                 slot.fields["knockback_counter"] = enemy.KnockbackCounter;
                 slot.fields["hit_pending"] = enemy.NativeHitPending;
+                if (enemy is ShadowHagBoss hag)
+                {
+                    // The native slot is reserved before enemyStandardUpdate loads its HP.
+                    slot.fields["health"] = hag.InitializationPending ? 0 : hag.Health;
+                }
                 if (enemy is ShadowHagBug hagBug)
                 {
                     slot.fields["state"] = hagBug.NativeState;

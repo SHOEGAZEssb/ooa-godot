@@ -52,12 +52,6 @@ internal sealed partial class ShadowHagBug : EnemyCharacter
         ICollection<RoomEntitySpawn> spawns)
     {
         _ = spawns;
-        if (_owner.Defeated && !IsDead)
-        {
-            _deathPuff = true;
-            FinishAndReport();
-            return;
-        }
         if (IsDead)
         {
             ReportFinished();

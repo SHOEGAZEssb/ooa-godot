@@ -3,6 +3,36 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateShadowHagSeedCollisionRom()
+    {
+        foreach (int item in new[] { ItemId.EmberSeed, ItemId.ScentSeed, ItemId.PegasusSeed })
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x4a);
+            var adapter = _entities.EntityAdapters<ShadowHagBossRoomEntity>().Single();
+            F1Retain(adapter);
+            var boss = (ShadowHagBoss)adapter.Node;
+            F1Set(boss, "_initialized", true); F1Set(boss, "_introActive", false);
+            F1Set(boss, "_state", ShadowHagState.ChargeTell);
+            boss.Position = new(88, 104); boss.Visible = true;
+            _player.WarpTo(new(88, 52));
+            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 2, 88, 52);
+            int slot = _entities.EnemySlots.IndexOf(adapter), at = 0xd080 + 256 * slot;
+            native[at] = 1; native[at + 1] = AgesEnemyId.ShadowHag; native[at + 4] = 0x11;
+            native[at + 0x24] = 0xfa; native[at + 0x25] = 0x4b; native[at + 0x26] = 12; native[at + 0x27] = 8;
+            native[at + 0x29] = (byte)boss.Health; native[at + 0x3e] = 1;
+            native[at + 11] = 104; native[at + 13] = 88;
+            FailIf(!new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(item, out var seed), "Missing source seed definition.");
+            int collision = seed.Collision & ObjectCollisionFlags.TypeMask;
+            Vector2 origin = boss.Position - Vector2.Down * 2;
+            native.HitEnemyWithItem(slot, collision, -unchecked((sbyte)seed.Damage), item, origin);
+            var result = adapter.ApplySeedCollision(boss.CollisionBounds, origin, seed, collision, []);
+            FailIf(!result.Contact || boss.Health != native[at + 0x29] ||
+                boss.NativeHitPending != ((native[at + 0x2a] & 0x80) != 0) ||
+                boss.InvincibilityCounter != native[at + 0x2b] || boss.KnockbackCounter != native[at + 0x2d],
+                $"Shadow Hag native seed ${item:x2}: contact={result.Contact}, HP={boss.Health}/{native[at + 0x29]}, pending={boss.NativeHitPending}/{(native[at + 0x2a] & 0x80) != 0}, inv={boss.InvincibilityCounter}/{native[at + 0x2b]}, recoil={boss.KnockbackCounter}/{native[at + 0x2d]}.");
+        }
+    }
+
     private void ValidateShadowHagDoorWaitRom()
     {
         foreach (bool full in new[] { false, true })
@@ -14,12 +44,12 @@ public sealed partial class ValidationRoot
             var boss = new ShadowHagBoss();
             boss.Initialize(template.Record, _currentRoom, template.Position, _random,
                 _entities.OnSoundRequested, () => closed, _entities.DisableLinkCollisionsAndMenu,
-                _entities.EnableLinkCollisionsAndMenu, () => { }, _entities.OnRoomEntityDialogueRequested,
+                _entities.EnableLinkCollisionsAndMenu, _entities.OnRoomEntityDialogueRequested,
                 _entities.IsTextActive, "", _entities.InitializeBossRoom);
             _entities.Clear();
             _entities.EnableLinkCollisionsAndMenu();
             F1Set(boss, "_initialized", true);
-            var adapter = new ShadowHagBossRoomEntity(boss);
+            var adapter = new ShadowHagBossRoomEntity(boss, _entities);
             _entities.AddEntity(adapter);
             _player.WarpTo(new(210, 88));
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 3, 210, 88);
@@ -79,7 +109,7 @@ public sealed partial class ValidationRoot
             actor.Initialize(template.Record,_currentRoom,Vector2.Zero,_random,
                 SomariaPrivate<Action<int>>(template,"_playSound"),SomariaPrivate<Func<bool>>(template,"_shuttersClosed"),
                 SomariaPrivate<Action>(template,"_disableLink"),SomariaPrivate<Action>(template,"_enableLink"),
-                SomariaPrivate<Action>(template,"_restoreRoomMusic"),SomariaPrivate<Action<int,string,Vector2>>(template,"_showDialogue"),
+                SomariaPrivate<Action<int,string,Vector2>>(template,"_showDialogue"),
                 SomariaPrivate<Func<bool>>(template,"_dialogueOpen"),SomariaPrivate<string>(template,"_introMessage"),_entities.InitializeBossRoom);_entities.Clear();
             int angle=form==0?24:variant%4*8;
             Vector2 initial=form==0?new Vector2(new[]{119,120,145}[variant],96):form is 5 or 6?new(120,88):angle switch
@@ -99,7 +129,7 @@ public sealed partial class ValidationRoot
             int c1=form==0||form==3?0:form is 1 or 8?30:form is 2 or 7?1:60,z=(form==0?-256:0)+(fractional?128:0);
             F1Set(actor,"_state",state);F1Set(actor,"_counter1",c1);F1Set(actor,"_counter2",count2);F1Set(actor,"_angle",angle);F1Set(actor,"_zFixed",z);
             actor.Animation.SetAnimation(form is 0 or 7?0:form==8?4:angle>>3);
-            var adapter=new ShadowHagBossRoomEntity(actor);
+            var adapter=new ShadowHagBossRoomEntity(actor, _entities);
             _entities.EnemySlots.Bind(adapter,1);_entities.AddEntity(adapter);
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,facing,(int)link.X,(int)link.Y)
                 {HostileEnemiesEnabled=true,HostilePartsEnabled=true,PostObjectCollisionsEnabled=false};

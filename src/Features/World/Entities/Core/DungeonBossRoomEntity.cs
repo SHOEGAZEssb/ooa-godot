@@ -13,6 +13,7 @@ internal abstract class DungeonBossRoomEntity<T>(T actor, EnemyCombatSourceDescr
         IScreenTransitionPreloadRoomEntity, IPostObjectMeleeCollisionRoomEntity, IPostObjectItemCollisionRoomEntity,
         IPostObjectLinkContactRoomEntity, ILinkSwordStateAwareRoomEntity where T : EnemyCharacter
 {
+    protected RoomEntityManager World { get; } = world;
     private int _swordCollision = ItemCollisionType.L1Sword;
     public bool MeleeReportsContact { get; private set; }
     public void SetLinkSwordState(SwordActionState state, int level, int? itemCollisionType = null) =>
@@ -26,7 +27,7 @@ internal abstract class DungeonBossRoomEntity<T>(T actor, EnemyCombatSourceDescr
         ICollection<RoomEntitySpawn> spawns) => ApplyMeleeItemCollision(
             ObjectCollisionDatabase.For(source.AssetRoot).ItemColumn(collision), bounds, origin, damage, spawns);
     public abstract void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns);
-    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    public virtual ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         if (Entity.InitializationPending) UpdateFrame(default, spawns);
         return ScreenTransitionPresentation.Hidden;

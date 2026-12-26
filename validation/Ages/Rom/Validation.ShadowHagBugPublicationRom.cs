@@ -59,11 +59,11 @@ public sealed partial class ValidationRoot
             parent.Initialize(template.Record,_currentRoom,new(72,80),_random,
                 SomariaPrivate<Action<int>>(template,"_playSound"),SomariaPrivate<Func<bool>>(template,"_shuttersClosed"),
                 SomariaPrivate<Action>(template,"_disableLink"),SomariaPrivate<Action>(template,"_enableLink"),
-                SomariaPrivate<Action>(template,"_restoreRoomMusic"),SomariaPrivate<Action<int,string,Vector2>>(template,"_showDialogue"),
+                SomariaPrivate<Action<int,string,Vector2>>(template,"_showDialogue"),
                 SomariaPrivate<Func<bool>>(template,"_dialogueOpen"),SomariaPrivate<string>(template,"_introMessage"),_entities.InitializeBossRoom);_entities.Clear();
             F1Set(parent,"_initialized",true);F1Set(parent,"_introActive",false);F1Set(parent,"_state",ShadowHagState.ShadowsConverging);
             F1Set(parent,"_counter1",255);F1Set(parent,"_counter2",1);F1Set(parent,"_bugsAlive",ownerCount);
-            var parentAdapter=new ShadowHagBossRoomEntity(parent);
+            var parentAdapter=new ShadowHagBossRoomEntity(parent, _entities);
             _entities.EnemySlots.Bind(parentAdapter,5);_entities.AddEntity(parentAdapter);
             int angle=variant&31,gate=form==0?angle&3:0;bool late=form==1&&variant>=32;
             if(form==0)

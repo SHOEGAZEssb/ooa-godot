@@ -1357,13 +1357,12 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     owner.BossShuttersClosed,
                     owner.DisableLinkCollisionsAndMenu,
                     owner.EnableLinkCollisionsAndMenu,
-                    () => owner.OnRoomMusicRequested(record.Group, record.Room),
                     owner.OnRoomEntityDialogueRequested,
                     owner.IsTextActive,
                     Resources.MoonlitGrotto.ShadowHagMessage,
                     () => owner.InitializeBossRoomWithExtraGraphics((byte)shadowHagDefinition.Id));
                 return new ShadowHagBossRoomEntity(
-                    shadowHag);
+                    shadowHag, owner);
             default:
                 throw new ArgumentOutOfRangeException(
                     nameof(record),

@@ -479,8 +479,10 @@ public sealed partial class ValidationRoot
                 boss.CollisionBounds.Grow(1), boss.Position, damage: 2) ||
             boss.Health != health,
             "Shadow Hag accepted sword damage despite collision mode $4b.");
+        var hagAdapter = _entities.EntityAdapters<ShadowHagBossRoomEntity>().Single();
         FailIf(
-            !boss.TakeSeedHit(2) || boss.Health != health - 2 ||
+            hagAdapter.ApplySeedHit(boss.CollisionBounds, boss.Position, ItemId.EmberSeed, []) != SeedHitResult.Activate ||
+            boss.Health != health - 2 ||
             _sound.PlayRequestsFor(SoundId.SndBossDamage) != 1,
             "Shadow Hag rejected source seed damage during state $11.");
 
@@ -534,10 +536,10 @@ public sealed partial class ValidationRoot
             $"reassembly (state={boss.State}, c1={boss.Counter1}, " +
             $"c2={boss.Counter2}).");
         boss.InvincibilityCounter = 0;
-        FailIf(!boss.TakeSeedHit(0x7f),
+        FailIf(!hagAdapter.ApplyMeleeItemCollision(0x1b, boss.CollisionBounds, boss.Position, 0x7f, []),
             "Shadow Hag rejected a lethal seed hit during its vulnerable phase.");
 
-        Step();
+        Step(2);
         FailIf(
             _entities.Entities<ShadowHagBug>().Count != 0 ||
             boss.BugsAlive != 0,

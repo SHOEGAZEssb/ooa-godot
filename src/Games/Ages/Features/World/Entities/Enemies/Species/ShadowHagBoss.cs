@@ -23,7 +23,6 @@ internal sealed partial class ShadowHagBoss : EnemyCharacter
     private Func<bool> _shuttersClosed = null!;
     private Action _disableLink = null!;
     private Action _enableLink = null!;
-    private Action _restoreRoomMusic = null!;
     private Action<int, string, Vector2> _showDialogue = null!;
     private Func<bool> _dialogueOpen = null!;
     private string _introMessage = string.Empty;
@@ -38,6 +37,7 @@ internal sealed partial class ShadowHagBoss : EnemyCharacter
     private bool _introActive;
     private bool _spawnFailed;
     private bool _dying;
+    private bool _deathReady;
     private int _deathCounter;
     private Vector2 _linkPosition;
 
@@ -47,7 +47,8 @@ internal sealed partial class ShadowHagBoss : EnemyCharacter
     internal int Counter2 => _counter2;
     internal int BugsAlive => _bugsAlive;
     internal bool IntroActive => _introActive;
-    internal bool Defeated => _dying || IsDead;
+    internal bool Defeated => _deathReady || _dying || IsDead;
+    internal int ZFixed => _zFixed;
     internal Vector2 LinkPosition => _linkPosition;
     internal bool ShadowsConverging =>
         _state == ShadowHagState.ShadowsConverging;
@@ -68,7 +69,6 @@ internal sealed partial class ShadowHagBoss : EnemyCharacter
         Func<bool> shuttersClosed,
         Action disableLink,
         Action enableLink,
-        Action restoreRoomMusic,
         Action<int, string, Vector2> showDialogue,
         Func<bool> dialogueOpen,
         string introMessage,
@@ -82,7 +82,6 @@ internal sealed partial class ShadowHagBoss : EnemyCharacter
         _shuttersClosed = shuttersClosed;
         _disableLink = disableLink;
         _enableLink = enableLink;
-        _restoreRoomMusic = restoreRoomMusic;
         _showDialogue = showDialogue;
         _dialogueOpen = dialogueOpen;
         _introMessage = introMessage;
@@ -111,28 +110,22 @@ internal sealed partial class ShadowHagBoss : EnemyCharacter
         Player player,
         int frameCounter,
         ICollection<RoomEntitySpawn> spawns,
-        Vector2 linkTarget)
+        Vector2 linkTarget, RoomEntityManager world)
     {
         if (IsDead)
             return;
         _linkPosition = new(OracleObjectPosition.HighByte(linkTarget.X), OracleObjectPosition.HighByte(linkTarget.Y));
-        BeginFrame();
+        BeginFrame(continueDuringHitAndKnockback: true);
         if (!_initialized)
         {
             PrepareForScreenTransition();
             return;
         }
-        if (_dying)
+        if (_deathReady || _dying)
         {
-            Visible = (_deathCounter & 1) != 0;
-            if (--_deathCounter == 0)
-            {
-                if (!TrySpawnNativePart(new BossDeathExplosionSpawn(Position, Record.Id), spawns))
-                { _deathCounter = 1; return; }
-                Finish();
-                _restoreRoomMusic();
-            }
-            QueueRedraw();
+            if (!_dying)
+                foreach (var child in world.Entities<ShadowHagBug>()) child.KillFromParent();
+            _deathCounter = AdvanceBossDeath(world, Record.Id, ref _dying, _deathCounter, spawns, _zFixed >> 8);
             return;
         }
 
@@ -354,27 +347,11 @@ internal sealed partial class ShadowHagBoss : EnemyCharacter
         _bugsAlive = (_bugsAlive - 1) & 255;
     }
 
-    internal bool TakeSeedHit(int damage)
-    {
-        if (!Vulnerable || InvincibilityCounter != 0 ||
-            !ApplyDamage(damage, invincibilityFrames: 0x20))
-        {
-            return false;
-        }
-        _playSound(SoundId.SndBossDamage);
-        if (IsDead)
-            BeginDeath();
-        return true;
-    }
+    internal override bool TakeSwordHit(Vector2 sourcePosition, int damage) =>
+        Vulnerable && TakeDeferredNoKnockbackHit(sourcePosition, damage);
 
-    internal override bool TakeSwordHit(Vector2 sourcePosition, int damage)
-    {
-        _ = sourcePosition;
-        _ = damage;
-        return false;
-    }
-
-    internal override bool TakeBurnHit(int damage) => TakeSeedHit(damage);
+    internal override bool TakeBurnHit(int damage) => TakeSwordHit(Position, damage);
+    protected override void CompleteKnockbackDeath() => _deathReady = true;
 
     private void UpdateGroundEyes(ICollection<RoomEntitySpawn> spawns)
     {
@@ -518,15 +495,6 @@ internal sealed partial class ShadowHagBoss : EnemyCharacter
 
     private void OffsetYHigh(int delta) =>
         SetPositionHigh(new(Position.X, (OracleObjectPosition.HighByte(Position.Y) + delta) & 255));
-
-    private void BeginDeath()
-    {
-        Revive(1);
-        _dying = true;
-        _deathCounter = 120;
-        _disableLink();
-        _playSound(SoundId.SndBossDead);
-    }
 
     private static int DecrementByte(int value) => (value - 1) & 0xff;
 }

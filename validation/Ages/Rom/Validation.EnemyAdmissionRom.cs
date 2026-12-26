@@ -71,10 +71,10 @@ public sealed partial class ValidationRoot
             {
                 var boss = new ShadowHagBoss();
                 boss.Initialize(new DungeonBossDatabase(AgesGameContent.AssetRoot).Enemy(id), _currentRoom, new(80, 72), _random,
-                    _entities.OnSoundRequested, () => false, () => { }, () => { }, () => { }, (_, _, _) => { }, () => false, "",_entities.InitializeBossRoom);
+                    _entities.OnSoundRequested, () => false, () => { }, () => { }, (_, _, _) => { }, () => false, "",_entities.InitializeBossRoom);
                 F1Set(boss, "_initialized", true); F1Set(boss, "_introActive", false);
                 F1Set(boss, "_state", ShadowHagState.SpawningBugs); F1Set(boss, "_counter1", 0x31);
-                parent = new ShadowHagBossRoomEntity(boss);
+                parent = new ShadowHagBossRoomEntity(boss, _entities);
             }
             else
             {

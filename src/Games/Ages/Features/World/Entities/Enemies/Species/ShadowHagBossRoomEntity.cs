@@ -1,79 +1,30 @@
-
 namespace Oracles;
 
-internal sealed class ShadowHagBossRoomEntity
-    : CombatEnemyRoomEntityAdapter<ShadowHagBoss>, IFixedRoomEntity,
-        IPlayerRestriction,
-        IScreenTransitionPreloadRoomEntity
+internal sealed class ShadowHagBossRoomEntity(ShadowHagBoss boss, RoomEntityManager world)
+    : DungeonBossRoomEntity<ShadowHagBoss>(boss,
+        new(boss.AssetRoot, boss.Record.Id, boss.Record.SubId,
+            ObjectCollisionDatabase.For(boss.AssetRoot).EnemyMode(boss.Record.Id), 0, 0,
+            "shadowHag.s:enemyCode7a"), world, () => boss.ZFixed >> 8, true,
+        contactDamage: boss.Record.DamageQuarters), IPlayerRestriction
 {
-    protected override int GaleCollisionMode => ObjectCollisionDatabase.For(AgesGameContent.AssetRoot).EnemyMode(Entity.Record.Id);
-
-    internal ShadowHagBossRoomEntity(
-        ShadowHagBoss boss)
-        : base(
-            boss,
-            boss.SetTransitionDrawOffset,
-            EnemyCombatDescriptor.Special(
-                EnemyCombatComponent.WithContactDamage(
-                    () => boss.IsDead,
-                    () => boss.CollisionBounds,
-                    boss.TakeSwordHit,
-                    boss.TakeBurnHit,
-                    boss.OverlapsLink,
-                    () => boss.Position,
-                    boss.Record.DamageQuarters,
-                    () => null),
-                countsAsEnemy: true,
-                killableEnemyIndex: 0,
-                completedOutcome: () =>
-                    RoomEnemyOutcome.BossTeardown(0)))
-    {
-    }
+    public override int DimitriCollisionType => Entity.Vulnerable ? Entity.Record.Id : EnemyId.Podoboo;
+    public override int DimitriCollisionMode => ObjectCollisionDatabase.For(Entity.AssetRoot).EnemyMode(DimitriCollisionType);
 
     // The source wDisabledObjects=$01 freezes the entire Link update, including animation.
     public bool FreezesPlayerUpdates => Entity.IntroActive;
-    public bool DisablesSword => Entity.IntroActive || Entity.Defeated;
+    public bool DisablesSword => Entity.IntroActive;
     public bool DisablesItems => DisablesSword;
     public bool DisablesMovement => DisablesSword;
     public bool DisablesMenus => DisablesSword;
 
-    public void UpdateFrame(
-        RoomEntityFrame frame,
-        ICollection<RoomEntitySpawn> spawns)
-    {
-        Entity.UpdateFrame(frame.Player, frame.Counter, spawns, frame.LinkTarget ?? frame.Player.EnemyContactPosition);
-    }
+    public override void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) =>
+        Entity.UpdateFrame(frame.Player, frame.Counter, spawns, frame.LinkTarget ?? frame.Player.EnemyContactPosition, World);
 
-
-    public ScreenTransitionPresentation PrepareForScreenTransition(
-        ICollection<RoomEntitySpawn> spawns)
+    public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         Entity.PrepareForScreenTransition();
         return ScreenTransitionPresentation.Hidden;
     }
 
-    public override SeedHitResult ApplySeedHit(
-        Rect2 hitbox,
-        Vector2 sourcePosition,
-        int seedItem,
-        ICollection<RoomEntitySpawn> spawns)
-    {
-        _ = sourcePosition;
-        _ = spawns;
-        if (seedItem is < 0x20 or > 0x24 || !Entity.Vulnerable ||
-            !Entity.CollisionBounds.Intersects(hitbox))
-        {
-            return SeedHitResult.None;
-        }
-        // collision mode $4b routes only Ember ($1b) and Scent ($1c) through
-        // collisionEffect21 / ENEMYDMG_$30. Mystery, Pegasus, and Gale use
-        // collisionEffect20 / ENEMYDMG_$44, which consumes their collision
-        // without reducing Shadow Hag's health.
-        if ((seedItem is ItemId.EmberSeed or ItemId.ScentSeed) &&
-            !Entity.TakeSeedHit(damage: 2))
-            return SeedHitResult.None;
-        return seedItem is ItemId.ScentSeed or ItemId.MysterySeed
-            ? SeedHitResult.Activate
-            : SeedHitResult.Consume;
-    }
+    public override void HandleLinkContact(Player player) => HandleNativeLinkContact(player, Entity.Record.DamageQuarters);
 }
