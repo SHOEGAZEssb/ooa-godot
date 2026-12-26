@@ -31,11 +31,9 @@ public sealed partial class ValidationRoot
         {
             for (int frame = 0; frame < frames; frame++)
             {
-                this.StepRoomEventFrames(1);
-                // gameplay checks room exits after event-authored movement.
-                // Include that pass so a hidden Link at an edge cannot
-                // silently start a warp during the palace/tower sequence.
-                UpdatePostObjectPlayerState();
+                // Drive the normal foreground dispatcher, including graphics
+                // continuations, cutscene requests, and the shared Link pass.
+                StepGameplayUpdates(1, Vector2.Zero);
                 FailIf(_transitions.IsTransitioning,
                     "Post-D3 cutscene started an unintended room transition " +
                     $"in room {_rooms.ActiveGroup:x}:{_rooms.CurrentRoom.Id:x2}.");
@@ -91,7 +89,7 @@ public sealed partial class ValidationRoot
 
         void RunPreludeToRemote()
         {
-            for (int frame = 0; frame < 700 && !remote.HasState; frame++)
+            for (int frame = 0; frame < 700 + BlackTowerExplanationScroll.CountForStage(1) * BlackTowerExplanationScroll.DelayUpdates + BlackTowerExplanationScroll.HoldUpdates && !remote.HasState; frame++)
             {
                 if (_dialogue.IsOpen)
                     _dialogue.Close();
@@ -228,7 +226,8 @@ public sealed partial class ValidationRoot
                 postD3.Stage != PostD3RemoteMakuStage.LoadTower || _runtimeState.ReadWramByte(0xd240) != 0,
                 "Ambi's post-TX_1316 wait/fade did not reach the tower scene.");
             StepRoomEventFrames(1);
-            using Image? towerBackground = postD3.TowerScreen?.Background.GetImage();
+            using Image? towerMap = postD3.TowerScreen?.Background.GetImage();
+            using Image? towerBackground = towerMap?.GetRegion(new Rect2I(0, record.ScreenOffsetY, 256, 144));
             FailIf(
                 postD3.Stage != PostD3RemoteMakuStage.TowerFadeIn ||
                 towerBackground is null ||
@@ -238,8 +237,16 @@ public sealed partial class ValidationRoot
                 _warpFade.ZIndex <= _hud.ZIndex,
                 "Black Tower stage 1 did not use its distinct stage-2/middle " +
                 "layout, two OAM lists, hidden HUD, and full-screen white fade.");
-            StepRoomEventFrames(record.FadeFrames);
-            StepRoomEventFrames(record.ExplanationWait);
+            // The global handler checks the completed palette thread before
+            // decrementing its native counter on that same visit.
+            for (int visit = 0; visit < 34 && _transitions.NativePaletteFadeActive; visit++)
+                StepRoomEventFrames(1);
+            FailIf(_transitions.NativePaletteFadeActive || postD3.Counter != record.ExplanationWait,
+                $"Tower fade must finish before the native wait: state={postD3.Stage}, counter={postD3.Counter}.");
+            StepRoomEventFrames(record.ExplanationWait - 1);
+            FailIf(postD3.Counter != 1 || _dialogue.IsOpen,
+                $"Tower intro wait drifted before dialogue: state={postD3.Stage}, counter={postD3.Counter}.");
+            StepRoomEventFrames(1);
             FailIf(
                 postD3.Stage != PostD3RemoteMakuStage.TowerDialogue ||
                 _player.NativeObjectSlotAllocated || _player.Visible ||
@@ -249,12 +256,22 @@ public sealed partial class ValidationRoot
                     record.ExplanationText) ||
                 _dialogue.TextboxFlagsForValidation !=
                     record.ExplanationTextboxFlags,
-                "Black Tower stage 1 did not show no-colors TX_1317 after " +
-                "its imported 60-update wait.");
+                 $"Black Tower stage 1 did not show no-colors TX_1317: state={postD3.Stage}, counter={postD3.Counter}, textOpen={_dialogue.IsOpen}, position={_dialogue.Position}, flags={_dialogue.TextboxFlagsForValidation}, allocated={_player.NativeObjectSlotAllocated}.");
             _dialogue.Close();
             StepRoomEventFrames(1);
             StepRoomEventFrames(record.ExplanationPostWait);
-            StepRoomEventFrames(record.FadeFrames);
+            FailIf(postD3.Stage != PostD3RemoteMakuStage.TowerScrolling || postD3.Counter != 0x61 || postD3.TowerScrollY != 0x70,
+                "Native tower state3 must arm the stage-one scroll table.");
+            StepRoomEventFrames((BlackTowerExplanationScroll.CountForStage(1) - 1) * BlackTowerExplanationScroll.DelayUpdates);
+            FailIf(postD3.Stage != PostD3RemoteMakuStage.TowerScrolling || postD3.Counter != 1 || postD3.TowerScrollY != 0x10,
+                "The 96 real SCY steps must reach $10 before the last countdown.");
+            StepRoomEventFrames(BlackTowerExplanationScroll.DelayUpdates);
+            FailIf(postD3.Stage != PostD3RemoteMakuStage.TowerHold || postD3.Counter != BlackTowerExplanationScroll.HoldUpdates - 1,
+                "Native scroll terminal visit falls through into the 120-update hold.");
+            StepRoomEventFrames(BlackTowerExplanationScroll.HoldUpdates - 1);
+            FailIf(postD3.Stage != PostD3RemoteMakuStage.TowerFadeOut || !_transitions.NativePaletteFadeActive,
+                "Tower hold must arm the real fadeoutToWhite thread.");
+            StepRoomEventFrames(record.FadeFrames - 1);
             StepRoomEventFrames(1);
             FailIf(
                 postD3.Stage != PostD3RemoteMakuStage.ReturnFadeIn ||
@@ -271,7 +288,7 @@ public sealed partial class ValidationRoot
                 "The stage-1 return did not restore room 0:ba, Link at " +
                 "$65,$58 facing down, status bar, STOPMUSIC, past room 1:76 " +
                 "bit $01, and the unlinked flute-purchase flag.");
-            StepRoomEventFrames(record.FadeFrames);
+            StepRoomEventFrames(record.FadeFrames + 1);
             FailIf(
                 postD3.HasState || remote.Stage != RemoteMakuEventStage.Running ||
                 remote.Record is not

@@ -45,9 +45,9 @@ internal partial class BlackTowerExplanationScreen : Control
         QueueRedraw();
     }
 
-    internal void SetCompletedTowerScroll(int scrollY, bool topLoaded)
+    internal void SetTowerScroll(int scrollY, bool topLoaded = false)
     {
-        if (_stage != 2 || scrollY is < 0 or > 0xff)
+        if (_stage is not (1 or 2) || scrollY is < 0 or > 0xff || topLoaded && _stage != 2)
             throw new InvalidOperationException($"Black Tower stage {_stage}: invalid completed-tower SCY ${scrollY:x2}.");
         _scrollY = scrollY;
         _topLoaded = topLoaded;
@@ -56,7 +56,7 @@ internal partial class BlackTowerExplanationScreen : Control
 
     public override void _Draw()
     {
-        if (_stage == 2)
+        if (_stage is 1 or 2)
         {
             // the original 32x32 BG map wraps at y=$100. At SCY=0,
             // UNCMP_GFXH_34 replaces its final eight rows with the tower top.
@@ -64,10 +64,11 @@ internal partial class BlackTowerExplanationScreen : Control
             DrawTexture(_background, new Vector2(0, 256 - _scrollY));
             if (_topLoaded)
                 DrawTexture(_completedTop!, new Vector2(0, 192 - _scrollY));
-            if (_scrollY < 0x71)
-                DrawOam(_database.Stage1Oam, start: 0, count: 16);
-            else
-                DrawOam(_database.Stage2BaseOam, start: 0, count: 10);
+            if (_stage == 2)
+            {
+                if (_scrollY < 0x71) DrawOam(_database.Stage1Oam, start: 0, count: 16);
+                else DrawOam(_database.Stage2BaseOam, start: 0, count: 10);
+            }
         }
         else
             DrawTexture(_background, Vector2.Zero);
@@ -105,39 +106,23 @@ internal partial class BlackTowerExplanationScreen : Control
             topMap = ReadBytes(Root + "map_black_tower_stage_1.bin", 384);
             topFlags = ReadBytes(Root + "flags_black_tower_stage_1.bin", 384);
         }
-        else if (stage == 1)
+        else if (stage is 1 or 2)
         {
-            // GFXH_BLACK_TOWER_STAGE_2_LAYOUT begins at $9840. With
-            // SCY=$70, only its final 32-byte row is visible, followed by
-            // GFXH_BLACK_TOWER_MIDDLE and the shared base.
-            byte[] stageMap = ReadBytes(
-                Root + "map_black_tower_stage_2.bin", 416);
-            byte[] stageFlags = ReadBytes(
-                Root + "flags_black_tower_stage_2.bin", 416);
-            byte[] middleMap = ReadBytes(
-                Root + "map_black_tower_middle.bin", 352);
-            byte[] middleFlags = ReadBytes(
-                Root + "flags_black_tower_middle.bin", 352);
-            topMap = new byte[384];
-            topFlags = new byte[384];
-            Array.Copy(stageMap, 384, topMap, 0, 32);
-            Array.Copy(middleMap, 0, topMap, 32, middleMap.Length);
-            Array.Copy(stageFlags, 384, topFlags, 0, 32);
-            Array.Copy(middleFlags, 0, topFlags, 32, middleFlags.Length);
-        }
-        else if (stage == 2)
-        {
-            // GFXH_STAGE_3_MIDDLE fills $9800..$99df; the shared middle
-            // follows at $99e0 and the base at $9b40. Remaining rows wrap.
-            byte[] completedMap = new byte[1024];
-            byte[] completedFlags = new byte[1024];
-            Array.Copy(ReadBytes(Root + "map_black_tower_stage_3_middle.bin", 480), completedMap, 480);
-            Array.Copy(ReadBytes(Root + "flags_black_tower_stage_3_middle.bin", 480), completedFlags, 480);
-            Array.Copy(ReadBytes(Root + "map_black_tower_middle.bin", 352), 0, completedMap, 480, 352);
-            Array.Copy(ReadBytes(Root + "flags_black_tower_middle.bin", 352), 0, completedFlags, 480, 352);
-            Array.Copy(ReadBytes(Root + "map_black_tower_base.bin", 192), 0, completedMap, 832, 192);
-            Array.Copy(ReadBytes(Root + "flags_black_tower_base.bin", 192), 0, completedFlags, 832, 192);
-            return BuildTexture(completedMap, completedFlags, palettes);
+            // Both progressing tower views use source 32x32 BG memory.
+            // Stage 1's layout starts at $9840, stage 2's at $9800;
+            // middle and base occupy the same locations in both.
+            byte[] fullMap = new byte[1024];
+            byte[] fullFlags = new byte[1024];
+            string layout = stage == 1 ? "stage_2" : "stage_3_middle";
+            int layoutBytes = stage == 1 ? 416 : 480;
+            int layoutOffset = stage == 1 ? 64 : 0;
+            Array.Copy(ReadBytes(Root + $"map_black_tower_{layout}.bin", layoutBytes), 0, fullMap, layoutOffset, layoutBytes);
+            Array.Copy(ReadBytes(Root + $"flags_black_tower_{layout}.bin", layoutBytes), 0, fullFlags, layoutOffset, layoutBytes);
+            Array.Copy(ReadBytes(Root + "map_black_tower_middle.bin", 352), 0, fullMap, 480, 352);
+            Array.Copy(ReadBytes(Root + "flags_black_tower_middle.bin", 352), 0, fullFlags, 480, 352);
+            Array.Copy(ReadBytes(Root + "map_black_tower_base.bin", 192), 0, fullMap, 832, 192);
+            Array.Copy(ReadBytes(Root + "flags_black_tower_base.bin", 192), 0, fullFlags, 832, 192);
+            return BuildTexture(fullMap, fullFlags, palettes);
         }
         else
         {

@@ -418,7 +418,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     void IGameplayForegroundPhases.SelectRequestedCutscene(int index)
     {
         if (index == 0x07) { _roomEvents.Get<MakuTreeDisappearanceEvent>().BeginDisappearance(); return; }
-        if (index is not (0x13 or 0x1a))
+        if (index is not (0x08 or 0x13 or 0x1a))
             throw new NotSupportedException($"bank1.setCutsceneIndexIfCutsceneTriggerSet: unbound Ages cutscene ${index:x2}.");
     }
 

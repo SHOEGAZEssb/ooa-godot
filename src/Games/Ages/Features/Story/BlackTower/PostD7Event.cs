@@ -6,6 +6,7 @@ internal sealed class PostD7Event(RoomEventContext context, RemoteMakuSeventhEss
     : IRoomEntryEvent, IRoomEventDialogueContext
 {
     private readonly PostD7EventDatabase _data = new();
+    private readonly BlackTowerExplanationScroll _towerScroll = new(context.Entities.RuntimeState);
     private readonly BlackTowerEntranceEventDatabase _towerData = new();
     private readonly RoomEventResources _resources = new(context, new object());
     private BlackTowerExplanationScreen? _tower;
@@ -181,17 +182,15 @@ internal sealed class PostD7Event(RoomEventContext context, RemoteMakuSeventhEss
         if (State == 1)
         {
             if (faded || !Decrement(0xcbb3)) return;
-            Write(0xcbbb, _data.Table("tower")[2]);
-            Write(0xcbb6, Read(0xcbbb));
-            Write(0xcbb3, _data.Table("tower")[3]);
+            _towerScroll.Begin(2);
             State = 2;
         }
         else if (State == 2)
         {
-            if (!Decrement(0xcbb6)) return;
-            if (Decrement(0xcbb3))
+            int previousScrollY = _scrollY;
+            if (_towerScroll.Advance(ref _scrollY))
             {
-                Write(0xcbb3, _data.Table("tower")[4]);
+                Write(0xcbb3, BlackTowerExplanationScroll.HoldUpdates);
                 State = 3;
                 // @cbb8_02@@state2 falls through to func_6733: run the
                 // lightning helper again and consume the first wait tick now.
@@ -199,10 +198,9 @@ internal sealed class PostD7Event(RoomEventContext context, RemoteMakuSeventhEss
                 AdvanceTowerPostWait();
                 return;
             }
-            Write(0xcbb6, Read(0xcbbb));
-            _scrollY = (_scrollY - 1) & 0xff;
+            if (previousScrollY == _scrollY) return;
             if (_scrollY == 0) _topLoaded = true;
-            _tower!.SetCompletedTowerScroll(_scrollY, _topLoaded);
+            _tower!.SetTowerScroll(_scrollY, _topLoaded);
         }
         else if (State == 3) AdvanceTowerPostWait();
     }

@@ -20,10 +20,10 @@ internal sealed class PostD3RemoteMakuEvent :
     private readonly NativePaletteTransitionOwner _palette;
     private NativeEventScriptNpcRoomEntity? _controller;
     private CutsceneCommandRunner? _palaceScript;
-    private bool _towerPending;
+    private readonly BlackTowerExplanationScroll _towerScroll;
+    private int _towerScrollY;
     private PostD3RemoteMakuStage _stage;
     private int _counter;
-    private int _fadeFrame;
     private int _initialFlashCounter;
     private int _towerFlashCounter;
     private NpcCharacter? _ambi;
@@ -38,13 +38,26 @@ internal sealed class PostD3RemoteMakuEvent :
         _remoteMaku = remoteMaku;
         _input = new(context.Entities.RuntimeState);
         _palette = new(context.Transitions);
+        _towerScroll = new(context.Entities.RuntimeState);
     }
 
     public bool HasState => _stage != PostD3RemoteMakuStage.Inactive;
     public bool BlocksGameplay => HasState;
-    public bool RequiresRoomEventUpdate => _controller is null || _stage >= PostD3RemoteMakuStage.PalaceFadeIn;
+    private const byte TowerCutsceneIndex = 0x08;
+    private OracleRuntimeState Memory => _context.Entities.RuntimeState;
+    public bool OwnsGameLogic => _stage >= PostD3RemoteMakuStage.LoadTower &&
+        Memory.ReadWramByte(NativeCutsceneRequest.IndexAddress) == TowerCutsceneIndex;
+    public bool RequiresRoomEventUpdate => _stage < PostD3RemoteMakuStage.LoadTower && (_controller is null || _stage >= PostD3RemoteMakuStage.PalaceFadeIn);
+    public bool SuppressesStatusBar => _stage is >= PostD3RemoteMakuStage.LoadTower and <= PostD3RemoteMakuStage.LoadReturnRoom;
+    public bool DisablesLink => _stage is >= PostD3RemoteMakuStage.LoadTower and <= PostD3RemoteMakuStage.LoadReturnRoom;
     internal PostD3RemoteMakuStage Stage => _stage;
-    internal int Counter => _counter;
+    internal int Counter => OwnsGameLogic ? TowerCounter : _counter;
+    internal int TowerScrollY => _towerScrollY;
+    private int TowerCounter
+    {
+        get => Memory.ReadWramByte(0xcbb3);
+        set => Memory.SetWramByte(0xcbb3, checked((byte)value));
+    }
     internal int InitialFlashCounter => _initialFlashCounter;
     internal NpcCharacter? Ambi => _ambi;
     internal NpcCharacter? Nayru => _nayru;
@@ -120,9 +133,33 @@ internal sealed class PostD3RemoteMakuEvent :
             _controller = null;
             return;
         }
-        if (_towerPending) { _towerPending = false; return; }
+        if (OwnsGameLogic) return;
         AdvanceStage();
         _palette.Advance();
+    }
+
+    // CUTSCENE_BLACK_TOWER_EXPLANATION dispatches its native state before
+    // updateAllObjects, with the palette thread visited at the completed tail.
+    internal void AdvanceBeforeObjects()
+    {
+        if (!OwnsGameLogic) return;
+        AdvanceStage();
+        if (OwnsGameLogic) Memory.SetField("wCutsceneState", (byte)(_stage switch
+        {
+            PostD3RemoteMakuStage.LoadTower => 0,
+            PostD3RemoteMakuStage.TowerFadeIn or PostD3RemoteMakuStage.TowerWait => 1,
+            PostD3RemoteMakuStage.TowerDialogue => 2,
+            PostD3RemoteMakuStage.TowerPostWait => 3,
+            PostD3RemoteMakuStage.TowerScrolling => 4,
+            PostD3RemoteMakuStage.TowerHold => 5,
+            PostD3RemoteMakuStage.TowerFadeOut or PostD3RemoteMakuStage.LoadReturnRoom => 6,
+            _ => 7
+        }));
+    }
+
+    internal void AdvanceAfterObjects()
+    {
+        if (OwnsGameLogic) _palette.Advance();
     }
 
     private void AdvanceStage()
@@ -158,48 +195,58 @@ internal sealed class PostD3RemoteMakuEvent :
                 return;
             case PostD3RemoteMakuStage.TowerFadeIn:
                 UpdateTowerEffects();
-                if (UpdateFade(fadeOut: false))
-                {
-                    _counter = _database.Record.ExplanationWait;
-                    _stage = PostD3RemoteMakuStage.TowerWait;
-                }
+                if (_context.Transitions.NativePaletteFadeActive) return;
+                _stage = PostD3RemoteMakuStage.TowerWait;
+                AdvanceTowerIntroWait();
                 return;
             case PostD3RemoteMakuStage.TowerWait:
                 UpdateTowerEffects();
-                if (--_counter == 0)
-                {
-                    _context.ShowDialogue(
-                        _database.Record.ExplanationText,
-                        textboxFlags: _database.Record.ExplanationTextboxFlags);
-                    _stage = PostD3RemoteMakuStage.TowerDialogue;
-                }
+                AdvanceTowerIntroWait();
                 return;
             case PostD3RemoteMakuStage.TowerDialogue:
                 UpdateTowerEffects();
                 if (!_context.DialogueOpen)
                 {
-                    _counter = _database.Record.ExplanationPostWait;
+                    TowerCounter = _database.Record.ExplanationPostWait;
                     _stage = PostD3RemoteMakuStage.TowerPostWait;
                 }
                 return;
             case PostD3RemoteMakuStage.TowerPostWait:
                 UpdateTowerEffects();
-                if (--_counter == 0)
+                if (--TowerCounter == 0)
                 {
-                    _fadeFrame = 0;
-                    _stage = PostD3RemoteMakuStage.TowerFadeOut;
+                    _towerScroll.Begin(1);
+                    _stage = PostD3RemoteMakuStage.TowerScrolling;
                 }
                 return;
-            case PostD3RemoteMakuStage.TowerFadeOut:
+            case PostD3RemoteMakuStage.TowerScrolling:
                 UpdateTowerEffects();
-                if (UpdateFade(fadeOut: true))
-                    _stage = PostD3RemoteMakuStage.LoadReturnRoom;
+                int previousScrollY = _towerScrollY;
+                if (_towerScroll.Advance(ref _towerScrollY))
+                {
+                    TowerCounter = BlackTowerExplanationScroll.HoldUpdates;
+                    _stage = PostD3RemoteMakuStage.TowerHold;
+                    // Shared state2 falls through func_6733 on the last
+                    // scroll visit, running the lightning helper again.
+                    UpdateTowerEffects();
+                    AdvanceTowerHold();
+                }
+                else if (previousScrollY != _towerScrollY)
+                    _towerScreen!.SetTowerScroll(_towerScrollY);
+                return;
+            case PostD3RemoteMakuStage.TowerHold:
+                UpdateTowerEffects();
+                AdvanceTowerHold();
+                return;
+            case PostD3RemoteMakuStage.TowerFadeOut:
+                // State6 renders OAM but does not call func_6ef7.
+                if (!_context.Transitions.NativePaletteFadeActive) LoadReturnRoom();
                 return;
             case PostD3RemoteMakuStage.LoadReturnRoom:
                 LoadReturnRoom();
                 return;
             case PostD3RemoteMakuStage.ReturnFadeIn:
-                if (UpdateFade(fadeOut: false))
+                if (!_context.Transitions.NativePaletteFadeActive)
                     FinishAndStartRemoteMaku();
                 return;
             default:
@@ -210,8 +257,7 @@ internal sealed class PostD3RemoteMakuEvent :
 
     public void UpdateDuringDialogueFrame()
     {
-        if (_stage == PostD3RemoteMakuStage.TowerDialogue)
-            UpdateTowerEffects();
+        // The global tower handler runs before objects even during text.
     }
 
     public void Cancel()
@@ -222,15 +268,17 @@ internal sealed class PostD3RemoteMakuEvent :
         _controller = null;
         _palaceScript?.Clear();
         _palaceScript = null;
-        _towerPending = false;
         _input.Cancel();
         _palette.Cancel();
+        if (OwnsGameLogic) Memory.SetWramByte(NativeCutsceneRequest.IndexAddress, 1);
+        if (controlled && Memory.ReadField("wCutsceneTrigger") == TowerCutsceneIndex) Memory.SetField("wCutsceneTrigger", 0);
         RemoveTowerScreen();
         if (GodotObject.IsInstanceValid(_ambi)) _ambi!.SetActive(false);
         if (GodotObject.IsInstanceValid(_nayru)) _nayru!.SetActive(false);
         _ambi = null;
         _nayru = null;
         _context.Hud.Visible = true;
+        if (controlled) _context.Transitions.NativeRoomUsesFullScreen = false;
         RestoreFade();
         if (controlled)
         {
@@ -241,7 +289,6 @@ internal sealed class PostD3RemoteMakuEvent :
         }
         _stage = PostD3RemoteMakuStage.Inactive;
         _counter = 0;
-        _fadeFrame = 0;
         _initialFlashCounter = 0;
         _towerFlashCounter = 0;
         _context.Player.EndCutsceneControl(this);
@@ -256,18 +303,8 @@ internal sealed class PostD3RemoteMakuEvent :
             return;
         _initialFlashCounter = 0;
         SetWhiteFade(0.0f);
-        _fadeFrame = 0;
         _palette.WhiteFade(true);
         _stage = PostD3RemoteMakuStage.PreludeFadeOut;
-    }
-
-    private bool UpdateFade(bool fadeOut)
-    {
-        _fadeFrame++;
-        float progress = Math.Min(
-            1.0f, _fadeFrame / (float)_database.Record.FadeFrames);
-        SetWhiteFade(fadeOut ? progress : 1.0f - progress);
-        return _fadeFrame >= _database.Record.FadeFrames;
     }
 
     private void LoadPalace()
@@ -360,16 +397,15 @@ internal sealed class PostD3RemoteMakuEvent :
     {
         _stage = PostD3RemoteMakuStage.LoadTower;
         // interactionCode4d selects the next foreground handler after this
-        // object pass, so do not update it in the current interaction tail.
-        _towerPending = true;
+        // object pass. The ordinary main-thread request owns selection.
+        Memory.SetField("wCutsceneTrigger", TowerCutsceneIndex);
     }
 
     private void LoadTower()
     {
-        _context.Entities.LoadCutsceneRoom(
-            _context.Rooms.ActiveGroup,
-            _context.Rooms.CurrentRoom,
-            includeTimePortals: false);
+        // State 0 disables the LCD and clears bank 1 and screen variables,
+        // including the retired Link position and the palace actors.
+        _context.Entities.ClearFullscreenCutsceneObjects(_context.Rooms, _context.Player);
         _ambi = null;
         _nayru = null;
         _towerScreen = new BlackTowerExplanationScreen(_towerDatabase, stage: 1)
@@ -377,11 +413,32 @@ internal sealed class PostD3RemoteMakuEvent :
             Name = "PostD3BlackTowerExplanationScreen"
         };
         _context.InterfaceLayer.AddChild(_towerScreen);
+        _context.Hud.HideStatusBar();
         _context.Hud.Visible = false;
+        _context.Transitions.NativeRoomUsesFullScreen = true;
+        _towerScrollY = _database.Record.ScreenOffsetY;
         _towerFlashCounter = 0;
-        _fadeFrame = 0;
+        TowerCounter = _database.Record.ExplanationWait;
+        Memory.SetField("wScreenOffsetY", (byte)_towerScrollY);
         SetWhiteFade(1.0f);
+        _palette.WhiteFade(false, advanceDuringGraphicsTransfer: true);
         _stage = PostD3RemoteMakuStage.TowerFadeIn;
+    }
+
+    private void AdvanceTowerIntroWait()
+    {
+        if (--TowerCounter != 0) return;
+        _context.ShowDialogue(_database.Record.ExplanationText,
+            textboxFlags: _database.Record.ExplanationTextboxFlags,
+            sourceTextId: _database.Record.ExplanationTextId);
+        _stage = PostD3RemoteMakuStage.TowerDialogue;
+    }
+
+    private void AdvanceTowerHold()
+    {
+        if (--TowerCounter != 0) return;
+        _palette.WhiteFade(true);
+        _stage = PostD3RemoteMakuStage.TowerFadeOut;
     }
 
     private void UpdateTowerEffects()
@@ -411,6 +468,7 @@ internal sealed class PostD3RemoteMakuEvent :
     {
         PostD3RemoteMakuRecord record = _database.Record;
         RemoveTowerScreen();
+        _context.Transitions.NativeRoomUsesFullScreen = false;
         OracleRoomData loaded = _context.Rooms.LoadCutsceneRoom(
             record.Group, record.Room);
         _context.RoomView.SetRoom(loaded);
@@ -429,6 +487,7 @@ internal sealed class PostD3RemoteMakuEvent :
                 $"Unsupported Link direction ${record.ReturnDirection:x2}.")
         });
         _context.Sound.PlaySound(SoundId.SndCtrlStopMusic);
+        _context.Hud.ShowStatusBar();
         _context.Hud.Visible = true;
         if (!_remoteMaku.PrepareAfterPostD3(
                 record.PastFlagGroup,
@@ -440,12 +499,10 @@ internal sealed class PostD3RemoteMakuEvent :
                 "Dynamic remote Maku $8a:$00/v$04 could not initialize in " +
                 "room 0:ba after the post-D3 return.");
         }
-        // The global cutscene's load state is followed by updateAllObjects.
-        // Link was absent during the earlier pass in this visit, so dispatch
-        // the new state-zero allocation here, without another movement visit.
-        _context.Player.AdvanceApplicationUpdate();
-        _fadeFrame = 0;
+        // The global handler runs before the shared object pass; Link's
+        // allocated state zero is dispatched normally later in this update.
         SetWhiteFade(1.0f);
+        _palette.WhiteFade(false, advanceDuringGraphicsTransfer: true);
         _stage = PostD3RemoteMakuStage.ReturnFadeIn;
     }
 
@@ -453,13 +510,12 @@ internal sealed class PostD3RemoteMakuEvent :
     {
         RestoreFade();
         _stage = PostD3RemoteMakuStage.Inactive;
+        Memory.SetWramByte(NativeCutsceneRequest.IndexAddress, 1);
         _context.Player.EndCutsceneControl(this);
         _input.Relinquish(); // the successor's script owns the input flags.
         _remoteMaku.StartPrepared();
-        // the global cutscene handler reaches updateAllObjects after state 7,
-        // so the new interaction runs its first script update in this same
-        // 60 Hz update and immediately reasserts the input lock/Maku music.
-        _remoteMaku.UpdateFrame();
+        // The global handler now runs before updateAllObjects; the normal
+        // interaction tail drives the successor in this same update.
     }
 
     private void OwnFade()
@@ -505,6 +561,8 @@ internal enum PostD3RemoteMakuStage
     TowerWait,
     TowerDialogue,
     TowerPostWait,
+    TowerScrolling,
+    TowerHold,
     TowerFadeOut,
     LoadReturnRoom,
     ReturnFadeIn

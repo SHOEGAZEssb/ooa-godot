@@ -179,8 +179,7 @@ public sealed class RoomEventController
         }
         _eventsByPriority = events.ToArray();
         _eventsByType = _eventsByPriority.ToDictionary(roomEvent => roomEvent.GetType());
-        _context.NativeDialogueScreen = () =>
-            (UpdateOwner as IRoomEventDialogueContext)?.DialogueScreen;
+        _context.NativeDialogueScreen = SelectNativeDialogueScreen;
         static NpcInteractionHandler Npc(
             string source, params Func<NpcCharacter, bool>[] handlers) =>
             NpcInteractionHandler.ForNpc(source, (target, _) =>
@@ -345,13 +344,14 @@ public sealed class RoomEventController
         Get<MakuSeedEvent>().OwnsGameLogic || Get<MakuTreeDisappearanceEvent>().OwnsGameLogic || Get<WallRetractionEvent>().HasState ||
         Get<PalaceBootEvent>().HasState || Get<PalacePassageEvent>().HasState ||
         Get<NayruRescueWarpEvent>().HasState || Get<JabuExteriorEvent>().Opening ||
-        Get<CleanSeasEvent>().NativeActive || Get<PostD7Event>().NativeActive || Get<FairiesWoodsEvent>().NativeActive ||
+        Get<CleanSeasEvent>().NativeActive || Get<PostD3RemoteMakuEvent>().OwnsGameLogic || Get<PostD7Event>().NativeActive || Get<FairiesWoodsEvent>().NativeActive ||
         Get<WingDungeonCollapseEvent>().NativeActive;
     internal int? SampleSimulatedInput() => _context.SimulatedInput.Enabled
         ? _context.SimulatedInput.Sample(_context.Transitions.NativePaletteThreadMode) : null;
     internal void AdvanceNativeCutscenesAfterObjects()
     {
         Get<BlackTowerEndingEvent>().AdvanceAfterObjects();
+        Get<PostD3RemoteMakuEvent>().AdvanceAfterObjects();
         Get<FairiesWoodsEvent>().AdvanceAfterObjects();
         Get<HarpOfAgesEvent>().AdvanceAfterObjects();
     }
@@ -379,6 +379,7 @@ public sealed class RoomEventController
         rescueWarp.AdvanceBeforeObjects();
         jabu.AdvanceBeforeObjects();
         cleanSeas.AdvanceBeforeObjects();
+        Get<PostD3RemoteMakuEvent>().AdvanceBeforeObjects();
         postD7.AdvanceBeforeObjects();
         makuSeed.AdvanceBeforeObjects();
         Get<MakuTreeDisappearanceEvent>().AdvanceBeforeObjects();
@@ -494,6 +495,29 @@ public sealed class RoomEventController
     /// </summary>
     private IRoomEvent? UpdateOwner => SelectUpdateOwner(
         _eventsByPriority, _context.Rooms.ActiveGroup, _context.Rooms.CurrentRoom.Id);
+
+    private DialogueScreenContext? SelectNativeDialogueScreen()
+    {
+        // A foreground-owned cutscene may use its own before-object
+        // dispatcher and have no ordinary room-event update owner. Its
+        // displayed registers still own textbox placement.
+        IRoomEvent? screenOwner = null;
+        DialogueScreenContext? screen = null;
+        foreach (IRoomEvent candidate in _eventsByPriority)
+        {
+            if (!candidate.HasState || !candidate.OwnsGameLogic ||
+                candidate is not IRoomEventDialogueContext context || context.DialogueScreen is not { } nativeScreen)
+                continue;
+            if (screenOwner is null || candidate.OwnsUpdatesOf(screenOwner))
+            {
+                screenOwner = candidate;
+                screen = nativeScreen;
+            }
+            else if (!screenOwner.OwnsUpdatesOf(candidate))
+                throw new InvalidOperationException("Competing native cutscene dialogue screen owners.");
+        }
+        return screen ?? (UpdateOwner as IRoomEventDialogueContext)?.DialogueScreen;
+    }
 
     internal static IRoomEvent? SelectUpdateOwner(
         IReadOnlyList<IRoomEvent> events, int group, int room)

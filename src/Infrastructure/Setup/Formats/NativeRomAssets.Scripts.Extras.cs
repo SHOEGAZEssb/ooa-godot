@@ -129,6 +129,9 @@ internal sealed partial class NativeRomAssets
             ending.Append($"flash-{kind}\t{Bytes(label, count)}\tcode/bank3Cutscenes.s:{label}\n");
         }
         Save("post_d7_tables", ending.ToString());
+        Save("black_tower_explanation_tables", "# key\tvalues\tsource\n" +
+            $"scroll-counts\t{Bytes("blackTowerExplanationCutsceneHandler@cbb8_02@table_6722", 3)}\tmiscCutscenes.s:blackTowerExplanationCutsceneHandler@cbb8_02@table_6722\n" +
+            $"scroll-timing\t{B("blackTowerExplanationCutsceneHandler@cbb8_02@state1", 16):x2},{B("blackTowerExplanationCutsceneHandler@cbb8_02@state2", 10):x2}\tmiscCutscenes.s:blackTowerExplanationCutsceneHandler@cbb8_02\n");
 
         int[] destinations = [At("func_03_7619@state0") + 29, At("func_03_7619@state1@cbb3_03") + 19,
             At("func_03_7619@state2@cbb3_03") + 19, At("func_03_7619@state3@cbb3_03") + 26, At("func_03_7619@state4@cbb3_03") + 24];
