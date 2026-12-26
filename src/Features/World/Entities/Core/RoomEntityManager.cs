@@ -69,12 +69,16 @@ public sealed partial class RoomEntityManager : IDisposable
 		// with no live ITEM C, the byte has no consumer. itemCreateChildWithID
 		// copies Link's direction/angle before a later child can move.
 	}
-	/// <summary>Ends the player-visible lifetime of signals before the room object walk.</summary>
+	// Managed, currently rejected NPC presentations do not own a native
+	// interaction slot and must not keep an object graphics header leased.
+	private IEnumerable<IRoomEntity> NativeGraphicsOwners() => _activeEntities.Concat(_outgoingEntities)
+		.Where(entity => entity.NativePool != NativeObjectPool.Interaction || InteractionSlots.IndexOf(entity) >= 0);
+
 	internal void RefreshRoomObjectGraphicsOwners()
 	{
 		// cutscene00's final native refresh scans every live object's declared
 		// identity, including controllers that never initialize graphics.
-		ObjectGraphics.RefreshRoomOwners(_activeEntities.Concat(_outgoingEntities), scanDeclared: true);
+		ObjectGraphics.RefreshRoomOwners(NativeGraphicsOwners(), scanDeclared: true);
 		// refreshObjectGfx_body marks live identities before installing
 		// extra headers. The newly loaded chain stays pinned until a later refresh.
 		ObjectGraphics.RefreshNativeUsage();
@@ -82,6 +86,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		_runtimeState.SetField("wLoadedTreeGfxIndex", 0);
 	}
 
+	/// <summary>Ends the player-visible lifetime of signals before the room object walk.</summary>
 	internal void ClearSignalsAfterPlayer()
 	{
 		_grabbableObjects.Clear();
@@ -890,7 +895,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			InteractionSlots.RestoreOwner(slot.Entity, slot.Index);
 			AdoptRetainedEntity(slot.Entity);
 		}
-		ObjectGraphics.RefreshRoomOwners(_activeEntities.Concat(_outgoingEntities));
+		ObjectGraphics.RefreshRoomOwners(NativeGraphicsOwners());
 		AddRoomEntities(group, room, placementContext);
 	}
 
@@ -978,7 +983,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		_incomingTransitionDrawOffset = incomingOffset;
 		_screenTransitionFrameAccumulator = 0.0;
 		_roomForActiveEntities = room;
-		ObjectGraphics.RefreshRoomOwners(_activeEntities.Concat(_outgoingEntities));
+		ObjectGraphics.RefreshRoomOwners(NativeGraphicsOwners());
 		_scrollInitialized.Clear();
 		AddRoomEntities(group, room, placementContext);
 		SetScreenTransitionOffsets(Vector2.Zero, incomingOffset);
@@ -3016,7 +3021,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	private void SetNpcInteractionActive(IRoomEntity entity, bool active)
 	{
 		if (!active && entity is (INativeInteractionRoomEntity { NativeInitializationPending: true } or
-			NpcRoomEntity { ReservesInitializationSlot: true })) return;
+			NpcCharacterRoomEntityAdapter { ReservesInitializationSlot: true })) return;
 		// event actors retain their managed node for script references after
 		// interactionDelete. Their native allocation must still be reusable.
 		if (!active)

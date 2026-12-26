@@ -1558,6 +1558,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRooms182And192NpcInteractions);
         RunIsolatedValidation(ValidateRoom183MiscManAndDrops);
         RunIsolatedValidation(ValidateRoom184StoneRabbitsAndSoldier);
+        RunIsolatedValidation(ValidateStoneRabbitStateZeroAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateRooms193And194NpcInteractions);
         RunIsolatedValidation(ValidateRoom22fPostman, requiresRom: true);
         RunIsolatedValidation(ValidateRoom3f7KnowItAllBirds);

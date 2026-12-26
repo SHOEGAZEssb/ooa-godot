@@ -7,8 +7,18 @@ namespace Oracles;
 /// </summary>
 internal sealed class StoneRabbitRoomEntity
     : NpcCharacterRoomEntityAdapter, IFixedRoomEntity, IRoomBlocker,
-        IOrdinaryNpcEntity
+        IOrdinaryNpcEntity, INativeObjectGraphicsInitialization,
+        IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    private bool _initialized;
+    internal override bool ReservesInitializationSlot => !_initialized;
+    // rabbitMain.s initializes graphics before evaluating the stone predicate.
+    public byte? PendingGraphicsHeader => !_initialized
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(Entity.Record.Id, Entity.Record.SubId) : null;
+    public bool UpdatesDuringDialogue => !_initialized;
+    public bool UpdatesDuringRoomEntityFreeze => !_initialized;
+    public bool BlocksBeforeInteractions => false;
+
     public NpcCharacter Npc => Entity;
 
     public StoneRabbitRoomEntity(
@@ -28,8 +38,24 @@ internal sealed class StoneRabbitRoomEntity
 
     public void UpdateFrame(
         RoomEntityFrame frame,
-        ICollection<RoomEntitySpawn> spawns) =>
+        ICollection<RoomEntitySpawn> spawns)
+    {
+        CompleteInitialization();
         Entity.PushPlayerAwayAndUpdateDrawPriority(frame.Player);
+    }
+
+    public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        CompleteInitialization();
+        return base.PrepareForScreenTransition(spawns);
+    }
+
+    private void CompleteInitialization()
+    {
+        if (_initialized) return;
+        _initialized = true;
+        if (!Entity.Active) Entity.NativeActivationChanged?.Invoke(false);
+    }
 
     public bool BlocksLink(Vector2 linkCenter) =>
         Entity.BlocksLinkCenter(linkCenter);

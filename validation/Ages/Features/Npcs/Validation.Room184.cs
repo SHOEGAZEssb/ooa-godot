@@ -3,6 +3,38 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateStoneRabbitStateZeroAdmissionRom()
+    {
+        foreach (bool afterD7 in new[] { false, true })
+        foreach (bool veranDefeated in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.WriteWramByte(AgesWramAddress.wEssencesObtained, (byte)(afterD7 ? 0x40 : 0));
+            _saveData.SetRoomFlag(4, 0xfc, 0x80, veranDefeated);
+            LoadValidationRoom(1, 0x84);
+            var rabbits = _entities.EntityAdapters<StoneRabbitRoomEntity>().ToArray();
+            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom,
+                0, (int)_player.PrecisePosition.X, (int)_player.PrecisePosition.Y);
+            native[0xcc05] = 1; native.InitializeRoomInteractions();
+            bool expected = afterD7 && !veranDefeated;
+            int[] slots = rabbits.Select(rabbit => _entities.InteractionSlot(rabbit.Npc)).ToArray();
+            FailIf(slots.Length != 3 || slots.Any(slot => slot < 0), "Stone rabbits must reserve all three native placement slots.");
+            foreach (var (rabbit, index) in rabbits.Select((rabbit, i) => (rabbit, i)))
+            {
+                int address = 0xd040 + slots[index] * 256;
+                FailIf(native[address] != 1 || native[address+1] != 0x4b || native[address+2] != 6 || native[address+4] != 0 ||
+                    !rabbit.ReservesInitializationSlot || rabbit.Npc.Active != expected || rabbit.PendingGraphicsHeader != 0x0d,
+                    $"Stone rabbit {index}: original state-zero allocation and pre-predicate graphics request are required.");
+            }
+            StepGameplayUpdates(1, Vector2.Zero);
+            native[0xcd00] = 1; native.AdvanceInteractions();
+            foreach (int slot in slots)
+                FailIf((native[0xd040 + slot * 256] != 0) != expected || (_entities.InteractionSlots.Resolve(slot) is not null) != expected,
+                    "Stone rabbits must retain or delete their physical slot on the native state-zero visit.");
+        }
+        ReinitializeGameplayForValidation();
+    }
+
     private void ValidateRoom184StoneRabbitsAndSoldier()
     {
         const double frame = 1.0 / 60.0;
