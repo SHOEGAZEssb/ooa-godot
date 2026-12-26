@@ -890,8 +890,8 @@ public sealed partial class ValidationRoot
             "postmanScript",
             "linkInteractWithAButtonSensitiveObjects:ordinaryNpcDialogue",
             "shopkeeper.s:lynnaShop:player",
-            "syrup.s:shopItem",
-            "tokayShopItem.s:interactionCode81"
+            "syrup.s:shopItem"
+            // Tokay stock now registers in the native physical A-button list.
         ];
         FailIf(
             !_interactions.NpcInteractionHandlerSources.SequenceEqual(

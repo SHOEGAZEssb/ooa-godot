@@ -12,16 +12,17 @@ internal sealed class CommonEnemyMotion
     internal WhispBehaviorProfile Whisp { get; }
     internal PeahatBehaviorProfile Peahat { get; }
     internal SpinyBeetleBehaviorProfile SpinyBeetle { get; }
+    internal BabyCuccoBehaviorProfile BabyCucco { get; }
 
     private static CommonEnemyMotion LoadShared()
     {
         var groups = EnemyBehaviorTables.ReadGroups(OracleAssetPack.CommonRoot + "metadata/enemy_motion.tsv", out _);
-        var motion = new CommonEnemyMotion(groups);
+        var motion = new CommonEnemyMotion(groups, loadSharedBabyCucco: true);
         if (groups.Count != 0) throw new InvalidOperationException("Unclaimed common enemy movement tables.");
         return motion;
     }
 
-    internal CommonEnemyMotion(Dictionary<(string Owner, string Table), List<EnemyBehaviorPair>> groups)
+    internal CommonEnemyMotion(Dictionary<(string Owner, string Table), List<EnemyBehaviorPair>> groups, bool loadSharedBabyCucco = false)
     {
         var values = EnemyBehaviorTables.TakeValues(groups, "arm-mimic", "state-profile", 5);
         ArmMimic = new(
@@ -83,6 +84,13 @@ internal sealed class CommonEnemyMotion
             values,
             EnemyBehaviorTables.TakeValues(groups, "peahat", "speeds", 9),
             EnemyBehaviorTables.TakeValues(groups, "peahat", "animation-frequencies", 8));
+        if (loadSharedBabyCucco)
+        {
+            values = EnemyBehaviorTables.TakeValues(groups, "baby-cucco", "state-profile", 6);
+            BabyCucco = new(values[0].Value, values[1].Value, values[2].Value,
+                values[3].Value, values[4].Value, values[5].Value, values);
+        }
+        else BabyCucco = Shared.BabyCucco; // the legacy Ages catalog has no duplicate Baby Cucco rows.
         values = EnemyBehaviorTables.TakeValues(groups, "spiny-beetle", "state-profile", 10);
         SpinyBeetle = new(
             values[0].Value,

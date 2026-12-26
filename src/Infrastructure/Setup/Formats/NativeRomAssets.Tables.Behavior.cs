@@ -241,6 +241,10 @@ internal sealed partial class NativeRomAssets
         Whisp();
         Peahat();
         Leever();
+        start = _symbols["enemyCode33"];
+        Profile("baby-cucco", "state-profile", EnemySource + "babyCucco.s:state-entry-operands",
+            B(0x19), B(0x84), B(0x8e), SplitWord(0x96, 0x99), B(0xa2), B(0xb0));
+
         CommonTable("enemy_motion", rows.ToString());
         // rst_jumpTable passes the low byte of the target address as A.
         Add("metadata/peahat_entry_speed.bin", [(byte)(_symbols["peahat_state_uninitialized"] & 0xff)]);
@@ -286,10 +290,6 @@ internal sealed partial class NativeRomAssets
         Profile("arrow-darknut", "direction-mask", EnemySource + "arrowDarknut.s:arrowDarknut_chooseAngle",
             B(0x6e));
         Effects("arrow-darknut", "collision-effects", 0x20);
-
-        start = _symbols["enemyCode33"];
-        Profile("baby-cucco", "state-profile", EnemySource + "babyCucco.s:state-entry-operands",
-            B(0x19), B(0x84), B(0x8e), SplitWord(0x96, 0x99), B(0xa2), B(0xb0));
 
         start = _symbols["enemyCode36"];
         Profile("cucco", "state-profile", EnemySource + "cucco.s:state-operands",

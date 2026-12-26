@@ -27,7 +27,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
     {
         if (!handler.SupportsOrderedConstruction)
             return null;
-        if (commonFactory.TryCreateEnemy(handler,source,room,position,instance,killableEnemyIndex,placementContext) is { } common)
+        if (commonFactory.TryCreateEnemy(handler,source,room,position,instance,killableEnemyIndex,placementContext,replacementZHigh) is { } common)
             return common;
 
         if(handler.Handler==EnemyHandlerKind.TargetCartCrystal)
@@ -60,30 +60,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 _animationTick,
                 _random,
                 owner.RuntimeState);
-        }
-        if (handler.Handler == EnemyHandlerKind.BabyCucco)
-        {
-            if (!enemies.TryGetImportedEnemyDefinition(
-                source, out ImportedEnemyDefinition babyCuccoRecord))
-            {
-                throw MissingEnemyDefinition(handler, source);
-            }
-            var babyCucco = new BabyCuccoCharacter
-            {
-                Name = $"BabyCucco_{source.Order}_{instance}",
-                ZIndex = ObjectDrawPriority.BehindLinkZIndex
-            };
-            babyCucco.Initialize(
-                babyCuccoRecord,
-                room,
-                position,
-                _random,
-                resources.Bracelet.Data,
-                resources.Bomb.Data,
-                owner.OnSoundRequested,
-                owner.ApplyThrownObjectHit,
-                replacementZHigh);
-            return new BabyCuccoRoomEntity(babyCucco);
         }
         if (handler.Handler == EnemyHandlerKind.Cucco)
         {

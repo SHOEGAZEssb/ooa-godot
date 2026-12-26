@@ -11,8 +11,7 @@ internal partial class BabyCuccoCharacter : EnemyCharacter, ITerrainShadowSource
     internal override bool InitializationPending => _state == BabyCuccoState.Uninitialized;
 
     int? ITerrainShadowSource.TerrainShadowZHigh => ZFixed >> 8;
-    private BabyCuccoBehaviorProfile? _behaviorSourceCache;
-    private BabyCuccoBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).BabyCucco;
+    private static BabyCuccoBehaviorProfile _behavior => CommonEnemyMotion.Shared.BabyCucco;
     private OracleRandom _random = null!;
     private OracleRoomData _room = null!;
     private EnemyTerrainMovement _movement = null!;
@@ -26,6 +25,8 @@ internal partial class BabyCuccoCharacter : EnemyCharacter, ITerrainShadowSource
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal BabyCuccoState State => _state;
+    internal int NativeAngle => _angle;
+    internal int NativeSpeed => InitializationPending ? 0 : _behavior.SpeedRaw;
     internal int ZFixed => _carried.ZFixed;
     internal int SpeedZ => _carried.SpeedZ;
     internal Vector2I ThrowDirection => _carried.Direction;
@@ -70,8 +71,17 @@ internal partial class BabyCuccoCharacter : EnemyCharacter, ITerrainShadowSource
         _carried.ZFixed = initialZHigh << 8;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record));
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         Visible = false;
+    }
+
+    internal void InitializeStateZero()
+    {
+        if (!InitializationPending) return;
+        ConsumeNativeStandardInit(_random);
+        _state = BabyCuccoState.Following;
+        Visible = true;
+        QueueRedraw();
     }
 
     internal void UpdateFrame(
@@ -85,10 +95,7 @@ internal partial class BabyCuccoCharacter : EnemyCharacter, ITerrainShadowSource
         switch (_state)
         {
             case BabyCuccoState.Uninitialized:
-                _random.Next(); // bank0.s: enemyStandardUpdate initializes var3d before enemyCode33.
-                _state = BabyCuccoState.Following;
-                Visible = true;
-                QueueRedraw();
+                InitializeStateZero();
                 return;
 
             case BabyCuccoState.Following:

@@ -1688,6 +1688,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedScrollTreasureGraphicsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedTextboxControlHandoffRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStalfosScrollRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedBabyCuccoInitializationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStalfosEmberRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStalfosBodyContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStalfosWallRecoilRom, requiresRom: true, usesAgesFixture: false);

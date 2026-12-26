@@ -40,7 +40,7 @@ internal static partial class NativeIndexCompiler
             "partCode13@owlStatueSparkleOffset", "interactionCode79@collisionRadii", "interactionCode79@state0",
             "interactionCodee2@lowPositionValues",
             "octorok_state_uninitialized", "octorok_state_uninitialized@counter1Ranges", "stalfos_state_uninitialized",
-            "crow_speeds", "facade_attack_table",
+            "crow_speeds", "enemyCode33", "facade_attack_table",
             "interactionCodeb4@bookPathLists", "interactionCodeb4@podiumPositions", "interactionCodeb4@textTable",
             "shopItemGetTilesForRupeeDisplay@itemPricePositions", "shopItemPrices", "shopItemTreasureToGive",
             "shopItemReplacementTable", "shopItemTextTable", "shopkeeperGetItemPrice",

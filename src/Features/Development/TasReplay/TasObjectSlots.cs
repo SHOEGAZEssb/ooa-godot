@@ -621,6 +621,21 @@ internal sealed record TasObjectSlots(
                     slot.fields["counter2"] = beamos.Cooldown;
                     slot.fields["angle"] = beamos.Angle;
                 }
+                if (enemy is BabyCuccoCharacter baby)
+                {
+                    slot.fields["id"] = baby.Record.Id;
+                    slot.fields["subid"] = baby.Record.SubId;
+                    slot.fields["state"] = baby.State == BabyCuccoState.Thrown ? 2 : (int)baby.State;
+                    slot.fields["z_fixed"] = baby.ZFixed;
+                    if (baby.State is BabyCuccoState.Uninitialized or BabyCuccoState.Following or BabyCuccoState.Hopping)
+                    {
+                        slot.fields["angle"] = baby.NativeAngle;
+                        slot.fields["speed"] = baby.NativeSpeed;
+                        slot.fields["anim_counter"] = baby.InitializationPending ? 0 : baby.Animation.RemainingUpdates;
+                        slot.fields["anim_parameter"] = baby.InitializationPending ? 0 : baby.AnimationParameter;
+                        slot.fields["visible_flags"] = baby.InitializationPending ? 0 : 0xc0 | ObjectDrawPriority.ToVisibleBucket(baby.ZIndex);
+                    }
+                }
                 if (enemy is StalfosCharacter stalfos)
                 {
                     slot.fields["state"] = (int)stalfos.State;

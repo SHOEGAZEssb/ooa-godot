@@ -54,7 +54,7 @@ internal sealed class EnemyBehaviorTables
     internal IReadOnlyList<EnemyBehaviorValue> ArrowDarknutDirectionMask { get; }
     internal IReadOnlyList<EnemyBehaviorValue> ArrowDarknutCollisionEffects { get; }
     internal IReadOnlyList<EnemyBehaviorValue> PodobooTower => PodobooTowerDatabase.For(_assetRoot).State;
-    internal BabyCuccoBehaviorProfile BabyCucco { get; }
+    internal BabyCuccoBehaviorProfile BabyCucco => CommonEnemyMotion.Shared.BabyCucco;
     internal CuccoBehaviorProfile Cucco { get; }
     internal GiantCuccoBehaviorProfile GiantCucco { get; }
     internal CuccoAttackerBehaviorProfile CuccoAttacker { get; }
@@ -135,17 +135,7 @@ internal sealed class EnemyBehaviorTables
             armoredAttackerKnockbackValues[2].Value,
             armoredAttackerKnockbackValues);
 
-        EnemyBehaviorValue[] values = TakeValues(groups, "baby-cucco", "state-profile", 6);
-        BabyCucco = new(
-            values[0].Value,
-            values[1].Value,
-            values[2].Value,
-            values[3].Value,
-            values[4].Value,
-            values[5].Value,
-            values);
-
-        values = TakeValues(groups, "cucco", "state-profile", 9);
+        EnemyBehaviorValue[] values = TakeValues(groups, "cucco", "state-profile", 9);
         EnemyBehaviorValue[] cuccoHopZValues = TakeValues(
             groups, "cucco", "hop-z-values", 16);
         EnemyBehaviorValue[] cuccoRevengeDelays = TakeValues(
@@ -403,7 +393,7 @@ internal sealed class EnemyBehaviorTables
             TakeValues(groups, "vire", "behaviors", 16), TakeValues(groups, "vire", "spawn-positions", 24),
             TakeValues(groups, "vire", "bat-z", 8), TakeValues(groups, "vire", "bat-offsets", 2),
             TakeValues(groups, "vire", "collision-effects", 32), TakeValues(groups, "vire", "active-collisions", 32));
-        const int expectedRows = 2522;
+        const int expectedRows = 2516;
         if (table.Rows.Count != expectedRows || groups.Count != 0)
         {
             throw new InvalidOperationException(

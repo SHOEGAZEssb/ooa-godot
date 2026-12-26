@@ -539,9 +539,18 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     }
 
     internal IRoomEntity? TryCreateEnemy(EnemyHandlerDescriptor handler, RoomObjectRecord source,
-        OracleRoomData room, Vector2 position, int instance, int killableEnemyIndex, EnemyPlacementContext placementContext)
+        OracleRoomData room, Vector2 position, int instance, int killableEnemyIndex, EnemyPlacementContext placementContext,
+        int replacementZHigh = 0)
     {
         if (!handler.SupportsOrderedConstruction) return null;
+        if (handler.Handler == EnemyHandlerKind.BabyCucco)
+        {
+            var record = EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId);
+            var baby = new BabyCuccoCharacter { Name = $"BabyCucco_{source.Order}_{instance}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
+            baby.Initialize(record, room, position, owner.Random, (_bracelet ??= new(AssetRoot)).Data,
+                (_bomb ??= new(AssetRoot)).Data, owner.OnSoundRequested, owner.ApplyThrownObjectHit, replacementZHigh);
+            return new BabyCuccoRoomEntity(baby);
+        }
         if (handler.Handler == EnemyHandlerKind.GreatFairy)
             return new FountainFairyRoomEntity(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId),
                 FountainFairyDatabase.For(AssetRoot), position, owner, source.Flags);
