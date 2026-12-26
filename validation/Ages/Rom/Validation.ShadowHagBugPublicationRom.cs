@@ -3,6 +3,48 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateShadowHagBugSwordStatusRom()
+    {
+        ReinitializeGameplayForValidation();
+        LoadValidationRoom(4, 0x4a);
+        var parent = _entities.EntityAdapters<ShadowHagBossRoomEntity>().Single();
+        F1Retain(parent);
+        var boss = (ShadowHagBoss)parent.Node;
+        F1Set(boss, "_initialized", true); F1Set(boss, "_introActive", false);
+        F1Set(boss, "_state", ShadowHagState.ShadowsConverging); F1Set(boss, "_counter2", 1);
+        F1Set(boss, "_bugsAlive", 1);
+        _player.WarpTo(new(160, 88));
+        var point = new Vector2(72, 56);
+        var actor = _entities.Spawn<ShadowHagBug>(new ShadowHagBugSpawn(boss, point));
+        var adapter = _entities.EntityAdapters<ShadowHagBugRoomEntity>().Single();
+        int slot = _entities.EnemySlots.IndexOf(adapter), at = 0xd080 + 256 * slot;
+        int parentAt = 0xd080 + 256 * _entities.EnemySlots.IndexOf(parent);
+        var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 160, 88);
+        native[parentAt] = 1; native[parentAt + 1] = AgesEnemyId.ShadowHag; native[parentAt + 4] = 11;
+        native[parentAt + 7] = 1; native[parentAt + 0x29] = (byte)boss.Health; native[parentAt + 0x30] = 1;
+        native[at] = 1; native[at + 1] = AgesEnemyId.ShadowHagBug; native[at + 2] = 1;
+        native[at + 11] = (byte)point.Y; native[at + 13] = (byte)point.X;
+        native.Word(at + 0x16, parentAt);
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
+        native.AdvanceEnemies(_entities.FrameCounter);
+        var hit = new List<RoomEntitySpawn>();
+        native.HitEnemyWithItem(slot, ItemCollisionType.L1Sword, 2, ItemId.Sword, point - Vector2.Right);
+        FailIf(!adapter.ApplyMeleeItemCollision(ItemCollisionType.L1Sword, actor.CollisionBounds, point - Vector2.Right, 2, hit) ||
+            actor.Health != native[at + 0x29] || actor.Health != 0 || !actor.NativeHitPending ||
+            (native[at + 0x2a] & 0x80) == 0 || actor.InvincibilityCounter != native[at + 0x2b] ||
+            actor.IsDead || hit.Count != 0, "Native bug sword contact must publish zero HP and JUST_HIT without immediate deletion.");
+        for (int visit = 0; visit < 2; visit++)
+        {
+            _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
+            native.AdvanceEnemies(_entities.FrameCounter);
+            native.AdvanceParts(_entities.FrameCounter);
+            FailIf(actor.IsDead != (native[at] == 0) || boss.BugsAlive != native[parentAt + 0x30] ||
+                _entities.EntityAdapters<DeathPuffRoomEntity>().Count() != F1Count(native, 2),
+                $"Shadow Hag bug health/status visit {visit}: dead={actor.IsDead}/{native[at] == 0}, parent={boss.BugsAlive}/{native[parentAt + 0x30]}, puffs={_entities.EntityAdapters<DeathPuffRoomEntity>().Count()}/{F1Count(native, 2)}.");
+        }
+        FailIf(!actor.IsDead || boss.BugsAlive != 0, "The second native status visit must release the bug and decrement its parent.");
+    }
+
     private void ValidateShadowHagBugPublicationRom()
     {
         int ties=0,finishes=0,moves=0;

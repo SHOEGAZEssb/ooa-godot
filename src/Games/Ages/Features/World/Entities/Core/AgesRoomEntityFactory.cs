@@ -1360,7 +1360,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     () => owner.OnRoomMusicRequested(record.Group, record.Room),
                     owner.OnRoomEntityDialogueRequested,
                     owner.IsTextActive,
-                    Resources.MoonlitGrotto.ShadowHagMessage,owner.InitializeBossRoom);
+                    Resources.MoonlitGrotto.ShadowHagMessage,
+                    () => owner.InitializeBossRoomWithExtraGraphics((byte)shadowHagDefinition.Id));
                 return new ShadowHagBossRoomEntity(
                     shadowHag);
             default:

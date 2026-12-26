@@ -57,6 +57,13 @@ public sealed partial class ValidationRoot
             if (source.Id == 0x71)
                 FailIf(_entities.Entities<BossShadowEffect>().Count != F1Count(native,7) || F1Count(native,7) != (fullParts ? 0 : 1),
                     context+": Swoop must attempt its one optional source state0 shadow before state8.");
+            if (source.Id == 0x7a)
+            {
+                int request = _runtimeState.FieldAddress("wEnemyIDToLoadExtraGfx");
+                FailIf(native[request] != 0x7a || _runtimeState.ReadWramByte(request) != native[request] ||
+                    _entities.ObjectGraphics.PendingExtraGraphicsWaits() != 2,
+                    context + ": state0 must publish the original two-header Shadow Hag/bug graphics chain.");
+            }
             void Check()
             {
                 foreach (string field in new[] { "wLinkForceState","wLinkStateParameter","wcc93","wDisableLinkCollisionsAndMenu" })

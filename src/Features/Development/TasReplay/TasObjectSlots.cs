@@ -645,6 +645,15 @@ internal sealed record TasObjectSlots(
                 slot.fields["knockback_angle"] = enemy.KnockbackAngle;
                 slot.fields["knockback_counter"] = enemy.KnockbackCounter;
                 slot.fields["hit_pending"] = enemy.NativeHitPending;
+                if (enemy is ShadowHagBug hagBug)
+                {
+                    slot.fields["state"] = hagBug.NativeState;
+                    slot.fields["counter1"] = hagBug.NativeCounter1;
+                    slot.fields["counter2"] = hagBug.NativeCounter2;
+                    slot.fields["angle"] = hagBug.NativeAngle;
+                    slot.fields["speed"] = hagBug.NativeSpeed;
+                    slot.fields["z_fixed"] = hagBug.ZFixed;
+                }
                 if (actor is BeamosRoomEntity beamosRoom && enemy is BeamosCharacter beamos)
                 {
                     slot.fields["id"] = EnemyId.Beamos;

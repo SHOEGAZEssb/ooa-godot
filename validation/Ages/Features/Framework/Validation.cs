@@ -1947,6 +1947,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidatePumpkinProjectileMotionRom, requiresRom: true);
         RunIsolatedValidation(ValidateShadowHagDoorWaitRom, requiresRom: true);
         RunIsolatedValidation(ValidateShadowHagBodyPublicationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateShadowHagBugSwordStatusRom, requiresRom: true);
         RunIsolatedValidation(ValidateShadowHagBugPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateStalfosBoneBouncePublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateStalfosBoneFlightPublicationRom, requiresRom: true);

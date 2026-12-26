@@ -2,41 +2,21 @@
 namespace Oracles;
 
 internal sealed class ShadowHagBugRoomEntity
-    : CombatEnemyRoomEntityAdapter<ShadowHagBug>, IFixedRoomEntity
+    : CombatEnemyRoomEntityAdapter<ShadowHagBug>, IFixedRoomEntity,
+      IPostObjectMeleeCollisionRoomEntity, IPostObjectLinkContactRoomEntity
 {
-    protected override int GaleCollisionMode => ObjectCollisionDatabase.For(AgesGameContent.AssetRoot).EnemyMode(Entity.Record.Id);
-    internal ShadowHagBugRoomEntity(
-        ShadowHagBug bug,
-        Action<int> soundRequested)
-        : base(
-            bug,
-            bug.SetTransitionDrawOffset,
-            EnemyCombatDescriptor.Special(
-                EnemyCombatComponent.WithContactDamage(
-                    () => bug.IsDead,
-                    () => bug.CollisionBounds,
-                    bug.TakeSwordHit,
-                    bug.TakeBurnHit,
-                    bug.OverlapsLink,
-                    () => bug.Position,
-                    bug.Record.DamageQuarters,
-                    () => bug.DeathPuff
-                        ? new EnemyDeathPuffSpawn(
-                            bug.Position,
-                            EnemyId: bug.Record.Id)
-                        : null,
-                    (source, strength) =>
-                    {
-                        _ = source;
-                        _ = strength;
-                        soundRequested(SoundId.SndDamageEnemy);
-                    }),
-                countsAsEnemy: false,
-                killableEnemyIndex: 0,
-                completedOutcome: () =>
-                    RoomEnemyOutcome.SilentDeletion(
-                        decrementsRoomCount: false)),
-            collisionZ: () => bug.ZFixed >> 8)
+    public bool MeleeReportsContact => true;
+
+    internal ShadowHagBugRoomEntity(ShadowHagBug bug, Action<int> soundRequested)
+        : base(bug, bug.SetTransitionDrawOffset, EnemyCombatDescriptor.WithContactDamage(
+            new(bug.AssetRoot, bug.Record.Id, 1, ObjectCollisionDatabase.For(bug.AssetRoot).EnemyMode(bug.Record.Id),
+                EnemyCombatSourceDescriptor.Uncounted, 0, "shadowHag.s:ecom_spawnUncountedEnemyWithSubid01"),
+            bug, bug.Record.DamageQuarters, bug.TakeSwordHit, bug.TakeBurnHit,
+            (_, _) => { }, soundRequested, deathPuffPosition: () => bug.Position.Floor(),
+            deathPuffAllowed: () => bug.DeathPuff,
+            completedOutcome: () => bug.DeathPuff ? RoomEnemyOutcome.EnemyDieUncounted()
+                : RoomEnemyOutcome.SilentDeletion(decrementsRoomCount: false),
+            deathPuffZHigh: () => bug.ZFixed >> 8), collisionZ: () => bug.ZFixed >> 8)
     { }
 
     public void UpdateFrame(

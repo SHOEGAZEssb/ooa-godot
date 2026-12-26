@@ -21,6 +21,11 @@ internal sealed partial class ShadowHagBug : EnemyCharacter
     internal ImportedEnemyDefinition Record { get; private set; }
     internal int ZFixed => _zFixed;
     internal bool DeathPuff => _deathPuff;
+    internal int NativeState => !_initialized ? 0 : _state == ShadowHagBugState.Airborne ? 8 : 9;
+    internal int NativeCounter1 => _counter1;
+    internal int NativeCounter2 => _counter2;
+    internal int NativeAngle => _angle;
+    internal int NativeSpeed => _initialized ? 0x0f : 0;
     protected override Vector2 AnimationDrawOffset =>
         base.AnimationDrawOffset + Vector2.Down * (_zFixed >> 8);
 
@@ -109,26 +114,17 @@ internal sealed partial class ShadowHagBug : EnemyCharacter
 
     internal override bool TakeSwordHit(Vector2 sourcePosition, int damage)
     {
-        if (!base.TakeSwordHit(sourcePosition, damage))
-            return false;
-        if (IsDead)
-        {
-            _deathPuff = true;
-            ReportFinished();
-        }
+        if (!TakeDeferredNoKnockbackHit(sourcePosition, damage)) return false;
+        DeferNativeHitStatus();
         return true;
     }
 
-    internal override bool TakeBurnHit(int damage)
+    internal override bool TakeBurnHit(int damage) => TakeSwordHit(Position, damage);
+
+    protected override void CompleteKnockbackDeath()
     {
-        if (!base.TakeBurnHit(damage))
-            return false;
-        if (IsDead)
-        {
-            _deathPuff = true;
-            ReportFinished();
-        }
-        return true;
+        _deathPuff = true;
+        FinishAndReport();
     }
 
     private void MoveAndAnimate()
