@@ -6,6 +6,64 @@ public sealed partial class ValidationRoot
 
     private void ValidateSharedLandTektiteSwordRom() => ValidateSharedTektiteSwordLifecycle(water: false);
 
+    private void ValidateSharedLandTektiteWallRecoilRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                if (game == OracleGame.Ages) root.LoadDebugRoom(4, 0x70);
+                else root._seasonsGameplay!.DebugTravel(4, 0x34);
+                world.Clear();
+                var room = rooms.CurrentRoom;
+                byte dryFloor = game == OracleGame.Ages ? (byte)0x3a : (byte)0x04;
+                for (int y = 88; y <= 120; y += 16)
+                for (int x = 56; x <= 104; x += 16)
+                    room.SetPositionTileAndCollision(new(x, y), dryFloor, (byte)(y == 120 ? 0x0f : 0), 0);
+                // Native trace: a south wall blocks Y; the -$c3 X velocity
+                // stays within the same high byte and has low byte $3d.
+                Vector2 start = new Vector2(20188, 27258) / 256;
+                Vector2 source = new(102, 60);
+                var enemy = new TektiteCharacter();
+                try
+                {
+                    var definition = EnemyDefinitionDatabase.For(rooms.AssetRoot).Get(EnemyId.Tektite, 1);
+                    enemy.Initialize(definition, room, start, world.Random, session.Sound.PlaySound);
+                    var native = SharedNativeEnemyReference(rooms, player, EnemyId.Tektite);
+                    const int slot = 0xd080;
+                    native[slot] = 1; native[slot+1] = EnemyId.Tektite; native[slot+2] = 1;
+                    native.Word(slot+0x0c, 20188); native.Word(slot+0x0a, 27258);
+                    var seed = world.Random.CaptureState();
+                    native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
+                    enemy.UpdateFrame(player.Position); native.AdvanceEnemies(world.FrameCounter);
+                    FailIf(native[slot+0x10] != 0x32 || native[slot+4] != 8,
+                        $"{game}: native Tektite must initialize SPEED_140 and state eight.");
+                    enemy.Health = 1;
+                    FailIf(!enemy.TakeDeferredSwordHit(source, 2), $"{game}: staged Tektite did not accept a lethal hit.");
+                    enemy.ApplySwordKnockback(source, EnemyKnockbackStrength.Low);
+                    int walls = EnemyAdjacentWallResolver.Shared.Probe(start, 18, p => room.IsSolid(p)).Bitset;
+                    FailIf(enemy.KnockbackAngle != 18 || walls != 0x0c,
+                        $"{game}: staged recoil must aim down-left with only its Y axis blocked: angle {enemy.KnockbackAngle}, walls ${walls:x2}.");
+                    native[slot+0x29] = 0; native[slot+0x2a] = 0x80;
+                    native[slot+0x2b] = (byte)enemy.InvincibilityCounter;
+                    native[slot+0x2c] = 18; native[slot+0x2d] = (byte)enemy.KnockbackCounter;
+                    for (int i = 0; i < 2; i++)
+                    {
+                        enemy.UpdateFrame(player.Position); native.AdvanceEnemies(world.FrameCounter+i+1);
+                        FailIf(enemy.KnockbackCounter != native[slot+0x2d] ||
+                            enemy.Position != new Vector2(native.Word(slot+0x0c), native.Word(slot+0x0a))/256,
+                            $"{game}: wall recoil visit {i}: native counter {native[slot+0x2d]}, clone {enemy.KnockbackCounter}, native position {native.Word(slot+0x0c)}/{native.Word(slot+0x0a)}, clone {enemy.Position*256}.");
+                    }
+                    FailIf(enemy.KnockbackCounter != 0 || enemy.Position != new Vector2(19993,27258)/256,
+                        $"{game}: partial movement below the native stored-speed threshold must stop recoil immediately.");
+                }
+                finally { enemy.Free(); }
+            });
+    }
+
     private void ValidateSharedTektiteSwordLifecycle(bool water)
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

@@ -41,7 +41,8 @@ internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource
         _minimumWait = (record.SubId & 1) == 0 ? _behavior.EvenSubIdWait : _behavior.OddSubIdWait;
         State = TektiteState.Uninitialized;
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
-        ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain, checksHazards: true);
+        ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain, checksHazards: true,
+            nativeSpeed: () => _behavior.SpeedRaw);
         ConfigureHazards(room, zPosition: () => ZHigh);
         Visible = false;
     }
