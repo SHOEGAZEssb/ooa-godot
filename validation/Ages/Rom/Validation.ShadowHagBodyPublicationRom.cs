@@ -43,6 +43,24 @@ public sealed partial class ValidationRoot
                     (boss.State == ShadowHagState.IntroMovingToCenter) != (native[address + 5] == 1),
                     $"Shadow Hag shutter counter {counter:x2}, full={full}: Link lock must begin only after native door wait, including failed shadow allocation.");
             }
+            if (!full)
+            {
+                // The native shadow owns relatedObj1; emerging only clears Z.
+                // A zero-height parent hides its PART$07 without releasing the physical slot.
+                boss.Position = new Vector2(119, 94);
+                native.Word(address + 12, 119 * 256); native.Word(address + 10, 94 * 256);
+                for (int visit = 0; visit < 2; visit++)
+                {
+                    _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
+                    native.AdvanceEnemies(_entities.FrameCounter);
+                    native.AdvanceParts(_entities.FrameCounter);
+                    var shadow = _entities.Entities<BossShadowEffect>().SingleOrDefault();
+                    FailIf(boss.State != ShadowHagState.IntroEmerging || native[address + 5] != 2 ||
+                        shadow is null || shadow.Finished || shadow.Visible || native[0xd0c0] == 0 || native[0xd0c1] != 7 ||
+                        shadow.Position != new Vector2(native[0xd0cd], native[0xd0cb]),
+                        "Shadow Hag must retain the native hidden linked shadow throughout emergence.");
+                }
+            }
         }
     }
 

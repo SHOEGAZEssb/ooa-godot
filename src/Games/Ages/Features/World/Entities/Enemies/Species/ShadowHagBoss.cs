@@ -147,8 +147,7 @@ internal sealed partial class ShadowHagBoss : EnemyCharacter
                 if (!TrySpawnNativePart(new BossShadowSpawn(
                     () => Position,
                     () => _zFixed >> 8,
-                    () => !Defeated &&
-                        _state == ShadowHagState.IntroMovingToCenter,
+                    () => !IsDead,
                     Size: 1,
                     YOffset: 4), spawns)) break;
                 SetPositionHigh(new(_linkPosition.X, ((int)_linkPosition.Y + 4) & 255));
