@@ -118,11 +118,11 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
         QueueRedraw();
     }
 
-    internal bool BreakCover(Vector2 _, int damage)
+    internal bool BreakCover(Vector2 sourcePosition, int damage)
     {
         if (!CollisionEnabled || RockCollision || InvincibilityCounter != 0) return false;
         Health = System.Math.Max(0, Health - damage);
-        InvincibilityCounter = CommonEnemyBehavior.Shared.EnemySwordDamageProfiles[3].First;
+        ApplySwordNoKnockback(sourcePosition, EnemyKnockbackStrength.Normal);
         DeferNativeHitStatus(); return true;
     }
     internal void BeginBurn(int damage)

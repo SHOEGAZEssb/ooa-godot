@@ -100,12 +100,17 @@ public sealed partial class ValidationRoot
                     rom[address + 2] != 1 || cover.InitializationPending || !cover.Visible ||
                     rom[address + 0x1d] != mappings[bush * 8] || cover.Parent.CoverTextureHash != pixels ||
                     cover.RockCollision || cover.Settings.Mode != rom[address + 0x25] || cover.Health != rom[address + 0x29] ||
+                    cover.NativeHitPending != ((rom[address + 0x2a] & ObjectCollisionFlags.JustHit) != 0) ||
+                    cover.InvincibilityCounter != unchecked((sbyte)rom[address + 0x2b]) ||
+                    cover.KnockbackAngle != rom[address + 0x2c] || cover.KnockbackCounter != rom[address + 0x2d] ||
                     cover.Held != (rom[address + 4] == 2) ||
                     cover.Position.Floor() != new Vector2(rom[address + 13], rom[address + 11]) ||
                     cover.ZHigh != unchecked((sbyte)rom[address + 15]),
                     $"{at} slot {slot}: $58:$01 parent {owner}, state {rom[address + 4]}, held {cover?.Held}, " +
                     $"XY {cover?.Position}/{rom[address + 13]},{rom[address + 11]}, " +
-                    $"Z {cover?.ZHigh}/{unchecked((sbyte)rom[address + 15])}, mode {rom[address + 0x25]:x2}.");
+                    $"Z {cover?.ZHigh}/{unchecked((sbyte)rom[address + 15])}, mode {rom[address + 0x25]:x2}, " +
+                    $"hit={cover?.NativeHitPending}/${rom[address + 0x2a]:x2}, angle={cover?.KnockbackAngle}/{rom[address + 0x2c]}, " +
+                    $"recoil={cover?.KnockbackCounter}/{rom[address + 0x2d]}, inv={cover?.InvincibilityCounter}/{(sbyte)rom[address + 0x2b]}.");
             }
             // the declared edge hit follows update 2, then JUST_HIT precedes destruction.
             bool destroyed = cut && tick >= 4;
@@ -155,9 +160,49 @@ public sealed partial class ValidationRoot
             rom.CheckDeclaredItemCollision(ItemCollisionType.L1Sword, 2, point, -2);
             entities.ApplySwordHit(new Rect2(point - new Vector2(6, 6), new Vector2(12, 12)), point);
             entities.ResolvePostObjectCollisions(link);
+            Compare(); // the original $0c profile publishes its angle before either actor advances.
             Step(4);
             FailIf(parents[0].State != SpinyBeetleState.ExposedWaiting || parents[0].Health != 2,
                 $"{context}: the sword must cut only the bush and leave the parent alive.");
+            // A second sword collision is admitted by the same native
+            // post-object dispatcher, not by the earlier Link update.
+            var exposed = parents[0];
+            Vector2 origin = exposed.Position.Floor() + Vector2.Right * 4;
+            var swordBounds = new Rect2(origin - new Vector2(6, 6), new Vector2(12, 12));
+            entities.ApplySwordHit(swordBounds, origin, 2, EnemyKnockbackStrength.Low,
+                itemCollisionType: ItemCollisionType.L1Sword);
+            FailIf(exposed.NativeHitPending || exposed.Health != 2,
+                $"{context}: a sword must not publish the exposed beetle's hit before the object pass.");
+            rom.CheckDeclaredItemCollision(ItemCollisionType.L1Sword, 4, origin, -2);
+            entities.ResolvePostObjectCollisions(link);
+            FailIf(!exposed.NativeHitPending || (rom[first + 0x2a] & ObjectCollisionFlags.JustHit) == 0 ||
+                exposed.Health != rom[first + 0x29] || exposed.Health != 0 ||
+                exposed.KnockbackCounter != rom[first + 0x2d] || exposed.KnockbackAngle != rom[first + 0x2c],
+                $"{context}: initial lethal sword publication must match the native pending-hit and recoil bytes.");
+            int recoilVisits = rom[first + 0x2d];
+            int deathVisits = 0;
+            while (rom[first] != 0 && deathVisits < recoilVisits + 3)
+                app.Step(1, Vector2.Zero, batched: batched, afterUpdate: () =>
+                {
+                    deathVisits++;
+                    rom.AdvanceEnemies(entities.FrameCounter);
+                    rom.AdvanceParts();
+                    bool alive = entities.EnemySlots.At(0)?.PresentationNode == exposed;
+                    FailIf(alive != (rom[first] != 0), $"{context}: death visit {deathVisits} retired the enemy on the wrong update.");
+                    if (alive)
+                        FailIf(exposed.NativeHitPending != ((rom[first + 0x2a] & ObjectCollisionFlags.JustHit) != 0) ||
+                            exposed.KnockbackCounter != rom[first + 0x2d] || (int)exposed.State != rom[first + 4],
+                            $"{context}: death visit {deathVisits} state/hit/recoil={exposed.State}/{exposed.NativeHitPending}/{exposed.KnockbackCounter}, native={rom[first + 4]}/{rom[first + 0x2a]:x2}/{rom[first + 0x2d]}.");
+                });
+            int[] puffs = Enumerable.Range(0, 16).Where(slot =>
+            {
+                int address = 0xd0c0 + slot * 0x100;
+                return rom[address] != 0 && rom[address + 1] == 2 && rom[address + 2] == EnemyId.SpinyBeetle;
+            }).ToArray();
+            FailIf(rom[first] != 0 || recoilVisits == 0 || deathVisits != recoilVisits + 2 || puffs.Length != 1 ||
+                entities.PartSlots.At(puffs.SingleOrDefault())?.PresentationNode is not EnemyDeathPuffEffect puff ||
+                puff.EnemyId != EnemyId.SpinyBeetle,
+                $"{context}: JUST_HIT, native recoil and normal death must create the shared puff on the same visit and slot. visits={deathVisits}, recoil={recoilVisits}, native alive={rom[first]}, native puffs=[{string.Join(',', puffs)}], clone puffs={entities.Entities<EnemyDeathPuffEffect>().Count}.");
         }
         if (!lift) return;
         Step(1, press: true);
