@@ -3,6 +3,36 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateGoronBombStatueArrivalGraphics()
+    {
+        LoadValidationRoom(3, 0x1e);
+        StepGameplayUpdates(4, Vector2.Zero);
+        _entities.ObjectGraphics.ClearResidentHeaders();
+        FailIf(!WarpDatabase.For(AgesGameContent.AssetRoot).TryGetTileWarpSource(3, 0x1e, 0x17, out var warp),
+            "Goron statue room source warp is missing.");
+        _player.WarpTo(new(120, 24));
+        _transitions.ApplyWarp(_player, warp);
+        for (int i = 0; i < 80 && _rooms.CurrentRoom.Id != 0x4e; i++)
+            Application.StepHostUpdates(1, Vector2.Zero);
+        FailIf(_rooms.ActiveGroup != 3 || _rooms.CurrentRoom.Id != 0x4e || _transitions.NativeArrivalPaletteOffset != 31,
+            "Goron statue warp must reach $3:4e at native palette offset $1f.");
+        Application.StepHostUpdates(1, Vector2.Zero);
+        int waits = 0;
+        while (_gameplaySession!.ObjectPassSuspended && waits < 8)
+        {
+            waits++;
+            Application.StepHostUpdates(1, Vector2.Zero);
+        }
+        // Both statues request the same native header in interaction6b_initGraphicsAndIncState.
+        // Original cold-boot capture: one transfer, offset $1d on the first complete visit.
+        FailIf(waits != 1 || _transitions.NativeArrivalPaletteOffset != 29,
+            $"Two statues must share one cold graphics transfer, then palette offset $1d; got {waits}/{_transitions.NativeArrivalPaletteOffset}.");
+        byte header = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(0x6b, 0x13);
+        FailIf(header != 0x4c || header != InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(0x6b, 0x14) ||
+            _entities.ObjectGraphics.Require(header), "Both statue variants must use the resident native header $4c.");
+        ReinitializeGameplayForValidation();
+    }
+
     private void ValidateGoronBombStatues()
     {
         // mainData.s: group3Map4eObjectData; interactionData.s: $6b:$13/$14;
