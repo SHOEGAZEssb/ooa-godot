@@ -58,23 +58,32 @@ public sealed partial class ValidationRoot
                     "4:$b7 ENEMY $3d:$00 must finish state0 and create PART $1d on the first arrival object pass.");
                 int angle = moblin.Angle, animation = moblin.AnimationFrame;
                 var random = CaptureOracleRandomForValidation();
-                foreach (int updates in new[] { 1, 14, 16 - transfers })
+                // cutscene03 restores the LCD and consumes palette visit 1
+                // before the destination object pass. Each VBlank continues
+                // the same mode-07 thread, including graphics continuations.
+                FailIf(_transitions.NativeArrivalPaletteOffset != 30 - transfers,
+                    $"4:$b7 first arrival pass palette offset {_transitions.NativeArrivalPaletteOffset}, expected {30-transfers}.");
+                int paletteOffset = 30 - transfers;
+                while (paletteOffset > 0)
                 {
-                    StepHostGameplayUpdates(updates, Vector2.Zero, batched: batch);
-                    FailIf(!_transitions.PaletteFadeActive || !moblin.Visible ||
+                    StepHostGameplayUpdates(1, Vector2.Zero, batched: batch);
+                    paletteOffset--;
+                    FailIf(_transitions.NativeArrivalPaletteOffset != paletteOffset || !moblin.Visible ||
                         moblin.Position != new Vector2(120, 104) ||
                         moblin.State != SwordEnemyState.Wandering || moblin.Counter1 != 1 ||
                         moblin.Counter2 != 0x14 || moblin.Angle != angle ||
                         moblin.AnimationFrame != animation ||
                         CaptureOracleRandomForValidation().Calls != random.Calls ||
                         _entities.EntityAdapters<EnemySwordRoomEntity>().Count() != 1,
-                        "4:$b7 initialized ENEMY $3d must retain visibility, position, counters, animation and RNG through fade update32.");
+                        $"4:$b7 must retain state and RNG through palette offset {paletteOffset}; actual {_transitions.NativeArrivalPaletteOffset}.");
                 }
+                // The independent palette handler stops on borrow after the
+                // terminal main-thread pass; the following update admits AI.
                 StepHostGameplayUpdates(1, Vector2.Zero, batched: batch);
-                FailIf(IsTransitioning || !moblin.Visible || moblin.Counter2 != 0x13,
-                    "4:$b7 ENEMY $3d must resume on terminal fade update33 without popping in.");
+                FailIf(IsTransitioning || !moblin.Visible || moblin.Counter2 != 0x14,
+                    $"4:$b7 ENEMY $3d terminal palette borrow must retain frozen state, actual counter={moblin.Counter2}.");
                 StepHostGameplayUpdates(1, Vector2.Zero, batched: batch);
-                FailIf(!moblin.Visible || moblin.Counter2 != 0x12,
+                FailIf(!moblin.Visible || moblin.Counter2 != 0x13,
                     "4:$b7 ENEMY $3d must continue normally after fade completion.");
             }
         }

@@ -469,9 +469,13 @@ public sealed partial class ValidationRoot
             app.StepLogicalUpdates(60, Vector2.Right);
             FailIf(session.Room.Layout[0x52] != 0xa0 || session.Inventory.GetDungeonSmallKeys(2) != 0,
                 "The last earned key must open the Spark room's block.");
+            // The Spark room's east lane is ordinary floor. Remove the
+            // Stalfos and recover on that lane before the five-Rope ambush.
+            Fight<StalfosCharacter>(dodgeContact: true);
+            RecoverWithHeartRing(new(176, 104), new(208, 104));
             MoveTo(216, 88);
             Cross(Vector2.Right, 4, 0x24);
-            Fight<RopeCharacter>();
+            Fight<RopeCharacter>(dodgeContact: true);
             MoveTo(104, 88);
             app.StepLogicalUpdates(54, Vector2.Down);
             MoveTo(104, 152);
@@ -530,7 +534,7 @@ public sealed partial class ValidationRoot
             WalkUntil(Vector2.Up, () => session.Link.Position.Y <= 25, "north bank");
             MoveTo(104, 24);
             Cross(Vector2.Up, 4, 0x24);
-            Fight<RopeCharacter>();
+            Fight<RopeCharacter>(dodgeContact: true);
             RecoverWithHeartRing(new(56, 88), new(72, 88));
             MoveTo(24, 88);
             Cross(Vector2.Left, 4, 0x23);
@@ -655,9 +659,16 @@ public sealed partial class ValidationRoot
 
         internal void CloseText()
         {
-            if (session.Dialogue.IsOpen) session.Dialogue.Close();
-            app.StepLogicalUpdates(1, Vector2.Zero);
-            for (int tick = 0; tick < 60 && session.DisabledObjects != 0; tick++) app.StepLogicalUpdates(1, Vector2.Zero);
+            // The dungeon arrival title can open on the visit that releases
+            // the object mask. Drain the actual text and mask together.
+            for (int tick = 0; tick < 120; tick++)
+            {
+                if (session.Dialogue.IsOpen) session.Dialogue.Close();
+                app.StepLogicalUpdates(1, Vector2.Zero);
+                if (!session.Dialogue.IsOpen && session.DisabledObjects == 0) return;
+            }
+            FailIf(session.Dialogue.IsOpen || session.DisabledObjects != 0,
+                $"Text owner did not release: {Location}.");
         }
 
         internal void Stair(int x, int y, int group, int room)
@@ -931,7 +942,7 @@ public sealed partial class ValidationRoot
                 for (int tick = 0; tick < stepBudget && Link.DistanceTo(waypoint) > 1; tick++)
                     app.StepLogicalUpdates(1, WaypointDirection(waypoint - Link));
             }
-            throw new InvalidOperationException($"Could not walk to {goal} via {waypoint}: {Location}. Room/health history {string.Join(", ", _entries)}. Rollers {string.Join(", ", session.Entities.Entities<DungeonRollerRoomEntity>().Select(r => $"{r.Position}/{r.State}/{r.ReturnWait}"))}.");
+            throw new InvalidOperationException($"Could not walk to {goal} via {waypoint}: {Location}. Room/health history {string.Join(", ", _entries)}. Rollers {string.Join(", ", session.Entities.Entities<DungeonRollerRoomEntity>().Select(r => $"{r.Position}/{r.State}/{r.ReturnWait}"))}. Text open={session.Dialogue.IsOpen}, immobile={session.Memory.ReadField("wLinkImmobilized"):x2}, force={session.Memory.ReadField("wLinkForceState"):x2}, scroll={session.Memory.ReadField("wScrollMode"):x2}, palette={session.Memory.ReadField("wPaletteThread_mode"):x2}, normal={session.Link.NativeNormalStateForInteraction}.");
         }
 
         // A circulating blade trap can cross a previously safe waypoint

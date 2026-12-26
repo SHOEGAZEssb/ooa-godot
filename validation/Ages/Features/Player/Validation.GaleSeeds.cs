@@ -228,14 +228,35 @@ public sealed partial class ValidationRoot
             _entities.Entities<EnemyDeathPuffEffect>().Count != 0,
             "Gale removal failed room counting or incorrectly ran enemyDie/drop/kill-counter effects.");
         LoadValidationRoom(4, 0x12);
-        WallmasterCharacter hand = _entities.Entities<WallmasterCharacter>()[0];
-        int handsBefore = hand.Remaining;
+        WallmasterCharacter spawner = _entities.Entities<WallmasterCharacter>().Single();
+        var openTiles = (from y in Enumerable.Range(0, _currentRoom.HeightInTiles)
+                         from x in Enumerable.Range(0, _currentRoom.WidthInTiles)
+                         let center = new Vector2(x*16+8,y*16+8)
+                         where _currentRoom.GetTerrainInfo(center).Collision == 0
+                         select center).ToArray();
+        _player.WarpTo(openTiles.First());
+        for (int visit = 0; visit < 240 && spawner.Child?.State != WallmasterState.Falling; visit++)
+            _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+        var hand = spawner.Child ?? throw new InvalidOperationException("Native Wallmaster did not allocate its hand.");
+        _player.WarpTo(openTiles.First(tile => tile.DistanceTo(openTiles[0]) >= 64));
+        for (int visit = 0; visit < 180 && hand.State != WallmasterState.Grounded; visit++)
+            _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+        FailIf(hand.State != WallmasterState.Grounded, "Gale fixture requires a native grounded, capturable child.");
+        int handsBefore = spawner.Remaining;
+        int roomCount = _entities.RoomEnemyCount;
         var handMotion = new GaleSeedEnemyMotion(hand);
-        handMotion.Begin(new Vector2(80, 80), 0, () => 0);
-        for (int i = 0; i < 100 && handMotion.Active; i++) handMotion.Update(0);
-        FailIf(handMotion.Active || hand.IsDead || hand.Remaining != handsBefore ||
-            hand.State != WallmasterState.Waiting || hand.Visible || hand.TakeDeathPuff() is not null,
-            "wallmaster_state_galeSeed incorrectly consumed a spawner hand or ran the normal death path.");
+        handMotion.Begin(hand.Position, 0, () => 0);
+        // The motion belongs to the physical enemy slot and is discarded
+        // when that child is deleted; it need not reset its standalone Active bit.
+        for (int i = 0; i < 100 && !hand.IsDead; i++) handMotion.Update(0);
+        FailIf(!hand.IsDead || spawner.IsDead || spawner.Remaining != handsBefore ||
+            spawner.Child is not null || spawner.State != WallmasterState.Waiting || spawner.Visible ||
+            _entities.RoomEnemyCount != roomCount || hand.TakeDeathPuff() is not null,
+            $"wallmaster_state_galeSeed incorrectly consumed a spawner hand or ran the normal death path: child dead={hand.IsDead}, parent dead={spawner.IsDead}, remaining={spawner.Remaining}/{handsBefore}, child owned={spawner.Child is not null}, room count={_entities.RoomEnemyCount}/{roomCount}.");
+        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+        FailIf(_entities.Entities<WallmasterCharacter>().Contains(hand) ||
+            !_entities.Entities<WallmasterCharacter>().Contains(spawner),
+            "Gale deletion must retire only the physical Wallmaster hand.");
 
         LoadValidationRoom(1, 0x08);
         _saveData.SetRoomFlag(1, 0x08, OracleSaveData.RoomFlagVisited);

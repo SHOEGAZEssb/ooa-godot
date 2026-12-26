@@ -16,11 +16,14 @@ public sealed partial class ValidationRoot
             // cleaned the polluted sea before this route.
             _saveData.SetGlobalFlag(AgesGlobalFlag.WaterPollutionFixed);
             _saveData.WriteWramByte(0xc6ec, 0xd6);
-            _saveData.WriteWramByte(0xc6ed, 0x18);
-            _saveData.WriteWramByte(0xc6ee, 0x48);
+            // Use the eastward course on the open-water side of the
+            // whirlpools, not a head-on crossing through their suction field.
+            byte boardingY = linked ? (byte)0x28 : (byte)0x18;
+            _saveData.WriteWramByte(0xc6ed, boardingY);
+            _saveData.WriteWramByte(0xc6ee, 0x78);
             _saveData.WriteWramByte(0xc6ef, 1);
             LoadValidationRoom(linked ? 0 : 1, 0xd6);
-            _player.WarpTo(new(0x78, 0x18));
+            _player.WarpTo(new(0x88, boardingY));
             FailIf(_currentRoom.GetTerrainInfo(_player.Position).Hazard != HazardType.Water,
                 $"Pirate boarding fixture must start in swimmable Sea of Storms water: {_currentRoom.GetTerrainInfo(_player.Position)}.");
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
@@ -32,7 +35,7 @@ public sealed partial class ValidationRoot
                 // Mermaid Suit movement is driven by fresh direction presses.
                 StepGameplayUpdates(1, update % 2 == 0 ? Vector2.Left : Vector2.Zero,
                     update % 2 == 0 ? ["move_left"] : [], update % 2 == 0 ? ["move_left"] : [], batched);
-            FailIf(!IsTransitioning, $"Swimming into pirate ship did not board from actual sea geometry: {_player.Position}, ship={ship.Node.Position}, body={_player.NativeObjectVulnerable}, collision={_player.PatchCollisionsEnabled}, diving={_player.TopDownDiving}, swimming={_player.TopDownSwimming}, invincibility={_runtimeState.ReadWramByte(0xd02b):x2}, knockback={_runtimeState.ReadWramByte(0xd02d):x2}, state={_player.NativeNormalStateForInteraction}, scroll={_runtimeState.ReadField("wScrollMode"):x2}, mask={_runtimeState.ReadField("wDisabledObjects"):x2}, contact={_player.NativeContactSignal}, control={_player.CutsceneControlled}, actualInv={SomariaPrivate<float>(_player,"_enemyInvincibilityFrames")}, actualRecoil={SomariaPrivate<float>(_player,"_enemyKnockbackFrames")}, drowning={_player.IsDrowning}, falling={_player.IsFallingInHole}, pulling={SomariaPrivate<bool>(_player,"_pullingIntoHole")}, force={_runtimeState.ReadField("wLinkForceState"):x2}, swimState={_player.TopDownSwimmingState}.");
+            FailIf(!IsTransitioning, $"Swimming into pirate ship did not board from actual sea geometry: linked={linked}, batched={batched}, Link={_player.Position}, ship={ship.Node.Position}, body={_player.NativeObjectVulnerable}, tile={_currentRoom.GetMetatile(_player.Position):x2}, invincibility={_player.InvincibilityFrames}, swimming={_player.TopDownSwimmingState}.");
             for (int update = 0; IsTransitioning && update < 500; update++)
                 StepGameplayUpdates(1, Vector2.Zero, batched: batched);
             FailIf(IsTransitioning || _activeGroup != 5 || _currentRoom.Id != 0xf8 ||

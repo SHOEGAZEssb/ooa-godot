@@ -592,6 +592,11 @@ public sealed partial class ValidationRoot
         _saveData.SetRoomFlag(
             4, 0x4a, OracleSaveData.RoomFlagItem, value: true);
         LoadValidationRoom(4, 0x4a);
+        // Only the boss is in obj_BeforeEvent. INTERAC$20:01 is
+        // allocated outside it, then executes its native stop-if-flag branch.
+        FailIf(_entities.Entities<ShadowHagBoss>().Count != 0,
+            "The completed BeforeEvent boss must not be allocated.");
+        Step(4);
         FailIf(
             _entities.Entities<ShadowHagBoss>().Count != 0 ||
             _entities.EntityAdapters<DungeonScriptRoomEntity>().Count() != 0,
@@ -864,6 +869,11 @@ public sealed partial class ValidationRoot
         FailIf(_entities.LinkCollisionsAndMenuDisabled,"Room $4:$4d must unlock Link on the next script update.");
 
         LoadValidationRoom(4, 0x4d);
+        // Only the boss is in obj_BeforeEvent. INTERAC$20:00 is
+        // allocated outside it, then executes its native stop-if-flag branch.
+        FailIf(_entities.Entities<SubterrorBoss>().Count != 0,
+            "The completed BeforeEvent boss must not be allocated.");
+        Step(4);
         FailIf(
             _entities.Entities<SubterrorBoss>().Count != 0 ||
             _entities.EntityAdapters<DungeonScriptRoomEntity>().Count() != 0,

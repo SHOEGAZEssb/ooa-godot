@@ -135,6 +135,9 @@ internal sealed class SomariaRom
     internal void AdvanceBlackTowerEnding()
     {
         if(this[0xc2ef]==0x0a){_rom.Call(0x5e16,3);return;} // endgameCutsceneHandler_0a@runStates, before func_3539.
+        // cutscene09 executes the requested tree/extra object graphics refresh
+        // before selecting its endgame handler, even during restoration.
+        if(this[0xc2ef]==9)RefreshLoadedTreeGraphics();
         if(this[0xcbc1]==0){_rom.Call(0x545b,3);return;}
         // original stage-selector table, not a port/imported timing table.
         var bytes=ValidationRom.LoadCleanUs().Span;int at=3*0x4000+0x1450;

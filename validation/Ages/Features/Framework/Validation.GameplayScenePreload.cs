@@ -59,13 +59,26 @@ public sealed partial class ValidationRoot
             for (int host = 0; !GameplayPrepared && host < 256; host++)
                 AdvanceGameplayPreparation();
             var expectedRuntime = OracleRuntimeState.CreateInitialized(OracleGame.Ages);
+            // The dormant graph restores only the saved checkpoint selectors.
+            // Compare the entire remaining runtime image, not just selected flags.
+            CompanionRuntimeState.RestoreRememberedFromDeathRespawn(expectedRuntime, save);
+            expectedRuntime.SetField("wRoomStateModifier", (byte)save.RespawnStateModifier);
+            expectedRuntime.SetField("wIsLinkedGame", save.ReadField("wFileIsLinkedGame"));
+            // Room preparation decodes the initial outdoors tileset header;
+            // the dormant graph still owns no admitted objects or game updates.
+            expectedRuntime.SetField("wTilesetFlags", (byte)TilesetFlags.Outdoors);
             expectedRuntime.FrameCounter = save.ReadField("wPlaytimeCounter");
+            byte[] expectedWram = expectedRuntime.CaptureState().Wram;
+            byte[] actualWram = _runtimeState.CaptureState().Wram;
+            string changed = string.Join(", ", Enumerable.Range(0, actualWram.Length)
+                .Where(i => actualWram[i] != expectedWram[i]).Take(24)
+                .Select(i => $"${i+OracleRuntimeState.WramStart:x4}={actualWram[i]:x2}/{expectedWram[i]:x2}"));
             FailIf(!GameplayPrepared || intro.CurrentStage != Stage.Dialogue ||
                 !SamePayloadExceptPlaytime(before, save) || _random.Calls != rng ||
                 _entities.EntityAdapters<IRoomEntity>().Any() ||
                 _sound.ActiveMusic != SoundId.MusEssenceRoom ||
                 !_runtimeState.CaptureState().Wram.SequenceEqual(expectedRuntime.CaptureState().Wram),
-                "Prepared intro did not stop at the dormant, side-effect-free handoff boundary.");
+                $"Prepared intro did not stop at the dormant, side-effect-free handoff boundary: prepared={GameplayPrepared}, stage={intro.CurrentStage}, music={_sound.ActiveMusic:x2}, objects={_entities.EntityAdapters<IRoomEntity>().Count()}, WRAM={changed}.");
             Read<NewGameIntroScreen>("_newGameIntroScreen")!.Dialogue.Close();
             base._Process(1.0 / 60.0);
             for (int frame = 0; frame < intro.TotalVanishFrames + 59; frame++)

@@ -19,6 +19,10 @@ public sealed partial class ValidationRoot
         {
             if (visit == 0) ReinitializeGameplayForValidation();
             LoadValidationRoom(group, room);
+            // Direct room setup allocates state-zero owners; the native
+            // object pass then admits graphics/visibility, unlike a scroll
+            // which preloads the incoming actors before presentation.
+            StepGameplayUpdates(2, Vector2.Zero, batched: visit != 0);
             NpcCharacter[] actors = _entities.Entities<NpcCharacter>()
                 .Where(actor => actor.Record.Id == id && actor.Active).ToArray();
             FailIf(actors.Length == 0 || actors.Any(actor => !actor.Visible || !actor.IsVisibleInTree()),

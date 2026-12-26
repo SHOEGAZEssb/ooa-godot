@@ -546,7 +546,16 @@ public sealed partial class ValidationRoot
             }
             FailIf(_inventory.UnappraisedRingCount!=ringsBefore+2,"Advance fixed GBA ring and random tier-1 ring were not both awarded.");
             FailIf(_inventory.UnappraisedRingAt(ringsBefore)!=0x4e,"Advance shop's fixed ring was not unappraised GBA_TIME_RING $0e (stored with bit $40).");
-            LoadValidationRoom(3,0xfe);Step(2);
+            LoadValidationRoom(3,0xfe);
+            // shopItemPopStackAndDeleteSelf returns from updateInteractions.
+            // Each sold stock slot therefore retires on a separate visit.
+            for (int visit = 0; visit < 6 && (visit == 0 || _entities.Entities<ShopItem>().Count != 0); visit++)
+            {
+                Step();
+                FailIf(_entities.Entities<ShopItem>().Any(item => item.Visible || item.Initialized),
+                    "A sold stock placement must never initialize its shelf presentation.");
+            }
+            Step();
             FailIf(_entities.Entities<NpcCharacter>().Single(n=>n.Record.Id==0x46)
                 .CurrentScriptAnimationSource!=data.Animation(0x46,1),
                 "Advance shopkeeper $46:$02 lost its right-facing entry pose on re-entry.");

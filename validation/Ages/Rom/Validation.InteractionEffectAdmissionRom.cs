@@ -70,7 +70,16 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(0, 0x79);
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(24, 112));
+            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             var actor = _entities.Entities<TingleRoomEntity>().Single();
+            // The staged Kooloo boundary belongs to grounded state 4. Run
+            // the actual balloon collision, fall and state-zero admission first.
+            FailIf(!actor.ApplySwordHit(new Rect2(actor.Npc.Position - new Vector2(4,4), new(8,8)),
+                actor.Npc.Position, 1, EnemyKnockbackStrength.Normal, []),
+                "Tingle glow fixture must pop its live balloon PART.");
+            for (int visit = 0; !actor.Grounded && visit < 100; visit++)
+                StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            FailIf(!actor.Grounded, "Tingle must finish his native fall before staging Kooloo completion.");
             var script = _roomEvents.Get<TingleEvent>();
             // declare the completed Kooloo script boundary. The existing
             // Tingle event regression covers the ordinary offer/animation path.

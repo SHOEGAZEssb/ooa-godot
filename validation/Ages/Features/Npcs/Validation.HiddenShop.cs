@@ -184,6 +184,14 @@ public sealed partial class ValidationRoot
 
             _saveData.WriteWramByte(AgesWramAddress.wBoughtShopItems1,0x0f);
             LoadValidationRoom(2,0x7e);
+            // Each sold stock slot ends its native interaction pass on
+            // deletion. The following keeper state-zero visit sets chests.
+            for (int visit = 0; visit < 6 && (visit == 0 || _entities.Entities<ShopItem>().Count != 0); visit++)
+            {
+                StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+                FailIf(_entities.Entities<ShopItem>().Any(item => item.Visible || item.Initialized),
+                    "Sold hidden-shop stock must not publish a shelf presentation.");
+            }
             StepGameplayUpdates(1, Vector2.Zero, batched: batched);
             keeper = _entities.Entities<NpcCharacter>().Single(n=>n.Record.Id==0x46);
             FailIf(!shop.ChestGame || _entities.Entities<ShopItem>().Count != 0 ||
