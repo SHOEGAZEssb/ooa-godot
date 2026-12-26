@@ -33,7 +33,7 @@ internal partial class SeasonsGameplaySession : INpcInteractionScripts
             Dialogue.ShowShopMessage(id, message, screen, choice, flags, position);
         }
         Vasu = new(Rooms, Entities, Inventory, Link, Dialogue,
-            (id, message, position, choice) => ShowShopText(id, message, position, choice));
+            (id, message, position, choice, flags) => ShowShopText(id, message, position, choice, flags));
         _businessScrub = new(Entities, Inventory, Sound.PlaySound, Dialogue,
             (id, message, choice, flags) => ShowShopText(id, message, null, choice, flags));
         Vasu.BindRingMenu(RingMenu);

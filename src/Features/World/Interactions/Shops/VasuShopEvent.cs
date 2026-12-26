@@ -7,7 +7,7 @@ namespace Oracles;
 /// </summary>
 internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entities,
     InventoryState inventory, Player player, DialogueBox dialogue,
-    Action<int, string, int, bool> showText) : IRoomEvent, INpcInteractionScripts
+    Action<int, string, int, bool, int> showText) : IRoomEvent, INpcInteractionScripts, IUpdatesDuringDialogueRoomEvent
 {
     private string AssetRoot => rooms.AssetRoot;
     private readonly NativeScriptInputControl _input = new(entities.RuntimeState);
@@ -29,6 +29,10 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
         NpcInteractionHandler.ForEntityScripts(dialogue)
     ];
     void INpcInteractionScripts.Update(double delta) => UpdateFrame();
+    public void UpdateDuringDialogueFrame()
+    {
+        if (dialogue.AllowsNativeScriptCommands) UpdateFrame();
+    }
 
     public bool HasState => _stage != EventStage.Inactive;
     public bool BlocksGameplay => HasState && _stage != EventStage.SnakeRetreat;
@@ -489,7 +493,7 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
         string message = _database.Text(0x301d)
             .Replace("\\secret1", _ringSecret.First, StringComparison.Ordinal)
             .Replace("\\secret2", _ringSecret.Second, StringComparison.Ordinal);
-        showText(0x301d, message, _database.TextboxPosition, true);
+        showText(0x301d, message, _database.TextboxPosition, true, DialogueBox.NonExitableFlag);
         _stage = EventStage.RedSecretListen;
     }
 
@@ -669,6 +673,7 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
         if (_npc is null || _npc.Record.Id != InteractionId.Vasu || _npc.Record.SubId == 0)
             throw new InvalidOperationException("Only a Vasu snake can enter retreat state.");
         _npc.SetScriptAnimation(_database.Animation(InteractionId.Vasu, _npc.Record.SubId + 2));
+        dialogue.ResumeNativeText();
         _input.SetDisabledObjects(0);
         _input.SetMenuDisabled(0);
         _stage = EventStage.SnakeRetreat;
@@ -745,6 +750,7 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
 
     private void Finish(bool restoreSensitivity = true)
     {
+        dialogue.ResumeNativeText();
         RemoveReward();
         if (_npc?.Record is { Id: InteractionId.Vasu, SubId: 0 }) _input.SetEnabled(player, true);
         if (_npc is not null && restoreSensitivity)
@@ -755,17 +761,21 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
         _pendingRing = -1;
     }
 
-    private bool DialogueClosed() => !dialogue.IsOpen;
+    // showtextnonexitablelowindex stops its text thread at $80, allowing
+    // the native script to continue without first closing the window.
+    private bool DialogueClosed() => !dialogue.IsOpen || dialogue.AllowsNativeScriptCommands;
 
     private int TakeChoice() =>
         dialogue.TryTakeChoiceResult(out int choice) ? choice :
             throw new InvalidOperationException($"Vasu Jewelers stage {_stage} closed without a text-option result.");
 
     private void ShowText(int textId) =>
-        showText(textId, _database.Text(textId), _database.TextboxPosition, false);
+        showText(textId, _database.Text(textId), _database.TextboxPosition, false, 0);
 
     private void ShowChoice(int textId) =>
-        showText(textId, _database.Text(textId), _database.TextboxPosition, true);
+        showText(textId, _database.Text(textId), _database.TextboxPosition, true,
+            // blueSnake_linkOrFortune uses ordinary showText for these two.
+            textId is 0x300e or 0x3028 ? 0 : DialogueBox.NonExitableFlag);
 
     private RingMenuController RingMenu => _ringMenu ?? throw new InvalidOperationException(
         "Vasu Jewelers has no ring-menu controller.");

@@ -492,6 +492,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsHollyShovel, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsVasuTutorial, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedVasuAppraisalReturn, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedVasuNonexitableChoiceRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsVasuAppraisal, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsVasuSnakes, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsVasuRingSecrets, usesAgesFixture: false);

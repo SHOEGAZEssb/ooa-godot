@@ -2,6 +2,54 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedVasuNonexitableChoiceRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var link = root._scene.Player;
+                var dialogue = root._scene.Dialogue;
+                var app = new ApplicationValidationFixture(root);
+                var vasu = game == OracleGame.Ages ? root._roomEvents.Get<VasuShopEvent>() : root._seasonsGameplay!.Vasu;
+                if (game == OracleGame.Ages) root.LoadDebugRoom(2, 0xee);
+                else root._seasonsGameplay!.DebugTravel(3, 0x91);
+                link.WarpTo(new(80, 67));
+                session.Rooms.SaveData.SetTextSpeed(4);
+                dialogue.MessageSpeed = 4;
+                var actor = session.Entities.EntityAdapters<VasuShopNpcRoomEntity>()
+                    .Single(item => item.Npc.Record is { Id: InteractionId.Vasu, SubId: 0 }).Npc;
+                FailIf(!vasu.TryInteractNpc(actor) || dialogue.SourceTextId != 0x3000 ||
+                    dialogue.TextboxFlagsForValidation != DialogueBox.NonExitableFlag,
+                    $"{game} Vasu must request native nonexitable TX_3000.");
+                var native = new DialogueRom(session.Rooms.SaveData);
+                native.Open(0x3000, 4, (int)link.Position.Y, flags: 2);
+                void Step(int mask)
+                {
+                    string[] keys = mask switch { 1 => ["attack"], 2 => ["item"], _ => [] };
+                    native.AdvanceText(mask, mask);
+                    app.Step(1, Vector2.Zero, keys, keys, batched: batched);
+                    FailIf(dialogue.IsOpen != native.Active ||
+                        dialogue.AllowsNativeScriptCommands != (native[0xcba0] == 0x80),
+                        $"{game} Vasu nonexitable text lifetime differs from native text thread.");
+                }
+                int ticks = 0;
+                while (!(native[0xcba1] == 1 && native.State == 2) && ticks++ < 1200)
+                    Step(ticks % 3 == 0 ? 1 : 0);
+                FailIf(ticks >= 1200, $"{game} Vasu choice never reached native input.");
+                Step(2);
+                FailIf(dialogue.SelectedChoice != native.Text(0xd0e8),
+                    $"{game} B must move to the last option without closing Vasu's text.");
+                Step(0);
+                Step(1);
+                FailIf(!dialogue.IsOpen || !dialogue.AllowsNativeScriptCommands || native[0xcba0] != 0x80,
+                    $"{game} nonexitable choice must keep the textbox alive at the script handoff.");
+                app.Step(1, Vector2.Zero, batched: batched);
+                FailIf(!dialogue.IsOpen || dialogue.SourceTextId != 0x303a,
+                    $"{game} Vasu must replace the completed No choice without a closed-text update.");
+            });
+    }
+
     private void ValidateSharedVasuAppraisalReturn()
     {
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
