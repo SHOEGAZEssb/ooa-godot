@@ -2254,6 +2254,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateMoonlitGrottoCrystalCutsceneFreeze);
         RunIsolatedValidation(ValidateRoom464MoonlitGrotto, requiresRom:true);
         RunIsolatedValidation(ValidateDungeonSpinner, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedSpinnerPegasusEntryRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSkullDungeonShroudedStalfos);
         RunIsolatedValidation(ValidateSkullDungeonFallingRopes);
         RunIsolatedValidation(ValidateSkullDungeonBladeTraps);

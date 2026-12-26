@@ -3,7 +3,13 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private static void CheckSharedSpinner(FrontendValidationRoot root, bool batched)
+    private void ValidateSharedSpinnerPegasusEntryRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) => CheckSharedSpinner(root, batched, pegasusOnTouch: true));
+    }
+
+    private static void CheckSharedSpinner(FrontendValidationRoot root, bool batched, bool pegasusOnTouch = false)
     {
         var session = root._gameplaySession!;
         var rooms = session.Rooms;
@@ -129,7 +135,27 @@ public sealed partial class ValidationRoot
             externalSignal = false;
             Step(33); Step(33, Vector2.Down);
             FailIf(spinner.Phase != SpinnerPhase.Touched, $"{game}: actual north-floor approach must touch the spinner.");
+            if (pegasusOnTouch)
+            {
+                // Both native and clone Link already hold the same animation
+                // cursor when touch publishes its lock. Keep Pegasus active
+                // through the real next state2 visit; no input timing changes.
+                const byte activeCounter = 0x37;
+                memory.SetField("wPegasusSeedCounter", activeCounter);
+                memory.SetField("wPegasusSeedCounter", 0, 1);
+                int address = memory.FieldAddress("wPegasusSeedCounter");
+                native.SetNativeByte(address, activeCounter);
+                native.SetNativeByte(address + 1, 0);
+            }
             for (int wait = 0; spinner.Phase != SpinnerPhase.Turning && wait < 8; wait++) Step();
+            if (pegasusOnTouch)
+            {
+                FailIf(spinner.Phase != SpinnerPhase.Turning ||
+                    memory.ReadField("wPegasusSeedCounter") == 0,
+                    $"{game}: spinner entry must execute during active Pegasus.");
+                Step(3); // includes state08's first dispatch and animation selection
+                return;
+            }
             root._scene.Dialogue.ShowMessage("Spinner pause.", 104); native[0xcba0] = 1;
             Step(4);
             root._scene.Dialogue.Close(); native[0xcba0] = 0;
@@ -163,6 +189,11 @@ public sealed partial class ValidationRoot
         }
         finally
         {
+            if (pegasusOnTouch)
+            {
+                memory.SetField("wPegasusSeedCounter", 0);
+                memory.SetField("wPegasusSeedCounter", 0, 1);
+            }
             rooms.SaveData.SetGlobalFlag(0x0f, crystals);
             memory.SetField("wSpinnerState", spinnerState);
             inventory.EquipA(a); inventory.EquipB(b); inventory.SetScriptedActiveRing(ring);

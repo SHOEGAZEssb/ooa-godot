@@ -2601,7 +2601,9 @@ public partial class Player : Node2D
 		CancelSwordAttack();
 		CancelShovelAction();
 		ClearShieldParent();
-		ClearTopDownAirState();
+		// spinner.s @beginTurning clears parent items and snaps XY; it
+		// leaves the current Link animation cursor to his next state08 visit.
+		ClearTopDownAirState(resetAnimation: false);
 		_enemyKnockbackFrames = 0.0f;
 		_pendingSwordKnockbackFrames = 0;
 		SetSpinnerTurnPosition(position, exitDirection);
