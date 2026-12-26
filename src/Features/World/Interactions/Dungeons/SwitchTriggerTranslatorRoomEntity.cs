@@ -2,12 +2,26 @@
 namespace Oracles;
 
 // INTERAC $24:$x0/$x1 never leaves state0; enabled bit 1 deletes before writing.
-internal sealed partial class SwitchTriggerTranslatorRoomEntity(DungeonObjectRecord record,
-    OracleRuntimeState runtime, Action<int, bool> setTrigger, Func<IRoomEntity, bool> isOutgoing) : Node2D,
+internal sealed partial class SwitchTriggerTranslatorRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
+    private readonly DungeonObjectRecord _record;
+    private readonly OracleRuntimeState _runtime;
+    private readonly Action<int, bool> _setTrigger;
+    private readonly Func<IRoomEntity, bool> _isOutgoing;
+
+    public SwitchTriggerTranslatorRoomEntity(DungeonObjectRecord record, OracleRuntimeState runtime,
+        Action<int, bool> setTrigger, Func<IRoomEntity, bool> isOutgoing)
+    {
+        _record = record;
+        _runtime = runtime;
+        _setTrigger = setTrigger;
+        _isOutgoing = isOutgoing;
+        Visible = false;
+    }
+
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public Node2D Node => this;
     public bool Finished { get; private set; }
@@ -21,12 +35,12 @@ internal sealed partial class SwitchTriggerTranslatorRoomEntity(DungeonObjectRec
     private void Dispatch()
     {
         if (Finished) return;
-        if (isOutgoing(this)) { Finished = true; return; }
-        int bit = (record.SubId >> 4) & 7;
-        string symbol = (record.SubId & 15) switch {
+        if (_isOutgoing(this)) { Finished = true; return; }
+        int bit = (_record.SubId >> 4) & 7;
+        string symbol = (_record.SubId & 15) switch {
             0 => "wToggleBlocksState",
             1 => "wSwitchState",
-            _ => throw new InvalidOperationException($"{record.Source}: unsupported translator $24:${record.SubId:x2}.") };
-        setTrigger(bit, (runtime.ReadField(symbol) & (1 << bit)) != 0);
+            _ => throw new InvalidOperationException($"{_record.Source}: unsupported translator $24:${_record.SubId:x2}.") };
+        _setTrigger(bit, (_runtime.ReadField(symbol) & (1 << bit)) != 0);
     }
 }

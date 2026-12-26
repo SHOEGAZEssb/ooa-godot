@@ -134,7 +134,14 @@ public sealed partial class ValidationRoot
             void Step(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batch);
             LoadValidationRoom(4, 0x53);
             IsolateHerosCave(e => e is SwitchTriggerTranslatorRoomEntity);
+            var translator = _entities.Entities<SwitchTriggerTranslatorRoomEntity>().Single();
+            FailIf(translator.Visible, "The trigger translator is a logic-only native interaction.");
             _entities.SetTrigger(1, true); _entities.SetTrigger(7, true);
+            _runtimeState.SetWramByte(0xcdd3, 4);
+            var incomingPresentation = translator.PrepareForScreenTransition([]);
+            FailIf(incomingPresentation != ScreenTransitionPresentation.Hidden || translator.Visible ||
+                translator.Finished || _entities.ActiveTriggers != 0x86,
+                "The trigger translator must remain hidden while publishing its native trigger during incoming preload.");
             var text = _entities.TextActiveSource;
             try
             {
