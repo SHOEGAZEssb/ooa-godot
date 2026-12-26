@@ -98,8 +98,6 @@ internal sealed class EnemyBehaviorTables
     internal PeahatBehaviorProfile Peahat { get; }
     internal BubbleBehaviorProfile Bubble { get; }
     internal ColorChangingGelBehaviorProfile ColorChangingGel { get; }
-    internal FlyingTileBehaviorProfile FlyingTile { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> FlyingTileCollisionEffects { get; }
 
     private readonly string _assetRoot;
 
@@ -320,25 +318,6 @@ internal sealed class EnemyBehaviorTables
             TakeValues(groups, "color-changing-gel", "random-colors", 8),
             values);
 
-        values = TakeValues(groups, "flying-tile", "state-profile", 8);
-        FlyingTile = new(
-            values[0].Value,
-            values[1].Value,
-            values[2].Value,
-            values[3].Value,
-            values[4].Value,
-            values[5].Value,
-            values[6].Value,
-            values[7].Value,
-            [
-                TakeValues(groups, "flying-tile", "layout-0", 23),
-                TakeValues(groups, "flying-tile", "layout-1", 20),
-                TakeValues(groups, "flying-tile", "layout-2", 16)
-            ],
-            values);
-        FlyingTileCollisionEffects = TakeValues(
-            groups, "flying-tile", "collision-effects", 32);
-
         BallChain = new(
             TakeValues(groups, "ball-chain", "state-profile", 14),
             TakeValues(groups, "spiked-ball", "part-data", 8),
@@ -376,7 +355,7 @@ internal sealed class EnemyBehaviorTables
             TakeValues(groups, "vire", "behaviors", 16), TakeValues(groups, "vire", "spawn-positions", 24),
             TakeValues(groups, "vire", "bat-z", 8), TakeValues(groups, "vire", "bat-offsets", 2),
             TakeValues(groups, "vire", "collision-effects", 32), TakeValues(groups, "vire", "active-collisions", 32));
-        const int expectedRows = 2475;
+        const int expectedRows = 2376;
         if (table.Rows.Count != expectedRows || groups.Count != 0)
         {
             throw new InvalidOperationException(
@@ -742,16 +721,4 @@ internal readonly record struct ColorChangingGelBehaviorProfile(
     IReadOnlyList<EnemyBehaviorValue> HopOffsets,
     IReadOnlyList<EnemyBehaviorValue> FloorColors,
     IReadOnlyList<EnemyBehaviorValue> RandomColors,
-    IReadOnlyList<EnemyBehaviorValue> Sources);
-
-internal readonly record struct FlyingTileBehaviorProfile(
-    int InitialSpawnWaitFrames,
-    int SpawnWaitFrames,
-    int ChildSubId,
-    int ReplacementTile,
-    int RiseDeltaZFixed,
-    int RiseHighByteThreshold,
-    int ChargeWaitFrames,
-    int SpeedRaw,
-    IReadOnlyList<EnemyBehaviorValue>[] Layouts,
     IReadOnlyList<EnemyBehaviorValue> Sources);

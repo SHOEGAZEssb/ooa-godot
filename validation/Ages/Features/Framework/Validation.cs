@@ -1912,6 +1912,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateEyesoarBodyPublicationRom, requiresRom: true);
         RegisterValidationMatrix(ValidateFloormasterPlacementPublicationRom, 32, 4);
         RunIsolatedValidation(ValidateFlyingTilePublicationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedFlyingTileInitializationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateFountainHeartPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateGhiniPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedGhiniScrollAdmissionRom, requiresRom: true, usesAgesFixture: false);

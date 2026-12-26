@@ -8,7 +8,7 @@ internal partial class FlyingTileCharacter : EnemyCharacter, ITerrainShadowSourc
 
     int? ITerrainShadowSource.TerrainShadowZHigh => ZHigh;
     private FlyingTileBehaviorProfile? _behaviorSourceCache;
-    private FlyingTileBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).FlyingTile;
+    private FlyingTileBehaviorProfile _behavior => _behaviorSourceCache ??= FlyingTileBehaviorProfile.For(AssetRoot);
     private OracleRoomData _room = null!;
     private Action _roomTileChanged = null!;
     private Func<long> _animationTick = null!;
@@ -58,7 +58,7 @@ internal partial class FlyingTileCharacter : EnemyCharacter, ITerrainShadowSourc
         _collisionBreakPending = false;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record));
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         Visible = false;
     }
 
@@ -81,14 +81,14 @@ internal partial class FlyingTileCharacter : EnemyCharacter, ITerrainShadowSourc
         switch (_state)
         {
             case FlyingTileState.Initializing:
-                _random.Next(); // enemyStandardUpdate var3d before flyingTile_state_uninitialized.
+                ConsumeNativeStandardInit(_random);
                 _state = FlyingTileState.Preparing;
                 return;
 
             case FlyingTileState.Preparing:
                 _room.SetPositionTileAndCollision(
                     Position,
-                    (byte)_behavior.ReplacementTile,
+                    _behavior.ReplacementTile(Record.SubId),
                     collision: null,
                     _animationTick());
                 _roomTileChanged();

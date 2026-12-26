@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Text;
 
@@ -95,6 +96,23 @@ internal sealed partial class NativeRomAssets
             "object_code/common/enemies/armos.s:subid00-state-operands",
             Operand(armos, 0x6b), Operand(armos, 0x6c), Operand(armos, 0xb9), 2,
             Operand(armos, 0xc8), Operand(armos, 0xd2), Operand(armos, 0xe1), Operand(armos, 0x18c), Operand(armos, 0x185));
+        const string flyingTile = "enemyCode52";
+        Record("flying_tile", "# initial-wait\tspawn-wait\trise-delta\trise-threshold\tcharge-wait\tspeed\treplacement-tiles\tsource\n",
+            "object_code/common/enemies/flyingTile.s:state-operands",
+            Operand(flyingTile, 0x3f), Operand(flyingTile, 0x5b), (sbyte)Operand(flyingTile, 0x93),
+            (sbyte)Operand(flyingTile, 0x9a), Operand(flyingTile, 0xa2), Operand(flyingTile, 0x29),
+            Convert.ToHexString(_rom.AsSpan(_symbols[flyingTile] + 0xd6, 5)).ToLowerInvariant());
+        rows.Clear().Append("# layout\tchild-subid\tpositions\tsource\n");
+        for (int layout = 0; layout < (_ages ? 3 : 4); layout++)
+        {
+            string label = $"flyingTile_layoutData@subid{layout}";
+            int address = _symbols[label], end = address + 1;
+            while (_rom[end] != 0 && end - address <= 64) end++;
+            if (end - address > 64 || end == address + 1)
+                throw new InvalidDataException($"Invalid native flying tile layout {label}.");
+            rows.Append($"{layout}\t{_rom[address]:x2}\t{Convert.ToHexString(_rom.AsSpan(address + 1, end - address - 1)).ToLowerInvariant()}\tobject_code/common/enemies/flyingTile.s:{label}\n");
+        }
+        Table("metadata/flying_tile_layouts", rows.ToString());
         const string init = "enemyCode30@state_uninitialized", leap = "enemyCode30@stateA";
         int small = _symbols["enemyCode30@smallLeap"], big = _symbols["enemyCode30@bigLeap"];
         Record("tektite", "# even-wait\todd-wait\twait-mask\tcrouch\tspeed\tbig-leap-mask\tjump-sound\tsmall-speed-z\tsmall-gravity\tbig-speed-z\tbig-gravity\tsource\n", "object_code/common/enemies/tektite.s:enemyCode30",

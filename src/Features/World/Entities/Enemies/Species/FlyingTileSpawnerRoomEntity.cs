@@ -8,14 +8,21 @@ namespace Oracles;
 /// </summary>
 internal sealed partial class FlyingTileSpawnerRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity, INativeEnemyRoomEntity,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
+    IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     public bool UpdatesDuringDialogue => _state == FlyingTileSpawnerState.Uninitialized;
     public bool UpdatesDuringRoomEntityFreeze => _state == FlyingTileSpawnerState.Uninitialized;
     private readonly ImportedEnemyDefinition _definition;
     private FlyingTileBehaviorProfile _behavior =>
-        EnemyBehaviorTables.For(_definition.AssetRoot).FlyingTile;
-    private readonly IReadOnlyList<EnemyBehaviorValue> _layout;
+        FlyingTileBehaviorProfile.For(_definition.AssetRoot);
+    private readonly FlyingTileLayout _layout;
+    internal ImportedEnemyDefinition Definition => _definition;
+    internal int ChildSubId => _layout.ChildSubId;
+    internal byte? NativeStandardRandom { get; private set; }
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => _state == FlyingTileSpawnerState.Uninitialized
+        ? EnemyDefinitionDatabase.For(_definition.AssetRoot).GraphicsHeader(EnemyId.FlyingTile) : null;
     private readonly bool _countsAsEnemy;
     private readonly OracleRandom _random;
     private FlyingTileSpawnerState _state;
@@ -41,14 +48,27 @@ internal sealed partial class FlyingTileSpawnerRoomEntity : Node2D,
         {
             throw new ArgumentOutOfRangeException(
                 nameof(subId), subId,
-                "Ages ENEMY_FLYING_TILE has layouts $00-$02.");
+                "Missing selected-ROM ENEMY_FLYING_TILE layout.");
         }
-        _definition = definition;
         _layout = _behavior.Layouts[subId];
         _countsAsEnemy = countsAsEnemy;
         _random = random;
         _state = FlyingTileSpawnerState.Uninitialized;
         Name = $"FlyingTileSpawner_{subId:x2}";
+        Visible = false;
+    }
+
+    private void Initialize()
+    {
+        if (_state != FlyingTileSpawnerState.Uninitialized) return;
+        NativeStandardRandom = _random.Next().Value; // enemyStandardUpdate before enemyCode52.
+        _state = FlyingTileSpawnerState.Initializing;
+    }
+
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        Initialize();
+        return ScreenTransitionPresentation.Hidden;
     }
 
     public void UpdateFrame(
@@ -61,8 +81,7 @@ internal sealed partial class FlyingTileSpawnerRoomEntity : Node2D,
         switch (_state)
         {
             case FlyingTileSpawnerState.Uninitialized:
-                _random.Next(); // bank0.s: enemyStandardUpdate initializes var3d before enemyCode52.
-                _state = FlyingTileSpawnerState.Initializing;
+                Initialize();
                 return;
 
             case FlyingTileSpawnerState.Initializing:
@@ -75,12 +94,12 @@ internal sealed partial class FlyingTileSpawnerRoomEntity : Node2D,
                 if (_counter != 0)
                     return;
                 _counter = _behavior.SpawnWaitFrames;
-                EnemyBehaviorValue position = _layout[_layoutIndex++];
+                byte position = _layout.Positions[_layoutIndex++];
                 spawns.Add(new FlyingTileSpawn(
                     _definition,
-                    PackedCenter(position.Value),
-                    _countsAsEnemy));
-                if (_layoutIndex == _layout.Count)
+                    PackedCenter(position),
+                    _countsAsEnemy, _layout.ChildSubId));
+                if (_layoutIndex == _layout.Positions.Length)
                     Finished = true;
                 return;
         }
@@ -99,3 +118,10 @@ internal enum FlyingTileSpawnerState
     Initializing,
     Waiting
 }
+
+internal sealed record FlyingTileSpawn(
+    ImportedEnemyDefinition Definition,
+    Vector2 Position,
+    bool CountsAsEnemy,
+    int ChildSubId = 0x80)
+    : RoomEntitySpawn(UpdateThisFrame: true);

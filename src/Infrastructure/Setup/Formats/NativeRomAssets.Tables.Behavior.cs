@@ -454,17 +454,6 @@ internal sealed partial class NativeRomAssets
         Profile("color-changing-gel", "color-rules", "object_code/ages/enemies/colorChangingGel.s:color-and-collision-operands",
             B(0x5f), B(0x134), B(0x129), floorBytes, B(0x145));
 
-        start = _symbols["enemyCode52"];
-        Profile("flying-tile", "state-profile", EnemySource + "flyingTile.s:state-operands",
-            B(0x3f), B(0x5b), B(0xe1), B(0xd6), S(0x93), S(0x9a), B(0xa2), B(0x29));
-        Stream("flying-tile", "layout-0", EnemySource + "flyingTile.s:flyingTile_layoutData@subid0",
-            "flyingTile_layoutData@subid0", 23, skip: 1);
-        Stream("flying-tile", "layout-1", EnemySource + "flyingTile.s:flyingTile_layoutData@subid1",
-            "flyingTile_layoutData@subid1", 20, skip: 1);
-        Stream("flying-tile", "layout-2", EnemySource + "flyingTile.s:flyingTile_layoutData@subid2",
-            "flyingTile_layoutData@subid2", 16, skip: 1);
-        Effects("flying-tile", "collision-effects", 0x3c);
-
         start = _symbols["enemyCode4b"];
         Profile("ball-chain", "state-profile", EnemySource + "ballAndChainSoldier.s;object_code/common/parts/spikedBall.s",
             B(0x2c), B(0x4a), B(0x59), B(0xa2), -Operand("partCode2a", 0xfe), Operand("partCode2a", 0x6f),

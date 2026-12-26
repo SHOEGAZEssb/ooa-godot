@@ -275,18 +275,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
 
 
 
-            case EnemyHandlerKind.FlyingTile:
-                if (!enemies.TryGetImportedEnemyDefinition(
-                    source, out ImportedEnemyDefinition flyingTileRecord))
-                {
-                    throw MissingEnemyDefinition(handler, source);
-                }
-                return new FlyingTileSpawnerRoomEntity(
-                    source.SubId,
-                    flyingTileRecord,
-                    combatSource.CountsAsEnemy,
-                    _random);
-
             default:
                 throw new InvalidOperationException(
                     $"{handler.Source} classified {handler.EnemyName} " +

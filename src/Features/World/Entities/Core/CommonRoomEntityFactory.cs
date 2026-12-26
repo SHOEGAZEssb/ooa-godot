@@ -395,6 +395,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         MoldormChildSpawn child => child.Spawner.CreateChild(child.SubId),
         EnemyClinkSpawn clink => CreateEnemyClink(clink),
         ArmosSpawn armos => CreateArmos(armos, room),
+        FlyingTileSpawn tile => CreateFlyingTile(tile, room),
         ArmosSpawnerSpawn spawner => new ArmosSpawnerRoomEntity(room, spawner.SourceTile, spawner.ReplacementTile,
             owner.Random, owner.CanAllocateEnemies),
         ItemDropSpawn drop => CreateDrop(drop, room),
@@ -546,6 +547,10 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         int replacementZHigh = 0)
     {
         if (!handler.SupportsOrderedConstruction) return null;
+        if (handler.Handler == EnemyHandlerKind.FlyingTile)
+            return new FlyingTileSpawnerRoomEntity(source.SubId,
+                EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId),
+                handler.CombatSource(source, killableEnemyIndex).CountsAsEnemy, owner.Random);
         if (handler.Handler == EnemyHandlerKind.BabyCucco)
         {
             var record = EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId);
@@ -1189,6 +1194,18 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         if (!spawn.InitializeOnUpdate) owner.OnSoundRequested(SoundId.SndClink);
         else entity.Node.Visible = false;
         return entity;
+    }
+
+    private IRoomEntity CreateFlyingTile(FlyingTileSpawn spawn, OracleRoomData room)
+    {
+        var tile = new FlyingTileCharacter { Name = "FlyingTile", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
+        tile.Initialize(spawn.Definition with { SubId = spawn.ChildSubId }, room, spawn.Position,
+            owner.OnRoomTileChanged, () => owner.FrameCounter, owner.Random);
+        var source = new EnemyCombatSourceDescriptor(AssetRoot, EnemyId.FlyingTile, spawn.ChildSubId,
+            ObjectCollisionDatabase.For(AssetRoot).EnemyMode(EnemyId.FlyingTile),
+            spawn.CountsAsEnemy ? 0 : EnemyCombatSourceDescriptor.Uncounted, 0,
+            "object_code/common/enemies/flyingTile.s:flyingTile_state8");
+        return new FlyingTileRoomEntity(tile, source);
     }
 
     private IRoomEntity CreateArmos(ArmosSpawn spawn, OracleRoomData room)

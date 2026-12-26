@@ -85,6 +85,8 @@ internal static partial class NativeIndexCompiler
         Register(0x4f, "moldorm");
         Register(0x50, "fireball-shooter", 0x00, 0x01);
         Register(0x33, "baby-cucco");
+        if (game == "ages") Register(0x52, "flying-tile", 0x00, 0x02);
+        else Register(0x52, "flying-tile");
         if (game == "ages")
         {
             Register(0x02, "veran-final");
@@ -112,7 +114,6 @@ internal static partial class NativeIndexCompiler
             Register(0x48, "sword-enemy", 0x00, 0x01);
             Register(0x49, "sword-enemy", 0x00, 0x01);
             Register(0x4b, "ball-chain-soldier");
-            Register(0x52, "flying-tile", 0x00, 0x02);
             Register(0x54, "ambi-guard", 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x0a, 0x0b, 0x0c, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x8c);
             Register(0x55, "candle");
             Register(0x5f, "hardhat-beetle");

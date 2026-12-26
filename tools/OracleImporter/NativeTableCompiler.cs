@@ -84,6 +84,7 @@ internal static partial class NativeIndexCompiler
             "fish_subid00@leapOutOfWater", "fish_subid00@state9", "fish_updatePosition",
             "fish_setRandomCounter1@counter1Vals", "fish_updateAnimationFromAngle@animations",
             "zol_state_uninitialized", "enemyCode0b", "enemyCode0b@chooseSpawnPosition@linkRelativeOffsets", "enemyCode0b@counter1Vals",
+            "enemyCode52", "flyingTile_layoutData@subid0", "flyingTile_layoutData@subid1", "flyingTile_layoutData@subid2",
         ];
         string[] gameSpecific = game == "ages" ?
         [
@@ -106,14 +107,13 @@ internal static partial class NativeIndexCompiler
             "distancesFromEyesoar", "enemyCode12", "enemyCode13", "enemyCode15",
             "enemyCode1c", "enemyCode1f@angleVals", "enemyCode21", "enemyCode28",
             "enemyCode2f", "enemyCode33", "enemyCode36", "enemyCode3b", "enemyCode3c",
-            "enemyCode47", "enemyCode4b", "enemyCode52", "enemyCode55",
+            "enemyCode47", "enemyCode4b", "enemyCode55",
             "enemyCode5f@state_uninitialized", "enemyCode74", "enemyCode75", "enemyCode76", "enemyCode77",
             "enemyCode7d", "enemyCode7d@offsetData", "enemyCode7e", "enemyCode7f@speeds",
             "eyesoarChild_stateC@data", "eyesoarChild_state_uninitialized@initialAnglesForSubids",
             "eyesoar_chooseNewAngle@angleVals", "fallingRock_chooseRandomPosition@positionList1",
             "fallingRock_chooseRandomPosition@positionList2", "fallingRock_subid02@angles",
-            "fallingRock_subid06", "findTileInRoom", "flyingTile_layoutData@subid0",
-            "flyingTile_layoutData@subid1", "flyingTile_layoutData@subid2",
+            "fallingRock_subid06", "findTileInRoom",
             "func_03_7244@sentBackByStrangeForceTable", "func_03_7244@state0", "func_03_7244@state2@cbb3_01",
             "func_03_7244@state2@cbb3_02", "func_701d@cbb3_00", "func_701d@cbb3_01", "func_701d@func_702f",
             "ganonRevivalCutscene_spawnShadow@shadowVariables", "ganon_decideNextMove@choice0",
@@ -241,7 +241,7 @@ internal static partial class NativeIndexCompiler
             "warpTransition6@substate1", "warpTransition6@substate2", "wildTokayObjectTable@tokayOnBothSides",
         ] :
         [
-            "D3StatuePuzzleCheck", "dragonKey", "enemyCode4d@state_uninitialized", "func_6744",
+            "D3StatuePuzzleCheck", "dragonKey", "enemyCode4d@state_uninitialized", "func_6744", "flyingTile_layoutData@subid3",
             "interactionCode1d@state0@rupeeRoomTable", "interactionCode1d@state1@chosenRupeeVal",
             "interactionCodedc_subid0@state1", "interactionCodedc_subid0@state3", "mtCuccoBananaTree", "oamData48000",
             "movingPlatform_nonDungeonScriptTable", "greenJoyRing", "createRingTreasure", "interactionCode60@spawnMode2",

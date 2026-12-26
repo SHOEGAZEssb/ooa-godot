@@ -2149,7 +2149,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         FaroreSparkleSpawn faroreSparkle => new FaroreSparkleRoomEntity(faroreSparkle, owner),
         VolcanoHandlerSpawn volcano => new VolcanoEruptionRoomEntity(volcano.Position, Resources.Volcano.Steps,
             VolcanoRockKind.Falling, repeat: true, owner),
-        FlyingTileSpawn tile => CreateFlyingTile(tile, room),
         MoonlitGrottoOrbSpawn orb => new DungeonOrbRoomEntity(
             orb.Group,
             orb.Room,
@@ -3384,31 +3383,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         };
     }
 
-    private IRoomEntity CreateFlyingTile(
-        FlyingTileSpawn spawn,
-        OracleRoomData room)
-    {
-        var tile = new FlyingTileCharacter
-        {
-            Name = "FlyingTile",
-            ZIndex = ObjectDrawPriority.BehindLinkZIndex
-        };
-        tile.Initialize(
-            spawn.Definition,
-            room,
-            spawn.Position,
-            owner.OnRoomTileChanged,
-            _animationTick,
-            _random);
-        const string source = "object_code/common/enemies/flyingTile.s:flyingTile_state8";
-        EnemyHandlerDescriptor handler = enemies.EnemyHandlers.ResolveHandler(
-            spawn.Definition.Id, spawn.Definition.SubId, source);
-        // both Ages layouts create active children with subid $80.
-        EnemyCombatSourceDescriptor combatSource = handler.CombatSource(
-            spawn.CountsAsEnemy ? 0 : 2, 0, source) with { SubId = 0x80 };
-        return new FlyingTileRoomEntity(tile, combatSource);
-    }
-
     private IRoomEntity CreateCuccoAttacker(CuccoAttackerSpawn spawn)
     {
         var attacker = new CuccoAttackerCharacter
@@ -3836,12 +3810,6 @@ internal sealed record HeadThwompBoulderSpawn()
     : RoomEntitySpawn(UpdateThisFrame: true);
 
 internal sealed record HeadThwompBombDropSpawn(Vector2 Position)
-    : RoomEntitySpawn(UpdateThisFrame: true);
-
-internal sealed record FlyingTileSpawn(
-    ImportedEnemyDefinition Definition,
-    Vector2 Position,
-    bool CountsAsEnemy)
     : RoomEntitySpawn(UpdateThisFrame: true);
 
 internal sealed record MoonlitGrottoOrbSpawn(int Group, int Room)

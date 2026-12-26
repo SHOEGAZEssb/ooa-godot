@@ -5,8 +5,6 @@ internal sealed class FlyingTileRoomEntity
     : CombatEnemyRoomEntityAdapter<FlyingTileCharacter>, IFixedRoomEntity,
         IItemCollisionHittableRoomEntity, IExpertPunchHittableRoomEntity
 {
-    private IReadOnlyList<EnemyBehaviorValue>? _collisionEffectsSourceCache;
-    private IReadOnlyList<EnemyBehaviorValue> _collisionEffects => _collisionEffectsSourceCache ??= EnemyBehaviorTables.For(AssetRoot).FlyingTileCollisionEffects;
     internal FlyingTileRoomEntity(
         FlyingTileCharacter tile,
         EnemyCombatSourceDescriptor source)
@@ -153,12 +151,14 @@ internal sealed class FlyingTileRoomEntity
 
     private void RequireCollisionEffect(int collisionType, int expectedEffect)
     {
-        EnemyBehaviorValue effect = _collisionEffects[collisionType];
-        if (effect.Value != expectedEffect)
+        var database = ObjectCollisionDatabase.For(AssetRoot);
+        int mode = database.EnemyMode(EnemyId.FlyingTile);
+        int effect = database.Effect(mode, collisionType);
+        if (effect != expectedEffect)
         {
             throw new InvalidOperationException(
-                $"{effect.Source} maps ENEMY_FLYING_TILE $3c item " +
-                $"collision ${collisionType:x2} to effect ${effect.Value:x2}; " +
+                $"{AssetRoot}: ENEMY_FLYING_TILE ${mode:x2} item " +
+                $"collision ${collisionType:x2} to effect ${effect:x2}; " +
                 $"runtime support requires ${expectedEffect:x2}.");
         }
     }
