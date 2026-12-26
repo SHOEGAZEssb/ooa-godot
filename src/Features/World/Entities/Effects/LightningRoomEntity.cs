@@ -26,7 +26,7 @@ internal sealed class LightningRoomEntity : IRoomEntity, IFixedRoomEntity, IRoom
     }
 
     internal LightningRoomEntity(RoomEventContext context, Vector2 position, bool signalCutscene = true,
-        int? subId = null, int? var03 = null)
+        int? subId = null, int? var03 = null, Action<IRoomEntity>? onDebrisCreated = null)
     {
         var owner = context.Entities;
         var actor = NpcCharacter.CreateFromRecord(
@@ -36,7 +36,11 @@ internal sealed class LightningRoomEntity : IRoomEntity, IFixedRoomEntity, IRoom
         NativeSubId = subId;
         NativeVar03 = var03;
         _effect = new(actor, () => owner.Random.Next().Value, context.Sound.PlaySound, owner.BeginScreenShake,
-            point => owner.TryCreateInteraction(new KillEnemyPuffSpawn(point)), owner.AssetRoot,
+            point =>
+            {
+                var debris = owner.TryCreateInteractionEntity(new KillEnemyPuffSpawn(point));
+                if (debris != null) onDebrisCreated?.Invoke(debris);
+            }, owner.AssetRoot,
             signalCutscene ? () => owner.RuntimeState.SetWramByte(0xcfd2, 0xff) : null);
     }
 

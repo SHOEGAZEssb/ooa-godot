@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Reflection;
 
 namespace Oracles;
@@ -19,9 +18,9 @@ public sealed partial class ValidationRoot
             _runtimeState.SetWramByte(0xcd00,0);_runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
             var row=new RaftwreckHelperRecord(3,0,248,x,sub,0);
             typeof(RaftwreckEvent).GetMethod("SpawnWind",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(owner,[row,speed]);
-            var effect=((IList)typeof(RaftwreckEvent).GetField("_interactionEffects",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(owner)!)[0]!;
-            var actor=_entities.Entities<NpcCharacter>().Single(n=>n.Record.Id==0x64);
-            Vector2 initial=new(x+0.25f,248.5f);F1Set(effect,"Position",initial);actor.Position=initial.Floor();
+            var effect=_entities.EntityAdapters<NativeEventScriptNpcRoomEntity>().Single(n=>n.Npc.Record.Id==0x64);
+            var actor=effect.Npc;
+            Vector2 initial=new(x+0.25f,248.5f);actor.Position=initial;
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,80,104);
             int at=0xd040+_entities.InteractionSlot(actor)*256;
             native[at]=1;native[at+1]=0x64;native[at+2]=(byte)sub;native[at+16]=(byte)speed;
@@ -39,11 +38,11 @@ public sealed partial class ValidationRoot
                 bool moved=!frozen&&native[at]!=0&&native[at+4]==1;
                 native.AdvanceInteractions(_entities.FrameCounter);updates++;if(moved)moves++;
                 FailIf(actor.Active!=(native[at]!=0)||actor.Active&&(
-                    SomariaPrivate<Vector2>(effect,"Position")!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
-                    SomariaPrivate<int>(effect,"Angle")!=native[at+9]||SomariaPrivate<int>(effect,"AngleCounter")!=native[at+6]||
-                    actor.CurrentAnimationCounter!=native[at+0x20]||actor.ZIndex!=ObjectDrawPriority.FromVisible(native[at+0x1a]))||
+                    actor.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
+                    effect.ReadByte(0x49)!=native[at+9]||effect.ReadByte(0x46)!=native[at+6]||
+                    effect.ReadByte(0x47)!=native[at+7]||actor.CurrentAnimationCounter!=native[at+0x20]||actor.ZIndex!=ObjectDrawPriority.FromVisible(native[at+0x1a]))||
                     moved&&(observing||Enumerable.Range(0,4).Any(i=>observed[i]!=native[0xcec0+i]))||!moved&&!observing,
-                    $"Raftwreck wind$64:${sub:x2}/speed${speed:x2}/x${x:x2} update{updates}: native preset/move/animation/lifetime/publication differs (active={actor.Active}/{native[at]}, position={SomariaPrivate<Vector2>(effect,"Position")}/{native.Word(at+12)/256f},{native.Word(at+10)/256f}, angle={SomariaPrivate<int>(effect,"Angle")}/{native[at+9]}, counter={SomariaPrivate<int>(effect,"AngleCounter")}/{native[at+6]}, animation={actor.CurrentAnimationCounter}/{native[at+0x20]}, priority={actor.ZIndex}/{ObjectDrawPriority.FromVisible(native[at+0x1a])}).");
+                    $"Raftwreck wind$64:${sub:x2}/speed${speed:x2}/x${x:x2} update{updates}: native preset/move/animation/lifetime/publication differs (active={actor.Active}/{native[at]}, position={actor.Position}/{native.Word(at+12)/256f},{native.Word(at+10)/256f}, angle={effect.ReadByte(0x49)}/{native[at+9]}, counter={effect.ReadByte(0x46)}/{native[at+6]}, animation={actor.CurrentAnimationCounter}/{native[at+0x20]}, priority={actor.ZIndex}/{ObjectDrawPriority.FromVisible(native[at+0x1a])}).");
                 Seed();
             });
             _runtimeState.Changed+=Observe;
@@ -133,6 +132,20 @@ public sealed partial class ValidationRoot
                     else{native.AdvanceParts(_entities.FrameCounter);native.AdvanceInteractions(_entities.FrameCounter);}
                     updates++;
                     native.AdvanceNativePostObjectCamera();
+                    // The wind spawners and their children occupy the same live
+                    // slots, including allocation order and same-pass birth.
+                    for (int page = 0xd3; page <= 0xdf; page++)
+                    {
+                        int slot = (page << 8) | 0x40;
+                        bool source = native[slot] != 0 && native[slot + 1] == 0x64;
+                        bool runtime = _runtimeState.ReadWramByte(slot) != 0 && _runtimeState.ReadWramByte(slot + 1) == 0x64;
+                        FailIf(source != runtime, $"Raftwreck helper slot ${slot:x4} differs at update {updates}.");
+                        if (!source) continue;
+                        foreach (int offset in new[] { 0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 16, 26, 32, 33 })
+                            FailIf(_runtimeState.ReadWramByte(slot + offset) != native[slot + offset],
+                                $"Raftwreck helper ${slot:x4}+${offset:x2} differs at update {updates}: " +
+                                $"runtime ${_runtimeState.ReadWramByte(slot + offset):x2}/ROM ${native[slot + offset]:x2}.");
+                    }
                     int phase=native[at+5]<3?0:Math.Min(5,native[at+5]-2);
                     int counter1=native[at+5]<2?owner.CenterCounter:runner.NativeCounter1;
                     FailIf(owner.PrecisePosition!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||

@@ -2,7 +2,7 @@
 namespace Oracles;
 
 /// <summary>Runs INTERAC_RAFTWRECK_CUTSCENE $9b:$00 in room $1:$a8.</summary>
-internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEvent, IUpdatesDuringDialogueRoomEvent,
+internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEvent,
     ICutsceneCommandHost
 {
     private const string Actor = "Raftwreck";
@@ -12,9 +12,7 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEvent, IUpd
     private CutsceneCommandRunner _runner;
     private readonly NativeScriptInputControl _input;
     private NativeEventScriptNpcRoomEntity? _controller;
-    private readonly List<HelperState> _helpers = [];
-    private readonly List<InteractionEffectState> _interactionEffects = [];
-    private readonly List<LightningState> _lightningParts = [];
+    private readonly List<IRoomEntity> _children = [];
     private OracleRoomData? _room;
     private RaftRoomEntity? _raft;
     private Vector2 _lastPosition;
@@ -47,9 +45,6 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEvent, IUpd
     public bool HasState => _active;
     public bool BlocksGameplay => HasState;
     public bool MenusDisabled => HasState;
-    public bool UpdatesInObjectPhases => true;
-    public void UpdatePartFrame() => AdvanceLightningParts();
-    public void UpdateDuringDialogueFrame() => UpdateFrame();
     internal int FlashFrame => _flashFrame;
     internal int FlashPhase => _flashPhase;
     internal int CenterCounter => _centerCounter;
@@ -96,12 +91,7 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEvent, IUpd
         _lastPosition = position;
     }
 
-    // The part pass still owns lightning and the always-update debris tail.
-    // The physical interaction now owns all controller/script visits.
-    public void UpdateFrame()
-    {
-        if (!_context.Entities.InitializedInteractionUpdatesAllowed) AdvanceInteractionEffects();
-    }
+    public void UpdateFrame() { }
 
     private void AdvancePlacedActor(NativeEventScriptNpcRoomEntity actor)
     {
@@ -142,8 +132,6 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEvent, IUpd
         AdvanceFinish();
         if (HasState && _flashPhase >= 5 && !_finishing && State != 3)
             AdvanceOscillation();
-        AdvanceHelpers();
-        AdvanceInteractionEffects();
         if (HasState)
         {
             actor.WriteByte(0x45, _finishing ? 8 : _flashPhase == 0 ? 2 : _flashPhase + 2);
@@ -154,13 +142,8 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEvent, IUpd
     public void Cancel()
     {
         bool releaseControl = _active;
-        foreach (InteractionEffectState effect in _interactionEffects)
-            effect.Actor.SetActive(false);
-        foreach (LightningState part in _lightningParts)
-            part.Actor.SetActive(false);
-        _interactionEffects.Clear();
-        _lightningParts.Clear();
-        _helpers.Clear();
+        foreach (var child in _children) _context.Entities.RetireEntity(child);
+        _children.Clear();
         _lastPosition = PrecisePosition;
         _runner.Clear();
         if (_controller is { Finished: false } controller && GodotObject.IsInstanceValid(controller.Npc))
@@ -314,228 +297,114 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEvent, IUpd
         _context.Transitions.ApplyWarpWithFadeOut(_context.Player, warp);
     }
 
-    private void SpawnHelper(int subId) =>
-        _helpers.Add(new HelperState(subId, _database.Helper(subId)));
+    private const int HelperId = 0x64;
 
-    private void AdvanceHelpers()
+    private void TrackChild(IRoomEntity child) => _children.Add(child);
+
+    private void SpawnHelper(int subId)
     {
-        for (int i = 0; i < _helpers.Count; i++)
+        var room = _room!;
+        var helper = _context.Entities.TryAllocateInteraction(() =>
+            new NativeEventScriptNpcRoomEntity(NpcCharacter.CreateLogicOnly(room.Group, room.Id,
+                HelperId, subId, Vector2.Zero, room.AssetRoot), _context.Entities.RuntimeState,
+                _context.Player, () => null, _ => false, AdvanceHelper));
+        if (helper != null) TrackChild(helper);
+    }
+
+    private void AdvanceHelper(NativeEventScriptNpcRoomEntity helper)
+    {
+        int remaining = helper.ReadByte(0x46);
+        if (remaining != 0)
         {
-            HelperState helper = _helpers[i];
-            if (!helper.Initialized)
-            {
-                helper.Initialized = true;
-                continue;
-            }
-            if (helper.Counter > 0)
-            {
-                helper.Counter--;
-                continue;
-            }
-            if (helper.Index >= helper.Rows.Count)
-            {
-                _helpers.RemoveAt(i);
-                i--;
-                continue;
-            }
-            RaftwreckHelperRecord row = helper.Rows[helper.Index++];
-            helper.Counter = row.Counter;
-            if (helper.SubId == 5)
-                SpawnLightning(row);
-            else
-                SpawnWind(row, helper.SubId == 3 ? 0x50 : 0x78);
-            if (row.Counter == 0)
-            {
-                if (helper.SubId == 5)
-                {
-                    State = 3;
-                }
-                _helpers.RemoveAt(i);
-                i--;
-            }
-        }
-    }
-
-    private void SpawnWind(RaftwreckHelperRecord row, int speed)
-    {
-        RaftwreckEffectRecord record = _database.Effect(row.EffectSubId);
-        NpcCharacter actor = SpawnEffect(
-            record, row.Y, row.X, "Wind", objectId: 0x64,
-            fixedPriority: ObjectDrawPriority.BehindLinkZIndex);
-        (int angle, int counter) = _database.Record.AnglePreset[0];
-        _interactionEffects.Add(new InteractionEffectState(
-            actor, new Vector2(row.X, row.Y), speed, angle, counter,
-            duration: 0, debris: false));
-    }
-
-    private void SpawnLightning(RaftwreckHelperRecord row)
-    {
-        NpcCharacter actor = SpawnEffect(
-            _database.Lightning, row.Y, row.X, "Lightning", objectId: 0x27,
-            fixedPriority: ObjectDrawPriority.InFrontOfLinkZIndex);
-        actor.SetScriptVisible(false);
-        actor.SetScriptDrawOffset(new Vector2(0, unchecked((sbyte)0xc0)));
-        _lightningParts.Add(new LightningState(
-            actor, new Vector2(row.X, row.Y),
-            _database.Record.LightningFrames[0].Duration));
-    }
-
-    private NpcCharacter SpawnEffect(
-        RaftwreckEffectRecord effect,
-        int y,
-        int x,
-        string name,
-        int objectId,
-        int? fixedPriority)
-    {
-        NpcRecord npc = new(
-            1, 0xa8, objectId, effect.SubId, y, x, 0, 0,
-            effect.Sprite, effect.TileBase, effect.Palette, 0, false,
-            effect.Animation, effect.Animation, effect.Animation, effect.Animation,
-            string.Empty, NpcImplementationClassification.EventOwned);
-        NpcCharacter actor = _context.Entities.Spawn<NpcCharacter>(
-            new CutsceneNpcSpawn(npc, $"Raftwreck{name}{_effectSerial++}"));
-        actor.Position = new Vector2(x, y);
-        actor.SetScriptAnimation(effect.Animation);
-        actor.SetAnimationRate(0.0f);
-        actor.SetBlocksLink(false);
-        if (fixedPriority is int zIndex)
-            actor.SetFixedDrawPriority(zIndex);
-        return actor;
-    }
-
-    private void AdvanceLightningParts()
-    {
-        for (int i = 0; i < _lightningParts.Count; i++)
-        {
-            LightningState part = _lightningParts[i];
-            if (part.State != 0 && !_context.Entities.InitializedPartUpdatesAllowed)
-                continue;
-            if (part.State == 0)
-            {
-                part.RandomOffset = _context.Entities.NextRandomValue() & 6;
-                part.State = 1;
-                continue;
-            }
-            if (part.State == 1)
-            {
-                part.State = 2;
-                part.Actor.SetScriptVisible(true);
-                _context.Sound.PlaySound(SoundId.SndLightning);
-                continue;
-            }
-
-            part.Actor.AdvanceAnimationUpdates(1);
-            part.FrameCounter--;
-            if (part.FrameCounter == 0)
-            {
-                part.FrameIndex++;
-                (int duration, int nextParameter) =
-                    _database.Record.LightningFrames[part.FrameIndex];
-                if (nextParameter == 0xff)
-                {
-                    part.Actor.SetActive(false);
-                    _lightningParts.RemoveAt(i--);
-                    continue;
-                }
-                part.FrameCounter = duration;
-            }
-
-            int parameter =
-                _database.Record.LightningFrames[part.FrameIndex].Parameter;
-            if ((parameter & 0x80) != 0)
-            {
-                SpawnLightningDebris(part, parameter);
-                parameter &= 0x7f;
-            }
-            if ((parameter & 1) != 0 &&
-                part.ShakeFrames.Add(part.FrameIndex))
-            {
-                _context.Entities.BeginScreenShake(
-                    _database.Record.LightningShake);
-            }
-            int zIndex = (parameter & 0x70) >> 4;
-            part.Actor.SetScriptDrawOffset(new Vector2(
-                0, unchecked((sbyte)_database.Record.LightningZ[zIndex])));
-            _context.Entities.RuntimeState.SetWramByte(0xcfd2, 0xff);
-        }
-    }
-
-    private void SpawnLightningDebris(LightningState part, int parameter)
-    {
-        int key = parameter & 0x7f;
-        if (!part.DebrisParameters.Add(key))
+            helper.WriteByte(0x46, remaining - 1);
             return;
-        int baseIndex = (key & 0x0e) - 2;
-        int offsetIndex = (part.RandomOffset + baseIndex) >> 1;
-        (int y, int x) = _database.Record.DebrisOffsets[offsetIndex];
-        Vector2 position = part.Position + new Vector2(
-            unchecked((sbyte)x), unchecked((sbyte)y));
-        RaftwreckEffectRecord record = _database.Debris;
-        NpcCharacter actor = SpawnEffect(
-            record, Mathf.FloorToInt(position.Y), Mathf.FloorToInt(position.X),
-            "Debris", objectId: 0x08,
-            fixedPriority: ObjectDrawPriority.FixedHighPriorityZIndex);
-        _interactionEffects.Add(new InteractionEffectState(
-            actor, position, 0, ObjectAngle.Up, 0, record.Duration, debris: true));
-    }
-
-    private void AdvanceInteractionEffects()
-    {
-        for (int i = 0; i < _interactionEffects.Count; i++)
+        }
+        int subId = helper.Npc.Record.SubId;
+        int index = helper.ReadByte(0x47);
+        RaftwreckHelperRecord row = _database.Helper(subId)[index];
+        helper.WriteByte(0x46, row.Counter);
+        // Both object pools can be full. The source loads counter1 before
+        // attempting allocation, then advances the row only on success.
+        bool spawned = subId == 5 ? SpawnLightning(row) : SpawnWind(row, subId == 3 ? 0x50 : 0x78);
+        if (!spawned) return;
+        if (row.Counter != 0) helper.WriteByte(0x47, index + 1);
+        else
         {
-            InteractionEffectState effect = _interactionEffects[i];
-            if (!effect.Initialized)
-            {
-                effect.Initialized = true;
-                if (effect.Debris)
-                    _context.Sound.PlaySound(SoundId.SndKillEnemy);
-                continue;
-            }
-
-            if (effect.Debris)
-            {
-                if (effect.AnimationUpdates >= effect.Duration)
-                {
-                    RemoveInteractionEffect(i--);
-                    continue;
-                }
-                effect.Actor.AdvanceAnimationUpdates(1);
-                effect.AnimationUpdates++;
-                continue;
-            }
-
-            if (!_context.Entities.InitializedInteractionUpdatesAllowed)
-                continue;
-
-            effect.Actor.AdvanceAnimationUpdates(1);
-            NativeObjectMovement.ApplySpeed(
-                _context.Entities.RuntimeState, ref effect.Position, effect.Speed, effect.Angle);
-            effect.Actor.SetStatePosition(
-                OracleObjectMath.ToPixelPosition(effect.Position));
-            if (effect.Position.X is < 0 or >= 240)
-            {
-                RemoveInteractionEffect(i--);
-                continue;
-            }
-            effect.AngleCounter--;
-            if (effect.AngleCounter != 0)
-                continue;
-            effect.PresetIndex++;
-            if (effect.PresetIndex >= _database.Record.AnglePreset.Length)
-            {
-                RemoveInteractionEffect(i--);
-                continue;
-            }
-            (effect.Angle, effect.AngleCounter) =
-                _database.Record.AnglePreset[effect.PresetIndex];
+            if (subId == 5) State = 3;
+            helper.Delete();
         }
     }
 
-    private void RemoveInteractionEffect(int index)
+    private bool SpawnWind(RaftwreckHelperRecord row, int speed)
     {
-        _interactionEffects[index].Actor.SetActive(false);
-        _interactionEffects.RemoveAt(index);
+        var room = _room!;
+        var entity = _context.Entities.TryAllocateInteraction(() =>
+        {
+            RaftwreckEffectRecord effect = _database.Effect(row.EffectSubId);
+            var record = new NpcRecord(room.Group, room.Id, HelperId, effect.SubId,
+                row.Y, row.X, row.Index, 0, effect.Sprite, effect.TileBase, effect.Palette, 0,
+                false, effect.Animation, effect.Animation, effect.Animation, effect.Animation,
+                string.Empty, NpcImplementationClassification.EventOwned);
+            var npc = NpcCharacter.CreateFromRecord(record, room.AssetRoot);
+            npc.Name = $"RaftwreckWind{_effectSerial++}";
+            npc.SetAnimationRate(0);
+            npc.SetBlocksLink(false);
+            return new NativeEventScriptNpcRoomEntity(npc, _context.Entities.RuntimeState, _context.Player,
+                () => InteractionGraphicsHeaders.For(room.AssetRoot).Get(HelperId, effect.SubId),
+                InitializeWind, AdvanceWind) { InitializationGraphicsOnlyOnRoomArrival = false };
+        });
+        if (entity == null) return false;
+        entity.WriteByte(0x50, speed);
+        TrackChild(entity);
+        return true;
+    }
+
+    private bool InitializeWind(NativeEventScriptNpcRoomEntity wind)
+    {
+        wind.Npc.SetScriptAnimation(wind.Npc.Record.DownAnimation);
+        wind.Npc.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+        wind.Npc.SetScriptVisible(true);
+        wind.WriteByte(0x5a, 0x82);
+        wind.WriteByte(0x60, wind.Npc.CurrentAnimationCounter);
+        wind.WriteByte(0x61, wind.Npc.CurrentAnimationParameter);
+        LoadWindPreset(wind);
+        return false;
+    }
+
+    private void LoadWindPreset(NativeEventScriptNpcRoomEntity wind)
+    {
+        int index = wind.ReadByte(0x47);
+        if (index >= _database.Record.AnglePreset.Length) { wind.Delete(); return; }
+        (int angle, int counter) = _database.Record.AnglePreset[index];
+        wind.WriteByte(0x49, angle);
+        wind.WriteByte(0x46, counter);
+        wind.WriteByte(0x47, index + 1);
+    }
+
+    private void AdvanceWind(NativeEventScriptNpcRoomEntity wind)
+    {
+        wind.Npc.AdvanceAnimationUpdates(1);
+        wind.WriteByte(0x60, wind.Npc.CurrentAnimationCounter);
+        wind.WriteByte(0x61, wind.Npc.CurrentAnimationParameter);
+        Vector2 position = wind.Npc.Position;
+        NativeObjectMovement.ApplySpeed(_context.Entities.RuntimeState, ref position,
+            wind.ReadByte(0x50), wind.ReadByte(0x49));
+        wind.Npc.Position = position;
+        if (wind.ReadByte(0x4d) >= 0xf0) { wind.Delete(); return; }
+        int remaining = wind.ReadByte(0x46) - 1;
+        wind.WriteByte(0x46, remaining);
+        if (remaining == 0) LoadWindPreset(wind);
+    }
+
+    private bool SpawnLightning(RaftwreckHelperRecord row)
+    {
+        if (!_context.Entities.PartSlotAvailable) return false;
+        var lightning = new LightningRoomEntity(_context, new(row.X, row.Y),
+            subId: row.EffectSubId, var03: 1, onDebrisCreated: TrackChild);
+        lightning.Node.Name = $"RaftwreckLightning{_effectSerial++}";
+        _context.Entities.AddEntity(lightning);
+        TrackChild(lightning);
+        return true;
     }
 
     public override RoomEventContext Context => _context;
@@ -586,41 +455,4 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEvent, IUpd
     }
     void ICutsceneCommandHost.ScriptEnded() => _scriptEnded = true;
 
-    private sealed class HelperState(int subId, IReadOnlyList<RaftwreckHelperRecord> rows)
-    {
-        internal int SubId { get; } = subId;
-        internal IReadOnlyList<RaftwreckHelperRecord> Rows { get; } = rows;
-        internal bool Initialized;
-        internal int Index;
-        internal int Counter;
-    }
-
-    private sealed class InteractionEffectState(
-        NpcCharacter actor, Vector2 position, int speed, int angle,
-        int angleCounter, int duration, bool debris)
-    {
-        internal NpcCharacter Actor { get; } = actor;
-        internal Vector2 Position = position;
-        internal int Speed { get; } = speed;
-        internal int Angle = angle;
-        internal int AngleCounter = angleCounter;
-        internal int Duration { get; } = duration;
-        internal bool Debris { get; } = debris;
-        internal bool Initialized;
-        internal int AnimationUpdates;
-        internal int PresetIndex;
-    }
-
-    private sealed class LightningState(
-        NpcCharacter actor, Vector2 position, int initialFrameCounter)
-    {
-        internal NpcCharacter Actor { get; } = actor;
-        internal Vector2 Position { get; } = position;
-        internal HashSet<int> DebrisParameters { get; } = [];
-        internal HashSet<int> ShakeFrames { get; } = [];
-        internal int State;
-        internal int RandomOffset;
-        internal int FrameIndex;
-        internal int FrameCounter = initialFrameCounter;
-    }
 }
