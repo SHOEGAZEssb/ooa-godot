@@ -103,6 +103,22 @@ public sealed partial class ValidationRoot
                 var crystal = world.Entities<MoonlitGrottoCrystalRoomEntity>().Single();
                 var native = SharedNativeEnemyReference(rooms, link, EnemyId.Armos);
                 const int cursor = 0xcc06, headers = 0xcc08, child = 0xd240;
+
+                // Execute actual PART $24 state zero. The direct $cf layout
+                // write must be distinct from objectMakeTileSolid's $ce byte.
+                const int part = 0xd0c0;
+                native[part] = 1;
+                native[part + 1] = 0x24;
+                native[part + 2] = (byte)crystal.SwitchMask;
+                native[part + 0x0b] = (byte)crystal.Position.Y;
+                native[part + 0x0d] = (byte)crystal.Position.X;
+                native.AdvanceParts();
+                int packed = rooms.CurrentRoom.GetPackedPosition(crystal.Position);
+                FailIf(native[0xcf00 + packed] != 0x0a || native[0xce00 + packed] != 0x0f ||
+                    rooms.CurrentRoom.GetMetatile(crystal.Position) != native[0xcf00 + packed] ||
+                    rooms.CurrentRoom.GetTerrainInfo(crystal.Position).Collision != native[0xce00 + packed] ||
+                    !SeedShooterRecord.Load(AgesGameContent.AssetRoot).CanPassSolidTile(rooms.CurrentRoom, crystal.Position),
+                    "PART $24 must publish the item-passable logical tile $0a and full collision $0f, without changing its background graphics.");
                 // Independently stage a resident cursor and a spare slot.
                 // The native child must either reuse $72 or replace slot 3.
                 for (int address = cursor; address < headers + 16; address++)

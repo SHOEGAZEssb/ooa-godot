@@ -74,11 +74,11 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
             record.Group, record.Room, (byte)data.MoonlitRoomFlag) == true;
         _crystal.SetAnimation(_broken ? 1 : 0);
 
-        // objectMakeTileSolid is immediately narrowed to collision byte $0a.
-        // The visual metatile is untouched because the crystal is an OBJ.
+        // objectMakeTileSolid writes the full collision byte to $ce. The
+        // subsequent direct $cf layout write is item-passable, not a redraw.
         room.SetPositionTileAndCollision(
             Position,
-            room.GetMetatile(Position),
+            (byte)data.MoonlitCrystalBackgroundTile,
             (byte)data.MoonlitCrystalCollision,
             animationTick(),
             preserveRenderedTile: true);

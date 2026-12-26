@@ -139,7 +139,7 @@ internal static partial class NativeIndexCompiler
                 "interactionCode79@collisionRadii", "interactionCodea4@state0", "treasureObjectData30",
                 "interactionCodea4@state1", "interactionCodea4@angles", "interactionCode78@tileReplacement",
                 "interactiondc_subid0D", "interactiondc_subid0E@state1", "partCode33@subid0_state0", "func_65d5",
-                "moonlitGrotto_onArmosSwitchPressed",
+                "moonlitGrotto_onArmosSwitchPressed", "partCode24@normalStatus",
             }) Bind(name);
             foreach (string name in new[]
             {

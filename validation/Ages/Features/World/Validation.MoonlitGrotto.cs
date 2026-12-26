@@ -2890,12 +2890,13 @@ public sealed partial class ValidationRoot
             key.GoalPosition != 0x4a || key.GoalTile != 0x2a ||
             crystal.Position != Point(0x57) || crystal.SwitchMask != 0x40 ||
             crystal.Broken || crystal.CrystalAnimation != 0 ||
-            _currentRoom.GetTerrainInfo(crystal.Position).Collision != 0x0a ||
+            _currentRoom.GetTerrainInfo(crystal.Position).Collision != 0x0f ||
+            _currentRoom.GetMetatile(crystal.Position) != 0x0a ||
             OracleGraphicsCache.PixelHash(crystal.CrystalTexture.GetImage()) == 0 ||
             producer.Position != Point(0x9c) ||
             _currentRoom.GetMetatile(Point(0x4a)) != 0x1f,
-            "Room 4:61 did not create its intact mask-$40 crystal, collision " +
-            "`$0a, block-goal `$4a:$2a, or fixed drop producer at `$9c.");
+            "Room 4:61 did not create its intact mask-$40 crystal, layout $0a, collision " +
+            "`$0f, block-goal `$4a:$2a, or fixed drop producer at `$9c.");
 
         // completing the room's ordinary push writes tile $2a at $4a. The
         // event then creates TREASURE_SMALL_KEY:$01 at exact Y/X $58/$b8.
