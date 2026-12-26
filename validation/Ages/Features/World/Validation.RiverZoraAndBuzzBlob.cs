@@ -73,7 +73,7 @@ public partial class ValidationRoot
             $"Buzz Blob $18 diagonal SPEED_40 must move $002d on each axis, got {movement}.");
         int health = blob.Health;
         var adapter = new BuzzBlobRoomEntity(blob, database.EnemyHandlers.ResolveHandler(rows[1]).CombatSource(rows[1], 0),
-            _ => { }, (_, _, _) => { });
+            _entities, _ => { }, (_, _, _) => { });
         FailIf(!adapter.ApplySwordHit(blob.CollisionBounds, blob.Position + Vector2.Down * 12, 2,
             EnemyKnockbackStrength.Normal, spawns) || blob.CollisionEnabled || blob.Health != health,
             "Buzz Blob $18 sword collision did not disable collisions without hurting it.");
@@ -105,8 +105,11 @@ public partial class ValidationRoot
         blob.UpdateFrame(null);
         FailIf(blob.State != 8 || !blob.CollisionEnabled, "Buzz Blob $18 failed to recover on shock update 60.");
         FailIf(adapter.ApplySeedHit(blob.CollisionBounds, blob.Position, ItemId.MysterySeed, spawns) != SeedHitResult.Activate ||
-            !blob.IsCukeman || blob.AnimationIndex != 2 || blob.Health != health,
-            "Mystery Seed did not transform Buzz Blob $18 into Cukeman without health damage.");
+            !blob.NativeHitPending || blob.IsCukeman || blob.Health != health,
+            "Mystery Seed must publish JUST_HIT without transforming or damaging Buzz Blob on the collision update.");
+        blob.UpdateFrame(null);
+        FailIf(!blob.IsCukeman || blob.AnimationIndex != 2 || blob.Health != health,
+            "Mystery Seed did not transform Buzz Blob $18 into Cukeman on the next native enemy update.");
         int beforeText = blobRandom.Calls;
         int text = blob.ChooseText();
         FailIf(text is < 0x2f1e or > 0x2f25 || string.IsNullOrWhiteSpace(BuzzBlobBehaviorProfile.For(database.AssetRoot).CukemanText(text)) ||

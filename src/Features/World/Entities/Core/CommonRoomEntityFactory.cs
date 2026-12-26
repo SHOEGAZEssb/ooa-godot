@@ -854,7 +854,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             case EnemyId.Buzzblob:
                 var blob = new BuzzBlobCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
                 blob.Initialize(record, room, position, owner.Random);
-                return new BuzzBlobRoomEntity(blob, source, owner.OnSoundRequested, owner.OnRoomEntityDialogueRequested);
+                return new BuzzBlobRoomEntity(blob, source, owner, owner.OnSoundRequested, owner.OnRoomEntityDialogueRequested);
             case EnemyId.RiverZora:
                 var zora=new RiverZoraCharacter {Name=name,ZIndex=ObjectDrawPriority.FixedLowPriorityZIndex};
                 zora.Initialize(record,room,position,owner.Random);

@@ -320,7 +320,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         if (GaleCaught || Entity.NativeHitPending || WeaponCollisionEffect(collision, bounds) is not int effect)
             return default;
         if (effect == CollisionEffect.Effect1c) return new(true, SeedHitResult.ActivateRandomSeed, false);
-        if (effect is CollisionEffect.SwordLowKnockback or CollisionEffect.Sword or CollisionEffect.SwordHighKnockback)
+        if (effect is CollisionEffect.SwordLowKnockback or CollisionEffect.Sword or CollisionEffect.SwordHighKnockback or CollisionEffect.SwordNoKnockback)
         {
             ApplyMeleeItemCollision(collision, bounds, origin, -unchecked((sbyte)seed.Damage), spawns);
             return new(true, SeedHitResult.Activate, false);

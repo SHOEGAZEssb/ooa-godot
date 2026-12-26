@@ -12,12 +12,18 @@ internal sealed partial class BuzzBlobCharacter : EnemyCharacter
     private OracleRandom _random = null!;
     private EnemyTerrainMovement _movement = null!;
     private bool _shockPending;
+    private bool _cukemanPending;
+    private bool _burnCollisionDisabled;
+    private int _stunCounter, _stunSpeedZ;
+    internal int BurnZFixed { get; set; }
+    internal int StunCounter => _stunCounter;
+    protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + Vector2.Down * (BurnZFixed >> 8);
     internal ImportedEnemyDefinition Record { get; private set; }
     internal int State { get; private set; }
     internal int Counter { get; private set; }
     internal int Angle { get; private set; }
     internal bool IsCukeman { get; private set; }
-    internal override bool CollisionEnabled => !_shockPending && State != 0x0a && base.CollisionEnabled;
+    internal override bool CollisionEnabled => !_burnCollisionDisabled && !_shockPending && State != 0x0a && base.CollisionEnabled;
 
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room,
         Vector2 position, OracleRandom random)
@@ -39,6 +45,22 @@ internal sealed partial class BuzzBlobCharacter : EnemyCharacter
         return true;
     }
 
+    internal void QueueCukemanHit()
+    {
+        _cukemanPending = true;
+        _stunCounter = 0;
+        DeferNativeHitStatus();
+    }
+
+    internal void BeginSeedStatus(bool ember, int damage)
+    {
+        _stunCounter = ApplySeedDamageStatus(ember, damage);
+        if (ember && Health == 0) _burnCollisionDisabled = true;
+    }
+
+    internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
+    internal void ClearSeedStun() => _stunCounter = 0;
+
     internal void BecomeCukeman()
     {
         if (IsCukeman) return;
@@ -58,12 +80,35 @@ internal sealed partial class BuzzBlobCharacter : EnemyCharacter
         Visible = true;
     }
 
-    internal void UpdateFrame(Vector2? scentTarget)
+    internal void UpdateFrame(Vector2? scentTarget, int frameCounter = 0)
     {
-        if (IsDead || BeginFrame() || CheckHazards()) return;
+        if (IsDead) return;
+        // enemyCode18 observes the Mystery Seed's JUST_HIT bit on the
+        // next ENEMY dispatch. Standard status clears it on that visit.
+        if (BeginFrame())
+        {
+            if (_cukemanPending) { _cukemanPending = false; BecomeCukeman(); }
+            return;
+        }
+        if (_burnCollisionDisabled && Health == 0)
+        {
+            // flame.s restores the zero health on its final PART visit.
+            KillFromParent();
+            BeginFrame(advanceInvincibility: false);
+            return;
+        }
+        if (_stunCounter != 0 && !_shockPending)
+        {
+            int z = BurnZFixed;
+            Position = EnemyStunMotion.Update(Position, State, frameCounter, ref _stunCounter, ref z, ref _stunSpeedZ);
+            BurnZFixed = z;
+            return;
+        }
+        if (CheckHazards()) return;
         if (_shockPending)
         {
             _shockPending = false;
+            _stunCounter = 0;
             State = 0x0a;
             Counter = _behavior.ShockFrames;
             RestartAnimation(1);

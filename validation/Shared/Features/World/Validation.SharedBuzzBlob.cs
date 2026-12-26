@@ -2,6 +2,88 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedBuzzBlobEmberRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) => CompareBuzzBlobEmber(root, game, batched));
+    }
+
+    private static void CompareBuzzBlobEmber(FrontendValidationRoot root, OracleGame game, bool batched)
+    {
+        if (game == OracleGame.Ages) root.LoadDebugRoom(0, 0x43);
+        else root._seasonsGameplay!.LoadRoom(0x58, season: 1);
+        var session = root._gameplaySession!;
+        var entities = session.Entities;
+        var link = root._scene.Player;
+        var adapter = entities.EntityAdapters<BuzzBlobRoomEntity>().Single();
+        var blob = (BuzzBlobCharacter)adapter.Node;
+        foreach (var actor in entities.EntityAdapters<IRoomEntity>().Where(actor => !ReferenceEquals(actor, adapter)).ToArray())
+            entities.RetireEntity(actor);
+        entities.DisableLinkCollisionsAndMenu();
+        link.WarpTo(SharedKeeseCombatOrigin(link));
+        link.BeginCutsceneControl();
+        var native = SharedNativeEnemyReference(session.Rooms, link, EnemyId.Buzzblob);
+        var random = entities.Random.CaptureState();
+        native[0xff94] = random.Rng1;
+        native[0xff95] = random.Rng2;
+        native[0xcd00] = 1;
+        int slot = entities.EnemySlots.IndexOf(adapter);
+        int at = 0xd080 + slot * 256;
+        const int part = 0xd0c0;
+        native[at] = 1;
+        native[at + 1] = EnemyId.Buzzblob;
+        native.Word(at + 10, (int)(blob.Position.Y * 256));
+        native.Word(at + 12, (int)(blob.Position.X * 256));
+        var app = new ApplicationValidationFixture(root);
+        app.Step(3, Vector2.Zero, batched: batched,
+            afterUpdate: () => native.AdvanceEnemies(entities.FrameCounter));
+        FailIf(blob.State != 9 || native[at + 4] != 9 || blob.Health != native[at + 0x29],
+            $"{game}: Buzz Blob must begin its real roam before the seed hits: state {blob.State}/{native[at + 4]}, HP {blob.Health}/{native[at + 0x29]}, slot {native[at]:x2}.");
+        FailIf(!new SeedSatchelDatabase(session.Rooms.AssetRoot).TryGet(ItemId.EmberSeed, out var ember),
+            $"{game}: missing source Ember Seed.");
+        int collision = ember.Collision & ObjectCollisionFlags.TypeMask;
+        int damage = -unchecked((sbyte)ember.Damage);
+        var radius = new Vector2(ember.CollisionRadiusX, ember.CollisionRadiusY);
+        native[0xcbca] = 0;
+        native.CheckDeclaredItemCollision(collision, damage, blob.Position, 0,
+            (byte)ember.CollisionRadiusX, itemId: ItemId.EmberSeed);
+        var spawns = new List<RoomEntitySpawn>();
+        var response = adapter.ApplySeedCollision(new Rect2(blob.Position - radius, radius * 2),
+            blob.Position, ember, collision, spawns);
+        FailIf(!response.Contact || response.Effect != SeedHitResult.Activate || !response.DisableCollision ||
+            spawns.SingleOrDefault() is not BurningEnemySpawn || native[part + 1] != 0x12,
+            $"{game}: Ember hit must allocate PART$12 and consume projectile collision.");
+        foreach (var spawn in spawns) FailIf(!entities.TryCreatePart(spawn), $"{game}: expected a free flame slot.");
+        void Compare(int visit)
+        {
+            bool live = native[at] != 0;
+            FailIf(live != (entities.EnemySlots.Resolve(slot) is BuzzBlobRoomEntity) ||
+                (native[part] != 0 && native[part + 1] == 0x12) != entities.Entities<BurningEnemyPart>().Any(),
+                $"{game} Buzz Blob burn visit {visit}: enemy/flame slot lifetime differs.");
+            if (!live) return;
+            FailIf(blob.Health != native[at + 0x29] ||
+                blob.NativeHitPending != ((native[at + 0x2a] & 0x80) != 0) ||
+                unchecked((byte)blob.InvincibilityCounter) != native[at + 0x2b] ||
+                blob.StunCounter != native[at + 0x2e] ||
+                blob.CollisionEnabled != ((native[at + 0x24] & 0x80) != 0) ||
+                blob.BurnZFixed != unchecked((short)native.Word(at + 14)) ||
+                blob.Position != new Vector2(native.Word(at + 12), native.Word(at + 10)) / 256,
+                $"{game} Buzz Blob burn visit {visit}: HP {blob.Health}/{native[at + 0x29]}, pending {blob.NativeHitPending}/{native[at + 0x2a]:x2}, inv {unchecked((byte)blob.InvincibilityCounter):x2}/{native[at + 0x2b]:x2}, stun {blob.StunCounter}/{native[at + 0x2e]}, position {blob.Position}/{native.Word(at + 12) / 256f},{native.Word(at + 10) / 256f}.");
+        }
+        Compare(0);
+        int tick = 0;
+        native[0xcbca] = 1;
+        app.Step(61, Vector2.Zero, batched: batched, afterUpdate: () =>
+        {
+            native.AdvanceEnemies(entities.FrameCounter);
+            native.AdvanceParts();
+            Compare(++tick);
+        });
+        FailIf(native[at] != 0 || !blob.IsDead, $"{game}: a lethal burn must retire after its flame's final visit.");
+        entities.EnableLinkCollisionsAndMenu();
+        link.EndCutsceneControl();
+    }
+
     private void ValidateSharedBuzzBlobBombRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

@@ -677,6 +677,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedPolsVoiceBombRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedBuzzBlobBeamRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedBuzzBlobBombRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedBuzzBlobEmberRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedLikeLikeRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFacadeVolcanoRockRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFacadeAttacksRom, requiresRom: true, usesAgesFixture: false);
