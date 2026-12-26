@@ -702,6 +702,25 @@ internal sealed record TasObjectSlots(
                         slot.fields["counter2"] = swoop.IntroCounter2;
                     }
                 }
+                if (enemy is SubterrorBoss subterror)
+                {
+                    // The boss now owns a native identity through the common boss
+                    // adapter. Publish its actual handler state, including state zero.
+                    bool pending = subterror.InitializationPending;
+                    slot.fields["health"] = pending ? 0 : subterror.Health;
+                    if (!subterror.Defeated)
+                    {
+                        slot.fields["state"] = pending ? 0 : (int)subterror.State;
+                        slot.fields["substate"] = subterror.Substate;
+                        slot.fields["counter1"] = subterror.Counter1;
+                        slot.fields["counter2"] = subterror.Counter2;
+                        slot.fields["angle"] = subterror.NativeAngle;
+                        slot.fields["speed"] = subterror.Speed;
+                        slot.fields["z_fixed"] = subterror.ZFixed;
+                        slot.fields["anim_counter"] = pending ? 0 : subterror.Animation.RemainingUpdates;
+                        slot.fields["anim_parameter"] = pending ? 0 : subterror.AnimationParameter;
+                    }
+                }
                 if (enemy is GiantGhiniBoss giant)
                 {
                     slot.fields["subid"] = giant.NativeSubId;

@@ -825,7 +825,7 @@ public sealed partial class ValidationRoot
             "-$0100 Z speed and SPEED_100 movement away from the hit.");
 
         for (int frame = 0;
-             frame < 240 && !boss.Vulnerable;
+             frame < 240 && (!boss.Vulnerable || boss.Substate != 1);
              frame++)
         {
             Step();
@@ -837,8 +837,8 @@ public sealed partial class ValidationRoot
             "and enter the 180-update vulnerable wait.");
         int health = boss.Health;
         FailIf(
-            !_entities.ApplySwordHit(
-                boss.CollisionBounds.Grow(1), boss.Position, damage: 2) ||
+            !shovelTarget.ApplySwordHit(
+                boss.CollisionBounds.Grow(1), boss.Position, 2, EnemyKnockbackStrength.Low, []) ||
             boss.Health != health - 2 || boss.Substate != 1,
             "Subterror rejected an ordinary sword hit during its vulnerable " +
             "above-ground state.");

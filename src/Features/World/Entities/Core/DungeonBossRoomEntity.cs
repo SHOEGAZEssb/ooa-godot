@@ -35,7 +35,7 @@ internal abstract class DungeonBossRoomEntity<T>(T actor, EnemyCombatSourceDescr
     private bool Damage(Vector2 origin, int amount)
     {
         if (!Entity.TakeSwordHit(origin, amount)) return false;
-        Entity.DeferNativeHitStatus();
+        Entity.DeferNativeZeroKnockbackHit(origin);
         CombatDescriptor.RequestSound(SoundId.SndBossDamage);
         return true;
     }
@@ -85,7 +85,7 @@ internal abstract class DungeonBossRoomEntity<T>(T actor, EnemyCombatSourceDescr
                 Entity.DeferNativeHitStatus();
                 return new(true, seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate, false);
             case CollisionEffect.Effect20:
-                Entity.DeferNativeItemDeflection(origin);
+                Entity.DeferNativeZeroKnockbackHit(origin);
                 return new(true, seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate, true);
             default: throw new NotSupportedException($"ENEMY ${source.Id:x2} mode ${DimitriCollisionMode:x2}, seed ${collision:x2}.");
         }

@@ -1343,7 +1343,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     Resources.MoonlitGrotto.SubterrorMessage,
                     () => owner.InitializeBossRoomWithExtraGraphics((byte)definition.Id));
                 return new SubterrorBossRoomEntity(
-                    subterror);
+                    subterror, owner);
             case DungeonObjectKind.ShadowHag:
                 ImportedEnemyDefinition shadowHagDefinition =
                     Resources.DungeonBosses.Enemy(AgesEnemyId.ShadowHag);

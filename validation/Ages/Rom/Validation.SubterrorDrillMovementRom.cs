@@ -155,6 +155,51 @@ public sealed partial class ValidationRoot
         }
     }
 
+    private void ValidateSubterrorBombEmergenceRom()
+    {
+        foreach (bool secondBounce in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x4d);
+            var owner = _entities.EntityAdapters<SubterrorBossRoomEntity>().Single();
+            F1Retain(owner);
+            var boss = (SubterrorBoss)owner.Node;
+            boss.Position = new(80, 80); boss.Health = 20; boss.Visible = true;
+            F1Set(boss, "_initialized", true); F1Set(boss, "_introActive", false);
+            F1Set(boss, "_state", SubterrorState.AboveGround); F1Set(boss, "_substate", 0);
+            F1Set(boss, "_counter1", secondBounce ? 0 : 1);
+            F1Set(boss, "_speed", 0); F1Set(boss, "_angle", 0);
+            F1Set(boss, "_zFixed", -0x80); F1Set(boss, "_speedZ", 0x40);
+            boss.Animation.SetAnimation(5);
+            var native = F1Native(0x72, 0, 0x0c, boss.Position);
+            native[0xd086] = secondBounce ? (byte)0 : (byte)1;
+            native[0xd090] = 0; native[0xd089] = 0;
+            native[0xd0a4] = 0xf2; native[0xd0a5] = secondBounce ? (byte)0x44 : (byte)0x69;
+            native[0xd0a6] = native[0xd0a7] = 6; native[0xd0a9] = 20;
+            native[0xd0be] = 1;
+            native.Word(0xd08e, 0xff80); native.Word(0xd094, 0x0040);
+            native.SetEnemyAnimation(0, 5);
+            Vector2 origin = new(76, 80);
+            var sounds = _sound.AttachPlayRequestAudit();
+            native.HitEnemyWithItem(0, 0x18, 4, 0x03, origin);
+            owner.ApplyItemCollision(RoomEntityItemCollision.Bomb, new(origin - new Vector2(6, 6), new(12, 12)), origin, 4, []);
+            Compare("bomb contact");
+            FailIf(boss.Health != (secondBounce ? 16 : 20) || sounds.Requests.Count(sound => sound == SoundId.SndBossDamage) != (secondBounce ? 1 : 0),
+                "Standard miniboss mode accepts a bomb on the second bounce, not while the underground mode is retained.");
+            native.AdvanceEnemies(_entities.FrameCounter);
+            boss.UpdateFrame(_player, []);
+            Compare("next enemy visit");
+
+            void Compare(string phase)
+            {
+                FailIf(boss.Health != native[0xd0a9] || boss.InvincibilityCounter != native[0xd0ab] ||
+                    boss.NativeHitPending != ((native[0xd0aa] & 0x80) != 0) ||
+                    boss.KnockbackAngle != native[0xd0ac] || boss.KnockbackCounter != native[0xd0ad] ||
+                    (int)boss.State != native[0xd084] || boss.Substate != native[0xd085],
+                    $"Subterror {phase}, secondBounce={secondBounce}: health {boss.Health}/{native[0xd0a9]}, inv {boss.InvincibilityCounter}/{native[0xd0ab]}, pending {boss.NativeHitPending}/{((native[0xd0aa] & 0x80) != 0)}, angle {boss.KnockbackAngle}/{native[0xd0ac]}, recoil {boss.KnockbackCounter}/{native[0xd0ad]}, state {(int)boss.State:x2}.{boss.Substate}/{native[0xd084]:x2}.{native[0xd085]}.");
+            }
+        }
+    }
+
     private void ValidateSubterrorPlanarPublicationRom()
     {
         foreach (bool batched in new[] { false, true })

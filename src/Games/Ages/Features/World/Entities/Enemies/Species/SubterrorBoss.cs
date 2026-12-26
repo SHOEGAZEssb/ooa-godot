@@ -48,6 +48,8 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
     internal int Counter2 => _counter2;
     internal int Speed => _speed;
     internal int ZFixed => _zFixed;
+    internal int NativeAngle => _angle;
+    protected override int SwordInvincibilityFrames => 0x20; // ENEMYDMG_30
     internal int DirtCounter => _dirtCounter;
     internal bool IntroActive => _introActive;
     internal bool Defeated => _dying || IsDead;
@@ -65,7 +67,9 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
         _substate == 0 && _counter2 == 0;
     internal bool Vulnerable =>
         !_dying && _state == SubterrorState.AboveGround &&
-        _substate != 0;
+        (_substate != 0 || _counter1 == 0);
+    internal int NativeCollisionMode => ShovelCollisionModeActive ? EnemyCollisionMode.SubterrorUnderground :
+        _state == SubterrorState.Drilling ? EnemyCollisionMode.SubterrorDrilling : EnemyCollisionMode.StandardMiniboss;
     internal override bool CollisionEnabled =>
         base.CollisionEnabled && (DrillingCollisionEnabled || Vulnerable);
 
@@ -128,15 +132,15 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
     {
         if (IsDead)
             return;
-        _linkPosition = player.Position;
-        bool shovelHit = _shovelHitPending;
-        _shovelHitPending = false;
-        BeginFrame();
         if (!_initialized)
         {
             PrepareForScreenTransition();
             return;
         }
+        _linkPosition = player.Position;
+        bool shovelHit = _shovelHitPending;
+        _shovelHitPending = false;
+        BeginFrame();
         if (_dying)
         {
             Visible = (_deathCounter & 1) != 0;
@@ -225,7 +229,6 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
         if (!Vulnerable || _dying || !base.TakeSwordHit(sourcePosition, damage))
             return false;
         _acceptedHit = true;
-        _playSound(SoundId.SndBossDamage);
         if (IsDead)
             BeginDeath();
         return true;

@@ -86,10 +86,10 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
     private NativeEnemyHitLatch _nativeHit;
     internal virtual bool NativeHitPending => _nativeHit.Pending;
     internal virtual void DeferNativeHitStatus() => _nativeHit.Publish();
-    internal void DeferNativeItemDeflection(Vector2 sourcePosition)
+    internal void DeferNativeZeroKnockbackHit(Vector2 sourcePosition)
     {
-        // ENEMYDMG_44 writes JUST_HIT and a zero knockback count and the collision angle,
-        // without replacing the current invincibility duration.
+        // ENEMYDMG_30/$44 write JUST_HIT, a zero knockback count and the collision angle.
+        // Their respective handlers own the damage and invincibility duration.
         KnockbackCounter = 0;
         KnockbackAngle = OracleObjectMovement.Shared.RelativeAngle(
             OracleObjectMath.ToPixelPosition(CurrentKnockbackPosition),
