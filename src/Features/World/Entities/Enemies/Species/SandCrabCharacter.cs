@@ -40,7 +40,7 @@ internal partial class SandCrabCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
         _state = SandCrabState.Uninitialized;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record));
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain);
         Visible = false;
     }
@@ -48,7 +48,7 @@ internal partial class SandCrabCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
     internal void InitializeMovement()
     {
         // enemyStandardUpdate seeds var3d before enemyCode1a, including scroll preload.
-        _scentAttraction.Initialize(_random.Next().Value);
+        _scentAttraction.Initialize(ConsumeNativeStandardInit(_random).Value);
         _state = SandCrabState.ChoosingDirection;
         Visible = true;
     }

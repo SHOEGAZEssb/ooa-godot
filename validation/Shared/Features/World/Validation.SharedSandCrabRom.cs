@@ -63,12 +63,12 @@ public sealed partial class ValidationRoot
                     var xy = new Vector2(rom.Word(at + 12), rom.Word(at + 10)) / 256;
                     FailIf(rom[at + 1] != 0x1a || crab.Record.AssetRoot != session.Rooms.AssetRoot ||
                         (int)crab.State != rom[at + 4] || crab.Counter != rom[at + 6] ||
-                        crab.Position != xy || crab.Visible != ((rom[at + 0x1a] & 0x80) != 0) ||
+                        crab.Position != xy || crab.Health != rom[at + 0x29] || crab.Visible != ((rom[at + 0x1a] & 0x80) != 0) ||
                         tick >= 2 && (crab.Angle != rom[at + 9] || crab.SpeedRaw != rom[at + 16]),
                         $"{where} visible {crab.Visible}/${rom[at + 0x1a]:x2}, state {(int)crab.State}/{rom[at + 4]}, wait {crab.Counter}/{rom[at + 6]}, " +
-                        $"angle {crab.Angle}/{rom[at + 9]}, speed {crab.SpeedRaw}/{rom[at + 16]}, XY {crab.Position}/{xy}.");
+                        $"angle {crab.Angle}/{rom[at + 9]}, speed {crab.SpeedRaw}/{rom[at + 16]}, XY {crab.Position}/{xy}, HP {crab.Health}/{rom[at + 0x29]}.");
                     if (tick == 0) continue;
-                    FailIf(crab.Health != rom[at + 0x29] || crab.Animation.RemainingUpdates != rom[at + 0x20] ||
+                    FailIf(crab.Animation.RemainingUpdates != rom[at + 0x20] ||
                         crab.ScentAttractionCounter != rom[at + 0x3d],
                         $"{where} HP {crab.Health}/{rom[at+0x29]}, animation {crab.Animation.RemainingUpdates}/{rom[at+0x20]}, var3d {crab.ScentAttractionCounter}/{rom[at+0x3d]}.");
                     if (poses.Add(crab.AnimationFrame))
@@ -109,6 +109,9 @@ public sealed partial class ValidationRoot
             scroll[at + 11] = 40;
             scroll[at + 13] = 104;
         }
+        for (int i = 0; i < count; i++)
+            FailIf(incoming[i].Health != scroll[first + i * stride + 0x29] || !incoming[i].InitializationPending,
+                $"{game}: a newly allocated beach enemy must not publish loaded HP before its state-zero visit.");
         int frame = 0;
         void CompareDispatch()
         {
@@ -116,7 +119,7 @@ public sealed partial class ValidationRoot
             for (int i = 0; i < count; i++)
             {
                 int at = first + i * stride;
-                FailIf((int)incoming[i].State != scroll[at + 4] || incoming[i].Visible != ((scroll[at + 0x1a] & 0x80) != 0),
+                FailIf((int)incoming[i].State != scroll[at + 4] || incoming[i].Health != scroll[at + 0x29] || incoming[i].Visible != ((scroll[at + 0x1a] & 0x80) != 0),
                     $"{game} scroll update {frame} crab {i} state {(int)incoming[i].State}/{scroll[at + 4]}.");
             }
         }
