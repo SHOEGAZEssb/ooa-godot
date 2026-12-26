@@ -205,7 +205,11 @@ internal sealed class GameplaySession : IDisposable
             // cutscene01 starts with refreshLoadedTreeGfx in both games.
             // A request made by an interaction is not processed until the
             // following main visit; graphics continuations never repeat it.
-            if (_memory.ReadField("wLoadedTreeGfxIndex") != 0)
+            // CUTSCENE_CREDITS $0a in both games bypasses the tree-GFX
+            // refresh; its pending request remains live until a caller
+            // that actually runs refreshLoadedTreeGfx.
+            if (_memory.ReadWramByte(NativeCutsceneRequest.IndexAddress) != 0x0a &&
+                _memory.ReadField("wLoadedTreeGfxIndex") != 0)
                 _entities.RefreshRoomObjectGraphicsOwners();
             Menus.Collision.Update();
             if (Menus.Spawner.Update()) return;

@@ -117,9 +117,14 @@ public sealed partial class ValidationRoot
                     StepHostGameplayUpdates(1, approach);
                 FailIf(!IsTransitioning || _rooms.CurrentRoom.Id != 0xae,
                     "Walking onto 4:$ae stair $55 must begin the source fade.");
-                StepHostGameplayUpdates(31, Vector2.Zero, batched: batch);
+                // The fade thread's terminal visit returns to its caller;
+                // cutscene03 polls that cleared mode on the next visit.
+                StepHostGameplayUpdates(30, Vector2.Zero, batched: batch);
                 FailIf(_rooms.CurrentRoom.Id != 0xae || !_transitions.PaletteFadeActive,
-                    "4:$ae must remain loaded until fade-out's terminal update32.");
+                    "4:$ae must retain its source room through the active fade.");
+                StepHostGameplayUpdates(1, Vector2.Zero, batched: batch);
+                FailIf(_rooms.CurrentRoom.Id != 0xae || _transitions.PhaseName != "LoadFadedRoom",
+                    $"4:$ae terminal fade must select the deferred load: room={_rooms.CurrentRoom.Id:x2}, phase={_transitions.PhaseName}.");
                 StepHostGameplayUpdates(1, Vector2.Zero, batched: batch);
                 FailIf(_rooms.ActiveGroup != 4 || _rooms.CurrentRoom.Id != 0x9f ||
                     _player.Position != stair || !IsTransitioning || !_transitions.PaletteFadeActive,
@@ -156,23 +161,33 @@ public sealed partial class ValidationRoot
                 var angles = whisps.Select(w => w.Angle).ToArray();
                 var likePositions = likes.Select(l => l.Position).ToArray();
                 var random = CaptureOracleRandomForValidation();
-                for (int paint = arrivalPaints; paint < 32; paint++)
+                // LCD restoration consumed the first palette visit before
+                // the first main-thread object pass.
+                int paletteOffset = 31 - arrivalPaints;
+                FailIf(_transitions.NativeArrivalPaletteOffset != paletteOffset,
+                    $"4:$9f initial palette offset {_transitions.NativeArrivalPaletteOffset}/{paletteOffset}.");
+                while (paletteOffset > 0)
                 {
                     StepHostGameplayUpdates(1, Vector2.Zero, batched: batch);
+                    paletteOffset--;
                     var currentRandom = CaptureOracleRandomForValidation();
-                    FailIf(!_transitions.PaletteFadeActive || !IsTransitioning ||
+                    FailIf(_transitions.NativeArrivalPaletteOffset != paletteOffset || !IsTransitioning ||
                         whisps.Where((w, i) => !w.Visible || w.Position != positions[i] || w.Angle != angles[i]).Any() ||
                         likes.Where((l, i) => !l.Visible || l.State != 8 || l.Position != likePositions[i]).Any() ||
                         currentRandom.Calls != random.Calls || currentRandom.Rng1 != random.Rng1 ||
                         currentRandom.Rng2 != random.Rng2 || currentRandom.PlacementIndex != random.PlacementIndex ||
                         !currentRandom.PlacementBuffer.SequenceEqual(random.PlacementBuffer),
-                        "4:$9f initialized enemies must stay visible and frozen, without consuming RNG during fade-in.");
+                        $"4:$9f initialized enemies must remain visible and frozen through palette offset {paletteOffset}.");
                 }
                 StepHostGameplayUpdates(1, Vector2.Zero, batched: batch);
                 FailIf(IsTransitioning || _transitions.PaletteFadeActive ||
-                    whisps.Where((w, i) => !w.Visible || w.Position == positions[i]).Any() ||
+                    whisps.Where((w, i) => !w.Visible || w.Position != positions[i]).Any() ||
+                    likes.Any(l => !l.Visible || l.State != 8),
+                    "4:$9f terminal palette borrow must not advance enemies before the next main visit.");
+                StepHostGameplayUpdates(1, Vector2.Zero, batched: batch);
+                FailIf(whisps.Where((w, i) => !w.Visible || w.Position == positions[i]).Any() ||
                     likes.Any(l => !l.Visible || l.State != 10),
-                    "4:$9f enemies must resume state8 on terminal fade update33 without a delayed appearance.");
+                    "4:$9f enemies must resume state8 after the terminal borrow.");
                 var afterFade = whisps.Select(w => w.Position).ToArray();
                 StepHostGameplayUpdates(1, Vector2.Zero, batched: batch);
                 FailIf(whisps.Where((w, i) => !w.Visible || w.Position == afterFade[i]).Any(),

@@ -153,9 +153,21 @@ public sealed partial class ValidationRoot
         FailIf(!IsTransitioning || _currentRoom.Id != 0xb1 ||
             _player.KnockbackFrames != 0 || !_player.IsDying || _player.DeathAnimationActive,
             "Full loading must clear native recoil while retaining wLinkDeathTrigger.");
-        StepGameplayUpdates(32, Vector2.Zero, batched: batched);
-        FailIf(!IsTransitioning || _player.DeathAnimationActive,
-            "Visible-zero destination palette must retain the death freeze before the terminal borrow.");
+        // Graphics continuations advance the independent palette without
+        // consuming another main visit. Count the actual native offsets.
+        int offset = 31;
+        FailIf(_transitions.NativeArrivalPaletteOffset != offset,
+            $"Death stair destination must begin at native offset $1f, actual {_transitions.NativeArrivalPaletteOffset}.");
+        while (offset > 0)
+        {
+            StepHostGameplayUpdates(1, Vector2.Zero, batched: batched);
+            offset--;
+            FailIf(_transitions.NativeArrivalPaletteOffset != offset || _player.DeathAnimationActive,
+                $"Destination palette offset {offset} must retain the death freeze.");
+        }
+        StepHostGameplayUpdates(1, Vector2.Zero, batched: batched);
+        FailIf(IsTransitioning || _player.DeathAnimationActive,
+            "Terminal palette borrow must release the fade after its frozen main visit.");
         StepGameplayUpdates(1, Vector2.Zero);
         FailIf(!_player.DeathAnimationActive || _player.DeathAnimationFrame != 2 ||
             _player.DeathAnimationCounter != 8 || _player.DeathSpinLoopsRemaining != 4 ||

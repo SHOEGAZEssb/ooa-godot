@@ -84,13 +84,22 @@ public partial class ValidationRoot
                 int health = _inventory.HealthQuarters;
                 FailIf(_player.PatchCollisionsEnabled || _player.NativeNormalStateForInteraction,
                     "Squish must retain its collision lock through instant-respawn initialization.");
-                Step();
-                FailIf(_player.Visible || _inventory.HealthQuarters != health || _player.PatchCollisionsEnabled,
-                    "Respawn counter$02 must remain hidden and undamaged on its first decrement.");
-                Step();
-                FailIf(!_player.Visible || _inventory.HealthQuarters != health-2 || _player.PatchCollisionsEnabled ||
+                // linkState02@substate2 reloads counter1=$04 while
+                // camera bit7 is published. Only camera-stable visits decrement it.
+                int remaining = 2;
+                for (int visit = 0; visit < 80; visit++)
+                {
+                    bool cameraMoving = (_runtimeState.ReadField("wScrollMode") & 0x80) != 0;
+                    remaining = cameraMoving ? 4 : remaining - 1;
+                    Step();
+                    if (remaining == 0) break;
+                    FailIf(_player.Visible || _inventory.HealthQuarters != health ||
+                        _player.PatchCollisionsEnabled || _player.FloorDoorRespawnCounter != remaining,
+                        $"Respawn must remain hidden while camera holds its counter: expected {remaining}, actual {_player.FloorDoorRespawnCounter}.");
+                }
+                FailIf(remaining != 0 || !_player.Visible || _inventory.HealthQuarters != health-2 || _player.PatchCollisionsEnabled ||
                     _player.NativeNormalStateForInteraction,
-                    "Second respawn decrement must reveal Link, apply raw $fc damage and begin locked recovery.");
+                    "The final eligible respawn decrement must reveal Link, apply raw $fc damage and begin locked recovery.");
                 Step(15,Vector2.Left);
                 FailIf(_player.Position != new Vector2(136,136) || _player.PatchCollisionsEnabled ||
                     _player.NativeNormalStateForInteraction,

@@ -62,8 +62,9 @@ public sealed partial class ValidationRoot
                 Step();
                 FailIf(_entities.Entities<ZolCharacter>().Count != 0 || _entities.Entities<GelCharacter>().Count != 2 ||
                     !_entities.Entities<GelCharacter>().Select(gel => gel.Position).ToHashSet().SetEquals(
-                        new[] { hitPosition + Vector2.Right * 4, hitPosition + Vector2.Left * 4 }),
-                    "Surviving sword-hit red Zol must replace itself with the two source +/-4 X Gels.");
+                        new[] { OracleObjectMath.CopyPositionWithOffset(hitPosition, Vector2I.Right * 4),
+                                OracleObjectMath.CopyPositionWithOffset(hitPosition, Vector2I.Left * 4) }),
+                    $"Surviving sword-hit red Zol must copy high coordinates into two source +/-4 X Gels: parent={hitPosition}, children={string.Join(';',_entities.Entities<GelCharacter>().Select(gel=>gel.Position))}.");
             }
             else
             {

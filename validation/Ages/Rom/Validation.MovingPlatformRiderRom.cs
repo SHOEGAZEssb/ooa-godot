@@ -17,6 +17,7 @@ public partial class ValidationRoot
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData,seed,_currentRoom,1,80,68);
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation(); rom[0xcc39] = 4;
+            rom.SeedNativeCamera(-_transitions.WorldToGameplayScreen(Vector2.Zero));
             rom[0xcc21] = 68; rom[0xcc22] = 80; rom[0xcc23] = 1;
             rom[0xd240] = 1; rom[0xd241] = 0x79; rom[0xd242] = 0x11; rom[0xd24b] = 64; rom[0xd24d] = 112;
             var sounds = _sound.AttachPlayRequestAudit(); int update = 0;
@@ -25,6 +26,7 @@ public partial class ValidationRoot
                 MenuRomActions(button),MenuRomActions(button),batched:batch,afterUpdate:() => {
                 int held = button | (angle switch {8=>0x10,24=>0x20,_=>0});
                 rom.UpdateGameplay(button,held,angle,_entities.FrameCounter,() => rom[0xcc96] = rom[0xcc8d]); button = 0;
+                rom.AdvanceNativePostObjectCamera();
                 string context = $"Platform rider update{++update}, batch={batch}";
                 FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c)/256f,rom.Word(0xd00a)/256f) ||
                     _player.TopDownAirborne != (rom[0xcc5c] != 0) || (_player.SwitchHookZFixed&0xffff) != rom.Word(0xd00e) ||

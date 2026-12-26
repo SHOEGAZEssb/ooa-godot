@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             "Source TX_05b5/TX_05c5 aliases must preserve the same ridge message for both game modes.");
         FailIf(remote.Record is not { Group: 0, Room: 3, SubId: 0, Var03: 5, EssenceMask: 8,
                 StandardTextId: 0x05b5, LinkedTextId: 0x05c5, ConfettiKind: RemoteMakuConfettiKind.Present } ||
-            remote.Database.Commands[7] is not CutsceneNativeCommand { Handler: "SpawnPresentConfetti" },
+            remote.Database.Commands[7] is not CutsceneNativeYieldCommand { Handler: "SpawnPresentConfetti" },
             "D4 exit must select remote Maku val05 and its present-confetti branch.");
         _saveData.SetRoomFlag(4, 0x69, OracleSaveData.RoomFlagItem, false);
         LoadValidationRoom(4, 0x69);

@@ -29,11 +29,15 @@ public sealed partial class ValidationRoot
             if (ages) root.LoadDebugRoom(0, room);
             else root._seasonsGameplay!.LoadRoom(room, 0, spawn: false);
             link.WarpTo(new(72, 40));
-            link.BeginCutsceneControl();
+            // Native DISABLE_LINK freezes state01 without inventing a
+            // cutscene-control state that the beach PARTs cannot sample.
+            byte previousMask = session.Rooms.RuntimeState.ReadField("wDisabledObjects");
             var seed = entities.Random.CaptureState() with { Rng1 = 0x37, Rng2 = 0x0d };
             entities.Random.RestoreState(seed);
             entities.LoadRoom(0, session.Rooms.CurrentRoom, EnemyPlacementContext.FromWarpDestination(warp));
+            session.Rooms.RuntimeState.SetField("wDisabledObjects", 1);
             var rom = SharedNativeEnemyReference(session.Rooms, link, 0x1a);
+            rom.SetNativeByte(session.Rooms.RuntimeState.FieldAddress("wDisabledObjects"), 1);
             rom[0xff94] = seed.Rng1;
             rom[0xff95] = seed.Rng2;
             if (ages) rom[0xcc05] = 2;
@@ -77,7 +81,7 @@ public sealed partial class ValidationRoot
                 rom.AdvanceEnemies(start + ++tick);
                 Compare();
             });
-            link.EndCutsceneControl();
+            session.Rooms.RuntimeState.SetField("wDisabledObjects", previousMask);
         }
         FailIf(poses.Count != 2, $"{game} $1a:$00 expected both crab frames.");
 

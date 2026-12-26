@@ -192,6 +192,9 @@ internal sealed class BraceletRom
         _rom.Call(_game == OracleGame.Ages ? 0x336b : 0x3212, bank: 0, stackAddress: 0xc2dc);
     }
 
+    internal void AdvanceCreditsDispatch() =>
+        _rom.Call(_game == OracleGame.Ages ? 0x5d96 : 0x5c02, bank: 1, stackAddress: 0xc2dc, instructionLimit: 1000000);
+
     internal void AdvancePaletteThread()
     {
         this[0xff70]=2;

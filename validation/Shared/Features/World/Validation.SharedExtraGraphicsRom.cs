@@ -73,6 +73,23 @@ public sealed partial class ValidationRoot
                 FailIf(memory.ReadField("wLoadedTreeGfxIndex") != 0,
                     $"{game}: ordinary gameplay must consume the pending refresh before the next objects.");
 
+                // cutscene0a is the credits entry in both original ROMs.
+                // Execute its actual handler with a blocked palette wait;
+                // unlike cutscene01 it must not consume the tree request.
+                byte previous = memory.ReadWramByte(NativeCutsceneRequest.IndexAddress);
+                memory.SetWramByte(NativeCutsceneRequest.IndexAddress, 0x0a);
+                memory.SetField("wLoadedTreeGfxIndex", enemy);
+                native.SetNativeByte(memory.FieldAddress("wLoadedTreeGfxIndex"), enemy);
+                native.SetNativeByte(0xc2ef, 0x0a);
+                native.SetNativeByte(memory.FieldAddress("wPaletteThread_mode"), 1); // active palette mode holds credits initialization
+                native.AdvanceCreditsDispatch();
+                root.Step(1, batched);
+                FailIf(memory.ReadField("wLoadedTreeGfxIndex") != enemy ||
+                    native.ReadNativeByte(memory.FieldAddress("wLoadedTreeGfxIndex")) != enemy,
+                    $"{game}: native credits dispatch must preserve a pending tree graphics request.");
+                memory.SetWramByte(NativeCutsceneRequest.IndexAddress, previous);
+                memory.SetField("wLoadedTreeGfxIndex", 0);
+
                 void Check(string phase)
                 {
                     for (int i = 0; i < 16; i++)

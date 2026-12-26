@@ -4298,16 +4298,17 @@ public sealed partial class ValidationRoot
         ghini.Position = ghiniOrigin;
         ghini.Health = 0x40;
         ghini.InvincibilityCounter = 0;
+        _entities.ApplySwordHit(ghini.CollisionBounds.Grow(1), ghiniSource, 1, EnemyKnockbackStrength.Low);
+        _entities.ResolvePostObjectCollisions(_player);
         FailIf(
-            !_entities.ApplySwordHit(
-                ghini.CollisionBounds.Grow(1),
-                ghiniSource,
-                damage: 1,
-                knockbackStrength: EnemyKnockbackStrength.Low) ||
+            !ghini.NativeHitPending || ghini.Health != 0x3f ||
             ghini.KnockbackAngle != 0x05 ||
             ghini.KnockbackCounter != 0x08,
             "The Ghini did not begin low sword knockback on the " +
             "source-to-enemy angle.");
+        ghini.UpdateFrame(); // JUST_HIT consumes a visit before common recoil.
+        FailIf(ghini.KnockbackCounter != 8 || ghini.Position != ghiniOrigin,
+            "Ghini JUST_HIT must retain the complete native recoil interval.");
         for (int frame = 1; frame < 0x08; frame++)
             ghini.UpdateFrame();
         FailIf(
@@ -4335,13 +4336,11 @@ public sealed partial class ValidationRoot
         ghini.InvincibilityCounter = 0;
         int ghiniCount = _entities.Entities<GhiniCharacter>().Count;
         int puffCount = _entities.Entities<EnemyDeathPuffEffect>().Count;
+        _entities.ApplySwordHit(ghini.CollisionBounds.Grow(1), ghiniOrigin + Vector2.Left * 16.0f,
+            1, EnemyKnockbackStrength.Normal);
+        _entities.ResolvePostObjectCollisions(_player);
         FailIf(
-            !_entities.ApplySwordHit(
-                ghini.CollisionBounds.Grow(1),
-                ghiniOrigin + Vector2.Left * 16.0f,
-                damage: 1,
-                knockbackStrength: EnemyKnockbackStrength.Normal) ||
-            ghini.Health != 0 ||
+            !ghini.NativeHitPending || ghini.Health != 0 ||
             !ghini.PendingKnockbackDeath ||
             ghini.CollisionEnabled ||
             !ghini.Visible ||
@@ -4350,6 +4349,9 @@ public sealed partial class ValidationRoot
             _entities.Entities<EnemyDeathPuffEffect>().Count != puffCount,
             "A lethal sword hit did not disable Ghini collision while " +
             "retaining its visible object for normal knockback.");
+        ghini.UpdateFrame(); // native JUST_HIT precedes the eleven recoil visits.
+        FailIf(ghini.KnockbackCounter != 0x0b || ghini.Position != ghiniOrigin,
+            "Lethal Ghini JUST_HIT must preserve recoil until the next enemy visit.");
         for (int frame = 0; frame < 0x0b; frame++)
             ghini.UpdateFrame();
         Vector2 lethalKnockbackPosition =
@@ -6728,30 +6730,26 @@ public sealed partial class ValidationRoot
             $"(hole={holeOrigin}, first={firstRecoveryOrigin}, target={safeOrigin}).");
 
         int recoveryUpdates = 1;
-        while (_player.IsFallingInHole && recoveryUpdates < 80)
+        int cameraArrivalUpdate = firstRecoveryOrigin == safeOrigin ? 1 : 0;
+        while (_player.IsFallingInHole && recoveryUpdates < expectedRecoveryUpdates + 12)
         {
+            Vector2 previous = CameraOrigin();
             _player._PhysicsProcess(1.0 / 60.0);
             _transitions.UpdateCamera();
             recoveryUpdates++;
+            Vector2 expected = previous + new Vector2(Math.Sign(safeOrigin.X - previous.X),
+                Math.Sign(safeOrigin.Y - previous.Y));
+            FailIf(CameraOrigin() != expected,
+                $"Large-room hole camera must move one pixel per axis: {CameraOrigin()}/{expected}.");
+            if (CameraOrigin() == safeOrigin && cameraArrivalUpdate == 0) cameraArrivalUpdate = recoveryUpdates;
         }
-        FailIf(
-            _player.IsFallingInHole || !_player.Visible,
-            $"Large-room hole {group:x1}:{room:x2}/" +
-            $"${data.GetPackedPosition(holeCenter):x2} did not finish its " +
-            "two-update invisible respawn wait.");
+        // Native camera publishes bit7 on the last moving visit. The next
+        // Link visit reloads counter $04, then four stable visits reveal him.
+        FailIf(_player.IsFallingInHole || !_player.Visible || CameraOrigin() != safeOrigin ||
+            cameraArrivalUpdate != expectedRecoveryUpdates || recoveryUpdates != expectedRecoveryUpdates + 5,
+            $"Large-room hole {group:x1}:{room:x2}: camera reached target in {cameraArrivalUpdate}/{expectedRecoveryUpdates}, " +
+            $"Link revealed in {recoveryUpdates}/{expectedRecoveryUpdates + 5} updates.");
 
-        while (CameraOrigin() != safeOrigin &&
-            recoveryUpdates <= expectedRecoveryUpdates)
-        {
-            _transitions.UpdateCamera();
-            recoveryUpdates++;
-        }
-        FailIf(
-            CameraOrigin() != safeOrigin ||
-            recoveryUpdates != expectedRecoveryUpdates,
-            $"Large-room hole {group:x1}:{room:x2}/" +
-            $"${data.GetPackedPosition(holeCenter):x2} camera recovery took " +
-            $"{recoveryUpdates} updates; expected {expectedRecoveryUpdates}.");
     }
 
     private void ValidateRoom5b3HoleRespawnWarpDeactivation()

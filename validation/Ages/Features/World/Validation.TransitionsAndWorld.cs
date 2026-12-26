@@ -768,10 +768,16 @@ public sealed partial class ValidationRoot
         Vector2 position = _player.PrecisePosition;
         FailIf(!session.ObjectPassSuspended,
             "The cold arrival graphics must suspend the first object pass.");
-        app.StepHostUpdates(1, Vector2.Zero);
-        FailIf(session.ObjectPassSuspended || session.Rooms.SaveData.ReadField("wPlaytimeCounter") != playtime ||
-            _player.PrecisePosition != position || _scene.RoomLoadReveal.LoadedColumns != 0,
-            "Resuming the arrival graphics must not advance Link, playtime or the reveal.");
+        int graphicsWaits = 0;
+        do
+        {
+            app.StepHostUpdates(1, Vector2.Zero);
+            graphicsWaits++;
+            FailIf(session.Rooms.SaveData.ReadField("wPlaytimeCounter") != playtime ||
+                _player.PrecisePosition != position || _scene.RoomLoadReveal.LoadedColumns != 0,
+                $"Arrival graphics continuation {graphicsWaits} must not advance Link, playtime or the reveal.");
+        } while (session.ObjectPassSuspended && graphicsWaits < ObjectSlotPool.Capacity);
+        FailIf(session.ObjectPassSuspended, "All native arrival graphics requests must complete.");
 
         app.StepHostUpdates(RoomTransitionController.RoomLoadRevealInitializationFrames - 1, Vector2.Zero);
         FailIf(
