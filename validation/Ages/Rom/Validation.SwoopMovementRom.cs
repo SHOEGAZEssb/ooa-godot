@@ -7,6 +7,61 @@ public sealed partial class ValidationRoot
     private void ValidateSwoopStompTargetRom() => CompareSwoopMovementRom(1);
     private void ValidateSwoopBounceAngleRom() => CompareSwoopMovementRom(2);
 
+    private void ValidateSwoopIntroFallRom()
+    {
+        foreach (int cameraY in new[] { 0, 0x30, 0x90 })
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x34);
+            var owner = _entities.EntityAdapters<IRoomEntity>().Single(entity => entity.PresentationNode is SwoopBoss);
+            F1Retain(owner);
+            var boss = (SwoopBoss)owner.Node;
+            boss.Position = new(120,88);
+            _player.WarpTo(new(210,122));
+            _transitions.SetCutsceneCameraOrigin(new(0,cameraY));
+            F1Set(boss, "_initialized", true);
+            F1Set(boss, "_introStarted", true);
+            F1Set(boss, "_shuttersClosed", (Func<bool>)(() => true));
+            int shake = 0, text = 0;
+            F1Set(boss, "_screenShake", (Action<int>)(value => shake = value));
+            F1Set(boss, "_showDialogue", (Action<int,string,Vector2>)((id, _, _) => text = id));
+            var native = F1Native(0x71, 0, 8, boss.Position);
+            native[0xffaa] = (byte)cameraY;
+            native[0xcc93] = 0;
+            native[0xd085] = 0;
+            int visits = 0;
+            for (; visits < 180 && text == 0; visits++)
+            {
+                boss.UpdateFrame(_player, []);
+                F1Enemy(native);
+                FailIf(boss.ZFixed != unchecked((short)native.Word(0xd08e)) ||
+                    (SomariaPrivate<int>(boss,"_speedZ") & 0xffff) != native.Word(0xd094) ||
+                    boss.IntroNativeSubstate != native[0xd085] ||
+                    boss.IntroCounter1 != native[0xd086] || boss.IntroCounter2 != native[0xd087] ||
+                    shake != native[0xcd18] || boss.Visible != ((native[0xd09a] & 0x80) != 0),
+                    $"Swoop intro camera {cameraY:x2}, update {visits}: Z {boss.ZFixed}/{unchecked((short)native.Word(0xd08e))}, substate {boss.IntroNativeSubstate}/{native[0xd085]}, counters {boss.IntroCounter1}/{native[0xd086]},{boss.IntroCounter2}/{native[0xd087]}, shake {shake}/{native[0xcd18]}.");
+            }
+            FailIf(text != 0x2f00 || native[0xd085] != 2 || shake != 10,
+                $"Swoop intro camera {cameraY:x2}: expected native landing shake and textbox handoff.");
+            native[0xcba0] = 0;
+            F1Set(boss, "_dialogueOpen", (Func<bool>)(() => false));
+            for (int i = 0; i <= 144; i++)
+            {
+                boss.UpdateFrame(_player, []);
+                F1Enemy(native);
+                FailIf(boss.ZFixed != unchecked((short)native.Word(0xd08e)) ||
+                    (SomariaPrivate<int>(boss,"_speedZ") & 0xffff) != native.Word(0xd094) ||
+                    boss.IntroActive != (native[0xd084] == 8) ||
+                    boss.IntroControlsLocked != (native[0xcc8a] != 0 || native[0xcc02] != 0) ||
+                    i < 144 && (boss.IntroNativeSubstate != native[0xd085] ||
+                        boss.IntroCounter1 != native[0xd086] || boss.IntroCounter2 != native[0xd087]),
+                    $"Swoop camera {cameraY:x2} ascent update {i}: native state {native[0xd084]:x2}:{native[0xd085]}, Z {boss.ZFixed}/{unchecked((short)native.Word(0xd08e))}, speed {SomariaPrivate<int>(boss,"_speedZ")}/{unchecked((short)native.Word(0xd094))}, counters {boss.IntroCounter1}/{native[0xd086]},{boss.IntroCounter2}/{native[0xd087]}.");
+            }
+            FailIf(boss.IntroActive || boss.State != SwoopState.Flying || native[0xd084] != 0x0a,
+                "Swoop must release Link after the three native 48-update flaps.");
+            _entities.Clear();
+        }
+    }
+
     private void CompareSwoopMovementRom(int kind)
     {
         foreach (bool batched in new[] { false, true })

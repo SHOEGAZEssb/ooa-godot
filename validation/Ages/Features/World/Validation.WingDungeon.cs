@@ -2110,6 +2110,10 @@ public sealed partial class ValidationRoot
             "open imported TX_2f00.");
         _dialogue.Close();
         Step();
+        FailIf(swoop.State != SwoopState.FlyingUp ||
+            _entities.PlayerMovementDisabled || _entities.PlayerMenusDisabled ||
+            _entities.LinkCollisionsAndMenuDisabled,
+            "enemyBoss_beginMiniboss must restore control before Swoop's first wing flap.");
         Step(144);
         FailIf(
             swoop.State != SwoopState.Flying ||
@@ -2279,8 +2283,8 @@ public sealed partial class ValidationRoot
             "Swoop $71 did not accept the held sword after Enemy.zh entered " +
             "the source item-height window.");
 
-        // only the introductory ascent locks Link. After LINKDMG_04 recoil expires at 15 updates, state
-        // $0b's direct swoop_beginFlyingUp must allow movement.
+        // neither ascent locks Link. After LINKDMG_04 recoil expires at 15 updates,
+        // state $0b's direct swoop_beginFlyingUp must allow movement.
         Step();
         FailIf(
             swoop.State != SwoopState.FlyingUp ||

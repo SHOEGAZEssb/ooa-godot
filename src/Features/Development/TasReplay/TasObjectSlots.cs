@@ -624,6 +624,18 @@ internal sealed record TasObjectSlots(
                     slot.fields["z_fixed"] = stalfos.ZFixed;
                     slot.fields["stun_counter"] = stalfos.StunCounter;
                 }
+                if (enemy is SwoopBoss swoop)
+                {
+                    slot.fields["id"] = swoop.Record.Id;
+                    slot.fields["z_fixed"] = swoop.ZFixed;
+                    if (swoop.IntroNativeSubstate is int substate)
+                    {
+                        slot.fields["state"] = 8;
+                        slot.fields["substate"] = substate;
+                        slot.fields["counter1"] = swoop.IntroCounter1;
+                        slot.fields["counter2"] = swoop.IntroCounter2;
+                    }
+                }
                 if (enemy is GiantGhiniBoss giant)
                 {
                     slot.fields["subid"] = giant.NativeSubId;

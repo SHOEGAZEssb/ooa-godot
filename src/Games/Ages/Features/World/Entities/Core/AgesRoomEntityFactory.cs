@@ -1243,6 +1243,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     _random,
                     owner.OnSoundRequested,
                     owner.BossShuttersClosed,
+                    () => -Mathf.FloorToInt(owner.ToScreen(Vector2.Zero).Y),
                     owner.BeginScreenShake,
                     owner.DisableLinkCollisionsAndMenu,
                     owner.EnableLinkCollisionsAndMenu,

@@ -16,6 +16,7 @@ internal sealed partial class SwoopBoss : EnemyCharacter
     private EnemyTerrainMovement _movement = null!;
     private Action<int> _playSound = null!;
     private Func<bool> _shuttersClosed = null!;
+    private Func<int> _cameraY = null!;
     private Action<int> _screenShake = null!;
     private Action _disableLink = null!;
     private Action _enableLink = null!;
@@ -27,6 +28,7 @@ internal sealed partial class SwoopBoss : EnemyCharacter
     private SwoopState _state = SwoopState.WaitingForDoors;
     private int _counter;
     private int _attackCounter;
+    private int _wingFlapCounter;
     private int _angle;
     private int _bounces;
     private int _zFixed;
@@ -42,6 +44,17 @@ internal sealed partial class SwoopBoss : EnemyCharacter
     internal SwoopState State => _state;
     internal int ZFixed => _zFixed;
     internal bool IntroActive => _introActive;
+    internal bool IntroControlsLocked => _introActive && _state != SwoopState.FlyingUp;
+    internal int? IntroNativeSubstate => !_initialized || _dying ? null : _state switch
+    {
+        SwoopState.WaitingForDoors => 0,
+        SwoopState.IntroFalling => 1,
+        SwoopState.IntroDialogue => 2,
+        SwoopState.FlyingUp when _introActive => 3,
+        _ => null
+    };
+    internal int IntroCounter1 => _counter;
+    internal int IntroCounter2 => _state == SwoopState.FlyingUp ? _wingFlapCounter : _bounces;
     protected override Vector2 AnimationDrawOffset => new(-16, -16);
     internal override bool CollisionEnabled =>
         base.CollisionEnabled && !_dying &&
@@ -67,6 +80,7 @@ internal sealed partial class SwoopBoss : EnemyCharacter
         OracleRandom random,
         Action<int> playSound,
         Func<bool> shuttersClosed,
+        Func<int> cameraY,
         Action<int> screenShake,
         Action disableLink,
         Action enableLink,
@@ -84,6 +98,7 @@ internal sealed partial class SwoopBoss : EnemyCharacter
         _movement = new EnemyTerrainMovement(this, room);
         _playSound = playSound;
         _shuttersClosed = shuttersClosed;
+        _cameraY = cameraY;
         _screenShake = screenShake;
         _disableLink = disableLink;
         _enableLink = enableLink;
@@ -155,6 +170,8 @@ internal sealed partial class SwoopBoss : EnemyCharacter
                 if (!_dialogueOpen())
                 {
                     _playSound(SoundId.MusMiniboss);
+                    // enemyBoss_beginMiniboss clears both disabled-object and menu flags.
+                    _enableLink();
                     BeginFlyingUp();
                 }
                 break;
@@ -219,10 +236,10 @@ internal sealed partial class SwoopBoss : EnemyCharacter
     private void BeginIntroFall()
     {
         _state = SwoopState.IntroFalling;
-        _zFixed = -(0x88 << 8);
+        _zFixed = ZAboveScreen(_cameraY(), 8, _zFixed);
         _speedZ = 0;
         _counter = 60;
-        _bounces = 1;
+        _bounces = 2;
         Visible = true;
         SetAnimation(2);
     }
@@ -233,13 +250,15 @@ internal sealed partial class SwoopBoss : EnemyCharacter
             return;
         if (_bounces > 0)
         {
-            _bounces--;
-            _speedZ = -0x180;
-            _screenShake(10);
-            _playSound(SoundId.SndDoorClose);
-            return;
+            if (--_bounces != 0)
+            {
+                _speedZ = -0x180;
+                _screenShake(10);
+                _playSound(SoundId.SndDoorClose);
+                return;
+            }
+            SetAnimation(0);
         }
-        SetAnimation(0);
         if (--_counter != 0)
             return;
         _state = SwoopState.IntroDialogue;
@@ -250,23 +269,33 @@ internal sealed partial class SwoopBoss : EnemyCharacter
     {
         ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex; // swoop_flyFurtherUp: visible80.
         _state = SwoopState.FlyingUp;
-        _counter = 3 * 0x30;
-        _speedZ = -0x100;
-        SetAnimation(3);
+        _counter = 3;
+        BeginWingFlap();
+    }
+
+    private void BeginWingFlap()
+    {
+        _wingFlapCounter = 0x30;
+        RestartAnimation(3);
         Visible = true;
     }
 
     private void UpdateFlyingUp(Player player)
     {
-        if ((_counter % 0x30) == 0)
+        AdvanceAnimation();
+        if (AnimationParameter != 0)
         {
-            _speedZ = -0x100;
             _playSound(SoundId.SndJump);
+            _speedZ = -0x100;
         }
-        _zFixed += _speedZ;
-        _speedZ += 0x08;
-        if (--_counter != 0)
+        UpdateHeight(0x08);
+        if (--_wingFlapCounter != 0)
             return;
+        if (--_counter != 0)
+        {
+            BeginWingFlap();
+            return;
+        }
 
         _state = SwoopState.Flying;
         _counter = 60;
@@ -376,6 +405,7 @@ internal sealed partial class SwoopBoss : EnemyCharacter
             return;
         }
         _acceptedGroundHit = false;
+        _speedZ = 0;
         BeginFlyingUp();
     }
 

@@ -30,10 +30,9 @@ internal sealed class SwoopBossRoomEntity
     {
     }
 
-    // wDisabledObjects remains set through Swoop's one-time entrance and is
-    // cleared when state 8's first flying-up handoff reaches state $0a. Later
-    // calls to swoop_beginFlyingUp do not write it again.
-    public bool DisablesSword => Entity.IntroActive;
+    // enemyBoss_beginMiniboss clears wDisabledObjects and wMenuDisabled
+    // as soon as the introductory text closes, before the first wing flap.
+    public bool DisablesSword => Entity.IntroControlsLocked;
     public bool DisablesItems => DisablesSword;
     public bool DisablesMovement => DisablesSword;
     public bool DisablesMenus => DisablesSword;
