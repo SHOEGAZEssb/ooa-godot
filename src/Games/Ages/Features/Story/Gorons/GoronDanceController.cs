@@ -32,7 +32,6 @@ internal sealed class GoronDanceController(GoronCaveScriptHost host)
         // goronSubid00@state0 only clears the dance bytes and animation.
         Initialize();
         Context.Player.Face(Vector2I.Down);
-        Context.Player.SetScriptedLinkAnimationMode(null);
     }
     internal void Restart()
     {
@@ -53,13 +52,13 @@ internal sealed class GoronDanceController(GoronCaveScriptHost host)
     {
         _state=2; _substate=0; _counter=30;
         Write(0xcfd4,0); Write(0xcfd2,2);
-        Context.Player.SetScriptedLinkAnimationMode(null); Context.Player.Face(Vector2I.Down);
+        host.QueueDanceAnimation(0x10, Vector2I.Down);
     }
     private void EndDance()
     {
         _state=4; _substate=0; _counter=60;
         Write(0xcfd4,0); Write(0xcfd2,2);
-        Context.Player.SetScriptedLinkAnimationMode(null); Context.Player.Face(Vector2I.Down);
+        host.QueueDanceAnimation(0x10, Vector2I.Down);
     }
     internal void Update()
     {
@@ -126,7 +125,7 @@ internal sealed class GoronDanceController(GoronCaveScriptHost host)
         if(_substate==0)
         {
             _substate=1; ResetRound(); Context.Sound.PlaySound(SoundId.SndWhistle);
-            Write(0xcfd2,2); Context.Player.SetScriptedLinkAnimationMode(null); Context.Player.Face(Vector2I.Down); return;
+            Write(0xcfd2,2); host.QueueDanceAnimation(0x10, Vector2I.Down); return;
         }
         if(_substate==3)
         {
@@ -168,12 +167,12 @@ internal sealed class GoronDanceController(GoronCaveScriptHost host)
         bool linkedPast=Context.Rooms.SaveData.IsLinkedGame&&(Context.Rooms.CurrentRoom.TilesetFlags&(int)TilesetFlags.Past)!=0;
         int animation=move==1?6:(linkedPast?new[]{2,3,1,3,0,0x50}:new[]{2,3,4,1,0,0x50})[presses];
         if(animation!=0x50) Write(0xcfd2,animation);
-        if(move==1) Context.Player.SetScriptedLinkAnimationMode(8);
+        if(move==1) host.QueueDanceAnimation(8);
         else if(presses!=5)
         {
             int direction=new[]{2,3,1,4,3}[presses];
-            Context.Player.SetScriptedLinkAnimationMode(direction==4?0x0e:null);
-            if(direction!=4) Context.Player.Face(direction switch {0=>Vector2I.Up,1=>Vector2I.Right,3=>Vector2I.Left,_=>Vector2I.Down});
+            if(direction==4) host.QueueDanceAnimation(0x0e);
+            else host.QueueDanceAnimation(0x10, direction switch {0=>Vector2I.Up,1=>Vector2I.Right,3=>Vector2I.Left,_=>Vector2I.Down});
         }
         Write(0xcfdc,Read(0xcfdc)+1);
         int next=NextMove();
@@ -186,7 +185,7 @@ internal sealed class GoronDanceController(GoronCaveScriptHost host)
     private void Fail(int reason)
     {
         Write(0xcfd1,reason); _substate=4; _failureScript=false; _counter=30;
-        Context.Sound.PlaySound(SoundId.SndError); Context.Player.SetScriptedLinkAnimationMode(2);
+        Context.Sound.PlaySound(SoundId.SndError); host.QueueDanceAnimation(2);
         bool subrosians=Context.Rooms.SaveData.IsLinkedGame&&(Context.Rooms.CurrentRoom.TilesetFlags&(int)TilesetFlags.Past)!=0;
         Write(0xcfd2,subrosians?2:4);
     }

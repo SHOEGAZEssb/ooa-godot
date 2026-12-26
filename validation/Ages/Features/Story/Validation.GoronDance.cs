@@ -33,6 +33,20 @@ public sealed partial class ValidationRoot
                 _runtimeState.ReadField("wLinkForceState") != native[0xcc4f] || native[0xcc4f] != 8,
                 $"{name} ROM position / direction / state request differs: {_player.PrecisePosition}/{expected}.");
         }
+        // The native dancer A handler writes a request; it must not
+        // change the active body until the following Link state08 visit.
+        var request = new LinkCollisionRom(bankedStack: true, game: OracleGame.Ages);
+        request[0xcfd7] = 1;
+        request[0xd030] = 0x10; request[0xd031] = 0x54; request[0xd020] = 2;
+        request.Call(0x7a4b, bank: 9, objectPage: 0xd4, restoresBank: false);
+        _runtimeState.SetWramByte(0xd030, 0x10); _runtimeState.SetWramByte(0xd031, 0x54);
+        _runtimeState.SetWramByte(0xd020, 2);
+        host.QueueDanceAnimation(8);
+        FailIf(_runtimeState.ReadField("wcc50") != request[0xcc50] ||
+            _runtimeState.ReadWramByte(0xd030) != request[0xd030] ||
+            _runtimeState.ReadWramByte(0xd031) != request[0xd031] ||
+            _runtimeState.ReadWramByte(0xd020) != request[0xd020] || request[0xcc50] != 8,
+            "The original dancer A request must leave the active animation bytes unchanged.");
         ReinitializeGameplayForValidation();
     }
 
@@ -103,14 +117,17 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(updates,Vector2.Zero,buttons,buttons,batched:batched);
             if(host.Dance.State==3&&wram.ReadWramByte(0xcfd4)!=0&&wram.ReadWramByte(0xcfd2)==6)
             {
-                playerPoseUpdates++;
                 foreach(var dancer in cave.Actors.Where(a=>a.Actor.Record.SubId==1))
                     // Goron tiles $20/$22 have 191 nonzero source pixels;
                     // Subrosian tiles $1c/$1e have 224.
                     FailIf(!dancer.Actor.Visible||dancer.Actor.CurrentAnimationOpaquePixels!=(batched?224:191),
                         $"Supporting dancer ${dancer.Actor.Record.Id:x2}:$01 lost its A-pose pixels in room $02:{room:x2}: {dancer.Actor.CurrentAnimationOpaquePixels}.");
+                // On the interaction's input visit the ROM queues $08.
+                // The next special-object visit consumes that exact request.
+                if (wram.ReadField("wcc50") == 0x08) continue;
                 FailIf(_player.ScriptedLinkAnimationMode!=0x08||!_player.Visible,
-                    "Goron dance A input did not select Link's visible DANCELEFT pose $08.");
+                    "Goron dance A input did not select Link's visible DANCELEFT pose $08 on its next native visit.");
+                playerPoseUpdates++;
                 using Image linkPose=((Texture2D)linkPoseTexture.Invoke(_player,[0x08,false])!).GetImage();
                 int opaque=0;
                 for(int y=0;y<linkPose.GetHeight();y++)

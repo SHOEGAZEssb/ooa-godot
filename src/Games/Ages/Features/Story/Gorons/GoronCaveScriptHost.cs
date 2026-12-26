@@ -68,7 +68,7 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
         if(Actor.Record.SubId==2&&Actor.Record.Id==AgesInteractionId.Goron)
         {
             Actor.SetScriptVisible(false); _jumpSpeedZ=-0x200;
-            Context.Player.Face(Vector2I.Up); Context.Player.SetScriptedLinkAnimationMode(null);
+            QueueDanceAnimation(0x10, Vector2I.Up);
             Wram.SetWramByte(0xcfd2,0); Context.Sound.PlaySound(SoundId.SndGoronDanceB);
             UpdateDanceJump(); return;
         }
@@ -139,7 +139,7 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
             Context.Player.SetCutsceneDrawZFixed(0); Wram.SetWramByte(0xcfd3,0); Actor.SetActive(false); return;
         }
         Context.Player.SetCutsceneDrawZFixed(_jumpZ);
-        if(_jumpSpeedZ==0) { Context.Player.Face(Vector2I.Down); Wram.SetWramByte(0xcfd2,2); }
+        if(_jumpSpeedZ==0) { QueueDanceAnimation(0x10, Vector2I.Down); Wram.SetWramByte(0xcfd2,2); }
     }
     public override void ScriptEnded()
     {
@@ -222,6 +222,14 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
         Context.Player.Face(direction);
         Context.Player.PutOnGroundForScript();
         Context.Player.RequestNativeState08Control(this);
+    }
+
+    // goronDance_turnLinkToDirection writes direction immediately, but
+    // state08 consumes the wcc50 animation request on Link's next visit.
+    internal void QueueDanceAnimation(int animation, Vector2I? direction = null)
+    {
+        if (direction is { } facing) Context.Player.Face(facing);
+        Wram.SetField("wcc50", checked((byte)animation));
     }
 
     private void FaceDown()
