@@ -1790,6 +1790,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRoom3f8Npcs);
         RunIsolatedValidation(ValidatePlenSecret);
         RunIsolatedValidation(ValidateTokayDimitriScrollEntry);
+        RunIsolatedValidation(ValidateTokayDimitriScrollPhaseRom, requiresRom: true);
         RunIsolatedValidation(ValidateTokayDimitriDeparture);
         RunIsolatedValidation(ValidateWildTokayGameplay);
         RunIsolatedValidation(ValidateWildTokayLossAndCancellation);

@@ -1,10 +1,11 @@
 
 namespace Oracles;
 
-internal sealed class TokayNpcRoomEntity(TokayCharacter npc, Action<TokayCharacter> initializeAccessory)
+internal sealed class TokayNpcRoomEntity(TokayCharacter npc, Action<TokayCharacter> initializeAccessory, OracleRuntimeState memory)
     : NpcCharacterRoomEntityAdapter(npc, npc.SetTransitionDrawOffset),
       IFixedRoomEntity, IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity,
-      IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IRoomEntityLifetime, INativeObjectGraphicsInitialization
+      IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IRoomEntityLifetime, INativeObjectGraphicsInitialization,
+      IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity, ITasNpcSlotState
 {
     private bool _deleted;
     private bool _graphicsAdmitted;
@@ -25,6 +26,32 @@ internal sealed class TokayNpcRoomEntity(TokayCharacter npc, Action<TokayCharact
     public bool RefreshVisibility => Entity.Record.SubId is not (0x0b or 0x0f or 0x10);
     public bool UpdatesDuringDialogue => (Script is not null||NativeUpdate is not null) && !_scriptInitialized || Entity.Record.SubId is 0x05 or 0x0e or 0x0f or 0x10 or 0x11 or 0x1e;
     public bool UpdatesDuringRoomEntityFreeze => ReservesInitializationSlot&&!_scriptInitialized || NativeUpdate is not null && (!_scriptInitialized||Entity.Record.SubId==5) || Script is not null && (!_scriptInitialized || Entity.Record.SubId is 0x0e or 0x0f or 0x10 or 0x11 or 0x1e);
+    // tokay.s @initSubid05 sets the always-update bit; the other
+    // listed subids fall through into that same state-zero handler.
+    private bool AlwaysUpdatesDuringScroll => npc.Record.SubId is 0x05 or 0x0e or 0x0f or 0x10 or 0x11 or 0x1e;
+
+    public ScreenTransitionPresentation PrepareForScreenTransition(Player? player, ICollection<RoomEntitySpawn> spawns)
+    {
+        var presentation = PrepareForScreenTransition(spawns);
+        if (player is null || !AlwaysUpdatesDuringScroll || Finished || !npc.Active) return presentation;
+        // The native state-zero handler loads the script and falls through
+        // to tokayState1 on this same physical interaction visit.
+        UpdateFrame(new RoomEntityFrame(player, memory.FrameCounter, false, null), spawns);
+        return npc.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
+    }
+
+    public void UpdateDuringScreenTransition(RoomEntityFrame frame)
+    {
+        if (AlwaysUpdatesDuringScroll && !Finished)
+            UpdateFrame(frame, []);
+    }
+
+    TasNpcSlotSnapshot? ITasNpcSlotState.CaptureNativeNpcSlot() =>
+        npc.Record.SubId is 0x0f or 0x10 && _scriptInitialized && Script is { } script
+            ? new(1, OracleObjectPosition.FromPixels(script.PrecisePosition), true,
+                Counter1: script.NativeCounter1, ScriptCommandIndex: script.CurrentCommandIndex)
+            : null;
+
     public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         // The rejected linked-game predicate still has a state-zero visit

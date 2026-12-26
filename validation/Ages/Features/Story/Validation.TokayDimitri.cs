@@ -105,9 +105,19 @@ public sealed partial class ValidationRoot
         for(int i=0;i<4&&!_dialogue.IsOpen;i++)StepGameplayUpdates(1,Vector2.Zero);
         FailIf(!_dialogue.IsOpen||_runtimeState.ReadWramByte(0xcc8a)!=0x81||_dialogue.Position.Y!=24||
             !_dialogue.CurrentMessage.Contains("This huge fish"),"First eligible post-scroll script must show top TX_0a1d.");
-        _dialogue.Close();StepGameplayUpdates(1,Vector2.Zero);
         var second=_entities.EntityAdapters<TokayNpcRoomEntity>().Single(s=>s.Npc.Record.SubId==0x10);
-        FailIf(second.Script!.NativeCounter1!=30,"Second Tokay must observe its peer's source signal in its own slot and install wait30.");
+        int resumeCommand = second.Script!.CurrentCommandIndex;
+        _dialogue.Close();StepGameplayUpdates(1,Vector2.Zero);
+        // A missed Dimitri-state test yields before the companion-signal
+        // test. The loop retains that exact instruction while text is active.
+        if (resumeCommand is 0 or 2)
+        {
+            FailIf(second.Script.NativeCounter1 != 0 || second.Script.CurrentCommandIndex != 1 ||
+                _runtimeState.ReadField("wDisabledObjects") != 0,
+                "The missed native Dimitri-state test must leave one Link update before disabling input.");
+            StepGameplayUpdates(1,Vector2.Zero);
+        }
+        FailIf(second.Script.NativeCounter1!=30,"Second Tokay must observe its peer's source signal in its own slot and install wait30.");
         StepGameplayUpdates(29,Vector2.Zero);FailIf(_dialogue.IsOpen,"Second Tokay opened TX_0a1e early.");
         StepGameplayUpdates(1,Vector2.Zero);
         FailIf(!_dialogue.IsOpen||_dialogue.Position.Y!=24||!_dialogue.CurrentMessage.Contains("Red fish"),"Second Tokay must present top TX_0a1e on wait30 zero.");

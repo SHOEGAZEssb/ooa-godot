@@ -596,7 +596,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                         tokay.Initialize(record, AgesGameContent.AssetRoot);
                         ConfigureTokayActor(tokay);
                         tokay.NativeAnimation=TokayAnimationMode.FaceLink;
-                        yield return new TokayNpcRoomEntity(tokay, InitializeTokayAccessory);
+                        yield return new TokayNpcRoomEntity(tokay, InitializeTokayAccessory, _runtimeState);
                         break;
                     }
                     var ordinary = record.Id == AgesInteractionId.Zora
@@ -2478,7 +2478,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 holder.SetFacingDirection(Vector2I.Down);
                 holder.NativeAnimation = TokayAnimationMode.FaceLink;
             }
-            return new TokayNpcRoomEntity(holder, InitializeTokayAccessory);
+            return new TokayNpcRoomEntity(holder, InitializeTokayAccessory, _runtimeState);
         }
 
         if (record.Id == AgesInteractionId.Tokay)
@@ -2509,7 +2509,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 bool returned = _saveData.HasRoomFlag(record.Group, record.Room, OracleSaveData.RoomFlag40);
                 if (returned) tokay.SetScriptAnimation(Resources.TokayInteractions.Animation(2));
             }
-            return new TokayNpcRoomEntity(tokay, InitializeTokayAccessory);
+            return new TokayNpcRoomEntity(tokay, InitializeTokayAccessory, _runtimeState);
         }
 
         if (record is { Group: 1, Room: 0xcb, Id: AgesInteractionId.Rosa, SubId: 0x00 })
@@ -3221,7 +3221,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             var npc = new TokayCharacter { Name = "TokayShopkeeper" };
             npc.Initialize(shopkeeper, AgesGameContent.AssetRoot);
             ConfigureTokayActor(npc);
-            return new TokayNpcRoomEntity(npc, InitializeTokayAccessory);
+            return new TokayNpcRoomEntity(npc, InitializeTokayAccessory, _runtimeState);
         });
     }
 

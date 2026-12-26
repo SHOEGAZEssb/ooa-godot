@@ -15,7 +15,7 @@ internal interface ITasNpcSlotState
 
 internal readonly record struct TasNpcSlotSnapshot(
     int? State, OracleObjectPosition? Position, bool HasAnimation,
-    int? ZFixed = null, int? Counter1 = null, int? Substate = null);
+    int? ZFixed = null, int? Counter1 = null, int? Substate = null, int? ScriptCommandIndex = null);
 
 // Sample the allocator and the live actor, not the presentation transform or a
 // reconstructed identifier. Raw bytes are a separate view of the clone's WRAM mirror.
@@ -481,6 +481,7 @@ internal sealed record TasObjectSlots(
                     if (snapshot.State is int state) slot.fields["state"] = state;
                     if (snapshot.Substate is int substate) slot.fields["substate"] = substate;
                     if (snapshot.Counter1 is int counter) slot.fields["counter1"] = counter;
+                    if (snapshot.ScriptCommandIndex is int command) slot.fields["script_command_index"] = command;
                     // The owner retains actual logical position and animation
                     // rather than fabricating a full native WRAM mirror.
                     if (snapshot.Position is OracleObjectPosition logicalPosition)
