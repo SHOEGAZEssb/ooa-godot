@@ -148,7 +148,12 @@ public sealed partial class ValidationRoot
             int boughtFlag = bracelet ? shop.BoughtBraceletFlag : shop.BoughtFeatherFlag;
             string source = $"Tokay shop $81:${original:x2}, batched={batched}";
             void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batched);
-            void Press() => StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"], batched);
+            void Press()
+            {
+                StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"], batched);
+                FailIf(_dialogue.IsOpen, source + ": stock subid dispatch must yield on the A press update.");
+                Step(1);
+            }
             void Approach()
             {
                 var stock = _entities.Entities<TokayShopItem>().Single(item => item.OriginalSubId == original);
@@ -170,22 +175,26 @@ public sealed partial class ValidationRoot
                 // linkState04 initializes its get-item pose before testing
                 // inactive text on the following update; returning state01
                 // then yields once more before normal input resumes.
-                Step(2);
-                FailIf(owner.HasState || _player.CutsceneControlled || _player.IsHoldingItemTwoHands ||
+                for (int visit = 0; visit < 6 && !_player.NativeNormalStateForInteraction; visit++)
+                    Step(1);
+                FailIf(owner.HasState || !_player.NativeNormalStateForInteraction || _player.CutsceneControlled || _player.IsHoldingItemTwoHands ||
                     _entities.Entities<GroundTreasurePickup>().Count != 0,
                     source + $": reward completion must restore player control and remove its treasure (stage={owner.Stage}, controlled={_player.CutsceneControlled}, held={_player.IsHoldingItemTwoHands}, treasures={_entities.Entities<GroundTreasurePickup>().Count}, normal={_player.NativeNormalStateForInteraction}, getPhase={SomariaPrivate<int>(_player, "_getItemStatePhase")}, text={_dialogue.IsOpen}).");
             }
             Approach(); Press();
             FailIf(owner.Stage != TokayTradingStage.ShopPrompt || !_dialogue.IsOpen,
                 source + ": real A input must offer the shovel exchange.");
-            _dialogue.SubmitChoiceForValidation(0); Step(1);
+            _dialogue.SubmitChoiceForValidation(0); Step(2);
+            FailIf(_inventory.HasTreasure(TreasureId.Shovel) || _inventory.HasTreasure(treasure),
+                source + ": native helper must lose the shovel before the newly allocated reward is collected.");
+            Step(1);
             FailIf(!_inventory.HasTreasure(treasure) || _inventory.HasTreasure(0x15) ||
                 _saveData.HasGlobalFlag(boughtFlag),
                 source + ": borrowing must exchange the shovel without setting the purchase flag.");
             CompleteReward();
             Approach(); Press();
             FailIf(owner.Stage != TokayTradingStage.ShopPrompt, source + ": borrowed item must expose its shovel-return stock.");
-            _dialogue.SubmitChoiceForValidation(0); Step(1);
+            _dialogue.SubmitChoiceForValidation(0); Step(2);
             FailIf(owner.Stage != TokayTradingStage.ShopReturnText || !_inventory.HasTreasure(treasure),
                 source + ": return text TX_0a28 must precede losing the borrowed item.");
             _dialogue.Close(); Step(1); CompleteReward();
@@ -201,13 +210,13 @@ public sealed partial class ValidationRoot
             }
             Seeds(0x09);
             Approach(); Press();
-            _dialogue.SubmitChoiceForValidation(0); Step(1);
+            _dialogue.SubmitChoiceForValidation(0); Step(2);
             FailIf(owner.Stage != TokayTradingStage.ShopResultText || _inventory.HasTreasure(treasure) ||
                 _saveData.HasGlobalFlag(boughtFlag), source + ": nine seeds must reject the permanent purchase.");
-            _dialogue.Close(); Step(1);
+            _dialogue.Close(); Step(4);
             Seeds(0x10);
             Approach(); Press();
-            _dialogue.SubmitChoiceForValidation(0); Step(1);
+            _dialogue.SubmitChoiceForValidation(0); Step(2);
             CompleteReward();
             FailIf(!_inventory.HasTreasure(treasure) || !_saveData.HasGlobalFlag(boughtFlag) ||
                 (bracelet ? _inventory.ScentSeeds : _inventory.MysterySeeds) != 0,

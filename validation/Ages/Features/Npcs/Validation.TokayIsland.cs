@@ -668,7 +668,7 @@ public sealed partial class ValidationRoot
         _inventory.LoseTreasure(TreasureId.Bracelet);
         _inventory.LoseTreasure(TreasureId.Shovel);
         LoadValidationRoom(2, 0xe4);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(4);
         List<TokayShopItem> stock = _entities.Entities<TokayShopItem>();
         NpcCharacter shopkeeper = _entities.Entities<NpcCharacter>().Single(npc =>
             npc.Record is { Id: AgesInteractionId.Tokay, SubId: 0x0e });
@@ -691,6 +691,7 @@ public sealed partial class ValidationRoot
         _player.WarpTo(stock[0].Position + Vector2.Down * 10, recordSafe: false);
         _player.Face(Vector2I.Up);
         bool selectedStock = trading.TryInteractPlayer(_player);
+        StepRoomEventFrames(2);
         FailIf(
             !selectedStock ||
             trading.Stage != TokayTradingStage.ShopPrompt ||
@@ -698,7 +699,7 @@ public sealed partial class ValidationRoot
             "The feather stock did not offer its source bracelet return branch " +
             $"(selected={selectedStock}, stage={trading.Stage}, text='{_dialogue.CurrentMessage}').");
         _dialogue.SubmitChoiceForValidation(1);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(2);
         FailIf(
             trading.Stage != TokayTradingStage.ShopResultText ||
             _dialogue.CurrentMessage != DialogueBox.PlainText(database.Text(0x0a29)),
@@ -712,7 +713,7 @@ public sealed partial class ValidationRoot
         _inventory.GiveTreasure(TreasureId.Bracelet, 1);
         _inventory.EquipB(TreasureId.Bracelet);
         LoadValidationRoom(2, 0xe4);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(4);
         stock = _entities.Entities<TokayShopItem>();
         TokayShopItem featherStock = stock.Single(item =>
             item.OriginalSubId == 0);
@@ -728,6 +729,7 @@ public sealed partial class ValidationRoot
             featherStock.Position + Vector2.Down * 10, recordSafe: false);
         _player.Face(Vector2I.Up);
         selectedStock = trading.TryInteractPlayer(_player);
+        StepRoomEventFrames(2);
         FailIf(
             !selectedStock || trading.Stage != TokayTradingStage.ShopPrompt ||
             _dialogue.CurrentMessage !=
@@ -735,7 +737,7 @@ public sealed partial class ValidationRoot
             "The left Feather stock did not offer the equipped Bracelet's " +
             "source return branch.");
         _dialogue.SubmitChoiceForValidation(0);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(2);
         FailIf(
             trading.Stage != TokayTradingStage.ShopReturnText ||
             !_inventory.HasTreasure(TreasureId.Bracelet) ||
@@ -747,14 +749,18 @@ public sealed partial class ValidationRoot
             "The return helper changed inventory during TX_0a28.");
         _dialogue.Close();
         StepRoomEventFrames(1);
+        FailIf(_inventory.HasTreasure(TreasureId.Bracelet) || _inventory.HasTreasure(TreasureId.Shovel) ||
+            braceletStock.SubId != 1 || _entities.Entities<GroundTreasurePickup>().Count != 1,
+            "The helper must allocate the shovel before collection and transform the later stock in its own visit.");
+        StepRoomEventFrames(1);
         FailIf(
             trading.Stage != TokayTradingStage.ShopReward ||
             !_inventory.HasTreasure(TreasureId.Shovel) ||
             _inventory.HasTreasure(TreasureId.Bracelet) ||
             _inventory.EquippedB != TreasureId.Shovel ||
-            featherStock.SubId != 0 || braceletStock.SubId != 3,
+            featherStock.SubId != 0 || braceletStock.SubId != 1,
             "tokayShopItem_giveShovelAndLoseBracelet did not preserve its " +
-            "same-update equipped inventory and pre-transform stock boundary.");
+            "same-update equipped inventory and later-slot stock transformation.");
         StepRoomEventFrames(1);
         TokayShopPlacementRecord braceletVisual = shopDatabase.Visual(1);
         FailIf(
@@ -774,9 +780,14 @@ public sealed partial class ValidationRoot
             $"${braceletVisual.TileBase:x2}, palette=" +
             $"${braceletStock.Placement.Palette:x2}/" +
             $"${braceletVisual.Palette:x2}, text={_dialogue.IsOpen}).");
+        GroundTreasurePickup shovelReward = _entities.Entities<GroundTreasurePickup>().Single();
+        AdvanceRewardToHeldForValidation(shovelReward, _entities);
+        InitializeGetItemStateForValidation();
         _dialogue.Close();
+        _player.AdvanceApplicationUpdate();
         _interactions.Update(1.0 / 60.0, _player);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(2);
+        _player.AdvanceApplicationUpdate();
         FailIf(
             trading.Stage != TokayTradingStage.Inactive ||
             _player.CutsceneControlled || _player.IsHoldingItemTwoHands,
@@ -785,7 +796,7 @@ public sealed partial class ValidationRoot
 
         _inventory.LoseTreasure(TreasureId.Shovel);
         LoadValidationRoom(2, 0xe4);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(4);
         stock = _entities.Entities<TokayShopItem>();
         _player.WarpTo(
             stock[0].Position + Vector2.Down * 10, recordSafe: false);
@@ -795,15 +806,17 @@ public sealed partial class ValidationRoot
         _inventory.GiveTreasure(TreasureId.MysterySeeds, 1);
         _inventory.SetMysterySeedsFromScript(0x10);
         selectedStock = trading.TryInteractPlayer(_player);
+        StepRoomEventFrames(2);
         FailIf(
             !selectedStock || trading.Stage != TokayTradingStage.ShopPrompt ||
             _dialogue.CurrentMessage !=
                 DialogueBox.PlainText(database.Text(0x0a2b)),
             "The feather stock did not offer its ten-Mystery-Seed purchase.");
         _dialogue.SubmitChoiceForValidation(0);
-        StepRoomEventFrames(1);
+        StepRoomEventFrames(3);
         GroundTreasurePickup featherReward =
             _entities.Entities<GroundTreasurePickup>().Single();
+        AdvanceRewardToHeldForValidation(featherReward, _entities);
         InitializeGetItemStateForValidation();
         FailIf(
             trading.Stage != TokayTradingStage.ShopReward ||
@@ -817,7 +830,10 @@ public sealed partial class ValidationRoot
             _dialogue.CurrentMessage != DialogueBox.PlainText(
                 treasures.GetObject("TREASURE_OBJECT_FEATHER_02").Message),
             "Accepting the Tokay feather trade did not consume ten Mystery " +
-            "Seeds and grant `$17:$02 with treasure-object parameter `$01.");
+            "Seeds and grant `$17:$02 with treasure-object parameter `$01. " +
+            $"stage={trading.Stage}, held={featherReward.Held}/{_player.IsHoldingItemTwoHands}, seeds={_inventory.MysterySeeds:x2}, " +
+            $"level={_inventory.FeatherLevel}, bought={_saveData.HasGlobalFlag(shopDatabase.BoughtFeatherFlag)}, " +
+            $"removed={stock[0].Removed}, blocks={_entities.BlocksLink(stock[0].Position)}, text={_dialogue.IsOpen}/{_dialogue.CurrentMessage}.");
         _dialogue.Close();
         _player.AdvanceApplicationUpdate();
         _interactions.Update(1.0 / 60.0, _player);

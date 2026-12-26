@@ -2630,6 +2630,14 @@ use scriptHelper:tokayWithShieldUpgradeScript
   at 8 handler=GiveShield
   at 13 host=BranchYield
 
+table cutscenes/tokay_shop_item_commands
+on checkabutton,jumpifobjectbyteeq actor=Stock
+on showtextlowindex handler=pos
+on jumptable_memoryaddress group=Count2
+on jumptable_objectbyte host=JumpTableYield handler=@operands group=Count7
+on asm15 handler=@helper
+use scripts:tokayShopItemScript
+
 table cutscenes/tokay_shopkeeper_commands
 use scripts:tokayShopkeeperScript
   at 0,1 actor=Tokay

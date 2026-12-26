@@ -3,6 +3,72 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateTokayShopItemScriptRom()
+    {
+        foreach (bool batched in new[] { false, true })
+        foreach (int original in new[] { 0, 1 })
+        {
+            var save = OracleSaveData.CreateStandardGame(OracleGame.Ages);
+            save.SetLinkName("Link");
+            save.SetGlobalFlag(AgesGlobalFlag.PregameIntroDone); save.SetGlobalFlag(GlobalFlag.IntroDone);
+            InitializeTransientSession(save);
+            var shop = new TokayShopDatabase();
+            _saveData.SetGlobalFlag(shop.BoughtFeatherFlag, false);
+            _saveData.SetGlobalFlag(shop.BoughtBraceletFlag, false);
+            _inventory.LoseTreasure(TreasureId.Feather); _inventory.LoseTreasure(TreasureId.Bracelet);
+            _inventory.LoseTreasure(TreasureId.SeedSatchel); _inventory.GiveTreasure(TreasureId.Shovel, 1);
+            _inventory.SetScriptedEquippedItems(0, 0);
+            LoadValidationRoom(2, 0xe4);
+            var stock = _entities.EntityAdapters<TokayShopItemRoomEntity>()
+                .Single(item => ((TokayShopItem)item.Node).OriginalSubId == original);
+            _player.WarpTo(stock.Node.Position + Vector2.Down * 10); _player.Face(Vector2I.Up);
+            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0,
+                (int)_player.Position.X, (int)_player.Position.Y);
+            foreach (var item in _entities.Entities<TokayShopItem>())
+            {
+                int at = 0xd040 + _entities.InteractionSlot(item) * 256;
+                native[at] = 1; native[at+1] = 0x81; native[at+2] = (byte)item.OriginalSubId;
+                native[at+11] = (byte)item.Position.Y; native[at+13] = (byte)item.Position.X;
+            }
+            int selected = 0xd040 + _entities.InteractionSlot(stock.Node) * 256;
+            string source = $"Tokay shop $81:{original:x2}, batched={batched}";
+            int visits = 0;
+            void Visit(int count = 1) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>
+            {
+                visits++;
+                native.AdvanceInteractions(_entities.FrameCounter);
+                FailIf(_runtimeState.ReadWramByte(0xcc8a) != native[0xcc8a] ||
+                    _runtimeState.ReadWramByte(0xcc02) != native[0xcc02],
+                    source + $": visit {visits} physical slot script masks differ: objects={_runtimeState.ReadWramByte(0xcc8a):x2}/{native[0xcc8a]:x2}; menu={_runtimeState.ReadWramByte(0xcc02):x2}/{native[0xcc02]:x2}; native text generation={native.TextGeneration}.");
+                native[0xcba0] = _dialogue.IsOpen ? (byte)1 : (byte)0;
+            });
+            Visit(4);
+            FailIf(!stock.TryQueueAButton(_player), source + ": native A-button point did not select stock.");
+            native[selected+0x31] = 1;
+            Visit();
+            FailIf(_dialogue.IsOpen || native.TextGeneration != 0,
+                source + ": native subid jumptable must yield before its text request.");
+            Visit();
+            int id = original == 0 ? 0x0a2c : 0x0a33;
+            FailIf(_dialogue.SourceTextId != id || _dialogue.NativeTextboxPosition != 2 ||
+                native.Word(0xcba2) != id + 0x400 || native.TextGeneration != 1,
+                source + ": original trade text ID, requested update or fixed box position differs.");
+            _dialogue.SubmitChoiceForValidation(1); native[0xcba0] = 0; native[0xcba5] = 1;
+            Visit();
+            FailIf(_dialogue.IsOpen || native.TextGeneration != 1,
+                source + ": native text-option jumptable must yield before decline dialogue.");
+            Visit();
+            FailIf(_dialogue.SourceTextId != 0x0a2d || _dialogue.NativeTextboxPosition != 2 ||
+                native.Word(0xcba2) != 0x0e2d || native.TextGeneration != 2,
+                source + ": native decline text ID and timing differ.");
+            _dialogue.Close(); native[0xcba0] = 0;
+            Visit(5);
+            FailIf(_runtimeState.ReadWramByte(0xcc8a) != 0 || !_inventory.HasTreasure(TreasureId.Shovel),
+                source + ": declined trade did not return to native idle.");
+        }
+        ReinitializeGameplayForValidation();
+    }
+
     private void ValidateTokayShopkeeperScriptRom()
     {
         foreach(bool batched in new[]{false,true})

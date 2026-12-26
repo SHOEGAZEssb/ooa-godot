@@ -14,6 +14,8 @@ internal partial class TokayShopItem : TransitionOffsetNode2D
     internal int Treasure { get; private set; }
     internal int CollisionRadius { get; private set; }
     internal bool Removed { get; private set; }
+    internal int NativeInitialAnimationCounter => _frames[0].Duration;
+    internal int NativeInitialAnimationParameter => _frames[0].Parameter;
     private bool _initialized;
     internal bool DeleteOnInitialization { get; set; }
 
@@ -49,7 +51,7 @@ internal partial class TokayShopItem : TransitionOffsetNode2D
                     source, frame.EncodedOam, placement.TileBase,
                     placement.Palette, paletteOverride: null,
                     sourceGrayscaleInverted: true);
-            _frames.Add(new TokayShopItemFrame(texture, offset, frame.Duration));
+            _frames.Add(new TokayShopItemFrame(texture, offset, frame.Duration, frame.Parameter));
         }
         if (_frames.Count == 0)
             throw new InvalidOperationException(
@@ -61,10 +63,7 @@ internal partial class TokayShopItem : TransitionOffsetNode2D
     {
         if (!_initialized || Removed || player.CutsceneControlled)
             return false;
-        Vector2 point = OracleObjectMath.ToPixelPosition(player.Position) +
-            player.FacingVector * NpcCharacter.AButtonPointOffset;
-        Vector2 delta = Position - point;
-        return Mathf.Abs(delta.X) < 12 && Mathf.Abs(delta.Y) < 12;
+        return NativeAButtonProbe.Contains(player, Position, CollisionRadius, CollisionRadius);
     }
 
     internal bool BlocksLink(Vector2 linkCenter)
@@ -115,4 +114,4 @@ internal partial class TokayShopItem : TransitionOffsetNode2D
 }
 
 internal sealed record TokayShopItemFrame(
-    Texture2D Texture, Vector2 Offset, int Duration);
+    Texture2D Texture, Vector2 Offset, int Duration, int Parameter);

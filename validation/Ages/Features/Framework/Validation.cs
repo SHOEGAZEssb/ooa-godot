@@ -1767,6 +1767,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateTokayRecoveryScriptRom, requiresRom: true);
         RunIsolatedValidation(ValidateTokayGenericNpcRom, requiresRom: true);
         RunIsolatedValidation(ValidateTokayShopkeeperScriptRom, requiresRom: true);
+        RunIsolatedValidation(ValidateTokayShopItemScriptRom, requiresRom: true);
         RunIsolatedValidation(ValidateTokayMuseumStatuesRom, requiresRom: true);
         RunIsolatedValidation(ValidateTokayShieldScriptRom, requiresRom: true);
         RunIsolatedValidation(ValidateTokayVineScriptRom, requiresRom: true);

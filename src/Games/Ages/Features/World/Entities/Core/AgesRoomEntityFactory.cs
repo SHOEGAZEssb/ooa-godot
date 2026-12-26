@@ -22,6 +22,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     internal Func<NpcRecord, IRoomEntity>? RaftonFactory { get; set; }
     internal Func<OracleRoomData, NativeObjectInstruction, IRoomEntity>? RaftwreckFactory { get; set; }
     internal TokayTheftEvent? TokayTheft { get; set; }
+    internal TokayTradingEvent? TokayTrading { get; set; }
     internal VasuShopEvent? VasuScript { get; set; }
     internal Func<NpcRecord, IRoomEntity>? GhostKidsFactory { get; set; }
     internal Func<OracleRoomData, NativeObjectInstruction, IRoomEntity>? RemoteMakuFactory { get; set; }
@@ -3209,7 +3210,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             item.Initialize(
                 visual, placement.PlacedSubId, subId, treasure,
                 Resources.TokayShop.ItemCollisionRadius);
-            return new TokayShopItemRoomEntity(item);
+            return new TokayShopItemRoomEntity(item, owner, TokayTrading ?? throw new InvalidOperationException("Tokay stock has no native script context."));
         }
 
         NpcRecord shopkeeper = records[0];

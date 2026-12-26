@@ -257,10 +257,7 @@ public sealed class RoomEventController
                 "shopkeeper.s:lynnaShop:player",
                 Get<LynnaShopEvent>().TryInteractPlayer),
             NpcInteractionHandler.ForPlayer(
-                "syrup.s:shopItem", Get<SyrupShopEvent>().TryInteractPlayer),
-            NpcInteractionHandler.ForPlayer(
-                "tokayShopItem.s:interactionCode81",
-                Get<TokayTradingEvent>().TryInteractPlayer)
+                "syrup.s:shopItem", Get<SyrupShopEvent>().TryInteractPlayer)
         ];
         _context.Entities.RoomInitializing += OnRoomInitializing;
         _context.Entities.RoomEntitiesLoaded += OnRoomEntitiesLoaded;
@@ -279,6 +276,7 @@ public sealed class RoomEventController
         entityFactory.RaftonFactory = Get<RaftonEvent>().CreatePlacedActor;
         entityFactory.RaftwreckFactory = Get<RaftwreckEvent>().CreatePlacedActor;
         entityFactory.TokayTheft = Get<TokayTheftEvent>();
+        entityFactory.TokayTrading = Get<TokayTradingEvent>();
         entityFactory.VasuScript = Get<VasuShopEvent>();
         entityFactory.GhostKidsFactory = Get<GraveyardGhostKidsEvent>().CreatePlacedActor;
         entityFactory.RemoteMakuFactory = (room, source) =>
