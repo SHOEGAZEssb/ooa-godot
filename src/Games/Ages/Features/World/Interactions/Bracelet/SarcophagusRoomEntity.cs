@@ -7,9 +7,12 @@ internal sealed partial class SarcophagusRoomEntity : TransitionOffsetNode2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, INativeBraceletRoomEntity,
     IBraceletChildRoomEntity, IReservedBraceletCollisionRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IScreenTransitionPreloadRoomEntity
+    IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => State == 0 && !Finished
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(AgesInteractionId.Sarcophagus, _record.SubId) : null;
     private readonly DungeonObjectRecord _record;
     private readonly OracleRoomData _room;
     private readonly OracleSaveData _save;

@@ -89,6 +89,50 @@ public sealed partial class ValidationRoot
                         seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate),
                     $"Crystal seed contact ${seed.SeedItem:x2}, outside={outside}: native effect20 must signal the projectile's own impact lifecycle.");
             }
+
+            // The crystal creates INTERAC $82:$80 during the PART pass.
+            // Both the ordinary sarcophagus and this debris subtype execute
+            // interactionInitGraphics before branching in state zero.
+            foreach (bool warm in new[] { false, true })
+            {
+                rooms.SaveData.SetRoomFlag(group, room, (byte)data.MoonlitRoomFlag, false);
+                root.LoadDebugRoom(group, room);
+                memory.SetField("wDisabledObjects", 0);
+                using (var setup = world.RunObjectPass(FixedUpdateClock.UpdateDelta, link))
+                    while (setup.MoveNext()) { }
+                var crystal = world.Entities<MoonlitGrottoCrystalRoomEntity>().Single();
+                var native = SharedNativeEnemyReference(rooms, link, EnemyId.Armos);
+                const int cursor = 0xcc06, headers = 0xcc08, child = 0xd240;
+                // Independently stage a resident cursor and a spare slot.
+                // The native child must either reuse $72 or replace slot 3.
+                for (int address = cursor; address < headers + 16; address++)
+                {
+                    byte value = address == cursor ? (byte)3 :
+                        warm && address == headers + 10 ? (byte)0x72 : (byte)0;
+                    memory.SetWramByte(address, value);
+                    native.SetNativeByte(address, value);
+                }
+                native[child] = 1;
+                native[child + 1] = 0x82;
+                native[child + 2] = 0x80;
+                native.AdvanceInteractions(world.FrameCounter);
+                crystal.ApplySwordHit(crystal.CollisionBounds, crystal.Position, 2,
+                    EnemyKnockbackStrength.None, new List<RoomEntitySpawn>());
+                var transfers = new List<byte>();
+                using (var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, link))
+                    while (pass.MoveNext()) transfers.Add(pass.Current);
+                var debris = world.Entities<SarcophagusRoomEntity>().Single();
+                FailIf(debris.State != native[child + 4] || debris.Counter != native[child + 6] ||
+                    !transfers.SequenceEqual(warm ? Array.Empty<byte>() : new byte[] { 0x72 }),
+                    $"Crystal debris must initialize its real native graphics once on its birth visit; warm={warm}, transfers={string.Join(",", transfers)}.");
+                for (int address = cursor; address < headers + 16; address++)
+                {
+                    // wcc07 is VRAM loader scratch, not a residency byte.
+                    if (address == cursor + 1) continue;
+                    FailIf(memory.ReadWramByte(address) != native.ReadNativeByte(address),
+                        $"Crystal debris graphics residency ${address:x4}, warm={warm}: clone ${memory.ReadWramByte(address):x2}, ROM ${native.ReadNativeByte(address):x2}.");
+                }
+            }
         });
     }
 }

@@ -115,6 +115,8 @@ public static class AgesInteractionId
     public const int GhiniHarassingMoosh = 0x73;
     // constants/ages/interactions.s: INTERAC_DECORATION
     public const int Decoration = 0x80;
+    // constants/ages/interactions.s: INTERAC_SARCOPHAGUS
+    public const int Sarcophagus = 0x82;
     // constants/ages/interactions.s: INTERAC_BOMB_UPGRADE_FAIRY
     public const int BombUpgradeFairy = 0x83;
     // constants/ages/interactions.s: INTERAC_MAKU_FLOWER

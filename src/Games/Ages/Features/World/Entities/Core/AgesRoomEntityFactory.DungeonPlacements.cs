@@ -14,7 +14,7 @@ internal sealed partial class AgesRoomEntityFactory
     {
         if (!owner.InteractionSlotAvailable) return null;
         var actor = CreateSarcophagus(new(room.Group, room.Id, -1, DungeonObjectKind.Sarcophagus,
-            0x82, 0x80, (int)position.Y, (int)position.X, DungeonObjectCondition.Always,
+            AgesInteractionId.Sarcophagus, 0x80, (int)position.Y, (int)position.X, DungeonObjectCondition.Always,
             "grottoCrystal.s:partCode24 objectCreateInteraction"), room);
         owner.AddEntity(actor);
         return actor;
