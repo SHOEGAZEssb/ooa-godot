@@ -2,9 +2,28 @@
 namespace Oracles;
 
 /// <summary>The event advances this original interaction slot, including native NPC work.</summary>
-internal sealed class CarpenterRoomEntity : NpcCharacterRoomEntityAdapter, IRoomBlocker, ITalkTarget
+internal sealed class CarpenterRoomEntity : NpcCharacterRoomEntityAdapter, IRoomBlocker, ITalkTarget,
+    INativeInteractionRoomEntity, INativeObjectGraphicsInitialization, IFixedRoomEntity, IRoomEntityLifetime,
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     private CarpenterEvent? _event;
+    private readonly OracleRuntimeState _memory;
+    private readonly OracleSaveData? _save;
+    private readonly CarpenterDatabase _database;
+    private NativeInteractionState? _slot;
+    private bool _initialized;
+    public bool Finished { get; private set; }
+    public bool NativeInitializationPending => !_initialized && !Finished;
+    public bool UpdatesDuringDialogue => NativeInitializationPending;
+    public bool UpdatesDuringRoomEntityFreeze => NativeInitializationPending;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => NativeInitializationPending && GlobalAdmissionAllowed
+        ? InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(AgesInteractionId.Carpenter, Npc.BaseRecord.SubId) : null;
+
+    // carpenter.s checks the bridge and Zelda gates before interactionInitGraphics;
+    // unreturned workers and other companion variants reject only after loading it.
+    private bool GlobalAdmissionAllowed => _save?.HasGlobalFlag(_database.Constant("bridge-flag")) != true &&
+        (_save?.IsLinkedGame != true || _save.HasGlobalFlag(_database.Constant("zelda-flag")));
     public int ScriptSubid { get; }
     public bool Returned { get; }
     public NpcCharacter Npc => Entity;
@@ -14,10 +33,12 @@ internal sealed class CarpenterRoomEntity : NpcCharacterRoomEntityAdapter, IRoom
         OracleRuntimeState runtime, OracleSaveData? save, OracleRoomData room, long tick)
         : base(npc, npc.SetTransitionDrawOffset)
     {
+        _memory = runtime;
+        _save = save;
+        _database = database;
         int found = runtime.ReadWramByte(database.Constant("found-address"));
         int subid = npc.Record.SubId & 0x0f;
-        if (save?.HasGlobalFlag(database.Constant("bridge-flag")) == true ||
-            (save?.IsLinkedGame == true && !save.HasGlobalFlag(database.Constant("zelda-flag"))))
+        if (!GlobalAdmissionAllowed)
             npc.SetActive(false);
         ScriptSubid = subid;
         if (subid >= 2)
@@ -55,6 +76,48 @@ internal sealed class CarpenterRoomEntity : NpcCharacterRoomEntityAdapter, IRoom
         // carpenter.s @initialize sets visiblec2. The $01 blocker does not
         // run interactionAnimateAsNpc, so no later draw-priority write reveals it.
         if (subid == 1) npc.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+    }
+
+    public void BindNativeInteractionSlot(int slot)
+    {
+        _slot = new(_memory, slot);
+        _slot.Clear();
+        var source = Npc.BaseRecord;
+        _slot[0x40] = 1;
+        _slot[0x41] = source.Id;
+        _slot[0x42] = source.SubId;
+        _slot[0x43] = source.Var03;
+        _slot.Position = new Vector2(source.X, source.Y);
+    }
+
+    private void Admit()
+    {
+        if (!NativeInitializationPending) return;
+        _initialized = true;
+        if (!GlobalAdmissionAllowed || !Npc.Active)
+        {
+            Finished = true;
+            Npc.SetActive(false);
+            Npc.NativeActivationChanged?.Invoke(false);
+            return;
+        }
+        // The script host continues to own the live initialized actor.
+        // Retaining the allocation here preserves its original physical slot.
+        if (_slot is not null) _slot[0x44] = 1;
+    }
+
+    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Admit();
+
+    public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        Admit();
+        return Finished ? ScreenTransitionPresentation.Hidden : base.PrepareForScreenTransition(spawns);
+    }
+
+    public void ReleaseNativeInteractionSlot()
+    {
+        _slot?.Clear();
+        _slot = null;
     }
 
     public bool BlocksLink(Vector2 center) => Entity.BlocksLinkCenter(center);

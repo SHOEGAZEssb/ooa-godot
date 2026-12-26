@@ -49,6 +49,65 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation();
     }
 
+    private void ValidateCarpenterWorkerAdmissionRom()
+    {
+        foreach (var (linked, zelda, bridge, found) in new[]
+        {
+            (false, false, false, 0), (false, false, false, 4),
+            (false, false, false, 0x1c), (false, false, true, 0),
+            (true, false, false, 0), (true, true, false, 8)
+        })
+        {
+            ReinitializeGameplayForValidation();
+            var data = _roomEvents.Get<CarpenterEvent>().Database;
+            _saveData.SetLinkedGame(linked);
+            _saveData.SetGlobalFlag(data.Constant("zelda-flag"), zelda);
+            _saveData.SetGlobalFlag(data.Constant("bridge-flag"), bridge);
+            _runtimeState.SetWramByte(data.Constant("found-address"), (byte)found);
+            LoadValidationRoom(0, 0x25);
+            var actors = _entities.EntityAdapters<CarpenterRoomEntity>().ToArray();
+            FailIf(actors.Length != 5, "All five carpenter placements must exist before state-zero admission.");
+            var native = new BraceletRom(_currentRoom, _player.Position, 2, 0xff);
+            native.LoadSave(_saveData);
+            native.SetNativeByte(_runtimeState.FieldAddress("wIsLinkedGame"), linked ? (byte)1 : (byte)0);
+            native.SetNativeByte(_runtimeState.FieldAddress("wActiveGroup"), 0);
+            native.SetNativeByte(_runtimeState.FieldAddress("wActiveRoom"), 0x25);
+            native.SetNativeByte(_runtimeState.FieldAddress("wScrollMode"), 1);
+            native.SetNativeByte(data.Constant("found-address"), (byte)found);
+            native.ParseObjectAddress(NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot).Root(0, 0x25));
+            int[] addresses = actors.Select(actor => 0xd040 + _entities.InteractionSlots.RequireIndex(actor) * 256).ToArray();
+            for (int i = 0; i < addresses.Length; i++)
+            {
+                int address = addresses[i];
+                FailIf(native.ReadNativeByte(address) != 1 || native.ReadNativeByte(address + 1) != 0x9a ||
+                    native.ReadNativeByte(address + 2) != i || native.ReadNativeByte(address + 4) != 0 ||
+                    Enumerable.Range(0, 64).Any(offset =>
+                        native.ReadNativeByte(address + offset) != _runtimeState.ReadWramByte(address + offset)),
+                    $"Carpenter source-order allocation differs for subid ${i:x2}, slot ${address:x4}.");
+            }
+
+            byte header = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(AgesInteractionId.Carpenter, 0);
+            int headerAddress = _runtimeState.FieldAddress("wLoadedObjectGfx");
+            bool CloneResident() => Enumerable.Range(0, 8).Any(slot =>
+                _runtimeState.ReadWramByte(headerAddress + slot * 2) == header);
+            bool before = CloneResident();
+            native.AdvanceInteractions(_entities.FrameCounter);
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            bool global = !bridge && (!linked || zelda);
+            for (int i = 0; i < addresses.Length; i++)
+            {
+                bool shouldLive = global && (i < 2 || (found & (1 << i)) != 0);
+                bool romLive = native.ReadNativeByte(addresses[i]) != 0;
+                bool cloneLive = _entities.InteractionSlots.Resolve((addresses[i] >> 8) - 0xd0) == actors[i];
+                FailIf(romLive != shouldLive || romLive != cloneLive,
+                    $"Carpenter ${i:x2} state-zero: linked={linked}, Zelda={zelda}, bridge={bridge}, found=${found:x2}, native={romLive}, clone={cloneLive}.");
+            }
+            FailIf(CloneResident() != (before || global),
+                "Carpenter graphics must load before rejecting a worker, but after the bridge and linked-Zelda gates.");
+        }
+        ReinitializeGameplayForValidation();
+    }
+
     private void ValidateCarpenterScriptPublicationRom()
     {
         foreach (bool batched in new[] { false, true })
