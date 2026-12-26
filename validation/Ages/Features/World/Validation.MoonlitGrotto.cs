@@ -810,11 +810,16 @@ public sealed partial class ValidationRoot
             "Subterror did not return to its invisible shovel-only " +
             "underground collision mode after drilling.");
         Vector2 shovelPosition = boss.Position;
+        var shovelTarget = _entities.EntityAdapters<SubterrorBossRoomEntity>().Single();
         FailIf(
-            !_entities.ApplyShovelHit(
+            !shovelTarget.ApplyNativeShovelCollision(
                 boss.CollisionBounds.Grow(1), shovelPosition) ||
+            boss.State != SubterrorState.UndergroundMoving || !boss.NativeHitPending,
+            "Native shovel collision must publish JUST_HIT without advancing Subterror's state until its next visit.");
+        Step();
+        FailIf(
             boss.State != SubterrorState.AboveGround ||
-            boss.Substate != 0 || boss.ZFixed != -0x100 ||
+            boss.Substate != 0 || boss.ZFixed != 0 ||
             boss.Speed != 0x28 || !boss.Visible,
             "ITEM_SHOVEL did not launch Subterror into state $0c with " +
             "-$0100 Z speed and SPEED_100 movement away from the hit.");

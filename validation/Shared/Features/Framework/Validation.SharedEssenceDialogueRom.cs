@@ -138,6 +138,32 @@ public sealed partial class ValidationRoot
                             dialogue.Close();
                         }
                     }
+                if (game == OracleGame.Ages)
+                {
+                    // Moonlit Grotto's Subterror and Essence text begin with
+                    // the original $0c:$22 command, overriding the automatic side.
+                    // Shadow Hag has no such command and remains automatic.
+                    var grotto = new MoonlitGrottoDatabase();
+                    foreach (var (id, text) in new[]
+                    {
+                        (0x2f03, grotto.SubterrorMessage), (0x0010, grotto.EssenceMessage),
+                        (0x2f2b, grotto.ShadowHagMessage),
+                    })
+                    foreach (int linkY in new[] { 0x47, 0x48 })
+                    {
+                        player.WarpTo(new(80, linkY));
+                        session.Transitions.SetCutsceneCameraOrigin(Vector2.Zero);
+                        var reference = new DialogueRom(session.Rooms.SaveData);
+                        reference.Open(id, speed, linkY);
+                        reference[0xffaa] = 0;
+                        reference.AdvanceText(0, 0);
+                        session.Entities.OnRoomEntityDialogueRequested(id, text, player.Position);
+                        FailIf(dialogue.NativeTextboxPosition != reference[0xcbac] ||
+                            reference[0xcbac] != (id != 0x2f2b || linkY == 0x47 ? 2 : 0),
+                            $"Moonlit Grotto TX_${id:x4}: imported initial textbox command must retain the native side; Link=${linkY:x2}.");
+                        dialogue.Close();
+                    }
+                }
             });
     }
 }

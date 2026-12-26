@@ -36,6 +36,7 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
     private Action _initializeBossRoom = null!;
     private bool _introActive = true;
     private bool _acceptedHit;
+    private bool _shovelHitPending;
     private bool _dying;
     private int _deathCounter;
     private Vector2 _linkPosition;
@@ -53,6 +54,12 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
     internal bool ShovelCollisionEnabled =>
         !_dying && _state == SubterrorState.UndergroundMoving &&
         _substate == 1;
+    // The underground collision mode survives the drilling tell and the
+    // first emergence arc. Those states can receive a hit but ignore it.
+    internal bool ShovelCollisionModeActive => !_dying &&
+        (_state == SubterrorState.UndergroundMoving ||
+         _state == SubterrorState.Drilling && _substate == 0 && _counter2 != 0 ||
+         _state == SubterrorState.AboveGround && _substate == 0 && _counter1 == 1);
     internal bool DrillingCollisionEnabled =>
         !_dying && _state == SubterrorState.Drilling &&
         _substate == 0 && _counter2 == 0;
@@ -122,6 +129,8 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
         if (IsDead)
             return;
         _linkPosition = player.Position;
+        bool shovelHit = _shovelHitPending;
+        _shovelHitPending = false;
         BeginFrame();
         if (!_initialized)
         {
@@ -159,7 +168,7 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
                     BeginUndergroundMovement(spawns);
                 break;
             case SubterrorState.UndergroundMoving:
-                UpdateUnderground(player, spawns);
+                UpdateUnderground(player, spawns, shovelHit);
                 break;
             case SubterrorState.Drilling:
                 UpdateDrilling(spawns);
@@ -185,14 +194,23 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
     internal bool TryApplyShovelHit(Rect2 hitbox, Vector2 sourcePosition)
     {
         _ = sourcePosition;
-        if (!ShovelCollisionEnabled || !hitbox.Intersects(CollisionBounds))
+        if (!ShovelCollisionModeActive || _shovelHitPending ||
+            !RoomEntityManager.ObjectCollisionXYOverlaps(CollisionBounds, hitbox))
             return false;
 
+        // collisionEffect1c publishes JUST_HIT with the shovel column. The
+        // underground AI consumes that status on its next native visit.
+        _shovelHitPending = true;
+        DeferNativeHitStatus();
+        return true;
+    }
+
+    private void BeginShovelEmergence()
+    {
         _state = SubterrorState.AboveGround;
         _substate = 0;
         _dirtEnabled = false;
         _counter1 = 1;
-        _zFixed = -0x100;
         _speedZ = -0x100;
         _speed = 0x28;
         _angle = OracleObjectMovement.Shared.RelativeAngle(
@@ -200,7 +218,6 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
         SetCollisionRadii(6, 6);
         Visible = true;
         SetAnimation(5);
-        return true;
     }
 
     internal override bool TakeSwordHit(Vector2 sourcePosition, int damage)
@@ -305,7 +322,7 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
 
     private void UpdateUnderground(
         Player player,
-        ICollection<RoomEntitySpawn> spawns)
+        ICollection<RoomEntitySpawn> spawns, bool shovelHit)
     {
         if (_substate == 0)
         {
@@ -325,6 +342,12 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
                 _substate = 1;
                 ResetUndergroundMovement(player.Position, spawns);
             }
+            return;
+        }
+
+        if (shovelHit)
+        {
+            BeginShovelEmergence();
             return;
         }
 

@@ -8,6 +8,9 @@ internal sealed class SubterrorBossRoomEntity
 {
     protected override int GaleCollisionMode => ObjectCollisionDatabase.For(AgesGameContent.AssetRoot).EnemyMode(Entity.Record.Id);
     protected override int? NativeGraphicsEnemyId => Entity.Record.Id;
+    protected override int NativeShovelEnemyId => Entity.Record.Id;
+    protected override int NativeShovelCollisionMode => EnemyCollisionMode.SubterrorUnderground;
+    protected override bool NativeShovelCollisionEnabled => Entity.ShovelCollisionModeActive;
 
     internal SubterrorBossRoomEntity(
         SubterrorBoss boss)
@@ -27,7 +30,7 @@ internal sealed class SubterrorBossRoomEntity
                 countsAsEnemy: true,
                 killableEnemyIndex: 0,
                 completedOutcome: () =>
-                    RoomEnemyOutcome.BossTeardown(0)))
+                    RoomEnemyOutcome.BossTeardown(0)), collisionZ: () => boss.ZFixed >> 8)
     {
     }
 

@@ -84,23 +84,26 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         return accepted;
     }
     private bool _completedOutcomeTaken;
-    public bool HasShovelCollisionIdentity => DimitriCollisionType >= 0;
+    protected virtual int NativeShovelEnemyId => DimitriCollisionType;
+    protected virtual int NativeShovelCollisionMode => DimitriCollisionMode;
+    protected virtual bool NativeShovelCollisionEnabled => Entity.CollisionEnabled;
+    public bool HasShovelCollisionIdentity => NativeShovelEnemyId >= 0;
     public bool ApplyNativeShovelCollision(Rect2 bounds, Vector2 origin)
     {
         var data = ObjectCollisionDatabase.For(AssetRoot);
         int collision = data.ItemType(ItemId.Shovel);
-        if (!Entity.CollisionEnabled || Entity.NativeHitPending || Entity.InvincibilityCounter != 0 ||
+        if (!NativeShovelCollisionEnabled || Entity.NativeHitPending || Entity.InvincibilityCounter != 0 ||
             !RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ, 0, 7) ||
             !RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds, bounds)) return false;
         if (!HasShovelCollisionIdentity)
             throw new NotSupportedException($"{AssetRoot}: {Entity.GetType().Name}: Shovel collision ${collision:x2} requires its original ENEMY identity.");
-        if (!data.EnemyEnabled(DimitriCollisionType, collision)) return false;
-        int effect = data.Effect(DimitriCollisionMode, collision);
+        if (!data.EnemyEnabled(NativeShovelEnemyId, collision)) return false;
+        int effect = data.Effect(NativeShovelCollisionMode, collision);
         if (effect == CollisionEffect.None) return true;
         if (this is IShovelHittableRoomEntity specialized) return specialized.ApplyShovelHit(bounds, origin);
         if (effect == CollisionEffect.SwordNoKnockback) return ApplyNoKnockbackItemHit(origin, 1);
         if (effect != CollisionEffect.Bump)
-            throw new NotSupportedException($"{combatDescriptor.Source?.Source}: Shovel collision ${collision:x2}, mode ${DimitriCollisionMode:x2}, effect ${effect:x2} requires its native response.");
+            throw new NotSupportedException($"{combatDescriptor.Source?.Source}: Shovel collision ${collision:x2}, mode ${NativeShovelCollisionMode:x2}, effect ${effect:x2} requires its native response.");
         return ApplyItemBump(bounds, origin);
     }
     public bool HasThrownObjectCollisionIdentity => DimitriCollisionType >= 0;

@@ -73,6 +73,8 @@ public static class EnemyCollisionMode
     public const int ArmosWarriorSword = 0x62;
     // constants/common/enemyCollisionModes.s: ENEMYCOLLISION_SMASHER_BALL
     public const int SmasherBall = 0x63;
+    // constants/common/enemyCollisionModes.s: ENEMYCOLLISION_SUBTERROR_UNDERGROUND
+    public const int SubterrorUnderground = 0x69;
     // constants/common/enemyCollisionModes.s: ENEMYCOLLISION_EYESOAR
     public const int Eyesoar = 0x6d;
     // constants/common/enemyCollisionModes.s: ENEMYCOLLISION_SPIKED_BALL

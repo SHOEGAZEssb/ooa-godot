@@ -99,6 +99,62 @@ public sealed partial class ValidationRoot
         }
     }
 
+    private void ValidateSubterrorShovelHandoffRom()
+    {
+        foreach (bool batched in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x4d);
+            var owner = _entities.EntityAdapters<SubterrorBossRoomEntity>().Single();
+            F1Retain(owner);
+            var boss = (SubterrorBoss)owner.Node;
+            _inventory.GiveTreasure(TreasureId.Shovel, 0);
+            _inventory.EquipA(TreasureId.Shovel); _inventory.EquipB(0);
+            _player.WarpTo(new(80, 98)); _player.Face(Vector2I.Up);
+            boss.Position = new(80, 88); boss.Health = 20; boss.Visible = false;
+            F1Set(boss, "_initialized", true); F1Set(boss, "_introActive", false);
+            F1Set(boss, "_state", SubterrorState.UndergroundMoving); F1Set(boss, "_substate", 0);
+            F1Set(boss, "_counter1", 4); F1Set(boss, "_counter2", 120);
+            F1Set(boss, "_angle", 0xff); F1Set(boss, "_dirtEnabled", false);
+            var native = F1Native(0x72, 0, 0x0a, boss.Position);
+            native.InitializeLinkGameplay(); native[0xd008] = 0;
+            native.HostileEnemiesEnabled = true; native.HostilePartsEnabled = true;
+            native[0xd085] = 0; native[0xd086] = 4; native[0xd087] = 120; native[0xd089] = 0xff;
+            native[0xd0a4] = 0xf2; native[0xd0a5] = 0x69;
+            native[0xd0a6] = native[0xd0a7] = 6; native[0xd0a9] = 20;
+
+            bool hit = false, emerged = false;
+            for (int visit = 1; visit <= 12; visit++)
+            {
+                int edge = visit == 1 ? 1 : 0;
+                StepGameplayUpdates(1, Vector2.Zero, held: visit == 1 ? ["attack"] : [],
+                    pressed: visit == 1 ? ["attack"] : [], batched: batched, afterUpdate: () =>
+                {
+                    native.UpdateGameplay(edge, edge, 0xff, _entities.FrameCounter);
+                    bool pending = (native[0xd0aa] & 0x80) != 0;
+                    FailIf(boss.NativeHitPending != pending || (int)boss.State != native[0xd084] ||
+                        boss.Substate != native[0xd085] || boss.Counter1 != native[0xd086] ||
+                        boss.Position != new Vector2(native.Word(0xd08c), native.Word(0xd08a)) / 256f ||
+                        (boss.ZFixed & 0xffff) != native.Word(0xd08e),
+                        $"Subterror shovel handoff visit {visit}, batch={batched}: pending={boss.NativeHitPending}/{pending}, state={(int)boss.State:x2}.{boss.Substate}/{native[0xd084]:x2}.{native[0xd085]}, Z={boss.ZFixed}/{native.Word(0xd08e)}.");
+                    if (pending && !hit)
+                    {
+                        FailIf(boss.State != SubterrorState.UndergroundMoving || !boss.ShovelCollisionEnabled,
+                            "The shovel child must contact after the same update exposes the underground target, without advancing its AI immediately.");
+                        hit = true;
+                    }
+                    if (boss.State == SubterrorState.AboveGround)
+                    {
+                        FailIf(!hit || boss.ZFixed != 0 && !emerged,
+                            "The next native enemy visit must start emergence before gravity moves Z.");
+                        emerged = true;
+                    }
+                });
+                if (emerged && boss.ZFixed != 0) break;
+            }
+            FailIf(!hit || !emerged, "Real shovel input never reached the native underground/emergence handoff.");
+        }
+    }
+
     private void ValidateSubterrorPlanarPublicationRom()
     {
         foreach (bool batched in new[] { false, true })

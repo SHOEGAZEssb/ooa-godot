@@ -60,7 +60,7 @@ internal sealed partial class NativeRomAssets
                     rows.Append(position).Append('\t');
                 }
                 if (_ages && path is "cutscenes/dimitri_texts.tsv" or "cutscenes/post_d7_texts.tsv"
-                    or "objects/great_fairy_text.tsv" or "objects/lynna_shop_texts.tsv" or "objects/moonlit_grotto_text.tsv"
+                    or "objects/great_fairy_text.tsv" or "objects/lynna_shop_texts.tsv"
                     or "objects/room149_family_texts.tsv" or "objects/spirits_grave_text.tsv"
                     or "objects/tokay_interaction_texts.tsv" or "objects/wing_dungeon_text.tsv")
                     message = Regex.Replace(message, @"\\pos\(\d\)", "");
