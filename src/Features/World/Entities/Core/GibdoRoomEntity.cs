@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class GibdoRoomEntity : CombatEnemyRoomEntityAdapter<GibdoCharacter>, IFixedRoomEntity,
-    IRoomEnemyReplacementSource, IBurningEnemyTarget, ISeedCollisionTarget
+    IRoomEnemyReplacementSource, IBurningEnemyTarget, ISeedCollisionTarget, IScreenTransitionPreloadRoomEntity
 {
     private readonly RoomObjectRecord _source;
     private readonly Func<bool> _canSpawnPart;
@@ -20,6 +20,13 @@ internal sealed class GibdoRoomEntity : CombatEnemyRoomEntityAdapter<GibdoCharac
         _replacementPending = Entity.UpdateFrame(frame.Counter);
         if (Entity.IsDead && !Entity.DiedInHazard && CombatDescriptor.Combat.CreateDeathPuff() is { } puff)
             spawns.Add(puff with { DecrementsRoomCount = CombatDescriptor.CountsAsEnemy });
+    }
+
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        // The restricted enemy pass dispatches state zero before the incoming room is drawn.
+        if (Entity.InitializationPending) Entity.UpdateFrame();
+        return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
     }
 
     public bool TryTakeReplacement(out RoomEnemyReplacement replacement)

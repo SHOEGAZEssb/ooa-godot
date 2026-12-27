@@ -33,7 +33,8 @@ internal partial class GibdoCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
         AssetRoot = record.AssetRoot;
         Record = record;
         _random = random;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
+        Visible = false;
         _movement = new EnemyTerrainMovement(this, room);
         ConfigureHazards(room, zPosition: () => ZFixed);
     }
@@ -48,6 +49,7 @@ internal partial class GibdoCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
             if (State == 0)
             {
                 ConsumeNativeStandardInit(_random);
+                Visible = true;
                 State = 8;
                 return false;
             }
