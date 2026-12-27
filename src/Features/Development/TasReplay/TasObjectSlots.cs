@@ -1133,7 +1133,23 @@ internal sealed record TasObjectSlots(
                 slot.occupied = actor is not null;
                 slot.owner = actor?.GetType().Name;
                 if (actor is null) return;
-                if (actor is SuctionPitRoomEntity sea)
+                if(actor.PresentationNode is ShootingGalleryBall ball)
+                {
+                    slot.fields["id"]=0x38;
+                    slot.fields["subid"]=0;
+                    slot.fields["state"]=ball.NativeState;
+                    slot.fields["angle"]=ball.NativeAngle;
+                    slot.fields["speed"]=ball.Speed;
+                    slot.fields["counter1"]=ball.CollisionCounter;
+                    slot.fields["visible"]=ball.NativeState!=0;
+                    if(ball.NativeState<3)
+                    {
+                        slot.fields["visible_flags"]=ball.NativeState==0?0:0x81;
+                        slot.fields["hit_pending"]=ball.State==ShootingGalleryBallState.DeflectionPending;
+                    }
+                    SetPosition(slot,ball.PrecisePosition);
+                }
+                else if (actor is SuctionPitRoomEntity sea)
                 {
                     slot.fields["enabled"] = entities.IsOutgoingEntity(sea) ? 2 : 1;
                     slot.fields["id"] = 0x2e;

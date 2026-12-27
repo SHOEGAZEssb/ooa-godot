@@ -3,6 +3,35 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateGalleryBallBirthRom()
+    {
+        foreach(bool batched in new[]{false,true})
+        {
+            ReinitializeGameplayForValidation();LoadValidationRoom(0,0x33);_entities.Clear();
+            _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(24,104));_player.BeginCutsceneControl();
+            var session=new ShootingGallerySession();
+            var controller=_entities.Spawn<ShootingGalleryGameController>(new ShootingGalleryGameControllerSpawn(session));
+            F1Set(controller,"_state",4);F1Set(controller,"_counter",1);
+            var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,24,104);
+            native[0xcd00]=0;
+            const int parent=0xd240,child=0xd0c0;
+            native[parent]=1;native[parent+1]=0x30;native[parent+2]=3;native[parent+4]=4;native[parent+6]=1;
+            native[parent+11]=(byte)controller.Position.Y;native[parent+13]=(byte)controller.Position.X;
+            int visit=0;
+            StepGameplayUpdates(2,Vector2.Zero,batched:batched,afterUpdate:()=>
+            {
+                native.AdvanceParts(_entities.FrameCounter);native.AdvanceInteractions(_entities.FrameCounter);visit++;
+                var ball=_entities.Entities<ShootingGalleryBall>().Single();
+                var rng=_random.CaptureState();
+                FailIf(native[child]!=1||native[child+1]!=0x38||controller.State!=native[parent+4]||
+                    ball.NativeState!=native[child+4]||ball.NativeAngle!=native[child+9]||ball.Speed!=native[child+0x10]||
+                    ball.PrecisePosition!=new Vector2(native.Word(child+12)/256f,native.Word(child+10)/256f)||
+                    rng.Rng1!=native[0xff94]||rng.Rng2!=native[0xff95]||ball.ElapsedUpdates!=visit-1,
+                    $"Gallery birth visit{visit}: PART born after its pass must wait before state-zero RNG and movement fields.");
+            });
+        }
+    }
+
     private void ValidateGalleryIncomingPublicationRom()
     {
         var speeds=new HashSet<int>();

@@ -134,10 +134,9 @@ internal sealed partial class ShootingGalleryGameController
                     return;
                 _session.Round++;
                 _state = 5;
-                spawns.Add(new ShootingGalleryBallSpawn(
-                    _session,
-                    Position,
-                    UpdateThisFrame: true));
+                // INTERACTION $30 creates PART $38 after the PART pass.
+                // Its state-zero RNG/sound belongs to the next admitted visit.
+                spawns.Add(new ShootingGalleryBallSpawn(_session,Position));
                 return;
 
             case 5:
@@ -272,5 +271,4 @@ internal sealed record ShootingGalleryGameControllerSpawn(
 
 internal sealed record ShootingGalleryBallSpawn(
     ShootingGallerySession Session,
-    Vector2 Position,
-    bool UpdateThisFrame = false) : RoomEntitySpawn(UpdateThisFrame);
+    Vector2 Position) : RoomEntitySpawn;

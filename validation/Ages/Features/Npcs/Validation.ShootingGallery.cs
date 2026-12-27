@@ -236,13 +236,19 @@ public sealed partial class ValidationRoot
             FailIf(
                 session.Round != 1 ||
                 controller.State != 5 ||
-                ball.State != ShootingGalleryBallState.Incoming ||
-                ball.Speed is not (0x64 or 0x3c) ||
-                _entities.RandomCalls != randomCallsBeforeLayout + 2,
-                "The first pitch did not spawn PART_BALL $38 with one " +
-                "additional shared-RNG speed decision.");
-
+                ball.State != ShootingGalleryBallState.Initializing ||
+                ball.Speed != 0 ||
+                _entities.RandomCalls != randomCallsBeforeLayout + 1,
+                "PART_BALL $38 born in the interaction pass must wait for its own next PART visit.");
             Vector2 launcherPosition = ball.Position;
+            StepRoomEventFrames(1);
+            FailIf(ball.State != ShootingGalleryBallState.Incoming ||
+                ball.Speed is not (0x64 or 0x3c) ||
+                ball.Position != launcherPosition ||
+                _entities.RandomCalls != randomCallsBeforeLayout + 2,
+                "First admitted PART visit must choose one shared-RNG speed without moving.");
+
+
             TerrainInfo launcherTerrain =
                 _rooms.CurrentRoom.GetTerrainInfo(launcherPosition);
             FailIf(

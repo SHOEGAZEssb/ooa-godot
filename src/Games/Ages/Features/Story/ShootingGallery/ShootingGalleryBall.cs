@@ -26,6 +26,11 @@ internal sealed partial class ShootingGalleryBall : TransitionOffsetNode2D
     internal bool Finished { get; private set; }
     internal ShootingGalleryBallState State => _state;
     internal int Angle => _angle;
+    internal Vector2 PrecisePosition => _precisePosition;
+    // The source collision scan publishes a hit/knockback angle while
+    // retaining state1 and the incoming angle until the next part visit.
+    internal int NativeState => _state==ShootingGalleryBallState.DeflectionPending?1:(int)_state;
+    internal int NativeAngle => _state==ShootingGalleryBallState.DeflectionPending?_record.BallAngle:_angle;
     internal int Speed => _speed;
     internal int CollisionCounter => _collisionCounter;
     internal int ElapsedUpdates { get; private set; }
@@ -56,7 +61,6 @@ internal sealed partial class ShootingGalleryBall : TransitionOffsetNode2D
         _toScreen = toScreen ?? (static position => position);
         _precisePosition = position;
         Position = OracleObjectMath.ToPixelPosition(position);
-        _angle = _record.BallAngle;
 
         Image source = OracleGraphicsCache.LoadImage(
             AgesGameContent.AssetRoot + $"gfx/{_record.BallSprite}.png");
@@ -90,6 +94,8 @@ internal sealed partial class ShootingGalleryBall : TransitionOffsetNode2D
         {
             case ShootingGalleryBallState.Initializing:
                 _state = ShootingGalleryBallState.Incoming;
+                _angle = _record.BallAngle;
+                QueueRedraw();
                 bool slow = (_random.Next().Value & 0x0f) < 4;
                 _speed = slow
                     ? _record.BallSlowSpeed
@@ -122,8 +128,7 @@ internal sealed partial class ShootingGalleryBall : TransitionOffsetNode2D
     internal bool Deflect(Rect2 hitbox, Vector2 sourcePosition)
     {
         if (Finished ||
-            _state is ShootingGalleryBallState.DeflectionPending or
-                ShootingGalleryBallState.Reflected ||
+            _state != ShootingGalleryBallState.Incoming ||
             !RoomEntityManager.ObjectCollisionXYOverlaps(CollisionBounds,hitbox))
         {
             return false;
@@ -139,7 +144,7 @@ internal sealed partial class ShootingGalleryBall : TransitionOffsetNode2D
 
     public override void _Draw()
     {
-        if (!Finished)
+        if (!Finished && _state!=ShootingGalleryBallState.Initializing)
         {
             DrawTexture(
                 _texture,
