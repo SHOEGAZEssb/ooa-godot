@@ -1,0 +1,101 @@
+name: Prepare pinned Linux ROM tools
+description: Restore or build only the pinned WLA-DX and optional Gambatte executables.
+inputs:
+  gambatte:
+    description: Also prepare the headless TAS emulator core.
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Restore pinned WLA-DX binaries
+      id: wla-cache
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: ${{ runner.temp }}/ooa-wla-bin
+        key: ooa-wla-ubuntu24.04-${{ runner.arch }}-${{ env.WLA_REVISION }}-${{ hashFiles('.github/actions/prepare-rom-tools/action.yml') }}
+    - name: Restore pinned Gambatte core
+      if: inputs.gambatte == 'true'
+      id: gambatte-cache
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: ${{ runner.temp }}/ooa-gambatte-bin
+        key: ooa-gambatte-ubuntu24.04-${{ runner.arch }}-${{ env.GAMBATTE_REVISION }}-${{ hashFiles('.github/actions/prepare-rom-tools/action.yml') }}
+    - name: Install build dependencies only when missing
+      shell: bash
+      env:
+        WLA_HIT: ${{ steps.wla-cache.outputs.cache-hit }}
+        GAMBATTE_HIT: ${{ steps.gambatte-cache.outputs.cache-hit }}
+        NEED_GAMBATTE: ${{ inputs.gambatte }}
+      run: |
+        set -euo pipefail
+        packages=()
+        command -v make >/dev/null || packages+=(make)
+        python3 -c 'import yaml' 2>/dev/null || packages+=(python3-yaml)
+        if [[ "$WLA_HIT" != true ]]; then
+          command -v cmake >/dev/null || packages+=(cmake)
+        fi
+        if [[ "$WLA_HIT" != true || ( "$NEED_GAMBATTE" == true && "$GAMBATTE_HIT" != true ) ]]; then
+          command -v g++ >/dev/null || packages+=(g++)
+        fi
+        if [[ "$NEED_GAMBATTE" == true && "$GAMBATTE_HIT" != true ]]; then
+          command -v scons >/dev/null || packages+=(scons)
+          test -f /usr/include/zlib.h || packages+=(zlib1g-dev)
+        fi
+        if (( ${#packages[@]} )); then
+          sudo apt-get update -q
+          sudo apt-get install -y "${packages[@]}"
+        fi
+        python3 -c 'import yaml'
+    - name: Build pinned WLA-DX
+      if: steps.wla-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        git init -q "$RUNNER_TEMP/wla"
+        git -C "$RUNNER_TEMP/wla" remote add origin https://github.com/vhelin/wla-dx.git
+        git -C "$RUNNER_TEMP/wla" fetch --quiet --depth 1 origin "$WLA_REVISION"
+        git -C "$RUNNER_TEMP/wla" checkout --quiet --detach FETCH_HEAD
+        test "$(git -C "$RUNNER_TEMP/wla" rev-parse HEAD)" = "$WLA_REVISION"
+        cmake -S "$RUNNER_TEMP/wla" -B "$RUNNER_TEMP/wla/build" -DCMAKE_BUILD_TYPE=Release
+        cmake --build "$RUNNER_TEMP/wla/build" --target wla-gb wlalink -j 4
+        mkdir -p "$RUNNER_TEMP/ooa-wla-bin"
+        cp "$RUNNER_TEMP/wla/build/binaries/"{wla-gb,wlalink} "$RUNNER_TEMP/ooa-wla-bin/"
+    - name: Expose verified WLA-DX installation
+      shell: bash
+      run: |
+        set -euo pipefail
+        test -x "$RUNNER_TEMP/ooa-wla-bin/wla-gb"
+        test -x "$RUNNER_TEMP/ooa-wla-bin/wlalink"
+        echo "$RUNNER_TEMP/ooa-wla-bin" >> "$GITHUB_PATH"
+    - name: Save pinned WLA-DX binaries
+      if: steps.wla-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: ${{ runner.temp }}/ooa-wla-bin
+        key: ${{ steps.wla-cache.outputs.cache-primary-key }}
+    - name: Build pinned Gambatte core
+      if: inputs.gambatte == 'true' && steps.gambatte-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        git init -q "$RUNNER_TEMP/gambatte"
+        git -C "$RUNNER_TEMP/gambatte" remote add origin https://github.com/pokemon-speedrunning/gambatte-core.git
+        git -C "$RUNNER_TEMP/gambatte" fetch --quiet --depth 1 origin "$GAMBATTE_REVISION"
+        git -C "$RUNNER_TEMP/gambatte" checkout --quiet --detach FETCH_HEAD
+        test "$(git -C "$RUNNER_TEMP/gambatte" rev-parse HEAD)" = "$GAMBATTE_REVISION"
+        (cd "$RUNNER_TEMP/gambatte/libgambatte" && scons -j 4 shlib)
+        mkdir -p "$RUNNER_TEMP/ooa-gambatte-bin"
+        cp "$RUNNER_TEMP/gambatte/libgambatte/libgambatte.so" "$RUNNER_TEMP/ooa-gambatte-bin/"
+    - name: Expose verified Gambatte core
+      if: inputs.gambatte == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        test -f "$RUNNER_TEMP/ooa-gambatte-bin/libgambatte.so"
+        echo "TAS_CORE=$RUNNER_TEMP/ooa-gambatte-bin/libgambatte.so" >> "$GITHUB_ENV"
+    - name: Save pinned Gambatte core
+      if: inputs.gambatte == 'true' && steps.gambatte-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: ${{ runner.temp }}/ooa-gambatte-bin
+        key: ${{ steps.gambatte-cache.outputs.cache-primary-key }}

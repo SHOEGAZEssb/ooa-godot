@@ -13,21 +13,8 @@ runs:
         # pin versions to bypass the aka.ms redirect.
         dotnet-version: 10.0.405
 
-    - name: Set up verified ROM build tools
-      shell: bash
-      run: |
-        set -euo pipefail
-        sudo apt-get update -q
-        sudo apt-get install -y cmake g++ make python3-yaml
-        git init -q "$RUNNER_TEMP/wla"
-        git -C "$RUNNER_TEMP/wla" remote add origin https://github.com/vhelin/wla-dx.git
-        git -C "$RUNNER_TEMP/wla" fetch --quiet --depth 1 origin "$WLA_REVISION"
-        git -C "$RUNNER_TEMP/wla" checkout --quiet --detach FETCH_HEAD
-        test "$(git -C "$RUNNER_TEMP/wla" rev-parse HEAD)" = "$WLA_REVISION"
-        cmake -S "$RUNNER_TEMP/wla" -B "$RUNNER_TEMP/wla/build" -DCMAKE_BUILD_TYPE=Release
-        cmake --build "$RUNNER_TEMP/wla/build" --target wla-gb wlalink -j 4
-        echo "$RUNNER_TEMP/wla/build/binaries" >> "$GITHUB_PATH"
-        python3 -c 'import yaml'
+    - name: Prepare pinned ROM build tools
+      uses: ./.github/actions/prepare-rom-tools
 
     - name: Resolve verified Ages and Seasons ROMs and symbols
       shell: pwsh

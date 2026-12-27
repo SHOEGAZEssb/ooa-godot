@@ -6,6 +6,7 @@ on:
     branches: [main, validation/tas-live-viewer, performance/ci-speed]
     paths:
       - '.github/workflows/tas-replay.yml'
+      - '.github/actions/prepare-rom-tools/**'
       - '.gitmodules'
       - 'external/**'
       - 'src/**'
@@ -59,29 +60,10 @@ jobs:
         with:
           dotnet-version: 10.0.405
 
-      - name: Set up verified ROM build tools and Gambatte
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update -q
-          sudo apt-get install -y cmake g++ make scons python3-yaml zlib1g-dev
-          fetch_pinned() {
-            local dir="$1" repo="$2" rev="$3"
-            git init -q "$dir"
-            git -C "$dir" remote add origin "$repo"
-            git -C "$dir" fetch --quiet --depth 1 origin "$rev"
-            git -C "$dir" checkout --quiet --detach FETCH_HEAD
-            test "$(git -C "$dir" rev-parse HEAD)" = "$rev"
-          }
-          fetch_pinned "$RUNNER_TEMP/wla" https://github.com/vhelin/wla-dx.git "$WLA_REVISION"
-          cmake -S "$RUNNER_TEMP/wla" -B "$RUNNER_TEMP/wla/build" -DCMAKE_BUILD_TYPE=Release
-          cmake --build "$RUNNER_TEMP/wla/build" --target wla-gb wlalink -j 4
-          echo "$RUNNER_TEMP/wla/build/binaries" >> "$GITHUB_PATH"
-          fetch_pinned "$RUNNER_TEMP/gambatte" https://github.com/pokemon-speedrunning/gambatte-core.git "$GAMBATTE_REVISION"
-          (cd "$RUNNER_TEMP/gambatte/libgambatte" && scons -j 4 shlib)
-          test -f "$RUNNER_TEMP/gambatte/libgambatte/libgambatte.so"
-          echo "TAS_CORE=$RUNNER_TEMP/gambatte/libgambatte/libgambatte.so" >> "$GITHUB_ENV"
-          python3 -c 'import yaml'
+      - name: Prepare pinned ROM build tools and Gambatte
+        uses: ./.github/actions/prepare-rom-tools
+        with:
+          gambatte: 'true'
 
       - name: Install verified Godot .NET build
         shell: bash
