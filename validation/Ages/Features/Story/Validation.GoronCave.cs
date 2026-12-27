@@ -341,13 +341,13 @@ public sealed partial class ValidationRoot
             FailIf(_rooms.CurrentRoom.GetTerrainInfo(_player.Position).Collision!=0,
                 "Room $5:c3 Bomb Flower cancellation approach must start on floor.");
             StepGameplayUpdates(40,Vector2.Left,["move_left"],["move_left"],batched);
-            for(int i=0;i<1200&&!_entities.Entities<NpcCharacter>().Any(n=>n.Active&&n.Record.Id==0x60);i++)
+            for(int i=0;i<1200&&!_entities.Entities<GroundTreasurePickup>().Any(n=>!n.Finished&&n.Record.TreasureObject=="TREASURE_OBJECT_BOMB_FLOWER_01");i++)
                 AdvanceGoronDialogue(1);
-            var flower=_entities.Entities<NpcCharacter>().SingleOrDefault(n=>n.Active&&n.Record.Id==0x60);
+            var flower=_entities.Entities<GroundTreasurePickup>().SingleOrDefault(n=>!n.Finished&&n.Record.TreasureObject=="TREASURE_OBJECT_BOMB_FLOWER_01");
             FailIf(flower is null||!flower.Visible,"Room $5:c3 cancellation never reached its visible Bomb Flower.");
             _roomEvents.Get<GoronCaveEvent>().Cancel();
             StepGameplayUpdates(2,Vector2.Zero,batched:batched);
-            FailIf(flower!.Active||flower.Visible||_player.CutsceneControlled||
+            FailIf(!flower!.Finished||GodotObject.IsInstanceValid(flower)&&flower.Visible||_player.CutsceneControlled||
                 _saveData.HasGlobalFlag(AgesGlobalFlag.SavedGoronElder),
                 "Room $5:c3 cancellation retained its Bomb Flower or input lock, or committed elder rescue.");
         }
@@ -437,19 +437,19 @@ public sealed partial class ValidationRoot
         _dialogue.Close();
         // scripts.s $66:$06 B creates TREASURE_BOMB_FLOWER/$01 at
         // (yh,xh)=($60,$38), holds it for 50 updates, then deletes it.
-        for(int i=0;i<400&&!_entities.Entities<NpcCharacter>().Any(n=>n.Active&&n.Record.Id==0x60);i++) Step(1);
-        var flower=_entities.Entities<NpcCharacter>().SingleOrDefault(n=>n.Active&&n.Record.Id==0x60);
+        for(int i=0;i<400&&!_entities.Entities<GroundTreasurePickup>().Any(n=>!n.Finished&&n.Record.TreasureObject=="TREASURE_OBJECT_BOMB_FLOWER_01");i++) Step(1);
+        var flower=_entities.Entities<GroundTreasurePickup>().SingleOrDefault(n=>!n.Finished&&n.Record.TreasureObject=="TREASURE_OBJECT_BOMB_FLOWER_01");
         FailIf(flower is null,"Room $5:c3 never created its INTERAC_TREASURE $60 Bomb Flower display.");
         var flowerVisual=cave.Context.Treasures.GetObjectVisual(0x56); // treasureObjectData49/$01
-        FailIf(!flower!.Visible||!flower.IsVisibleInTree()||flower.CurrentAnimationOpaquePixels==0||
-            flower.Position!=new Vector2(0x38,0x60)||flower.ZIndex!=9||flower.ScriptDrawOffset!=Vector2.Zero||
-            flower.Record.SpriteName!=flowerVisual.Sprite||flower.Record.DownAnimation!=flowerVisual.Animation||right.Counter!=50,
+        FailIf(!flower!.Visible||!flower.IsVisibleInTree()||flower.PixelHash==0||
+            flower.Position!=new Vector2(0x38,0x60)||flower.ZIndex!=9||flower.ZFixed!=0||
+            flower.Record.Sprite!=flowerVisual.Sprite||flower.Record.Animation!=flowerVisual.Animation||right.Counter!=50,
             "Room $5:c3 Bomb Flower display lost source graphic $56, visiblec2, position ($38,$60), or wait 50.");
         Step(49);
-        FailIf(!flower.Active||!flower.Visible||right.Counter!=1,
+        FailIf(flower.Finished||!flower.Visible||right.Counter!=1,
             "Room $5:c3 Bomb Flower display disappeared before the source wait 50 expired.");
         Step(1);
-        FailIf(flower.Active||flower.Visible,
+        FailIf(!flower.Finished||GodotObject.IsInstanceValid(flower)&&flower.Visible,
             "Room $5:c3 goron_deleteTreasure did not remove the Bomb Flower on wait 50's zero update.");
         for(int i=0;i<1500&&!_dialogue.IsOpen;i++) Step(1);
         FailIf(!_dialogue.IsOpen,

@@ -347,6 +347,15 @@ internal sealed class BraceletRom
         return _rom[usedSize] == entryBytes && _rom.Word(buffer + 2) == shadowAnimation;
     }
 
+    internal int AllocateInteraction()
+    {
+        int first = Enumerable.Range(2, 14).FirstOrDefault(slot => this[0xd040 + slot * 256] == 0, -1);
+        _rom.Call(_game == OracleGame.Ages ? 0x3aef : 0x3ac6, bank: 0);
+        if (first < 0 || this[0xd040 + first * 256] != 1 || (_rom[0xc201] & 0x80) == 0)
+            throw new System.IO.InvalidDataException("getFreeInteractionSlot did not enable the first free native interaction.");
+        return 0xd040 + first * 256;
+    }
+
     internal void AdvanceInteractions(int frameCounter)
     {
         this[0xcc00] = (byte)frameCounter;

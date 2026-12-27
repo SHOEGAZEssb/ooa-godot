@@ -135,6 +135,9 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         QueueRedraw();
     }
 
+    // treasure.s state4 retires on its next interaction visit, not when the caller requests deletion.
+    internal void RequestNativeDeletion() => _state = PickupState.Deleting;
+
     internal void UpdateFrame(Player player)
     {
         if (Finished)
@@ -146,6 +149,12 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         }
         switch (_state)
         {
+            case PickupState.Deleting:
+                Finished = true;
+                Held = false;
+                Visible = false;
+                QueueRedraw();
+                return;
             case PickupState.Collected when Held && _completionAllowed?.Invoke() == true:
                 Finish(player);
                 return;
@@ -548,5 +557,6 @@ internal enum PickupState
     Initializing,
     Spawning,
     Waiting,
-    Collected
+    Collected,
+    Deleting
 }

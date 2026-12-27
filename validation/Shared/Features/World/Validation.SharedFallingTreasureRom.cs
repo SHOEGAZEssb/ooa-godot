@@ -2,6 +2,75 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedTreasureDeferredDeletionRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                if (game == OracleGame.Ages) root.LoadDebugRoom(0, 0x33);
+                else root._seasonsGameplay!.DebugTravel(0, 0x97);
+                var session = root._gameplaySession!;
+                var room = session.Rooms.CurrentRoom;
+                var entities = session.Entities;
+                var player = root._scene.Player;
+                entities.Clear();
+                player.ClearNativeItemParents();
+                player.WarpTo(new(40, 40));
+                var rom = new BraceletRom(room, player.Position, ObjectDirection.Down, 0xff, game: game);
+                rom.LoadSave(session.Rooms.SaveData);
+                rom.InitializeWalkingAnimation();
+                rom[0xcd00] = 1;
+                var request = new GroundTreasureGrantRequest(room.Group, room.Id, 0, 88, 104,
+                    game == OracleGame.Ages ? "TREASURE_OBJECT_BOMB_FLOWER_01" : "TREASURE_OBJECT_RUPEES_0b",
+                    "treasure.s state4")
+                {
+                    SpawnMode = TreasureSpawnMode.Instant, GrabMode = TreasureGrabMode.NoChange,
+                    RoomFlagTiming = GroundTreasureRoomFlagTiming.Never,
+                    DialogueTiming = GroundTreasureDialogueTiming.None
+                };
+                var item = entities.Treasures.GetObject(request.TreasureObject);
+                int AllocateNative()
+                {
+                    int address = rom.AllocateInteraction();
+                    rom[address + 1] = 0x60;
+                    rom[address + 2] = (byte)item.TreasureId;
+                    rom[address + 3] = (byte)item.SubId;
+                    rom[address + 0x0b] = (byte)request.Y;
+                    rom[address + 0x0d] = (byte)request.X;
+                    return address;
+                }
+                var treasure = entities.SpawnGroundTreasure(request);
+                int first = AllocateNative();
+                FailIf(first != 0xd040 + entities.InteractionSlot(treasure) * 256, $"{game}: initial treasure slot.");
+                // Isolate the same native interaction pass on both engines;
+                // unrelated room events can allocate their own slots.
+                int tick = entities.FrameCounter;
+                void Step()
+                {
+                    entities.UpdateNativeInteractionPass(player, ++tick);
+                    rom.AdvanceInteractions(tick);
+                }
+                Step(); Step();
+                FailIf((int)treasure.State != rom[first + 4] || treasure.State != PickupState.Waiting ||
+                    !treasure.Visible, $"{game}: treasure failed to initialize before deletion.");
+                treasure.RequestNativeDeletion();
+                rom[first + 4] = 4;
+                // The caller can allocate a child before the state4 treasure's dispatch.
+                var successor = entities.SpawnGroundTreasure(request);
+                int second = AllocateNative();
+                FailIf(first == second || treasure.Finished || !treasure.Visible ||
+                    second != 0xd040 + entities.InteractionSlot(successor) * 256 ||
+                    (int)treasure.State != rom[first + 4],
+                    $"{game}: caller prematurely released state4; native first={first:x4}, second={second:x4}; clone successor={entities.InteractionSlot(successor)}, flower finished={treasure.Finished}, visible={treasure.Visible}, state={treasure.State}/{rom[first+4]}.");
+                Step();
+                FailIf(!treasure.Finished || rom[first] != 0 || rom[second] != 1 ||
+                    (int)successor.State != rom[second + 4], $"{game}: native state4 dispatch or successor differs.");
+                var replacement = entities.SpawnGroundTreasure(request);
+                FailIf(AllocateNative() != first || first != 0xd040 + entities.InteractionSlot(replacement)*256,
+                    $"{game}: state4 did not free the lowest slot on its own visit.");
+            });
+    }
+
     private void ValidateSharedFallingTreasureRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

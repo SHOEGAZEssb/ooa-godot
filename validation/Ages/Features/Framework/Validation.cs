@@ -421,6 +421,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedLedgeLandingWarpRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStairFadeTimeline, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedFallingTreasureRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedTreasureDeferredDeletionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedTreasureDialoguePlacementRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateStrangeForceInitializationCheckpoint, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSubrosiaKeyDoorCheckpoint, requiresRom: true, usesAgesFixture: false);

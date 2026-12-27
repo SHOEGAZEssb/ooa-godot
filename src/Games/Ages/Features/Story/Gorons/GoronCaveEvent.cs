@@ -11,9 +11,8 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
     private static readonly GoronCaveDatabase Source = new();
     internal System.Func<int,System.Action<bool>,bool>? OpenSecretMenu { get; set; }
     private readonly List<GoronCaveScriptHost> _actors = new();
-    private readonly List<GoronExplosion> _explosions = new();
-    private NpcCharacter? _bombFlower, _exclamation;
-    private int _exclamationSlot;
+    private GroundTreasurePickup? _bombFlower;
+    private NpcCharacter? _prizeVisual, _exclamation;
     private bool _exclamationFresh;
     private int _exclamationCounter;
     private int _fadeDirection, _fadeCounter, _fadeDelay, _fadeOffset;
@@ -48,17 +47,9 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
     public void UpdateDuringDialogueFrame() => UpdateSlots(true);
     private void UpdateSlots(bool dialogue)
     {
-        // Script actors and falling rocks are visited by the native interaction
-        // scheduler. Only the remaining presentation effects need this tail.
-        if (dialogue) return;
-        for (int slot=2;slot<16;slot++)
-        {
-            if (_exclamation is not null && _exclamationSlot==slot)
-                RoomEventResources.UpdateExclamation(ref _exclamation,ref _exclamationFresh,ref _exclamationCounter);
-            var explosion=_explosions.FirstOrDefault(e=>e.Slot==slot&&e.Actor.Active);
-            explosion?.Update(context.Sound);
-        }
-        _explosions.RemoveAll(effect=>!effect.Actor.Active);
+        // Script actors, treasure, explosions and falling rocks use the native scheduler.
+        if (!dialogue)
+            RoomEventResources.UpdateExclamation(ref _exclamation,ref _exclamationFresh,ref _exclamationCounter);
     }
     public bool TryInteractNpc(NpcCharacter npc) =>
         _actors.Any(actor => actor.TryInteract(npc));
@@ -85,10 +76,15 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
                 context.Entities.RetireEntity(rock);
         foreach (var actor in _actors) actor.Cancel(deactivateActors);
         _actors.Clear();
-        foreach (var effect in _explosions) if (deactivateActors && GodotObject.IsInstanceValid(effect.Actor)) effect.Actor.SetActive(false);
-        _explosions.Clear();
-        if (deactivateActors && _bombFlower is not null && GodotObject.IsInstanceValid(_bombFlower)) _bombFlower.SetActive(false);
+        if (deactivateActors)
+        {
+            if (_bombFlower is { Finished: false } flower && GodotObject.IsInstanceValid(flower))
+                flower.RequestNativeDeletion();
+            if (_prizeVisual is not null && GodotObject.IsInstanceValid(_prizeVisual))
+                _prizeVisual.SetActive(false);
+        }
         _bombFlower = null;
+        _prizeVisual = null;
         if (deactivateActors)
             RoomEventResources.RetireExclamation(ref _exclamation, ref _exclamationFresh, ref _exclamationCounter);
         else
@@ -164,22 +160,26 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
     {
         if (!context.Entities.InteractionSlotAvailable) return;
         _exclamation=SpawnEffect(Database.Effect(0x9f,0), position+new Vector2(0,-13));
-        _exclamationSlot=context.Entities.InteractionSlot(_exclamation);
         _exclamationFresh=true; _exclamationCounter=frames;
     }
     internal void CreateBombFlower()
     {
         if (!context.Entities.InteractionSlotAvailable) return;
         var item=context.Treasures.GetObject("TREASURE_OBJECT_BOMB_FLOWER_01");
-        var visual=context.Treasures.GetObjectVisual(item.Graphic);
-        var record=new NpcRecord(5,0xc3,InteractionId.Treasure,0x49,0x60,0x38,1,0,visual.Sprite,visual.TileBase,
-            visual.Palette,visual.DefaultAnimation,false,visual.Animation,visual.Animation,
-            visual.Animation,visual.Animation,"",NpcImplementationClassification.EventOwned);
-        _bombFlower=SpawnEffect(record,new Vector2(0x38,0x60));
-        // treasure.s state0: BOMB_FLOWER_01 uses spawn-mode $00/visiblec2.
-        _bombFlower.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+        _bombFlower=context.Entities.SpawnGroundTreasure(new(context.Rooms.ActiveGroup,
+            context.Rooms.CurrentRoom.Id,0,0x60,0x38,item.Name,"goron_createBombFlowerSprite")
+        {
+            SpawnMode=TreasureSpawnMode.Instant, GrabMode=TreasureGrabMode.NoChange,
+            RoomFlagTiming=GroundTreasureRoomFlagTiming.Never, DialogueTiming=GroundTreasureDialogueTiming.None
+        });
     }
-    internal void DeleteBombFlower() { _bombFlower?.SetActive(false); _bombFlower=null; }
+    internal void DeleteBombFlower()
+    {
+        if (_bombFlower is { Finished: false }) _bombFlower.RequestNativeDeletion();
+        _bombFlower=null;
+        _prizeVisual?.SetActive(false);
+        _prizeVisual=null;
+    }
     internal void DisplayPrize(string name,Vector2 position,int z)
     {
         if(!context.Entities.InteractionSlotAvailable) return;
@@ -188,19 +188,15 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
         var record=new NpcRecord(context.Rooms.ActiveGroup,context.Rooms.CurrentRoom.Id,InteractionId.Treasure,0,0,0,0,0,
             visual.Sprite,visual.TileBase,visual.Palette,visual.DefaultAnimation,false,
             visual.Animation,visual.Animation,visual.Animation,visual.Animation,"",NpcImplementationClassification.EventOwned);
-        _bombFlower=SpawnEffect(record,position); _bombFlower.SetScriptDrawOffset(new(0,z));
+        _prizeVisual=SpawnEffect(record,position); _prizeVisual.SetScriptDrawOffset(new(0,z));
         // treasure.s state0 publishes spawn-mode $00 with objectSetVisiblec2.
         // Graphics setup alone leaves a newly allocated renderer slot hidden.
-        _bombFlower.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+        _prizeVisual.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
     }
     internal void CreateExplosion(int index)
     {
-        if (!context.Entities.InteractionSlotAvailable) return;
         int[] positions=Database.Bytes("explosion-positions");
-        var visual=Database.Effect(0x56,0);
-        var actor=SpawnEffect(visual,new Vector2(positions[index*2+1],positions[index*2]));
-        actor.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex);
-        _explosions.Add(new(actor,context.Entities.InteractionSlot(actor)));
+        context.Entities.TryCreateInteractionExplosion(new(positions[index*2+1],positions[index*2]),var03:0);
     }
     private NpcCharacter SpawnEffect(NpcRecord record, Vector2 position)
     {
