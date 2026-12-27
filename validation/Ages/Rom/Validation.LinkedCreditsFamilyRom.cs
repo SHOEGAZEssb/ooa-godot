@@ -56,6 +56,9 @@ public sealed partial class ValidationRoot
                 {
                     int at=0xd040+_entities.InteractionSlots.RequireIndex(fountain)*256;
                     FailIf(fountain.Position!=new Vector2(rom[at+13],rom[at+11])||fountain.Visible!=((rom[at+0x1a]&128)!=0)||fountain.ZIndex!=ObjectDrawPriority.FromVisible(rom[at+0x1a]),"Family fountain source position/priority differs.");
+                    foreach(int field in new[]{0,1,2,3,4,0x1a,0x20,0x21})
+                        FailIf(_runtimeState.ReadWramByte(at+field)!=rom[at+field],
+                            $"Family fountain ${fountain.Placement.SubId:x2} update{update}: native slot byte ${field:x2} differs.");
                     if(!_transitions.NativePaletteFadeActive&&frames.Add((at,rom.Word(at+0x1e))))
                     {
                         int count=ValidationRom.LoadCleanUs().Span[0x14*0x4000+(rom.Word(at+0x1e)&0x3fff)];

@@ -48,7 +48,7 @@ internal sealed partial class BlackTowerEndingEvent
                 case 0x80:
                     var fountainData=_fountains??=new(AgesGameContent.AssetRoot);
                     var placement=new FountainPlacement(context.Rooms.ActiveGroup,context.Rooms.CurrentRoom.Id,actor.SubId,actor.Position,"objects/ages/extraData2.s:objectData5542");
-                    context.Entities.AddEntity(new FountainDecorationRoomEntity(placement,fountainData,context.Rooms.SaveData,
+                    context.Entities.AddEntity(new FountainDecorationRoomEntity(placement,fountainData,context.Entities.RuntimeState,context.Rooms.SaveData,
                         ()=>Screens.ApplyPalette(fountainData.UsesRuinedPalette(placement.Group,placement.Room,context.Rooms.SaveData)?0x7c:0x7d,context.Rooms.BackgroundPalettes,context.Entities)));break;
                 default:throw new NotSupportedException($"objects/ages/extraData2.s:linked scene${index:x2} INTERAC${actor.Id:x2}:${actor.SubId:x2}.");
             }

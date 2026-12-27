@@ -1,64 +1,25 @@
-
 namespace Oracles;
 
-// decoration.s: $80:$09/$0a. State0 initializes graphics without advancing
-// animation. State1 calls interactionAnimate; ordinary interaction gates apply.
-internal sealed partial class FountainDecorationRoomEntity : TransitionOffsetNode2D,
-    IRoomEntity, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity
+// decoration.s: $80:$09/$0a shares the native animation and graphics lifecycle.
+internal sealed partial class FountainDecorationRoomEntity : AnimatedDecorationRoomEntity
 {
-    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
-    private readonly EnemyAnimationPlayer _animation;
-    private bool _initialized;
-    private readonly System.Action? _loadPalette;
     internal FountainPlacement Placement { get; }
     internal bool RuinedPalette { get; }
-    internal int AnimationFrame => _animation.FrameIndex;
-    internal Texture2D Texture => _animation.CurrentTexture;
-    internal Vector2 FrameOffset => _animation.CurrentOffset;
-    public Node2D Node => this;
 
-    internal FountainDecorationRoomEntity(FountainPlacement placement, FountainDatabase data, OracleSaveData? save,System.Action? loadPalette=null)
+    internal FountainDecorationRoomEntity(FountainPlacement placement, FountainDatabase data,
+        OracleRuntimeState runtime, OracleSaveData? save, Action? loadPalette = null)
+        : this(placement, data, runtime, data.Visual(placement.SubId),
+            data.UsesRuinedPalette(placement.Group, placement.Room, save), loadPalette) { }
+
+    private FountainDecorationRoomEntity(FountainPlacement placement, FountainDatabase data,
+        OracleRuntimeState runtime, FountainVisual visual, bool ruined, Action? loadPalette)
+        : base(data.AssetRoot, $"Fountain_{placement.SubId:x2}", placement.Position,
+            visual.Sprite, visual.Animation, visual.TileBase, visual.Palette, runtime, 0x80,
+            placement.SubId, static () => true, positionedOam: true,
+            visibleFlags: placement.SubId == 9 ? (byte)0x83 : (byte)0x80,
+            paletteOverrides: data.Palettes(ruined), onInitialized: placement.SubId == 10 ? loadPalette : null)
     {
-        AssetRoot = data.AssetRoot;
         Placement = placement;
-        _loadPalette=loadPalette;
-        Name = $"Fountain_{placement.SubId:x2}";
-        Position = placement.Position;
-        // the basin keeps visible83; the stream switches to visible80.
-        ZIndex = placement.SubId == 9 ? ObjectDrawPriority.FixedLowPriorityZIndex
-            : ObjectDrawPriority.FixedHighPriorityZIndex;
-        RuinedPalette = data.UsesRuinedPalette(placement.Group, placement.Room, save);
-        FountainVisual visual = data.Visual(placement.SubId);
-        _animation = new(this, 1);
-        _animation.Load(OracleGraphicsCache.LoadImage(AssetRoot + $"gfx/{visual.Sprite}.png"),
-            [visual.Animation], visual.TileBase, visual.Palette,
-            paletteOverrides: data.Palettes(RuinedPalette), positionedOam: true);
-        _animation.SetAnimation(0);
-        Visible = false;
+        RuinedPalette = ruined;
     }
-
-    private void InitializeState()
-    {
-        if(_initialized)return;
-        _initialized = true;
-        Visible = true;
-        if(Placement.SubId==10)_loadPalette?.Invoke();
-        QueueRedraw();
-    }
-
-    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
-    {
-        if (!_initialized) InitializeState();
-        else _animation.Advance();
-    }
-
-    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
-    {
-        InitializeState();
-        return ScreenTransitionPresentation.Visible;
-    }
-
-    public new void SetTransitionDrawOffset(Vector2 offset) => base.SetTransitionDrawOffset(offset);
-    public override void _Draw() => DrawTexture(_animation.CurrentTexture,
-        _animation.CurrentOffset + SourceOamDrawOffset);
 }

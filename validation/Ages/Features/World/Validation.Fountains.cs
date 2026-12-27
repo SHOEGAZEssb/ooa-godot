@@ -66,7 +66,19 @@ public sealed partial class ValidationRoot
                 }
                 FailIf(!found, $"Fountain ${actor.Placement.SubId:x2} pixels must use source paletteData5948/5940 shade {(basin ? 1 : 3)}: {string.Join(';', colors)}.");
             }
+            int headers = _runtimeState.FieldAddress("wLoadedObjectGfx");
+            byte header = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(0x80, 9);
             Application.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+            FailIf(!Enumerable.Range(0, 8).Any(slot => _runtimeState.ReadWramByte(headers + slot * 2) == header),
+                "Fountain state zero must load the imported graphics header before its first animation visit.");
+            foreach (var actor in actors)
+            {
+                int at = 0xd040 + _entities.InteractionSlot(actor) * 256;
+                FailIf(_runtimeState.ReadWramByte(at + 1) != 0x80 ||
+                    _runtimeState.ReadWramByte(at + 2) != actor.Placement.SubId ||
+                    _runtimeState.ReadWramByte(at + 4) != 1,
+                    "Fountain state zero must publish its original physical interaction identity.");
+            }
             for (int n = 2; n <= 48; n += 2)
             {
                 Application.StepLogicalUpdates(2, Vector2.Zero, batched: batched);

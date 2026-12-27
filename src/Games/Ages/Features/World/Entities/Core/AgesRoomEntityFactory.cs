@@ -425,7 +425,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 () => owner.InteractionSlotAvailable)]);
 
         foreach (FountainPlacement fountain in Resources.Fountains.InRoom(group, room.Id))
-            placements.Bind(null, 0x80, fountain.SubId, () => [new FountainDecorationRoomEntity(fountain, Resources.Fountains, _saveData)]);
+            placements.Bind(null, 0x80, fountain.SubId, () => [new FountainDecorationRoomEntity(fountain, Resources.Fountains, _runtimeState, _saveData)]);
 
         if(group==Resources.JabuExterior.Group && room.Id==Resources.JabuExterior.Room)
             foreach(byte subid in Resources.JabuExterior.ActorSubIds)
