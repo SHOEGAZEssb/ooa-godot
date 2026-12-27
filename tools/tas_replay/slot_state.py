@@ -27,6 +27,9 @@ FIELDS = (
 
 
 FIELD_NAMES = frozenset(FIELDS)
+COVERAGE_FIELDS = ("occupied", *FIELDS)
+COVERAGE_BITS = {field: 1 << index for index, field in enumerate(COVERAGE_FIELDS)}
+COVERAGE_ALL = (1 << len(COVERAGE_FIELDS)) - 1
 
 OBJECT_FIELDS = (
     "enabled", "id", "subid", "var03", "state", "substate", "counter1", "counter2",
@@ -122,19 +125,21 @@ class SlotComparisonCache:
     is recomputed; unchanged pools keep their already-validated exact result.
     Full observations and the ordinary single-row comparison remain valid.
     """
-    def __init__(self):
+    def __init__(self, *, capture_coverage=False):
+        self.capture_coverage = capture_coverage
         self.native = self.clone = None
         self.pools = {}
         self.summary = None
 
 
-def _pool_comparison(pool, addresses, a, b):
+def _pool_comparison(pool, addresses, a, b, capture_coverage=False):
     matches = mismatched = unknown_slots = native_active = clone_active = 0
     covered_fields = 0
     occupancy_complete = True
     unknown_fields = {}
     mismatches = []
     first_uncovered = None
+    masks = [] if capture_coverage else None
     for offset, address in enumerate(addresses):
         left = a[offset]
         native_active += left["occupied"]
@@ -145,8 +150,18 @@ def _pool_comparison(pool, addresses, a, b):
             clone_active += 1
         if right is not None and left["occupied"] is False and right["occupied"] is False:
             matches += 1
+            if masks is not None:
+                masks.append(COVERAGE_BITS["occupied"])
             continue
         delta, missing, covered = slot_comparison(left, right)
+        if masks is not None:
+            if "occupied" in missing:
+                mask = 0
+            elif left["occupied"] and right["occupied"]:
+                mask = COVERAGE_ALL ^ sum(COVERAGE_BITS[field] for field in missing)
+            else:
+                mask = COVERAGE_BITS["occupied"]
+            masks.append(mask)
         covered_fields += covered
         if missing:
             for field in missing:
@@ -164,7 +179,7 @@ def _pool_comparison(pool, addresses, a, b):
                                "native_owner": left.get("owner"),
                                "clone_owner": right.get("owner"), "fields": delta})
     return (matches, mismatched, unknown_slots, native_active, clone_active, covered_fields,
-            occupancy_complete, unknown_fields, first_uncovered, mismatches)
+            occupancy_complete, unknown_fields, first_uncovered, mismatches, masks)
 
 
 def compare_slots(native, clone, index, *, cache=None):
@@ -179,16 +194,19 @@ def compare_slots(native, clone, index, *, cache=None):
     unknown_fields = {}
     mismatches = []
     first_uncovered = None
+    masks = [] if cache is not None and cache.capture_coverage else None
     for pool, addresses in POOLS.items():
         left, right = a[pool], b[pool] if b is not None else None
         prior = cache.pools.get(pool) if cache else None
         if prior is not None and left is prior[0] and right is prior[1]:
             result = prior[2]
         else:
-            result = _pool_comparison(pool, addresses, left, right)
+            result = _pool_comparison(pool, addresses, left, right, masks is not None)
             if cache is not None:
                 cache.pools[pool] = left, right, result
-        pm, pd, pu, na, ca, fields, complete, unknown, uncovered, differences = result
+        pm, pd, pu, na, ca, fields, complete, unknown, uncovered, differences, pool_masks = result
+        if masks is not None:
+            masks.extend(pool_masks)
         matches += pm
         mismatched += pd
         unknown_slots += pu
@@ -206,6 +224,8 @@ def compare_slots(native, clone, index, *, cache=None):
                "coverage_available": b is not None, "occupancy_complete": occupancy_complete,
                "fields_compared": covered_fields, "unknown_fields": unknown_fields,
                "first_uncovered": first_uncovered, "differences": mismatches}
+    if masks is not None:
+        summary["coverage_masks"] = tuple(masks)
     if cache is not None:
         cache.native, cache.clone, cache.summary = a, b, summary
     return summary

@@ -70,7 +70,7 @@ def write_comparison(out, original, clone, diff, prefix=""):
     png(out / f"{prefix}comparison.png", panes, width=WIDTH * 3)
 
 
-def logical_comparison(original_dir, clone_dir, *, verify_state=False, verify_slots=None, clone_rows=None):
+def logical_comparison(original_dir, clone_dir, *, verify_state=False, verify_slots=None, clone_rows=None, coverage_sink=None):
     if verify_slots is None:
         verify_slots = verify_state
     result = {"native_updates": 0, "clone_updates": 0, "capcom_updates_compared": 0,
@@ -86,7 +86,9 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False, verify_sl
                       hud_fields=HUD_FIELDS, hud_updates_compared=0, hud_mismatch_updates=0,
                       first_hud_difference=None, text_content_updates_compared=0,
                       text_content_mismatch_updates=0, first_text_content_difference=None)
-    slot_cache = SlotComparisonCache() if verify_slots else None
+    if coverage_sink is not None and not verify_slots:
+        raise ValueError("coverage masks require the strict object-slot comparison")
+    slot_cache = SlotComparisonCache(capture_coverage=coverage_sink is not None) if verify_slots else None
     if verify_slots:
         result.update(object_slots_per_update=SLOT_COUNT, object_slot_fields=SLOT_FIELDS,
                       object_slot_raw_bytes_compared=False, object_slot_updates_compared=0,
@@ -113,6 +115,8 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False, verify_sl
                 result["first_input_difference"] = {"update": index, "native": a, "clone": b}
         if verify_slots and a is not None and b is not None:
             slots = compare_slots(a, b["state"], index, cache=slot_cache)
+            if coverage_sink is not None:
+                coverage_sink(index, slots["coverage_masks"])
             result["object_slot_updates_compared"] += 1
             result["object_slot_occupancy_unavailable_updates"] += not slots["occupancy_complete"]
             for status, count in slots["slots"].items():

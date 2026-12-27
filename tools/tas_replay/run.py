@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Capture one console-verified movie, replay it in Godot, and compare the frames."""
 import argparse
+from contextlib import nullcontext
 import json
 from itertools import islice
 import os
@@ -12,6 +13,7 @@ import time
 
 from compare import read_trace, logical_comparison, compare as compare_capture
 import native_cache
+from coverage_mask import CoverageWriter
 from timeline import Timeline, read_updates, read_streaming_updates, write_capture_plan, update_trace_exists
 
 TOOLS = Path(__file__).resolve().parent
@@ -49,7 +51,7 @@ def write_input_admission_report(out, clock, gate, reference, logic=None):
 
 
 
-def replay_and_compare(command, env, log, native, clone, timeout):
+def replay_and_compare(command, env, log, native, clone, timeout, coverage_sink=None):
     with subprocess.Popen(command, env=env, stdout=log, stderr=subprocess.STDOUT) as child:
         deadline = time.monotonic() + timeout
 
@@ -63,7 +65,7 @@ def replay_and_compare(command, env, log, native, clone, timeout):
         try:
             rows = read_streaming_updates(clone / "clone-updates.jsonl.gz", running)
             logic = logical_comparison(native, clone, verify_state=True, verify_slots=True,
-                                       clone_rows=rows)
+                                       clone_rows=rows, coverage_sink=coverage_sink)
             return logic, child.wait(timeout=max(0.01, deadline - time.monotonic()))
         except BaseException:
             if child.poll() is None:
@@ -143,6 +145,7 @@ def main():
     parser.add_argument("--state-only", action="store_true", help="run headless without capturing video")
     parser.add_argument("--object-slots", action="store_true", help="also capture object slots for non-state diagnostic runs")
     parser.add_argument("--gameplay-only", action="store_true", help="diagnostic legacy comparison without the object slot gate")
+    parser.add_argument("--coverage-mask", action="store_true", help="save a compressed known-field mask for CI regression checks")
     parser.add_argument("--native-cache", type=Path, help="reuse an exact, verified native state reference; always replay the clone")
     parser.add_argument("--xvfb", action="store_true", help="Render on a virtual X11 display")
     parser.add_argument("--play", action="store_true", help="open a live Gambatte and Godot comparison")
@@ -161,6 +164,8 @@ def main():
         parser.error("--compare state requires --clock updates; use --compare pixels for display-clock diagnostics")
     if args.state_only and (args.compare != "state" or args.verify_capcom or args.xvfb):
         parser.error("--state-only requires the state criterion without --verify-capcom or --xvfb")
+    if args.coverage_mask and (not args.state_only or not capture_slots or args.gameplay_only or not args.bios):
+        parser.error("--coverage-mask requires the full state-only gate and --bios")
     if args.native_cache and (not args.state_only or args.clock != "updates" or args.gameplay_only or not args.bios):
         parser.error("--native-cache requires --state-only, --clock updates, the required object-slot gate and --bios")
     if args.frames < 0:
@@ -248,7 +253,11 @@ def main():
                 if args.state_only and capture_slots:
                     # Independent CPU work: compare each complete emitted
                     # update while the clone continues its cold-boot replay.
-                    logic, returncode = replay_and_compare(godot, env, log, native, clone, max(120, frames // 8))
+                    with (CoverageWriter(out / "coverage.mask.gz", reference, native_cache.digest(args.bios),
+                                        native_cache.digest(inputs))
+                          if args.coverage_mask else nullcontext()) as coverage:
+                        logic, returncode = replay_and_compare(godot, env, log, native, clone, max(120, frames // 8),
+                            coverage_sink=coverage.write if coverage is not None else None)
                 else:
                     returncode = subprocess.run(godot, env=env, stdout=log, stderr=subprocess.STDOUT,
                                                 timeout=None if args.play else max(120, frames // 8)).returncode

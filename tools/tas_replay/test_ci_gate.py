@@ -1,0 +1,85 @@
+import copy
+import gzip
+from pathlib import Path
+import tempfile
+import unittest
+
+from ci_gate import complete_report, DIFFERENCES, COUNTS, MISMATCH_COUNTS
+from coverage_mask import ADDRESSES, CoverageWriter, check_masks
+from native import ROM_HASHES, read_movie, native_object_slots
+from run import bundled_movie
+from slot_state import COVERAGE_BITS, FIELDS, SLOT_COUNT, SlotComparisonCache, compare_slots
+
+
+def report():
+    game = "ages"
+    ref = {"game": game, "frames": 2, "updates": 2, "last_painted_update_count": 2,
+           "whole_log": False, "boot": "game-boy-player-agb-bios",
+           "rom_sha256": next(iter(ROM_HASHES[game])), "movie_sha256": read_movie(bundled_movie(game))[1]}
+    logic = {**dict.fromkeys(DIFFERENCES), **dict.fromkeys(COUNTS, 2),
+             **dict.fromkeys(MISMATCH_COUNTS, 0), "object_slots_per_update": SLOT_COUNT,
+             "object_slot_fields": FIELDS, "object_slot_counts": {"match": 2, "difference": 0, "unknown": 126},
+             "object_slot_fields_compared": 1, "gameplay_updates_compared": 1, "object_slot_coverage": "incomplete"}
+    return {"clock": "updates", "gate": "state", "object_slot_gate": "required",
+            "visual_capture": False, "reference": ref, "logic": logic}
+
+
+class CiGateTest(unittest.TestCase):
+    def test_incomplete_coverage_is_not_blanket_exit_2(self):
+        value = report()
+        complete_report(value, "ages", 2, 2, 2)
+        for key, bad in (("native_updates", 1), ("clone_updates", 1), ("first_rng_difference", {}),
+                         ("first_input_difference", {}), ("first_object_slot_difference", {}),
+                         ("text_content_updates_compared", 1), ("gameplay_updates_compared", 0)):
+            broken = copy.deepcopy(value)
+            broken["logic"][key] = bad
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                complete_report(broken, "ages", 2, 2, 2)
+        for code in (0, 1, 3):
+            with self.assertRaises(ValueError):
+                complete_report(value, "ages", 2, 2, code)
+        with self.assertRaises(ValueError):
+            complete_report(value, "ages", 3, 2, 2)
+        value["capture_complete"] = False
+        with self.assertRaises(ValueError):
+            complete_report(value, "ages", 2, 2, 2)
+
+    def test_slot_mask_has_distinct_occupancy_and_identity_gate(self):
+        slots = native_object_slots(bytearray(0x8000))
+        clone = copy.deepcopy(slots)
+        slots["enemy"][0]["occupied"] = clone["enemy"][0]["occupied"] = True
+        clone["enemy"][0]["fields"] = {"x_fixed": 0, "id": 0}
+        summary = compare_slots({"object_slots": slots}, {"object_slots": clone}, 0,
+                                cache=SlotComparisonCache(capture_coverage=True))
+        masks = summary["coverage_masks"]
+        self.assertEqual(masks[ADDRESSES.index(0xd080)], COVERAGE_BITS["occupied"] | COVERAGE_BITS["id"])
+        self.assertEqual(masks[ADDRESSES.index(0xd000)], COVERAGE_BITS["occupied"])
+        missing = compare_slots({"object_slots": slots}, {"object_slots": None}, 0,
+                                cache=SlotComparisonCache(capture_coverage=True))
+        self.assertEqual(missing["coverage_masks"], (0,) * SLOT_COUNT)
+
+    def test_coverage_floor_detects_same_count_loss_and_accepts_gains(self):
+        ref = report()["reference"]
+        with tempfile.TemporaryDirectory() as path:
+            baseline, candidate = [Path(path) / name for name in ("baseline.gz", "candidate.gz")]
+            def write(target, *rows):
+                with CoverageWriter(target, ref, "bios-sha", "plan-sha") as out:
+                    for index, row in enumerate(rows):
+                        out.write(index, row)
+            empty = (0,) * SLOT_COUNT
+            known = (1 | COVERAGE_BITS["x_fixed"],) + empty[1:]
+            shifted = (0, known[0]) + empty[2:]
+            write(baseline, known, empty)
+            write(candidate, shifted, empty)
+            with self.assertRaisesRegex(ValueError, "update 0, slot 0xD000"):
+                check_masks(candidate, baseline, reference=ref, bios_sha256="bios-sha", plan_sha256="plan-sha")
+            write(candidate, known, shifted)
+            check_masks(candidate, baseline, reference=ref, bios_sha256="bios-sha", plan_sha256="plan-sha")
+            with self.assertRaisesRegex(ValueError, "identity"):
+                check_masks(candidate, baseline, reference=ref, bios_sha256="bios-sha", plan_sha256="changed")
+            write(candidate, known)
+            with self.assertRaisesRegex(ValueError, "truncated"):
+                check_masks(candidate, baseline, reference=ref, bios_sha256="bios-sha", plan_sha256="plan-sha")
+            write(candidate, known, shifted, empty)
+            with self.assertRaisesRegex(ValueError, "trailing"):
+                check_masks(candidate, baseline, reference=ref, bios_sha256="bios-sha", plan_sha256="plan-sha")
