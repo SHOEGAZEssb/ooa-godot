@@ -16,6 +16,8 @@ public static class PartId
     public const int DarkRoomHandler = 0x08;
     // constants/common/parts.s: PART_BUTTON
     public const int Button = 0x09;
+    // constants/common/parts.s: PART_MOVING_ORB
+    public const int MovingOrb = 0x0b;
     // constants/common/parts.s: PART_DETECTION_HELPER
     public const int DetectionHelper = 0x0e;
     // constants/common/parts.s: PART_RESPAWNABLE_BUSH

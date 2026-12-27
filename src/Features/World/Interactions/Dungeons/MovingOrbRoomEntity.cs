@@ -6,9 +6,12 @@ internal sealed partial class MovingOrbRoomEntity : TransitionOffsetNode2D, IRoo
     ISeedCollisionTarget, IObjectCollisionHeightRoomEntity, ISwordHittableRoomEntity,
     IPostObjectMeleeCollisionRoomEntity, ISwitchHookHittableRoomEntity, IPostObjectItemCollisionRoomEntity,
     IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    INativePartHealthRoomEntity
+    INativePartHealthRoomEntity, INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Part;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => State == 0
+        ? PartGraphicsHeaders.For(AssetRoot).Get(PartId.MovingOrb) : null;
     private PartOrbDatabase? _dataSourceCache;
     private PartOrbDatabase _data => _dataSourceCache ??= PartOrbDatabase.For(AssetRoot);
     private readonly OracleRuntimeState _runtime;
@@ -32,7 +35,7 @@ internal sealed partial class MovingOrbRoomEntity : TransitionOffsetNode2D, IRoo
         OracleRuntimeState runtime, Action<int> sound, int switchSound)
     {
         AssetRoot = visual.AssetRoot;
-        if (record.Id != InteractionId.Id0b || record.SubId != 0 || record.Var03 == 0)
+        if (record.Id != PartId.MovingOrb || record.SubId != 0 || record.Var03 == 0)
             throw new InvalidOperationException($"Unsupported moving orb at {record.Source}.");
         Position = record.Position; _mask = record.Var03; _runtime = runtime; _sound = sound; _switchSound = switchSound;
         Name = "MovingOrb"; ZIndex = ObjectDrawPriority.BehindLinkZIndex;
