@@ -20,59 +20,93 @@ internal sealed class DefeatedMoblinEvent : RoomCutsceneCommandHost, IRoomEntryE
     internal static bool IsAdmitted(OracleSaveData save) =>
         save.HasGlobalFlag(AgesGlobalFlag.MoblinsKeepDestroyed) &&
         !save.HasRoomFlag(0, 9, OracleSaveData.RoomFlag40);
+    internal IRoomEntity CreateActor(NpcRecord record)
+    {
+        if (record.Id == AgesInteractionId.RemoteMakuCutscene)
+        {
+            var source = new NativeObjectInstruction(0,0,2,false,0,record.Id,record.SubId,
+                record.Y,record.X,0,record.Var03,0,0,"kingMoblinDefeated_goron1");
+            return new RemoteMakuPlacedInteraction(Context, Context.Rooms.CurrentRoom, source, _remote.Record,
+                () => IsAdmitted(Context.Rooms.SaveData),
+                state =>
+                {
+                    var host = _actors.Single(a => a.Remote && a.Slot == state.Page - 0xd0 && !a.Initialized);
+                    host.Initialized = true;
+                    _remote.StartMessage(state);
+                }, _remote.AdvancePlacedScript);
+        }
+        var actor = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
+        actor.DeferNativeGraphics();
+        actor.SetBlocksLink(false);
+        return new NativeEventScriptNpcRoomEntity(actor, Context.Entities.RuntimeState, Context.Player,
+            () => InteractionGraphicsHeaders.For(actor.AssetRoot).Get(record.Id, record.SubId),
+            InitializeActor, AdvanceActor) { InitializationGraphicsOnlyOnRoomArrival = false };
+    }
+
     public void Start(OracleRoomData room)
     {
-        Cancel();
         var king=Context.RequireNpc(0,9,AgesInteractionId.KingMoblinDefeated,0,"INTERAC_KING_MOBLIN_DEFEATED");
+        if (_actors.Any(a => ReferenceEquals(a.Actor, king))) return;
+        Cancel();
         if(!IsAdmitted(Context.Rooms.SaveData))
         {king.SetActive(false);return;}
         _actors.Add(new(this,king,Context.Entities.InteractionSlot(king)));
         _active=true;
     }
+
+    private bool InitializeActor(NativeEventScriptNpcRoomEntity entity)
+    {
+        var actor = entity.Npc;
+        if (actor.Record.SubId == 0 && !IsAdmitted(Context.Rooms.SaveData))
+        {
+            entity.Delete(); return false;
+        }
+        if (actor.Record.SubId == 0 && Context.Transitions.IsTransitioning &&
+            !Context.Transitions.TryHandOffStationaryArrivalFade())
+        {
+            // State zero belongs to the first admitted destination interaction pass.
+            entity.WriteByte(0x44, 0); return false;
+        }
+        var host = _actors.SingleOrDefault(a => ReferenceEquals(a.Actor, actor));
+        if (host is null)
+        {
+            if (actor.Record.SubId != 0) throw new InvalidOperationException("Defeated Moblin follower has no script owner.");
+            host = new(this, actor, Context.Entities.InteractionSlot(actor));
+            _actors.Add(host); _active = true;
+        }
+        actor.InitializeDeferredGraphics();
+        actor.SetScriptVisible(true);
+        if (host.Initialized) return true;
+        Initialize(host);
+        return false; // state 0 installs the script; state 1 runs it next visit.
+    }
+
+    private void AdvanceActor(NativeEventScriptNpcRoomEntity entity)
+    {
+        // Text may open in an earlier physical interaction in the same pass.
+        if (Context.DialogueOpen) return;
+        var host = _actors.Single(a => ReferenceEquals(a.Actor, entity.Npc));
+        host.Runner.AdvanceFrame();
+        if(!host.Ended) {host.Actor.AdvanceAnimationUpdates(1);return;}
+        if(host.Record.SubId==0 && !Spawn(2,0,0x68,0)) return;
+        host.Retire(); entity.Delete();
+    }
+
     public void UpdateFrame()
     {
         if(!_active)return;
-        bool remoteUpdated=false;
-        // live $d2-$df scan: children in earlier freed slots wait until the
-        // next update; later children initialize during this same pass.
-        for(int slot=2;slot<16;slot++)
-        {
-            var host=_actors.FirstOrDefault(a=>a.Slot==slot && GodotObject.IsInstanceValid(a.Actor) && a.Actor.Active);
-            if(host is null)continue;
-            if(host.Remote)
-            {
-                if(!host.Initialized) {host.Initialized=true;_remote.StartMessage();}
-                _remote.UpdateFrame();
-                remoteUpdated=true;
-                if(_remote.Stage!=RemoteMakuEventStage.Running)host.Actor.SetActive(false);
-                continue;
-            }
-            if(Context.DialogueOpen)continue;
-            if(!host.Initialized) {Initialize(host);continue;}
-            host.Runner.AdvanceFrame();
-            if(!host.Ended) {host.Actor.AdvanceAnimationUpdates(1);continue;}
-            if(host.Actor.Record.SubId==0 && !Spawn(2,0,0x68,0))continue;
-            host.Actor.SetActive(false);
-        }
-        if(!remoteUpdated && _remote.Stage==RemoteMakuEventStage.Tail)_remote.UpdateFrame();
+        _remote.UpdateFrame();
         UpdateFade();
         if(!_remote.HasState && _actors.All(a=>!GodotObject.IsInstanceValid(a.Actor)||!a.Actor.Active))
         {
             _active=false;EventResources.UnlockInput();
         }
     }
-    internal void UpdateDuringWarpArrival()
-    {
-        // $72 state0 runs on the first destination object pass and replaces
-        // the ordinary arrival fade with fadeinFromWhiteWithDelay($02).
-        if (_active && _actors.All(actor=>!actor.Initialized) &&
-            Context.Transitions.TryHandOffStationaryArrivalFade())
-            UpdateFrame();
-    }
     private void Initialize(DefeatedMoblinScriptHost host)
     {
         var actor=host.Actor; int subid=actor.Record.SubId,index=actor.Record.Var03;
         host.Initialized=true;actor.SetAnimationRate(0);actor.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+        host.Angle=ObjectAngle.Down;
         if(subid==0)
         {
             Context.Player.SetLocalRespawnPosition(Context.Player.Position);
@@ -119,7 +153,14 @@ internal sealed class DefeatedMoblinEvent : RoomCutsceneCommandHost, IRoomEntryE
     }
     public void Cancel()
     {
-        foreach(var host in _actors) {host.Runner.Clear();if(GodotObject.IsInstanceValid(host.Actor))host.Actor.SetActive(false);}
+        foreach(var host in _actors)
+        {
+            if (!GodotObject.IsInstanceValid(host.Actor) || !host.Actor.Active) continue;
+            host.Cancel();
+            if (Context.Entities.InteractionSlots.Resolve(host.Slot) is NativeNpcRoomEntity entity &&
+                ReferenceEquals(entity.Npc, host.Actor)) entity.Delete();
+            else host.Actor.SetActive(false);
+        }
         _actors.Clear();_remote.Cancel();EventResources.UnlockInput();EventResources.ReleaseFullScreenFade();
         _fadeUpdates=-1;_active=false;
     }

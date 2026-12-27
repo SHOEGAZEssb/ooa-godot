@@ -30,6 +30,42 @@ public sealed partial class ValidationRoot
         }
     }
 
+    private void ValidateAgesDefeatedMoblinActiveSlotsRom()
+    {
+        ReinitializeGameplayForValidation();
+        _saveData.SetGlobalFlag(AgesGlobalFlag.MoblinsKeepDestroyed);
+        _saveData.SetRoomFlag(0, 9, OracleSaveData.RoomFlag40, false);
+        LoadValidationRoom(0, 9);
+        _player.WarpTo(new(88, 72)); _player.Face(Vector2I.Down);
+        var native = new BraceletRom(_currentRoom, _player.PrecisePosition, ObjectDirection.Down, 0xff);
+        native.LoadSave(_saveData);
+        native[0xcc2d] = 0; native[0xcc30] = 9; native[0xcd00] = 1;
+        native.ParseObjectAddress(0x59ef);
+        FailIf(native[0xd240] == 0 || native[0xd340] == 0 ||
+            _entities.InteractionSlots.Resolve(2) is not NativeEventScriptNpcRoomEntity ||
+            _entities.InteractionSlots.Resolve(3) is null,
+            "Admitted King Moblin and flag must retain their original ordered placements.");
+        _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+        native.AdvanceInteractions(_entities.FrameCounter);
+        for (int slot = 2; slot < 16; slot++)
+        {
+            int address = 0xd040 + slot * 0x100;
+            var actor = _entities.InteractionSlots.Resolve(slot);
+            FailIf((actor is not null) != (native[address] != 0), $"Aftermath state-zero slot {slot:x}: occupancy differs.");
+            if (actor is NativeEventScriptNpcRoomEntity npc)
+            {
+                var state = npc.Npc.NativeState!;
+                foreach (int offset in new[] { 1, 2, 3, 4, 9, 0x10 })
+                    FailIf(state[0x40 + offset] != native[address + offset],
+                        $"Aftermath state-zero slot {slot:x} byte {offset:x}: clone {state[0x40 + offset]:x2} / ROM {native[address + offset]:x2}.");
+                FailIf(npc.Npc.Position != new Vector2(native[address + 0x0d], native[address + 0x0b]),
+                    "Aftermath state-zero actor position differs.");
+            }
+        }
+        FailIf(native[0xd340] != 0 || native[0xd440] == 0 || native[0xd540] == 0,
+            "Original King Moblin allocates both helpers while the preceding flag slot is still occupied.");
+    }
+
     private void ValidateDefeatedMoblinSequence()
     {
         RunDefeatedMoblinSequence(false);
@@ -73,8 +109,8 @@ public sealed partial class ValidationRoot
             }
             Step();
             foreach(var actor in sequence.Actors)
-                if(!actor.Remote && actor.Ended && !actor.Actor.Active && !completed.ContainsKey(actor))
-                    completed.Add(actor,actor.Actor.Position);
+                if(!actor.Remote && actor.Ended && actor.FinalPosition is Vector2 retired && !completed.ContainsKey(actor))
+                    completed.Add(actor,retired);
             if(sequence.Remote.Stage==RemoteMakuEventStage.Tail)
             {
                 FailIf(sequence.BlocksGameplay || _player.CutsceneControlled,"Remote Maku's confetti tail must not retain the defeated Moblin input lock.");
@@ -95,11 +131,11 @@ public sealed partial class ValidationRoot
         FailIf(completed.Count!=7,"Defeated Moblin lost an independently updated actor lane.");
         foreach(var (actor,end) in completed)
         {
-            Vector2 expected=actor.Actor.Record.SubId switch {
-                0=>new Vector2(88,190.5f),1=>new Vector2(actor.Actor.Record.X,198.5f),
-                _=>expectedGorons[actor.Actor.Record.Var03]
+            Vector2 expected=actor.Record.SubId switch {
+                0=>new Vector2(88,190.5f),1=>new Vector2(actor.Record.X,198.5f),
+                _=>expectedGorons[actor.Record.Var03]
             };
-            FailIf(end!=expected,$"INTERAC $72:{actor.Actor.Record.SubId:x2}/v{actor.Actor.Record.Var03:x2} ended at {end}, expected {expected} from source movement counters.");
+            FailIf(end!=expected,$"INTERAC $72:{actor.Record.SubId:x2}/v{actor.Record.Var03:x2} ended at {end}, expected {expected} from source movement counters.");
         }
         int[] texts=trace.Entries.Where(e=>e.Phase==CutsceneCommandTracePhase.Started)
             .Select(e=>e.Source).Where(s=>s.Opcode=="showtext").Select(s=>sequence.Database.Commands[s.CommandIndex])

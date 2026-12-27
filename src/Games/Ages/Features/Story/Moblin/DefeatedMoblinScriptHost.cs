@@ -8,9 +8,17 @@ internal sealed class DefeatedMoblinScriptHost(DefeatedMoblinEvent owner,NpcChar
     internal bool Remote {get;}=remote;
     internal bool Initialized {get;set;}
     internal bool Ended {get;private set;}
-    internal int Angle {get;set;}=16;
+    internal NpcRecord Record { get; } = actor.Record;
+    internal Vector2? FinalPosition { get; private set; }
+    internal int Angle
+    {
+        get => Actor.NativeState?[0x49] ?? 16;
+        set { if (Actor.NativeState is { } state) state[0x49] = value; }
+    }
     private CutsceneCommandRunner? _runner;
-    internal CutsceneCommandRunner Runner=>_runner??=new(this);
+    internal CutsceneCommandRunner Runner=>_runner??=new(this, Actor.NativeState);
+    internal void Retire() { FinalPosition = Actor.Position; Cancel(); }
+    internal void Cancel() => _runner?.Clear();
     public override RoomEventContext Context=>owner.Context;
     public override bool HasActorBinding(CutsceneActorId id)=>id.Value=="Actor";
     public override int ReadMemory(string binding)=>binding=="MoblinSignal"?Context.Entities.RuntimeState.ReadWramByte(0xcfd0):throw UnsupportedCommand(binding);
@@ -24,7 +32,7 @@ internal sealed class DefeatedMoblinScriptHost(DefeatedMoblinEvent owner,NpcChar
     public override void SetActorAnimation(string id,int animation,string encoded)=>Actor.SetScriptAnimation(encoded);
     public override void MoveActorAtSpeed(string id,int speed,int angle)
     {
-        var position=Actor.Position; NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState,ref position,speed,Angle); Actor.Position=position;
+        var position=Actor.Position; NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState,ref position,speed,angle); Actor.Position=position;
     }
     public override void RunNativeHandler(string handler)
     {

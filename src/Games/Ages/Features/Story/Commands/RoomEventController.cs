@@ -273,6 +273,7 @@ public sealed class RoomEventController
         entityFactory.VireEntranceFactory = data => new VireEntranceRoomEntity(_context, data);
         entityFactory.PostD7AmbiFactory = Get<PostD7Event>().CreatePlacedAmbi;
         entityFactory.PoeFactory = Get<PoeEvent>().CreatePlacedActor;
+        entityFactory.DefeatedMoblinFactory = Get<DefeatedMoblinEvent>().CreateActor;
         entityFactory.RaftonFactory = Get<RaftonEvent>().CreatePlacedActor;
         entityFactory.PatchResetFactory = Get<PatchEvent>().CreateReset;
         entityFactory.RalphSceneFactory = record => (record.SubId == 0x0b ?
@@ -481,7 +482,6 @@ public sealed class RoomEventController
         {
             if (inObjectPass) return;
             Get<GoronCaveEvent>().InitializeDuringTransition();
-            Get<DefeatedMoblinEvent>().UpdateDuringWarpArrival();
             if (!_context.Transitions.LinkArrivalActive || UpdateOwner is not { UpdatesDuringWarpArrival: true }) return;
         }
 

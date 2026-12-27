@@ -87,6 +87,7 @@ public sealed partial class ValidationRoot
             host.Runner.Start([command, new CutsceneWaitCommand(command.Source with { CommandIndex = 1, Opcode = "wait" }, 0xff),
                 new CutsceneEndCommand(command.Source with { CommandIndex = 2, Opcode = "scriptend" })]);
             host.Runner.SetInitialMotionRegisters("Actor", speed, runnerAngle);
+            host.Angle = angle; // direction helpers write the shared native angle register.
             _player.WarpTo(new(120, 112)); _player.BeginCutsceneControl(owner: owner);
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 1); _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled, 1);
             var trace = new ScriptMovementPublicationTrace(_runtimeState, source => source == command.Source ? (speed, angle, npc.Position) : null);

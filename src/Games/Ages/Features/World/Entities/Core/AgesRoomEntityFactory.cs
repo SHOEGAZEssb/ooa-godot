@@ -19,6 +19,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     internal Func<NpcRecord, IRoomEntity>? VeranFaceFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? PostD7AmbiFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? PoeFactory { get; set; }
+    internal Func<NpcRecord, IRoomEntity>? DefeatedMoblinFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? RaftonFactory { get; set; }
     internal Func<OracleRoomData, NativeObjectInstruction, IRoomEntity>? PatchResetFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? RalphSceneFactory { get; set; }
@@ -758,7 +759,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                         : record is { Id: AgesInteractionId.KingMoblinDefeated, SubId: 0 }
                         // An unadmitted placed $72 still occupies its original slot until state zero.
                         ? _saveData is not null && DefeatedMoblinEvent.IsAdmitted(_saveData)
-                            ? new DefeatedMoblinActorRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
+                            ? DefeatedMoblinFactory!.Invoke(record)
                             : new ConditionalEventOwnedNpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
                         : record is { Id: AgesInteractionId.BombUpgradeFairy, SubId: 0 }
                         ? new BombUpgradeFairyRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), _runtimeState)
@@ -2192,7 +2193,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         PlasmarineProjectileSpawn projectile => new PlasmarineProjectileRoomEntity(new PlasmarineProjectile(projectile,room,_runtimeState,
             slot => owner.EnemySlots.Resolve(slot)?.Node as PlasmarineCharacter)),
         ArmosWarriorChildSpawn child => CreateArmosChild(child),
-        DefeatedMoblinActorSpawn actor => new DefeatedMoblinActorRoomEntity(NpcCharacter.CreateFromRecord(actor.Record, AgesGameContent.AssetRoot)),
+        DefeatedMoblinActorSpawn actor => DefeatedMoblinFactory!.Invoke(actor.Record),
         KingMoblinMinionSpawn child => CreateKingMoblinMinion(child),
         KingMoblinBombSpawn bomb => CreateKingMoblinBomb(bomb),
         KingMoblinExplosionSpawn explosion => _common.CreateInteractionExplosion(new InteractionExplosionSpawn(explosion.Position,0,Resources.Patch.ExplosionVisual,Var03:0)),
