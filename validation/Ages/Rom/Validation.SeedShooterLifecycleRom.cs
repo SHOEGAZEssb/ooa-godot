@@ -4,6 +4,60 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSeedShooterSwordPriorityRom()
+    {
+        foreach (bool batched in new[] { false, true })
+        foreach (bool fired in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(0, 0x33); _entities.Clear();
+            FillValidationRoom(0xa0, width: 10, height: 8);
+            _inventory.GiveTreasure(TreasureId.Shooter, 1);
+            _inventory.GiveTreasure(TreasureId.Sword, 1);
+            _inventory.GiveTreasure(ItemId.EmberSeed, 0x20);
+            _inventory.SelectShooterSeeds(0);
+            _inventory.EquipA(TreasureId.Sword); _inventory.EquipB(TreasureId.Shooter);
+            _player.WarpTo(new(80, 72)); _player.Face(Vector2I.Left);
+            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 3, 80, 72)
+                { NativeGameKeysEnabled = true };
+            native.InitializeLinkGameplay(); native.InitializeLinkWalkingAnimation(); native[0xd009] = 0xff;
+            int previous = 0, update = 0;
+            void Step(int keys)
+            {
+                int edge = keys & ~previous; previous = keys;
+                int angle = (keys & 16) != 0 ? 8 : 0xff;
+                Vector2 input = angle == 8 ? Vector2.Right : Vector2.Zero;
+                StepGameplayUpdates(1, input, MenuRomActions(keys), MenuRomActions(edge), batched, () =>
+                {
+                    native.UpdateGameplay(edge, keys, angle, _entities.FrameCounter);
+                    Vector2 expected = new Vector2(native.Word(0xd00c),native.Word(0xd00a))/256;
+                    FailIf(_player.PrecisePosition != expected ||
+                        CarriedObjectMotion.DirectionIndex(_player.FacingVector) != native[0xd008] ||
+                        _player.IsUsingSeedShooter != (native[0xd200] != 0 && native[0xd201] == ItemId.Shooter) ||
+                        _player.IsAttacking != (native[0xd200] != 0 && native[0xd201] == ItemId.Sword),
+                        $"Shooter/sword priority fired={fired} update {++update}: native parent ${native[0xd201]:x2}, " +
+                        $"XY {_player.PrecisePosition}/{expected}, facing {_player.FacingVector}/{native[0xd008]}.");
+                });
+            }
+            Step(2);
+            if (fired) Step(0);
+            FailIf(!_player.IsUsingSeedShooter || native[0xd201] != ItemId.Shooter,
+                "Stage actual lower-priority Shooter before sword admission.");
+            Step(fired ? 0x11 : 0x13);
+            FailIf(!_player.IsAttacking || _player.IsUsingSeedShooter ||
+                native[0xd601] != ItemId.Sword || !_player.NativeSwordChildAllocated ||
+                _player.NativeShooterChildActive ||
+                _entities.Entities<EmberSeedEffect>().Count != (fired ? 1 : 0) ||
+                _saveData.ReadWramByte(0xc6b9) != native[0xc6b9] ||
+                native[0xc6b9] != (fired ? 0x19 : 0x20),
+                $"A higher-priority sword must replace Shooter before its handler, retaining fired seeds and ammo: " +
+                $"fired={fired}, sword={_player.NativeSwordChildAllocated}/${native[0xd601]:x2}, " +
+                $"shooter={_player.NativeShooterChildActive}, projectiles={_entities.Entities<EmberSeedEffect>().Count}, " +
+                $"ammo=${_saveData.ReadWramByte(0xc6b9):x2}/${native[0xc6b9]:x2}.");
+            for (int i=0; i<10; i++) Step(0);
+        }
+    }
+
     private void ValidateSeedShooterWalkLockRom()
     {
         foreach (bool batched in new[] { false, true })

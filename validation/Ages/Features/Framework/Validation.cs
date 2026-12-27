@@ -1307,6 +1307,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateGaleMenuNavigationRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeedSatchelWaterRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeedShooterWalkLockRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSeedShooterSwordPriorityRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeedShooterLifecycleRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeedShooterFeatherDuringAimRom, requiresRom: true);
         RunIsolatedValidation(ValidateSeedShooterAirborneRom, requiresRom: true);

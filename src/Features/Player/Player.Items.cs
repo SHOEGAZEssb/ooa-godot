@@ -235,6 +235,8 @@ public partial class Player
 	{
 		slots.Clear();
 		if (IsUsingRodOfSeasons) slots[0] = new(_inventory.RuntimeState.ReadWramByte(0xd200), TreasureId.RodOfSeasons);
+		if (IsUsingSeedShooter)
+			slots[0] = new((byte)_parentItemUsage.Item(TreasureId.Shooter).Enabled, TreasureId.Shooter);
 		if (_seedParentId != 0) slots[_seedSatchelParentSlot - 2] = new((byte)_parentItemUsage.Item(_seedParentId).Enabled, (byte)_seedParentId);
 		if (_pendingSeedSatchelSlot != 0)
 			slots[_pendingSeedSatchelSlot - 2] = new((byte)_parentItemUsage.Item(TreasureId.SeedSatchel).Enabled, TreasureId.SeedSatchel);
@@ -252,9 +254,10 @@ public partial class Player
 		if (slot >= 0) _world.TryBeginBombchu(this, slot);
 	}
 
-	private void ReleaseThrowParentForReplacement(bool primarySuppressed)
+	private void ReleaseReplaceableParent(bool primarySuppressed)
 	{
 		int parent = _world.ReleasedThrowParentItem;
+		if (parent == 0 && IsUsingSeedShooter) parent = TreasureId.Shooter;
 		if (parent == 0 || _itemAllocationBlockedThisUpdate || _world.ItemUsageDisabled ||
 			_world.SwordDisabled || _activeTransformation != 0 || TopDownSwimming)
 			return;
@@ -262,11 +265,16 @@ public partial class Player
 		Span<ParentItemSlotState> slots = stackalloc ParentItemSlotState[4];
 		CollectFreeItemParents(slots);
 		slots[0] = new((byte)_parentItemUsage.Item(parent).Enabled, (byte)parent);
-		// checkUseItems reserves A then B before the outgoing parent visits
-		// state4. Failure in the new parent's state0 cannot revive that pose.
+		// checkUseItems reserves A then B before updating any old parent.
+		// A replacement clears only its parent, not an independent projectile.
 		if ((!primarySuppressed && AdmitsReplacement(_inventory.EquippedA, "attack", slots)) ||
 			(!SecondaryItemAllocationSuppressed && AdmitsReplacement(_inventory.EquippedB, "item", slots)))
-			_world.ReleaseThrowParent(this);
+		{
+			if (parent == TreasureId.Shooter)
+				_world.InterruptSeedShooter();
+			else
+				_world.ReleaseThrowParent(this);
+		}
 	}
 
 	private bool AdmitsReplacement(int id, string action, ReadOnlySpan<ParentItemSlotState> slots)
@@ -331,7 +339,7 @@ public partial class Player
 			(Input.IsActionJustPressed("attack") &&
 				!primaryItemInputSuppressed) ||
 			Input.IsActionJustPressed("item");
-		ReleaseThrowParentForReplacement(primaryItemInputSuppressed);
+		ReleaseReplaceableParent(primaryItemInputSuppressed);
 		bool releasedThrowAtInput = _world.ReleasedThrowParentItem != 0;
 		// satchel selector 2 can allocate beside an existing ParentItem2 or
 		// Boomerang. Its $22 state0 clears itself without changing Link's
