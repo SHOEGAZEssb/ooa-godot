@@ -7,7 +7,7 @@ internal class EventOwnedNpcRoomEntity(NpcCharacter npc)
         RequireEventOwned(npc), npc.SetTransitionDrawOffset),
         IVariableRoomEntity, IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity, INativeObjectGraphicsInitialization
 {
-    internal Func<byte>? ArrivalGraphics { private get; init; }
+    internal Func<byte?>? ArrivalGraphics { private get; init; }
     byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader => ArrivalGraphics?.Invoke();
     bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => true;
     private bool _positionInitialized;

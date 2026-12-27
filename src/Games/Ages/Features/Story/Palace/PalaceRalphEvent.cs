@@ -24,7 +24,36 @@ internal sealed class PalaceRalphEvent(RoomEventContext context) :
     public bool MenusDisabled => InputControlHeld;
     internal int CompletionFlag => _constants["completion-flag"];
 
-    internal void Start(NpcCharacter ralph)
+    internal IRoomEntity CreateActor(NpcRecord record)
+    {
+        var ralph = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
+        ralph.DeferNativeGraphics();
+        return new NativeEventScriptNpcRoomEntity(ralph, context.Entities.RuntimeState, context.Player,
+            () => InteractionGraphicsHeaders.For(ralph.AssetRoot).Get(record.Id, record.SubId),
+            InitializeActor, AdvanceActor) { InitializationGraphicsOnlyOnRoomArrival = false };
+    }
+
+    private bool InitializeActor(NativeEventScriptNpcRoomEntity entity)
+    {
+        // ralphState0 initializes graphics before the essence/flag gate.
+        if ((context.Inventory.Essences & 0x20) == 0 || !context.Inventory.HasTreasure(TreasureId.Essence) ||
+            context.Rooms.SaveData.HasGlobalFlag(CompletionFlag))
+        { entity.Delete(); return false; }
+        entity.Npc.InitializeDeferredGraphics();
+        Start(entity.Npc);
+        entity.Npc.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(0xc2), withTerrainEffects: true);
+        entity.WriteByte(0x5a, 0xc2);
+        entity.WriteByte(0x50, _constants["speed"]);
+        return false;
+    }
+
+    private void AdvanceActor(NativeEventScriptNpcRoomEntity entity)
+    {
+        UpdateFrame();
+        if (!HasState) entity.Delete();
+    }
+
+    private void Start(NpcCharacter ralph)
     {
         Cancel();
         _ralph = ralph;
@@ -34,7 +63,7 @@ internal sealed class PalaceRalphEvent(RoomEventContext context) :
         ralph.SetAnimationRate(0);
         ralph.SetScriptAnimation(_commands.OfType<CutsceneMoveCommand>().Single().EncodedAnimation);
         ralph.SetScriptVisible(true);
-        _runner = new(this);
+        _runner = new(this, ralph.NativeState);
         _runner.Start(_commands);
         _runner.SetInitialMotionRegisters("Ralph", _constants["speed"], ObjectAngle.Up);
         SetInputEnabled(false);

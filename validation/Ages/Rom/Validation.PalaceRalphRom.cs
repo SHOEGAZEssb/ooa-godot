@@ -5,6 +5,7 @@ public sealed partial class ValidationRoot
 {
     private void ValidatePalaceRalphRom()
     {
+        ValidatePalaceRalphIncomingSlots();
         foreach (bool batched in new[] { false, true })
         {
             ReinitializeGameplayForValidation();
@@ -77,6 +78,40 @@ public sealed partial class ValidationRoot
             FailIf(palace.BlocksGameplay || palace.MenusDisabled || _saveData.HasGlobalFlag(0x32),
                 "Cancelling Ralph must release controls without completing his script.");
         }
+    }
+
+    private void ValidatePalaceRalphIncomingSlots()
+    {
+        ReinitializeGameplayForValidation();
+        _inventory.GiveTreasure(TreasureId.Essence,5);
+        _inventory.GiveTreasure(TreasureId.MysterySeeds,0x20);
+        _saveData.SetGlobalFlag(AgesGlobalFlag.Flag0b,false);
+        _saveData.SetGlobalFlag(0x32,false);
+        LoadValidationRoom(1,0x47);
+        StepGameplayUpdates(2,Vector2.Zero);
+        _player.WarpTo(new(6,76));
+        _player.Face(Vector2I.Up);
+        _transitions.BeginValidationScroll(_player,Vector2I.Left,0x46);
+        var palace=_roomEvents.Get<DekuForestPalaceEvent>();
+        var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,
+            (int)_player.PrecisePosition.X,(int)_player.PrecisePosition.Y);
+        native[0xcc05]=1; native[0xcd02]=3;
+        native.InitializeRoomInteractions();
+        var ralph=_entities.EntityAdapters<NativeEventScriptNpcRoomEntity>().Single(actor=>actor.Npc.Record is {Id:0x37,SubId:9});
+        var red=_entities.Entities<NpcCharacter>().Single(actor=>actor.Record is {Id:0x40,SubId:0x0b});
+        int ralphSlot=_entities.InteractionSlot(ralph.Npc),redSlot=_entities.InteractionSlot(red);
+        int ralphAddress=0xd040+ralphSlot*256,redAddress=0xd040+redSlot*256;
+        FailIf(ralphSlot!=5||redSlot!=6||native[ralphAddress+1]!=0x37||native[redAddress+1]!=0x40||
+            !ralph.NativeInitializationPending||palace.BlocksGameplay||_player.FacingVector!=Vector2I.Up,
+            $"Room $1:46 initialization must reserve original Ralph/red slots and retain Link's previous facing before the first visit: slots={ralphSlot}/{redSlot}, facing={_player.FacingVector}.");
+        StepGameplayUpdates(1,Vector2.Zero);
+        native[0xcd00]=8; native.AdvanceInteractions();
+        FailIf(native[ralphAddress+4]!=1||native[redAddress+4]!=1||
+            ralph.NativeInitializationPending||_entities.InteractionSlot(ralph.Npc)!=ralphSlot||_entities.InteractionSlot(red)!=redSlot||
+            _entities.InteractionSlots.Resolve(3) is not null||_entities.InteractionSlots.Resolve(4) is not null||
+            ralph.Npc.NativeDrawFlags!=native[ralphAddress+0x1a]||
+            _player.FacingVector!=Vector2I.Left||native[0xd008]!=3||!palace.BlocksGameplay||!palace.MenusDisabled,
+            "Room $1:46 source state-zero actor retirement, slot identity, and Link control/facing must match on the next visit.");
     }
 
     private void ValidatePalacePostRalphSword(SomariaRom rom, bool batched, string context)

@@ -20,6 +20,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     internal Func<NpcRecord, IRoomEntity>? PostD7AmbiFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? PoeFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? DefeatedMoblinFactory { get; set; }
+    internal Func<NpcRecord, IRoomEntity>? PalaceRalphFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? RaftonFactory { get; set; }
     internal Func<OracleRoomData, NativeObjectInstruction, IRoomEntity>? PatchResetFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? RalphSceneFactory { get; set; }
@@ -686,6 +687,17 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     }
                     // These source state-zero handlers initialize graphics before
                     // checking their admission predicate and deleting the slot.
+                    if (record is { Id: AgesInteractionId.Soldier, SubId: 0x02 or 0x09 or 0x0b, Group: 1, Room: 0x46 })
+                    {
+                        var soldier = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
+                        yield return new ConditionalEventOwnedNpcRoomEntity(soldier)
+                        {
+                            // Entrance soldiers check native admission before graphics.
+                            ArrivalGraphics = () => soldier.Active ? InteractionGraphicsHeaders.For(AssetRoot)
+                                .Get(record.Id, record.SubId) : null
+                        };
+                        break;
+                    }
                     if (record is { Id: AgesInteractionId.Ralph, SubId: 0x0a }
                         or { Id: 0x31, SubId: 4 or 5 }
                         or { Id: AgesInteractionId.Nayru, SubId: 0x0a }
@@ -748,7 +760,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                                 placementContext.BossEntryDirection==Vector2I.Left?3:
                                 placementContext.BossEntryDirection==Vector2I.Right?1:0)
                         : record is { Id: AgesInteractionId.Ralph, SubId: 0x09 }
-                        ? new PalaceRalphRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
+                        ? PalaceRalphFactory?.Invoke(record) ?? throw new InvalidOperationException("INTERAC_RALPH $37:$09 requires its native palace event owner.")
                         : record is { Id: AgesInteractionId.Ralph, SubId: 0x0d }
                         ? new EventOwnedNpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
                         {

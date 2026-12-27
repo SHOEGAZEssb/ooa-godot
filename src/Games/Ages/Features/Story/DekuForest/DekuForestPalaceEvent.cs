@@ -70,6 +70,7 @@ internal sealed class DekuForestPalaceEvent :
     internal DekuForestPalaceStage Stage => _stage;
     internal int Signal => _signal;
     internal bool DirectExit => _directExit;
+    internal IRoomEntity CreateRalph(NpcRecord record) => _ralph.CreateActor(record);
 
     public bool Matches(int group, OracleRoomData room) =>
         group == _record.Group &&
@@ -123,9 +124,7 @@ internal sealed class DekuForestPalaceEvent :
                     _stage = DekuForestPalaceStage.GenericGuards;
                     Spawn("RedEscortGuard", _database.RequireActor(room.Id, 0x40, 0x0b));
                 }
-                if ((_context.Inventory.Essences & 0x20) != 0 &&
-                    !_context.Rooms.SaveData.HasGlobalFlag(_ralph.CompletionFlag))
-                    _ralph.Start(_context.RequireNpc(1, room.Id, 0x37, 0x09, "ralph.s:$37:$09"));
+                // Ralph $37:$09 is initialized by its physical interaction visit.
             }
             else if (room.Id == _record.ThroneRoom && !completed)
             {
@@ -183,7 +182,6 @@ internal sealed class DekuForestPalaceEvent :
 
     public void UpdateFrame()
     {
-        _ralph.UpdateFrame();
         switch (_stage)
         {
             case DekuForestPalaceStage.GenericGuards:
