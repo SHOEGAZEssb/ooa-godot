@@ -73,6 +73,45 @@ class SlotTransportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "incomplete enemy"):
             compare_slots({"object_slots": malformed}, {"object_slots": None}, 8, cache=cache)
 
+    def test_slot_cache_reuses_only_unchanged_pairs_inside_changed_pool(self):
+        mem = bytearray(0x8000)
+        first_address, second_address = 0xd080, 0xd180
+        for address in (first_address, second_address):
+            mem[address - 0xc000] = 1
+            mem[address - 0xc000 + 1] = 9
+        native = native_object_slots(mem, compact=True)
+        clone = copy.deepcopy(native)
+        # One occupied slot's payload remains unknown across adjacent changes.
+        clone["enemy"][1]["fields"].pop("var33")
+        native_decoder, clone_decoder = SlotDeltaDecoder(), SlotDeltaDecoder()
+        cache = SlotComparisonCache(capture_coverage=True)
+
+        def compare(n, c, update):
+            a = {"object_slots": native_decoder.decode(n, update)}
+            b = {"object_slots": clone_decoder.decode(c, update)}
+            expected = compare_slots(a, b, update, cache=SlotComparisonCache(capture_coverage=True))
+            self.assertEqual(expected, compare_slots(a, b, update, cache=cache))
+
+        compare(native, clone, 0)
+        unchanged = cache.slots["enemy"][1]
+        previous = cache.slots["enemy"][0]
+        changed_native = copy.deepcopy(native["enemy"][0])
+        changed_native["fields"]["counter1"] = 4
+        changed_clone = copy.deepcopy(clone["enemy"][0])
+        changed_clone["fields"]["counter1"] = 4
+        compare({"delta_from": 0, "changed": [changed_native]},
+                {"delta_from": 0, "changed": [changed_clone]}, 1)
+        self.assertIs(cache.slots["enemy"][1], unchanged)
+        self.assertIsNot(cache.slots["enemy"][0], previous)
+
+        # A new owner at the same address must recalculate exact field types,
+        # unknowns and coverage; a null phase resets the clone delta base.
+        compare({"delta_from": 1, "changed": []}, None, 2)
+        new_clone = copy.deepcopy(clone)
+        new_clone["enemy"][0]["fields"]["id"] = 99
+        new_clone["enemy"][1]["fields"]["visible"] = 0
+        compare({"delta_from": 2, "changed": []}, new_clone, 3)
+
     def test_streaming_reader_waits_for_complete_rows_and_gzip_trailer(self):
         slots = self.states()
         encoder = SlotDeltaEncoder()

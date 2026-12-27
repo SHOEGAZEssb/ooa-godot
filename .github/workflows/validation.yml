@@ -66,6 +66,9 @@ jobs:
       - name: Test vanilla ROM build input staging
         shell: bash
         run: python3 -m unittest discover -s tools/rom-build -p 'test_*.py'
+      - name: Test code bundle selection
+        shell: bash
+        run: python3 -m unittest discover -s tools -p 'test_wait_validation_code.py'
       - name: Test validation orchestration
         shell: pwsh
         run: '& ./tools/Test-ValidationLauncher.ps1'
@@ -73,8 +76,6 @@ jobs:
   compile:
     name: Build game and validation with zero warnings
     runs-on: ubuntu-24.04
-    outputs:
-      artifact-name: ${{ steps.bundle.outputs.name }}
     steps:
       - name: Check out source code only
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -108,8 +109,13 @@ jobs:
 
   validate:
     name: Gameplay validation ${{ matrix.partition }}/8
-    needs: [schedule, compile]
+    # Prepare independent ROM/import inputs concurrently with the code build.
+    # The final gate still requires the compile job to succeed.
+    needs: schedule
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -126,10 +132,16 @@ jobs:
       - name: Import game assets
         shell: pwsh
         run: '& ./tools/import_oracles.ps1 -Rom $env:ORACLES_ROM'
+      - name: Wait for exact code-only build
+        id: code
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/wait_validation_code.py
       - name: Download exact code-only build
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
-          name: ${{ needs.compile.outputs.artifact-name }}
+          name: ${{ steps.code.outputs.name }}
           path: ${{ runner.temp }}/validation-code
       - name: Verify and install compiled assemblies
         shell: bash

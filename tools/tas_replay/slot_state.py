@@ -121,18 +121,20 @@ def slot_comparison(left, right):
 class SlotComparisonCache:
     """Reuse exact immutable observations decoded from lossless delta rows.
 
-    The cache is scoped to one pair of sequential traces. Every changed pool
-    is recomputed; unchanged pools keep their already-validated exact result.
+    The cache is scoped to one pair of sequential traces. Unchanged pools
+    keep their already-validated result; within a changed pool, unchanged
+    immutable slot pairs retain their exact field result and coverage mask.
     Full observations and the ordinary single-row comparison remain valid.
     """
     def __init__(self, *, capture_coverage=False):
         self.capture_coverage = capture_coverage
         self.native = self.clone = None
         self.pools = {}
+        self.slots = {pool: [None] * len(addresses) for pool, addresses in POOLS.items()}
         self.summary = None
 
 
-def _pool_comparison(pool, addresses, a, b, capture_coverage=False):
+def _pool_comparison(pool, addresses, a, b, capture_coverage=False, slot_cache=None):
     matches = mismatched = unknown_slots = native_active = clone_active = 0
     covered_fields = 0
     occupancy_complete = True
@@ -153,14 +155,22 @@ def _pool_comparison(pool, addresses, a, b, capture_coverage=False):
             if masks is not None:
                 masks.append(COVERAGE_BITS["occupied"])
             continue
-        delta, missing, covered = slot_comparison(left, right)
+        prior = slot_cache[offset] if slot_cache is not None else None
+        if prior is not None and left is prior[0] and right is prior[1]:
+            delta, missing, covered, mask = prior[2]
+        else:
+            delta, missing, covered = slot_comparison(left, right)
+            mask = None
+            if masks is not None:
+                if "occupied" in missing:
+                    mask = 0
+                elif left["occupied"] and right["occupied"]:
+                    mask = COVERAGE_ALL ^ sum(COVERAGE_BITS[field] for field in missing)
+                else:
+                    mask = COVERAGE_BITS["occupied"]
+            if slot_cache is not None:
+                slot_cache[offset] = left, right, (delta, missing, covered, mask)
         if masks is not None:
-            if "occupied" in missing:
-                mask = 0
-            elif left["occupied"] and right["occupied"]:
-                mask = COVERAGE_ALL ^ sum(COVERAGE_BITS[field] for field in missing)
-            else:
-                mask = COVERAGE_BITS["occupied"]
             masks.append(mask)
         covered_fields += covered
         if missing:
@@ -201,7 +211,8 @@ def compare_slots(native, clone, index, *, cache=None):
         if prior is not None and left is prior[0] and right is prior[1]:
             result = prior[2]
         else:
-            result = _pool_comparison(pool, addresses, left, right, masks is not None)
+            result = _pool_comparison(pool, addresses, left, right, masks is not None,
+                                      cache.slots[pool] if cache else None)
             if cache is not None:
                 cache.pools[pool] = left, right, result
         pm, pd, pu, na, ca, fields, complete, unknown, uncovered, differences, pool_masks = result
