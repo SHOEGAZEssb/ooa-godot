@@ -13,6 +13,7 @@ internal sealed class KeyholeControllerRoomEntity : IRoomEntity,
     private readonly KeyholeControllerRecord _record;
     private readonly OracleSaveData _save;
     private readonly RoomSession? _rooms;
+    private Action? _advanceScript;
     internal bool Initialized { get; private set; }
     public bool Finished { get; private set; }
     public Node2D? PresentationNode => null;
@@ -25,7 +26,22 @@ internal sealed class KeyholeControllerRoomEntity : IRoomEntity,
         _rooms = rooms;
     }
 
-    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Initialize();
+    // A placed keyhole script owns the original physical interaction visit.
+    // Children in higher slots initialize this update; earlier slots wait.
+    internal void BindScript(Action advance)
+    {
+        if (_advanceScript is not null || !Initialized || Finished)
+            throw new InvalidOperationException("Keyhole script requires its initialized physical controller.");
+        _advanceScript = advance;
+    }
+
+    internal void UnbindScript() => _advanceScript = null;
+
+    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+    {
+        if (!Initialized) Initialize();
+        else _advanceScript?.Invoke();
+    }
 
     public void UpdateDuringScreenTransition(RoomEntityFrame frame)
     {

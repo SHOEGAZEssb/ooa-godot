@@ -7,11 +7,12 @@ internal sealed class CrownDungeonEntranceEvent : RoomCutsceneCommandHost, IRoom
     private readonly CrownDungeonEntranceDatabase _database = new();
     private readonly CutsceneCommandRunner _runner;
     private bool _armed;
+    private KeyholeControllerRoomEntity? _controller;
     internal int Phase { get; private set; }
     internal int Counter => _runner.Counter;
     public override RoomEventContext Context { get; }
     public bool HasState => _armed || _runner.Active;
-    public bool RequiresRoomEventUpdate => _runner.Active;
+    public bool RequiresRoomEventUpdate => false;
     public bool BlocksGameplay => InputControlHeld;
     public bool MenusDisabled => BlocksGameplay;
 
@@ -43,6 +44,8 @@ internal sealed class CrownDungeonEntranceEvent : RoomCutsceneCommandHost, IRoom
         if (!CanTrigger(group, room) || !Context.Rooms.SaveData.HasRoomFlag(group, room, OracleSaveData.RoomFlag80))
             throw new InvalidOperationException($"miscPuzzles_subid11 cannot trigger in {group:x}:{room:x2}.");
         _armed = false;
+        _controller = Context.Entities.EntityAdapters<KeyholeControllerRoomEntity>().Single();
+        _controller.BindScript(UpdateFrame);
         _runner.Start(_database.Commands);
         return EventResources.ScriptInput;
     }
@@ -57,6 +60,8 @@ internal sealed class CrownDungeonEntranceEvent : RoomCutsceneCommandHost, IRoom
     {
         bool running = _runner.Active;
         _runner.Clear();
+        _controller?.UnbindScript();
+        _controller = null;
         _armed = false;
         Phase = 0;
         if (running) Context.Entities.SetScreenShake(0, 0, 0);
@@ -77,6 +82,8 @@ internal sealed class CrownDungeonEntranceEvent : RoomCutsceneCommandHost, IRoom
 
     public override void ScriptEnded()
     {
+        _controller?.UnbindScript();
+        _controller = null;
     }
 
     public override void RunNativeHandler(string handler)
@@ -105,12 +112,8 @@ internal sealed class CrownDungeonEntranceEvent : RoomCutsceneCommandHost, IRoom
             // later position still gets its own attempt.
             if (!Context.Entities.InteractionSlotAvailable) continue;
             // INTERAC_PUFF subid $81 suppresses sound and flickers.
-            var puff = Context.Entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new Vector2(x, 0x20), SoundId.MusNone, Flickers: true));
-            puff.UpdateFrame();
+            Context.Entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new Vector2(x, 0x20), SoundId.MusNone, Flickers: true));
         }
-        // room events follow the entity pass; apply this first shake after
-        // the native helper, then let the shared owner advance subsequent updates.
-        Context.Entities.UpdateScreenShake();
     }
 
     private void DrawFrame(OracleRoomData room, int phase)

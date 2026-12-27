@@ -7,6 +7,7 @@ public partial class ValidationRoot
     {
         int fixture = 0;
         foreach (bool owned in new[] { true,false })
+        foreach (bool lateController in owned ? new[] { false,true } : new[] { false })
         foreach (bool batch in RomHostSchedules(fixture++))
         {
             ReinitializeGameplayForValidation();
@@ -16,6 +17,14 @@ public partial class ValidationRoot
             _saveData.SetRoomFlag(0,0x0a,0x80,false);
             LoadValidationRoom(0,0x0a);
             var allocation = RetainKeyholeControllerRom();
+            // The late controller represents the live allocation with preceding
+            // room actors. Reused lower slots must await the next native visit.
+            if (lateController)
+            {
+                _entities.InteractionSlots.Release(allocation);
+                _entities.InteractionSlots.Bind(allocation,4);
+            }
+            int controllerAddress = 0xd040 + _entities.InteractionSlots.RequireIndex(allocation)*256;
             var gate = _roomEvents.Get<CrownDungeonEntranceEvent>();
             _player.WarpTo(new(120,72)); _player.Face(Vector2I.Up);
             FailIf(_collision.Collides(_player.Position) || _currentRoom.GetMetatile(new(120,24)) != 0xec,
@@ -23,8 +32,8 @@ public partial class ValidationRoot
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData,seed,_currentRoom,0,120,72);
             rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation();
-            rom[0xd240] = 1; rom[0xd241] = 0x90; rom[0xd242] = 0x11;
-            rom[0xd24b] = 24; rom[0xd24d] = 120;
+            rom[controllerAddress] = 1; rom[controllerAddress+1] = 0x90; rom[controllerAddress+2] = 0x11;
+            rom[controllerAddress+0x0b] = 24; rom[controllerAddress+0x0d] = 120;
             // the room's second object, $8a:$00/v$07, deletes in state0
             // without Essence5. Execute that native gate before descendants.
             FailIf((_saveData.ReadWramByte(AgesWramAddress.wEssencesObtained) & 0x10) != 0,
@@ -44,10 +53,10 @@ public partial class ValidationRoot
                     rom.UpdateGameplay(sampled++ == 0 ? pressed : 0,held | (angle == 0xff ? 0 : 0x40),angle,_entities.FrameCounter);
                     rom[0xc48c] = rom[0xc48d] = 0;
                     camera.UpdateScreenShake();
-                    string context = $"Crown$0:$0a owned={owned}, batch={batch}, update={++update}";
+                    string context = $"Crown$0:$0a owned={owned}, batch={batch}, controller={controllerAddress:x4}, update={++update}";
                     CompareSomariaMotionRom(rom,context);
                     CompareKeyholeControlBytesRom(rom,context);
-                    FailIf(allocation.Initialized != (rom[0xd244] != 0) || allocation.Finished || rom[0xd240] == 0,
+                    FailIf(allocation.Initialized != (rom[controllerAddress+4] != 0) || allocation.Finished || rom[controllerAddress] == 0,
                         context + ": placed $90:$11 initialization/lifetime differs.");
                     FailIf(_keyholes.RemainingPushFrames != rom[0xcc6a] ||
                         _rooms.InformativeTextsShown != rom[0xccd7] || _dialogue.IsOpen != (rom[0xcba0] != 0),
@@ -55,8 +64,8 @@ public partial class ValidationRoot
                     FailIf(_entities.RuntimeState.ReadWramByte(AgesWramAddress.wTmpcfc0) != rom[0xcfc0] ||
                         gate.BlocksGameplay != ((rom[0xcc8a] & 0x81) != 0) ||
                         _roomEvents.MenusDisabled != (rom[0xcc02] != 0) ||
-                        gate.BlocksGameplay && gate.Counter != rom[0xd246],
-                        $"{context}: shared signal/locks/event clock runtime={gate.BlocksGameplay}/{gate.Counter}, ROM=${rom[0xcc8a]:x2}/{rom[0xd246]}.");
+                        gate.BlocksGameplay && gate.Counter != rom[controllerAddress+6],
+                        $"{context}: shared signal/locks/event clock runtime={gate.BlocksGameplay}/{gate.Counter}, ROM=${rom[0xcc8a]:x2}/{rom[controllerAddress+6]}.");
                     FailIf(_player.IsAttacking != (rom[0xd200] != 0 && rom[0xd201] == 0x05),
                         context + ": Sword parent allocation differs.");
                     FailIf(_entities.ScreenShakeCounter != rom[0xcd18] ||
