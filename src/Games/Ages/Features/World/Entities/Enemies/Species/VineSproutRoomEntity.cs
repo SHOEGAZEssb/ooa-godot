@@ -8,14 +8,12 @@ namespace Oracles;
 internal sealed partial class VineSproutRoomEntity : TransitionOffsetNode2D,
     IRoomEntity,
     IFixedRoomEntity,
-    IRoomBlocker,
     IRoomPushableEntity,
     IRoomEntityLifetime,
     IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
-    private const float CombinedLinkRadius = 12.0f;
     private readonly VineSproutDatabase _database;
     private readonly VineSproutRecord _record;
     private readonly OracleRoomData _room;
@@ -107,7 +105,11 @@ internal sealed partial class VineSproutRoomEntity : TransitionOffsetNode2D,
             return;
         }
 
-        // vineSprout_state4 decrements first; its zero visit centres without
+        // The moving sprout resolves Link's post-movement overlap before
+        // applying its own velocity. The native helper writes high bytes only.
+        LinkObjectBlocking.PreventPhysicalOverlap(frame.Player, Position,
+            _record.CollisionRadiusY, _record.CollisionRadiusX);
+        // vineSprout_state4 decrements after collision; its zero visit centres without
         // applying velocity. Acceptance in state1 never moves this update.
         if (--_moveCounter != 0)
         {
@@ -230,19 +232,6 @@ internal sealed partial class VineSproutRoomEntity : TransitionOffsetNode2D,
         _moveCounter = _record.MoveFrames;
         _moving = true;
         _playSound(SoundId.SndMoveBlock);
-    }
-
-    public bool BlocksLink(Vector2 linkCenter)
-    {
-        // in state 1 the source writes collision $0f into the occupied tile.
-        // Let that tile stop Link so his adjacent-wall probe can select the
-        // pushing animation. state 4 restores the tile before moving, so only
-        // the moving sprout needs entity-owned collision.
-        if (!_moving)
-            return false;
-        Vector2 delta = linkCenter - Position;
-        return Mathf.Abs(delta.X) < CombinedLinkRadius &&
-            Mathf.Abs(delta.Y) < CombinedLinkRadius;
     }
 
     public new void SetTransitionDrawOffset(Vector2 offset) =>

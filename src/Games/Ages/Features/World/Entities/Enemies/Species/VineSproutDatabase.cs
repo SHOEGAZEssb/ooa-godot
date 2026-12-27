@@ -22,7 +22,7 @@ internal sealed class VineSproutDatabase
                     "palette", "source-grayscale-inverted", "animation",
                     "speed-raw", "push-delay", "move-frames",
                     "cliff-overlap-radius", "cliff-ground-proximity",
-                    "cliff-debris-interaction", "source"
+                    "cliff-debris-interaction", "collision-radius-y", "collision-radius-x", "source"
                 ],
                 ["subid"],
                 headerRequired: true));
@@ -34,7 +34,7 @@ internal sealed class VineSproutDatabase
                 row.Boolean01(5), row.RequiredString(6), row.HexByte(7),
                 row.UnsignedDecimal(8), row.UnsignedDecimal(9),
                 row.UnsignedDecimal(10), row.UnsignedDecimal(11),
-                row.HexByte(12), row.RequiredString(13));
+                row.HexByte(12), row.UnsignedDecimal(13), row.UnsignedDecimal(14), row.RequiredString(15));
             if (!_records.TryAdd(record.SubId, record))
                 throw row.Invalid(0, "a unique vine sprout subid");
         }
@@ -50,7 +50,9 @@ internal sealed class VineSproutDatabase
                     MoveFrames: 22,
                     CliffOverlapRadius: 6,
                     CliffGroundProximity: 3,
-                    CliffDebrisInteraction: 0x06
+                    CliffDebrisInteraction: 0x06,
+                    CollisionRadiusY: 6,
+                    CollisionRadiusX: 6
                 } ||
             Record(1).DefaultPosition != 0x22 ||
             Record(2).DefaultPosition != 0x16 ||
@@ -139,4 +141,6 @@ internal readonly record struct VineSproutRecord(
     int CliffOverlapRadius,
     int CliffGroundProximity,
     int CliffDebrisInteraction,
+    int CollisionRadiusY,
+    int CollisionRadiusX,
     string Source);

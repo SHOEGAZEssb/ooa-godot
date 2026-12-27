@@ -41,7 +41,7 @@ internal sealed partial class NativeRomAssets
         }
         Table("cutscenes/raftwreck_effects", wreck.ToString());
 
-        var vines = new StringBuilder("# subid\tdefault-position\tsprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimation\tspeed-raw\tpush-delay\tmove-frames\tcliff-overlap-radius\tcliff-ground-proximity\tcliff-debris-interaction\tsource\n");
+        var vines = new StringBuilder("# subid\tdefault-position\tsprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimation\tspeed-raw\tpush-delay\tmove-frames\tcliff-overlap-radius\tcliff-ground-proximity\tcliff-debris-interaction\tcollision-radius-y\tcollision-radius-x\tsource\n");
         var vine = new VisualActor(VisualDomain.Enemy, 0x62, 0).Resolve(_rom, _symbols);
         int start = _symbols["vineSprout_state0"], cliff = _symbols["vineSprout_linkJumpingDownCliff"];
         for (int sub = 0; sub < 6; sub++)
@@ -50,7 +50,8 @@ internal sealed partial class NativeRomAssets
             vines.Append($"{sub:x2}\t{position:x2}\t{SpriteName(vine)}\t{vine.Tiles}\t{vine.Palette}\t1\t{ObjectPose("enemy62", 0)}\t");
             vines.Append($"{_rom[start + 29]:x2}\t{_rom[start + 25]}\t{_rom[_symbols["vineSprout_state1"] + 132]}\t");
             vines.Append($"{_rom[_symbols["vineSprout_checkLinkInSprout"] + 11]}\t{_rom[cliff + 11]}\t{_rom[_symbols["vineSprout_destroy"] + 1]:x2}\t");
-            vines.Append($"object_code/ages/enemies/vineSprout.s:ENEMY_VINE_SPROUT+{sub:x2}\n");
+            vines.Append($"{vine.RadiusY}\t{vine.RadiusX}\t");
+            vines.Append($"object_code/ages/enemies/vineSprout.s:ENEMY_VINE_SPROUT+{sub:x2};data/ages/enemyData.s\n");
         }
         Table("objects/vine_sprouts", vines.ToString());
 
