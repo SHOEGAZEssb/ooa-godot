@@ -6,11 +6,22 @@ internal sealed class TargetCartCrystalRoomEntity(NpcCharacter actor,int subid,
     : RoomEntityAdapter<NpcCharacter>(actor,actor.SetTransitionDrawOffset, NativeObjectPool.Enemy),
       IFixedRoomEntity,IRoomEntityLifetime,IRoomEnemyCounterEntity,ISeedCollisionTarget,
       IPostObjectItemCollisionRoomEntity,IObjectCollisionHeightRoomEntity,IScreenTransitionPreloadRoomEntity,
-      IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
+      IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze,INativeObjectGraphicsInitialization
 {
     public bool UpdatesDuringDialogue => _state == 0;
     public bool UpdatesDuringRoomEntityFreeze => _state == 0;
     private int _state, _behaviour, _counter, _angle;
+    private NativeEnemyHitLatch _hit;
+    public bool GraphicsOnlyOnRoomArrival=>false;
+    public byte? PendingGraphicsHeader=>_state==0&&!Finished
+        ? EnemyDefinitionDatabase.For(AssetRoot).GraphicsHeader(AgesEnemyId.TargetCartCrystal) : null;
+    internal int NativeState=>_state;
+    internal int NativeBehaviour=>_behaviour;
+    internal int NativeCounter=>_counter;
+    internal int NativeAngle=>_angle;
+    internal int NativeSpeed=>_behaviour==0?0:0x14;
+    internal bool NativeHitPending=>_hit.Pending;
+    internal Vector2 NativePosition=>_position;
     private Vector2 _position;
     public bool Finished {get;private set;}
     public bool CountsAsEnemy=>!Finished;
@@ -33,7 +44,7 @@ internal sealed class TargetCartCrystalRoomEntity(NpcCharacter actor,int subid,
         int[] positions=data.Bytes("crystal-configuration"+configuration);
         _position=new(positions[subid*2+1],positions[subid*2]);
         _behaviour=data.Bytes("crystal-behaviourTable")[configuration*16+subid];
-        _counter=0x20; _angle=_behaviour==2?ObjectAngle.Left:ObjectAngle.Up; _state=1;
+        _counter=_behaviour==0?0:0x20; _angle=_behaviour==2?ObjectAngle.Left:ObjectAngle.Up; _state=1;
         Entity.SetAnimationRate(0); Entity.Position=_position;
         Entity.SetFixedDrawPriority(ObjectDrawPriority.FixedHighPriorityZIndex); // ENEMY $63: objectSetVisible80
     }
@@ -44,6 +55,7 @@ internal sealed class TargetCartCrystalRoomEntity(NpcCharacter actor,int subid,
         {
             Initialize(); return;
         }
+        if(_hit.Consume()) _state=2;
         if(_state==2)
         {
             state.SetWramByte(0xcfde,(byte)(state.ReadWramByte(0xcfde)+1));
@@ -62,8 +74,8 @@ internal sealed class TargetCartCrystalRoomEntity(NpcCharacter actor,int subid,
     }
     private bool Hit(Rect2 hitbox)
     {
-        if(Finished||_state!=1||!hitbox.Intersects(new Rect2(_position-new Vector2(6,6),new Vector2(12,12)))) return false;
-        _state=2; return true;
+        if(Finished||_state!=1||_hit.Pending||!hitbox.Intersects(new Rect2(_position-new Vector2(6,6),new Vector2(12,12)))) return false;
+        _hit.Publish(); return true;
     }
     public SeedHitResult ApplySeedHit(Rect2 hitbox,Vector2 source,int seed,ICollection<RoomEntitySpawn> spawns)=>
         Hit(hitbox)?SeedHitResult.Consume:SeedHitResult.None;

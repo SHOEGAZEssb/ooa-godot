@@ -122,9 +122,11 @@ public sealed partial class ValidationRoot
 
     private void ValidateMinecartSeedShooterRom() => ValidateSeedShooterGameplayRom(false, minecart: true);
 
+    private void ValidateMinecartShooterPostShotTurnRom() => ValidateSeedShooterGameplayRom(false, minecart: true, mountedTurn: true);
+
     private void ValidateSeedShooterAirborneRom() => ValidateSeedShooterGameplayRom(false, airborne: true);
 
-    private void ValidateSeedShooterGameplayRom(bool capacity, bool eyes = false, bool ammunition = false, bool otherSeeds = false, bool exclusive = false, bool reflectors = false, bool raft = false, bool minecart = false, bool airborne = false)
+    private void ValidateSeedShooterGameplayRom(bool capacity, bool eyes = false, bool ammunition = false, bool otherSeeds = false, bool exclusive = false, bool reflectors = false, bool raft = false, bool minecart = false, bool airborne = false, bool mountedTurn = false)
     {
         int airborneReleases = 0;
         int hostCase1 = 0;
@@ -142,6 +144,7 @@ public sealed partial class ValidationRoot
             bool canonical = initialAngle == 0 && seedItem == 0x20 && cartDirection == 0 &&
                 jumpUpdates == (airborne ? 1 : 0);
             if (minecart && cartDirection != (initialAngle / 2 + seedItem - 0x20) % 4) continue;
+            if (mountedTurn && (initialAngle != 0 || seedItem != 0x21 || cartDirection != 1)) continue;
             if (airborne && !canonical && initialAngle % 4 != (seedItem - 0x20 + jumpUpdates / 14) % 4) continue;
             ReinitializeGameplayForValidation();
             if (raft) _saveData.SetGlobalFlag(0x26);
@@ -401,6 +404,18 @@ public sealed partial class ValidationRoot
                         context + ": shot/bounce/effect sounds differ.");
                 });
             }
+            if (mountedTurn)
+            {
+                Step(1,true,true,0);
+                Step(); // release the real Scent Seed while still riding.
+                FailIf(!_player.MinecartRideActive||_seedShooter.ShooterPostShotCounter!=12,
+                    "Mounted turning fixture did not enter the real post-shot state.");
+                Step(1,angle:24,directionEdge:true);
+                FailIf(_player.FacingVector!=Vector2I.Left||!_player.IsUsingSeedShooter,
+                    "The minecart must update Link's facing even while the post-shot parent locks translation.");
+                Step(2,angle:16); Step(1,angle:8);
+                continue;
+            }
             if (raftEntity is not null)
             {
                 for (int approach = 0; !raftEntity.LinkRiding && approach < 32; approach++) Step(angle: 0x10);
@@ -525,7 +540,7 @@ public sealed partial class ValidationRoot
                     "PART$46 did not expire after the final seed contact.");
             }
         }
-        FailIf((minecart || airborne) && airborneReleases == 0, "Shooter comparison did not release any physical children while airborne.");
+        FailIf((minecart || airborne) && !mountedTurn && airborneReleases == 0, "Shooter comparison did not release any physical children while airborne.");
         GD.Print($"Validated clean-US Shooter gameplay: capacity={capacity}, eye={eyes}, ammo={ammunition}, Gale/Pegasus={otherSeeds}, exclusivity/clear={exclusive}, PART$33 reflector={reflectors}, raft={raft}, minecart={minecart}, Feather airborne={airborne}, airborne releases={airborneReleases}; native per-update parent/child position/counters/collision, ammo/RNG/sounds, dialogue and repeat through split/batched updates.");
     }
 }

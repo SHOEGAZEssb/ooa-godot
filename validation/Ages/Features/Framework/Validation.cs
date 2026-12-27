@@ -1254,6 +1254,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateMinecartShieldRom, requiresRom: true);
         RunIsolatedValidation(ValidateMinecartPegasusRom, requiresRom: true);
         RunIsolatedValidation(ValidateMinecartSeedShooterRom, requiresRom: true);
+        RunIsolatedValidation(ValidateMinecartShooterPostShotTurnRom, requiresRom: true);
         RunIsolatedValidation(ValidateMinecartDoorsRom, requiresRom: true);
         RunIsolatedValidation(ValidateMinecartDoorControllersRom, requiresRom: true);
         RunIsolatedValidation(ValidateDungeonDoorScriptsRom, requiresRom: true);

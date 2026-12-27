@@ -33,8 +33,8 @@ public sealed partial class ValidationRoot
                 bool live = native[at] != 0;
                 FailIf(crystal.Finished == live || live &&
                     (SomariaPrivate<Vector2>(crystal, "_position") != new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f) ||
-                        configuration != 0 && (SomariaPrivate<int>(crystal, "_counter") != native[at + 6] ||
-                            SomariaPrivate<int>(crystal, "_angle") != native[at + 9])),
+                        crystal.NativeCounter != native[at + 6] || crystal.NativeAngle != native[at + 9] ||
+                        crystal.NativeSpeed != native[at + 0x10] || crystal.NativeBehaviour != native[at + 3]),
                     $"ENEMY$63 config={configuration}/sub=${subId:x2} visit{update}: source movement/turn/stop differs.");
                 if (initialized && native[0xcba0] == 0)
                 {
@@ -44,6 +44,12 @@ public sealed partial class ValidationRoot
                 probes = 0; Seed();
             });
             Seed(); Step(10);
+            // enemyLoadGraphicsAndProperties must make the shared $78 header
+            // resident on the crystal's own visit, not when a later seed fires.
+            byte header=EnemyDefinitionDatabase.For(AgesGameContent.AssetRoot).GraphicsHeader(AgesEnemyId.TargetCartCrystal);
+            FailIf(header!=0x78||!Enumerable.Range(0,8).Any(slot=>native[0xcc08+slot*2]==header),
+                "Original target crystal did not load its native graphics header.");
+            _ = _entities.ObjectGraphics.ResidentTileBase(header);
             _dialogue.ShowMessage("Target crystal hold.", _player.Position.Y); native[0xcba0] = 1;
             Step(3); _dialogue.Close(); native[0xcba0] = 0;
             Step(94); // exercise both $20 and subsequent $40 counter reversals.

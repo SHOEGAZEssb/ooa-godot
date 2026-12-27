@@ -1996,6 +1996,11 @@ public partial class Player : Node2D
 				!_world.SideScrolling && !_topDownAirborne && !TopDownSwimming && !_world.Underwater &&
 				(!UsesTopDownIcePhysics || (_inventory.RuntimeState.ReadField("wLinkGrabState") & 0x0f) is 1 or 2))
 				_topDownMovementAngle = ApplicationUpdateOwned ? _inventory.RuntimeState.ReadField("wLinkAngle") : AngleForVector(input);
+			// A mounted minecart reaches linkState01's direction tail even
+			// while a parent locks translation. Ages' OR test bypasses the
+			// turning lock, so the body may turn during Shooter post-shot wait.
+			if (_minecartRideControlled && !_topDownAirborne)
+				UpdateMinecartRideDirection(input);
 			RestoreNormalGroundFlags();
 			if (!_topDownAirborne && TryRequestRingTransformation()) return;
 			return;

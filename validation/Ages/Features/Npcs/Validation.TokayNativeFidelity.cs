@@ -163,8 +163,17 @@ public sealed partial class ValidationRoot
         }
         FailIf(slot.PushCounter != 1, "Eyeball centering excluded the source +$05 endpoint.");
         _player.BeginCutsceneControl();
-        slot.UpdatePushAttempt(_player.Position, Vector2I.Up, Vector2I.Up);
-        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+        // This component-only socket probe does not run Link's input sample.
+        // Publish neutral controller state instead of retaining the preceding
+        // B/up update for the unrelated native Vine Sprout in this room.
+        Input.BeginOriginalUpdate(new ApplicationInputSnapshot([], [], Vector2.Zero));
+        try
+        {
+            Input.PublishGameKeys(_runtimeState, null, false);
+            slot.UpdatePushAttempt(_player.Position, Vector2I.Up, Vector2I.Up);
+            _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+        }
+        finally { Input.EndOriginalUpdate(); }
         FailIf(slot.State != TokayEyeballSlotState.Waiting || slot.PushCounter != 10,
             "Eyeball insertion ignored disabled Link collisions on counter zero.");
         _player.EndCutsceneControl();

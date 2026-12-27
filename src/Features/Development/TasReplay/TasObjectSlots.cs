@@ -652,6 +652,18 @@ internal sealed record TasObjectSlots(
                     slot.fields["id"] = source.Id;
                     slot.fields["subid"] = source.SubId;
                 }
+                if (actor is TargetCartCrystalRoomEntity crystal)
+                {
+                    slot.fields["id"] = AgesEnemyId.TargetCartCrystal;
+                    slot.fields["subid"] = crystal.SubId;
+                    slot.fields["state"] = crystal.NativeState;
+                    slot.fields["counter1"] = crystal.NativeCounter;
+                    slot.fields["var03"] = crystal.NativeBehaviour;
+                    slot.fields["angle"] = crystal.NativeAngle;
+                    slot.fields["speed"] = crystal.NativeSpeed;
+                    slot.fields["hit_pending"] = crystal.NativeHitPending;
+                    if (crystal.NativeState != 0) SetPosition(slot, crystal.NativePosition);
+                }
                 if (actor is VineSproutRoomEntity vine)
                 {
                     slot.fields["id"] = AgesEnemyId.VineSprout;
