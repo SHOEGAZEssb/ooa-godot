@@ -17,14 +17,15 @@ public sealed partial class ValidationRoot
             _inventory.LoseTreasure(TreasureId.TuneOfCurrents);
             RalphAfterChevalEvent owner = currents ? _roomEvents.Get<RalphBeforeCurrentsEvent>() : _roomEvents.Get<RalphAfterChevalEvent>();
             var commands = currents ? CutsceneCommandCatalog.Load(AgesGameContent.AssetRoot + "cutscenes/ralph_before_currents_commands.tsv") : owner.Database.Commands;
-            var runner = (CutsceneCommandRunner)typeof(InteractiveInfiniteScriptHost<RalphAfterChevalCharacter>)
-                .GetField("_runner", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(owner)!;
+            var runnerField = typeof(InteractiveInfiniteScriptHost<RalphAfterChevalCharacter>)
+                .GetField("_runner", BindingFlags.Instance | BindingFlags.NonPublic)!;
             var precise = typeof(RalphAfterChevalEvent).GetField("_precisePosition", BindingFlags.Instance | BindingFlags.NonPublic)!;
             var trace = new ScriptMovementPublicationTrace(_runtimeState, source =>
             {
                 var command = commands.SingleOrDefault(command => command.Source == source);
                 if (command is not CutsceneMoveCommand move) return null;
-                return (runner.ActorSpeed("Ralph"), move.Angle, (Vector2)precise.GetValue(owner)!);
+                return (((CutsceneCommandRunner)runnerField.GetValue(owner)!).ActorSpeed("Ralph"), move.Angle,
+                    (Vector2)precise.GetValue(owner)!);
             });
             _roomEvents.CommandTraceSink = trace;
             if (currents)
@@ -50,7 +51,9 @@ public sealed partial class ValidationRoot
                 $"Ralph $37:${(currents ? 0x0b : 0x10):x2}: actual warp/script/control sequence did not complete.");
             allVisited.UnionWith(trace.Visited); _roomEvents.CommandTraceSink = null;
             LoadValidationRoom(1, destination);
-            FailIf(_entities.Entities<RalphAfterChevalCharacter>().Single().Active, "Completed Ralph sequence must remain suppressed on re-entry.");
+            StepGameplayUpdates(2, Vector2.Zero, batched:batched);
+            FailIf(_entities.Entities<RalphAfterChevalCharacter>().Any(actor => actor.Active),
+                "Completed Ralph sequence must remain suppressed on re-entry.");
         }
         FailIf(allVisited.Count != 9, $"Ralph source movement comparison reached {allVisited.Count}/9 operations.");
     }

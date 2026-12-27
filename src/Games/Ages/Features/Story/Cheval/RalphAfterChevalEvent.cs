@@ -11,6 +11,7 @@ internal class RalphAfterChevalEvent :
 
     private readonly RalphAfterChevalEventDatabase _database = new();
     private readonly RalphAfterChevalEventRecord _record;
+    private NativeEventScriptNpcRoomEntity? _actor;
     private Vector2 _precisePosition;
     private bool FacingSignal => (Context.Entities.RuntimeState.ReadWramByte(AgesWramAddress.wTmpcfc0) & 1) != 0;
     private int _substate;
@@ -33,55 +34,65 @@ internal class RalphAfterChevalEvent :
     internal bool FacingBit => FacingSignal;
     public bool MenusDisabled => _menusDisabled;
     public bool FreezesNonInteractionObjects => _menusDisabled;
+    public bool RequiresRoomEventUpdate => false;
 
     public bool Matches(int group, OracleRoomData room) =>
         group == _record.Group && room.Id == _record.Room;
 
-    public void Start(OracleRoomData room)
+    internal IRoomEntity CreatePlacedActor(NpcRecord record)
     {
-        Cancel();
-        if (Context.Rooms.ActiveGroup != _record.Group ||
-            room.Id != _record.Room)
+        var ralph = new RalphAfterChevalCharacter
         {
-            throw new InvalidOperationException(
-                $"INTERAC_RALPH $37:$10 cannot initialize in " +
-                $"{Context.Rooms.ActiveGroup:x}:{room.Id:x2}.");
-        }
+            Name = $"Npc_{record.Id:x2}_{record.SubId:x2}"
+        };
+        ralph.InitializeRalph(record, _record);
+        ralph.DeferNativeGraphics();
+        return new NativeEventScriptNpcRoomEntity(ralph, Context.Entities.RuntimeState,
+            Context.Player, () => InteractionGraphicsHeaders.For(ralph.AssetRoot).Get(record.Id, record.SubId),
+            InitializeActor, AdvanceActor)
+        {
+            InitializationGraphicsOnlyOnRoomArrival = false
+        };
+    }
 
-        NpcCharacter npc = Context.RequireNpc(
-            _record.Group,
-            _record.Room,
-            _record.InteractionId,
-            _record.SubId,
-            "INTERAC_RALPH $37:$10");
-        RalphAfterChevalCharacter ralph =
-            npc as RalphAfterChevalCharacter ??
-            throw new InvalidOperationException(
-                "Room 1:79 instantiated Ralph $37:$10 without its native actor.");
+    public void Start(OracleRoomData room) => Cancel();
 
+    // ralphState0 initializes graphics before either subid's predicate, then
+    // @setScriptAndDisableObjects immediately enters ralphRunSubid.
+    private bool InitializeActor(NativeEventScriptNpcRoomEntity actor)
+    {
+        var ralph = (RalphAfterChevalCharacter)actor.Npc;
         OracleSaveData save = Context.Rooms.SaveData;
-        if (save.HasRoomFlag(
-                _record.Group, _record.Room, (byte)_record.RoomFlag) ||
-            (_beforeCurrents ? save.HasTreasure(TreasureId.TuneOfCurrents) || Context.Transitions.ScreenEntryDirection != Vector2I.Zero : !save.HasGlobalFlag(_record.TalkedGlobalFlag)) ||
-            Context.Transitions.ActiveWarpDestinationPosition !=
-                _record.WarpDestination)
+        if (save.HasRoomFlag(_record.Group, _record.Room, (byte)_record.RoomFlag) ||
+            (_beforeCurrents ? save.HasTreasure(TreasureId.TuneOfCurrents) ||
+                Context.Transitions.ScreenEntryDirection != Vector2I.Zero :
+                !save.HasGlobalFlag(_record.TalkedGlobalFlag)) ||
+            Context.Transitions.ActiveWarpDestinationPosition != _record.WarpDestination)
         {
-            ralph.SetActive(false);
-            return;
+            actor.Delete();
+            return false;
         }
 
+        _actor = actor;
         _precisePosition = ralph.Position;
         _substate = 0;
         _menusDisabled = _record.MenuDisabled != 0;
-        StartInfiniteScript(ralph, _commands);
+        ralph.InitializeDeferredGraphics();
+        ralph.SetScriptVisible(true);
+        ralph.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex, withTerrainEffects: true);
+        StartInfiniteScript(ralph, _commands, bindNativeState: true);
         SetDisabledObjects(0x81);
         SetNativeMenuDisabled(0x81);
-
-        // @setScriptAndDisableObjects jumps directly into ralphRunSubid from
-        // source state 0, so the initial wait and both substate-0 animation
-        // calls happen before the first ordinary state-1 dispatch.
         for (int update = 0; update < _record.InitialNativeUpdates; update++)
-            UpdateFrame();
+            AdvanceActor(actor);
+        return false;
+    }
+
+    private void AdvanceActor(NativeEventScriptNpcRoomEntity actor)
+    {
+        if (!ReferenceEquals(actor, _actor)) return;
+        UpdateFrame();
+        if (!actor.Finished) actor.WriteByte(0x45, _substate);
     }
 
     public override void UpdateFrame()
@@ -102,8 +113,8 @@ internal class RalphAfterChevalEvent :
 
         AdvanceInfiniteScript();
 
-        // var3f remains zero for subid $10, so every non-terminal script
-        // update performs the shared trailing interactionAnimate call.
+        // var3f remains zero for subids $0b/$10, so each non-terminal
+        // script update performs the shared trailing interactionAnimate call.
         if (ralph.Active)
             ralph.AdvanceRalphAnimation(1);
     }
@@ -174,9 +185,8 @@ internal class RalphAfterChevalEvent :
             throw new InvalidOperationException(
                 $"Unsupported Ralph movement ${speed:x2}/${angle:x2}.");
         }
-        RequireScriptActor(actor).SetStatePosition(
-            NativeObjectMovement.ApplySpeed(
-                Context.Entities.RuntimeState, ref _precisePosition, speed, angle));
+        NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState, ref _precisePosition, speed, angle);
+        RequireScriptActor(actor).SetStatePosition(_precisePosition);
     }
 
     public override void SetMusic(int music)
@@ -241,11 +251,12 @@ internal class RalphAfterChevalEvent :
             throw new InvalidOperationException(
                 "Ralph-after-Cheval script ended before restoring input/menu state.");
         }
-        RequireScriptActor(ActorName).SetActive(false);
+        _actor?.Delete();
     }
 
     protected override void ResetEventState()
     {
+        _actor = null;
         _precisePosition = Vector2.Zero;
         _substate = 0;
         _menusDisabled = false;
@@ -283,18 +294,14 @@ internal class RalphAfterChevalEvent :
                 "Ralph-after-Cheval imported an unsupported dust interaction.");
         }
 
-        Vector2 position = ralph.Position +
+        Vector2 position = ralph.Position.Floor() +
             new Vector2(_record.PuffXOffset, _record.PuffYOffset);
         if (!Context.Entities.InteractionSlotAvailable)
             return;
 
-        StationaryDebrisEffect puff = Context.Entities.Spawn<StationaryDebrisEffect>(
-            new PuzzlePuffSpawn(
-                position,
-                Sound: SoundId.MusNone,
-                Flickers: true));
-        // Ralph is the first placed interaction in this room, so the next free
-        // $05 slot receives state 0 later in the same original interaction pass.
-        puff.UpdateFrame();
+        Context.Entities.Spawn<StationaryDebrisEffect>(
+            new PuzzlePuffSpawn(position, Sound: SoundId.MusNone, Flickers: true,
+                ZHigh: ralph.NativeState?[0x4f] ?? 0));
+        // The child's own physical slot determines its first visit.
     }
 }

@@ -20,6 +20,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     internal Func<NpcRecord, IRoomEntity>? PostD7AmbiFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? PoeFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? RaftonFactory { get; set; }
+    internal Func<NpcRecord, IRoomEntity>? RalphSceneFactory { get; set; }
     internal Func<OracleRoomData, NativeObjectInstruction, IRoomEntity>? RaftwreckFactory { get; set; }
     internal TokayTheftEvent? TokayTheft { get; set; }
     internal TokayTradingEvent? TokayTrading { get; set; }
@@ -2609,15 +2610,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             return new ChevalRoomEntity(cheval, Resources.Cheval.Record);
         }
         if (Resources.RalphAfterCheval.Matches(record) || record is { Id: AgesInteractionId.Ralph, SubId: 0x0b })
-        {
-            var ralph = new RalphAfterChevalCharacter
-            {
-                Name = $"Npc_{record.Id:x2}_{record.SubId:x2}",
-                ZIndex = ObjectDrawPriority.BehindLinkZIndex
-            };
-            ralph.InitializeRalph(record, Resources.RalphAfterCheval.Record);
-            return new RalphAfterChevalRoomEntity(ralph);
-        }
+            return RalphSceneFactory?.Invoke(record) ?? throw new InvalidOperationException(
+                "INTERAC_RALPH $37:$0b/$10 requires its native scene script owner.");
         if (Resources.RalphAfterRafton.Matches(record))
         {
             var ralph = new RalphAfterRaftonCharacter

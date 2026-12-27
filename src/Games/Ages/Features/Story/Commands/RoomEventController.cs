@@ -274,6 +274,8 @@ public sealed class RoomEventController
         entityFactory.PostD7AmbiFactory = Get<PostD7Event>().CreatePlacedAmbi;
         entityFactory.PoeFactory = Get<PoeEvent>().CreatePlacedActor;
         entityFactory.RaftonFactory = Get<RaftonEvent>().CreatePlacedActor;
+        entityFactory.RalphSceneFactory = record => (record.SubId == 0x0b ?
+            Get<RalphBeforeCurrentsEvent>() : Get<RalphAfterChevalEvent>()).CreatePlacedActor(record);
         entityFactory.RaftwreckFactory = Get<RaftwreckEvent>().CreatePlacedActor;
         entityFactory.PostD3Factory = Get<PostD3RemoteMakuEvent>().CreatePlacedActor;
         entityFactory.TokayTheft = Get<TokayTheftEvent>();

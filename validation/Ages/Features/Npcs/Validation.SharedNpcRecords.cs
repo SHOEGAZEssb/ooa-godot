@@ -575,7 +575,13 @@ public sealed partial class ValidationRoot
             _saveData.SetRoomFlag(1,0x20,0x40,false);
             _inventory.LoseTreasure(TreasureId.TuneOfCurrents);
             LoadValidationRoom(1,0x20);
-            FailIf(_entities.Entities<RalphAfterChevalCharacter>().Single().Active,"Ralph $0b did not require a warp destination $24.");
+            var pending = _entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()
+                .Single(actor => actor.Npc.Record is { Id: AgesInteractionId.Ralph, SubId: 0x0b });
+            FailIf(!pending.NativeInitializationPending || pending.Npc.Visible ||
+                _entities.InteractionSlots.IndexOf(pending) < 0,
+                "Ralph $0b must reserve his native slot before state-zero admission.");
+            StepGameplayUpdates(2,Vector2.Zero,batched:batched);
+            FailIf(_entities.InteractionSlots.IndexOf(pending) >= 0,"Ralph $0b did not require a warp destination $24.");
             LoadValidationRoom(0,0x20);
             var origin=new Vector2(0x48,0x28);
             FailIf(_collision.Collides(origin),"Ralph $0b's time-warp source $24 is not open floor.");
@@ -588,7 +594,7 @@ public sealed partial class ValidationRoot
             for(int i=0;!_dialogue.IsOpen&&i<400;i++)StepGameplayUpdates(1,Vector2.Zero,batched:batched);
             // counter2 reaches zero without moving: 47*2 + 31*1 + 31*.5
             // pixels left, then 47*1 right, retaining x=$4a.80.
-            FailIf(!_dialogue.IsOpen||!PlainWords(_dialogue.CurrentMessage).Contains("old hermit",StringComparison.Ordinal)||ralph.Position!=new Vector2(0x4a,0x38),
+            FailIf(!_dialogue.IsOpen||!PlainWords(_dialogue.CurrentMessage).Contains("old hermit",StringComparison.Ordinal)||ralph.Position!=new Vector2(0x4a + 0.5f,0x38),
                 $"Ralph $0b lost TX_2a1a or its SPEED_200/100/80 horizontal route: {ralph.Position}.");
             var position=ralph.Position;StepGameplayUpdates(10,Vector2.Right,batched:batched);
             FailIf(ralph.Position!=position||_saveData.HasRoomFlag(1,0x20,0x40),"Ralph $0b advanced/completed while dialogue was open.");
@@ -596,7 +602,8 @@ public sealed partial class ValidationRoot
             for(int i=0;roomEvent.HasState&&i<180;i++)StepGameplayUpdates(1,Vector2.Zero,batched:batched);
             FailIf(roomEvent.HasState||ralph.Active||roomEvent.MenusDisabled||_player.CutsceneControlled||!_saveData.HasRoomFlag(1,0x20,0x40),"Ralph $0b failed its external ralphEndCutscene continuation, completion flag or input/menu cleanup.");
             LoadValidationRoom(1,0x20);
-            FailIf(_entities.Entities<RalphAfterChevalCharacter>().Single().Active,"Completed Ralph $0b scene repeated after re-entry.");
+            StepGameplayUpdates(2, Vector2.Zero, batched:batched);
+            FailIf(_entities.Entities<RalphAfterChevalCharacter>().Any(actor => actor.Active),"Completed Ralph $0b scene repeated after re-entry.");
         }
         GD.Print("Validated Ralph $37:$0b through actual harp time travel, its horizontal fixed-point route, dialogue freeze, external script continuation, flag, menus, input and re-entry.");
     }

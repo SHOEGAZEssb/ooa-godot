@@ -20,20 +20,27 @@ public sealed partial class ValidationRoot
 
         RalphAfterChevalCharacter Ralph() =>
             _entities.Entities<RalphAfterChevalCharacter>().Single();
+        void StepRoomEventFrames(int frames) => StepGameplayUpdates(frames, Vector2.Zero);
+        void ExpectRalphRejected(string failure)
+        {
+            var actor = _entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()
+                .Single(entity => entity.Npc.Record is { Id: AgesInteractionId.Ralph, SubId: 0x10 });
+            FailIf(!actor.NativeInitializationPending || actor.Npc.Visible ||
+                _entities.InteractionSlots.IndexOf(actor) < 0,
+                "Ralph $10 must occupy his physical state-zero slot before admission.");
+            StepRoomEventFrames(2);
+            FailIf(_entities.InteractionSlots.IndexOf(actor) >= 0 || roomEvent.HasState, failure);
+        }
 
         _saveData.SetRoomFlag(
             group, roomId, (byte)record.RoomFlag, value: false);
         _saveData.SetGlobalFlag(record.TalkedGlobalFlag, value: false);
         LoadValidationRoom(group, roomId);
-        FailIf(
-            Ralph().Active || roomEvent.HasState,
-            "Room 1:79 did not delete Ralph when global flag $43 was clear.");
+        ExpectRalphRejected("Room 1:79 did not delete Ralph when global flag $43 was clear.");
 
         _saveData.SetGlobalFlag(record.TalkedGlobalFlag);
         LoadValidationRoom(group, roomId);
-        FailIf(
-            Ralph().Active || roomEvent.HasState,
-            "Room 1:79 did not require active warp destination $17.");
+        ExpectRalphRejected("Room 1:79 did not require active warp destination $17.");
 
         var warps = new WarpDatabase(AgesGameContent.AssetRoot);
         OracleRoomData sourceRoom = _world.LoadRoom(sourceGroup, sourceRoomId);
@@ -64,12 +71,14 @@ public sealed partial class ValidationRoot
         _player.Face(Vector2I.Down);
         _transitions.ApplyWarp(_player, warp);
         int transitionUpdates = 0;
-        while (IsTransitioning && transitionUpdates++ < 120)
-            UpdateRoomWarpTransition(1.0 / 60.0);
+        // The native actor starts during destination object visits, before
+        // the fade ends. Anchor the cadence at state zero, not fade completion.
+        while (!roomEvent.HasState && transitionUpdates++ < 120)
+            StepRoomEventFrames(1);
         FailIf(
-            IsTransitioning || transitionUpdates >= 120 ||
+            !roomEvent.HasState || transitionUpdates >= 120 ||
             _activeGroup != group || _currentRoom.Id != roomId,
-            "Room 2:0f -> 1:79 warp did not finish through destination $17.");
+            "Room 2:0f -> 1:79 warp did not initialize Ralph through destination $17.");
 
         RalphAfterChevalCharacter ralph = Ralph();
         FailIf(
@@ -80,7 +89,7 @@ public sealed partial class ValidationRoot
             ralph.FacingVector != Vector2I.Down ||
             ralph.AnimationRate != 0.0f ||
             !ralph.Active || !roomEvent.HasState ||
-            roomEvent.CurrentCommandIndex != 0 || roomEvent.Counter != 89 ||
+            roomEvent.CurrentCommandIndex != 0 || roomEvent.Counter != 90 ||
             roomEvent.Substate != 0 || roomEvent.FacingBit ||
             !roomEvent.BlocksGameplay || !roomEvent.MenusDisabled ||
             _runtimeState.ReadField("wDisabledObjects") != 0x81 ||
@@ -99,7 +108,7 @@ public sealed partial class ValidationRoot
         // source substate 0 calls interactionAnimate both before and after the
         // script. Including state 0's two calls, frame 0 lasts seven ordinary
         // event updates and changes on the next call pair.
-        StepRoomEventFrames(5);
+        StepRoomEventFrames(6);
         FailIf(
             ralph.CurrentAnimationFrame != 0,
             "Ralph's substate-0 animation advanced before 16 source calls.");
@@ -110,7 +119,7 @@ public sealed partial class ValidationRoot
 
         StepRoomEventFrames(82);
         FailIf(
-            roomEvent.CurrentCommandIndex != 0 || roomEvent.Counter != 1 ||
+            IsTransitioning || roomEvent.CurrentCommandIndex != 0 || roomEvent.Counter != 1 ||
             roomEvent.FacingBit,
             "ralphSubid10Script did not retain the exact initial wait-90 boundary.");
         StepRoomEventFrames(1);
@@ -160,7 +169,7 @@ public sealed partial class ValidationRoot
         FailIf(
             !dust.Flickers || _entities.InteractionSlot(dust) != 3 ||
             !dust.Visible ||
-            dust.Position != dustSourcePosition + new Vector2(0x04, 0x08),
+            dust.Position != dustSourcePosition.Floor() + new Vector2(0x04, 0x08),
             "Ralph substate 1 did not create silent flickering $05:$81 dust " +
             "at offset $0804 on the global eight-update boundary.");
         StepRoomEventFrames(1);
@@ -182,7 +191,7 @@ public sealed partial class ValidationRoot
             !secondDust.Flickers ||
             _entities.InteractionSlot(secondDust) != 4 ||
             secondDust.Position !=
-                secondDustSourcePosition + new Vector2(0x04, 0x08),
+                secondDustSourcePosition.Floor() + new Vector2(0x04, 0x08),
             "Ralph's second live puff did not take even source slot $d4 " +
             "after odd slot $d3.");
         StepRoomEventFrames(1);
@@ -196,7 +205,7 @@ public sealed partial class ValidationRoot
             StepRoomEventFrames(1);
         FailIf(
             substateGuard >= 100 ||
-            ralph.Position != new Vector2(0x78, 0x33) ||
+            ralph.Position != new Vector2(0x78, 0x33 + 0.5f) ||
             roomEvent.CurrentCommandIndex != 11,
             "Ralph did not finish SPEED_100/SPEED_080 movement at high-byte " +
             "$33 and increment substate 1 to 2.");
@@ -246,7 +255,7 @@ public sealed partial class ValidationRoot
             "Ralph did not set up SPEED_200 movedown $38 after the substate yield.");
         StepRoomEventFrames(55);
         FailIf(
-            ralph.Position != new Vector2(0x78, 0xa1) ||
+            ralph.Position != new Vector2(0x78, 0xa1 + 0.5f) ||
             roomEvent.Counter != 1,
             "Ralph's movedown $38 did not apply exactly 55 two-pixel moves.");
         StepRoomEventFrames(2);
@@ -282,9 +291,7 @@ public sealed partial class ValidationRoot
             "Ralph-after-Cheval typed trace lost a command or source line.");
 
         LoadValidationRoom(group, roomId);
-        FailIf(
-            Ralph().Active || roomEvent.HasState,
-            "Room flag $40 did not suppress Ralph on completed re-entry.");
+        ExpectRalphRejected("Room flag $40 did not suppress Ralph on completed re-entry.");
 
         _saveData.SetGlobalFlag(record.TalkedGlobalFlag, originalTalked);
         _saveData.SetRoomFlag(

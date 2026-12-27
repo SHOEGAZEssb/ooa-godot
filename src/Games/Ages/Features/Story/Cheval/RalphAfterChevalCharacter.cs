@@ -42,15 +42,3 @@ internal sealed partial class RalphAfterChevalCharacter : NpcCharacter
     internal void AdvanceRalphAnimation(int updates) =>
         AdvanceAnimationUpdates(updates);
 }
-
-internal sealed class RalphAfterChevalRoomEntity(
-    RalphAfterChevalCharacter ralph)
-    : NpcCharacterRoomEntityAdapter(ralph, ralph.SetTransitionDrawOffset),
-        IRoomBlocker,
-        IOrdinaryNpcEntity
-{
-    public NpcCharacter Npc => Entity;
-
-    public bool BlocksLink(Vector2 linkCenter) =>
-        Entity.BlocksLinkCenter(linkCenter);
-}
