@@ -52,13 +52,19 @@ public sealed partial class ValidationRoot
             var rom = new SomariaRom(_saveData, random, _currentRoom, 0, 0x50, 0x70);
             int[] xs = [0x50, 0x48, 0x58, 0x38, 0x68];
             int[] ys = [0x68, 0x18, 0x18, 0x28, 0x28];
+            rom[0xcc05] = 1;
+            rom.InitializeRoomInteractions();
+            var placed = _entities.EntityAdapters<ConditionalEventOwnedNpcRoomEntity>()
+                .Where(actor=>actor.Npc.Record.Id==AgesInteractionId.Soldier).ToArray();
+            FailIf(placed.Length!=5,"Room $1:36 must retain all five placed soldiers until native state zero.");
             for (int index = 0; index < 5; index++)
             {
                 int slot = 0xd240 + index * 0x100;
-                rom[slot] = 1; rom[slot + 1] = 0x40;
-                rom[slot + 2] = (byte)(index == 0 ? 5 : 3);
-                rom[slot + 0x0b] = (byte)ys[index];
-                rom[slot + 0x0d] = (byte)xs[index];
+                var actor=placed.Single(n=>n.Npc.BaseRecord.X==xs[index]&&n.Npc.BaseRecord.Y==ys[index]);
+                FailIf(rom[slot]!=1||rom[slot+1]!=0x40||rom[slot+2]!=(index==0?5:3)||
+                    rom[slot+0x0b]!=ys[index]||rom[slot+0x0d]!=xs[index]||rom[slot+4]!=0||
+                    _entities.InteractionSlot(actor.Npc)!=index+2||!actor.NativeInitializationPending,
+                    $"Room $1:36 palace soldier {index} did not reserve the source physical slot before admission.");
             }
             rom.AdvanceInteractions(0);
             var guards = _entities.Entities<NpcCharacter>()
@@ -67,7 +73,15 @@ public sealed partial class ValidationRoot
             FailIf(guards.Length != expected,
                 $"1:36 soldier initialization essences=${essences:x2}, flag$0b={completed}: " +
                 $"port {guards.Length}, ROM {expected}.");
-            if (essences >= 0x20 || !completed) continue;
+            if (essences >= 0x20)
+            {
+                _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter,lcdDisabled:true);
+                FailIf(placed.Any(actor=>actor.NativeInitializationPending||_entities.InteractionSlots.IndexOf(actor)>=0)||
+                    Enumerable.Range(0,5).Any(index=>rom[0xd240+index*0x100]!=0),
+                    "Room $1:36 rejected soldiers must release every physical slot on the first original object visit.");
+                continue;
+            }
+            if (!completed) continue;
 
             // walk through the actual center aisle. The top pair move outward
             // once Link's high Y byte is $60, for applyspeed $10 (15 moves).

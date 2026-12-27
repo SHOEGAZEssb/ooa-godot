@@ -687,12 +687,12 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     }
                     // These source state-zero handlers initialize graphics before
                     // checking their admission predicate and deleting the slot.
-                    if (record is { Id: AgesInteractionId.Soldier, SubId: 0x02 or 0x09 or 0x0b, Group: 1, Room: 0x46 })
+                    if (record is { Id: AgesInteractionId.Soldier, SubId: 0x02 or 0x03 or 0x04 or 0x05 or 0x06 or 0x07 or 0x09 or 0x0b })
                     {
                         var soldier = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
                         yield return new ConditionalEventOwnedNpcRoomEntity(soldier)
                         {
-                            // Entrance soldiers check native admission before graphics.
+                            // Native palace soldiers check admission before graphics.
                             ArrivalGraphics = () => soldier.Active ? InteractionGraphicsHeaders.For(AssetRoot)
                                 .Get(record.Id, record.SubId) : null
                         };
@@ -700,7 +700,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     }
                     if (record is { Id: AgesInteractionId.Ralph, SubId: 0x0a }
                         or { Id: 0x31, SubId: 4 or 5 }
-                        or { Id: AgesInteractionId.Nayru, SubId: 0x0a }
+                        or { Id: AgesInteractionId.Nayru, SubId: 0x01 or 0x0a }
+                        or { Id: AgesInteractionId.Ambi, SubId: 0 }
                         or { Id: AgesInteractionId.Zelda, SubId: 4 })
                     {
                         yield return new ConditionalEventOwnedNpcRoomEntity(
