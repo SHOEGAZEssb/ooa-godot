@@ -537,7 +537,7 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
             case "fadeoutToWhiteWithDelay": _owner.BeginFade(true, arg); return;
             case "fadeinFromWhite": _owner.BeginFade(false, 1); return;
             case "goron_clearRockBarrier": _owner.ClearBarrier(); return;
-            case "goron_createFallingRockSpawner": _owner.StartFallingRocks(); return;
+            case "goron_createFallingRockSpawner": _owner.StartFallingRocks(Actor.Position); return;
             case "goronElder_lookingUpAnimation": Animation(4,true); return;
             case "goronElder_normalAnimation": Animation(2,false); return;
             case "moveLinkToPosition": _owner.BeginMoveLink(); return;

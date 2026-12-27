@@ -57,6 +57,37 @@ public sealed partial class ValidationRoot
         }
     }
 
+    private void ValidateGoronRockSpawnerBirthRom()
+    {
+        foreach (var position in new[] { new Vector2(72, 96), new Vector2(40, 112) })
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(5, 0xc3);
+            var owner = _roomEvents.Get<GoronCaveEvent>();
+            foreach (var host in owner.Actors) host.Cancel();
+            _entities.Clear();
+            // The original helper copies the caller's coordinate high bytes.
+            var native = new LinkCollisionRom(bankedStack: true, game: OracleGame.Ages);
+            const int parent = 0xd340;
+            native[0xffae] = 0x40; // hActiveObjectType: INTERACTION caller
+            native[parent + 0x0a] = 0x80; native[parent + 0x0b] = (byte)position.Y;
+            native[parent + 0x0c] = 0x40; native[parent + 0x0d] = (byte)position.X;
+            native.Call(0x65e4, bank: 0x15, objectPage: 0xd3, objectOffset: 0x40);
+            owner.StartFallingRocks(position);
+            var spawner = _entities.EntityAdapters<FallingRockRoomEntity>().Single();
+            int address = 0xd040 + _entities.InteractionSlots.RequireIndex(spawner) * 0x100;
+            FailIf(native[address] != 1 || native[address+1] != 0x92 ||
+                native[address+2] != spawner.SubId || native[address+3] != spawner.Var03 ||
+                native[address+4] != spawner.State || spawner.VisibleFlags != native[address+0x1a] ||
+                spawner.PrecisePosition != new Vector2(native.Word(address+0x0c) / 256f,
+                    native.Word(address+0x0a) / 256f) ||
+                spawner.ZFixed != unchecked((short)native.Word(address+0x0e)),
+                $"Goron spawner birth: caller {position}, clone {spawner.PrecisePosition}/{spawner.State}/{spawner.VisibleFlags}, " +
+                $"ROM {address:x4} {native[address]:x2}/{native[address+1]:x2}:{native[address+2]:x2}, " +
+                $"{native.Word(address+0x0c)/256f},{native.Word(address+0x0a)/256f}/{native[address+4]}/{native[address+0x1a]}.");
+            owner.Cancel(); _entities.Clear();
+        }
+    }
+
     private void ValidateGoronDebrisPublicationRom()
     {
         foreach (bool punching in new[] { false, true })
@@ -82,6 +113,7 @@ public sealed partial class ValidationRoot
             int at = 0xd040 + slot * 256;
             native[at] = 1; native[at + 1] = 0x92; native[at + 2] = 2; native[at + 3] = punching ? (byte)1 : (byte)0;
             native.Word(at + 10, 0x4080); native.Word(at + 12, 0x4840);
+            FailIf(rock.VisibleFlags != native[at + 0x1a], "Newborn debris must retain cleared native visibility flags.");
             int update = 0, movements = 0; byte[] expected = new byte[4];
             void Seed() { for (int i = 0; i < 4; i++) { byte value = (byte)(0xa5 + i); native[0xcec0 + i] = value; _runtimeState.SetWramByte(0xcec0 + i, value); } }
             void Step(int count) => StepGameplayUpdates(count, Vector2.Zero, batched: batched, afterUpdate: () =>

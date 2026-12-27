@@ -1006,6 +1006,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateTuniNutSlotsRom, requiresRom: true);
         RunIsolatedValidation(ValidateGoronScriptPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateGoronDebrisPublicationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateGoronRockSpawnerBirthRom, requiresRom: true);
         RunIsolatedValidation(ValidateTargetCrystalPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateTargetDebrisPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateGhostChildrenScriptsRom, requiresRom: true);

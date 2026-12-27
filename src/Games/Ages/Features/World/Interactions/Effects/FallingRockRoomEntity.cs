@@ -29,7 +29,8 @@ internal sealed class FallingRockRoomEntity : IRoomEntity,IFixedRoomEntity,IRoom
     public byte? PendingGraphicsHeader => NativeInitializationPending && SubId != 0
         ? InteractionGraphicsHeaders.For(_owner.AssetRoot).Get(0x92,SubId) : null;
     internal bool Visible => _actor?.Visible == true;
-    internal int? VisibleFlags => _actor?.NativeDrawFlags ?? (State == 0 || SubId == 0 ? 0 : null);
+    // Newly allocated slots have zero draw flags until their own graphics initialization.
+    internal int? VisibleFlags => State == 0 || SubId == 0 ? 0 : _actor?.NativeDrawFlags;
     public bool UpdatesDuringDialogue=>State==0||SubId==2;
     public bool UpdatesDuringRoomEntityFreeze=>State==0||SubId==2;
     internal FallingRockRoomEntity(RoomEntityManager owner,FallingRockDatabase data,int subid,int var03,Vector2 position,int counter=0,int angle=0)

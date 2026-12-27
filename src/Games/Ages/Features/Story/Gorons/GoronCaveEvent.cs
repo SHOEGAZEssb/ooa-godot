@@ -212,5 +212,6 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
             if (!context.Entities.TryCreateFallingRock(2, punching ? 1 : 0, position.Floor(), pattern, i)) break;
         if (punching) context.Sound.PlaySound(SoundId.SndBreakRock);
     }
-    internal void StartFallingRocks() => context.Entities.TryCreateFallingRock(0,0,Vector2.Zero);
+    // goron_createFallingRockSpawner jumps objectCreateInteractionWithSubid00, copying the caller position.
+    internal void StartFallingRocks(Vector2 position) => context.Entities.TryCreateFallingRock(0,0,position);
 }
