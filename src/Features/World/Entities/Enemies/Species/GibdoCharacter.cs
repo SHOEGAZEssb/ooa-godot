@@ -10,13 +10,12 @@ internal partial class GibdoCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
     private IReadOnlyList<EnemyBehaviorValue> _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Gibdo;
     private OracleRandom _random = null!;
     private EnemyTerrainMovement _movement = null!;
-    private bool _hitPending;
     private bool _emberPending;
     private bool _hitCollision = true;
     private int _stunCounter;
     internal int StunCounter => _stunCounter;
     internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
-    internal bool HasPendingHit => _hitPending || _emberPending;
+    internal bool HasPendingHit => NativeHitPending;
     internal void ClearSeedStun() => _stunCounter = 0;
     internal override bool CollisionEnabled => base.CollisionEnabled && _hitCollision && !Replaced && State != 3;
     internal ImportedEnemyDefinition Record { get; private set; }
@@ -56,12 +55,13 @@ internal partial class GibdoCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
             if (_emberPending)
             {
                 _emberPending = false;
-                _hitPending = false;
+                ConsumeNativeHitStatus();
                 _stunCounter = 0;
                 if (State != 10) { State = 10; Counter = _behavior[4].Value; }
                 return false;
             }
-            if (_hitPending) { _hitPending = false; return false; }
+            // The common JUST_HIT latch is also written by the Minecart, Bomb and melee collision dispatchers.
+            if (ConsumeNativeHitStatus()) return false;
             if (Health == 0) { Finish(); return false; }
             // enemyCode12 returns on non-Ember statuses; the common handler
             // decrements knockback without applying the enemy's velocity.
@@ -110,7 +110,7 @@ internal partial class GibdoCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
     internal override bool TakeSwordHit(Vector2 sourcePosition, int damage)
     {
         if (!base.TakeSwordHit(sourcePosition, damage)) return false;
-        _hitPending = true;
+        DeferNativeHitStatus();
         return true;
     }
 
@@ -147,6 +147,7 @@ internal partial class GibdoCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
         InvincibilityCounter = -90;
         _stunCounter = 90;
         _emberPending = true;
+        DeferNativeHitStatus();
         return true;
     }
     internal bool BeginPegasusHit()
@@ -160,7 +161,7 @@ internal partial class GibdoCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
     {
         Health = System.Math.Max(0, Health - damage);
         if (Health == 0) _hitCollision = false;
-        _hitPending = true;
+        DeferNativeHitStatus();
         ApplySwordNoKnockback(source, EnemyKnockbackStrength.Normal);
     }
 }

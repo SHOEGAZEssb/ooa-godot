@@ -1240,6 +1240,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateMinecartMountRom, requiresRom: true);
         RunIsolatedValidation(ValidateMinecartCollisionItemRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedMinecartBodyContactRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedMinecartLethalStatusRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateMinecartTracksRom, requiresRom: true);
         RunIsolatedValidation(ValidateMinecartApproachRom, requiresRom: true);
         RunIsolatedValidation(ValidateMinecartSwordMountRom, requiresRom: true);

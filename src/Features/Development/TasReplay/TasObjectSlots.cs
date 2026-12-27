@@ -722,6 +722,17 @@ internal sealed record TasObjectSlots(
                         slot.fields["visible_flags"] = baby.InitializationPending ? 0 : 0xc0 | ObjectDrawPriority.ToVisibleBucket(baby.ZIndex);
                     }
                 }
+                if (enemy is GibdoCharacter gibdo)
+                {
+                    slot.fields["state"] = gibdo.State;
+                    if (gibdo.State == 3) slot.fields["substate"] = gibdo.SwitchHookSubstate;
+                    slot.fields["counter1"] = gibdo.Counter;
+                    slot.fields["angle"] = gibdo.Angle;
+                    slot.fields["z_fixed"] = gibdo.ZFixed;
+                    slot.fields["stun_counter"] = gibdo.StunCounter;
+                    slot.fields["anim_counter"] = gibdo.InitializationPending ? 0 : gibdo.Animation.RemainingUpdates;
+                    slot.fields["anim_parameter"] = gibdo.InitializationPending ? 0 : gibdo.AnimationParameter;
+                }
                 if (enemy is StalfosCharacter stalfos)
                 {
                     slot.fields["state"] = (int)stalfos.State;
