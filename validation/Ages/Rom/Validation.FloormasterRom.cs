@@ -107,6 +107,33 @@ public sealed partial class ValidationRoot
             Step(440);
             FailIf(parent.RemainingChildren != 3 || parent.LiveChildren is < 1 or > 3,
                 "Retreating hands must release only live count and permit respawn without reducing the kill quota.");
+            // The Ages Hook uses collisionEffect08 on a chasing hand, not
+            // the exchange state. Compare actual damage, recoil, and retraction.
+            for (int wait = 0; wait < 300 && !slots.OccupiedSlots().Any(pair => pair.Entity.Node is FloormasterCharacter { State: 11, InvincibilityCounter: 0 }); wait++) Step(1);
+            var hookTarget = slots.OccupiedSlots().First(pair => pair.Entity.Node is FloormasterCharacter { State: 11, InvincibilityCounter: 0 });
+            var hooked = (FloormasterCharacter)hookTarget.Entity.Node;
+            var hookData = new SwitchHookDatabase();
+            // Stage a horizontal source direction in both reference callers.
+            // The Hook's own +3 Y sprite offset still overlaps the hand.
+            Vector2 origin = hooked.Position.Floor() - Vector2.Right * 2;
+            var hook = new SwitchHookItem(hookData, 1, origin, 1, _ => { });
+            try
+            {
+                hook.BindMovementMemory(_runtimeState);
+                hook.UpdateItem(_currentRoom, origin, false, () => true);
+                rom.HitWithSword(ItemCollisionType.SwitchHook, hook.HitDamage, hookTarget.Index);
+                int address = 0xd080 + hookTarget.Index * 256;
+                bool accepted = ((FloormasterRoomEntity)hookTarget.Entity).ApplySwitchHookHit(hook, origin);
+                FailIf(!accepted ||
+                    hooked.Health != rom[address + 0x29] || hooked.InvincibilityCounter != unchecked((sbyte)rom[address + 0x2b]) ||
+                    hooked.KnockbackCounter != rom[address + 0x2d] || hooked.KnockbackAngle != rom[address + 0x2c] ||
+                    hooked.NativeHitPending != ((rom[address + 0x2a] & 0x80) != 0) || rom[0xd72a] != 1,
+                    $"Floormaster Hook effect08 contact={accepted}, target={hooked.Position} Z={hooked.ZFixed}, hook={hook.Position} Z={hook.ZHigh}, damage={hook.HitDamage}; HP={hooked.Health}/{rom[address+0x29]}, inv={hooked.InvincibilityCounter}/{unchecked((sbyte)rom[address+0x2b])}, recoil={hooked.KnockbackCounter}/{rom[address+0x2d]}, angle={hooked.KnockbackAngle}/{rom[address+0x2c]}, hit={hooked.NativeHitPending}/{(rom[address+0x2a]&0x80)!=0}, flags={rom[0xd72a]}.");
+                hook.UpdateItem(_currentRoom, origin, false, () => true);
+                FailIf(hook.State != 2, "Damaging the Floormaster must retract rather than exchange the Hook.");
+            }
+            finally { hook.Free(); }
+            Step(40);
             int killed = 0, guard = 0;
             while (!parent.IsDead && guard++ < 600)
             {

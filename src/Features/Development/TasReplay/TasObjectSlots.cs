@@ -131,6 +131,17 @@ internal sealed record TasObjectSlots(
                     slot.fields["enabled"] = 3; // reserved w1WeaponItem
                     if (player.NativeSwordChildState is int state) slot.fields["state"] = state;
                 }
+                else if (i == 6 && entities.Somaria?.Weapon is { Finished: false } cane)
+                {
+                    // The live Cane child, not the parent animation, owns D600.
+                    // The displayed integer position does not expose native fractions.
+                    slot.occupied = true;
+                    slot.owner = nameof(SomariaWeapon);
+                    slot.fields["id"] = ItemId.CaneOfSomaria;
+                    slot.fields["subid"] = 0;
+                    slot.fields["state"] = cane.State;
+                    slot.fields["visible"] = cane.Visible;
+                }
                 else if (i == 6 && player.IsUsingSlingshot)
                 {
                     // Seasons' generic seed parent owns the reserved

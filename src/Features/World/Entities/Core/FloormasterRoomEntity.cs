@@ -41,6 +41,15 @@ internal sealed class FloormasterRoomEntity : CombatEnemyRoomEntityAdapter<Floor
     public override bool ApplySwordHit(Rect2 bounds, Vector2 origin, int damage,
         EnemyKnockbackStrength strength, ICollection<RoomEntitySpawn> spawns) =>
         !Entity.NativeHitPending && base.ApplySwordHit(bounds, origin, damage, strength, spawns);
+    protected override bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition)
+    {
+        if (effect != CollisionEffect.SwordLowKnockback || Entity.NativeHitPending ||
+            !Entity.TakeSwordHit(linkPosition, hook.HitDamage)) return false;
+        Entity.ApplySwordKnockback(linkPosition, EnemyKnockbackStrength.Low);
+        hook.NotifyObjectCollision();
+        CombatDescriptor.RequestSound(SoundId.SndDamageEnemy);
+        return true;
+    }
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 bounds, Vector2 origin,
         int damage, ICollection<RoomEntitySpawn> spawns) => Hit(ItemColumn(collision), bounds, origin, damage, spawns);
     private bool Hit(int collision, Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns)

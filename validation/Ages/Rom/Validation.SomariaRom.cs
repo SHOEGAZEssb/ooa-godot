@@ -51,6 +51,12 @@ public sealed partial class ValidationRoot
                 FailIf(cane.Parent!.Parameter != rom[0xd221] || Private<int>(cane.Parent, "_counter") != rom[0xd220],
                     $"{context}: parent parameter/counter runtime=${cane.Parent.Parameter:x2}/{Private<int>(cane.Parent, "_counter")}, ROM=${rom[0xd221]:x2}/{rom[0xd220]}.");
             FailIf((cane.Weapon != null) != (rom[0xd600] != 0), $"{context}: reserved ITEM$04 lifetime differs.");
+            var sampled = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["item"][0];
+            FailIf(sampled.occupied != (rom[0xd600] != 0), $"{context}: TAS physical D600 occupancy differs.");
+            if (sampled.occupied == true)
+                FailIf(!Equals(sampled.fields["id"], (int)rom[0xd601]) || !Equals(sampled.fields["subid"], (int)rom[0xd602]) ||
+                    !Equals(sampled.fields["state"], (int)rom[0xd604]) || !Equals(sampled.fields["visible"], (rom[0xd61a] & 0x80) != 0),
+                    $"{context}: TAS Cane identity, state or visibility differs.");
             if (cane.Weapon is { } weapon)
             {
                 Vector2 expected = new(rom[0xd60d], rom[0xd60b]);
