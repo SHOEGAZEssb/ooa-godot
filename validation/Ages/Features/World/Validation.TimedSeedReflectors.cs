@@ -130,6 +130,13 @@ public partial class ValidationRoot
             var parents = _entities.Entities<RotatableSeedThingRoomEntity>().OrderBy(p => p.Position.X).ToArray();
             _player.WarpTo(new(120, 88));
             var rom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 120, 88);
+            // The common PART dispatcher loads partData's graphics before
+            // the handler. Cold parents and their children share one lease.
+            _entities.ObjectGraphics.ClearResidentHeaders();
+            int headers = _runtimeState.FieldAddress("wLoadedObjectGfx");
+            _runtimeState.SetWramByte(headers-2,0); rom[headers-2]=0;
+            for (int i=0;i<16;i++) rom[headers+i]=0;
+            byte header = PartGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(PartId.RotatableSeedThing);
             foreach (var parent in parents)
             {
                 int address = 0xd0c0 + 256 * _entities.PartSlots.RequireIndex(parent);
@@ -145,6 +152,13 @@ public partial class ValidationRoot
                 rom[AgesGameContent.ToggleBlocksStateAddress] = (byte)(mask ^ 1);
                 Application.StepLogicalUpdates(1, Vector2.Zero, batched: batch,
                     afterUpdate: () => rom.AdvanceParts(_entities.FrameCounter));
+                FailIf(!Enumerable.Range(0,8).Any(slot =>
+                    _runtimeState.ReadWramByte(headers+slot*2)==header &&
+                    _runtimeState.ReadWramByte(headers+slot*2+1)!=0),
+                    "Cold reflector parents and children must lease their native PART graphics.");
+                for (int i=0;i<16;i++)
+                    FailIf(_runtimeState.ReadWramByte(headers+i)!=rom[headers+i],
+                        $"Reflector graphics residency byte {i} differs from original ROM.");
                 foreach (var parent in parents)
                 {
                     int address = 0xd0c0 + 256 * _entities.PartSlots.RequireIndex(parent);

@@ -10,9 +10,12 @@ internal sealed partial class RotatableSeedThingRoomEntity :
     ISeedHittableRoomEntity, ISeedBounceTarget,
     ISeedHeightAwareHittableRoomEntity,
     ISeedPreMovementCollisionTarget, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IScreenTransitionPreloadRoomEntity
+    IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Part;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    internal byte NativeGraphicsHeader => PartGraphicsHeaders.For(AssetRoot).Get(PartId.RotatableSeedThing);
+    public byte? PendingGraphicsHeader => !_initialized ? NativeGraphicsHeader : null;
     private readonly DungeonMechanicDatabaseRecord _record;
     private readonly OracleRuntimeState _runtime;
     private readonly Func<int> _activeTriggers;

@@ -4,9 +4,12 @@ namespace Oracles;
 internal sealed partial class SeedReflectorChildRoomEntity(RotatableSeedThingRoomEntity parent,
     Vector2 offset,int z) : Node2D, IRoomEntity, IFixedRoomEntity, ISeedBounceTarget,
     ISeedHeightAwareHittableRoomEntity, ISeedPreMovementCollisionTarget,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity,
+    INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Part;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => !Initialized ? parent.NativeGraphicsHeader : null;
     internal bool Initialized { get; private set; }
     internal Vector2 CollisionRadii { get; private set; }
     public int SeedBounceOrientation { get; private set; }
