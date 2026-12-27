@@ -68,15 +68,13 @@ public sealed partial class ValidationRoot
             foreach (var host in owner.Actors) host.Cancel();
             // keep the real event owner enrolled, but isolate this declared
             // first-child/pattern0 boundary from its creation/RNG protocol.
-            owner.CreateDebris(new(72.25f, 64.5f), punching);
-            var rocks = SomariaPrivate<List<GoronRock>>(owner, "_rocks");
-            var actor = rocks[0].Actor; int slot = rocks[0].Slot;
-            foreach (var other in rocks.Skip(1)) other.Actor.SetActive(false);
-            rocks.Clear();
-            var rock = new GoronRock(actor, new(72.25f, 64.5f), punching ? 0x1a : 4,
-                punching ? 0x28 : 0x3c, punching ? -0xe4 : -0xe8, 0, false, slot, _runtimeState);
-            rocks.Add(rock);
-            F1Retain(_entities.EntityAdapters<IRoomEntity>().Single(entity => ReferenceEquals(entity.Node, actor)));
+            // The declared fractional native child is exercised through the
+            // common falling-rock handler, not a second Goron effect implementation.
+            _entities.Clear();
+            var rock = new FallingRockRoomEntity(_entities, _entities.AgesFactory.Resources.FallingRocks,
+                2, punching ? 1 : 0, new(72.25f, 64.5f), 0, 0);
+            _entities.AddEntity(rock);
+            int slot = _entities.InteractionSlots.RequireIndex(rock);
             _player.WarpTo(new(40, 112)); _player.BeginCutsceneControl(owner: owner);
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 1); _runtimeState.SetWramByte(0xcfde, 0);
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 40, 112) { CompanionDispatchEnabled = true };
@@ -92,11 +90,11 @@ public sealed partial class ValidationRoot
                 native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter, afterInteractions: () =>
                 { for (int i = 0; i < 4; i++) expected[i] = native[0xcec0 + i]; }); update++;
                 if (native[at] != 0 && (native.Word(at + 10) != beforeY || native.Word(at + 12) != beforeX)) movements++;
-                FailIf(actor.Active != (native[at] != 0) ||
+                FailIf(!rock.Finished != (native[at] != 0) ||
                     Enumerable.Range(0, 4).Any(i => _runtimeState.ReadWramByte(0xcec0 + i) != expected[i]) ||
-                    actor.Active && (rock.Position != new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f) ||
-                        SomariaPrivate<int>(rock, "<z>P") != unchecked((short)native.Word(at + 14)) ||
-                        SomariaPrivate<int>(rock, "<speedZ>P") != unchecked((short)native.Word(at + 0x14))),
+                    !rock.Finished && (rock.PrecisePosition != new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f) ||
+                        rock.ZFixed != unchecked((short)native.Word(at + 14)) ||
+                        rock.SpeedZ != unchecked((short)native.Word(at + 0x14))),
                     $"Goron debris $92:$02 visit{update}: native init/gravity/planar/publication/retirement differs.");
                 Seed();
             });
@@ -104,9 +102,9 @@ public sealed partial class ValidationRoot
             _dialogue.ShowMessage("Debris keeps moving during text.", _player.Position.Y); native[0xcba0] = 1;
             Step(3); _dialogue.Close(); native[0xcba0] = 0;
             if (stop) { _runtimeState.SetWramByte(0xcfde, 1); native[0xcfde] = 1; }
-            for (int limit = 0; actor.Active && limit < 60; limit += 2) Step(2);
+            for (int limit = 0; !rock.Finished && limit < 60; limit += 2) Step(2);
             Step(2);
-            FailIf(actor.Active || movements < 5, "Debris must exercise airborne motion and source retirement.");
+            FailIf(!rock.Finished || movements < 5, "Debris must exercise airborne motion and source retirement.");
             owner.Cancel(); _entities.Clear();
         }
     }

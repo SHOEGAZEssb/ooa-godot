@@ -481,7 +481,6 @@ public sealed class RoomEventController
         if (_context.Transitions.IsTransitioning)
         {
             if (inObjectPass) return;
-            Get<GoronCaveEvent>().InitializeDuringTransition();
             if (!_context.Transitions.LinkArrivalActive || UpdateOwner is not { UpdatesDuringWarpArrival: true }) return;
         }
 

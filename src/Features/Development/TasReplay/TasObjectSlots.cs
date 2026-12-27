@@ -504,6 +504,21 @@ internal sealed record TasObjectSlots(
                     slot.fields["var30"] = Byte(slot, 0x30);
                     slot.fields["visible"] = (Byte(slot, 0x1a) & 0x80) != 0;
                 }
+                else if (actor is FallingRockRoomEntity rock)
+                {
+                    slot.fields["id"] = 0x92;
+                    slot.fields["subid"] = rock.SubId;
+                    slot.fields["var03"] = rock.Var03;
+                    slot.fields["state"] = rock.State;
+                    slot.fields["counter1"] = rock.Counter;
+                    slot.fields["counter2"] = rock.Counter2;
+                    slot.fields["angle"] = rock.Angle;
+                    slot.fields["speed"] = rock.Speed;
+                    slot.fields["z_fixed"] = rock.ZFixed;
+                    slot.fields["visible"] = rock.Visible;
+                    if (rock.VisibleFlags is int flags) slot.fields["visible_flags"] = flags;
+                    SetPosition(slot, rock.PrecisePosition);
+                }
                 else if (actor?.PresentationNode is GrassDebrisEffect grass)
                 {
                     slot.fields["id"] = grass.InteractionId;

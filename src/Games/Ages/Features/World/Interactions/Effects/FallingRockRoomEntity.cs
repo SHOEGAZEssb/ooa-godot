@@ -4,7 +4,7 @@ namespace Oracles;
 // shared INTERAC_FALLING_ROCK $92:$00/$01/$02. The native spawner and its
 // debris retain independent INTERACTION allocations and update eligibility.
 internal sealed class FallingRockRoomEntity : IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,
-    IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
+    IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze,INativeInteractionRoomEntity,INativeObjectGraphicsInitialization
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly RoomEntityManager _owner;
@@ -24,12 +24,18 @@ internal sealed class FallingRockRoomEntity : IRoomEntity,IFixedRoomEntity,IRoom
     internal Vector2 PrecisePosition=>_position;
     public Node2D Node {get;}
     public bool Finished {get;private set;}
+    public bool NativeInitializationPending => State == 0 && !Finished;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => NativeInitializationPending && SubId != 0
+        ? InteractionGraphicsHeaders.For(_owner.AssetRoot).Get(0x92,SubId) : null;
+    internal bool Visible => _actor?.Visible == true;
+    internal int? VisibleFlags => _actor?.NativeDrawFlags ?? (State == 0 || SubId == 0 ? 0 : null);
     public bool UpdatesDuringDialogue=>State==0||SubId==2;
     public bool UpdatesDuringRoomEntityFreeze=>State==0||SubId==2;
     internal FallingRockRoomEntity(RoomEntityManager owner,FallingRockDatabase data,int subid,int var03,Vector2 position,int counter=0,int angle=0)
     {
         if(subid is <0 or >2)throw new NotSupportedException($"fallingRock.s: INTERAC $92:${subid:x2} native dispatch is not represented.");
-        _owner=owner;_data=data;SubId=subid;Var03=var03;_position=position.Floor();Counter=counter;Angle=angle;
+        _owner=owner;_data=data;SubId=subid;Var03=var03;_position=position;Counter=counter;Angle=angle;
         _actor=subid==0?null:data.Actor(subid,position);Node=_actor is null?new Node2D():_actor;
     }
     public void SetTransitionDrawOffset(Vector2 offset)=>_actor?.SetTransitionDrawOffset(offset);
@@ -45,7 +51,7 @@ internal sealed class FallingRockRoomEntity : IRoomEntity,IFixedRoomEntity,IRoom
         }
         if(State==0)
         {
-            State=1;_actor!.ShowInitializedPresentation();
+            State=1;_actor!.SetScriptVisible(true);_actor.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex,withTerrainEffects:true);
             if(SubId==1)
             {
                 if(Var03!=0)_actor.SetBasePalette(4);

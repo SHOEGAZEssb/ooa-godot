@@ -11,15 +11,14 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
     private static readonly GoronCaveDatabase Source = new();
     internal System.Func<int,System.Action<bool>,bool>? OpenSecretMenu { get; set; }
     private readonly List<GoronCaveScriptHost> _actors = new();
-    private readonly List<GoronRock> _rocks = new();
     private readonly List<GoronExplosion> _explosions = new();
-    private NpcCharacter? _bombFlower, _exclamation, _rockSpawner;
-    private int _exclamationSlot, _spawnerSlot;
+    private NpcCharacter? _bombFlower, _exclamation;
+    private int _exclamationSlot;
     private bool _exclamationFresh;
-    private int _exclamationCounter, _fallingCounter;
-    private bool _falling;
+    private int _exclamationCounter;
     private int _fadeDirection, _fadeCounter, _fadeDelay, _fadeOffset;
     private RoomEventResources? _resources;
+    private OracleRoomData? _ownedRoom;
     internal bool PaletteBusy => _fadeDirection != 0;
     internal bool MovingLink => context.Player.AgesLinkCutscenePathActive(this);
     internal IReadOnlyList<GoronCaveScriptHost> Actors => _actors;
@@ -32,6 +31,7 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
         n.Record.Implementation == NpcImplementationClassification.EventOwned && (n.Record.Id is AgesInteractionId.Goron or AgesInteractionId.GoronElder||n.Record is {Id:AgesInteractionId.ShootingGallery,SubId:1} or {Id:AgesInteractionId.Troy,SubId:0}));
     public void Start(OracleRoomData room)
     {
+        _ownedRoom=room;
         _resources = new(context, this);
         foreach (var actor in context.Entities.Entities<NpcCharacter>().Where(n =>
             n.Record.Implementation == NpcImplementationClassification.EventOwned && (n.Record.Id is AgesInteractionId.Goron or AgesInteractionId.GoronElder||n.Record is {Id:AgesInteractionId.ShootingGallery,SubId:1} or {Id:AgesInteractionId.Troy,SubId:0})).ToArray())
@@ -45,43 +45,19 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
         UpdatePresentation();
         UpdateSlots(false);
     }
-    internal void InitializeDuringTransition()
-    {
-        // state-zero interactions remain eligible while ordinary updates are
-        // frozen. Visit native slots so later-slot children initialize once in
-        // this pass too; no initialized script or animation advances here.
-        for(int slot=2;slot<16;slot++)
-            _actors.FirstOrDefault(actor=>actor.Slot==slot&&actor.Actor.Active)?.Initialize();
-    }
     public void UpdateDuringDialogueFrame() => UpdateSlots(true);
     private void UpdateSlots(bool dialogue)
     {
-        // getFreeInteractionSlot reuses the first vacant slot. Children in
-        // earlier slots wait for the next pass; later slots run this pass.
+        // Script actors and falling rocks are visited by the native interaction
+        // scheduler. Only the remaining presentation effects need this tail.
+        if (dialogue) return;
         for (int slot=2;slot<16;slot++)
         {
-            if (!dialogue)
-            {
-                var host=_actors.FirstOrDefault(a=>a.Slot==slot&&a.Actor.Active);
-                host?.Update();
-                if (_exclamation is not null && _exclamationSlot==slot)
-                    RoomEventResources.UpdateExclamation(ref _exclamation,ref _exclamationFresh,ref _exclamationCounter);
-                if (_falling && _spawnerSlot==slot) UpdateRockSpawner();
-                var explosion=_explosions.FirstOrDefault(e=>e.Slot==slot&&e.Actor.Active);
-                explosion?.Update(context.Sound);
-            }
-            var rock=_rocks.FirstOrDefault(r=>r.Slot==slot&&r.Actor.Active);
-            if (rock is null || dialogue&&rock.Falling) continue;
-            if (!rock.Falling && context.Entities.RuntimeState.ReadWramByte(0xcfde)!=0)
-            { rock.Actor.SetActive(false); continue; }
-            if (rock.Update(context.Entities.NextRandomValue, Database.Bytes("falling-positions")))
-            {
-                if (rock.Falling)
-                { CreateDebris(rock.Position,false); context.Entities.BeginScreenShake(4); }
-                rock.Actor.SetActive(false);
-            }
+            if (_exclamation is not null && _exclamationSlot==slot)
+                RoomEventResources.UpdateExclamation(ref _exclamation,ref _exclamationFresh,ref _exclamationCounter);
+            var explosion=_explosions.FirstOrDefault(e=>e.Slot==slot&&e.Actor.Active);
+            explosion?.Update(context.Sound);
         }
-        _rocks.RemoveAll(rock=>!rock.Actor.Active);
         _explosions.RemoveAll(effect=>!effect.Actor.Active);
     }
     public bool TryInteractNpc(NpcCharacter npc) =>
@@ -104,14 +80,13 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
     public void Cancel() => Cancel(deactivateActors: true);
     private void Cancel(bool deactivateActors)
     {
+        if (deactivateActors && HasState && ReferenceEquals(context.Rooms.CurrentRoom,_ownedRoom))
+            foreach (var rock in context.Entities.EntityAdapters<FallingRockRoomEntity>().ToArray())
+                context.Entities.RetireEntity(rock);
         foreach (var actor in _actors) actor.Cancel(deactivateActors);
         _actors.Clear();
-        foreach (var rock in _rocks) if (deactivateActors && GodotObject.IsInstanceValid(rock.Actor)) rock.Actor.SetActive(false);
-        _rocks.Clear();
         foreach (var effect in _explosions) if (deactivateActors && GodotObject.IsInstanceValid(effect.Actor)) effect.Actor.SetActive(false);
         _explosions.Clear();
-        if (deactivateActors && _rockSpawner is not null && GodotObject.IsInstanceValid(_rockSpawner)) _rockSpawner.SetActive(false);
-        _rockSpawner=null;
         if (deactivateActors && _bombFlower is not null && GodotObject.IsInstanceValid(_bombFlower)) _bombFlower.SetActive(false);
         _bombFlower = null;
         if (deactivateActors)
@@ -125,7 +100,7 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
         _resources?.ReleaseFullScreenFade();
         context.Player.CancelAgesLinkCutscenePath(this);
         context.Player.EndCutsceneControl(this);
-        _fadeDirection=0; _falling=false;
+        _fadeDirection=0; _ownedRoom=null;
     }
     internal void SpawnElder()
     {
@@ -237,39 +212,9 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
     {
         if (!punching) context.Sound.PlaySound(SoundId.SndBreakRock);
         int pattern=context.Entities.NextRandomValue() & (punching ? 1 : 3);
-        int[] angles=Database.Bytes("angles");
         for (int i=0;i<4;i++)
-        {
-            if (!context.Entities.InteractionSlotAvailable) break;
-            var actor=SpawnEffect(Database.Effect(0x92,2),position);
-            _rocks.Add(new(actor,position,angles[(pattern+(punching?4:0))*4+i],
-                punching?0x28:0x3c,punching?-228:-232,0,false,context.Entities.InteractionSlot(actor),context.Entities.RuntimeState));
-        }
+            if (!context.Entities.TryCreateFallingRock(2, punching ? 1 : 0, position.Floor(), pattern, i)) break;
         if (punching) context.Sound.PlaySound(SoundId.SndBreakRock);
     }
-    internal void StartFallingRocks()
-    {
-        if (!context.Entities.InteractionSlotAvailable) return;
-        _rockSpawner=SpawnEffect(Database.Effect(0x92,1),Vector2.Zero);
-        _rockSpawner.SetScriptVisible(false);
-        _spawnerSlot=context.Entities.InteractionSlot(_rockSpawner);
-        _falling=true; _fallingCounter=1;
-    }
-    private void UpdateRockSpawner()
-    {
-        if (_falling)
-        {
-            if (context.Entities.RuntimeState.ReadWramByte(0xcfdf)!=0)
-            { _falling=false; _rockSpawner!.SetActive(false); }
-            else if (--_fallingCounter==0)
-            {
-                _fallingCounter=20;
-                if (!context.Entities.InteractionSlotAvailable) return;
-                Vector2 pos=Vector2.Zero;
-                var actor=SpawnEffect(Database.Effect(0x92,1),pos);
-                _rocks.Add(new(actor,pos,ObjectAngle.Up,0,0,
-                    0,true,context.Entities.InteractionSlot(actor),context.Entities.RuntimeState));
-            }
-        }
-    }
+    internal void StartFallingRocks() => context.Entities.TryCreateFallingRock(0,0,Vector2.Zero);
 }

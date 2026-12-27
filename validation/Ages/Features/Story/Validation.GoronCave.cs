@@ -3,6 +3,52 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateGoronPunchArrivalRom()
+    {
+        ReinitializeGameplayForValidation(); LoadValidationRoom(5, 0xc3);
+        _player.WarpTo(new(152, 144));
+        var native = new BraceletRom(_currentRoom, _player.PrecisePosition, ObjectDirection.Up, 0xff);
+        native.LoadSave(_saveData);
+        native[0xcc2d]=5; native[0xcc30]=0xc3; native[0xcd00]=1;
+        var seed = _random.CaptureState();
+        native[0xff94]=seed.Rng1; native[0xff95]=seed.Rng2;
+        native.ParseObjectAddress(0x7437); // group5Mapc3ObjectData in clean US bank $12.
+        int births=0;
+        // The original admitted standing-arrival interaction pass continues
+        // the Gorons' script and animation clocks even during the white fade.
+        for (int visit=0; visit<35; visit++)
+        {
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled:true);
+            native.AdvanceInteractions(_entities.FrameCounter);
+            foreach (int slot in new[]{2,3})
+            {
+                int address=0xd040+slot*256;
+                var actor=(GoronCaveRoomEntity)_entities.InteractionSlots.Resolve(slot)!;
+                FailIf(actor.Npc.CurrentAnimationCounter!=native[address+0x20] ||
+                    actor.Npc.CurrentAnimationParameter!=native[address+0x21],
+                    $"Goron punch slot {slot:x} animation differs at visit {visit}: clone {actor.Npc.CurrentAnimationCounter}/{actor.Npc.CurrentAnimationParameter}, ROM {native[address+0x20]}/{native[address+0x21]}.");
+            }
+            for(int slot=2;slot<16;slot++)
+            {
+                int address=0xd040+slot*256;
+                var owner=_entities.InteractionSlots.Resolve(slot);
+                FailIf((owner is not null)!=(native[address]!=0),$"Goron punch visit {visit}, slot {slot:x} allocation differs.");
+                if(owner is FallingRockRoomEntity rock)
+                {
+                    births++;
+                    FailIf(native[address+1]!=0x92 || rock.SubId!=native[address+2] || rock.Var03!=native[address+3] ||
+                        rock.State!=native[address+4] || rock.Angle!=native[address+9] || rock.Speed!=native[address+16] ||
+                        rock.PrecisePosition!=new Vector2(native.Word(address+12),native.Word(address+10))/256 ||
+                        rock.ZFixed!=unchecked((short)native.Word(address+14)),
+                        $"Goron punch debris visit {visit} slot {slot:x} native state/motion differs.");
+                }
+            }
+            var actual=_random.CaptureState();
+            FailIf(actual.Rng1!=native[0xff94]||actual.Rng2!=native[0xff95],$"Goron punch visit {visit} original RNG differs.");
+        }
+        FailIf(births<8,"Both original Goron punches must spawn their four shared falling-rock objects.");
+    }
+
     private void ValidateGoronArrivalGraphicsRom()
     {
         LoadValidationRoom(2, 0xfd);
@@ -200,13 +246,17 @@ public sealed partial class ValidationRoot
             FailIf(active.Where(a=>a.Actor.Record is {Id:AgesInteractionId.Goron,SubId:5}).Any(a=>
                 a.Actor.CurrentScriptAnimationSource!=cave.Database.Animation(0x66,4)),
                 "Room $5:c3 exposed standing sprites before the initial Goron nap animation $04.");
-            string frozen=Snapshot();
+            // The original standing destination uses its ordinary interaction
+            // pass while the palette is still fading. The source-ROM punch
+            // arrival test compares counters/births/RNG on those visits.
+            // Keep the entry snapshot at each visit to enforce batching parity.
+            observations.Add(Snapshot());
             StepGameplayUpdates(4,Vector2.Zero,batched:batched);
-            FailIf(Snapshot()!=frozen,"Goron scripts or poses advanced during the cave entry transition.");
+            observations.Add(Snapshot());
             for(int i=0;i<150&&IsTransitioning;i++)
             {
-                FailIf(Snapshot()!=frozen,"Goron scripts advanced before the cave entrance walk completed.");
                 StepGameplayUpdates(1,Vector2.Zero);
+                observations.Add(Snapshot());
             }
             FailIf(IsTransitioning,"Goron cave entrance walk did not finish.");
             StepGameplayUpdates(4,Vector2.Zero,batched:batched);

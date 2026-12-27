@@ -198,7 +198,7 @@ public sealed partial class RoomEntityManager
     internal bool TryCreateFallingRock(int subid,int var03,Vector2 position,int counter=0,int angle=0)
     {
         if(!InteractionSlotAvailable)return false;
-        AddEntity(new FallingRockRoomEntity(this,AgesFactory.Resources.FallingRocks,subid,var03,position,counter,angle));return true;
+        AddEntity(new FallingRockRoomEntity(this,AgesFactory.Resources.FallingRocks,subid,var03,position.Floor(),counter,angle));return true;
     }
 
     internal void RecreateLightableTorches(LightableTorchState state)

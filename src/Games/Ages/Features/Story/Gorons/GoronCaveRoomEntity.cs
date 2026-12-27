@@ -4,9 +4,12 @@ namespace Oracles;
 internal sealed class GoronCaveRoomEntity(NpcCharacter actor, bool interactive = true)
     : RoomEntityAdapter<NpcCharacter>(actor, actor.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity, IRoomEntityLifetime,
-        IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
+        IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization, IFixedRoomEntity, INativeInteractionRoomEntity
 {
     internal GoronCaveScriptHost? Host { get; set; }
+    public bool NativeInitializationPending => Host is { Initialized: false };
+    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+        => Host?.Update(); // native interaction scheduler admits this physical slot, including destination visits.
     // goron_initGraphics loads the base header even when its state-zero
     // script immediately deletes. The invisible dance-jump helper is exempt.
     public bool GraphicsOnlyOnRoomArrival => false;
