@@ -72,8 +72,19 @@ public sealed partial class ValidationRoot
             FailIf(initialRom[cartAddress + 4] != 1 || initialRom[childAddress] != 1 ||
                 initialRom[childAddress + 1] != InteractionId.SwitchTileToggler,
                 "Original cart must initialize and allocate $78 in the first free slot.");
+            // The original cart's handler also loads its imported base graphics.
+            // A cold clone must acquire these through the shared dispatcher.
+            _entities.ObjectGraphics.ClearResidentHeaders();
             Step();
             var toggle = _entities.Entities<SwitchTileTogglerRoomEntity>().Single();
+            byte cartHeader = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(0x94, 2);
+            byte patchHeader = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(0x94, 1);
+            bool CloneResident(byte header) => Enumerable.Range(0, 8).Any(slot =>
+                _runtimeState.ReadWramByte(0xcc08 + slot * 2) == header &&
+                _runtimeState.ReadWramByte(0xcc09 + slot * 2) == 1);
+            FailIf(!Enumerable.Range(0, 8).Any(slot => initialRom[0xcc08 + slot * 2] == cartHeader &&
+                initialRom[0xcc09 + slot * 2] == 1) || !CloneResident(cartHeader) || !CloneResident(patchHeader),
+                "Patch and cart must load their native graphics on the admitted interaction visits.");
             FailIf(_entities.InteractionSlots.RequireIndex(toggle) != switchSlot ||
                 toggle.Record.SubId != initialRom[childAddress + 2] ||
                 toggle.Record.Y != initialRom[childAddress + 0x0b] ||

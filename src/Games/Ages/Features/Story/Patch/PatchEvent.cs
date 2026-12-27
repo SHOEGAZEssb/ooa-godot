@@ -32,6 +32,14 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     internal bool FreezesObjects => State == 3;
     internal bool KeepsInteractionsRunning => FreezesObjects && (Read(AgesWramAddress.wDisabledObjects) & 0x82) == 0;
     internal bool SlotInitializationPending(int subid) => subid == 2 ? _cartState == 0 : subid is 4 or 5 ? _brokenState == 0 : subid is 6 or 7 && _fixedCounter < 0;
+    internal bool GraphicsAdmissionReady(int subid) => subid switch
+    {
+        2 => _cartState == 0 && Context.Entities.InteractionSlotAvailable,
+        4 or 5 => _brokenState == 0,
+        6 or 7 => _fixedCounter < 0 && Read(0xcfd3) != 0,
+        0 or 1 => true,
+        _ => false,
+    };
     internal int State { get; private set; }
     internal int BeetlesRemaining => _managerCounter;
     internal int ScriptIndex => _runner.Instruction;
