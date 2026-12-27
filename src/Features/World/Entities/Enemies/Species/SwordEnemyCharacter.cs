@@ -22,7 +22,6 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
     private int _zFixed;
     private int _speedZ;
     private int _stunCounter;
-    private bool _emberPending;
     private bool _emberCollisionDisabled;
     internal int ZFixed { get => _zFixed; set => _zFixed = value; }
     internal int StunCounter => _stunCounter;
@@ -117,9 +116,6 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
                 ref _stunCounter, ref _zFixed, ref _speedZ);
         if (IsDead || CheckHazards() || BeginFrame())
             return;
-        // COLLISIONEFFECT_$34 writes JUST_HIT before clearing health. Return
-        // on that status so the later PART_BURNING_ENEMY pass can borrow HP.
-        if (_emberPending) { _emberPending = false; return; }
         if (Health == 0) { BurnKilled = true; Finish(); return; }
         if (stunned)
         {
@@ -287,7 +283,9 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
 
     internal void BeginEmberHit()
     {
-        _emberPending = true;
+        // Effect $34 publishes JUST_HIT before clearing health. The common
+        // BeginFrame dispatch consumes it before the later burning-part visit.
+        DeferNativeHitStatus();
         _emberCollisionDisabled = true;
         _stunCounter = 90;
         InvincibilityCounter = -90;

@@ -100,12 +100,12 @@ public sealed partial class ValidationRoot
             int count = _entities.RoomEnemyCount;
             Shoot(target, ItemId.EmberSeed);
             for (int i = 0; i < 12 && target.Health != 0; i++) Step();
-            FailIf(target.Health != 0 || target.IsDead || target.CollisionEnabled,
-                "Ember must clear Sword Moblin health/collision before the delayed flame handoff.");
+            FailIf(target.Health != 0 || target.IsDead || target.CollisionEnabled || !target.NativeHitPending,
+                "Ember must publish JUST_HIT and clear Sword Moblin health/collision before the delayed flame handoff.");
             Step();
             var flame = _entities.Entities<BurningEnemyPart>().Single();
-            FailIf(target.Health != 1 || flame.Counter != 58 || _entities.RoomEnemyCount != count,
-                "The flame must borrow one health in its first part pass without releasing the room enemy count.");
+            FailIf(target.Health != 1 || target.NativeHitPending || flame.Counter != 58 || _entities.RoomEnemyCount != count,
+                "The flame must borrow one health after the next enemy visit consumes JUST_HIT, without releasing its count.");
             if (batch) Step(58); else for (int i = 0; i < 58; i++) Step();
             FailIf(target.Health != 0 || target.IsDead || _entities.RoomEnemyCount != count,
                 "Burn restoration must leave death for the next enemy pass.");
