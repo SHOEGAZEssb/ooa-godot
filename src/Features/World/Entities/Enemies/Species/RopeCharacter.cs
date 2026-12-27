@@ -34,11 +34,14 @@ internal partial class RopeCharacter : EnemyCharacter, ITerrainShadowSource
     internal int Angle => _angle;
     internal int SpeedRaw => _speed;
     internal int ScentAttractionCounter => _scentAttraction.Counter;
-    internal int ZFixed => _zFixed;
+    internal int ZFixed { get => _zFixed; set => _zFixed = value; }
     internal int SpeedZ => _speedZ;
     private bool _hookHitPending;
+    private int _stunCounter;
+    private bool _burnCollisionDisabled;
+    internal int StunCounter => _stunCounter;
     internal override bool CollisionEnabled => base.CollisionEnabled &&
-        _spawnCollision;
+        _spawnCollision && !_burnCollisionDisabled;
     protected override Vector2 AnimationDrawOffset =>
         base.AnimationDrawOffset + new Vector2(0, _zFixed >> 8);
 
@@ -94,7 +97,7 @@ internal partial class RopeCharacter : EnemyCharacter, ITerrainShadowSource
     internal void UpdateFrame(
         Vector2 linkPosition,
         Vector2? scentSeedTarget = null,
-        int linkDirection = 0)
+        int linkDirection = 0, int frameCounter = 0)
     {
         if (_hookHitPending)
         {
@@ -107,8 +110,22 @@ internal partial class RopeCharacter : EnemyCharacter, ITerrainShadowSource
         }
         if (IsDead)
             return;
-        if (BeginFrame())
+        bool stunned = !NativeHitPending && !HasActiveKnockback && Health > 0 && _stunCounter != 0;
+        if (stunned)
+            Position = EnemyStunMotion.Update(Position, (int)_state, frameCounter, ref _stunCounter, ref _zFixed, ref _speedZ);
+        if (BeginFrame() || stunned)
+        {
+            if (stunned) QueueRedraw();
             return;
+        }
+        // The burning part restores lethal health only on its terminal visit.
+        // Enemy death and its drop/count handoff occur on the following pass.
+        if (_burnCollisionDisabled && Health == 0)
+        {
+            KillFromParent();
+            BeginFrame(advanceInvincibility: false);
+            return;
+        }
         if (_spawnCollision && CheckHazards())
             return;
         if (!_initialized)
@@ -265,6 +282,20 @@ internal partial class RopeCharacter : EnemyCharacter, ITerrainShadowSource
         SetAnimationFromAngle();
     }
 
+    internal void BeginSeedStatus(bool ember, int damage)
+    {
+        _stunCounter = ApplySeedDamageStatus(ember, damage);
+        if (ember && Health == 0) _burnCollisionDisabled = true;
+    }
+
+    internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
+
+    internal void EnterGaleState()
+    {
+        _state = RopeState.Gale;
+        _stunCounter = 0;
+    }
+
     internal bool TakeSwitchHookHit(Vector2 linkPosition, int damage)
     {
         if (!TakeSwordHit(linkPosition, damage)) return false;
@@ -301,6 +332,7 @@ internal enum RopeState
     WaitingToFall = 14,
     Falling = 15,
     FollowingScentSeed = 4,
+    Gale = 5,
     SpawnSetup = 8,
     SpawnCharge = 11,
     SpawnBounce = 12,

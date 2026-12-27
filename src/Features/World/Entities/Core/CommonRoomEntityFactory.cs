@@ -912,7 +912,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                 var rope = new RopeCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
                 rope.Initialize(record,room,position,owner.Random,owner.OnSoundRequested,
                     () => -(int)owner.ToScreen(Vector2.Zero).Y);
-                return new RopeRoomEntity(rope,source,owner.OnSoundRequested);
+                return new RopeRoomEntity(rope,source,owner.OnSoundRequested,owner);
             case EnemyId.Beetle:
                 return CreateBeetle(source, room, position, name);
             case EnemyId.PodobooTower:

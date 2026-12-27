@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                 var rope = new RopeCharacter();
                 rope.Initialize(EnemyDefinitionDatabase.For(rooms.AssetRoot).Get(id, 0), room, new(92, 72), world.Random, session.Sound.PlaySound);
                 var source = new EnemyHandlerRegistry(rooms.AssetRoot).ResolveHandler(id, 0, "rope.s").CombatSource(0, 0, "rope.s");
-                var adapter = new RopeRoomEntity(rope, source, session.Sound.PlaySound);
+                var adapter = new RopeRoomEntity(rope, source, session.Sound.PlaySound, world);
                 world.EnemySlots.Bind(adapter, 0);
                 world.AddEntity(adapter);
                 var random = world.Random.CaptureState();
