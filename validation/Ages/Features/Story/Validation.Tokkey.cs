@@ -21,15 +21,11 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(3, 0x8f);
         NpcCharacter Actor() => _entities.Entities<NpcCharacter>().Single(npc => npc.Record.Id == 0x9d);
         byte Signal() => _entities.RuntimeState.ReadWramByte(AgesWramAddress.wTmpcfc0);
-        void StepRoomEventFrames(int frames)
-        {
-            if(nativeMovement){StepGameplayUpdates(frames,Vector2.Zero,batched:batched);return;}
-            for (int frame = 0; frame < frames; frame++)
-            {
-                _runtimeState.SetField("wLinkPlayingInstrument",0);
-                this.StepRoomEventFrames(1);
-            }
-        }
+        // The script now spawns the actual $c5 song interaction and native
+        // treasure lifecycle; use the application scheduler rather than a
+        // partial event-only tick that does not advance Link's state 08.
+        void StepRoomEventFrames(int frames) =>
+            StepGameplayUpdates(frames,Vector2.Zero,batched:batched);
         void ExpectText(int id)
         {
             string text = id == 0x2c05 ? tokkey.Database.WrongPositionText :
@@ -118,6 +114,9 @@ public sealed partial class ValidationRoot
             _dialogue.Close();
         }
 
+        FailIf(tokkey.State != 0 || !_entities.EntityAdapters<TokkeyRoomEntity>().Single().NativeInitializationPending,
+            "Tokkey must await his first physical state-zero visit.");
+        StepGameplayUpdates(1, Vector2.Zero, batched: batched);
         FailIf(Actor().Position != new Vector2(0x28, 0x18) ||
             !Actor().Record.CanFace || Actor().CurrentAnimationOpaquePixels == 0 ||
             tokkey.CommandIndex != 0 || tokkey.State != 1,
@@ -236,6 +235,8 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(0, 0x56);
         LoadValidationRoom(3, 0x8f);
         StepRoomEventFrames(3);
+        FailIf(tokkey.State != 1 || _entities.EntityAdapters<TokkeyRoomEntity>().Single().NativeInitializationPending,
+            "Tokkey must have completed his first physical state-zero visit by re-entry.");
         FailIf(Actor().Position != new Vector2(0x28, 0x18) || Signal() != 0,
             "Tokkey re-entry retained dance coordinates or temporary signals.");
         Talk(0x2c04);

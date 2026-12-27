@@ -38,8 +38,13 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();
             _saveData.SetGlobalFlag(AgesGlobalFlag.TuniNutPlaced, present);
             LoadValidationRoom(1, 0x03);
-            NpcCharacter resident = _entities.Entities<NpcCharacter>().Single(actor => actor.Record.Id == 0xbf);
-            FailIf(resident.Active != present || resident.Visible != present,
+            var residentEntity = _entities.EntityAdapters<SymmetryRoomEntity>().Single(actor => actor.Npc.Record.Id == 0xbf);
+            NpcCharacter resident = residentEntity.Npc;
+            FailIf(_entities.InteractionSlots.IndexOf(residentEntity) < 0 || resident.Visible,
+                "Symmetry NPC $bf:$0c must occupy its placed physical slot before the state-zero predicate.");
+            StepGameplayUpdates(2, Vector2.Zero);
+            FailIf(resident.Active != present || resident.Visible != present ||
+                (_entities.InteractionSlots.IndexOf(residentEntity) >= 0) != present,
                 "Symmetry NPC $bf:$0c must preserve its state-zero flag-$29 deletion predicate.");
 
             ReinitializeGameplayForValidation();

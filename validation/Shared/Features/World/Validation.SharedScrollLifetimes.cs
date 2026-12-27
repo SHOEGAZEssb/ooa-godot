@@ -79,10 +79,12 @@ public sealed partial class ValidationRoot
             native[markSlot+0xb]=64;native[markSlot+0xd]=72;
             // The common music note exists in Ages; the snore sprite is instantiated in Seasons.
             int noteSubid = game == OracleGame.Ages ? 1 : 0;
-            var note = FloatingMusicNoteRoomEntity.Spawn(entities, new(80, 56), left: true, subid: noteSubid)!;
+            // objectCopyPositionWithOffset also retains the parent's signed Z high byte.
+            int noteZ = warm ? -8 : 0;
+            var note = FloatingMusicNoteRoomEntity.Spawn(entities, new(80, 56), left: true, subid: noteSubid, zHigh: noteZ)!;
             int noteSlot = 0xd040 + entities.InteractionSlots.RequireIndex(note) * 256;
             native[noteSlot] = 1; native[noteSlot + 1] = 0xa0; native[noteSlot + 2] = (byte)noteSubid;
-            native[noteSlot + 0x0b] = 56; native[noteSlot + 0x0d] = 80;
+            native[noteSlot + 0x0b] = 56; native[noteSlot + 0x0d] = 80; native[noteSlot + 0x0f] = unchecked((byte)noteZ);
             if (warm)
                 app.Step(3,Vector2.Zero,batched:batched,afterUpdate:() =>
                 { native.UpdateLinkItems(entities.FrameCounter,0,interactions:true); native.AdvanceParts(); bannerNative.Update(); });
@@ -142,6 +144,7 @@ public sealed partial class ValidationRoot
                     bool noteAlive = entities.InteractionSlots.IndexOf(note) >= 0;
                     FailIf(noteAlive != (native[noteSlot] != 0) || noteAlive &&
                         (rooms.RuntimeState.ReadWramByte(noteSlot + 6) != native[noteSlot + 6] ||
+                        rooms.RuntimeState.ReadWramByte(noteSlot + 0x0f) != native[noteSlot + 0x0f] ||
                         note.PrecisePosition != new Vector2(native.Word(noteSlot + 0x0c), native.Word(noteSlot + 0x0a)) / 256),
                         context + ": floating image must continue its actual slot countdown and movement during the scroll.");
                     int headers = game == OracleGame.Ages ? 0xcc08 : 0xcc07;

@@ -71,7 +71,7 @@ internal sealed class PlayHarpSongRoomEntity(RoomEventContext context, int subId
         {
             bool left = (state & 1) == 0;
             if (FloatingMusicNoteRoomEntity.Spawn(context.Entities,
-                _state.Position + new Vector2(left ? -8 : 8, -8), left) is not null) NotesSpawned++;
+                _state.Position + new Vector2(left ? -8 : 8, -8), left, zHigh: _state[0x4f]) is not null) NotesSpawned++;
         }
         context.Player.AdvanceHarpPose();
         if (--_state[0x46] != 0) return;

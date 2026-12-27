@@ -2561,7 +2561,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             return new NpcTalkRoomEntity(comedian, scriptSensitive: true);
         }
         if (record.Id == AgesInteractionId.Tokkey && record.SubId == 0)
-            return new TokkeyRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot));
+            return new TokkeyRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), _runtimeState);
         if (record.Group == Resources.DumbbellMan.Record.Group &&
             record.Room == Resources.DumbbellMan.Record.Room &&
             record.Id == Resources.DumbbellMan.Record.InteractionId &&

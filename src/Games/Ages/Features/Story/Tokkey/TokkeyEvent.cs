@@ -5,10 +5,9 @@ namespace Oracles;
 internal sealed class TokkeyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     ICutsceneCommandHost, IUpdatesDuringDialogueRoomEvent
 {
-    private readonly CutsceneCommandRunner _runner;
-    private readonly EffectRecord _note = new SharedEffectDatabase(AgesGameContent.AssetRoot).Effect("MusicNote");
+    private CutsceneCommandRunner _runner;
     private readonly HarpOfAgesEventRecord _song = RoomEventSourceData.Shared.HarpOfAges.Record;
-    private readonly List<TokkeyNote> _notes = new();
+    private readonly List<FloatingMusicNoteRoomEntity> _notes = new();
     private NpcCharacter? _actor;
     private NpcCharacter? _exclamation;
     private bool _exclamationFresh;
@@ -18,8 +17,7 @@ internal sealed class TokkeyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     private Vector2 _precisePosition;
     private int _zFixed;
     private int _speedZ;
-    private int _songUpdate = -1;
-    private int _effectSerial;
+    private PlayHarpSongRoomEntity? _songActor;
 
     internal TokkeyEvent(RoomEventContext context)
     {
@@ -29,7 +27,7 @@ internal sealed class TokkeyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
 
     public override RoomEventContext Context { get; }
     internal TokkeyDatabase Database { get; } = new();
-    public bool HasState => _runner.Active;
+    public bool HasState => _actor is not null;
     public bool BlocksGameplay => InputControlHeld;
     internal int State { get; private set; }
     internal int Counter => _runner.Counter;
@@ -48,25 +46,42 @@ internal sealed class TokkeyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     public void Start(OracleRoomData room)
     {
         Cancel();
-        _actor = Context.RequireNpc(Database.Group, room.Id, Database.Id, Database.SubId, "INTERAC_TOKKEY");
+        var entity = Context.Entities.EntityAdapters<TokkeyRoomEntity>().Single();
+        entity.Bind(this);
+        _actor = entity.Npc;
         _actor.SetAnimationRate(0);
-        _actor.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex); // tokkey.s state 0: objectSetVisible82
         _precisePosition = _actor.Position;
         Signal = 0; // parseObjectData clears the room's temporary interaction bytes.
-        State = 1; // state 0 installs the script without running it.
+    }
+
+    internal void InitializeActor(TokkeyRoomEntity entity)
+    {
+        if (!ReferenceEquals(_actor, entity.Npc)) return;
+        State = 1;
+        _runner = new(this, entity.Npc.NativeState);
         _runner.Start(Database.Commands);
     }
 
-    public void UpdateFrame()
+    internal void RetireActor(TokkeyRoomEntity entity)
     {
-        if (_actor is null) return;
-        // ITEM_HARP freezes ordinary interactions and clears Link's collision
-        // bit until its final animation update. Only $9f/$a0 keep updating.
-        if (!Context.Entities.InitializedInteractionUpdatesAllowed || Context.Player.IsUsingHarp)
-        {
-            UpdateDuringDialogueFrame();
+        if (ReferenceEquals(_actor, entity.Npc)) Cancel();
+    }
+
+    internal void UpdateActorSlot()
+    {
+        if (_actor is null || State == 0 || !Context.Entities.InitializedInteractionUpdatesAllowed || Context.Player.IsUsingHarp)
             return;
+        AdvanceActor(_actor);
+        if (_actor?.NativeState is { } slot)
+        {
+            slot[0x44] = State;
+            slot.SetWord(0x4e, _zFixed);
+            slot.SetWord(0x54, _speedZ);
         }
+    }
+
+    private void AdvanceActor(NpcCharacter actor)
+    {
         int state = State; // dispatch is selected before script writes Interaction.state.
         if (state == 1)
         {
@@ -84,7 +99,7 @@ internal sealed class TokkeyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
                     Context.ShowDialogue(Database.WrongPositionText, Database.WrongPositionTextboxPosition);
                     return;
                 }
-                Vector2 position = _actor.Position + new Vector2(16, -8);
+                Vector2 position = actor.Position + new Vector2(16, -8);
                 _exclamation = Context.Entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(
                     Database.Exclamation((int)position.X, (int)position.Y), "TokkeyExclamation"));
                 _exclamation.SetAnimationRate(0);
@@ -99,7 +114,7 @@ internal sealed class TokkeyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
             {
                 UpdateZ(Database.Gravity);
                 _runner.AdvanceFrame();
-                _actor.FaceLinkAndAnimateOneUpdate(Context.Player);
+                actor.FaceLinkAndAnimateOneUpdate(Context.Player);
             }
         }
         else
@@ -108,25 +123,25 @@ internal sealed class TokkeyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
                 (Context.Entities.FrameCounter & Database.NoteMask) == 0)
             {
                 bool right = (Context.Entities.NextRandomValue() & 1) != 0;
-                SpawnNote(_actor.Position + new Vector2(8, -8), right, _zFixed >> 8);
+                if (FloatingMusicNoteRoomEntity.Spawn(Context.Entities,
+                    actor.Position + new Vector2(8, -8), !right, zHigh: _zFixed >> 8) is { } note)
+                    _notes.Add(note);
             }
-            if (state == 2) _actor.AdvanceAnimationUpdates(1);
+            if (state == 2) actor.AdvanceAnimationUpdates(1);
             _runner.AdvanceFrame();
-            if (state == 3) _actor.AdvanceAnimationUpdates(2);
+            if (state == 3) actor.AdvanceAnimationUpdates(2);
             bool landed = UpdateZ(state == 3 ? Database.BounceGravity : Database.Gravity);
             if (state == 3 && landed) _speedZ = Database.BounceSpeed;
         }
-        // INTERAC_PLAY_HARP_SONG and effects occupy later interaction slots.
-        UpdateSong();
-        RoomEventResources.UpdateExclamation(ref _exclamation, ref _exclamationFresh, ref _exclamationCounter);
-        UpdateNotes();
     }
+
+    public void UpdateFrame() => UpdateDuringDialogueFrame();
 
     public void UpdateDuringDialogueFrame()
     {
         // $9f/$a0 set Interaction.enabled bit 7; Tokkey and $c5 do not.
         RoomEventResources.UpdateExclamation(ref _exclamation, ref _exclamationFresh, ref _exclamationCounter);
-        UpdateNotes();
+        _notes.RemoveAll(note => note.Finished);
     }
 
     private bool UpdateZ(int gravity)
@@ -146,10 +161,23 @@ internal sealed class TokkeyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     public void Cancel()
     {
         ReleaseInputControl();
-        if (_songUpdate >= 0) Context.Player.EndHarpPose();
-        _songUpdate = -1;
+        if (_songActor is { } song)
+        {
+            if (!song.Finished)
+            {
+                song.ReleaseNativeInteractionSlot();
+                Context.Player.EndHarpPose();
+            }
+            Context.Player.CancelOwnedNativeState08(song);
+        }
+        _songActor = null;
         RoomEventResources.RetireExclamation(ref _exclamation, ref _exclamationFresh, ref _exclamationCounter);
-        foreach (var note in _notes) note.Actor.SetActive(false);
+        foreach (var note in _notes)
+        {
+            if (note.Finished) continue;
+            note.ReleaseNativeInteractionSlot();
+            if (note.Node is NpcCharacter actor && GodotObject.IsInstanceValid(actor)) actor.SetActive(false);
+        }
         _notes.Clear();
         _actor?.SetScriptButtonSensitive(false);
         _actor = null;
@@ -187,8 +215,11 @@ internal sealed class TokkeyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         Context.ShowDialogue(message, textboxPosition);
     public override void SetActorAnimation(string actor, int animation, string encodedAnimation) => _actor!.SetScriptAnimation(encodedAnimation);
     public override void SetActorMovementAnimation(string actor, int angle, string encodedAnimation) => _actor!.SetScriptAnimation(encodedAnimation);
-    public override void MoveActorAtSpeed(string actor, int speed, int angle) =>
-        _actor!.Position = NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState, ref _precisePosition, speed, angle);
+    public override void MoveActorAtSpeed(string actor, int speed, int angle)
+    {
+        NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState, ref _precisePosition, speed, angle);
+        _actor!.Position = _precisePosition;
+    }
     public override void SetMusic(int music)
     {
         if (music == 0xff) Context.Sound.PlayRoomMusic(Database.Group, Database.Room);
@@ -209,76 +240,19 @@ internal sealed class TokkeyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
             case "State:04": State = 4; break;
             case "tokkey_jump": _speedZ = Database.JumpSpeed; break;
             case "tokkey_centerLinkOnTile":
-                Context.Player.Position = new Vector2(((int)Context.Player.Position.X & 0xf0) | 8,
-                    ((int)Context.Player.Position.Y & 0xf0) | 8);
+                // centerCoordinatesOnTile clears both low bytes; publish the
+                // authoritative 8.8 coordinates, not only the rendered node.
+                Vector2 link = Context.Player.PrecisePosition;
+                Context.Player.SetScriptedPosition(new Vector2(((int)link.X & 0xf0) | 8,
+                    ((int)link.Y & 0xf0) | 8));
                 Context.Player.Face(Vector2I.Right);
                 break;
-            case "tokkey_makeLinkPlayTuneOfCurrents": _songUpdate = 0; break;
+            case "tokkey_makeLinkPlayTuneOfCurrents":
+                _songActor = Context.Entities.TryAllocateInteraction(() =>
+                    new PlayHarpSongRoomEntity(Context, 1, _song));
+                break;
             default: throw UnsupportedCommand($"run native {handler}");
         }
     }
 
-    private void UpdateSong()
-    {
-        if (_songUpdate < 0) return;
-        int update = _songUpdate++;
-        if (update < _song.SongInitialDelay) return;
-        if (update == _song.SongInitialDelay)
-        {
-            Context.Player.BeginHarpPose();
-            Context.Sound.PlaySound(SoundId.SndTuneOfCurrents);
-            return;
-        }
-        int phraseUpdate = update - _song.SongInitialDelay - 1;
-        if (phraseUpdate < _song.SongPhaseFrames * _song.SongPhases)
-        {
-            bool right = ((phraseUpdate / _song.SongPhaseFrames) & 1) != 0;
-            if ((Context.Entities.FrameCounter & 0x1f) == 0)
-                SpawnNote(Context.Player.Position + new Vector2(right ? 8 : -8, -8), right);
-            Context.Player.AdvanceHarpPose();
-            return;
-        }
-        Signal |= 0x80;
-        Context.Player.EndHarpPose();
-        _songUpdate = -1;
-    }
-
-    private void SpawnNote(Vector2 position, bool right, int z = 0)
-    {
-        var actor = Context.Entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(
-            _note.ToNpcRecord(Database.Group, Database.Room, (int)position.Y, (int)position.X),
-            $"TokkeyMusicNote{_effectSerial++}"));
-        actor.Position = position;
-        actor.SetScriptDrawOffset(new Vector2(0, z));
-        actor.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex);
-        _notes.Add(new(actor, _note.Duration,
-            new Vector2((right ? 1 : -1) * _note.VelocityXFixed, _note.VelocityYFixed) / 256f));
-    }
-
-    private void UpdateNotes()
-    {
-        for (int i = _notes.Count - 1; i >= 0; i--)
-        {
-            TokkeyNote note = _notes[i];
-            if (note.Fresh) { note.Fresh = false; continue; }
-            if (--note.Remaining == 0)
-            {
-                note.Actor.SetActive(false);
-                _notes.RemoveAt(i);
-                continue;
-            }
-            note.Actor.Position += note.Velocity;
-            if (_note.Sway && (Context.Entities.FrameCounter & 7) == 0)
-            {
-                ReadOnlySpan<int> sway = [-1, -2, -1, 0, 1, 2, 1, 0];
-                note.Actor.Position += Vector2.Right * sway[(Context.Entities.FrameCounter >> 3) & 7];
-            }
-        }
-    }
-}
-
-internal sealed record TokkeyNote(NpcCharacter Actor, int Duration, Vector2 Velocity)
-{
-    internal int Remaining { get; set; } = Duration;
-    internal bool Fresh { get; set; } = true;
 }

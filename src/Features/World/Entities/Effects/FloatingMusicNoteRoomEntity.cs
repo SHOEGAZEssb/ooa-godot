@@ -12,7 +12,7 @@ internal sealed class FloatingMusicNoteRoomEntity : INativeInteractionRoomEntity
     private readonly bool _left;
     private readonly int _duration, _speed, _leftAngle, _rightAngle;
     private readonly int[] _sway;
-    private readonly int _subid;
+    private readonly int _subid, _spawnZHigh;
     private int _address;
     private bool _retired;
     public Node2D Node => _actor;
@@ -28,10 +28,10 @@ internal sealed class FloatingMusicNoteRoomEntity : INativeInteractionRoomEntity
     public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
     internal Vector2 PrecisePosition => _address == 0 ? _spawnPosition : new(Word(0x0c)/256f,Word(0x0a)/256f);
 
-    private FloatingMusicNoteRoomEntity(RoomEntityManager owner, Vector2 position, bool left, string name,int subid)
+    private FloatingMusicNoteRoomEntity(RoomEntityManager owner, Vector2 position, bool left, string name,int subid,int zHigh)
     {
         if(subid is <0 or >1)throw new NotSupportedException($"floatingImage.s: INTERAC$a0:${subid:x2} is not a snore or music note.");
-        _subid=subid;
+        _subid=subid; _spawnZHigh=zHigh;
         _memory=owner.RuntimeState; _spawnPosition=position; _left=left;
         string[] columns=["tile-base","palette","duration","speed-raw","left-angle","right-angle","sway","animation","source"];
         if(subid==0)columns=[..columns,"sprite"];
@@ -51,10 +51,10 @@ internal sealed class FloatingMusicNoteRoomEntity : INativeInteractionRoomEntity
         _actor.Hide();
     }
 
-    internal static FloatingMusicNoteRoomEntity? Spawn(RoomEntityManager owner,Vector2 position,bool left,string name="FloatingMusicNote",int subid=1)
+    internal static FloatingMusicNoteRoomEntity? Spawn(RoomEntityManager owner,Vector2 position,bool left,string name="FloatingMusicNote",int subid=1,int zHigh=0)
     {
         if (!owner.InteractionSlotAvailable) return null;
-        var note=new FloatingMusicNoteRoomEntity(owner,position,left,name,subid);
+        var note=new FloatingMusicNoteRoomEntity(owner,position,left,name,subid,zHigh);
         owner.AddEntity(note);
         return note;
     }
@@ -66,7 +66,7 @@ internal sealed class FloatingMusicNoteRoomEntity : INativeInteractionRoomEntity
         Write(0,1); Write(1,0xa0); Write(2,_subid); Write(3,_left?0:1);
         // objectCopyPositionWithOffset writes high bytes, retaining slot fractions.
         Write(0x0b,OracleObjectPosition.HighByte(_spawnPosition.Y));
-        Write(0x0d,OracleObjectPosition.HighByte(_spawnPosition.X)); Write(0x0f,0);
+        Write(0x0d,OracleObjectPosition.HighByte(_spawnPosition.X)); Write(0x0f,_spawnZHigh);
     }
     public void ReleaseNativeInteractionSlot()
     {
@@ -84,6 +84,7 @@ internal sealed class FloatingMusicNoteRoomEntity : INativeInteractionRoomEntity
             Write(4,1); Write(0,Read(0)|0x80); Write(9,Read(3)==0?_leftAngle:_rightAngle);
             Write(0x10,_speed); Write(6,_duration); Write(0x1a,0x80);
             _actor.SetFixedDrawPriority(ObjectDrawPriority.FixedHighPriorityZIndex);
+            _actor.SetScriptDrawOffset(new Vector2(0,unchecked((sbyte)Read(0x0f))));
             _actor.Show(); _actor.Position=OracleObjectMath.ToPixelPosition(PrecisePosition); return;
         }
         Write(6,unchecked((byte)(Read(6)-1)));

@@ -16,6 +16,16 @@ public sealed partial class ValidationRoot
 
     private async Task ValidateTokkeyMovementPublicationRom()
     {
+        ReinitializeGameplayForValidation(); LoadValidationRoom(3, 0x8f);
+        var center = new FrontendRom();
+        center[0xd00a] = 0x82; center[0xd00b] = 0x36;
+        center[0xd00c] = 0x82; center[0xd00d] = 0x2d;
+        center.Call(0x765a, 0x15); // scriptHelper.s:tokkey_centerLinkOnTile
+        _player.SetScriptedPosition(new Vector2(0x2d82 / 256f, 0x3682 / 256f));
+        _roomEvents.Get<TokkeyEvent>().RunNativeHandler("tokkey_centerLinkOnTile");
+        FailIf(_player.PrecisePosition != new Vector2(center.Word(0xd00c) / 256f, center.Word(0xd00a) / 256f) ||
+            _player.FacingVector != Vector2I.Right || center[0xd008] != 1,
+            "Tokkey's original centering helper must clear both Link fractions and publish his position.");
         foreach(var move in TokkeySourceMoves)
         foreach(bool fractional in new[]{false,true})
         foreach(bool batched in new[]{false,true})
@@ -29,9 +39,12 @@ public sealed partial class ValidationRoot
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,80,104);
             int at=0xd040+_entities.InteractionSlot(actor)*256;
             native[at]=1;native[at+1]=0x9d;native[at+11]=(byte)actor.Position.Y;native[at+13]=(byte)actor.Position.X;
+            _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter,lcdDisabled:true);
             native.AdvanceInteractions();
+            FailIf(_runtimeState.ReadWramByte(at+4)!=native[at+4] || owner.State!=1,
+                "Tokkey's original state-zero visit must install graphics and script without dispatching it.");
             Vector2 initial=new(40+(fractional?.25f:0),24+(fractional?.5f:0));
-            F1Set(owner,"_precisePosition",initial);actor.Position=initial.Floor();F1Set(owner,"<State>k__BackingField",4);
+            F1Set(owner,"_precisePosition",initial);actor.Position=initial;F1Set(owner,"<State>k__BackingField",4);
             var command=owner.Database.Commands.OfType<CutsceneMoveCommand>().Single(c=>c.Source.SourceLine==move.Line);
             FailIf(command.Angle!=move.Angle||command.Counter!=move.Frames,"Tokkey source movement operands changed.");
             var runner=SomariaPrivate<CutsceneCommandRunner>(owner,"_runner");
@@ -52,11 +65,16 @@ public sealed partial class ValidationRoot
                 for(int i=0;i<4;i++)observed[i]=_runtimeState.ReadWramByte(0xcec0+i);armed=false;
             }
             _runtimeState.Changed+=Capture;
-            _entities.AddEntity(new PartMovementScratchProbe(()=>
+            // Tokkey is now dispatched in his physical INTERACTION slot.
+            // Stage scratch in the earlier enemy pass rather than a logical
+            // interaction tail which would overwrite the observed motion.
+            var stage = new PartMovementScratchProbe(() =>
             {
                 armed=false;for(int i=0;i<4;i++)
                 {observed[i]=(byte)(0xa5+i);_runtimeState.SetWramByte(0xcec0+i,(byte)(0xa5+i));}armed=true;
-            }));
+            });
+            _entities.EnemySlots.Bind(stage, 15);
+            _entities.AddEntity(stage);
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:()=>
             {
                 for(int i=0;i<4;i++)native[0xcec0+i]=(byte)(0xa5+i);
@@ -64,8 +82,8 @@ public sealed partial class ValidationRoot
                 if(native[0xcec3]!=0xa8)moves++;
                 for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];
                 FailIf(SomariaPrivate<Vector2>(owner,"_precisePosition")!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
-                    actor.Position!=new Vector2(native[at+13],native[at+11])||runner.MovementCounter("Tokkey")!=native[at+7]||!observed.SequenceEqual(expected),
-                    $"Tokkey line{move.Line}/update{updates}: original motion/C2/admission/publication differs.");
+                    actor.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||runner.MovementCounter("Tokkey")!=native[at+7]||!observed.SequenceEqual(expected),
+                    $"Tokkey line{move.Line}/update{updates}: original motion/C2/admission/publication differs: clone {SomariaPrivate<Vector2>(owner,"_precisePosition")}/{actor.Position}, ROM {new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)}, counter {runner.MovementCounter("Tokkey")}/{native[at+7]}, native state {native[at+4]}/clone {owner.State}, publication {Convert.ToHexString(observed)}/{Convert.ToHexString(expected)}.");
                 armed=false;
             });
             Step(4);_dialogue.ShowMessage("Tokkey ordinary hold.",104);native[0xcba0]=1;Step(3);_dialogue.Close();native[0xcba0]=0;
