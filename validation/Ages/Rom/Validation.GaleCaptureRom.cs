@@ -282,11 +282,14 @@ public sealed partial class ValidationRoot
                 while (!_mapMenu.IsActive && update - attemptBegan < 220) Step(1);
                 FailIf(!_mapMenu.IsActive || holdUpdates - 6 != 60 || ascentUpdates != 64 || rom[0xcc04] != 0x16 || rom[0xd005] != 2,
                     $"Outdoor Gale handoff missed the $3c hold/64 negative Z steps/CUTSCENE$16: hold={holdUpdates}, ascent={ascentUpdates}.");
-                Step(22);
-                FailIf(!_mapMenu.IsOpen, "Gale menu did not finish its native opening fades.");
+                Step(21);
+                FailIf(_mapMenu.IsOpen || rom[0xcbcc] != 1 || rom[0xc4ab] == 0 || rom[0xc2ff] > 3,
+                    "Gale fixture must reach the final native opening palette visit.");
+                Step(1, acceptDestination ? 1 : 2);
+                FailIf(!_mapMenu.IsOpen || !_dialogue.IsOpen || rom[0xcba0] == 0,
+                    "Gale first admitted button must open its original prompt on the terminal fade visit.");
                 if (acceptDestination)
                 {
-                    Step(1, 1);
                     int acceptPromptBegan = update;
                     while ((!_dialogue.ChoiceCursorVisible || menus.TextState != 2) && update - acceptPromptBegan < 300) Step();
                     FailIf(!_dialogue.ChoiceCursorVisible || menus.TextState != 2, "Gale destination prompt did not reach its native input gate.");
@@ -321,7 +324,6 @@ public sealed partial class ValidationRoot
                     }
                     break;
                 }
-                Step(1, 2);
                 int readyBegan = update;
                 while ((!_dialogue.ChoiceCursorVisible || menus.TextState != 2) && update - readyBegan < 180) Step();
                 FailIf(!_dialogue.ChoiceCursorVisible || menus.TextState != 2, "Gale reselect options did not become input-ready.");

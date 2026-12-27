@@ -1285,6 +1285,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateGalePromptFramesRom, requiresRom: true);
         RunIsolatedValidation(ValidateMapAreaTextFramesRom, requiresRom: true);
         RunIsolatedValidation(ValidateMapFadeFramesRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedMapFirstInputRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateMapConditionalTextFramesRom, requiresRom: true);
         RunIsolatedValidation(ValidateRingMenuLifecycleRom, requiresRom: true);
         RunIsolatedValidation(ValidateGaleCaptureGatesRom, requiresRom: true);

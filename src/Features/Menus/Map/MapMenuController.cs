@@ -71,9 +71,15 @@ public sealed partial class MapMenuController : IOracleMenuLifecycleClient
             }
             // menuStateFadeOutOfMenu retains the last OAM without running
             // mapMenu_drawSprites; only opening fade-in animates the map.
-            if (_lifecycle.CurrentPhase == Phase.OpeningFadeIn) _screen.Update(delta);
+            bool openingFadeIn = _lifecycle.CurrentPhase == Phase.OpeningFadeIn;
             _lifecycle.Update(this, delta);
-            return;
+            // Like inventory/ring menus, the palette thread precedes the
+            // Map state-one dispatch. Admit this update's edge when it clears.
+            if (!IsOpen)
+            {
+                if (openingFadeIn) _screen.Update(delta);
+                return;
+            }
         }
         // mapMenu_state1 checks input before submitting/advancing popup OAM.
         try { UpdateOpenInput(); }
