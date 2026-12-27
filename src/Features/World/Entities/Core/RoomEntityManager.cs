@@ -2479,12 +2479,27 @@ public sealed partial class RoomEntityManager : IDisposable
 	{
 		if (!ReferenceEquals(rooms.RuntimeState, _runtimeState))
 			throw new ArgumentException("Fullscreen cutscene requires the current room session.", nameof(rooms));
+		ClearNativeObjectBank(player);
+		rooms.ClearScreenVariables();
+	}
+
+	private void ClearNativeObjectBank(Player player)
+	{
 		player.ClearNativeItemParents();
 		Clear();
 		player.ClearLinkObjectForCutscene();
 		for (int address = 0xd000; address <= OracleRuntimeState.WramEnd; address++)
 			_runtimeState.SetWramByte(address, 0);
-		rooms.ClearScreenVariables();
+	}
+
+	/// <summary>clearWramBank1 followed by w1Link.enabled=$03, retaining the cleared state until Link's next visit.</summary>
+	internal void ReallocateNativeLinkAfterObjectBankClear(Player player, Vector2 position)
+	{
+		ClearNativeObjectBank(player);
+		player.WarpTo(position, recordSafe:false, preserveNativeAnimation:true);
+		player.Face(Vector2I.Up);
+		player.ClearAnimationForRoomLoad();
+		_runtimeState.SetWramByte(0xd000, 3);
 	}
 
 	public void Clear()

@@ -76,7 +76,9 @@ internal sealed class PalacePossessionRoomEntity : CutsceneCommandHost, IRoomEnt
             case 0:
                 SetPosition(new(0x78,0x58)); _speed=0x0a; _actor.SetBasePalette(1);
                 _player.SetScriptedPosition(new(0x78+_player.Position.X%1,0x64+_player.Position.Y%1)); _player.Face(Vector2I.Up);
+                _owner.RuntimeState.SetField("wLoadedTreeGfxIndex", 1);
                 for (int address=0xcfd0; address<0xcfe0; address++) _owner.RuntimeState.SetWramByte(address,0);
+                _owner.PalacePossession.ResetRescueCamera();
                 _owner.PalacePossession.Fade(false,1); SetAnimation(0x0a); Start("interaction6e_subid00Script"); break;
             case 1:
                 _speed=0x28; _actor.SetBasePalette(1); Start("interaction6e_subid01Script_part1"); break;

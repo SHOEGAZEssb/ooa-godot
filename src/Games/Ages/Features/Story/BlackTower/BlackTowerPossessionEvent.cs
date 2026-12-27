@@ -39,9 +39,7 @@ internal sealed class BlackTowerPossessionEvent(RoomEventContext context) : IRoo
     }
     internal void CompleteFight()
     {
-        context.Entities.Clear();
-        context.Player.ClearNativeItemParents();
-        context.Player.WarpTo(new(0x78,0x58),recordSafe:false);
+        context.Entities.ReallocateNativeLinkAfterObjectBankClear(context.Player, new(0x78,0x58));
         HasState=true;
         _owned.Clear();
         context.Transitions.ResetCamera();
