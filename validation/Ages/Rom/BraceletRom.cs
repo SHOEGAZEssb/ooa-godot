@@ -410,6 +410,11 @@ internal sealed class BraceletRom
         return (_rom[0xc201]&0x10)==0;
     }
     internal void RefreshObjectGraphics() => _rom.Call(0x4154, bank: 0x3f);
+    internal void SamplePhysicalGameKeys(byte keys)
+    {
+        _rom[0xc481] = keys;
+        _rom.Call(_game == OracleGame.Ages ? 0x40b3 : 0x4097, bank: 5);
+    }
     internal void SetResidentObjectGraphics(int slot, int gfx)
     {
         if ((uint)slot >= 8 || (uint)gfx > 0xff) throw new System.ArgumentOutOfRangeException(nameof(slot));

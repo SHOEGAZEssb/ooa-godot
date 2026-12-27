@@ -138,7 +138,14 @@ public partial class GameRoot
                     _tasLive?.ObserveUpdate(_tasReplay.UpdateCount, state);
                 });
             }
-            else AdvanceTasDisplayContinuation();
+            else
+            {
+                // a foreground graphics refresh has not yet sampled game keys.
+                // its continuation must use the recorded physical poll.
+                if (_gameplaySession?.ForegroundGraphicsWaiting == true)
+                    _tasReplay.ApplyInput(_applicationInput);
+                AdvanceTasDisplayContinuation();
+            }
             AdvanceGameplayPreparation();
             _tasCapturePending = _tasReplay.ShouldCaptureImage(capture);
             if (_tasCapturePending)

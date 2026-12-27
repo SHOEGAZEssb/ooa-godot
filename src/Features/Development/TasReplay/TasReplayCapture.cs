@@ -114,7 +114,7 @@ internal sealed class TasReplayCapture : IDisposable
             advance = fields[2] switch
             {
                 "1" => true,
-                "0" when _pressed == 0 => false,
+                "0" => false,
                 _ => throw new InvalidDataException($"Invalid TAS update marker on line {_line}.")
             };
         }

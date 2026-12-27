@@ -98,7 +98,15 @@ internal sealed class PalacePossessionRoomEntity : CutsceneCommandHost, IRoomEnt
             {
                 if (State==1) { _runner.AdvanceFrame(); if (_scriptEnded) { State=2; SpawnBoss(); } }
                 else if (State==2) SpawnBoss();
-                else { _owner.SaveData!.SetGlobalFlag(0x18); SetControl(false); Finish(); }
+                else
+                {
+                    _owner.SaveData!.SetGlobalFlag(0x18);
+                    SetControl(false);
+                    // possessedNayru.s state3 refreshes the boss's queued headers
+                    // as the introduction's interaction deletes itself.
+                    _owner.RuntimeState.SetField("wLoadedTreeGfxIndex", 1);
+                    Finish();
+                }
             }
             else if (State==1)
             {

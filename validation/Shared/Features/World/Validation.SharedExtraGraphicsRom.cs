@@ -68,7 +68,27 @@ public sealed partial class ValidationRoot
                 memory.SetField("wLoadedTreeGfxIndex", enemy);
                 native.SetNativeByte(memory.FieldAddress("wEnemyIDToLoadExtraGfx"), enemy);
                 native.RefreshObjectGraphics();
-                root.Step(1, batched);
+                var app = new ApplicationValidationFixture(root);
+                memory.SetField("wGameKeysPressed", 0);
+                memory.SetField("wGameKeysJustPressed", 0);
+                native.SetNativeByte(memory.FieldAddress("wGameKeysPressed"), 0);
+                app.StepHostUpdates(1, Vector2.Zero, batched: batched);
+                FailIf(!session.ForegroundGraphicsWaiting,
+                    $"{game}: a foreground refresh must yield before menu and object input.");
+                int foregroundWaits = game == OracleGame.Ages ? 3 : 5;
+                app.StepHostUpdates(foregroundWaits - 1, Vector2.Zero, batched: batched);
+                FailIf(!session.ForegroundGraphicsWaiting ||
+                    memory.ReadField("wGameKeysPressed") != 0,
+                    $"{game}: the game-key sample must wait for the final VBlank.");
+                // A fresh direction poll on the final VBlank belongs to the
+                // same main-thread visit rather than the next one.
+                native.SamplePhysicalGameKeys(0x10);
+                app.StepHostUpdates(1, Vector2.Right, batched: batched);
+                FailIf(memory.ReadField("wGameKeysPressed") != native.ReadNativeByte(memory.FieldAddress("wGameKeysPressed")) ||
+                    memory.ReadField("wGameKeysJustPressed") != native.ReadNativeByte(memory.FieldAddress("wGameKeysJustPressed")),
+                    $"{game}: resumed foreground must sample the new physical poll.");
+                FailIf(session.ForegroundGraphicsWaiting,
+                    $"{game}: the native extra graphics chain must finish on its final VBlank.");
                 Check("ordinary foreground refresh");
                 FailIf(memory.ReadField("wLoadedTreeGfxIndex") != 0,
                     $"{game}: ordinary gameplay must consume the pending refresh before the next objects.");

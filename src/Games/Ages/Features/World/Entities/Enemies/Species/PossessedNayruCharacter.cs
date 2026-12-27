@@ -49,7 +49,9 @@ internal sealed partial class PossessedNayruCharacter : EnemyCharacter, ISwitchH
         // enemyStandardUpdate consumes one RNG value before enemyCode61's
         // state-zero handler. updateEnemies admits this during scrolling;
         // state$08's shadow, movement and music wait for normal dispatch.
-        _owner.Random.Next(); State=8; Speed=0x50; SetAnimation(SubId*3); Visible=true;
+        _owner.Random.Next();
+        if (SubId < 2) _owner.RuntimeState.SetField("wEnemyIDToLoadExtraGfx", 0x61);
+        State=8; Speed=0x50; SetAnimation(SubId*3); Visible=true;
         if (SubId>=2) { Counter=12; Speed=0x14; _palette=1; }
     }
     internal void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)

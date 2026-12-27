@@ -157,7 +157,9 @@ internal sealed class GameplaySession : IDisposable
     }
     private void ApplyRequestedWarp(Warp warp)=>Transitions.ApplyWarp(_scene.Player,warp);
 
-    internal bool ObjectPassSuspended => Active && (_objects.GraphicsSuspended || _phases.ObjectUpdateSuspended);
+    private int _foregroundGraphicsWaits;
+    internal bool ForegroundGraphicsWaiting => Active && _foregroundGraphicsWaits > 0;
+    internal bool ObjectPassSuspended => Active && (ForegroundGraphicsWaiting || _objects.GraphicsSuspended || _phases.ObjectUpdateSuspended);
 
     /// <summary>A suspended interaction resumes before the next playtime increment or game-key sample.</summary>
     internal void Advance()
@@ -191,6 +193,15 @@ internal sealed class GameplaySession : IDisposable
     private void AdvanceForeground()
     {
         const double delta = FixedUpdateClock.UpdateDelta;
+        if (ForegroundGraphicsWaiting)
+        {
+            if (--_foregroundGraphicsWaits == 0)
+            {
+                _entities.RefreshRoomObjectGraphicsOwners();
+                AdvanceNormalForeground(delta);
+            }
+            return;
+        }
         if (ObjectPassSuspended)
         {
             _objects.Resume(delta, Transitions);
@@ -210,20 +221,35 @@ internal sealed class GameplaySession : IDisposable
             // that actually runs refreshLoadedTreeGfx.
             if (_memory.ReadWramByte(NativeCutsceneRequest.IndexAddress) != 0x0a &&
                 _memory.ReadField("wLoadedTreeGfxIndex") != 0)
+            {
+                // refreshObjectGfx_body yields before updateMenus and
+                // updateGameKeysPressed; their input is sampled on resume.
+                // Room-loading/scrolling cutscene00 owns its waits at the
+                // object tail; only stationary cutscene01 suspends here.
+                if (_memory.ReadField("wScrollMode") == 1)
+                    _foregroundGraphicsWaits = _entities.ObjectGraphics.PendingExtraGraphicsWaits();
+                if (ForegroundGraphicsWaiting) return;
                 _entities.RefreshRoomObjectGraphicsOwners();
-            Menus.Collision.Update();
-            if (Menus.Spawner.Update()) return;
-            Menus.Flags.Update();
-            if (Menus.Flags.IsActive || _phases.AdvanceAdditionalMenus(delta)) return;
-            if (_phases.PrepareElectricShock(delta)) _scene.Player.AdvanceElectricShock();
-            if (Menus.Lifecycle.IsActive) Transitions.HandOffArrivalPaletteToMenu();
-            _phases.BeforeMenuUpdate();
-            GameplayMenuDispatch dispatch = _phases.PrepareMenus(delta);
-            if (Menus.AdvanceNormal(delta,dispatch.Inventory,dispatch.Map,dispatch.LowHealthWarning) || !Active) return;
-            GameplayObjectUpdateMode objects = _phases.BeforeObjects(delta);
-            if (objects == GameplayObjectUpdateMode.Handled) return;
-            if (objects == GameplayObjectUpdateMode.ForegroundOnly) { CompleteObjects(delta); return; }
+            }
+            AdvanceNormalForeground(delta);
         }
+        else _objects.Advance(delta, Transitions);
+    }
+
+    private void AdvanceNormalForeground(double delta)
+    {
+        Menus.Collision.Update();
+        if (Menus.Spawner.Update()) return;
+        Menus.Flags.Update();
+        if (Menus.Flags.IsActive || _phases.AdvanceAdditionalMenus(delta)) return;
+        if (_phases.PrepareElectricShock(delta)) _scene.Player.AdvanceElectricShock();
+        if (Menus.Lifecycle.IsActive) Transitions.HandOffArrivalPaletteToMenu();
+        _phases.BeforeMenuUpdate();
+        GameplayMenuDispatch dispatch = _phases.PrepareMenus(delta);
+        if (Menus.AdvanceNormal(delta,dispatch.Inventory,dispatch.Map,dispatch.LowHealthWarning) || !Active) return;
+        GameplayObjectUpdateMode objects = _phases.BeforeObjects(delta);
+        if (objects == GameplayObjectUpdateMode.Handled) return;
+        if (objects == GameplayObjectUpdateMode.ForegroundOnly) { CompleteObjects(delta); return; }
         _objects.Advance(delta, Transitions);
     }
 
