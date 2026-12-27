@@ -3,7 +3,13 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     private void ValidateSharedStalfosBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Stalfos);
-    private void ValidateSharedArrowMoblinContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.ArrowMoblin);
+    private void ValidateSharedArrowMoblinContactRom()
+    {
+        CompareSharedEnemyBodyContactRom(EnemyId.ArrowMoblin);
+        // The shared contact path is exercised by Moblins in both games.
+        // Arrow Darknut presently has an imported standalone owner only in Ages.
+        CompareSharedEnemyBodyContactRom(EnemyId.ArrowDarknut, OracleGame.Ages);
+    }
     private void ValidateSharedWhispBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Whisp);
     private void ValidateSharedRopeBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Rope);
     private void ValidateSharedLeeverBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Leever);

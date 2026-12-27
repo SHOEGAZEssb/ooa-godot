@@ -11,6 +11,7 @@ internal sealed class ArrowDarknutRoomEntity(ArrowDarknutCharacter enemy,
         IItemCollisionHittableRoomEntity, IExpertPunchHittableRoomEntity, ISomariaBlockCollisionRoomEntity, IBoomerangCollisionRoomEntity
 {
     private int _swordCollision = ItemCollisionType.L1Sword;
+    public override void HandleLinkContact(Player player) => HandleNativeLinkContact(player, Entity.Record.DamageQuarters);
     public bool ApplySomariaBlockCollision(SomariaBlock block, ICollection<RoomEntitySpawn> spawns) =>
         ApplySomariaBlockCollision(block, Entity.Record.RawDamage, Entity.NativeHitPending, spawns);
     public void SetLinkSwordState(SwordActionState state, int level,int? itemCollisionType=null) => _swordCollision = itemCollisionType??SwordCollision.Type(state, level);
