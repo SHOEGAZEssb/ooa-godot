@@ -402,6 +402,16 @@ internal sealed record TasObjectSlots(
                     slot.fields["anim_parameter"] = timeWarp.AnimationParameter;
                     SetPosition(slot, timeWarp.Position);
                 }
+                else if (actor?.PresentationNode is DecorationRoomEntity flag && flag.NativeId is int flagId)
+                {
+                    slot.fields["id"] = flagId;
+                    slot.fields["subid"] = flag.NativeSubId;
+                    slot.fields["state"] = flag.NativeState;
+                    slot.fields["visible"] = flag.Visible;
+                    slot.fields["anim_counter"] = flag.NativeAnimationCounter;
+                    slot.fields["anim_parameter"] = flag.NativeAnimationParameter;
+                    SetPosition(slot, flag.Position);
+                }
                 else if (actor?.PresentationNode is EraOrSeasonInfoDisplay banner)
                 {
                     slot.fields["enabled"] = (entities.IsOutgoingEntity(actor) ? 2 : 1) |

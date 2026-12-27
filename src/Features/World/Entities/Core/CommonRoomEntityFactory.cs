@@ -67,7 +67,13 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             _moblinFlag = new(AssetRoot, "moblin-flag", [row.RequiredString(0)], row.UnsignedDecimal(1),
                 row.Decimal(2, 0, 7), row.Boolean01(3), [row.RequiredString(4)]);
         }
-        return new(position, subId, _moblinFlag.Value, priority, keepDestroyed, loadPalette);
+        // Ages decoration.s loads graphics before the destruction guard;
+        // Seasons interaction $74:$0c checks the guard first.
+        bool ages = OracleAssetPack.GameFor(AssetRoot) == OracleGame.Ages;
+        int id = ages ? 0x80 : 0x74;
+        byte header = InteractionGraphicsHeaders.For(AssetRoot).Get(id, subId);
+        return new(position, subId, _moblinFlag.Value, priority, keepDestroyed, loadPalette,
+            () => ages || !keepDestroyed() ? header : null, id);
     }
 
     internal IRoomEntity CreateMaple(OracleRoomData room)
