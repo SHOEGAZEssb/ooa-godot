@@ -5,6 +5,7 @@ internal sealed class SymmetryScriptHost : RoomCutsceneCommandHost, ICutsceneCom
 {
     private readonly SymmetryEvent _owner;
     private readonly CutsceneCommandRunner _runner;
+    private readonly NativeInteractionState? _slot;
     private bool _listensForNut;
     private bool _secretPending;
     private int _secretResult;
@@ -17,11 +18,12 @@ internal sealed class SymmetryScriptHost : RoomCutsceneCommandHost, ICutsceneCom
     public override bool DialogueOpen => Context.DialogueOpen || _secretPending;
     public override bool ScriptExecutionBlocked => base.ScriptExecutionBlocked || _secretPending;
 
-    public SymmetryScriptHost(SymmetryEvent owner, NpcCharacter npc)
+    public SymmetryScriptHost(SymmetryEvent owner, NpcCharacter npc, NativeInteractionState? slot = null)
     {
         _owner = owner;
         Npc = npc;
-        _runner = new(this);
+        _slot = slot;
+        _runner = new(this, slot);
         _runner.Start(owner.Database.Commands, owner.Database.Entry(npc.Record.SubId));
     }
     internal void AdvanceFrame()
@@ -31,10 +33,11 @@ internal sealed class SymmetryScriptHost : RoomCutsceneCommandHost, ICutsceneCom
         if (_listensForNut && (Context.Entities.RuntimeState.ReadWramByte(AgesWramAddress.wTmpcfc0) & 1) != 0)
         {
             _listensForNut = false;
+            if (_slot is not null) _slot[0x44] = 1;
             _runner.Start(_owner.Database.Commands, _owner.Database.Entry(0x0d));
         }
         _runner.AdvanceFrame();
-        Npc.AnimateAsNpcOneUpdate(Context.Player);
+        Npc.FaceLinkAndAnimateOneUpdate(Context.Player);
     }
     internal void Cancel()
     {
@@ -105,7 +108,7 @@ internal sealed class SymmetryScriptHost : RoomCutsceneCommandHost, ICutsceneCom
         }
         switch (handler)
         {
-            case "ListenForNut": _listensForNut = true; break;
+            case "ListenForNut": _listensForNut = true; if (_slot is not null) _slot[0x44] = 2; break;
             case "symmetryNpc_setRoomFlagIfTalkedToRightSister": OrRoomFlag(Npc.Record.SubId - 8); break;
             case "symmetryNpc_getTuniNutState":
             case "symmetryNpc_getTuniNutStateForSister":

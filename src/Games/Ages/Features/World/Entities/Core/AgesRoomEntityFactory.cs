@@ -509,7 +509,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 RequireNpcImplementation(record, NpcImplementationClassification.EventOwned);
                 if (record.Id != AgesInteractionId.SymmetryNpc)
                     throw new InvalidOperationException($"symmetryNpc.s: unexpected NPC ${record.Id:x2}:${record.SubId:x2} in room ${group:x}:${room.Id:x2}.");
-                placements.BindNpc(record, () => new SymmetryRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), Resources.Symmetry, _saveData));
+                placements.BindNpc(record, () => new SymmetryRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), Resources.Symmetry, _saveData, _runtimeState));
             }
         }
         else if (Resources.MakuSproutRoom.MatchesRoom(group, room.Id))

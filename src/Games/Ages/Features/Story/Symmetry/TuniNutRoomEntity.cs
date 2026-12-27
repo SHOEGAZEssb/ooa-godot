@@ -4,7 +4,7 @@ namespace Oracles;
 /// <summary>Native INTERAC_TUNI_NUT $b1 slot, updated before the two sisters.</summary>
 internal sealed partial class TuniNutRoomEntity : TransitionOffsetNode2D, INativeInteractionRoomEntity, IRoomBlocker,
     IFixedRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IScreenTransitionPreloadRoomEntity
+    IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     private readonly TuniNutDatabase _data;
     private readonly SymmetryDatabase _npcs;
@@ -21,6 +21,11 @@ internal sealed partial class TuniNutRoomEntity : TransitionOffsetNode2D, INativ
     private int _speedZ;
     private bool _ownsPalette;
     public bool Finished { get; private set; }
+    public bool NativeInitializationPending => State == 0 && !Finished;
+    public bool GraphicsOnlyOnRoomArrival => false;
+    // tuniNut_state0 calls interactionInitGraphics before either deletion predicate.
+    public byte? PendingGraphicsHeader => NativeInitializationPending
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(0xb1, 0) : null;
     public bool UpdatesDuringDialogue => State == 0;
     public bool UpdatesDuringRoomEntityFreeze => State == 0;
     internal int State { get; private set; }

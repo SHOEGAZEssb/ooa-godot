@@ -2524,7 +2524,6 @@ use scripts:symmetryNpcSubid4And5Script as=symmetry
 use scriptHelper:symmetryNpcSubid6And7Script as=symmetry label=symmetryNpcSubid6And7Script
   at 7 host=BranchYield handler=Treasure:@literal
   at 11 host=JumpTable group=Count3
-  at 17,29 style=Raw
 use scriptHelper:symmetryNpcSubid8And9Script as=symmetry label=symmetryNpcSubid8And9Script
   at 1 handler=ListenForNut
   at 23 host=JumpTable group=Count4

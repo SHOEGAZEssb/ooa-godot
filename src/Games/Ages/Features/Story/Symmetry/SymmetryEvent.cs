@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>Independent INTERAC_SYMMETRY_NPC slots; script initialization runs on room entry.</summary>
+/// <summary>Independent INTERAC_SYMMETRY_NPC slots; script dispatch runs on each physical interaction.</summary>
 internal sealed class SymmetryEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     ICutsceneCommandHost, IUpdatesDuringDialogueRoomEvent
 {
@@ -10,6 +10,7 @@ internal sealed class SymmetryEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     private readonly List<SymmetryScriptHost> _actors = new();
     private TuniNutRoomEntity? _nut;
     internal Func<int, Action<bool>, bool>? OpenSecretMenu { get; set; }
+    public bool RequiresRoomEventUpdate => false;
     public bool MenusDisabled => BlocksGameplay;
     public bool ScreenTransitionsDisabled => BlocksGameplay;
     public bool HasState => _actors.Count != 0;
@@ -33,12 +34,17 @@ internal sealed class SymmetryEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         foreach (var entity in Context.Entities.EntityAdapters<SymmetryRoomEntity>())
         {
             entity.Bind(this);
-            if (entity.Npc.Active) _actors.Add(new(this, entity.Npc));
+            if (entity.Npc.Active) _actors.Add(new(this, entity.Npc, entity.Npc.NativeState));
         }
     }
-    public void UpdateFrame()
+    public void UpdateFrame() { }
+    internal void UpdateActor(SymmetryRoomEntity entity) =>
+        _actors.Find(actor => ReferenceEquals(actor.Npc, entity.Npc))?.AdvanceFrame();
+    internal void RetireActor(SymmetryRoomEntity entity)
     {
-        foreach (var actor in _actors) actor.AdvanceFrame();
+        if (_actors.Find(actor => ReferenceEquals(actor.Npc, entity.Npc)) is not { } actor) return;
+        actor.Cancel();
+        _actors.Remove(actor);
     }
     internal void AdvanceBeforeObjects() => _nut?.AdvancePalette();
     public void UpdateDuringDialogueFrame() => UpdateFrame();

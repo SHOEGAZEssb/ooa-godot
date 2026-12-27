@@ -63,6 +63,31 @@ public sealed partial class ValidationRoot
 
     private void ValidateSymmetryItemBranchesRom()
     {
+        // $bf:$0c allocates with the placement stream even when the Tuni Nut
+        // is not restored. The preceding volcano producer must not reuse it.
+        ReinitializeGameplayForValidation();
+        _saveData.SetGlobalFlag(AgesGlobalFlag.TuniNutPlaced, false);
+        LoadValidationRoom(1, 3);
+        var pending = _entities.EntityAdapters<SymmetryRoomEntity>().Single(actor => actor.Npc.Record.SubId == 0x0c);
+        int pendingSlot = _entities.InteractionSlots.RequireIndex(pending);
+        int pendingAt = 0xd040 + pendingSlot * 256;
+        FailIf(!pending.NativeInitializationPending || _runtimeState.ReadWramByte(pendingAt + 1) != 0xbf,
+            "Unrestored Symmetry NPC must occupy the original slot before its first graphics visit.");
+        var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 80, 72);
+        foreach (var entry in _entities.InteractionSlots.OccupiedSlots())
+        {
+            int at = 0xd040 + entry.Index * 256;
+            for (int field = 0; field < 0x40; field++) native[at + field] = _runtimeState.ReadWramByte(at + field);
+        }
+        _runtimeState.SetWramByte(AgesWramAddress.wScrollMode, 8); native[0xcd00] = 8;
+        _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+        native.AdvanceInteractions(_entities.FrameCounter);
+        var eruption = _entities.EntityAdapters<VolcanoEruptionRoomEntity>().Single();
+        int childAt = NativeAdmissionChildren(native, 0xb2, 1).Single();
+        FailIf(!pending.Finished || native[pendingAt] != 0 ||
+            _entities.InteractionSlots.RequireIndex(eruption) != (childAt >> 8) - 0xd0,
+            "The rejected Symmetry actor must retire after the original volcano child allocation.");
+
         foreach (var (treasure, parameter) in new (int Treasure, int? Parameter)[]
         {
             (TreasureId.TuniNut, null), (TreasureId.TuniNut, 0),
@@ -559,7 +584,8 @@ public sealed partial class ValidationRoot
         }
         _saveData.SetGlobalFlag(data.Constant("placed-flag"), false);
         Enter(1, 0x03);
-        FailIf(Actor(12).Active, "Symmetry $bf:$0c did not delete before TUNI_NUT_PLACED.");
+        FailIf(_entities.EntityAdapters<SymmetryRoomEntity>().Any(actor => actor.Npc.Record.SubId == 0x0c),
+            "Symmetry $bf:$0c must retire its presentation and physical slot before TUNI_NUT_PLACED.");
         Enter(5, 0xf6);
         FailIf(!quest.TryInteractNpc(Actor(8)), "Sister with broken nut did not accept initial A.");
         StepRoomEventFrames(8);
