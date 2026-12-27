@@ -103,6 +103,8 @@ jobs:
 
       - name: Build both verified ROMs and import gameplay assets
         shell: pwsh
+        env:
+          OOA_ROM_BUILD_BASH: /usr/bin/bash
         run: |
           . ./tools/Resolve-OracleRom.ps1
           $ages = Resolve-OracleRom -Game ages -RequireSymbols -LockTimeoutSeconds 0
@@ -158,6 +160,13 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/tas-results"
+          if [[ -d .cache/oracle-rom ]]; then
+            n=0
+            while IFS= read -r -d '' log; do
+              cp "$log" "$RUNNER_TEMP/tas-results/rom-build-$n.log"
+              n=$((n + 1))
+            done < <(find .cache/oracle-rom -name build.log -type f -print0)
+          fi
           if [[ -f "$RUNNER_TEMP/tas-capture/diff/report.json" ]]; then
             cp "$RUNNER_TEMP/tas-capture/diff/report.json" "$RUNNER_TEMP/tas-results/report.json"
           fi
