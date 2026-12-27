@@ -60,6 +60,15 @@ class NativeReferenceCacheTest(unittest.TestCase):
         self.args.game = "seasons"
         self.assertFalse(cache.restore(self.cache, cache.identity(self.args, self.tools), self.restored))
 
+    def test_native_update_horizon_has_distinct_cache_identity(self):
+        self.args.updates = self.args.frames
+        logical = cache.identity(self.args, self.tools)
+        self.assertNotEqual(logical, self.reference)
+        self.args.frames = None
+        self.assertEqual(logical, cache.identity(self.args, self.tools))
+        self.args.updates += 1
+        self.assertNotEqual(logical, cache.identity(self.args, self.tools))
+
     def test_corrupt_file_rejected(self):
         cache.publish(self.cache, self.reference, self.original)
         entry = cache.entry(self.cache, self.reference)

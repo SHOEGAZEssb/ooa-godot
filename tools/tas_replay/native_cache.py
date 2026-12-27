@@ -25,7 +25,8 @@ def identity(args, tools):
     return {
         "schema": 1,
         "game": args.game,
-        "frames": args.frames,
+        "horizon": ({"updates": args.updates} if getattr(args, "updates", None) is not None
+                    else {"frames": args.frames}),
         "mode": "state-only/updates/required-slots",
         "inputs": {name: digest(getattr(args, name)) for name in ("rom", "movie", "core", "bios")},
         "sources": {name: digest(tools / name) for name in SOURCES},

@@ -307,7 +307,9 @@ class UpdateTrace:
         self.latest_sample = samples
 
 
-def capture(core, events, frames, pixels, trace, inputs, group_address=None, updates=None):
+def capture(core, events, frames, pixels, trace, inputs, group_address=None, updates=None, *, update_limit=None):
+    if update_limit is not None and (update_limit <= 0 or updates is None or frames != 0):
+        raise ValueError("a positive update limit requires logical tracing without an LCD limit")
     cursor = count = event_index = 0
     native_frame = -1
     anchor_frame = None
@@ -319,6 +321,8 @@ def capture(core, events, frames, pixels, trace, inputs, group_address=None, upd
     while frames == 0 or count < frames:
         # Apply GBI changes on the emulator's sample clock. An event does not force a blit.
         if event_index == len(events):
+            if update_limit is not None and updates.count != update_limit:
+                raise RuntimeError(f"GBI input ended after {updates.count} of {update_limit} requested updates")
             if frames == 0:
                 break
             raise RuntimeError(f"GBI input ended after {count} of {frames} requested frames")
@@ -334,7 +338,14 @@ def capture(core, events, frames, pixels, trace, inputs, group_address=None, upd
         # A core call can return a paint and a later marker together, even
         # at the same sample due to instruction granularity. The paint was first.
         marker_pending = updates is not None and core.marker is not None
+        # Observe all real paints before the first excluded update entry,
+        # including a paint returned together with that marker. Never visit
+        # (or execute) the excluded entry. Return markers do not count.
+        cutoff = (marker_pending and update_limit is not None and updates.count == update_limit
+                  and core.marker in updates.markers)
         if blit < 0:
+            if cutoff:
+                break
             if marker_pending:
                 updates.visit(core, cursor)
             continue
@@ -350,6 +361,8 @@ def capture(core, events, frames, pixels, trace, inputs, group_address=None, upd
                 pre_roll_had_input |= bool(raw_held or raw_pressed or any(masks))
                 if native_frame >= 600:
                     raise RuntimeError("no Capcom boot anchor in the first 601 native frames")
+                if cutoff:
+                    break
                 if marker_pending:
                     updates.visit(core, cursor)
                 continue
@@ -406,11 +419,13 @@ def capture(core, events, frames, pixels, trace, inputs, group_address=None, upd
         trace.write(json.dumps(row, separators=(",", ":")) + "\n")
         inputs.write(f"{held}\t{pressed}\n")
         count += 1
+        if cutoff:
+            break
         if marker_pending and (frames == 0 or count < frames):
             updates.visit(core, cursor)
     if count == 0:
         raise RuntimeError("no complete frames between the boot anchor and the end of the movie")
-    result = {"frames": count, "whole_log": frames == 0, "native_anchor_frame": anchor_frame,
+    result = {"frames": count, "whole_log": frames == 0 and update_limit is None, "native_anchor_frame": anchor_frame,
               "max_event_delay_samples": max_overshoot, "no_poll_frames": no_poll_frames,
               "multiple_mask_frames": multiple_mask_frames, "lcd_off_frames": lcd_off_frames}
     if updates is not None:
@@ -428,7 +443,9 @@ def main():
     parser.add_argument("--rom", type=Path, required=True, help="locally supplied clean US Oracle ROM")
     parser.add_argument("--movie", type=Path, required=True, help="GBI .txt input log or its published ZIP")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--frames", type=int, required=True, help="0 captures through the end of the movie log")
+    horizon = parser.add_mutually_exclusive_group(required=True)
+    horizon.add_argument("--frames", type=int, help="0 captures through the end of the movie log")
+    horizon.add_argument("--updates", type=int, help="positive native logical update count (state-only)")
     parser.add_argument("--trace-updates", action="store_true", help="record the native game clock independently of LCD paints")
     parser.add_argument("--state-only", action="store_true", help="record traces without encoding RGB")
     parser.add_argument("--object-slots", action="store_true",
@@ -439,8 +456,10 @@ def main():
     args = parser.parse_args()
     if args.state_only or args.object_slots:
         args.trace_updates = True
-    if args.frames < 0:
+    if args.frames is not None and args.frames < 0:
         parser.error("--frames cannot be negative")
+    if args.updates is not None and (args.updates <= 0 or not args.state_only):
+        parser.error("--updates requires a positive count and --state-only")
     try:
         rom = args.rom.read_bytes()
         digest = hashlib.sha256(rom).hexdigest()
@@ -462,10 +481,11 @@ def main():
                   pixel_file as pixels,
                   (tmp / "native.jsonl").open("w", encoding="ascii", newline="\n") as trace,
                   (tmp / "inputs.tsv").open("w", encoding="ascii", newline="\n") as inputs):
-                result = capture(core, events, args.frames, pixels, trace, inputs,
+                result = capture(core, events, args.frames or 0, pixels, trace, inputs,
                                  group_address=0xCC2D if args.game == "ages" else 0xCC49,
                                  updates=UpdateTrace(update_writer, markers, returns, game=args.game,
-                                                     object_slots=args.object_slots, compact_slots=args.state_only) if markers else None)
+                                                     object_slots=args.object_slots, compact_slots=args.state_only) if markers else None,
+                                 update_limit=args.updates)
             result.update(game=args.game, boot="experimental-no-bios" if args.bios is None else "game-boy-player-agb-bios",
                           rom_profile=profile, rom_sha256=digest, movie_sha256=movie_digest,
                           core_sha256=hashlib.sha256(args.core.read_bytes()).hexdigest(),

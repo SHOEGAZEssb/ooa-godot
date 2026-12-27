@@ -11,7 +11,7 @@ from compare import read_trace
 
 
 def suggested_prefix(out):
-    """Report a candidate complete LCD prefix before the first failed update."""
+    """Report the candidate native prefix before the first failed update."""
     report_path = out / "diff/report.json"
     if not report_path.is_file():
         return
@@ -25,41 +25,33 @@ def suggested_prefix(out):
         return
     first = min(failures)
     prefix = 0
-    updates = 0
     for row in read_trace(out / "native", "native"):
         if row["update_count"] > first:
             break
-        prefix, updates = row["frame"] + 1, row["update_count"]
-    print(f"First failed native update: {first}. Candidate prefix: {prefix} LCD frames, "
-          f"{updates} updates. Must be rerun before accepting a coverage floor.")
+        prefix = row["frame"] + 1
+    print(f"First failed native update: {first}. Candidate prefix: {first} updates "
+          f"({prefix} LCD frames). Must be rerun before accepting a coverage floor.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game", choices=("ages", "seasons"), required=True)
-    parser.add_argument("--frames", type=int, required=True)
-    parser.add_argument("--updates", type=int, help="required for a regression gate; proposal may use observed count")
+    parser.add_argument("--updates", type=int, required=True, help="native logical update count")
     for arg in ("rom", "core", "bios", "godot", "out", "native-cache"):
         parser.add_argument("--" + arg, type=Path, required=True)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--baseline", type=Path)
     mode.add_argument("--propose-baseline", type=Path)
     args = parser.parse_args()
-    if args.frames <= 0 or (args.baseline is not None and (args.updates is None or args.updates <= 0)):
-        parser.error("CI needs a positive explicit LCD horizon and a pinned native update count for baseline checks")
-    cmd = [sys.executable, str(TOOLS / "run.py"), "--game", args.game, "--frames", str(args.frames),
+    if args.updates <= 0:
+        parser.error("CI needs a positive native logical update count")
+    cmd = [sys.executable, str(TOOLS / "run.py"), "--game", args.game, "--updates", str(args.updates),
            "--state-only", "--coverage-mask", "--native-cache", str(args.native_cache)]
     for key in ("rom", "core", "bios", "godot", "out"):
         cmd += ["--" + key, str(getattr(args, key))]
     result = subprocess.run(cmd).returncode
-    if args.updates is None:
-        try:
-            reference = json.loads((args.out / "native/native.meta.json").read_text(encoding="utf-8"))
-            args.updates = reference["updates"]
-        except (OSError, KeyError, ValueError):
-            return 1
     gate = [sys.executable, str(TOOLS / "ci_gate.py"), "--out", str(args.out), "--game", args.game,
-            "--frames", str(args.frames), "--updates", str(args.updates), "--runner-exit", str(result),
+            "--updates", str(args.updates), "--runner-exit", str(result),
             "--bios", str(args.bios)]
     gate += (["--baseline", str(args.baseline)] if args.baseline is not None
              else ["--propose-baseline", str(args.propose_baseline)])

@@ -23,18 +23,20 @@ MISMATCH_COUNTS = ("gameplay_mismatch_updates", "rng_mismatch_updates", "hud_mis
                    "text_content_mismatch_updates", "object_slot_mismatch_updates")
 
 
-def complete_report(report, game, frames, updates, runner_exit):
+def complete_report(report, game, updates, runner_exit):
     if (report.get("clock") != "updates" or report.get("gate") != "state"
             or report.get("object_slot_gate") != "required" or report.get("visual_capture") is not False
             or report.get("capture_complete", True) is not True):
         raise ValueError("not a completed strict headless state report")
     ref = report["reference"]
-    if (ref["game"] != game or ref["frames"] != frames or ref["updates"] != updates
-            or ref["last_painted_update_count"] != updates or ref["whole_log"]
+    if (ref["game"] != game or type(ref["frames"]) is not int or ref["frames"] <= 0
+            or type(ref["updates"]) is not int or ref["updates"] != updates
+            or type(ref["last_painted_update_count"]) is not int
+            or not 0 <= ref["last_painted_update_count"] <= updates or ref["whole_log"] is not False
             or ref["boot"] != "game-boy-player-agb-bios"
             or ref["rom_sha256"] not in ROM_HASHES[game]
             or ref["movie_sha256"] != read_movie(bundled_movie(game))[1]):
-        raise ValueError("native reference does not match the requested ROM/movie/update/LCD horizon")
+        raise ValueError("native reference does not match the requested ROM/movie/update horizon")
     logic = report["logic"]
     if any(type(logic[key]) is not int or logic[key] != updates for key in COUNTS):
         raise ValueError("native or clone update/comparison coverage is incomplete")
@@ -60,7 +62,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--game", choices=ROM_HASHES, required=True)
-    parser.add_argument("--frames", type=int, required=True)
     parser.add_argument("--updates", type=int, required=True)
     parser.add_argument("--runner-exit", type=int, required=True)
     parser.add_argument("--bios", type=Path, required=True)
@@ -70,7 +71,7 @@ def main():
     args = parser.parse_args()
     try:
         report = json.loads((args.out / "diff/report.json").read_text(encoding="utf-8"))
-        reference, logic = complete_report(report, args.game, args.frames, args.updates, args.runner_exit)
+        reference, logic = complete_report(report, args.game, args.updates, args.runner_exit)
         path = args.out / "coverage.mask.gz"
         occupancy, payload = check_masks(path, args.baseline, reference=reference, bios_sha256=digest(args.bios),
                                          plan_sha256=digest(args.out / "update-inputs.tsv"))
@@ -81,10 +82,10 @@ def main():
         if args.propose_baseline:
             with args.propose_baseline.open("xb") as target, path.open("rb") as source:
                 shutil.copyfileobj(source, target)
-            print(f"BASELINE PROPOSAL (not a regression pass): {args.game}, {args.frames} LCD frames, "
+            print(f"BASELINE PROPOSAL (not a regression pass): {args.game}, {reference['frames']} LCD frames, "
                   f"{args.updates} updates; {unknown} unknown slot observations.")
         else:
-            print(f"TAS REGRESSION PASS: {args.game}, {args.frames} LCD frames, {args.updates} updates; "
+            print(f"TAS REGRESSION PASS: {args.game}, {reference['frames']} LCD frames, {args.updates} updates; "
                   f"zero compared mismatches; no baseline coverage lost; {unknown} unknown slot observations. "
                   "This is not a full native-state equivalence certificate.")
         return 0

@@ -27,22 +27,33 @@ def report():
 class CiGateTest(unittest.TestCase):
     def test_incomplete_coverage_is_not_blanket_exit_2(self):
         value = report()
-        complete_report(value, "ages", 2, 2, 2)
+        complete_report(value, "ages", 2, 2)
         for key, bad in (("native_updates", 1), ("clone_updates", 1), ("first_rng_difference", {}),
                          ("first_input_difference", {}), ("first_object_slot_difference", {}),
                          ("text_content_updates_compared", 1), ("gameplay_updates_compared", 0)):
             broken = copy.deepcopy(value)
             broken["logic"][key] = bad
             with self.subTest(key=key), self.assertRaises(ValueError):
-                complete_report(broken, "ages", 2, 2, 2)
+                complete_report(broken, "ages", 2, 2)
         for code in (0, 1, 3):
             with self.assertRaises(ValueError):
-                complete_report(value, "ages", 2, 2, code)
+                complete_report(value, "ages", 2, code)
         with self.assertRaises(ValueError):
-            complete_report(value, "ages", 3, 2, 2)
+            complete_report(value, "ages", 3, 2)
         value["capture_complete"] = False
         with self.assertRaises(ValueError):
-            complete_report(value, "ages", 2, 2, 2)
+            complete_report(value, "ages", 2, 2)
+
+    def test_lcd_count_is_derived_and_unpainted_tail_is_valid(self):
+        value = report()
+        value["reference"].update(frames=5, last_painted_update_count=1)
+        complete_report(value, "ages", 2, 2)
+        for key, bad in (("frames", 0), ("frames", True), ("last_painted_update_count", 3),
+                         ("last_painted_update_count", -1), ("updates", 1), ("whole_log", True)):
+            broken = copy.deepcopy(value)
+            broken["reference"][key] = bad
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                complete_report(broken, "ages", 2, 2)
 
     def test_slot_mask_has_distinct_occupancy_and_identity_gate(self):
         slots = native_object_slots(bytearray(0x8000))

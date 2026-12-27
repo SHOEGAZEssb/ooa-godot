@@ -160,6 +160,46 @@ class NativeReplayTests(unittest.TestCase):
         self.assertEqual([None, None, 120], [r["last_file_select_return_sample"] for r in rows])
         self.assertEqual(2, len(update_log.getvalue().splitlines()))
 
+    def test_update_cutoff_derives_all_paints_before_excluded_entry(self):
+        core = FakeClockCore([
+            (frame(0, 0), [], 1, 10, -1),
+            (frame(1, 1), [], None, 70, 70),
+            (frame(1, 1), [], 3, 40, 40),  # return marker, not another update
+            (frame(1, 1), [], 1, 10, -1),
+            (frame(1, 1), [], None, 40, 40),
+            (frame(1, 1), [], 3, 40, 40),
+            (frame(1, 1), [], 2, 40, 40),  # paint before excluded entry
+        ])
+        trace, inputs, update_log = io.StringIO(), io.StringIO(), io.StringIO()
+        updates = UpdateTrace(update_log, {1: "intro", 2: "file_select"}, {3: "intro"})
+        data = capture(core, [(1000, 0)], 0, None, trace, inputs, updates=updates, update_limit=2)
+        self.assertEqual((5, 2, 2, False), (data["frames"], data["updates"], data["last_painted_update_count"], data["whole_log"]))
+        self.assertEqual(2, len(update_log.getvalue().splitlines()))
+        self.assertEqual([1, 1, 2, 2, 2], [json.loads(row)["update_count"] for row in trace.getvalue().splitlines()])
+
+    def test_update_cutoff_between_paints_keeps_unpainted_tail(self):
+        from timeline import Timeline, write_capture_plan
+        core = FakeClockCore([
+            (frame(0, 0), [], 1, 10, -1),
+            (frame(1, 1), [], None, 70, 70),
+            (frame(1, 1, 8, 8), [], 1, 10, -1),
+            (frame(3, 3), [], 2, 10, -1),
+        ])
+        trace, inputs, update_log = io.StringIO(), io.StringIO(), io.StringIO()
+        updates = UpdateTrace(update_log, {1: "intro", 2: "file_select"})
+        data = capture(core, [(1000, 0)], 0, None, trace, inputs, updates=updates, update_limit=2)
+        self.assertEqual((1, 2, 1), (data["frames"], data["updates"], data["last_painted_update_count"]))
+        plan = io.StringIO()
+        write_capture_plan(map(json.loads, trace.getvalue().splitlines()),
+                           Timeline(map(json.loads, update_log.getvalue().splitlines())), plan)
+        self.assertEqual("0\t0\t1\t1\n8\t8\t1\t0\n", plan.getvalue())
+
+    def test_update_cutoff_rejects_movie_ending_early(self):
+        core = FakeClockCore([(frame(0, 0), [], 1, 10, -1), (frame(1, 1), [], None, 70, 70)])
+        updates = UpdateTrace(io.StringIO(), {1: "intro"})
+        with self.assertRaisesRegex(RuntimeError, "1 of 2 requested updates"):
+            capture(core, [(80, 0)], 0, None, io.StringIO(), io.StringIO(), updates=updates, update_limit=2)
+
     def test_rejects_nonzero_preroll(self):
         core = FakeCore([(frame(0, 0, 8, 8), [8]), (frame(1, 1), [])])
         with self.assertRaisesRegex(RuntimeError, "nonzero input"):

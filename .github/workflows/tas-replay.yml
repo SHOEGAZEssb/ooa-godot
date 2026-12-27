@@ -41,14 +41,11 @@ jobs:
       matrix:
         include:
           - game: ages
-            frames: 283174
             updates: 269495
           - game: seasons
-            frames: 7402
             updates: 7191
     env:
       GAME: ${{ matrix.game }}
-      FRAMES: ${{ matrix.frames }}
       UPDATES: ${{ matrix.updates }}
     steps:
       - name: Check out repository
@@ -157,7 +154,7 @@ jobs:
           from native_cache import identity, entry
           from run import TOOLS, bundled_movie
           game = os.environ["GAME"]
-          args = SimpleNamespace(game=game, frames=int(os.environ["FRAMES"]),
+          args = SimpleNamespace(game=game, updates=int(os.environ["UPDATES"]),
               rom=Path(os.environ["TAS_ROM"]), core=Path(os.environ["TAS_CORE"]),
               bios=Path(os.environ["TAS_BIOS"]), movie=bundled_movie(game))
           key = entry(Path("."), identity(args, TOOLS)).name
@@ -177,7 +174,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/tas-results"
-          args=(--game "$GAME" --frames "$FRAMES" --rom "$TAS_ROM" --core "$TAS_CORE" --bios "$TAS_BIOS" \
+          args=(--game "$GAME" --rom "$TAS_ROM" --core "$TAS_CORE" --bios "$TAS_BIOS" \
             --godot "$TAS_GODOT" --out "$RUNNER_TEMP/tas-capture" --native-cache "$RUNNER_TEMP/tas-native-cache" \
             --updates "$UPDATES")
           args+=(--baseline "tools/tas_replay/baselines/$GAME.mask.gz")

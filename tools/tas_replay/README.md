@@ -134,7 +134,11 @@ The runner restores the binary into its private temporary directory and
 deletes it at the end of the job. A missing or incompatible BIOS fails the job.
 
 The strict replay still returns exit 2 for incomplete required slot coverage.
-CI instead checks a reviewed explicit LCD/update horizon and rejects any
+CI configures only the native logical update count (`updates` in the workflow
+matrix). The state-only `--updates N` capture stops before native update index
+N, derives the LCD count from actual paints and preserves any unpainted tail
+updates. The existing display-count `--frames` mode remains available for local
+viewer and video captures. CI rejects any
 compared mismatch, incomplete capture, invalid trace, or coverage lost at
 any native update, physical slot and field. `--coverage-mask` emits this
 lossless known-field mask, with identity tied to the exact ROM, input

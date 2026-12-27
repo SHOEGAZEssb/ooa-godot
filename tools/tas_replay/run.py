@@ -136,7 +136,9 @@ def main():
     bios.add_argument("--bios", type=Path)
     bios.add_argument("--experimental-no-bios", action="store_true")
     parser.add_argument("--godot", required=True, help="Godot .NET executable")
-    parser.add_argument("--frames", type=int, default=1800, help="0 captures through the end of the movie log")
+    horizon = parser.add_mutually_exclusive_group()
+    horizon.add_argument("--frames", type=int, help="LCD frame count (default 1800; 0 captures through the movie log)")
+    horizon.add_argument("--updates", type=int, help="positive native logical update count (state-only)")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--clock", choices=("updates", "video", "polled"), default="updates",
                         help="updates uses the ROM scheduler; video and polled are diagnostic alternatives")
@@ -155,6 +157,11 @@ def main():
     parser.add_argument("--play-scale", type=int, choices=range(1, 7), default=None, help="initial gameplay display scale (default 3)")
     args = parser.parse_args()
     args.movie = args.movie or bundled_movie(args.game)
+    if args.updates is not None:
+        if args.updates <= 0 or not args.state_only:
+            parser.error("--updates requires a positive count and --state-only")
+    elif args.frames is None:
+        args.frames = 1800
     capture_slots = args.object_slots or (args.compare == "state" and not args.verify_capcom and not args.gameplay_only)
     if capture_slots and args.clock != "updates":
         parser.error("--object-slots requires --clock updates")
@@ -168,7 +175,7 @@ def main():
         parser.error("--coverage-mask requires the full state-only gate and --bios")
     if args.native_cache and (not args.state_only or args.clock != "updates" or args.gameplay_only or not args.bios):
         parser.error("--native-cache requires --state-only, --clock updates, the required object-slot gate and --bios")
-    if args.frames < 0:
+    if args.frames is not None and args.frames < 0:
         parser.error("--frames cannot be negative")
     if args.play_from_frame < 0:
         parser.error("--play-from-frame cannot be negative")
@@ -201,13 +208,17 @@ def main():
         if cached:
             print("Reusing verified native state reference", file=sys.stderr)
         else:
+            horizon_args = (["--updates", str(args.updates)] if args.updates is not None
+                            else ["--frames", str(args.frames)])
             subprocess.run([sys.executable, str(TOOLS / "native.py"),
                             "--game", args.game, "--rom", str(args.rom.resolve()),
                             "--movie", str(args.movie.resolve()), "--core", str(args.core.resolve()),
-                            "--out", str(native), "--frames", str(args.frames), *profile, *trace_clock, *state_only, *object_slots], check=True)
+                            "--out", str(native), *horizon_args, *profile, *trace_clock, *state_only, *object_slots], check=True)
 
         reference = json.loads((native / "native.meta.json").read_text(encoding="utf-8"))
         frames = reference["frames"]
+        if args.updates is not None and (reference["updates"] != args.updates or reference["whole_log"]):
+            raise ValueError("native reference did not reach the requested logical update count")
         if args.play and args.play_from_frame >= frames:
             raise ValueError("the requested playback start is beyond the captured movie")
         inputs = native / "inputs.tsv"
