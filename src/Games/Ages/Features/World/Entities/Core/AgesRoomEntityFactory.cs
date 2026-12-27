@@ -661,7 +661,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                                 // Rosa $68:$01 initializes graphics and runs a linked-game
                                 // script predicate before deleting its physical slot.
                                 or { Id: AgesInteractionId.Rosa, SubId: 1 }
-                                or { Id: AgesInteractionId.Subrosian, SubId: 0 }
+                                or { Id: AgesInteractionId.Subrosian, SubId: 0 or 2 }
                                 or { Id: AgesInteractionId.Nayru, SubId: 0x0b or 0x0c or 0x0d or 0x0f });
                     BindGenericConversation(ordinary);
                     yield return ordinary;
@@ -3054,7 +3054,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 or AgesInteractionId.PastGirl or AgesInteractionId.Boy or AgesInteractionId.MiscMan or AgesInteractionId.MiscMan2 or AgesInteractionId.PastOldLady ||
             record is { Id: AgesInteractionId.Soldier, SubId: 0 or 1 } ||
             record is { Id: AgesInteractionId.HardhatWorker, SubId: 1 } or { Id: AgesInteractionId.Rosa, SubId: 1 }
-                or { Id: AgesInteractionId.Subrosian, SubId: 0 })
+                or { Id: AgesInteractionId.Subrosian, SubId: 0 or 2 })
         {
             slot.OrdinaryInitializationGraphics = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(record.Id, record.SubId);
             slot.InitializationGraphicsBeforePredicate = record.Id is not (AgesInteractionId.MiscMan or AgesInteractionId.MiscMan2 or AgesInteractionId.PastOldLady or AgesInteractionId.Soldier);

@@ -30,7 +30,24 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();
             _saveData.SetLinkedGame(linked);
             LoadValidationRoom(2, 0xff);
+            var allocated = _entities.EntityAdapters<NpcRoomEntity>()
+                .Where(n => n.Npc.Record.Id == AgesInteractionId.Subrosian && n.Npc.Record.SubId == 2).ToArray();
+            FailIf(allocated.Length != 2, "Both source placements must reserve native slots before state zero.");
+            int[] slots = allocated.Select(n => _entities.InteractionSlots.RequireIndex(n)).ToArray();
+            for (int i = 0; i < allocated.Length; i++)
+                AssertNativeNpcAdmission(allocated[i].Npc, slots[i], linked);
+            var positions = allocated.Select(n => n.Npc.Position).ToArray();
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            FailIf(allocated.Select((actor,i) => ReferenceEquals(_entities.InteractionSlots.Resolve(slots[i]), actor))
+                .Any(retained => retained != linked), "Native state-zero script must retire unlinked allocations.");
+            _ = _entities.ObjectGraphics.ResidentTileBase(
+                InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(AgesInteractionId.Subrosian, 2));
             StepGameplayUpdates(2, Vector2.Zero, batched: batched);
+            if (!linked)
+            {
+                FailIf(positions.Any(position => _entities.BlocksLink(position)), "Retired Subrosians must not retain collision.");
+                continue;
+            }
             NpcCharacter[] actors = _entities.Entities<NpcCharacter>()
                 .Where(n => n.Record.Id == AgesInteractionId.Subrosian && n.Record.SubId == 2)
                 .ToArray();
@@ -41,7 +58,6 @@ public sealed partial class ValidationRoot
                     n.CanTalkTo(_player) && !linked ||
                     !linked && _entities.BlocksLink(n.Position)),
                 "Room 2:ff $4e:$02/v$00-$01 lost linked state-zero admission, pose, or collision.");
-            if (!linked) continue;
 
             for (int i = 0; i < actors.Length; i++)
             {
