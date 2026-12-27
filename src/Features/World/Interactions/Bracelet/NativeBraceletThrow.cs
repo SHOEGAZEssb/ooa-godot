@@ -13,6 +13,7 @@ internal sealed class NativeBraceletThrow(OracleRoomData room, int weight,
     private int _z, _speedZ;
     private bool _initialized;
     internal bool Active { get; private set; }
+    internal bool Initialized => _initialized;
     internal Vector2 Position { get; private set; }
     internal int ZFixed => _z;
     internal int SpeedZ => _speedZ;

@@ -240,6 +240,17 @@ internal sealed record TasObjectSlots(
                     slot.owner = nameof(IBraceletChildRoomEntity);
                     slot.fields["id"] = ItemId.Bracelet;
                     slot.fields["subid"] = 0;
+                    if (entities.ReservedNativeBraceletThrow is { } motion)
+                    {
+                        slot.fields["state"] = motion.Initialized ? 3 : 0;
+                        if (motion.Initialized)
+                        {
+                            SetPosition(slot, motion.Position);
+                            slot.fields["z_fixed"] = motion.ZFixed;
+                            slot.fields["angle"] = motion.Angle;
+                            slot.fields["speed"] = motion.Speed;
+                        }
+                    }
                 }
                 else if (i == 15 && entities.ReservedPegasusDust is { } dust)
                 {

@@ -1947,6 +1947,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateHeadThwompFireballPublicationRom, requiresRom: true);
         RegisterValidationMatrix(ValidateHeadThwompCircularPublicationRom, 32, 4);
         RunIsolatedValidation(ValidateKingMoblinBombPublicationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateAgesKingMoblinBraceletThrowRom, requiresRom: true);
         RunIsolatedValidation(ValidateKingMoblinMinionHandoffRom, requiresRom: true);
         RunIsolatedValidation(ValidateKingMoblinBodyPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateLeeverPublicationRom, requiresRom: true);

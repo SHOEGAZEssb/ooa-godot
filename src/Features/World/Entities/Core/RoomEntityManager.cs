@@ -58,6 +58,8 @@ public sealed partial class RoomEntityManager : IDisposable
 	private readonly List<INativeBraceletRoomEntity> _grabbableObjects = new(8);
 	internal bool ReservedBraceletChildActive => _activeEntities.OfType<IBraceletChildRoomEntity>()
 		.Any(child => child.ReservedBraceletChildActive);
+	internal NativeBraceletThrow? ReservedNativeBraceletThrow => _activeEntities.OfType<IBraceletChildRoomEntity>()
+        .SingleOrDefault(child => child.ReservedBraceletChildActive)?.NativeThrow;
 	internal BraceletController? Bracelet { get; set; }
 	internal void WriteReservedBraceletAngle(int angle)
 	{

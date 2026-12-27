@@ -5,6 +5,7 @@ namespace Oracles;
 internal interface IBraceletChildRoomEntity
 {
     bool ReservedBraceletChildActive { get; }
+    NativeBraceletThrow? NativeThrow => null;
     void WriteReservedBraceletAngle(int angle);
     void UpdateBraceletChild(Player player, bool frozen = false);
 }

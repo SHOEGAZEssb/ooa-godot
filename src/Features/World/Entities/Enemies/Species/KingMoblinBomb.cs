@@ -16,13 +16,14 @@ internal sealed partial class KingMoblinBomb : EnemyCharacter, ITerrainShadowSou
     internal int ZFixed => _motion.ZFixed;
     internal int Radius { get; private set; }
     internal bool Held => !Small && State==2 && !_released;
-    internal bool ReservedBraceletChildActive => !Small && !IsDead && State == 2 && _released && !_settled;
-    internal void WriteReservedBraceletAngle(int angle) => _motion.Angle = angle;
+    internal bool ReservedBraceletChildActive => _braceletThrow?.Active == true;
+    internal NativeBraceletThrow? ReservedThrow => _braceletThrow;
+    internal void WriteReservedBraceletAngle(int angle) => _braceletThrow?.SetAngle(angle);
     private CarriedObjectMotion _motion;
     private int _angle, _speed, _flashLimit;
     private bool _released, _damagedLink, _terrainEffects;
     private bool _settled;
-    private bool _braceletChildInitialized;
+    private NativeBraceletThrow? _braceletThrow;
     private Player? _holder;
     private bool Small => Minion is not null;
     internal override bool CollisionEnabled => false;
@@ -37,6 +38,12 @@ internal sealed partial class KingMoblinBomb : EnemyCharacter, ITerrainShadowSou
         CopyPositionHigh(minion?.Position??boss.Position,minion?.ZFixed??boss.ZFixed);
         _angle=minion is null?boss.Angle:0;
         Name=minion is null?"KingMoblinBomb":"KingMoblinMinionBomb";
+        if (minion is null)
+            _braceletThrow = new(boss.World.Room, 0, () => Held, () => !IsDead && State == 2 && _released && !_settled,
+                () => Position, () => ZFixed, (position, zHigh) => CopyPositionHigh(position, zHigh << 8),
+                _ => { _released = true; _holder = null; }, () => _settled = true,
+                ApplyMovementSpeed, BraceletWeightDatabase.For(AssetRoot), boss.World.Throwing);
+
     }
     internal void Throw(int angle,int? speedZ,int? speed=null,bool terrainEffects=true)
     {
@@ -71,8 +78,8 @@ internal sealed partial class KingMoblinBomb : EnemyCharacter, ITerrainShadowSou
                 // kingMoblinBomb_state2@atRest restores visiblec2 only after
                 // the reserved bracelet child finishes its throw and bounces.
                 if(_settled) { State=4; ZIndex=ObjectDrawPriority.BehindLinkZIndex; }
-                else if(_released && Position.Y<0x30 && (_motion.ZFixed>>8)==0)
-                { _motion.SpeedZ >>= 1; _motion.SpeedRaw=ObjectSpeed.Speed40; }
+                else if(_braceletThrow is { Active: true } child && Position.Y<0x30 && (ZFixed>>8)==0)
+                    child.SlowOnPlatform();
                 TickFuse(frame.Counter); break;
             case 3:
                 if(!TickFuse(frame.Counter)) break;
@@ -112,26 +119,22 @@ internal sealed partial class KingMoblinBomb : EnemyCharacter, ITerrainShadowSou
     }
     internal void UpdateBraceletChild(Player player, bool frozen = false)
     {
-        // PART $47 state 2 is its own ballistic throw, not the reserved
-        // bracelet child used by PART $3f state 2.
-        if(Small || IsDead || State!=2 || _settled) return;
-        if(frozen && (!_released || _braceletChildInitialized)) return;
-        if(!_released)
+        // PART $47 is a separate ballistic throw. The large bomb uses
+        // the common reserved ITEM C, independently of its PART position.
+        if (_braceletThrow is not { } child || IsDead || State != 2 || _settled) return;
+        if (!_released && !frozen)
         {
-            if(!player.IsCarryingObject) {_released=true; _motion.SpeedZ=0;}
-            else _motion.Hold(player);
-        }
-        if(_released)
-        {
-            _braceletChildInitialized=true;
-            _motion.AdvanceHorizontal(Boss.World.Throwing, Boss.World.Room, ApplyMovementSpeed);
-            if(_motion.AdvanceVertical(Boss.World.Bracelet))
+            if (!player.IsCarryingObject)
+                child.Begin(CarriedObjectMotion.DirectionIndex(player.FacingVector), 0xff, false);
+            else
             {
-                Boss.World.Sound(SoundId.SndBombLand);
-                _settled=!_motion.Bounce(Boss.World.Throwing);
+                var offset = CarriedObjectMotion.HeldOffset(player);
+                CopyPositionHigh(new((byte)((int)player.PrecisePosition.X + offset.X),
+                    (byte)(int)player.PrecisePosition.Y), (player.EnemyContactZ + offset.Y) << 8);
             }
         }
-        Position=_motion.GroundPosition; QueueRedraw();
+        child.Update(Boss.World.Sound, frozen);
+        QueueRedraw();
     }
     private void UpdateSmall(RoomEntityFrame frame)
     {
@@ -158,6 +161,7 @@ internal sealed partial class KingMoblinBomb : EnemyCharacter, ITerrainShadowSou
     private void Explode()
     {
         _terrainEffects=false;
+        _braceletThrow?.Cancel();
         if(Held) _holder?.EndCarriedObjectPose();
         _holder=null;
         // both native handlers write oamFlags=$0a: bit 3 selects the
@@ -189,12 +193,16 @@ internal sealed partial class KingMoblinBomb : EnemyCharacter, ITerrainShadowSou
         if(Small || IsDead) return false;
         if(Held)
         {
-            _motion.Release(player,direction,Boss.World.Bracelet); _released=true; _braceletChildInitialized=false; _holder=null; return true;
+            _braceletThrow!.Begin(CarriedObjectMotion.DirectionIndex(player.FacingVector),
+                direction == Vector2I.Zero ? 0xff : CarriedObjectMotion.DirectionIndex(direction) * ObjectAngle.Right,
+                RingEffects.UsesStrongThrow(player.Inventory));
+            player.EndCarriedObjectPose();
+            return true;
         }
         if(State!=4 || player.IsCarryingObject || player.CutsceneControlled) return false;
         Vector2 delta=Position-(player.Position+(Vector2)player.FacingVector*6);
         if(System.Math.Abs(delta.X)>=13 || System.Math.Abs(delta.Y)>=13) return false;
-        State=2; _released=false; _settled=false; _braceletChildInitialized=false; _holder=player; _motion=new(Position);
+        State=2; _released=false; _settled=false; _holder=player; _motion=new(Position);
         // kingMoblinBomb_state2@justGrabbed: visiblec1, retained on release.
         ZIndex=ObjectDrawPriority.InFrontOfLinkZIndex;
         player.BeginCarriedObjectPose(); return true;
