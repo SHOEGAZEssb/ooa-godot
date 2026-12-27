@@ -28,6 +28,9 @@ internal sealed class GoronCaveRoomEntity(NpcCharacter actor, bool interactive =
     }
     public NpcCharacter Npc => Entity;
     public bool Finished => !Entity.Active;
+    // interactionAnimateAsNpc / npcFaceLinkAndAnimate resolve contact after
+    // Link's fixed-point movement, not as a pre-movement obstacle.
+    public bool BlocksBeforeInteractions => false;
     public bool BlocksLink(Vector2 position) => interactive && Entity.ScriptButtonSensitive && Entity.BlocksLinkCenter(position);
     public NpcCharacter? FindTalkTarget(Player player) => interactive && Entity.CanTalkTo(player) ? Entity : null;
 }
