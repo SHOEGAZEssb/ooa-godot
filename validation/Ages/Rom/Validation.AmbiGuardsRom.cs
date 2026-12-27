@@ -40,6 +40,8 @@ public sealed partial class ValidationRoot
                 rom[address] = 0x11; rom[address + 1] = 0x54; rom[address + 2] = (byte)guard.Actor.SubId;
                 rom.Word(address + 10, (int)(guard.Actor.Position.Y * 256));
                 rom.Word(address + 12, (int)(guard.Actor.Position.X * 256));
+                FailIf(!guard.Actor.InitializationPending || guard.Actor.Health!=rom[address+0x29],
+                    $"Ambi guard ${guard.Actor.SubId:x2} must remain at native zero health until its state-zero visit.");
             }
             int update = 0;
             bool warningSeen = false;
@@ -72,6 +74,7 @@ public sealed partial class ValidationRoot
                     var actor = guard.Actor;
                     FailIf(actor.State != rom[address + 4] || actor.Counter != rom[address + 6] || actor.Counter2 != rom[address + 7] ||
                         actor.Angle != rom[address + 9] || actor.Speed != rom[address + 0x10] ||
+                        actor.Health != rom[address + 0x29] ||
                         actor.Position != new Vector2(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f) ||
                         actor.Seen != rom[address + 0x34] || actor.Alert != rom[address + 0x35] || actor.Delay != rom[address + 0x36],
                         $"Ambi guard ${group:x}:${room:x2}/$54:${actor.SubId:x2}, update={update}, batch={batch}: " +

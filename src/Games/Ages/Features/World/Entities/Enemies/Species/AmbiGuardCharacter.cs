@@ -37,7 +37,7 @@ internal sealed partial class AmbiGuardCharacter : EnemyCharacter, ITerrainShado
         _beginPalaceBoot = beginPalaceBoot;
         _owner = owner; _patrol = patrol; SubId = subid;
         _movement = new(this, room);
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain, nativeSpeed: () => Speed);
         Visible = false;
     }
@@ -90,7 +90,7 @@ internal sealed partial class AmbiGuardCharacter : EnemyCharacter, ITerrainShado
     {
         AssetRoot = AgesGameContent.AssetRoot;
         if (State != 0 || IsDead) return;
-        _owner.Random.Next(); // enemyStandardUpdate reloads var3d on every failed allocation.
+        ConsumeNativeStandardInit(_owner.Random); // standard init reloads var3d on every failed allocation.
         Speed = _patrol.Speed; _command = 0; RunScript();
         if (_owner.SaveData?.HasRoomFlag(4, 0xfc, 0x80) == true) { Finish(); return; }
         _detector = TryCreateDetector();
