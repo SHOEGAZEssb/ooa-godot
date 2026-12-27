@@ -121,7 +121,8 @@ internal sealed partial class KingMoblinBomb : EnemyCharacter, ITerrainShadowSou
     {
         // PART $47 is a separate ballistic throw. The large bomb uses
         // the common reserved ITEM C, independently of its PART position.
-        if (_braceletThrow is not { } child || IsDead || State != 2 || _settled) return;
+        if (_braceletThrow is not { } child) return;
+        if (!child.Active && (IsDead || State != 2 || _settled)) return;
         if (!_released && !frozen)
         {
             if (!player.IsCarryingObject)
@@ -161,7 +162,8 @@ internal sealed partial class KingMoblinBomb : EnemyCharacter, ITerrainShadowSou
     private void Explode()
     {
         _terrainEffects=false;
-        _braceletThrow?.Cancel();
+        // ITEM C already visited this update. Its next visit detects the
+        // related PART state change and retires itself, just like the ROM.
         if(Held) _holder?.EndCarriedObjectPose();
         _holder=null;
         // both native handlers write oamFlags=$0a: bit 3 selects the

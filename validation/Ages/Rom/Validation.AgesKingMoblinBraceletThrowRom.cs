@@ -5,6 +5,7 @@ public sealed partial class ValidationRoot
     private void ValidateAgesKingMoblinBraceletThrowRom()
     {
         foreach (bool batched in new[] { false, true })
+        foreach (bool explodeInFlight in new[] { false, true })
         {
             ReinitializeGameplayForValidation();
             LoadValidationRoom(2, 0xaf);
@@ -51,6 +52,15 @@ public sealed partial class ValidationRoot
             int visits=0;
             while(native[child]!=0 && visits++<100)
             {
+                if (explodeInFlight && visits == 5)
+                {
+                    // The lit fuse expires during the PART visit, after ITEM C.
+                    F1Set(actor, "<Fuse>k__BackingField", 0);
+                    F1Set(actor, "<Flashes>k__BackingField", 9);
+                    F1Set(actor, "_flashLimit", 10);
+                    actor.Animation.SetParameter(1);
+                    native[part+6]=0; native[part+7]=9; native[part+0x21]=1; native[part+0x32]=10;
+                }
                 StepGameplayUpdates(1,Vector2.Zero,batched:batched,afterUpdate:() =>
                 {
                     native[0xcc00]=(byte)_entities.FrameCounter;
@@ -59,6 +69,8 @@ public sealed partial class ValidationRoot
                         actor.Position!=new Vector2(native.Word(part+12),native.Word(part+10))/256 ||
                         actor.ZFixed!=unchecked((short)native.Word(part+14)),
                         $"King Moblin release visit {visits}: related PART state/XYZ {actor.State}/{native[part+4]}, {actor.Position}/{new Vector2(native.Word(part+12),native.Word(part+10))/256}, Z {actor.ZFixed}/{unchecked((short)native.Word(part+14))}, active {motion.Active}/{native[child]!=0}.");
+                    if (explodeInFlight && visits == 5)
+                        FailIf(actor.State != 5 || !motion.Active, "Exploding PART keeps ITEM C until the next original item visit.");
                     if(motion.Active)
                         FailIf(motion.Position!=new Vector2(native.Word(child+12),native.Word(child+10))/256 ||
                             motion.ZFixed!=unchecked((short)native.Word(child+14)) ||
@@ -67,7 +79,8 @@ public sealed partial class ValidationRoot
                             $"King Moblin release visit {visits}: ITEM C motion {motion.Position}/{new Vector2(native.Word(child+12),native.Word(child+10))/256}, Z {motion.ZFixed}/{unchecked((short)native.Word(child+14))}, speed {motion.Speed}/{native[child+0x10]}, velocity {motion.SpeedZ}/{unchecked((short)native.Word(child+0x14))}.");
                 });
             }
-            FailIf(motion.Active || actor.State != 4 || visits<30, "Thrown bomb must finish its native bounce on the raised platform.");
+            FailIf(motion.Active || (explodeInFlight ? actor.State != 5 || visits != 6 : actor.State != 4 || visits < 30),
+                "Thrown bomb must retire its reserved child on the original bounce or post-explosion visit.");
             _entities.Clear(); parent.Free(); _player.EndCutsceneControl();
         }
     }
