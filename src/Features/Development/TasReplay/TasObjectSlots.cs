@@ -25,8 +25,8 @@ internal readonly record struct TasNpcSlotSnapshot(
 internal sealed record TasObjectSlots(
     Dictionary<string, TasObjectSlot[]> Slots)
 {
-    private static readonly string EmptyRawSlot = new('0', 0x80);
-    internal static TasObjectSlots Capture(GameplaySession session, Player player, bool? linkOccupied)
+    internal static TasObjectSlots Capture(GameplaySession session, Player player, bool? linkOccupied,
+        TasRawSlotCache? rawCache = null)
     {
         // Preserve the exact pre-capture WRAM view without allocating and
         // copying unrelated persistent/room bytes and seed-tree state.
@@ -34,12 +34,13 @@ internal sealed record TasObjectSlots(
         try
         {
             session.Inventory.RuntimeState.CopyWramBytes(0xd000, wram.AsSpan(0, 0x1000));
-            return Capture(session, player, linkOccupied, wram);
+            return Capture(session, player, linkOccupied, wram, rawCache);
         }
         finally { ArrayPool<byte>.Shared.Return(wram); }
     }
 
-    private static TasObjectSlots Capture(GameplaySession session, Player player, bool? linkOccupied, byte[] wram)
+    private static TasObjectSlots Capture(GameplaySession session, Player player, bool? linkOccupied, byte[] wram,
+        TasRawSlotCache? rawCache)
     {
         var entities = session.Entities;
         const int baseAddress = 0xd000, pageStride = 0x100, slotBytes = 0x40;
@@ -47,7 +48,7 @@ internal sealed record TasObjectSlots(
         string Raw(int address)
         {
             var bytes = wram.AsSpan(address - baseAddress, slotBytes);
-            return bytes.IndexOfAnyExcept((byte)0) < 0 ? EmptyRawSlot : Convert.ToHexStringLower(bytes);
+            return rawCache is null ? TasRawSlotCache.Encode(bytes) : rawCache.Get(bytes, address);
         }
 
         TasObjectSlot[] Pages(int first, int count, int offset, Action<int,TasObjectSlot> inspect)
@@ -1412,5 +1413,30 @@ internal sealed record TasObjectSlot(int address, string raw)
         foreach (var (key, value) in _fields!)
             if (!other._fields!.TryGetValue(key, out var previous) || !Equals(value, previous)) return false;
         return true;
+    }
+}
+
+
+/// <summary>Reuses immutable raw-slot strings only for byte-identical consecutive snapshots.</summary>
+internal sealed class TasRawSlotCache
+{
+    private const int BaseAddress = 0xd000, SlotBytes = 0x40, SlotCount = 64;
+    private static readonly string EmptyRawSlot = new('0', SlotBytes * 2);
+    private readonly byte[] _previous = new byte[SlotCount * SlotBytes];
+    private readonly string?[] _raw = new string?[SlotCount];
+
+    internal static string Encode(ReadOnlySpan<byte> bytes) =>
+        bytes.IndexOfAnyExcept((byte)0) < 0 ? EmptyRawSlot : Convert.ToHexStringLower(bytes);
+
+    internal string Get(ReadOnlySpan<byte> bytes, int address)
+    {
+        int offset = address - BaseAddress;
+        int slot = offset / SlotBytes;
+        var previous = _previous.AsSpan(offset, SlotBytes);
+        var prior = _raw[slot];
+        if (prior is not null && bytes.SequenceEqual(previous)) return prior;
+        var raw = Encode(bytes);
+        bytes.CopyTo(previous);
+        return _raw[slot] = raw;
     }
 }

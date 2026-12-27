@@ -48,6 +48,7 @@ internal sealed class TasReplayCapture : IDisposable
     internal byte Held => _held;
     internal byte Pressed => _pressed;
     internal bool CaptureObjectSlots { get; }
+    internal TasRawSlotCache? RawSlotCache { get; }
     internal bool CaptureSlotsForNextUpdate => CaptureObjectSlots && _updateCount >= _firstSlotUpdate;
 
     internal TasReplayCapture(string input, string output, bool capturePixels, bool captureObjectSlots = false,
@@ -64,6 +65,7 @@ internal sealed class TasReplayCapture : IDisposable
         Directory.CreateDirectory(output);
         _output = output;
         CaptureObjectSlots = captureObjectSlots;
+        RawSlotCache = captureObjectSlots ? new TasRawSlotCache() : null;
         _compactSlotRows = captureObjectSlots && !DisplayFrames && !fullSlotRows;
         _liveInput = liveInput;
         if (liveInput is null) _input = File.OpenText(input);

@@ -2,6 +2,58 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedTasRawSlotCache()
+    {
+        var cache = new TasRawSlotCache();
+        var bank = new byte[0x1000];
+        var random = new Random(585);
+        for (int pass = 0; pass < 128; pass++)
+        {
+            int offset = (pass % 64) * 0x40;
+            var bytes = bank.AsSpan(offset, 0x40);
+            if (pass < 64) random.NextBytes(bytes);
+            else bytes.Clear();
+            for (int slot = 0; slot < 64; slot++)
+            {
+                var raw = bank.AsSpan(slot * 0x40, 0x40);
+                int address = 0xd000 + slot * 0x40;
+                string result = cache.Get(raw, address);
+                FailIf(result != Convert.ToHexStringLower(raw) ||
+                    !ReferenceEquals(result, cache.Get(raw, address)),
+                    $"Raw cache changed slot ${address:x4} at pass {pass}.");
+            }
+        }
+
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                if (game == OracleGame.Ages) root.LoadDebugRoom(4, 0x70);
+                else root._seasonsGameplay!.DebugTravel(4, 0x38);
+                var session = root._gameplaySession!;
+                var player = root._scene.Player;
+                var app = new ApplicationValidationFixture(root);
+                var snapshots = new TasRawSlotCache();
+                TasObjectSlots? first = null;
+                string[]? firstRaw = null;
+                void Compare()
+                {
+                    bool? occupied = player.NativeObjectSlotAllocated;
+                    var expected = TasObjectSlots.Capture(session, player, occupied);
+                    var actual = TasObjectSlots.Capture(session, player, occupied, snapshots);
+                    foreach (var (pool, slots) in expected.Slots)
+                        for (int i = 0; i < slots.Length; i++)
+                            FailIf(!slots[i].SameSnapshot(actual.Slots[pool][i]),
+                                $"{game}: cached full slot snapshot differs at {pool}/{i}.");
+                    first ??= actual;
+                    firstRaw ??= actual.Slots.Values.SelectMany(slots => slots).Select(slot => slot.raw).ToArray();
+                    FailIf(!first.Slots.Values.SelectMany(slots => slots).Select(slot => slot.raw).SequenceEqual(firstRaw),
+                        $"{game}: cached snapshot mutated after a later capture.");
+                }
+                Compare();
+                app.StepLogicalUpdates(120, Vector2.Zero, batched: batched, afterUpdate: Compare);
+            });
+    }
+
     private void ValidateSharedRoomPackGraphics()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

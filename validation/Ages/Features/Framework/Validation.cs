@@ -1718,6 +1718,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedCompanionWeaponRecoilRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedCompanionForcedDismountRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedLinkSlotRetirementRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedTasRawSlotCache, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRoomPackGraphics, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedMoblinFlagGraphicsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDynamicSparkleGraphicsRom, requiresRom: true, usesAgesFixture: false);

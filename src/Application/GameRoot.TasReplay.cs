@@ -220,7 +220,7 @@ public partial class GameRoot
         bool? linkOccupied = _arrival?.LinkObjectAllocated ?? _seasonsGameplay?.SummonedArrivalLinkAllocated
             ?? (active && !initializingGame ? _scene.Player.NativeObjectSlotAllocated : (bool?)null);
         var diagnostics = includeObjectSlots && active && _newGameIntro is null
-            ? TasObjectSlots.Capture(_gameplaySession!, _scene.Player, linkOccupied) : null;
+            ? TasObjectSlots.Capture(_gameplaySession!, _scene.Player, linkOccupied, _tasReplay?.RawSlotCache) : null;
         return new
         {
             frontend = _frontendIntro?.Stage.ToString(),
