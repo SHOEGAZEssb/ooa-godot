@@ -38,6 +38,6 @@ internal sealed class GoronBigBangController(GoronCaveScriptHost host)
         Clear();
         if(_changedLayout) { Layout("normalRoomLayout",false); Layout("normalRoomLayout",true); Exit(0); }
         _changedLayout=false;
-        Context.Player.SetScriptedLinkAnimationMode(null);
+        Context.Player.CancelOwnedNativeState08(host);
     }
 }

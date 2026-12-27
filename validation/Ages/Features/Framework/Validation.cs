@@ -576,6 +576,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateBuriedTreasureRom, requiresRom: true);
         RunIsolatedValidation(ValidateScriptedRewardsRom, requiresRom: true);
         RunIsolatedValidation(ValidateGenericNpcScriptRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedState08AnimationLatchRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedForcedSwordSpinRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFirstSwordSequence, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFirstMakuTree, usesAgesFixture: false);
@@ -1870,6 +1871,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateGoronDance);
         RunIsolatedValidation(ValidateGoronElderAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateGoronGallery);
+        RunIsolatedValidation(ValidateGoronBigBangAnimationLatchRom, requiresRom: true);
         RunIsolatedValidation(ValidateGoronBigBang);
         RunIsolatedValidation(ValidateGoronBigBangPrizeRom, requiresRom: true);
         RunIsolatedValidation(ValidateGoronBigBangPartLifetime);

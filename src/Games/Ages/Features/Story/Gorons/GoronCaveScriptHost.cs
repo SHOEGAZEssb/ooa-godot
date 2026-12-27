@@ -234,6 +234,11 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
     {
         Context.Player.SetScriptedCoordinateHigh(horizontal: false, y);
         Context.Player.SetScriptedCoordinateHigh(horizontal: true, x);
+        RequestGroundedState08(direction);
+    }
+
+    private void RequestGroundedState08(Vector2I direction)
+    {
         Context.Player.Face(direction);
         Context.Player.PutOnGroundForScript();
         Context.Player.RequestNativeState08Control(this);
@@ -297,7 +302,7 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
     };
     public override void WriteMemory(string binding, int value)
     {
-        if(binding=="wcc50") { Context.Player.SetScriptedLinkAnimationMode(value); return; }
+        if(binding=="wcc50") { QueueDanceAnimation(value); return; }
         if(binding.StartsWith("wTmpcfc0.goronDance.",StringComparison.Ordinal))
         { Wram.SetWramByte(DanceAddress(binding),(byte)value); return; }
         int address = binding switch
@@ -396,8 +401,8 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
             case "goron_checkLinkInAir": _zero=Context.Player.TopDownAirZ==0; return;
             case "clearParts": BigBang!.Clear(); return;
             case "setLinkToState08AndSetDirection":
-                Context.Player.BeginCutsceneControl(owner:this);
-                Context.Player.Face(parts[1] switch {"DIR_LEFT"=>Vector2I.Left,"DIR_DOWN"=>Vector2I.Down,_=>throw UnsupportedCommand(handler)}); return;
+                RequestGroundedState08(parts[1] switch {"DIR_LEFT"=>Vector2I.Left,"DIR_DOWN"=>Vector2I.Down,
+                    "DIR_UP"=>Vector2I.Up,"DIR_RIGHT"=>Vector2I.Right,_=>throw UnsupportedCommand(handler)}); return;
             case "AskElderSecret":
                 _secretPending=true; int generation=_generation;
                 if(_owner.OpenSecretMenu is null||!_owner.OpenSecretMenu(8,valid=>

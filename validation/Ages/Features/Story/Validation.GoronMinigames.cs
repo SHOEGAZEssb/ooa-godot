@@ -12,6 +12,34 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(1,Vector2.Zero);
         }
     }
+    private void ValidateGoronBigBangAnimationLatchRom()
+    {
+        LoadValidationRoom(3,0x3e);StepGameplayUpdates(4,Vector2.Zero);
+        var host=_roomEvents.Get<GoronCaveEvent>().Actors.Single();
+        _player.WarpTo(new(80.25f,64.5f));_player.Face(Vector2I.Down);
+        _inventory.EquipA(0);_inventory.EquipB(0);
+        host.SetInputEnabled(false);
+        var rom=new BraceletRom(_currentRoom,_player.PrecisePosition,2,0xff);
+        rom.LoadSave(_saveData);rom.InitializeWalkingAnimation();rom[0xd01a]=0xc1;rom[0xcd00]=1;rom[0xcc8a]=0x81;
+        host.RunNativeHandler("setLinkToState08AndSetDirection, DIR_DOWN");rom.RequestState08();
+        void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,afterUpdate:()=>
+        {
+            rom.UpdateLinkItems(_entities.FrameCounter,0);
+            foreach(int at in new[]{0xd005,0xd020,0xd021,0xd022,0xd023,0xd030,0xd031})
+                FailIf(_runtimeState.ReadWramByte(at)!=rom[at],$"Big Bang scripted state08 byte ${at:x4} differs.");
+        });
+        Step(2);
+        foreach(byte mode in new byte[]{2,8})
+        {
+            int before=_runtimeState.ReadWramByte(0xd030);
+            host.WriteMemory("wcc50",mode);rom[0xcc50]=mode;
+            FailIf(_runtimeState.ReadWramByte(0xd030)!=before||_runtimeState.ReadField("wcc50")!=mode,
+                "Big Bang result pose must be latched, not applied by the source script's write.");
+            Step(1);
+        }
+        host.SetInputEnabled(true);rom[0xcc8a]=0;Step(1);
+    }
+
     private void ValidateGoronBigBang()
     {
         // bank3.objectSpeedTable has 40 words per speed. Halving PART $49's

@@ -2,6 +2,43 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedState08AnimationLatchRom()
+    {
+        foreach(var game in new[]{OracleGame.Ages,OracleGame.Seasons})
+            WithGameplayCheckpoint(game,(root,batched)=>
+            {
+                var session=root._gameplaySession!;var player=root._scene.Player;
+                var entities=session.Entities;var memory=session.Rooms.RuntimeState;
+                var app=new ApplicationValidationFixture(root);
+                if(game==OracleGame.Ages)root.LoadDebugRoom(0,0x33);else root._seasonsGameplay!.DebugTravel(0,0x97);
+                entities.Clear();player.ClearNativeItemParents();player.Inventory.EquipA(0);player.Inventory.EquipB(0);
+                player.WarpTo(new(80.25f,64.5f));player.Face(Vector2I.Down);
+                var rom=new BraceletRom(session.Rooms.CurrentRoom,player.PrecisePosition,2,0xff,game:game);
+                rom.LoadSave(session.Rooms.SaveData);rom.InitializeWalkingAnimation();rom[0xd01a]=0xc1;rom[0xcd00]=1;
+                memory.SetField("wDisabledObjects",0x81);rom[0xcc8a]=0x81;
+                player.RequestNativeState08Control(new object());rom.RequestState08();
+                void Step(int count)=>app.Step(count,Vector2.Zero,batched:batched,afterUpdate:()=>
+                {
+                    rom.UpdateLinkItems(entities.FrameCounter,0);
+                    foreach(int at in new[]{0xd005,0xd020,0xd021,0xd022,0xd023,0xd030,0xd031})
+                        FailIf(memory.ReadWramByte(at)!=rom[at],$"{game}: state08 deferred animation byte ${at:x4} differs.");
+                });
+                Step(2);
+                foreach(byte mode in new byte[]{2,8})
+                {
+                    int before=memory.ReadWramByte(0xd030);
+                    memory.SetField("wcc50",mode);rom[0xcc50]=mode;
+                    FailIf(memory.ReadWramByte(0xd030)!=before||rom[0xd030]!=before,
+                        "Writing wcc50 must not select the new pose before Link's visit.");
+                    Step(1);
+                    FailIf(memory.ReadWramByte(0xd030)!=mode||memory.ReadField("wcc50")!=0||rom[0xcc50]!=0,
+                        "Native state08 must consume the exact requested pose on its next visit.");
+                }
+                memory.SetField("wDisabledObjects",0);rom[0xcc8a]=0;Step(1);
+                FailIf(!player.NativeNormalStateForInteraction||rom[0xd004]!=1,"Clearing the native mask must retire state08.");
+            });
+    }
+
     private void ValidateSharedForcedSwordSpinRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
