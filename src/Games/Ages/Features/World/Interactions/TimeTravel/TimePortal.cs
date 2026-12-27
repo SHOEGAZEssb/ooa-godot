@@ -28,6 +28,12 @@ public partial class TimePortal : TransitionOffsetNode2D
     internal bool Expired { get; private set; }
     public bool Active => !Entered && !Expired && _state == TimePortalState.Active;
     public bool Temporary { get; private set; }
+    internal bool TemporaryMenuDisabled => Temporary && _menuDisabled();
+    internal void ExpireTemporary()
+    {
+        Expired = true;
+        Visible = false;
+    }
     internal bool Awakening => _state == TimePortalState.AwaitSongEnd;
     internal bool NativeInitializationPending => Temporary ? _temporaryState == 0 : _state == TimePortalState.AwaitPortalTile;
     internal byte? PendingGraphicsHeader => !Temporary && NativeInitializationPending &&
@@ -91,7 +97,7 @@ public partial class TimePortal : TransitionOffsetNode2D
             throw new InvalidOperationException(
                 "Temporary time portal has invalid animation data.");
         _state = TimePortalState.Active;
-        Visible = true;
+        Visible = false;
         QueueRedraw();
     }
 
@@ -192,7 +198,7 @@ public partial class TimePortal : TransitionOffsetNode2D
     {
         if (_state == TimePortalState.AwaitPortalTile)
             TryInitializePlaced();
-        if (_state != TimePortalState.Active)
+        if (_state != TimePortalState.Active || Temporary && NativeInitializationPending)
             return ScreenTransitionPresentation.Hidden;
 
         Visible = true;

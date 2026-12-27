@@ -3613,11 +3613,14 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         var portal = new TimePortal { Name = $"TimePortal_{record.SubId:x2}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
         portal.InitializePlaced(record, room, StartsActive(record, group, room.Id), _saveData,
             owner.ReadPlayingInstrument, owner.OnSoundRequested);
-        return new TimePortalRoomEntity(portal, owner.OnTimePortalEntered);
+        return new TimePortalRoomEntity(portal, owner.OnTimePortalEntered, owner);
     }
 
     private IEnumerable<IRoomEntity> SavedTimePortal(int group, OracleRoomData room)
     {
+        // checkSpawnTimeportalInteraction resets the room's watcher, even
+        // when there is no matching saved portal or the pool is full.
+        _runtimeState.SetWramByte(AgesWramAddress.wcddd, 0);
         if (_saveData is not null &&
             _saveData.TimePortalGroup == group &&
             _saveData.TimePortalRoom == room.Id)
@@ -3625,7 +3628,10 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             timePortals.ApplyEntryTileReplacement(
                 room, _saveData.TimePortalPosition, _animationTick());
             if (owner.InteractionSlotAvailable)
+            {
+                _runtimeState.SetWramByte(AgesWramAddress.wcddd, 1);
                 yield return CreateTemporaryTimePortal(room, PointForPackedPosition(_saveData.TimePortalPosition));
+            }
         }
     }
 
@@ -3639,8 +3645,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             ZIndex = ObjectDrawPriority.BehindLinkZIndex
         };
         portal.InitializeTemporary(timePortals.TemporaryVisual, room, position, _saveData,
-            () => _runtimeState.ReadWramByte(AgesWramAddress.wcde0) != 0);
-        return new TimePortalRoomEntity(portal, owner.OnTimePortalEntered);
+            () => _runtimeState.ReadField("wMenuDisabled") != 0);
+        return new TimePortalRoomEntity(portal, owner.OnTimePortalEntered, owner);
     }
 
     private static Vector2 PointForPackedPosition(int position) => new(

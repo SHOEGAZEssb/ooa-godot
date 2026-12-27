@@ -65,6 +65,22 @@ public sealed partial class RoomEntityManager
             AddEntity(AgesFactory.CreateTemporaryTimePortal(_roomForActiveEntities, position));
     }
 
+    // roomInitialization.func_02_7a3a runs after the ordinary Ages object
+    // pass. An absent portal is retried in the first free physical slot.
+    internal void AdvanceTemporaryTimePortalWatchdog()
+    {
+        int counter = _runtimeState.ReadWramByte(AgesWramAddress.wcddd);
+        if (counter == 0) return;
+        if (counter != 1)
+        {
+            _runtimeState.SetWramByte(AgesWramAddress.wcddd, (byte)(counter - 1));
+            return;
+        }
+        int packed = _saveData!.TimePortalPosition;
+        TrySpawnTemporaryTimePortal(new Vector2(
+            (packed & 15) * 16 + 8, (packed >> 4) * 16 + 8));
+    }
+
     internal bool ShouldShowAgesNpc(NpcCharacter npc) => _saveData is null
         ? npc.Active : _npcVisibility.ShouldShow(npc.BaseRecord, _saveData, _runtimeState);
 

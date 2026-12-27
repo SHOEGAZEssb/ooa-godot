@@ -2197,6 +2197,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateTimeWarpLandingFidelity);
         RunIsolatedValidation(ValidateAgesTimeWarpGraphicsContinuation, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateTimePortalContactFidelity);
+        RunIsolatedValidation(ValidateTemporaryTimePortalWatchdogRom, requiresRom: true);
         RunIsolatedValidation(ValidateHiddenPortalSpots);
         RunIsolatedValidation(ValidateRoom141WaterPushblocks);
         RunIsolatedValidation(ValidateEnterPastEvent);

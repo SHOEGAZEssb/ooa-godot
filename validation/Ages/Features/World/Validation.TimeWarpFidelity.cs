@@ -189,6 +189,77 @@ public sealed partial class ValidationRoot
         GD.Print("Validated $e1/$de asymmetric collision boundaries, bit-6 entry flag, return-portal initialization, leave gate, palette cadence, and stale-position deletion.");
     }
 
+    private void ValidateTemporaryTimePortalWatchdogRom()
+    {
+        LoadValidationRoom(0, 0x13);
+        const byte packed = 0x47;
+        _saveData.SetTimePortalLocation(0, 0x13, packed);
+        LoadValidationRoom(0, 0x13);
+        FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wcddd) != 1 ||
+            _entities.InteractionSlots.At(2)?.PresentationNode is not TimePortal { Temporary: true, Visible: false },
+            "Saved portal room entry must reserve its state-zero slot and arm the source watchdog.");
+        _entities.Clear();
+        _player.WarpTo(new Vector2(40, 72));
+        _runtimeState.SetField("wMenuDisabled", 0);
+        _runtimeState.SetWramByte(AgesWramAddress.wcddd, 2);
+        var rom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0,
+            (int)_player.Position.X, (int)_player.Position.Y);
+        const int first = 0xd240, second = 0xd340;
+        int menuAddress = _runtimeState.FieldAddress("wMenuDisabled");
+        rom[menuAddress] = 0;
+        rom[AgesWramAddress.wcddd] = 2;
+        rom[AgesWramAddress.wPortalPos] = packed;
+        for (int i = first; i <= 0xdf40; i += 0x100) rom[i] = 0;
+        var native = SomariaPrivate<FrontendRom>(rom, "_rom");
+
+        void Watchdog()
+        {
+            _entities.AdvanceTemporaryTimePortalWatchdog();
+            native.Call(0x7a3a, 2);
+            FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wcddd) != rom[AgesWramAddress.wcddd],
+                "Temporary portal watchdog must preserve the native decrement/retry counter.");
+            foreach (int slot in new[] { 2, 3 })
+            {
+                int address = 0xd040 + slot * 0x100;
+                var portal = _entities.InteractionSlots.At(slot)?.PresentationNode as TimePortal;
+                FailIf((portal is not null) != (rom[address] != 0) || portal is not null &&
+                    (!portal.Temporary || portal.Position != new Vector2(rom[address + 0x0d], rom[address + 0x0b])),
+                    "Temporary portal watchdog must allocate the same first free state-zero slot and position as the ROM.");
+            }
+        }
+
+        Watchdog(); // 2 -> 1, no birth.
+        Watchdog(); // 1, first state-zero birth.
+        Watchdog(); // 1 again, later duplicate birth before a portal visit.
+        FailIf(rom[first] == 0 || rom[second] == 0 ||
+            _entities.InteractionSlots.At(2)?.PresentationNode is not TimePortal { Visible: false } ||
+            _entities.InteractionSlots.At(3)?.PresentationNode is not TimePortal { Visible: false },
+            "Watchdog births must remain hidden before their native visits.");
+
+        void Visit(int address)
+        {
+            rom[0xffae] = 0x40; rom[0xffaf] = (byte)(address >> 8);
+            byte[] caller = [0x16, (byte)(address >> 8), 0xcd, 0x68, 0x7b, 0xc9];
+            for (int i = 0; i < caller.Length; i++) rom[0xc100 + i] = caller[i];
+            native.Call(0xc100, 0x10);
+        }
+
+        using (var pass = _entities.RunObjectPass(FixedUpdateClock.UpdateDelta, _player))
+            while (pass.MoveNext()) { }
+        Visit(first); Visit(second);
+        FailIf(rom[first] == 0 || rom[second] != 0 ||
+            _entities.InteractionSlots.At(2)?.PresentationNode is not TimePortal { Temporary: true, NativeInitializationPending: false } ||
+            _entities.InteractionSlots.At(3) is not null ||
+            _runtimeState.ReadWramByte(AgesWramAddress.wcddd) != rom[AgesWramAddress.wcddd] || rom[AgesWramAddress.wcddd] != 2,
+            "The live portal visit must refresh the watchdog and delete a duplicate only in a later slot.");
+        Watchdog();
+        _saveData.ClearTimePortalLocation();
+        LoadValidationRoom(0, 0x13);
+        FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wcddd) != 0,
+            "Room entry without a saved portal must clear the original watchdog.");
+        GD.Print("Validated native temporary portal allocation, liveness counter and earlier-slot duplicate rejection.");
+    }
+
     private void AdvanceTimeWarpToPhase(string phase)
     {
         for (int frame = 0; frame < 1000 && _transitions.TimeWarpPhaseName != phase && IsTransitioning; frame++)

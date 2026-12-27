@@ -287,6 +287,8 @@ public static class AgesWramAddress
     public const int wDeleteEnergyBeads = 0xcd2d;
     // include/wram.s: wLinkTimeWarpTile
     public const int wLinkTimeWarpTile = 0xcddc;
+    // include/wram.s: temporary timeportal liveness counter.
+    public const int wcddd = 0xcddd;
     // include/wram.s: wSentBackByStrangeForce
     public const int wSentBackByStrangeForce = 0xcdde;
     // include/wram.s: wcddf

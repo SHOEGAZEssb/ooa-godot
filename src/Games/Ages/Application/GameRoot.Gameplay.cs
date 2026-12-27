@@ -404,6 +404,13 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
 
     void IGameplayObjectPhases.AfterObjectTail(double delta)
     {
+        GameplayObjectPass pass = _objectPass;
+        // A source warp still belongs to cutscene01 until its request is
+        // consumed after the object/status pass, just like ordinary arrivals.
+        if (!pass.ArrivalOwnsUpdate && !pass.ToggleOwnedUpdate && !pass.NativeCutsceneOwnedUpdate &&
+            !pass.ScrollOwnedUpdate && (!pass.RoomTransitionOwnedUpdate || _transitions.NativeOrdinaryTransitionPass ||
+            _transitions.NativeOrdinaryTimeWarpArrivalPass))
+            _entities.AdvanceTemporaryTimePortalWatchdog();
         _roomEvents.AdvanceNativeCutscenesAfterObjects();
     }
 
