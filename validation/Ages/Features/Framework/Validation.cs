@@ -836,6 +836,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedSpikedBeetleWallRecoilRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedMoldormRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedWhispRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedWallFollowerWeaponContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPeahatRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedArmMimicRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedArmMimicScrollRom, requiresRom: true, usesAgesFixture: false);

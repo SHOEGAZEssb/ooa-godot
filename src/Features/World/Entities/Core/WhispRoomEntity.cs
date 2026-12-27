@@ -78,13 +78,8 @@ internal sealed class WhispRoomEntity
     public bool ApplySomariaBlockCollision(SomariaBlock block, ICollection<RoomEntitySpawn> spawns) =>
         ApplySomariaBlockCollision(block, Entity.Record.RawDamage, false, spawns);
 
-    protected override bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition)
-    {
-        if (effect != CollisionEffect.Effect1c) return false;
-        // Whisp's JUST_HIT handler ignores $8d and continues normal movement.
-        hook.NotifyObjectCollision();
-        return true;
-    }
+    protected override bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition) =>
+        ApplyNonDamagingSwitchHookContact(effect, hook);
 
     public override void HandleLinkContact(Player player) =>
         HandleNativeLinkContact(player, Entity.Record.DamageQuarters);

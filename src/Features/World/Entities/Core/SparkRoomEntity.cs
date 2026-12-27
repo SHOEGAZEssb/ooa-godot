@@ -61,13 +61,8 @@ internal sealed class SparkRoomEntity
         return new(true, seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate, true);
     }
 
-    protected override bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition)
-    {
-        if (effect != CollisionEffect.Effect1c) return false;
-        // spark's JUST_HIT handler ignores $8d and continues normal movement.
-        hook.NotifyObjectCollision();
-        return true;
-    }
+    protected override bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition) =>
+        ApplyNonDamagingSwitchHookContact(effect, hook);
 
     public void UpdateFrame(
         RoomEntityFrame frame,

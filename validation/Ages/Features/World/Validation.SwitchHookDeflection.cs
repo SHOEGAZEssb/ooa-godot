@@ -75,6 +75,8 @@ public sealed partial class ValidationRoot
                 FailIf(!(bool)pending.GetValue(hook)! || hook.State != 1 || !hook.CollisionEnabled ||
                     enemy.Health != health || _entities.SwitchHook.ExchangeActive,
                     $"${id:x2} did not deflect through its native corridor: hook={hook.Position}/{hook.State}, enemy={enemy.Position}.");
+                FailIf(effect == CollisionEffect.Effect1c && !enemy.NativeHitPending,
+                    "Effect $1c must publish enemy JUST_HIT on Switch Hook contact.");
                 FailIf(enemy.InvincibilityCounter != (id == 0x0e ? -20 : id == 0x4d ? -21 : 0) ||
                     enemy.KnockbackCounter != (id == 0x4d ? 11 : 0),
                     $"${id:x2} lost its collision damage-table counters.");

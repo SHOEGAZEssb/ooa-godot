@@ -244,6 +244,14 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
             "data/ages/objectCollisionTable.s:ITEMCOLLISION_SWITCH_HOOK $0d / object_code/common/items/switchHook.s:state3.");
     }
     protected virtual bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition) => false;
+
+    protected bool ApplyNonDamagingSwitchHookContact(int effect, SwitchHookItem hook)
+    {
+        if (effect != CollisionEffect.Effect1c) return false;
+        Entity.DeferNativeHitStatus();
+        hook.NotifyObjectCollision();
+        return true;
+    }
     public virtual bool CountsAsEnemy =>
         combatDescriptor.CountsAsEnemy &&
         // enemyDie transfers its count to PART_ENEMY_DESTROYED. Preserve
@@ -363,9 +371,10 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
             case 0: return true;
             case 0x20: return true; // projectile owner consumes the hit; no enemy status changes.
             case 0x1c:
-                // both damage rows are$1c: report weapon contact without
-                // health, recoil, invincibility or sound. Species using this
-                // helper must continue their AI on this non-boomerang hit.
+                // ENEMYDMG_1c publishes var2a (JUST_HIT) without changing
+                // health, recoil, invincibility or sound. The species
+                // dispatch decides whether motion continues on that visit.
+                Entity.DeferNativeHitStatus();
                 reportsContact = true;
                 return true;
             default: throw new NotSupportedException($"Enemy${DimitriCollisionType:x2} ineffective weapon column${collision:x2}: effect${effect:x2} is not represented.");

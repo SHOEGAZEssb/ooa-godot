@@ -60,7 +60,8 @@ internal partial class SparkCharacter : EnemyCharacter
 
     internal void UpdateFrame()
     {
-        if (BeginFrame())
+        // Non-boomerang JUST_HIT is ignored by enemyCode13; continue wall motion.
+        if (BeginFrame(continueDuringJustHit: true))
             return;
         if (_transformation?.Update(_angle, createsFairy: true) == true)
             return;
