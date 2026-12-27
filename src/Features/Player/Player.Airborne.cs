@@ -542,6 +542,9 @@ public partial class Player
 		// from the cliff speed rather than the blocked approach's speed.
 		_topDownMovementAngle = AngleForVector(_ledgeDirection);
 		_topDownMovementSpeedRaw = _ledgeSpeedRaw;
+		// State12 landing retains speedZ. Later external Z changes (such as
+		// a Switch Hook lift) resume gravity from that same native byte pair.
+		_topDownAirSpeedZ = _ledgeSpeedZ;
 		ClearLedgeHop();
 		ResetLinkWalkAnimation();
 		_walking = false;

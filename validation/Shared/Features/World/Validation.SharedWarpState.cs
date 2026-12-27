@@ -473,6 +473,8 @@ public sealed partial class ValidationRoot
                 // warp selector; the synthetic room has no live camera scroll.
                 // The native screen-boundary dispatcher is tested separately.
                 rom.AdvanceLedgeHandler();
+                FailIf(link.TopDownAirSpeedZ!=unchecked((short)rom.Word(0xd014)),
+                    $" {game}: state12 must retain shared vertical velocity after landing.");
                 FailIf(memory.ReadWramByte(0xd033) != rom[0xd033] || rom[0xd033] == 0xff,
                     $"{game}: ledge landing wall mask must refresh, native ${rom[0xd033]:x2}, clone ${memory.ReadWramByte(0xd033):x2}.");
                 var landed = new Vector2(rom.Word(0xd00c), rom.Word(0xd00a)) / 256;

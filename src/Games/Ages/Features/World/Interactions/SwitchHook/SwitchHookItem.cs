@@ -31,6 +31,8 @@ internal partial class SwitchHookItem : TransitionOffsetNode2D
     internal bool ChainAllocated => _chainCreated;
     private int _chainCounter = 3;
     internal int State { get; private set; }
+    // Native Item.subid distinguishes a grabbed tile (1) from an object (0).
+    internal int NativeSubId { get; private set; }
     internal int Substate { get; private set; }
     internal int Counter { get; private set; }
     internal bool Finished { get; private set; }
@@ -129,6 +131,7 @@ internal partial class SwitchHookItem : TransitionOffsetNode2D
                     tile.AllowsSource(_level.BreakSource))
                 {
                     if (_controller is null) throw new InvalidOperationException("Switch Hook tile exchange requires its world controller.");
+                    NativeSubId = 1;
                     State = 3;
                     Substate = 0;
                     _controller.Player.ClearInteractionKnockback(clearInvincibility: true);

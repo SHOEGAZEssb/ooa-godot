@@ -67,6 +67,8 @@ public sealed partial class ValidationRoot
                 Step(30);
                 FailIf(rom[0xd004] != 1 || _player.LedgeJumpPhase != LedgeJumpState.None,
                     "Ledge landing must restore normal control after the airborne interval.");
+                FailIf(_player.TopDownAirSpeedZ!=unchecked((short)rom.Word(0xd014)),
+                    "Normal state after ledge landing must retain native vertical speed.");
                 Step(8, 0x10); Step(8);
             }
         }

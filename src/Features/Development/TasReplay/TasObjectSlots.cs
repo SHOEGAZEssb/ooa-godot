@@ -171,7 +171,7 @@ internal sealed record TasObjectSlots(
                     slot.owner = nameof(SwitchHookItem);
                     slot.fields["enabled"] = 3;
                     slot.fields["id"] = 0x0a;
-                    slot.fields["subid"] = 0;
+                    slot.fields["subid"] = hook.NativeSubId;
                     slot.fields["state"] = hook.State;
                     slot.fields["substate"] = hook.Substate;
                     slot.fields["counter1"] = hook.Counter;
@@ -805,6 +805,14 @@ internal sealed record TasObjectSlots(
                     slot.fields["counter1"] = beamos.Counter;
                     slot.fields["counter2"] = beamos.Cooldown;
                     slot.fields["angle"] = beamos.Angle;
+                }
+                if(enemy is BubbleCharacter bubble)
+                {
+                    slot.fields["id"]=bubble.Record.Id;
+                    slot.fields["subid"]=bubble.Record.SubId;
+                    slot.fields["state"]=bubble.State;
+                    slot.fields["angle"]=bubble.Angle;
+                    slot.fields["speed"]=bubble.NativeSpeed;
                 }
                 if (enemy is FlyingTileCharacter flyingTile)
                 {

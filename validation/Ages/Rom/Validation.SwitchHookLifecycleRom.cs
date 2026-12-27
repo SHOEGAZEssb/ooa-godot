@@ -111,7 +111,7 @@ public sealed partial class ValidationRoot
                             context + ": underwater mode$2e must retain the source $c0-$c3 hook pose.");
                     if (nativeActive)
                     {
-                        FailIf(hook!.State != rom[0xd604] || hook.Substate != rom[0xd605] || hook.Counter != rom[0xd606] ||
+                        FailIf(hook!.NativeSubId!=rom[0xd602] || hook.State != rom[0xd604] || hook.Substate != rom[0xd605] || hook.Counter != rom[0xd606] ||
                             hook.Angle != rom[0xd609] || hook.ZHigh != (sbyte)rom[0xd60f] ||
                             hook.PrecisePosition != new Vector2(rom.Word(0xd60c) / 256.0f, rom.Word(0xd60a) / 256.0f) ||
                             hook.Visible != ((rom[0xd61a] & 0x80) != 0) ||

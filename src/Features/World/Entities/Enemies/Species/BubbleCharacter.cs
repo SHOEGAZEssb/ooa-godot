@@ -13,6 +13,7 @@ internal sealed partial class BubbleCharacter : EnemyCharacter
     internal ImportedEnemyDefinition Record { get; private set; }
     internal int State { get; private set; }
     internal int Angle { get; private set; }
+    internal int NativeSpeed=>State==0?0:_behavior.Speed;
     internal override bool InitializationPending => State == 0;
 
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room, Vector2 position,
@@ -23,7 +24,7 @@ internal sealed partial class BubbleCharacter : EnemyCharacter
         _random = random;
         _runtime = runtime;
         _movement = new(this, room);
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record),deferNativeInitialization:true);
         Visible = false;
     }
 
@@ -56,7 +57,7 @@ internal sealed partial class BubbleCharacter : EnemyCharacter
     internal void PrepareForScreenTransition()
     {
         if (State != 0) return;
-        _random.Next(); // common var3d initialization
+        ConsumeNativeStandardInit(_random); // shared deferred properties and var3d
         Angle = _random.Next().Value & _behavior.AngleMask;
         State = 8;
         Visible = true;
