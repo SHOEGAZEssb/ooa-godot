@@ -12,6 +12,17 @@ internal sealed class TimeWarpStateRom
             throw new System.InvalidOperationException("Native time-warp source did not publish/copy its palette selector and counter.");
         return _rom[0xcc50];
     }
+    internal byte Destination(byte activeTile, byte centerTile, bool occupied)
+    {
+        _rom[0xcc99] = activeTile; // wActiveTilePos
+        _rom[0xcbb9] = centerTile; // saved Link short position
+        _rom[0xcc2d] = 0; _rom[0xcc30] = 0x06;
+        _rom[0xcddf] = 1; // stage after source tileset restoration
+        _rom.Bank(2, 0xd980 + activeTile / 8, occupied ? (byte)(1 << (activeTile % 8)) : (byte)0);
+        _rom.Call(0x73b2, bank: 3, stackAddress: 0xc1f0); // func_03_7244@state3
+        return _rom[0xcc4a]; // wWarpDestPos
+    }
+
     internal byte CopyArrival(byte selector)
     {
         _rom[0xcc50] = selector;

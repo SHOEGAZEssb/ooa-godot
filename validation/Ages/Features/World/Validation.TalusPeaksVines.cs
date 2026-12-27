@@ -185,7 +185,7 @@ public sealed partial class ValidationRoot
 
             // exercise destination load and room scrolling in the actual
             // gameplay scheduler, including several updates per host frame.
-            _transitions.ApplyHarpTimeWarp(_player, _player.Position);
+            StageHarpWarpRequest(_transitions, _player, _player.Position);
             for (int updates = 0; IsTransitioning && updates < 1000; updates += 4) Step(4);
             FailIf(IsTransitioning || _activeGroup != 0 || _currentRoom.Id != 0x61,
                 $"Sprout ${target:x2} time travel failed to reach room 0:61.");

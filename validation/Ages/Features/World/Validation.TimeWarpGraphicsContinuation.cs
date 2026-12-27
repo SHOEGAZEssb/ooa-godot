@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             var pegasus=((PlayerWorld)player.World).Satchel.Pegasus;
             world.RequestPegasusDust(pegasus,signal:false);
             native[0xdf00]=3; native[0xdf01]=0x1a;
-            transitions.ApplyHarpTimeWarp(player,player.Position);
+            StageHarpWarpRequest(transitions, player, player.Position);
             native.ClearPhysicalItems();
             FailIf(!transitions.TimeWarpActive || player.PrecisePosition!=position ||
                 world.ReservedPegasusDust is not null || native[0xdf00]!=0 ||
@@ -37,6 +37,50 @@ public sealed partial class ValidationRoot
             foreach(int address in new[]{0xd020,0xd021,0xd022,0xd023,0xd030,0xd031})
                 FailIf(memory.ReadWramByte(address)!=native[address],
                     "Direct Harp timewarp must use native grounded WALK restart.");
+        });
+    }
+
+    private void ValidateAgesTimeWarpActiveLandingRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Ages, (root, batched) =>
+        {
+            var session = root._gameplaySession!;
+            var rooms = session.Rooms;
+            var player = root._scene.Player;
+            var transitions = (AgesRoomTransitionController)session.Transitions;
+            var app = new ApplicationValidationFixture(root);
+            foreach (bool harp in new[] { true, false })
+            {
+                root.LoadDebugRoom(0, 0x06);
+                session.Entities.Clear();
+                var landing = new TimeWarpLandingDatabase();
+                var destination = rooms.GetRoom(1, 0x06);
+                var point = Enumerable.Range(2, 5).SelectMany(y => Enumerable.Range(1, 8)
+                    .Select(x => new Vector2(x * 16 + 8, y * 16 - 2)))
+                    .First(p => landing.CanStandOnTile(destination, OracleRoomData.MetatileCenter(rooms.CurrentRoom.GetPackedPosition(p)), false) &&
+                        landing.CanStandOnTile(destination, OracleRoomData.MetatileCenter(rooms.CurrentRoom.GetPackedPosition(p + new Vector2(0, 5))), false));
+                player.WarpTo(point);
+                player.World.UpdateActiveLinkTile(point, airborne: false);
+                byte active = rooms.RuntimeState.ReadField("wActiveTilePos");
+                byte center = (byte)rooms.CurrentRoom.GetPackedPosition(point);
+                FailIf(active != center + 0x10, "Timewarp boundary fixture must straddle the active/center tile rows.");
+                var native = new TimeWarpStateRom();
+                byte expected = native.Destination(harp ? active : center, center, occupied: false);
+                FailIf(native.Destination(active, center, occupied: true) != center,
+                    "Occupied source active tile must fall back to Link's saved short position in the ROM.");
+                if (harp) transitions.ApplyHarpTimeWarp(player, point);
+                else transitions.ApplyTimePortalWarp(player, point);
+                FailIf(rooms.RuntimeState.ReadField("wActiveTilePos") != (harp ? active : center),
+                    "Harp must retain Link's active tile; portal contact must publish its own short position.");
+                for (int visit = 0; visit < 600 && rooms.ActiveGroup != 1; visit++)
+                    app.StepHostUpdates(1, Vector2.Zero, batched: batched);
+                FailIf(rooms.ActiveGroup != 1 || rooms.RuntimeState.ReadField("wWarpDestPos") != expected ||
+                    player.Position != OracleRoomData.MetatileCenter(expected),
+                    $"Timewarp destination must match original state3 position ${expected:x2}, harp={harp}.");
+                for (int visit = 0; visit < 1000 && transitions.IsTransitioning; visit++)
+                    app.StepHostUpdates(1, Vector2.Zero, batched: batched);
+                FailIf(transitions.IsTransitioning, "Timewarp landing fixture did not finish.");
+            }
         });
     }
 
@@ -61,7 +105,7 @@ public sealed partial class ValidationRoot
             player.WarpTo(point);
             int headers = rooms.RuntimeState.FieldAddress("wLoadedObjectGfx");
             for (int i = 0; i < 16; i++) rooms.RuntimeState.SetWramByte(headers + i, 0);
-            transitions.ApplyHarpTimeWarp(player, player.Position);
+            StageHarpWarpRequest(transitions, player, player.Position);
             var app = new ApplicationValidationFixture(root);
             for (int frame = 0; frame < 600 && !transitions.TransitionObjectPassSuspended; frame++)
                 app.StepHostUpdates(1, Vector2.Zero, batched: batched);

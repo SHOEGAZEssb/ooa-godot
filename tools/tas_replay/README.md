@@ -93,6 +93,23 @@ fields from the retained raw bytes.
   to opt in to the old exact-pixel gate, or `--verify-capcom` for its special
   display regression. Use `--state-only` to skip RGB capture entirely.
 
+## Supported Ages replay boundary
+
+The published Ages route uses Veran Warp. At original update index **269,495**
+(zero-based), the map dispatcher jumps to WRAM echo memory instead of valid
+ROM code (sample 9,959,784,184). That is outside the clone's supported engine
+semantics. The last fully executed update is 269,494; the original LCD
+frame index 283,173 is the last before the invalid jump. Use `--frames 283174`
+with the bundled Ages movie and the ordinary strict headless command above to
+validate this complete supported prefix from cold boot. This retains the
+unmodified input sequence, all update-entry state checks and all physical
+slot comparisons; it does not simulate the memory corruption. Zero mismatches
+in the comparable fields do not certify unmapped slots or fields: the strict
+runner reports incomplete coverage and a non-pass exit code if any required
+occupancy is unavailable. `--frames 0` remains available to diagnose the full
+log, but cannot certify post-corruption behavior. The full log contains
+289,042 LCD frames and 275,078 native updates.
+
 ## Two clocks, no hand-tuned delays
 
 The GBI log is timestamped in sample-clock units. The emulator receives those

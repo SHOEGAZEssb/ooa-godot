@@ -254,7 +254,17 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
 
         if (clearExistingPortal)
             _rooms.SaveData.ClearTimePortalLocation();
-        int position = _rooms.CurrentRoom.GetPackedPosition(portalPosition);
+        var memory = _entities.RuntimeState;
+        // CUTSCENE_TIMEWARP state3 reads wActiveTilePos, not Link's center.
+        // Harp retains the terrain publication from Link's update; portal
+        // contact instead publishes the interaction's own tile (timeportal.s).
+        int position = createDestinationPortal ? memory.ReadField("wActiveTilePos") :
+            _rooms.CurrentRoom.GetPackedPosition(portalPosition);
+        if (!createDestinationPortal)
+        {
+            memory.SetField("wActiveTilePos", (byte)position);
+            memory.SetField("wActiveTileIndex", _rooms.CurrentRoom.ReadNativeLayoutByte((byte)position, memory));
+        }
         _timeWarpSourceRoom = _rooms.CurrentRoom;
         _timeWarpSourcePositionOccupied = _entities.TimeWarpPositionOccupied(_timeWarpLanding, position);
         _pendingWarp = new Warp(
@@ -274,7 +284,6 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
         // harpFluteParent.s and interactionBeginTimewarp publish their
         // actual object/collision masks on the request update, before the
         // main thread selects cutscene1b. The US Harp instruction is $6d.
-        var memory = _entities.RuntimeState;
         byte disabled = createDestinationPortal ? (byte)0x6d : (byte)0x81;
         memory.SetField("wDisabledObjects", disabled);
         memory.SetField("wDisableLinkCollisionsAndMenu", disabled);

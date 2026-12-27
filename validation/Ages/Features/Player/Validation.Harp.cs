@@ -427,6 +427,7 @@ public sealed partial class ValidationRoot
     {
         ReadOnlySpan<bool> expectedNoteSides =
             [false, true, true, false, true, true, true, true];
+        _player.World.UpdateActiveLinkTile(_player.PrecisePosition, airborne: false);
         int firstNoteSerial = _harp.NoteSpawnCount;
         int expectedFrames = _harp.Database.FramesForSong(
             _inventory.SelectedHarpSong);
@@ -457,6 +458,13 @@ public sealed partial class ValidationRoot
                 $"ITEM_HARP ended on update {update + 1}, before " +
                 $"{expectedFrames}.");
         }
+    }
+
+    // direct-request fixtures omit Link's normal active-terrain publication.
+    private static void StageHarpWarpRequest(AgesRoomTransitionController transitions, Player player, Vector2 position)
+    {
+        player.World.UpdateActiveLinkTile(position, airborne: false);
+        transitions.ApplyHarpTimeWarp(player, position);
     }
 
     private void FinishTimeWarp()

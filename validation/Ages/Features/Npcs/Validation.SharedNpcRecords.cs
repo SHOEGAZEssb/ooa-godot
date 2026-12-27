@@ -585,7 +585,7 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(0,0x20);
             var origin=new Vector2(0x48,0x28);
             FailIf(_collision.Collides(origin),"Ralph $0b's time-warp source $24 is not open floor.");
-            _player.WarpTo(origin);_transitions.ApplyHarpTimeWarp(_player,origin);
+            _player.WarpTo(origin);StageHarpWarpRequest(_transitions, _player, origin);
             for(int i=0;IsTransitioning&&i<600;i++)StepGameplayUpdates(1,Vector2.Zero,batched:batched);
             FailIf(IsTransitioning||_rooms.ActiveGroup!=1||_rooms.CurrentRoom.Id!=0x20,"Ralph $0b's actual harp time-warp failed to arrive in 1:20.");
             var roomEvent=_roomEvents.Get<RalphBeforeCurrentsEvent>();

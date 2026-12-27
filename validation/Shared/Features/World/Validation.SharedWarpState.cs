@@ -593,7 +593,7 @@ public sealed partial class ValidationRoot
                 byte liveFlags = (byte)(originalFlags ^ 0x80); // declared live input change after the warp request.
                 rooms.RuntimeState.SetField("wcc50",0x55);
                 var age = (AgesRoomTransitionController)transitions;
-                age.ApplyHarpTimeWarp(player,player.Position);
+                StageHarpWarpRequest(age, player, player.Position);
                 app.Step(AgesRoomTransitionController.TimeWarpInitializeFrames + AgesRoomTransitionController.TimeWarpDissolveFrames,
                     Vector2.Zero,batched:batched);
                 FailIf(age.TimeWarpPhaseName != "TimeWarpSetup" || rooms.RuntimeState.ReadField("wcc50") != 0x55,

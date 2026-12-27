@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             {
                 LoadValidationRoom(0, 0x20); var origin = new Vector2(0x48, 0x28);
                 FailIf(_collision.Collides(origin), "Ralph $37:$0b time-warp origin must be open floor.");
-                _player.WarpTo(origin); _transitions.ApplyHarpTimeWarp(_player, origin);
+                _player.WarpTo(origin); StageHarpWarpRequest(_transitions, _player, origin);
             }
             else
             {

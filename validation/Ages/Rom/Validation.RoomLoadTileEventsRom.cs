@@ -161,7 +161,7 @@ public sealed partial class ValidationRoot
             FailIf(_entities.Entities<VineSproutRoomEntity>().Single().Position != Point(0x17),
                 "Rolling Ridge sprout must retain $17 on re-entry.");
             _player.WarpTo(Point(0x27));
-            _transitions.ApplyHarpTimeWarp(_player, _player.Position);
+            StageHarpWarpRequest(_transitions, _player, _player.Position);
             for (int wait = 0; IsTransitioning && wait < 1000; wait += 4) Step(4);
             FailIf(IsTransitioning || _activeGroup != 0 || _currentRoom.Id != 0x2c,
                 "Rolling Ridge sprout timewarp must arrive in present 0:2c.");

@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
         // before Link's 30-update arrival timer checks it.
         _saveData.ClearTimePortalLocation();
         _saveData.SetRoomFlag(1, 0x06, 0x10, false);
-        _transitions.ApplyHarpTimeWarp(_player, point);
+        StageHarpWarpRequest(_transitions, _player, point);
         AdvanceTimeWarpToPhase("TimeWarpArrivalFadeIn");
         _currentRoom.ReplaceMetatile(_player.Position, _currentRoom.GetMetatile(_player.Position), 0xf3, 0);
         AdvanceTimeWarpToPhase("TimeWarpArrivalEffect");
@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(0, 0x5b);
         int randomBeforeRestrictedWarp = _entities.RandomCalls;
         _sound.ClearPlayRequestAudit();
-        _transitions.ApplyHarpTimeWarp(_player, _player.Position);
+        StageHarpWarpRequest(_transitions, _player, _player.Position);
         AdvanceTimeWarpToPhase("TimeWarpArrivalEffect");
         FailIf(_entities.RandomCalls != randomBeforeRestrictedWarp ||
             _entities.Entities<NpcCharacter>().Count != 0 ||
@@ -101,7 +101,7 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(1, 0x45);
         _player.WarpTo(npcPoint, recordSafe: false);
         _currentRoom.ReplaceMetatile(npcPoint, _currentRoom.GetMetatile(npcPoint), 0x3a, 0);
-        _transitions.ApplyHarpTimeWarp(_player, npcPoint);
+        StageHarpWarpRequest(_transitions, _player, npcPoint);
         AdvanceTimeWarpToPhase("TimeWarpRejectedFlicker");
         FailIf(_player.Position != npcPoint,
             "wLinkCanPassNpcs did not prevent the occupied arrival tile from pushing Link.");
@@ -121,7 +121,7 @@ public sealed partial class ValidationRoot
                 _currentRoom.ReplaceMetatile(tilePoint, _currentRoom.GetMetatile(tilePoint), 0x3a, 0);
             }
             if (directHarp)
-                _transitions.ApplyHarpTimeWarp(_player, _player.Position);
+                StageHarpWarpRequest(_transitions, _player, _player.Position);
             else
                 _transitions.ApplyTimePortalWarp(_player, _player.Position);
             for (int frame = 0; frame < 11; frame++) UpdateRoomWarpTransition(HarpFrame);
