@@ -3,6 +3,43 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    private void ValidateCrownKeyholeRevealAdmissionRom()
+    {
+        foreach (bool opened in new[]{false,true})
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetRoomFlag(0,0x0a,OracleSaveData.RoomFlag80,opened);
+            LoadValidationRoom(0,0x0a); _entities.Clear();
+            _player.WarpTo(new(120,72));
+            var database=new KeyholeControllerDatabase(AgesGameContent.AssetRoot);
+            FailIf(!database.TryGet(0,0x0a,out var source),"Original Crown keyhole placement missing.");
+            var controller=new KeyholeControllerRoomEntity(source,_saveData,_rooms);
+            _entities.AddEntity(controller);
+            int address=0xd040+_entities.InteractionSlots.RequireIndex(controller)*0x100;
+            var rom=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,120,72);
+            rom[address]=1; rom[address+1]=(byte)source.Id; rom[address+2]=(byte)source.SubId;
+            rom[address+0x0b]=(byte)source.Position.Y; rom[address+0x0d]=(byte)source.Position.X;
+            int tick=_entities.FrameCounter;
+            void Visit(byte mode)
+            {
+                _runtimeState.SetField("wScrollMode",mode); rom[0xcd00]=mode;
+                _entities.UpdateNativeInteractionPass(_player,++tick);
+                rom.AdvanceInteractions(tick);
+                bool alive=rom[address]!=0;
+                FailIf((_entities.InteractionSlots.Resolve((address-0xd040)/256)==controller)!=alive ||
+                    controller.Finished==alive || alive && controller.Initialized!=(rom[address+4]!=0),
+                    $"Crown keyhole $90:$11, opened={opened}, scroll mode {mode}: native initialization/retirement differs.");
+            }
+            Visit(2); Visit(2); Visit(4); Visit(8);
+            FailIf(controller.Initialized||controller.Finished,
+                "Pending Crown controller must survive every reveal mode without ordinary-room bit.");
+            Visit(1);
+            FailIf(controller.Initialized==opened||controller.Finished!=opened,
+                "Ordinary room visit must initialize or retire Crown based on original room flag.");
+            _entities.Clear();
+        }
+    }
+
     private void CompareKeyholeScrollRom()
     {
         var database = new KeyholeControllerDatabase(AgesGameContent.AssetRoot); int fixture = 0;

@@ -64,6 +64,11 @@ internal sealed class KeyholeControllerRoomEntity : IRoomEntity,
     private void Initialize()
     {
         if (Initialized || Finished) return;
+        // miscPuzzles_subid11 runs returnIfScrollMode01Unset before
+        // getThisRoomFlags, including the column-reveal main object pass.
+        if (_record.Id == 0x90 && _record.SubId == 0x11 &&
+            ((_rooms ?? throw new InvalidOperationException("Crown keyhole needs live room state."))
+                .RuntimeState.ReadField("wScrollMode") & 1) == 0) return;
         // bank0.getThisRoomFlags samples wActiveGroup/wActiveRoom, which
         // already identify the destination when outgoing state0 runs.
         if (_save.HasRoomFlag(_rooms?.ActiveGroup ?? _record.Group,
