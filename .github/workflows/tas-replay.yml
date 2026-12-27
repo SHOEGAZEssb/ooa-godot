@@ -3,7 +3,7 @@ name: TAS replay
 # Trusted branches only: the compatible BIOS is a repository Actions secret.
 on:
   push:
-    branches: [validation/tas-live-viewer]
+    branches: [main, validation/tas-live-viewer]
     paths:
       - '.github/workflows/tas-replay.yml'
       - '.gitmodules'
@@ -33,7 +33,7 @@ env:
 jobs:
   replay:
     name: TAS replay (${{ matrix.game }})
-    if: github.repository == 'SHOEGAZEssb/ooa-godot' && github.ref == 'refs/heads/validation/tas-live-viewer'
+    if: github.repository == 'SHOEGAZEssb/ooa-godot' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/validation/tas-live-viewer')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -43,16 +43,13 @@ jobs:
           - game: ages
             frames: 283174
             updates: 269495
-            propose: false
           - game: seasons
             frames: 7402
             updates: 7191
-            propose: true
     env:
       GAME: ${{ matrix.game }}
       FRAMES: ${{ matrix.frames }}
       UPDATES: ${{ matrix.updates }}
-      PROPOSE: ${{ matrix.propose }}
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -183,12 +180,13 @@ jobs:
           args=(--game "$GAME" --frames "$FRAMES" --rom "$TAS_ROM" --core "$TAS_CORE" --bios "$TAS_BIOS" \
             --godot "$TAS_GODOT" --out "$RUNNER_TEMP/tas-capture" --native-cache "$RUNNER_TEMP/tas-native-cache" \
             --updates "$UPDATES")
-          if [[ "$PROPOSE" == true ]]; then
-            args+=(--propose-baseline "$RUNNER_TEMP/tas-results/$GAME.mask.gz")
-          else
-            args+=(--baseline "tools/tas_replay/baselines/$GAME.mask.gz")
-          fi
+          args+=(--baseline "tools/tas_replay/baselines/$GAME.mask.gz")
           python3 tools/tas_replay/ci_replay.py "${args[@]}"
+
+      - name: Retain successful coverage mask for reviewed floor improvements
+        if: success()
+        shell: bash
+        run: cp "$RUNNER_TEMP/tas-capture/coverage.mask.gz" "$RUNNER_TEMP/tas-results/$GAME.mask.gz"
 
       - name: Save verified native state cache
         if: success() && steps.native-cache.outputs.cache-hit != 'true'
@@ -219,7 +217,7 @@ jobs:
         if: always()
         shell: bash
         run: rm -f "$RUNNER_TEMP/tas-bios/agb.bin"
-      - name: Upload baseline proposal and gate diagnostics
+      - name: Upload gate diagnostics and verified coverage mask
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
