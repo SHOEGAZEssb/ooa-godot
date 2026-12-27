@@ -70,9 +70,45 @@ jobs:
         shell: pwsh
         run: '& ./tools/Test-ValidationLauncher.ps1'
 
+  compile:
+    name: Build game and validation with zero warnings
+    runs-on: ubuntu-24.04
+    outputs:
+      artifact-name: ${{ steps.bundle.outputs.name }}
+    steps:
+      - name: Check out source code only
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.405
+      - name: Install verified Godot .NET build
+        uses: ./.github/actions/prepare-godot
+      - name: Compile game and validation assemblies
+        shell: bash
+        run: dotnet build validation/oracles.validation.csproj --configuration Debug -t:Rebuild -p:Optimize=true --warnaserror
+      - name: Test code-only bundle allowlist and integrity
+        shell: bash
+        run: bash tools/Test-ValidationCodeBundle.sh
+      - name: Stage code-only bundle
+        id: bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/validation-code-bundle.sh stage "$PWD" "$RUNNER_TEMP/validation-code" "$GITHUB_SHA"
+          echo "name=validation-code-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+      - name: Upload code-only build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.bundle.outputs.name }}
+          path: ${{ runner.temp }}/validation-code
+          if-no-files-found: error
+          # Temporary inter-job transfer; rerun the compile job if it expires.
+          retention-days: 1
+
   validate:
     name: Gameplay validation ${{ matrix.partition }}/4
-    needs: schedule
+    needs: [schedule, compile]
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -90,10 +126,14 @@ jobs:
       - name: Import game assets
         shell: pwsh
         run: '& ./tools/import_oracles.ps1 -Rom $env:ORACLES_ROM'
-      - name: Build game and validation with zero warnings
-        shell: pwsh
-        # The importer job rebuilds the importer and its tests with warnings as errors.
-        run: dotnet build validation/oracles.validation.csproj --configuration Debug -t:Rebuild -p:Optimize=true --warnaserror
+      - name: Download exact code-only build
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: ${{ needs.compile.outputs.artifact-name }}
+          path: ${{ runner.temp }}/validation-code
+      - name: Verify and install compiled assemblies
+        shell: bash
+        run: bash tools/validation-code-bundle.sh restore "$PWD" "$RUNNER_TEMP/validation-code" "$GITHUB_SHA"
       - name: Restore validation timing profile
         if: needs.schedule.outputs.timing-cache-key != ''
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
@@ -134,7 +174,7 @@ jobs:
   complete:
     name: Build and headless validation
     if: always()
-    needs: [importer, validate]
+    needs: [importer, compile, validate]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every validation job to pass
@@ -142,9 +182,10 @@ jobs:
         env:
           IMPORTER_RESULT: ${{ needs.importer.result }}
           GAMEPLAY_RESULT: ${{ needs.validate.result }}
+          BUILD_RESULT: ${{ needs.compile.result }}
         run: |
-          if ($env:IMPORTER_RESULT -ne 'success' -or $env:GAMEPLAY_RESULT -ne 'success') {
-              throw "Incomplete validation: importer=$env:IMPORTER_RESULT, gameplay=$env:GAMEPLAY_RESULT"
+          if ($env:IMPORTER_RESULT -ne 'success' -or $env:BUILD_RESULT -ne 'success' -or $env:GAMEPLAY_RESULT -ne 'success') {
+              throw "Incomplete validation: importer=$env:IMPORTER_RESULT, build=$env:BUILD_RESULT, gameplay=$env:GAMEPLAY_RESULT"
           }
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

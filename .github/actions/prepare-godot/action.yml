@@ -1,0 +1,19 @@
+name: Install pinned Godot .NET build
+description: Verify the Linux editor archive and expose its exact bundled NuGet packages.
+runs:
+  using: composite
+  steps:
+    - name: Install verified Godot .NET build
+      shell: bash
+      run: |
+        set -euo pipefail
+        archive="$RUNNER_TEMP/godot.zip"
+        curl --fail --location --silent --show-error --retry 3 \
+          "https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION/Godot_v${GODOT_VERSION}_mono_linux_x86_64.zip" -o "$archive"
+        echo "$GODOT_ARCHIVE_SHA256  $archive" | sha256sum --check
+        unzip -q "$archive" -d "$RUNNER_TEMP/godot"
+        folder="$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}_mono_linux_x86_64"
+        godot="$folder/Godot_v${GODOT_VERSION}_mono_linux.x86_64"
+        test -x "$godot"
+        echo "GODOT_CONSOLE=$godot" >> "$GITHUB_ENV"
+        dotnet nuget add source "$folder/GodotSharp/Tools/nupkgs" --name pinned-godot

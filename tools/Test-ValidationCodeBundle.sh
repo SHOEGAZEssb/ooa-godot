@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Synthetic compiler outputs exercise exact file allowlisting and tamper rejection.
+set -euo pipefail
+
+tools="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+root="$(mktemp -d)"
+trap 'rm -rf -- "$root"' EXIT
+source="$root/source"
+bundle="$root/bundle"
+commit=0123456789abcdef0123456789abcdef01234567
+restored="$root/restore"
+game_dir=".godot/mono/temp/bin/Debug"
+validation_dir="validation/bin/Debug/net10.0"
+mkdir -p "$source/$game_dir" "$source/$validation_dir"
+for file in oracles.dll oracles.pdb oracles.deps.json oracles.runtimeconfig.json GodotSharp.dll GodotSharpEditor.dll; do
+  printf '%s' "$file" > "$source/$game_dir/$file"
+done
+for file in oracles.validation.dll oracles.validation.pdb oracles.validation.deps.json; do
+  printf '%s' "$file" > "$source/$validation_dir/$file"
+done
+# This is a dummy file, not cartridge data.
+printf 'exclude me' > "$source/$game_dir/excluded.gbc"
+bash "$tools/validation-code-bundle.sh" stage "$source" "$bundle" "$commit"
+[[ "$(find "$bundle" -type f | wc -l)" -eq 11 ]]
+[[ ! -e "$bundle/game/excluded.gbc" ]]
+bash "$tools/validation-code-bundle.sh" restore "$restored" "$bundle" "$commit"
+rm "$source/$game_dir/excluded.gbc"
+diff -r "$source" "$restored"
+
+# Preexisting directories must not be uploaded, even when valid outputs exist.
+if bash "$tools/validation-code-bundle.sh" stage "$source" "$bundle" "$commit"; then
+  echo 'Unexpectedly accepted a preexisting bundle directory.' >&2
+  exit 1
+fi
+
+if bash "$tools/validation-code-bundle.sh" restore "$restored" "$bundle" 1123456789abcdef0123456789abcdef01234567; then
+  echo 'Unexpectedly accepted a build from a different commit.' >&2
+  exit 1
+fi
+
+printf 'tamper' >> "$bundle/game/oracles.dll"
+if bash "$tools/validation-code-bundle.sh" restore "$restored" "$bundle" "$commit"; then
+  echo 'Unexpectedly accepted corrupted compiler output.' >&2
+  exit 1
+fi
+diff -r "$source" "$restored"
+echo 'Code-only bundle allowlist, round-trip, commit identity and corruption checks passed.'
