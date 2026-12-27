@@ -480,8 +480,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         {
             bool nativeWarpStarted = _transitions.BeginRequestedNativeWarp(_player);
             bool tileWarpStarted = !nativeWarpStarted && _transitions.CheckRequestedTileWarp(_player);
-            bool deepWaterStarted = !nativeWarpStarted && _transitions.BeginRequestedDeepWaterDive(_player);
-            if (!nativeWarpStarted && !tileWarpStarted && !deepWaterStarted)
+            if (!nativeWarpStarted && !tileWarpStarted)
             {
                 if (roomExitSampled) _transitions.CommitRoomExit(_player);
                 else _transitions.CheckRoomExit(_player);

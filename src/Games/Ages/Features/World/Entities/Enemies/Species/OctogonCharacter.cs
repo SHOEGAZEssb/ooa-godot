@@ -67,6 +67,9 @@ internal sealed partial class OctogonCharacter : EnemyCharacter
         // imported properties' enable bit; mode$4e is a separate byte.
         _random.Next(); Health = Record.Health; CollisionType = AgesEnemyId.Octogon|0x80; RestartAnimation(0);
         if (ShellForm) { Speed = 0x67; State = 8; SaveAndOffset(); return; }
+        // octogon_state_uninitialized publishes the extra chain on every body
+        // visit, including when persistent room initialization is already done.
+        _memory.SetField("wEnemyIDToLoadExtraGfx", AgesEnemyId.Octogon);
         if (Read(0) == 0) { Write(0,1); _world.SetActiveMusic(0xff); _world.InitializeBossRoom(scrolling); }
         int child = _world.CreateShell(this);
         if (child < 0) { SaveAndOffset(); return; }

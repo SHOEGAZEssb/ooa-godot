@@ -60,7 +60,6 @@ public sealed partial class ValidationRoot
                 Vector2 movement = (held & 0x10) != 0 ? Vector2.Right : Vector2.Zero;
                 StepGameplayUpdates(count, movement, MenuRomActions(held), MenuRomActions(edge), batched, () =>
                 {
-                    rom.AdvanceWarpPalette();
                     if (rom[0xc2ef] == 3)
                     {
                         rom.UpdateFadeOutWarp();
@@ -92,6 +91,9 @@ public sealed partial class ValidationRoot
                         // to its coordinates or timers in the fixture.
                         rom.UpdateGameplay(edge, held, movement == Vector2.Right ? 8 : 0xff, _entities.FrameCounter);
                     }
+                    // During cutscene03 and its destination pass the palette thread
+                    // visits after the foreground, including the request and load.
+                    rom.AdvanceWarpPalette();
                     edge = 0;
                     string context = $"Deep-water {group:x1}:{sourceRoom:x2} ring=${ring:x2} batched={batched} update={++update}";
                     FailIf(_rooms.ActiveGroup != rom[0xcc2d] || _currentRoom.Id != rom[0xcc30] ||
@@ -105,7 +107,7 @@ public sealed partial class ValidationRoot
                             context + ": dive counter/angle/speed differ before or during fade-out.");
                         FailIf(_transitions.IsTransitioning != (rom[0xc2ef] == 3), $"{context}: fade dispatch differs: runtime={_transitions.TimeWarpPhaseName}/{_transitions.IsTransitioning}, native=${rom[0xc2ef]:x2}, tile=${_currentRoom.GetMetatile(_player.Position):x2}, lock=${_runtimeState.ReadWramByte(0xcc91):x2}, swim={_player.TopDownSwimmingState}, diving={_player.TopDownDiving}, captured=${captured:x2}.");
                         if (rom[0xc2ef] == 3)
-                            FailIf(!Mathf.IsEqualApprox(_warpFade.Color.A, System.Math.Min((int)rom[0xc2ff], 31) / 31f),
+                            FailIf(!Mathf.IsEqualApprox(_warpFade.Color.A, rom[0xc4ab] == 0 ? 1f : System.Math.Min((int)rom[0xc2ff], 31) / 31f),
                                 context + ": fade-out palette offset differs.");
                         FailIf(RandomDiffers(initialRandom, rom[0xff94], rom[0xff95], rom.RandomCalls), context + ": source RNG differs.");
                     }
@@ -155,8 +157,8 @@ public sealed partial class ValidationRoot
             Vector2 sourcePosition = _player.PrecisePosition;
             Step(1, 2); // held B cannot cancel: levelDown precedes timer/input.
             FailIf(!_transitions.IsTransitioning || captured < 0 || _player.PrecisePosition != sourcePosition ||
-                _player.TopDownDiveCounter != 0x78 || _warpFade.Color.A != 0,
-                "Deep-water handoff advanced movement/timer/fade on its request update.");
+                _player.TopDownDiveCounter != 0x78 || !Mathf.IsEqualApprox(_warpFade.Color.A, 1f/31),
+                "Deep-water request must preserve the pose/timer and consume its first palette visit.");
             FailIf(captured != _terrain.GetActiveTerrain(_player.Position).PackedPosition ||
                 captured == _currentRoom.GetPackedPosition(_player.Position),
                 "Deep-water destination did not capture the distinct foot-probe tile instead of Link's center tile.");
@@ -167,7 +169,7 @@ public sealed partial class ValidationRoot
             FailIf(!loaded || fadeUpdates != 32 || _rooms.ActiveGroup != destinationGroup || _currentRoom.Id != destinationRoom ||
                 _player.PrecisePosition != new Vector2((captured & 15) * 16 + 8, (captured >> 4) * 16 + 8),
                 "Deep-water reload failed to clear coordinate fractions and apply the captured tile center.");
-            Step(32);
+            Step(31);
             FailIf(!_transitions.IsTransitioning || !_transitions.PaletteFadeActive || rom[0xc4ab] == 0 ||
                 _warpFade.Color.A != 0, "Visible arrival must finish before the terminal palette-thread update.");
             Step();
@@ -175,6 +177,6 @@ public sealed partial class ValidationRoot
                 "Deep-water arrival fade did not finish at its source-derived terminal update.");
             Step(4);
         }
-        GD.Print($"Validated clean-US deep-water descent dungeon={dungeon}, both overworld eras or native Jabu floor/map destination, ZORA_RING, reachable shore/swimming, repeated locked cancellation, dialogue, request-before-input ordering, silent 32/33-update fades, native destination load and captured tile-center handoff in split/batched gameplay.");
+        GD.Print($"Validated clean-US deep-water descent dungeon={dungeon}, both overworld eras or native Jabu floor/map destination, ZORA_RING, reachable shore/swimming, repeated locked cancellation, dialogue, request-before-input ordering, silent native 32-update fades, native destination load and captured tile-center handoff in split/batched gameplay.");
     }
 }

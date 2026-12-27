@@ -82,7 +82,6 @@ public sealed partial class ValidationRoot
                 Vector2 movement = (held & 0x10) != 0 ? Vector2.Right : (held & 0x20) != 0 ? Vector2.Left : Vector2.Zero;
                 StepGameplayUpdates(count, movement, MenuRomActions(held), MenuRomActions(edge), batched, () =>
                 {
-                    rom.AdvanceWarpPalette();
                     if (rom[0xc2ef] == 3)
                     {
                         rom.UpdateFadeOutWarp(); fadeUpdates++;
@@ -107,6 +106,9 @@ public sealed partial class ValidationRoot
                             rom.ApplyRequestedWarp();
                         }
                     }
+                    // During cutscene03 and its destination pass the palette thread
+                    // visits after the foreground, including the request and load.
+                    rom.AdvanceWarpPalette();
                     edge = 0;
                     string context = $"Surfacing {group:x1}:{sourceRoom:x2} B=${equippedB:x2} batched={batched} update={++update}";
                     FailIf(_rooms.ActiveGroup != rom[0xcc2d] || _currentRoom.Id != rom[0xcc30] ||
@@ -132,7 +134,7 @@ public sealed partial class ValidationRoot
                         FailIf(_transitions.IsTransitioning != (rom[0xc2ef] == 3) || _player.TopDownSwimming,
                             context + ": source dry-underwater state or fade request differs.");
                         if (rom[0xc2ef] == 3)
-                            FailIf(!Mathf.IsEqualApprox(_warpFade.Color.A, System.Math.Min((int)rom[0xc2ff], 31) / 31f),
+                            FailIf(!Mathf.IsEqualApprox(_warpFade.Color.A, rom[0xc4ab] == 0 ? 1f : System.Math.Min((int)rom[0xc2ff], 31) / 31f),
                                 context + ": native fade-out offset differs.");
                         FailIf(RandomDiffers(initialRandom, rom[0xff94], rom[0xff95], rom.RandomCalls), context + ": source shared RNG differs.");
                         FailIf(!sounds.Requests.Where(id => id == SoundId.SndSplash).SequenceEqual(
@@ -194,7 +196,7 @@ public sealed partial class ValidationRoot
             int soundCount = sounds.Requests.Count;
             Step(1, 0x22); // travel returns before the newly pressed left-direction impulse.
             FailIf(!_transitions.IsTransitioning || captured != allowedTile || _player.PrecisePosition != sourcePosition ||
-                _warpFade.Color.A != 0 || sounds.Requests.Count != soundCount,
+                !Mathf.IsEqualApprox(_warpFade.Color.A, 1f/31) || sounds.Requests.Count != soundCount,
                 $"Surfacing request transition={_transitions.IsTransitioning}, captured=${captured:x2}, XY={_player.PrecisePosition}/{sourcePosition}, fade={_warpFade.Color.A}, sounds={sounds.Requests.Count}/{soundCount}.");
             Step(31, 0x22);
             FailIf(loaded || _warpFade.Color.A != 1, "Surfacing loaded before the terminal fade-out update.");
@@ -202,11 +204,11 @@ public sealed partial class ValidationRoot
             FailIf(!loaded || fadeUpdates != 32 ||
                 _player.PrecisePosition != new Vector2((allowedTile & 15) * 16 + 8, (allowedTile >> 4) * 16 + 8),
                 "Surfacing did not clear fractions and spawn at the captured foot tile's center.");
-            Step(32);
+            Step(31);
             FailIf(!_transitions.PaletteFadeActive || rom[0xc4ab] == 0 || _warpFade.Color.A != 0,
                 "Surfacing arrival must remain active on the visible-zero palette update.");
             Step();
-            FailIf(_transitions.IsTransitioning, "Surfacing did not finish the arrival fade on update 33.");
+            FailIf(_transitions.IsTransitioning, "Surfacing did not finish the arrival fade on update 32.");
             Step(4);
         }
         GD.Print($"Validated clean-US underwater travel dungeon={dungeon}, down={down}, whirlpool={whirlpool}, B=${equippedB:x2}: reachable foot tiles, B edge/dialogue/lock gates and split/batched native gameplay handoff.");

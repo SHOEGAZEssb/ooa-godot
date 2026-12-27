@@ -174,7 +174,11 @@ internal sealed class GameplayObjectDispatcher(
         // cutscene00 retires unused object graphics after updateAllObjects
         // returns and the room's scroll mode reaches 1. Cold uploads have
         // completed at this point, including actors that immediately delete.
-        if (_initialRoomGraphicsAwaitingRefresh && rooms.RuntimeState.ReadField("wLoadedTreeGfxIndex") != 0)
+        // cutscene00 refreshes the tree request after every object pass,
+        // then calls refreshObjectGfx unconditionally when scroll mode is 1.
+        // Either caller can own the pending extra-header VBlank chain.
+        if (_initialRoomGraphicsAwaitingRefresh &&
+            (rooms.RuntimeState.ReadField("wLoadedTreeGfxIndex") != 0 || rooms.RuntimeState.ReadField("wScrollMode") == 1))
         {
             _arrivalRefreshWaits = entities.ObjectGraphics.PendingExtraGraphicsWaits();
             if (_arrivalRefreshWaits > 0)

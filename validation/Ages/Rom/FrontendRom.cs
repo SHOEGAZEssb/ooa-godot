@@ -28,6 +28,7 @@ internal sealed class FrontendRom
     internal int TextGeneration { get; private set; }
     internal bool VramDmaTransfersEnabled { get; set; }
     internal int VramDmaTransfers { get; private set; }
+    internal int ObjectGraphicsVBlankRequests { get; private set; }
     internal List<int> Sounds { get; } = [];
     internal byte this[int address] { get => _memory[address]; set => _memory[address] = value; }
     internal int Word(int address) => this[address] | this[address + 1] << 8;
@@ -266,7 +267,15 @@ internal sealed class FrontendRom
     {
         // All four instruction handoffs are in bank zero. A switchable-bank
         // fetch cannot trigger them, even when an entry switches ROM banks.
-        if (address is >= 0x4000 and < 0x8000) return _rom.Span[_bank * 0x4000 + address - 0x4000];
+        if (address is >= 0x4000 and < 0x8000)
+        {
+            // Count the executed resumeThreadNextFrameIfLcdIsOn entry in
+            // both clean US ROMs. The bounded fixture holds LCD off, so the
+            // caller advances the native palette for these actual requests.
+            if (_bank == 0x3f && address == 0x411d && address == _cpu.InstructionAddress)
+                ObjectGraphicsVBlankRequests++;
+            return _rom.Span[_bank * 0x4000 + address - 0x4000];
+        }
         // CGB echo RAM aliases $c000-$ddff, including the selected bank's
         // $d000-$ddff region. Native allocation failures can retain HL=$e040.
         if (address is >= 0xe000 and <= 0xfdff) return Read(address - 0x2000);

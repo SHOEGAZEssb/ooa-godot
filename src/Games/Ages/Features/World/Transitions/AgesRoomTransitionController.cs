@@ -21,7 +21,6 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
     private readonly FairiesWoodsScramblerDatabase _fairiesWoodsScrambler = new();
     private CollapsingFloorDatabase? _collapsingFloorsSourceCache;
     private CollapsingFloorDatabase _collapsingFloors => _collapsingFloorsSourceCache ??= new(AssetRoot);
-    private bool _deepWaterDiveRequested;
     private TimeWarpPhase _timeWarpPhase;
     private bool _timeWarp;
     private int _timeWarpPhaseFrame;
@@ -142,17 +141,9 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
         if (!_rooms.HasRoom(destinationGroup, destinationRoom))
             throw new NotSupportedException($"checkForUnderwaterTransition {(surface ? "@dungeon" : "@levelDown")}: room {group:x1}:{room:x2} " +
                 $"position ${packedPosition:x2} has unavailable destination {destinationGroup:x1}:{destinationRoom:x2}.");
-        _pendingWarp = new(group, room, packedPosition, 0, WarpSourceTransition.FadeOut,
-            destinationGroup, destinationRoom, packedPosition, 0, WarpDestinationTransition.Basic, DirectFadeOut: true);
-        _deepWaterDiveRequested = true;
-        return true;
-    }
-
-    internal bool BeginRequestedDeepWaterDive(Player player)
-    {
-        if (!_deepWaterDiveRequested) return false;
-        _deepWaterDiveRequested = false;
-        if (!IsTransitioning) BeginWarp(player, _pendingWarp, delayedFadeOut: false);
+        RequestNativeFadeOutWarp(new(group, room, packedPosition, 0, WarpSourceTransition.FadeOut,
+            destinationGroup, destinationRoom, packedPosition, 0, WarpDestinationTransition.Basic, DirectFadeOut: true),
+            linkHandlerRequest: true);
         return true;
     }
 
@@ -699,7 +690,6 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
     }
     private protected override void OnOrdinaryWarpStarting()
     {
-        _deepWaterDiveRequested = false;
         _timeWarp = false;
         _entities.RuntimeState.SetField("wLinkTimeWarpTile",0);
     }

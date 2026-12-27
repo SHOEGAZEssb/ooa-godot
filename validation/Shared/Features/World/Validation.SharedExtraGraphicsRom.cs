@@ -4,15 +4,15 @@ public sealed partial class ValidationRoot
 {
     private void ValidateSharedExtraGraphicsRom()
     {
-        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (var (game, enemy) in new (OracleGame, byte)[]
+        { (OracleGame.Ages, 0x78), (OracleGame.Ages, AgesEnemyId.Octogon), (OracleGame.Seasons, 0x79) })
             WithGameplayCheckpoint(game, (root, batched) =>
             {
                 var session = root._gameplaySession!;
                 session.Entities.Clear();
                 var memory = session.Rooms.RuntimeState;
                 string assetRoot = session.Rooms.AssetRoot;
-                // Pumpkin Head and Dodongo both use the shared boss extra-graphics request.
-                byte enemy = game == OracleGame.Ages ? (byte)0x78 : (byte)0x79;
+                // Pumpkin Head, Octogon and Dodongo use the shared boss extra-graphics request.
                 byte header = EnemyDefinitionDatabase.For(assetRoot).GraphicsHeader(enemy);
                 byte shadow = PartGraphicsHeaders.For(assetRoot).Get(PartId.Shadow);
                 int headers = memory.FieldAddress("wLoadedObjectGfx"), cursor = headers - 2;

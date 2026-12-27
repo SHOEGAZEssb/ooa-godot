@@ -8,8 +8,11 @@ internal sealed class OctogonRoomEntity(OctogonCharacter actor,OctogonRoomEnviro
         IPostObjectItemCollisionRoomEntity, IObjectCollisionHeightRoomEntity, IPostObjectLinkContactRoomEntity,
         ISeedCollisionTarget, IBoomerangCollisionRoomEntity, ISwitchHookHittableRoomEntity,
         ISomariaBlockCollisionRoomEntity, IExpertPunchHittableRoomEntity, IBombCollisionRoomEntity,
-        IScreenTransitionPreloadRoomEntity, IBossShutterState
+        IScreenTransitionPreloadRoomEntity, IBossShutterState, INativeObjectGraphicsInitialization
 {
+    bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;
+    byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader => Entity.InitializationPending
+        ? EnemyDefinitionDatabase.For(AssetRoot).GraphicsHeader(AgesEnemyId.Octogon) : null;
     private readonly OctogonBehaviorProfile _data = OctogonBehaviorProfile.Shared;
     private bool _outcomeTaken;
     private int _sword = ItemCollisionType.L1Sword;

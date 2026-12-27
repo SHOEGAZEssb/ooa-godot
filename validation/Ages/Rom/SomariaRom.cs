@@ -97,6 +97,13 @@ internal sealed class SomariaRom
     internal void AdvanceNativePostObjectCamera() => _rom.Call(0x12ae,1); // bank0.updateCamera owns admission, shake and position.
     internal void AdvanceCameraPosition() => _rom.Call(0x4201, 1); // bank1.updateCameraPosition, after objects.
     internal void RefreshLoadedTreeGraphics() => _rom.Call(0x1613,0); // cutscene01 pre-object graphics refresh.
+    internal void RefreshArrivalObjectGraphics()
+    {
+        int before = _rom.ObjectGraphicsVBlankRequests;
+        _rom.Call(0x1618,0); // cutscene00 terminal refreshObjectGfx.
+        int waits = _rom.ObjectGraphicsVBlankRequests - before;
+        for (int visit = 0; visit < waits; visit++) _rom.AdvancePalette();
+    }
     internal Godot.Vector2 ObjectSpriteScreenOrigin(int slot)
     {
         // execute the original draw projection. Suppress the independent

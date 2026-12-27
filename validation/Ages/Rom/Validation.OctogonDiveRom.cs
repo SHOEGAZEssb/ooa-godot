@@ -56,6 +56,7 @@ public sealed partial class ValidationRoot
             rom[p+11] = (byte)main.Entity.Node.Position.Y; rom[p+13] = (byte)main.Entity.Node.Position.X;
             rom[0xcdd1] = 1;
             int heldBefore = 0, update = 0, loads = 0;
+            bool refreshArrival = false;
             var checkedTextures = new HashSet<(ulong, int)>();
             var checkedOamTextures = new HashSet<(ulong, string, int)>();
             void CompareBoss()
@@ -92,18 +93,22 @@ public sealed partial class ValidationRoot
                 int angle = movement == Vector2.Up ? 0 : movement == Vector2.Down ? 16 : 0xff;
                 StepGameplayUpdates(count,movement,MenuRomActions(held),MenuRomActions(pressed),batched,() =>
                 {
-                    rom.AdvanceWarpPalette();
                     int oldRoom = rom[0xcc30];
                     if (rom[0xc2ef] == 3) rom.UpdateFadeOutWarp();
                     else
                     {
                         rom.UpdateGameplay(pressed,held,angle,_entities.FrameCounter);
+                        if (refreshArrival)
+                        {
+                            rom.RefreshArrivalObjectGraphics();
+                            refreshArrival = false;
+                        }
                         if (rom[0xcc4b] != 0) rom.ApplyRequestedWarp();
                     }
                     pressed = 0;
                     if (rom[0xcc30] != oldRoom)
                     {
-                        loads++; KeepBoss();
+                        loads++; KeepBoss(); refreshArrival = true;
                         // the bounded route omits shutters/reward/static drops
                         // in both walks; body-generated attacks remain live.
                         for (int i = 0; i < 16; i++)
@@ -116,6 +121,7 @@ public sealed partial class ValidationRoot
                                 for (int offset = 0; offset < 64; offset++) rom[enemy+offset] = 0;
                         }
                     }
+                    rom.AdvanceWarpPalette();
                     FailIf(_rooms.ActiveGroup != 5 || _currentRoom.Id != rom[0xcc30] ||
                         _player.PrecisePosition != new Vector2(rom.Word(0xd00c)/256f,rom.Word(0xd00a)/256f),
                         $"Octogon dive update{update}: room/fixed Link position differs: runtime=$5:${_currentRoom.Id:x2}/{_player.PrecisePosition}, ROM=${rom[0xcc2d]:x2}:${rom[0xcc30]:x2}/{rom.Word(0xd00c)/256f},{rom.Word(0xd00a)/256f}; swim={_player.TopDownSwimmingState}/${rom[0xcc5d]:x2}, flags=${_currentRoom.TilesetFlags:x2}, tile=${_terrain.GetActiveTerrain(_player.Position).Terrain.Tile:x2}/${rom[0xcf00+rom[0xcc99]]:x2}, speed={_player.TopDownSwimSpeedRaw}/${rom[0xd010]:x2}, angle=${rom[0xd009]:x2}, native flags=${rom[0xd02f]:x2}.");
