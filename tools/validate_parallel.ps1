@@ -1,7 +1,8 @@
 param(
     [ValidateRange(1, 64)]
     [int]$Workers = 8,
-    [string]$Godot = 'Godot_v4.8-stable_mono_win64_console.exe',
+    [string]$Godot = $(if ($env:OS -eq 'Windows_NT') { 'Godot_v4.8-stable_mono_win64_console.exe' }
+        else { 'Godot_v4.8-stable_mono_linux.x86_64' }),
     [ValidateNotNullOrEmpty()]
     [ValidatePattern('^Validate[A-Za-z0-9_]+$')]
     [string[]]$ValidateOnly,
@@ -25,6 +26,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$isWindowsRunner = $env:OS -eq 'Windows_NT'
 if ($PartitionIndex -gt $PartitionCount) { throw 'PartitionIndex exceeds PartitionCount.' }
 if ($ListValidations -and $ValidateOnly) { throw '-ListValidations cannot be combined with -ValidateOnly.' }
 if (($ListValidations -or $ValidateOnly) -and $ResultPath) {
@@ -62,7 +64,7 @@ if ($ResultPath) {
 # Windows children inherit the parent's process error mode. Keep native crashes
 # noninteractive without changing machine-wide WER settings or hiding failures.
 # https://learn.microsoft.com/windows/win32/api/errhandlingapi/nf-errhandlingapi-seterrormode
-if (-not ('OracleValidation.ErrorMode' -as [type])) {
+if ($isWindowsRunner -and -not ('OracleValidation.ErrorMode' -as [type])) {
     Add-Type -TypeDefinition @'
 using System.Runtime.InteropServices;
 namespace OracleValidation {
@@ -73,8 +75,12 @@ namespace OracleValidation {
 }
 '@
 }
-if (-not ('OracleValidation.ValidationProcessJob' -as [type])) {
-    Add-Type -Path (Join-Path $PSScriptRoot 'ValidationProcessJob.cs')
+if ($isWindowsRunner) {
+    if (-not ('OracleValidation.ValidationProcessJob' -as [type])) {
+        Add-Type -Path (Join-Path $PSScriptRoot 'ValidationProcessJob.cs')
+    }
+} elseif (-not ('OracleValidation.UnixValidationProcessJob' -as [type])) {
+    Add-Type -Path (Join-Path $PSScriptRoot 'UnixValidationProcessJob.cs')
 }
 $projectRoot = Split-Path $PSScriptRoot -Parent
 $validationArguments = @()
@@ -84,7 +90,7 @@ if (-not $Rom -and -not $SkipRomValidation -and -not $ListValidations) {
 }
 if ($Rom) {
     $romPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Rom)
-    $validationArguments += '"--validation-rom=' + $romPath + '"'
+    $validationArguments += '--validation-rom=' + $romPath
 }
 if (-not $SeasonsRom -and -not $SkipRomValidation -and -not $ListValidations) {
     . (Join-Path $PSScriptRoot 'Resolve-OracleRom.ps1')
@@ -92,7 +98,7 @@ if (-not $SeasonsRom -and -not $SkipRomValidation -and -not $ListValidations) {
 }
 if ($SeasonsRom) {
     $seasonsPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($SeasonsRom)
-    $validationArguments += '"--validation-seasons-rom=' + $seasonsPath + '"'
+    $validationArguments += '--validation-seasons-rom=' + $seasonsPath
 }
 if ($SkipRomValidation) {
     $validationArguments += '--skip-rom-validation'
@@ -127,7 +133,7 @@ if (-not $ValidateOnly -and -not $ListValidations) {
             $comparisonTimings[$row.name] = [double]::Parse($row.total_ms, [Globalization.CultureInfo]::InvariantCulture)
         }
         $profileHash = (Get-FileHash -LiteralPath $snapshot -Algorithm SHA256).Hash
-        $validationArguments += '"--validate-timing-profile=' + $snapshot + '"'
+        $validationArguments += '--validate-timing-profile=' + $snapshot
         Write-Host "Balancing workers from timing profile: $profile"
     }
 }
@@ -138,12 +144,16 @@ if ($PartitionCount -gt 1) { Write-Host "Partition $PartitionIndex/$PartitionCou
 Write-Host "No launcher CPU or memory limits; workers inherit process priority."
 Write-Host "Validation script retention: $(-not $DisableScriptRetention)."
 
-$previousErrorMode = [OracleValidation.ErrorMode]::GetErrorMode()
+$previousErrorMode = if ($isWindowsRunner) { [OracleValidation.ErrorMode]::GetErrorMode() }
 $job = $null
 try {
-    $job = [OracleValidation.ValidationProcessJob]::new()
-    # SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX. Preserve existing flags.
-    [void][OracleValidation.ErrorMode]::SetErrorMode($previousErrorMode -bor 0x0003)
+    if ($isWindowsRunner) {
+        $job = [OracleValidation.ValidationProcessJob]::new()
+        # SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX. Preserve existing flags.
+        [void][OracleValidation.ErrorMode]::SetErrorMode($previousErrorMode -bor 0x0003)
+    } else {
+        $job = [OracleValidation.UnixValidationProcessJob]::new()
+    }
     for ($index = 1; $index -le $Workers; $index++) {
         $globalIndex = ($PartitionIndex - 1) * $Workers + $index
         $stdout = Join-Path $logRoot "$globalIndex.stdout.log"
@@ -154,13 +164,15 @@ try {
             else { "--validate-shard=$globalIndex/$totalWorkers" }
         # deferred draw scenarios await host frames. The runner quits when all
         # assigned scenarios finish; a positive TimeoutSeconds bounds an incomplete run.
-        $arguments = (@('--headless', '--path', ('"' + $projectRoot + '"'),
-                '--log-file', ('"' + $engineLog + '"'),
-                '--', '--validate', $selection) + $validationArguments) -join ' '
+        [string[]]$nativeArguments = @('--headless', '--path', $projectRoot,
+                '--log-file', $engineLog, '--', '--validate', $selection) + $validationArguments
+        $arguments = if ($isWindowsRunner) {
+            ($nativeArguments | ForEach-Object { '"' + $_ + '"' }) -join ' '
+        } else { ,$nativeArguments }
         $process = $job.Start($Godot, $arguments, $projectRoot, $stdout, $stderr)
         $processes.Add([pscustomobject]@{
             Process = $process; Index = $globalIndex; Out = $stdout; Err = $stderr; EngineLog = $engineLog
-            Arguments = $arguments; CanRetryStartup = $RetrySilentGodotStartup.IsPresent
+            Arguments = $arguments; CanRetryStartup = ($isWindowsRunner -and $RetrySilentGodotStartup.IsPresent)
         })
     }
 
@@ -396,9 +408,11 @@ try {
     }
 }
 finally {
-    [void][OracleValidation.ErrorMode]::SetErrorMode($previousErrorMode)
+    if ($isWindowsRunner) { [void][OracleValidation.ErrorMode]::SetErrorMode($previousErrorMode) }
     if ($null -ne $job) {
-        try { Write-Host ('Validation peak committed memory: {0:N1} MiB.' -f ($job.PeakMemoryBytes / 1MB)) }
+        try {
+            if ($isWindowsRunner) { Write-Host ('Validation peak committed memory: {0:N1} MiB.' -f ($job.PeakMemoryBytes / 1MB)) }
+        }
         finally { $job.Dispose() } # terminates all remaining workers AND descendants.
     }
     foreach ($worker in $processes) {

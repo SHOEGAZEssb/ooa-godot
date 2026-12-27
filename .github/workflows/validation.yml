@@ -29,12 +29,13 @@ env:
   DOTNET_NOLOGO: 'true'
   DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
   GODOT_VERSION: 4.8-stable
-  GODOT_ARCHIVE_SHA256: b541d52f0da14d4e568d1bea2a60f3d3d35fd3598d9ccf18c831ba5b276dadf6
+  GODOT_ARCHIVE_SHA256: f470bda737ca82c46049b8a94886f56242652b3d65e3dae40606a34a53d60324
+  WLA_REVISION: 89a90a56be5c2b8cf19a9afa3e1b32384ddb1a97
 
 jobs:
   schedule:
     name: Select validation timing profile
-    runs-on: windows-latest
+    runs-on: ubuntu-24.04
     outputs:
       timing-cache-key: ${{ steps.timings.outputs.cache-matched-key }}
     steps:
@@ -51,7 +52,7 @@ jobs:
 
   importer:
     name: Importer validation
-    runs-on: windows-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -69,7 +70,7 @@ jobs:
   validate:
     name: Gameplay validation ${{ matrix.partition }}/4
     needs: schedule
-    runs-on: windows-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -101,6 +102,7 @@ jobs:
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
+          TMPDIR: ${{ runner.temp }}
           VALIDATION_PARTITION: ${{ matrix.partition }}
         run: |
           Write-Host "Validation host: $([Environment]::ProcessorCount) logical CPUs; no launcher CPU/RAM caps."
@@ -108,7 +110,7 @@ jobs:
               -Godot $env:GODOT_CONSOLE -Rom $env:ORACLES_ROM `
               -Workers 4 -PartitionIndex $env:VALIDATION_PARTITION -PartitionCount 4 `
               -ResultPath ".godot/validation-results/partition-$env:VALIDATION_PARTITION.json" `
-              -TimeoutSeconds 0 -ContinueOnFailure -FailOnEngineDiagnostics -RetrySilentGodotStartup
+              -TimeoutSeconds 0 -ContinueOnFailure -FailOnEngineDiagnostics
       - name: Upload partition results
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -129,7 +131,7 @@ jobs:
     name: Build and headless validation
     if: always()
     needs: [importer, validate]
-    runs-on: windows-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Require every validation job to pass
         shell: pwsh

@@ -3,7 +3,7 @@ name: TAS replay
 # Trusted branches only: the compatible BIOS is a repository Actions secret.
 on:
   push:
-    branches: [main, validation/tas-live-viewer]
+    branches: [main, validation/tas-live-viewer, performance/ci-speed]
     paths:
       - '.github/workflows/tas-replay.yml'
       - '.gitmodules'
@@ -33,7 +33,7 @@ env:
 jobs:
   replay:
     name: TAS replay (${{ matrix.game }})
-    if: github.repository == 'SHOEGAZEssb/ooa-godot' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/validation/tas-live-viewer')
+    if: github.repository == 'SHOEGAZEssb/ooa-godot' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/validation/tas-live-viewer' || github.ref == 'refs/heads/performance/ci-speed')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:

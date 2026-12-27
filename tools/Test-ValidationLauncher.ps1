@@ -1,9 +1,12 @@
-# Windows launcher regression: no ROM/game build required.
+# Cross-platform launcher regression: no ROM/game build required.
 $ErrorActionPreference = 'Stop'
+$isWindowsRunner = $env:OS -eq 'Windows_NT'
 $launcher = Join-Path $PSScriptRoot 'validate_parallel.ps1'
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('ooa-validation-launcher [fixture] ' + [Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($temporary)
-$fixture = Join-Path $temporary 'Godot_v4.8-stable_mono_win64_console.exe'
+$fixtureName = if ($isWindowsRunner) { 'Godot_v4.8-stable_mono_win64_console.exe' }
+    else { 'Godot_v4.8-stable_mono_linux.x86_64' }
+$fixture = Join-Path $temporary $fixtureName
 $fixtureSource = Join-Path $temporary 'fixture.cs'
 $timingProfile = Join-Path $temporary 'timing profile [fixture].tsv'
 $childPidFile = Join-Path $temporary 'child.pid'
@@ -25,13 +28,19 @@ public static class ValidationLauncherFixture {
     [DllImport("kernel32.dll")] public static extern uint GetErrorMode();
     [DllImport("kernel32.dll")] static extern bool IsProcessInJob(IntPtr process, IntPtr job, out bool result);
     [DllImport("kernel32.dll")] static extern bool QueryInformationJobObject(IntPtr job, int kind, byte[] data, int size, IntPtr returned);
+    [DllImport("libc")] static extern int getpgrp();
+    [DllImport("libc")] static extern int getpriority(int which, int who);
     public static int Main(string[] args) {
+        bool windows = Environment.OSVersion.Platform == PlatformID.Win32NT;
+        bool childWorker = Array.IndexOf(args, "--wait-child") >= 0;
         // Check inheritance before deliberately crashing; a broken launcher
         // must fail this test without displaying a real crash dialog.
-        if ((GetErrorMode() & 3) != 3) return 91;
-        bool inJob;
-        if (!IsProcessInJob(Process.GetCurrentProcess().Handle, IntPtr.Zero, out inJob) || !inJob) return 97;
-        if (Array.IndexOf(args, "--wait-child") >= 0) {
+        if (windows) {
+            if ((GetErrorMode() & 3) != 3) return 91;
+            bool inJob;
+            if (!IsProcessInJob(Process.GetCurrentProcess().Handle, IntPtr.Zero, out inJob) || !inJob) return 97;
+        } else if (!childWorker && getpgrp() != Process.GetCurrentProcess().Id) return 97;
+        if (childWorker) {
             File.WriteAllText(Environment.GetEnvironmentVariable("OOA_TEST_VALIDATION_CHILD_PID"), Process.GetCurrentProcess().Id.ToString());
             Thread.Sleep(Timeout.Infinite);
         }
@@ -125,7 +134,7 @@ public static class ValidationLauncherFixture {
         if (selected == "ValidateMissingMarker") return 0;
         if (selected == "ValidateMemoryProfileArgument" && !profileMemory) return 104;
         if (selected == "ValidateScriptRetentionArgument" && !disableScriptRetention) return 105;
-        if (selected == "ValidateUnrestrictedResources") {
+        if (selected == "ValidateUnrestrictedResources" && windows) {
             // JOB_OBJECT_EXTENDED_LIMIT_INFORMATION, native SIZE_T layout.
             byte[] limits = new byte[IntPtr.Size == 8 ? 144 : 112];
             byte[] cpu = new byte[8];
@@ -136,8 +145,19 @@ public static class ValidationLauncherFixture {
             if (BitConverter.ToUInt32(limits, 16) != 0x2000 || memory != 0 ||
                 BitConverter.ToUInt32(cpu, 0) != 0 || BitConverter.ToUInt32(cpu, 4) != 0) return 100;
         }
+        if (selected == "ValidateUnrestrictedResources" && !windows) {
+            var expected = Environment.GetEnvironmentVariable("OOA_TEST_VALIDATION_LIMITS");
+            // Ignore the core-dump limit: Linux workers disable crash dump creation.
+            var result = new List<string>();
+            foreach (string line in File.ReadAllLines("/proc/self/limits"))
+                if (!line.StartsWith("Max core file size")) result.Add(line);
+            if (expected != string.Join("\n", result.ToArray())) return 100;
+            if (getpriority(0, 0).ToString() != Environment.GetEnvironmentVariable("OOA_TEST_VALIDATION_PRIORITY")) return 101;
+        }
         if (selected == "ValidateTimeoutChild" || selected == "ValidateAbandonedChild") {
-            var info = new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "--wait-child");
+            string path = Assembly.GetExecutingAssembly().Location;
+            if (!windows) path = Path.ChangeExtension(path, null);
+            var info = new ProcessStartInfo(path, "--wait-child");
             info.UseShellExecute = false;
             info.CreateNoWindow = true;
             using (var child = Process.Start(info)) {
@@ -190,22 +210,43 @@ public static class ValidationLauncherFixture {
 }
 '@
     [IO.File]::WriteAllText($fixtureSource, $source)
-    $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-    & $compiler /nologo /optimize+ /warnaserror+ "/out:$fixture" $fixtureSource
+    if ($isWindowsRunner) {
+        $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+        & $compiler /nologo /optimize+ /warnaserror+ "/out:$fixture" $fixtureSource
+    } else {
+        $project = Join-Path $temporary 'fixture.csproj'
+        [IO.File]::WriteAllText($project, @"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>$fixtureName</AssemblyName>
+  </PropertyGroup>
+</Project>
+"@)
+        & dotnet build $project --configuration Release --output (Join-Path $temporary 'build') --warnaserror
+        if ($LASTEXITCODE -eq 0) {
+            # copy apphost and companions to the PATH-discovery test directory.
+            Get-ChildItem -LiteralPath (Join-Path $temporary 'build') -File |
+                ForEach-Object { [IO.File]::Copy($_.FullName, (Join-Path $temporary $_.Name)) }
+        }
+    }
     if ($LASTEXITCODE -ne 0) { throw 'Could not compile the validation launcher fixture.' }
     # load the launcher's interop type and exercise a successful focused run.
     & $launcher @fixtureParameters -ValidateOnly ValidateFixture -FailOnEngineDiagnostics -TimeoutSeconds 15
-    & $launcher @fixtureParameters -ValidateOnly ValidateStartupOnce -RetrySilentGodotStartup -FailOnEngineDiagnostics -TimeoutSeconds 15
-    foreach ($case in @('ValidateStartupOnce', 'ValidateStartupTwice', 'ValidateStartupStdout',
-            'ValidateStartupStderr', 'ValidateStartupLog', 'ValidateStartupOther')) {
-        $failure = $null
-        try {
-            & $launcher @fixtureParameters -ValidateOnly $case -TimeoutSeconds 15 -FailOnEngineDiagnostics `
-                -RetrySilentGodotStartup:($case -ne 'ValidateStartupOnce')
-        }
-        catch { $failure = $_.ToString() }
-        if (!$failure -or !$failure.Contains('worker 1 aborted')) {
-            throw "$case should have failed without a further startup retry: $failure"
+    if ($isWindowsRunner) {
+        & $launcher @fixtureParameters -ValidateOnly ValidateStartupOnce -RetrySilentGodotStartup -FailOnEngineDiagnostics -TimeoutSeconds 15
+        foreach ($case in @('ValidateStartupOnce', 'ValidateStartupTwice', 'ValidateStartupStdout',
+                'ValidateStartupStderr', 'ValidateStartupLog', 'ValidateStartupOther')) {
+            $failure = $null
+            try {
+                & $launcher @fixtureParameters -ValidateOnly $case -TimeoutSeconds 15 -FailOnEngineDiagnostics `
+                    -RetrySilentGodotStartup:($case -ne 'ValidateStartupOnce')
+            }
+            catch { $failure = $_.ToString() }
+            if (!$failure -or !$failure.Contains('worker 1 aborted')) {
+                throw "$case should have failed without a further startup retry: $failure"
+            }
         }
     }
     $listed = @(& $launcher -Godot $fixture -ListValidations -FailOnEngineDiagnostics -TimeoutSeconds 15)
@@ -252,8 +293,8 @@ public static class ValidationLauncherFixture {
     $discoveryResult = Join-Path $temporary 'discovery-result.json'
     try {
         $env:PATH = $temporary
-        & $launcher -Rom $fixtureParameters.Rom -ValidateOnly ValidateFixture -TimeoutSeconds 15
-        & $launcher -Godot ([IO.Path]::GetFileName($fixture)) -Rom $fixtureParameters.Rom `
+        & $launcher -Rom $fixtureParameters.Rom -SeasonsRom $fixtureParameters.SeasonsRom -ValidateOnly ValidateFixture -TimeoutSeconds 15
+        & $launcher -Godot ([IO.Path]::GetFileName($fixture)) -Rom $fixtureParameters.Rom -SeasonsRom $fixtureParameters.SeasonsRom `
             -ValidateOnly ValidateFixture -TimeoutSeconds 15
         $failure = $null
         try { & $launcher -Godot (Join-Path $temporary 'missing.exe') }
@@ -267,7 +308,7 @@ public static class ValidationLauncherFixture {
         Push-Location -LiteralPath $temporary
         try {
             & $launcher -Godot (Join-Path '.' ([IO.Path]::GetFileName($fixture))) `
-                -Rom $fixtureParameters.Rom -ValidateOnly ValidateFixture -TimeoutSeconds 15
+                -Rom $fixtureParameters.Rom -SeasonsRom $fixtureParameters.SeasonsRom -ValidateOnly ValidateFixture -TimeoutSeconds 15
         }
         finally { Pop-Location }
         [IO.File]::WriteAllText($discoveryResult, 'preserve previous result')
@@ -290,7 +331,21 @@ public static class ValidationLauncherFixture {
     }
     Write-Host 'Godot discovery tests passed (PATH lookup, executable-name and literal-path overrides, missing executable diagnostics before side effects).'
     & $launcher @fixtureParameters -ValidateOnly ValidateFixture -TimeoutSeconds 0
-    & $launcher @fixtureParameters -ValidateOnly ValidateUnrestrictedResources -TimeoutSeconds 15
+    if ($isWindowsRunner) {
+        & $launcher @fixtureParameters -ValidateOnly ValidateUnrestrictedResources -TimeoutSeconds 15
+    } else {
+        $previousLimits = $env:OOA_TEST_VALIDATION_LIMITS
+        $previousPriority = $env:OOA_TEST_VALIDATION_PRIORITY
+        try {
+            $env:OOA_TEST_VALIDATION_LIMITS = (([IO.File]::ReadAllLines("/proc/$PID/limits") |
+                Where-Object { -not $_.StartsWith('Max core file size') }) -join "`n")
+            $env:OOA_TEST_VALIDATION_PRIORITY = (& /usr/bin/ps -o ni= -p $PID).Trim()
+            & $launcher @fixtureParameters -ValidateOnly ValidateUnrestrictedResources -TimeoutSeconds 15
+        } finally {
+            $env:OOA_TEST_VALIDATION_LIMITS = $previousLimits
+            $env:OOA_TEST_VALIDATION_PRIORITY = $previousPriority
+        }
+    }
     & $launcher @fixtureParameters -ValidateOnly ValidateMemoryProfileArgument -ProfileMemory -TimeoutSeconds 15
     & $launcher @fixtureParameters -ValidateOnly ValidateScriptRetentionArgument -DisableScriptRetention -TimeoutSeconds 15
     $previousPidPath = [Environment]::GetEnvironmentVariable('OOA_TEST_VALIDATION_CHILD_PID')
@@ -308,7 +363,20 @@ public static class ValidationLauncherFixture {
             if (-not [IO.File]::Exists($childPidFile)) { throw "$scenario did not start its child." }
             $child = Get-Process -Id ([int][IO.File]::ReadAllText($childPidFile)) -ErrorAction SilentlyContinue
             if ($null -ne $child) {
-                try { if (-not $child.WaitForExit(5000)) { throw "$scenario left its child running." } }
+                try {
+                    if ($isWindowsRunner) {
+                        if (-not $child.WaitForExit(5000)) { throw "$scenario left its child running." }
+                    } else {
+                        $stat = "/proc/$($child.Id)/stat"
+                        $deadline = [Diagnostics.Stopwatch]::StartNew()
+                        while ([IO.File]::Exists($stat)) {
+                            try { $state = [IO.File]::ReadAllText($stat) } catch [IO.IOException] { break }
+                            if ($state -match '\) Z ') { break }
+                            if ($deadline.Elapsed.TotalSeconds -ge 5) { throw "$scenario left its child running." }
+                            Start-Sleep -Milliseconds 20
+                        }
+                    }
+                }
                 finally { $child.Dispose() }
             }
         }
@@ -358,13 +426,15 @@ public static class ValidationLauncherFixture {
             throw "$case lost the worker progress or scenario name: $failure"
         }
     }
-    $original = [OracleValidation.ErrorMode]::GetErrorMode()
-    # an unrelated pre-existing flag must survive success and failure paths.
-    $expected = $original -bor 0x8000
-    [void][OracleValidation.ErrorMode]::SetErrorMode($expected)
+    if ($isWindowsRunner) {
+        $original = [OracleValidation.ErrorMode]::GetErrorMode()
+        # an unrelated pre-existing flag must survive success and failure paths.
+        $expected = $original -bor 0x8000
+        [void][OracleValidation.ErrorMode]::SetErrorMode($expected)
+    }
     try {
         & $launcher @fixtureParameters -FailOnEngineDiagnostics -TimeoutSeconds 15
-        if ([OracleValidation.ErrorMode]::GetErrorMode() -ne $expected) {
+        if ($isWindowsRunner -and [OracleValidation.ErrorMode]::GetErrorMode() -ne $expected) {
             throw 'Successful validation changed the calling process error mode.'
         }
         foreach ($scenario in @(
@@ -382,12 +452,12 @@ public static class ValidationLauncherFixture {
             if ($null -eq $failure -or -not $failure.Contains('Parallel validation incomplete')) {
                 throw "$scenario did not fail promptly with a validation error: $failure"
             }
-            if ([OracleValidation.ErrorMode]::GetErrorMode() -ne $expected) {
+            if ($isWindowsRunner -and [OracleValidation.ErrorMode]::GetErrorMode() -ne $expected) {
                 throw "$scenario changed the calling process error mode."
             }
         }
     }
-    finally { [void][OracleValidation.ErrorMode]::SetErrorMode($original) }
+    finally { if ($isWindowsRunner) { [void][OracleValidation.ErrorMode]::SetErrorMode($original) } }
     $matrixReport = Join-Path $temporary 'matrix.json'
     $previousMatrix = [Environment]::GetEnvironmentVariable('OOA_TEST_VALIDATION_MATRIX')
     $previousMatrixTimings = [Environment]::GetEnvironmentVariable('OOA_TEST_VALIDATION_EMIT_TIMINGS')
@@ -468,13 +538,9 @@ public static class ValidationLauncherFixture {
         [IO.Directory]::Delete($reports, $false)
     }
     Write-Host 'Distributed validation tests passed (global shard IDs, exact coverage, missing/duplicate reports/workers/scenarios, skips, failures, mismatched registration/profile, incomplete timings).'
-    Write-Host 'Validation launcher tests passed (no CPU/memory limits or forced priority, child cleanup on timeout and normal exit, 8 workers, focused selection, ROM path forwarding, timing snapshot forwarding, explicit skips, continued failure counts, aborted worker counts and scenario names, incomplete/unexpected skip rejection, stdout/stderr/engine-log diagnostic rejection, unique logs, crash exit, missing marker, inherited/restored error mode).'
+    Write-Host 'Validation launcher tests passed (no CPU/memory limits or forced priority, child cleanup on timeout and normal exit, 8 workers, focused selection, ROM path forwarding, timing snapshot forwarding, explicit skips, continued failure counts, aborted worker counts and scenario names, incomplete/unexpected skip rejection, stdout/stderr/engine-log diagnostic rejection, unique logs, crash exit, missing marker, platform-specific process isolation).'
 }
 finally {
-    # only this test's generated fixture files live here; no recursive deletion.
-    if ([IO.File]::Exists($fixture)) { [IO.File]::Delete($fixture) }
-    if ([IO.File]::Exists($fixtureSource)) { [IO.File]::Delete($fixtureSource) }
-    if ([IO.File]::Exists($timingProfile)) { [IO.File]::Delete($timingProfile) }
-    if ([IO.File]::Exists($childPidFile)) { [IO.File]::Delete($childPidFile) }
-    [IO.Directory]::Delete($temporary, $false)
+    # all files beneath this newly created GUID directory are generated fixtures.
+    [IO.Directory]::Delete($temporary, $true)
 }
