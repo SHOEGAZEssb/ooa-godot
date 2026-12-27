@@ -379,10 +379,12 @@ public partial class Player
 
 	internal void ResetSwimmingForRoomLoad()
 	{
-		// clearWramBank1 resets Link.var12 and counter2. Entering water
-		// again in the same room retains both bytes.
+		// clearWramBank1 resets Link.var12, counter2 and the Mermaid
+		// impulse in var3e. Same-room water reentry retains those bytes.
 		_topDownSwimVelocityCounter = 0;
 		_topDownDiveCounter = 0;
+		_topDownMermaidImpulseCounter = 0;
+		_sideScrollMermaidImpulseCounter = 0;
 	}
 
 	private void ClearTopDownSwimmingState()

@@ -141,6 +141,24 @@ public sealed partial class ValidationRoot
                 Step(1, (direction + 8) & 0x1f); Step(4, (direction + 12) & 0x1f);
                 Step(60); // releasing then pressing permits a fresh impulse.
             }
+            if (!diving)
+            {
+                // A full room load clears w1Link.var3e, unlike leaving water
+                // for land in the same room. Seed the real active impulse,
+                // execute bank0.clearWramBank1, and verify the shared reset.
+                Step(1, 8);
+                FailIf(rom[0xd03e] != 4 || Field("_topDownMermaidImpulseCounter") != 4,
+                    "Mermaid room-load fixture must have a live impulse.");
+                var clear = new LinkCollisionRom(bankedStack: true);
+                clear[0xd03e] = rom[0xd03e];
+                clear[0xd012] = rom[0xd012];
+                clear[0xd007] = rom[0xd007];
+                clear.Call(0x3597, bank: 0);
+                _player.ResetSwimmingForRoomLoad();
+                FailIf(clear[0xd03e] != 0 || Field("_topDownMermaidImpulseCounter") != clear[0xd03e] ||
+                    Field("_topDownSwimVelocityCounter") != clear[0xd012] || _player.TopDownDiveCounter != clear[0xd007],
+                    "Full room load must clear the retained native swim convergence, dive and Mermaid impulse bytes.");
+            }
         }
         GD.Print($"Validated clean-US Mermaid Suit sea={sea}, two-update entry, direction-edge impulses/holds/turns, diving={diving}, SWIMMERS/ZORA rings, full fixed XY/angle/speed/target/raw counters/animation, dialogue, sound/RNG and repeat through split/batched gameplay.");
     }
