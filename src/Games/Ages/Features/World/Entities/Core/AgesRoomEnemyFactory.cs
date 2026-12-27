@@ -144,8 +144,9 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 king.Initialize(new KingMoblinEnvironment(resources.KingMoblin,room,_random,_saveData,
                     owner.CanAllocateEnemies,() => owner.PartSlotAvailable,() => owner.InteractionSlotAvailable,owner.OnSoundRequested,
                     owner.BeginScreenShake,() => owner.ScreenIsShaking,owner.EnableLinkCollisionsAndMenu,
-                    owner.OnRoomEntityDialogueRequested,owner.OnRoomWarpRequested,_animationTick,resources.Bracelet.Data,resources.Bomb.Data),position);
-                return new KingMoblinRoomEntity(king);
+                    owner.OnRoomEntityDialogueRequested,owner.OnRoomWarpRequested,_animationTick,resources.Bracelet.Data,resources.Bomb.Data,
+                    () => _runtimeState.SetField("wEnemyIDToLoadExtraGfx", (byte)source.Id)),position);
+                return new KingMoblinRoomEntity(king, combatSource);
             case EnemyHandlerKind.Gibdo:
                 var gibdo = new GibdoCharacter { Name = $"Gibdo_{source.Order}_{instance}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
                 gibdo.Initialize(enemies.ImportedEnemy(source.Id, source.SubId), room, position, _random);

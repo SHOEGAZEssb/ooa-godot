@@ -3,11 +3,11 @@ namespace Oracles;
 
 internal sealed class KingMoblinRoomEntity : CombatEnemyRoomEntityAdapter<KingMoblinBoss>, IFixedRoomEntity, IPlayerRestriction, ISeedCollisionTarget
 {
-    internal KingMoblinRoomEntity(KingMoblinBoss boss)
+    internal KingMoblinRoomEntity(KingMoblinBoss boss, EnemyCombatSourceDescriptor? source = null)
         : base(boss,boss.SetTransitionDrawOffset,EnemyCombatDescriptor.Special(
             EnemyCombatComponent.WithContactDamage(()=>boss.IsDead,()=>boss.CollisionBounds,(_,_)=>false,_=>false,
                 _=>false,()=>boss.Position,0,()=>null),countsAsEnemy:true,killableEnemyIndex:0,
-            completedOutcome:()=>RoomEnemyOutcome.SilentDeletion(false))) { }
+            completedOutcome:()=>RoomEnemyOutcome.SilentDeletion(false),source:source)) { }
     public bool DisablesSword => Entity.ControlsDisabled;
     public bool DisablesItems => DisablesSword;
     public bool DisablesMovement => DisablesSword;

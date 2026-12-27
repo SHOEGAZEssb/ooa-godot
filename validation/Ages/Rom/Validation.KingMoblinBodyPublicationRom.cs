@@ -3,6 +3,32 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateAgesKingMoblinExtraGraphicsRom()
+    {
+        ReinitializeGameplayForValidation(); LoadValidationRoom(2, 0xaf);
+        var owner = _entities.EntityAdapters<KingMoblinRoomEntity>().Single();
+        F1Retain(owner);
+        var boss = (KingMoblinBoss)owner.Node;
+        var native = F1Native(0x7f, 0, 0, boss.Position);
+        native[0xcd00] = 8;
+        _runtimeState.SetField("wScrollMode", 8);
+        var graphics = (INativeObjectGraphicsInitialization)owner;
+        FailIf(graphics.PendingGraphicsHeader != EnemyDefinitionDatabase.For(AgesGameContent.AssetRoot).GraphicsHeader(0x7f),
+            "King Moblin state zero must request its imported native base graphics.");
+        owner.UpdateFrame(new(_player,_entities.FrameCounter,false), []);
+        F1Enemy(native);
+        int address = _runtimeState.FieldAddress("wEnemyIDToLoadExtraGfx");
+        FailIf(native[address] != 0x7f || _runtimeState.ReadWramByte(address) != native[address] ||
+            _entities.ObjectGraphics.PendingExtraGraphicsWaits() != 4,
+            "King Moblin state zero must publish the original $a9-$ac extra graphics request.");
+        var minion = new KingMoblinMinion(); minion.Initialize(boss,0);
+        var minionOwner = new KingMoblinMinionRoomEntity(minion);
+        FailIf(((INativeObjectGraphicsInitialization)minionOwner).PendingGraphicsHeader !=
+            EnemyDefinitionDatabase.For(AgesGameContent.AssetRoot).GraphicsHeader(0x56),
+            "Each helper must request its own original enemy graphics on its state-zero visit.");
+        minion.Free();
+    }
+
     private void ValidateKingMoblinBodyPublicationRom()
     {
         int landings=0, births=0, throws=0;

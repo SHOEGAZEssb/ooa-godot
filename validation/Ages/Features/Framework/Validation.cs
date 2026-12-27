@@ -1950,6 +1950,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateAgesKingMoblinBraceletThrowRom, requiresRom: true);
         RunIsolatedValidation(ValidateKingMoblinMinionHandoffRom, requiresRom: true);
         RunIsolatedValidation(ValidateKingMoblinBodyPublicationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateAgesKingMoblinExtraGraphicsRom, requiresRom: true);
         RunIsolatedValidation(ValidateLeeverPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedLeeverSpawnRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateMoblinBoomerangPublicationRom, requiresRom: true);
