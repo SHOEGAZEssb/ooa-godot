@@ -3,9 +3,6 @@ namespace Oracles;
 
 public partial class Player
 {
-    private ObjectSpriteFrame[]? _galeFrames;
-    private int _galeFrame;
-    private int _galeFrameTicks;
     private int _galePending;
     private bool _galeReturning;
     private bool _galeReturnPending;
@@ -60,18 +57,31 @@ public partial class Player
             ClearShieldParent();
             CancelSwordAttack();
             CancelShovelAction();
-            _galeFrames ??= _linkItems.GaleFrames;
-            _galeFrame = 0;
-            _galeFrameTicks = _galeFrames[0].Duration;
+            StartNativeSpinAnimation();
         }
-        else if (--_galeFrameTicks == 0)
-        {
-            _galeFrame = (_galeFrame + 1) % _galeFrames!.Length;
-            _galeFrameTicks = _galeFrames[_galeFrame].Duration;
-        }
+        else AdvanceNativeSpinAnimation();
         _walking = false;
+    }
 
-        SetCutsceneSpriteFrame(_galeFrames![_galeFrame]);
+    // LINK_ANIM_MODE_03 is the shared spinning pose for Gale and forced
+    // airborne releases. The original animation cursor owns its visual frame.
+    private void StartNativeSpinAnimation()
+    {
+        LinkNativeAnimationDatabase.For(AssetRoot).Set(_inventory.RuntimeState, 3);
+        PublishNativeSpinSprite();
+    }
+
+    private void AdvanceNativeSpinAnimation()
+    {
+        LinkNativeAnimationDatabase.For(AssetRoot).Animate(_inventory.RuntimeState);
+        PublishNativeSpinSprite();
+    }
+
+    private void PublishNativeSpinSprite()
+    {
+        var frames = _linkItems.GaleFrames;
+        int frame = LinkNativeAnimationDatabase.For(AssetRoot).FrameIndex(_inventory.RuntimeState, 3, frames.Length);
+        SetCutsceneSpriteFrame(frames[frame]);
     }
 
     internal void ReturnFromGale(int? gameplayScreenY = null)

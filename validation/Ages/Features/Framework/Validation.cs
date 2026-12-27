@@ -1276,6 +1276,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateGaleSatchelIndoorRom, requiresRom: true);
         RunIsolatedValidation(ValidateGaleSatchelAirborneRom, requiresRom: true);
         RunIsolatedValidation(ValidateGaleCaptureRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedGaleLinkAnimationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateGaleMenuAcceptRom, requiresRom: true);
         RunIsolatedValidation(ValidateGaleAcceptedArrivalRom, requiresRom: true);
         RunIsolatedValidation(ValidateGaleAllDestinationsRom, requiresRom: true);

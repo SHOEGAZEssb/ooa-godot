@@ -210,8 +210,10 @@ public sealed partial class ValidationRoot
                         _player.ObjectZHigh != rom[0xd00f], $"{context}: Link position/height differs: runtime={_player.PrecisePosition}/${_player.ObjectZHigh:x2}, native=({rom.Word(0xd00c) / 256f},{rom.Word(0xd00a) / 256f})/${rom[0xd00f]:x2}, state={rom[0xd004]:x2}/{rom[0xd005]:x2}, menu={rom[0xcbcb]:x2}/{rom[0xcbcc]:x2}.");
                     if (rom[0xd004] == 7 && rom[0xd005] == 1)
                     {
-                        int ticks = (int)typeof(Player).GetField("_galeFrameTicks", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_player)!;
-                        FailIf(ticks != rom[0xd020], $"{context}: Link spinning animation timing differs: runtime={ticks}, native={rom[0xd020]}.");
+                        FailIf(_player.LinkAnimationCounter != rom[0xd020] ||
+                            _entities.RuntimeState.ReadWramByte(0xd030) != rom[0xd030] ||
+                            _entities.RuntimeState.ReadWramByte(0xd031) != rom[0xd031],
+                            context + ": Link spinning native animation mode/graphic/counter differs.");
                     }
                     var items = _entities.Entities<EmberSeedEffect>();
                     int[] children = Enumerable.Range(0xd7, 5).Select(page => page << 8).Where(slot => rom[slot] != 0 && rom[slot + 1] == 0x23).ToArray();
