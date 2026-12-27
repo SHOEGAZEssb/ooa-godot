@@ -140,6 +140,11 @@ public sealed partial class ValidationRoot
             }
             void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,swordHeld ? ["attack"] : [],batched:batched,afterUpdate:Compare);
             Step(3);
+            byte header = EnemyDefinitionDatabase.For(AgesGameContent.AssetRoot).GraphicsHeader(EnemyId.Vire);
+            bool Leased(Func<int, byte> read) => Enumerable.Range(0, 8).Any(slot =>
+                read(0xcc08 + slot * 2) == header && read(0xcc09 + slot * 2) == 1);
+            FailIf(!Leased(address => rom[address]) || !Leased(_runtimeState.ReadWramByte),
+                "Vire state zero must retain the native graphics lease while the boss remains alive.");
             FailIf(parent.State != 8 || parent.Substate != 0,"Vire must wait outside the source approach rectangle.");
             StepGameplayUpdates(24,Vector2.Up,["move_up"],["move_up"],batched,Compare);
             FailIf(parent.Substate == 0,"Vire's intro must be reachable by walking north through the source room.");

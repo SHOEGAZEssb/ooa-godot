@@ -629,6 +629,60 @@ public sealed partial class ValidationRoot
     }
 
 
+    private void ValidateSharedSidePlatformGraphicsRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                if (ages) root.LoadDebugRoom(7, 0x11);
+                else root._seasonsGameplay!.DebugTravel(4, 0x3a);
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var world = session.Entities;
+                var memory = rooms.RuntimeState;
+                var player = root._scene.Player;
+                var sub = ages ? 0x0e : 0x03;
+                var initial = new Vector2(ages ? 0x78 : 0xa0, ages ? 0x58 : 0x98);
+                var record = DungeonInteractionDatabase.LoadPlatforms(rooms.AssetRoot)[sub];
+                var visual = ages ? new DungeonInteractionVisualDatabase(rooms.AssetRoot).Visual("moving-side-platform")
+                    : DungeonInteractionVisual.LoadStandalone(rooms.AssetRoot, "side_platform");
+                byte expected = InteractionGraphicsHeaders.For(rooms.AssetRoot).Get(InteractionId.MovingSideScrollPlatform, sub);
+                int cursor = ages ? 0xcc06 : 0xcc05, headers = cursor + 2;
+                foreach (bool warm in new[] { false, true })
+                {
+                    world.Clear(); world.RefreshRoomObjectGraphicsOwners();
+                    player.WarpTo(new(24, 24));
+                    var platform = new MovingSideScrollPlatformRoomEntity(initial, record, visual, memory, world.PlatformRiding);
+                    world.AddEntity(platform);
+                    var native = new BraceletRom(rooms.CurrentRoom, player.PrecisePosition, 0, 0xff, game: game);
+                    int slot = 0xd000 + world.InteractionSlot(platform) * 256 + 0x40;
+                    native[slot] = 1;
+                    native[slot + 1] = InteractionId.MovingSideScrollPlatform;
+                    native[slot + 2] = (byte)sub;
+                    native.Word(slot + 0x0a, (int)initial.Y * 256);
+                    native.Word(slot + 0x0c, (int)initial.X * 256);
+                    for (int address = cursor; address < headers + 16; address++)
+                    {
+                        byte value = warm && address == headers + 14 ? expected : (byte)0;
+                        native.SetNativeByte(address, value);
+                        memory.SetWramByte(address, value);
+                    }
+                    native.AdvanceInteractions(world.FrameCounter);
+                    var transfers = new List<byte>();
+                    using (var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, player, interactionsOnly: true))
+                        while (pass.MoveNext()) transfers.Add(pass.Current);
+                    FailIf(native[slot + 4] < 8 || platform.UpdatesDuringDialogue ||
+                        transfers.Count(header => header == expected) != (warm ? 0 : 1),
+                        $"{game}: moving side platform native state zero must transfer only cold graphics.");
+                    foreach (int address in new[] { cursor }.Concat(Enumerable.Range(headers, 16)))
+                        FailIf(memory.ReadWramByte(address) != native.ReadNativeByte(address),
+                            $"{game}: moving side platform {(warm ? "warm" : "cold")} residency byte ${address:x4} differs: " +
+                            $"{memory.ReadWramByte(address):x2}/{native.ReadNativeByte(address):x2}.");
+                }
+            });
+    }
+
     private void ValidateSharedDynamicEnemyGraphicsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

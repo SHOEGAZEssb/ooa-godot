@@ -6,8 +6,11 @@ internal sealed partial class MovingSideScrollPlatformRoomEntity :
     DungeonInteractionVisualEntity,
     IRoomEntity, IFixedRoomEntity, IPlayerRideableRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IScreenTransitionPreloadRoomEntity
+    IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
+    bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;
+    byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader => !_initialized
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.MovingSideScrollPlatform, _record.SubId) : null;
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly MovingSideScrollPlatformRecord _record;
     private Vector2 _precisePosition;

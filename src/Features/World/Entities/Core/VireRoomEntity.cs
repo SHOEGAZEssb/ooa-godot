@@ -8,12 +8,15 @@ internal sealed class VireRoomEntity(VireCharacter actor,VireRoomEnvironment wor
         IPostObjectItemCollisionRoomEntity, IObjectCollisionHeightRoomEntity, IPostObjectLinkContactRoomEntity,
         ISeedCollisionTarget, IBoomerangCollisionRoomEntity, ISwitchHookHittableRoomEntity,
         ISomariaBlockCollisionRoomEntity, IExpertPunchHittableRoomEntity, IPlayerRestriction,
-        IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+        IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
 {
     private VireBehaviorProfile? _dataSourceCache;
     private VireBehaviorProfile _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Vire;
     private bool _outcomeTaken;
     private int _swordCollision = ItemCollisionType.L1Sword;
+    bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;
+    byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader => Entity.InitializationPending
+        ? EnemyDefinitionDatabase.For(AssetRoot).GraphicsHeader(EnemyId.Vire) : null;
     public bool Finished => Entity.IsDead;
     public bool CountsAsEnemy => Entity.MainForm && !Finished;
     public bool UpdatesDuringDialogue => Entity.State == 0;
