@@ -4,7 +4,11 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private void ValidateMermaidUnderwaterRom() => ValidateMermaidUnderwaterRom(false);
+    private void ValidateMermaidUnderwaterRom()
+    {
+        ValidateMermaidUnderwaterRom(false);
+        ValidateMermaidUnderwaterRom(false, punching: true);
+    }
     private void ValidateUnderwaterHoleRom() => ValidateMermaidUnderwaterRom(true);
     private void ValidateUnderwaterWaterRom() => ValidateMermaidUnderwaterRom(false, water: true);
     private void ValidateUnderwaterCliffCoastRom() => ValidateMermaidUnderwaterRom(false, cliffCoast: true);
@@ -14,17 +18,17 @@ public sealed partial class ValidationRoot
     private void ValidateUnderwaterCurrentEdgesRom() => ValidateMermaidUnderwaterRom(false, currents: true, edges: true);
 
     private void ValidateMermaidUnderwaterRom(bool holes, bool water = false, bool cliffCoast = false,
-        bool currents = false, bool floors = false, bool conveyors = false, bool edges = false)
+        bool currents = false, bool floors = false, bool conveyors = false, bool edges = false, bool punching = false)
     {
         int hostCase1 = 0;
         foreach (int group in cliffCoast ? new[] { 2 } : holes || conveyors ? new[] { 5 } : new[] { 2, 3 })
-        foreach (int ring in holes || water || cliffCoast || floors ? new[] { 0xff } :
+        foreach (int ring in punching ? new[] { (int)RingId.Fist, (int)RingId.Experts } : holes || water || cliffCoast || floors ? new[] { 0xff } :
             currents || conveyors ? new[] { 0xff, 0x23 } : new[] { 0xff, 0x15 })
         foreach (int tile in holes ? new[] { 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0x48, 0x49, 0x4a, 0x4b } :
             cliffCoast ? new[] { 0xff } : conveyors ? new[] { 0x54, 0x55, 0x56, 0x57 } :
             currents ? new[] { 0xe0, 0xe3, 0xe1, 0xe2 } :
             floors ? new[] { 0xea, 0xf8, 0xd0, 0xf9 } : water ? new[] { 0xfa, 0xfc, 0xfe, 0xff, 0xe9 } : new[] { 0xa0 })
-        foreach (int direction in cliffCoast ? new[] { 0x10 } :
+        foreach (int direction in punching ? new[] { 0x00, 0x08, 0x10, 0x18 } : cliffCoast ? new[] { 0x10 } :
             Enumerable.Range(0, holes || water || currents || floors || conveyors ? 4 : 8)
                 .Select(index => index * (holes || water || currents || floors || conveyors ? 8 : 4)))
         foreach (bool batched in RomHostSchedules(hostCase1++))
@@ -69,11 +73,11 @@ public sealed partial class ValidationRoot
             var sounds = _sound.AttachPlayRequestAudit();
             int update = 0, previousDirections = 0, wallStops = 0;
             int Field(string name) => (int)typeof(Player).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_player)!;
-            void Step(int count = 1, int angle = 0xff)
+            void Step(int count = 1, int angle = 0xff, bool punch = false)
             {
                 Vector2 movement = angle == 0xff ? Vector2.Zero : OracleObjectMovement.Shared.Direction(angle);
                 int held = (movement.X > 0 ? 0x10 : movement.X < 0 ? 0x20 : 0) |
-                    (movement.Y > 0 ? 0x80 : movement.Y < 0 ? 0x40 : 0);
+                    (movement.Y > 0 ? 0x80 : movement.Y < 0 ? 0x40 : 0) | (punch ? 1 : 0);
                 int edge = held & ~previousDirections; previousDirections = held;
                 StepGameplayUpdates(count, movement, MenuRomActions(held), MenuRomActions(edge), batched, () =>
                 {
@@ -93,11 +97,26 @@ public sealed partial class ValidationRoot
                             $"{context}: raw velocity/impulse/WALK animation differ: runtime={Field("_topDownMovementAngle"):x2}/{Field("_topDownMovementSpeedRaw"):x2}/{Field("_topDownMovementTargetSpeedRaw"):x2}/{Field("_topDownMovementVelocityCounter"):x2}/{Field("_topDownMermaidImpulseCounter"):x2}/{_runtimeState.ReadWramByte(0xd020)}, native={rom[0xd009]:x2}/{rom[0xd010]:x2}/{rom[0xd011]:x2}/{rom[0xd012]:x2}/{rom[0xd03e]:x2}/{rom[0xd020]}.");
                     FailIf(_runtimeState.ReadWramByte(0xd033) != rom[0xd033],
                         context + ": retained wall publication differs across terrain/input movement phases.");
-                    FailIf(rom[0xd036] != 0x98 || rom[0xd013] != 5 || rom[0xd011] != (ring == 0x15 ? 0x37 : 0x2d) ||
-                        rom[0xd034] != 0x28 || rom[0xd032] !=
+                    FailIf(rom[0xd036] != 0x98 || rom[0xd013] != 5 || rom[0xd011] != (ring == 0x15 ? 0x37 : 0x2d),
+                        context + ": source-derived Mermaid velocity row differs.");
+                    bool nativePunch = rom[0xd200] != 0 && rom[0xd201] == ItemId.Punch;
+                    // The native parent owns the selected body while punching;
+                    // the earlier comparisons still check the underlying WALK cursor.
+                    if (!nativePunch)
+                        FailIf(rom[0xd034] != 0x28 || rom[0xd032] !=
                             (_runtimeState.ReadWramByte(0xd031) + 0x28 + rom[0xd008]),
-                        context + ": source-derived Mermaid velocity row or underwater WALK graphics selection differs.");
-                    if (!holes && !water && !cliffCoast && !currents && !floors && !conveyors)
+                            context + ": underwater WALK graphics selection differs.");
+                    if (punching)
+                    {
+                        FailIf(_player.IsUsingPunch != nativePunch, context + ": punch parent lifetime differs.");
+                        bool nativeChild = rom[0xd600] != 0 && rom[0xd601] == ItemId.Punch;
+                        FailIf(_player.NativePunchChildActive != nativeChild, context + ": punch child lifetime differs.");
+                        if (nativeChild)
+                            foreach (int offset in new[] { 0,1,2,4,6,8,9,10,11,12,13,14,15,0x24,0x26,0x27,0x28 })
+                                FailIf(_runtimeState.ReadWramByte(0xd600+offset) != rom[0xd600+offset],
+                                    $"{context}: underwater punch child offset ${offset:x2} differs.");
+                    }
+                    if (!nativePunch && !holes && !water && !cliffCoast && !currents && !floors && !conveyors)
                         ValidateUnderwaterWalkFrame(rom[0xd032], context);
                     if ((held != 0 || cliffCoast) && rom[0xd033] != 0 && rom[0xd009] < 0x80 && rom[0xd010] == 0) wallStops++;
                     FailIf(!sounds.Requests.Where(id => id == SoundId.SndSplash).SequenceEqual(rom.Sounds.Where(id => id == SoundId.SndSplash)),
@@ -108,6 +127,17 @@ public sealed partial class ValidationRoot
             // native room initialization starts with angle $00. Let the
             // zero-speed convergence reach the stopped angle before input.
             Step(6);
+            if (punching)
+            {
+                // The existing impulse survives the punch parent's normal
+                // movement lock; a new directional edge must not renew it.
+                Step(1,direction); Step(2,(direction+28)&31); Step(1,direction);
+                Step(1,(direction+24)&31,punch:true);
+                FailIf(!_player.IsUsingPunch, "Underwater punch must allocate the native parent.");
+                Step(1); Step(6,(direction+8)&31); Step(20);
+                FailIf(_player.IsUsingPunch, "Underwater punch parent must retire naturally.");
+                continue;
+            }
             for (int repeat = 0; repeat < 2; repeat++)
             {
                 Step(1, direction);

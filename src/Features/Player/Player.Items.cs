@@ -175,7 +175,7 @@ public partial class Player
 			QueueRedraw();
 		}
 		UpdateShieldState(Input.IsActionPressed("attack"), Input.IsActionPressed("item"));
-		if (immobilized && _world.PlayingInstrument == 0 && !_topDownAirborne && !_world.SideScrolling &&
+		if (immobilized && !AdmitsUnderwaterParentMomentum && _world.PlayingInstrument == 0 && !_topDownAirborne && !_world.SideScrolling &&
 			_enemyKnockbackFrames == 0 &&
 			!_world.RidingObject && !_world.DialogueOpen)
 		{

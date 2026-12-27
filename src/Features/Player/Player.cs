@@ -1972,7 +1972,9 @@ public partial class Player : Node2D
 			AdvanceKnockbackAfterItemParents(delta, itemImmobilized, movementStart);
 			return;
 		}
-		if (itemImmobilized)
+		// Underwater linkState01 always reaches the Mermaid velocity row,
+		// even when a parent has locked ordinary movement.
+		if (itemImmobilized && !AdmitsUnderwaterParentMomentum)
 		{
 			// linkState01@notInAir dispatches swimming before testing the
 			// movement lock. Side-view state2 skips displacement while an
@@ -2006,6 +2008,8 @@ public partial class Player : Node2D
 		AdvanceSwordParentBeforeMovement(input);
 		AdvanceMovementAfterItemParents(delta, input, movementStart);
 	}
+
+	private bool AdmitsUnderwaterParentMomentum => _world.Underwater && !_world.SideScrolling && !_topDownAirborne;
 
 	private void AdvanceMovementAfterItemParents(
 		double delta, Vector2 input, Vector2 movementStart, bool retainAdjacentWalls = false)
@@ -3491,7 +3495,7 @@ public partial class Player : Node2D
 				? parameters.MermaidFastTargetSpeed : parameters.MermaidTargetSpeed;
 			SetTopDownTerrainSpeed(0x98, target, writeSpeedDirectly: false);
 			UpdateMermaidImpulseVelocity(ref _topDownMovementAngle, ref _topDownMovementSpeedRaw,
-				target, ref _topDownMovementVelocityCounter, movementAllowed ? angle : 0xff, movementAllowed);
+				target, ref _topDownMovementVelocityCounter, angle, movementAllowed);
 			Vector2 beforeMovement = _precisePosition;
 			if (_topDownMovementAngle < 0x80 && _topDownMovementSpeedRaw != 0)
 				ApplyTopDownObjectSpeed(_topDownMovementSpeedRaw, _topDownMovementAngle,
@@ -3499,10 +3503,10 @@ public partial class Player : Node2D
 			// linkUpdateMovement calls linkResetSpeed when both wall probes
 			// prevent displacement, while retaining angle and convergence phase.
 			if (_precisePosition == beforeMovement) _topDownMovementSpeedRaw = 0;
-			if (movementAllowed && angle < 0x80)
-				UpdateHeartRingCounter(_precisePosition - beforeInputMovement);
+			// Native c=$07 is selected from wLinkAngle, not the parent lock.
+			if (angle < 0x80) UpdateHeartRingCounter(_precisePosition - beforeInputMovement);
 			if (movementAllowed && angle < 0x80 && !IsUsingItem) UpdateFacing(input);
-			return movementAllowed && angle < 0x80;
+			return angle < 0x80;
 		}
 		if (UsesTopDownIcePhysics)
 		{

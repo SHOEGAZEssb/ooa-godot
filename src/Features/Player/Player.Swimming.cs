@@ -210,7 +210,10 @@ public partial class Player
 		ref int velocityCounter, int inputAngle, bool movementAllowed = true)
 	{
 		var parameters = MermaidSwimming;
-		bool directionPressed = movementAllowed && !_world.MovementDisabled && DirectionalInputJustPressed();
+		// Immobilization suppresses a new impulse, not the preceding impulse
+		// or the native angle used by its convergence step.
+		bool directionPressed = movementAllowed && !_world.MovementDisabled &&
+			_inventory.RuntimeState.ReadField("wLinkImmobilized") == 0 && DirectionalInputJustPressed();
 		if (directionPressed)
 		{
 			_world.PlaySound(SoundId.SndSplash);
