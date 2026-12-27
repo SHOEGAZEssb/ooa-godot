@@ -6,6 +6,7 @@ internal sealed class CommonEnemyBehavior
 {
     internal static CommonEnemyBehavior Shared { get; } = new();
     internal IReadOnlyList<EnemyBehaviorPair> EnemySwordDamageProfiles { get; }
+    internal IReadOnlyList<EnemyBehaviorPair> LinkContactDamageProfiles { get; }
     internal IReadOnlyList<EnemyBehaviorValue> ArmoredSwordRecoil { get; }
     internal EnemyKnockbackBehaviorProfile EnemyKnockback { get; }
     internal EnemyHazardBehaviorProfile EnemyHazards { get; }
@@ -42,6 +43,7 @@ internal sealed class CommonEnemyBehavior
             pair.Second == 0 ? new EnemyBehaviorValue(pair.First,pair.Source) :
                 throw new InvalidOperationException($"{table.Path}: native {name} has an unexpected secondary value.")).ToArray();
         EnemySwordDamageProfiles = Pairs("sword-damage-profiles",4);
+        LinkContactDamageProfiles = Pairs("link-contact-damage-profiles",4);
         ArmoredSwordRecoil = Values("armored-sword-recoil",3);
         var values = Values("knockback-speeds",2);
         EnemyKnockback = new(values[0].Value,values[1].Value,values);

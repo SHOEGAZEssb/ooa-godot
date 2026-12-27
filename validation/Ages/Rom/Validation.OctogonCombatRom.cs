@@ -9,6 +9,7 @@ public sealed partial class ValidationRoot
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         foreach (bool batched in new[] { false,true })
         foreach (int room in new[] { 0x36,0x2d })
+        foreach (bool contactProbe in new[] { false, true })
         {
             ReinitializeGameplayForValidation();
             _inventory.GiveTreasure(TreasureId.Flippers,0);
@@ -82,6 +83,45 @@ public sealed partial class ValidationRoot
                 changedLayer |= main.Depth != shared[1]; update++;
             }
             void Step(int count = 1) => StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:Compare);
+            if (contactProbe)
+            {
+                // Body and shell both select COLLISIONEFFECT_DAMAGE_LINK_HIGH_KNOCKBACK.
+                // Execute the actual scan from a collidable, initialized object at Link height.
+                bool wantShell = room == 0x36;
+                bool Ready(OctogonCharacter actor) => actor.ShellForm == wantShell && actor.CollisionEnabled &&
+                    !actor.NativeHitPending && actor.InvincibilityCounter == 0 && Math.Abs(actor.ZFixed >> 8) < 7;
+                for (int wait = 0; wait < 120 && !slots.OccupiedSlots().Any(pair =>
+                    pair.Entity.Node is OctogonCharacter actor && Ready(actor)); wait++) Step();
+                var contactSlot = slots.OccupiedSlots().FirstOrDefault(pair =>
+                    pair.Entity.Node is OctogonCharacter actor && Ready(actor));
+                FailIf(contactSlot.Entity is null, $"Octogon room${room:x2}: expected initialized collidable body/shell; " + string.Join(',',slots.OccupiedSlots().Select(pair => pair.Entity.Node is OctogonCharacter actor ? $"{actor.Record.SubId}:{actor.State}:{actor.Depth}:{actor.CollisionEnabled}:{actor.ZFixed}:{actor.InvincibilityCounter}" : "other")));
+                var contactActor = (OctogonCharacter)contactSlot.Entity!.Node;
+                int contactAddress = 0xd080 + contactSlot.Index*256;
+                Vector2 linkPosition = contactActor.Position.Floor() + Vector2.Right;
+                // Isolate only this collision target; preserve its native state/mode.
+                for (int slot = 0; slot < 16; slot++)
+                {
+                    int enemy = 0xd080 + slot*256;
+                    if (enemy != contactAddress) rom[enemy+0x24] = 0;
+                    rom[0xd0c0+slot*256+0x24] = 0;
+                }
+                _player.WarpTo(linkPosition); _player.ClearInteractionKnockback(clearInvincibility:true);
+                _entities.EnableLinkCollisionsAndMenu();
+                rom[_runtimeState.FieldAddress("wDisableLinkCollisionsAndMenu")] = 0;
+                rom[_runtimeState.FieldAddress("wMenuDisabled")] = 0;
+                rom[0xd02a] = rom[0xd02b] = rom[0xd02d] = 0;
+                rom[0xd004] = 1; rom[0xd024] = 0x80; rom[0xd029] = 1;
+                rom[0xd026] = rom[0xd027] = 6;
+                rom[0xd00b] = (byte)linkPosition.Y; rom[0xd00d] = (byte)linkPosition.X;
+                rom.ResolveLinkCollisions();
+                ((IPostObjectLinkContactRoomEntity)contactSlot.Entity).HandleLinkContact(_player);
+                FailIf(rom[0xd02b] != 0x2a || rom[0xd02d] != 0x15 ||
+                    _player.InvincibilityFrames != rom[0xd02b] || _player.KnockbackFrames != rom[0xd02d] ||
+                    _player.PendingContactDamageRaw != (sbyte)rom[0xd025] || !_player.NativeContactSignal ||
+                    contactActor.NativeHitPending != ((rom[contactAddress+0x2a]&0x80)!=0),
+                    $"Octogon subid ${contactActor.Record.SubId:x2}: original body contact must use high recoil and invincibility.");
+                continue;
+            }
             if (room == 0x36) Step(1600);
             else
             {
@@ -130,6 +170,7 @@ public sealed partial class ValidationRoot
                     spawns.OfType<EnemyClinkSpawn>().Count() != 1,
                     "Octogon shell must deflect the spin sword with the native clink and no attacker recoil.");
             }
+
         }
         GD.Print("Validated executed clean-US Octogon body/shell initialization, visible sprite pixels and underwater palette, timed layer changes, attacks, fixed movement, shared handoff bytes and ordered native child/RNG updates through split/batched gameplay.");
     }

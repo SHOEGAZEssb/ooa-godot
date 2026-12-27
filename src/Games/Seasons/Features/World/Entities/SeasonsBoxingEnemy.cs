@@ -108,10 +108,8 @@ internal abstract partial class SeasonsBoxingEnemy : DungeonInteractionVisualEnt
             case 5:
                 player.TryApplyHarmlessContactRecoil(Position, 8, 11);
                 break;
-            case 1 or 2 or 3:
-                var (invincibility, knockback) = effect switch { 1 => (0x19, 7), 2 => (0x22, 0x0f), _ => (0x2a, 0x15) };
-                player.ApplyEnemyContactDamage(Position, _definition.DamageQuarters, RingDamageSource.Generic,
-                    invincibility, knockback, allowZeroDamage: true);
+            case CollisionEffect.DamageLinkLowKnockback or CollisionEffect.DamageLink or CollisionEffect.DamageLinkHighKnockback:
+                player.ApplyNativeLinkContactEffect(Position, _definition.DamageQuarters, effect, allowZeroDamage: true);
                 break;
             default:
                 return;

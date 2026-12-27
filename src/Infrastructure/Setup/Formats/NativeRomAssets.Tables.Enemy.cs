@@ -35,6 +35,12 @@ internal sealed partial class NativeRomAssets
             for (int i = 0; i < values.Length; i++) Row(profile, i, values[i], EnemySource + source);
         }
         const string linkDamage = "applyDamageToLink@damageTypeTable";
+        for (int i = 0; i < 4; i++)
+        {
+            int offset = i * 4; // collisionEffect01..04 select LINKDMG_00/04/08/0c.
+            Row("link-contact-damage-profiles", i, Operand(linkDamage, offset + 1),
+                $"{DamageSource}{linkDamage}+{offset:x2}", Operand(linkDamage, offset + 2));
+        }
         for (int i = 0; i < 3; i++)
         {
             int offset = 0x10 + i * 4;

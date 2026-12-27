@@ -222,6 +222,16 @@ public partial class Player
         _enemyKnockbackAngle = angle;
     }
 
+    // collisionEffect01..04 select the same imported LINKDMG rows in both games.
+    internal bool ApplyNativeLinkContactEffect(Vector2 origin, int quarters, int effect, bool allowZeroDamage = false)
+    {
+        if (effect is < CollisionEffect.DamageLinkLowKnockback or > CollisionEffect.DamageLinkNoKnockback)
+            throw new ArgumentOutOfRangeException(nameof(effect));
+        var profile = CommonEnemyBehavior.Shared.LinkContactDamageProfiles[effect - CollisionEffect.DamageLinkLowKnockback];
+        return ApplyEnemyContactDamage(origin, quarters, RingDamageSource.Generic,
+            profile.First, profile.Second, allowZeroDamage);
+    }
+
 	internal bool ApplyEnemyContactDamage(
 		Vector2 sourcePosition,
 		int quarters,

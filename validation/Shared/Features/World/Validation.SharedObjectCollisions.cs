@@ -19,6 +19,14 @@ public sealed partial class ValidationRoot
             int items = 7 * 0x4000 + (game == OracleGame.Ages ? 0x25b3 : 0x2351);
             int damageTable = game == OracleGame.Ages ? 0x475f : 0x4747;
             var status = EnemyDamageStatusDatabase.Shared;
+            int linkDamageTable = game == OracleGame.Ages ? 0x482e : 0x4816;
+            for (int index = 0; index < 4; index++)
+            {
+                var profile = CommonEnemyBehavior.Shared.LinkContactDamageProfiles[index];
+                int address = linkDamageTable + index*4;
+                FailIf(profile.First != native.Table(address+1) || profile.Second != native.Table(address+2),
+                    $"{game}: native LINKDMG ${index*4:x2} contact invincibility/recoil differs.");
+            }
             foreach (var (type, row) in new[] { (0x24, status.BoomerangStun), (0x28, status.BoomerangDeflection),
                 (0x2c, status.Ember), (0x38, status.Pegasus) })
             {

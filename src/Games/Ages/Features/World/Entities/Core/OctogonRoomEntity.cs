@@ -88,7 +88,7 @@ internal sealed class OctogonRoomEntity(OctogonCharacter actor,OctogonRoomEnviro
             return;
         }
         if (player.NativeObjectVulnerable && Overlaps(ItemCollisionType.Link,new(player.EnemyContactPosition-new Vector2(6,6),new(12,12)),false))
-            if (player.ApplyEnemyContactDamage(Entity.Position,Entity.Record.DamageQuarters)) Entity.PublishCollision();
+            if (player.ApplyNativeLinkContactEffect(Entity.Position,Entity.Record.DamageQuarters,Effects[ItemCollisionType.Link])) Entity.PublishCollision();
     }
     public SeedHitResult ApplySeedHit(Rect2 bounds,Vector2 origin,int item,ICollection<RoomEntitySpawn> spawns)
     {

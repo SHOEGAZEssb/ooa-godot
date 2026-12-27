@@ -68,7 +68,7 @@ internal sealed class OctogonPartRoomEntity(OctogonPart part,Action<int> sound)
         else if (effect == CollisionEffect.DamageLink)
         {
             int raw = _data.Properties(Entity.Id)[3];
-            if (player.ApplyEnemyContactDamage(Entity.Position,(0x100-raw)/2,RingDamageSource.Generic,34,15)) Entity.PublishCollision(ItemCollisionType.Link);
+            if (player.ApplyNativeLinkContactEffect(Entity.Position,(0x100-raw)/2,effect)) Entity.PublishCollision(ItemCollisionType.Link);
         }
         else if (effect != 0) throw new NotSupportedException($"Octogon PART${Entity.Id:x2} Link effect${effect:x2}.");
     }

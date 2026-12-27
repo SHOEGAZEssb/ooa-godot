@@ -5,8 +5,11 @@ public static class CollisionEffect
 {
     // constants/common/collisionEffects.s: COLLISIONEFFECT_NONE
     public const int None = 0x00;
-    // constants/common/collisionEffects.s: COLLISIONEFFECT_DAMAGE_LINK
+    // constants/common/collisionEffects.s: COLLISIONEFFECT_DAMAGE_LINK variants
+    public const int DamageLinkLowKnockback = 0x01;
     public const int DamageLink = 0x02;
+    public const int DamageLinkHighKnockback = 0x03;
+    public const int DamageLinkNoKnockback = 0x04;
     // constants/common/collisionEffects.s: COLLISIONEFFECT_05
     public const int Effect05 = 0x05;
     // constants/common/collisionEffects.s: COLLISIONEFFECT_06
