@@ -280,10 +280,17 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
         _timeWarpDissolveStep = -1;
         _timeWarpDissolveBufferStep = -1;
         _timeWarpAppliedDissolveStep = -1;
-        _entities.RuntimeState.SetField("wLinkTimeWarpTile",
+        // harpFluteParent.s and interactionBeginTimewarp publish their
+        // actual object/collision masks on the request update, before the
+        // main thread selects cutscene1b. The US Harp instruction is $6d.
+        var memory = _entities.RuntimeState;
+        byte disabled = createDestinationPortal ? (byte)0x6d : (byte)0x81;
+        memory.SetField("wDisabledObjects", disabled);
+        memory.SetField("wDisableLinkCollisionsAndMenu", disabled);
+        memory.SetField("wLinkTimeWarpTile",
             createDestinationPortal ? (byte)0 : (byte)(position + 1));
-        _entities.RuntimeState.SetField("wcde0",
-            createDestinationPortal ? (byte)0x5b : (byte)(position + 1));
+        memory.SetField("wcde0",
+            createDestinationPortal ? disabled : (byte)(position + 1));
         _timeWarpArrivalRejected = false;
         _destinationWalk = false;
         _dialogue.Close();
@@ -567,8 +574,9 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
 
     private IEnumerator<byte> RunTimeWarpSourceObjects(bool enemiesDisabled)
     {
-        using var pass = _entities.RunTimeWarpSource(_player, interactionsDisabled: TimeWarpCreatesPortal,
-            enemiesDisabled: !TimeWarpCreatesPortal || enemiesDisabled);
+        byte mask = _entities.RuntimeState.ReadField("wDisabledObjects");
+        using var pass = _entities.RunTimeWarpSource(_player, interactionsDisabled: (mask & 0x02) != 0,
+            enemiesDisabled: (mask & 0x84) != 0 || enemiesDisabled);
         while (pass.MoveNext()) yield return pass.Current;
         // updateAllObjects still clamps the cleared Link coordinate bytes.
         // Perform that tail only after the entire live slot pass completes.

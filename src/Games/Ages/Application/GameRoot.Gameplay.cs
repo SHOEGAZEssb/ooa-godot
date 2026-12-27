@@ -364,16 +364,23 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     bool IGameplayObjectPhases.HandleSpecialLinkUpdate() => _objectPass.InitializingArrival;
     void IGameplayObjectPhases.AfterLinkUpdate() => _roomEvents.UpdateSpecialObjects();
 
+    // A Harp parent or portal interaction selects CUTSCENE_TIMEWARP during
+    // updateAllObjects. That update still belongs to the ordinary caller;
+    // state zero is dispatched on the next visit, after its HUD and objects.
+    private bool TimeWarpOwnsObjectPass =>
+        _objectPass.RoomTransitionOwnedUpdate && _transitions.TimeWarpActive;
+
     // a native cutscene can still dispatch Link's live state-$0a arrival.
     bool IGameplayObjectPhases.AdvanceWarpEffects => !_objectArrivalPaletteAdvanced &&
+        (!_transitions.TimeWarpActive || TimeWarpOwnsObjectPass) &&
         (!_objectPass.NativeCutsceneOwnedUpdate ||
          _transitions.LinkArrivalActive && !_roomEvents.DisablesLink && !_player.NativeCutsceneControlled);
-    bool IGameplayObjectPhases.EntityUpdatesAllowed => !_transitions.TimeWarpActive;
+    bool IGameplayObjectPhases.EntityUpdatesAllowed => !TimeWarpOwnsObjectPass;
 
     bool IGameplayObjectPhases.UpdateRoomInteractions(double delta, bool resuming)
     {
         if (resuming) _roomEvents.ResumeObjectUpdate();
-        else if (_transitions.TimeWarpActive) return true;
+        else if (TimeWarpOwnsObjectPass) return true;
         else if (_entities.FloorToggle?.Frozen == true) return true;
         else _roomEvents.UpdateFrame();
         if (_roomEvents.ObjectUpdateSuspended) return false;
@@ -393,7 +400,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     bool IGameplayObjectPhases.CanSampleRoomExit => !_objectPass.ArrivalOwnsUpdate &&
         !_objectPass.NativeCutsceneOwnedUpdate && !_roomEvents.NativeCutsceneActive;
     bool IGameplayObjectPhases.ScrollOwnedUpdate => _objectPass.ScrollOwnedUpdate;
-    bool IGameplayObjectPhases.TileGraphicsUpdateAllowed => !_transitions.TimeWarpActive;
+    bool IGameplayObjectPhases.TileGraphicsUpdateAllowed => !TimeWarpOwnsObjectPass;
 
     void IGameplayObjectPhases.AfterObjectTail(double delta)
     {

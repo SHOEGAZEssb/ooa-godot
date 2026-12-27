@@ -1165,10 +1165,11 @@ public sealed partial class RoomEntityManager : IDisposable
 	{
 		_updatedEntitiesThisFrame.Clear();
 		var frame = new RoomEntityFrame(player, _enemyFrameCounter, false, null);
-		// portal entry uses $81, permitting interactions; direct Harp uses
-		// $5b, restricting interactions to their always-update handlers.
-		// $5b leaves DISABLE_ENEMIES clear; updateEnemies additionally waits
-		// for wPaletteThread_mode to clear. Both entry masks disable parts.
+		// Portal $81 and direct Harp $6d both permit interactions, while
+		// enemies and parts are restricted to native state-zero / always-update
+		// visits. The caller also samples the active palette admission gate.
+		InitializedInteractionUpdatesAllowed = !interactionsDisabled;
+		InitializedPartUpdatesAllowed = false;
 		for (int phase = 0; phase < 3; phase++)
 		foreach (IRoomEntity entity in EntitiesForUpdatePhase(phase))
 		{

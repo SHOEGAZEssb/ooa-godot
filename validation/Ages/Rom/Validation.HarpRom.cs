@@ -92,6 +92,14 @@ public sealed partial class ValidationRoot
             }
             FailIf(_interactions.DialogueOpen != (rom[0xcba0] != 0) || _transitions.TimeWarpActive != (rom[0xcc04] == 0x1b),
                 $"{context}: tune effect text/timewarp differs, ROM text=${rom[0xcba0]:x2}, trigger=${rom[0xcc04]:x2}.");
+            if (rom[0xcc04] == 0x1b)
+            {
+                FailIf(_runtimeState.ReadField("wDisabledObjects") != rom[0xcc8a] ||
+                    _runtimeState.ReadField("wDisableLinkCollisionsAndMenu") != rom[0xcbca] ||
+                    _runtimeState.ReadField("wcde0") != rom[0xcde0] ||
+                    _hud.StatusBarHidden || _transitions.TimeWarpPhaseName != "TimeWarpInitialize",
+                    $"{context}: Harp request must publish native masks and defer state-zero/HUD hide to the next dispatch; objects=${_runtimeState.ReadField("wDisabledObjects"):x2}/${rom[0xcc8a]:x2}, collisions=${_runtimeState.ReadField("wDisableLinkCollisionsAndMenu"):x2}/${rom[0xcbca]:x2}, wcde0=${_runtimeState.ReadField("wcde0"):x2}/${rom[0xcde0]:x2}, phase={_transitions.TimeWarpPhaseName}.");
+            }
             if (DialogueOpen)
                 FailIf(rom.Word(0xcba2) != 0x5510 ||
                     _dialogue.CurrentMessage != "Your tune echoes\nin vain." ||

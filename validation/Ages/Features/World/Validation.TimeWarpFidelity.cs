@@ -128,8 +128,12 @@ public sealed partial class ValidationRoot
             FailIf(octorok.Position != enemyStart,
                 "Timewarp updated an enemy during the initial fast palette fade.");
             UpdateRoomWarpTransition(HarpFrame);
-            FailIf((octorok.Position != enemyStart) != directHarp,
-                "Timewarp must resume enemies after the Harp $5b fade, while portal $81 keeps them frozen.");
+            // The executed US ITEM_HARP instruction writes $6d (not $5b);
+            // both source masks keep initialized enemies frozen even after
+            // the palette fade, as verified by HarpEffectsRom's raw bytes.
+            FailIf(octorok.Position != enemyStart ||
+                _runtimeState.ReadField("wDisabledObjects") != (directHarp ? 0x6d : 0x81),
+                "Timewarp must retain its source object mask and keep enemies frozen after the fade.");
             FinishTimeWarp();
         }
         GD.Print("Validated timewarp invalid tiles, Mermaid Suit, all 14 strange-force rooms, rejection counters, return fade, visit restoration, portal suppression, source update masks, and $88 invincibility.");
