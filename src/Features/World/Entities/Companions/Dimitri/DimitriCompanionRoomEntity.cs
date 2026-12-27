@@ -669,7 +669,9 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
         CompanionRuntimeState.Begin(_runtime, SpecialObjectId.Dimitri, _precisePosition, _direction);
         _runtime.SetWramByte(0xd018, 0);
         _runtime.SetWramByte(0xd019, 0xd1);
-        _carried = new CarriedObjectMotion(_precisePosition);
+        // The parent changes enabled/state/relatedObj2, not Dimitri's own
+        // retained speedZ. The next landing still starts with that velocity.
+        _carried.GroundPosition = _precisePosition;
         player.BraceletObjectWeight = 0; // the parent clears grabState2 until Dimitri's substate zero.
         player.BeginCarriedObjectPose();
         return true;

@@ -61,7 +61,7 @@ public sealed partial class ValidationRoot
                     FailIf(player.PrecisePosition != new Vector2(native.Word(0xd00c), native.Word(0xd00a)) / 256 ||
                         CarriedObjectMotion.DirectionIndex(player.FacingVector) != native[0xd008],
                         $"{game}: Dimitri lift visit {update}: Link position/turning differs.");
-                    foreach (int address in new[] { 0xd100, 0xd104, 0xd105, 0xd108, 0xd10b, 0xd10d, 0xd10f, 0xd11a })
+                    foreach (int address in new[] { 0xd100, 0xd104, 0xd105, 0xd108, 0xd10b, 0xd10d, 0xd10f, 0xd114, 0xd115, 0xd11a })
                         FailIf(memory.ReadWramByte(address) != native[address],
                             $"{game}: Dimitri lift visit {update}: ${address:x4} is {memory.ReadWramByte(address):x2}/{native[address]:x2}.");
                     FailIf(player.BraceletObjectWeight != native[0xcc5b] >> 4 || player.IsCarryingObject != ((native[0xcc5a] & 0x80) != 0),
@@ -78,17 +78,39 @@ public sealed partial class ValidationRoot
                     $"{game}: Dimitri must publish weight $40 on his next eligible visit.");
                 if (throwAfterPickup)
                 {
-                    for (int wait = 0; wait < 80 && native[0xd204] != 3; wait++)
-                        fixture.Step(1, Vector2.Zero, batched: batched, afterUpdate: () => Compare(0));
-                    FailIf(native[0xd204] != 3, $"{game}: native lift must finish before the throw.");
-                    fixture.Step(1, Vector2.Down, held: ["attack"], pressed: ["attack"], batched: batched,
-                        afterUpdate: () => Compare(0x81));
-                    FailIf(native[0xd105] != 2 || native[0xdc00] == 0,
-                        $"{game}: throw must allocate the physical Bracelet child and change Dimitri's substate.");
-                    for (int wait = 0; wait < 180 && native[0xd104] == 2; wait++)
-                        fixture.Step(1, Vector2.Zero, batched: batched, afterUpdate: () => Compare(0));
-                    FailIf(native[0xd104] != 1 || actor.Phase != DimitriPhase.Waiting || native[0xdc00] != 0,
-                        $"{game}: throw and landing must retire the native child and restore the waiting companion.");
+                    for (int attempt = 0; attempt < 2; attempt++)
+                    {
+                        if (attempt != 0)
+                        {
+                            // Reposition Link only; keep Dimitri's landed
+                            // state, especially the previous impact velocity.
+                            int retained = unchecked((short)native.Word(0xd114));
+                            FailIf(retained == 0, $"{game}: first landing must leave native speedZ nonzero.");
+                            Vector2 approach = actor.PrecisePosition.Floor() + Vector2.Up * 15;
+                            player.WarpTo(approach);
+                            player.Face(Vector2I.Down);
+                            native.Word(0xd00a, (int)approach.Y * 256);
+                            native.Word(0xd00c, (int)approach.X * 256);
+                            native[0xd008] = 2;
+                            native[0xd009] = 0xff;
+                            fixture.Step(1, Vector2.Zero, held: ["attack"], pressed: ["attack"], batched: batched,
+                                afterUpdate: () => Compare(1));
+                            FailIf(native[0xd104] != 2 || native[0xd105] != 0 || native.Word(0xd114) != (ushort)retained,
+                                $"{game}: the second pickup must not alter Dimitri's retained velocity.");
+                        }
+                        for (int wait = 0; wait < 80 && native[0xd204] != 3; wait++)
+                            fixture.Step(1, Vector2.Zero, batched: batched, afterUpdate: () => Compare(0));
+                        FailIf(native[0xd204] != 3, $"{game}: native lift must finish before the throw.");
+                        Vector2 movement = attempt == 0 ? Vector2.Down : Vector2.Zero;
+                        fixture.Step(1, movement, held: ["attack"], pressed: ["attack"], batched: batched,
+                            afterUpdate: () => Compare(attempt == 0 ? 0x81 : 1));
+                        FailIf(native[0xd105] != 2 || native[0xdc00] == 0,
+                            $"{game}: throw must allocate the physical Bracelet child and change Dimitri's substate.");
+                        for (int wait = 0; wait < 300 && native[0xd104] == 2; wait++)
+                            fixture.Step(1, Vector2.Zero, batched: batched, afterUpdate: () => Compare(0));
+                        FailIf(native[0xd104] != 1 || actor.Phase != DimitriPhase.Waiting || native[0xdc00] != 0,
+                            $"{game}: throw and landing must retire the native child and restore the waiting companion.");
+                    }
                     return;
                 }
                 // The native held-copy routine also runs during scroll. The
