@@ -1147,6 +1147,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSwitchHookUnderwaterExchangeRom, requiresRom: true);
         RunIsolatedValidation(ValidateSwitchHookAllocationRom, requiresRom: true);
         RunIsolatedValidation(ValidateSwitchHookAirborneRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSwitchHookPegasusExchangeRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSwitchHookGroundAnimationRom, requiresRom: true);
         RunIsolatedValidation(ValidateShovelLifecycleRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedShovelFeatherAnimationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedShovelDuringRecoilRom, requiresRom: true, usesAgesFixture: false);
@@ -2311,6 +2313,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSwitchHookStalfosAndRope);
         RunIsolatedValidation(ValidateSwitchHookSandCrab);
         RunIsolatedValidation(ValidateSwitchHookSandCrabRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSwitchHookVineSproutRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSwitchHookTektiteRom, requiresRom: true);
         RunIsolatedValidation(ValidateSwitchHookSplitGels);
         RunIsolatedValidation(ValidateSwitchHookGelDamageRom, requiresRom: true);
         RunIsolatedValidation(ValidateSwitchHookShroudedStalfos);

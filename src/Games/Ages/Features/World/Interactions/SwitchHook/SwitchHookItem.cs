@@ -20,6 +20,7 @@ internal partial class SwitchHookItem : TransitionOffsetNode2D
     private bool _objectCollisionPending;
     internal int HitDamage => 256 - _database.Graphic(_direction + 2).Damage;
     private bool _hideHookGraphic;
+    internal bool NativeVisible => !Finished && Visible && !_hideHookGraphic;
     internal bool CollisionEnabled => !Finished && State == 1 && !_enemyHitPending;
     internal int ZHigh { get; private set; }
     private Vector2 _precisePosition;

@@ -183,7 +183,7 @@ public partial class Player
 			// underlying walk cursor. Native recoil takes its own animation
 			// path instead of advancing WALK during a locked item visit. Other early item returns retain their
 			// own animation policy.
-			if (_world.BombParentActive || _world.BraceletParentActive || IsUsingPunch || IsUsingSeedShooter)
+			if (_world.BombParentActive || _world.BraceletParentActive || IsUsingPunch || IsUsingSeedShooter || IsUsingSwitchHook)
 				AdvanceGroundWalkAnimation(input, movementLocked: true);
 			else
 				ResetLinkWalkAnimation();

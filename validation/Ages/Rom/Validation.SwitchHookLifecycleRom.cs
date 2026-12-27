@@ -14,12 +14,16 @@ public sealed partial class ValidationRoot
     private void ValidateSwitchHookAllocationRom() => ValidateSwitchHookGameplayRom(false, allocation: true);
     private void ValidateSwitchHookAirborneRom() => ValidateSwitchHookGameplayRom(false, airborne: true);
 
-    private void ValidateSwitchHookGameplayRom(bool exchange, bool water = false, bool allocation = false, bool airborne = false, bool underwater = false)
+    private void ValidateSwitchHookPegasusExchangeRom() => ValidateSwitchHookGameplayRom(true, pegasus: true);
+
+    private void ValidateSwitchHookGroundAnimationRom() => ValidateSwitchHookGameplayRom(true, checkAnimation: true);
+
+    private void ValidateSwitchHookGameplayRom(bool exchange, bool water = false, bool allocation = false, bool airborne = false, bool underwater = false, bool pegasus = false, bool checkAnimation = false)
     {
         int hostCase1 = 0;
-        foreach (bool primary in underwater ? new[] { true } : new[] { false, true })
-        foreach (int level in underwater ? new[] { 1 } : new[] { 1, 2 })
-        foreach (int direction in underwater ? new[] { 0, 1 } : Enumerable.Range(0, 4))
+        foreach (bool primary in underwater || pegasus || checkAnimation ? new[] { true } : new[] { false, true })
+        foreach (int level in underwater || pegasus || checkAnimation ? new[] { 1 } : new[] { 1, 2 })
+        foreach (int direction in pegasus || checkAnimation ? new[] { 0 } : underwater ? new[] { 0, 1 } : Enumerable.Range(0, 4))
         foreach (int terrain in airborne ? new[] { 0 } : allocation ? new[] { 4 } : exchange ? new[] { 3 } : new[] { 0, 1, 2 })
         foreach (int jumpUpdates in airborne ? new[] { 1, 15, 29 } : new[] { 0 })
         foreach (bool batched in RomHostSchedules(hostCase1++))
@@ -28,6 +32,12 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(underwater ? 5 : 0, underwater ? 0x2c : 0x33); _entities.Clear();
             _inventory.GiveTreasure(TreasureId.SwitchHook, level);
             if (airborne) _inventory.GiveTreasure(TreasureId.Feather, 1);
+            if (pegasus)
+            {
+                _inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
+                _inventory.GiveTreasure(TreasureId.PegasusSeeds, 0x20);
+                _inventory.SelectSatchelSeeds(2);
+            }
             if (water) _inventory.GiveTreasure(TreasureId.Flippers, 0);
             if (underwater)
             {
@@ -35,7 +45,7 @@ public sealed partial class ValidationRoot
                 _inventory.GiveTreasure(TreasureId.MermaidSuit,0);
             }
             _inventory.EquipA(primary ? TreasureId.SwitchHook : airborne ? TreasureId.Feather : 0);
-            _inventory.EquipB(primary ? airborne ? TreasureId.Feather : 0 : TreasureId.SwitchHook);
+            _inventory.EquipB(primary ? airborne ? TreasureId.Feather : pegasus ? TreasureId.SeedSatchel : 0 : TreasureId.SwitchHook);
             for (int y = 0; y < 8; y++)
             for (int x = 0; x < 10; x++)
             {
@@ -51,6 +61,7 @@ public sealed partial class ValidationRoot
             var rom = new SomariaRom(_saveData, initialRandom, _currentRoom, 0, 80, 64);
             rom[0xd00a] = 0x80; rom[0xd00c] = 0x40;
             rom.InitializeLinkGameplay();
+            if (pegasus || checkAnimation) rom.InitializeLinkWalkingAnimation();
             var sounds = _sound.AttachPlayRequestAudit();
             int button = primary ? 1 : 2, update = 0;
             int liftStarted = -1, swapEntered = -1, loweringStarted = -1;
@@ -86,6 +97,15 @@ public sealed partial class ValidationRoot
                     FailIf((hook is { Finished: false }) != nativeActive ||
                         _player.IsUsingSwitchHook != (rom[0xd200] != 0 && rom[0xd201] == 0x0a),
                         $"{context}: reserved weapon/parent deletion or release differs: runtime={hook?.State}/{hook?.Substate}/{hook?.ZHigh}/finished={hook?.Finished}/parent={_player.IsUsingSwitchHook}, native=${rom[0xd604]:x2}/${rom[0xd605]:x2}/${rom[0xd60f]:x2}/enabled={rom[0xd600]}/parent={rom[0xd200]}.");
+                    if (pegasus || checkAnimation)
+                    {
+                        FailIf(pegasus && _seedSatchel.Pegasus.RawCounter != rom.Word(0xcc6c) ||
+                            _runtimeState.ReadWramByte(0xd030) != rom[0xd030] ||
+                            _runtimeState.ReadWramByte(0xd031) != rom[0xd031] ||
+                            _runtimeState.ReadWramByte(0xd020) != rom[0xd020],
+                            context + ": Pegasus timer or native Link animation cursor differs during the exchange.");
+                        if (pegasus) ComparePegasusDustRom(rom, false, context);
+                    }
                     if (underwater && _player.IsUsingSwitchHook)
                         FailIf(rom[0xd032] != 0xc0 + CarriedObjectMotion.DirectionIndex(_player.FacingVector),
                             context + ": underwater mode$2e must retain the source $c0-$c3 hook pose.");
@@ -172,7 +192,13 @@ public sealed partial class ValidationRoot
                         context + ": flight/clink sound order differs.");
                 });
             }
-            int ordinaryThrows = water ? 1 : 2;
+            if (pegasus)
+            {
+                Step(1, feather: true); Step(32);
+                FailIf(!_seedSatchel.Pegasus.Active, "Pegasus exchange fixture must activate the native Satchel item.");
+            }
+            // Held direction after landing can move Link away from the second prize tile.
+            int ordinaryThrows = water || checkAnimation ? 1 : 2;
             bool testFullPool = terrain == 1 && primary && direction == 0;
             for (int repeat = 0; repeat < ordinaryThrows + (testFullPool ? 1 : 0); repeat++)
             {
@@ -229,7 +255,9 @@ public sealed partial class ValidationRoot
                 Step(6);
                 _dialogue.Close(); rom[0xcba0] = 0;
                 int started = update;
-                while (_player.IsUsingSwitchHook && update - started < 160) Step(3);
+                while (_player.IsUsingSwitchHook && update - started < 160)
+                    Step(3, angle: checkAnimation && _entities.SwitchHook.Item is { State: 3, Substate: 3 }
+                        ? direction * 8 : 0xff);
                 FailIf(_player.IsUsingSwitchHook || _entities.SwitchHook.Item is not { Finished: true },
                     "Switch Hook failed to retract, delete its chain and release its parent.");
                 if (full)

@@ -8,9 +8,9 @@ namespace Oracles;
 internal sealed partial class VineSproutRoomEntity : TransitionOffsetNode2D,
     IRoomEntity,
     IFixedRoomEntity,
-    IRoomPushableEntity,
     IRoomEntityLifetime,
-    IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+    IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
+    ISwitchHookEnemy, ISwitchHookHittableRoomEntity
 {
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
@@ -27,11 +27,18 @@ internal sealed partial class VineSproutRoomEntity : TransitionOffsetNode2D,
     private int _pushCounter;
     private int _moveCounter;
     private int _moveAngle;
-    private Vector2? _pendingPushInput;
     private byte _underlyingTile;
     private int _occupiedPackedPosition = -1;
     private bool _initialized;
     private bool _moving;
+    private bool _hookActive;
+    private int _hookSubstate, _hookZFixed, _hookSpeedZ;
+
+    internal int NativeState => !_initialized ? 0 : _hookActive ? 3 : _moving ? 4 : 1;
+    internal int NativeSubstate => _hookSubstate;
+    internal int NativeZFixed => _hookZFixed;
+    internal int NativeSubId => _record.SubId;
+    internal int NativeCounter => !_initialized ? 0 : _moving ? _moveCounter : _pushCounter;
 
     public Node2D Node => this;
     internal bool Moving => _moving;
@@ -91,17 +98,20 @@ internal sealed partial class VineSproutRoomEntity : TransitionOffsetNode2D,
         ICollection<RoomEntitySpawn> spawns)
     {
         _ = spawns;
-        Vector2 pushInput = _pendingPushInput ?? Vector2.Zero;
-        _pendingPushInput = null;
         if (!_initialized)
         {
             InitializeStateZero();
             return;
         }
+        if (_hookActive)
+        {
+            UpdateHookExchange();
+            return;
+        }
         if (!_moving)
         {
             if (UpdateResting(frame.Player, spawns))
-                UpdatePush(frame.Player, pushInput);
+                UpdatePush(frame.Player);
             return;
         }
 
@@ -128,6 +138,66 @@ internal sealed partial class VineSproutRoomEntity : TransitionOffsetNode2D,
         _moving = false;
         _pushCounter = _record.PushDelay;
         OccupyTile();
+    }
+
+    public bool ApplySwitchHookHit(SwitchHookItem hook, Vector2 linkPosition)
+    {
+        if (!_initialized || Finished || _hookActive) return false;
+        var collisions = ObjectCollisionDatabase.For(AssetRoot);
+        if (!collisions.EnemyEnabled(AgesEnemyId.VineSprout, ItemCollisionType.SwitchHook) ||
+            !RoomEntityManager.ObjectCollisionZOverlaps(_hookZFixed >> 8, hook.ZHigh, 7)) return false;
+        var radius = new Vector2(_record.CollisionRadiusX, _record.CollisionRadiusY);
+        if (!RoomEntityManager.ObjectCollisionXYOverlaps(new Rect2(Position - radius, radius * 2), hook.CollisionBounds))
+            return false;
+        if (collisions.Effect(collisions.EnemyMode(AgesEnemyId.VineSprout), ItemCollisionType.SwitchHook) != CollisionEffect.SwitchHook)
+            throw new InvalidOperationException("Vine Sprout must use native Switch Hook effect $2e.");
+        BeginSwitchHook(linkPosition);
+        hook.LatchEnemy(this);
+        return true;
+    }
+
+    public bool SwitchHookHeld => GodotObject.IsInstanceValid(this) && !Finished &&
+        _hookActive && _hookSubstate < 3;
+    public Vector2 SwitchHookPosition => Position;
+    public void BeginSwitchHook(Vector2 linkPosition)
+    {
+        // collisionEffect2e selects state $03 and disables collision immediately.
+        // The next enemy visit, not the item collision pass, restores the tile.
+        if (_moving) _pushCounter = _moveCounter;
+        _moving = false;
+        _hookActive = true;
+        _hookSubstate = 0;
+    }
+    public void CopySwitchHookPosition(Vector2 position, int zHigh)
+    {
+        Position = position.Floor() + Position - Position.Floor();
+        _hookZFixed = (zHigh << 8) | (_hookZFixed & 0xff);
+        QueueRedraw();
+    }
+    public void SwapSwitchHook() => _hookSubstate = 2;
+    public void ReleaseSwitchHook() { if (SwitchHookHeld) _hookSubstate = 3; }
+
+    private void UpdateHookExchange()
+    {
+        switch (_hookSubstate)
+        {
+            case 0:
+                RestoreTile();
+                _hookSubstate = 1;
+                break;
+            case 2:
+                Position = CenterOnTile(Position);
+                break;
+            case 3:
+                if (OracleObjectMath.UpdateSpeedZ(ref _hookZFixed, ref _hookSpeedZ, 0x20))
+                {
+                    _hookActive = false;
+                    Position = CenterOnTile(Position);
+                    OccupyTile();
+                }
+                break;
+        }
+        QueueRedraw();
     }
 
     private void InitializeStateZero()
@@ -182,23 +252,16 @@ internal sealed partial class VineSproutRoomEntity : TransitionOffsetNode2D,
         return true;
     }
 
-    public void UpdatePushAttempt(
-        Vector2 linkPosition,
-        Vector2I facing,
-        Vector2 movementInput)
+    private void UpdatePush(Player player)
     {
-        // Link's front-tile pass supplies input only. The ENEMY pass owns
-        // eligibility, the countdown, allocation-free acceptance and sound.
-        _pendingPushInput = movementInput;
-    }
-
-    private void UpdatePush(Player player, Vector2 movementInput)
-    {
+        // vineSprout_state1 runs in the enemy pass and reads live game keys/
+        // wLinkAngle. Front-tile interaction may have been skipped while Link
+        // was in the air earlier in this same update.
+        var input = player.Inventory.RuntimeState;
         Vector2I direction = player.FacingVector;
-        if (movementInput.IsZeroApprox() || player.ActiveTransformation != 0 ||
-            !player.NativeNormalStateForInteraction || player.ItemCreationZFixed < 0 ||
-            player.TopDownSwimming || player.GrabStateActive ||
-            Input.IsActionJustPressed("attack") || Input.IsActionJustPressed("item"))
+        if (input.ReadField("wLinkAngle") == 0xff || player.ActiveTransformation != 0 ||
+            player.CompanionRideActive || !player.NativeNormalStateForInteraction || player.ItemCreationZFixed < 0 ||
+            player.TopDownSwimming || player.GrabStateActive || (input.ReadField("wGameKeysPressed") & 3) != 0)
         {
             ResetPush();
             return;
@@ -243,7 +306,7 @@ internal sealed partial class VineSproutRoomEntity : TransitionOffsetNode2D,
         {
             DrawTexture(
                 _animation.CurrentTexture,
-                new Vector2(-16, -16) + TransitionDrawOffset);
+                new Vector2(-16, -16 + (_hookZFixed >> 8)) + TransitionDrawOffset);
         }
     }
 

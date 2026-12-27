@@ -1733,6 +1733,11 @@ public partial class Player : Node2D
 			_world.Pegasus?.AdvanceCounter();
 			UpdateSwitchHookParent();
 			AdvanceSwitchHookAirState();
+			// linkState01 still visits standing or WALK while the hook
+			// parent locks translation. Held direction and Pegasus own
+			// animation independently of the coordinates; air/swim own their clocks.
+			if (!_world.SideScrolling && !_topDownAirborne && !TopDownSwimming)
+				AdvanceGroundWalkAnimation(Input.GetVector("move_left", "move_right", "move_up", "move_down"), movementLocked: true);
 			if (!_topDownAirborne) _world.CheckTileWarp(this);
 			_walking = false;
 			QueueRedraw();

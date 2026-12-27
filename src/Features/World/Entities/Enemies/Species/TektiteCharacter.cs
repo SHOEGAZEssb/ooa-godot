@@ -3,7 +3,7 @@ namespace Oracles;
 
 /// <summary>ENEMY_TEKTITE $30: tektite.s states $08-$0b, including the
 /// separate crouch, ready and launch updates and signed 8.8 jump integration.</summary>
-internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource
+internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource, ISwitchHookEnemy
 {
     internal override bool InitializationPending => State == TektiteState.Uninitialized;
 
@@ -27,6 +27,8 @@ internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource
     internal int ZFixed => _zFixed;
     internal int ZHigh => _zFixed >> 8;
     internal int SpeedZ => _speedZ;
+    internal int SwitchHookSubstate { get; private set; }
+    internal override bool CollisionEnabled => base.CollisionEnabled && State != TektiteState.SwitchHook;
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + new Vector2(0, ZHigh);
 
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room,
@@ -52,6 +54,13 @@ internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource
         if (IsDead || CheckHazards() || BeginFrame()) return;
         switch (State)
         {
+            case TektiteState.SwitchHook:
+                if (SwitchHookSubstate == 0) SwitchHookSubstate = 1;
+                else if (SwitchHookSubstate == 3 &&
+                    OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, 0x20))
+                    EnterWaitingAfterLanding();
+                QueueRedraw();
+                return;
             case TektiteState.Uninitialized:
                 InitializeState();
                 return;
@@ -88,14 +97,40 @@ internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource
                     QueueRedraw();
                     return;
                 }
-                Counter1 = (_random.Next().Value & _behavior.WaitMask) + _minimumWait;
-                State = TektiteState.Waiting;
-                RestartAnimation(0);
-                ZIndex = ObjectDrawPriority.BehindLinkZIndex;
+                EnterWaitingAfterLanding();
                 QueueRedraw();
                 return;
         }
     }
+
+    // tektite.s:@gotoState8 is shared by ordinary jump landing and release
+    // from the Switch Hook. Both consume the same wait RNG on that visit.
+    private void EnterWaitingAfterLanding()
+    {
+        Counter1 = (_random.Next().Value & _behavior.WaitMask) + _minimumWait;
+        State = TektiteState.Waiting;
+        RestartAnimation(0);
+        ZIndex = ObjectDrawPriority.BehindLinkZIndex;
+    }
+
+    public bool SwitchHookHeld => GodotObject.IsInstanceValid(this) && !IsDead &&
+        !DiedInHazard && State == TektiteState.SwitchHook && SwitchHookSubstate < 3;
+    public Vector2 SwitchHookPosition => Position;
+    public void BeginSwitchHook(Vector2 linkPosition)
+    {
+        KnockbackCounter = 0;
+        KnockbackAngle = OracleObjectMovement.Shared.RelativeAngle(Position.Floor(), linkPosition.Floor()) ^ ObjectAngle.HalfTurn;
+        State = TektiteState.SwitchHook;
+        SwitchHookSubstate = 0;
+    }
+    public void CopySwitchHookPosition(Vector2 position, int zHigh)
+    {
+        Position = position.Floor() + Position - Position.Floor();
+        _zFixed = (zHigh << 8) | (_zFixed & 0xff);
+        QueueRedraw();
+    }
+    public void SwapSwitchHook() => SwitchHookSubstate = 2;
+    public void ReleaseSwitchHook() { if (SwitchHookHeld) SwitchHookSubstate = 3; }
 
     internal ScreenTransitionPresentation PrepareForScreenTransition()
     {
@@ -118,5 +153,5 @@ internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource
 
 internal enum TektiteState
 {
-    Uninitialized, Waiting = 8, Crouching, Ready, Leaping
+    Uninitialized, SwitchHook = 3, Waiting = 8, Crouching, Ready, Leaping
 }

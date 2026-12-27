@@ -165,6 +165,34 @@ internal sealed record TasObjectSlots(
                     slot.fields["z_fixed"] = unchecked((short)Word(slot, 0x0e));
                     slot.fields["visible"] = false;
                 }
+                else if (i == 6 && entities.SwitchHook?.Item is { Finished: false } hook)
+                {
+                    slot.occupied = true;
+                    slot.owner = nameof(SwitchHookItem);
+                    slot.fields["enabled"] = 3;
+                    slot.fields["id"] = 0x0a;
+                    slot.fields["subid"] = 0;
+                    slot.fields["state"] = hook.State;
+                    slot.fields["substate"] = hook.Substate;
+                    slot.fields["counter1"] = hook.Counter;
+                    slot.fields["visible"] = hook.NativeVisible;
+                    if (hook.State != 0)
+                    {
+                        SetPosition(slot, hook.PrecisePosition);
+                        slot.fields["angle"] = hook.Angle;
+                        slot.fields["z_fixed"] = hook.ZHigh * 256;
+                    }
+                }
+                else if (i == 14 && entities.SwitchHook?.Helper is { } helper)
+                {
+                    slot.occupied = true;
+                    slot.owner = nameof(SwitchHookHelper);
+                    slot.fields["id"] = 9;
+                    slot.fields["enabled"] = 1;
+                    slot.fields["state"] = helper.Initialized ? 1 : 0;
+                    slot.fields["visible"] = false;
+                    SetPosition(slot, helper.Position);
+                }
                 else if (i == 6 && entities.ReservedCompanionAttack is { } attack)
                 {
                     slot.occupied = true;
@@ -624,6 +652,16 @@ internal sealed record TasObjectSlots(
                     slot.fields["id"] = source.Id;
                     slot.fields["subid"] = source.SubId;
                 }
+                if (actor is VineSproutRoomEntity vine)
+                {
+                    slot.fields["id"] = AgesEnemyId.VineSprout;
+                    slot.fields["subid"] = vine.NativeSubId;
+                    slot.fields["state"] = vine.NativeState;
+                    slot.fields["substate"] = vine.NativeSubstate;
+                    slot.fields["counter1"] = vine.NativeCounter;
+                    slot.fields["z_fixed"] = vine.NativeZFixed;
+                    if (vine.NativeState != 0) SetPosition(slot, vine.Position);
+                }
                 if (actor is FlyingTileSpawnerRoomEntity tileSpawner)
                 {
                     slot.fields["id"] = tileSpawner.Definition.Id;
@@ -898,6 +936,7 @@ internal sealed record TasObjectSlots(
                 if (enemy is TektiteCharacter tektite)
                 {
                     slot.fields["state"] = (int)tektite.State;
+                    slot.fields["substate"] = tektite.SwitchHookSubstate;
                     slot.fields["counter1"] = tektite.Counter1;
                     slot.fields["counter2"] = tektite.Counter2;
                     slot.fields["angle"] = tektite.Angle;
