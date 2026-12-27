@@ -53,7 +53,7 @@ internal sealed class NayruRescueWarpEvent(RoomEventContext context) : IRoomEven
                 Write(AgesWramAddress.wDisabledObjects,1);Write(AgesWramAddress.wMenuDisabled,1);
                 context.Sound.PlaySound(SoundId.SndCtrlStopMusic);context.Sound.PlaySound(SoundId.MusMakuTree);
                 context.Rooms.SaveData.SetMakuTreeState(System.Math.Min(255,context.Rooms.SaveData.MakuTreeState+1));
-                context.Transitions.BeginNativeWhiteFade(false);State=1;return;
+                context.Transitions.BeginNativeWhiteFade(false, advanceDuringGraphicsTransfer:true);State=1;return;
             case 1:
                 if(faded||!Decrement(0xcbb3))return;
                 Write(0xcbb3,60);context.Entities.CreateEnergySwirl(new(0x50,0x50),0x68);State=2;return;
@@ -67,25 +67,25 @@ internal sealed class NayruRescueWarpEvent(RoomEventContext context) : IRoomEven
                 if(index<flashes.Length && flashes[index]!=0xff)
                 {Write(0xcbba,index&1);context.RoomView.SetBackgroundFade(Colors.White,(index&1)==0?1:0);return;}
                 context.RoomView.SetBackgroundFade(Colors.White,0);Write(0xcbb3,60);Write(0xcfd0,1);
-                RevealLink();context.Transitions.BeginNativeWhiteFade(false,3);State=4;return;
+                RevealLink();context.Transitions.BeginNativeWhiteFade(false,3,advanceDuringGraphicsTransfer:true);State=4;return;
             case 4:if(!faded&&Decrement(0xcbb3))State=5;return;
             case 5:
                 if(Read(0xcfd0)!=2)return;
-                Write(0xcfde,5);Write(0xcfdf,0);context.Transitions.BeginNativeWhiteFade(true);State=6;return;
+                Write(0xcfde,5);Write(0xcfdf,0);context.Transitions.BeginNativeWhiteFade(true, advanceDuringGraphicsTransfer:true);State=6;return;
             case 6:
                 if(faded)return;
                 if(Read(0xcfde)==5)Load(2,0x0e);else Load(0,0x5a);
-                context.Transitions.BeginNativeWhiteFade(false);State=7;return;
+                context.Transitions.BeginNativeWhiteFade(false, advanceDuringGraphicsTransfer:true);State=7;return;
             case 7:
                 if(faded||Read(0xcfdf)!=0xff)return;
                 Write(0xcfdf,0);Write(0xcfde,Read(0xcfde)+1);
                 State=Read(0xcfde)==7?8:6;if(State==8)Write(0xcfd0,3);
-                context.Transitions.BeginNativeWhiteFade(true);return;
+                context.Transitions.BeginNativeWhiteFade(true, advanceDuringGraphicsTransfer:true);return;
             case 8:
                 if(faded)return;
                 Load(0,0x38);RevealLink();Write(AgesWramAddress.wDisabledObjects,1);Write(AgesWramAddress.wMenuDisabled,1);
                 if(context.Rooms.SaveData.IsLinkedGame)Actor(0x93,0,0,0);
-                context.Sound.PlaySound(SoundId.MusMakuTree);context.Transitions.BeginNativeWhiteFade(false);State=9;return;
+                context.Sound.PlaySound(SoundId.MusMakuTree);context.Transitions.BeginNativeWhiteFade(false, advanceDuringGraphicsTransfer:true);State=9;return;
             case 9:
                 if(Read(0xcfd0)!=7)return;
                 int text=context.Rooms.SaveData.IsLinkedGame?0x2802:0x2800;

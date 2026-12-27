@@ -200,6 +200,7 @@ internal sealed class GameplaySession : IDisposable
                 _entities.RefreshRoomObjectGraphicsOwners();
                 AdvanceNormalForeground(delta);
             }
+            else Transitions.AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
             return;
         }
         if (ObjectPassSuspended)
@@ -228,7 +229,11 @@ internal sealed class GameplaySession : IDisposable
                 // object tail; only stationary cutscene01 suspends here.
                 if (_memory.ReadField("wScrollMode") == 1)
                     _foregroundGraphicsWaits = _entities.ObjectGraphics.PendingExtraGraphicsWaits();
-                if (ForegroundGraphicsWaiting) return;
+                if (ForegroundGraphicsWaiting)
+                {
+                    Transitions.AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
+                    return;
+                }
                 _entities.RefreshRoomObjectGraphicsOwners();
             }
             AdvanceNormalForeground(delta);

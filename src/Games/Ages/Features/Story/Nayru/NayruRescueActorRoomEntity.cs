@@ -78,6 +78,10 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
                 SetAnimation(1);_actor.Visible=Read(0xcfd0)==3;
                 Start(Read(0xcfd0)==3?"ralph-greeting":"ralph-arrival");break;
             case 0x87:
+                // makuTree.s subid03 requests extra graphics before its
+                // first arrival animation, not on the later revisit.
+                if (SubId == 3 && Read(0xcfd0) != 3)
+                    _context.Entities.ObjectGraphics.RequestInteractionExtraGraphics(0x87);
                 SetAnimation(Read(0xcfd0)==3?1:0);Start("maku");
                 _actor.SetFixedDrawPriority(ObjectDrawPriority.FixedLowPriorityZIndex);
                 CreateFlower();break;

@@ -44,9 +44,7 @@ internal abstract class MakuTreeConversationHost(RoomEventContext context)
         tree.WriteByte(0x42, nativeSubId);
         tree.WriteByte(0x40, 0x81);
         tree.SetHighTextIndex(5);
-        var memory = context.Entities.RuntimeState;
-        memory.SetField("wInteractionIDToLoadExtraGfx", AgesInteractionId.MakuTree);
-        memory.SetField("wLoadedTreeGfxIndex", AgesInteractionId.MakuTree);
+        context.Entities.ObjectGraphics.RequestInteractionExtraGraphics(AgesInteractionId.MakuTree);
         tree.Npc.AppendScriptGraphics(presentation.Graphics.ExtraSprite);
         tree.Npc.SetScriptAnimation(presentation.Graphics.Animation0);
         tree.Npc.SetAnimationRate(0);

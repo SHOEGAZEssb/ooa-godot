@@ -93,6 +93,14 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
         }
     }
 
+    // bank0.interactionLoadExtraGraphics publishes the same identity to the
+    // extra-chain request and the foreground refresh latch.
+    internal void RequestInteractionExtraGraphics(byte interactionId)
+    {
+        memory.SetField("wInteractionIDToLoadExtraGfx", interactionId);
+        memory.SetField("wLoadedTreeGfxIndex", interactionId);
+    }
+
     // refreshObjectGfx loads the requested base and consecutive native headers.
     // Inserting a header at its mandated following slot preserves any displaced
     // live header by admitting it through the ordinary cyclic allocator.

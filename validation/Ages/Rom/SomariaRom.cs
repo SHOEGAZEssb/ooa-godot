@@ -114,7 +114,17 @@ internal sealed class SomariaRom
         _rom.Call(0xc100,0);this[slot+0x1a]=visible;
         return new(this[0xff8d]-8,this[0xff8c]-16);
     }
-    internal void AdvanceNayruRescueWarp() => _rom.Call(0x6785,3); // CUTSCENE$0c @runStates, before objects.
+    internal void AdvanceNayruRescueWarp()
+    {
+        // cutscene0c refreshes the pending tree chain before its handler.
+        // Execute the actual source and count its VBlank requests, then
+        // advance the independent palette thread for those waits.
+        int before = _rom.ObjectGraphicsVBlankRequests;
+        RefreshLoadedTreeGraphics();
+        int waits = _rom.ObjectGraphicsVBlankRequests - before;
+        for (int visit = 0; visit < waits; visit++) _rom.AdvancePalette();
+        _rom.Call(0x6785,3);
+    }
     internal void AdvanceBlackTowerEscapeAttempt()=>_rom.Call(0x7cb7,3); // CUTSCENE$1f, before status bar / objects.
     internal void AdvanceRoomOfRitesCollapse()=>_rom.Call(this[0xcbc1]==0?0x5b76:0x5cc7,3); // CUTSCENE$0f native substate body, before updateAllObjects.
     internal void AdvanceLinkedLeadInBody()

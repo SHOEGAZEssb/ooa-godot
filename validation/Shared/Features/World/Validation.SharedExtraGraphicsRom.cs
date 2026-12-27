@@ -69,6 +69,12 @@ public sealed partial class ValidationRoot
                 native.SetNativeByte(memory.FieldAddress("wEnemyIDToLoadExtraGfx"), enemy);
                 native.RefreshObjectGraphics();
                 var app = new ApplicationValidationFixture(root);
+                // The foreground refresh yields to the original independent
+                // palette thread even before the game-key sample.
+                session.Transitions.BeginNativeWhiteFade(false, advanceDuringGraphicsTransfer: true);
+                native.SetNativeByte(memory.FieldAddress("wPaletteThread_mode"), 2);
+                native.SetNativeByte(memory.FieldAddress("wPaletteThread_speed"), 1);
+                native.SetNativeByte(0xc2ff, 32);
                 memory.SetField("wGameKeysPressed", 0);
                 memory.SetField("wGameKeysJustPressed", 0);
                 native.SetNativeByte(memory.FieldAddress("wGameKeysPressed"), 0);
@@ -77,6 +83,9 @@ public sealed partial class ValidationRoot
                     $"{game}: a foreground refresh must yield before menu and object input.");
                 int foregroundWaits = game == OracleGame.Ages ? 3 : 5;
                 app.StepHostUpdates(foregroundWaits - 1, Vector2.Zero, batched: batched);
+                for (int visit = 0; visit < foregroundWaits; visit++) native.AdvancePaletteThread();
+                FailIf(session.Transitions.NativePaletteFadeOffset != native.ReadNativeByte(0xc2ff),
+                    $"{game}: the foreground graphics VBlanks must advance the independent palette.");
                 FailIf(!session.ForegroundGraphicsWaiting ||
                     memory.ReadField("wGameKeysPressed") != 0,
                     $"{game}: the game-key sample must wait for the final VBlank.");
@@ -90,6 +99,7 @@ public sealed partial class ValidationRoot
                 FailIf(session.ForegroundGraphicsWaiting,
                     $"{game}: the native extra graphics chain must finish on its final VBlank.");
                 Check("ordinary foreground refresh");
+                session.Transitions.CancelNativeWhiteFade(clearPresentation: true);
                 FailIf(memory.ReadField("wLoadedTreeGfxIndex") != 0,
                     $"{game}: ordinary gameplay must consume the pending refresh before the next objects.");
 
