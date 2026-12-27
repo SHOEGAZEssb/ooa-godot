@@ -535,6 +535,12 @@ internal sealed record TasObjectSlots(
                 else if (actor is FallingRockRoomEntity rock)
                 {
                     slot.fields["id"] = 0x92;
+                    if(rock.SubId==3)
+                    {
+                        slot.fields["enabled"]=(entities.IsOutgoingEntity(rock)?2:1)|(rock.AlwaysUpdates?0x80:0);
+                        slot.fields["anim_counter"]=rock.AnimationCounter;
+                        slot.fields["anim_parameter"]=rock.AnimationParameter;
+                    }
                     slot.fields["subid"] = rock.SubId;
                     slot.fields["var03"] = rock.Var03;
                     slot.fields["state"] = rock.State;

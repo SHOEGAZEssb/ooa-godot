@@ -73,6 +73,7 @@ internal sealed partial class NativeRomAssets
         Values("rock-positions-0", "object_code/ages/interactions/fallingRock.s:@positionList1", "fallingRock_chooseRandomPosition@positionList1", 32);
         Values("rock-positions-1", "object_code/ages/interactions/fallingRock.s:@positionList2", "fallingRock_chooseRandomPosition@positionList2", 32);
         ArrayData("rock-angles", "object_code/ages/interactions/fallingRock.s", "fallingRock_subid02@angles", 24);
+        Values("diagonal-angles", "object_code/ages/interactions/fallingRock.s:@diagonalAngles", "fallingRock_initDiagonalAngle@diagonalAngles", 4);
         Table("objects/falling_rock_tables", rows.ToString());
 
         rows.Clear().Append(profileHeader);

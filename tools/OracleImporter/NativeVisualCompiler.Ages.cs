@@ -191,7 +191,6 @@ internal static partial class NativeIndexCompiler
             Row(Interaction(0x9f), ["9f", "00", null], [0]);
             Row(Interaction(0x92, 0x01), ["92", "01", null], [0]);
             Row(Interaction(0x92, 0x02), ["92", "02", null], [1]);
-            Row(Interaction(0x92, 0x03), ["92", "03", null], [2]);
 
             Table("cutscenes/harp_of_ages_visuals", "key\tid\tsubid\tsprite\textra-sprite\ttile-base\tpalette\tsource-offset\tanimation-0\tanimation-2\tanimation-7",
                 F.Selector, F.Selector, F.Selector, F.Sprite, F.ExtraSprites, F.Tiles, F.Palette,
@@ -743,6 +742,7 @@ internal static partial class NativeIndexCompiler
                 F.Selector, F.Selector, F.Sprite, F.Tiles, F.Palette, F.Animation, F.Source);
             Row(Interaction(0x92, 0x01), ["92", "01", null, "data/ages/interactionData.s"], [0]);
             Row(Interaction(0x92, 0x02), ["92", "02", "gfx_capcom_nintendo", "data/ages/interactionData.s"], [1]);
+            Row(Interaction(0x92, 0x03), ["92", "03", null, "data/ages/interactionData.s"], [2]);
 
             Table("objects/farore_memory", "sprite\ttile-base\tpalette\tanimation\tsource",
                 F.Sprite, F.Tiles, F.Palette, F.Animation, F.Source);

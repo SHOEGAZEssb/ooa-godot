@@ -2212,7 +2212,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             CommonRoomEntityFactory.CreateInteractionSparkle(sparkle.Position, sparkle.SourceAngle, sparkle.Visual),
         GoronCaveNpcSpawn goron => new GoronCaveRoomEntity(NpcCharacter.CreateFromRecord(goron.Record, AgesGameContent.AssetRoot), goron.Interactive),
         GoronBombSpawn bomb => new GoronBombRoomEntity(NpcCharacter.CreateFromRecord(bomb.Owner.Database.BombRecord, AgesGameContent.AssetRoot),bomb.Owner,bomb.SubId),
-        TargetCartDebrisSpawn debris => new TargetCartDebrisRoomEntity(NpcCharacter.CreateFromRecord(debris.Record, AgesGameContent.AssetRoot),debris.Position,debris.Direction,_runtimeState),
         TingleBalloonExplosionSpawn explosion =>
             _common.CreateInteractionExplosion(new(explosion.Position, explosion.ZOffset, explosion.Visual)),
         WildTokayMeatSpawn => CreateWildTokayMeat(),

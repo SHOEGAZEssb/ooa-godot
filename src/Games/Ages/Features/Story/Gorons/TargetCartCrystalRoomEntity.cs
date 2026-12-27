@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class TargetCartCrystalRoomEntity(NpcCharacter actor,int subid,
-    OracleRuntimeState state,GoronCaveDatabase data,Action<int> sound,OracleRandom random)
+    OracleRuntimeState state,GoronCaveDatabase data,Action<int> sound,OracleRandom random,RoomEntityManager owner)
     : RoomEntityAdapter<NpcCharacter>(actor,actor.SetTransitionDrawOffset, NativeObjectPool.Enemy),
       IFixedRoomEntity,IRoomEntityLifetime,IRoomEnemyCounterEntity,ISeedCollisionTarget,
       IObjectCollisionHeightRoomEntity,IScreenTransitionPreloadRoomEntity,
@@ -61,7 +61,7 @@ internal sealed class TargetCartCrystalRoomEntity(NpcCharacter actor,int subid,
             state.SetWramByte(0xcfde,(byte)(state.ReadWramByte(0xcfde)+1));
             if(subid<5) state.SetWramByte(0xcfdd,(byte)(state.ReadWramByte(0xcfdd)|(1<<subid)));
             sound(0x90); // SND_GALE_SEED
-            for(int i=3;i>=0;i--) spawns.Add(new TargetCartDebrisSpawn(data.Effect(0x92,3),_position,i));
+            for(int i=3;i>=0;i--) if(!owner.TryCreateFallingRock(3,0,_position,0,i))break;
             Finish(); return;
         }
         if(_behaviour!=0)

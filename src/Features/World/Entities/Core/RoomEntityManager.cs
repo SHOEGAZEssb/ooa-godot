@@ -3126,7 +3126,6 @@ public sealed partial class RoomEntityManager : IDisposable
 				WriteSoundAllocationAlias(0xc049, (byte)tingleSparkle.SourceAngle);
 				continue;
 			}
-			if(spawn is TargetCartDebrisSpawn && !InteractionSlotAvailable) continue;
 			if (spawn is RickyTornadoSpawn && !DynamicItemSlotAvailable) continue;
 			if (spawn is RickyPunchAttackSpawn or MooshStompAttackSpawn or DimitriMouthSpawn &&
 				_activeEntities.Any(entity => entity is RickyPunchAttackRoomEntity or MooshStompAttackRoomEntity or DimitriMouthRoomEntity &&

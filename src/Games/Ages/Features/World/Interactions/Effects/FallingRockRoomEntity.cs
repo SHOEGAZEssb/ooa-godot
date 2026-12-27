@@ -1,10 +1,10 @@
 
 namespace Oracles;
 
-// shared INTERAC_FALLING_ROCK $92:$00/$01/$02. The native spawner and its
+// shared INTERAC_FALLING_ROCK $92:$00..$03. The native spawner and its
 // debris retain independent INTERACTION allocations and update eligibility.
 internal sealed class FallingRockRoomEntity : IRoomEntity,IFixedRoomEntity,IRoomEntityLifetime,
-    IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze,INativeInteractionRoomEntity,INativeObjectGraphicsInitialization
+    IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze,INativeInteractionRoomEntity,INativeObjectGraphicsInitialization,IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly RoomEntityManager _owner;
@@ -31,17 +31,25 @@ internal sealed class FallingRockRoomEntity : IRoomEntity,IFixedRoomEntity,IRoom
     internal bool Visible => _actor?.Visible == true;
     // Newly allocated slots have zero draw flags until their own graphics initialization.
     internal int? VisibleFlags => State == 0 || SubId == 0 ? 0 : _actor?.NativeDrawFlags;
-    public bool UpdatesDuringDialogue=>State==0||SubId==2;
-    public bool UpdatesDuringRoomEntityFreeze=>State==0||SubId==2;
+    internal bool AlwaysUpdates=>State!=0&&SubId>=2;
+    internal int AnimationCounter=>State==0?0:_actor?.CurrentAnimationCounter??0;
+    internal int AnimationParameter=>State==0?0:_actor?.CurrentAnimationParameter??0;
+    public bool UpdatesDuringDialogue=>State==0||AlwaysUpdates;
+    public bool UpdatesDuringRoomEntityFreeze=>State==0||AlwaysUpdates;
     internal FallingRockRoomEntity(RoomEntityManager owner,FallingRockDatabase data,int subid,int var03,Vector2 position,int counter=0,int angle=0)
     {
-        if(subid is <0 or >2)throw new NotSupportedException($"fallingRock.s: INTERAC $92:${subid:x2} native dispatch is not represented.");
+        if(subid is <0 or >3)throw new NotSupportedException($"fallingRock.s: INTERAC $92:${subid:x2} native dispatch is not represented.");
         _owner=owner;_data=data;SubId=subid;Var03=var03;_position=position;Counter=counter;Angle=angle;
         _actor=subid==0?null:data.Actor(subid,position);Node=_actor is null?new Node2D():_actor;
     }
     public void SetTransitionDrawOffset(Vector2 offset)=>_actor?.SetTransitionDrawOffset(offset);
+    public void UpdateDuringScreenTransition(RoomEntityFrame frame)
+    {
+        if((SubId>=2||NativeInitializationPending)&&!Finished)UpdateFrame(frame,[]);
+    }
     public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {
+        if(Finished)return;
         if(SubId==0)
         {
             if(State==0){State=1;Counter2=1;}
@@ -58,6 +66,10 @@ internal sealed class FallingRockRoomEntity : IRoomEntity,IFixedRoomEntity,IRoom
                 if(Var03!=0)_actor.SetBasePalette(4);
                 var positions=_data.Bytes(Var03==0?"rock-positions-0":"rock-positions-1");int at=(_owner.Random.Next().Value&15)*2;
                 _position=new(positions[at+1],positions[at]);_z=unchecked((sbyte)(-positions[at]-8))<<8;
+            }
+            else if(SubId==3)
+            {
+                Angle=_data.Bytes("diagonal-angles")[Angle];Speed=0x28;Present();return;
             }
             else
             {
@@ -76,6 +88,12 @@ internal sealed class FallingRockRoomEntity : IRoomEntity,IFixedRoomEntity,IRoom
                 for(int angle=0;angle<4;angle++)if(!_owner.TryCreateFallingRock(2,0,_position,variant,angle))break;
                 _owner.BeginScreenShake(4);Finish();return;
             }
+        }
+        else if(SubId==3)
+        {
+            if(_actor!.CurrentAnimationParameter==0xff){Finish();return;}
+            _actor.AdvanceAnimationUpdates(1);
+            NativeObjectMovement.ApplySpeed(_owner.RuntimeState,ref _position,Speed,Angle);
         }
         else
         {

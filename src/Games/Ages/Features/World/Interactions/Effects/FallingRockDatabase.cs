@@ -18,7 +18,7 @@ internal sealed class FallingRockDatabase
         foreach(var row in GeneratedTable.Load(AgesGameContent.AssetRoot + "objects/falling_rock_tables.tsv",
             new("INTERAC_FALLING_ROCK $92 native tables",GeneratedTableKeySemantics.Unique,["profile","values","source"],["profile"],headerRequired:true)).Rows)
             _tables.Add(row.RequiredString(0),Array.ConvertAll(row.SplitRequired(1,','),v=>Convert.ToByte(v,16)));
-        if(Bytes("rock-angles").Length!=24||Bytes("rock-positions-0").Length!=32||Bytes("rock-positions-1").Length!=32)
+        if(Bytes("diagonal-angles").Length!=4||Bytes("rock-angles").Length!=24||Bytes("rock-positions-0").Length!=32||Bytes("rock-positions-1").Length!=32)
             throw new InvalidOperationException("fallingRock.s: malformed debris-angle/random-position table boundary.");
     }
     internal byte[] Bytes(string name)=>_tables[name];

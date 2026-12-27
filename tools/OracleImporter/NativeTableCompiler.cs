@@ -112,7 +112,7 @@ internal static partial class NativeIndexCompiler
             "enemyCode7d", "enemyCode7d@offsetData", "enemyCode7e", "enemyCode7f@speeds",
             "eyesoarChild_stateC@data", "eyesoarChild_state_uninitialized@initialAnglesForSubids",
             "eyesoar_chooseNewAngle@angleVals", "fallingRock_chooseRandomPosition@positionList1",
-            "fallingRock_chooseRandomPosition@positionList2", "fallingRock_subid02@angles",
+            "fallingRock_chooseRandomPosition@positionList2", "fallingRock_subid02@angles", "fallingRock_initDiagonalAngle@diagonalAngles",
             "fallingRock_subid06", "findTileInRoom",
             "func_03_7244@sentBackByStrangeForceTable", "func_03_7244@state0", "func_03_7244@state2@cbb3_01",
             "func_03_7244@state2@cbb3_02", "func_701d@cbb3_00", "func_701d@cbb3_01", "func_701d@func_702f",

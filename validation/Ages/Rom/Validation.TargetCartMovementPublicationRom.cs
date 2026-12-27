@@ -104,8 +104,8 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(0, 0x33); _entities.Clear();
             _player.WarpTo(new(40, 112)); _player.BeginCutsceneControl(); _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 1);
-            _entities.Spawn<NpcCharacter>(new TargetCartDebrisSpawn(new GoronCaveDatabase().Effect(0x92, 3), new(72, 64), direction));
-            var debris = _entities.EntityAdapters<TargetCartDebrisRoomEntity>().Single();
+            FailIf(!_entities.TryCreateFallingRock(3,0,new(72,64),0,direction),"Falling-rock twinkle allocation failed.");
+            var debris = _entities.EntityAdapters<FallingRockRoomEntity>().Single();
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 40, 112) { CompanionDispatchEnabled = true };
             native.InitializeLinkGameplay(); native[0xcc8a] = 1;
             int at = 0xd040 + _entities.InteractionSlot(debris.Node) * 256;
@@ -119,7 +119,10 @@ public sealed partial class ValidationRoot
                 { for (int i = 0; i < 4; i++) expected[i] = native[0xcec0 + i]; }); update++;
                 bool live = native[at] != 0;
                 if (live && (beforeX != native.Word(at + 12) || beforeY != native.Word(at + 10))) movements++;
-                FailIf(debris.Finished == live || live && debris.Node.Position != new Vector2(native[at + 13], native[at + 11]) ||
+                FailIf(debris.Finished == live || live && (debris.PrecisePosition != new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f) ||
+                        debris.State!=native[at+4] || debris.Angle!=native[at+9] ||
+                        debris.Speed!=native[at+0x10] || debris.AnimationCounter!=native[at+0x20] ||
+                        debris.AnimationParameter!=native[at+0x21]) ||
                     Enumerable.Range(0, 4).Any(i => _runtimeState.ReadWramByte(0xcec0 + i) != expected[i]),
                     $"Target debris $92:$03 dir={direction} visit{update}: native motion/animation retirement/publication differs: live={!debris.Finished}/{live}, XY={debris.Node.Position}/{native[at + 13]},{native[at + 11]}, scratch=[{string.Join(',', Enumerable.Range(0,4).Select(i => _runtimeState.ReadWramByte(0xcec0+i)))}]/[{string.Join(',', expected)}].");
                 for (int i = 0; i < 4; i++) { native[0xcec0 + i] = (byte)(0xa5 + i); _runtimeState.SetWramByte(0xcec0 + i, (byte)(0xa5 + i)); }
