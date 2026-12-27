@@ -32,7 +32,7 @@ env:
 
 jobs:
   replay:
-    name: TAS baseline proposal (${{ matrix.game }})
+    name: TAS replay (${{ matrix.game }})
     if: github.repository == 'SHOEGAZEssb/ooa-godot' && github.ref == 'refs/heads/validation/tas-live-viewer'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -43,13 +43,16 @@ jobs:
           - game: ages
             frames: 283174
             updates: 269495
+            propose: false
           - game: seasons
-            frames: 170000
-            updates: ''
+            frames: 7402
+            updates: 7191
+            propose: true
     env:
       GAME: ${{ matrix.game }}
       FRAMES: ${{ matrix.frames }}
       UPDATES: ${{ matrix.updates }}
+      PROPOSE: ${{ matrix.propose }}
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -144,16 +147,55 @@ jobs:
           PY
           echo "TAS_BIOS=$RUNNER_TEMP/tas-bios/agb.bin" >> "$GITHUB_ENV"
 
-      - name: Capture proposed coverage floor
+      - name: Compute exact native-reference cache key
+        id: cache-key
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PYTHON'
+          import os, sys
+          from pathlib import Path
+          from types import SimpleNamespace
+          sys.path.insert(0, "tools/tas_replay")
+          from native_cache import identity, entry
+          from run import TOOLS, bundled_movie
+          game = os.environ["GAME"]
+          args = SimpleNamespace(game=game, frames=int(os.environ["FRAMES"]),
+              rom=Path(os.environ["TAS_ROM"]), core=Path(os.environ["TAS_CORE"]),
+              bios=Path(os.environ["TAS_BIOS"]), movie=bundled_movie(game))
+          key = entry(Path("."), identity(args, TOOLS)).name
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="ascii") as output:
+              output.write("key=tas-native-v1-" + key + "\n")
+          PYTHON
+
+      - name: Restore exact verified native reference
+        id: native-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/tas-native-cache
+          key: ${{ steps.cache-key.outputs.key }}
+
+      - name: Run headless TAS and coverage comparison
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/tas-results"
           args=(--game "$GAME" --frames "$FRAMES" --rom "$TAS_ROM" --core "$TAS_CORE" --bios "$TAS_BIOS" \
             --godot "$TAS_GODOT" --out "$RUNNER_TEMP/tas-capture" --native-cache "$RUNNER_TEMP/tas-native-cache" \
-            --propose-baseline "$RUNNER_TEMP/tas-results/$GAME.mask.gz")
-          if [[ -n "$UPDATES" ]]; then args+=(--updates "$UPDATES"); fi
+            --updates "$UPDATES")
+          if [[ "$PROPOSE" == true ]]; then
+            args+=(--propose-baseline "$RUNNER_TEMP/tas-results/$GAME.mask.gz")
+          else
+            args+=(--baseline "tools/tas_replay/baselines/$GAME.mask.gz")
+          fi
           python3 tools/tas_replay/ci_replay.py "${args[@]}"
+
+      - name: Save verified native state cache
+        if: success() && steps.native-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/tas-native-cache
+          key: ${{ steps.cache-key.outputs.key }}
 
       - name: Collect only gate diagnostics, not ROMs, BIOS or raw trace files
         if: always()
@@ -181,7 +223,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: tas-proposal-${{ matrix.game }}
+          name: tas-results-${{ matrix.game }}
           path: ${{ runner.temp }}/tas-results/
           if-no-files-found: ignore
           retention-days: 7

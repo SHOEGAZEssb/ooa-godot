@@ -110,6 +110,42 @@ occupancy is unavailable. `--frames 0` remains available to diagnose the full
 log, but cannot certify post-corruption behavior. The full log contains
 289,042 LCD frames and 275,078 native updates.
 
+## GitHub Actions regression gate
+
+The [TAS replay workflow](../../.github/workflows/tas-replay.yml) runs the
+two games headlessly on trusted branch pushes and manual dispatch, not
+untrusted pull requests. The existing game/importer validation workflow
+remains independent. The jobs build the pinned ROMs and Gambatte, use the
+verified Godot .NET version, and run the unchanged bundled input logs through
+`--state-only`. No ROM, BIOS, clone traces, or video are uploaded to
+Actions artifacts or caches.
+The native-reference cache is content-addressed and contains only recorded
+state and input-plan files, not a clone run or result.
+
+Set the repository Actions secret `TAS_BIOS_BASE64` to the Base64 text of
+your own compatible 2,304-byte Game Boy Player BIOS. On Windows, copy it
+without printing it:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\GBC_agb_gambatte.bin")) | Set-Clipboard
+```
+
+The runner restores the binary into its private temporary directory and
+deletes it at the end of the job. A missing or incompatible BIOS fails the job.
+
+The strict replay still returns exit 2 for incomplete required slot coverage.
+CI instead checks a reviewed explicit LCD/update horizon and rejects any
+compared mismatch, incomplete capture, invalid trace, or coverage lost at
+any native update, physical slot and field. `--coverage-mask` emits this
+lossless known-field mask, with identity tied to the exact ROM, input
+movie, boot profile, BIOS hash and input plan. It does not contain values
+from the ROM. A coverage floor under `baselines/` is a regression contract,
+not proof that all native state matches. New comparable fields are welcome;
+removing a previously compared field fails even if the aggregate count
+stays unchanged. Never replace a floor merely to silence a regression.
+A new baseline requires a complete trusted capture with zero compared
+mismatches and review of its exact coverage.
+
 ## Two clocks, no hand-tuned delays
 
 The GBI log is timestamped in sample-clock units. The emulator receives those

@@ -41,7 +41,7 @@ class CoverageWriter:
 
 def read_header(stream):
     header = json.loads(stream.readline(8192))
-    if (header.get("schema") != 1 or header.get("fields") != list(COVERAGE_FIELDS)
+    if (not isinstance(header, dict) or header.get("schema") != 1 or header.get("fields") != list(COVERAGE_FIELDS)
             or header.get("addresses") != list(ADDRESSES)):
         raise ValueError("coverage schema or physical slot order mismatch")
     return header
@@ -54,16 +54,16 @@ def check_masks(candidate_path, baseline_path=None, *, reference, bios_sha256, p
         if read_header(candidate) != expected:
             raise ValueError("candidate coverage identity mismatch")
         if baseline_path is None:
-            check_rows(candidate, count)
+            return check_rows(candidate, count)
         else:
             with gzip.open(baseline_path, "rb") as baseline:
                 if read_header(baseline) != expected:
                     raise ValueError("baseline coverage identity mismatch")
-                check_rows(candidate, count, baseline)
+                return check_rows(candidate, count, baseline)
 
 
 def check_rows(candidate, count, baseline=None):
-    known = 0
+    known = occupancy = 0
     for update in range(count):
         raw = candidate.read(ROW.size)
         if len(raw) != ROW.size:
@@ -72,6 +72,7 @@ def check_rows(candidate, count, baseline=None):
         if any(mask & ~COVERAGE_ALL or mask and not mask & 1 for mask in actual):
             raise ValueError(f"invalid candidate coverage bits at update {update}")
         known += sum(mask.bit_count() for mask in actual)
+        occupancy += sum(mask & 1 for mask in actual)
         if baseline is None:
             continue
         required_raw = baseline.read(ROW.size)
@@ -88,3 +89,4 @@ def check_rows(candidate, count, baseline=None):
         raise ValueError("coverage contains trailing updates")
     if not known:
         raise ValueError("coverage contains no comparable slot fields")
+    return occupancy, known - occupancy

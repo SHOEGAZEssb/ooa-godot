@@ -72,8 +72,11 @@ def main():
         report = json.loads((args.out / "diff/report.json").read_text(encoding="utf-8"))
         reference, logic = complete_report(report, args.game, args.frames, args.updates, args.runner_exit)
         path = args.out / "coverage.mask.gz"
-        check_masks(path, args.baseline, reference=reference, bios_sha256=digest(args.bios),
-                    plan_sha256=digest(args.out / "update-inputs.tsv"))
+        occupancy, payload = check_masks(path, args.baseline, reference=reference, bios_sha256=digest(args.bios),
+                                         plan_sha256=digest(args.out / "update-inputs.tsv"))
+        expected_occupancy = args.updates * SLOT_COUNT - logic["object_slot_unknown_fields"].get("occupied", 0)
+        if occupancy != expected_occupancy or payload != logic["object_slot_fields_compared"]:
+            raise ValueError("coverage masks disagree with strict comparison totals")
         unknown = logic["object_slot_counts"]["unknown"]
         if args.propose_baseline:
             with args.propose_baseline.open("xb") as target, path.open("rb") as source:
