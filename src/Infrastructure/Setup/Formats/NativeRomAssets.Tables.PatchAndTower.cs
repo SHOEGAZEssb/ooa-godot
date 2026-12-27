@@ -15,7 +15,9 @@ internal sealed partial class NativeRomAssets
             $"repaired-flag\t{Patch(0x4a)}\nspeed\t{Patch(0x45)}\nbeetle-delay\t{Patch(0x2e6)}\nfixed-item-life\t{Patch(0x3dc)}\n" +
             $"jump-sound\t{jump}\nwhistle\t{Patch(0x106)}\nsolve-sound\t{Patch(0x18f)}\n");
         var reset = _placements.Single(p => p.Op == 1 && p.Id == 0x90 && p.Sub == 0x10);
-        Table("objects/patch_reset", "# group`troom\n" + $"{reset.Group}\t{reset.Room:x2}\n");
+        int resetRoutine = _symbols["miscPuzzles_subid10"];
+        Table("objects/patch_reset", "# group`troom`taddress`tcount\n" +
+            $"{reset.Group}\t{reset.Room:x2}\t{Word(resetRoutine + 1):x4}\t{_rom[resetRoutine + 4]}\n");
         var rows = new StringBuilder("# name`tmode`troom-flag\n");
         foreach (ushort key in new ushort[] { 0x4c01, 0x0501, 0x0502, 0x0504, 0x0505 })
         {

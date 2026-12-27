@@ -13,12 +13,18 @@ internal sealed class PatchDatabase
     private readonly Dictionary<string, (int Mode, bool RoomFlag)> _rewards = new();
     internal int ResetGroup { get; }
     internal int ResetRoom { get; }
+    internal int ResetAddress { get; }
+    internal int ResetLength { get; }
     internal InteractionExplosionVisual ExplosionVisual { get; }
     internal PatchDatabase()
     {
-        var reset = Table("reset", ["group", "room"]);
+        var reset = Table("reset", ["group", "room", "address", "count"]);
         if (reset.Rows.Count != 1) throw new InvalidOperationException("miscPuzzles.s:$90:$10 missing Patch reset placement.");
         ResetGroup = reset.Rows[0].Decimal(0, 0, 7); ResetRoom = reset.Rows[0].HexByte(1);
+        ResetAddress = reset.Rows[0].HexWord(2);
+        ResetLength = reset.Rows[0].Decimal(3, 1, 0xff);
+        if (ResetAddress < 0xc000 || ResetAddress + ResetLength > 0xe000)
+            throw reset.Rows[0].Invalid(2, "native Patch scratch range in WRAM");
         var explosion = Table("explosion", ["sprite", "tile-base", "palette", "animation"]);
         GeneratedTableRow visual = explosion.SingleRow();
         ExplosionVisual = new(AgesGameContent.AssetRoot, visual.RequiredString(0), visual.Decimal(1, 0, 255), visual.Decimal(2, 0, 7), visual.RequiredString(3));

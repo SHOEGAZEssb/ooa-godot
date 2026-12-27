@@ -180,7 +180,7 @@ internal static partial class NativeIndexCompiler
             "miscPuzzles_subid03@wantedFloorTiles", "miscPuzzles_subid06@data",
             "miscPuzzles_subid07@checkLitTorches", "miscPuzzles_subid07@litWrongTorch",
             "miscPuzzles_subid07@torchLightOrder", "miscPuzzles_subid08", "miscPuzzles_subid09",
-            "miscPuzzles_subid0c_wantedTiles", "miscPuzzles_subid0f", "miscPuzzles_subid14",
+            "miscPuzzles_subid0c_wantedTiles", "miscPuzzles_subid0f", "miscPuzzles_subid10", "miscPuzzles_subid14",
             "miscPuzzles_subid15", "miscPuzzles_subid16@warpDestData", "miscPuzzles_subid18",
             "miscPuzzles_subid19@state2", "miscPuzzles_subid19@state4", "miscPuzzles_subid1a@wantedTiles",
             "miscPuzzles_subid1f@doneCheckingIfTrapped", "miscPuzzles_subid1f@offsetsToCheck",

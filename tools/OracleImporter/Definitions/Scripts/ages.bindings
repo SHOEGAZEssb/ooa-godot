@@ -1889,9 +1889,9 @@ on asm15 handler=@helper
 on checkabutton,initcollisions,setanimation actor=Patch
 on scriptjump host=BranchYield
 use scriptHelper:patch_upstairsRepairTuniNutScript as=patch label=patch_upstairsRepairTuniNutScript
-  at 2 host=Default handler=MetPatch
+  at 2 host=YieldOnMiss handler=MetPatch
   at 3 host=Native handler=MetPatch
-  at 10 host=JumpTable handler=@operands group=Count2
+  at 10 host=JumpTableYield handler=@operands group=Count2
   at 13,18 handler=@operands
 use scriptHelper:patch_upstairsRepairSwordScript_body as=patch label=patch_upstairsRepairSwordScript_body
   at 6,11 handler=@operands

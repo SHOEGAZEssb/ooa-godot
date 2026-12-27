@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
                 "Patch's white victory fade retained completed $0f hole animations.");
         }
         NpcCharacter Actor() => _entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0x94 && n.Record.SubId < 2 && n.Active);
-        void ApproachAndTalk(bool reposition = true)
+        void ApproachAndTalk(bool reposition = true, bool firstMeeting = false)
         {
             var npc = Actor();
             if (reposition) _player.WarpTo(npc.Position + new Vector2(0, 48));
@@ -80,18 +80,36 @@ public sealed partial class ValidationRoot
             held = edge = "move_up"; Step(40); held = null;
             Step();
             FailIf(!npc.CanTalkTo(_player), $"Patch is unreachable through room collision from {_player.Position}; control={_player.CutsceneControlled}, text={_dialogue.IsOpen}/{_dialogue.CurrentMessage}, state={patch.State}, script={patch.ScriptIndex}, transitioning={IsTransitioning}.");
-            PressA(); Step(2);
+            PressA();
+            if (firstMeeting)
+            {
+                // the native jumpifmemoryset falls through with carry clear.
+                FailIf(_dialogue.IsOpen || (_saveData.GetRoomFlags(1, 0xbe) & 6) != 0,
+                    "Patch's first meeting did not yield at the missed memory branch.");
+                Step();
+                FailIf(!_dialogue.IsOpen || (_saveData.GetRoomFlags(1, 0xbe) & 6) != 6,
+                    "Patch's first meeting did not open on the following update.");
+                Step();
+            }
+            else Step(2);
         }
         _saveData.SetGlobalFlag(AgesGlobalFlag.PatchRepairedEverything, false);
         _saveData.SetRoomFlag(1, 0xbe, 6, false);
         _inventory.LoseTreasure(TreasureId.TradeItem);
         _inventory.LoseTreasure(TreasureId.TuniNut);
-        LoadValidationRoom(1, 0x23); // $90:$10, not room-load blanket clearing.
+        LoadValidationRoom(1, 0x23); Step(); // visit $90:$10 before leaving Talus Peaks.
         LoadValidationRoom(3, 0xbe);
-        ApproachAndTalk(); Text("I haven't had");
+        ApproachAndTalk(firstMeeting: true); Text("I haven't had");
         FailIf(!_dialogue.CurrentMessage.Contains("need me?", StringComparison.Ordinal), "TX_5800 lost physical fallthrough into TX_5801.");
         FailIf((_saveData.GetRoomFlags(1, 0xbe) & 6) != 6, "Patch first meeting did not write past-overworld room $be mask $06.");
-        Choice(0); Text("You don't seem"); Close(); Step(3);
+        Choice(0); Text("You don't seem");
+        var nutBranch = trace.Entries.Single(entry => entry.Source.Label == "patch_upstairsRepairTuniNutScript" &&
+            entry.Source.CommandIndex == 10 && entry.Phase == CutsceneCommandTracePhase.Completed);
+        var nutReply = trace.Entries.Single(entry => entry.Source.Label == "patch_upstairsRepairTuniNutScript" &&
+            entry.Source.CommandIndex == 11 && entry.Phase == CutsceneCommandTracePhase.Started);
+        FailIf(nutReply.ScriptUpdate != nutBranch.ScriptUpdate + 1,
+            "Patch's native object-byte jump table must yield before opening the reply.");
+        Close(); Step(3);
         ApproachAndTalk(); Text("I am Patch"); Choice(1); Text("You must have"); Close(); Step(3);
 
         _inventory.GiveTreasure(TreasureId.TuniNut, 0);
@@ -218,7 +236,18 @@ public sealed partial class ValidationRoot
         ApproachAndTalk(); Text("Bring me any-"); Close();
         LoadValidationRoom(5, 0xe8); Step(3); ApproachAndTalk(); Text("Bring me any-"); Close();
         LoadValidationRoom(1, 0x23);
-        FailIf(Enumerable.Range(0xcfd0, 8).Any(a => _entities.RuntimeState.ReadWramByte(a) != 0), "Talus Peaks $90:$10 did not clear all eight Patch bytes.");
+        var reset = _entities.EntityAdapters<NativeStateZeroInteractionRoomEntity>()
+            .Single(entity => entity.Npc.Record is { Id: AgesInteractionId.MiscPuzzles, SubId: 0x10 });
+        FailIf(!reset.NativeInitializationPending || _entities.InteractionSlots.IndexOf(reset) < 0 ||
+            patch.Database.ResetAddress != 0xcfd0 || patch.Database.ResetLength != 8,
+            "Talus Peaks must reserve the source Patch reset interaction with the original scratch range.");
+        for (int address = 0xcfd0; address < 0xcfd8; address++) _runtimeState.SetWramByte(address, 0xa5);
+        _runtimeState.SetWramByte(0xcfd8, 0x5a);
+        Step(1);
+        FailIf(_entities.InteractionSlots.IndexOf(reset) >= 0 ||
+            Enumerable.Range(0xcfd0, 8).Any(a => _entities.RuntimeState.ReadWramByte(a) != 0) ||
+            _runtimeState.ReadWramByte(0xcfd8) != 0x5a,
+            "Talus Peaks $90:$10 must clear its eight Patch bytes on state zero and delete only its own slot.");
         LoadValidationRoom(3, 0xbe); ApproachAndTalk(); Text("I am Patch"); Choice(1); Close();
 
         // both sword levels use the same native eight-beetle manager. Compare
@@ -229,7 +258,7 @@ public sealed partial class ValidationRoot
             _inventory.GiveTreasure(TreasureId.Sword, swordLevel);
             _inventory.GiveTreasure(TreasureId.TradeItem, 0x0b);
             _inventory.GiveTreasure(TreasureId.TuniNut, 0);
-            LoadValidationRoom(1, 0x23); LoadValidationRoom(3, 0xbe);
+            LoadValidationRoom(1, 0x23); Step(); LoadValidationRoom(3, 0xbe);
             ApproachAndTalk(); Text("I haven't seen");
             FailIf(_entities.RuntimeState.ReadWramByte(0xcfd0) != 1 ||
                 _entities.RuntimeState.ReadWramByte(0xcfd1) != (swordLevel & 1),
@@ -289,7 +318,7 @@ public sealed partial class ValidationRoot
             afterUpdate = null;
             FailIf(!_saveData.HasGlobalFlag(AgesGlobalFlag.PatchRepairedEverything) || _inventory.HasTreasure(TreasureId.TradeItem) ||
                 _inventory.TuniNutState != 0 || _player.CutsceneControlled, "Patch sword reward lost completion, trade removal, or inventory/control boundaries.");
-            LoadValidationRoom(1, 0x23); LoadValidationRoom(3, 0xbe);
+            LoadValidationRoom(1, 0x23); Step(); LoadValidationRoom(3, 0xbe);
             ApproachAndTalk(); Text("There is nothing"); Close(); Step(3);
             ApproachAndTalk(); Text("There is nothing"); Close();
         }
@@ -298,7 +327,7 @@ public sealed partial class ValidationRoot
         // visuals/control without inventing a persistent minigame reset.
         _saveData.SetGlobalFlag(AgesGlobalFlag.PatchRepairedEverything, false);
         _inventory.GiveTreasure(TreasureId.TuniNut, 0);
-        LoadValidationRoom(1, 0x23); LoadValidationRoom(3, 0xbe);
+        LoadValidationRoom(1, 0x23); Step(); LoadValidationRoom(3, 0xbe);
         ApproachAndTalk(); Text("I am Patch"); Choice(0); Text("Heh, heh!"); Choice(0);
         Text("You are willing"); Close(); Until(() => !patch.HasState, 250, "cancellation setup departure");
         LoadValidationRoom(5, 0xe8); ApproachAndTalk(); Text("Welcome to"); Choice(0);

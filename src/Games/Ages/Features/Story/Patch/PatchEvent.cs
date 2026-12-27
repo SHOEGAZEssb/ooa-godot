@@ -39,6 +39,22 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     private byte Read(int address) => Context.Entities.RuntimeState.ReadWramByte(address);
     private void Write(int address, int value) => Context.Entities.RuntimeState.SetWramByte(address, unchecked((byte)value));
     internal PatchEvent(RoomEventContext context) { Context = context; _runner = new(this); }
+    internal IRoomEntity CreateReset(OracleRoomData room, NativeObjectInstruction source)
+    {
+        if (room.Group != Database.ResetGroup || room.Id != Database.ResetRoom ||
+            source is not { Id: AgesInteractionId.MiscPuzzles, SubId: 0x10 })
+            throw new InvalidOperationException($"{source.Source}: invalid Patch reset placement.");
+        // miscPuzzles_subid10 clears the imported scratch range on its
+        // physical state-zero visit, then deletes itself.
+        return new NativeStateZeroInteractionRoomEntity(NpcCharacter.CreateLogicOnly(room, source),
+            Context.Entities.RuntimeState, Context.Player, () =>
+            {
+                for (int offset = 0; offset < Database.ResetLength; offset++)
+                    Write(Database.ResetAddress + offset, 0);
+                return true;
+            });
+    }
+
     public bool Matches(int group, OracleRoomData room) => Context.Entities.EntityAdapters<PatchRoomEntity>().Any();
     public void Start(OracleRoomData room)
     {

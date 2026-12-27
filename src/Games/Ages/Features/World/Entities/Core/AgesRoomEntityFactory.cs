@@ -20,6 +20,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     internal Func<NpcRecord, IRoomEntity>? PostD7AmbiFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? PoeFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? RaftonFactory { get; set; }
+    internal Func<OracleRoomData, NativeObjectInstruction, IRoomEntity>? PatchResetFactory { get; set; }
     internal Func<NpcRecord, IRoomEntity>? RalphSceneFactory { get; set; }
     internal Func<OracleRoomData, NativeObjectInstruction, IRoomEntity>? RaftwreckFactory { get; set; }
     internal TokayTheftEvent? TokayTheft { get; set; }
@@ -250,8 +251,12 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             placements.Bind(keyhole.Order, keyhole.Id, keyhole.SubId, () => [new KeyholeControllerRoomEntity(keyhole, _saveData, rooms)]);
         int activeGroup = group;
         Resources.KingMoblin.ApplyRoomLayout(group,room,_animationTick());
-        if (group == Resources.Patch.ResetGroup && room.Id == Resources.Patch.ResetRoom)
-            for (int address = 0xcfd0; address < 0xcfd8; address++) _runtimeState.SetWramByte(address, 0);
+        if (group == Resources.Patch.ResetGroup && room.Id == Resources.Patch.ResetRoom &&
+            PatchResetFactory is not null)
+        {
+            var source = program.PlacementInstruction(group, room.Id, null, AgesInteractionId.MiscPuzzles, 0x10, null, null);
+            placements.Bind(null, source.Id, source.SubId, () => [PatchResetFactory(room, source)]);
+        }
         foreach (var dive in Resources.DiveWarps.ForRoom(group, room.Id))
             placements.Bind(dive.Order, 0x1f, 0, () => [new DiveWarpRoomEntity(_runtimeState, 0x1f, 0,
                 new(dive.RouteIndex, dive.SourcePosition), dive.CollisionRadius, dive.SourceCenter,
