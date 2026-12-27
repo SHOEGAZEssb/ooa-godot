@@ -2842,7 +2842,8 @@ public sealed partial class RoomEntityManager : IDisposable
 		// when transferred back to the active set at scroll completion.
 		int dynamicSlot = dynamicId < 0 ? -1 : _dynamicItems.TryAllocate(entity,dynamicId,
 			()=> (_activeEntities.Contains(entity) || _outgoingEntities.Contains(entity)) &&
-				entity is not IRoomEntityLifetime {Finished:true} && DynamicItemId(entity)>=0, restoredItemSlot);
+				entity is not IRoomEntityLifetime {Finished:true} && DynamicItemId(entity)>=0, restoredItemSlot,
+			()=>DynamicItemId(entity));
 		if (dynamicId >= 0 && dynamicSlot < 0)
 		{
 			FreeEntity(entity);

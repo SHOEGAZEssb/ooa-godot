@@ -101,6 +101,11 @@ public sealed partial class ValidationRoot
                 $"sounds [{string.Join(',', sounds.Requests)}]/[{string.Join(',', rom.Sounds)}].");
             var seed = entities.Entities<EmberSeedEffect>().SingleOrDefault();
             FailIf((seed is null) != (rom[item] == 0), $"{where}: seed lifetime differs.");
+            var liveItem = entities.InspectDynamicItemSlot(item >> 8);
+            FailIf(liveItem.HasValue != (rom[item] != 0) ||
+                liveItem is { } live && (live.Id != rom[item+1] ||
+                    live.Owner is not EmberSeedRoomEntity { Node: EmberSeedEffect owner } || !ReferenceEquals(owner, seed)),
+                $"{where}: physical item slot ${item:x4} must retain its live owner and current native ID.");
             if (seed is not null)
             {
                 bool enabled = (rom[item + 0x24] & 0x80) != 0;

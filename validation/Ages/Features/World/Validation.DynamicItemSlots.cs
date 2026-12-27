@@ -26,6 +26,15 @@ public partial class ValidationRoot
         FailIf(pool.TryAllocate(replacement,0x18,()=>true)!=0xd8 || pool.FindFree()!=0xda || pool.SlotOf(owners[1])!=-1,
             "Dynamic item allocation must reuse the lowest deleted slot before deferred scene cleanup.");
         pool.Clear(); FailIf(pool.FindFree()!=0xd7,"Room clear must reset dynamic slot ownership.");
+        int liveId=0x24;
+        var seedOwner=new object();
+        FailIf(pool.TryAllocate(seedOwner,liveId,()=>true,currentId:()=>liveId)!=0xd7 ||
+            pool.FindItem(0x24)!=seedOwner,"Mystery must initially publish ITEM24.");
+        liveId=0x20;
+        FailIf(pool.FindItem(0x24)!=null || pool.FindItem(0x20)!=seedOwner ||
+            pool.InspectSlot(0xd7)?.Id!=0x20 || pool.SlotOf(seedOwner)!=0xd7 || pool.FreeCount!=4,
+            "An in-place item ID change must retain its original slot and update native lookup.");
+        pool.Clear();
         bool firstLive=true;
         object first=new(), later=new(), earlier=new();
         pool.TryAllocate(first,0x18,()=>firstLive);

@@ -18,7 +18,7 @@ internal sealed class DynamicItemSlotPool
         return -1;
     }
     internal int FreeCount => _slots.Length - LiveOwners().Count();
-    internal int TryAllocate(object owner,int itemId,Func<bool> isLive,int? restoredSlot=null)
+    internal int TryAllocate(object owner,int itemId,Func<bool> isLive,int? restoredSlot=null,Func<int>? currentId=null)
     {
         if(itemId is <0 or >255) throw new ArgumentOutOfRangeException(nameof(itemId));
         for(int i=0;i<_slots.Length;i++)
@@ -27,7 +27,7 @@ internal sealed class DynamicItemSlotPool
         if (restoredSlot is { } saved && (saved is < 0xd7 or > 0xdb || Live(saved - 0xd7) is not null))
             throw new InvalidOperationException($"ITEM${itemId:x2}: saved slot${saved:x2} cannot be rebound.");
         int slot=restoredSlot ?? FindFree();
-        if(slot>=0) _slots[slot-0xd7]=new(owner,itemId,isLive);
+        if(slot>=0) _slots[slot-0xd7]=new(owner,itemId,isLive,currentId);
         return slot;
     }
     internal object? FindItem(int itemId,int afterSlot=0xd6)
@@ -55,5 +55,10 @@ internal sealed class DynamicItemSlotPool
         for(int i=0;i<_slots.Length;i++)
             if(Live(i) is Entry entry) yield return entry.Owner;
     }
-    private sealed record Entry(object Owner,int ItemId,Func<bool> IsLive);
+    // Item.id can change in-place (for example ITEM24 Mystery selects
+    // its actual seed on contact). The slot and owner do not change.
+    private sealed record Entry(object Owner,int InitialItemId,Func<bool> IsLive,Func<int>? CurrentId)
+    {
+        internal int ItemId => CurrentId?.Invoke() ?? InitialItemId;
+    }
 }
