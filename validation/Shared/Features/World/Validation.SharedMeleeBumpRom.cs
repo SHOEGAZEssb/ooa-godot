@@ -144,6 +144,42 @@ public sealed partial class ValidationRoot
                     (byte)contact != native[item + 0x2a],
                     $"{game}: live melee bump differs from original ROM (HP {actor.Health}/{native[target + 0x29]}, " +
                     $"invincibility {actor.InvincibilityCounter}/{(sbyte)native[target + 0x2b]}, recoil {actor.KnockbackCounter}/{native[target + 0x2d]}). ");
+                if (enemyId != EnemyId.HardhatBeetle) return;
+
+                // Put the already accepted diagonal recoil next to a real
+                // one-sided wall. The shared source routine uses the actor's
+                // SPEED_60 byte for the $60 perpendicular slide.
+                const int diagonal = 27;
+                var room = rooms.CurrentRoom;
+                var start = Enumerable.Range(16, room.Height - 32)
+                    .SelectMany(y => Enumerable.Range(16, room.Width - 32)
+                        .Select(x => new Vector2(x + 0.25f, y + 0.75f)))
+                    .FirstOrDefault(p => EnemyAdjacentWallResolver.Shared.Probe(p, diagonal,
+                        point => room.IsSolid(point)).Bitset == 4 && !room.IsSolid(p) &&
+                        room.GetTerrainInfo(p + new Vector2(-4, 3)).Hazard == HazardType.None &&
+                        room.GetTerrainInfo(p + new Vector2(4, 3)).Hazard == HazardType.None);
+                FailIf(start == Vector2.Zero, $"{game}: no one-sided wall for a Hardhat recoil fixture.");
+                actor.Position = start;
+                native.Word(target + 12, (int)(start.X * 256));
+                native.Word(target + 10, (int)(start.Y * 256));
+                typeof(EnemyCharacter).GetProperty("KnockbackAngle",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!
+                    .SetValue(actor, diagonal);
+                native[target + 0x2c] = diagonal;
+                native[item] = 0;
+                for (int visit = 1; visit <= 2; visit++)
+                {
+                    using (var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, player))
+                        while (pass.MoveNext()) { }
+                    native.AdvanceEnemies(world.FrameCounter);
+                    Vector2 expected = new(native.Word(target + 12) / 256f, native.Word(target + 10) / 256f);
+                    FailIf(actor.Position != expected || actor.KnockbackCounter != native[target + 0x2d] ||
+                        actor.NativeHitPending != ((native[target + 0x2a] & 0x80) != 0),
+                        $"{game}: Hardhat wall recoil visit {visit}: XY {actor.Position}/{expected}, counter {actor.KnockbackCounter}/{native[target + 0x2d]}.");
+                    if (visit == 2)
+                        FailIf(expected != start - new Vector2(521 / 256f, 0),
+                            $"{game}: native diagonal wall recoil must include the $60 perpendicular slide.");
+                }
             });
     }
 }

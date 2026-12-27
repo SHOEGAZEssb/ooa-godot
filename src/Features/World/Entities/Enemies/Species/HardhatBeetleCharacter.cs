@@ -44,7 +44,8 @@ internal partial class HardhatBeetleCharacter : EnemyCharacter
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.Terrain,
-            checksHazards: true);
+            checksHazards: true,
+            nativeSpeed: () => CommonEnemyBehavior.Shared.HardhatSpeed.Value);
         Visible = false;
     }
 
