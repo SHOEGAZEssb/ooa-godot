@@ -330,6 +330,9 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     internal IRoomEntity? TryCreate(RoomEntitySpawn spawn, OracleRoomData room) => spawn switch
     {
         StalfosBoneSpawn bone => CreateStalfosBone(bone, room),
+        SwitchTileTogglerSpawn toggle => CreateSwitchTileToggler(new(room.Group, room.Id, toggle.PackedPosition,
+            DungeonObjectKind.SwitchTileToggler, InteractionId.SwitchTileToggler, toggle.Mask,
+            toggle.PackedPosition, toggle.TableIndex, DungeonObjectCondition.Always, toggle.Source), room),
         InteractionExplosionSpawn explosion => CreateInteractionExplosion(explosion),
         BridgeSpawnerSpawn bridge => new BridgeSpawnerRoomEntity(bridge, room, Puzzles,
             owner.OnRoomTileChanged, owner.OnSoundRequested, (position, tile) => RequireActiveRoom(room).TrySetTile(position, tile)),

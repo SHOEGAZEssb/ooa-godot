@@ -16,7 +16,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     private Vector2 _cartPosition;
     private int _z, _speedZ, _var38;
     private bool _buttonSensitive, _buttonPressed, _upstairs;
-    private int _cartState, _cartAngle, _switchState, _brokenState;
+    private int _cartState, _cartAngle, _brokenState;
     private int _managerState, _managerCounter, _extraPending, _extraSpawned, _wonSignal;
     private int _fixedCounter;
     private int _pendingHoleEvents;
@@ -31,7 +31,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     public bool ScreenTransitionsDisabled => InputControlHeld;
     internal bool FreezesObjects => State == 3;
     internal bool KeepsInteractionsRunning => FreezesObjects && (Read(AgesWramAddress.wDisabledObjects) & 0x82) == 0;
-    internal bool SlotInitializationPending(int subid) => subid is 4 or 5 ? _brokenState == 0 : subid is 6 or 7 && _fixedCounter < 0;
+    internal bool SlotInitializationPending(int subid) => subid == 2 ? _cartState == 0 : subid is 4 or 5 ? _brokenState == 0 : subid is 6 or 7 && _fixedCounter < 0;
     internal int State { get; private set; }
     internal int BeetlesRemaining => _managerCounter;
     internal int ScriptIndex => _runner.Instruction;
@@ -94,10 +94,9 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         else
         {
             Context.Entities.ObjectFellInHole += OnObjectFellInHole;
-            _cartPosition = _cart!.Position; _cartAngle = 8; _cartState = 1;
+            _cartPosition = _cart!.Position; _cartAngle = 0; _cartState = 0;
             _cart.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
             Write(AgesGameContent.SwitchStateAddress, Context.Entities.ActiveTriggers);
-            _switchState = Context.Entities.ActiveTriggers;
             if (Read(0xcfd2) == 0) { _patch.SetActive(false); _patch = null; return; }
             InitializeDownstairs();
         }
@@ -142,7 +141,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
                 UpdateFade();
                 if (_patch is not null) { if (_upstairs) UpdateUpstairs(); else UpdateDownstairs(); }
                 break;
-            case 2: UpdateCart(); UpdateSwitch(); break;
+            case 2: UpdateCart(); break;
             case 4: case 5: UpdateBrokenItem(); break;
             case 6: case 7: UpdateFixedItem(); break;
         }
@@ -245,6 +244,15 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         Write(AgesGameContent.SwitchStateAddress, Context.Entities.ActiveTriggers);
         switch (_cartState)
         {
+            case 0:
+                // The native cart retries state zero until its shared $78 child
+                // can reserve a physical interaction slot.
+                if (Context.Entities.TryCreateInteractionEntity(new SwitchTileTogglerSpawn(
+                    Database.Constant("cart-switch-mask"), Database.Constant("cart-switch-position"),
+                    Database.Constant("cart-switch-index"), "patch_subid02@state0")) is null) return;
+                _cartAngle = Database.Constant("cart-angle");
+                _cartState = 1;
+                return;
             case 1:
                 if (Read(0xcfd4) == 0) return;
                 _broken = SpawnVisual(Read(0xcfd0) + 4, new Vector2(0x78, 0x18));
@@ -256,7 +264,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
                     if (Read(0xcfd6) == 0) return;
                     _cart.Position = _cartPosition = new Vector2(0x68, 8); _cartState = 3; return;
                 }
-                _cart.Position = NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState, ref _cartPosition, Database.Constant("speed"), _cartAngle);
+                _cart.Position = NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState, ref _cartPosition, Database.Constant("cart-speed"), _cartAngle);
                 _cart.AdvanceAnimationUpdates(1);
                 int x = (int)_cart.Position.X, y = (int)_cart.Position.Y;
                 if ((x & 15) != 8 || (y & 15) != 8) return;
@@ -267,13 +275,6 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
                 _cartAngle = angle; _cart.SetScriptAnimation(Database.Animation((angle & 8) == 0 ? 7 : 8)); return;
             case 3: if (Read(0xcfd4) == 0) _cartState = 1; return;
         }
-    }
-    private void UpdateSwitch()
-    {
-        if (_cart is null) return;
-        int value = Read(AgesGameContent.SwitchStateAddress);
-        if (value == _switchState) return;
-        _switchState = value; SetTile(0x05, (value & 1) != 0 ? 0x5d : 0x5c);
     }
     internal bool ManagerInitializationPending => _managerState == 1;
     internal bool ManagerFinished => _managerState == 0;

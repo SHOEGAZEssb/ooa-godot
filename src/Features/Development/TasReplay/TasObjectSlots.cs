@@ -372,6 +372,16 @@ internal sealed record TasObjectSlots(
                     slot.fields["counter1"] = crystalEvent.NativeCounter1;
                     slot.fields["counter2"] = crystalEvent.NativeCounter2;
                 }
+                else if (actor is SwitchTileTogglerRoomEntity toggler)
+                {
+                    slot.fields["id"] = InteractionId.SwitchTileToggler;
+                    slot.fields["subid"] = toggler.Record.SubId;
+                    slot.fields["state"] = toggler.NativeState;
+                    slot.fields["var03"] = toggler.LastSwitchState;
+                    slot.fields["x_fixed"] = toggler.Record.X * 256;
+                    slot.fields["y_fixed"] = toggler.Record.Y * 256;
+                    slot.fields["visible"] = false;
+                }
                 else if (actor is TimeWarpInteractionRoomEntity timeWarp)
                 {
                     slot.fields["enabled"] = 1;

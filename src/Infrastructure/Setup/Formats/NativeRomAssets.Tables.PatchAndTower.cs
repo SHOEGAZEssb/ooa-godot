@@ -11,9 +11,13 @@ internal sealed partial class NativeRomAssets
         if (!_ages) return;
         int Patch(int offset) => Operand("interactionCode94", offset);
         int jump = Operand("patch_jump", 20);
+        int Cart(int offset) => Operand("patch_subid02@state0", offset);
+        if (Cart(5) != 0x78)
+            throw new System.IO.InvalidDataException("Patch cart state zero no longer creates the shared switch tile toggler.");
         Table("objects/patch_constants", "# key`tvalue\n" +
             $"repaired-flag\t{Patch(0x4a)}\nspeed\t{Patch(0x45)}\nbeetle-delay\t{Patch(0x2e6)}\nfixed-item-life\t{Patch(0x3dc)}\n" +
-            $"jump-sound\t{jump}\nwhistle\t{Patch(0x106)}\nsolve-sound\t{Patch(0x18f)}\n");
+            $"jump-sound\t{jump}\nwhistle\t{Patch(0x106)}\nsolve-sound\t{Patch(0x18f)}\n" +
+            $"cart-switch-mask\t{Cart(8)}\ncart-switch-position\t{Cart(0x0c)}\ncart-switch-index\t{Cart(0x10)}\ncart-angle\t{Cart(0x1a)}\ncart-speed\t{Cart(0x1e)}\n");
         var reset = _placements.Single(p => p.Op == 1 && p.Id == 0x90 && p.Sub == 0x10);
         int resetRoutine = _symbols["miscPuzzles_subid10"];
         Table("objects/patch_reset", "# group`troom`taddress`tcount\n" +

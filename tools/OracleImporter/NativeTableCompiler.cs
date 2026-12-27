@@ -198,7 +198,7 @@ internal static partial class NativeIndexCompiler
             "partCode36", "partCode3a", "partCode3a@table_6df8", "partCode3d", "partCode42",
             "partCode42@table_7421", "partCode42@table_7424", "partCode43", "partCode46", "partCode48",
             "partCode55", "partCode55@zPositions", "partCode57@table_7d98", "partCode57@table_7da9",
-            "partCode59@table_7ebd", "patch_jump", "patch_upstairsRepairTuniNutScript@npcLoop",
+            "partCode59@table_7ebd", "patch_subid02@state0", "patch_jump", "patch_upstairsRepairTuniNutScript@npcLoop",
             "patch_upstairsRepairedEverythingScript", "pickaxeWorker_chooseRandomBlackTowerText",
             "pickaxeWorker_chooseRandomBlackTowerText@blackTowerText",
             "pickaxeWorker_setAnimationFromVar03@animations", "plasmarine_stateC@numProjectilesToFire",

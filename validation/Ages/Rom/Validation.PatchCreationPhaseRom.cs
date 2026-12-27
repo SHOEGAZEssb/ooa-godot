@@ -50,6 +50,38 @@ public sealed partial class ValidationRoot
                 Text("Very well!");_dialogue.SubmitChoiceForValidation(0);Step(2);
                 Text("Let the ceremony");Close();Until(()=>patch.State==2,30,"game start");
             }
+            // The cart creates the shared switch-tile interaction on its
+            // first physical visit, not as a pre-placed room controller.
+            var initialCart = _entities.Entities<NpcCharacter>().Single(n => n.Record.Id == 0x94 && n.Record.SubId == 2);
+            int cartAddress = 0xd040 + _entities.InteractionSlot(initialCart) * 256;
+            int switchSlot = _entities.InteractionSlots.FindFree();
+            FailIf(switchSlot < 2 || _entities.Entities<SwitchTileTogglerRoomEntity>().Any(),
+                "Patch cart child was allocated before its state-zero visit.");
+            var initialRom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0,
+                (int)_player.Position.X, (int)_player.Position.Y);
+            foreach (var slot in _entities.InteractionSlots.OccupiedSlots())
+                initialRom[0xd040 + slot.Index * 256] = 1;
+            initialRom[cartAddress + 1] = 0x94; initialRom[cartAddress + 2] = 2;
+            initialRom[cartAddress + 4] = 0;
+            initialRom[0xffae] = 0x40; initialRom[0xffaf] = (byte)(cartAddress >> 8);
+            byte[] initializeCart = [0x16, (byte)(cartAddress >> 8), 0xcd, 0x98, 0x7a, 0xc9];
+            for (int i = 0; i < initializeCart.Length; i++) initialRom[0xc100 + i] = initializeCart[i];
+            var initialNative = SomariaPrivate<FrontendRom>(initialRom, "_rom");
+            initialNative.Call(0xc100, 0x0a);
+            int childAddress = 0xd040 + switchSlot * 256;
+            FailIf(initialRom[cartAddress + 4] != 1 || initialRom[childAddress] != 1 ||
+                initialRom[childAddress + 1] != InteractionId.SwitchTileToggler,
+                "Original cart must initialize and allocate $78 in the first free slot.");
+            Step();
+            var toggle = _entities.Entities<SwitchTileTogglerRoomEntity>().Single();
+            FailIf(_entities.InteractionSlots.RequireIndex(toggle) != switchSlot ||
+                toggle.Record.SubId != initialRom[childAddress + 2] ||
+                toggle.Record.Y != initialRom[childAddress + 0x0b] ||
+                toggle.Record.X != initialRom[childAddress + 0x0d],
+                "Patch dynamic switch slot or imported operands differ from the original.");
+            Step();
+            FailIf(toggle.NativeState != 1 || _entities.Entities<SwitchTileTogglerRoomEntity>().Count != 1,
+                "Patch cart switch must initialize once through the shared interaction.");
             StartGame();
             Until(()=>_entities.Entities<HardhatBeetleCharacter>().Count==4,65,"initial beetles");
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,4); // hold unrelated ENEMY AI; interactions keep their source category.

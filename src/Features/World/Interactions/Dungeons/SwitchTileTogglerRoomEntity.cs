@@ -3,7 +3,7 @@ namespace Oracles;
 
 /// <summary>INTERAC_SWITCH_TILE_TOGGLER $78.</summary>
 internal sealed partial class SwitchTileTogglerRoomEntity : Node2D,
-    IRoomEntity, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity,
+    INativeInteractionRoomEntity, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
@@ -16,6 +16,10 @@ internal sealed partial class SwitchTileTogglerRoomEntity : Node2D,
     private bool _initialized;
 
     public Node2D Node => this;
+    public bool NativeInitializationPending => !_initialized;
+    internal DungeonObjectRecord Record => _record;
+    internal int NativeState => _initialized ? 1 : 0;
+    internal int LastSwitchState => _lastSwitchState;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
 
@@ -31,8 +35,7 @@ internal sealed partial class SwitchTileTogglerRoomEntity : Node2D,
         _runtime = runtime;
         _roomTileChanged = roomTileChanged;
         _setTile = setTile;
-        _lastSwitchState = runtime.ReadField(
-            "wSwitchState");
+        _lastSwitchState = record.Var03;
         Name = $"SwitchTileToggler_{record.Group}_{record.Room:x2}_{record.Order}";
     }
 
@@ -74,3 +77,5 @@ internal sealed partial class SwitchTileTogglerRoomEntity : Node2D,
     }
 
 }
+
+internal sealed record SwitchTileTogglerSpawn(int Mask, int PackedPosition, int TableIndex, string Source) : RoomEntitySpawn;
