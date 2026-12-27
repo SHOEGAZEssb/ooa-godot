@@ -29,18 +29,24 @@ public sealed partial class ValidationRoot
             _saveData.SetGlobalFlag(AgesGlobalFlag.PreBlackTowerCutsceneDone, preDone);
             _saveData.SetGlobalFlag(AgesGlobalFlag.FlameOfDespairLit, flame);
             LoadValidationRoom(1, 0x47);
-            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             NpcCharacter zelda = _entities.Entities<NpcCharacter>().Single(n =>
                 n.Record.Id == AgesInteractionId.Zelda && n.Record.SubId == 8);
-            FailIf(zelda.Active != present || zelda.Visible != present ||
-                zelda.Position != new Vector2(0x58, 0x38),
-                $"Room 1:47 Zelda $ad:$08 wrong state-zero admission: linked={linked}, pre={preDone}, flame={flame}.");
+            int physicalSlot = _entities.InteractionSlot(zelda);
+            Vector2 originalPosition = zelda.Position;
+            FailIf(physicalSlot < 2 || originalPosition != new Vector2(0x58, 0x38) || zelda.Active != present,
+                $"Room 1:47 Zelda $ad:$08 wrong state-zero reservation: linked={linked}, pre={preDone}, flame={flame}.");
+            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             if (!present)
             {
-                FailIf(zelda.CanTalkTo(_player) || _entities.BlocksLink(zelda.Position),
-                    "Room 1:47 excluded Zelda $ad:$08 retained collision or conversation.");
+                FailIf(_entities.InteractionSlots.Resolve(physicalSlot) is not null ||
+                    _entities.Entities<NpcCharacter>().Any(n=>n==zelda) ||
+                    _entities.FindTalkTarget(_player)==zelda || _entities.BlocksLink(originalPosition),
+                    "Room 1:47 excluded Zelda $ad:$08 retained a physical slot, collision or conversation.");
                 continue;
             }
+            FailIf(!zelda.Active || !zelda.Visible || zelda.Position != originalPosition ||
+                _entities.InteractionSlots.Resolve(physicalSlot) is null,
+                "Room 1:47 accepted Zelda $ad:$08 did not retain and initialize the source placement.");
 
             FailIf(zelda.CurrentAnimationOpaquePixels == 0 ||
                 !_entities.BlocksLink(zelda.Position) || zelda.ObjectCollisionBounds.Size != new Vector2(12, 12),
@@ -77,10 +83,13 @@ public sealed partial class ValidationRoot
             FailIf(_player.CutsceneControlled,
                 "Room 1:47 Zelda $ad:$08 room-exit cancellation retained input control.");
             LoadValidationRoom(1, 0x47);
-            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
             zelda = _entities.Entities<NpcCharacter>().Single(n =>
                 n.Record.Id == AgesInteractionId.Zelda && n.Record.SubId == 8);
-            FailIf(zelda.Active || zelda.Visible || zelda.CanTalkTo(_player),
+            physicalSlot = _entities.InteractionSlot(zelda);
+            FailIf(physicalSlot < 2 || zelda.Active, "Room 1:47 flame-lit re-entry must reserve state zero before rejecting Zelda.");
+            StepGameplayUpdates(2, Vector2.Zero, batched: batched);
+            FailIf(_entities.InteractionSlots.Resolve(physicalSlot) is not null ||
+                _entities.Entities<NpcCharacter>().Any(n=>n==zelda) || _entities.FindTalkTarget(_player)==zelda,
                 "Room 1:47 Zelda $ad:$08 failed to delete on flame-lit re-entry.");
         }
         GD.Print("Validated room 1:47 Zelda $ad:$08 linked/flag admission, TX_060b source text, collision approach, repeated dialogue, state-zero lifetime, cancellation and split/batched updates.");

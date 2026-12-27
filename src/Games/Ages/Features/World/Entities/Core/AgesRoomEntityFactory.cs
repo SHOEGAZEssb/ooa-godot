@@ -653,6 +653,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                                 or { Id: AgesInteractionId.MiscMan2, SubId: 0 or 2 or 3 or 4 }
                                 or { Id: AgesInteractionId.PastGuy, SubId: 1 or 2 }
                                 or { Id: AgesInteractionId.ImpaNpc, SubId: 1 or 2 or 3 }
+                                or { Id: AgesInteractionId.Zelda, SubId: 8 }
                                 or { Id: AgesInteractionId.OldLady, SubId: 2 }
                                 or { Id: AgesInteractionId.Ambi, SubId: 0x0a }
                                 or { Id: AgesInteractionId.Ralph, SubId: 0x12 }
@@ -2433,7 +2434,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             var impa = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
             int text = _saveData?.IsLinkedGame == true ? 0x012e : 0x012b;
             impa.SetDialogue(text, Resources.SharedNpcs.Text(text), true);
-            return new PastImpaRoomEntity(impa);
+            return BindGenericConversation(new PastImpaRoomEntity(impa));
         }
 
         if (record is { Id: AgesInteractionId.HardhatWorker, SubId: 3 })
@@ -3037,7 +3038,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             { Id: AgesInteractionId.PastGirl, SubId: 0 } or
             { Id: AgesInteractionId.Soldier, SubId: 0 or 1 } or
             { Id: AgesInteractionId.MiscMan, SubId: <= 6 } or
-            { Id: AgesInteractionId.PastOldLady, SubId: 0 or 1 };
+            { Id: AgesInteractionId.PastOldLady, SubId: 0 or 1 } or
+            { Id: AgesInteractionId.ImpaNpc, SubId: 1 } or { Id: AgesInteractionId.Zelda, SubId: 8 };
         bool direct = record is { Id: AgesInteractionId.Zora or AgesInteractionId.Nayru or
                 AgesInteractionId.Zelda or AgesInteractionId.ImpaNpc }
             or { Id: AgesInteractionId.FemaleVillager, SubId: 8 } or { Id: AgesInteractionId.MustacheMan, SubId: 1 };
@@ -3055,10 +3057,11 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 or AgesInteractionId.PastGirl or AgesInteractionId.Boy or AgesInteractionId.MiscMan or AgesInteractionId.MiscMan2 or AgesInteractionId.PastOldLady ||
             record is { Id: AgesInteractionId.Soldier, SubId: 0 or 1 } ||
             record is { Id: AgesInteractionId.HardhatWorker, SubId: 1 } or { Id: AgesInteractionId.Rosa, SubId: 1 }
-                or { Id: AgesInteractionId.Subrosian, SubId: 0 or 2 })
+                or { Id: AgesInteractionId.Subrosian, SubId: 0 or 2 }
+                or { Id: AgesInteractionId.ImpaNpc, SubId: 1 } or { Id: AgesInteractionId.Zelda, SubId: 8 })
         {
             slot.OrdinaryInitializationGraphics = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(record.Id, record.SubId);
-            slot.InitializationGraphicsBeforePredicate = record.Id is not (AgesInteractionId.MiscMan or AgesInteractionId.MiscMan2 or AgesInteractionId.PastOldLady or AgesInteractionId.Soldier);
+            slot.InitializationGraphicsBeforePredicate = record.Id is not (AgesInteractionId.MiscMan or AgesInteractionId.MiscMan2 or AgesInteractionId.PastOldLady or AgesInteractionId.Soldier or AgesInteractionId.ImpaNpc);
         }
         slot.InitializationTail = record switch
         {

@@ -41,6 +41,58 @@ public sealed partial class ValidationRoot
                 (native[address] != 0) != !finished || (_entities.InteractionSlots.Resolve(slot) is not null) != !finished,
                 $"NPC ${id:x2}: original state-zero retention and header ${header:x2} residency must agree; native={nativeResident}, clone={cloneResident}.");
         }
+        // Original past Lynna conditional NPC placement list: both scripts
+        // claim their physical slots before state zero runs. Impa checks the
+        // story before graphics; Zelda loads her header even if rejected.
+        foreach (bool linked in new[] { false, true })
+        foreach (bool preTower in new[] { false, true })
+        foreach (bool flame in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetLinkedGame(linked);
+            _saveData.SetGlobalFlag(AgesGlobalFlag.SavedNayru);
+            _saveData.SetRoomFlag(0, 0x83, 0x80);
+            _inventory.GiveTreasure(TreasureId.Harp, 1);
+            _inventory.GiveTreasure(TreasureId.MakuSeed, 0);
+            _saveData.SetGlobalFlag(AgesGlobalFlag.PreBlackTowerCutsceneDone, preTower);
+            _saveData.SetGlobalFlag(AgesGlobalFlag.FlameOfDespairLit, flame);
+            LoadValidationRoom(1, 0x47);
+            var actors = _entities.EntityAdapters<NpcRoomEntity>().Where(n=>n.Npc.Record is
+                { Id: AgesInteractionId.ImpaNpc, SubId: 1 } or { Id: AgesInteractionId.Zelda, SubId: 8 }).ToArray();
+            FailIf(actors.Length != 2, "Room $1:47 must reserve both conditional NPCs before the source state-zero visit.");
+            var native = new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,
+                0,(int)_player.PrecisePosition.X,(int)_player.PrecisePosition.Y);
+            native[0xcc01] = (byte)(linked?1:0);
+            native[0xcc05] = 1; native.InitializeRoomInteractions();
+            _entities.ObjectGraphics.ClearResidentHeaders();
+            const int headers=0xcc08;
+            for(int i=0;i<16;i++) native[headers+i]=0;
+            native[0xcc06]=0;
+            var visits=actors.Select(actor=>
+            {
+                int slot=_entities.InteractionSlot(actor.Npc);
+                int address=0xd040+slot*256;
+                var record=actor.Npc.Record;
+                int header=InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(record.Id,record.SubId);
+                bool impa=record.Id==AgesInteractionId.ImpaNpc;
+                bool expected=preTower&&!flame&&(impa||linked);
+                FailIf(slot<2||native[address]!=1||native[address+1]!=record.Id||native[address+2]!=record.SubId||native[address+4]!=0||
+                    !actor.ReservesInitializationSlot||actor.Npc.Active!=expected||
+                    ((INativeObjectGraphicsInitialization)actor).PendingGraphicsHeader!=(impa&&!expected?null:(byte?)header),
+                    $"Room $1:47 NPC ${record.Id:x2}:${record.SubId:x2}: source conditional reservation/header differs (linked={linked}, preTower={preTower}, flame={flame}).");
+                return (actor,slot,address,header,expected,impa);
+            }).ToArray();
+            _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter,lcdDisabled:true);
+            native[0xcd00]=1; native.AdvanceInteractions();
+            foreach(var (actor,slot,address,header,expected,impa) in visits)
+            {
+                bool originalResident=Enumerable.Range(0,8).Any(i=>native[headers+i*2]==header);
+                bool cloneResident=Enumerable.Range(0,8).Any(i=>_runtimeState.ReadWramByte(headers+i*2)==header);
+                FailIf(originalResident!=(!impa||expected)||cloneResident!=originalResident||
+                    (native[address]!=0)!=expected||(_entities.InteractionSlots.Resolve(slot) is not null)!=expected,
+                    $"Room $1:47 ${actor.Npc.Record.Id:x2}: source state-zero retirement or graphics residency differs.");
+            }
+        }
         ReinitializeGameplayForValidation();
     }
 
