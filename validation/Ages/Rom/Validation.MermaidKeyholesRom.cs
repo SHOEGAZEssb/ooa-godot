@@ -65,6 +65,14 @@ public partial class ValidationRoot
                         (key.ZFixed & 0xffff) != rom.Word(slot + 0xe) || (key.SpeedZ & 0xffff) != rom.Word(slot + 0x14) ||
                         key.Position != new Vector2(rom[slot + 0xd],rom[slot + 0xb]) ||
                         key.Visible != ((rom[slot + 0x1a] & 0x80) != 0),context + ": key sprite state/clock/XYZ/speed/visibility differs.");
+                    if (key.State != 0)
+                    {
+                        byte header = InteractionGraphicsHeaders.For(_rooms.AssetRoot).Get(InteractionId.OverworldKeySprite, key.SubId);
+                        int gfx = _runtimeState.FieldAddress("wLoadedObjectGfx");
+                        FailIf(!Enumerable.Range(0, 8).Any(i => rom[gfx + i*2] == header && rom[gfx + i*2+1] != 0) ||
+                            !Enumerable.Range(0, 8).Any(i => _runtimeState.ReadWramByte(gfx + i*2) == header && _runtimeState.ReadWramByte(gfx + i*2+1) != 0),
+                            context + $": initialized key must lease original header ${header:x2}; native [{string.Join(',',Enumerable.Range(0,16).Select(i=>rom[gfx+i].ToString("x2")))}], clone [{string.Join(',',Enumerable.Range(0,16).Select(i=>_runtimeState.ReadWramByte(gfx+i).ToString("x2")))}].");
+                    }
                 }
                 FailIf(RandomDiffers(randomSeed, rom[0xff94], rom[0xff95], rom.RandomCalls) ||
                     !sounds.Requests.Where(cue => cue != SoundId.SndText).SequenceEqual(rom.Sounds),$"{context}: gameplay cue/RNG order differs: runtime={string.Join(',',sounds.Requests.Where(cue => cue != SoundId.SndText))}, ROM={string.Join(',',rom.Sounds)}; RNG calls={_random.CaptureState().Calls-randomSeed.Calls}/{rom.RandomCalls}.");

@@ -30,6 +30,12 @@ public sealed partial class ValidationRoot
                 var controller = s.Entities.EntityAdapters<SeasonsDragonKeyholeRoomEntity>().Single();
                 var rom = new BraceletRom(s.Room, start, 0, 0xff, game: OracleGame.Seasons);
                 rom.LoadSave(s.Save);
+                // The checkpoint already has an object graphics cache from
+                // its previous room. Seed identical initial native residency,
+                // so a later cold/warm banner is not decided by fixture setup.
+                int initialGraphics = s.Memory.FieldAddress("wLoadedObjectGfx");
+                for (int i = -2; i < 16; i++)
+                    rom.SetNativeByte(initialGraphics + i, s.Memory.ReadWramByte(initialGraphics + i));
                 rom.InitializeWalkingAnimation();
                 var graphics = new FrontendRom(OracleGame.Seasons) { VramDmaTransfersEnabled = true };
                 graphics[0xcc4c] = graphics[0xcc4b] = above;
@@ -126,6 +132,14 @@ public sealed partial class ValidationRoot
                         effect.State != rom[sprite+4] || effect.Counter != rom[sprite+6] ||
                         (effect.ZFixed & 0xffff) != rom.Word(sprite+0x0e) || (effect.SpeedZ & 0xffff) != rom.Word(sprite+0x14)),
                         $"{context}: key sprite state {effect?.State}/{rom[sprite+4]}, counter {effect?.Counter}/{rom[sprite+6]}.");
+                    if (effect is { State: not 0 })
+                    {
+                        byte header = InteractionGraphicsHeaders.For(s.Rooms.AssetRoot).Get(InteractionId.OverworldKeySprite, effect.SubId);
+                        int gfx = s.Memory.FieldAddress("wLoadedObjectGfx");
+                        FailIf(!Enumerable.Range(0, 8).Any(i => rom.ReadNativeByte(gfx + i*2) == header && rom.ReadNativeByte(gfx + i*2+1) != 0) ||
+                            !Enumerable.Range(0, 8).Any(i => s.Memory.ReadWramByte(gfx + i*2) == header && s.Memory.ReadWramByte(gfx + i*2+1) != 0),
+                            context + $": initialized key must lease original header ${header:x2}; native [{string.Join(',',Enumerable.Range(0,16).Select(i=>rom.ReadNativeByte(gfx+i).ToString("x2")))}], clone [{string.Join(',',Enumerable.Range(0,16).Select(i=>s.Memory.ReadWramByte(gfx+i).ToString("x2")))}].");
+                    }
                     FailIf(s.RoomId != rom.ReadNativeByte(0xcc4c) || s.Save.GetRoomFlags(0, above) != rom[0xc70d] ||
                         s.Save.GetRoomFlags(0, entrance) != rom[0xc71d],
                         $"{context}: room {s.RoomId:x2}/{rom.ReadNativeByte(0xcc4c):x2}, flags {s.Save.GetRoomFlags(0,above):x2}/{rom[0xc70d]:x2}, {s.Save.GetRoomFlags(0,entrance):x2}/{rom[0xc71d]:x2}.");
@@ -194,15 +208,33 @@ public sealed partial class ValidationRoot
                     rom.UpdateFadeOutWarp();
                     FailIf(s.RoomId != rom.ReadNativeByte(0xcc4c), "Dragon Key return loaded the room on a different fade update.");
                 });
+                // Keep the native season banner independent of the atomic Link
+                // CPU, which cannot run the banner's palette-upload thread.
+                // Its own original interaction determines whether a cold
+                // graphics admission adds a display-only palette visit.
+                int graphicsAddress = s.Memory.FieldAddress("wLoadedObjectGfx");
+                var bannerNative = new RoomInfoRom(s.Save, s.Room,
+                    rom.ReadNativeByte(s.Memory.FieldAddress("wLoadingRoomPack")), season, coldGraphics: true);
+                var nativeGraphics = Enumerable.Range(0, 16).Select(i => rom.ReadNativeByte(graphicsAddress + i)).ToArray();
+                bannerNative.SeedGraphics(rom.ReadNativeByte(graphicsAddress - 2), nativeGraphics);
+                bool bannerAlive = bannerNative.TryDisplay();
                 app.Step(35, Vector2.Down, batched: batched, afterUpdate: () =>
                 {
                     rom.AdvancePaletteThread();
-                    // isolate Link's release from the season banner's VBlank thread.
                     rom.UpdateLinkItems(++updates, 0x80);
+                    if (bannerAlive)
+                    {
+                        var prior = Enumerable.Range(0, 8).Select(i => bannerNative.GraphicsByte(2*i)).ToHashSet();
+                        bannerNative.Update();
+                        int transfers = Enumerable.Range(0, 8).Select(i => bannerNative.GraphicsByte(2*i))
+                            .Count(header => header != 0 && !prior.Contains(header));
+                        for (int transfer = 0; transfer < transfers; transfer++) rom.AdvancePaletteThread();
+                        bannerAlive = bannerNative[0] != 0;
+                    }
                     Vector2 native = new(rom.Word(0xd00c)/256f, rom.Word(0xd00a)/256f);
                     FailIf(s.Transitions.IsTransitioning != (rom.ReadNativeByte(0xc4ab) != 0) ||
                         s.Link.PrecisePosition != native || s.DisabledObjects != rom.ReadNativeByte(0xcca4),
-                        $"Dragon Key return {updates}: Link {s.Link.PrecisePosition}/{native}, fade {s.Transitions.IsTransitioning}/{rom.ReadNativeByte(0xc4ab)}, mask {s.DisabledObjects}/{rom.ReadNativeByte(0xcca4)}.");
+                        $"Dragon Key return {updates} season={season}, key={hasKey}, full={full}, batch={batched}: Link {s.Link.PrecisePosition}/{native}, fade {s.Transitions.IsTransitioning}/{rom.ReadNativeByte(0xc4ab)}, mask {s.DisabledObjects}/{rom.ReadNativeByte(0xcca4)}; native initial gfx [{string.Join(',',nativeGraphics.Select(x=>x.ToString("x2")))}], banner gfx [{string.Join(',',Enumerable.Range(0,16).Select(i=>bannerNative.GraphicsByte(i).ToString("x2")))}], clone [{string.Join(',',Enumerable.Range(0,16).Select(i=>s.Memory.ReadWramByte(graphicsAddress+i).ToString("x2")))}].");
                 });
                 FailIf(s.Transitions.IsTransitioning || s.RoomId != above || s.Link.Position.Y <= start.Y ||
                     !s.Link.Visible || s.Link.BackgroundScrollActive || s.Entities.EntityAdapters<SeasonsDragonKeyholeRoomEntity>().Any() ||

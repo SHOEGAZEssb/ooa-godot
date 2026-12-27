@@ -46,6 +46,13 @@ internal sealed class RoomInfoRom
         return false;
     }
     internal byte GraphicsByte(int offset) => _rom[(_ages ? 0xcc08 : 0xcc07) + offset];
+    internal void SeedGraphics(byte cursor, IReadOnlyList<byte> headers)
+    {
+        if (headers.Count != 16) throw new ArgumentException("Native object graphics page requires 16 bytes.");
+        int at = _ages ? 0xcc08 : 0xcc07;
+        _rom[at - 2] = cursor;
+        for (int i = 0; i < headers.Count; i++) _rom[at + i] = headers[i];
+    }
     internal bool Suppressed => (_rom[(_ages ? 0xc6d0 : 0xc6ca) + (_ages ? 0x16 : 0x2f) / 8] &
         (1 << ((_ages ? 0x16 : 0x2f) & 7))) != 0;
     internal void Update() => _rom.Call(_ages ? 0x3b36 : 0x3b0a,bank:1,restoresBank:false);

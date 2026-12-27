@@ -361,6 +361,16 @@ internal sealed record TasObjectSlots(
                 slot.occupied = actor is not null;
                 slot.owner = actor?.GetType().Name;
                 if (actor is null) return;
+                if (actor.PresentationNode is OverworldKeyUseEffect key)
+                {
+                    slot.fields["id"] = InteractionId.OverworldKeySprite;
+                    slot.fields["subid"] = key.SubId;
+                    slot.fields["state"] = key.State;
+                    slot.fields["counter1"] = key.Counter;
+                    slot.fields["z_fixed"] = key.ZFixed;
+                    slot.fields["visible"] = key.Visible;
+                    SetPosition(slot, key.Position);
+                }
                 if (actor is InteractionSparkleRoomEntity { Sparkle: { Subid: 1 or 2 } sparkle })
                 {
                     slot.fields["enabled"] = (entities.IsOutgoingEntity(actor!) ? 2 : 1) | (sparkle.NativeState == 1 ? 0x80 : 0);

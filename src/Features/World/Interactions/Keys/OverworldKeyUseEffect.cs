@@ -19,6 +19,7 @@ internal partial class OverworldKeyUseEffect : FixedEffectNode2D
     private int _speedZ;
 
     internal override bool Finished { get; private protected set; }
+    internal int SubId { get; private set; }
     internal int State => _state;
     internal int Counter => _counter;
     internal int ZFixed => _zFixed;
@@ -29,6 +30,8 @@ internal partial class OverworldKeyUseEffect : FixedEffectNode2D
         OverworldKeyholeDatabaseRecord visual,
         ConstantsRecord constants)
     {
+        AssetRoot = visual.AssetRoot;
+        SubId = visual.SubId;
         Position = position;
         Image source = OracleGraphicsCache.LoadImage(
             visual.AssetRoot + $"gfx/{visual.Sprite}.png");
