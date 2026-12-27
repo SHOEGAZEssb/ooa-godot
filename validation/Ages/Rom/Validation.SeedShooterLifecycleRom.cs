@@ -158,6 +158,9 @@ public sealed partial class ValidationRoot
             if (minecart)
             {
                 _player.Face(cartDirections[cartDirection]);
+                // A real boarding arc may leave a non-cardinal Link angle.
+                // Keep it through multiple Shooter parent lifecycles.
+                _player.BeginMinecartJump(linkPosition, 1, 0);
                 _player.FinishMinecartMount(new(88, 72), cartDirection, 0);
             }
             var seed = _random.CaptureState();
@@ -178,7 +181,7 @@ public sealed partial class ValidationRoot
             }
             if (minecart)
             {
-                rom[0xd004] = 0; rom[0xd009] = 0xff;
+                rom[0xd004] = 0; rom[0xd009] = 1;
                 rom[0xd100] = 3; rom[0xd101] = 0x0a;
                 rom[0xd108] = (byte)cartDirection; rom[0xd109] = (byte)(cartDirection * 8);
                 rom[0xd10b] = 72; rom[0xd10d] = 88;

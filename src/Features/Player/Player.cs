@@ -1994,9 +1994,10 @@ public partial class Player : Node2D
 			// (including lever pulling) consumes these retained probes.
 			NativeAdjacentWalls = _world.GetAdjacentWallsBitset(_precisePosition);
 			// linkState01@normalMovement copies wLinkAngle before testing
-			// wLinkImmobilized. A stationary item parent can leave angle $ff
-			// for a later child even while Link's facing stays cardinal.
-			if (!_world.SideScrolling && !_topDownAirborne && !TopDownSwimming && !_world.Underwater &&
+			// wLinkImmobilized, except when wLinkObjectIndex selects a ride
+			// owner: that path jumps directly to @updateDirection.
+			if (!_minecartRideControlled && !_raftRideControlled &&
+				!_world.SideScrolling && !_topDownAirborne && !TopDownSwimming && !_world.Underwater &&
 				(!UsesTopDownIcePhysics || (_inventory.RuntimeState.ReadField("wLinkGrabState") & 0x0f) is 1 or 2))
 				_topDownMovementAngle = ApplicationUpdateOwned ? _inventory.RuntimeState.ReadField("wLinkAngle") : AngleForVector(input);
 			RestoreNormalGroundFlags();
