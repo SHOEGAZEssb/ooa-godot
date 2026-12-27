@@ -3,6 +3,33 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateAgesDefeatedMoblinInactiveSlotRom()
+    {
+        foreach (var (destroyed, completed) in new[] { (false, false), (true, true) })
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetGlobalFlag(AgesGlobalFlag.MoblinsKeepDestroyed, destroyed);
+            _saveData.SetRoomFlag(0, 9, OracleSaveData.RoomFlag40, completed);
+            LoadValidationRoom(0, 9);
+            var pending = _entities.InteractionSlots.Resolve(2) as ConditionalEventOwnedNpcRoomEntity;
+            FailIf(pending is not { NativeInitializationPending: true } || pending.Npc.Active || pending.Npc.Visible ||
+                   _entities.InteractionSlots.Resolve(3) is null,
+                "Unadmitted King Moblin $72 must reserve hidden d240 ahead of the ordered flag.");
+            var native = new BraceletRom(_currentRoom, _player.PrecisePosition, ObjectDirection.Down, 0xff);
+            native.LoadSave(_saveData);
+            native[0xcc2d] = 0; native[0xcc30] = 9; native[0xcd00] = 1;
+            native.ParseObjectAddress(0x59ef); // group0Map09ObjectData, both placed objects.
+            FailIf(native[0xd240] == 0 || native[0xd241] != AgesInteractionId.KingMoblinDefeated ||
+                   native[0xd340] == 0 || native[0xd341] != 0x80,
+                "Original room parsing must reserve King Moblin and the later flag before state zero.");
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            native.AdvanceInteractions(_entities.FrameCounter);
+            FailIf(native[0xd240] != 0 || _entities.InteractionSlots.Resolve(2) is not null ||
+                   (_entities.InteractionSlots.Resolve(3) is not null) != (native[0xd340] != 0),
+                "Inactive state-zero slots must retire on their original visits without repacking the flag.");
+        }
+    }
+
     private void ValidateDefeatedMoblinSequence()
     {
         RunDefeatedMoblinSequence(false);

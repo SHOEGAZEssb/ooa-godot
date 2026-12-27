@@ -756,7 +756,10 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                         : record is { Id: AgesInteractionId.Plen, SubId: 0 }
                         ? new PlenRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
                         : record is { Id: AgesInteractionId.KingMoblinDefeated, SubId: 0 }
-                        ? new DefeatedMoblinActorRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
+                        // An unadmitted placed $72 still occupies its original slot until state zero.
+                        ? _saveData is not null && DefeatedMoblinEvent.IsAdmitted(_saveData)
+                            ? new DefeatedMoblinActorRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
+                            : new ConditionalEventOwnedNpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
                         : record is { Id: AgesInteractionId.BombUpgradeFairy, SubId: 0 }
                         ? new BombUpgradeFairyRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), _runtimeState)
                         : record.Id is AgesInteractionId.Goron or AgesInteractionId.GoronElder || record is {Id:AgesInteractionId.ShootingGallery,SubId:1} or {Id:AgesInteractionId.Troy,SubId:0}

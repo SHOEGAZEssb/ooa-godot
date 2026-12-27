@@ -17,11 +17,14 @@ internal sealed class DefeatedMoblinEvent : RoomCutsceneCommandHost, IRoomEntryE
     internal RemoteMakuMoblinEvent Remote=>_remote;
     internal DefeatedMoblinEvent(RoomEventContext context) {Context=context;_remote=new(context);}
     public bool Matches(int group,OracleRoomData room)=>group==0 && room.Id==9;
+    internal static bool IsAdmitted(OracleSaveData save) =>
+        save.HasGlobalFlag(AgesGlobalFlag.MoblinsKeepDestroyed) &&
+        !save.HasRoomFlag(0, 9, OracleSaveData.RoomFlag40);
     public void Start(OracleRoomData room)
     {
         Cancel();
         var king=Context.RequireNpc(0,9,AgesInteractionId.KingMoblinDefeated,0,"INTERAC_KING_MOBLIN_DEFEATED");
-        if(!Context.Rooms.SaveData.HasGlobalFlag(AgesGlobalFlag.MoblinsKeepDestroyed) || Context.Rooms.SaveData.HasRoomFlag(0,9,OracleSaveData.RoomFlag40))
+        if(!IsAdmitted(Context.Rooms.SaveData))
         {king.SetActive(false);return;}
         _actors.Add(new(this,king,Context.Entities.InteractionSlot(king)));
         _active=true;

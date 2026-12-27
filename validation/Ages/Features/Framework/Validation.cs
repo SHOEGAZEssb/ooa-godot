@@ -1015,6 +1015,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateImpaStonePushPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateTwinrovaRevealPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateDefeatedMoblinPublicationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateAgesDefeatedMoblinInactiveSlotRom, requiresRom: true);
         RunIsolatedValidation(ValidateMooshGhiniCircleRom, requiresRom: true);
         RunIsolatedValidation(ValidateNayruGhostPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateNayruBearWalkRom, requiresRom: true);
