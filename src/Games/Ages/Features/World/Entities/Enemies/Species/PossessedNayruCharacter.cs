@@ -21,6 +21,7 @@ internal sealed partial class PossessedNayruCharacter : EnemyCharacter, ISwitchH
     internal int ZFixed => _z;
     internal Vector2I Target => _target;
     internal bool JustHit => _justHit;
+    internal override bool NativeHitPending => _justHit;
     internal PalacePossessionDatabase Data => _data;
     internal override bool InitializationPending => State==0;
     internal override bool CollisionEnabled => !IsDead && _collision;
@@ -214,7 +215,13 @@ internal sealed partial class PossessedNayruCharacter : EnemyCharacter, ISwitchH
     private void Show(int id) => _owner.OnRoomEntityDialogueRequested(id,_data.Text(id),Position);
     public bool SwitchHookHeld => GodotObject.IsInstanceValid(this)&&!IsDead&&State==3&&Substate<3;
     public Vector2 SwitchHookPosition => Position;
-    public void BeginSwitchHook(Vector2 link) { State=3; Substate=0; _collision=false; }
+    public void BeginSwitchHook(Vector2 link)
+    {
+        // collisionEffect2e publishes the weapon-contact angle and clears recoil.
+        KnockbackAngle = OracleObjectMovement.Shared.RelativeAngle(Position.Floor(), link.Floor()) ^ 0x10;
+        KnockbackCounter = 0;
+        State=3; Substate=0; _collision=false;
+    }
     public void CopySwitchHookPosition(Vector2 position,int zHigh)
     { Position=position.Floor()+new Vector2(Position.X%1,Position.Y%1); _z=(zHigh<<8)|(_z&255); QueueRedraw(); }
     public void SwapSwitchHook() => Substate=2;
@@ -223,6 +230,11 @@ internal sealed partial class PossessedNayruCharacter : EnemyCharacter, ISwitchH
     {
         if (Substate==0) Substate=1;
         else if (Substate<3) AdvanceAnimation();
-        else if (OracleObjectMath.UpdateSpeedZ(ref _z,ref _speedZ,0x20)) { State=11; Counter=40; }
+        else if (OracleObjectMath.UpdateSpeedZ(ref _z,ref _speedZ,0x20))
+        {
+            // ecom_fallToGroundAndSetState sets collision on landing,
+            // including the ghost/human flicker before it is damageable.
+            _collision=true; State=11; Counter=40;
+        }
     }
 }

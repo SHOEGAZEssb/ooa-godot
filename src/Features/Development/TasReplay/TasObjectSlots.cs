@@ -710,6 +710,23 @@ internal sealed record TasObjectSlots(
                     slot.fields["hit_pending"] = crystal.NativeHitPending;
                     if (crystal.NativeState != 0) SetPosition(slot, crystal.NativePosition);
                 }
+                if (actor is PossessedNayruRoomEntity possession)
+                {
+                    var possessed = possession.Actor;
+                    slot.fields["id"] = 0x61;
+                    slot.fields["subid"] = possessed.SubId;
+                    slot.fields["state"] = possessed.State;
+                    slot.fields["substate"] = possessed.Substate;
+                    slot.fields["counter1"] = possessed.Counter;
+                    slot.fields["counter2"] = possessed.Counter2;
+                    if (possessed.State != 0)
+                    {
+                        SetPosition(slot, possessed.Position);
+                        slot.fields["z_fixed"] = possessed.ZFixed;
+                        slot.fields["angle"] = possessed.Angle;
+                        slot.fields["speed"] = possessed.Speed;
+                    }
+                }
                 if (actor is VineSproutRoomEntity vine)
                 {
                     slot.fields["id"] = AgesEnemyId.VineSprout;
@@ -804,7 +821,7 @@ internal sealed record TasObjectSlots(
                 slot.fields["knockback_angle"] = enemy.KnockbackAngle;
                 slot.fields["knockback_counter"] = enemy.KnockbackCounter;
                 slot.fields["hit_pending"] = enemy.NativeHitPending;
-                if (enemy is ShadowHagBoss or KingMoblinBoss)
+                if (enemy is ShadowHagBoss or KingMoblinBoss or PossessedNayruCharacter)
                 {
                     // The native slot is reserved before enemyStandardUpdate loads its HP.
                     slot.fields["health"] = enemy.InitializationPending ? 0 : enemy.Health;

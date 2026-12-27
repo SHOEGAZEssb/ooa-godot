@@ -122,7 +122,17 @@ public sealed partial class ValidationRoot
                 for(int wait=0;wait<100&&(child.Actor.State!=11||_player.IsUsingSwitchHook);wait++)
                     StepGameplayUpdates(1,Vector2.Zero,afterUpdate:HookCompare);
                 FailIf(child.Actor.State!=11 || _player.IsUsingSwitchHook,"Veran hook exchange must land and release Link before vulnerability.");
-                StepGameplayUpdates(40,Vector2.Zero,batched:batch,afterUpdate:Compare);
+                // A direct sword contact during the source ghost flicker
+                // causes the signed -8 invincibility, not a counted hit.
+                child.SetLinkSwordState(SwordActionState.Swing,1);
+                rom.HitEnemyWithItem(child.Slot,4,0);
+                FailIf(!child.ApplySwordHit(child.Actor.CollisionBounds,child.Actor.Position-Vector2.Right,1,EnemyKnockbackStrength.Low,spawns),
+                    "Landed ghost Veran must accept the original non-damaging sword contact.");
+                StepGameplayUpdates(1,Vector2.Zero,batched:batch,afterUpdate:Compare);
+                FailIf(child.Actor.InvincibilityCounter != unchecked((sbyte)rom[0xd080 + child.Slot * 256 + 0x2b]) ||
+                    child.Actor.InvincibilityCounter != -7 || child.Actor.RemainingHits != remaining,
+                    "Ghost flicker hit must set the native signed invincibility without reducing remaining hits.");
+                StepGameplayUpdates(39,Vector2.Zero,batched:batch,afterUpdate:Compare);
                 child.SetLinkSwordState(SwordActionState.Swing,1);
                 rom.HitEnemyWithItem(child.Slot,4,1);
                 FailIf(!child.ApplySwordHit(child.Actor.CollisionBounds,child.Actor.Position-Vector2.Right,1,EnemyKnockbackStrength.Low,spawns),

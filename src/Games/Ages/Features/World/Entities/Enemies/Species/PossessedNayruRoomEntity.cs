@@ -67,7 +67,7 @@ internal sealed class PossessedNayruRoomEntity : CombatEnemyRoomEntityAdapter<Po
         bool mystery = seed.SeedItem == ItemId.MysterySeed;
         bool preservesMystery = mystery && Entity.SubId <= 1;
         int actual = preservesMystery ? 0x18 : collision;
-        Entity.MarkContact(actual,origin,effect==0x21?32:0,knockback:effect is 0x21 or 0x20,
+        Entity.MarkContact(actual,origin,effect==0x21?32:0,knockback:!preservesMystery && (effect is 0x21 or 0x20),
             damage:effect==0x21?-unchecked((sbyte)seed.Damage):0);
         if (effect==0x21) Entity.RequestSound(SoundId.SndBossDamage);
         if (effect is not (0x20 or 0x21 or 0x1c))
