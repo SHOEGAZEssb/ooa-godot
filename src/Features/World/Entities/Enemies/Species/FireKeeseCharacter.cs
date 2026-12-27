@@ -41,8 +41,9 @@ internal partial class FireKeeseCharacter : EnemyCharacter, ITerrainShadowSource
         _linkHitPending = false;
         _room = room;
         _random = random;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), paletteVariants: [1]);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), paletteVariants: [1], deferNativeInitialization: true);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.ScreenBoundary);
+        Visible = false;
     }
 
     internal bool UpdateFrame(Vector2 target, int frameCounter = 0)
@@ -75,6 +76,7 @@ internal partial class FireKeeseCharacter : EnemyCharacter, ITerrainShadowSource
         {
             case 0:
                 ConsumeNativeStandardInit(_random);
+                Visible = true;
                 var roll = _random.Next();
                 Angle = roll.High & _behavior.AngleMask;
                 _rotation = (roll.Low & 1) == 0 ? -1 : 1;

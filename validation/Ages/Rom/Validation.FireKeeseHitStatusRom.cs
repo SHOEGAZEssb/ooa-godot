@@ -29,9 +29,12 @@ public sealed partial class ValidationRoot
             native[0xcc08] = 0x9d; native[0xd080] = 1; native[0xd081] = 0x39;
             native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
             native.Word(0xd08a, (int)(target.Position.Y * 256)); native.Word(0xd08c, (int)(target.Position.X * 256));
+            FailIf(target.Visible || target.Health != native[0xd0a9] || target.Health != 0 || target.NativeStandardRandom is not null,
+                "Fire Keese state-zero allocation must remain invisible and uninitialized before its first native update.");
             StepGameplayUpdates(1, Vector2.Zero, afterUpdate: () => native.Update(_entities.FrameCounter, _player.Position));
             FailIf(target.State != 11 || native[0xd084] != 11 || target.Counter != native[0xd086] ||
-                target.Angle != native[0xd089] || target.ZFixed != unchecked((short)native.Word(0xd08e)),
+                target.Angle != native[0xd089] || target.ZFixed != unchecked((short)native.Word(0xd08e)) ||
+                !target.Visible || target.Health != native[0xd0a9] || target.NativeStandardRandom != native[0xd0bd],
                 "Fire Keese must initialize through the actual source state-zero path before contact staging.");
             int damage = bomb ? 4 : 5, initialHealth = lethal ? damage * 2 : 40;
             target.Health = initialHealth; native[0xd0a9] = (byte)initialHealth;
