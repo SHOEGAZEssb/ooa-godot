@@ -50,8 +50,13 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();
             _runtimeState.SetWramByte(0xcfd2, (byte)(present ? 1 : 0));
             LoadValidationRoom(5, 0xe8);
-            NpcCharacter patch = _entities.Entities<NpcCharacter>().Single(actor => actor.Record is { Id: 0x94, SubId: 1 });
-            FailIf(patch.Active != present || patch.Visible != present,
+            var patchEntity = _entities.EntityAdapters<PatchRoomEntity>().Single(actor => actor.Npc.Record.SubId == 1);
+            NpcCharacter patch = patchEntity.Npc;
+            FailIf(!patchEntity.NativeInitializationPending || patch.Visible || _entities.InteractionSlots.IndexOf(patchEntity) < 0,
+                "Patch $94:$01 must occupy a hidden physical slot until state zero.");
+            StepGameplayUpdates(1, Vector2.Zero);
+            FailIf(patch.Active != present || patch.Visible != present ||
+                (_entities.InteractionSlots.IndexOf(patchEntity) >= 0) != present,
                 "Patch $94:$01 must publish Visiblec2 only when the downstairs predicate retains him.");
         }
 

@@ -153,7 +153,14 @@ public sealed partial class ValidationRoot
         Until(() => !patch.HasState, 250, "upstairs staircase departure");
         FailIf(_player.CutsceneControlled || _entities.RuntimeState.ReadWramByte(0xcfd2) != 1, "Patch upstairs departure retained input or lost patchDownstairs.");
         LoadValidationRoom(3, 0xbe);
-        FailIf(_entities.Entities<NpcCharacter>().Any(n => n.Record.Id == 0x94 && n.Active), "Patch reappeared upstairs while downstairs.");
+        var upstairsReset = _entities.EntityAdapters<PatchRoomEntity>().Single(n => n.Npc.Record.SubId == 0);
+        FailIf(!upstairsReset.NativeInitializationPending || upstairsReset.Npc.Visible ||
+            _entities.InteractionSlots.IndexOf(upstairsReset) < 0,
+            "Patch upstairs must occupy an invisible state-zero slot before his native suppression predicate.");
+        Step();
+        FailIf(_entities.InteractionSlots.IndexOf(upstairsReset) >= 0 ||
+            _entities.Entities<NpcCharacter>().Any(n => n.Record.Id == 0x94 && n.Active),
+            "Patch upstairs must retire its slot on the first update while downstairs.");
         LoadValidationRoom(5, 0xe8);
         ApproachAndTalk(); Text("Welcome to"); Choice(0); Text("Very well!"); Choice(0); Text("Let the ceremony"); Close();
         Until(() => patch.State == 2, 30, "game start");
@@ -372,6 +379,10 @@ public sealed partial class ValidationRoot
             _currentRoom.GetMetatile(new Vector2(0x98, 0x48)) != 0x44 || _inventory.TuniNutState != 1,
             "Patch cancellation stranded owned objects/stairs or invented an inventory recovery before upstairs state 0.");
         LoadValidationRoom(3, 0xbe);
+        FailIf(_inventory.TuniNutState != 1 ||
+            !_entities.EntityAdapters<PatchRoomEntity>().Single(n => n.Npc.Record.SubId == 0).NativeInitializationPending,
+            "Patch room setup must not recover the in-progress nut before the native state-zero visit.");
+        Step();
         FailIf(_inventory.TuniNutState != 0 || _entities.Entities<NpcCharacter>().Any(n => n.Record.Id == 0x94 && n.Active),
             "Patch upstairs did not recover the in-progress nut before its downstairs suppression gate.");
         _roomEvents.CommandTraceSink = null;

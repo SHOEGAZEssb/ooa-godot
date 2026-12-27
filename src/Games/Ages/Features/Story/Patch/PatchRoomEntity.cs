@@ -3,11 +3,12 @@ namespace Oracles;
 
 internal sealed class PatchRoomEntity(NpcCharacter npc)
     : NpcCharacterRoomEntityAdapter(npc, npc.SetTransitionDrawOffset), IRoomBlocker, ITalkTarget,
-      IFixedRoomEntity,
+      IFixedRoomEntity, INativeInteractionRoomEntity,
       IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
 {
     private PatchEvent? _owner;
     private bool _graphicsVisited;
+    public bool NativeInitializationPending => _owner?.SlotInitializationPending(Entity.Record.SubId) == true;
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => !_graphicsVisited && Entity.Active &&
         _owner?.GraphicsAdmissionReady(Entity.Record.SubId) == true
@@ -24,6 +25,6 @@ internal sealed class PatchRoomEntity(NpcCharacter npc)
         if (PendingGraphicsHeader.HasValue) _graphicsVisited = true;
         _owner?.UpdateActorSlot(Entity.Record.SubId);
     }
-    public bool BlocksLink(Vector2 center) => Entity.Record.SubId < 2 && Entity.BlocksLinkCenter(center);
-    public NpcCharacter? FindTalkTarget(Player player) => Entity.Record.SubId < 2 && Entity.CanTalkTo(player) ? Entity : null;
+    public bool BlocksLink(Vector2 center) => Entity.Record.SubId < 2 && !NativeInitializationPending && Entity.BlocksLinkCenter(center);
+    public NpcCharacter? FindTalkTarget(Player player) => Entity.Record.SubId < 2 && !NativeInitializationPending && Entity.CanTalkTo(player) ? Entity : null;
 }

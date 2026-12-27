@@ -15,7 +15,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     private Vector2 _patchPosition;
     private Vector2 _cartPosition;
     private int _z, _speedZ, _var38;
-    private bool _buttonSensitive, _buttonPressed, _upstairs;
+    private bool _buttonSensitive, _buttonPressed, _upstairs, _patchInitializing;
     private int _cartState, _cartAngle, _brokenState;
     private int _managerState, _managerCounter, _extraPending, _extraSpawned, _wonSignal;
     private int _fixedCounter;
@@ -31,13 +31,21 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     public bool ScreenTransitionsDisabled => InputControlHeld;
     internal bool FreezesObjects => State == 3;
     internal bool KeepsInteractionsRunning => FreezesObjects && (Read(AgesWramAddress.wDisabledObjects) & 0x82) == 0;
-    internal bool SlotInitializationPending(int subid) => subid == 2 ? _cartState == 0 : subid is 4 or 5 ? _brokenState == 0 : subid is 6 or 7 && _fixedCounter < 0;
+    internal bool SlotInitializationPending(int subid) => subid switch
+    {
+        0 or 1 => _patchInitializing,
+        2 => _cartState == 0,
+        4 or 5 => _brokenState == 0,
+        6 or 7 => _fixedCounter < 0,
+        _ => false,
+    };
     internal bool GraphicsAdmissionReady(int subid) => subid switch
     {
         2 => _cartState == 0 && Context.Entities.InteractionSlotAvailable,
         4 or 5 => _brokenState == 0,
         6 or 7 => _fixedCounter < 0 && Read(0xcfd3) != 0,
-        0 or 1 => true,
+        0 => _patchInitializing && Read(0xcfd2) != 1,
+        1 => _patchInitializing,
         _ => false,
     };
     internal int State { get; private set; }
@@ -78,13 +86,25 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         }
         _upstairs = _patch!.Record.SubId == 0;
         _patchPosition = _patch.Position;
+        _patchInitializing = true;
+        if (!_upstairs)
+        {
+            Context.Entities.ObjectFellInHole += OnObjectFellInHole;
+            _cartPosition = _cart!.Position; _cartAngle = 0; _cartState = 0;
+            _cart.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+        }
+    }
+
+    private void InitializePatchActor()
+    {
+        _patchInitializing = false;
         State = 1;
         if (_upstairs)
         {
             // state 0 repairs the in-progress inventory bytes even when Patch deletes himself.
             if (Context.Inventory.TuniNutState == 1) Context.Inventory.SetRestorationItemState(TreasureVariable.TuniNutState, 0);
             if (Context.Inventory.TradeItem == 0x0c) Context.Inventory.SetRestorationItemState(TreasureVariable.TradeItem, 0x0b);
-            if (Read(0xcfd2) == 1) { _patch.SetActive(false); _patch = null; return; }
+            if (Read(0xcfd2) == 1) { _patch!.SetActive(false); _patch = null; return; }
             if (Context.Rooms.SaveData.HasGlobalFlag(Database.Constant("repaired-flag")))
                 StartScript("upstairsRepairedEverythingScript");
             else if (Context.Inventory.HasTreasure(TreasureId.TradeItem) && Context.Inventory.TradeItem == 0x0b)
@@ -101,11 +121,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         }
         else
         {
-            Context.Entities.ObjectFellInHole += OnObjectFellInHole;
-            _cartPosition = _cart!.Position; _cartAngle = 0; _cartState = 0;
-            _cart.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
-            Write(AgesGameContent.SwitchStateAddress, Context.Entities.ActiveTriggers);
-            if (Read(0xcfd2) == 0) { _patch.SetActive(false); _patch = null; return; }
+            if (Read(0xcfd2) == 0) { _patch!.SetActive(false); _patch = null; return; }
             InitializeDownstairs();
         }
         // patch.s subids $00/$01 publish objectSetVisiblec2 in state 0;
@@ -146,6 +162,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         switch (subid)
         {
             case 0: case 1:
+                if (_patchInitializing) { InitializePatchActor(); break; }
                 UpdateFade();
                 if (_patch is not null) { if (_upstairs) UpdateUpstairs(); else UpdateDownstairs(); }
                 break;
@@ -410,7 +427,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         if (_broken is not null && GodotObject.IsInstanceValid(_broken)) _broken.SetActive(false);
         if (_fixed is not null && GodotObject.IsInstanceValid(_fixed)) _fixed.SetActive(false);
         _broken = _fixed = null; _beetles.Clear(); _runner.Clear();
-        _buttonSensitive = _buttonPressed = false; _z = _speedZ = _var38 = 0;
+        _buttonSensitive = _buttonPressed = _patchInitializing = false; _z = _speedZ = _var38 = 0;
         _managerState = _extraPending = _extraSpawned = _wonSignal = _fadeDirection = 0;
         State = 0;
     }
