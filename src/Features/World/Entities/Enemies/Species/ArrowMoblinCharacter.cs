@@ -130,8 +130,10 @@ internal partial class ArrowMoblinCharacter : EnemyCharacter, ISwitchHookEnemy, 
             _angle = _scentAttraction.UpdateAngle(
                 Position, scentPosition, _angle, cardinal: true);
             SetAnimation(_angle >> 3);
+            // moblin_state_scentSeed uses the ordinary side-view probe;
+            // only the wandering state uses the no-holes variant.
             _movement.MoveAtAngle(
-                _angle, _behavior.SpeedRaw, allowHoles: false);
+                _angle, _behavior.SpeedRaw, allowHoles: true);
             AdvanceAnimation();
             return -1;
         }

@@ -10,6 +10,76 @@ public sealed partial class ValidationRoot
         // Arrow Darknut presently has an imported standalone owner only in Ages.
         CompareSharedEnemyBodyContactRom(EnemyId.ArrowDarknut, OracleGame.Ages);
     }
+    private void ValidateSharedArrowMoblinScentHoleRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                if (ages) root.LoadDebugRoom(4, 0x70);
+                else root._seasonsGameplay!.DebugTravel(4, 0x38);
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var room = rooms.CurrentRoom;
+                var player = root._scene.Player;
+                var tiles = TilePropertyDatabase.For(rooms.AssetRoot);
+                byte floor = (byte)Enumerable.Range(0, 256).First(tile => room.GetCollision((byte)tile) == 0 &&
+                    tiles.Type(room.ActiveCollisions, (byte)tile) == TerrainType.Normal &&
+                    tiles.Hazard(room.ActiveCollisions, (byte)tile) == HazardType.None);
+                byte hole = (byte)Enumerable.Range(0, 256).First(tile => room.GetCollision((byte)tile) is 0x10 or 0x1f &&
+                    tiles.Hazard(room.ActiveCollisions, (byte)tile) == HazardType.Hole);
+                // The original terrain table supplies the floor and hole. Both
+                // implementations receive the same approach and live scent point.
+                for (int y = 2; y <= 6; y++)
+                for (int x = 2; x <= 8; x++)
+                    room.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), x == 5 ? hole : floor, x == 5 ? room.GetCollision(hole) : (byte)0, 0);
+                player.WarpTo(new(40, 40));
+                foreach (int id in ages ? new[] { EnemyId.ArrowMoblin, EnemyId.ArrowShroudedStalfos } : new[] { EnemyId.ArrowMoblin })
+                {
+                    world.Clear();
+                    var at = new Vector2(112, 72);
+                    var scent = new Vector2(56, 72);
+                    var native = SharedNativeEnemyReference(rooms, player, id);
+                    native.LoadNativeRoomCollisions(room);
+                    const int slot = 0xd080;
+                    native[0xcd00] = native[0xcdd1] = 1;
+                    native[slot] = 1; native[slot + 1] = (byte)id;
+                    native.Word(slot + 10, (int)at.Y * 256);
+                    native.Word(slot + 12, (int)at.X * 256);
+                    var rng = world.Random.CaptureState();
+                    native[0xff94] = rng.Rng1; native[0xff95] = rng.Rng2;
+                    FailIf(!world.TrySpawnEnemy(id, 0, at, "native scent approach fixture", out var error), error);
+                    var adapter = (ArrowMoblinRoomEntity)world.EnemySlots.Resolve(0)!;
+                    var actor = (ArrowMoblinCharacter)adapter.Node;
+                    var spawns = new List<RoomEntitySpawn>();
+                    bool entered = false, deleted = false;
+                    for (int tick = 0; tick < 240; tick++)
+                    {
+                        if (tick != 0)
+                        {
+                            native[ages ? 0xccd9 : 0xccf0] = 1;
+                            int scentAddress = ages ? 0xffb2 : 0xffb0;
+                            native[scentAddress] = (byte)scent.Y; native[scentAddress + 1] = (byte)scent.X;
+                        }
+                        adapter.UpdateFrame(new(player, tick, false, tick == 0 ? null : scent), spawns);
+                        native.AdvanceEnemies(tick);
+                        deleted = native[slot] == 0;
+                        string label = $"{game} ENEMY${id:x2} scent update {tick}";
+                        FailIf(actor.IsDead != deleted, label + ": hazard retirement differs.");
+                        if (deleted) break;
+                        bool nativeHole = (native[slot + 0x3f] & 2) != 0;
+                        entered |= nativeHole;
+                        FailIf(actor.Position != new Vector2(native.Word(slot + 12), native.Word(slot + 10)) / 256 ||
+                            (int)actor.State != native[slot + 4] || actor.IsFallingIntoHole != nativeHole ||
+                            (nativeHole ? actor.NativeHoleFallCounter : actor.Counter) != native[slot + 6],
+                            label + $": native motion/state/hole timer differs: {actor.Position}/{native.Word(slot + 12)/256f},{native.Word(slot + 10)/256f}, state {actor.State}/{native[slot+4]}, hole {actor.IsFallingIntoHole}/{nativeHole}.");
+                    }
+                    FailIf(!entered || !deleted, $"{game} ENEMY${id:x2}: native scent route must enter and retire in the hole.");
+                }
+            });
+    }
+
     private void ValidateSharedWhispBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Whisp);
     private void ValidateSharedRopeBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Rope);
     private void ValidateSharedLeeverBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Leever);
