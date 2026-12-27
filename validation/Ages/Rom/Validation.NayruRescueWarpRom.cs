@@ -29,6 +29,9 @@ public sealed partial class ValidationRoot
                 rom.AdvanceWarpPalette();
                 if(rom[0xc2ef]==0x0c)rom.AdvanceNayruRescueWarp();
                 rom.UpdateGameplay(nativePressed,nativeHeld,nativeAngle,++update);nativePressed=0;
+                // The focused object fixture omits bank1.func_4000, but
+                // the retail cutscene's full object pass clamps retired Link.
+                if (rom[0xd000] == 0) rom.AdvanceScreenBoundary();
                 camera.UpdateScreenShake();
                 FailIf(RandomDiffers(random, rom[0xff94], rom[0xff95], rom.RandomCalls),
                     $"Nayru rescue shared RNG differs update={update}: port={_random.CaptureState().Calls-random.Calls}, ROM={rom.RandomCalls}.");
@@ -36,6 +39,11 @@ public sealed partial class ValidationRoot
                 FailIf(owner.State!=rom[0xcc03] || _rooms.ActiveGroup!=rom[0xcc2d] || _rooms.CurrentRoom.Id!=rom[0xcc30] ||
                     _entities.RuntimeState.ReadWramByte(0xcfd0)!=rom[0xcfd0],
                     $"Nayru rescue warp update={update},linked={linked}: state {owner.State}/{rom[0xcc03]}, room {_rooms.ActiveGroup:x}:{_rooms.CurrentRoom.Id:x2}/{rom[0xcc2d]:x}:{rom[0xcc30]:x2}, signal {_entities.RuntimeState.ReadWramByte(0xcfd0)}/{rom[0xcfd0]}.");
+                bool nativeLinkAllocated = rom[0xd000] != 0;
+                FailIf(_player.NativeObjectSlotAllocated != nativeLinkAllocated ||
+                    (!nativeLinkAllocated && (_player.Visible ||
+                    _player.PrecisePosition != new Vector2(rom.Word(0xd00c)/256f,rom.Word(0xd00a)/256f))),
+                    $"Nayru rescue Link allocation/boundary clamp differs update={update}, state={owner.State}.");
                 var slots=_entities.InteractionSlots;
                 foreach(var actor in _entities.EntityAdapters<NayruRescueActorRoomEntity>())
                 {

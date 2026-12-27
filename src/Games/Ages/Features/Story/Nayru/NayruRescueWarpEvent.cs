@@ -20,17 +20,25 @@ internal sealed class NayruRescueWarpEvent(RoomEventContext context) : IRoomEven
     private void Actor(int id,int subid,int y,int x) => context.Entities.AddEntity(new NayruRescueActorRoomEntity(context,_data,id,subid,new(x,y)));
     private void Load(int group,int id)
     {
+        // disableLcdAndLoadRoom_body clears bank1, not just Link's draw flag.
+        // updateAllObjects clamps the retired slot until func_6838 allocates it.
+        context.Entities.ClearFullscreenCutsceneObjects(context.Rooms, context.Player);
         var room=context.Rooms.LoadCutsceneRoom(group,id);
         context.Entities.LoadCutsceneRoom(group,room,includeTimePortals:false);
         context.RoomView.SetRoom(room);context.Transitions.ResetCamera();
-        context.Player.WarpTo(Vector2.Zero,recordSafe:false);context.Player.Visible=false;
         if(id==0x38) {Actor(0x87,3,0x40,0x50);Actor(0x37,4,0x56,0x38);Actor(0x36,2,0x48,0x50);}
         else if(group==2 && id==0x0e) {Actor(0x3c,5,0x48,0x38);Actor(0x3d,3,0x48,0x48);}
         else if(group==0 && id==0x5a) Actor(0x39,4,0,0);
         else throw new System.NotSupportedException($"CUTSCENE$0c room {group:x}:{id:x2}.");
     }
     private void RevealLink()
-    {context.Player.WarpTo(new(0x50,0x68),recordSafe:false);context.Player.Face(Vector2I.Up);context.Player.Visible=true;}
+    {
+        // func_6838 allocates normal Link at the source coordinates. His
+        // state-zero visit, not the room loader, owns visibility and WALK.
+        context.Player.WarpTo(new(0x50,0x68),recordSafe:false,preserveNativeAnimation:true);
+        context.Player.Face(Vector2I.Up);
+        Write(0xd000,3);
+    }
     internal void AdvanceBeforeObjects()
     {
         if(!HasState)return;

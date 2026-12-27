@@ -29,6 +29,7 @@ public sealed partial class ValidationRoot
                 rom.UpdateGameplay(0,0,0xff,++update,
                     beforeParts: () => InteractionMovementPublication.Seed(rom),
                     afterInteractions: () => { if (_rooms.ActiveGroup == 5) publication.Compare(rom, "Palace rescue $6e"); });
+                if (rom[0xd000] == 0) rom.AdvanceScreenBoundary();
                 var slots=_entities.InteractionSlots;
                 var actors=_entities.EntityAdapters<PalacePossessionRoomEntity>().ToArray();
                 maxGuards=System.Math.Max(maxGuards,actors.Count(actor=>actor.SubId==4));
