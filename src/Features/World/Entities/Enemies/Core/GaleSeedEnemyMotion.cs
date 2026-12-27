@@ -1,6 +1,13 @@
 
 namespace Oracles;
 
+// The Gale controller owns the active physical enemy state while species
+// updates are suspended. Diagnostics read this live state, not its draw pose.
+internal interface INativeGaleMotionSource
+{
+    GaleSeedEnemyMotion? NativeGaleMotion { get; }
+}
+
 // collisionEffect29 and ecom_galeSeedEffect. Completion policy belongs to
 // the native enemy adapter (some linked actors also notify their spawner).
 internal sealed class GaleSeedEnemyMotion(EnemyCharacter entity)
@@ -13,6 +20,8 @@ internal sealed class GaleSeedEnemyMotion(EnemyCharacter entity)
     internal bool Active { get; private set; }
     internal int Counter => _counter;
     internal int ZFixed => _z;
+    internal int Angle => _angle;
+    internal Vector2 PrecisePosition => _position;
 
     internal void Begin(Vector2 seedPosition, int z, Func<byte> random)
     {
@@ -21,8 +30,10 @@ internal sealed class GaleSeedEnemyMotion(EnemyCharacter entity)
         _z = (z < 0 ? z : -1) << 8;
         _speedZ = -0x600;
         _angle = random() & 0x18;
-        _position = new Vector2((int)seedPosition.X + entity.Position.X % 1,
-            (int)seedPosition.Y + entity.Position.Y % 1);
+        var old = OracleObjectPosition.FromPixels(entity.NativeLogicalPosition);
+        _position = new OracleObjectPosition(
+            (ushort)((OracleObjectPosition.HighByte(seedPosition.Y) << 8) | (old.YFixed & 0xff)),
+            (ushort)((OracleObjectPosition.HighByte(seedPosition.X) << 8) | (old.XFixed & 0xff))).PrecisePosition;
         entity.Position = OracleObjectMath.ToPixelPosition(_position);
         entity.GaleDrawZ = _z >> 8;
         entity.GaleCollisionDisabled = true;

@@ -97,6 +97,12 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
         DeferNativeHitStatus();
     }
     private protected virtual void ClearNativeHitStatus() => _nativeHit.Clear();
+    internal bool ConsumeNativeHitStatus()
+    {
+        if (!NativeHitPending) return false;
+        ClearNativeHitStatus();
+        return true;
+    }
     internal virtual void ApplyBoomerangStun(int updates) => throw new NotSupportedException(
         $"{GetType().Name}: collisionEffect22 requires a native stun-counter owner.");
     private protected int ApplySeedDamageStatus(bool ember, int damage)
@@ -428,13 +434,10 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
         if (ContinueHazard())
             return true;
         if (advanceInvincibility) AdvanceInvincibilityCounter();
-        if (NativeHitPending)
-        {
-            // enemyStandardUpdate dispatches JUST_HIT before decrementing
-            // knockbackCounter or checking health. Post-update clears bit7.
-            ClearNativeHitStatus();
+        // enemyStandardUpdate dispatches JUST_HIT before decrementing
+        // knockbackCounter or checking health. Post-update clears bit7.
+        if (ConsumeNativeHitStatus())
             return !continueDuringHitAndKnockback && !continueDuringJustHit;
-        }
         if (_pendingKnockbackDeath && !HasActiveKnockback)
         {
             _pendingKnockbackDeath = false;

@@ -14,7 +14,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         IObjectCollisionHeightRoomEntity, IDimitriMouthTarget, IGaleSeedTarget, ISwitchHookHittableRoomEntity,
         IMeleeItemCollisionRoomEntity, IBombchuTargetRoomEntity, IBombCollisionRoomEntity,
         INativeObjectGraphicsInitialization,
-        IThrownObjectCollisionRoomEntity, INativeShovelCollisionRoomEntity, IMinecartCollisionRoomEntity
+        IThrownObjectCollisionRoomEntity, INativeShovelCollisionRoomEntity, IMinecartCollisionRoomEntity, INativeGaleMotionSource
     where T : EnemyCharacter
 {
     public virtual BombchuTarget BombchuTarget => new(combatDescriptor.Source?.Id ??
@@ -142,8 +142,8 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         return true;
     }
     private readonly GaleSeedEnemyMotion _gale = new(entity);
-    private bool _nativeGaleHitPending;
     public virtual bool GaleCaught => _gale.Active;
+    GaleSeedEnemyMotion? INativeGaleMotionSource.NativeGaleMotion => _gale.Active ? _gale : null;
     protected virtual int GaleCollisionMode => DimitriCollisionMode;
 
     protected virtual bool BoomerangHitPending => Entity.NativeHitPending;
@@ -212,11 +212,11 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         _gale.Begin(position, CollisionZ, random);
         // collisionEffect29 writes var2a=$9e. Native Gibdo/Fire Keese return
         // from that JUST_HIT dispatch before their state5 handler can run.
-        _nativeGaleHitPending = true;
+        Entity.DeferNativeHitStatus();
     }
     public void UpdateGale(int cameraY)
     {
-        if (_nativeGaleHitPending) { _nativeGaleHitPending = false; return; }
+        if (Entity.ConsumeNativeHitStatus()) return;
         _gale.Update(cameraY);
     }
 

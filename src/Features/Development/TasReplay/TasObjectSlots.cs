@@ -1001,6 +1001,17 @@ internal sealed record TasObjectSlots(
                     slot.fields["counter1"] = hazardCounter;
                     slot.fields["counter2"] = enemy.NativeHoleFallAnimationFlag;
                 }
+                if (actor is INativeGaleMotionSource { NativeGaleMotion: { } gale })
+                {
+                    // collisionEffect29 transfers physical state to the shared
+                    // Gale controller until the enemy leaves the camera window.
+                    SetPosition(slot, gale.PrecisePosition);
+                    slot.fields["state"] = 5;
+                    slot.fields["counter2"] = gale.Counter;
+                    slot.fields["angle"] = gale.Angle;
+                    slot.fields["z_fixed"] = gale.ZFixed;
+                    slot.fields["speed"] = 5;
+                }
             }),
             ["part"] = Pages(0, 16, 0xc0, (i, slot) =>
             {
