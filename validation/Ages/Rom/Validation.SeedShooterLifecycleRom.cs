@@ -42,6 +42,68 @@ public sealed partial class ValidationRoot
         }
     }
 
+    private void ValidateSeedShooterFeatherDuringAimRom()
+    {
+        foreach (bool primary in new[] { false, true })
+        foreach (bool release in new[] { false, true })
+        foreach (bool batched in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(0,0x33); _entities.Clear();
+            FillValidationRoom(0xa0,width:10,height:8);
+            _inventory.GiveTreasure(TreasureId.Shooter,1);
+            _inventory.GiveTreasure(TreasureId.Feather,1);
+            _inventory.GiveTreasure(ItemId.EmberSeed,0x20);
+            _inventory.SelectShooterSeeds(0);
+            _inventory.EquipA(primary ? TreasureId.Shooter : TreasureId.Feather);
+            _inventory.EquipB(primary ? TreasureId.Feather : TreasureId.Shooter);
+            int shooter = primary ? 1 : 2, feather = primary ? 2 : 1;
+            var point = new Vector2(80,72);
+            _player.WarpTo(point); _player.Face(Vector2I.Up);
+            StepGameplayUpdates(1,Vector2.Zero,batched:batched);
+            var rom = new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,80,72)
+                { NativeGameKeysEnabled=true };
+            rom.InitializeLinkGameplay(); rom.InitializeLinkWalkingAnimation(); rom[0xd009]=0xff;
+            var sounds = _sound.AttachPlayRequestAudit();
+            int visit=0;
+            void Step(int held,int pressed,Vector2 movement)
+            {
+                int angle = movement==Vector2.Zero ? 0xff : movement == Vector2.Up ? 0 : 0x10;
+                int directions = movement == Vector2.Up ? 0x40 : movement == Vector2.Down ? 0x80 : 0;
+                StepGameplayUpdates(1,movement,MenuRomActions(held|directions),MenuRomActions(pressed),batched,
+                    afterUpdate:()=>rom.UpdateGameplay(pressed,held|directions,angle,_entities.FrameCounter));
+                string context = $"Feather beside Shooter: A={primary}, release={release}, batch={batched}, visit={++visit}";
+                FailIf(_player.PrecisePosition!=new Vector2(rom.Word(0xd00c)/256f,rom.Word(0xd00a)/256f) ||
+                    _player.TopDownAirborne!=(rom[0xcc5c]!=0) ||
+                    (_player.ItemCreationZFixed&0xffff)!=rom.Word(0xd00e) ||
+                    (_player.TopDownAirSpeedZ&0xffff)!=rom.Word(0xd014) ||
+                    CarriedObjectMotion.DirectionIndex(_player.FacingVector)!=rom[0xd008] ||
+                    _player.LinkAnimationCounter!=rom[0xd020] ||
+                    _runtimeState.ReadWramByte(0xd031)!=rom[0xd031],
+                    context+$": Link XY/Z/animation differs; clone Z={_player.ItemCreationZFixed}, ROM Z={unchecked((short)rom.Word(0xd00e))}.");
+                FailIf(_player.NativeShooterChildActive!=(rom[0xd600]!=0),
+                    context+": reserved Shooter weapon lifetime differs.");
+                if(_player.NativeShooterChildActive)
+                    FailIf(_runtimeState.ReadWramByte(0xd60f)!=rom[0xd60f],
+                        context+": weapon must copy the live airborne Link Z high byte.");
+                FailIf(!sounds.Requests.Where(cue=>cue!=SoundId.SndText).SequenceEqual(rom.Sounds),
+                    context+": original sound order differs.");
+            }
+            Step(shooter,shooter,Vector2.Up);
+            Step((release ? 0 : shooter)|feather,feather,Vector2.Zero);
+            FailIf(!_player.TopDownAirborne || !_player.IsUsingSeedShooter,
+                "Feather must start while the Shooter parent remains active.");
+            if(!release)
+            {
+                for(int i=0;i<4;i++) Step(shooter,0,Vector2.Down);
+                Step(0,0,Vector2.Down);
+            }
+            for(int i=0;i<15;i++) Step(0,0,Vector2.Down);
+            for(int i=0;i<25;i++) Step(0,0,Vector2.Zero);
+            FailIf(_player.TopDownAirborne || _player.NativeShooterChildActive,
+                "Shooter and Feather must complete their independent lifetimes.");
+        }
+    }
+
     private void ValidateSeedShooterLifecycleRom() => ValidateSeedShooterGameplayRom(false);
 
     private void ValidateSeedShooterCapacityRom() => ValidateSeedShooterGameplayRom(true);

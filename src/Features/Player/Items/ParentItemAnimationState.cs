@@ -9,9 +9,9 @@ internal static class ParentItemAnimationState
         int address = Address(slot);
         memory.SetWramByte(address | 1, checked((byte)id));
         memory.SetWramByte(address | 0x3f, checked((byte)priority));
-        // Sword and shovel state zero use parentItemLoadAnimationAndIncState,
+        // Sword, shovel and Shooter state zero use parentItemLoadAnimationAndIncState,
         // which locks turning until their own native parent retires.
-        if (id is ItemId.Sword or ItemId.Shovel)
+        if (id is ItemId.Sword or ItemId.Shovel or ItemId.Shooter)
             SetTurningLocked(memory, slot, id, true);
     }
 

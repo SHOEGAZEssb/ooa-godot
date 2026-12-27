@@ -270,21 +270,27 @@ public partial class Player
 	// The native allocator visits A/B before ParentItem2 runs, then dispatches
 	// Feather in ParentItem3/4. A released throw retains its animation and
 	// movement lock but no longer owns wLinkGrabState.
+	// Feather's selector uses the lower parent slots. Dispatch its state0
+	// after a compatible live ParentItem2 has visited, including its release.
+	private void AdmitFeatherBesideParent2(bool primarySuppressed)
+	{
+		if (_itemAllocationBlockedThisUpdate || _world.ItemUsageDisabled ||
+			_world.SwordDisabled || _activeTransformation != 0)
+			return;
+		if (!primarySuppressed && _inventory.EquippedA == TreasureId.Feather &&
+			Input.IsActionJustPressed("attack") && _world.AdmitEquippedItem(this, TreasureId.Feather))
+			TryStartFeatherJump("attack");
+		if (!SecondaryItemAllocationSuppressed && _inventory.EquippedB == TreasureId.Feather &&
+			Input.IsActionJustPressed("item") && _world.AdmitEquippedItem(this, TreasureId.Feather))
+			TryStartFeatherJump("item");
+	}
+
 	private bool FinishGrabParentUpdate(bool checkTileWarps,
 		bool releasedThrowAtInput, bool primarySuppressed)
 	{
 		if (releasedThrowAtInput)
 		{
-			if (!_itemAllocationBlockedThisUpdate && !_world.ItemUsageDisabled &&
-				!_world.SwordDisabled && _activeTransformation == 0)
-			{
-				if (!primarySuppressed && _inventory.EquippedA == TreasureId.Feather &&
-					Input.IsActionJustPressed("attack") && _world.AdmitEquippedItem(this, TreasureId.Feather))
-					TryStartFeatherJump("attack");
-				if (!SecondaryItemAllocationSuppressed && _inventory.EquippedB == TreasureId.Feather &&
-					Input.IsActionJustPressed("item") && _world.AdmitEquippedItem(this, TreasureId.Feather))
-					TryStartFeatherJump("item");
-			}
+			AdmitFeatherBesideParent2(primarySuppressed);
 			// linkState01 always reaches linkUpdateInAir before its grounded
 			// immobilization check. The throw animation itself remains owned by
 			// ParentItem2, and the original air path preserves turning locks.
@@ -360,6 +366,10 @@ public partial class Player
 				this, input, primaryPressed, secondaryPressed,
 				DirectionalInputJustPressed()))
 		{
+			// checkUseItems also admits Feather into ParentItem3/4 while
+			// Shooter owns ParentItem2. Its jump runs after the aiming/release
+			// state handler and before linkUpdateInAir.
+			AdmitFeatherBesideParent2(primaryItemInputSuppressed);
 			// The terminal parent visit clears its own movement lock before
 			// linkState01 integrates input. Do not retry parent allocation here.
 			if (!_world.SeedShooterActive) return false;
