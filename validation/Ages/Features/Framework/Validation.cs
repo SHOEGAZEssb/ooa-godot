@@ -405,7 +405,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateFireKeeseProfileRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsLinkedImpaDebugAdmissionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDebugCommands, usesAgesFixture: false);
-        RunIsolatedValidation(ValidateSharedGameplaySession, requiresRom: true, usesAgesFixture: false);
+        RegisterValidationMatrix(ValidateSharedGameplaySession, 2, 1, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBeamosGraphicsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedTerrainAirBoundaryRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSwimmingScreenBoundaryRom, requiresRom: true, usesAgesFixture: false);
@@ -536,7 +536,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsTalkNpcConversations, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsOldManCave, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsOldManPlacementRom, requiresRom: true, usesAgesFixture: false);
-        RunIsolatedValidation(ValidateSeasonsOldManPaymentRom, requiresRom: true, usesAgesFixture: false);
+        RegisterValidationMatrix(ValidateSeasonsOldManPaymentRom, 7, 1, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTimedBridgeRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTimedBridgeOwlRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRosaChase, usesAgesFixture: false);

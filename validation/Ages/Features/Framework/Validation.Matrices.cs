@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 
 namespace Oracles;
 
@@ -5,20 +6,30 @@ public sealed partial class ValidationRoot
 {
     private string _executingValidationName = "";
 
-    private void RegisterValidationMatrix(Action<int, int> run, int domain, int rangeSize)
+    private void RegisterValidationMatrix(Action<int, int> run, int domain, int rangeSize,
+        bool usesAgesFixture = true) => RegisterValidationMatrixCore(run.Method.Name, domain, rangeSize,
+            (first, count) => (Action)(() => run(first, count)), usesAgesFixture);
+
+    private void RegisterValidationMatrix(Func<int, int, Task> run, int domain, int rangeSize,
+        bool usesAgesFixture = true) => RegisterValidationMatrixCore(run.Method.Name, domain, rangeSize,
+            (first, count) => (Func<Task>)(() => run(first, count)), usesAgesFixture);
+
+    private void RegisterValidationMatrixCore(string family, int domain, int rangeSize,
+        Func<int, int, Delegate> makeRange, bool usesAgesFixture)
     {
-        string family = run.Method.Name;
         // preserve the original exact focused command as one complete-family
         // execution. Full runs register disjoint ranges instead of a duplicate.
+        var ranges = ValidationCaseRanges.Create(domain, rangeSize);
         if (_validationFilters?.Contains(family) == true)
         {
-            _registeredValidations.Add(new(family, (Action)(() => run(0, domain)), true));
+            _registeredValidations.Add(new(family, makeRange(0, domain), true, UsesAgesFixture: usesAgesFixture));
             return;
         }
-        foreach (var (first, count) in ValidationCaseRanges.Create(domain, rangeSize))
+        foreach (var (first, count) in ranges)
         {
             string name = $"{family}Range{first:D2}To{first + count - 1:D2}";
-            _registeredValidations.Add(new(name, (Action)(() => run(first, count)), true, family, (double)count / domain));
+            _registeredValidations.Add(new(name, makeRange(first, count), true, family, (double)count / domain,
+                UsesAgesFixture: usesAgesFixture));
         }
     }
 
@@ -79,6 +90,15 @@ public sealed partial class ValidationRoot
             FailIf(!selection._registeredValidations.Select(scenario => scenario.Name)
                 .SequenceEqual(new[] { $"{family}Range00To03", $"{family}Range04To07" }),
                 "Selecting a matrix range must preserve its ordered, disjoint registrations.");
+            selection._registeredValidations.Clear();
+            selection._validationFilters = null;
+            Func<int, int, Task> asyncRun = selection.ValidateSeasonsOldManPaymentRom;
+            selection.RegisterValidationMatrix(asyncRun, 7, 1, usesAgesFixture: false);
+            FailIf(selection._registeredValidations.Count != 7 ||
+                selection._registeredValidations.Any(scenario => scenario.Run is not Func<Task> ||
+                    scenario.UsesAgesFixture || !scenario.RequiresRom ||
+                    scenario.TimingFamily != asyncRun.Method.Name || scenario.TimingFraction != 1.0 / 7),
+                "Async ranges must preserve their host fixture and ROM/weight requirements.");
         }
         finally { selection.Free(); }
     }

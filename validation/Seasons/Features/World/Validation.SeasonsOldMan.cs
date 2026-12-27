@@ -85,7 +85,7 @@ public sealed partial class ValidationRoot
         }
     });
 
-    private async Task ValidateSeasonsOldManPaymentRom()
+    private async Task ValidateSeasonsOldManPaymentRom(int first, int count)
     {
         // warpSources.s, warpDestinations.s and scriptHelper.s:oldMan_rupeeValues.
         OldManCave[] caves =
@@ -98,14 +98,17 @@ public sealed partial class ValidationRoot
             new(0x07, 0x06, 0x8f, 0x32, Vector2.Up, -50),
             new(0x08, 0x07, 0xa4, 0x56, Vector2.Right, -100)
         ];
-        foreach (var cave in caves)
+        int cases = 0;
+        foreach (var cave in caves.Skip(first).Take(count))
         foreach (int wallet in cave.RupeeChange > 0 ? new[] { 0, 245, 950, 999 } : new[] { 0, 1, -cave.RupeeChange, 245 })
         foreach (bool batched in new[] { false, true })
         {
             var root = StartSeasonsAfterImpa(batched);
             try { await CheckOldManPayment(root, batched, cave, wallet); }
             finally { root.Free(); }
+            cases++;
         }
+        VerifyValidationMatrixCases(nameof(ValidateSeasonsOldManPaymentRom), first, count, caves.Length, cases, count * 8);
     }
 
     private async Task CheckOldManPayment(FrontendValidationRoot root, bool batched, OldManCave cave, int wallet)

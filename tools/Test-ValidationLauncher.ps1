@@ -191,13 +191,15 @@ public static class ValidationLauncherFixture {
         if (Environment.GetEnvironmentVariable("OOA_TEST_VALIDATION_EMIT_TIMINGS") == "1") {
             int first = int.Parse(shard.Split('/')[0]) - 1;
             for (int ordinal = first; ordinal < 8; ordinal += workers) {
-                Console.WriteLine("VALIDATION_TIMING name=ValidateFixture" + ordinal + " setup_ms=0 total_ms=1.500");
                 string mode = Environment.GetEnvironmentVariable("OOA_TEST_VALIDATION_MATRIX");
+                string name = mode == null ? "ValidateFixture" + ordinal :
+                    "ValidateMatrixRange" + ordinal.ToString("D2") + "To" + ordinal.ToString("D2");
+                Console.WriteLine("VALIDATION_TIMING name=" + name + " setup_ms=0 total_ms=1.500");
                 if (mode != null) {
                     int start = ordinal;
                     if (ordinal == 3 && mode == "gap") start = 4;
                     if (ordinal == 3 && mode == "overlap") start = 2;
-                    string entry = "VALIDATION_CASES name=ValidateFixture" + ordinal + " family=ValidateMatrix first=" + start + " count=1 domain=8 cases=2";
+                    string entry = "VALIDATION_CASES name=" + name + " family=ValidateMatrix first=" + start + " count=1 domain=8 cases=2";
                     Console.WriteLine(entry);
                     if (ordinal == 3 && mode == "duplicate") Console.WriteLine(entry);
                 }
@@ -489,8 +491,10 @@ public static class ValidationLauncherFixture {
     [void][IO.Directory]::CreateDirectory($reports)
     $mergedProfile = Join-Path $temporary 'merged.tsv'
     $previousEmitTimings = [Environment]::GetEnvironmentVariable('OOA_TEST_VALIDATION_EMIT_TIMINGS')
+    $previousDistributedMatrix = [Environment]::GetEnvironmentVariable('OOA_TEST_VALIDATION_MATRIX')
     try {
         [Environment]::SetEnvironmentVariable('OOA_TEST_VALIDATION_EMIT_TIMINGS', '1')
+        $env:OOA_TEST_VALIDATION_MATRIX = 'complete'
         foreach ($partition in 1..2) {
             & $launcher @fixtureParameters -Workers 4 -PartitionIndex $partition -PartitionCount 2 `
                 -ResultPath (Join-Path $reports "partition-$partition.json") -TimingProfile $timingProfile -TimeoutSeconds 15
@@ -503,7 +507,8 @@ public static class ValidationLauncherFixture {
         $secondPath = Join-Path $reports 'partition-2.json'
         $secondText = [IO.File]::ReadAllText($secondPath)
         foreach ($fault in @('missing-partition', 'duplicate-partition', 'duplicate-worker', 'missing-worker', 'duplicate-scenario',
-            'missing-scenario', 'skip', 'failure', 'registered-count', 'different-profile', 'missing-timing', 'invalid-timing')) {
+            'missing-scenario', 'skip', 'failure', 'registered-count', 'different-profile', 'missing-timing', 'invalid-timing',
+            'missing-matrix', 'duplicate-matrix', 'foreign-matrix', 'matrix-gap', 'matrix-overlap', 'matrix-domain', 'matrix-cases')) {
             $second = $secondText | ConvertFrom-Json
             switch ($fault) {
                 'missing-partition' { [IO.File]::Delete($secondPath) }
@@ -521,6 +526,13 @@ public static class ValidationLauncherFixture {
                 'different-profile' { $second.ProfileHash = 'different' }
                 'missing-timing' { $second.Timings = @($second.Timings | Select-Object -Skip 1) }
                 'invalid-timing' { $second.Timings[0].Milliseconds = 'NaN' }
+                'missing-matrix' { $second.MatrixCases = @($second.MatrixCases | Select-Object -Skip 1) }
+                'duplicate-matrix' { $second.MatrixCases += $second.MatrixCases[0] }
+                'foreign-matrix' { $second.MatrixCases[0] = $first.MatrixCases[0] }
+                'matrix-gap' { $second.MatrixCases[0].First++ }
+                'matrix-overlap' { $second.MatrixCases[0].First-- }
+                'matrix-domain' { $second.MatrixCases[0].Domain++ }
+                'matrix-cases' { $second.MatrixCases[0].Cases = 0 }
             }
             if ($fault -ne 'missing-partition') {
                 [IO.File]::WriteAllText($secondPath, ($second | ConvertTo-Json -Depth 8))
@@ -533,11 +545,12 @@ public static class ValidationLauncherFixture {
     }
     finally {
         $env:OOA_TEST_VALIDATION_EMIT_TIMINGS = $previousEmitTimings
+        $env:OOA_TEST_VALIDATION_MATRIX = $previousDistributedMatrix
         foreach ($partition in 1..2) { [IO.File]::Delete((Join-Path $reports "partition-$partition.json")) }
         [IO.File]::Delete($mergedProfile)
         [IO.Directory]::Delete($reports, $false)
     }
-    Write-Host 'Distributed validation tests passed (global shard IDs, exact coverage, missing/duplicate reports/workers/scenarios, skips, failures, mismatched registration/profile, incomplete timings).'
+    Write-Host 'Distributed validation tests passed (global shard IDs, exact coverage, missing/duplicate reports/workers/scenarios, skips, failures, mismatched registration/profile, incomplete timings, missing/duplicate/foreign matrix ranges and incorrect domains).'
     Write-Host 'Validation launcher tests passed (no CPU/memory limits or forced priority, child cleanup on timeout and normal exit, 8 workers, focused selection, ROM path forwarding, timing snapshot forwarding, explicit skips, continued failure counts, aborted worker counts and scenario names, incomplete/unexpected skip rejection, stdout/stderr/engine-log diagnostic rejection, unique logs, crash exit, missing marker, platform-specific process isolation).'
 }
 finally {

@@ -12,6 +12,7 @@ $partitions = [Collections.Generic.HashSet[int]]::new()
 $workers = [Collections.Generic.HashSet[int]]::new()
 $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 $timings = [Collections.Generic.Dictionary[string, double]]::new([StringComparer]::Ordinal)
+$matrixCases = [Collections.Generic.Dictionary[string, object]]::new([StringComparer]::Ordinal)
 $registered = $null
 $profileHash = $null
 $totalWorkers = $PartitionCount * $WorkersPerPartition
@@ -34,6 +35,7 @@ foreach ($file in $files) {
     $profileHash = $report.ProfileHash
     if (@($report.Workers).Count -ne $WorkersPerPartition) { throw 'Incomplete worker list.' }
     $partitionExecuted = 0
+    $partitionNames = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     foreach ($worker in $report.Workers) {
         $firstIndex = ($report.PartitionIndex - 1) * $WorkersPerPartition + 1
         if ($worker.Index -lt $firstIndex -or $worker.Index -ge $firstIndex + $WorkersPerPartition -or
@@ -46,6 +48,7 @@ foreach ($file in $files) {
             if ($name -cnotmatch '^Validate[A-Za-z0-9_]+$' -or -not $names.Add($name)) {
                 throw "Invalid or duplicate scenario: $name"
             }
+            [void]$partitionNames.Add($name)
         }
         $partitionExecuted += $worker.Executed
     }
@@ -57,10 +60,43 @@ foreach ($file in $files) {
             $timings.ContainsKey($timing.Name)) { throw "Invalid or duplicate scenario timing: $($timing.Name)" }
         $timings.Add($timing.Name, $milliseconds)
     }
+    # a named matrix range must publish its own independently counted cases.
+    foreach ($range in @($report.MatrixCases)) {
+        $name = [string]$range.Name
+        if (-not $partitionNames.Contains($name) -or $matrixCases.ContainsKey($name) -or
+            $range.First -lt 0 -or $range.Count -lt 1 -or $range.Domain -lt 1 -or $range.Cases -lt 1 -or
+            $range.First + $range.Count -gt $range.Domain -or
+            $name -cne ('{0}Range{1:D2}To{2:D2}' -f $range.Family, [int]$range.First, [int]($range.First + $range.Count - 1))) {
+            throw "Invalid, duplicate, or foreign matrix range: $name"
+        }
+        $matrixCases.Add($name, $range)
+    }
+    foreach ($name in $partitionNames) {
+        if ($name -cmatch '^Validate[A-Za-z0-9_]+Range[0-9]+To[0-9]+$' -and -not $matrixCases.ContainsKey($name)) {
+            throw "Missing matrix case report: $name"
+        }
+    }
     $longest = [math]::Max($longest, $report.ElapsedSeconds)
 }
 if ($workers.Count -ne $totalWorkers -or $names.Count -ne $registered -or $timings.Count -ne $registered) {
     throw "Incomplete distributed validation: $($names.Count) unique scenarios, $registered registered; $($workers.Count)/$totalWorkers workers."
+}
+# all partitions must cover each original matrix domain exactly once, not
+# merely agree on the total number of registered scenario names.
+foreach ($family in ($matrixCases.Values | Group-Object Family | Sort-Object Name)) {
+    $ranges = @($family.Group | Sort-Object First)
+    $domain = $ranges[0].Domain
+    $next = 0
+    $cases = 0
+    foreach ($range in $ranges) {
+        if ($range.Domain -ne $domain -or $range.First -ne $next) {
+            throw "Matrix $($family.Name) has a missing or overlapping range at $next."
+        }
+        $next += $range.Count
+        $cases += $range.Cases
+    }
+    if ($next -ne $domain) { throw "Matrix $($family.Name) covered $next of $domain domain values." }
+    Write-Host ("Matrix {0}: {1} cases, {2} ranges, complete domain {3}." -f $family.Name, $cases, $ranges.Count, $domain)
 }
 $lines = [Collections.Generic.List[string]]::new()
 $lines.Add("name`ttotal_ms")

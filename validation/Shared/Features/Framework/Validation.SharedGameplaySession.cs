@@ -3,12 +3,14 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private void ValidateSharedGameplaySession()
+    private void ValidateSharedGameplaySession(int first, int count)
     {
         DebugSavestateData? previousState = null;
+        int cases = 0;
         foreach (OracleGame game in new[] { OracleGame.Ages,OracleGame.Seasons })
-        foreach (bool batched in new[] { false,true })
+        foreach (int mode in Enumerable.Range(first, count))
         {
+            bool batched = mode != 0;
             var root = new FrontendValidationRoot();
             AddChild(root);
             FailIf(root.MapMenuOpen || root.InventoryMenuOpen || root.DebugFlagMenuOpen || root.IsTransitioning || root.DialogueOpen,
@@ -251,6 +253,8 @@ public sealed partial class ValidationRoot
                     $"{game}: disposal must stop the shared gameplay owner while application audio continues.");
             }
             finally { root.Free(); }
+            cases++;
         }
+        VerifyValidationMatrixCases(nameof(ValidateSharedGameplaySession), first, count, 2, cases, count * 2);
     }
 }
