@@ -34,7 +34,7 @@ internal sealed partial class CandleCharacter : EnemyCharacter
         Record = record; _room = room; _random = random; _memory = memory;
         _createFlame = createFlame; _createExplosion = createExplosion;
         _explosionParameter = parameter; _consumeExplosionParameter = consume;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         _movement = new(this, room);
         ConfigureHazards(room);
         Visible = false;
@@ -42,7 +42,7 @@ internal sealed partial class CandleCharacter : EnemyCharacter
     internal void PrepareForScreenTransition()
     {
         if (State != 0) return;
-        _random.Next(); // enemyStandardUpdate: var3d before species dispatch
+        ConsumeNativeStandardInit(_random); // shared deferred properties and var3d
         Counter = _data.Wait; Speed = _data.WalkSpeed; State = 8;
         Visible = true; ZIndex = ObjectDrawPriority.BehindLinkZIndex;
     }

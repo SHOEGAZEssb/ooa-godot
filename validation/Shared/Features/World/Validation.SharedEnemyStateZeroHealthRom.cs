@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
                 var registered=new EnemyHandlerRegistry(rooms.AssetRoot).Handlers
                     .Where(entry=>(entry.Id==EnemyId.BladeTrap || entry.Id==0x40 || entry.Handler==EnemyHandlerKind.SwordEnemy) && entry.SupportsStandaloneConstruction)
                     .OrderBy(entry=>entry.Id).ThenBy(entry=>entry.SubId).Select(entry=>((int)entry.Id,(int)entry.SubId));
-                foreach(var (id,sub) in new (int,int)[]{(8,0),(0x31,0),(EnemyId.WaterTektite,0),(EnemyId.GopongaFlower,0),(EnemyId.SpikedBeetle,0),(EnemyId.PodobooTower,0)}.Concat(registered).Concat(game == OracleGame.Ages ? [(EnemyId.Gibdo, 0),(EnemyId.Bubble,0)] : Array.Empty<(int, int)>()))
+                foreach(var (id,sub) in new (int,int)[]{(8,0),(0x31,0),(EnemyId.WaterTektite,0),(EnemyId.GopongaFlower,0),(EnemyId.SpikedBeetle,0),(EnemyId.PodobooTower,0)}.Concat(registered).Concat(game == OracleGame.Ages ? [(EnemyId.Gibdo, 0),(EnemyId.Bubble,0),(0x55,0)] : Array.Empty<(int, int)>()))
                 foreach(bool scroll in new[]{false,true})
                 {
                     world.Clear();player.WarpTo(new(72,104));

@@ -814,6 +814,15 @@ internal sealed record TasObjectSlots(
                     slot.fields["angle"]=bubble.Angle;
                     slot.fields["speed"]=bubble.NativeSpeed;
                 }
+                if (enemy is CandleCharacter candle)
+                {
+                    slot.fields["id"] = candle.Record.Id;
+                    slot.fields["subid"] = candle.Record.SubId;
+                    slot.fields["state"] = candle.State;
+                    slot.fields["counter1"] = candle.Counter;
+                    slot.fields["angle"] = candle.Angle;
+                    slot.fields["speed"] = candle.Speed;
+                }
                 if (enemy is FlyingTileCharacter flyingTile)
                 {
                     slot.fields["id"] = flyingTile.Record.Id;
