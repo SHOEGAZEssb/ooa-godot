@@ -1,9 +1,10 @@
+import ctypes as C
 import io
 import json
 import unittest
 
-from native import UpdateTrace, native_object_slots
-from slot_state import compare_slots
+from native import OBJECT_POOLS, UpdateTrace, native_object_slots
+from slot_state import compare_slots, decode_native_fields
 from inspect_slots import inventory as diagnostic_inventory
 
 
@@ -58,6 +59,35 @@ class NativeSlotsTests(unittest.TestCase):
         self.assertIs(first["special"][0], second["special"][0])
         self.assertIsNot(first["enemy"][0], second["enemy"][0])
         self.assertIsNot(first["part"][-1], second["part"][-1])
+
+    def test_ctypes_snapshot_matches_independent_slot_reads(self):
+        wram = (C.c_ubyte * 0x8000)()
+        for compact in (False, True):
+            previous = None
+            for update in range(12):
+                # Change occupancy, raw stale bytes and signed fields, including
+                # another bank that must never appear in the physical-slot view.
+                offset = 0x1000 + (update * 0x40)
+                wram[offset] = 0 if update % 3 == 0 else 0x80
+                wram[offset + 1] = update + 1
+                wram[offset + 0x0F] = 0xff
+                wram[offset + 0x1000] = 0xff
+                result = native_object_slots(wram, compact=compact, previous=previous)
+                for pool, addresses in OBJECT_POOLS.items():
+                    for index, address in enumerate(addresses):
+                        start = address - 0xc000
+                        raw = bytes(wram[start:start + 0x40])
+                        expected = dict(address=address, occupied=raw[0] != 0, raw=raw.hex(),
+                                        fields={} if compact and raw[0] == 0 else decode_native_fields(raw))
+                        self.assertEqual(result[pool][index], expected)
+                        if previous is not None and previous[pool][index]["raw"] == expected["raw"]:
+                            self.assertIs(result[pool][index], previous[pool][index])
+                previous = result
+            last = previous["special"][0]["raw"]
+            wram[0x1000] ^= 0xff
+            self.assertEqual(previous["special"][0]["raw"], last)
+        with self.assertRaisesRegex(RuntimeError, "incomplete Gambatte"):
+            native_object_slots((C.c_ubyte * 0x1fff)())
 
     def test_trace_always_writes_rng_and_slots_only_when_requested(self):
         class FakeCore:

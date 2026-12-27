@@ -224,14 +224,18 @@ class Gambatte:
 
 def native_object_slots(wram, *, compact=False, previous=None):
     """Snapshot every physical slot; compact empty slots retain their exact raw bytes."""
+    # The core is stopped at this update entry. Copy its physical bank-one
+    # object bytes once; ctypes slicing otherwise allocates a Python list of
+    # 64 integers for every slot. No view of mutable WRAM escapes the capture.
+    snapshot = memoryview(wram).cast("B")[0x1000:0x2000].tobytes()
+    if len(snapshot) != 0x1000:
+        raise RuntimeError("incomplete Gambatte object-slot WRAM")
     pools = {}
     for pool, addresses in OBJECT_POOLS.items():
         slots = pools[pool] = []
         for index, address in enumerate(addresses):
-            offset = address - 0xC000
-            raw = bytes(wram[offset:offset + 0x40])
-            if len(raw) != 0x40:
-                raise RuntimeError("incomplete Gambatte object-slot WRAM")
+            offset = address - 0xD000
+            raw = snapshot[offset:offset + 0x40]
             raw_hex = raw.hex()
             # Native live fields are a pure decode of these same 64 bytes.
             # Reuse an identical observation before constructing dictionaries.
