@@ -1913,8 +1913,8 @@ use scripts:patch_linkWonMinigameScript as=patch
   at 10 animation=bf/5a3da
   at 11 handler=@first
 use scripts:patch_giveRepairedItem as=patch label=patch_giveRepairedItem
-  at 0,3 host=JumpTable group=Count2
-  at 6 host=Default
+  at 0,3 host=JumpTableYield group=Count2
+  at 6 host=BranchYield
   at 9 handler=@helper:@dec3
 use scripts:patch_linkFailedMinigameScript as=patch
   at 2 handler=@helper:@dec3

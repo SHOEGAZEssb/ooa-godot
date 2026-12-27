@@ -45,6 +45,21 @@ public sealed partial class ValidationRoot
             FailIf(!_dialogue.CurrentMessage.Contains(content, StringComparison.Ordinal), $"Patch expected '{content}', got '{_dialogue.CurrentMessage}'.");
         }
         void Choice(int value) { _dialogue.SubmitChoiceForValidation(value); Step(2); }
+        void CheckRewardBranchYields(int traceStart, int expectedBranches)
+        {
+            var entries = trace.Entries.Skip(traceStart).Where(e =>
+                e.Source.Label == "patch_giveRepairedItem").ToArray();
+            var branches = entries.Where(e => e.Phase == CutsceneCommandTracePhase.Completed &&
+                e.Source.Opcode is "jumptablememoryyield" or "scriptjumpyield").ToArray();
+            FailIf(branches.Length != expectedBranches, "Patch reward script lost an original yielding branch.");
+            foreach (var branch in branches)
+            {
+                var target = entries.First(e => e.Phase == CutsceneCommandTracePhase.Started &&
+                    e.Source.CommandIndex == branch.NextCommandIndex && e.ScriptUpdate >= branch.ScriptUpdate);
+                FailIf(target.ScriptUpdate != branch.ScriptUpdate + 1,
+                    "Patch reward script must visit its branch destination on the next script update.");
+            }
+        }
         void CheckVictoryHoleEffects(bool batched)
         {
             var falls = _entities.Entities<FallingDownHoleEffect>().ToArray();
@@ -244,9 +259,11 @@ public sealed partial class ValidationRoot
             _runtimeState.ReadField("wDisabledObjects") != 0x80 || _runtimeState.ReadField("wMenuDisabled") != 0x80,
             "Patch granted the restored nut before its reward script or lost the native $80/$80 hold.");
         CheckVictoryHoleEffects(batched: false);
+        int nutRewardTrace = trace.Entries.Count;
         Text("Hmm..."); Close(); Text("Here you go."); Close();
         Until(() => _inventory.TuniNutState == 2, 30, "restored Tuni Nut reward");
         Close(); Text("Bring me any-"); Close(); Until(() => patch.State == 4, 30, "completed NPC state");
+        CheckRewardBranchYields(nutRewardTrace, 1);
         FailIf(_player.CutsceneControlled || _saveData.HasGlobalFlag(AgesGlobalFlag.PatchRepairedEverything) || _entities.RuntimeState.ReadWramByte(0xcfd3) != 1,
             "Tuni Nut completion retained control, set the sword-only completion flag, or lost wonMinigame.");
         ApproachAndTalk(); Text("Bring me any-"); Close();
@@ -306,6 +323,7 @@ public sealed partial class ValidationRoot
             foreach (var beetle in secondWave) beetle.Position = hole;
             Until(() => patch.State == 3, 80, "eight beetles winning sword game");
             CheckVictoryHoleEffects(batched: swordLevel == 2);
+            int swordRewardTrace = trace.Entries.Count;
             Text("Hmm..."); Close(); Text("Here you go."); Close();
             Until(() => _inventory.SwordLevel == swordLevel + 1, 30, "restored sword reward");
             Step(3); // the treasure requests state04, then Link consumes and initializes it.
@@ -329,6 +347,7 @@ public sealed partial class ValidationRoot
             FailIf(!_player.IsHoldingItemOneHand || swordPickup.Position != _player.Position + new Vector2(-4, -14),
                 "Sword collect mode $03 lost the raised sword position/pose after spinning.");
             Text("Bring me any-"); Close(); Until(() => patch.State == 4, 30, "sword completion");
+            CheckRewardBranchYields(swordRewardTrace, swordLevel == 1 ? 3 : 2);
             Step();
             FailIf(_player.IsHoldingItemOneHand || _player.IsAttacking, "Patch's completed sword ceremony retained the forced pose.");
             afterUpdate = null;
