@@ -2,6 +2,80 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedFloormasterDeathHeightRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                if (ages) root.LoadDebugRoom(5, 0xa7);
+                else root._seasonsGameplay!.DebugTravel(4, 0x17);
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                var app = new ApplicationValidationFixture(root);
+                var parent = world.EntityAdapters<FloormasterRoomEntity>().Single();
+                player.WarpTo(new(120, 88));
+                player.BeginCutsceneControl(); world.DisableLinkCollisionsAndMenu();
+                player.Inventory.EquipA(0); player.Inventory.EquipB(0);
+                FloormasterRoomEntity? target = null;
+                for (int visit = 0; visit < 200 && target is null; visit++)
+                {
+                    app.Step(1, Vector2.Zero, batched: batched);
+                    target = world.EntityAdapters<FloormasterRoomEntity>().FirstOrDefault(actor =>
+                        actor.Node is FloormasterCharacter { State: 11, ZFixed: < 0 });
+                }
+                FailIf(target is null, $"{game}: a naturally spawned chasing hand must be airborne.");
+                var hand = (FloormasterCharacter)target!.Node;
+                var controller = (FloormasterCharacter)parent.Node;
+                foreach (var actor in world.EntityAdapters<IRoomEntity>().Where(actor =>
+                    actor != parent && actor != target).ToArray())
+                    world.RetireEntity(actor);
+
+                // Stage the same native NO_HEALTH visit on both owners. ZL
+                // is intentionally nonzero: enemyCreateDeathPuff copies ZH
+                // (as well as XH/YH), not the low fractional bytes.
+                hand.ZFixed = (-6 << 8) | 0x40;
+                FailIf(!hand.TakeSwordHit(hand.Position.Floor() - Vector2.Right, hand.Health) ||
+                    !hand.ConsumeNativeHitStatus(),
+                    $"{game}: declare the native NO_HEALTH visit after a lethal zero-recoil contact.");
+                var native = SharedNativeEnemyReference(rooms, player, EnemyId.Floormaster);
+                native.LoadDungeon(ages ? 7 : 1);
+                int parentAt = 0xd080 + parent.Slot * 256, handAt = 0xd080 + target.Slot * 256;
+                native[parentAt] = 0x11; native[parentAt + 1] = EnemyId.Floormaster;
+                native[parentAt + 4] = (byte)controller.State;
+                native[parentAt + 6] = (byte)controller.Counter;
+                native[parentAt + 0x29] = (byte)controller.Health;
+                native[parentAt + 0x30] = (byte)controller.LiveChildren;
+                native[parentAt + 0x33] = (byte)controller.RemainingChildren;
+                native[parentAt + 0x34] = (byte)controller.ChildSubId;
+                native[handAt] = 1; native[handAt + 1] = EnemyId.Floormaster;
+                native[handAt + 2] = (byte)hand.Record.SubId;
+                native[handAt + 4] = (byte)hand.State;
+                native.Word(handAt + 0x16, parentAt);
+                native.Word(handAt + 0x0a, (int)(hand.Position.Y * 256));
+                native.Word(handAt + 0x0c, (int)(hand.Position.X * 256));
+                native.Word(handAt + 0x0e, hand.ZFixed);
+                native[handAt + 0x29] = 0;
+                native[handAt + 0x2b] = unchecked((byte)hand.InvincibilityCounter);
+                native.SetNativeByte(rooms.RuntimeState.FieldAddress("wScrollMode"), 1);
+                var seed = world.Random.CaptureState();
+                native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
+                app.Step(1, Vector2.Zero, batched: batched);
+                native.AdvanceEnemies(world.FrameCounter);
+                native.AdvanceParts();
+                var puffOwner = world.EntityAdapters<DeathPuffRoomEntity>().SingleOrDefault();
+                FailIf(puffOwner is null, $"{game}: native uncounted Floormaster death must allocate a puff.");
+                var puff = (EnemyDeathPuffEffect)puffOwner!.Node;
+                int at = 0xd0c0 + world.PartSlots.RequireIndex(puffOwner) * 256;
+                FailIf(native[at + 1] != 2 || native[at + 2] != EnemyId.Floormaster ||
+                    native.Word(at + 0x0e) != 0xfa00 || puff.ZHigh != unchecked((sbyte)native[at + 0x0f]) ||
+                    puff.Position != new Vector2(native.Word(at + 0x0c), native.Word(at + 0x0a)) / 256,
+                    $"{game}: death puff must preserve native high XYZ, including ZH -6.");
+            });
+    }
+
     private void ValidateSharedMoldormRom() => CompareDungeonEnemy(EnemyId.Moldorm);
     private void ValidateSharedWhispRom() => CompareDungeonEnemy(EnemyId.Whisp);
     private void ValidateSharedPeahatRom() => CompareDungeonEnemy(EnemyId.Peahat);

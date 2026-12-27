@@ -860,6 +860,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateBubbleRom, requiresRom: true);
         RunIsolatedValidation(ValidateBariRom, requiresRom: true);
         RunIsolatedValidation(ValidateFloormasterRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedFloormasterDeathHeightRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateWizzrobeRom, requiresRom: true);
         RunIsolatedValidation(ValidateCandleRom, requiresRom: true);
         RunIsolatedValidation(ValidateVireProjectileRom, requiresRom: true);

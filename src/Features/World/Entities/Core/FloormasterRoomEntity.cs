@@ -22,6 +22,7 @@ internal sealed class FloormasterRoomEntity : CombatEnemyRoomEntityAdapter<Floor
             EnemyCombatDescriptor.WithContactDamage(source, hand, 0, hand.TakeSwordHit, hand.TakeBurnHit,
                 hand.ApplySwordKnockback, sound,
                 deathPuffAllowed: () => hand.Record.SubId != 0 && !hand.RetreatCompleted,
+                deathPuffZHigh: () => hand.ZFixed >> 8,
                 completedOutcome: () => hand.Record.SubId == 0 ?
                     RoomEnemyOutcome.SilentDefeat(source.KillableEnemyIndex, source.CountsAsEnemy) :
                     hand.RetreatCompleted ? RoomEnemyOutcome.SilentDeletion(false) : RoomEnemyOutcome.EnemyDieUncounted()),
