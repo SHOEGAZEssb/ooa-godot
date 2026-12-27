@@ -221,7 +221,8 @@ internal partial class RomSetup : ColorRect
 
     private void OpenGame() =>
         GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile,
-            Array.Exists(OS.GetCmdlineUserArgs(), arg => arg.StartsWith("--tas-live-native=", StringComparison.Ordinal))
+            Array.Exists(OS.GetCmdlineUserArgs(), arg => arg.StartsWith("--tas-live-native=", StringComparison.Ordinal) ||
+                arg.StartsWith("--tas-live-stream=", StringComparison.Ordinal))
                 ? "res://scenes/tas_live_playback.tscn" : "res://scenes/main.tscn");
 
     public override void _ExitTree() => _work?.Cancel();

@@ -10,6 +10,8 @@ internal partial class TasLivePlaybackRoot : Control
     private const double DisplayIntervalSeconds = 70224.0 / 4194304;
     private const string Green = TasLiveSlotPanels.Green, Red = TasLiveSlotPanels.Red, Gray = TasLiveSlotPanels.Gray;
     private TasLiveReference? _reference;
+    private TasStreamingReference? _stream;
+    internal Func<string?>? LiveInput => _stream is null ? null : _stream.ReadPlanRow;
     private GameRoot? _game;
     private SubViewport _clone = null!;
     private TextureRect _original = null!;
@@ -34,6 +36,7 @@ internal partial class TasLivePlaybackRoot : Control
     private int _queuedFrame, _queuedUpdateCount;
     private double _elapsed = DisplayIntervalSeconds;
     private bool _paused, _step, _finished;
+    private bool _closeOnEnd;
     private int _exitCode;
 
     public override void _Ready()
@@ -42,17 +45,28 @@ internal partial class TasLivePlaybackRoot : Control
         try
         {
             var args = OS.GetCmdlineUserArgs();
+            _closeOnEnd = args.Contains("--tas-play-close-on-end");
             const string referencePrefix = "--tas-live-native=";
+            const string streamPrefix = "--tas-live-stream=";
             const string firstFramePrefix = "--tas-capture-start=";
-            string reference = Array.Find(args, value => value.StartsWith(referencePrefix, StringComparison.Ordinal))
-                ?? throw new ArgumentException("Supply a native reference directory.");
+            string? reference = Array.Find(args, value => value.StartsWith(referencePrefix, StringComparison.Ordinal));
+            string? stream = Array.Find(args, value => value.StartsWith(streamPrefix, StringComparison.Ordinal));
             string? first = Array.Find(args, value => value.StartsWith(firstFramePrefix, StringComparison.Ordinal));
             _startFrame = first is null ? 0 : int.Parse(first[firstFramePrefix.Length..]);
-            string directory = reference[referencePrefix.Length..];
-            using var metadata = JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(directory, "native.meta.json")));
-            _totalFrames = metadata.RootElement.GetProperty("frames").GetInt32();
-            _reference = new TasLiveReference(directory);
-            _reference.SkipTo(_startFrame);
+            if (stream is not null)
+            {
+                _stream = new TasStreamingReference(stream[streamPrefix.Length..]);
+                _totalFrames = int.MaxValue; // the producer owns the terminal boundary
+            }
+            else if (reference is not null)
+            {
+                string directory = reference[referencePrefix.Length..];
+                using var metadata = JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(directory, "native.meta.json")));
+                _totalFrames = metadata.RootElement.GetProperty("frames").GetInt32();
+                _reference = new TasLiveReference(directory);
+                _reference.SkipTo(_startFrame);
+            }
+            else throw new ArgumentException("Supply a native streaming command or recorded reference directory.");
             _game = GD.Load<PackedScene>("res://scenes/main.tscn").Instantiate<GameRoot>();
             _game.AttachTasLivePlayback(this);
             _status.Text = _startFrame == 0 ? "Starting cold-boot replay…" : $"Replaying from boot to frame {_startFrame:N0}…";
@@ -200,8 +214,9 @@ internal partial class TasLivePlaybackRoot : Control
         if (consumedPaint) PublishQueuedPicture();
     }
 
-    internal void ObserveUpdate(int count, object snapshot)
+    internal void ObserveUpdate(int count, byte held, byte pressed, object snapshot)
     {
+        _stream?.ObserveUpdate(count, held, pressed, snapshot);
         _cloneUpdateCount = count;
         _cloneSnapshot = snapshot;
     }
@@ -209,8 +224,8 @@ internal partial class TasLivePlaybackRoot : Control
     internal void Present(int frame, int count)
     {
         _queuedNativeImage?.Dispose();
-        _queuedNativeImage = _reference!.ReadFrame(frame, count);
-        _queuedNativeState = _reference.Snapshot;
+        _queuedNativeImage = _stream is not null ? _stream.ReadFrame(frame, count) : _reference!.ReadFrame(frame, count);
+        _queuedNativeState = _stream is not null ? _stream.Snapshot : _reference!.Snapshot;
         _queuedCloneState = _cloneSnapshot;
         _queuedFrame = frame;
         _queuedUpdateCount = count;
@@ -249,8 +264,17 @@ internal partial class TasLivePlaybackRoot : Control
     internal void UpdateVisualSimilarity()
     {
         using var clone = _clone.GetTexture().GetImage();
-        double similarity = _reference!.VisualSimilarity(clone);
-        _status.Text = $"LCD {_displayedFrame:N0}   ·   updates {_cloneUpdateCount:N0}   ·   VIS {similarity:F1}%";
+        double similarity = _stream is not null ? _stream.VisualSimilarity(clone) : _reference!.VisualSimilarity(clone);
+        string status = $"LCD {_displayedFrame:N0}   ·   updates {_cloneUpdateCount:N0}   ·   VIS {similarity:F1}%";
+        if (_stream?.Comparison is { ValueKind: JsonValueKind.Object } comparison)
+        {
+            var slots = comparison.GetProperty("slots");
+            status += $"   ·   live checked {comparison.GetProperty("compared").GetInt32():N0}, mismatched {comparison.GetProperty("mismatched_updates").GetInt32():N0}   ·   unknown slots {slots.GetProperty("unknown").GetInt32()}";
+            var first = comparison.GetProperty("first_difference");
+            if (first.ValueKind == JsonValueKind.Object)
+                status += $"   ·   first difference {first.GetProperty("update").GetInt32():N0}";
+        }
+        _status.Text = status;
     }
 
     private static string FormatState(JsonElement native, JsonElement clone, bool aligned, bool original)
@@ -362,15 +386,22 @@ internal partial class TasLivePlaybackRoot : Control
         PublishQueuedPicture();
         _exitCode = exitCode;
         _finished = true;
-        _status.Text = $"{status} · LCD {_displayedFrame:N0}";
+        string compared = _stream?.Comparison is { ValueKind: JsonValueKind.Object } comparison
+            ? $" · live checked {comparison.GetProperty("compared").GetInt32():N0}, mismatched {comparison.GetProperty("mismatched_updates").GetInt32():N0}, unknown slot observations {comparison.GetProperty("total_slots").GetProperty("unknown").GetInt32():N0}"
+            : "";
+        _stream?.Dispose();
+        _status.Text = $"{status} · LCD {_displayedFrame:N0}{compared}";
+        GD.Print($"TAS playback: {_status.Text}");
         _pauseButton.Disabled = true;
         _stepButton.Disabled = true;
         _speedSelector.Disabled = true;
+        if (_closeOnEnd) GetTree().Quit(exitCode);
     }
 
     public override void _ExitTree()
     {
         _queuedNativeImage?.Dispose();
         _reference?.Dispose();
+        _stream?.Dispose();
     }
 }

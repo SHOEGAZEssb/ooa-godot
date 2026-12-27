@@ -177,6 +177,30 @@ public sealed partial class ValidationRoot
             }
             FailIf(File.Exists(Path.Combine(live, "clone.rgb.gz")), "Live viewing must not record a clone video.");
 
+            // Streaming supplies the same input parser without a plan file or
+            // native/clone recording. A zero-update paint retains its raw poll;
+            // a terminal entry must not invent an LCD picture.
+            string streaming = Path.Combine(directory.FullName, "streaming");
+            var streamedRows = new Queue<string>(["1\t1\t1\t1", "16\t8\t0\t1", "2\t2\t1\t0"]);
+            using (var replay = new TasReplayCapture("", streaming, capturePixels: false,
+                captureObjectSlots: true, livePlayback: true,
+                liveInput: () => streamedRows.TryDequeue(out var row) ? row : null))
+            {
+                FailIf(!replay.TryReadRow(out bool advance, out bool capture) || !advance || !capture,
+                    "Streaming lost the initial native update.");
+                replay.RecordUpdate(new { logical = 0 });
+                FailIf(!replay.ShouldCaptureImage(capture), "Streaming lost the first paint.");
+                FailIf(!replay.TryReadRow(out advance, out capture) || advance || !capture ||
+                    replay.Held != 16 || replay.Pressed != 8 || !replay.ShouldCaptureImage(capture),
+                    "Streaming changed a display-only physical poll.");
+                FailIf(!replay.TryReadRow(out advance, out capture) || !advance || capture,
+                    "Streaming changed the terminal update.");
+                replay.RecordUpdate(new { logical = 1 });
+                FailIf(replay.ShouldCaptureImage(capture) || replay.UpdateCount != 2 || replay.PlannedFrames != 2 ||
+                    replay.TryReadRow(out _, out _), "Streaming must retain both clocks through the terminal entry.");
+            }
+            FailIf(Directory.EnumerateFiles(streaming).Any(), "Streaming playback must not write capture data.");
+
             // A reference stream can have repeated pictures at one consumed update.
             using (var pixels = new System.IO.Compression.GZipStream(File.Create(Path.Combine(live, "native.rgb.gz")),
                 System.IO.Compression.CompressionLevel.Fastest))

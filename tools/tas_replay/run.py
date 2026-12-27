@@ -87,6 +87,43 @@ def live_playback_args(native, start_frame, scale):
             "--", f"--tas-live-native={native}", f"--tas-capture-start={start_frame}"]
 
 
+def streaming_playback_args(config, start_frame, scale):
+    return ["--resolution", f"{1280 + 240 * scale}x{640 + 120 * scale}",
+            "--", f"--tas-live-stream={config}", f"--tas-capture-start={start_frame}"]
+
+
+def streaming_playback(args, out, profile):
+    # The viewer launches the producer only after its window and local assets are ready.
+    # Both processes have isolated saves; no native capture directory is created.
+    frames = args.frames
+    if args.game == "ages" and args.movie.read_bytes() == bundled_movie("ages").read_bytes():
+        # Last supported LCD paint before the published route's Veran Warp corruption.
+        supported_frames = 283174
+        if frames == 0 or frames > supported_frames:
+            print(f"Ages live replay stops at the supported {supported_frames} LCD frames.", file=sys.stderr)
+            frames = supported_frames
+    if frames and args.play_from_frame >= frames:
+        raise ValueError("The playback start is beyond the supported native range")
+    command = [sys.executable, str(TOOLS / "live_native.py"), "--game", args.game,
+               "--rom", str(args.rom.resolve()), "--movie", str(args.movie.resolve()),
+               "--core", str(args.core.resolve()), "--frames", str(frames), *profile]
+    config = out / "live-native.json"
+    config.write_text(json.dumps({"command": command}), encoding="utf-8")
+    with tempfile.TemporaryDirectory(prefix="ooa-tas-user-") as home:
+        env = dict(os.environ, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home, XDG_CACHE_HOME=home,
+                   APPDATA=home, LOCALAPPDATA=home)
+        godot = [args.godot, "--path", str(PROJECT), "--rendering-method", "gl_compatibility",
+                 "--disable-vsync", "--audio-driver", "Dummy",
+                 *streaming_playback_args(config, args.play_from_frame, args.play_scale or 3),
+                 f"--game={args.game}", f"--tas-output={out / 'clone'}", "--tas-object-slots"]
+        if args.play_close_on_end:
+            godot.append("--tas-play-close-on-end")
+        with (out / "godot.log").open("w", encoding="utf-8") as log:
+            result = subprocess.run(godot, env=env, stdout=log, stderr=subprocess.STDOUT)
+    print(f"Live viewer closed; see {out / 'godot.log'}. Use --state-only for strict validation.", file=sys.stderr)
+    return result.returncode
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game", choices=("ages", "seasons"), required=True)
@@ -108,7 +145,9 @@ def main():
     parser.add_argument("--gameplay-only", action="store_true", help="diagnostic legacy comparison without the object slot gate")
     parser.add_argument("--native-cache", type=Path, help="reuse an exact, verified native state reference; always replay the clone")
     parser.add_argument("--xvfb", action="store_true", help="Render on a virtual X11 display")
-    parser.add_argument("--play", action="store_true", help="open a live Godot clone and ROM reference comparison")
+    parser.add_argument("--play", action="store_true", help="open a live Gambatte and Godot comparison")
+    parser.add_argument("--play-recorded", action="store_true", help="with --play, prepare the entire ROM reference first")
+    parser.add_argument("--play-close-on-end", action="store_true", help="close the window automatically when playback ends")
     parser.add_argument("--play-from-frame", type=int, default=0, help="fast-forward to this display frame without skipping updates")
     parser.add_argument("--play-scale", type=int, choices=range(1, 7), default=None, help="initial gameplay display scale (default 3)")
     args = parser.parse_args()
@@ -130,6 +169,12 @@ def main():
         parser.error("--play-from-frame cannot be negative")
     if args.play and (args.state_only or args.xvfb or args.clock != "updates" or args.verify_capcom):
         parser.error("--play requires a window and the native updates clock")
+    if args.play_recorded and not args.play:
+        parser.error("--play-recorded requires --play")
+    if args.play_close_on_end and not args.play:
+        parser.error("--play-close-on-end requires --play")
+    if args.play and not args.play_recorded and (args.gameplay_only or args.compare != "state"):
+        parser.error("live comparison requires the full state and object-slot comparison")
     if not args.play and (args.play_from_frame or args.play_scale is not None):
         parser.error("--play-from-frame and --play-scale require --play")
     if args.frames and args.play_from_frame >= args.frames:
@@ -140,6 +185,8 @@ def main():
         native = out / "native"
         clone = out / "clone"
         profile = (["--bios", str(args.bios.resolve())] if args.bios else ["--experimental-no-bios"])
+        if args.play and not args.play_recorded:
+            return streaming_playback(args, out, profile)
         trace_clock = ["--trace-updates"] if args.clock == "updates" else []
         state_only = ["--state-only"] if args.state_only else []
         object_slots = ["--object-slots"] if capture_slots else []
@@ -186,6 +233,8 @@ def main():
                 "--disable-vsync", "--audio-driver", "Dummy"]
             if args.play:
                 godot.extend(live_playback_args(native, args.play_from_frame, args.play_scale or 3))
+                if args.play_close_on_end:
+                    godot.append("--tas-play-close-on-end")
             else:
                 godot.extend(("--resolution", "160x144", "--"))
             godot.extend((f"--game={args.game}", f"--tas-input={inputs}", f"--tas-output={clone}"))

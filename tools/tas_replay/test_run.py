@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from run import bundled_movie, live_playback_args, write_input_admission_report
+from run import bundled_movie, live_playback_args, streaming_playback_args, write_input_admission_report
 import hashlib
 import zipfile
 
@@ -79,3 +79,9 @@ class LocalPlaybackTest(unittest.TestCase):
         self.assertIn("--tas-capture-start=123", args)
         self.assertIn("--", args)
         self.assertNotIn("ffplay", " ".join(args))
+
+    def test_streaming_playback_requires_only_command_config(self):
+        args = streaming_playback_args(Path("live-native.json"), 123, 3)
+        self.assertIn("--tas-live-stream=live-native.json", args)
+        self.assertIn("--tas-capture-start=123", args)
+        self.assertNotIn("--tas-live-native", " ".join(args))

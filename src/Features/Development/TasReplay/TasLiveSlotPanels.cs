@@ -67,13 +67,19 @@ internal static class TasLiveSlotPanels
                 var af = Property(a, "fields");
                 var bf = Property(b, "fields");
                 var of = Property(own, "fields");
+                bool identityDiffers = new[] { "id", "subid" }.Any(field =>
+                    Compare(Property(af, field), Property(bf, field), true) == Red);
+                bool identityKnown = slot.Address == 0xd000 || new[] { "id", "subid" }.All(field =>
+                    Known(Property(af, field)) && Known(Property(bf, field)));
                 void AppendLine((string Field, string Heading, int Width)[] fields)
                 {
                     for (int i = 0; i < fields.Length; i++)
                     {
                         var (field, _, width) = fields[i];
+                        bool comparable = aligned && both && (field is "id" or "subid" or "enabled" ||
+                            identityKnown && !identityDiffers);
                         sb.Append(Color(Value(Property(of, field), width),
-                            Compare(Property(af, field), Property(bf, field), aligned && both)));
+                            Compare(Property(af, field), Property(bf, field), comparable)));
                         if (fields == Top || i % 2 == 1) sb.Append(' ');
                     }
                     sb.Append('\n');

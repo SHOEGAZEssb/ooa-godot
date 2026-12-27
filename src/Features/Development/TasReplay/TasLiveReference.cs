@@ -61,16 +61,18 @@ internal sealed class TasLiveReference : IDisposable
     }
 
     // Same RGB5 normalized mean absolute channel error as the offline viewer.
-    internal double VisualSimilarity(Image clone)
+    internal double VisualSimilarity(Image clone) => VisualSimilarity(_rgb, clone);
+
+    internal static double VisualSimilarity(byte[] original, Image clone)
     {
         if (clone.GetWidth() != TasReplayCapture.Width || clone.GetHeight() != TasReplayCapture.Height)
             throw new InvalidDataException("Live comparison requires the unscaled game viewport.");
         clone.Convert(Image.Format.Rgb8);
         var rgb = clone.GetData();
         int error = 0;
-        for (int i = 0; i < _rgb.Length; i++)
-            error += Math.Abs((_rgb[i] * 31 + 127) / 255 - (rgb[i] * 31 + 127) / 255);
-        return 100 * (1.0 - error / (31.0 * _rgb.Length));
+        for (int i = 0; i < original.Length; i++)
+            error += Math.Abs((original[i] * 31 + 127) / 255 - (rgb[i] * 31 + 127) / 255);
+        return 100 * (1.0 - error / (31.0 * original.Length));
     }
 
     public void Dispose()

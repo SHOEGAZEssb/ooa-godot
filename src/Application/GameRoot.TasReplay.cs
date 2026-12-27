@@ -31,12 +31,13 @@ public partial class GameRoot
         const string outputPrefix = "--tas-output=";
         var args = OS.GetCmdlineUserArgs();
         var input = Array.Find(args, arg => arg.StartsWith(inputPrefix, StringComparison.Ordinal));
-        if (input is null) return false;
+        Func<string?>? liveInput = _tasLive?.LiveInput;
+        if (input is null && liveInput is null) return false;
 
         try
         {
             var output = Array.Find(args, arg => arg.StartsWith(outputPrefix, StringComparison.Ordinal));
-            if (output is null || output.Length == outputPrefix.Length || input.Length == inputPrefix.Length)
+            if (output is null || output.Length == outputPrefix.Length || input is not null && input.Length == inputPrefix.Length)
                 throw new ArgumentException("Supply both --tas-input=FILE and --tas-output=DIRECTORY.");
             bool capturePixels = _tasLive is null && !args.Contains("--tas-state-only");
             // State-only captures can execute multiple original input/continuation
@@ -64,9 +65,9 @@ public partial class GameRoot
             if (firstSlotArg is not null &&
                 (!int.TryParse(firstSlotArg[firstSlotPrefix.Length..], out firstSlotUpdate) || firstSlotUpdate < 0))
                 throw new ArgumentException("Supply a nonnegative --tas-slot-start-update=UPDATE.");
-            _tasReplay = new(input[inputPrefix.Length..], output[outputPrefix.Length..], capturePixels,
+            _tasReplay = new(input is null ? "" : input[inputPrefix.Length..], output[outputPrefix.Length..], capturePixels,
                 args.Contains("--tas-object-slots"), firstFrame, firstSlotUpdate, _tasLive is not null,
-                fullSlotRows: args.Contains("--tas-full-slot-rows"));
+                fullSlotRows: args.Contains("--tas-full-slot-rows"), liveInput: liveInput);
             _persistSaveData = false;
             _selectedGame = _launchOptions.DirectGame;
             // Pin the movie's game without inheriting direct room/debug launch
@@ -135,7 +136,7 @@ public partial class GameRoot
                     var state = TasState(includeGameplay: true, includeObjectSlots: _tasReplay.CaptureSlotsForNextUpdate,
                         encodeSlotRows: true);
                     _tasReplay.RecordUpdate(state);
-                    _tasLive?.ObserveUpdate(_tasReplay.UpdateCount, state);
+                    _tasLive?.ObserveUpdate(_tasReplay.UpdateCount, _tasReplay.Held, _tasReplay.Pressed, state);
                 });
             }
             else

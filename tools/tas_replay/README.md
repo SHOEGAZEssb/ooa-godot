@@ -180,16 +180,21 @@ Gambatte core.
 py -3 tools/tas_replay/run.py --game ages --rom "C:\roms\ages.gbc" --core "C:\tas\gambatte.dll" --bios "C:\tas\GBC_agb_gambatte.bin" --godot "C:\Godot\Godot_mono.exe" --out "C:\tas\ages-playback" --frames 18000 --play
 ```
 
-The runner first prepares the original ROM reference and native update plan
-at full emulator speed. Godot then opens one resizable window: the original
-LCD stream on the left and the **live running clone** on the right, with
+The runner opens one resizable Godot window and starts a Gambatte producer
+on demand: the **live original ROM** on the left and the live clone on the right, with
 nearest-neighbor scaling, an approximate RGB5 visual similarity percentage,
 color-coded update-entry state beneath each picture, and address-ordered
 64-slot tables on the left and right. It
 advances one LCD picture at a time at the original 59.7275 Hz rate without
 changing admitted input or padding load times. The clone is not recorded to
-video. The reference is generated before playback (the emulator does not
-run concurrently with the window).
+video. The producer waits for the next LCD-interval request, sends the
+original picture and its ordered update entries, and waits for every entry's
+clone comparison before advancing. Each entry uses the same gameplay, RNG,
+HUD, text and physical-slot comparison rules as the headless validator;
+the toolbar retains the first difference even if later pictures agree.
+Unknown slot fields remain unknown. No original RGB or state trace is
+pre-recorded or cached, and only the current interval is held in memory.
+The diagnostic `--play --play-recorded` keeps the previous pre-captured viewer.
 
 **Space** pauses/resumes, **S** advances one LCD picture while paused, and
 **Q** or **Esc** closes. The speed selector (or **+ / -**) changes playback
@@ -200,8 +205,9 @@ cold boot without skipping updates; `--play-scale N` sets the initial
 window size. Use `--game seasons` for the other bundled movie.
 The viewer stops on an input-admission failure and keeps the last picture
 visible. Interactive viewing is not a strict validation pass; use the
-normal `--state-only` command for validation. A complete movie's reference
-may require substantial disk space; set `--frames` to a smaller prefix.
+normal `--state-only` command (optionally with `--native-cache`) for validation.
+For the bundled Ages movie, `--frames 0` in the live viewer stops after the
+283,174 supported LCD paints before the Veran Warp corruption boundary.
 
 ## Normal-speed comparison video
 

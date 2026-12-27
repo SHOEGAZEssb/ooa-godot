@@ -140,13 +140,15 @@ def write_capture_plan(lcd_rows, timeline, output):
     for row in lcd_rows:
         last_sample = row["samples"]
         due = list(timeline.advance_to(row["update_count"], last_sample))
-        if not due:
-            # A pre-input graphics yield can resume on this VBlank before
-            # updateMenus and updateGameKeysPressed. Keep the physical WRAM
-            # poll distinct from the main-thread entry input.
-            output.write(f"{row.get('raw_held', 0)}\t{row.get('raw_pressed', 0)}\t0\t1\n")
-        for index, change in enumerate(due):
-            take_image = int(index == len(due) - 1)
-            output.write(f"{change['held']}\t{change['pressed']}\t1\t{take_image}\n")
+        for line in picture_plan_rows(row, due):
+            output.write(line + "\n")
     for change in timeline.finish(last_sample):
         output.write(f"{change['held']}\t{change['pressed']}\t1\t0\n")
+
+
+def picture_plan_rows(picture, due):
+    # A display-only row retains the physical poll for pre-input graphics waits.
+    if not due:
+        return [f"{picture.get('raw_held', 0)}\t{picture.get('raw_pressed', 0)}\t0\t1"]
+    return [f"{change['held']}\t{change['pressed']}\t1\t{int(i == len(due) - 1)}"
+            for i, change in enumerate(due)]

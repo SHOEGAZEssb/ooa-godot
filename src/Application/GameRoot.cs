@@ -74,7 +74,7 @@ public partial class GameRoot : Node2D
                 "res://validation/validation.tscn");
             return;
         }
-        _persistSaveData = !_launchOptions.Has("--validate") &&
+        _persistSaveData = _tasLive is null && !_launchOptions.Has("--validate") &&
             !Array.Exists(OS.GetCmdlineUserArgs(), arg => arg.StartsWith("--tas-input=", StringComparison.Ordinal));
         if (_persistSaveData)
             _presentationSettings.Load();

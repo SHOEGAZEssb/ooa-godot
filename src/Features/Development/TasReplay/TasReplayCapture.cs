@@ -18,7 +18,8 @@ internal sealed class TasReplayCapture : IDisposable
         ["attack", "item", "map", "inventory", "move_right", "move_left", "move_up", "move_down"];
     private static readonly string[][] ActionMasks = Enumerable.Range(0, 256)
         .Select(mask => Actions.Where((_, bit) => (mask & (1 << bit)) != 0).ToArray()).ToArray();
-    private readonly StreamReader _input;
+    private readonly StreamReader? _input;
+    private readonly Func<string?>? _liveInput;
     private readonly string _output;
     private readonly StreamWriter? _trace;
     private readonly Stream _logic;
@@ -44,12 +45,14 @@ internal sealed class TasReplayCapture : IDisposable
     internal bool DisplayFrames { get; }
     internal int PlannedFrames => _plannedFrame;
     internal int UpdateCount => _updateCount;
+    internal byte Held => _held;
+    internal byte Pressed => _pressed;
     internal bool CaptureObjectSlots { get; }
     internal bool CaptureSlotsForNextUpdate => CaptureObjectSlots && _updateCount >= _firstSlotUpdate;
 
     internal TasReplayCapture(string input, string output, bool capturePixels, bool captureObjectSlots = false,
         int firstCaptureFrame = 0, int firstSlotUpdate = 0, bool livePlayback = false,
-        bool fullSlotRows = false)
+        bool fullSlotRows = false, Func<string?>? liveInput = null)
     {
         DisplayFrames = capturePixels || livePlayback;
         if (firstCaptureFrame < 0 || !DisplayFrames && firstCaptureFrame != 0)
@@ -62,9 +65,11 @@ internal sealed class TasReplayCapture : IDisposable
         _output = output;
         CaptureObjectSlots = captureObjectSlots;
         _compactSlotRows = captureObjectSlots && !DisplayFrames && !fullSlotRows;
-        _input = File.OpenText(input);
+        _liveInput = liveInput;
+        if (liveInput is null) _input = File.OpenText(input);
         string logicPath = Path.Combine(output, captureObjectSlots ? "clone-updates.jsonl.gz" : "clone-updates.jsonl");
-        Stream logicStream = new FileStream(logicPath, FileMode.CreateNew, System.IO.FileAccess.Write, FileShare.Read);
+        Stream logicStream = liveInput is not null ? Stream.Null :
+            new FileStream(logicPath, FileMode.CreateNew, System.IO.FileAccess.Write, FileShare.Read);
         _logic = captureObjectSlots
             ? new GZipStream(logicStream, CompressionLevel.Fastest) : logicStream;
         _logicWriter = new Utf8JsonWriter(_logicBuffer);
@@ -102,7 +107,7 @@ internal sealed class TasReplayCapture : IDisposable
     {
         advance = true;
         capture = true;
-        var line = _input.ReadLine();
+        var line = _liveInput is not null ? _liveInput() : _input!.ReadLine();
         if (line is null) return false;
         _line++;
         var fields = line.Split('\t');
@@ -192,6 +197,7 @@ internal sealed class TasReplayCapture : IDisposable
     internal void RecordUpdate(object state)
     {
         var row = new LogicRow(_updateCount++, _held, _pressed, state);
+        if (_liveInput is not null) return;
         if (_queuedRows is null) WriteLogicRow(row);
         else if (!_queuedRows.Writer.TryWrite(row))
             _queuedRows.Writer.WriteAsync(row).AsTask().GetAwaiter().GetResult();
@@ -252,7 +258,7 @@ internal sealed class TasReplayCapture : IDisposable
 
     public void Dispose()
     {
-        _input.Dispose();
+        _input?.Dispose();
         _trace?.Dispose();
         _queuedRows?.Writer.TryComplete();
         try { _logicTask?.GetAwaiter().GetResult(); }
