@@ -532,6 +532,16 @@ internal sealed record TasObjectSlots(
                     slot.fields["var30"] = Byte(slot, 0x30);
                     slot.fields["visible"] = (Byte(slot, 0x1a) & 0x80) != 0;
                 }
+                else if (actor is GoronCaveRoomEntity { NativeInitializationPending:true } goron &&
+                    goron.Npc.Record is {Id:AgesInteractionId.GoronElder,SubId:2})
+                {
+                    slot.fields["id"]=AgesInteractionId.GoronElder;
+                    slot.fields["subid"]=2;
+                    slot.fields["state"]=0;
+                    slot.fields["visible"]=false;
+                    slot.fields["visible_flags"]=0;
+                    SetPosition(slot,goron.Npc.Position);
+                }
                 else if (actor is FallingRockRoomEntity rock)
                 {
                     slot.fields["id"] = 0x92;

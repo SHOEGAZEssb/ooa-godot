@@ -33,6 +33,8 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
     private int _explosionCounter, _explosionIndex, _soundCounter;
     private Vector2 _position;
     internal bool Initialized => _initialized;
+    internal bool RejectPostgameElder => Actor.Record is {Id:AgesInteractionId.GoronElder,SubId:2} &&
+        !Context.Rooms.SaveData.HasGlobalFlag(AgesGlobalFlag.FinishedGame);
     internal bool InputLocked => InputControlHeld;
     internal int CommandIndex => _runner.Instruction;
     internal int Counter => _runner.Counter;
@@ -48,7 +50,14 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
     }
     internal void Initialize()
     {
-        if(_initialized || !Actor.Active) return;
+        if(_initialized) return;
+        if(RejectPostgameElder)
+        {
+            _initialized=true;
+            Actor.SetActive(false); // goronElder.s @subid2, before graphics or gallery script.
+            return;
+        }
+        if(!Actor.Active) return;
         _initialized = true;
         Actor.SetAnimationRate(0);
         if (Actor.Record is {Id:AgesInteractionId.Troy,SubId:0})
@@ -115,8 +124,9 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
     }
     internal void Update()
     {
-        if (!Actor.Active) return;
         if (!_initialized) { Initialize(); return; }
+        if (!Actor.Active) return;
+        if(RejectPostgameElder){Actor.SetActive(false);return;}
         if(Gallery is not null) { Gallery.Update(); Animate(); return; }
         if(Actor.Record.SubId==2&&Actor.Record.Id==AgesInteractionId.Goron) { UpdateDanceJump(); return; }
         if(Dance is not null) { Dance.Update(); if(Dance.State==1) Animate(); return; }

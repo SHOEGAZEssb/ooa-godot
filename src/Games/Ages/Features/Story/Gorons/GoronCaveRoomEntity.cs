@@ -7,14 +7,19 @@ internal sealed class GoronCaveRoomEntity(NpcCharacter actor, bool interactive =
         IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization, IFixedRoomEntity, INativeInteractionRoomEntity
 {
     internal GoronCaveScriptHost? Host { get; set; }
-    public bool NativeInitializationPending => Host is { Initialized: false };
+    // $8b:$02 checks FINISHEDGAME in its own visit before graphics.
+    // Generic visibility can hide it earlier, but may not retire that slot.
+    private bool IsPostgameElder => Entity.Record is { Id: AgesInteractionId.GoronElder, SubId: 2 };
+    public bool NativeInitializationPending => Host is { Initialized: false } ||
+        interactive && IsPostgameElder && Host is null;
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
         => Host?.Update(); // native interaction scheduler admits this physical slot, including destination visits.
     // goron_initGraphics loads the base header even when its state-zero
     // script immediately deletes. The invisible dance-jump helper is exempt.
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => interactive && Host is { Initialized: false } &&
-        Entity.Record is not { Id: AgesInteractionId.Goron, SubId: 2 }
+        Entity.Record is not { Id: AgesInteractionId.Goron, SubId: 2 } &&
+        Host is not { RejectPostgameElder: true }
         ? InteractionGraphicsHeaders.For(AssetRoot).Get(Entity.Record.Id, Entity.Record.SubId) : null;
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
@@ -27,7 +32,7 @@ internal sealed class GoronCaveRoomEntity(NpcCharacter actor, bool interactive =
         return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
     }
     public NpcCharacter Npc => Entity;
-    public bool Finished => !Entity.Active;
+    public bool Finished => !Entity.Active && !(IsPostgameElder && NativeInitializationPending);
     // interactionAnimateAsNpc / npcFaceLinkAndAnimate resolve contact after
     // Link's fixed-point movement, not as a pre-movement obstacle.
     public bool BlocksBeforeInteractions => false;

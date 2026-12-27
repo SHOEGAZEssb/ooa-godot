@@ -3,6 +3,30 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateGoronElderAdmissionRom()
+    {
+        ReinitializeGameplayForValidation();
+        _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame,false);
+        LoadValidationRoom(3,0xe7);
+        _player.WarpTo(new(80,112));
+        var native=new BraceletRom(_currentRoom,_player.PrecisePosition,ObjectDirection.Up,0xff);
+        native.LoadSave(_saveData);
+        native[0xcc2d]=3; native[0xcc30]=0xe7; native[0xcd00]=1;
+        native.ParseObjectAddress(0x640d); // group3Mape7ObjectData, bank $12
+        const int address=0xd340;
+        FailIf(native[address]!=1||native[address+1]!=0x8b||native[address+2]!=2||
+            _entities.InteractionSlots.Resolve(3) is not GoronCaveRoomEntity {NativeInitializationPending:true},
+            "The original allocates the Elder before its state-zero FINISHEDGAME guard.");
+        var elder=(GoronCaveRoomEntity)_entities.InteractionSlots.Resolve(3)!;
+        FailIf(elder.PendingGraphicsHeader is not null,
+            "The rejected Elder must not request graphics before the native global flag guard.");
+        native[0xd240]=0; // isolate only the Elder's flag guard.
+        native.AdvanceInteractions(_entities.FrameCounter);
+        _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter,lcdDisabled:true);
+        FailIf(native[address]!=0||_entities.InteractionSlots.Resolve(3)!=null,
+            "Subid02 must retire its slot at its first original interaction visit, not at room entry.");
+    }
+
     private void ValidateGoronGallery()
     {
         LoadValidationRoom(3,0xe7); StepGameplayUpdates(4,Vector2.Zero);
