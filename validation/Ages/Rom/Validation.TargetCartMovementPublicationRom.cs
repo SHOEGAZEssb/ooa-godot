@@ -60,6 +60,43 @@ public sealed partial class ValidationRoot
         }
     }
 
+    private void ValidateTargetCrystalSeedImpactRom()
+    {
+        var seeds=new SeedSatchelDatabase(AgesGameContent.AssetRoot);
+        foreach(var seed in new[]{seeds.Ember,seeds.Scent,seeds.Pegasus,seeds.Gale,seeds.Mystery})
+        foreach(int side in new[]{-1,1})
+        foreach(bool outside in new[]{false,true})
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(0,0x33); _entities.Clear();
+            _player.WarpTo(new(40,112)); _player.BeginCutsceneControl();
+            _runtimeState.SetWramByte(0xcfd4,0); _runtimeState.SetWramByte(0xcfdf,0);
+            FailIf(!_entities.TrySpawnEnemy(0x63,0,new(72,64),"Target crystal impact fixture",out string error),error);
+            StepGameplayUpdates(1,Vector2.Zero);
+            var crystal=_entities.EntityAdapters<TargetCartCrystalRoomEntity>().Single();
+            var pos=crystal.NativePosition;
+            var center=pos+new Vector2(side*(6+seed.CollisionRadiusX+(outside?(side<0?1:0):(side>0?-1:0))),0);
+            var radii=new Vector2(seed.CollisionRadiusX,seed.CollisionRadiusY);
+            var bounds=new Rect2(center-radii,radii*2);
+            int column=seed.Collision&ObjectCollisionFlags.TypeMask;
+            const int enemy=0xd080,item=0xd700;
+            var rom=new ObjectCollisionRom();
+            rom[enemy]=1; rom[enemy+1]=0x63; rom[enemy+0x24]=0xe3; rom[enemy+0x25]=2;
+            rom[enemy+0x26]=rom[enemy+0x27]=6; rom[enemy+0x29]=127; rom[enemy+0x3e]=1;
+            rom[enemy+0x0b]=(byte)pos.Y; rom[enemy+0x0d]=(byte)pos.X;
+            rom[item]=1; rom[item+1]=(byte)seed.SeedItem; rom[item+0x24]=(byte)(0x80|column);
+            rom[item+0x26]=(byte)radii.Y; rom[item+0x27]=(byte)radii.X;
+            rom[item+0x0b]=(byte)center.Y; rom[item+0x0d]=(byte)center.X;
+            rom.Call(ObjectCollisionRom.Scan);
+            bool contacted=rom.Dispatches.Contains((enemy,column,0x20));
+            var actual=crystal.ApplySeedCollision(bounds,center,seed,column,new List<RoomEntitySpawn>());
+            FailIf(contacted==outside||actual.Contact!=contacted||
+                actual.DisableCollision!=((rom[item+0x24]&0x80)==0)||
+                crystal.NativeHitPending!=((rom[enemy+0x2a]&0x80)!=0)||
+                actual.Effect!=(!contacted?SeedHitResult.None:seed.SeedItem==ItemId.MysterySeed?SeedHitResult.ActivateRandomSeed:SeedHitResult.Activate),
+                $"Target crystal seed ${seed.SeedItem:x2}, edge={side}, outside={outside}: native effect20 must retain item impact lifecycle and latch crystal hit.");
+        }
+    }
+
     private void ValidateTargetDebrisPublicationRom()
     {
         foreach (int direction in new[] { 0, 1, 2, 3 })

@@ -5,7 +5,7 @@ internal sealed class TargetCartCrystalRoomEntity(NpcCharacter actor,int subid,
     OracleRuntimeState state,GoronCaveDatabase data,Action<int> sound,OracleRandom random)
     : RoomEntityAdapter<NpcCharacter>(actor,actor.SetTransitionDrawOffset, NativeObjectPool.Enemy),
       IFixedRoomEntity,IRoomEntityLifetime,IRoomEnemyCounterEntity,ISeedCollisionTarget,
-      IPostObjectItemCollisionRoomEntity,IObjectCollisionHeightRoomEntity,IScreenTransitionPreloadRoomEntity,
+      IObjectCollisionHeightRoomEntity,IScreenTransitionPreloadRoomEntity,
       IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze,INativeObjectGraphicsInitialization
 {
     public bool UpdatesDuringDialogue => _state == 0;
@@ -72,16 +72,23 @@ internal sealed class TargetCartCrystalRoomEntity(NpcCharacter actor,int subid,
         if(subid<5&&state.ReadWramByte(0xcfdf)!=0) { Finish(); return; }
         Entity.Position=_position; Entity.AdvanceAnimationUpdates(1);
     }
-    private bool Hit(Rect2 hitbox)
-    {
-        if(Finished||_state!=1||_hit.Pending||!hitbox.Intersects(new Rect2(_position-new Vector2(6,6),new Vector2(12,12)))) return false;
-        _hit.Publish(); return true;
-    }
     public SeedHitResult ApplySeedHit(Rect2 hitbox,Vector2 source,int seed,ICollection<RoomEntitySpawn> spawns)=>
-        Hit(hitbox)?SeedHitResult.Consume:SeedHitResult.None;
-    public SeedCollisionResponse ApplySeedCollision(Rect2 hitbox,Vector2 source,SeedRecord seed,int collisionType,ICollection<RoomEntitySpawn> spawns)=>
-        Hit(hitbox)?new(true,SeedHitResult.Consume,true):default;
-    public bool ApplyItemCollision(RoomEntityItemCollision item,Rect2 hitbox,Vector2 source,int damage,ICollection<RoomEntitySpawn> spawns)=>
-        item==RoomEntityItemCollision.SwordBeam&&Hit(hitbox);
+        new SeedSatchelDatabase(AssetRoot).TryGet(seed,out var record)
+            ? ApplySeedCollision(hitbox,source,record,record.Collision&ObjectCollisionFlags.TypeMask,spawns).Effect
+            : SeedHitResult.None;
+    public SeedCollisionResponse ApplySeedCollision(Rect2 hitbox,Vector2 source,SeedRecord seed,int collisionType,ICollection<RoomEntitySpawn> spawns)
+    {
+        if(Finished||_state!=1||_hit.Pending) return default;
+        var collisions=ObjectCollisionDatabase.For(AssetRoot);
+        int id=AgesEnemyId.TargetCartCrystal;
+        if(!collisions.EnemyEnabled(id,collisionType)||
+            collisions.Effect(collisions.EnemyMode(id),collisionType)!=CollisionEffect.Effect20||
+            !RoomEntityManager.ObjectCollisionXYOverlaps(new Rect2(_position-new Vector2(6,6),new Vector2(12,12)),hitbox))
+            return default;
+        // effect20 publishes LINKDMG_24/ENEMYDMG_44; the item retains
+        // its own lifecycle and enters the appropriate impact animation.
+        _hit.Publish();
+        return new(true,seed.SeedItem==ItemId.MysterySeed?SeedHitResult.ActivateRandomSeed:SeedHitResult.Activate,true);
+    }
     internal void Finish() { Finished=true; Entity.SetActive(false); }
 }

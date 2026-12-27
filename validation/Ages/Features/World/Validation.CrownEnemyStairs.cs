@@ -1,12 +1,9 @@
-using System.Reflection;
-
 namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
     private void ValidateCrownEnemyStairs()
     {
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var data = new DungeonMechanicDatabase();
         foreach (int freePuffSlots in new[] { 0, 1, 4 })
         {
@@ -20,11 +17,9 @@ public sealed partial class ValidationRoot
             for (int p = 0; p <= 4; p++)
                 _currentRoom.SetPositionTileAndCollision(new(p * 16 + 8, 8),
                     (byte)(p == 0 ? 0x40 : 0x3f + p), null, (long)_animationTicks);
-            var puff = typeof(RoomEntityManager).GetMethod("TryCreatePuzzlePuff", flags)!
-                .CreateDelegate<Func<Vector2, bool>>(_entities);
             var scan = new EnemyClearStairsRoomEntity(data.GetRoomRecords(4, 0xab).Single(),
                 _currentRoom, data, _saveData, () => 0, () => (long)_animationTicks,
-                _sound.PlaySound, puff);
+                _sound.PlaySound, _entities.TryCreatePuzzlePuff);
             _entities.AddEntity(scan);
             for (int i = 0; i < 13 - freePuffSlots; i++)
                 _entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new(24, 136), SoundId.MusNone));
