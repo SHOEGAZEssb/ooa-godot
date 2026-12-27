@@ -512,6 +512,14 @@ public sealed class OracleRoomData
             memory.SetWramByte(0xcef0 + column, 0xff);
     }
 
+    // getTileCollisionsAtPosition uses byte YX and the entire native
+    // collision page, including its non-playable backing rows.
+    internal byte ReadNativeCollisionAtPoint(Vector2 localPoint, OracleRuntimeState? memory)
+    {
+        int x = OracleObjectPosition.HighByte(localPoint.X), y = OracleObjectPosition.HighByte(localPoint.Y);
+        return ReadNativeCollisionByte((byte)((y & 0xf0) | (x >> 4)), memory);
+    }
+
     internal byte ReadNativeCollisionByte(byte position, OracleRuntimeState? memory)
     {
         int column = position & 15, row = position >> 4;

@@ -602,7 +602,7 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
 
         // the $ff boundary result falls through into chooseRandomFairyMovement;
         // ordinary solid collisions still jump to objectApplySpeed in state 2.
-        if (IsOutsideRoom(Position + FairyFrontOffset()))
+        if (_room.ReadNativeCollisionAtPoint(Position + FairyFrontOffset(), _movementMemory) == 0xff)
             ChooseRandomFairyMovement();
         else ApplyFairyVelocity();
     }

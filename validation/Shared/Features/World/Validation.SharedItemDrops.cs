@@ -3,6 +3,77 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSharedFairyCollisionPageRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                if (ages) root.LoadDebugRoom(5, 0x18);
+                else root._seasonsGameplay!.DebugTravel(4, 0x6e);
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                world.Clear(); player.WarpTo(new(40, 40));
+                // Stage the source collision page's untouched row E and
+                // permanent boundary row F, identically in both runtimes.
+                var memory = rooms.RuntimeState;
+                var room = rooms.CurrentRoom;
+                const int address = 0xd0c0;
+                var native = new BraceletRom(room, player.PrecisePosition, 0, 0xff, game: game);
+                native.LoadSave(rooms.SaveData);
+                native.LoadNativeRoomCollisions(room);
+                for (int i = 0; i < 16; i++)
+                {
+                    memory.SetWramByte(0xcee0 + i, 0);
+                    memory.SetWramByte(0xcef0 + i, 0xff);
+                    native.SetNativeByte(0xcee0 + i, 0);
+                    native.SetNativeByte(0xcef0 + i, 0xff);
+                }
+                // Choose a deterministic initial rightward flight so the
+                // native bounce finishes on the padded boundary before the
+                // grounded handler eventually chooses an inward angle.
+                var seed = world.Random.CaptureState();
+                var probe = new OracleRandom();
+                for (int i = 1; i < 256; i++)
+                {
+                    seed = seed with { Rng1 = (byte)i, Rng2 = 0x37 };
+                    probe.RestoreState(seed); probe.Next(); probe.Next();
+                    if ((probe.Next().Value & 0x1e) == 8) break;
+                }
+                world.Random.RestoreState(seed);
+                native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
+                native[0xcd00] = 1;
+                var at = new Vector2(212, 243);
+                native[address] = 1; native[address + 1] = PartId.ItemDrop;
+                native.Word(address + 10, (int)at.Y * 256);
+                native.Word(address + 12, (int)at.X * 256);
+                var fairy = world.Spawn<ItemDropEffect>(new ItemDropSpawn(ItemDropDatabase.Fairy, at));
+                var app = new ApplicationValidationFixture(root);
+                bool movedOffscreen = false;
+                for (int tick = 0; tick < 100; tick++)
+                {
+                    Vector2 prior = fairy.PrecisePosition;
+                    app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                    // Only the native PART pass is relevant to this fixture.
+                    native[0xcc00] = (byte)world.FrameCounter;
+                    native.AdvanceParts();
+                    var now = world.Random.CaptureState();
+                    FailIf(fairy.Finished || native[address] == 0 || (int)fairy.State != native[address+4] ||
+                        fairy.PrecisePosition != new Vector2(native.Word(address+12), native.Word(address+10))/256 ||
+                        fairy.Angle != native[address+9] || fairy.Speed != native[address+16] ||
+                        fairy.Counter != native[address+6] || fairy.FairyMovementCounter != native[address+7] ||
+                        fairy.ZFixed != unchecked((short)native.Word(address+14)) ||
+                        now.Rng1 != native[0xff94] || now.Rng2 != native[0xff95] || now.Calls-seed.Calls != native.RandomCalls,
+                        $"{game}: native fairy tick {tick}, state {fairy.State}/{native[address+4]}, XY {fairy.PrecisePosition}/{native.Word(address+12)/256f},{native.Word(address+10)/256f}, angle {fairy.Angle}/{native[address+9]}, speed {fairy.Speed}/{native[address+16]}, RNG {now.Rng1:x2}{now.Rng2:x2}/{native[0xff94]:x2}{native[0xff95]:x2}.");
+                    movedOffscreen |= fairy.State == DropState.Grounded && prior.Y >= room.Height && fairy.PrecisePosition != prior;
+                    if (movedOffscreen) break;
+                }
+                FailIf(!movedOffscreen, $"{game}: native fairy must move despite its offscreen position when the wrapped forward collision byte is not $ff.");
+            });
+    }
+
     private static void CheckSharedItemDrops(ApplicationValidationFixture app, Player player, RoomSession rooms,
         RoomEntityManager entities, OracleSoundEngine sound, bool batched)
     {
