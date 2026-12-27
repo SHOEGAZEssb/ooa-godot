@@ -4710,7 +4710,6 @@ public sealed partial class ValidationRoot
             (3, 0xf8),
             (0, 0x25),
             (0, 0xaa),
-            (1, 0x46),
             (1, 0x65),
             (1, 0x68),
             (1, 0x75),
@@ -4733,6 +4732,18 @@ public sealed partial class ValidationRoot
         manager.Clear();
         RemoveChild(validationRoot);
         validationRoot.QueueFree();
+
+        // Room 1:46 contains Ralph's event-owned native script. It must
+        // use the actual session/factory rather than an ownerless NPC sweep.
+        ReinitializeGameplayForValidation();
+        LoadValidationRoom(1, 0x46);
+        FailIf(_entities.Entities<NpcCharacter>().Any(npc =>
+                npc.Record.Implementation == NpcImplementationClassification.DeliberatelyUnsupported),
+            "Room 1:46 instantiated an unsupported native interaction through the generic NPC path.");
+        FailIf(!_entities.EntityAdapters<NativeEventScriptNpcRoomEntity>().Any(actor =>
+                actor.Npc.Record is { Id: AgesInteractionId.Ralph, SubId: 0x09 }),
+            "Room 1:46 must instantiate Ralph through his native palace event owner.");
+
         GD.Print("Validated room 0:5a's TX_5700/TX_5701 intro monkeys, opposing $06/$07 " +
             "$20-frame animation loops, rooms 2:ea/2:eb's read-only 72-record family " +
             "table, one-Essence gate, two-Essence stage/personality save write, refill-bit clear, " +
