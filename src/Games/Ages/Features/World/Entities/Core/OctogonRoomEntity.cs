@@ -8,12 +8,11 @@ internal sealed class OctogonRoomEntity(OctogonCharacter actor,OctogonRoomEnviro
         IPostObjectItemCollisionRoomEntity, IObjectCollisionHeightRoomEntity, IPostObjectLinkContactRoomEntity,
         ISeedCollisionTarget, IBoomerangCollisionRoomEntity, ISwitchHookHittableRoomEntity,
         ISomariaBlockCollisionRoomEntity, IExpertPunchHittableRoomEntity, IBombCollisionRoomEntity,
-        IScreenTransitionPreloadRoomEntity, ISwordAttackerKnockbackRoomEntity, IBossShutterState
+        IScreenTransitionPreloadRoomEntity, IBossShutterState
 {
     private readonly OctogonBehaviorProfile _data = OctogonBehaviorProfile.Shared;
     private bool _outcomeTaken;
     private int _sword = ItemCollisionType.L1Sword;
-    private bool _armoredHit;
     public bool Finished => Entity.IsDead;
     public bool CountsAsEnemy => !Entity.ShellForm && !Finished;
     public bool BossIntroReady => Entity.State >= 8;
@@ -39,7 +38,7 @@ internal sealed class OctogonRoomEntity(OctogonCharacter actor,OctogonRoomEnviro
         (!inv || Entity.InvincibilityCounter == 0) && _data.Active[collision] != 0 && RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds,bounds);
     private bool Hit(int collision,Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)
     {
-        MeleeReportsContact = false; _armoredHit = false;
+        MeleeReportsContact = false;
         if (!Overlaps(collision,bounds)) return false;
         switch (Effects[collision])
         {
@@ -47,7 +46,7 @@ internal sealed class OctogonRoomEntity(OctogonCharacter actor,OctogonRoomEnviro
             case CollisionEffect.Effect21:
                 if (!Entity.Damage(origin,damage)) return false; MeleeReportsContact = true; world.Sound(SoundId.SndBossDamage); return true;
             case CollisionEffect.Effect1b:
-                if (!Entity.Deflect()) return false; MeleeReportsContact = true; _armoredHit = true;
+                if (!Entity.Deflect()) return false; MeleeReportsContact = true;
                 spawns.Add(new EnemyClinkSpawn(BoomerangCollisionResponse.Midpoint(Entity.Position,bounds.GetCenter()))); world.Sound(SoundId.SndBombLand); return true;
             case CollisionEffect.Effect1c: Entity.PublishCollision(); MeleeReportsContact = true; return true;
             case CollisionEffect.Effect20: Entity.SeedCollision(origin); return true;
@@ -60,12 +59,6 @@ internal sealed class OctogonRoomEntity(OctogonCharacter actor,OctogonRoomEnviro
     public bool ApplyBombCollision(IBombExplosionRoomEntity bomb,ICollection<RoomEntitySpawn> spawns) =>
         bomb.CollisionEnabled && RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ,bomb.CollisionZ,bomb.CollisionZRadius) &&
         Hit(ItemCollisionType.Bomb,bomb.CollisionBounds,bomb.CollisionBounds.GetCenter(),bomb.Damage,spawns);
-    public bool TryGetSwordAttackerKnockback(EnemyKnockbackStrength strength,out SwordAttackerKnockback response)
-    {
-        var profile = EnemyBehaviorTables.For(AgesGameContent.AssetRoot).ArmoredSwordAttackerKnockback;
-        int frames = !_armoredHit ? 0 : strength == EnemyKnockbackStrength.High ? profile.HighFrames : strength == EnemyKnockbackStrength.Low ? profile.LowFrames : profile.NormalFrames;
-        _armoredHit = false; response = new(Entity.Position,frames); return frames != 0;
-    }
     public BoomerangCollisionResponse ApplyBoomerangCollision(BoomerangItem item,ICollection<RoomEntitySpawn> spawns) =>
         item.CollisionEnabled && RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ,item.ZHigh,7) && Hit(ItemCollisionType.L1Boomerang,item.CollisionBounds,item.Position,item.Damage,spawns)
             ? new(true,Effects[ItemCollisionType.L1Boomerang] != 0) : default;

@@ -102,6 +102,34 @@ public sealed partial class ValidationRoot
             }
             FailIf(!changedLayer || !emitted.Contains(0x48),$"Octogon room$5:${room:x2} must complete its timed layer change and produce native depth charges: changed={changedLayer}, depth={main.Depth}, state=${main.State:x2}, phaseCounter={main.Counter2}, emitted={string.Join(',',emitted)}.");
             if (room == 0x2d) FailIf(!emitted.Contains(0x55),"Underwater Octogon must produce its trapping bubble.");
+            else
+            {
+                // collisionEffect1b creates a clink but its LINKDMG_1c
+                // does not write an attacker recoil counter.
+                for (int wait = 0; wait < 400 && !slots.OccupiedSlots().Any(pair =>
+                    pair.Entity.Node is OctogonCharacter { ShellForm: true, CollisionEnabled: true, InvincibilityCounter: 0 }); wait++)
+                    Step();
+                var shellSlot = slots.OccupiedSlots().FirstOrDefault(pair =>
+                    pair.Entity.Node is OctogonCharacter { ShellForm: true, CollisionEnabled: true, InvincibilityCounter: 0 });
+                FailIf(shellSlot.Entity is null, "The surface fixture must expose Octogon's collidable shell.");
+                var shell = (OctogonCharacter)shellSlot.Entity!.Node;
+                int address = 0xd080 + shellSlot.Index * 256;
+                int collision = SwordCollision.Type(SwordActionState.Spin, 1);
+                int initialHealth = shell.Health;
+                rom.HitWithSword(collision, 4, shellSlot.Index);
+                ((ILinkSwordStateAwareRoomEntity)shellSlot.Entity).SetLinkSwordState(SwordActionState.Spin, 1);
+                var spawns = new List<RoomEntitySpawn>();
+                bool accepted = ((ISwordHittableRoomEntity)shellSlot.Entity).ApplySwordHit(shell.CollisionBounds,
+                    shell.Position - Vector2.Right, 4, EnemyKnockbackStrength.Normal, spawns);
+                bool attackerRecoil = shellSlot.Entity is ISwordAttackerKnockbackRoomEntity recoil &&
+                    recoil.TryGetSwordAttackerKnockback(EnemyKnockbackStrength.Normal, out var response) && response.Frames != 0;
+                FailIf(!accepted || attackerRecoil || rom[0xd72d] != 0 ||
+                    shell.Health != initialHealth || shell.Health != rom[address + 0x29] ||
+                    !shell.NativeHitPending || (rom[address + 0x2a] & 0x80) == 0 ||
+                    (shell.InvincibilityCounter & 0xff) != rom[address + 0x2b] ||
+                    spawns.OfType<EnemyClinkSpawn>().Count() != 1,
+                    "Octogon shell must deflect the spin sword with the native clink and no attacker recoil.");
+            }
         }
         GD.Print("Validated executed clean-US Octogon body/shell initialization, visible sprite pixels and underwater palette, timed layer changes, attacks, fixed movement, shared handoff bytes and ordered native child/RNG updates through split/batched gameplay.");
     }
