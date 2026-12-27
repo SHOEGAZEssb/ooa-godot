@@ -80,24 +80,31 @@ jobs:
           echo "TAS_GODOT=$godot" >> "$GITHUB_ENV"
           dotnet nuget add source "$folder/GodotSharp/Tools/nupkgs" --name pinned-godot
 
-      - name: Build both verified ROMs and import gameplay assets
-        shell: pwsh
+      - name: Prepare ROMs and compile the independent game assembly concurrently
+        shell: bash
         env:
           OOA_ROM_BUILD_BASH: /usr/bin/bash
         run: |
-          . ./tools/Resolve-OracleRom.ps1
-          $ages = Resolve-OracleRom -Game ages -RequireSymbols -LockTimeoutSeconds 0
-          $seasons = Resolve-OracleRom -Game seasons -RequireSymbols -LockTimeoutSeconds 0
-          & ./tools/import_oracles.ps1 -Rom $ages -SeasonsRom $seasons
-          if ($LASTEXITCODE) { throw "Importer failed ($LASTEXITCODE)" }
-          $selected = if ($env:GAME -eq 'ages') { $ages } else { $seasons }
-          "TAS_ROM=$selected" >> $env:GITHUB_ENV
-      - name: Build game and test replay harness
-        shell: bash
-        run: |
           set -euo pipefail
-          dotnet build oracles.csproj --configuration Debug -t:Rebuild -p:Optimize=true --warnaserror
-          python3 -m unittest discover -s tools/tas_replay -p 'test_*.py'
+          # The source-only game build does not consume generated ROM assets.
+          dotnet build oracles.csproj --configuration Debug -t:Rebuild -p:Optimize=true --warnaserror &
+          build_pid=$!
+          trap 'kill "$build_pid" 2>/dev/null || true' EXIT
+          pwsh -NoLogo -NoProfile -Command '
+            $ErrorActionPreference = "Stop"
+            . ./tools/Resolve-OracleRom.ps1
+            $ages = Resolve-OracleRom -Game ages -RequireSymbols -LockTimeoutSeconds 0
+            $seasons = Resolve-OracleRom -Game seasons -RequireSymbols -LockTimeoutSeconds 0
+            & ./tools/import_oracles.ps1 -Rom $ages -SeasonsRom $seasons
+            if ($LASTEXITCODE) { throw "Importer failed ($LASTEXITCODE)" }
+            $selected = if ($env:GAME -eq "ages") { $ages } else { $seasons }
+            "TAS_ROM=$selected" >> $env:GITHUB_ENV'
+          wait "$build_pid"
+          trap - EXIT
+
+      - name: Test replay harness
+        shell: bash
+        run: python3 -m unittest discover -s tools/tas_replay -p 'test_*.py'
 
       - name: Decode compatible BIOS into isolated runner temp directory
         shell: bash
