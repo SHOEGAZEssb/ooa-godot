@@ -37,7 +37,7 @@ internal sealed partial class BariCharacter : EnemyCharacter, ITerrainShadowSour
         Angle = angle;
         ZFixed = zHigh << 8;
         CollisionMode = _behavior.NormalMode;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record));
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain, nativeSpeed: () => Speed);
         Visible = false;
     }
@@ -65,6 +65,11 @@ internal sealed partial class BariCharacter : EnemyCharacter, ITerrainShadowSour
 
     internal BariUpdateEvent UpdateFrame(Vector2 target, int frameCounter)
     {
+        if (State == 0)
+        {
+            PrepareForScreenTransition();
+            return BariUpdateEvent.None;
+        }
         bool hit = NativeHitPending;
         bool stunned = State != 0 && !hit && !HasActiveKnockback && Health > 0 && _stunCounter != 0;
         if (stunned)
@@ -80,11 +85,6 @@ internal sealed partial class BariCharacter : EnemyCharacter, ITerrainShadowSour
             if (Record.SubId == 0 && CollisionMode != _behavior.ElectricMode &&
                 _pendingCollision >= _behavior.SplitMinimumCollision && _pendingCollision != ItemCollisionType.GaleSeed)
                 State = 10;
-        }
-        if (State == 0)
-        {
-            PrepareForScreenTransition();
-            return BariUpdateEvent.None;
         }
         _bobCounter = (_bobCounter - 1) & 0xff;
         ZFixed = (_behavior.ZValues[(_bobCounter & _behavior.BobMask) >> _behavior.BobShift].Value << 8) | (ZFixed & 0xff);
@@ -152,7 +152,7 @@ internal sealed partial class BariCharacter : EnemyCharacter, ITerrainShadowSour
     internal void PrepareForScreenTransition()
     {
         if (State != 0) return;
-        _random.Next(); // enemyStandardUpdate's var3d, before species RNG.
+        ConsumeNativeStandardInit(_random); // enemyStandardUpdate before species RNG.
         State = 8;
         Counter1 = _behavior.InitialCounter;
         Speed = Record.SubId == 0 ? _behavior.LargeSpeed : _behavior.SmallSpeed;

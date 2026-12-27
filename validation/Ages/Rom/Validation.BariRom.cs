@@ -21,6 +21,9 @@ public sealed partial class ValidationRoot
             var rom = new EnemyStatusRom(_currentRoom, _saveData, _random.Calls);
             rom[0xcc08] = ValidationRom.LoadCleanUs().Span[0xfdd4b + 0x3c * 4];
             rom[0xd080] = 0x11; rom[0xd081] = 0x3c;
+            FailIf(parent.Health != rom[0xd0a9] || parent.Animation.RemainingUpdates != rom[0xd0a0] ||
+                parent.AnimationParameter != rom[0xd0a1],
+                "Bari allocation must retain zero native health and animation until its first admitted update.");
             rom.Word(0xd08a, 0x8800); rom.Word(0xd08c, 0x8800);
             var seed = _random.CaptureState(); rom[0xff94] = seed.Rng1; rom[0xff95] = seed.Rng2;
             int initialKillSounds = _sound.PlayRequestsFor(SoundId.SndKillEnemy);
