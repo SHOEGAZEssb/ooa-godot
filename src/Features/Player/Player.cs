@@ -1426,19 +1426,10 @@ public partial class Player : Node2D
 		}
 		else
 		{
-			// harpFluteParent calls putLinkOnGround, which selects the walk
-			// animation without changing direction, XY fractions or damage state.
-			Vector2 precisePosition = _precisePosition;
-			float invincibility = _enemyInvincibilityFrames;
-			int pendingDamage = _pendingContactDamageRaw;
-			bool contactSignal = _nativeContactSignal;
-			WarpTo(portalPosition, recordSafe: false);
+			// harpFluteParent grounds the live Link slot, retaining position and damage
+			// while selecting WALK directly instead of advancing the Pegasus cursor.
 			BeginRoomWarpTransition();
-			_precisePosition = precisePosition;
-			_enemyInvincibilityFrames = invincibility;
-			_pendingContactDamageRaw = pendingDamage;
-			_nativeContactSignal = contactSignal;
-			ResetLinkWalkAnimation();
+			PutOnGroundForScript();
 		}
 		_lastMovementInput = Vector2.Zero;
 		QueueRedraw();

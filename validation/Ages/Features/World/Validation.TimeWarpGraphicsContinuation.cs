@@ -2,6 +2,44 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateAgesHarpWarpPhysicalClearRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Ages, (root, _) =>
+        {
+            var session=root._gameplaySession!;
+            var rooms=session.Rooms;
+            var world=session.Entities;
+            var player=root._scene.Player;
+            var transitions=(AgesRoomTransitionController)session.Transitions;
+            root.LoadDebugRoom(1,0x09);
+            world.Clear();
+            player.WarpTo(new(64.9375f,84.9375f));
+            var position=player.PrecisePosition;
+            var memory=rooms.RuntimeState;
+            var native=new BraceletRom(rooms.CurrentRoom,player.Position,ObjectDirection.Down,0xff);
+            native.LoadSave(rooms.SaveData);
+            LinkNativeAnimationDatabase.For(rooms.AssetRoot).Set(memory,0x10);
+            native.InitializeWalkingAnimation();
+            memory.SetWramByte(0xd020,1); native[0xd020]=1;
+            memory.SetField("wPegasusSeedCounter",0x80);
+            memory.SetField("wPegasusSeedCounter",0x02,1);
+            int timer=memory.FieldAddress("wPegasusSeedCounter");
+            native.SetNativeByte(timer,0x80); native.SetNativeByte(timer+1,0x02);
+            var pegasus=((PlayerWorld)player.World).Satchel.Pegasus;
+            world.RequestPegasusDust(pegasus,signal:false);
+            native[0xdf00]=3; native[0xdf01]=0x1a;
+            transitions.ApplyHarpTimeWarp(player,player.Position);
+            native.ClearPhysicalItems();
+            FailIf(!transitions.TimeWarpActive || player.PrecisePosition!=position ||
+                world.ReservedPegasusDust is not null || native[0xdf00]!=0 ||
+                pegasus.RawCounter!=(native.ReadNativeByte(timer)|native.ReadNativeByte(timer+1)<<8),
+                "Direct Harp timewarp must clear reserved physical dust while retaining Link position and seed timer.");
+            foreach(int address in new[]{0xd020,0xd021,0xd022,0xd023,0xd030,0xd031})
+                FailIf(memory.ReadWramByte(address)!=native[address],
+                    "Direct Harp timewarp must use native grounded WALK restart.");
+        });
+    }
+
     private void ValidateAgesTimeWarpGraphicsContinuation()
     {
         WithGameplayCheckpoint(OracleGame.Ages, (root, batched) =>

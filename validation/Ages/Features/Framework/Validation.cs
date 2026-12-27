@@ -1074,6 +1074,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedLinkIdOverrideRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateAgesLinkCutscenePathsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedScriptGroundingRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedPhysicalItemClearRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedParentAnimationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedParentButtonsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStaticObjectsRom, requiresRom: true, usesAgesFixture: false);
@@ -2214,6 +2215,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateTimePortals);
         RunIsolatedValidation(ValidateTimeWarpLandingFidelity);
         RunIsolatedValidation(ValidateAgesTimeWarpGraphicsContinuation, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateAgesHarpWarpPhysicalClearRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateTimePortalContactFidelity);
         RunIsolatedValidation(ValidateTemporaryTimePortalWatchdogRom, requiresRom: true);
         RunIsolatedValidation(ValidateHiddenPortalSpots);

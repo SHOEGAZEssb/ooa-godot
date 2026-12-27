@@ -2403,7 +2403,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			// an attached burning-enemy flame represents PART$12; clearing
 			// Items must not strand its burn target. Free flames remain Items.
 			if (entity is EmberSeedRoomEntity { IsFlamePart: true }) continue;
-			if (entity is not (INativeItemRoomEntity or IPlayerProjectileRoomEntity or ISeedProjectileRoomEntity or BombRoomEntity or BoomerangRoomEntity or BombchuRoomEntity))
+			if (entity is not (INativeItemRoomEntity or IPlayerProjectileRoomEntity or ISeedProjectileRoomEntity or BombRoomEntity or BoomerangRoomEntity or BombchuRoomEntity or PegasusDustRoomEntity))
 				continue;
 			_activeEntities.Remove(entity);
 			FreeEntity(entity);

@@ -51,6 +51,44 @@ public sealed partial class ValidationRoot
             });
     }
 
+    private void ValidateSharedPhysicalItemClearRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var memory = rooms.RuntimeState;
+                var player = root._scene.Player;
+                world.Clear();
+                player.WarpTo(new(72, 48));
+                var pegasus = ((PlayerWorld)player.World).Satchel.Pegasus;
+                var native = new BraceletRom(rooms.CurrentRoom, player.Position, ObjectDirection.Down, 0xff, game: game);
+                native.LoadSave(rooms.SaveData);
+                LinkNativeAnimationDatabase.For(rooms.AssetRoot).Set(memory, 0x10);
+                native.InitializeWalkingAnimation();
+                memory.SetWramByte(0xd020,1); native[0xd020]=1;
+                memory.SetField("wPegasusSeedCounter",0x80);
+                memory.SetField("wPegasusSeedCounter",0x82,1);
+                int timer=memory.FieldAddress("wPegasusSeedCounter");
+                native.SetNativeByte(timer,0x80); native.SetNativeByte(timer+1,0x82);
+                world.RequestPegasusDust(pegasus,signal:false);
+                native[0xdf00]=3; native[0xdf01]=0x1a;
+                var before=player.PrecisePosition;
+                player.ClearNativeItemParents(); player.DropHeldItemsForScript();
+                world.ClearPhysicalPlayerItems(); player.PutOnGroundForScript();
+                native.ClearPhysicalItems();
+                FailIf(world.ReservedPegasusDust is not null || native[0xdf00]!=0 ||
+                    !pegasus.Active || pegasus.RawCounter != (native.ReadNativeByte(timer) |
+                        native.ReadNativeByte(timer+1)<<8) || player.PrecisePosition!=before,
+                    $"{game}: clearAllItemsAndPutLinkOnGround must remove physical dust without clearing the seed timer or relocating Link.");
+                foreach (int address in new[] {0xd020,0xd021,0xd022,0xd023,0xd030,0xd031})
+                    FailIf(memory.ReadWramByte(address)!=native[address],
+                        $"{game}: physical item clearance must select the original grounded WALK pose.");
+            });
+    }
+
     private void ValidateSharedLinkAnimationRom()
     {
         int comparisons = 0;

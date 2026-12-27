@@ -297,6 +297,14 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
         // interactionBeginTimewarp copies the portal's position into w1Link,
         // forces DIR_DOWN, and calls restartSound before CUTSCENE_TIMEWARP is
         // serviced on the next update.
+        if (createDestinationPortal)
+        {
+            // harpFluteParent.s calls clearAllItemsAndPutLinkOnGround. A
+            // portal contact instead retains the existing animation/items.
+            player.ClearNativeItemParents();
+            player.DropHeldItemsForScript();
+            _entities.ClearPhysicalPlayerItems();
+        }
         player.BeginTimeWarpTransition(portalPosition, portalContact: !createDestinationPortal);
         _sound.RestartSound();
         _roomView.SetBackgroundFade(Colors.Black, 0.0f);
