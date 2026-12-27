@@ -64,15 +64,22 @@ def check_masks(candidate_path, baseline_path=None, *, reference, bios_sha256, p
 
 def check_rows(candidate, count, baseline=None):
     known = occupancy = 0
+    # equal consecutive raw masks have the same valid bit counts, while the
+    # baseline and update-count checks still run for every row.
+    previous_raw = None
     for update in range(count):
         raw = candidate.read(ROW.size)
         if len(raw) != ROW.size:
             raise ValueError(f"candidate coverage truncated at update {update}")
-        actual = ROW.unpack(raw)
-        if any(mask & ~COVERAGE_ALL or mask and not mask & 1 for mask in actual):
-            raise ValueError(f"invalid candidate coverage bits at update {update}")
-        known += sum(mask.bit_count() for mask in actual)
-        occupancy += sum(mask & 1 for mask in actual)
+        if raw != previous_raw:
+            actual = ROW.unpack(raw)
+            if any(mask & ~COVERAGE_ALL or mask and not mask & 1 for mask in actual):
+                raise ValueError(f"invalid candidate coverage bits at update {update}")
+            row_known = sum(mask.bit_count() for mask in actual)
+            row_occupancy = sum(mask & 1 for mask in actual)
+            previous_raw = raw
+        known += row_known
+        occupancy += row_occupancy
         if baseline is None:
             continue
         required_raw = baseline.read(ROW.size)

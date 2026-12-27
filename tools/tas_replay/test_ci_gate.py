@@ -1,11 +1,12 @@
 import copy
 import gzip
+import io
 from pathlib import Path
 import tempfile
 import unittest
 
 from ci_gate import complete_report, DIFFERENCES, COUNTS, MISMATCH_COUNTS
-from coverage_mask import ADDRESSES, CoverageWriter, check_masks
+from coverage_mask import ADDRESSES, ROW, CoverageWriter, check_masks, check_rows
 from native import ROM_HASHES, read_movie, native_object_slots
 from run import bundled_movie
 from slot_state import COVERAGE_BITS, FIELDS, SLOT_COUNT, SlotComparisonCache, compare_slots
@@ -94,3 +95,18 @@ class CiGateTest(unittest.TestCase):
             write(candidate, known, shifted, empty)
             with self.assertRaisesRegex(ValueError, "trailing"):
                 check_masks(candidate, baseline, reference=ref, bios_sha256="bios-sha", plan_sha256="plan-sha")
+
+    def test_repeated_coverage_rows_keep_counts_and_check_every_baseline_update(self):
+        known = (1 | COVERAGE_BITS["x_fixed"],) + (1,) * (SLOT_COUNT - 1)
+        more = (known[0] | COVERAGE_BITS["y_fixed"],) + known[1:]
+        encoded = ROW.pack(*known)
+        candidate = encoded * 4
+        self.assertEqual(check_rows(io.BytesIO(candidate), 4, io.BytesIO(candidate)), (4 * SLOT_COUNT, 4))
+        self.assertEqual(check_rows(io.BytesIO(candidate), 4), (4 * SLOT_COUNT, 4))
+        # The candidate is unchanged, but the third baseline row requires a new bit.
+        baseline = encoded * 2 + ROW.pack(*more) + encoded
+        with self.assertRaisesRegex(ValueError, "update 2, slot 0xD000"):
+            check_rows(io.BytesIO(candidate), 4, io.BytesIO(baseline))
+        invalid = ROW.pack(COVERAGE_BITS["x_fixed"], *known[1:])
+        with self.assertRaisesRegex(ValueError, "invalid candidate coverage bits at update 2"):
+            check_rows(io.BytesIO(encoded * 2 + invalid * 2), 4)

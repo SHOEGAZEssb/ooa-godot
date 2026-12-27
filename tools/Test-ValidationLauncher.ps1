@@ -506,8 +506,12 @@ public static class ValidationLauncherFixture {
         $first = Get-Content -LiteralPath (Join-Path $reports 'partition-1.json') -Raw | ConvertFrom-Json
         $secondPath = Join-Path $reports 'partition-2.json'
         $secondText = [IO.File]::ReadAllText($secondPath)
+        $secondClean = $secondText | ConvertFrom-Json
+        if (($first.Workers.Index -join ',') -cne '1,3,5,7' -or ($secondClean.Workers.Index -join ',') -cne '2,4,6,8') {
+            throw 'Global shard indices must be striped across runners.'
+        }
         foreach ($fault in @('missing-partition', 'duplicate-partition', 'duplicate-worker', 'missing-worker', 'duplicate-scenario',
-            'missing-scenario', 'skip', 'failure', 'registered-count', 'different-profile', 'missing-timing', 'invalid-timing',
+            'missing-scenario', 'skip', 'failure', 'registered-count', 'different-profile', 'missing-timing', 'invalid-timing', 'old-mapping',
             'missing-matrix', 'duplicate-matrix', 'foreign-matrix', 'matrix-gap', 'matrix-overlap', 'matrix-domain', 'matrix-cases')) {
             $second = $secondText | ConvertFrom-Json
             switch ($fault) {
@@ -526,6 +530,7 @@ public static class ValidationLauncherFixture {
                 'different-profile' { $second.ProfileHash = 'different' }
                 'missing-timing' { $second.Timings = @($second.Timings | Select-Object -Skip 1) }
                 'invalid-timing' { $second.Timings[0].Milliseconds = 'NaN' }
+                'old-mapping' { $second.SchemaVersion = 1 }
                 'missing-matrix' { $second.MatrixCases = @($second.MatrixCases | Select-Object -Skip 1) }
                 'duplicate-matrix' { $second.MatrixCases += $second.MatrixCases[0] }
                 'foreign-matrix' { $second.MatrixCases[0] = $first.MatrixCases[0] }

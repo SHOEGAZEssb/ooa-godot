@@ -155,7 +155,8 @@ try {
         $job = [OracleValidation.UnixValidationProcessJob]::new()
     }
     for ($index = 1; $index -le $Workers; $index++) {
-        $globalIndex = ($PartitionIndex - 1) * $Workers + $index
+        # spread the longest first-assigned shards across distinct runners.
+        $globalIndex = ($index - 1) * $PartitionCount + $PartitionIndex
         $stdout = Join-Path $logRoot "$globalIndex.stdout.log"
         $stderr = Join-Path $logRoot "$globalIndex.stderr.log"
         $engineLog = Join-Path $logRoot "$globalIndex.godot.log"
@@ -385,7 +386,7 @@ try {
         }
         [void][IO.Directory]::CreateDirectory((Split-Path $ResultPath -Parent))
         $report = [ordered]@{
-            SchemaVersion = 1; PartitionIndex = $PartitionIndex; PartitionCount = $PartitionCount
+            SchemaVersion = 2; PartitionIndex = $PartitionIndex; PartitionCount = $PartitionCount
             WorkersPerPartition = $Workers; TotalWorkers = $totalWorkers; Registered = $registered
             ProfileHash = $profileHash; ElapsedSeconds = $timer.Elapsed.TotalSeconds
             ScriptRetention = -not $DisableScriptRetention

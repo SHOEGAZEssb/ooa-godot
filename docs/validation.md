@@ -302,8 +302,9 @@ measurements exist. The launcher reports case counts and summed range times by
 family, with comparisons against the supplied timing profile. Summed scenario
 time is distinct from parallel elapsed time. Complete local runs reject missing
 or overlapping ranges; partition and focused reports identify selected ranges.
-For distributed runs, `-PartitionIndex INDEX -PartitionCount COUNT` assigns a
-contiguous group of global shards to this runner. `-Workers` is the number of
+For distributed runs, `-PartitionIndex INDEX -PartitionCount COUNT` assigns
+global shards `INDEX`, `INDEX + COUNT`, and so on to this runner, spreading
+heavy first-assigned scenarios across runners. `-Workers` is the number of
 processes on each runner; every partition must use the same worker count and
 timing-profile snapshot. Distributed runs require `-ResultPath PATH` and reject
 focused filters and ROM skips. CI selects one immutable timing-cache key before
@@ -311,7 +312,7 @@ starting partitions and reuses it on failed-job retries; without a cached profil
 all partitions use round-robin scheduling.
 A partition success is not a full-suite pass.
 `tools/Merge-ValidationResults.ps1` verifies every partition report and writes
-the complete timing profile only after exact scenario coverage is established.
+the complete timing profile only after exact scenario and matrix domain coverage is established.
 Ordinary local runs still default to one complete eight-worker suite.
 Use this launcher for focused runs too: `-ValidateOnly` selects scenarios
 in one worker, sharing process startup while retaining each scenario's fresh

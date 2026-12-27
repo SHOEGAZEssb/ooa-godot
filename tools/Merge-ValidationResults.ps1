@@ -19,7 +19,7 @@ $totalWorkers = $PartitionCount * $WorkersPerPartition
 $longest = 0.0
 foreach ($file in $files) {
     $report = Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json
-    if ($report.SchemaVersion -ne 1 -or $report.PartitionCount -ne $PartitionCount -or
+    if ($report.SchemaVersion -ne 2 -or $report.PartitionCount -ne $PartitionCount -or
         $report.WorkersPerPartition -ne $WorkersPerPartition -or $report.TotalWorkers -ne $totalWorkers -or
         $report.PartitionIndex -lt 1 -or $report.PartitionIndex -gt $PartitionCount -or
         -not $partitions.Add($report.PartitionIndex)) {
@@ -37,8 +37,8 @@ foreach ($file in $files) {
     $partitionExecuted = 0
     $partitionNames = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     foreach ($worker in $report.Workers) {
-        $firstIndex = ($report.PartitionIndex - 1) * $WorkersPerPartition + 1
-        if ($worker.Index -lt $firstIndex -or $worker.Index -ge $firstIndex + $WorkersPerPartition -or
+        if ($worker.Index -lt 1 -or $worker.Index -gt $totalWorkers -or
+            ($worker.Index - 1) % $PartitionCount + 1 -ne $report.PartitionIndex -or
             -not $workers.Add($worker.Index) -or $worker.Skipped -ne 0 -or $worker.Failed -ne 0 -or
             $null -eq $worker.Executed -or $worker.Executed -lt 0 -or
             @($worker.ScenarioNames).Count -ne $worker.Executed) {
