@@ -331,7 +331,9 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         if (effect is CollisionEffect.SwordLowKnockback or CollisionEffect.Sword or CollisionEffect.SwordHighKnockback or CollisionEffect.SwordNoKnockback)
         {
             ApplyMeleeItemCollision(collision, bounds, origin, -unchecked((sbyte)seed.Damage), spawns);
-            return new(true, SeedHitResult.Activate, false);
+            // The late hit writes Item.var2a. A Mystery projectile must
+            // dispatch its selected seed on the next visit, like status hits.
+            return new(true, seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate, false);
         }
         return ApplyStatusSeedCollision(effect, collision, bounds, origin, seed, spawns,
             () => owner.PartSlotAvailable, () => owner.Random.Next().Value);
