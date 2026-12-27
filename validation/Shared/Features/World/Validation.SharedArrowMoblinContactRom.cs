@@ -7,7 +7,11 @@ public sealed partial class ValidationRoot
     private void ValidateSharedWhispBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Whisp);
     private void ValidateSharedRopeBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Rope);
     private void ValidateSharedLeeverBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Leever);
-    private void ValidateSharedHardhatBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.HardhatBeetle);
+    private void ValidateSharedHardhatBodyContactRom()
+    {
+        CompareSharedEnemyBodyContactRom(EnemyId.HardhatBeetle);
+        CompareSharedEnemyBodyContactRom(AgesEnemyId.HarmlessHardhatBeetle, OracleGame.Ages);
+    }
     private void ValidateSharedSpikedBeetleBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.SpikedBeetle);
     private void ValidateSharedSwordEnemyContactRom()
     {
@@ -105,6 +109,11 @@ public sealed partial class ValidationRoot
                         player.HealthQuarters != native.ReadNativeByte(hpAddress),
                         $"{game}: enemy ${enemyId:x2} body contact update {update}: hit {actor.NativeHitPending}/{pending}, " +
                         $"counter {Motion().Counter}/{native[slot+6]}, HP {player.HealthQuarters}/{native.ReadNativeByte(hpAddress)}.");
+                    if (ages && enemyId == AgesEnemyId.HarmlessHardhatBeetle)
+                        FailIf(player.InvincibilityFrames != unchecked((sbyte)native[0xd02b]) ||
+                            player.KnockbackFrames != native[0xd02d] || actor.InvincibilityCounter != unchecked((sbyte)native[slot+0x2b]) ||
+                            actor.KnockbackCounter != native[slot+0x2d],
+                            "Harmless Hardhat contact must retain the original recoil and JUST_HIT without enemy damage.");
                     consumed = hit && !pending; hit |= pending;
                 }
                 FailIf(!hit || !consumed, $"{game}: native enemy ${enemyId:x2} contact must publish and consume JUST_HIT.");

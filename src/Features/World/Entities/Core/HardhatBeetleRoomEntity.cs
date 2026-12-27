@@ -53,10 +53,13 @@ internal sealed class HardhatBeetleRoomEntity
         if (player.IsUsingShield && CombatDescriptor.Combat.Intersects(player.ShieldCollisionBounds))
         { base.HandleLinkContact(player); return; }
         // collision $42/$00 selects collisionEffect06: LINKDMG_14 and
-        // ENEMYDMG_1c. Only Link recoils, with no health subtraction.
-        if (!Entity.IsDead && Entity.CollisionEnabled && Entity.InvincibilityCounter == 0 &&
+        // ENEMYDMG_1c. Only Link recoils, but the enemy still sets JUST_HIT.
+        if (!Entity.IsDead && !Entity.NativeHitPending && Entity.CollisionEnabled && Entity.InvincibilityCounter == 0 &&
             player.OverlapsEnemyCollision(Entity.CollisionBounds) && player.TryApplyHarmlessContactRecoil(Entity.Position))
+        {
+            OnNativeLinkHit();
             CombatDescriptor.RequestSound(SoundId.SndBombLand);
+        }
     }
     public void UpdateFrame(
         RoomEntityFrame frame,
