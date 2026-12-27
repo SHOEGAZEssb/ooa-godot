@@ -36,7 +36,6 @@ internal partial class RopeCharacter : EnemyCharacter, ITerrainShadowSource
     internal int ScentAttractionCounter => _scentAttraction.Counter;
     internal int ZFixed { get => _zFixed; set => _zFixed = value; }
     internal int SpeedZ => _speedZ;
-    private bool _hookHitPending;
     private int _stunCounter;
     private bool _burnCollisionDisabled;
     internal int StunCounter => _stunCounter;
@@ -99,13 +98,12 @@ internal partial class RopeCharacter : EnemyCharacter, ITerrainShadowSource
         Vector2? scentSeedTarget = null,
         int linkDirection = 0, int frameCounter = 0)
     {
-        if (_hookHitPending)
+        if (ConsumeNativeHitStatus())
         {
-            // ENEMYSTATUS_JUST_HIT precedes recoil/health dispatch. Rope's
-            // handler returns without movement or decrementing knockback.
-            _hookHitPending = false;
-            if (_spawnCollision && CheckHazards()) return;
+            // Rope checks hazards on JUST_HIT before returning without
+            // movement or decrementing knockback. Use the common hit latch.
             AdvanceInvincibilityCounter();
+            if (_spawnCollision) CheckHazards();
             return;
         }
         if (IsDead)
@@ -298,9 +296,8 @@ internal partial class RopeCharacter : EnemyCharacter, ITerrainShadowSource
 
     internal bool TakeSwitchHookHit(Vector2 linkPosition, int damage)
     {
-        if (!TakeSwordHit(linkPosition, damage)) return false;
+        if (!TakeDeferredSwordHit(linkPosition, damage)) return false;
         ApplySwordKnockback(linkPosition, EnemyKnockbackStrength.Low);
-        _hookHitPending = true;
         return true;
     }
 

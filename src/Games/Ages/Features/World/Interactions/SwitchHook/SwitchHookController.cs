@@ -25,6 +25,7 @@ internal sealed class SwitchHookController(Node worldRoot, RoomSession rooms, Ro
         if (Item is not null) { Item.Free(); Item = null; }
         player.SelectCarriedObjectReleaseDirection(input);
         var pose = player.CaptureNativeItemChildPose();
+        player.ClearNativeLinkPlanarVelocity();
         _player = player;
         Item = new(_database, player.Inventory.SwitchHookLevel, pose.Position, pose.Direction, sound, this);
         Item.BindMovementMemory(entities.RuntimeState);
@@ -40,6 +41,7 @@ internal sealed class SwitchHookController(Node worldRoot, RoomSession rooms, Ro
         if (!Active) return;
         if (Item is null || Item.Finished) { ClearParent(); return; }
         CompanionRuntimeState.SetMountingLock(entities.RuntimeState, 1);
+        player.ClearNativeLinkPlanarVelocity();
         if (player.KnockbackFrames > 0) Item.RequestCancellation();
     }
     internal void UpdateItem(Player player, bool frozen) =>

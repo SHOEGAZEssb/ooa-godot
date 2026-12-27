@@ -191,6 +191,17 @@ public partial class Player
 		return immobilized;
 	}
 
+	// bank0.clearVariousLinkVariables, used before and during the Hook
+	// parent's active handler. Keep target speed/terrain mode intact.
+	internal void ClearNativeLinkPlanarVelocity()
+	{
+		_topDownMovementAngle = _sideScrollAngle = 0xff;
+		_topDownMovementSpeedRaw = _sideScrollSpeedRaw = 0;
+		_topDownMovementVelocityCounter = _sideScrollVelocityCounter = 0;
+		_topDownMermaidImpulseCounter = _sideScrollMermaidImpulseCounter = 0;
+		_inventory.RuntimeState.SetWramByte(0xd036, 0);
+	}
+
 	private bool ProcessItemParents(Vector2 input, bool checkTileWarps)
 	{
 		_bombchuParentInitializedThisUpdate = false;

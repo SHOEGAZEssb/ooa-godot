@@ -4,6 +4,51 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateSwitchHookUnderwaterVelocityResetRom()
+    {
+        foreach (bool batched in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            LoadValidationRoom(5, 0x2c); _entities.Clear();
+            _inventory.GiveTreasure(TreasureId.Flippers, 0);
+            _inventory.GiveTreasure(TreasureId.MermaidSuit, 0);
+            _inventory.GiveTreasure(TreasureId.SwitchHook, 1);
+            _inventory.EquipA(TreasureId.SwitchHook); _inventory.EquipB(0);
+            for (int y=0; y<_currentRoom.HeightInTiles; y++)
+            for (int x=0; x<_currentRoom.WidthInTiles; x++)
+                _currentRoom.SetPositionTileAndCollision(new(x*16+8,y*16+8), 0xa0, 0, 0);
+            _player.WarpTo(new(80,64)); _player.Face(Vector2I.Right);
+            _player.SetNativeCutsceneAngle(0xff, updateFacing: false);
+            _player.SetNativeCutsceneSpeed(0);
+            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 1, 80, 64);
+            native.InitializeLinkGameplay();
+            native[0xd009] = 0xff; native[0xd010] = 0;
+            int previous = 0, visit = 0;
+            void Step(int keys)
+            {
+                int edge = keys & ~previous; previous = keys;
+                int angle = (keys & 16) != 0 ? 8 : 0xff;
+                Vector2 input = angle == 8 ? Vector2.Right : Vector2.Zero;
+                StepGameplayUpdates(1, input, MenuRomActions(keys), MenuRomActions(edge), batched, () =>
+                {
+                    native.UpdateGameplay(edge, keys, angle, _entities.FrameCounter);
+                    Vector2 expected = new Vector2(native.Word(0xd00c),native.Word(0xd00a))/256;
+                    FailIf(_player.PrecisePosition != expected ||
+                        _player.NativePlanarSpeed != native[0xd010] ||
+                        _player.NativePlanarAngle != native[0xd009],
+                        $"Underwater Hook visit {++visit}: XY {_player.PrecisePosition}/{expected}, " +
+                        $"angle ${_player.NativePlanarAngle:x2}/${native[0xd009]:x2}, speed {_player.NativePlanarSpeed}/{native[0xd010]}.");
+                });
+            }
+            Step(0); Step(16); for (int i=0; i<4; i++) Step(16);
+            FailIf(_player.NativePlanarSpeed == 0, "Stage a real underwater Mermaid impulse before firing.");
+            Step(17);
+            for (int i=0; _player.IsUsingSwitchHook && i<100; i++) Step(0);
+            FailIf(_player.IsUsingSwitchHook, "Hook must finish its parent before the zero-input coast test.");
+            Step(0); Step(16); for (int i=0; i<5; i++) Step(16);
+        }
+    }
+
     private void ValidateSwitchHookLifecycleRom() => ValidateSwitchHookGameplayRom(false);
 
     private void ValidateSwitchHookTileExchangeRom() => ValidateSwitchHookGameplayRom(true);

@@ -1150,6 +1150,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSwitchHookTileExchangeRom, requiresRom: true);
         RunIsolatedValidation(ValidateSwitchHookWaterExchangeRom, requiresRom: true);
         RunIsolatedValidation(ValidateSwitchHookUnderwaterExchangeRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSwitchHookUnderwaterVelocityResetRom, requiresRom: true);
         RunIsolatedValidation(ValidateSwitchHookAllocationRom, requiresRom: true);
         RunIsolatedValidation(ValidateSwitchHookAirborneRom, requiresRom: true);
         RunIsolatedValidation(ValidateSwitchHookPegasusExchangeRom, requiresRom: true);
