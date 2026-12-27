@@ -1,4 +1,5 @@
 """Join native update events to their LCD sample intervals without guessing delays."""
+from collections import deque
 import gzip
 import json
 import time
@@ -143,7 +144,7 @@ def write_capture_plan(lcd_rows, timeline, output):
         for line in picture_plan_rows(row, due):
             output.write(line + "\n")
     for change in timeline.finish(last_sample):
-        output.write(f"{change['held']}\t{change['pressed']}\t1\t0\n")
+        output.write(tail_plan_row(change) + "\n")
 
 
 def picture_plan_rows(picture, due):
@@ -152,3 +153,55 @@ def picture_plan_rows(picture, due):
         return [f"{picture.get('raw_held', 0)}\t{picture.get('raw_pressed', 0)}\t0\t1"]
     return [f"{change['held']}\t{change['pressed']}\t1\t{int(i == len(due) - 1)}"
             for i, change in enumerate(due)]
+
+
+def tail_plan_row(change):
+    return f"{change['held']}\t{change['pressed']}\t1\t0"
+
+
+class NativeCapturePlan:
+    """Emit the same capture plan as the offline timeline directly from native events."""
+
+    def __init__(self, output):
+        self.output = output
+        self.pending = deque()
+        self.timeline = Timeline(self._pending_updates())
+        self.last_picture = -1
+        self.last_update = -1
+
+    @property
+    def count(self):
+        return self.timeline.count
+
+    def _pending_updates(self):
+        # Timeline consumes exactly the promised count at each paint. It
+        # therefore resumes this generator only after more events arrive.
+        # At finish(), the generator drains the remaining unpainted tail.
+        while self.pending:
+            yield self.pending.popleft()
+
+    def update(self, row):
+        if row["update"] != self.count + len(self.pending):
+            raise ValueError("Native capture plan has a missing or out-of-order update")
+        if type(row["samples"]) is not int or row["samples"] <= self.last_update:
+            raise ValueError("Native capture plan has nonincreasing update timestamps")
+        self.last_update = row["samples"]
+        # Never retain the comparatively large gameplay and object snapshots.
+        self.pending.append({key: row[key] for key in ("update", "samples", "held", "pressed")})
+
+    def picture(self, row):
+        if row["update_count"] != self.count + len(self.pending):
+            raise ValueError("Native capture plan paint does not match pending update count")
+        samples = row["samples"]
+        if self.pending and self.pending[-1]["samples"] > samples:
+            raise ValueError("Native capture plan update follows its assigned LCD sample")
+        if samples <= self.last_picture:
+            raise ValueError("Native capture plan has nonincreasing paint timestamps")
+        due = list(self.timeline.advance_to(row["update_count"], samples))
+        for line in picture_plan_rows(row, due):
+            self.output.write(line + "\n")
+        self.last_picture = samples
+
+    def finish(self):
+        for row in self.timeline.finish(self.last_picture):
+            self.output.write(tail_plan_row(row) + "\n")

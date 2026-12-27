@@ -210,10 +210,12 @@ def main():
         else:
             horizon_args = (["--updates", str(args.updates)] if args.updates is not None
                             else ["--frames", str(args.frames)])
+            plan_args = (["--capture-plan", str(out / "update-inputs.tsv")]
+                         if args.state_only and args.clock == "updates" else [])
             subprocess.run([sys.executable, str(TOOLS / "native.py"),
                             "--game", args.game, "--rom", str(args.rom.resolve()),
                             "--movie", str(args.movie.resolve()), "--core", str(args.core.resolve()),
-                            "--out", str(native), *horizon_args, *profile, *trace_clock, *state_only, *object_slots], check=True)
+                            "--out", str(native), *horizon_args, *profile, *trace_clock, *state_only, *object_slots, *plan_args], check=True)
 
         reference = json.loads((native / "native.meta.json").read_text(encoding="utf-8"))
         frames = reference["frames"]
@@ -225,8 +227,12 @@ def main():
         if args.clock == "updates":
             inputs = out / "update-inputs.tsv"
             if not cached:
-                with inputs.open("w", encoding="ascii") as output:
-                    write_capture_plan(read_trace(native, "native"), Timeline(read_updates(native / "updates.jsonl")), output)
+                if args.state_only:
+                    if not inputs.is_file():
+                        raise ValueError("native reference did not emit its complete capture plan")
+                else:
+                    with inputs.open("w", encoding="ascii") as output:
+                        write_capture_plan(read_trace(native, "native"), Timeline(read_updates(native / "updates.jsonl")), output)
                 if cache:
                     if native_cache.identity(args, TOOLS) != identity:
                         raise ValueError("native reference inputs or capture tools changed while capturing")

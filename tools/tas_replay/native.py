@@ -15,6 +15,7 @@ from pathlib import Path
 
 from slot_state import POOLS as OBJECT_POOLS, decode_native_fields
 from slot_transport import SlotDeltaEncoder
+from timeline import NativeCapturePlan
 from game_state import native_gameplay, native_prologue_dialogue, native_dialogue_position, native_rng, native_graphics_residency, native_room_dialogue
 from ui_state import native_hud, native_text_content
 
@@ -248,7 +249,7 @@ def native_object_slots(wram, *, compact=False, previous=None):
 
 
 class UpdateTrace:
-    def __init__(self, writer, markers, return_markers=None, *, game=None, object_slots=False, compact_slots=False):
+    def __init__(self, writer, markers, return_markers=None, *, game=None, object_slots=False, compact_slots=False, capture_plan=None):
         self.writer = writer
         self.markers = markers
         self.count = 0
@@ -262,6 +263,7 @@ class UpdateTrace:
         self.object_slots = object_slots
         self.compact_slots = compact_slots
         self.slot_encoder = SlotDeltaEncoder() if compact_slots else None
+        self.capture_plan = capture_plan
 
     def visit(self, core, samples):
         returned = self.return_markers.get(core.marker)
@@ -306,6 +308,8 @@ class UpdateTrace:
                                         previous=self.slot_encoder.previous if self.slot_encoder else None)
             row["object_slots"] = self.slot_encoder.encode(slots, self.count) if self.slot_encoder else slots
         self.writer.write(json.dumps(row, separators=(",", ":")) + "\n")
+        if self.capture_plan is not None:
+            self.capture_plan.update(row)
         self.count += 1
         self.phase_counts[phase] += 1
         self.latest_sample = samples
@@ -314,6 +318,7 @@ class UpdateTrace:
 def capture(core, events, frames, pixels, trace, inputs, group_address=None, updates=None, *, update_limit=None):
     if update_limit is not None and (update_limit <= 0 or updates is None or frames != 0):
         raise ValueError("a positive update limit requires logical tracing without an LCD limit")
+    plan = getattr(updates, "capture_plan", None)
     cursor = count = event_index = 0
     native_frame = -1
     anchor_frame = None
@@ -421,6 +426,8 @@ def capture(core, events, frames, pixels, trace, inputs, group_address=None, upd
         if pixels is not None:
             pixels.write(core.rgb())
         trace.write(json.dumps(row, separators=(",", ":")) + "\n")
+        if plan is not None:
+            plan.picture(row)
         inputs.write(f"{held}\t{pressed}\n")
         count += 1
         if cutoff:
@@ -437,6 +444,10 @@ def capture(core, events, frames, pixels, trace, inputs, group_address=None, upd
             raise RuntimeError("no original update markers captured")
         result.update(updates=updates.count, update_phases=updates.phase_counts,
                       last_painted_update_count=last_painted_update_count)
+        if plan is not None:
+            plan.finish()
+            if plan.count != updates.count:
+                raise RuntimeError("native capture plan did not consume every logical update")
     return result
 
 
@@ -452,6 +463,7 @@ def main():
     horizon.add_argument("--updates", type=int, help="positive native logical update count (state-only)")
     parser.add_argument("--trace-updates", action="store_true", help="record the native game clock independently of LCD paints")
     parser.add_argument("--state-only", action="store_true", help="record traces without encoding RGB")
+    parser.add_argument("--capture-plan", type=Path, help="write the exact live logical/paint plan (state-only)")
     parser.add_argument("--object-slots", action="store_true",
                         help="include all physical bank-1 object slots and RNG in logical updates")
     boot = parser.add_mutually_exclusive_group(required=True)
@@ -462,6 +474,8 @@ def main():
         args.trace_updates = True
     if args.frames is not None and args.frames < 0:
         parser.error("--frames cannot be negative")
+    if args.capture_plan is not None and not args.state_only:
+        parser.error("--capture-plan requires --state-only")
     if args.updates is not None and (args.updates <= 0 or not args.state_only):
         parser.error("--updates requires a positive count and --state-only")
     try:
@@ -481,14 +495,17 @@ def main():
             returns = RETURN_MARKERS[args.game] if markers else None
             breakpoint_addresses = (*markers, *returns) if markers else None
             pixel_file = nullcontext() if args.state_only else gzip.open(tmp / "native.rgb.gz", "wb", compresslevel=1)
-            with (update_file as update_writer, Gambatte(args.core, rom, args.bios, breakpoint_addresses) as core,
+            plan_file = (tmp / "capture-plan.tsv").open("w", encoding="ascii", newline="\n") if args.capture_plan else nullcontext()
+            with (update_file as update_writer, plan_file as plan_writer,
+                  Gambatte(args.core, rom, args.bios, breakpoint_addresses) as core,
                   pixel_file as pixels,
                   (tmp / "native.jsonl").open("w", encoding="ascii", newline="\n") as trace,
                   (tmp / "inputs.tsv").open("w", encoding="ascii", newline="\n") as inputs):
                 result = capture(core, events, args.frames or 0, pixels, trace, inputs,
                                  group_address=0xCC2D if args.game == "ages" else 0xCC49,
                                  updates=UpdateTrace(update_writer, markers, returns, game=args.game,
-                                                     object_slots=args.object_slots, compact_slots=args.state_only) if markers else None,
+                                                     object_slots=args.object_slots, compact_slots=args.state_only,
+                                                     capture_plan=NativeCapturePlan(plan_writer) if plan_writer else None) if markers else None,
                                  update_limit=args.updates)
             result.update(game=args.game, boot="experimental-no-bios" if args.bios is None else "game-boy-player-agb-bios",
                           rom_profile=profile, rom_sha256=digest, movie_sha256=movie_digest,
@@ -504,6 +521,8 @@ def main():
                 names.insert(0, update_name)
             for name in names:
                 (tmp / name).replace(args.out / name)
+            if args.capture_plan is not None:
+                (tmp / "capture-plan.tsv").replace(args.capture_plan)
         print(json.dumps(result))
     except (AttributeError, OSError, ValueError, RuntimeError, zipfile.BadZipFile) as exc:
         parser.exit(2, f"native replay: {exc}\n")

@@ -7,6 +7,7 @@ import unittest
 import zipfile
 from unittest.mock import Mock
 
+from timeline import Timeline, NativeCapturePlan, write_capture_plan
 from native import UpdateTrace, capture, load_game_boy_player_boot_rom, read_movie, INTRO_STAGE, INTRO_STATE, LCDC, KEYS_HELD, KEYS_PRESSED
 
 
@@ -113,7 +114,8 @@ class NativeReplayTests(unittest.TestCase):
             (frame(1, 1), [], None, 40, 40),
         ])
         pixels, trace, inputs, update_log = io.BytesIO(), io.StringIO(), io.StringIO(), io.StringIO()
-        updates = UpdateTrace(update_log, {1: "intro", 2: "file_select"})
+        live = io.StringIO()
+        updates = UpdateTrace(update_log, {1: "intro", 2: "file_select"}, capture_plan=NativeCapturePlan(live))
         data = capture(core, [(1000, 0)], 4, pixels, trace, inputs, updates=updates)
         self.assertEqual(3, data["last_painted_update_count"])
         rows = [json.loads(row) for row in trace.getvalue().splitlines()]
@@ -123,6 +125,10 @@ class NativeReplayTests(unittest.TestCase):
         self.assertEqual("file_select", events[-1]["phase"])
         self.assertEqual(8, events[1]["pressed"])
         self.assertEqual([0xFFFFFF] * 32, rows[0]["bg_palette_rgb"])
+        offline = io.StringIO()
+        write_capture_plan(map(json.loads, trace.getvalue().splitlines()),
+                           Timeline(map(json.loads, update_log.getvalue().splitlines())), offline)
+        self.assertEqual(offline.getvalue(), live.getvalue())
 
     def test_intro_return_does_not_consume_a_second_input(self):
         core = FakeClockCore([
@@ -135,13 +141,18 @@ class NativeReplayTests(unittest.TestCase):
             (frame(3, 3), [], None, 40, 40),
         ])
         pixels, trace, inputs, update_log = io.BytesIO(), io.StringIO(), io.StringIO(), io.StringIO()
-        updates = UpdateTrace(update_log, {1: "intro", 2: "file_select"}, {3: "intro"})
+        live = io.StringIO()
+        updates = UpdateTrace(update_log, {1: "intro", 2: "file_select"}, {3: "intro"}, capture_plan=NativeCapturePlan(live))
         capture(core, [(1000, 0)], 4, pixels, trace, inputs, updates=updates)
         rows = [json.loads(row) for row in trace.getvalue().splitlines()]
         self.assertEqual([1, 1, 1, 3], [r["update_count"] for r in rows])
         self.assertEqual([True, True, False, False], [r["intro_in_flight"] for r in rows])
         self.assertEqual([None, None, 120, 120], [r["last_intro_return_sample"] for r in rows])
         self.assertEqual(3, len(update_log.getvalue().splitlines()))
+        offline = io.StringIO()
+        write_capture_plan(map(json.loads, trace.getvalue().splitlines()),
+                           Timeline(map(json.loads, update_log.getvalue().splitlines())), offline)
+        self.assertEqual(offline.getvalue(), live.getvalue())
 
     def test_file_select_return_does_not_consume_a_second_input(self):
         core = FakeClockCore([
@@ -171,14 +182,18 @@ class NativeReplayTests(unittest.TestCase):
             (frame(1, 1), [], 2, 40, 40),  # paint before excluded entry
         ])
         trace, inputs, update_log = io.StringIO(), io.StringIO(), io.StringIO()
-        updates = UpdateTrace(update_log, {1: "intro", 2: "file_select"}, {3: "intro"})
+        live = io.StringIO()
+        updates = UpdateTrace(update_log, {1: "intro", 2: "file_select"}, {3: "intro"}, capture_plan=NativeCapturePlan(live))
         data = capture(core, [(1000, 0)], 0, None, trace, inputs, updates=updates, update_limit=2)
         self.assertEqual((5, 2, 2, False), (data["frames"], data["updates"], data["last_painted_update_count"], data["whole_log"]))
         self.assertEqual(2, len(update_log.getvalue().splitlines()))
         self.assertEqual([1, 1, 2, 2, 2], [json.loads(row)["update_count"] for row in trace.getvalue().splitlines()])
+        offline = io.StringIO()
+        write_capture_plan(map(json.loads, trace.getvalue().splitlines()),
+                           Timeline(map(json.loads, update_log.getvalue().splitlines())), offline)
+        self.assertEqual(offline.getvalue(), live.getvalue())
 
     def test_update_cutoff_between_paints_keeps_unpainted_tail(self):
-        from timeline import Timeline, write_capture_plan
         core = FakeClockCore([
             (frame(0, 0), [], 1, 10, -1),
             (frame(1, 1), [], None, 70, 70),
@@ -186,13 +201,15 @@ class NativeReplayTests(unittest.TestCase):
             (frame(3, 3), [], 2, 10, -1),
         ])
         trace, inputs, update_log = io.StringIO(), io.StringIO(), io.StringIO()
-        updates = UpdateTrace(update_log, {1: "intro", 2: "file_select"})
+        live = io.StringIO()
+        updates = UpdateTrace(update_log, {1: "intro", 2: "file_select"}, capture_plan=NativeCapturePlan(live))
         data = capture(core, [(1000, 0)], 0, None, trace, inputs, updates=updates, update_limit=2)
         self.assertEqual((1, 2, 1), (data["frames"], data["updates"], data["last_painted_update_count"]))
         plan = io.StringIO()
         write_capture_plan(map(json.loads, trace.getvalue().splitlines()),
                            Timeline(map(json.loads, update_log.getvalue().splitlines())), plan)
         self.assertEqual("0\t0\t1\t1\n8\t8\t1\t0\n", plan.getvalue())
+        self.assertEqual(plan.getvalue(), live.getvalue())
 
     def test_update_cutoff_rejects_movie_ending_early(self):
         core = FakeClockCore([(frame(0, 0), [], 1, 10, -1), (frame(1, 1), [], None, 70, 70)])
