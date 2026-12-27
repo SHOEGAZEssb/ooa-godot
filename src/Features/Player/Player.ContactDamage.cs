@@ -450,12 +450,13 @@ public partial class Player
 		}
 		// linkUpdateKnockback still moves at counter zero. The normal
 		// handler then resumes grounded movement in this same update;
-		// checkUseItems has already run and must not run a second time.
+		// checkUseItems and the adjacent-wall probe have already run;
+		// both displacements consume the same native wall publication.
 		if (!_world.SideScrolling && !_topDownAirborne && !TopDownSwimming &&
 			_enemyKnockbackFrames == 0 &&
 			!recoilItemImmobilized)
 		{
-			AdvanceMovementAfterItemParents(delta, _lastMovementInput, recoilMovementStart);
+			AdvanceMovementAfterItemParents(delta, _lastMovementInput, recoilMovementStart, retainAdjacentWalls: true);
 			return;
 		}
 		_walking = false;

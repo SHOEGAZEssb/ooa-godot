@@ -45,6 +45,53 @@ public sealed partial class ValidationRoot
             });
     }
 
+    private void ValidateSharedFinalRecoilWallProbeRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                if (game == OracleGame.Ages) root.LoadDebugRoom(0, 0x33);
+                else root._seasonsGameplay!.DebugTravel(4, 0x80);
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                var room = rooms.CurrentRoom;
+                world.Clear(); player.ClearNativeItemParents();
+                player.Inventory.EquipA(0); player.Inventory.EquipB(0);
+                byte floor = game == OracleGame.Ages ? (byte)0x3a : (byte)0x04;
+                for (int y=0; y<room.HeightInTiles; y++)
+                for (int x=0; x<room.WidthInTiles; x++)
+                    room.SetPositionTileAndCollision(new(x*16+8,y*16+8), floor, 0, 0);
+                room.SetPositionTileAndCollision(new(88,72), floor, 0x0f, 0);
+
+                // Recoil takes Link past one endpoint of an east wall. On
+                // the final recoil update, a fresh probe would allow an
+                // extra wall-slide; native normal movement reuses the old pair.
+                Vector2 start = new Vector2(19537, 35567 - 64*256) / 256;
+                player.WarpTo(start); player.Face(Vector2I.Right);
+                var native = new BraceletRom(room,start,1,0xff,game:game);
+                native.LoadSave(rooms.SaveData); native.InitializeWalkingAnimation();
+                native[0xcd00] = 1; native[0xd004] = 1;
+                native[0xd02c] = 15; native[0xd02d] = 1;
+                player.TransferItemKnockback(1,15);
+                var app = new ApplicationValidationFixture(root);
+                for (int visit=0; visit<2; visit++)
+                {
+                    app.StepLogicalUpdates(1, Vector2.Right, ["move_right"], visit == 0 ? ["move_right"] : [], batched);
+                    native.UpdateLinkItems(world.FrameCounter,0x10);
+                    Vector2 expected = new Vector2(native.Word(0xd00c),native.Word(0xd00a))/256;
+                    FailIf(player.KnockbackFrames != native[0xd02d] ||
+                        player.PrecisePosition != expected || rooms.RuntimeState.ReadWramByte(0xd033) != native[0xd033],
+                        $"{game}: final recoil wall sample visit {visit}: runtime {player.PrecisePosition}/${rooms.RuntimeState.ReadWramByte(0xd033):x2}; " +
+                        $"native {expected}/${native[0xd033]:x2}.");
+                    if (visit == 0)
+                        FailIf(native[0xd033] != 3 || expected != start + new Vector2(0,313f/256),
+                            $"{game}: native final recoil must keep both old wall bits and move only from recoil.");
+                }
+            });
+    }
+
     private void ValidateSharedShovelDuringRecoilRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

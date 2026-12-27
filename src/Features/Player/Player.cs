@@ -2008,9 +2008,10 @@ public partial class Player : Node2D
 	}
 
 	private void AdvanceMovementAfterItemParents(
-		double delta, Vector2 input, Vector2 movementStart)
+		double delta, Vector2 input, Vector2 movementStart, bool retainAdjacentWalls = false)
 	{
-		NativeAdjacentWalls = _world.GetAdjacentWallsBitset(_precisePosition);
+		if (!retainAdjacentWalls)
+			NativeAdjacentWalls = _world.GetAdjacentWallsBitset(_precisePosition);
 
 		if (_minecartRideControlled)
 		{
@@ -2089,7 +2090,8 @@ public partial class Player : Node2D
 
 		RestoreNormalGroundFlags();
 		if (TryRequestRingTransformation()) return;
-		_walking = AdvanceTopDownInputMovement(input, movementAllowed);
+		_walking = AdvanceTopDownInputMovement(input, movementAllowed,
+			retainAdjacentWalls ? NativeAdjacentWalls : null);
 		if (_ledgeJumpState != LedgeJumpState.None)
 		{
 			QueueRedraw();
@@ -3475,7 +3477,8 @@ public partial class Player : Node2D
 	/// </summary>
 	private bool AdvanceTopDownInputMovement(
 		Vector2 input,
-		bool movementAllowed)
+		bool movementAllowed,
+		int? adjacentWalls = null)
 	{
 		int angle = AngleForVector(input);
 		Vector2 beforeInputMovement = _precisePosition;
@@ -3492,7 +3495,7 @@ public partial class Player : Node2D
 			Vector2 beforeMovement = _precisePosition;
 			if (_topDownMovementAngle < 0x80 && _topDownMovementSpeedRaw != 0)
 				ApplyTopDownObjectSpeed(_topDownMovementSpeedRaw, _topDownMovementAngle,
-					allowWallSlide: true);
+					allowWallSlide: true, adjacentWalls: adjacentWalls);
 			// linkUpdateMovement calls linkResetSpeed when both wall probes
 			// prevent displacement, while retaining angle and convergence phase.
 			if (_precisePosition == beforeMovement) _topDownMovementSpeedRaw = 0;
@@ -3509,7 +3512,7 @@ public partial class Player : Node2D
 				_topDownMovementVelocityInterval, movementAllowed ? angle : 0xff, inAir: false);
 			if (_topDownMovementAngle < 0x80 && _topDownMovementSpeedRaw != 0 &&
 				!ApplyTopDownObjectSpeed(_topDownMovementSpeedRaw, _topDownMovementAngle,
-					allowWallSlide: true))
+					allowWallSlide: true, adjacentWalls: adjacentWalls))
 				_topDownMovementSpeedRaw = 0; // linkUpdateMovement -> linkResetSpeed when blocked.
 			// released ice momentum uses C=$02, omitting the Heart Ring flag.
 			if (movementAllowed && angle < 0x80)
@@ -3541,7 +3544,7 @@ public partial class Player : Node2D
 		SetTopDownTerrainSpeed(0, GetTopDownMovementSpeed(), writeSpeedDirectly: true);
 		if (!ApplyTopDownObjectSpeed(
 			_topDownMovementSpeedRaw, angle,
-			allowWallSlide: true))
+			allowWallSlide: true, adjacentWalls: adjacentWalls))
 			_topDownMovementSpeedRaw = 0; // linkUpdateMovement -> linkResetSpeed.
 		UpdateHeartRingCounter(_precisePosition - beforeInputMovement);
 		return true;

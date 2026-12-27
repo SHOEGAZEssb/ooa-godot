@@ -1155,6 +1155,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSwitchHookGroundAnimationRom, requiresRom: true);
         RunIsolatedValidation(ValidateShovelLifecycleRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedShovelFeatherAnimationRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedFinalRecoilWallProbeRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedShovelDuringRecoilRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateShovelTilesRom, requiresRom: true);
         RunIsolatedValidation(ValidateShovelDropsRom, requiresRom: true);
