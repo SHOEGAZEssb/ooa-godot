@@ -122,6 +122,41 @@ public sealed partial class ValidationRoot
             FailIf(!accepted,$"Ambi guard collision${collision:x2} violates its native active-collision mask.");
             StepGameplayUpdates(4,Vector2.Zero,afterUpdate:Compare);
         }
+        // A scent seed alerts guards but native facing reads hEnemyTarget,
+        // rather than the independent scent coordinates in hFFB2/3.
+        ReinitializeGameplayForValidation();
+        _inventory.GiveTreasure(TreasureId.Essence,5);
+        _saveData.SetGlobalFlag(0x0b); _saveData.SetGlobalFlag(0x32);
+        LoadValidationRoom(1,0x06);
+        var listeners = _entities.EntityAdapters<AmbiGuardRoomEntity>().ToArray();
+        FailIf(listeners.Length!=4,"Palace garden scent fixture must contain four original guards.");
+        Vector2 link = new(80,120), scent = new(80,56);
+        _player.WarpTo(link);
+        var scentRom = new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,(int)link.X,(int)link.Y)
+            {HostileEnemiesEnabled=true,HostilePartsEnabled=true};
+        scentRom[0xcc08]=0x4d; scentRom[0xcc0a]=0;
+        foreach(var listener in listeners)
+        {
+            int address=0xd080+listener.Slot*256;
+            scentRom[address]=1; scentRom[address+1]=0x54; scentRom[address+2]=(byte)listener.Actor.SubId;
+            scentRom.Word(address+10,(int)(listener.Actor.Position.Y*256));
+            scentRom.Word(address+12,(int)(listener.Actor.Position.X*256));
+        }
+        StepGameplayUpdates(1,Vector2.Zero);
+        scentRom.AdvanceEnemies(_entities.FrameCounter);
+        scentRom[0xffb0]=(byte)link.Y; scentRom[0xffb1]=(byte)link.X;
+        scentRom[0xffb2]=(byte)scent.Y; scentRom[0xffb3]=(byte)scent.X;
+        scentRom[0xccd9]=1;
+        scentRom.AdvanceEnemies(_entities.FrameCounter+1);
+        foreach(var listener in listeners)
+            listener.UpdateFrame(new(_player,_entities.FrameCounter+1,false,scent,EnemyTarget:scent,LinkTarget:link),[]);
+        foreach(var listener in listeners)
+        {
+            int address=0xd080+listener.Slot*256;
+            FailIf(listener.Actor.Angle!=scentRom[address+9]||listener.Actor.Alert!=scentRom[address+0x35]||
+                listener.Actor.Delay!=scentRom[address+0x36],
+                $"Guard ${listener.Actor.SubId:x2} scent alert uses the wrong original target or counters: angle {listener.Actor.Angle}/{scentRom[address+9]}, alert {listener.Actor.Alert}/{scentRom[address+0x35]}, delay {listener.Actor.Delay}/{scentRom[address+0x36]}.");
+        }
         ReinitializeGameplayForValidation();LoadValidationRoom(1,0x37);
         _roomEvents.Get<PalaceBootEvent>().Begin();StepGameplayUpdates(10,Vector2.Zero);
         LoadValidationRoom(1,0x36);StepGameplayUpdates(2,Vector2.Zero);

@@ -115,13 +115,16 @@ internal sealed partial class AmbiGuardCharacter : EnemyCharacter, ITerrainShado
             else if (_hitCollision != 0x9e && Alert == 0)
             { Alert = 1; Delay = 90; FaceAngle(KnockbackAngle ^ 0x10); }
         }
-        if (frame.ScentSeedTarget is { } scent)
+        bool noticedScent = false;
+        if (frame.ScentSeedTarget.HasValue)
         {
-            if (_scentCounter == 0) { _scentCounter = 150; Alert = (Alert + 1) & 255; Delay = 60; Face(scent); }
+            if (_scentCounter == 0) { _scentCounter = 150; noticedScent = true; }
             else if ((frame.Counter & 1) == 0) _scentCounter--;
         }
-        if (_owner.ReadPlayingInstrument() != 0)
-        { Alert = (Alert + 1) & 255; Delay = 60; Face(frame.ScentSeedTarget ?? frame.Player.Position); }
+        // Scent and instrument both branch to objectGetAngleTowardEnemyTarget:
+        // the hEnemyTarget pair is Link, not the separate scent coordinates.
+        if (noticedScent || _owner.ReadPlayingInstrument() != 0)
+        { Alert = (Alert + 1) & 255; Delay = 60; Face(frame.LinkTarget ?? frame.Player.EnemyContactPosition); }
         if (DetectionSignal == 0xff && Seen == 0)
         { Seen = 1; if (Attacking) { Counter2 = 90; Delay = 0; } }
         DetectionSignal = 0;
