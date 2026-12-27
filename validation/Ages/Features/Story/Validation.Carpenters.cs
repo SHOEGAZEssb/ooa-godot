@@ -132,6 +132,9 @@ public sealed partial class ValidationRoot
         int bridgeSounds = _sound.PlayRequestsFor(data.Constant("bridge-sound"));
         _roomEvents.CommandTraceSink = trace;
         StepRoomEventFrames(1);
+        FailIf(quest.BlocksGameplay || quest.MenusDisabled || Actor(0).ScriptDrawOffset.Y != 0,
+            "Bridge state zero must initialize its physical slots before executing the script.");
+        StepRoomEventFrames(1);
         FailIf(!quest.BlocksGameplay || !quest.MenusDisabled || _player.CutsceneControlled || Actor(0).ScriptDrawOffset.Y != 0 ||
             _runtimeState.ReadField("wDisabledObjects") != 0x81 || _runtimeState.ReadField("wMenuDisabled") != 0x80,
             "Bridge build did not disable input at callscript while deferring the jump until the next update.");
@@ -145,6 +148,7 @@ public sealed partial class ValidationRoot
         AwaitText(0x2311);
         _dialogue.Close();
         var columns = new List<int>();
+        var columnFrames = new List<int>();
         int previousState = quest.SearchState;
         for (int frame = 0; frame < 1600 && quest.HasState; frame++)
         {
@@ -155,6 +159,7 @@ public sealed partial class ValidationRoot
             {
                 int column = 6 - state;
                 columns.Add(column);
+                columnFrames.Add(frame);
                 FailIf(_rooms.CurrentRoom.GetMetatile(new Vector2(column * 16 + 8, 0x58)) != 0x1d ||
                     _rooms.CurrentRoom.GetMetatile(new Vector2(column * 16 + 8, 0x68)) != 0x1e,
                     $"Carpenter bridge column ${column:x2} did not atomically install top/bottom tiles at signal ${state:x2}.");
@@ -169,15 +174,16 @@ public sealed partial class ValidationRoot
         FailIf(!trace.Observations.Where(o => o.Observation == "Dialogue").Select(o => o.Value)
                 .SequenceEqual(new[] { 0x230a, 0x2311, 0x2312, 0x230b, 0x2311 }),
             "Room $0:$25 bridge-build dialogue did not preserve the independently scheduled actor order.");
-        int[] buildFrames = trace.Entries.Where(e => e.Phase == CutsceneCommandTracePhase.Started &&
-                data.Commands[e.Source.CommandIndex] is CutsceneNativeCommand native &&
-                native.Handler.StartsWith("BuildColumn:", StringComparison.Ordinal))
-            .Select(e => e.ScriptUpdate).ToArray();
-        FailIf(buildFrames.Length != 3 || buildFrames[1] - buildFrames[0] != 107 ||
-            buildFrames[2] - buildFrames[1] != 107 ||
+        int buildCommands = trace.Entries.Count(e => e.Phase == CutsceneCommandTracePhase.Started &&
+            data.Commands[e.Source.CommandIndex] is CutsceneNativeCommand native &&
+            native.Handler.StartsWith("BuildColumn:", StringComparison.Ordinal));
+        // Native counter1 waits are spent in the actor handler before command dispatch;
+        // measure real room updates, not the interpreter's dispatch-only trace index.
+        FailIf(buildCommands != 3 || columnFrames.Count != 3 || columnFrames[1] - columnFrames[0] != 107 ||
+            columnFrames[2] - columnFrames[1] != 107 ||
             _sound.PlayRequestsFor(data.Constant("bridge-sound")) - bridgeSounds != 3,
             "Carpenter columns lost the source $10 movement counter, 90-update waits, asm15 carry, or one sound per column: " +
-            $"updates=[{string.Join(",", buildFrames)}], sounds={_sound.PlayRequestsFor(data.Constant("bridge-sound")) - bridgeSounds}.");
+            $"updates=[{string.Join(",", columnFrames)}], sounds={_sound.PlayRequestsFor(data.Constant("bridge-sound")) - bridgeSounds}.");
         _roomEvents.CommandTraceSink = null;
         Enter();
         FailIf(quest.HasState || _entities.Entities<NpcCharacter>().Any(n => n.Active),
@@ -198,14 +204,19 @@ public sealed partial class ValidationRoot
         _transitions.BeginValidationScroll(_player, Vector2I.Right, 0x25);
         FailIf(!Actor(1).Visible,"Room $0:$25 carpenter blocker $9a:$01 remained hidden during scroll preload.");
         NpcCharacter incoming = Actor(0);
-        Vector2 incomingPosition = incoming.Position;
-        int incomingFrame = incoming.CurrentAnimationFrame;
-        StepRoomEventFrames(60);
-        FailIf(quest.BlocksGameplay || incoming.Position != incomingPosition || incoming.CurrentAnimationFrame != incomingFrame,
-            "Room $0:$25 destination carpenter event advanced during scroll preload.");
+        var incomingAdapter = _entities.EntityAdapters<CarpenterRoomEntity>().Single(actor => ReferenceEquals(actor.Npc, incoming));
+        // carpenter.s installs enabled bit 7 during state zero. The same native
+        // restricted interaction pass keeps the actor's script and animation
+        // running while its room scroll is active.
+        StepRoomEventFrames(3);
+        FailIf((incomingAdapter.NativeSlot[0x40] & 0x80) == 0 || !quest.BlocksGameplay,
+            "Room $0:$25 incoming native carpenter must admit its always-update script during scrolling.");
+        StepRoomEventFrames(57);
+        FailIf(!quest.BlocksGameplay || !incoming.Active,
+            "Room $0:$25 incoming carpenter lost its script or slot before the scroll completed.");
         _transitions.UpdateScroll(1.0);
         StepRoomEventFrames(1);
-        FailIf(!quest.BlocksGameplay, "Room $0:$25 carpenter event did not start after the scroll completed.");
+        FailIf(!quest.BlocksGameplay, "Room $0:$25 carpenter event did not retain control after the scroll completed.");
         LoadValidationRoom(0, 0x24);
         ValidateCarpenterFacing();
         GD.Print("Validated room 0:25 carpenter search choices, linked gating, all returned masks, source-ordered bridge scripts/jumps/columns/departures, dialogue animation, completion, re-entry, scrolling, and cancellation.");

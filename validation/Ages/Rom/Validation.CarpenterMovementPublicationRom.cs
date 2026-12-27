@@ -153,6 +153,9 @@ public sealed partial class ValidationRoot
                 }
                 FailIf(_dialogue.IsOpen != (native[0xcba0] != 0),
                     $"Carpenter bridge visit {visit}: first textbox must open on the native script visit.");
+                FailIf(_runtimeState.ReadField("wDisabledObjects") != native[0xcc8a] ||
+                    _runtimeState.ReadField("wMenuDisabled") != native[0xcc02],
+                    $"Carpenter bridge visit {visit}: native input/menu lock must be published on the same actor visit.");
             }
             for (int wait = 0; wait < 40 && !_dialogue.IsOpen; wait++)
                 StepGameplayUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Compare);
