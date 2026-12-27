@@ -751,13 +751,11 @@ public partial class Player : Node2D
 	{
 		// convertLinkAngleToDirectionButtons reads input even when a rider skips
 		// Link movement or a swimmer's velocity still points the other way.
-		int angle = _companionRideControlled || SideScrollSwimming
+		int angle = _companionRideControlled || SideScrollSwimming || TopDownSwimming
 			? _inventory.RuntimeState.ReadField("wLinkAngle")
 			: _world.SideScrolling
 				? _sideScrollAngle
-				: TopDownSwimming
-					? _topDownSwimAngle
-					: AngleForVector(_lastMovementInput);
+				: AngleForVector(_lastMovementInput);
 		if (angle >= 0x80)
 			return false;
 		return direction == Vector2I.Up
