@@ -108,8 +108,61 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation();
     }
 
+    private void ValidateCarpenterBridgeInitialScriptRom()
+    {
+        foreach (bool batched in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetLinkedGame(false);
+            var data = _roomEvents.Get<CarpenterEvent>().Database;
+            _saveData.SetGlobalFlag(data.Constant("bridge-flag"), false);
+            _runtimeState.SetWramByte(data.Constant("found-address"), 0x1c);
+            LoadValidationRoom(0, 0x25);
+            _player.WarpTo(new(136, 72));
+            var native = new BraceletRom(_currentRoom, _player.Position, 2, 0xff);
+            native.LoadSave(_saveData);
+            native.SetNativeByte(_runtimeState.FieldAddress("wActiveGroup"), 0);
+            native.SetNativeByte(_runtimeState.FieldAddress("wActiveRoom"), 0x25);
+            native.SetNativeByte(_runtimeState.FieldAddress("wScrollMode"), 1);
+            native.SetNativeByte(data.Constant("found-address"), 0x1c);
+            native.ParseObjectAddress(NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot).Root(0, 0x25));
+            var actors = _entities.EntityAdapters<CarpenterRoomEntity>().ToArray();
+            int[] slots = actors.Select(_entities.InteractionSlots.RequireIndex).ToArray();
+            int visit = 0;
+            void Compare()
+            {
+                native.AdvanceInteractions(_entities.FrameCounter);
+                visit++;
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"];
+                foreach (int slot in slots)
+                {
+                    int at = 0xd040 + slot * 256;
+                    var state = captured[slot];
+                    FailIf(state.occupied != true || native[at] == 0, $"Carpenter bridge visit {visit}: required actor slot ${at:x4} is missing.");
+                    foreach (var (name, value) in new (string, int)[]
+                    {
+                        ("enabled", native[at]), ("id", native[at + 1]), ("subid", native[at + 2]),
+                        ("state", native[at + 4]), ("substate", native[at + 5]), ("counter1", native[at + 6]),
+                        ("counter2", native[at + 7]), ("angle", native[at + 9]), ("speed", native[at + 16]),
+                        ("x_fixed", native.Word(at + 12)), ("y_fixed", native.Word(at + 10)),
+                        ("z_fixed", unchecked((short)native.Word(at + 14))), ("visible_flags", native[at + 0x1a]),
+                        ("anim_counter", native[at + 0x20]), ("anim_parameter", native[at + 0x21])
+                    })
+                        FailIf(!state.fields.TryGetValue(name, out object? actual) || Convert.ToInt32(actual) != value,
+                            $"Carpenter bridge visit {visit}: slot ${at:x4} {name} differs: {state.fields.GetValueOrDefault(name)}/{value}.");
+                }
+                FailIf(_dialogue.IsOpen != (native[0xcba0] != 0),
+                    $"Carpenter bridge visit {visit}: first textbox must open on the native script visit.");
+            }
+            for (int wait = 0; wait < 40 && !_dialogue.IsOpen; wait++)
+                StepGameplayUpdates(1, Vector2.Zero, batched: batched, afterUpdate: Compare);
+            FailIf(!_dialogue.IsOpen, "All three returned workers and their boss must begin the imported bridge script normally.");
+        }
+    }
+
     private void ValidateCarpenterScriptPublicationRom()
     {
+        ValidateCarpenterBridgeInitialScriptRom();
         foreach (bool batched in new[] { false, true })
         {
             ReinitializeGameplayForValidation(); _saveData.SetLinkedGame(false);
@@ -121,8 +174,9 @@ public sealed partial class ValidationRoot
             CarpenterScriptHost? activeHost = null;
             // preserve each existing native callback and scheduler order;
             // observe which lane owns a shared subroutine's trace in validation.
-            var lanes = (System.Collections.IList)SomariaPrivate<object>(
-                SomariaPrivate<CutsceneCommandLaneScheduler>(owner, "_lanes"), "_lanes");
+            var scheduler = SomariaPrivate<CutsceneCommandLaneScheduler>(owner, "_lanes");
+            var lanes = (System.Collections.IList)SomariaPrivate<object>(scheduler, "_lanes");
+            var namedLanes = (System.Collections.IDictionary)SomariaPrivate<object>(scheduler, "_byName");
             for (int i = 0; i < lanes.Count; i++)
             {
                 object original = lanes[i]!; Type type = original.GetType();
@@ -130,7 +184,10 @@ public sealed partial class ValidationRoot
                 var before = (Action?)type.GetProperty("BeforeAdvance")!.GetValue(original);
                 var host = actors.Single(actor => ReferenceEquals(actor.Runner, runner));
                 Action observed = () => { activeHost = host; before?.Invoke(); };
-                lanes[i] = Activator.CreateInstance(type, type.GetProperty("Name")!.GetValue(original), runner, observed);
+                string laneName = (string)type.GetProperty("Name")!.GetValue(original)!;
+                object instrumented = Activator.CreateInstance(type, laneName, runner, observed)!;
+                lanes[i] = instrumented;
+                namedLanes[laneName] = instrumented;
             }
             var trace = new ScriptMovementPublicationTrace(_runtimeState, source =>
             {
@@ -172,6 +229,7 @@ public sealed partial class ValidationRoot
             actors.RemoveAll(actor => !ReferenceEquals(actor, host)); F1Set(owner, "_blocker", null!);
             var adapter = _entities.EntityAdapters<CarpenterRoomEntity>().Single(actor => ReferenceEquals(actor.Npc, host.Npc));
             F1Retain(adapter); host.Npc.SetStatePosition(new(8, 56));
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
             host.WriteObjectByte("Carpenter", 0x44, 2); owner.SetInputEnabled(false); owner.SetMenuEnabled(false);
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 120, 104) { CompanionDispatchEnabled = true };
             native.InitializeLinkGameplay(); int at = 0xd040 + _entities.InteractionSlot(host.Npc) * 256;

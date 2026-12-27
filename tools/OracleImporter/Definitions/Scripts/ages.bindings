@@ -332,6 +332,7 @@ on moveright actor=Carpenter animation=96/5a5a6
 on moveup actor=Carpenter animation=96/5a468
 on setzspeed handler=Jump
 use scriptHelper:carpenter_subid00Script_body as=carpenter label=carpenter_subid00Script_body
+  at 7,12,16,18,20 host=BranchYield
   at 1 animation=9a/5a71b
   at 3 animation=9a/5a3e4
   at 4 handler=Global:@dec1

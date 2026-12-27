@@ -300,6 +300,12 @@ public sealed partial class ValidationRoot
             CompanionRuntimeState.BeginAnimalRide(_runtimeState,_saveData,id,start,ObjectDirection.Up);
             LoadValidationRoom(0,c.Room);
             IsolateHerosCave(e => e is ICompanionBarrierTarget or SymmetryCompanionBarrierRoomEntity);
+            var barrier = _entities.EntityAdapters<SymmetryCompanionBarrierRoomEntity>().Single();
+            int barrierSlot = _entities.InteractionSlots.RequireIndex(barrier);
+            int address = 0xd040 + barrierSlot * 256;
+            FailIf(barrier.PresentationNode is not null || _runtimeState.ReadWramByte(address) != 1 ||
+                _runtimeState.ReadWramByte(address + 1) != 0x71 || _runtimeState.ReadWramByte(address + 2) != 0x0d,
+                "Symmetry restriction must own the source graphics-free INTERAC $71:$0d slot.");
             FailIf(_collision.Collides(start), "Symmetry barrier approach must start on source floor.");
             void Step(int count = 1, Vector2? move = null) => StepGameplayUpdates(count, move ?? Vector2.Zero, batched: batch);
             Step(2);
@@ -313,7 +319,7 @@ public sealed partial class ValidationRoot
                 _dialogue.Close(); Step(5, Vector2.Down);
             }
             _saveData.SetGlobalFlag(AgesGlobalFlag.TuniNutPlaced); Step();
-            FailIf(_entities.Entities<SymmetryCompanionBarrierRoomEntity>().Count != 0, "Restored Tuni Nut must delete the Symmetry restriction.");
+            FailIf(_entities.EntityAdapters<SymmetryCompanionBarrierRoomEntity>().Any(), "Restored Tuni Nut must delete the Symmetry restriction.");
         }
         foreach (bool batch in new[] { false, true })
         {

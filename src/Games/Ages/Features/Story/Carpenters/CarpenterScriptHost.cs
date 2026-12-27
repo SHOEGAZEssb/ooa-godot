@@ -7,6 +7,7 @@ internal sealed class CarpenterScriptHost(CarpenterEvent owner, CarpenterRoomEnt
     public override RoomEventContext Context => owner.Context;
     public NpcCharacter Npc => entity.Npc;
     internal CutsceneCommandRunner Runner { get; set; } = null!;
+    internal string LaneName => $"Carpenter{Npc.Record.SubId:x2}";
     internal bool ButtonSensitive { get; private set; }
     internal bool ButtonPressed { get; set; }
     private int _z;
@@ -19,6 +20,7 @@ internal sealed class CarpenterScriptHost(CarpenterEvent owner, CarpenterRoomEnt
         if (actor != "Carpenter" || address != 0x44 || value != 2)
             throw UnsupportedCommand($"write carpenter byte ${address:x2} = ${value:x2}");
         Departing = true;
+        entity.NativeSlot[0x44] = 2;
         Npc.SetScriptButtonSensitive(false);
         Runner.Clear(); // native state $02 supersedes the suspended script.
     }
@@ -27,7 +29,9 @@ internal sealed class CarpenterScriptHost(CarpenterEvent owner, CarpenterRoomEnt
     {
         if (_returnWarpRequested) return; // the original actor waits for room reload.
         Npc.AdvanceAnimationUpdates(1);
-        Move(owner.Database.Constant("departure-speed"), ObjectAngle.Left);
+        entity.NativeSlot[0x49] = ObjectAngle.Left;
+        entity.NativeSlot[0x50] = owner.Database.Constant("departure-speed");
+        Move(entity.NativeSlot[0x50], ObjectAngle.Left);
         Vector2 screenPosition = OracleObjectMath.NormalizeSourceScreenPosition(
             Context.Transitions.WorldToGameplayScreen(Npc.Position));
         if (!OracleObjectMath.IsInsideOriginalScreenBoundary(screenPosition))
@@ -41,13 +45,20 @@ internal sealed class CarpenterScriptHost(CarpenterEvent owner, CarpenterRoomEnt
             _speedZ = owner.Database.Constant("jump-speed");
             Context.Sound.PlaySound(owner.Database.Constant("jump-sound"));
         }
-        Npc.SetScriptDrawOffset(new(0, _z >> 8));
+        PublishVerticalState();
     }
 
     internal void UpdateNative()
     {
         Npc.AnimateAsNpcOneUpdate(Context.Player);
         OracleObjectMath.UpdateSpeedZ(ref _z, ref _speedZ, owner.Database.Constant("gravity"));
+        PublishVerticalState();
+    }
+
+    private void PublishVerticalState()
+    {
+        entity.NativeSlot.SetWord(0x4e, _z);
+        entity.NativeSlot.SetWord(0x54, _speedZ);
         Npc.SetScriptDrawOffset(new(0, _z >> 8));
     }
 
@@ -109,7 +120,7 @@ internal sealed class CarpenterScriptHost(CarpenterEvent owner, CarpenterRoomEnt
     }
     public override void RunNativeHandler(string handler)
     {
-        if (handler == "Jump") _speedZ = owner.Database.Constant("jump-speed");
+        if (handler == "Jump") { _speedZ = owner.Database.Constant("jump-speed"); PublishVerticalState(); }
         else if (handler == "EnableMenu") owner.SetMenuEnabled(true);
         else if (handler == "FaceLink")
         {

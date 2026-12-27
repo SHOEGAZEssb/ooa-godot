@@ -17,7 +17,8 @@ internal interface ITasNpcSlotState
 
 internal readonly record struct TasNpcSlotSnapshot(
     int? State, OracleObjectPosition? Position, bool HasAnimation,
-    int? ZFixed = null, int? Counter1 = null, int? Substate = null, int? ScriptCommandIndex = null);
+    int? ZFixed = null, int? Counter1 = null, int? Substate = null, int? ScriptCommandIndex = null,
+    int? NativeSubid = null, int? Enabled = null, int? Counter2 = null, int? Angle = null, int? Speed = null);
 
 // Sample the allocator and the live actor, not the presentation transform or a
 // reconstructed identifier. Raw bytes are a separate view of the clone's WRAM mirror.
@@ -486,7 +487,11 @@ internal sealed record TasObjectSlots(
                     npcState.CaptureNativeNpcSlot() is TasNpcSlotSnapshot snapshot)
                 {
                     slot.fields["id"] = cutsceneNpc.Record.Id;
-                    slot.fields["subid"] = cutsceneNpc.Record.SubId;
+                    slot.fields["subid"] = snapshot.NativeSubid ?? cutsceneNpc.Record.SubId;
+                    if (snapshot.Enabled is int enabled) slot.fields["enabled"] = enabled;
+                    if (snapshot.Counter2 is int counter2) slot.fields["counter2"] = counter2;
+                    if (snapshot.Angle is int angle) slot.fields["angle"] = angle;
+                    if (snapshot.Speed is int speed) slot.fields["speed"] = speed;
                     slot.fields["var03"] = cutsceneNpc.Record.Var03;
                     if (snapshot.State is int state) slot.fields["state"] = state;
                     if (snapshot.Substate is int substate) slot.fields["substate"] = substate;
@@ -510,7 +515,7 @@ internal sealed record TasObjectSlots(
                             slot.fields["visible_flags"] = flags;
                     }
                 }
-                else if (actor is (NativeNpcRoomEntity or EventOwnedNpcRoomEntity or LeverSlidingBlockRoomEntity or CarpenterExitRoomEntity or CarpenterRoomEntity { NativeInitializationPending: true }) && Byte(slot, 0) != 0)
+                else if (actor is (NativeNpcRoomEntity or EventOwnedNpcRoomEntity or LeverSlidingBlockRoomEntity or CarpenterExitRoomEntity or SymmetryCompanionBarrierRoomEntity or CarpenterRoomEntity { NativeInitializationPending: true }) && Byte(slot, 0) != 0)
                 {
                     MirrorFields(slot);
                     // Native slot allocation starts with zero animation/visibility.

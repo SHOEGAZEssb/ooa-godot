@@ -32,14 +32,15 @@ internal sealed class CutsceneCommandLaneScheduler(ICutsceneCommandHost host)
         IReadOnlyList<CutsceneCommand> commands,
         ICutsceneCommandHost? laneHost = null,
         int firstCommand = 0,
-        Action? beforeAdvance = null)
+        Action? beforeAdvance = null,
+        NativeInteractionState? nativeState = null)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("A cutscene lane name cannot be empty.", nameof(name));
         if (_byName.ContainsKey(name))
             throw new InvalidOperationException($"Cutscene lane '{name}' is already registered.");
 
-        var runner = new CutsceneCommandRunner(laneHost ?? host);
+        var runner = new CutsceneCommandRunner(laneHost ?? host, nativeState);
         runner.Start(commands, firstCommand);
         Lane lane = new Lane(name, runner, beforeAdvance);
         _lanes.Add(lane);

@@ -4,7 +4,7 @@ namespace Oracles;
 /// <summary>The event advances this original interaction slot, including native NPC work.</summary>
 internal sealed class CarpenterRoomEntity : NpcCharacterRoomEntityAdapter, IRoomBlocker, ITalkTarget,
     INativeInteractionRoomEntity, INativeObjectGraphicsInitialization, IFixedRoomEntity, IRoomEntityLifetime,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, ITasNpcSlotState
 {
     private CarpenterEvent? _event;
     private readonly OracleRuntimeState _memory;
@@ -14,8 +14,8 @@ internal sealed class CarpenterRoomEntity : NpcCharacterRoomEntityAdapter, IRoom
     private bool _initialized;
     public bool Finished { get; private set; }
     public bool NativeInitializationPending => !_initialized && !Finished;
-    public bool UpdatesDuringDialogue => NativeInitializationPending;
-    public bool UpdatesDuringRoomEntityFreeze => NativeInitializationPending;
+    public bool UpdatesDuringDialogue => !Finished;
+    public bool UpdatesDuringRoomEntityFreeze => !Finished;
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => NativeInitializationPending && GlobalAdmissionAllowed
         ? InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(AgesInteractionId.Carpenter, Npc.BaseRecord.SubId) : null;
@@ -27,6 +27,7 @@ internal sealed class CarpenterRoomEntity : NpcCharacterRoomEntityAdapter, IRoom
     public int ScriptSubid { get; }
     public bool Returned { get; }
     public NpcCharacter Npc => Entity;
+    internal NativeInteractionState NativeSlot => _slot ?? throw new InvalidOperationException("Carpenter has no live interaction slot.");
     internal void BindEvent(CarpenterEvent owner) => _event = owner;
 
     public CarpenterRoomEntity(NpcCharacter npc, CarpenterDatabase database,
@@ -103,10 +104,32 @@ internal sealed class CarpenterRoomEntity : NpcCharacterRoomEntityAdapter, IRoom
         }
         // The script host continues to own the live initialized actor.
         // Retaining the allocation here preserves its original physical slot.
-        if (_slot is not null) _slot[0x44] = 1;
+        if (_slot is not null)
+        {
+            _slot[0x40] = 0x81; // interactionSetAlwaysUpdateBit after graphics and admission.
+            _slot[0x44] = 1;
+            _slot[0x42] = (Npc.BaseRecord.SubId & 0xf0) | ScriptSubid;
+            _slot.Position = Npc.Position;
+            _slot[0x66] = _slot[0x67] = 6;
+            _slot[0x73] = 0x23;
+            _slot[0x70] = 0xa3;
+            Npc.BindNativeState(_slot);
+            if (ScriptSubid == 1) Npc.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
+            else Npc.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
+        }
     }
 
-    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Admit();
+    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+    {
+        if (NativeInitializationPending) { Admit(); return; }
+        if (!Finished && Npc.Active) _event?.UpdateActor(this);
+    }
+
+    TasNpcSlotSnapshot? ITasNpcSlotState.CaptureNativeNpcSlot() =>
+        !NativeInitializationPending && _slot is not null ? new(_slot[0x44],
+            OracleObjectPosition.FromPixels(Npc.Position), true, unchecked((short)_slot.Word(0x4e)),
+            Counter1: _slot[0x46], Substate: _slot[0x45], NativeSubid: _slot[0x42],
+            Enabled: _slot[0x40], Counter2: _slot[0x47], Angle: _slot[0x49], Speed: _slot[0x50]) : null;
 
     public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
@@ -116,6 +139,9 @@ internal sealed class CarpenterRoomEntity : NpcCharacterRoomEntityAdapter, IRoom
 
     public void ReleaseNativeInteractionSlot()
     {
+        _event?.RetireActor(this);
+        _event = null;
+        Npc.BindNativeState(null);
         _slot?.Clear();
         _slot = null;
     }

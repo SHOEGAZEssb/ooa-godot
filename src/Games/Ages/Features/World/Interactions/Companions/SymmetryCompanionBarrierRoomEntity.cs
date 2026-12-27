@@ -2,13 +2,25 @@
 namespace Oracles;
 
 // INTERAC $71:$0d remains state0, including while text and object masks are active.
-internal sealed partial class SymmetryCompanionBarrierRoomEntity(DungeonObjectRecord record,
+internal sealed class SymmetryCompanionBarrierRoomEntity(DungeonObjectRecord record,
     OracleSaveData save, OracleRuntimeState runtime, Func<ICompanionBarrierTarget?> companion,
-    Action<int, Vector2> showText) : Node2D, IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
+    Action<int, Vector2> showText) : INativeInteractionRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity
 {
-    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
-    public Node2D Node => this;
+    private NativeInteractionState? _slot;
+    public Node2D? PresentationNode => null;
+    public bool NativeInitializationPending => !Finished;
+    public void BindNativeInteractionSlot(int slot)
+    {
+        _slot = new(runtime, slot);
+        _slot.Clear();
+        _slot[0x40] = 1;
+        _slot[0x41] = record.Id;
+        _slot[0x42] = record.SubId;
+        _slot[0x43] = record.Var03;
+        _slot.Position = record.Position;
+    }
+    public void ReleaseNativeInteractionSlot() { _slot?.Clear(); _slot = null; }
     public bool Finished { get; private set; }
     public bool UpdatesDuringDialogue => true;
     public bool UpdatesDuringRoomEntityFreeze => true;

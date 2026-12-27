@@ -10,6 +10,9 @@ internal sealed class CarpenterEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     private readonly CutsceneCommandLaneScheduler _lanes;
     private readonly List<CarpenterScriptHost> _actors = new();
     private CarpenterRoomEntity? _blocker;
+    public bool RequiresRoomEventUpdate => false;
+    public bool RetainsOutgoingState => Context.Entities.OutgoingEntities<NpcCharacter>().Any(npc =>
+        ReferenceEquals(_blocker?.Npc, npc) || _actors.Any(actor => ReferenceEquals(actor.Npc, npc)));
     public bool ScreenTransitionsDisabled => BlocksGameplay;
     public bool HasState { get; private set; }
     public bool BlocksGameplay => InputControlHeld;
@@ -37,35 +40,43 @@ internal sealed class CarpenterEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
                 continue;
             }
             var actor = new CarpenterScriptHost(this, entity);
-            bool firstWorker = entity.Npc.Record.SubId > 1 &&
-                !_actors.Any(a => a.Npc.Record.SubId > 1);
             _actors.Add(actor);
-            actor.Runner = _lanes.StartLane($"Carpenter{entity.Npc.Record.SubId:x2}",
+            actor.Runner = _lanes.StartLane(actor.LaneName,
                 Database.Commands, actor, Database.Script(entity.ScriptSubid).Entry,
-                () =>
-                {
-                    // native slot $01 runs after the boss and before the first
-                    // remaining worker, including partial found-bit masks.
-                    if (firstWorker) UpdateBlocker();
-                    actor.UpdateNative();
-                });
+                actor.UpdateNative, entity.NativeSlot);
         }
         HasState = _actors.Count != 0 || _blocker is not null;
     }
 
-    public void UpdateFrame()
+    // The physical interaction owns the handler visit and native script
+    // counter. The room event only coordinates shared cutscene resources.
+    internal void UpdateActor(CarpenterRoomEntity entity)
     {
-        if (!HasState) return;
-        foreach (var actor in _actors)
+        if (ReferenceEquals(entity, _blocker)) UpdateBlocker();
+        else if (_actors.Find(actor => ReferenceEquals(actor.Npc, entity.Npc)) is { } actor)
+        {
             if (actor.Departing && actor.Npc.Active) actor.UpdateDeparture();
-        _lanes.AdvanceFrame();
-        if (!_actors.Any(a => a.Npc.Record.SubId > 1 && a.Runner.Active)) UpdateBlocker();
-        HasState = _lanes.Active || _blocker is not null || _actors.Any(a => a.Departing && a.Npc.Active);
+            else if (actor.Runner.Active) _lanes.AdvanceLane(actor.LaneName);
+        }
+        RefreshState();
     }
 
-    // enabled bit 7 keeps native animation/gravity alive. interactionRunScript
-    // itself freezes its pointer and both counters while a textbox is active.
-    public void UpdateDuringDialogueFrame() => UpdateFrame();
+    internal void RetireActor(CarpenterRoomEntity entity)
+    {
+        if (ReferenceEquals(_blocker, entity)) _blocker = null;
+        if (_actors.Find(actor => ReferenceEquals(actor.Npc, entity.Npc)) is { } actor)
+        {
+            _lanes.StopLane(actor.LaneName);
+            _actors.Remove(actor);
+        }
+        RefreshState();
+    }
+
+    private void RefreshState() => HasState = _lanes.Active || _blocker is not null ||
+        _actors.Any(a => a.Departing && a.Npc.Active);
+
+    public void UpdateFrame() => RefreshState();
+    public void UpdateDuringDialogueFrame() => RefreshState();
 
     internal bool TryInteractNpc(NpcCharacter npc)
     {
@@ -80,7 +91,7 @@ internal sealed class CarpenterEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     {
         ReleaseInputControl();
         _lanes.Clear();
-        // outgoing actors retain their exact last picture during scrolling.
+        // Native outgoing actors keep their lanes until the physical slot retires.
         _actors.Clear();
         _blocker = null;
         HasState = false;
