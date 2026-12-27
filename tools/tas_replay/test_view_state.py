@@ -13,6 +13,7 @@ from native import native_object_slots
 import copy
 from view_state import FIELDS_BY_ROW, PictureUpdates, state_rows, window_source
 from timeline import read_updates
+from ui_state import EMPTY_TEXT
 
 
 def state(**changes):
@@ -98,6 +99,20 @@ class PictureUpdateTests(unittest.TestCase):
         prologue = {"gameplay": None, "prologue_dialogue_open": True, "prologue_dialogue_position": 0}
         self.assertEqual(list(state_rows(prologue, dict(prologue, prologue_dialogue_position=2), True))[7][0][-1],
                          "difference")
+
+    def test_visible_text_glyph_digest_is_rendered(self):
+        left = state(dialogue_open=True, dialogue_position=2)
+        left["text_content"] = "80" + EMPTY_TEXT[2:]
+        right = dict(left, text_content="40" + EMPTY_TEXT[2:])
+
+        def glyph_cell(a, b):
+            return next(cell for row in state_rows(a, b, True) for cell in row if cell[0] == "GLYPH")
+
+        self.assertEqual(glyph_cell(left, left), ("GLYPH", "898B77", "898B77", "match"))
+        self.assertEqual(glyph_cell(left, right), ("GLYPH", "898B77", "47D976", "difference"))
+        self.assertEqual(glyph_cell(left, state()), ("GLYPH", "898B77", "--", "unknown"))
+        strip = state_strip((1, left), (1, right))
+        self.assertEqual(len(strip), WIDTH * 2 * CHANNELS * STATE_ROWS)
 
     def test_rng_is_visible_outside_gameplay_and_uses_independent_colors(self):
         a = {"gameplay": None, "rng": {"h_rng1": 0, "h_rng2": 0xff}}

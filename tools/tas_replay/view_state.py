@@ -1,5 +1,6 @@
 """Map each picture to the logical snapshots used by the comparison gate."""
 
+import hashlib
 from itertools import chain
 
 from compare import read_trace
