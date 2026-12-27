@@ -58,6 +58,19 @@ public sealed partial class ValidationRoot
             for (int visit = 0; visit < 200 && transitions.IsTransitioning; visit++)
                 app.StepHostUpdates(1, Vector2.Zero, batched: batched);
             FailIf(transitions.IsTransitioning, "The preceding timewarp must finish before the next test.");
+            // Execute the original warpTransition6 completion visit, with
+            // its last flicker counter and the normal special-object dispatcher.
+            var native = new BraceletRom(rooms.CurrentRoom, player.PrecisePosition, ObjectDirection.Down, 0xff, game: OracleGame.Ages);
+            native.LoadSave(rooms.SaveData);
+            native.SetNativeByte(rooms.RuntimeState.FieldAddress("wActiveGroup"), (byte)rooms.ActiveGroup);
+            native.InitializeWarpArrival(6, 1);
+            native[0xd004] = 0x0a; native[0xd005] = 3; native[0xd006] = 1;
+            native[0xd02b] = 0;
+            native.UpdateLinkItems(world.FrameCounter, 0);
+            FailIf(native[0xd004] != 1 || native[0xd02b] != 0x89 ||
+                player.InvincibilityFrames != unchecked((sbyte)native[0xd02b]),
+                $"Ages timewarp completion must consume the first protection visit: clone {player.InvincibilityFrames}, original {unchecked((sbyte)native[0xd02b])}, state {native[0xd004]}.");
+
             // The past-to-present transfer has a cold male villager $3a:$03
             // and era banner. Each requests its original graphics header.
             root.LoadDebugRoom(1, 0x48);

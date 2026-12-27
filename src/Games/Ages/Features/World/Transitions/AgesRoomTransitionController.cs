@@ -678,7 +678,11 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
             _entities.RuntimeState.SetField("wSentBackByStrangeForce", 0);
             _entities.RuntimeState.SetField("wcddf", 0);
             _entities.RuntimeState.SetField("wcde0", 0);
-            _player.ApplyInteractionInvincibility(0x78); // signed byte $88
+            // warpTransition6 restores Link and writes $88 inside his native
+            // handler, before updateLinkInvincibilityCounter on that visit.
+            // This controller finishes the handler after the ordinary Link pass.
+            _player.ApplyInteractionInvincibility(0x78);
+            _player.AdvanceLinkInvincibilityCounter();
         }
         _timeWarp = false;
         _timeWarpPhase = TimeWarpPhase.None;

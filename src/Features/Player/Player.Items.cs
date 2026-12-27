@@ -15,19 +15,21 @@ public partial class Player
 			_startedParentItemAnimations |= 1u << id;
 	}
 
+	// Native updateLinkInvincibilityCounter runs after the Link handler.
+	internal void AdvanceLinkInvincibilityCounter(double delta = FixedUpdateClock.UpdateDelta)
+	{
+		if (_enemyInvincibilityFrames == 0.0f) return;
+		float frameDelta = (float)delta * FixedUpdateClock.UpdatesPerSecond;
+		_enemyInvincibilityFrames = _enemyInvincibilityFrames > 0.0f
+			? Mathf.Max(0.0f, _enemyInvincibilityFrames - frameDelta)
+			: Mathf.Min(0.0f, _enemyInvincibilityFrames + frameDelta);
+		QueueRedraw();
+	}
+
 	private void AdvanceItems(double delta, bool swordInitialized = false)
 	{
 		if (GaleActive) return;
-		if (_enemyInvincibilityFrames != 0.0f)
-		{
-			float frameDelta = (float)delta * FixedUpdateClock.UpdatesPerSecond;
-			_enemyInvincibilityFrames = _enemyInvincibilityFrames > 0.0f
-				? Mathf.Max(
-					0.0f, _enemyInvincibilityFrames - frameDelta)
-				: Mathf.Min(
-					0.0f, _enemyInvincibilityFrames + frameDelta);
-			QueueRedraw();
-		}
+		AdvanceLinkInvincibilityCounter(delta);
 
 		// updateItems always admits state-zero children, even while the
 		// pickup's object mask freezes the ordinary Link/item-parent pass.

@@ -60,9 +60,9 @@ public sealed partial class ValidationRoot
             "Rejected timewarp did not restore unvisited room 1:06 before its direct return fade.");
         FinishTimeWarp();
         FailIf(_activeGroup != 0 || _currentRoom.Id != 0x06 || _saveData.TimePortalGroup != 0xff ||
-            _dialogue.IsOpen || _player.InvincibilityFrames != -0x78 ||
+            _dialogue.IsOpen || _player.InvincibilityFrames != -0x77 ||
             _entities.RuntimeState.ReadWramByte(AgesWramAddress.wLinkTimeWarpTile) != 0 || _entities.RuntimeState.ReadWramByte(AgesWramAddress.wcde0) != 0,
-            "Obstructed timewarp did not return silently, suppress a new portal, clear warp state, and grant $88 invincibility.");
+            "Obstructed timewarp did not return silently, suppress a new portal, clear warp state, and publish $89 after the completion visit.");
         FailIf(_currentRoom.GetMetatile(dugPoint) != 0xd2,
             "Failed timewarp discarded the source room's unsaved dug tile $d2 instead of restoring bank-2 layout.");
 
@@ -136,7 +136,7 @@ public sealed partial class ValidationRoot
                 "Timewarp must retain its source object mask and keep enemies frozen after the fade.");
             FinishTimeWarp();
         }
-        GD.Print("Validated timewarp invalid tiles, Mermaid Suit, all 14 strange-force rooms, rejection counters, return fade, visit restoration, portal suppression, source update masks, and $88 invincibility.");
+        GD.Print("Validated timewarp invalid tiles, Mermaid Suit, all 14 strange-force rooms, rejection counters, return fade, visit restoration, portal suppression, source update masks, and $89 post-visit invincibility.");
     }
 
     private void ValidateTimePortalContactFidelity()
