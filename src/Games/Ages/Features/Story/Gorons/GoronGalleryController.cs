@@ -24,7 +24,7 @@ internal sealed class GoronGalleryController(GoronCaveScriptHost host)
         {
             if(_session is {GameComplete:true})
             {
-                Wram.SetWramByte(AgesWramAddress.wTmpcfc0,1); Wram.SetWramByte(0xcfdc,0); _state=3;
+                _state=3;
                 host.StartScript(host.Actor.Record.SubId==1?"shootingGalleryScript_goronNpc_gameDone":"shootingGalleryScript_goronElderNpc_gameDone");
             }
             else return;
@@ -56,7 +56,7 @@ internal sealed class GoronGalleryController(GoronCaveScriptHost host)
     }
     internal void Begin()
     {
-        _started=true; MenusDisabled=true; Wram.SetWramByte(0xcfdc,1);
+        _started=true; MenusDisabled=true;
         _session=new(){VariantDatabase=_data,ResultContext=Context};
         _controller=Context.Entities.Spawn<ShootingGalleryGameController>(new ShootingGalleryGameControllerSpawn(_session));
     }

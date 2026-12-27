@@ -42,6 +42,23 @@ internal sealed class ShootingGalleryEvent :
     }
 
     public bool HasState => _room is not null;
+    public bool RequiresRoomEventUpdate=>false;
+    internal IRoomEntity CreatePlacedKeeper(NpcRecord record)
+    {
+        var keeper=new ShootingGalleryCharacter{Name=$"Npc_{record.Id:x2}_{record.SubId:x2}",ZIndex=ObjectDrawPriority.BehindLinkZIndex};
+        keeper.InitializeShootingGallery(record);
+        keeper.DeferNativeGraphics();
+        return new NativeEventScriptNpcRoomEntity(keeper,_context.Entities.RuntimeState,_context.Player,
+            ()=>InteractionGraphicsHeaders.For(keeper.AssetRoot).Get(record.Id,record.SubId),
+            actor=>
+            {
+                keeper.InitializeDeferredGraphics();
+                keeper.SetScriptVisible(true);
+                if(!_context.Entities.IsOutgoingEntity(actor))UpdateFrame();
+                return false;
+            },
+            actor=>{if(!_context.Entities.IsOutgoingEntity(actor))UpdateFrame();});
+    }
     public bool BlocksGameplay => _linkDisabled||_controller?.ResultBlocksGameplay==true;
     public bool MenusDisabled => _menusDisabled;
     internal ShootingGallerySession? Session => _session;

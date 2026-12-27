@@ -28,6 +28,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     internal TokayTradingEvent? TokayTrading { get; set; }
     internal VasuShopEvent? VasuScript { get; set; }
     internal Func<NpcRecord, IRoomEntity>? GhostKidsFactory { get; set; }
+    internal Func<NpcRecord, IRoomEntity>? ShootingGalleryKeeperFactory { get; set; }
     internal Func<OracleRoomData, NativeObjectInstruction, IRoomEntity>? RemoteMakuFactory { get; set; }
     internal Func<OracleRoomData, NativeObjectInstruction, IRoomEntity>? PostD3Factory { get; set; }
     internal Func<VireEntranceDatabase, IRoomEntity>? VireEntranceFactory { get; set; }
@@ -2548,6 +2549,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             record.Id == Resources.ShootingGallery.Record.InteractionId &&
             record.SubId == Resources.ShootingGallery.Record.SubId)
         {
+            if(ShootingGalleryKeeperFactory is not null)return ShootingGalleryKeeperFactory(record);
             var keeper = new ShootingGalleryCharacter
             {
                 Name = $"Npc_{record.Id:x2}_{record.SubId:x2}",

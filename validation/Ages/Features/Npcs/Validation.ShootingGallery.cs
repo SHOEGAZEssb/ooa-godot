@@ -214,9 +214,9 @@ public sealed partial class ValidationRoot
             StepRoomEventFrames(1);
             FailIf(
                 controller.State != 2 ||
-                controller.Counter != record.PitchDelay,
-                "$30:$03 did not enter its 40-update pitch warning.");
-            StepRoomEventFrames(record.PitchDelay);
+                controller.Counter != record.PitchDelay - 1,
+                "$30:$03 state1 falls through to the first decrement of its 40-update pitch warning.");
+            StepRoomEventFrames(record.PitchDelay - 1);
             FailIf(
                 controller.State != 3 ||
                 controller.Counter != record.PuffDelay ||

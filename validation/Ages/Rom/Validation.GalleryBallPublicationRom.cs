@@ -3,20 +3,53 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateGalleryControllerPhasesRom()
+    {
+        foreach(bool batched in new[]{false,true})
+        {
+            ReinitializeGameplayForValidation();LoadValidationRoom(2,0xe9);
+            _roomEvents.Get<ShootingGalleryEvent>().Cancel();_entities.Clear();
+            _player.WarpTo(new(80,104));_player.BeginCutsceneControl();_inventory.SetScriptedEquippedItems(0,0);
+            var session=new ShootingGallerySession();
+            var controller=_entities.Spawn<ShootingGalleryGameController>(new ShootingGalleryGameControllerSpawn(session));
+            var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,80,104);
+            native[0xcd00]=0;
+            const int parent=0xd240,child=0xd0c0;
+            native[parent]=1;native[parent+1]=0x30;native[parent+2]=3;
+            native[parent+11]=(byte)controller.Position.Y;native[parent+13]=(byte)controller.Position.X;
+            int visit=0;
+            StepGameplayUpdates(260,Vector2.Zero,batched:batched,afterUpdate:()=>
+            {
+                native.AdvanceParts(_entities.FrameCounter);native.AdvanceInteractions(_entities.FrameCounter);visit++;
+                var rng=_random.CaptureState();
+                FailIf(controller.State!=native[parent+4]||controller.Counter!=native[parent+6]||
+                    session.Round!=native[parent+0x3f]||rng.Rng1!=native[0xff94]||rng.Rng2!=native[0xff95],
+                    $"Gallery controller visit{visit}: first physical state0 and state1→2 fallthrough counters/RNG differ.");
+                bool nativeBall=native[child]!=0&&native[child+1]==0x38;
+                var ball=_entities.Entities<ShootingGalleryBall>().SingleOrDefault();
+                FailIf(nativeBall!=(ball is not null)||ball is not null&&ball.NativeState!=native[child+4],
+                    $"Gallery controller visit{visit}: native birth/initialization phase differs.");
+            });
+            FailIf(session.Round!=1||controller.State!=5,"Controller phase regression must reach the first real pitch.");
+            _entities.Clear();
+        }
+    }
+
     private void ValidateGalleryResultCounterRom()
     {
         foreach(bool batched in new[]{false,true})
+        foreach(int round in new[]{1,10})
         {
             ReinitializeGameplayForValidation();LoadValidationRoom(2,0xe9);
             var gallery=_roomEvents.Get<ShootingGalleryEvent>();gallery.Cancel();_entities.Clear();
             _player.WarpTo(new(80,104));_runtimeState.SetWramByte(0xcd00,0);
             var session=new ShootingGallerySession{ResultContext=gallery.Context};
             var controller=_entities.Spawn<ShootingGalleryGameController>(new ShootingGalleryGameControllerSpawn(session));
-            F1Set(controller,"_state",5);session.BeginBall();session.FinishBall(false);
+            F1Set(controller,"_state",5);session.Round=round;session.BeginBall();session.FinishBall(false);
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,80,104);
             native[0xcd00]=0;native[0xccd6]=0x80;native[0xcfd6]=0;native[0xcc8a]=0;
             const int parent=0xd240;
-            native[parent]=1;native[parent+1]=0x30;native[parent+2]=3;native[parent+4]=5;
+            native[parent]=1;native[parent+1]=0x30;native[parent+2]=3;native[parent+4]=5;native[parent+0x3f]=(byte)round;
             native[parent+11]=(byte)controller.Position.Y;native[parent+13]=(byte)controller.Position.X;
             int visits=0;
             StepGameplayUpdates(40,Vector2.Zero,batched:batched,afterUpdate:()=>
@@ -28,6 +61,25 @@ public sealed partial class ValidationRoot
                     _dialogue.IsOpen!=(native[0xcba0]!=0)||_dialogue.IsOpen!=(visits==40),
                     $"Gallery result visit{visits}: slot counter, immediate input mask or native textbox opening differs.");
             });
+            _dialogue.Close();native[0xcba0]=0;
+            for(int wait=0;wait<20&&!_dialogue.IsOpen;wait++)
+            {
+                StepGameplayUpdates(1,Vector2.Zero,batched:batched);
+                native.AdvanceInteractions(_entities.FrameCounter);
+                FailIf(_dialogue.IsOpen!=(native[0xcba0]!=0)||controller.Counter!=native[parent+6],
+                    "Gallery result wait for total-points textbox must match native counter1.");
+            }
+            FailIf(!_dialogue.IsOpen,"Gallery result did not reach total-points textbox.");
+            _dialogue.Close();native[0xcba0]=0;
+            StepGameplayUpdates(1,Vector2.Zero,batched:batched);native.AdvanceInteractions(_entities.FrameCounter);
+            FailIf(native[parent]==0||controller.Finished||native[parent+4]!=6||controller.State!=6||
+                native[0xcc8a]!=0||_runtimeState.ReadWramByte(0xcc8a)!=0,
+                "Native enableallobjects yields before scriptend, retaining the controller slot for one more visit.");
+            StepGameplayUpdates(1,Vector2.Zero,batched:batched);native.AdvanceInteractions(_entities.FrameCounter);
+            FailIf(controller.Finished!=(native[parent]==0)||controller.Finished!=(round==10)||
+                round==1&&(controller.State!=native[parent+4]||controller.Counter!=native[parent+6])||
+                round==10&&(!session.GameComplete||_runtimeState.ReadWramByte(0xcfc0)!=native[0xcfc0]),
+                "Gallery scriptend must resume the next round or publish final completion on the exact next visit.");
             controller.CancelResult();_dialogue.Close();_entities.Clear();
         }
     }

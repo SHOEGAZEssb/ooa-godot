@@ -284,6 +284,7 @@ public sealed class RoomEventController
         entityFactory.TokayTrading = Get<TokayTradingEvent>();
         entityFactory.VasuScript = Get<VasuShopEvent>();
         entityFactory.GhostKidsFactory = Get<GraveyardGhostKidsEvent>().CreatePlacedActor;
+        entityFactory.ShootingGalleryKeeperFactory = Get<ShootingGalleryEvent>().CreatePlacedKeeper;
         entityFactory.RemoteMakuFactory = (room, source) =>
             _eventsByPriority.OfType<IRemoteMakuPlacedEvent>().Single(owner =>
                 owner.Placement is var placement && placement.Group == room.Group &&

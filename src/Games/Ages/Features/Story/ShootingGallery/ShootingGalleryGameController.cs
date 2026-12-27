@@ -90,18 +90,20 @@ internal sealed partial class ShootingGalleryGameController
             _resultScript=new(resultContext,session,_record.Rounds,CompleteResultScript);
         Position = new Vector2(_record.ControllerX, _record.ControllerY);
         Visible = false;
+    }
 
+    private void InitializeNativeController()
+    {
+        if(_session.ResultContext is { } context)
+            context.Entities.RuntimeState.SetWramByte(0xcfdc,1);
         _remainingLayouts.Clear();
-        for (int index = 0; index < _record.Rounds; index++)
-            _remainingLayouts.Add(index);
-        _session.Score = 0;
-        _session.Round = 0;
-        _session.PendingResult = -1;
-        _session.GameComplete = false;
-        _state = 1;
-        // state 0 falls directly into state 1 on the controller's creation
-        // update, so the freshly written $78 counter is decremented once.
-        _counter = _record.InitialDelay - 1;
+        for(int index=0;index<_record.Rounds;index++)_remainingLayouts.Add(index);
+        _session.Score=0;
+        _session.Round=0;
+        _session.PendingResult=-1;
+        _session.GameComplete=false;
+        _state=1;
+        _counter=_record.InitialDelay;
         _playSound(_record.WhistleSound);
     }
 
@@ -112,6 +114,9 @@ internal sealed partial class ShootingGalleryGameController
 
         switch (_state)
         {
+            case 0:
+                InitializeNativeController();
+                goto case 1;
             case 1:
                 if (!CounterElapsed())
                     return;
@@ -119,7 +124,9 @@ internal sealed partial class ShootingGalleryGameController
                 _state = 2;
                 _counter = _record.PitchDelay;
                 _playSound(_record.BaseballSound);
-                return;
+                // The native handler falls through to the first decrement
+                // of the pitch counter, rather than spending another visit.
+                goto case 2;
 
             case 2:
                 if (!CounterElapsed())
@@ -191,6 +198,11 @@ internal sealed partial class ShootingGalleryGameController
         if (_session.Round == _record.Rounds)
         {
             _session.GameComplete = true;
+            if(_session.ResultContext is { } context)
+            {
+                context.Entities.RuntimeState.SetWramByte(AgesWramAddress.wTmpcfc0,1);
+                context.Entities.RuntimeState.SetWramByte(0xcfdc,0);
+            }
             Finished = true;
             return;
         }
@@ -267,11 +279,12 @@ internal sealed class ShootingGalleryGameControllerRoomEntity(
     ShootingGalleryGameController controller)
     : RoomEntityAdapter<ShootingGalleryGameController>(
         controller, controller.SetTransitionDrawOffset, NativeObjectPool.Interaction),
-        IFixedRoomEntity, IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
+        IFixedRoomEntity, IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze,INativeInteractionRoomEntity
 {
     public bool Finished => Entity.Finished;
-    public bool UpdatesDuringDialogue=>Entity.State==6;
-    public bool UpdatesDuringRoomEntityFreeze=>Entity.State==6;
+    public bool NativeInitializationPending=>Entity.State==0;
+    public bool UpdatesDuringDialogue=>Entity.State is 0 or 6;
+    public bool UpdatesDuringRoomEntityFreeze=>UpdatesDuringDialogue;
 
     public void UpdateFrame(
         RoomEntityFrame frame,

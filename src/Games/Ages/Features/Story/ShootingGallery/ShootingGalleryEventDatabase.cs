@@ -159,7 +159,7 @@ internal sealed class ShootingGalleryEventDatabase
                     common.OngoingTextLine, "showtext"),
                 common.OngoingTextId,
                 common.OngoingMessage),
-            new CutsceneNativeCommand(
+            new CutsceneNativeYieldCommand(
                 Source("shootingGallery_printTotalPoints", 4,
                     common.OngoingEnableLine, "enableallobjects"),
                 "EnableAllObjects"),
@@ -170,7 +170,7 @@ internal sealed class ShootingGalleryEventDatabase
                 Source("@gameDone", 6, common.FinalTextLine, "showtext"),
                 common.FinalTextId,
                 common.FinalMessage),
-            new CutsceneNativeCommand(
+            new CutsceneNativeYieldCommand(
                 Source("@gameDone", 7, common.FinalEnableLine,
                     "enableallobjects"),
                 "EnableAllObjects"),

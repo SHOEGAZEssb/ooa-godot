@@ -1475,6 +1475,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRickyRawPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateCompanionNativeAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateRickyTornadoPublicationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateGalleryControllerPhasesRom, requiresRom: true);
         RunIsolatedValidation(ValidateGalleryResultCounterRom, requiresRom: true);
         RunIsolatedValidation(ValidateGalleryBallBirthRom, requiresRom: true);
         RunIsolatedValidation(ValidateGalleryIncomingPublicationRom, requiresRom: true);
