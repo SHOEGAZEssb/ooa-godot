@@ -76,22 +76,69 @@ public sealed partial class ValidationRoot
     }
     private void AdvanceToBigBangCheckingPrize(GoronCaveScriptHost host,int limit)
     {
-        NpcCharacter? display=null;
+        GroundTreasurePickup? display=null;
+        bool becameVisible=false, sawPuff=false;
         for(int i=0;i<limit&&host.BigBang?.Playing!=true;i++)
         {
             AdvanceGoronDialogue(1);
-            var prize=_entities.Entities<NpcCharacter>().SingleOrDefault(n=>n.Active&&n.Record.Id==0x60);
+            var prize=_entities.Entities<GroundTreasurePickup>().SingleOrDefault(n=>!n.Finished&&
+                n.Record.Source=="scriptHelper.s:goron_bigBang_spawnPrize");
             if(prize is null) continue;
             display=prize;
-            // scriptHelper.s goron_bigBang_spawnPrize: Y=$38, X=$50,
-            // Z=$f0. Every displayed treasure retains visiblec2 priority.
-            FailIf(!prize.Visible||!prize.IsVisibleInTree()||prize.CurrentAnimationOpaquePixels==0||
-                prize.Position!=new Vector2(0x50,0x38)||prize.ScriptDrawOffset!=new Vector2(0,-16)||prize.ZIndex!=9,
-                "Room $3:$3e Big Bang display prize was hidden or lost its source position/Z/visiblec2 priority.");
+            sawPuff|=_entities.Entities<StationaryDebrisEffect>().Any(puff=>
+                puff.InteractionId==InteractionId.Puff && puff.Position==new Vector2(0x50,0x38) && puff.ZHigh==-16);
+            becameVisible|=prize.Visible;
+            // scriptHelper.s goron_bigBang_spawnPrize: Y=$38, X=$50, Z=$f0.
+            // treasure.s spawn mode 1 starts hidden, then publishes visiblec2.
+            FailIf(prize.Position!=new Vector2(0x50,0x38)||prize.ZFixed!=-16*256||
+                prize.ZIndex!=9||prize.PixelHash==0||prize.Record.SpawnMode!=TreasureSpawnMode.Puff||
+                prize.Visible!=(prize.State==PickupState.Waiting),
+                "Room $3:$3e Big Bang prize lost its native puff lifecycle, position, Z or priority.");
         }
-        FailIf(display is null||display.Active||display.Visible,
-            "Room $3:$3e Big Bang did not display and remove its prize before play, including repeat entry.");
+        FailIf(display is null||!becameVisible||!sawPuff||!display.Finished,
+            "Room $3:$3e Big Bang did not display and retire its real treasure/puff before play.");
+
     }
+    private void ValidateGoronBigBangPrizeRom()
+    {
+        LoadValidationRoom(3,0x3e); StepGameplayUpdates(4,Vector2.Zero);
+        var cave=_roomEvents.Get<GoronCaveEvent>();
+        var host=cave.Actors.Single();
+        host.RunNativeHandler("goron_bigBang_spawnPrize");
+        var prize=_entities.Entities<GroundTreasurePickup>().Single();
+        FailIf(prize.Record.TreasureObject!="TREASURE_OBJECT_OLD_MERMAID_KEY_01"||
+            prize.State!=PickupState.Initializing||prize.Visible||prize.ZFixed!=-16*256,
+            "Big Bang must allocate the hidden native prize at its source height.");
+        const int address=0xd240;
+        var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,
+            CarriedObjectMotion.DirectionIndex(_player.FacingVector),(int)_player.Position.X,(int)_player.Position.Y);
+        native.InitializeLinkGameplay();
+        native[address]=1; native[address+1]=0x60; native[address+2]=0x45; native[address+3]=1;
+        native[address+0x0b]=0x38; native[address+0x0d]=0x50; native[address+0x0f]=0xf0;
+        bool sawPuff=false;
+        for(int i=0;i<32;i++)
+        {
+            StepGameplayUpdates(1,Vector2.Zero);
+            native.AdvanceInteractions(_entities.FrameCounter);
+            int nativePuffSlot=Enumerable.Range(2,14).FirstOrDefault(slot=>
+                native[0xd040+slot*256]!=0&&native[0xd041+slot*256]==5);
+            var puff=_entities.Entities<StationaryDebrisEffect>().SingleOrDefault(p=>
+                !p.Finished&&p.InteractionId==InteractionId.Puff);
+            sawPuff|=puff is not null;
+            FailIf((int)prize.State!=native[address+4]||prize.SpawnSubstate!=native[address+5]||
+                (prize.State==PickupState.Spawning&&prize.SpawnCounter!=native[address+6])||
+                prize.Visible!=((native[address+0x1a]&0x80)!=0)||prize.ZFixed!=-16*256||
+                (puff is null)!=(nativePuffSlot==0)||puff is not null&&puff.ZHigh!=(sbyte)native[0xd04f+nativePuffSlot*256],
+                $"Big Bang prize and puff differ from original on update {i+1}.");
+        }
+        FailIf(!sawPuff||!prize.Visible||_inventory.HasTreasure(TreasureId.OldMermaidKey),
+            "Big Bang prize must reveal without awarding its displayed treasure.");
+        host.RunNativeHandler("goron_deleteTreasure");
+        native[address+4]=4;
+        StepGameplayUpdates(1,Vector2.Zero); native.AdvanceInteractions(_entities.FrameCounter);
+        FailIf(!prize.Finished||native[address]!=0,"Big Bang state4 must retire the real treasure on its next native visit.");
+    }
+
     private void ValidateGoronBigBangPartLifetime()
     {
         var traces=new List<string>();
@@ -419,8 +466,8 @@ public sealed partial class ValidationRoot
         // scripts.s $66:$09 A: TX_24ac, wait 30, spawnPrize, wait 90,
         // fadeout, then goron_deleteTreasure. The first game and immediate
         // retry must both publish ROCK_BRISKET_01 at (yh,xh)=($78,$78).
-        NpcCharacter[] Prizes()=>_entities.Entities<NpcCharacter>().Where(n=>
-            n.Active&&n.Record.Id==InteractionId.Treasure).ToArray();
+        GroundTreasurePickup[] Prizes()=>_entities.Entities<GroundTreasurePickup>().Where(n=>
+            !n.Finished&&n.Record.Source=="scriptHelper.s:goron_targetCarts_spawnPrize").ToArray();
         for(int i=0;i<400&&!(_dialogue.IsOpen&&_dialogue.CurrentMessage.Contains("time is...this!",System.StringComparison.Ordinal));i++)
             AdvanceGoronDialogue(1);
         FailIf(!_dialogue.IsOpen||!_dialogue.CurrentMessage.Contains("time is...this!",System.StringComparison.Ordinal)||Prizes().Length!=0,
@@ -429,32 +476,55 @@ public sealed partial class ValidationRoot
         FailIf(host.Counter!=30,"$5:d8 TX_24ac did not initialize its source wait 30.");
         StepGameplayUpdates(29,Vector2.Zero,batched:batched);
         FailIf(host.Counter!=1||Prizes().Length!=0,"$5:d8 displayed the target-cart prize before wait 30 expired.");
+        int expectedSlot=_entities.InteractionSlots.FindFree();
         StepGameplayUpdates(1,Vector2.Zero);
         var prizes=Prizes();
         FailIf(prizes.Length!=1,"$5:d8 did not spawn exactly one INTERAC_TREASURE $60 display prize.");
         var prize=prizes.Single();
-        // treasureObjectData5e: ROCK_BRISKET_01 selects graphic $4e.
+        // Source display is a real treasure with flags $10: graphic $4e,
+        // spawn mode 1, grab mode 0, and a delayed puff child.
         var visual=host.Context.Treasures.GetObjectVisual(0x4e);
-        FailIf(prize.Record.SpriteName!=visual.Sprite||prize.Record.TileBase!=visual.TileBase||
-            prize.Record.Palette!=visual.Palette||prize.Record.DownAnimation!=visual.Animation,
-            "$5:d8 ROCK_BRISKET_01 display did not select the source graphic $4e.");
+        // Postgame Troy retains D240, so the later prize slot can initialize
+        // in its spawn update. The ordinary route reuses the earlier free slot.
+        bool visited=expectedSlot>host.Slot;
+        FailIf(prize.Record.Sprite!=visual.Sprite||prize.Record.TileBase!=visual.TileBase||
+            prize.Record.Palette!=visual.Palette||prize.Record.Animation!=visual.Animation||
+            prize.Record.SpawnMode!=TreasureSpawnMode.Puff||prize.Record.SpawnDelayFrames!=30||
+            prize.State!=(visited?PickupState.Spawning:PickupState.Initializing)||prize.Visible,
+            $"$5:d8 prize must honor allocation order and source graphics; slot={expectedSlot}, host={host.Slot}, state={prize.State}.");
+        const int address=0xd240; // isolated native equivalent, with later free puff slots.
+        FailIf(_entities.InteractionSlot(prize)!=expectedSlot,"Source target-cart prize must allocate the first free native interaction slot.");
+        var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,
+            CarriedObjectMotion.DirectionIndex(_player.FacingVector),(int)_player.Position.X,(int)_player.Position.Y);
+        native.InitializeLinkGameplay();
+        native[address]=1; native[address+1]=0x60; native[address+2]=0x5e; native[address+3]=1;
+        native[address+0x0b]=native[address+0x0d]=0x78;
+        if(visited) native.AdvanceInteractions(_entities.FrameCounter);
+        bool sawPuff=false, becameVisible=false;
         void CheckDisplay()
         {
-            FailIf(!prize.Active||!prize.Visible||!prize.IsVisibleInTree()||
-                prize.Position!=new Vector2(0x78,0x78)||prize.ScriptDrawOffset!=Vector2.Zero||
-                prize.ZIndex!=9||prize.CurrentAnimationOpaquePixels==0||
-                _entities.RuntimeState.ReadWramByte(0xcfd6)!=0||_inventory.HasTreasure(TreasureId.RockBrisket),
-                $"$5:d8 ROCK_BRISKET_01 display must be visible at ($78,$78), visiblec2, without awarding it; batched={batched}, visible={prize.Visible}, position={prize.Position}, priority={prize.ZIndex}.");
+            native.AdvanceInteractions(_entities.FrameCounter);
+            bool originalPuff=Enumerable.Range(2,14).Any(slot=>native[0xd040+slot*256]!=0&&native[0xd041+slot*256]==5);
+            bool clonePuff=_entities.Entities<StationaryDebrisEffect>().Any(puff=>
+                !puff.Finished&&puff.InteractionId==InteractionId.Puff&&puff.Position==new Vector2(0x78,0x78));
+            sawPuff|=clonePuff; becameVisible|=prize.Visible;
+            FailIf(prize.Finished||(int)prize.State!=native[address+4]||
+                prize.SpawnSubstate!=native[address+5]||
+                (prize.State==PickupState.Spawning&&prize.SpawnCounter!=native[address+6])||
+                prize.Visible!=((native[address+0x1a]&0x80)!=0)||clonePuff!=originalPuff||
+                prize.Position!=new Vector2(0x78,0x78)||prize.ZFixed!=0||prize.ZIndex!=9||
+                prize.PixelHash==0||_entities.RuntimeState.ReadWramByte(0xcfd6)!=0||_inventory.HasTreasure(TreasureId.RockBrisket),
+                "$5:d8 prize state/puff/visibility/position or uncollected inventory differs from the original.");
         }
-        CheckDisplay();
         FailIf(host.Counter!=90,"$5:d8 target-cart prize did not initialize its source wait 90.");
-        StepGameplayUpdates(89,Vector2.Zero,batched:batched); CheckDisplay();
-        FailIf(host.Counter!=1,"$5:d8 target-cart prize wait 90 ended early.");
-        StepGameplayUpdates(1,Vector2.Zero); CheckDisplay();
+        StepGameplayUpdates(89,Vector2.Zero,batched:batched,afterUpdate:CheckDisplay);
+        FailIf(host.Counter!=1||!sawPuff||!becameVisible,"$5:d8 target-cart wait or native puff reveal did not complete.");
+        StepGameplayUpdates(1,Vector2.Zero,afterUpdate:CheckDisplay);
         FailIf(!_roomEvents.Get<GoronCaveEvent>().PaletteBusy,"$5:d8 prize wait 90 did not start fadeout on its zero update.");
-        for(int i=0;i<100&&prize.Active;i++) StepGameplayUpdates(1,Vector2.Zero);
-        FailIf(prize.Active||prize.Visible||Prizes().Length!=0||_inventory.HasTreasure(TreasureId.RockBrisket),
-            "$5:d8 goron_deleteTreasure did not remove its display prize before configuring the ride.");
+        for(int i=0;i<100&&!prize.Finished;i++) StepGameplayUpdates(1,Vector2.Zero);
+        FailIf(!prize.Finished||Prizes().Length!=0||_inventory.HasTreasure(TreasureId.RockBrisket),
+            "$5:d8 goron_deleteTreasure did not retire the actual display prize before configuring the ride.");
+
     }
     private void ValidateTargetCartCrystalPreload()
     {

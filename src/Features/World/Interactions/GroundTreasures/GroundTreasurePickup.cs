@@ -18,7 +18,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
     private Texture2D _texture = null!;
     private Vector2 _textureOffset;
     private Action<int> _soundRequested = static _ => { };
-    private Func<Vector2, bool>? _tryCreatePuff;
+    private Func<Vector2, int, bool>? _tryCreatePuff;
     private PickupState _state;
     private int _spawnSubstate;
     private int _spawnCounter;
@@ -65,7 +65,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         Action<int> soundRequested,
         Func<Vector2, Vector2>? worldToScreen = null,
         OracleRoomData? room = null,
-        Func<Vector2, bool>? tryCreatePuff = null)
+        Func<Vector2, int, bool>? tryCreatePuff = null)
     {
         _movementMemory = memory;
         AssetRoot = assetRoot;
@@ -226,7 +226,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         {
             _spawnSubstate = 1;
             _spawnCounter = Record.SpawnDelayFrames;
-            if (!_tryCreatePuff!(Position.Floor())) return;
+            if (!_tryCreatePuff!(Position.Floor(), _zFixed >> 8)) return;
         }
         if (--_spawnCounter != 0) return;
         _state = PickupState.Waiting;

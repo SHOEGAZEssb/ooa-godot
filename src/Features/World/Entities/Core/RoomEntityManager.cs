@@ -2308,21 +2308,17 @@ public sealed partial class RoomEntityManager : IDisposable
 	{
 		if (!InteractionSlotAvailable) return null;
 		var treasure = Treasures.GetObject(id, subId);
-		int flags = treasure.NativeFlags;
-		var request = new GroundTreasureGrantRequest(_roomForActiveEntities.Group, _roomForActiveEntities.Id, 0,
-			Mathf.FloorToInt(link.Position.Y), Mathf.FloorToInt(link.Position.X), treasure.Name, source)
+		var request = GroundTreasureGrantRequest.FromNativeObject(_roomForActiveEntities, 0,
+			Mathf.FloorToInt(link.Position.Y), Mathf.FloorToInt(link.Position.X), treasure, source) with
 		{
-			SpawnMode = (flags >> 4) & 7,
-			GrabMode = flags & 7,
-			RoomFlagTiming = (flags & 8) != 0 ? GroundTreasureRoomFlagTiming.OnActivation : GroundTreasureRoomFlagTiming.Never,
 			TextboxFlags = textboxFlags
 		};
 		return Spawn<GroundTreasurePickup>(new GroundTreasureGrantSpawn(request, link.ObjectZHigh));
 	}
 
 	internal GroundTreasurePickup SpawnGroundTreasure(
-		GroundTreasureGrantRequest request) =>
-		Spawn<GroundTreasurePickup>(new GroundTreasureGrantSpawn(request));
+		GroundTreasureGrantRequest request, int zHigh = 0) =>
+		Spawn<GroundTreasurePickup>(new GroundTreasureGrantSpawn(request, unchecked((byte)zHigh)));
 
 	internal bool TryCreateGroundTreasure(GroundTreasureGrantRequest request)
 	{
@@ -3617,8 +3613,10 @@ public sealed partial class RoomEntityManager : IDisposable
 		sentinels[0].ReleaseSentinelCount();
 	}
 
-	internal bool TryCreatePuzzlePuff(Vector2 position)
-		=> TryCreatePuzzlePuffSpawn(new PuzzlePuffSpawn(position, SoundId.SndPoof)) is not null;
+	internal bool TryCreatePuzzlePuff(Vector2 position) => TryCreatePuzzlePuff(position,0);
+
+	internal bool TryCreatePuzzlePuff(Vector2 position, int zHigh)
+		=> TryCreatePuzzlePuffSpawn(new PuzzlePuffSpawn(position, SoundId.SndPoof,ZHigh:zHigh)) is not null;
 
 	private IRoomEntity? TryCreatePuzzlePuffSpawn(PuzzlePuffSpawn spawn)
 	{

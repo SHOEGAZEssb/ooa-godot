@@ -350,7 +350,7 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
                 int cartPrize=RoomFlagSet(0x20)?new[]{1,1,1,1,1,1,1,1,2,2,2,3,3,4,4,4}[Context.Entities.NextRandomValue()&15]:0;
                 if(cartPrize==4&&Context.Inventory.HasTreasure(TreasureId.Boomerang)) cartPrize=3;
                 Wram.SetWramByte(0xcfd6,(byte)cartPrize);
-                _owner.DisplayPrize(new[]{"TREASURE_OBJECT_ROCK_BRISKET_01","TREASURE_OBJECT_RUPEES_11","TREASURE_OBJECT_RUPEES_12","TREASURE_OBJECT_GASHA_SEED_06","TREASURE_OBJECT_BOOMERANG_01"}[cartPrize],new(0x78,0x78),0); return;
+                _owner.DisplayPrize(new[]{"TREASURE_OBJECT_ROCK_BRISKET_01","TREASURE_OBJECT_RUPEES_11","TREASURE_OBJECT_RUPEES_12","TREASURE_OBJECT_GASHA_SEED_06","TREASURE_OBJECT_BOOMERANG_01"}[cartPrize],new(0x78,0x78),0,"scriptHelper.s:goron_targetCarts_spawnPrize"); return;
             case "goron_targetCarts_deleteCrystals": Carts!.DeleteCrystals(); return;
             case "goron_targetCarts_loadCrystals": Carts!.LoadCrystals(false); return;
             case "goron_targetCarts_configureInventory": Carts!.ConfigureInventory(); return;
@@ -370,7 +370,7 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
                 int prize=RoomFlagSet(0x20)?new[]{1,1,1,2,2,2,2,2,2,2,2,2,2,3,3,4}[Context.Entities.NextRandomValue()&15]:0;
                 if(prize==4) prize+=Context.Entities.NextRandomValue()&1;
                 Wram.SetWramByte(0xcfd6,(byte)prize);
-                _owner.DisplayPrize(new[]{"TREASURE_OBJECT_OLD_MERMAID_KEY_01","TREASURE_OBJECT_RUPEES_12","TREASURE_OBJECT_RUPEES_13","TREASURE_OBJECT_GASHA_SEED_06","TREASURE_OBJECT_RING_12","TREASURE_OBJECT_RING_13"}[prize],new(0x50,0x38),-16); return;
+                _owner.DisplayPrize(new[]{"TREASURE_OBJECT_OLD_MERMAID_KEY_01","TREASURE_OBJECT_RUPEES_12","TREASURE_OBJECT_RUPEES_13","TREASURE_OBJECT_GASHA_SEED_06","TREASURE_OBJECT_RING_12","TREASURE_OBJECT_RING_13"}[prize],new(0x50,0x38),-16,"scriptHelper.s:goron_bigBang_spawnPrize"); return;
             case "goron_bigBang_hideSelf": _var3e=1; Actor.SetCollisionRadii(0,0); Actor.SetScriptVisible(false); return;
             case "goron_bigBang_unhideSelf": _var3e=0; Actor.SetCollisionRadii(6,6); Actor.SetScriptVisible(true); return;
             case "goron_bigBang_initLinkPosition": SetMinigameLinkPosition(0x50, 0x48, Vector2I.Up); return;

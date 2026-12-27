@@ -11,8 +11,8 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
     private static readonly GoronCaveDatabase Source = new();
     internal System.Func<int,System.Action<bool>,bool>? OpenSecretMenu { get; set; }
     private readonly List<GoronCaveScriptHost> _actors = new();
-    private GroundTreasurePickup? _bombFlower;
-    private NpcCharacter? _prizeVisual, _exclamation;
+    private GroundTreasurePickup? _bombFlower, _prizeTreasure;
+    private NpcCharacter? _exclamation;
     private bool _exclamationFresh;
     private int _exclamationCounter;
     private int _fadeDirection, _fadeCounter, _fadeDelay, _fadeOffset;
@@ -80,11 +80,11 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
         {
             if (_bombFlower is { Finished: false } flower && GodotObject.IsInstanceValid(flower))
                 flower.RequestNativeDeletion();
-            if (_prizeVisual is not null && GodotObject.IsInstanceValid(_prizeVisual))
-                _prizeVisual.SetActive(false);
+            if (_prizeTreasure is { Finished: false } prize && GodotObject.IsInstanceValid(prize))
+                prize.RequestNativeDeletion();
         }
         _bombFlower = null;
-        _prizeVisual = null;
+        _prizeTreasure = null;
         if (deactivateActors)
             RoomEventResources.RetireExclamation(ref _exclamation, ref _exclamationFresh, ref _exclamationCounter);
         else
@@ -177,21 +177,18 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
     {
         if (_bombFlower is { Finished: false }) _bombFlower.RequestNativeDeletion();
         _bombFlower=null;
-        _prizeVisual?.SetActive(false);
-        _prizeVisual=null;
+        if (_prizeTreasure is { Finished: false } prize) prize.RequestNativeDeletion();
+        _prizeTreasure=null;
     }
-    internal void DisplayPrize(string name,Vector2 position,int z)
+    internal void DisplayPrize(string name,Vector2 position,int z,string source)
     {
         if(!context.Entities.InteractionSlotAvailable) return;
         var item=context.Treasures.GetObject(name);
-        var visual=context.Treasures.GetObjectVisual(item.Graphic);
-        var record=new NpcRecord(context.Rooms.ActiveGroup,context.Rooms.CurrentRoom.Id,InteractionId.Treasure,0,0,0,0,0,
-            visual.Sprite,visual.TileBase,visual.Palette,visual.DefaultAnimation,false,
-            visual.Animation,visual.Animation,visual.Animation,visual.Animation,"",NpcImplementationClassification.EventOwned);
-        _prizeVisual=SpawnEffect(record,position); _prizeVisual.SetScriptDrawOffset(new(0,z));
-        // treasure.s state0 publishes spawn-mode $00 with objectSetVisiblec2.
-        // Graphics setup alone leaves a newly allocated renderer slot hidden.
-        _prizeVisual.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+        // Both minigames allocate the real INTERAC_TREASURE, including its
+        // source puff child, graphics transfer and state-4 retirement.
+        var request=GroundTreasureGrantRequest.FromNativeObject(context.Rooms.CurrentRoom,0,
+            (int)position.Y,(int)position.X,item,source);
+        _prizeTreasure=context.Entities.SpawnGroundTreasure(request,z);
     }
     internal void CreateExplosion(int index)
     {

@@ -19,12 +19,21 @@ internal readonly record struct GroundTreasureGrantRequest(
     // treasure.s @m5State1 and @m5State2, verified against the Seasons ROM at import.
     private const int BuriedLaunchSpeedZ = -0x100, BuriedGravity = 0x10;
     internal static GroundTreasureGrantRequest FromPlacedObject(OracleRoomData room, NativeObjectInstruction source, TreasureObjectRecord treasure) =>
-        new(room.Group, room.Id, source.Address, source.Y, source.X, treasure.Name, source.Source)
+        FromNativeObject(room, source.Address, source.Y, source.X, treasure, source.Source);
+
+    internal static GroundTreasureGrantRequest FromNativeObject(OracleRoomData room, int order, int y, int x,
+        TreasureObjectRecord treasure, string source)
+    {
+        int spawnMode = (treasure.NativeFlags >> 4) & 7;
+        return new(room.Group, room.Id, order, y, x, treasure.Name, source)
         {
-            SpawnMode = (treasure.NativeFlags >> 4) & 7,
+            SpawnMode = spawnMode,
+            // treasure.s:@spawnMode1 initializes counter1 to 30.
+            SpawnDelayFrames = spawnMode == TreasureSpawnMode.Puff ? 30 : 0,
             GrabMode = treasure.NativeFlags & 7,
             RoomFlagTiming = (treasure.NativeFlags & 8) != 0 ? GroundTreasureRoomFlagTiming.OnActivation : GroundTreasureRoomFlagTiming.Never
         };
+    }
     internal int GrabMode { get; init; } = 2;
     internal int SpawnDelayFrames { get; init; }
     internal int InitialZPixels { get; init; }

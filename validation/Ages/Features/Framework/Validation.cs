@@ -1865,6 +1865,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateGoronDance);
         RunIsolatedValidation(ValidateGoronGallery);
         RunIsolatedValidation(ValidateGoronBigBang);
+        RunIsolatedValidation(ValidateGoronBigBangPrizeRom, requiresRom: true);
         RunIsolatedValidation(ValidateGoronBigBangPartLifetime);
         RunIsolatedValidation(ValidateGoronBigBangExplosion);
         RunIsolatedValidation(ValidateGoronTargetCarts);
