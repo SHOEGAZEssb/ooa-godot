@@ -2335,7 +2335,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     }
 
     private VolcanoRoomEntity CreateVolcanoController(VolcanoPlacement record, OracleRoomData room) =>
-        new(record, Resources.Volcano, room, _saveData, _random, owner.OnSoundRequested, owner.SetScreenShake,
+        new(record, Resources.Volcano, room, _saveData, _runtimeState, _random, owner.OnSoundRequested, owner.SetScreenShake,
             owner.SetScreenShakeMagnitude, owner.TryCreateInteraction);
 
     private IRoomEntity CreateHeadThwompBoulder(OracleRoomData room) =>

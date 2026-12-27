@@ -63,7 +63,10 @@ public partial class ValidationRoot
                     _runtimeState.SetWramByte(data.Constant("state-address"), 0);
                 }
             }
-            for (int i = 0; i < 240 && _transitions.IsTransitioning; i++) _transitions.UpdateWarp(1.0 / 60.0);
+            // The final worker publishes a native warp request; the actual post-object
+            // application pass consumes it before the destination fade can advance.
+            for (int i = 0; i < 240 && (_rooms.ActiveGroup != 0 || _rooms.CurrentRoom.Id != 0x25 ||
+                _transitions.IsTransitioning); i++) StepGameplayUpdates(1, Vector2.Zero);
             FailIf(_rooms.ActiveGroup != 0 || _rooms.CurrentRoom.Id != 0x25, "Last Nuun worker failed to warp Link to the boss.");
             for (int i = 0; i < 1800 && !_saveData.HasGlobalFlag(data.Constant("bridge-flag")); i++)
             {

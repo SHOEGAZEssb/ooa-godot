@@ -74,6 +74,31 @@ public sealed partial class ValidationRoot
 
     private void ValidateVolcanoInitializationGatesRom()
     {
+        foreach (bool restored in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetGlobalFlag(AgesGlobalFlag.TuniNutPlaced, restored);
+            LoadValidationRoom(1, 0x13);
+            var ambient = _entities.EntityAdapters<VolcanoRoomEntity>().Single();
+            foreach (var actor in _entities.EntityAdapters<IRoomEntity>().Where(actor => !ReferenceEquals(actor, ambient)).ToArray())
+                _entities.RetireEntity(actor);
+            int at = 0xd040 + _entities.InteractionSlot(ambient.Node) * 256;
+            var seed = _random.CaptureState();
+            var native = new SomariaRom(_saveData, seed, _currentRoom, 0, 80, 72);
+            for (int field = 0; field < 0x40; field++) native[at + field] = _runtimeState.ReadWramByte(at + field);
+            int tick = 0;
+            foreach (byte mode in new byte[] { 2, 2, 8, 0, 1, 1, 1 })
+            {
+                _runtimeState.SetWramByte(AgesWramAddress.wScrollMode, mode); native[0xcd00] = mode;
+                native.AdvanceInteractions(++tick);
+                _entities.UpdateNativeInteractionPass(_player, tick, lcdDisabled: true);
+                FailIf(_runtimeState.ReadWramByte(at) != native[at] ||
+                    _runtimeState.ReadWramByte(at + 4) != native[at + 4] ||
+                    _runtimeState.ReadWramByte(at + 6) != native[at + 6] ||
+                    RandomDiffers(seed, native[0xff94], native[0xff95], native.RandomCalls),
+                    $"Volcano $dc:$05 scroll mode ${mode:x2}: original state-zero admission, counter or RNG differs.");
+            }
+        }
         foreach (bool batched in new[] { false, true })
         foreach (string gate in new[] { "text", "mask02" })
         {

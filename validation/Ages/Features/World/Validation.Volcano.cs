@@ -16,8 +16,9 @@ public sealed partial class ValidationRoot
             var requests = new List<int>();
             var spawns = new List<RoomEntitySpawn>();
             int shakeY = 0, shakeX = 0;
+            _runtimeState.SetField("wScrollMode", 1);
             var ambient = new VolcanoRoomEntity(new(1, 2, 0, 5, 0, 0), data, _currentRoom,
-                _saveData, random, id => { requests.Add(id); sound.PlaySound(id); },
+                _saveData, _runtimeState, random, id => { requests.Add(id); sound.PlaySound(id); },
                 (y, x, _) => { shakeY = y; shakeX = x; },
                 _ => { });
             try
@@ -295,8 +296,9 @@ public sealed partial class ValidationRoot
         }
         finally { fullParts.Node.Free(); }
 
+        _runtimeState.SetField("wScrollMode", 1);
         var ambient = new VolcanoRoomEntity(new(1,2,0,5,0,0), data, _currentRoom,
-            _saveData, random, sounds.Add, (sy,sx,m) => { y=sy; x=sx; magnitude=m; },
+            _saveData, _runtimeState, random, sounds.Add, (sy,sx,m) => { y=sy; x=sx; magnitude=m; },
             m => magnitude=m);
         try
         {
