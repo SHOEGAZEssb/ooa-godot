@@ -80,7 +80,9 @@ public sealed partial class ValidationRoot
             FailIf(!new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(ItemId.MysterySeed,out var seed),"Missing Mystery seed record.");
             rom.HitEnemyWithItem(boss.Slot,0x1a,0,ItemId.MysterySeed);
             var response=boss.ApplySeedCollision(boss.Actor.CollisionBounds,boss.Actor.Position-Vector2.Right,seed,0x1a,spawns);
-            FailIf(!response.Contact,"Possessed Nayru must accept the live Mystery collision through its source effect$20.");
+            FailIf(!response.Contact || (rom[0xd080 + boss.Slot * 256 + 0x3f] & 0x20) == 0 ||
+                response.Effect != SeedHitResult.Activate,
+                "Possessed Nayru's native var3f bit5 must retain ITEM24 during the accepted Mystery hit.");
             StepGameplayUpdates(30,Vector2.Zero,batched:batch,afterUpdate:Compare);
             FailIf(boss.Actor.State!=15 || _entities.EntityAdapters<PossessedNayruRoomEntity>().Count()!=2,
                 "Mystery must collapse Nayru and allocate Veran separately after the source 30-update delay.");

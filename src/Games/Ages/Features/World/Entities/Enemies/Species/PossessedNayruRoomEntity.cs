@@ -61,14 +61,18 @@ internal sealed class PossessedNayruRoomEntity : CombatEnemyRoomEntityAdapter<Po
         if (!Eligible(collision,bounds)) return default;
         int effect=Entity.Data.Collision(Entity.CollisionMode,collision);
         if (effect==0) return new(true,SeedHitResult.None,false);
-        int actual=seed.SeedItem==ItemId.MysterySeed && Entity.SubId<=1 ? 0x18 : collision;
-        // func_07_47b7 rewrites Mystery's identity only after table dispatch.
+        // veranPossessionBoss_nayruAmbi_state8 sets var3f bit 5. The
+        // shared func_07_47b7 keeps ITEM24 and signals a real Mystery hit
+        // rather than converting it to the randomly selected seed.
+        bool mystery = seed.SeedItem == ItemId.MysterySeed;
+        bool preservesMystery = mystery && Entity.SubId <= 1;
+        int actual = preservesMystery ? 0x18 : collision;
         Entity.MarkContact(actual,origin,effect==0x21?32:0,knockback:effect is 0x21 or 0x20,
             damage:effect==0x21?-unchecked((sbyte)seed.Damage):0);
         if (effect==0x21) Entity.RequestSound(SoundId.SndBossDamage);
         if (effect is not (0x20 or 0x21 or 0x1c))
             throw new NotSupportedException($"ENEMY $61 seed effect${effect:x2}.");
-        return new(true,seed.SeedItem==ItemId.MysterySeed?SeedHitResult.ActivateRandomSeed:SeedHitResult.Activate,effect==0x20);
+        return new(true, mystery && !preservesMystery ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate, effect==0x20);
     }
     public override BoomerangCollisionResponse ApplyBoomerangCollision(BoomerangItem item,ICollection<RoomEntitySpawn> spawns)
     {

@@ -90,8 +90,10 @@ public sealed partial class ValidationRoot
             {
                 for(int wait=0;wait<600&&!boss.Actor.CollisionEnabled;wait++)StepGameplayUpdates(1,Vector2.Zero,afterUpdate:Compare);
                 rom.HitEnemyWithItem(boss.Slot,0x1a,0,ItemId.MysterySeed);
-                FailIf(!boss.ApplySeedCollision(boss.Actor.CollisionBounds,boss.Actor.Position-Vector2.Right,mystery,0x1a,spawns).Contact,
-                    "Mystery must collapse possessed Ambi through the shared collision owner.");
+                var seedHit = boss.ApplySeedCollision(boss.Actor.CollisionBounds,boss.Actor.Position-Vector2.Right,mystery,0x1a,spawns);
+                FailIf(!seedHit.Contact || (rom[0xd080 + boss.Slot * 256 + 0x3f] & 0x20) == 0 ||
+                    seedHit.Effect != SeedHitResult.Activate,
+                    "Possessed Ambi must retain ITEM24 through the shared Mystery collision owner.");
                 StepGameplayUpdates(42,Vector2.Zero,batched:batched,afterUpdate:Compare);
                 var ghost=_entities.EntityAdapters<PossessedNayruRoomEntity>().Single(enemy=>enemy.Actor.SubId==2);
                 var approach=new[]{Vector2I.Down,Vector2I.Up,Vector2I.Right,Vector2I.Left}.FirstOrDefault(direction=>
