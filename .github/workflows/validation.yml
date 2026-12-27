@@ -63,6 +63,9 @@ jobs:
       - name: Check C# importer against the reference digest and serial output
         shell: pwsh
         run: '& ./tools/verify_oracle_import.ps1 -Rom $env:ORACLES_ROM -TimeoutSeconds 0 -RequireParallel'
+      - name: Test vanilla ROM build input staging
+        shell: bash
+        run: python3 -m unittest discover -s tools/rom-build -p 'test_*.py'
       - name: Test validation orchestration
         shell: pwsh
         run: '& ./tools/Test-ValidationLauncher.ps1'

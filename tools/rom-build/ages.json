@@ -1,5 +1,5 @@
 {
-  "recipeVersion": 1,
+  "recipeVersion": 2,
   "repository": "https://github.com/stewmath/oracles-disasm.git",
   "revision": "dfaba5238b102fa2b70f737a977a32219ba80c6b",
   "wlaVersion": "10.6",
