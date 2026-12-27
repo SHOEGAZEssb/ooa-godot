@@ -34,7 +34,7 @@ internal sealed partial class KingMoblinBoss : KingMoblinCharacter
         if(State==0)
         {
             World.Random.Next(); // enemyStandardUpdate retries state zero, including its RNG draw.
-            World.RequestExtraGraphics(); // kingMoblin_state_uninitialized publishes the native header chain.
+            World.RuntimeState.SetField("wEnemyIDToLoadExtraGfx", 0x7f); // native header chain.
             World.Sound(SoundId.SndCtrlStopMusic); World.EnableLink();
             if(!World.EnemySlots(2)) return;
             spawns.Add(new KingMoblinMinionSpawn(this,0)); spawns.Add(new KingMoblinMinionSpawn(this,1));
@@ -59,6 +59,8 @@ internal sealed partial class KingMoblinBoss : KingMoblinCharacter
             // the native collision-bit clear and disabled-object/menu writes
             // survive state14's timeout back to state0b.
             _deathSequence=true;
+            World.RuntimeState.SetField("wDisabledObjects", 1);
+            World.RuntimeState.SetField("wMenuDisabled", 1);
             State=0x12; Health=1; _angle=ObjectAngle.Up; Speed=0x78; InvincibilityCounter=0; RestartAnimation(6);
         }
         if(InvincibilityCounter!=0) { AdvanceInvincibilityCounter(); return; }
@@ -183,7 +185,7 @@ internal sealed record KingMoblinEnvironment(KingMoblinDatabase Data, OracleRoom
     OracleSaveData? Save, Func<int,bool> EnemySlots, Func<bool> PartSlot, Func<bool> InteractionSlot,
     Action<int> Sound, Action<int> Shake, Func<bool> Shaking, Action EnableLink,
     Action<int,string,Vector2> Dialogue, Action<Warp> Warp, Func<long> Tick,
-    BraceletDatabaseRecord Bracelet, BombRecord Throwing, Action RequestExtraGraphics);
+    BraceletDatabaseRecord Bracelet, BombRecord Throwing, OracleRuntimeState RuntimeState);
 internal sealed record KingMoblinMinionSpawn(KingMoblinBoss Boss,int SubId) : RoomEntitySpawn;
 internal sealed record KingMoblinBombSpawn(KingMoblinBoss Boss,KingMoblinMinion? Minion) : RoomEntitySpawn;
 internal sealed record KingMoblinExplosionSpawn(Vector2 Position) : RoomEntitySpawn;

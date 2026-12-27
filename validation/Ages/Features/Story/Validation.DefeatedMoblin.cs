@@ -64,6 +64,22 @@ public sealed partial class ValidationRoot
         }
         FailIf(native[0xd340] != 0 || native[0xd440] == 0 || native[0xd540] == 0,
             "Original King Moblin allocates both helpers while the preceding flag slot is still occupied.");
+        // The pass sampled text at entry: the king opens TX_2f1b, but the
+        // already admitted later helpers still execute interactionAnimate.
+        for (int visit = 1; visit <= 71; visit++)
+        {
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            native.AdvanceInteractions(_entities.FrameCounter);
+            foreach (int slot in new[] { 4, 5 })
+            {
+                int address = 0xd040 + slot * 0x100;
+                var follower = (NativeEventScriptNpcRoomEntity)_entities.InteractionSlots.Resolve(slot)!;
+                FailIf(follower.Npc.CurrentAnimationCounter != native[address + 0x20] ||
+                    follower.Npc.CurrentAnimationParameter != native[address + 0x21],
+                    $"Aftermath helper slot {slot:x} animation differs at visit {visit}: clone {follower.Npc.CurrentAnimationCounter} / ROM {native[address+0x20]}.");
+            }
+        }
+        FailIf(!_dialogue.NativeTextActive || native[0xcba0] == 0, "Both original and clone must open the text on the compared visit.");
     }
 
     private void ValidateDefeatedMoblinSequence()

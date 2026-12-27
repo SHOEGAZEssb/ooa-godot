@@ -3,6 +3,31 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateAgesKingMoblinDeathMasksRom()
+    {
+        ReinitializeGameplayForValidation(); LoadValidationRoom(2, 0xaf);
+        var owner = _entities.EntityAdapters<KingMoblinRoomEntity>().Single();
+        F1Retain(owner);
+        var boss = (KingMoblinBoss)owner.Node;
+        F1Set(boss, "<State>k__BackingField", 11);
+        boss.Health = 0;
+        _entities.EnableLinkCollisionsAndMenu();
+        _runtimeState.SetField("wMenuDisabled", 0);
+        _runtimeState.SetField("wDisabledObjects", 0);
+        _runtimeState.SetField("wDisableLinkCollisionsAndMenu", 0);
+        var native = F1Native(0x7f, 0, 11, boss.Position);
+        native[0xd0a9] = 0; native[0xd024] = 0x80;
+        int menu = _runtimeState.FieldAddress("wMenuDisabled");
+        int objects = _runtimeState.FieldAddress("wDisabledObjects");
+        native[menu] = 0; native[objects] = 0;
+        native[_runtimeState.FieldAddress("wDisableLinkCollisionsAndMenu")] = 0;
+        owner.UpdateFrame(new(_player,_entities.FrameCounter,false), []);
+        F1Enemy(native);
+        FailIf(native[menu] != 1 || native[objects] != 1 || boss.State != native[0xd084] ||
+            _runtimeState.ReadWramByte(menu) != native[menu] || _runtimeState.ReadWramByte(objects) != native[objects],
+            "King Moblin's lethal native handler must publish both mask bytes before the defeat warp.");
+    }
+
     private void ValidateAgesKingMoblinExtraGraphicsRom()
     {
         ReinitializeGameplayForValidation(); LoadValidationRoom(2, 0xaf);

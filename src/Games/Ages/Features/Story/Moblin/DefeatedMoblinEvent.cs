@@ -83,8 +83,8 @@ internal sealed class DefeatedMoblinEvent : RoomCutsceneCommandHost, IRoomEntryE
 
     private void AdvanceActor(NativeEventScriptNpcRoomEntity entity)
     {
-        // Text may open in an earlier physical interaction in the same pass.
-        if (Context.DialogueOpen) return;
+        // The script interpreter gates newly opened text; the admitted
+        // interaction still executes its native animation tail this visit.
         var host = _actors.Single(a => ReferenceEquals(a.Actor, entity.Npc));
         host.Runner.AdvanceFrame();
         if(!host.Ended) {host.Actor.AdvanceAnimationUpdates(1);return;}
