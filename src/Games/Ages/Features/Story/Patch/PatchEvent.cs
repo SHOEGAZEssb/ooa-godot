@@ -449,6 +449,8 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
             case "MetPatch": Context.Rooms.SaveData.SetRoomFlag(1, 0xbe, 6); break;
             case "patch_jump":
                 _speedZ = -0x180; base.SetDisabledObjects(0x01); SetNativeMenuDisabled(0x01);
+                // patch_jump writes DISABLE_LINK (1) to wTextIsActive too.
+                Context.Dialogue.ResumeNativeText();
                 Context.Sound.PlaySound(Database.Constant("jump-sound")); break;
             case "patch_updateTextSubstitution": Write(0xcbaf, Read(0xcfd7)); break;
             case "patch_turnToFaceLink":

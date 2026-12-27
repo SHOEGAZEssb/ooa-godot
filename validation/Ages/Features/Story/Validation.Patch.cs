@@ -117,7 +117,23 @@ public sealed partial class ValidationRoot
         ApproachAndTalk(); Text("I am Patch"); Choice(0); Text("Heh, heh!");
         FailIf(!_dialogue.CurrentMessage.Contains("Tuni Nut", StringComparison.Ordinal), "Patch TX_5804 lost dynamic item-name substitution.");
         Choice(1); Text("Then that"); Close(); Step(3);
-        ApproachAndTalk(); Text("I am Patch"); Choice(0); Text("Heh, heh!"); Choice(0);
+        ApproachAndTalk(); Text("I am Patch"); Choice(0); Text("Heh, heh!");
+        // use the actual text thread and a single A edge: the validation
+        // shortcut closes non-exitable text immediately and hides this bug.
+        for (int i = 0; i < 600 && !_dialogue.ChoiceCursorVisible; i++)
+        {
+            PressA();
+            if (!_dialogue.ChoiceCursorVisible) Step();
+        }
+        FailIf(!_dialogue.ChoiceCursorVisible || _dialogue.SelectedChoice != 0,
+            "Patch ceremony option did not reach its native acceptance gate.");
+        PressA();
+        FailIf(!_dialogue.IsOpen || !_dialogue.PrintingComplete,
+            "Patch ceremony choice must first retain its non-exitable text.");
+        Step(2);
+        FailIf(!_dialogue.IsOpen, "Patch ceremony textbox closed before native state $10.");
+        Step();
+        FailIf(_dialogue.IsOpen, "Patch jump did not resume and close the non-exitable textbox.");
         Text("You are willing"); Close();
         Until(() => !patch.HasState, 250, "upstairs staircase departure");
         FailIf(_player.CutsceneControlled || _entities.RuntimeState.ReadWramByte(0xcfd2) != 1, "Patch upstairs departure retained input or lost patchDownstairs.");
