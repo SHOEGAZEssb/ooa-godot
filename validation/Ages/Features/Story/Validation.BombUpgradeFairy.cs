@@ -81,6 +81,18 @@ public sealed partial class ValidationRoot
             _inventory.EquipB(TreasureId.Bombs);
             LoadValidationRoom(0, 0x50);
             _player.WarpTo(new Vector2(0x88, 0x68));
+            var slot = _entities.EntityAdapters<BombUpgradeFairyRoomEntity>().Single();
+            int physical = _entities.InteractionSlots.RequireIndex(slot);
+            int address = 0xd040 + physical * 0x100;
+            FailIf(!slot.NativeInitializationPending || slot.Npc.Visible ||
+                _runtimeState.ReadWramByte(address + 4) != 0,
+                "$83 must reserve its physical state-zero slot even when admission will reject it.");
+            Step(1);
+            bool admitted = wet && !obtained;
+            FailIf((_entities.InteractionSlots.IndexOf(slot) >= 0) != admitted ||
+                (admitted && (_runtimeState.ReadWramByte(address) != 0x81 ||
+                    _runtimeState.ReadWramByte(address + 4) != 1 || slot.Npc.Visible)),
+                "$83 state zero must check the room/global flags before graphics and publish hidden always-update state 1 only when admitted.");
             FailIf(_currentRoom.IsSolid(_player.Position) || _currentRoom.GetTerrainInfo(_player.Position).Hazard != HazardType.None,
                 "Room 0:50 approach must start on the actual dry path: " + string.Join("/", Enumerable.Range(0,8).Select(y =>
                     string.Concat(Enumerable.Range(0,10).Select(x => _currentRoom.IsSolid(new Vector2(x*16+8,y*16+8)) ? '#' :

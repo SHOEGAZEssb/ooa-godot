@@ -5,13 +5,14 @@ namespace Oracles;
 internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     IUpdatesDuringDialogueRoomEvent
 {
-    private readonly CutsceneCommandRunner _runner;
+    private CutsceneCommandRunner _runner;
     private readonly List<BombFairyActor> _effects = [];
     private NpcCharacter? _fairy;
     private BombFairyActor? _appearancePuff;
     private LightningEffect? _lightning;
     private int _fadeDirection, _fadeCounter, _fadeDelay, _fadeOffset;
     private bool _collapsed;
+    private bool _actorVisited, _ordinaryEffectVisit;
     internal BombUpgradeFairyEvent(RoomEventContext context) { Context = context; _runner = new(this); }
     public override RoomEventContext Context { get; }
     internal BombUpgradeFairyDatabase Database { get; } = new();
@@ -33,23 +34,43 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
         var slot = Context.Entities.EntityAdapters<BombUpgradeFairyRoomEntity>().Single();
         slot.Bind(this);
         _fairy = slot.Npc;
-        if (Context.Rooms.SaveData.HasGlobalFlag(Database.GlobalFlag) ||
-            !Context.Rooms.SaveData.HasRoomFlag(Database.Group, Database.Room, 1))
+    }
+
+    internal bool AdmissionAllowed =>
+        !Context.Rooms.SaveData.HasGlobalFlag(Database.GlobalFlag) &&
+        Context.Rooms.SaveData.HasRoomFlag(Database.Group, Database.Room, 1);
+
+    internal void InitializeActor(BombUpgradeFairyRoomEntity slot)
+    {
+        if (!ReferenceEquals(_fairy, slot.Npc)) return;
+        if (!AdmissionAllowed)
         {
-            _fairy.SetActive(false); _fairy = null; return;
+            _fairy = null;
+            slot.Delete();
+            return;
         }
+        _fairy.InitializeDeferredGraphics();
+        slot.WriteByte(0x40, slot.ReadByte(0x40) | 0x80);
         _fairy.SetCollisionRadii(1, 0x12);
         Write(0xcba8, Database.Capacity(Context.Inventory.MaxBombs)); Write(0xcba9, 0);
         Signal = 0; Write(0xcfd0, 0);
         State = 1;
     }
-    public void UpdateFrame()
+
+    internal void RetireActor(BombUpgradeFairyRoomEntity slot)
     {
+        if (ReferenceEquals(_fairy, slot.Npc)) Cancel();
+    }
+
+    internal void UpdateActorSlot(BombUpgradeFairyRoomEntity slot)
+    {
+        if (!ReferenceEquals(_fairy, slot.Npc)) return;
+        _actorVisited = true;
         UpdateFade();
         // PART_LIGHTNING's enabled bit 7 keeps it running under $80 and text.
         // Parts precede interactions, so a helper-created part starts next update.
         _lightning?.UpdateFrame();
-        bool ordinary = !Context.DialogueOpen && !Context.Player.IsUsingHarp;
+        _ordinaryEffectVisit = !Context.DialogueOpen && !Context.Player.IsUsingHarp;
         switch (State)
         {
             case 1:
@@ -71,6 +92,7 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
                 Spawn("sparkle", _fairy.Position, alwaysUpdate: true);
                 _fairy.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex); // objectSetVisible81
                 _fairy.SetScriptVisible(true);
+                _runner = new CutsceneCommandRunner(this, _fairy.NativeState);
                 _runner.Start(Database.Commands);
                 Spawn("silver", new Vector2(0x5a, 0x3c));
                 BombFairyActor gold = Spawn("silver", new Vector2(0x76, 0x3c), variant: 1);
@@ -86,10 +108,23 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
                     if (_collapsed) Context.Player.SetScriptedLinkAnimationMode(null);
                     _collapsed = false;
                     Spawn("puff", _fairy.Position, alwaysUpdate: true);
-                    _fairy.SetActive(false); _fairy = null; State = 0;
+                    _fairy = null; State = 0;
+                    slot.Delete();
                 }
                 break;
         }
+    }
+
+    public void UpdateFrame()
+    {
+        if (!_actorVisited)
+        {
+            UpdateFade();
+            _lightning?.UpdateFrame();
+        }
+        bool ordinary = _actorVisited ? _ordinaryEffectVisit :
+            !Context.DialogueOpen && !Context.Player.IsUsingHarp;
+        _actorVisited = false;
         // updateInteractions chooses text eligibility once, before its slot pass.
         // New state-0 objects still initialize if a textbox was already active.
         for (int i = 0; i < _effects.Count; i++)
@@ -225,7 +260,9 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
         _collapsed = false;
         foreach (BombFairyActor effect in _effects) effect.Finish();
         _effects.Clear(); _lightning?.Cancel(); _lightning = null;
-        if (_fairy is not null && GodotObject.IsInstanceValid(_fairy)) _fairy.SetActive(false);
-        _fairy = null; _appearancePuff = null; _runner.Clear(); State = 0; _fadeDirection = 0;
+        var fairy = _fairy;
+        _fairy = null;
+        if (fairy is not null && GodotObject.IsInstanceValid(fairy)) fairy.SetActive(false);
+        _appearancePuff = null; _runner.Clear(); State = 0; _fadeDirection = 0; _actorVisited = false;
     }
 }
