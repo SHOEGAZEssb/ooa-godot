@@ -100,17 +100,23 @@ internal sealed class CarpenterEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         Context.Sound.PlaySound(Database.Constant("bridge-sound"));
     }
 
-    internal void ReturnWorker(int subid)
+    internal bool ReturnWorker(int subid)
     {
         int address = Database.Constant("found-address");
         int found = Context.Entities.RuntimeState.ReadWramByte(address) | (1 << (subid & 15));
         Context.Entities.RuntimeState.SetWramByte(address, (byte)found);
-        SetInputEnabled(true);
-        SetMenuEnabled(true);
         if (found == Database.Constant("found-mask"))
-            Context.Transitions.ApplyWarpWithFadeOut(Context.Player,
+        {
+            // carpenter.s's last worker tails into setWarpDestVariables,
+            // leaving INTERAC $9a allocated and control disabled until reload.
+            Context.Transitions.RequestNativeFadeOutWarp(
                 new Warp(0, Context.Rooms.CurrentRoom.Id, -1, 0, 0, 0,
                     Database.Constant("return-room"), Database.Constant("return-position"), 0, WarpDestinationTransition.Basic));
+            return true;
+        }
+        SetInputEnabled(true);
+        SetMenuEnabled(true);
+        return false;
     }
 
     private void UpdateBlocker()

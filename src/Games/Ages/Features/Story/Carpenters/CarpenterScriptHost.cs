@@ -12,6 +12,7 @@ internal sealed class CarpenterScriptHost(CarpenterEvent owner, CarpenterRoomEnt
     private int _z;
     private int _speedZ;
     internal bool Departing { get; private set; }
+    private bool _returnWarpRequested;
 
     public override void WriteObjectByte(string actor, int address, int value)
     {
@@ -24,14 +25,15 @@ internal sealed class CarpenterScriptHost(CarpenterEvent owner, CarpenterRoomEnt
 
     internal void UpdateDeparture()
     {
+        if (_returnWarpRequested) return; // the original actor waits for room reload.
         Npc.AdvanceAnimationUpdates(1);
         Move(owner.Database.Constant("departure-speed"), ObjectAngle.Left);
         Vector2 screenPosition = OracleObjectMath.NormalizeSourceScreenPosition(
             Context.Transitions.WorldToGameplayScreen(Npc.Position));
         if (!OracleObjectMath.IsInsideOriginalScreenBoundary(screenPosition))
         {
-            Npc.SetActive(false);
-            owner.ReturnWorker(Npc.Record.SubId);
+            _returnWarpRequested = owner.ReturnWorker(Npc.Record.SubId);
+            if (!_returnWarpRequested) Npc.SetActive(false);
             return;
         }
         if (OracleObjectMath.UpdateSpeedZ(ref _z, ref _speedZ, owner.Database.Constant("departure-gravity")))

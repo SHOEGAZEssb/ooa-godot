@@ -159,6 +159,7 @@ public sealed partial class ValidationRoot
     private void ValidateCarpenterDeparturePublicationRom()
     {
         foreach (bool batched in new[] { false, true })
+        foreach (bool lastWorker in new[] { false, true })
         {
             ReinitializeGameplayForValidation(); _saveData.SetLinkedGame(false);
             var owner = _roomEvents.Get<CarpenterEvent>(); var data = owner.Database;
@@ -178,7 +179,8 @@ public sealed partial class ValidationRoot
             native[at + 11] = 56; native[at + 13] = 8;
             native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter); native[at + 4] = 2;
             native[0xcc8a] = 0x81; native[0xcc02] = 1;
-            _runtimeState.SetWramByte(data.Constant("found-address"), 0); native[0xcfd1] = 0;
+            byte previousWorkers = lastWorker ? (byte)0x18 : (byte)0;
+            _runtimeState.SetWramByte(data.Constant("found-address"), previousWorkers); native[0xcfd1] = previousWorkers;
             var sounds = _sound.AttachPlayRequestAudit(); int nativeSoundStart = native.Sounds.Count;
             byte[] sentinel = [0xa5, 0x5a, 0x3c, 0xc3], expected = new byte[4];
             void Seed() { for (int i = 0; i < 4; i++) { _runtimeState.SetWramByte(0xcec0 + i, sentinel[i]); native[0xcec0 + i] = sentinel[i]; } }
@@ -202,6 +204,14 @@ public sealed partial class ValidationRoot
             Seed(); Step(4);
             _dialogue.ShowMessage("Departure remains enabled during text.", _player.Position.Y); native[0xcba0] = 1; Step(3);
             _dialogue.Close(); native[0xcba0] = 0; Step(9);
+            if (lastWorker)
+            {
+                FailIf(movements != 16 || !host.Npc.Active || native[at] == 0 || !owner.MenusDisabled || !owner.BlocksGameplay ||
+                    native[0xcc47] != 0x80 || native[0xcc48] != 0x25 || native[0xcc49] != 0 || native[0xcc4a] != 0x48 || native[0xcc4b] != 3 ||
+                    !_transitions.IsTransitioning || _runtimeState.ReadWramByte(data.Constant("found-address")) != data.Constant("found-mask"),
+                    "The last worker must remain allocated with input/menu held and request the genuine bridge-return warp on the boundary visit.");
+                continue;
+            }
             FailIf(movements != 16 || host.Npc.Active || owner.HasState || owner.BlocksGameplay ||
                 _runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != 0 || native[0xcc8a] != 0,
                 "Carpenter must take16 native state2 steps from X=$08 through wrapped$ff..$f8, release control and stop moving after deletion.");
