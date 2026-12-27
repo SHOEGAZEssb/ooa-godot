@@ -37,6 +37,10 @@ public sealed partial class ValidationRoot
             }
             try
             {
+                // State zero consumes the deferred native HP/animation properties.
+                if (fire) ((FireKeeseCharacter)enemy).UpdateFrame(Vector2.Zero, 0);
+                else ((GibdoCharacter)enemy).UpdateFrame(0);
+                FailIf(enemy.InitializationPending || enemy.Health <= 0, "Stun boundary must begin on an initialized enemy.");
                 var type = enemy.GetType();
                 type.GetField("<State>k__BackingField", flags)!.SetValue(enemy, row.State);
                 type.GetField("<ZFixed>k__BackingField", flags)!.SetValue(enemy, row.Z);

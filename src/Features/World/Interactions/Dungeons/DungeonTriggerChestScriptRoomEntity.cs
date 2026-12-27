@@ -15,7 +15,7 @@ internal sealed partial class DungeonTriggerChestScriptRoomEntity : Node2D,
     private readonly Action _writeChest;
     private readonly int _expected;
     private readonly TriggerPredicate _predicate;
-    private readonly ChestAfterPuffScript _script;
+    private readonly SoundPuffDelayScript _script;
     private bool _initialized, _itemChecked, _triggerChecked, _scriptStopped;
     public Node2D Node => this;
     public bool Finished { get; private set; }

@@ -32,7 +32,6 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(4, fire ? 0x8d : 0x6e);
             _entities.RestoreDebugStateAfterRoomParse(entityState);
             EnemyCharacter enemy = fire ? _entities.Entities<FireKeeseCharacter>().Single() : _entities.Entities<GibdoCharacter>()[0];
-            if (lethal) enemy.Health = 2; // reachable remaining-health precondition; movement and input stay live.
             Vector2 start = fire ? Enumerable.Range(0, 176).Select(p => new Vector2((p & 15) * 16 + 8, (p >> 4) * 16 + 8))
                 .Where(p => p.X < 240 && !_collision.Collides(p) && _currentRoom.GetTerrainInfo(p).Hazard == HazardType.None &&
                     p.DistanceTo(enemy.Position) >= 20 && p.DistanceTo(enemy.Position) <= 36)
@@ -43,6 +42,11 @@ public sealed partial class ValidationRoot
             // the item scan, preserving the seed/enemy path under test.
             byte contactLock = _runtimeState.ReadField("wDisableLinkCollisionsAndMenu");
             _entities.DisableLinkCollisionsAndMenu();
+            // ROM state zero installs initial health, collision and animation.
+            // Sample or stage remaining health only after that actual visit.
+            Step();
+            FailIf(enemy.InitializationPending || enemy.Health <= 0, "Skull seed fixture did not initialize native enemy properties.");
+            if (lethal) enemy.Health = 2; // reachable remaining-health precondition; movement and input stay live.
             EmberSeedEffect? hit = null;
             var sounds = new List<int>();
             _entities.SoundRequested += sounds.Add;

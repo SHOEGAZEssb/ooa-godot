@@ -12,7 +12,7 @@ internal sealed partial class DungeonOrbChestRoomEntity : Node2D, IRoomEntity, I
     private readonly Func<bool> _textActive;
     private readonly Func<bool> _itemFlag;
     private readonly int _mask;
-    private readonly ChestAfterPuffScript _script;
+    private readonly SoundPuffDelayScript _script;
     private bool _initialized, _itemChecked, _scriptStopped;
     public Node2D Node => this;
     public bool Finished { get; private set; }

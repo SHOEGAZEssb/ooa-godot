@@ -62,6 +62,7 @@ public sealed partial class ValidationRoot
         var game=host.BigBang!;
         int health=_inventory.HealthQuarters;
         var spawner=game.Parts.Single();
+        var nativeSafeInputs = BigBangWinningInputs(spawner);
         StepGameplayUpdates(1,Vector2.Zero);
         FailIf(spawner.State!=5||spawner.Counter!=60,"PART $49 spawner did not initialize its 60-update first wave.");
         StepGameplayUpdates(59,Vector2.Zero);
@@ -70,9 +71,11 @@ public sealed partial class ValidationRoot
         FailIf(game.Parts.Count!=2||spawner.Wave!=1||game.Parts[1].State!=1,
             "Big Bang wave did not initialize its later PART slot in the same update.");
         var firstBomb=game.Parts[1];
-        for(int i=0;i<1800&&game.Playing;i++)
+        for(int i=61;i<1861&&game.Playing;i++)
         {
-            AdvanceGoronDialogue(1,1);
+            if (_dialogue.IsOpen)
+            { if (_dialogue.ChoiceActive) _dialogue.SubmitChoiceForValidation(1); else _dialogue.Close(); }
+            StepGameplayUpdates(1,i<nativeSafeInputs.Count?nativeSafeInputs[i]:Vector2.Zero);
             if(firstBomb.Finished&&GodotObject.IsInstanceValid(firstBomb.Node)&&firstBomb.Node.IsQueuedForDeletion())
                 firstBomb.Node.Free();
         }
@@ -102,6 +105,55 @@ public sealed partial class ValidationRoot
         FailIf(game.Playing||cave.BlocksGameplay||_inventory.Rupees!=90,
             "Big Bang loss did not clear its bombs and release Link without another fee.");
     }
+    private IReadOnlyList<Vector2> BigBangWinningInputs(GoronBombRoomEntity spawner)
+    {
+        // deterministic fixture setup, not a change to the game's RNG. The
+        // previous idle route depended on unrelated earlier RNG draws. This
+        // ordinary D-pad route was captured from the original PART $49 loop
+        // with seed $02/$53; it wins without altering the room or Link health.
+        const string route =
+            ".............................................................LLLCCCCLLLLLLLLLLLLLCCCLLLLLLLLCFFCCFCD" +
+            "DDDD...BBBBBBBBBBBBBBCCLLLFFFFFLLLLLLLLLLLLLLLLLFFFFFF.UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU" +
+            "UUUUUUUUUUUUUUUUUUUUU.U.U.U.U.U.U.U.UDUUUDDDDD.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD" +
+            "DUUUUUUUUUUUUUUUUUUUUUUUUUAAAAAAAUUUUUUUUUUUAAAAAUUUUUUUUAARRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRBR" +
+            "BBBRRBBBBBDDBBBBBRRRRRRRRRRRRRRRBBRBBRBBBLCCLCCCLCCLCCLCCCCCCCLFFFUUUUUUUUUUUUUUUUFFFCUCUUU.U.U.U.U." +
+            "U.U.U.U.U.U.U.U.U.U.UCUUCUULLLLLLLLLFFFCFLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLCRBBRBBD.D.CLDRCCRBBBB" +
+            "BRRBBRBBRRRRRRRRRRRRRRRRBBBBBBBDDDDDBBBBB.BDDDDRRRRRRRAAAA.....UU......UUCCCUCDDL...UUUUU...DDDDDDDD" +
+            "DDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCUUUUUUFFFFFFFFFFFLLLFFFFFFFFFFFFFLFFFFFFRRRBBBRRRRRRARRARA...B....A.A" +
+            ".A.............D.DDDDDDDDDDDDDDAADDDDBBBBRRAAAAAAAALCCD...UUUAUUUAUCCDDDDDRRRRRRAUUUUUUU....AUUUUBUU" +
+            "FUU....BBBBRRBBBBBBFFFFF.LLLBBBDD.D.BDDBFFFF...DCCCCCCLL....BB........RRRRR.........BBLBBBRBB.BBBLCB" +
+            "LBBLBBBRBBLRRRRRRALLLLLLF.....A....CCCCCCDLLLLLLLFFRRRRCCCCDD......UUUADDDCCC...AAAA.DDDDDDCCCCCCLLL" +
+            "CCCCCCCLLLLR......B.....B....B..UUUUUCCCCCCDDCCCC.CCC.CC.BC.BCB.CB.CBC.BC.BC.AAAAAAURRRRFRFFRFRFFUUR" +
+            "FRFUFRFRFRFUFRFRFAAAAAUUUUUUUUUUUUUUUAUAUAUAUAUAUAUUUAUUUAUUUAUUUAUUUAU";
+        Vector2[] directions = [Vector2.Zero,Vector2.Right,new(1,1),Vector2.Down,new(-1,1),
+            Vector2.Left,new(-1,-1),Vector2.Up,new(1,-1)];
+        var inputs = route.Select(c=>directions[".RBDCLFUA".IndexOf(c)]).ToArray();
+        var seed = _random.CaptureState() with { Rng1=0x02, Rng2=0x53 };
+        _random.RestoreState(seed);
+        if (_skipRomValidation) return inputs;
+        int address = 0xd0c0 + _entities.PartSlots.RequireIndex(spawner)*256;
+        var start = _player.PrecisePosition;
+        int frame = _entities.FrameCounter;
+        var native = new SomariaRom(_saveData,seed,_currentRoom,
+            CarriedObjectMotion.DirectionIndex(_player.FacingVector),(int)start.X,(int)start.Y)
+            { HostilePartsEnabled = true };
+        native.InitializeLinkGameplay();
+        native.Word(0xd00a,(int)(start.Y*256)); native.Word(0xd00c,(int)(start.X*256));
+        native[0xd009]=0xff; native[address]=1; native[address+1]=0x49; native[address+2]=0xff;
+        int previous=0;
+        for (int visit=0; visit<inputs.Length; visit++)
+        {
+            var direction=inputs[visit];
+            int held=direction.X>0?0x10:direction.X<0?0x20:0;
+            held|=direction.Y>0?0x80:direction.Y<0?0x40:0;
+            int angle=held==0?0xff:OracleObjectMovement.Shared.RelativeAngle(Vector2.Zero,direction);
+            native.UpdateGameplay(held&~previous,held,angle,frame+visit+1); previous=held;
+            FailIf(native[0xd02b]!=0,$"Original Big Bang D-pad route hit a bomb on update {visit+1}.");
+        }
+        FailIf(native[0xcfc0]!=1,"Original Big Bang D-pad route did not finish every wave successfully.");
+        return inputs;
+    }
+
     private void AdvanceToBigBangCheckingPrize(GoronCaveScriptHost host,int limit)
     {
         GroundTreasurePickup? display=null;

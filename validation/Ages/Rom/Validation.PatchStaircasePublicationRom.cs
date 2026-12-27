@@ -10,11 +10,16 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation();_runtimeState.SetWramByte(0xcfd2,0);LoadValidationRoom(3,0xbe);
             var owner=_roomEvents.Get<PatchEvent>();var actor=_entities.Entities<NpcCharacter>().Single(n=>n.Record is{Id:0x94,SubId:0});
-            _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(40,104));owner.SetInputEnabled(false);
+            _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(40,104));
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,40,104);
             int at=0xd040+_entities.InteractionSlot(actor)*256;
-            native[at]=1;native[at+1]=0x94;native[at+11]=40;native[at+13]=88;native.AdvanceInteractions();
+            native[at]=1;native[at+1]=0x94;native[at+11]=40;native[at+13]=88;
+            // State zero now belongs to the first admitted object visit in both engines.
+            StepGameplayUpdates(1,Vector2.Zero,batched:batched);native.AdvanceInteractions();
+            FailIf(owner.State!=1||native[at+4]!=1||actor.CurrentAnimationCounter!=native[at+0x20],
+                "Patch staircase fixture must start after equivalent original state-zero initialization.");
+            owner.SetInputEnabled(false);
             // patch_subid00 state1's script has ended after landing. Both
             // handlers now enter the original staircase stream, not a test VM.
             Vector2 initial=new(8.25f,8.5f);F1Set(owner,"_patchPosition",initial);actor.Position=initial.Floor();

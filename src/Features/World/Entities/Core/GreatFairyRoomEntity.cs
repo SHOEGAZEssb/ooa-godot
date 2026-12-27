@@ -26,9 +26,10 @@ internal sealed class GreatFairyRoomEntity
     private readonly OracleRuntimeState _memory;
     private NativeInteractionState _state = null!;
     private GreatFairyAppearanceState _appearanceState;
-    private int _appearanceCounter;
+    private readonly SoundPuffDelayScript _appearance = new(AppearanceWait, SoundId.SndKillEnemy);
     private int _z = InitialZ;
     private bool _initialized;
+    private bool _scrollWaitPending;
 
     public NpcCharacter Npc => Entity;
     public bool Finished { get; private set; }
@@ -78,6 +79,7 @@ internal sealed class GreatFairyRoomEntity
         ICollection<RoomEntitySpawn> spawns)
     {
         if (Finished) return;
+        bool initializing = !_initialized;
         Initialize();
         // The rejected script remains in its state-1 allocation while
         // scrolling. interactionRunScript reports completion on the first
@@ -90,21 +92,27 @@ internal sealed class GreatFairyRoomEntity
 
         if (_appearanceState == GreatFairyAppearanceState.WaitingToSpawn)
         {
-            _appearanceState = GreatFairyAppearanceState.Appearing;
-            _appearanceCounter = AppearanceWait;
-            _soundRequested(SoundId.SndKillEnemy);
-            spawns.Add(new PuzzlePuffSpawn(
-                Entity.Position, SoundId.SndPoof));
+            // State zero starts a scroll wait. State one can resume it only
+            // on a normal visit; scriptjump consumes that first visit.
+            if (_scrollWaitPending)
+            {
+                _scrollWaitPending = false;
+                return;
+            }
+            // The normal state-zero handler runs the script once before
+            // falling through to state one. Sound and puff each yield.
+            if (initializing)
+                _appearance.Advance(true, Entity.Position, spawns, _soundRequested,
+                    () => _soundRequested(SoundId.MusFairyFountain), _z);
+            if (_appearance.Advance(true, Entity.Position, spawns, _soundRequested,
+                () => _soundRequested(SoundId.MusFairyFountain), _z))
+                _appearanceState = GreatFairyAppearanceState.Appearing;
             return;
         }
 
         if (_appearanceState == GreatFairyAppearanceState.Appearing)
         {
-            _appearanceCounter--;
-            if (_appearanceCounter != 0)
-                return;
-
-            _soundRequested(SoundId.MusFairyFountain);
+            // setmusic yields; the next script visit publishes visibility.
             Entity.SetScriptVisible(true);
             _state[0x7e] = 0;
             _appearanceState = GreatFairyAppearanceState.Ready;
@@ -122,12 +130,14 @@ internal sealed class GreatFairyRoomEntity
 
     public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
+        if (!_initialized) _scrollWaitPending = true;
         Initialize();
         return ScreenTransitionPresentation.Hidden;
     }
 
     public void UpdateDuringScreenTransition(RoomEntityFrame frame)
     {
+        if (!_initialized) _scrollWaitPending = true;
         Initialize();
         // interactionSetAlwaysUpdateBit retains the object in the update list,
         // but returnIfScrollMode01Unset exits before its script and animation

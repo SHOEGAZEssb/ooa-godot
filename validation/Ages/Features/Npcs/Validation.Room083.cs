@@ -147,64 +147,88 @@ public sealed partial class ValidationRoot
             "The room 0:83 Great Fairy was not hidden but solid during " +
             "its source spawn wait.");
 
+        // Preserve the actual fairy slot during the scroll; once outgoing
+        // slots retire, its first puff can allocate an earlier page.
+        DialogueRom? native = _skipRomValidation ? null : new DialogueRom(save);
+        int fairySlot = manager.InteractionSlot(fairy);
+        if (native is not null)
+        {
+            native.InitializeGameplay(_world.LoadRoom(0,0x83), manager.Random.CaptureState(),
+                (int)_player.Position.X,(int)_player.Position.Y);
+            native[0xcc01] = 1; // wIsLinkedGame
+            native[0xcd00] = 8;
+            native[0xcc2c] = 0xd0; // wLinkObjectIndex
+            var trigger = manager.EntityAdapters<WingDungeonCollapseRoomEntity>().Single();
+            int triggerSlot = manager.InteractionSlots.IndexOf(trigger);
+            native.AddNpc(fairySlot,0xd5,0,0x58,0x28);
+            native.AddNpc(triggerSlot,0xdc,2,0x38,0x48);
+            native[0xcf43] = 0xc3;
+        }
         for (int update = 0; update < 40; update++)
+        {
             manager.AdvanceEntityFrames(1.0 / 60.0, _player);
+            if (native is not null) { native[0xcc00]=(byte)manager.FrameCounter; native.InitializeNpcInteractions(); }
+        }
         FailIf(
-            sounds.Count != 0 ||
+            sounds.Count != 0 || native is not null && native.Sounds.Count != 0 ||
             manager.Entities<StationaryDebrisEffect>().Count != 0 ||
             fairy.Visible,
             "The Great Fairy advanced its always-update script while " +
             "the destination room was scrolling.");
 
         manager.FinishScreenTransition();
-        manager.AdvanceEntityFrames(1.0 / 60.0, _player);
-        StationaryDebrisEffect puff =
-            manager.Entities<StationaryDebrisEffect>().Single();
-        FailIf(
-            !sounds.SequenceEqual(
-                new[]
-                {
-                    SoundId.SndKillEnemy,
-                    SoundId.SndPoof
-                }) ||
-            puff.ElapsedUpdates != 1 ||
-            fairy.Visible ||
-            fairy.ScriptDrawOffset != new Vector2(0, -16) ||
-            manager.FindTalkTarget(_player) is not null,
-            "The Great Fairy's first normal update did not create the " +
-            "source kill-enemy/poof appearance while remaining untalkable.");
-
-        for (int update = 0; update < 31; update++)
+        if (native is not null) native[0xcd00] = 1;
+        int fairyAddress = 0xd040 + fairySlot * 256;
+        void Visit()
+        {
             manager.AdvanceEntityFrames(1.0 / 60.0, _player);
-        FailIf(
-            fairy.Visible ||
-            sounds.Contains(SoundId.MusFairyFountain),
+            if (native is null) return;
+            native[0xcc00] = (byte)manager.FrameCounter;
+            native.InitializeNpcInteractions();
+            FailIf(!sounds.SequenceEqual(native.Sounds) ||
+                fairy.ScriptVisible != ((native[fairyAddress + 0x1a] & 0x80) != 0) ||
+                fairy.ScriptDrawOffset.Y != (sbyte)native[fairyAddress + 0x0f],
+                $"Great Fairy source script visit {manager.FrameCounter}: visibility, Z or sounds differ from ROM ({string.Join(',',sounds)}/{string.Join(',',native.Sounds)}).");
+        }
+        Visit();
+        FailIf(sounds.Count != 0 || fairy.Visible || manager.Entities<StationaryDebrisEffect>().Count != 0,
+            "The first normal visit consumes the original pending script jump; no puff yet.");
+        Visit();
+        FailIf(!sounds.SequenceEqual(new[]{SoundId.SndKillEnemy}) || fairy.Visible ||
+            manager.Entities<StationaryDebrisEffect>().Count != 0,
+            "The source playsound yields before creating the puff.");
+        Visit();
+        StationaryDebrisEffect puff = manager.Entities<StationaryDebrisEffect>().Single();
+        int puffSlot = manager.InteractionSlots.IndexOf(manager.EntityAdapters<StationaryDebrisRoomEntity>().Single());
+        int nativePuffSlot = native is null ? puffSlot : Enumerable.Range(2,14).Single(slot => native[0xd040+slot*256]!=0 && native[0xd041+slot*256]==5);
+        int puffAddress = 0xd040 + nativePuffSlot * 256;
+        FailIf(puffSlot != nativePuffSlot || puffSlot >= fairySlot || native is not null && native[puffAddress+4]!=0 ||
+            puff.ElapsedUpdates!=0 || puff.ZHigh != -16 || native is not null && puff.ZHigh!=(sbyte)native[puffAddress+0x0f] || fairy.Visible ||
+            manager.FindTalkTarget(_player)!=null,
+            "The source puff reserves the earlier physical slot without advancing it.");
+        Visit();
+        FailIf(puff.ElapsedUpdates != 1 || native is not null && native[puffAddress+4] == 0 ||
+            !sounds.SequenceEqual(new[]{SoundId.SndKillEnemy,SoundId.SndPoof}) ||
+            fairy.Visible || manager.FindTalkTarget(_player)!=null,
+            "The earlier-slot puff initializes on the next visit, and the fairy starts wait 32.");
+        for (int update = 0; update < 31; update++) Visit();
+        FailIf(fairy.Visible || sounds.Contains(SoundId.MusFairyFountain),
             "The Great Fairy appeared before its 32-update source wait.");
-
-        manager.AdvanceEntityFrames(1.0 / 60.0, _player);
-        FailIf(
-            !fairy.Visible || !fairy.ScriptVisible ||
-            sounds.Count(sound =>
-                sound == SoundId.MusFairyFountain) != 1 ||
-            !ReferenceEquals(manager.FindTalkTarget(_player), fairy),
-            "The Great Fairy did not become visible and talkable with " +
-            "MUS_FAIRY_FOUNTAIN after update 32.");
-
-        for (int update = 0; update < 7; update++)
-            manager.AdvanceEntityFrames(1.0 / 60.0, _player);
-        FailIf(
-            manager.FrameCounter != 80 ||
-            fairy.ScriptDrawOffset != new Vector2(0, -17),
-            "The Great Fairy lost the source frame-$50 -1 Z-height step after 40 scroll updates.");
+        Visit();
+        FailIf(fairy.Visible || sounds.Count(sound => sound == SoundId.MusFairyFountain) != 1,
+            "The source setmusic yields before publishing fairy visibility.");
+        Visit();
+        FailIf(!fairy.Visible || !fairy.ScriptVisible || !ReferenceEquals(manager.FindTalkTarget(_player), fairy),
+            "The Great Fairy did not reveal and become talkable after the source music command.");
+        while (manager.FrameCounter < 80) Visit();
+        FailIf(manager.FrameCounter != 80 || fairy.ScriptDrawOffset != new Vector2(0,-17),
+            "The Great Fairy lost the source frame-$50 -1 Z-height step after scrolling.");
 
         manager.TextActiveSource = static () => true;
-        for (int update = 0; update < 8; update++)
-            manager.AdvanceEntityFrames(1.0 / 60.0, _player);
-        FailIf(
-            manager.FrameCounter != 88 ||
-            fairy.ScriptDrawOffset != new Vector2(0, -17),
-            "INTERAC_GREAT_FAIRY's enabled bit 7 did not preserve its " +
-            "animation/Z update while wTextIsActive was set.");
+        if (native is not null) native[0xcba0] = 1;
+        for (int update = 0; update < 8; update++) Visit();
+        FailIf(manager.FrameCounter != 88 || fairy.ScriptDrawOffset != new Vector2(0,-17),
+            "INTERAC_GREAT_FAIRY's enabled bit 7 did not preserve its animation/Z update while wTextIsActive was set.");
 
         manager.Clear();
         RemoveChild(root);
@@ -233,10 +257,14 @@ public sealed partial class ValidationRoot
             _saveData.CommitInventoryChange();
 
             LoadValidationRoom(0, 0x83);
-            for (int update = 0; update < 33; update++)
-                _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
             NpcCharacter fairy = _entities.Entities<NpcCharacter>().Single(
                 npc => npc.Record.Id == 0xd5 && npc.Record.SubId == 0x00);
+            // State zero executes sound/puff in its two script visits; then
+            // wait 32 and setmusic each yield before the visibility command.
+            for (int update = 0; update < 34; update++)
+                _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+            FailIf(fairy.Visible,"Great Fairy cold initialization revealed before the source music yield.");
+            _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
             FailIf(
                 !fairy.Visible,
                 "The linked+D2 Great Fairy predicate did not survive " +
