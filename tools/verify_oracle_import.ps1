@@ -13,7 +13,7 @@ $tests = Join-Path $PSScriptRoot 'OracleImporter.Tests/OracleImporter.Tests.cspr
 & (Join-Path $PSScriptRoot 'verify_source_ownership.ps1') -Project $project
 & (Join-Path $PSScriptRoot 'OracleImporter.Tests/Test-SourceOwnership.ps1')
 & (Join-Path $PSScriptRoot 'OracleImporter.Tests/Test-OracleRom.ps1')
-& dotnet build $tests -t:Rebuild -p:Optimize=true --nologo
+& dotnet build $tests -t:Rebuild -p:Optimize=true --nologo --warnaserror
 if ($LASTEXITCODE) { throw "Importer test build failed ($LASTEXITCODE)." }
 & dotnet run --project $tests --configuration Debug --no-build -- --verify-import-source $Disassembly
 if ($LASTEXITCODE) { throw "Importer unit tests failed ($LASTEXITCODE)." }

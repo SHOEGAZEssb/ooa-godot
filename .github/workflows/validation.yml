@@ -90,9 +90,10 @@ jobs:
       - name: Import game assets
         shell: pwsh
         run: '& ./tools/import_oracles.ps1 -Rom $env:ORACLES_ROM'
-      - name: Build with zero warnings
+      - name: Build game and validation with zero warnings
         shell: pwsh
-        run: dotnet build --configuration Debug -t:Rebuild -p:Optimize=true --warnaserror
+        # The importer job rebuilds the importer and its tests with warnings as errors.
+        run: dotnet build validation/oracles.validation.csproj --configuration Debug -t:Rebuild -p:Optimize=true --warnaserror
       - name: Restore validation timing profile
         if: needs.schedule.outputs.timing-cache-key != ''
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
