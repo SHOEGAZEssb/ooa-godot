@@ -42,13 +42,14 @@ internal sealed class ShootingGalleryEvent :
     }
 
     public bool HasState => _room is not null;
-    public bool BlocksGameplay => _linkDisabled;
+    public bool BlocksGameplay => _linkDisabled||_controller?.ResultBlocksGameplay==true;
     public bool MenusDisabled => _menusDisabled;
     internal ShootingGallerySession? Session => _session;
     internal ShootingGalleryGameController? Controller => _controller;
-    internal int CurrentCommandIndex =>
-        _runner.CurrentCommand?.Source.CommandIndex ?? -1;
-    internal ShootingGalleryScriptKind ScriptKind => _scriptKind;
+    internal int CurrentCommandIndex => _controller?.ResultActive==true
+        ?_controller.ResultCommandIndex:_runner.CurrentCommand?.Source.CommandIndex??-1;
+    internal ShootingGalleryScriptKind ScriptKind => _controller?.ResultActive==true
+        ?ShootingGalleryScriptKind.Result:_scriptKind;
 
     public bool Matches(int group, OracleRoomData room) =>
         group == _record.Group && room.Id == _record.Room;
@@ -101,14 +102,6 @@ internal sealed class ShootingGalleryEvent :
                     _database.MainCommands,
                     _record.RetryCommand);
             }
-            else if (_session is { PendingResult: >= 0 } session)
-            {
-                int result = session.PendingResult;
-                session.PendingResult = -1;
-                DisableLinkAndMenus();
-                _scriptKind = ShootingGalleryScriptKind.Result;
-                _runner.Start(_database.BuildResultCommands(result));
-            }
             else if (_session is { GameComplete: true })
             {
                 _scriptKind = ShootingGalleryScriptKind.Cleanup;
@@ -137,6 +130,7 @@ internal sealed class ShootingGalleryEvent :
 
     public void Cancel()
     {
+        _controller?.CancelResult();
         if (_room is not null)
         {
             RestoreEntrance();
@@ -376,14 +370,6 @@ internal sealed class ShootingGalleryEvent :
                         "Shooting-gallery main script ended without its game.");
                 }
                 break;
-            case ShootingGalleryScriptKind.Result:
-                if (_controller is null)
-                {
-                    throw new InvalidOperationException(
-                        "Shooting-gallery result lost its controller.");
-                }
-                _controller.CompleteResultScript();
-                break;
             case ShootingGalleryScriptKind.Cleanup:
                 RequireSession().GameComplete = false;
                 _retryPending = true;
@@ -414,6 +400,7 @@ internal sealed class ShootingGalleryEvent :
 
     private void EnableLinkAndMenus()
     {
+        _controller?.CancelResult();
         if (_linkDisabled)
             _context.Player.EndCutsceneControl(this);
         _linkDisabled = false;
@@ -475,7 +462,7 @@ internal sealed class ShootingGalleryEvent :
             throw new InvalidOperationException(
                 "Shooting-gallery spawned a second active controller.");
         }
-        _session = new ShootingGallerySession();
+        _session = new ShootingGallerySession { ResultContext=_context };
         _controller = _context.Entities.Spawn<ShootingGalleryGameController>(
             new ShootingGalleryGameControllerSpawn(_session));
     }

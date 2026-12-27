@@ -3,6 +3,35 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void ValidateGalleryResultCounterRom()
+    {
+        foreach(bool batched in new[]{false,true})
+        {
+            ReinitializeGameplayForValidation();LoadValidationRoom(2,0xe9);
+            var gallery=_roomEvents.Get<ShootingGalleryEvent>();gallery.Cancel();_entities.Clear();
+            _player.WarpTo(new(80,104));_runtimeState.SetWramByte(0xcd00,0);
+            var session=new ShootingGallerySession{ResultContext=gallery.Context};
+            var controller=_entities.Spawn<ShootingGalleryGameController>(new ShootingGalleryGameControllerSpawn(session));
+            F1Set(controller,"_state",5);session.BeginBall();session.FinishBall(false);
+            var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,80,104);
+            native[0xcd00]=0;native[0xccd6]=0x80;native[0xcfd6]=0;native[0xcc8a]=0;
+            const int parent=0xd240;
+            native[parent]=1;native[parent+1]=0x30;native[parent+2]=3;native[parent+4]=5;
+            native[parent+11]=(byte)controller.Position.Y;native[parent+13]=(byte)controller.Position.X;
+            int visits=0;
+            StepGameplayUpdates(40,Vector2.Zero,batched:batched,afterUpdate:()=>
+            {
+                native.AdvanceInteractions(_entities.FrameCounter);visits++;
+                FailIf(controller.State!=native[parent+4]||controller.Counter!=native[parent+6]||
+                    _runtimeState.ReadWramByte(0xcc8a)!=native[0xcc8a]||
+                    _runtimeState.ReadWramByte(0xcc02)!=native[0xcc02]||
+                    _dialogue.IsOpen!=(native[0xcba0]!=0)||_dialogue.IsOpen!=(visits==40),
+                    $"Gallery result visit{visits}: slot counter, immediate input mask or native textbox opening differs.");
+            });
+            controller.CancelResult();_dialogue.Close();_entities.Clear();
+        }
+    }
+
     private void ValidateGalleryBallBirthRom()
     {
         foreach(bool batched in new[]{false,true})

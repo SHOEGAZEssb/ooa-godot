@@ -35,7 +35,7 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
     internal bool Initialized => _initialized;
     internal bool RejectPostgameElder => Actor.Record is {Id:AgesInteractionId.GoronElder,SubId:2} &&
         !Context.Rooms.SaveData.HasGlobalFlag(AgesGlobalFlag.FinishedGame);
-    internal bool InputLocked => InputControlHeld;
+    internal bool InputLocked => InputControlHeld||Gallery?.ResultBlocksGameplay==true;
     internal int CommandIndex => _runner.Instruction;
     internal int Counter => _runner.Counter;
     internal int MovementCounter => _movement;

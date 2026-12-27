@@ -5,6 +5,7 @@ namespace Oracles;
 internal sealed class ShootingGallerySession
 {
     internal ShootingGalleryEventDatabase? VariantDatabase { get; init; }
+    internal RoomEventContext? ResultContext { get; init; }
     internal int Score { get; set; }
     internal int Round { get; set; }
     internal bool BallFinished { get; private set; }
@@ -58,10 +59,15 @@ internal sealed partial class ShootingGalleryGameController
     private Func<long> _animationTick = null!;
     private int _state;
     private int _counter;
+    private ShootingGalleryResultScript? _resultScript;
 
     internal bool Finished { get; private set; }
     internal int State => _state;
-    internal int Counter => _counter;
+    internal int Counter => _state==6&&_resultScript is not null?_resultScript.Counter:_counter;
+    internal bool ResultActive=>_resultScript?.Active==true;
+    internal bool ResultBlocksGameplay=>_resultScript?.LinkLocked==true;
+    internal int ResultCommandIndex=>_resultScript?.CommandIndex??-1;
+    internal void CancelResult()=>_resultScript?.Cancel();
     internal int RemainingLayouts => _remainingLayouts.Count;
 
     internal void Initialize(
@@ -80,6 +86,8 @@ internal sealed partial class ShootingGalleryGameController
         _random = random;
         _playSound = playSound;
         _animationTick = animationTick;
+        if(session.ResultContext is { } resultContext)
+            _resultScript=new(resultContext,session,_record.Rounds,CompleteResultScript);
         Position = new Vector2(_record.ControllerX, _record.ControllerY);
         Visible = false;
 
@@ -152,9 +160,15 @@ internal sealed partial class ShootingGalleryGameController
                 _session.PendingResult = result;
                 _state = 6;
                 _counter = _record.PitchDelay;
+                if(_resultScript is not null)
+                {
+                    _session.PendingResult=-1;
+                    _resultScript.Begin(_database.BuildResultCommands(result),_counter);
+                }
                 return;
 
             case 6:
+                _resultScript?.Advance();
                 return;
 
             default:
@@ -253,9 +267,11 @@ internal sealed class ShootingGalleryGameControllerRoomEntity(
     ShootingGalleryGameController controller)
     : RoomEntityAdapter<ShootingGalleryGameController>(
         controller, controller.SetTransitionDrawOffset, NativeObjectPool.Interaction),
-        IFixedRoomEntity, IRoomEntityLifetime
+        IFixedRoomEntity, IRoomEntityLifetime,IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
 {
     public bool Finished => Entity.Finished;
+    public bool UpdatesDuringDialogue=>Entity.State==6;
+    public bool UpdatesDuringRoomEntityFreeze=>Entity.State==6;
 
     public void UpdateFrame(
         RoomEntityFrame frame,
@@ -264,6 +280,47 @@ internal sealed class ShootingGalleryGameControllerRoomEntity(
         _ = frame;
         Entity.UpdateFrame(spawns);
     }
+}
+
+// INTERAC $30:$03 owns the result script, including its initial counter1.
+// Both gallery attendants retain their own ordinary NPC scripts.
+internal sealed class ShootingGalleryResultScript : RoomCutsceneCommandHost
+{
+    public override RoomEventContext Context {get;}
+    private readonly ShootingGallerySession _session;
+    private readonly int _rounds;
+    private readonly Action _finished;
+    private readonly CutsceneCommandRunner _runner;
+    internal bool Active=>_runner.Active;
+    internal bool LinkLocked=>InputControlHeld;
+    internal int Counter=>_runner.NativeCounter1;
+    internal int CommandIndex=>_runner.CurrentCommand?.Source.CommandIndex??-1;
+    internal ShootingGalleryResultScript(RoomEventContext context,ShootingGallerySession session,int rounds,Action finished)
+    {
+        Context=context;_session=session;_rounds=rounds;_finished=finished;_runner=new(this);
+    }
+    internal void Begin(IReadOnlyList<CutsceneCommand> commands,int counter)
+    {
+        // shootingGallery.s @setScript writes masks directly, before
+        // interactionRunScript decrements counter1 on this same visit.
+        SetDisabledObjects(0x81);
+        SetNativeMenuDisabled(0x80);
+        _runner.Start(commands);
+        _runner.NativeCounter1=counter;
+        _runner.AdvanceFrame();
+    }
+    internal void Advance()=>_runner.AdvanceFrame();
+    internal void Cancel(){_runner.Clear();ReleaseInputControl();}
+    public override int ReadMemory(string binding)=>binding=="FinalRound"
+        ?(_session.Round==_rounds?1:0):base.ReadMemory(binding);
+    public override void ShowText(int id,string message)=>Context.ShowDialogue(
+        message.Replace("\\num1",_session.Score.ToString(System.Globalization.CultureInfo.InvariantCulture),StringComparison.Ordinal));
+    public override void RunNativeHandler(string handler)
+    {
+        if(handler=="EnableAllObjects")SetDisabledObjects(0);
+        else base.RunNativeHandler(handler);
+    }
+    public override void ScriptEnded()=>_finished();
 }
 
 internal sealed record ShootingGalleryGameControllerSpawn(

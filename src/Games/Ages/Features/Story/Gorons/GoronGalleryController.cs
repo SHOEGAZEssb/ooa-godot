@@ -10,24 +10,19 @@ internal sealed class GoronGalleryController(GoronCaveScriptHost host)
     private ShootingGalleryGameController? _controller;
     private ShootingGallerySession? _session;
     private int _state=1;
-    private bool _result, _equipped, _started;
+    private bool _equipped, _started;
     private string? _retry;
     internal bool MenusDisabled { get; private set; }
+    internal bool ResultBlocksGameplay=>_controller?.ResultBlocksGameplay==true;
     internal int Score => _session?.Score??0;
     internal bool FinalRound => _session?.Round==10;
     internal ShootingGallerySession? Session => _session;
     internal void Update()
     {
         if(_retry is not null) { host.StartScript(_retry); _retry=null; }
-        if(_state==2&&!_result)
+        if(_state==2)
         {
-            if(_session is {PendingResult:>=0})
-            {
-                int result=_session.PendingResult; _session.PendingResult=-1;
-                _result=true; host.SetInputEnabled(false);
-                host.StartCommands(_data.BuildResultCommands(result));
-            }
-            else if(_session is {GameComplete:true})
+            if(_session is {GameComplete:true})
             {
                 Wram.SetWramByte(AgesWramAddress.wTmpcfc0,1); Wram.SetWramByte(0xcfdc,0); _state=3;
                 host.StartScript(host.Actor.Record.SubId==1?"shootingGalleryScript_goronNpc_gameDone":"shootingGalleryScript_goronElderNpc_gameDone");
@@ -38,8 +33,6 @@ internal sealed class GoronGalleryController(GoronCaveScriptHost host)
     }
     internal void ScriptEnded()
     {
-        if(_result)
-        { _result=false; _controller!.CompleteResultScript(); return; }
         if(_state==1) { _state=2; Wram.SetWramByte(AgesWramAddress.wTmpcfc0,0); return; }
         if(_state==3)
         {
@@ -64,7 +57,7 @@ internal sealed class GoronGalleryController(GoronCaveScriptHost host)
     internal void Begin()
     {
         _started=true; MenusDisabled=true; Wram.SetWramByte(0xcfdc,1);
-        _session=new(){VariantDatabase=_data};
+        _session=new(){VariantDatabase=_data,ResultContext=Context};
         _controller=Context.Entities.Spawn<ShootingGalleryGameController>(new ShootingGalleryGameControllerSpawn(_session));
     }
     internal void EnableObjects()
@@ -82,6 +75,7 @@ internal sealed class GoronGalleryController(GoronCaveScriptHost host)
         new Vector2((packed&15)*16+8,(packed>>4)*16+8),(byte)value,null,Context.AnimationTick());
     internal void Cancel()
     {
+        _controller?.CancelResult();
         RestoreEquips();
         if(_started) { Entrance(0); RemoveTargets(); }
         MenusDisabled=false; _session=null; _controller=null;
