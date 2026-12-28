@@ -7,16 +7,10 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Set up .NET 10
-      uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
-      with:
-        # pin versions to bypass the aka.ms redirect.
-        dotnet-version: 10.0.405
-
     - name: Prepare pinned ROM build tools
       uses: ./.github/actions/prepare-rom-tools
 
-    - name: Resolve verified ROMs and install Godot concurrently
+    - name: Resolve verified ROMs and install .NET and Godot concurrently
       shell: bash
       env:
         NEED_GODOT: ${{ inputs.godot }}

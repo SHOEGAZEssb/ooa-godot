@@ -9,5 +9,7 @@ unzip -q "$archive" -d "$RUNNER_TEMP/godot"
 folder="$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}_mono_linux_x86_64"
 godot="$folder/Godot_v${GODOT_VERSION}_mono_linux.x86_64"
 test -x "$godot"
-dotnet nuget add source "$folder/GodotSharp/Tools/nupkgs" --name pinned-godot
+if [[ "${2:-}" != extract-only ]]; then
+  dotnet nuget add source "$folder/GodotSharp/Tools/nupkgs" --name pinned-godot
+fi
 printf '%s=%s\n' "${1:-GODOT_CONSOLE}" "$godot" >> "$GITHUB_ENV"
