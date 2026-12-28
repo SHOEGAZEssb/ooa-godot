@@ -136,20 +136,59 @@ jobs:
       - name: Install verified Godot .NET build
         if: steps.compiler-cache.outputs.cache-hit != 'true'
         uses: ./.github/actions/prepare-godot
-      - name: Compile game and validation assemblies
+      - name: Compile game or retain exact independently verified game
+        if: steps.compiler-cache.outputs.cache-hit != 'true' && steps.game-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: dotnet build oracles.csproj --configuration Debug -t:Rebuild -p:Optimize=true -p:IncludeSourceRevisionInInformationalVersion=false --warnaserror
+      - name: Restore validation project dependencies
+        if: steps.compiler-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: dotnet restore validation/oracles.validation.csproj -p:UseGameReferenceAssembly=true -p:IncludeSourceRevisionInInformationalVersion=false
+      - name: Identify exact validation reference compiler inputs
+        id: validation-reference-key
+        if: steps.compiler-cache.outputs.cache-hit != 'true' && steps.compiler-key.outputs.key != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          fingerprint=$(python3 tools/validation-reference-cache.py key)
+          if [[ -z "$fingerprint" ]]; then exit 0; fi
+          echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
+          echo "key=validation-reference-v1-$GITHUB_REF-$fingerprint" >> "$GITHUB_OUTPUT"
+      - name: Restore exact verified validation compiler outputs
+        id: validation-reference-cache
+        if: steps.validation-reference-key.outputs.key != ''
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/validation-reference-cache
+          key: ${{ steps.validation-reference-key.outputs.key }}
+      - name: Build or verify validation assembly
         if: steps.compiler-cache.outputs.cache-hit != 'true'
         shell: bash
         env:
+          REFERENCE_CACHE_HIT: ${{ steps.validation-reference-cache.outputs.cache-hit }}
+          REFERENCE_FINGERPRINT: ${{ steps.validation-reference-key.outputs.fingerprint }}
           GAME_CACHE_HIT: ${{ steps.game-cache.outputs.cache-hit }}
           GAME_FINGERPRINT: ${{ steps.game-cache.outputs.fingerprint }}
         run: |
           set -euo pipefail
-          if [[ "$GAME_CACHE_HIT" == true ]]; then
-            dotnet build validation/oracles.validation.csproj --configuration Debug -t:Rebuild -p:Optimize=true -p:UseGameReferenceAssembly=true -p:IncludeSourceRevisionInInformationalVersion=false -p:BuildProjectReferences=false --warnaserror
-            python3 tools/game-code-cache.py verify-installed --cache "$RUNNER_TEMP/game-compiler-cache" --key "$GAME_FINGERPRINT"
+          if [[ "$REFERENCE_CACHE_HIT" == true ]]; then
+            python3 tools/validation-reference-cache.py restore --cache "$RUNNER_TEMP/validation-reference-cache" --key "$REFERENCE_FINGERPRINT" --provenance "$RUNNER_TEMP/validation-reference-provenance"
           else
-            dotnet build validation/oracles.validation.csproj --configuration Debug -t:Rebuild -p:Optimize=true -p:UseGameReferenceAssembly=true -p:IncludeSourceRevisionInInformationalVersion=false --warnaserror
+            dotnet build validation/oracles.validation.csproj --configuration Debug -t:Rebuild -p:Optimize=true -p:UseGameReferenceAssembly=true -p:IncludeSourceRevisionInInformationalVersion=false -p:BuildProjectReferences=false --warnaserror
           fi
+          if [[ "$GAME_CACHE_HIT" == true ]]; then
+            python3 tools/game-code-cache.py verify-installed --cache "$RUNNER_TEMP/game-compiler-cache" --key "$GAME_FINGERPRINT"
+          fi
+      - name: Stage newly compiled validation reference cache
+        if: steps.validation-reference-key.outputs.key != '' && steps.validation-reference-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: python3 tools/validation-reference-cache.py store --cache "$RUNNER_TEMP/validation-reference-cache" --key '${{ steps.validation-reference-key.outputs.fingerprint }}' --commit "$GITHUB_SHA"
+      - name: Save exact validation reference compiler outputs
+        if: steps.validation-reference-key.outputs.key != '' && steps.validation-reference-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/validation-reference-cache
+          key: ${{ steps.validation-reference-key.outputs.key }}
       - name: Test code-only bundle integrity and independent setup
         shell: bash
         run: |
@@ -157,6 +196,7 @@ jobs:
           bash tools/Test-ValidationCodeBundle.sh
           python3 -m unittest discover -s tools -p 'test_validation_code_inputs.py'
           python3 -m unittest discover -s tools -p 'test_game_code_cache.py'
+          python3 -m unittest discover -s tools -p 'test_validation_reference_cache.py'
       - name: Stage independently verified game cache
         if: steps.game-cache.outputs.key != '' && steps.game-cache.outputs.cache-hit != 'true'
         shell: bash
@@ -180,6 +220,9 @@ jobs:
           if [[ -f "$RUNNER_TEMP/game-build-provenance" ]]; then
             export VALIDATION_GAME_PROVENANCE="$RUNNER_TEMP/game-build-provenance"
           fi
+          if [[ -f "$RUNNER_TEMP/validation-reference-provenance" ]]; then
+            export VALIDATION_REFERENCE_PROVENANCE="$RUNNER_TEMP/validation-reference-provenance"
+          fi
           bash tools/validation-code-cache.sh store "$PWD" "$RUNNER_TEMP/validation-compiler-cache" '${{ steps.compiler-key.outputs.fingerprint }}' "$GITHUB_SHA"
       - name: Save exact compiler outputs
         if: steps.compiler-key.outputs.key != '' && steps.compiler-cache.outputs.cache-hit != 'true'
@@ -200,6 +243,11 @@ jobs:
             fi
           elif [[ -f "$RUNNER_TEMP/game-build-provenance" ]]; then
             export VALIDATION_GAME_PROVENANCE="$RUNNER_TEMP/game-build-provenance"
+          fi
+          if [[ '${{ steps.compiler-cache.outputs.cache-hit }}' == 'true' && -f "$RUNNER_TEMP/validation-compiler-cache/VALIDATION_REFERENCE_PROVENANCE" ]]; then
+            export VALIDATION_REFERENCE_PROVENANCE="$RUNNER_TEMP/validation-compiler-cache/VALIDATION_REFERENCE_PROVENANCE"
+          elif [[ -f "$RUNNER_TEMP/validation-reference-provenance" ]]; then
+            export VALIDATION_REFERENCE_PROVENANCE="$RUNNER_TEMP/validation-reference-provenance"
           fi
           bash tools/validation-code-bundle.sh stage "$PWD" "$RUNNER_TEMP/validation-code" "$GITHUB_SHA" "${provenance[@]}"
           echo "name=validation-code-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
@@ -259,6 +307,9 @@ jobs:
           set -euo pipefail
           if [[ -f "$RUNNER_TEMP/validation-code/GAME_BUILD_PROVENANCE" ]]; then
             export VALIDATION_GAME_TREE="$(python3 tools/game-code-cache.py tree-only)"
+          fi
+          if [[ -f "$RUNNER_TEMP/validation-code/VALIDATION_REFERENCE_PROVENANCE" ]]; then
+            export VALIDATION_REFERENCE_TREE="$(python3 tools/validation-reference-cache.py tree-only)"
           fi
           bash tools/validation-code-bundle.sh restore "$PWD" "$RUNNER_TEMP/validation-code" "$GITHUB_SHA" "$(python3 tools/validation-code-inputs.py --tree-only)"
       - name: Restore validation timing profile

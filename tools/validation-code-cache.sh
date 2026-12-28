@@ -22,6 +22,9 @@ case "$mode" in
     if [[ -f "$cache/GAME_BUILD_PROVENANCE" ]]; then
       export VALIDATION_GAME_TREE="$(cd "$root"; python3 "$tools/game-code-cache.py" tree-only)"
     fi
+    if [[ -f "$cache/VALIDATION_REFERENCE_PROVENANCE" ]]; then
+      export VALIDATION_REFERENCE_TREE="$(cd "$root"; python3 "$tools/validation-reference-cache.py" tree-only)"
+    fi
     bash "$tools/validation-code-bundle.sh" restore "$root" "$cache" "$original_commit"
     echo "Verified warnings-as-errors compiler cache from $original_commit for $fingerprint"
     ;;

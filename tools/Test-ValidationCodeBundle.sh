@@ -78,6 +78,32 @@ if VALIDATION_GAME_TREE="$game_tree" bash "$tools/validation-code-bundle.sh" res
 fi
 [[ ! -e "$root/no-game" ]]
 
+# Independently reused validation must bind the current game reference bytes,
+# projected validation source and original validation compilation provenance.
+refsource="$root/refsource"
+cp -r "$source" "$refsource"
+refpath=".godot/mono/temp/obj/Debug/ref/oracles.dll"
+mkdir -p "$refsource/$(dirname "$refpath")"
+printf 'reference assembly, not runtime' > "$refsource/$refpath"
+reference_hash=$(sha256sum "$refsource/$refpath" | cut -d' ' -f1)
+validation_tree=$(printf '%064d' 5)
+validation_key=$(printf '%064d' 6)
+printf '%s\n%s\n%s\n%s\n' "$commit" "$validation_tree" "$reference_hash" "$validation_key" > "$root/reference-provenance"
+refbundle="$root/refbundle"
+VALIDATION_REFERENCE_PROVENANCE="$root/reference-provenance" bash "$tools/validation-code-bundle.sh" stage "$refsource" "$refbundle" "$new_commit"
+cmp "$root/reference-provenance" "$refbundle/VALIDATION_REFERENCE_PROVENANCE"
+if VALIDATION_REFERENCE_TREE="$new_fingerprint" bash "$tools/validation-code-bundle.sh" restore "$root/no-ref" "$refbundle" "$new_commit"; then
+  echo 'Unexpectedly accepted a different validation source tree.' >&2; exit 1
+fi
+[[ ! -e "$root/no-ref" ]]
+VALIDATION_REFERENCE_TREE="$validation_tree" bash "$tools/validation-code-bundle.sh" restore "$root/ref-restored" "$refbundle" "$new_commit"
+diff -r "$refsource" "$root/ref-restored"
+printf 'tamper' >> "$refbundle/reference/oracles.dll"
+if VALIDATION_REFERENCE_TREE="$validation_tree" bash "$tools/validation-code-bundle.sh" restore "$root/no-ref" "$refbundle" "$new_commit"; then
+  echo 'Unexpectedly accepted modified reference assembly.' >&2; exit 1
+fi
+[[ ! -e "$root/no-ref" ]]
+
 # Preexisting directories must not be uploaded, even when valid outputs exist.
 if bash "$tools/validation-code-bundle.sh" stage "$source" "$bundle" "$commit"; then
   echo 'Unexpectedly accepted a preexisting bundle directory.' >&2
