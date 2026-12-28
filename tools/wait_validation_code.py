@@ -10,6 +10,32 @@ from pathlib import Path
 
 
 BUILD_JOB = "Build game and validation with zero warnings"
+BUNDLE_UPLOAD = "Upload code-only build"
+BUNDLE_PREREQUISITES = {"Test code-only bundle integrity and independent setup", "Stage code-only bundle"}
+VERIFIED_BUILD_STEPS = {"Verify the cached warnings-as-errors build", "Build or verify validation assembly"}
+
+
+def uploaded_bundle_ready(build):
+    """Allow overlap only after the current build has uploaded its verified bundle."""
+    if build.get("status") != "in_progress":
+        return False
+    steps = build.get("steps") or []
+    uploads = [step for step in steps if step.get("name") == BUNDLE_UPLOAD]
+    if len(uploads) != 1:
+        return False
+    upload = uploads[0]
+    number = upload.get("number")
+    if not isinstance(number, int) or number < 1:
+        return False
+    previous = [step for step in steps if isinstance(step.get("number"), int) and step["number"] <= number]
+    if sorted(step["number"] for step in previous) != list(range(1, number + 1)):
+        return False
+    if not all(step.get("status") == "completed" and step.get("conclusion") in ("success", "skipped")
+               for step in previous):
+        return False
+    succeeded = {step.get("name") for step in previous if step.get("conclusion") == "success"}
+    return (BUNDLE_UPLOAD in succeeded and BUNDLE_PREREQUISITES <= succeeded
+            and bool(VERIFIED_BUILD_STEPS & succeeded))
 
 
 def select_bundle(jobs, artifacts, run_id, attempt, commit):
@@ -18,20 +44,22 @@ def select_bundle(jobs, artifacts, run_id, attempt, commit):
     if len(builds) > 1:
         raise ValueError("Current workflow attempt has multiple compilation jobs")
     inherited = False
+    completed = False
     if builds:
         build = builds[0]
         if build.get("head_sha") != commit:
             raise ValueError("Compilation job belongs to another commit")
-        if build["status"] != "completed":
+        completed = build["status"] == "completed"
+        if not completed and not uploaded_bundle_ready(build):
             return None
-        if build["conclusion"] != "success":
+        if completed and build["conclusion"] != "success":
             raise ValueError(f"Compilation did not succeed: {build['conclusion']}")
         # GitHub copies successful jobs into a failed-job retry with a new
         # id and run_attempt, but retains their original execution timestamps.
         # A completed job whose execution ended before this record was created
         # cannot have produced a new attempt's artifact. Missing or invalid
         # timestamps deliberately leave the current-attempt requirement intact.
-        if attempt > 1:
+        if completed and attempt > 1:
             try:
                 created, started, completed = (datetime.fromisoformat(build[key]) for key in
                     ("created_at", "started_at", "completed_at"))
@@ -57,6 +85,8 @@ def select_bundle(jobs, artifacts, run_id, attempt, commit):
         elif not 1 <= version <= (attempt if inherited else attempt - 1):
             continue
         reference = artifact.get("workflow_run") or {}
+        if builds and not completed and (str(reference.get("id")) != run_id or reference.get("head_sha") != commit):
+            continue
         if str(reference.get("id", run_id)) != run_id or reference.get("head_sha", commit) != commit:
             continue
         candidates.append((version, artifact["name"]))
@@ -84,10 +114,11 @@ def main():
     while time.monotonic() < deadline:
         try:
             jobs = api_items(f"{prefix}/attempts/{attempt}/jobs?per_page=100", "jobs")
-            # A failed compile must stop immediately. While it runs there is
-            # no reason to poll artifact listings too.
+            # Once the verified upload finishes, gameplay may start while
+            # cache publication finishes. The final gate still requires the
+            # full compile job (including every cache step) to succeed.
             builds = [job for job in jobs if job["name"] == BUILD_JOB]
-            if builds and builds[0]["status"] != "completed":
+            if builds and builds[0]["status"] != "completed" and not uploaded_bundle_ready(builds[0]):
                 artifacts = []
             else:
                 artifacts = api_items(f"{prefix}/artifacts?per_page=100", "artifacts")

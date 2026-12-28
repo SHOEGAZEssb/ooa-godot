@@ -179,6 +179,43 @@ jobs:
           if [[ "$GAME_CACHE_HIT" == true ]]; then
             python3 tools/game-code-cache.py verify-installed --cache "$RUNNER_TEMP/game-compiler-cache" --key "$GAME_FINGERPRINT"
           fi
+      - name: Test code-only bundle integrity and independent setup
+        shell: bash
+        run: |
+          bash tools/Test-PrepareValidationInputs.sh
+          bash tools/Test-ValidationCodeBundle.sh
+          python3 -m unittest discover -s tools -p 'test_validation_code_inputs.py'
+          python3 -m unittest discover -s tools -p 'test_game_code_cache.py'
+          python3 -m unittest discover -s tools -p 'test_validation_reference_cache.py'
+      - name: Stage code-only bundle
+        id: bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          provenance=()
+          if [[ '${{ steps.compiler-cache.outputs.cache-hit }}' == 'true' ]]; then
+            provenance=("$(cat "$RUNNER_TEMP/validation-compiler-cache/SOURCE_COMMIT")" "$(python3 tools/validation-code-inputs.py --tree-only)")
+            if [[ -f "$RUNNER_TEMP/validation-compiler-cache/GAME_BUILD_PROVENANCE" ]]; then
+              export VALIDATION_GAME_PROVENANCE="$RUNNER_TEMP/validation-compiler-cache/GAME_BUILD_PROVENANCE"
+            fi
+          elif [[ -f "$RUNNER_TEMP/game-build-provenance" ]]; then
+            export VALIDATION_GAME_PROVENANCE="$RUNNER_TEMP/game-build-provenance"
+          fi
+          if [[ '${{ steps.compiler-cache.outputs.cache-hit }}' == 'true' && -f "$RUNNER_TEMP/validation-compiler-cache/VALIDATION_REFERENCE_PROVENANCE" ]]; then
+            export VALIDATION_REFERENCE_PROVENANCE="$RUNNER_TEMP/validation-compiler-cache/VALIDATION_REFERENCE_PROVENANCE"
+          elif [[ -f "$RUNNER_TEMP/validation-reference-provenance" ]]; then
+            export VALIDATION_REFERENCE_PROVENANCE="$RUNNER_TEMP/validation-reference-provenance"
+          fi
+          bash tools/validation-code-bundle.sh stage "$PWD" "$RUNNER_TEMP/validation-code" "$GITHUB_SHA" "${provenance[@]}"
+          echo "name=validation-code-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+      - name: Upload code-only build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.bundle.outputs.name }}
+          path: ${{ runner.temp }}/validation-code
+          if-no-files-found: error
+          # Temporary inter-job transfer; rerun the compile job if it expires.
+          retention-days: 1
       - name: Stage newly compiled validation reference cache
         if: steps.validation-reference-key.outputs.key != '' && steps.validation-reference-cache.outputs.cache-hit != 'true'
         shell: bash
@@ -189,14 +226,6 @@ jobs:
         with:
           path: ${{ runner.temp }}/validation-reference-cache
           key: ${{ steps.validation-reference-key.outputs.key }}
-      - name: Test code-only bundle integrity and independent setup
-        shell: bash
-        run: |
-          bash tools/Test-PrepareValidationInputs.sh
-          bash tools/Test-ValidationCodeBundle.sh
-          python3 -m unittest discover -s tools -p 'test_validation_code_inputs.py'
-          python3 -m unittest discover -s tools -p 'test_game_code_cache.py'
-          python3 -m unittest discover -s tools -p 'test_validation_reference_cache.py'
       - name: Stage independently verified game cache
         if: steps.game-cache.outputs.key != '' && steps.game-cache.outputs.cache-hit != 'true'
         shell: bash
@@ -230,35 +259,6 @@ jobs:
         with:
           path: ${{ runner.temp }}/validation-compiler-cache
           key: ${{ steps.compiler-key.outputs.key }}
-      - name: Stage code-only bundle
-        id: bundle
-        shell: bash
-        run: |
-          set -euo pipefail
-          provenance=()
-          if [[ '${{ steps.compiler-cache.outputs.cache-hit }}' == 'true' ]]; then
-            provenance=("$(cat "$RUNNER_TEMP/validation-compiler-cache/SOURCE_COMMIT")" "$(python3 tools/validation-code-inputs.py --tree-only)")
-            if [[ -f "$RUNNER_TEMP/validation-compiler-cache/GAME_BUILD_PROVENANCE" ]]; then
-              export VALIDATION_GAME_PROVENANCE="$RUNNER_TEMP/validation-compiler-cache/GAME_BUILD_PROVENANCE"
-            fi
-          elif [[ -f "$RUNNER_TEMP/game-build-provenance" ]]; then
-            export VALIDATION_GAME_PROVENANCE="$RUNNER_TEMP/game-build-provenance"
-          fi
-          if [[ '${{ steps.compiler-cache.outputs.cache-hit }}' == 'true' && -f "$RUNNER_TEMP/validation-compiler-cache/VALIDATION_REFERENCE_PROVENANCE" ]]; then
-            export VALIDATION_REFERENCE_PROVENANCE="$RUNNER_TEMP/validation-compiler-cache/VALIDATION_REFERENCE_PROVENANCE"
-          elif [[ -f "$RUNNER_TEMP/validation-reference-provenance" ]]; then
-            export VALIDATION_REFERENCE_PROVENANCE="$RUNNER_TEMP/validation-reference-provenance"
-          fi
-          bash tools/validation-code-bundle.sh stage "$PWD" "$RUNNER_TEMP/validation-code" "$GITHUB_SHA" "${provenance[@]}"
-          echo "name=validation-code-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
-      - name: Upload code-only build
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ${{ steps.bundle.outputs.name }}
-          path: ${{ runner.temp }}/validation-code
-          if-no-files-found: error
-          # Temporary inter-job transfer; rerun the compile job if it expires.
-          retention-days: 1
 
   validate:
     name: Gameplay validation ${{ matrix.partition }}/16

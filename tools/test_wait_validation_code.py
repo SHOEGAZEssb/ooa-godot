@@ -26,6 +26,54 @@ class TestValidationCodeSelection(unittest.TestCase):
         self.assertEqual(self.select([self.job()], [self.artifact(1), self.artifact(2)], 2),
                          "validation-code-123-2")
 
+    def uploaded_job(self):
+        names = ["Set up job", "Verify the cached warnings-as-errors build",
+                 "Build or verify validation assembly",
+                 "Test code-only bundle integrity and independent setup",
+                 "Stage code-only bundle", "Upload code-only build"]
+        steps = [{"name": name, "number": i, "status": "completed", "conclusion": "success"}
+                 for i, name in enumerate(names, 1)]
+        steps[1]["conclusion"] = "skipped"
+        steps.append({"name": "Save exact compiler outputs", "number": 7,
+                      "status": "in_progress", "conclusion": None})
+        return self.job("in_progress", None) | {"steps": steps}
+
+    def test_current_verified_upload_releases_gameplay_before_cache_save(self):
+        job = self.uploaded_job()
+        self.assertEqual(self.select([job], [self.artifact(1)]), "validation-code-123-1")
+        self.assertEqual(self.select([job], [self.artifact(1), self.artifact(2)], 2),
+                         "validation-code-123-2")
+        self.assertIsNone(self.select([job], [self.artifact(1)], 2))
+        self.assertIsNone(self.select([job], [self.artifact(1, True)]))
+        self.assertIsNone(self.select([job], [self.artifact(1, commit="b" * 40)]))
+        self.assertIsNone(self.select([job], [{"name": "validation-code-123-1", "expired": False}]))
+        with self.assertRaisesRegex(ValueError, "did not succeed"):
+            self.select([job | {"status": "completed", "conclusion": "failure"}], [self.artifact(1)])
+
+    def test_early_release_rejects_missing_incomplete_or_unsuccessful_steps(self):
+        for index in (3, 4, 5):
+            for conclusion in ("skipped", "failure", "cancelled", None):
+                job = self.uploaded_job()
+                job["steps"][index]["conclusion"] = conclusion
+                self.assertIsNone(self.select([job], [self.artifact(1)]))
+        for index in range(6):
+            job = self.uploaded_job()
+            job["steps"][index]["status"] = "in_progress"
+            self.assertIsNone(self.select([job], [self.artifact(1)]))
+            job = self.uploaded_job()
+            del job["steps"][index]
+            self.assertIsNone(self.select([job], [self.artifact(1)]))
+        job = self.uploaded_job()
+        job["steps"].append(job["steps"][5].copy())
+        self.assertIsNone(self.select([job], [self.artifact(1)]))
+        job = self.uploaded_job()
+        job["steps"][2]["conclusion"] = "failure"
+        self.assertIsNone(self.select([job], [self.artifact(1)]))
+        job["steps"][2]["conclusion"] = "skipped"
+        self.assertIsNone(self.select([job], [self.artifact(1)]))
+        job["steps"][1]["conclusion"] = "success"
+        self.assertEqual(self.select([job], [self.artifact(1)]), "validation-code-123-1")
+
     def test_github_copied_successful_job_uses_previous_artifact(self):
         copied = self.job() | {"run_attempt": 2, "created_at": "2026-12-28T04:01:16Z",
                                "started_at": "2026-12-28T03:55:34Z", "completed_at": "2026-12-28T03:58:18Z"}
