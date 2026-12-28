@@ -2,7 +2,7 @@ import unittest
 
 from compare import FRAME_BYTES
 from game_state import (CUTSCENE_INDEX, GAME_STATE, PREGAME_INTRO, LINK_ANIM_COUNTER, LINK_ANIM_GRAPHIC, LINK_ANIM_MODE, LINK_X,
-                        RAM_LAYOUT, STANDARD_GAMEPLAY, TEXT_ACTIVE, TEXTBOX_POSITION, TEXT_DISPLAY_MODE, OPENED_MENU_TYPE, native_gameplay, native_prologue_dialogue, native_dialogue_position, native_graphics_residency, validate_snapshot, native_rng, rng_differences)
+                        RAM_LAYOUT, STANDARD_GAMEPLAY, TEXT_ACTIVE, TEXTBOX_POSITION, TEXT_DISPLAY_MODE, OPENED_MENU_TYPE, native_gameplay, native_prologue_dialogue, native_dialogue_position, native_graphics_residency, validate_snapshot, native_rng, rng_differences, differences, INTEGER_FIELDS)
 from view import visual_similarity
 
 
@@ -52,6 +52,24 @@ class GameStateTest(unittest.TestCase):
                 rng_differences(original, {"rng": rng | {"h_rng1": invalid}}, 0)
         with self.assertRaisesRegex(ValueError, "missing RNG"):
             rng_differences(original, {}, 0)
+
+    def test_equal_snapshots_still_validate_every_field_and_ignore_extras(self):
+        valid = dict.fromkeys(INTEGER_FIELDS, 0) | {"dialogue_open": False, "dialogue_position": None}
+        self.assertEqual(differences(valid, valid.copy(), 1), {})
+        self.assertEqual(differences(valid, valid | {"diagnostic": 7}, 1), {})
+        for field in INTEGER_FIELDS:
+            with self.subTest(field=field):
+                invalid = valid | {field: False}  # False compares equal to integer zero.
+                with self.assertRaisesRegex(ValueError, field):
+                    differences(valid, invalid, 1)
+                with self.assertRaisesRegex(ValueError, field):
+                    differences(invalid, invalid, 1)
+        with self.assertRaisesRegex(ValueError, "dialogue_open"):
+            differences(valid, valid | {"dialogue_open": 0}, 1)
+        with self.assertRaisesRegex(ValueError, "dialogue_position"):
+            differences(valid, valid | {"dialogue_position": 0}, 1)
+        self.assertEqual(differences(valid, valid | {"x_fixed": 1}, 1),
+                         {"x_fixed": {"native": 0, "clone": 1}})
 
     def test_graphics_residency_keeps_unused_native_headers(self):
         for game, cursor in (("ages", 0xcc06), ("seasons", 0xcc05)):

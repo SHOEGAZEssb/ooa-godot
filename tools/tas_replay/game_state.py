@@ -111,10 +111,13 @@ def native_gameplay(read, game, phase):
 
 
 def validate_snapshot(state, side, index):
-    for field in (*INTEGER_FIELDS, "dialogue_open"):
-        expected = bool if field == "dialogue_open" else int
-        if not isinstance(state, dict) or type(state.get(field)) is not expected:
+    if not isinstance(state, dict):
+        raise ValueError(f"{side}: missing or invalid gameplay field {INTEGER_FIELDS[0]} at update {index}")
+    for field in INTEGER_FIELDS:
+        if type(state.get(field)) is not int:
             raise ValueError(f"{side}: missing or invalid gameplay field {field} at update {index}")
+    if type(state.get("dialogue_open")) is not bool:
+        raise ValueError(f"{side}: missing or invalid gameplay field dialogue_open at update {index}")
     validate_dialogue_position(state, side, index)
 
 
@@ -127,5 +130,8 @@ def differences(original, clone, index):
         if original is None and clone is None:
             return {}
         return {"gameplay_active": {"native": original is not None, "clone": clone is not None}}
+    # Both snapshots have already passed the full type/schema validation.
+    if original == clone:
+        return {}
     return {f: {"native": original[f], "clone": clone[f]}
             for f in FIELDS if original[f] != clone[f]}

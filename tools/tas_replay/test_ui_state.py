@@ -1,6 +1,6 @@
 import unittest
 
-from ui_state import native_hud, native_text_content, validate_ui, HUD_ABSENT, EMPTY_TEXT
+from ui_state import native_hud, native_text_content, validate_ui, HUD_ABSENT, EMPTY_TEXT, ui_differences
 
 
 class UIStateTest(unittest.TestCase):
@@ -39,3 +39,26 @@ class UIStateTest(unittest.TestCase):
         vram[0x1803] = 0x41
         self.assertNotEqual(mask, native_text_content(lambda _: 0, ram, vram, True))
         self.assertRaisesRegex(ValueError, "missing textbox", validate_ui, {"hud": HUD_ABSENT}, "clone", 3)
+
+    def test_equal_hud_fast_path_still_validates_schema_values_and_text(self):
+        hud = dict(mode="visible", updates_enabled=True, displayed_health=0,
+                   displayed_money=0, money_selector=None, key_count=None,
+                   item_a=0, item_b=0, item_a_tiles="0000", item_b_tiles="0000", layout="normal")
+        row = {"hud": hud, "text_content": None}
+        self.assertEqual(ui_differences(row, {"hud": hud.copy(), "text_content": None}, 2), ({}, {}))
+        for invalid in (hud | {"displayed_health": False}, hud | {"updates_enabled": 1},
+                        hud | {"item_a": False}, hud | {"extra": 0},
+                        {key: value for key, value in hud.items() if key != "layout"}):
+            with self.subTest(invalid=invalid):
+                bad = row | {"hud": invalid}
+                with self.assertRaises(ValueError):
+                    ui_differences(row, bad, 2)
+                with self.assertRaises(ValueError):
+                    ui_differences(bad, bad, 2)
+        with self.assertRaisesRegex(ValueError, "glyph plane"):
+            bad = row | {"text_content": "z" * len(EMPTY_TEXT)}
+            ui_differences(bad, bad, 2)
+        self.assertEqual(ui_differences(row, row | {"hud": hud | {"item_a": 1}}, 2),
+                         ({"item_a": {"native": 0, "clone": 1}}, {}))
+        self.assertEqual(ui_differences(row, row | {"text_content": EMPTY_TEXT}, 2),
+                         ({}, {"text_content": {"native": None, "clone": EMPTY_TEXT}}))

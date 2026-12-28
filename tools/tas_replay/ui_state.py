@@ -6,6 +6,7 @@ progressive reveal, line scrolling and substitutions are included.
 """
 HUD_FIELDS = ("mode", "updates_enabled", "displayed_health", "displayed_money",
               "money_selector", "key_count", "item_a", "item_b", "item_a_tiles", "item_b_tiles", "layout")
+HUD_FIELD_NAMES = frozenset(HUD_FIELDS)
 HUD_ABSENT = dict.fromkeys(HUD_FIELDS)
 HUD_ABSENT["mode"] = "absent"
 TEXT_MASK_BYTES = 16 * 32
@@ -85,7 +86,7 @@ def native_text_content(read, wram, vram, opened):
 
 def validate_ui(snapshot, side, index):
     hud = snapshot.get("hud")
-    if (not isinstance(hud, dict) or set(hud) != set(HUD_FIELDS)
+    if (not isinstance(hud, dict) or hud.keys() != HUD_FIELD_NAMES
             or hud["mode"] not in ("absent", "visible", "hidden")):
         raise ValueError(f"{side}: missing or invalid HUD state at update {index}; record both captures again")
     if hud["mode"] == "absent":
@@ -126,6 +127,7 @@ def validate_ui(snapshot, side, index):
 def ui_differences(a, b, index):
     ah, at = validate_ui(a, "ROM", index)
     bh, bt = validate_ui(b, "clone", index)
-    return ({field: {"native": ah[field], "clone": bh[field]}
+    # The exact HUD schema and every value have already been validated.
+    return ({} if ah == bh else {field: {"native": ah[field], "clone": bh[field]}
              for field in HUD_FIELDS if ah[field] != bh[field]},
             {} if at == bt else {"text_content": {"native": at, "clone": bt}})
