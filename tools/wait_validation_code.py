@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Wait for the code-only build while gameplay runners prepare their inputs."""
+from datetime import datetime
 import json
 import os
 import re
@@ -16,6 +17,7 @@ def select_bundle(jobs, artifacts, run_id, attempt, commit):
     builds = [job for job in jobs if job["name"] == BUILD_JOB]
     if len(builds) > 1:
         raise ValueError("Current workflow attempt has multiple compilation jobs")
+    inherited = False
     if builds:
         build = builds[0]
         if build.get("head_sha") != commit:
@@ -24,6 +26,18 @@ def select_bundle(jobs, artifacts, run_id, attempt, commit):
             return None
         if build["conclusion"] != "success":
             raise ValueError(f"Compilation did not succeed: {build['conclusion']}")
+        # GitHub copies successful jobs into a failed-job retry with a new
+        # id and run_attempt, but retains their original execution timestamps.
+        # A completed job whose execution ended before this record was created
+        # cannot have produced a new attempt's artifact. Missing or invalid
+        # timestamps deliberately leave the current-attempt requirement intact.
+        if attempt > 1:
+            try:
+                created, started, completed = (datetime.fromisoformat(build[key]) for key in
+                    ("created_at", "started_at", "completed_at"))
+                inherited = started <= completed < created
+            except (KeyError, TypeError, ValueError):
+                pass
     elif attempt == 1:
         return None
 
@@ -37,7 +51,10 @@ def select_bundle(jobs, artifacts, run_id, attempt, commit):
         if not match or artifact.get("expired") is not False:
             continue
         version = int(match[1])
-        if (builds and version != attempt) or (not builds and not 1 <= version < attempt):
+        if builds and not inherited:
+            if version != attempt:
+                continue
+        elif not 1 <= version <= (attempt if inherited else attempt - 1):
             continue
         reference = artifact.get("workflow_run") or {}
         if str(reference.get("id", run_id)) != run_id or reference.get("head_sha", commit) != commit:

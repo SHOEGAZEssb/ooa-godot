@@ -26,6 +26,18 @@ class TestValidationCodeSelection(unittest.TestCase):
         self.assertEqual(self.select([self.job()], [self.artifact(1), self.artifact(2)], 2),
                          "validation-code-123-2")
 
+    def test_github_copied_successful_job_uses_previous_artifact(self):
+        copied = self.job() | {"run_attempt": 2, "created_at": "2026-12-28T04:01:16Z",
+                               "started_at": "2026-12-28T03:55:34Z", "completed_at": "2026-12-28T03:58:18Z"}
+        self.assertEqual(self.select([copied], [self.artifact(1)], 2), "validation-code-123-1")
+        self.assertEqual(self.select([copied], [self.artifact(1), self.artifact(2)], 2), "validation-code-123-2")
+        self.assertIsNone(self.select([copied], [self.artifact(1, True)], 2))
+        self.assertIsNone(self.select([copied], [self.artifact(1, commit="b" * 40)], 2))
+        fresh = copied | {"started_at": "2026-12-28T04:01:18Z", "completed_at": "2026-12-28T04:03:18Z"}
+        self.assertIsNone(self.select([fresh], [self.artifact(1)], 2))
+        invalid = copied | {"completed_at": "invalid"}
+        self.assertIsNone(self.select([invalid], [self.artifact(1)], 2))
+
     def test_failed_cancelled_and_wrong_commit_compile_is_rejected(self):
         for conclusion in ("failure", "cancelled", "skipped"):
             with self.subTest(conclusion=conclusion), self.assertRaisesRegex(ValueError, "did not succeed"):
