@@ -16,6 +16,7 @@ from pathlib import Path
 from slot_state import POOLS as OBJECT_POOLS, decode_native_fields
 from slot_transport import SlotDeltaEncoder
 from timeline import NativeCapturePlan
+from cold_pipeline import PlanTee
 from game_state import native_gameplay, native_prologue_dialogue, native_dialogue_position, native_rng, native_graphics_residency, native_room_dialogue
 from ui_state import native_hud, native_text_content
 
@@ -464,6 +465,7 @@ def main():
     parser.add_argument("--trace-updates", action="store_true", help="record the native game clock independently of LCD paints")
     parser.add_argument("--state-only", action="store_true", help="record traces without encoding RGB")
     parser.add_argument("--capture-plan", type=Path, help="write the exact live logical/paint plan (state-only)")
+    parser.add_argument("--capture-plan-stream-fd", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--object-slots", action="store_true",
                         help="include all physical bank-1 object slots and RNG in logical updates")
     boot = parser.add_mutually_exclusive_group(required=True)
@@ -476,6 +478,8 @@ def main():
         parser.error("--frames cannot be negative")
     if args.capture_plan is not None and not args.state_only:
         parser.error("--capture-plan requires --state-only")
+    if args.capture_plan_stream_fd is not None and (args.capture_plan is None or args.capture_plan_stream_fd < 0 or os.name != "posix"):
+        parser.error("capture-plan pipe requires --capture-plan and a POSIX descriptor")
     if args.updates is not None and (args.updates <= 0 or not args.state_only):
         parser.error("--updates requires a positive count and --state-only")
     try:
@@ -497,6 +501,7 @@ def main():
             pixel_file = nullcontext() if args.state_only else gzip.open(tmp / "native.rgb.gz", "wb", compresslevel=1)
             plan_file = (tmp / "capture-plan.tsv").open("w", encoding="ascii", newline="\n") if args.capture_plan else nullcontext()
             with (update_file as update_writer, plan_file as plan_writer,
+                  PlanTee(plan_writer, args.capture_plan_stream_fd) as tee,
                   Gambatte(args.core, rom, args.bios, breakpoint_addresses) as core,
                   pixel_file as pixels,
                   (tmp / "native.jsonl").open("w", encoding="ascii", newline="\n") as trace,
@@ -505,7 +510,7 @@ def main():
                                  group_address=0xCC2D if args.game == "ages" else 0xCC49,
                                  updates=UpdateTrace(update_writer, markers, returns, game=args.game,
                                                      object_slots=args.object_slots, compact_slots=args.state_only,
-                                                     capture_plan=NativeCapturePlan(plan_writer) if plan_writer else None) if markers else None,
+                                                     capture_plan=NativeCapturePlan(tee) if plan_writer else None) if markers else None,
                                  update_limit=args.updates)
             result.update(game=args.game, boot="experimental-no-bios" if args.bios is None else "game-boy-player-agb-bios",
                           rom_profile=profile, rom_sha256=digest, movie_sha256=movie_digest,
