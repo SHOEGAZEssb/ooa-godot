@@ -146,7 +146,7 @@ public sealed partial class ValidationRoot
                     for (int slot=0; slot<16; slot++)
                     {
                         int at = 0xd0c0 + slot * 256;
-                        var entity = slots.OccupiedSlots().FirstOrDefault(pair => pair.Index == slot && pair.Entity is not IRoomEntityLifetime { Finished: true }).Entity;
+                        var entity = slots.Resolve(slot);
                         FailIf((entity is null) != (native[at] == 0), $"{context}: PART${0xd0 + slot:x2} occupancy differs.");
                         if (entity is null) continue;
                         var segment = (BeamosBeamPart)entity.PresentationNode!;

@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
                 native.UpdateGameplay(pressed, held, 0xff, _entities.FrameCounter); updates++;
                 for (int slot = 2; slot < 16; slot++)
                 {
-                    var entity = slots.OccupiedSlots().SingleOrDefault(pair => pair.Index == slot).Entity;
+                    var entity = slots.At(slot);
                     int at = 0xd040 + slot * 256;
                     FailIf((entity is not null) != (native[at] != 0),
                         $"Ricky placed slot$d{slot:x1} lifetime differs at update{updates}, flags=${flags:x2}, prerequisite={prerequisite}.");

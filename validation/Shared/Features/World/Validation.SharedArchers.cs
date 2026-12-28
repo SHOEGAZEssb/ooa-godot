@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
             for (int slot=0; slot<16; slot++)
             {
                 int at=0xd0c0+slot*256;
-                var entry = slots.OccupiedSlots().FirstOrDefault(pair => pair.Index==slot && pair.Entity is not IRoomEntityLifetime { Finished:true }).Entity;
+                var entry = slots.Resolve(slot);
                 FailIf((entry is null)!=(native[at]==0),context+$": PART${0xd0+slot:x2} membership differs.");
                 if (entry is null) continue;
                 var arrow=(EnemyArrowProjectile)entry.PresentationNode!;

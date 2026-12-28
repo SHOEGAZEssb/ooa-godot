@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
             for (int slot=0; slot<16; slot++)
             {
                 int at=0xd0c0+slot*256;
-                var entry=slots.OccupiedSlots().FirstOrDefault(pair=>pair.Index==slot).Entity;
+                var entry=slots.At(slot);
                 FailIf((entry is null)!=(native[at]==0),$"{game}: archer PART slot${0xd0+slot:x2} occupancy differs.");
                 if (entry?.PresentationNode is not EnemyArrowProjectile arrow) continue;
                 FailIf(arrow.NativeState!=native[at+4] || arrow.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f),
