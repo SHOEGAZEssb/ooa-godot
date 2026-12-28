@@ -12,6 +12,7 @@ $partitions = [Collections.Generic.HashSet[int]]::new()
 $workers = [Collections.Generic.HashSet[int]]::new()
 $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 $timings = [Collections.Generic.Dictionary[string, double]]::new([StringComparer]::Ordinal)
+$startupTimings = [Collections.Generic.Dictionary[string, double]]::new([StringComparer]::Ordinal)
 $matrixCases = [Collections.Generic.Dictionary[string, object]]::new([StringComparer]::Ordinal)
 $registered = $null
 $profileHash = $null
@@ -55,10 +56,16 @@ foreach ($file in $files) {
     if (@($report.Timings).Count -ne $partitionExecuted) { throw 'Incomplete partition timings.' }
     foreach ($timing in $report.Timings) {
         $milliseconds = [double]$timing.Milliseconds
+        $startup = if ($timing.PSObject.Properties['StartupMilliseconds']) {
+            if ($null -eq $timing.StartupMilliseconds) { throw 'Missing startup timing.' }
+            [double]$timing.StartupMilliseconds
+        } else { 0.0 }
         if (-not $names.Contains($timing.Name) -or $null -eq $timing.Milliseconds -or
             [double]::IsNaN($milliseconds) -or [double]::IsInfinity($milliseconds) -or $milliseconds -lt 0 -or
+            -not [double]::IsFinite($startup) -or $startup -lt 0 -or $startup -gt $milliseconds -or
             $timings.ContainsKey($timing.Name)) { throw "Invalid or duplicate scenario timing: $($timing.Name)" }
         $timings.Add($timing.Name, $milliseconds)
+        $startupTimings.Add($timing.Name, $startup)
     }
     # a named matrix range must publish its own independently counted cases.
     foreach ($range in @($report.MatrixCases)) {
@@ -99,9 +106,10 @@ foreach ($family in ($matrixCases.Values | Group-Object Family | Sort-Object Nam
     Write-Host ("Matrix {0}: {1} cases, {2} ranges, complete domain {3}." -f $family.Name, $cases, $ranges.Count, $domain)
 }
 $lines = [Collections.Generic.List[string]]::new()
-$lines.Add("name`ttotal_ms")
+$lines.Add("name`ttotal_ms`tstartup_ms")
 foreach ($name in ($timings.Keys | Sort-Object)) {
-    $lines.Add($name + "`t" + $timings[$name].ToString('F3', [Globalization.CultureInfo]::InvariantCulture))
+    $culture = [Globalization.CultureInfo]::InvariantCulture
+    $lines.Add($name + "`t" + $timings[$name].ToString('F3', $culture) + "`t" + $startupTimings[$name].ToString('F3', $culture))
 }
 $TimingProfile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($TimingProfile)
 [void][IO.Directory]::CreateDirectory((Split-Path $TimingProfile -Parent))

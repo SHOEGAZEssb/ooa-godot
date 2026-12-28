@@ -296,9 +296,15 @@ public sealed partial class ValidationRoot : GameRoot
         _executedValidationCount++;
         _executingValidationName = name;
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
+        double startupMs = 0;
         if (scenario.UsesAgesFixture)
         {
-            EnsureAgesFixture();
+            if (!_agesFixtureInitialized)
+            {
+                long fixtureStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+                EnsureAgesFixture();
+                startupMs = System.Diagnostics.Stopwatch.GetElapsedTime(fixtureStarted).TotalMilliseconds;
+            }
             _scene.ProcessMode = ProcessModeEnum.Inherit;
             ReinitializeGameplayForValidation();
             _sound.AttachPlayRequestAudit();
@@ -322,7 +328,7 @@ public sealed partial class ValidationRoot : GameRoot
                 ((Action)validation)();
             if (scenario.UsesAgesFixture) await ValidateScenarioRoomEventCleanup(name);
             GD.Print(FormattableString.Invariant(
-                $"VALIDATION_TIMING name={name} setup_ms={setupMs:F3} total_ms={System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:F3}"));
+                $"VALIDATION_TIMING name={name} setup_ms={setupMs:F3} total_ms={System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:F3} startup_ms={startupMs:F3}"));
         }
         catch (Exception exception)
         {
@@ -332,7 +338,7 @@ public sealed partial class ValidationRoot : GameRoot
                 _executedValidationCount--;
                 _failedValidationCount++;
                 GD.Print(FormattableString.Invariant(
-                    $"VALIDATION_TIMING name={name} setup_ms={setupMs:F3} total_ms={System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:F3}"));
+                    $"VALIDATION_TIMING name={name} setup_ms={setupMs:F3} total_ms={System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:F3} startup_ms={startupMs:F3}"));
                 GD.PushError($"Isolated validation {name} failed.\n{exception}");
                 return;
             }

@@ -194,7 +194,7 @@ public static class ValidationLauncherFixture {
                 string mode = Environment.GetEnvironmentVariable("OOA_TEST_VALIDATION_MATRIX");
                 string name = mode == null ? "ValidateFixture" + ordinal :
                     "ValidateMatrixRange" + ordinal.ToString("D2") + "To" + ordinal.ToString("D2");
-                Console.WriteLine("VALIDATION_TIMING name=" + name + " setup_ms=0 total_ms=1.500");
+                Console.WriteLine("VALIDATION_TIMING name=" + name + " setup_ms=0.500 total_ms=1.500 startup_ms=0.500");
                 if (mode != null) {
                     int start = ordinal;
                     if (ordinal == 3 && mode == "gap") start = 4;
@@ -503,6 +503,11 @@ public static class ValidationLauncherFixture {
         $mergeParameters = @{ ResultsDirectory = $reports; PartitionCount = 2; WorkersPerPartition = 4; TimingProfile = $mergedProfile }
         & $merge @mergeParameters
         if (@([IO.File]::ReadAllLines($mergedProfile)).Count -ne 9) { throw 'Merged timing profile lost scenarios.' }
+        $profileRows = @(Import-Csv -LiteralPath $mergedProfile -Delimiter "`t")
+        if (@($profileRows | Where-Object { $_.total_ms -cne '1.500' -or $_.startup_ms -cne '0.500' }).Count -ne 0) {
+            throw 'Merged timing profile must preserve total and one-time fixture startup separately.'
+        }
+
         $first = Get-Content -LiteralPath (Join-Path $reports 'partition-1.json') -Raw | ConvertFrom-Json
         $secondPath = Join-Path $reports 'partition-2.json'
         $secondText = [IO.File]::ReadAllText($secondPath)
@@ -511,7 +516,7 @@ public static class ValidationLauncherFixture {
             throw 'Global shard indices must be striped across runners.'
         }
         foreach ($fault in @('missing-partition', 'duplicate-partition', 'duplicate-worker', 'missing-worker', 'duplicate-scenario',
-            'missing-scenario', 'skip', 'failure', 'registered-count', 'different-profile', 'missing-timing', 'invalid-timing', 'old-mapping',
+            'missing-scenario', 'skip', 'failure', 'registered-count', 'different-profile', 'missing-timing', 'invalid-timing', 'invalid-startup', 'startup-over-total', 'negative-startup', 'old-mapping',
             'missing-matrix', 'duplicate-matrix', 'foreign-matrix', 'matrix-gap', 'matrix-overlap', 'matrix-domain', 'matrix-cases')) {
             $second = $secondText | ConvertFrom-Json
             switch ($fault) {
@@ -530,6 +535,9 @@ public static class ValidationLauncherFixture {
                 'different-profile' { $second.ProfileHash = 'different' }
                 'missing-timing' { $second.Timings = @($second.Timings | Select-Object -Skip 1) }
                 'invalid-timing' { $second.Timings[0].Milliseconds = 'NaN' }
+                'invalid-startup' { $second.Timings[0].StartupMilliseconds = 'NaN' }
+                'startup-over-total' { $second.Timings[0].StartupMilliseconds = 2 }
+                'negative-startup' { $second.Timings[0].StartupMilliseconds = -1 }
                 'old-mapping' { $second.SchemaVersion = 1 }
                 'missing-matrix' { $second.MatrixCases = @($second.MatrixCases | Select-Object -Skip 1) }
                 'duplicate-matrix' { $second.MatrixCases += $second.MatrixCases[0] }

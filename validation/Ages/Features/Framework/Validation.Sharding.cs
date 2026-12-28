@@ -22,12 +22,20 @@ public sealed partial class ValidationRoot
             !ValidationShardPlanner.Assign(names, 3, new Dictionary<string, double> { ["ValidateRemoved"] = 1 })
                 .SequenceEqual(new[] { 0, 1, 2, 0, 1 }),
             "Empty workers, focused execution, and stale timing profiles must preserve full coverage.");
+        var adjusted = ValidationShardPlanner.ParseWeights(
+            ["name\ttotal_ms\tstartup_ms", "ValidateA\t100\t80", "ValidateB\t90\t0"], "fixture");
+        FailIf(adjusted["ValidateA"] != 20 || adjusted["ValidateB"] != 90,
+            "One-time worker startup must not inflate an individual scenario's scheduling weight.");
         foreach (string[] invalid in new[]
         {
             new[] { "wrong header" }, new[] { "name\ttotal_ms", "ValidateA\tNaN" },
             new[] { "name\ttotal_ms", "ValidateA\tInfinity" }, new[] { "name\ttotal_ms", "ValidateA\t-1" },
             new[] { "name\ttotal_ms", "ValidateA\t1,5" },
-            new[] { "name\ttotal_ms", "ValidateA\t1", "ValidateA\t2" }
+            new[] { "name\ttotal_ms", "ValidateA\t1", "ValidateA\t2" },
+            new[] { "name\ttotal_ms\tstartup_ms", "ValidateA\t1\tNaN" },
+            new[] { "name\ttotal_ms\tstartup_ms", "ValidateA\t1\t-1" },
+            new[] { "name\ttotal_ms\tstartup_ms", "ValidateA\t1\t2" },
+            new[] { "name\ttotal_ms\tstartup_ms", "ValidateA\t1" }
         })
         {
             bool rejected = false;

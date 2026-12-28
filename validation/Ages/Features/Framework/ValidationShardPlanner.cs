@@ -9,15 +9,25 @@ internal static class ValidationShardPlanner
     {
         var weights = new Dictionary<string, double>(StringComparer.Ordinal);
         int lineNumber = 0;
+        bool includesStartup = false;
         foreach (string line in lines)
         {
             lineNumber++;
-            if (lineNumber == 1 && line == "name\ttotal_ms") continue;
+            if (lineNumber == 1 && (line == "name\ttotal_ms" || line == "name\ttotal_ms\tstartup_ms"))
+            {
+                includesStartup = line.EndsWith("startup_ms", StringComparison.Ordinal);
+                continue;
+            }
             string[] cells = line.Split('\t');
-            if (lineNumber == 1 || cells.Length != 2 || !cells[0].StartsWith("Validate", StringComparison.Ordinal) ||
+            double startup = 0;
+            if (lineNumber == 1 || cells.Length != (includesStartup ? 3 : 2) ||
+                !cells[0].StartsWith("Validate", StringComparison.Ordinal) ||
                 !double.TryParse(cells[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double milliseconds) ||
-                !double.IsFinite(milliseconds) || milliseconds < 0 || !weights.TryAdd(cells[0], milliseconds))
-                throw new InvalidDataException($"{context}:{lineNumber}: expected a unique validation name and finite nonnegative total_ms.");
+                !double.IsFinite(milliseconds) || milliseconds < 0 ||
+                includesStartup && (!double.TryParse(cells[2], NumberStyles.Float, CultureInfo.InvariantCulture, out startup) ||
+                    !double.IsFinite(startup) || startup < 0 || startup > milliseconds) ||
+                !weights.TryAdd(cells[0], milliseconds - startup))
+                throw new InvalidDataException($"{context}:{lineNumber}: expected a unique validation name, finite nonnegative total_ms and optional startup_ms not exceeding total.");
         }
         if (lineNumber == 0) throw new InvalidDataException($"{context}: missing name/total_ms header.");
         return weights;

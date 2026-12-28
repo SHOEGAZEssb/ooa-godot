@@ -213,6 +213,7 @@ try {
     $registered = $null
     $workerResults = [Collections.Generic.List[object]]::new()
     $timings = [Collections.Generic.Dictionary[string, double]]::new([StringComparer]::Ordinal)
+    $startupTimings = [Collections.Generic.Dictionary[string, double]]::new([StringComparer]::Ordinal)
     $matrixCases = [Collections.Generic.Dictionary[string, object]]::new([StringComparer]::Ordinal)
     foreach ($worker in $processes) {
         $worker.Process.WaitForExit()
@@ -310,13 +311,21 @@ try {
                 if ($matrixCases.ContainsKey($entry.Name)) { throw "Duplicate matrix range: $line" }
                 $matrixCases.Add($entry.Name, $entry)
             }
-            if ($line -match '^VALIDATION_TIMING name=(\S+) setup_ms=\S+ total_ms=(\S+)$') {
-                $milliseconds = [double]::Parse($Matches[2], [Globalization.CultureInfo]::InvariantCulture)
-                if ([double]::IsNaN($milliseconds) -or [double]::IsInfinity($milliseconds) -or $milliseconds -lt 0 -or $timings.ContainsKey($Matches[1])) {
+            if ($line -match '^VALIDATION_TIMING name=(\S+) setup_ms=(\S+) total_ms=(\S+)(?: startup_ms=(\S+))?$') {
+                $name = $Matches[1]
+                $culture = [Globalization.CultureInfo]::InvariantCulture
+                $setup = [double]::Parse($Matches[2], $culture)
+                $milliseconds = [double]::Parse($Matches[3], $culture)
+                $startup = if ($Matches.ContainsKey(4)) { [double]::Parse($Matches[4], $culture) } else { 0.0 }
+                if (-not [double]::IsFinite($milliseconds) -or $milliseconds -lt 0 -or
+                    -not [double]::IsFinite($setup) -or $setup -lt 0 -or $setup -gt $milliseconds -or
+                    -not [double]::IsFinite($startup) -or $startup -lt 0 -or $startup -gt $setup -or
+                    $timings.ContainsKey($name)) {
                     throw "Invalid or duplicate validation timing: $line"
                 }
-                $timings.Add($Matches[1], $milliseconds)
-                $workerNames.Add($Matches[1])
+                $timings.Add($name, $milliseconds)
+                $startupTimings.Add($name, $startup)
+                $workerNames.Add($name)
             }
         }
         $workerResults.Add([pscustomobject]@{
@@ -331,9 +340,10 @@ try {
     if ($aborted.Count -eq 0 -and $PartitionCount -eq 1 -and -not $ValidateOnly -and -not $SkipRomValidation -and -not $TimingProfile -and -not $DisableScriptRetention -and
         $executed + $failedScenarios -eq $registered -and $timings.Count -eq $registered) {
         $lines = [Collections.Generic.List[string]]::new()
-        $lines.Add("name`ttotal_ms")
+        $lines.Add("name`ttotal_ms`tstartup_ms")
         foreach ($name in ($timings.Keys | Sort-Object)) {
-            $lines.Add($name + "`t" + $timings[$name].ToString('F3', [Globalization.CultureInfo]::InvariantCulture))
+            $culture = [Globalization.CultureInfo]::InvariantCulture
+            $lines.Add($name + "`t" + $timings[$name].ToString('F3', $culture) + "`t" + $startupTimings[$name].ToString('F3', $culture))
         }
         [void][IO.Directory]::CreateDirectory((Split-Path $defaultTimingProfile -Parent))
         [IO.File]::WriteAllLines($defaultTimingProfile, $lines, [Text.UTF8Encoding]::new($false))
@@ -393,7 +403,7 @@ try {
             MatrixCases = @($matrixCases.Values | Sort-Object Name)
             Workers = @($workerResults.ToArray())
             Timings = @($timings.Keys | Sort-Object | ForEach-Object {
-                [ordered]@{ Name = $_; Milliseconds = $timings[$_] }
+                [ordered]@{ Name = $_; Milliseconds = $timings[$_]; StartupMilliseconds = $startupTimings[$_] }
             })
         }
         [IO.File]::WriteAllText($ResultPath, ($report | ConvertTo-Json -Depth 8), [Text.UTF8Encoding]::new($false))
