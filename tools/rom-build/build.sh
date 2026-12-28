@@ -60,12 +60,16 @@ git -C "$source_root" init --quiet
 git -C "$source_root" remote add origin "$repository"
 git -C "$source_root" fetch --quiet --depth 1 origin "$revision"
 git -C "$source_root" checkout --quiet --detach FETCH_HEAD
-# Stage the upstream vanilla copy recipes in one Python process instead of
-# launching a separate copy command for each file (especially costly on MSYS).
-# Only the audited upstream revision has the exact copy rules below. A future
+# Stage the upstream vanilla copy and small-room compression recipes in one
+# Python process instead of launching a separate CLI for every file.
+# Only the audited upstream revision has the exact input rules below. A future
 # pin remains buildable via its own Makefile until its rules are reviewed.
 if [[ "${OOA_ROM_BUILD_PREPARE_INPUTS:-1}" == 1 && "$revision" == dfaba5238b102fa2b70f737a977a32219ba80c6b ]]; then
   script_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-  python3 "$script_root/prepare-vanilla-inputs.py" "$source_root" "$game"
+  # Keep the existing MSYS/local build behavior until the new batch has
+  # equivalent Windows proof. The CI runner is Linux.
+  batch_args=()
+  if [[ "$(uname -s)" == Linux ]]; then batch_args+=(--batch-small-rooms); fi
+  python3 "$script_root/prepare-vanilla-inputs.py" "$source_root" "$game" "${batch_args[@]}"
 fi
 make -C "$source_root" "$game" BUILD_VANILLA=true
