@@ -3,14 +3,36 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private DebugSavestateData CaptureForeignAgesGameplayState(bool batched)
+    {
+        var root = new FrontendValidationRoot();
+        AddChild(root);
+        try
+        {
+            EnterGameplayCheckpoint(root, OracleGame.Ages, batched);
+            var engine = root._gameplaySession!;
+            CheckSharedObjectSpawner(root,engine.Rooms,engine.Entities,root._scene.Player,batched);
+            var captured = CaptureSharedSavestateCheckpoint(root);
+            FailIf(captured.Game != OracleGame.Ages ||
+                !DebugSavestateData.TryDeserialize(captured.Serialize(), OracleGame.Ages, out _),
+                "The foreign-game rejection probe requires a valid captured Ages savestate.");
+            return captured;
+        }
+        finally { root.Free(); }
+    }
+
     private void ValidateSharedGameplaySession(int first, int count)
     {
-        DebugSavestateData? previousState = null;
         int cases = 0;
-        foreach (OracleGame game in new[] { OracleGame.Ages,OracleGame.Seasons })
-        foreach (int mode in Enumerable.Range(first, count))
+        foreach (int scenario in Enumerable.Range(first, count))
         {
-            bool batched = mode != 0;
+            OracleGame game = scenario < 2 ? OracleGame.Ages : OracleGame.Seasons;
+            bool batched = (scenario & 1) != 0;
+            // Each range owns one game and update schedule. The Seasons
+            // foreign-state probe still captures its actual Ages checkpoint
+            // in the same schedule, independently of another worker.
+            DebugSavestateData? previousState = game == OracleGame.Seasons
+                ? CaptureForeignAgesGameplayState(batched) : null;
             var root = new FrontendValidationRoot();
             AddChild(root);
             FailIf(root.MapMenuOpen || root.InventoryMenuOpen || root.DebugFlagMenuOpen || root.IsTransitioning || root.DialogueOpen,
@@ -58,7 +80,7 @@ public sealed partial class ValidationRoot
                 catch (ArgumentException) { rejected = true; }
                 FailIf(!rejected || !engine.Active,$"{game}: sharing runtime memory must not admit a foreign inventory/save owner.");
                 CheckSharedObjectSpawner(root,rooms,entities,player,batched);
-                previousState = CheckSharedSavestates(root,batched,previousState);
+                CheckSharedSavestates(root,batched,previousState);
                 engine = root._gameplaySession!;
                 native = root._seasonsGameplay;
                 rooms = engine.Rooms; entities = engine.Entities;
@@ -255,6 +277,6 @@ public sealed partial class ValidationRoot
             finally { root.Free(); }
             cases++;
         }
-        VerifyValidationMatrixCases(nameof(ValidateSharedGameplaySession), first, count, 2, cases, count * 2);
+        VerifyValidationMatrixCases(nameof(ValidateSharedGameplaySession), first, count, 4, cases, count);
     }
 }

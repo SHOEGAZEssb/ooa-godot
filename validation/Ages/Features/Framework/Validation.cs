@@ -405,7 +405,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateFireKeeseProfileRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsLinkedImpaDebugAdmissionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDebugCommands, usesAgesFixture: false);
-        RegisterValidationMatrix(ValidateSharedGameplaySession, 2, 1, usesAgesFixture: false);
+        RegisterValidationMatrix(ValidateSharedGameplaySession, 4, 1, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBeamosGraphicsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedTerrainAirBoundaryRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSwimmingScreenBoundaryRom, requiresRom: true, usesAgesFixture: false);

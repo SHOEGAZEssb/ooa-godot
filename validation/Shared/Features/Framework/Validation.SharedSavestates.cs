@@ -7,6 +7,30 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private static DebugSavestateData CaptureSharedSavestateCheckpoint(FrontendValidationRoot root)
+    {
+        var engine = root._gameplaySession!;
+        var native = root._seasonsGameplay;
+        var rooms = engine.Rooms;
+        var entities = engine.Entities;
+        var player = root._scene.Player;
+        if (native is not null)
+        {
+            native.Memory.SetField("wRoomStateModifier",2);
+            native.DebugTravel(0,0xb6);
+            entities.Clear();
+        }
+        var memory = rooms.RuntimeState;
+        memory.SetWramByte(0xc123,0xab);
+        memory.SetField("wDisplayedRupees",0x57);
+        memory.SetField("wDisplayedRupees",0x02,1);
+        memory.SetField("wDisplayedHearts",0x07);
+        memory.SetField("wDontUpdateStatusBar",0x77);
+        player.WarpTo(new(0x58,0x48)); player.Face(Vector2I.Left);
+        root._random.Next(); root._random.Next();
+        return root.CaptureDebugSavestate();
+    }
+
     private static DebugSavestateData CheckSharedSavestates(FrontendValidationRoot root, bool batched, DebugSavestateData? previousState)
     {
         OracleGame game = root._selectedGame;
@@ -16,22 +40,9 @@ public sealed partial class ValidationRoot
         var rooms = engine.Rooms;
         var entities = root._gameplaySession!.Entities;
         var player = root._scene.Player;
-        if (native is not null)
-        {
-            native.Memory.SetField("wRoomStateModifier",2);
-            native.DebugTravel(0,0xb6);
-            entities.Clear();
-        }
+        var captured = CaptureSharedSavestateCheckpoint(root);
         var save = rooms.SaveData;
         var memory = rooms.RuntimeState;
-        memory.SetWramByte(0xc123,0xab);
-        memory.SetField("wDisplayedRupees",0x57);
-        memory.SetField("wDisplayedRupees",0x02,1);
-        memory.SetField("wDisplayedHearts",0x07);
-        memory.SetField("wDontUpdateStatusBar",0x77);
-        player.WarpTo(new(0x58,0x48)); player.Face(Vector2I.Left);
-        root._random.Next(); root._random.Next();
-        var captured = root.CaptureDebugSavestate();
         byte[] expectedSave = captured.CreateSaveData().Serialize();
         var expectedRandom = root._random.CaptureState();
         var expectedEntities = entities.CaptureDebugState();

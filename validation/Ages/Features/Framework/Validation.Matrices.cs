@@ -65,6 +65,15 @@ public sealed partial class ValidationRoot
         FailIf(weights["ValidateRangeA"] != 50 || weights["ValidateRangeB"] != 300 || weights.ContainsKey("ValidateOther"),
             "Historical family cost must seed only missing range weights without overwriting measurements.");
 
+        var partial = new Dictionary<string, double> { ["ValidateRangeA"] = 50 };
+        ValidationCaseRanges.SeedTimingWeights(scenarios, partial);
+        FailIf(partial["ValidateRangeA"] != 50 || partial["ValidateRangeB"] != 150 ||
+            partial.ContainsKey("ValidateOther"),
+            "A partial matrix timing profile must estimate missing sibling ranges without overwriting observations.");
+        var empty = new Dictionary<string, double>();
+        ValidationCaseRanges.SeedTimingWeights(scenarios, empty);
+        FailIf(empty.Count != 0, "A family without any timing evidence must use the ordinary scheduler fallback.");
+
         string[] names = ["ValidateA", "ValidateB"];
         ValidateRequestedScenarios(names, null);
         ValidateRequestedScenarios(names, new(["ValidateB", "ValidateA", "ValidateA"], StringComparer.Ordinal));
