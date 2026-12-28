@@ -22,13 +22,29 @@ case "$mode" in
     for file in "${game[@]}"; do cp -- "$root/$game_dir/$file" "$bundle/game/$file"; done
     for file in "${validation[@]}"; do cp -- "$root/$validation_dir/$file" "$bundle/validation/$file"; done
     printf "%s\n" "$commit" > "$bundle/SOURCE_COMMIT"
+    # Cache hits bind the identical compilation inputs to the current validation
+    # commit, while preserving the original compilation commit in the manifest.
+    if [[ $# -eq 6 ]]; then
+      compiled_commit="$5"
+      tree_fingerprint="$6"
+      [[ "$compiled_commit" =~ ^[0-9a-f]{40}$ && "$tree_fingerprint" =~ ^[0-9a-f]{64}$ ]] || exit 2
+      printf '%s\n%s\n' "$compiled_commit" "$tree_fingerprint" > "$bundle/BUILD_PROVENANCE"
+      files+=(BUILD_PROVENANCE)
+    elif [[ $# -ne 4 ]]; then exit 2; fi
     (cd "$bundle" && sha256sum "${files[@]}" > SHA256SUMS)
     ;;
   restore)
     # Recompute the manifest for the allowlisted paths, rather than trusting
     # a downloaded manifest to select arbitrary filenames.
+    if [[ -f "$bundle/BUILD_PROVENANCE" ]]; then files+=(BUILD_PROVENANCE); fi
     (cd "$bundle" && sha256sum "${files[@]}" | cmp - SHA256SUMS)
     printf "%s\n" "$commit" | cmp - "$bundle/SOURCE_COMMIT"
+    if [[ -f "$bundle/BUILD_PROVENANCE" ]]; then
+      mapfile -t provenance < "$bundle/BUILD_PROVENANCE"
+      [[ ${#provenance[@]} -eq 2 && "${provenance[0]}" =~ ^[0-9a-f]{40}$ && "${provenance[1]}" =~ ^[0-9a-f]{64}$ ]] || exit 2
+      [[ "${5:-}" == "${provenance[1]}" ]] || { echo 'Cached compiler source tree does not match this checkout' >&2; exit 1; }
+      echo "Verified compiled commit ${provenance[0]} for validation target $commit"
+    fi
     mkdir -p "$root/$game_dir" "$root/$validation_dir"
     for file in "${game[@]}"; do cp -- "$bundle/game/$file" "$root/$game_dir/$file"; done
     for file in "${validation[@]}"; do cp -- "$bundle/validation/$file" "$root/$validation_dir/$file"; done

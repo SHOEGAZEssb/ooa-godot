@@ -27,6 +27,35 @@ bash "$tools/validation-code-bundle.sh" restore "$restored" "$bundle" "$commit"
 rm "$source/$game_dir/excluded.gbc"
 diff -r "$source" "$restored"
 
+# A content-addressed compiler cache can be restored only for the precise input
+# fingerprint, then staged with the current run's source-commit binding.
+fingerprint=$(printf '%064d' 1)
+new_fingerprint=$(printf '%064d' 2)
+cached="$root/cache"
+cache_restored="$root/cache-restored"
+rebound="$root/rebound"
+new_commit=1123456789abcdef0123456789abcdef01234567
+bash "$tools/validation-code-cache.sh" store "$source" "$cached" "$fingerprint" "$commit"
+bash "$tools/validation-code-cache.sh" restore "$cache_restored" "$cached" "$fingerprint"
+diff -r "$source" "$cache_restored"
+if bash "$tools/validation-code-cache.sh" restore "$root/no-cache" "$cached" "$new_fingerprint"; then
+  echo 'Unexpectedly accepted a different compiler fingerprint.' >&2; exit 1
+fi
+[[ ! -e "$root/no-cache" ]]
+bash "$tools/validation-code-bundle.sh" stage "$cache_restored" "$rebound" "$new_commit" "$commit" "$fingerprint"
+if bash "$tools/validation-code-bundle.sh" restore "$root/no-cache" "$rebound" "$new_commit" "$new_fingerprint"; then
+  echo 'Unexpectedly accepted a cached artifact for a different source tree.' >&2; exit 1
+fi
+[[ ! -e "$root/no-cache" ]]
+bash "$tools/validation-code-bundle.sh" restore "$root/new-commit" "$rebound" "$new_commit" "$fingerprint"
+diff -r "$source" "$root/new-commit"
+printf '%s\n%s\n' "$commit" "$fingerprint" | cmp - "$rebound/BUILD_PROVENANCE"
+printf 'tamper' >> "$cached/game/oracles.dll"
+if bash "$tools/validation-code-cache.sh" restore "$root/no-cache" "$cached" "$fingerprint"; then
+  echo 'Unexpectedly accepted corrupted cached compiler output.' >&2; exit 1
+fi
+[[ ! -e "$root/no-cache" ]]
+
 # Preexisting directories must not be uploaded, even when valid outputs exist.
 if bash "$tools/validation-code-bundle.sh" stage "$source" "$bundle" "$commit"; then
   echo 'Unexpectedly accepted a preexisting bundle directory.' >&2

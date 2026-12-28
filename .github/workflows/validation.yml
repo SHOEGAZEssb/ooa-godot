@@ -83,20 +83,60 @@ jobs:
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: 10.0.405
+      - name: Identify exact source-only compiler inputs
+        id: compiler-key
+        if: github.event_name == 'push' && github.repository == 'SHOEGAZEssb/ooa-godot'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Unknown runner image means no cache, never an approximate match.
+          if [[ -z "${ImageOS:-}" || -z "${ImageVersion:-}" ]]; then exit 0; fi
+          fingerprint=$(python3 tools/validation-code-inputs.py)
+          echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
+          echo "key=validation-compiler-v1-$GITHUB_REF-$fingerprint" >> "$GITHUB_OUTPUT"
+      - name: Restore exact verified compiler outputs
+        id: compiler-cache
+        if: steps.compiler-key.outputs.key != ''
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/validation-compiler-cache
+          key: ${{ steps.compiler-key.outputs.key }}
+      - name: Verify the cached warnings-as-errors build
+        if: steps.compiler-cache.outputs.cache-hit == 'true'
+        shell: bash
+        run: bash tools/validation-code-cache.sh restore "$PWD" "$RUNNER_TEMP/validation-compiler-cache" '${{ steps.compiler-key.outputs.fingerprint }}'
       - name: Install verified Godot .NET build
+        if: steps.compiler-cache.outputs.cache-hit != 'true'
         uses: ./.github/actions/prepare-godot
       - name: Compile game and validation assemblies
+        if: steps.compiler-cache.outputs.cache-hit != 'true'
         shell: bash
         run: dotnet build validation/oracles.validation.csproj --configuration Debug -t:Rebuild -p:Optimize=true --warnaserror
       - name: Test code-only bundle allowlist and integrity
         shell: bash
-        run: bash tools/Test-ValidationCodeBundle.sh
+        run: |
+          bash tools/Test-ValidationCodeBundle.sh
+          python3 -m unittest discover -s tools -p 'test_validation_code_inputs.py'
+      - name: Stage newly compiled code-only cache
+        if: steps.compiler-key.outputs.key != '' && steps.compiler-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: bash tools/validation-code-cache.sh store "$PWD" "$RUNNER_TEMP/validation-compiler-cache" '${{ steps.compiler-key.outputs.fingerprint }}' "$GITHUB_SHA"
+      - name: Save exact compiler outputs
+        if: steps.compiler-key.outputs.key != '' && steps.compiler-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/validation-compiler-cache
+          key: ${{ steps.compiler-key.outputs.key }}
       - name: Stage code-only bundle
         id: bundle
         shell: bash
         run: |
           set -euo pipefail
-          bash tools/validation-code-bundle.sh stage "$PWD" "$RUNNER_TEMP/validation-code" "$GITHUB_SHA"
+          provenance=()
+          if [[ '${{ steps.compiler-cache.outputs.cache-hit }}' == 'true' ]]; then
+            provenance=("$(cat "$RUNNER_TEMP/validation-compiler-cache/SOURCE_COMMIT")" "$(python3 tools/validation-code-inputs.py --tree-only)")
+          fi
+          bash tools/validation-code-bundle.sh stage "$PWD" "$RUNNER_TEMP/validation-code" "$GITHUB_SHA" "${provenance[@]}"
           echo "name=validation-code-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
       - name: Upload code-only build
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -145,7 +185,7 @@ jobs:
           path: ${{ runner.temp }}/validation-code
       - name: Verify and install compiled assemblies
         shell: bash
-        run: bash tools/validation-code-bundle.sh restore "$PWD" "$RUNNER_TEMP/validation-code" "$GITHUB_SHA"
+        run: bash tools/validation-code-bundle.sh restore "$PWD" "$RUNNER_TEMP/validation-code" "$GITHUB_SHA" "$(python3 tools/validation-code-inputs.py --tree-only)"
       - name: Restore validation timing profile
         if: needs.schedule.outputs.timing-cache-key != ''
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
