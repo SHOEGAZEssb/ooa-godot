@@ -97,6 +97,16 @@ public sealed partial class ValidationRoot
             var memory = new OracleRuntimeState(game);
             var animations = LinkNativeAnimationDatabase.For(OracleAssetPack.ForGame(game));
             var native = new LinkCollisionRom(game: game);
+            // A shorter wrapper must expose backing WRAM immediately after its
+            // RET, not stale instruction bytes left by a previous longer call.
+            var caller = new LinkCollisionRom(bankedStack: true, game: game);
+            caller[0xc124] = 0xa7;
+            byte[] readCallerTail = [0xfa, 0x24, 0xc1, 0xea, 0x10, 0xc2, 0xc9];
+            for (int i = 0; i < readCallerTail.Length; i++) caller[0xc300 + i] = readCallerTail[i];
+            caller.Call(0xc300, bank: 0, objectOffset: 0, captureB: true, dataAddress: 0xc200);
+            FailIf(caller[0xc210] != 0xf0, $"{game}: full caller must expose its live stack-restore operand.");
+            caller.Call(0xc300, bank: 0);
+            FailIf(caller[0xc210] != 0xa7, $"{game}: shorter native caller must not expose stale wrapper bytes.");
             var bytes = ValidationRom.LoadCleanUs(game);
             int Byte(int address) => bytes.Span[address];
             int Word(int address) => Byte(address) | Byte(address + 1) << 8;

@@ -28,7 +28,10 @@ internal sealed class LinkCollisionRom
     private readonly byte[][] _wram = new byte[8][];
     private readonly byte[][] _vram = [new byte[0x2000], new byte[0x2000]];
     private readonly OracleCpu _cpu;
-    private byte[] _caller = [];
+    // The full wrapper is at most 39 bytes; only the active prefix overlays WRAM.
+    private const int CallerCapacity = 40;
+    private readonly byte[] _caller = new byte[CallerCapacity];
+    private int _callerLength;
     private int _bank = 5;
     private readonly bool _bankedStack;
     internal List<int> SoundRequests { get; } = new();
@@ -66,19 +69,28 @@ internal sealed class LinkCollisionRom
         _bank = bank;
         _memory[0xff97] = (byte)bank;
         int bankedStackAddress=stackAddress==0xdff0?0xc2f0:stackAddress;
-        byte[] entryStack = _bankedStack ? [0x31, (byte)bankedStackAddress, (byte)(bankedStackAddress>>8)] : [];
-        byte[] exitStack = _bankedStack ? [0x31, (byte)stackAddress, (byte)(stackAddress>>8)] : [];
-        byte[] objectLow = objectOffset is int low ? [0x1e,checked((byte)low)] : [];
-        byte[] dataPointer = dataAddress is int pointer ? [0x21,(byte)pointer,(byte)(pointer>>8)] : [];
-        byte[] saveB = captureB ? [0xc5] : [];
-        byte[] storeB = captureB ? [0xc1, 0x78, 0xea, 0x02, 0xc2] : [];
-        _caller = [.. entryStack, 0x16, (byte)objectPage, 0x62, 0x3e, (byte)accumulator, 0x01, (byte)angle, (byte)speed,
-            .. objectLow, .. dataPointer,
-            0xcd, (byte)entry, (byte)(entry >> 8),
-            .. saveB, 0xf5, 0xc1, 0x78, 0xea, 0x00, 0xc2, 0x79, 0xea, 0x01, 0xc2, .. storeB, .. exitStack, 0xc9];
+        byte? low = objectOffset is int offset ? checked((byte)offset) : null;
+        int length = 0;
+        if (_bankedStack) Append(_caller, ref length, [0x31, (byte)bankedStackAddress, (byte)(bankedStackAddress >> 8)]);
+        Append(_caller, ref length, [0x16, (byte)objectPage, 0x62, 0x3e, (byte)accumulator, 0x01, (byte)angle, (byte)speed]);
+        if (low is byte value) Append(_caller, ref length, [0x1e, value]);
+        if (dataAddress is int pointer) Append(_caller, ref length, [0x21, (byte)pointer, (byte)(pointer >> 8)]);
+        Append(_caller, ref length, [0xcd, (byte)entry, (byte)(entry >> 8)]);
+        if (captureB) Append(_caller, ref length, [0xc5]);
+        Append(_caller, ref length, [0xf5, 0xc1, 0x78, 0xea, 0x00, 0xc2, 0x79, 0xea, 0x01, 0xc2]);
+        if (captureB) Append(_caller, ref length, [0xc1, 0x78, 0xea, 0x02, 0xc2]);
+        if (_bankedStack) Append(_caller, ref length, [0x31, (byte)stackAddress, (byte)(stackAddress >> 8)]);
+        Append(_caller, ref length, [0xc9]);
+        _callerLength = length;
         _cpu.RunCall(0xc100,stackAddress:stackAddress,instructionLimit:instructionLimit);
         if (restoresBank && (_bank != bank || _memory[0xff97] != bank))
             throw new InvalidDataException("Link collision call failed to restore ROM bank ownership.");
+    }
+
+    private static void Append(byte[] buffer, ref int length, ReadOnlySpan<byte> bytes)
+    {
+        bytes.CopyTo(buffer.AsSpan(length));
+        length += bytes.Length;
     }
 
     private int Read(int address)
@@ -97,7 +109,7 @@ internal sealed class LinkCollisionRom
         const int loadCounter = 0x3643, unusedPointer = 0xa85c, animationState = 0xcd30, channelFour = 0x08;
         if (address == unusedPointer && _game == OracleGame.Seasons && _cpu.InstructionAddress == loadCounter &&
             (_memory[animationState] & channelFour) == 0) return byte.MaxValue;
-        if (address >= 0xc100 && address < 0xc100 + _caller.Length) return _caller[address - 0xc100];
+        if (address >= 0xc100 && address < 0xc100 + _callerLength) return _caller[address - 0xc100];
         if (address is >= 0xd000 and < 0xe000 && _memory[0xff70] > 1)
             return _wram[_memory[0xff70]][address - 0xd000];
         if (Allowed(address)) return _memory[address];
