@@ -27,17 +27,17 @@ class ColdPipelineTests(unittest.TestCase):
             root = Path(d)
             plan = "0\t0\t1\t1\n" * 9000 + "8\t8\t1\t0\n"
             producer = (
-                "import os,sys; from cold_pipeline import PlanTee;"
-                "file=open(sys.argv[1],'w',encoding='ascii');"
+                "import sys; sys.path.insert(0,sys.argv[1]); from cold_pipeline import PlanTee;"
+                "file=open(sys.argv[2],'w',encoding='ascii');"
                 "tee=PlanTee(file,int(sys.argv[-1]));"
                 "tee.write('0\\t0\\t1\\t1\\n'*9000);"
                 "tee.write('8\\t8\\t1\\t0\\n');tee.flush();tee.close();file.close()"
             )
             consumer = "import sys;from pathlib import Path;Path(sys.argv[1]).write_bytes(sys.stdin.buffer.read());sys.exit(3)"
-            env = dict(os.environ, PYTHONPATH=str(Path(__file__).parent))
+            module_dir = str(Path(__file__).resolve().parent)
             with (root/"clone.log").open("w") as log:
-                with start_cold_pipeline([sys.executable,"-c",producer,str(root/"plan")],
-                                         [sys.executable,"-c",consumer,str(root/"received")],env,log,10) as (clone, _):
+                with start_cold_pipeline([sys.executable,"-c",producer,module_dir,str(root/"plan")],
+                                         [sys.executable,"-c",consumer,str(root/"received")],os.environ,log,10) as (clone, _):
                     self.assertEqual(clone.wait(timeout=5), 3)
             self.assertEqual(plan, (root/"plan").read_text())
             self.assertEqual(plan.encode(), (root/"received").read_bytes())
