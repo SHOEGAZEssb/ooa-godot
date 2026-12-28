@@ -127,6 +127,28 @@ class CiGateTest(unittest.TestCase):
                 self.assertEqual(read_header(stream)["reference"], {k: reference[k] for k in ("game", "frames", "updates", "rom_sha256", "movie_sha256", "boot")})
                 self.assertEqual(stream.read(), ROW.pack(*immutable) * 301 + ROW.pack(*changed) * 2)
 
+    def test_coverage_reader_checks_errors_across_block_boundaries(self):
+        count = 514
+        known = ROW.pack(*([1] * SLOT_COUNT))
+        more = ROW.pack(1 | COVERAGE_BITS["x_fixed"], *([1] * (SLOT_COUNT - 1)))
+        invalid = ROW.pack(COVERAGE_BITS["x_fixed"], *([1] * (SLOT_COUNT - 1)))
+        raw = known * count
+        self.assertEqual(check_rows(io.BytesIO(raw), count, io.BytesIO(raw)), (count * SLOT_COUNT, 0))
+        for index in (255, 256, 511, 512, 513):
+            prefix, suffix = known * index, known * (count - index - 1)
+            with self.subTest(index=index):
+                with self.assertRaisesRegex(ValueError, f"coverage regression at update {index}, slot 0xD000"):
+                    check_rows(io.BytesIO(raw), count, io.BytesIO(prefix + more + suffix))
+                with self.assertRaisesRegex(ValueError, f"invalid candidate coverage bits at update {index}"):
+                    check_rows(io.BytesIO(prefix + invalid + suffix), count, io.BytesIO(raw))
+                with self.assertRaisesRegex(ValueError, f"candidate coverage truncated at update {index}"):
+                    check_rows(io.BytesIO(prefix + known[:-1]), count, io.BytesIO(raw))
+                with self.assertRaisesRegex(ValueError, f"baseline coverage truncated at update {index}"):
+                    check_rows(io.BytesIO(raw), count, io.BytesIO(prefix + known[:-1]))
+        for candidate, baseline in ((raw + b"x", raw), (raw, raw + b"x")):
+            with self.assertRaisesRegex(ValueError, "trailing updates"):
+                check_rows(io.BytesIO(candidate), count, io.BytesIO(baseline))
+
     def test_repeated_coverage_rows_keep_counts_and_check_every_baseline_update(self):
         known = (1 | COVERAGE_BITS["x_fixed"],) + (1,) * (SLOT_COUNT - 1)
         more = (known[0] | COVERAGE_BITS["y_fixed"],) + known[1:]

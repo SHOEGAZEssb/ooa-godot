@@ -92,31 +92,37 @@ def check_rows(candidate, count, baseline=None):
     # equal consecutive raw masks have the same valid bit counts, while the
     # baseline and update-count checks still run for every row.
     previous_raw = None
-    for update in range(count):
-        raw = candidate.read(ROW.size)
-        if len(raw) != ROW.size:
-            raise ValueError(f"candidate coverage truncated at update {update}")
-        if raw != previous_raw:
-            actual = ROW.unpack(raw)
-            if any(mask & ~COVERAGE_ALL or mask and not mask & 1 for mask in actual):
-                raise ValueError(f"invalid candidate coverage bits at update {update}")
-            row_known = sum(mask.bit_count() for mask in actual)
-            row_occupancy = sum(mask & 1 for mask in actual)
-            previous_raw = raw
-        known += row_known
-        occupancy += row_occupancy
-        if baseline is None:
-            continue
-        required_raw = baseline.read(ROW.size)
-        if len(required_raw) != ROW.size:
-            raise ValueError(f"baseline coverage truncated at update {update}")
-        if required_raw == raw:
-            continue
-        for address, expected, observed in zip(ADDRESSES, ROW.unpack(required_raw), actual):
-            lost = expected & ~observed
-            if lost:
-                fields = [name for index, name in enumerate(COVERAGE_FIELDS) if lost & (1 << index)]
-                raise ValueError(f"coverage regression at update {update}, slot 0x{address:04X}: {', '.join(fields)}")
+    # Read bounded 64 KiB blocks rather than invoking gzip.read for each row.
+    for first in range(0, count, 256):
+        rows = min(count - first, 256)
+        block = candidate.read(rows * ROW.size)
+        required_block = baseline.read(rows * ROW.size) if baseline is not None else None
+        for offset in range(0, rows * ROW.size, ROW.size):
+            update = first + offset // ROW.size
+            raw = block[offset:offset + ROW.size]
+            if len(raw) != ROW.size:
+                raise ValueError(f"candidate coverage truncated at update {update}")
+            if raw != previous_raw:
+                actual = ROW.unpack(raw)
+                if any(mask & ~COVERAGE_ALL or mask and not mask & 1 for mask in actual):
+                    raise ValueError(f"invalid candidate coverage bits at update {update}")
+                row_known = sum(mask.bit_count() for mask in actual)
+                row_occupancy = sum(mask & 1 for mask in actual)
+                previous_raw = raw
+            known += row_known
+            occupancy += row_occupancy
+            if baseline is None:
+                continue
+            required_raw = required_block[offset:offset + ROW.size]
+            if len(required_raw) != ROW.size:
+                raise ValueError(f"baseline coverage truncated at update {update}")
+            if required_raw == raw:
+                continue
+            for address, expected, observed in zip(ADDRESSES, ROW.unpack(required_raw), actual):
+                lost = expected & ~observed
+                if lost:
+                    fields = [name for index, name in enumerate(COVERAGE_FIELDS) if lost & (1 << index)]
+                    raise ValueError(f"coverage regression at update {update}, slot 0x{address:04X}: {', '.join(fields)}")
     if candidate.read(1) or baseline is not None and baseline.read(1):
         raise ValueError("coverage contains trailing updates")
     if not known:
