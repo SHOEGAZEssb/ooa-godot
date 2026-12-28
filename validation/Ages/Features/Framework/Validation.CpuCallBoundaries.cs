@@ -43,6 +43,30 @@ public sealed partial class ValidationRoot
         FailIf(memory[0xc200] != 0x42 || !reads.SequenceEqual(boundedReads),
             "An atomic probe without peripherals must still execute the same bus accesses.");
 
+        // Count clock callbacks as well as total cycles: the caller's
+        // peripheral must see every read/write boundary and zero remainder.
+        var events = new List<(char Kind, int AddressOrCycles, int Value)>();
+        var ordered = new OracleCpu(
+            address => { events.Add(('r', address, memory[address])); return memory[address]; },
+            (address, value) => { events.Add(('w', address, value)); memory[address] = (byte)value; },
+            cycles => events.Add(('c', cycles, 0)),
+            (pc, detail) => new InvalidOperationException($"Ordered CPU ${pc:x4}: {detail}"));
+        (char Kind, int AddressOrCycles, int Value)[] expected = [
+            ('w', 0xdff0, 0), ('w', 0xdff1, 0),
+            ('c', 4, 0), ('r', 0xc100, 0x3e), ('c', 4, 0), ('r', 0xc101, 0x42), ('c', 0, 0),
+            ('c', 4, 0), ('r', 0xc102, 0xea), ('c', 4, 0), ('r', 0xc103, 0),
+            ('c', 4, 0), ('r', 0xc104, 0xc2), ('c', 4, 0), ('w', 0xc200, 0x42), ('c', 0, 0),
+            ('c', 4, 0), ('r', 0xc105, 0xc9), ('c', 4, 0), ('r', 0xdff0, 0),
+            ('c', 4, 0), ('r', 0xdff1, 0), ('c', 4, 0)
+        ];
+        for (int repeat = 0; repeat < 2; repeat++)
+        {
+            events.Clear();
+            ordered.RunCall(0xc100);
+            FailIf(!events.SequenceEqual(expected),
+                "CPU instruction clock accounting must retain the exact bus event sequence across calls.");
+        }
+
         // JP $c100. A nonmatching boundary cannot bypass the instruction limit.
         memory[0xc100] = 0xc3; memory[0xc101] = 0x00; memory[0xc102] = 0xc1;
         bool limited = false;

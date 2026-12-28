@@ -10,7 +10,8 @@ internal sealed class OracleCpu
     private readonly Func<int, string, Exception> _failure;
     private int _a, _f, _b, _c, _d, _e, _h, _l, _sp, _pc;
     private int _instructionAddress;
-    private long _cycles;
+    // Only the current instruction's bus-cycle total is needed here.
+    private int _instructionCycles;
     private const int Z = 0x80, N = 0x40, H = 0x20, C = 0x10;
 
     internal OracleCpu(Func<int, int> read, Action<int, int> write, Action<int>? clock,
@@ -65,7 +66,7 @@ internal sealed class OracleCpu
     private Exception Failure(string detail) => _failure(_instructionAddress, detail);
     // Atomic ROM probes have no peripheral clock. Keep the same bus timing
     // checks even when there is no peripheral to notify.
-    private void Clock(int cycles) { _cycles += cycles; _clock?.Invoke(cycles); }
+    private void Clock(int cycles) { _instructionCycles += cycles; _clock?.Invoke(cycles); }
     private int Read(int address) { Clock(4); return _read(address & 0xffff); }
     private void Write(int address, int value) { Clock(4); _write(address & 0xffff, value & 255); }
     private int BC { get => (_b << 8) | _c; set { _b = value >> 8; _c = value & 255; } }
@@ -128,7 +129,7 @@ internal sealed class OracleCpu
 
     private void Step()
     {
-        long before = _cycles;
+        _instructionCycles = 0;
         _instructionAddress = _pc;
         int op = Byte(), cycles;
         if (op is >= 0x40 and <= 0x7f && op != 0x76)
@@ -249,7 +250,7 @@ internal sealed class OracleCpu
             case 0xcb: cycles = Extended(); break;
             default: throw Failure($"unsupported instruction ${op:x2}");
         }
-        int remaining = cycles - (int)(_cycles - before);
+        int remaining = cycles - _instructionCycles;
         if (remaining < 0) throw Failure($"invalid cycle accounting for ${op:x2}");
         Clock(remaining);
     }
