@@ -1664,14 +1664,15 @@ public partial class InventoryScreen : Node2D
         bool flipX = (flags & 0x20) != 0;
         bool flipY = (flags & 0x40) != 0;
         int palette = flags & 7;
-        if (!TrySelectVramTile(bank, tile, out Image source, out int sourceTile,
-            out bool interleaved, out bool spriteEncoding)) return;
-        Vector2I origin = SourceTileOrigin(source, sourceTile, interleaved);
+        if (!OracleTileRenderer.TrySelectVramTile(bank == 0 ? _bank0Sources : _bank1Sources,
+            tile, out OracleVramSource source, out int sourceTile)) return;
+        var pixels = source.Pixels;
+        Vector2I origin = SourceTileOrigin(pixels.Width, sourceTile, source.Interleaved);
         for (int y = 0; y < 8; y++)
         for (int x = 0; x < 8; x++)
         {
-            Color pixel = source.GetPixel(origin.X + (flipX ? 7 - x : x), origin.Y + (flipY ? 7 - y : y));
-            int shade = PaletteShade(pixel, spriteEncoding);
+            Color pixel = pixels.GetPixel(origin.X + (flipX ? 7 - x : x), origin.Y + (flipY ? 7 - y : y));
+            int shade = PaletteShade(pixel, source.SpriteEncoding);
             if (!priorityOnly || shade != 0)
             {
                 SetBackgroundPixel(output, position + new Vector2(x, y),
