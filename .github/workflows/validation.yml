@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - '.github/workflows/validation.yml'
+      - '.github/workflows/tas-replay.yml'
       - '.github/workflows/release.yml'
       - 'export_presets.cfg'
       - '.github/actions/**'
