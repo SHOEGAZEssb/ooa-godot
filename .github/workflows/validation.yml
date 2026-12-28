@@ -150,9 +150,10 @@ jobs:
           else
             dotnet build validation/oracles.validation.csproj --configuration Debug -t:Rebuild -p:Optimize=true --warnaserror
           fi
-      - name: Test code-only bundle allowlist and integrity
+      - name: Test code-only bundle integrity and independent setup
         shell: bash
         run: |
+          bash tools/Test-PrepareValidationInputs.sh
           bash tools/Test-ValidationCodeBundle.sh
           python3 -m unittest discover -s tools -p 'test_validation_code_inputs.py'
           python3 -m unittest discover -s tools -p 'test_game_code_cache.py'

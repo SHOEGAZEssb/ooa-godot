@@ -16,18 +16,8 @@ runs:
     - name: Prepare pinned ROM build tools
       uses: ./.github/actions/prepare-rom-tools
 
-    - name: Resolve verified Ages and Seasons ROMs and symbols
-      shell: pwsh
+    - name: Resolve verified ROMs and install Godot concurrently
+      shell: bash
       env:
-        OOA_ROM_BUILD_BASH: /usr/bin/bash
-      run: |
-        # import and verification workers must reuse the same Bash installation.
-        "OOA_ROM_BUILD_BASH=$env:OOA_ROM_BUILD_BASH" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-        . ./tools/Resolve-OracleRom.ps1
-        $rom = Resolve-OracleRom -Game ages -RequireSymbols -LockTimeoutSeconds 0
-        $null = Resolve-OracleRom -Game seasons -RequireSymbols -LockTimeoutSeconds 0
-        "ORACLES_ROM=$rom" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-
-    - name: Install verified Godot .NET build
-      if: inputs.godot == 'true'
-      uses: ./.github/actions/prepare-godot
+        NEED_GODOT: ${{ inputs.godot }}
+      run: bash tools/prepare-validation-inputs.sh "$NEED_GODOT"
