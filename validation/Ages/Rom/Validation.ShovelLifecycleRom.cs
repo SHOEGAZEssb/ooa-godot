@@ -3,12 +3,18 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateShovelLifecycleRom() => ValidateShovelLifecycleRom(false);
+    [Godot.IgnoreMember]
     private void ValidateShovelTilesRom() => ValidateShovelLifecycleRom(true);
+    [Godot.IgnoreMember]
     private void ValidateShovelDropsRom() => ValidateShovelLifecycleRom(false, drops: true);
+    [Godot.IgnoreMember]
     private void ValidateShovelClearingRom() => ValidateShovelLifecycleRom(false, clearing: true);
+    [Godot.IgnoreMember]
     private void ValidateShovelAirborneRom() => ValidateShovelLifecycleRom(false, airborne: true);
 
+    [Godot.IgnoreMember]
     private void ValidateShovelLifecycleRom(bool allDirtTiles, bool drops = false, bool clearing = false, bool airborne = false)
     {
         int hostCase1 = 0;

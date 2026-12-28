@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSomariaSwing()
     {
         var data=new SomariaSwingDatabase();
@@ -80,6 +81,7 @@ public partial class ValidationRoot
         GD.Print("Validated isolated Somaria parent modes, terminal timing, exact06 creation, failed-slot ordering and weapon post geometry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSomariaCarryThrow()
     {
         var geometry = new SomariaPlacementDatabase();
@@ -227,6 +229,7 @@ public partial class ValidationRoot
         GD.Print("Validated isolated Somaria pickup, held replacement/damage, drop/throw trajectories, first landing, boundary and sideview water/ceiling/floor; gameplay routing pending.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSomariaGroundStates()
     {
         var geometry = new SomariaPlacementDatabase();
@@ -355,6 +358,7 @@ public partial class ValidationRoot
         GD.Print("Validated isolated Somaria phase/solid/push lifecycle, fractional movement, health and removal; input/carry integration pending.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSomariaGraphics()
     {
         var data = new SomariaGraphicsDatabase();
@@ -415,6 +419,7 @@ public partial class ValidationRoot
         GD.Print("Validated Somaria source OAM, phase-in update9 and solid/carried poses; item activation remains pending.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSomariaPlacement()
     {
         var data=new SomariaPlacementDatabase();

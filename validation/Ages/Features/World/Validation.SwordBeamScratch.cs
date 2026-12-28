@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSwordBeamScratch()
     {
         Vector2[] offsets = [new(-4, -11), new(12, 0), new(3, 10), new(-13, 0)];

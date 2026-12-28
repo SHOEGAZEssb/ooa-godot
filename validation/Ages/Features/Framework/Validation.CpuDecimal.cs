@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private static void ValidateCpuDecimalArithmetic()
     {
         var memory = new byte[0x10000];

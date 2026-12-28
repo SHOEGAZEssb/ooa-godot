@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoomTileBatches()
     {
         foreach (var (group, id) in new[] { (0, 0x11), (5, 0xa7), (2, 0x90) })

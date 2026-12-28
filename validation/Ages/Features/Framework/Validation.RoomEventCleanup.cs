@@ -15,6 +15,7 @@ public sealed partial class ValidationRoot
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_context")]
     private static extern ref RoomEventContext RegisteredRoomEventContext(RoomEventController controller);
 
+    [Godot.IgnoreMember]
     private void ValidateRoomEventsBeforeReset()
     {
         if (_roomEvents is null || _entities is null || _entities.IsDisposed || !GodotObject.IsInstanceValid(_scene)) return;

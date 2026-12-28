@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateBoomerangFlight()
     {
         var data = BoomerangDatabase.For(AgesGameContent.AssetRoot);

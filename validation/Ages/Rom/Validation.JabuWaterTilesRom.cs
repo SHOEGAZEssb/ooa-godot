@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateJabuWaterTilesRom()
     {
         ReinitializeGameplayForValidation();
@@ -67,6 +68,7 @@ public sealed partial class ValidationRoot
         GD.Print($"Validated {comparisons} clean-US Jabu room reconstruction passes, all mapped headers, water/floor gates, group dispatch, flag precedence, platform rectangles/staircase, padding and cache restoration ({platforms} platform passes).");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateJabuWaterTilePairsRom()
     {
         ReinitializeGameplayForValidation();

@@ -3,8 +3,11 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateHudHeartBeepRingRom() => RunRingMenuOamRom(true);
+    [Godot.IgnoreMember]
     private void ValidateRingScrollPixelsRom() => RunRingMenuOamRom(false, true, true);
+    [Godot.IgnoreMember]
     private void ValidateRingAllIconsPixelsRom() => RunRingMenuOamRom(false, true, true, true);
 
     private void RunRingMenuOamRom(bool lowHealthWarning, bool comparePixels = false,

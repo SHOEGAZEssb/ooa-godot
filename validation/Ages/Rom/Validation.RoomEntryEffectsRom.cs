@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoomEntryEffectsRom()
     {
         var effects = new RoomEntryEffectDatabase();
@@ -59,6 +60,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoomEntryEffectsGameplay()
     {
         foreach (bool batched in new[] { false, true })

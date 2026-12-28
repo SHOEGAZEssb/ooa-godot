@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateOceanNpcSelectionRom()
     {
         var records=NpcDatabase.For(AgesGameContent.AssetRoot).AllRecords.Where(n=>
@@ -74,6 +75,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateOceanTextExpansionRom()
     {
         var data=new OceanInteractionDatabase();

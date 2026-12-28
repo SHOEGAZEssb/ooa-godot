@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateHudItemPixelsRom()
     {
         var cases = new List<(int Item, int Parameter, int Address, int Value)>();

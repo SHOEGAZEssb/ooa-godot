@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownStatueRoutes()
     {
         // original room04bc layout: statues $46/$48/$68, buttons $34/$3a/$7a.

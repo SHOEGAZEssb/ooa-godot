@@ -9,6 +9,7 @@ public sealed partial class ValidationRoot
             if (rom[address] != save.ReadWramByte(address))
                 FailIf(true, $"ROM treasure {context}: WRAM ${address:x4}, ROM=${rom[address]:x2}, runtime=${save.ReadWramByte(address):x2}.");
     }
+    [Godot.IgnoreMember]
     private void ValidateTreasureArithmeticRom()
     {
         var rom = new TreasureRom();
@@ -69,6 +70,7 @@ public sealed partial class ValidationRoot
         GD.Print($"Validated {cases} ROM treasure arithmetic cases across rupees/payments, bomb/seed BCD caps and healing, comparing the entire save image.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTreasureGrantsRom()
     {
         var rom = new TreasureRom();

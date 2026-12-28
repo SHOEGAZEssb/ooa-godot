@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCuccoHopPublicationRom()
     {
         foreach(bool giant in new[]{false,true})

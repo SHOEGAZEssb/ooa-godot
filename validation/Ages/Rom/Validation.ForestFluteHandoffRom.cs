@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateForestFluteHandoffRom()
     {
         var commands = new CompanionForestDatabase().Commands(0x0a);

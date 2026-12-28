@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsMooshStompTutorialRom()
     {
         const int flags = 0xc646, voice = 0xc5, textId = 0x2217;

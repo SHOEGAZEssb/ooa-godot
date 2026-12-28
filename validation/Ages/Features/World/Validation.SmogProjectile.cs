@@ -4,6 +4,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSmogProjectile()
     {
         var data = new SmogProjectileDatabase();
@@ -120,6 +121,7 @@ public partial class ValidationRoot
         GD.Print("Validated isolated Smog projectile attributes, intro/destruction timing, movement, collision probes and camera/boss/count gates.");
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateSmogProjectilePixels(SmogProjectilePart shot, int frame)
     {
         // independently composed from data/ages/partOamData.s PART$4a's ten

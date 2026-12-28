@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGalleryDebrisRom()
     {
         foreach(int free in new[]{4,0,1,2,3,8})

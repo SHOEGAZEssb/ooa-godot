@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRooms079And089Interactions()
     {
         var tingleDatabase = new TingleDatabase();

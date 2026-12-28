@@ -4,6 +4,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonBallChainSeeds()
     {
         var seeds = new SeedSatchelDatabase(AgesGameContent.AssetRoot);
@@ -61,6 +62,7 @@ public partial class ValidationRoot
         GD.Print("Validated Crown soldier live seed immunity, repeated Scent damage, deferred death, linked-part removal and count transfer in single/batched updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonBallChainRoom()
     {
 
@@ -106,6 +108,7 @@ public partial class ValidationRoot
         GD.Print("Validated actual Crown $4:$99/$a0 soldier placements, entrance approach, ordered four-part spawn, windup and throw handoff in single/batched updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSpikedBallCollisions()
     {
         var visual = AnimatedPartDatabase.SpikedBall(AgesGameContent.AssetRoot);
@@ -182,6 +185,7 @@ public partial class ValidationRoot
         GD.Print("Validated isolated spiked-ball sword recoil, deferred parent protection, retained dead status, seed immunity, thrown status and decorative collision exclusion.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonBallChainMotion()
     {
         var random = new OracleRandom();
@@ -296,6 +300,7 @@ public partial class ValidationRoot
         GD.Print("Validated isolated Ball & Chain Soldier allocation, windup, part ordering, alignment, signed retraction, block protection, repeat, Switch Hook and deferred death.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonBallChainSourceData()
     {
         var data = EnemyBehaviorTables.For(AgesGameContent.AssetRoot).BallChain;

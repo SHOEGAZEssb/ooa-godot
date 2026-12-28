@@ -5,6 +5,7 @@ public sealed partial class ValidationRoot
 {
     // real room approach/cart collision, compared with the clean-US broken-item
     // handler and original child dispatch from declared source parent poses.
+    [Godot.IgnoreMember]
     private void ValidatePatchCreationPhaseRom()
     {
         var bytes=ValidationRom.LoadCleanUs().Span;

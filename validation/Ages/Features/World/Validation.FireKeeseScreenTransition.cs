@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateFireKeeseScreenTransition()
     {
         var flags = BindingFlags.Instance | BindingFlags.NonPublic;

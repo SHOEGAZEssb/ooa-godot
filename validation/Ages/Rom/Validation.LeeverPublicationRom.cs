@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateLeeverPublicationRom()
     {
         int sinks=0,respawns=0,moves=0,waterEntries=0;

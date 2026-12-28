@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownKeyholeRevealAdmissionRom()
     {
         foreach (bool opened in new[]{false,true})

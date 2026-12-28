@@ -22,6 +22,7 @@ public sealed partial class ValidationRoot
             "Room 7:05 did not enter swimming through the gameplay update.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSideScrollSwimmingGameplay()
     {
         PrepareSwimmingRoom();
@@ -145,6 +146,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated room 7:05 Flippers/Mermaid A/B routing, sword start/lock/held/release/repeat, and complete gameplay cadence.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSideScrollSwimmingExits()
     {
         foreach (bool mermaid in new[] { false, true })
@@ -220,6 +222,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated actual 7:05 underwater top exits with both equipment/facing states, arrival cleanup and 6:27 downward edge direction.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSideScrollSwimmingBubbles()
     {
         PrepareSwimmingRoom();
@@ -254,6 +257,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated swimming bubble source RNG order, initialization, fixed-point movement, 4/5/8 turning boundaries, and dry deletion.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSideScrollSwimmingKinematics()
     {
         var inventory = new InventoryState(_treasures, OracleSaveData.CreateStandardGame(OracleGame.Ages));

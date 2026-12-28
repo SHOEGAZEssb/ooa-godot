@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSymmetryEnemies()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -64,6 +65,7 @@ public partial class ValidationRoot
         GD.Print("Validated Symmetry enemy placements in both eras and restoration-conditioned tower removal.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateArrowDarknuts()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -141,6 +143,7 @@ public partial class ValidationRoot
         GD.Print("Validated red/blue Arrow Darknut RNG branches, scent immunity, alternating fire, and low sword recoil/fire immunity.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePodobooTowers()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);

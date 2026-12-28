@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private static void ValidateCompanionWallMasks()
     {
         ValidateSpecialObjectWallMovement();
@@ -26,6 +27,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated all companion direction and adjacent-wall bitmask combinations.");
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateSpecialObjectWallMovement()
     {
         // independent transcription of bank0.slideAngleTable and
@@ -78,6 +80,7 @@ public sealed partial class ValidationRoot
         FailIf(idle != new Vector2(10.5f,20.25f), "Special-object angle $ff must not move.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom05bCompanionTutorial()
     {
         const int group = 0;

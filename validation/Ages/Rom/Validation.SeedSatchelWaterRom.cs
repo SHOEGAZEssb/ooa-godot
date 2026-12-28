@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeedSatchelWaterRom()
     {
         int hostCase1 = 0;

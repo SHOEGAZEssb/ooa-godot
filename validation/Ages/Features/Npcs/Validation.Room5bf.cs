@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateLeverSlidingBlockPreloadRom()
     {
         LoadValidationRoom(5, 0xbf);
@@ -75,6 +76,7 @@ public sealed partial class ValidationRoot
         return child;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom5bfInteractions()
     {
         const int group = 5;

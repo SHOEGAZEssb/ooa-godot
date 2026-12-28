@@ -2,10 +2,13 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedWaterTektiteSwordRom() => ValidateSharedTektiteSwordLifecycle(water: true);
 
+    [Godot.IgnoreMember]
     private void ValidateSharedLandTektiteSwordRom() => ValidateSharedTektiteSwordLifecycle(water: false);
 
+    [Godot.IgnoreMember]
     private void ValidateSharedLandTektiteWallRecoilRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -64,6 +67,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedTektiteSwordLifecycle(bool water)
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

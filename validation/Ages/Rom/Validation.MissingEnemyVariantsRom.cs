@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMissingEnemyPlacements()
     {
         // objects/ages/enemyData.s: all formerly suppressed placed variants.
@@ -32,6 +33,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated all 29 formerly omitted enemy instances from their 17 clean-US placement records through ordinary room construction.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMissingEnemyVariantsRom()
     {
         foreach (int id in new[] { 0x41, 0x17, 0x0e })

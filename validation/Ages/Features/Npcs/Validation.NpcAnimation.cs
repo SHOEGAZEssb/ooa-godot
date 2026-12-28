@@ -9,6 +9,7 @@ public sealed partial class ValidationRoot
             (char[]?)null,
             StringSplitOptions.RemoveEmptyEntries));
 
+    [Godot.IgnoreMember]
     private static void ValidateNpcPaletteRebuildOffsets()
     {
         // use the actual LINK_ANIM_MODE_SWIM up frames: graphic $d4/$d8,

@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateHarpPlaybackRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -13,6 +14,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated executed-US ITEM_HARP playback, all four selections, A/B input, animation/OAM, floating-note motion/lifetime, shared RNG, sound and completion through split/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateHarpEffectsRom()
     {
         foreach (bool batched in new[] { false, true })

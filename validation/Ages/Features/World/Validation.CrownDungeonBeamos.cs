@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonBeamosSourceData()
     {
         var data = BeamosDatabase.For(AgesGameContent.AssetRoot).Behavior;
@@ -24,6 +25,7 @@ public partial class ValidationRoot
         GD.Print("Validated Crown Dungeon Beamos source timing, beam velocity operands and both angle animation tables.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonBeamosTiming()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -122,6 +124,7 @@ public partial class ValidationRoot
         GD.Print("Validated Beamos $16 rotation, charge, sound, dropped allocations, repeated cooldown and $4:$b2 native-part initialization with single/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonBeamosBeam()
     {
         var data = AnimatedPartDatabase.Beam(AgesGameContent.AssetRoot);

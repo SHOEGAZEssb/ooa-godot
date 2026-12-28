@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedInventoryScreen()
     {
         var treasures = new TreasureDatabase(SeasonsGameContent.AssetRoot);

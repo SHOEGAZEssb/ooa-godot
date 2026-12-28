@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsMooshInitializationCheckpoint() => WithGameplayCheckpoint(OracleGame.Seasons, CheckSeasonsMooshInitialization);
 
     private static void CheckSeasonsMooshInitialization(FrontendValidationRoot root, bool batched)

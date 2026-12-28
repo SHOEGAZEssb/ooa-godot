@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateVasuHelpBooks()
     {
         // ringHelpBook.s:interactionCodee5 installs a $06 A-button radius,

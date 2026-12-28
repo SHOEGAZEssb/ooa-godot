@@ -80,6 +80,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFeatherJumpPhysicsRom()
     {
         int hostCase1 = 0;

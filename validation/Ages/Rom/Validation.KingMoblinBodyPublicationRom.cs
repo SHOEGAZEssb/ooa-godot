@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateAgesKingMoblinDeathMasksRom()
     {
         ReinitializeGameplayForValidation(); LoadValidationRoom(2, 0xaf);
@@ -28,6 +29,7 @@ public sealed partial class ValidationRoot
             "King Moblin's lethal native handler must publish both mask bytes before the defeat warp.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAgesKingMoblinExtraGraphicsRom()
     {
         ReinitializeGameplayForValidation(); LoadValidationRoom(2, 0xaf);
@@ -54,6 +56,7 @@ public sealed partial class ValidationRoot
         minion.Free();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateKingMoblinBodyPublicationRom()
     {
         int landings=0, births=0, throws=0;

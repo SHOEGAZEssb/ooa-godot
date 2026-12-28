@@ -19,6 +19,7 @@ public sealed partial class ValidationRoot
                 $"{context}: ice ground timing differs; native mode/counter/interval=${rom[0xd036]:x2}/${rom[0xd012]:x2}/${rom[0xd013]:x2}.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFeatherIceMomentumRom()
     {
         int hostCase2 = 0;

@@ -2,8 +2,10 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSatchelProducerRom() => CompareSeasonsStaticTreasureProducer(9, 1, 0x20, 0x19, 88, 104);
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsGashaProducerRom()
     {
         CompareSeasonsStaticTreasureProducer(1, 0, 0x1f, 0x34, 72, 136);
@@ -11,6 +13,7 @@ public sealed partial class ValidationRoot
             group: 0, graphics: 0x5d, spawnMode: TreasureSpawnMode.FromUnderwater);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsStaticGashaRom()
     {
         const int group = 7, room = 0xe3, child = 0xd440, textActive = 0xcba0;

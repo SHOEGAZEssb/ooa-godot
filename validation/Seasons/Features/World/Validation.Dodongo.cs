@@ -171,6 +171,7 @@ public sealed partial class ValidationRoot
         throw new InvalidOperationException("Dodongo must recover from the spike impact and consume the next native walking RNG.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDodongoAttacksRom()
     {
         var root = StartSeasonsAfterImpa(false);

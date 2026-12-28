@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMapCellsRom()
     {
         // each era has 14x14 source text entries. Popup tables are ordered

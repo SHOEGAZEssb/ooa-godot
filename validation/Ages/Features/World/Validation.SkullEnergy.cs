@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSkullEnergyBeads()
     {
         var data = BlueEnergyBeadDatabase.For(AgesGameContent.AssetRoot);

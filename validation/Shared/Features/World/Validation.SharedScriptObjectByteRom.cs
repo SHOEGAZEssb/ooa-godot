@@ -25,6 +25,7 @@ public sealed partial class ValidationRoot
         public override void ScriptEnded() { }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedScriptSoundDispatch(OracleGame game)
     {
         bool ages = game == OracleGame.Ages;
@@ -69,6 +70,7 @@ public sealed partial class ValidationRoot
             $"{game} inline and ordinary sound commands lost their native order.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedScriptObjectByteRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -115,6 +117,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedRoomDarkeningSpeedRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -157,6 +160,7 @@ public sealed partial class ValidationRoot
                 }
             });
     }
+    [Godot.IgnoreMember]
     private void ValidateSharedPaletteMixRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -183,6 +187,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedCutscenePaletteTransferRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

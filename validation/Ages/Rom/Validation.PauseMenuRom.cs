@@ -3,9 +3,12 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePauseMenuRom() => RunPauseMenuRom(false);
+    [Godot.IgnoreMember]
     private void ValidatePauseMenuFadeColorsRom() => RunPauseMenuRom(true);
 
+    [Godot.IgnoreMember]
     private void ValidateSharedInventoryFadeInputRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

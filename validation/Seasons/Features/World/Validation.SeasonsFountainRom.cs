@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsFountainRom()
     {
         const int room = 0xe7, fairyFlag = 0x65, lady = 0xd340, frameCounter = 0xcc00;

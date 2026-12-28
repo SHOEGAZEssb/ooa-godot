@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateBuzzBlobPublicationRom()
     {
         foreach(int randomByte in Enumerable.Range(0,8))

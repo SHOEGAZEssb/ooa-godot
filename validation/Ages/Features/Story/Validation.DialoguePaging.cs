@@ -93,6 +93,7 @@ public sealed partial class ValidationRoot
         ValidateDialogueComposition();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDialogueComposition()
     {
         ValidateDialogueCanvasPixels();
@@ -131,6 +132,7 @@ public sealed partial class ValidationRoot
         _dialogue.Close();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDialogueCanvasPixels()
     {
         using Image source = Image.CreateEmpty(8, 16, false, Image.Format.Rgba8);

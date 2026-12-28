@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsPoisonMothReturn()
     {
         CheckPoisonMothEssenceReturn(false);
@@ -49,6 +50,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsPoisonMothTrampoline()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -216,8 +218,10 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsPoisonMothRewardsRom() => CheckSeasonsDungeonRewardsRom(3, 0x48, 0x53);
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsEarlyDungeonRewardsRom()
     {
         CheckSeasonsDungeonRewardsRom(1, 0x0b, 0x12);
@@ -311,6 +315,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsPoisonMothBoss()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -596,6 +601,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsOmuaiEdgeHopRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -658,6 +664,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsOmuaiOrdinaryDeathRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -716,6 +723,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsPoisonMothOmuai()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -761,6 +769,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsPoisonMothPuzzles()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -829,6 +838,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsPoisonMothFeather()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -868,6 +878,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsMothulaChildSwordRom()
     {
         WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
@@ -1068,6 +1079,7 @@ public sealed partial class ValidationRoot
         return (children, flames);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsPoisonMothKeys()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -1108,6 +1120,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsPoisonMothRooms()
     {
         var root = StartSeasonsAfterImpa(false);

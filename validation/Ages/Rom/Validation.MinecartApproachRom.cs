@@ -4,9 +4,12 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMinecartApproachRom() => ValidateMinecartApproachControlRom(false);
+    [Godot.IgnoreMember]
     private void ValidateMinecartSwordMountRom() => ValidateMinecartApproachControlRom(true);
 
+    [Godot.IgnoreMember]
     private void ValidateMinecartApproachControlRom(bool sword)
     {
         int cases = 0, airborneSwordUpdates = 0, dismountSwordUpdates = 0;

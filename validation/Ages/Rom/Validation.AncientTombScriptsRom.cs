@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateAncientTombScriptsRom()
     {
         int fixture = 0;
@@ -69,6 +70,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated clean-US D8 south/north stairs, enemy-clear wait and exact torch bridge gates, command yields, cues, flags and reuse.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAncientTombWallRom()
     {
         foreach (bool batch in new[] { false, true })

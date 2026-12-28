@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMaskedMoblinCombatRom()
     {
         foreach (var (block, full) in new[] { (true, false), (false, false), (true, true) })

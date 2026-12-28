@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateForestHintPlacementRom()
     {
         foreach (bool wanted in new[] { false, true })
@@ -46,6 +47,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateForestPlacementCapacityRom()
     {
         ValidateForestPendingNpcHeadersRom();
@@ -97,6 +99,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateForestPendingNpcHeadersRom()
     {
         foreach (bool finished in new[] { false, true })

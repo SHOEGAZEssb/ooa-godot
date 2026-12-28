@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateFamilyNpcScripts()
     {
         foreach (bool batched in new[] { false, true })
@@ -102,6 +103,7 @@ public sealed partial class ValidationRoot
             "room geometry in split and batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFamilyChildSlackerReward()
     {
         foreach (bool batched in new[] { false, true })
@@ -204,6 +206,7 @@ public sealed partial class ValidationRoot
             "split/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFamilyChildArboristSeed()
     {
         foreach (bool batched in new[] { false, true })
@@ -272,6 +275,7 @@ public sealed partial class ValidationRoot
             "in split/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFamilyChildNativeMotion()
     {
         var motion = new FamilyChildMotionDatabase(AgesGameContent.AssetRoot);
@@ -341,6 +345,7 @@ public sealed partial class ValidationRoot
             "$78 replay across split/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFamilyBlossomStage6Advice()
     {
         foreach (bool batched in new[] { false, true })
@@ -405,6 +410,7 @@ public sealed partial class ValidationRoot
             "through split/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFamilyChildWarriorReward()
     {
         foreach (bool batched in new[] { false, true })
@@ -486,6 +492,7 @@ public sealed partial class ValidationRoot
             "room exit through split/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFamilyChildSingerSong()
     {
         foreach (bool batched in new[] { false, true })

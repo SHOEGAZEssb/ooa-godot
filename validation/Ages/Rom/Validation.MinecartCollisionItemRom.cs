@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMinecartCollisionItemRom()
     {
         int cases = 0;
@@ -218,6 +219,7 @@ public sealed partial class ValidationRoot
         }
         GD.Print($"Validated {cases} both-ROM ITEM $1d birth/init/post cases, real-loop item-pool retry, interaction-pool dismount failure, and repeated native combat/status handoffs under both host schedules.");
     }
+    [Godot.IgnoreMember]
     private void ValidateSharedMinecartBodyContactRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

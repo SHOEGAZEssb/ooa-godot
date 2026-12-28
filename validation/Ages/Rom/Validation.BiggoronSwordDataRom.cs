@@ -5,6 +5,7 @@ public sealed partial class ValidationRoot
 {
     // data/clock boundary only: native parent and reserved weapon passes run;
     // Link/vehicle movement, damage targets and tile rewards are separate work.
+    [Godot.IgnoreMember]
     private void ValidateBiggoronSwordDataRom()
     {
         ReinitializeGameplayForValidation(); LoadValidationRoom(4,0x91); _entities.Clear();

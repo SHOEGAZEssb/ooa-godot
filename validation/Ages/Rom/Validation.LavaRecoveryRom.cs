@@ -4,16 +4,21 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateLavaRecoveryRom()
     {
         CompareLinkSplashAllocationRom();
         CompareSideViewSplashCoordinatesRom();
         ValidateLavaRecoveryRom(false, false);
     }
+    [Godot.IgnoreMember]
     private void ValidateIndoorLavaRecoveryRom() => ValidateLavaRecoveryRom(false, true);
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterLavaRecoveryRom() => ValidateLavaRecoveryRom(true, false);
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterIndoorLavaRecoveryRom() => ValidateLavaRecoveryRom(true, true);
 
+    [Godot.IgnoreMember]
     private void ValidateLavaRecoveryRom(bool underwater, bool indoors)
     {
         int hostCase1 = 0;

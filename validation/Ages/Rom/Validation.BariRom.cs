@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateBariRom()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -144,6 +145,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated $5:$35 Bari/Biri against clean-US dispatch: electric-cycle boundaries and RNG fallthrough, bobbing, animation, nonlethal recoil, ordered counted replacement, child movement/lethal death, text/scroll gates, plus real Link electric contact through split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBariSplitPoolRom()
     {
         ReinitializeGameplayForValidation();
@@ -184,6 +186,7 @@ public sealed partial class ValidationRoot
             "Bari's dropped second child must not retry after parent deletion frees slot $00.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBariElectricContactRom(bool batched)
     {
         ReinitializeGameplayForValidation();

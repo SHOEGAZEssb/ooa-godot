@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePalaceFriendlySoldiersRom()
     {
         // literal source tables, independent of the imported script/assets.

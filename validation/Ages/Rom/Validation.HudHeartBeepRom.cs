@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateHudHeartBeepMountedRom()
     {
         int hostCase3 = 0;
@@ -34,6 +35,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated clean-US low-health warning with mounted Ricky/Dimitri/Moosh, original $09 rider ID, native species/motion/rider copy and two global cue boundaries through split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateHudHeartBeepRecoveryRom()
     {
         int hostCase2 = 0;
@@ -83,6 +85,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated clean-US low-health warning reads live health before delayed displayed-health/rupee updates, hidden HUD retains warning cadence while freezing its display, full cue order and recovery through split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateHudHeartBeepRom()
     {
         int hostCase1 = 0;

@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateVeranFinalShieldRom()
     {
         foreach(var spec in new (int Form,int Mode,int Level)[]{(0,0x6a,1),(0,9,2),(1,0x6c,1),(2,0x6b,3)})

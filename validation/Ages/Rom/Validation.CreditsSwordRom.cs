@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCreditsSwordRom()
     {
         // one bounded vignette, its batched replay, and cancellation during B.

@@ -2,7 +2,9 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsInventoryFramesRom() => ReplaySeasonsMenuFrames(rings: false);
+    [Godot.IgnoreMember]
     private void ValidateSeasonsRingFramesRom() => ReplaySeasonsMenuFrames(rings: true);
 
     private void ReplaySeasonsMenuFrames(bool rings)

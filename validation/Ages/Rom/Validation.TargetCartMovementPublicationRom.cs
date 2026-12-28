@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTargetCrystalPublicationRom()
     {
         foreach (var (configuration, subId) in new[] { (0, 0), (1, 4), (2, 0), (2, 11) })
@@ -60,6 +61,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTargetCrystalSeedImpactRom()
     {
         var seeds=new SeedSatchelDatabase(AgesGameContent.AssetRoot);
@@ -97,6 +99,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTargetDebrisPublicationRom()
     {
         foreach (int direction in new[] { 0, 1, 2, 3 })

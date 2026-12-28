@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownRecoilStair()
     {
         // cutscene01 calls func_60e9 after Link's recoil. Explicit warps only
@@ -83,6 +84,7 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePendingDeathWarp(bool batched, int entranceSounds)
     {
         int ordinaryUpdates = 0;
@@ -132,6 +134,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDeathFloorStair(bool batched)
     {
         // bank4.findWarpSourceAndDest @warpSourceNotFound writes transition2

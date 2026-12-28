@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateNativeCategories()
     {
         var contract = typeof(IRoomEntity).GetProperty(nameof(IRoomEntity.NativePool))!.GetMethod!;

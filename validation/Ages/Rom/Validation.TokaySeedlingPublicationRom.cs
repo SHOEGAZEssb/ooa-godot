@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTokaySeedlingPublicationRom()
     {
         foreach(int angle in new[]{0,8,0x10,0x18})
@@ -79,6 +80,7 @@ public sealed partial class ValidationRoot
         ValidateTokaySeedlingReachability();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTokaySeedlingReachability()
     {
         foreach(bool batched in new[]{false,true})

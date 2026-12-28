@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedProjectileSwordContactRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -89,7 +90,9 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedMeleeBumpRom() => CompareSharedMeleeBumpRom(EnemyId.ArrowMoblin);
+    [Godot.IgnoreMember]
     private void ValidateSharedHardhatMeleeBumpRom() => CompareSharedMeleeBumpRom(EnemyId.HardhatBeetle);
 
     private void CompareSharedMeleeBumpRom(int enemyId)

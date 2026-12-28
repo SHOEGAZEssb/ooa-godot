@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGaleSeedTutorial()
     {
         LoadValidationRoom(0, 0x13);
@@ -31,6 +32,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Symmetry Gale Seed tree first-pickup TX_002c and repeat-pickup suppression.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGaleSeeds()
     {
         SeedRecord gale = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Gale;

@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedRewardReentrySlotsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -59,6 +60,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAgesDungeonRewardsRom()
     {
         const int group = 4, flags = 0xc900, enemyCount = 0xcdd1, control = 0xcbca;

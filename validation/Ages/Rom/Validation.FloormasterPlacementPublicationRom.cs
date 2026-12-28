@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateFloormasterPlacementPublicationRom(int firstAngle, int angleCount)
     {
         int cases = 0;

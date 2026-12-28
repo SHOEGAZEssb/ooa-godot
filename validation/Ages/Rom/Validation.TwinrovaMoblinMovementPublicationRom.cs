@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTwinrovaRevealPublicationRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -58,6 +59,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDefeatedMoblinPublicationRom()
     {
         // source scripts.s incoming registers; direction helpers change the

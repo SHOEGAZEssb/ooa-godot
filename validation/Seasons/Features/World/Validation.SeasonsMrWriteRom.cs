@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsMrWriteRom()
     {
         const int group = 3, room = 0xa4, torchPosition = 0x36, litTile = 0x09;

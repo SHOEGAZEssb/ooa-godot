@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGalleryReflectionRom()
     {
         foreach(int attackY in new[]{68,70})

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSwitchHookTileExchange()
     {
         void Step(int count = 1, bool press = false) =>

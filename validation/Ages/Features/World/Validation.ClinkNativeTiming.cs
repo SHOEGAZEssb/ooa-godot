@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateClinkNativeTiming()
     {
         foreach (bool batch in new[] { false, true })

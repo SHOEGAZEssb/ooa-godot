@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMapFadeFramesRom() => RunMapPaletteLifetimeRom(true);
 
     private void RunMapPaletteLifetimeRom(bool compareFrames)

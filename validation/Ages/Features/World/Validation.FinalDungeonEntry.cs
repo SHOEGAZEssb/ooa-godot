@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateFinalDungeonEntryLifecycle()
     {
         // endgameCutsceneHandler_20's hardcoded warp uses destination $0f,

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRickyTornadoPublicationRom()
     {
         foreach(int direction in new[]{0,1,2,3})

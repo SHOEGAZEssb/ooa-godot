@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDancingDragonReturn()
     {
         foreach (bool linked in new[] { false, true })
@@ -37,6 +38,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDancingDragonKeys()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -63,6 +65,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDancingDragonEntrance()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -83,6 +86,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDancingDragonSlingshot()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -136,8 +140,10 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDancingDragonRewardsRom() => CheckSeasonsDungeonRewardsRom(4, 0x6a, 0x5f);
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsGohmaScrollAdmissionRom()
     {
         WithGameplayCheckpoint(OracleGame.Seasons, (root, _) =>
@@ -189,6 +195,7 @@ public sealed partial class ValidationRoot
         });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsGohmaSeedMultiContactRom()
     {
         WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
@@ -242,6 +249,7 @@ public sealed partial class ValidationRoot
         });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsGohmaSwordRom()
     {
         foreach (bool lethal in new[] { false, true })
@@ -399,6 +407,7 @@ public sealed partial class ValidationRoot
         });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDancingDragonBoss()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -465,6 +474,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDancingDragonMiniboss()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -527,6 +537,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDancingDragonSlingshotRom()
     {
         const int item = 0xd700;
@@ -572,6 +583,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDancingDragonPots()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -636,6 +648,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDancingDragonHallway()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -680,6 +693,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDancingDragonBossSlotsRom()
     {
         foreach (var (room, id, children) in new[] { (0x6a, SeasonsEnemyId.Agunima, 4), (0x5f, SeasonsEnemyId.Gohma, 3) })
@@ -730,6 +744,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsAgunimaFormationRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -940,6 +955,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDancingDragonStairsRom()
     {
         const int room = 0x78, stairs = 0x39, interaction = 0xd240, wall = 0xb0;
@@ -979,6 +995,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDancingDragonScrollRom()
     {
         const int linkY = 105, cameraY = 0xffa8, cameraX = 0xffaa;
@@ -1069,6 +1086,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDancingDragonRollingSpikesRom()
     {
         const int group = 4, target = 0x80, trap = 0x0f, segment = 9;
@@ -1218,6 +1236,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDancingDragonSlingshotPixelsRom()
     {
         const int weapon = 0xd600, pointers = 0x1e700, oamBank = 0x48000;
@@ -1281,6 +1300,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDancingDragonRooms()
     {
         var root = StartSeasonsAfterImpa(false);

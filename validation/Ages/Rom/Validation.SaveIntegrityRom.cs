@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private static void ValidateSavedStatePreservationRom()
     {
         // initializeGame reads the checkpoint verbatim outside its traced
@@ -35,6 +36,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateSaveIntegrityRom()
     {
         byte[] first = OracleSaveData.CreateStandardGame(OracleGame.Ages).Serialize();

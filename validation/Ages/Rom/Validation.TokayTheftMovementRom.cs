@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTokayTheftMovementRom()
     {
         foreach(string mode in new[]{"plain","holds","late"})

@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSidePlatformsRom()
     {
         const int platformId = 0xa1, firstSlot = 2, interaction = 0xd040, pageSize = 0x100;

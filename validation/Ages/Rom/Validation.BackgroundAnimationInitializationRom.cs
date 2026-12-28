@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateBackgroundAnimationInitializationRom()
     {
         ReinitializeGameplayForValidation();LoadValidationRoom(0,0x38);_entities.Clear();

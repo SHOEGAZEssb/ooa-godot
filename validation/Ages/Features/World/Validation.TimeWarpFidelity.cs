@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTimeWarpLandingFidelity()
     {
         var landing = new TimeWarpLandingDatabase();
@@ -139,6 +140,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated timewarp invalid tiles, Mermaid Suit, all 14 strange-force rooms, rejection counters, return fade, visit restoration, portal suppression, source update masks, and $89 post-visit invincibility.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTimePortalContactFidelity()
     {
         LoadValidationRoom(0, 0x13);
@@ -189,6 +191,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated $e1/$de asymmetric collision boundaries, bit-6 entry flag, return-portal initialization, leave gate, palette cadence, and stale-position deletion.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTemporaryTimePortalWatchdogRom()
     {
         LoadValidationRoom(0, 0x13);

@@ -23,6 +23,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedFollowingLinkTailRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

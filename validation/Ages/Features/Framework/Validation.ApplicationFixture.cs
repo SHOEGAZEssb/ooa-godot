@@ -3,8 +3,15 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateApplicationValidationFixture()
     {
+        // validation scenarios are C# delegates, not native Godot callbacks.
+        const System.Reflection.BindingFlags methodBindings = System.Reflection.BindingFlags.Public |
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly;
+        FailIf(typeof(ValidationRoot.MethodName).GetFields(methodBindings)
+            .Any(field => field.Name.StartsWith("Validate", StringComparison.Ordinal)),
+            "Mark private Validate methods with Godot.IgnoreMember; native bindings are unnecessary.");
         ValidateShardPlanning();
         List<(long Update, bool Held, bool Edge)>? split = null;
         foreach (bool batched in new[] { false, true })

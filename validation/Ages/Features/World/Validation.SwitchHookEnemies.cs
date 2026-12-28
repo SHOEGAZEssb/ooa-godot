@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSwitchHookGibdoExchange()
     {
         var collisions = ObjectCollisionDatabase.For(AgesGameContent.AssetRoot);

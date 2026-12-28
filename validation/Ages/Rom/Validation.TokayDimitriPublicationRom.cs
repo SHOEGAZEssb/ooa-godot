@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTokayDimitriPublicationRom()
     {
         foreach(int scroll in new[]{0,4,8,0x0e})

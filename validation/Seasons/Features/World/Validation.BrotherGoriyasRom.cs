@@ -2,9 +2,11 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsBrotherGoriyasRom()
         => CompareSeasonsBrotherGoriyasRom(swordContact: false);
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsBrotherGoriyaSwordStatusRom()
         => CompareSeasonsBrotherGoriyasRom(swordContact: true);
 

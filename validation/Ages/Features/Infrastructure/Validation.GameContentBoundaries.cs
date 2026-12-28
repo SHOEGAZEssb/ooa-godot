@@ -5,6 +5,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGameContentBoundaries()
     {
         foreach (string root in new[] { string.Empty, "res://assets/oracle/unknown/" })

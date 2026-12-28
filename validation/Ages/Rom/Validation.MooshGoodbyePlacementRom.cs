@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMooshGoodbyePlacementRom()
     {
         ValidateMooshGoodbyeCapacityRom();
@@ -109,6 +110,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMooshGoodbyeCapacityRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -162,6 +164,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMooshGoodbyeCancellation()
     {
         foreach (bool batched in new[] { false, true })

@@ -5,6 +5,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateBootLoading()
     {
         var scriptResources = new GameplayScriptResources();

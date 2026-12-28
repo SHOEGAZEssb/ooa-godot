@@ -6,6 +6,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateOfflineInstallation()
     {
         byte[] ages = ValidationRom.LoadCleanUs(OracleGame.Ages).ToArray();

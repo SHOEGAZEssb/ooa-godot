@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSkullDungeonFireKeese()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);

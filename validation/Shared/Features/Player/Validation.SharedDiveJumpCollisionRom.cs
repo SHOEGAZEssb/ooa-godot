@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedSwimmingScreenBoundaryRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -62,6 +63,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedDiveJumpCollisionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -147,6 +149,7 @@ public sealed partial class ValidationRoot
                 }
             });
     }
+    [Godot.IgnoreMember]
     private void ValidateSharedDiveItemGetRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

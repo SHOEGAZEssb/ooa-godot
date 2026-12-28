@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateVolcanoRumblePauses()
     {
         LoadValidationRoom(1, 2);
@@ -73,6 +74,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Symmetry street tremor/quiet cycles, both entry parities, fresh pause RNG, SND_RUMBLE channel termination and exit tails.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateVolcanoEruption()
     {
         var data = new VolcanoDatabase();
@@ -145,6 +147,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Symmetry eruption entry, exact shake boundaries, lava collision, scrolling, cancellation and Tuni Nut suppression.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateVolcanoRockLifecycle()
     {
         LoadValidationRoom(1, 3);
@@ -240,6 +243,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated volcanic rock fixed-point launch, correlated landing RNG, hidden delay, falling, impact and lava replacement.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateVolcanoShakeRng()
     {
         LoadValidationRoom(1, 3);

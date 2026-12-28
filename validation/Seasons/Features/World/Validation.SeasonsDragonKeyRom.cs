@@ -17,6 +17,7 @@ public sealed partial class ValidationRoot
         return rom;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDragonKeyRom()
     {
         CompareSeasonsStaticTreasureProducer(0x1a, 0xff, 5, 0x44, 0x28, 0x38, group: 0, grabMode: 1, graphics: 0x5e);
@@ -83,6 +84,7 @@ public sealed partial class ValidationRoot
         });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsMooshFloatTutorialRom()
     {
         const int flags = 0xc646, voice = 0xc5, textId = 0x2218;

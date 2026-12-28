@@ -14,6 +14,7 @@ public sealed partial class ValidationRoot
             ?? throw new InvalidOperationException($"Missing ordered ENEMY ${id:x2}:$00 factory.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateEnemyInitializationRngOrderRom()
     {
         foreach (bool batched in new[] { false, true })

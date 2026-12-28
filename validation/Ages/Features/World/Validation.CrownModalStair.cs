@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownModalStair()
     {
         // bank0.updateMenus returns the post-update wOpenedMenuType. When

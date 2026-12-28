@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCreditsVerticalRom()
     {
         // one isolated roll and its batched replay; one short full-pool/cancel fixture.

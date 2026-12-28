@@ -5,6 +5,7 @@ public sealed partial class ValidationRoot
     private static readonly Vector2[] BrothersCover =
         [new(142, 100), new(88, 10), new(120, 72), new(88, 16), new(88, 20), new(56, 24)];
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsBrothersChaseRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -219,6 +220,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsBrothersBranchesRom()
     {
         var root = StartSeasonsAfterImpa(false);

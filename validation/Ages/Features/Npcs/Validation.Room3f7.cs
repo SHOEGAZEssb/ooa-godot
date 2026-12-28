@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom3f7KnowItAllBirds()
     {
         // independent expectations from mainData.s and text/ages/text.yaml.

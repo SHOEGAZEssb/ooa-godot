@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom147Zelda()
     {
         // zelda.s:@initSubid08 admits only linked, pre-Black-Tower complete,

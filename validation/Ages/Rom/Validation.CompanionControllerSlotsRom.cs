@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCompanionControllerSlotsRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -67,6 +68,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionRewardBirthSlotsRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -112,6 +114,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionCleanupSlotsRom()
     {
         foreach (bool batched in new[] { false, true })

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGoronPunchArrivalRom()
     {
         ReinitializeGameplayForValidation(); LoadValidationRoom(5, 0xc3);
@@ -49,6 +50,7 @@ public sealed partial class ValidationRoot
         FailIf(births<8,"Both original Goron punches must spawn their four shared falling-rock objects.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGoronArrivalGraphicsRom()
     {
         LoadValidationRoom(2, 0xfd);
@@ -91,6 +93,7 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGoronDanceScrollEntry()
     {
         var results = new List<string>();
@@ -187,6 +190,7 @@ public sealed partial class ValidationRoot
         FailIf(results[0] != results[1], "Goron scroll differs between individual and batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom5c3GoronEntry()
     {
         foreach(int progress in new[]{0,1,2})
@@ -265,6 +269,7 @@ public sealed partial class ValidationRoot
         return string.Join("\n",observations);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom5c3GoronBoundaries()
     {
         LoadValidationRoom(5,0xc3);
@@ -320,6 +325,7 @@ public sealed partial class ValidationRoot
             "Goron elder ignored GLOBALFLAG_FINISHEDGAME suppression.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom5c3Gorons()
     {
         string first=RunGoronCave(false);
@@ -329,6 +335,7 @@ public sealed partial class ValidationRoot
         ValidateGoronBombFlowerCancellation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGoronBombFlowerCancellation()
     {
         foreach(bool batched in new[]{false,true})

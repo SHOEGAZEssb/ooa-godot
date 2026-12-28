@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePushBlocks()
     {
         ComparePushBlockDataRom();
@@ -22,6 +23,7 @@ public sealed partial class ValidationRoot
             "and independent staircase bounds.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSpiritsGraveEntranceInteractions()
     {
         const double update = FixedUpdateClock.UpdateDelta;
@@ -234,6 +236,7 @@ public sealed partial class ValidationRoot
             "sound, $30 Link spin, and bidirectional portal metadata.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDungeonMechanics()
     {
         const double update = FixedUpdateClock.UpdateDelta;
@@ -1347,6 +1350,7 @@ public sealed partial class ValidationRoot
             "closures plus its two-Stalfos/all-direction-block full solve.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateChests()
     {
         LoadChestValidationRoom();
@@ -1462,6 +1466,7 @@ public sealed partial class ValidationRoot
             "getChestData's missing-row `$2800/TREASURE_OBJECT_RUPEES_00 fallback.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBraceletChestAndPushGate()
     {
         BraceletDatabaseRecord braceletData = new BraceletDatabase(AgesGameContent.AssetRoot).Data;

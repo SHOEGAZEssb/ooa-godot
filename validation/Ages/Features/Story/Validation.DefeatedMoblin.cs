@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateAgesDefeatedMoblinInactiveSlotRom()
     {
         foreach (var (destroyed, completed) in new[] { (false, false), (true, true) })
@@ -30,6 +31,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAgesDefeatedMoblinActiveSlotsRom()
     {
         ReinitializeGameplayForValidation();
@@ -82,6 +84,7 @@ public sealed partial class ValidationRoot
         FailIf(!_dialogue.NativeTextActive || native[0xcba0] == 0, "Both original and clone must open the text on the compared visit.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDefeatedMoblinSequence()
     {
         RunDefeatedMoblinSequence(false);

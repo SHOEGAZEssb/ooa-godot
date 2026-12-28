@@ -4,16 +4,23 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRaftMountRom() => ValidateRaftControlRom(false, false);
+    [Godot.IgnoreMember]
     private void ValidateRaftMovementPublicationRom() => ValidateRaftControlRom(false, true, nativeMovement: true);
+    [Godot.IgnoreMember]
     private void ValidateRaftWaterTilesRom() => ValidateRaftControlRom(true, false);
+    [Godot.IgnoreMember]
     private void ValidateRaftDismountRom() => ValidateRaftControlRom(false, true);
+    [Godot.IgnoreMember]
     private void ValidateRaftSlotLifecycleRom() => ValidateRaftControlRom(false, true, nativeSlots: true);
+    [Godot.IgnoreMember]
     private void ValidateRaftTransformedMountRom()
     {
         foreach (int ring in new[] { 0x2a, 0x2b, 0x2c, 0x2d, 0x2e })
             ValidateRaftControlRom(false, false, transformationRing: ring);
     }
+    [Godot.IgnoreMember]
     private void ValidateRaftUpdateAdmissionRom()
     {
         foreach (byte mask in new byte[] { 0, 1, 2, 4, 8, 0x10, 0x20, 0x40, 0x80, 0x81, 0xff })
@@ -25,13 +32,21 @@ public sealed partial class ValidationRoot
         foreach (byte text in new byte[] { 1, 0x80, 0xff })
             ValidateRaftControlRom(false, true, admission: ("wTextIsActive", 0xcba0, text));
     }
+    [Godot.IgnoreMember]
     private void ValidateRaftSwordARom() => ValidateRaftControlRom(false, false, 1);
+    [Godot.IgnoreMember]
     private void ValidateRaftSwordBRom() => ValidateRaftControlRom(false, false, 2);
+    [Godot.IgnoreMember]
     private void ValidateRaftShieldARom() => ValidateRaftControlRom(false, true, 0, 1);
+    [Godot.IgnoreMember]
     private void ValidateRaftShieldBRom() => ValidateRaftControlRom(false, true, 0, 2);
+    [Godot.IgnoreMember]
     private void ValidateRaftSatchelARom() => ValidateRaftControlRom(false, true, satchelButton: 1);
+    [Godot.IgnoreMember]
     private void ValidateRaftSatchelBRom() => ValidateRaftControlRom(false, true, satchelButton: 2);
+    [Godot.IgnoreMember]
     private void ValidateRaftPegasusARom() => ValidateRaftControlRom(false, true, satchelButton: 1, pegasusBeforeMount: true);
+    [Godot.IgnoreMember]
     private void ValidateRaftPegasusBRom() => ValidateRaftControlRom(false, true, satchelButton: 2, pegasusBeforeMount: true);
 
     private void ValidateRaftControlRom(bool allWaterTiles, bool dismount, int swordButton = 0, int shieldButton = 0,

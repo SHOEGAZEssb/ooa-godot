@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedCheckpoints()
     {
         // bank1.s native Seasons @respawnBuffers, independently of generated
@@ -60,6 +61,7 @@ public sealed partial class ValidationRoot
         ValidateSharedCheckpointRecording();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedCheckpointRecording()
     {
         LoadValidationRoom(0, 0x45);

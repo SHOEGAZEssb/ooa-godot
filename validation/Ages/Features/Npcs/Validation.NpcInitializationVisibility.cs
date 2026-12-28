@@ -16,6 +16,7 @@ public sealed partial class ValidationRoot
             $"Native NPC ${npc.Record.Id:x2}:${npc.Record.SubId:x2} state-zero admission differs from the declared stage.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNpcInitializationVisibility()
     {
         // clearDynamicInteractions and interactionDelete clear Object.visible. Allocation and graphics

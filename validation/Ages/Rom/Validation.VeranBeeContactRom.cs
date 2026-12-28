@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateVeranBeeShieldRom()
     {
         foreach(int level in new[]{1,2,3})
@@ -48,6 +49,7 @@ public sealed partial class ValidationRoot
             FailIf(_entities.EntityAdapters<VeranBeeProjectileRoomEntity>().Any()||_entities.PlayerSwordDisabled||_entities.PlayerMovementDisabled,"Room cancellation must release attached/deflected bee projectile ownership.");
         }
     }
+    [Godot.IgnoreMember]
     private void ValidateVeranBeeContactRom()
     {
         foreach(bool batched in new[]{false,true})

@@ -5,6 +5,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGameSelect()
     {
         Vector2I originalSize = GetWindow().ContentScaleSize;
@@ -203,6 +204,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated split-screen selection, paused previews, grayscale, resizing, input batching and Ages boot handoff.");
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateGameSelectTransfers(FrontendValidationRoot root, GameSelectScreen screen, bool batched)
     {
         Vector2I originalWindowSize = screen.GetWindow().Size;

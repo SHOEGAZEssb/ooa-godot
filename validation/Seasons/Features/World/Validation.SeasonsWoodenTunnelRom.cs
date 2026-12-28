@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsWoodenTunnelRom()
     {
         const byte group = 0, upper = 0xea, lower = 0xfa, left = 0x44, right = 0x45;

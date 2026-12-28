@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom2e7Mamamu()
     {
         var traces = new List<string[]>();
@@ -148,6 +149,7 @@ public sealed partial class ValidationRoot
         FailIf(!traces[0].SequenceEqual(traces[1]), "Mamamu differs between individual updates and batched host frames.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom2e7MamamuDog()
     {
         _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, false);

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateLibraryKeyholeRom()
     {
         CompareKeyholeScrollRom();
@@ -134,6 +135,7 @@ public partial class ValidationRoot
         GD.Print("Validated native Library keyhole: actual floor contact, missing/wrong/retained key, controller/key slots and clocks, text, two queued door writes, input/menu handoff, cues/RNG, repeat and era reloads.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLibraryKeyholeReloads()
     {
         ReinitializeGameplayForValidation();

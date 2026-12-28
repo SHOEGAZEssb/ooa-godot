@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedTriggerChestScriptRom()
     {
         foreach (var (game, predicate, expected, dungeon, room, subId) in new[]

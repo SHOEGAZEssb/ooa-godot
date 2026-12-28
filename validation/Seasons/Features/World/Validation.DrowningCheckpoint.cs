@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDrowningCheckpoint() => WithGameplayCheckpoint(OracleGame.Seasons,
         (root, batched) => CheckSeasonsDrowning(new(root), root._seasonsGameplay!, batched));
 

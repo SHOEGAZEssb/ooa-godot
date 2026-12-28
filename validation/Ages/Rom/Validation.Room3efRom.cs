@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeaFairyPowderBranchRom()
     {
         foreach (bool hasPowder in new[] { false, true })
@@ -45,6 +46,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom3efSeaFairyRom()
     {
         var data = new SeaFairyDatabase();

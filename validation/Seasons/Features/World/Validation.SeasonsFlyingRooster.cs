@@ -4,6 +4,7 @@ public sealed partial class ValidationRoot
 {
     private enum RoosterReplay { Cross, Stall, FullPool, CancelItems, ClearGrab }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsFlyingRoosterRom()
     {
         const int rooster = 0x8c, interaction = 0x40, state = 0x44, returning = 5, flying = 3;

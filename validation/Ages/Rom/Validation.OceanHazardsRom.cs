@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateOceanHazardsRom()
     {
         foreach (bool pollution in new[] { false, true })

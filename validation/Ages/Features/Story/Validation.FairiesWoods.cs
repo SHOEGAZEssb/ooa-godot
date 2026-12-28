@@ -5,6 +5,7 @@ public sealed partial class ValidationRoot
 {
     private const double FairiesFrame = 1.0 / 60.0;
 
+    [Godot.IgnoreMember]
     private void ValidateFairiesWoodsNativeControl()
     {
         foreach (bool batched in new[] { false, true })
@@ -83,6 +84,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFairiesWoodsSequence()
     {
         FairiesWoodsEvent fairies = _roomEvents.Get<FairiesWoodsEvent>();
@@ -297,6 +299,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateFairiesWoodsRelativeAngles()
     {
         const int y = 0x50;

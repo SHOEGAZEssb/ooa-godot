@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private static void ValidateTimeTravelCommandImports()
     {
         // scripts/ages/scripts.s: villagerSubid0dScript, ralphSubid0dScript;

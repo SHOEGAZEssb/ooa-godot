@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateKingMoblinBombPublicationRom()
     {
         int settled=0,explodedInFlight=0;

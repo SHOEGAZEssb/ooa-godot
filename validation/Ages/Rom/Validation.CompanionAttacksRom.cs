@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateDimitriSwallowRom()
     {
         var data = new DimitriDatabase(AgesGameContent.AssetRoot);
@@ -30,6 +31,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDimitriMouthMasksRom()
     {
         var data = new DimitriDatabase(AgesGameContent.AssetRoot);
@@ -56,6 +58,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated all 128 Dimitri mouth masks with collision/invincibility gates, and all 125 swallow-effect rows.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionAttackTilesRom()
     {
         int hostCase1 = 0;

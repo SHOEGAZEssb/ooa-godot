@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePreTowerConditionalPlacementRom()
     {
         foreach (bool linked in new[] { false, true })
@@ -34,6 +35,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePreTowerMovementPublicationRom()
     {
         ValidatePreTowerEntryScrollRom();
@@ -102,6 +104,7 @@ public sealed partial class ValidationRoot
         FailIf(allVisited.Count != 20, $"Pre-tower movement comparison reached {allVisited.Count}/20 source operations.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePreTowerEntryScrollRom()
     {
         foreach (bool batched in new[] { false, true })

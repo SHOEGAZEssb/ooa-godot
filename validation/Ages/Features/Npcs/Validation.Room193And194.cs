@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRooms193And194NpcInteractions()
     {
         const double frame = 1.0 / 60.0;

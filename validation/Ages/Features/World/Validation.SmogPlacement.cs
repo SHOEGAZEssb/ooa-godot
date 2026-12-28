@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSmogPlacement()
     {
         var allRecords = new CrownDungeonDatabase().GetRoomRecords(4,0xbf);

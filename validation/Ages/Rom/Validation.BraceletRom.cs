@@ -108,6 +108,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBraceletGrabLiftRom()
     {
         int hostCase3 = 0;
@@ -131,6 +132,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated executed-ROM Bracelet grab, pull boundary, dungeon pot replacement and exact four-direction lift offsets through individual/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBraceletCarryThrowRom()
     {
         int hostCase2 = 0;
@@ -157,6 +159,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated executed-ROM Bracelet carry/drop/throw, ordinary/Toss velocities and impact lifetime across four directions through individual/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBraceletGameplayRom()
     {
         int hostCase1 = 0;

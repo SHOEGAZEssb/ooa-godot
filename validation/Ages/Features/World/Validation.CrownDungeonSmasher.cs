@@ -4,6 +4,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSmasherHeldExpiration()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -43,6 +44,7 @@ public partial class ValidationRoot
         GD.Print("Validated live Smasher pickup, odd/even held expiration, puff carry height, 60-update respawn and persistent carry cancellation in individual/batched updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSmasherRewardHandoff()
     {
         foreach (bool batch in new[] {false,true})
@@ -87,6 +89,7 @@ public partial class ValidationRoot
         GD.Print("Validated isolated factory Smasher death/explosion count transfer, room flag, 20-update reward/portal handoff and completed re-entry in individual/batched updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSmasherRoomEntry()
     {
         var records = new CrownDungeonDatabase().GetRoomRecords(4,0xb4);
@@ -132,6 +135,7 @@ public partial class ValidationRoot
         GD.Print("Validated Crown Smasher source placement, real adjacent-room entry, linked preload/freeze, one enemy count, resumed dispatch and completed-room suppression.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSmasherSwitchHook()
     {
         var room = Room060MovementFixture(); var db = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -167,6 +171,7 @@ public partial class ValidationRoot
         GD.Print("Validated Smasher parent/ball Switch Hook effects, signed Z edges, pending-contact rejection and next-item-update retraction without damage or clink.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSmasherReservedCollision()
     {
         LoadValidationRoom(4,0xb4); _entities.Clear();
@@ -214,6 +219,7 @@ public partial class ValidationRoot
         GD.Print("Validated Smasher reserved Bracelet collision geometry, signed Z edges, parent effect$1c/ball effect$00 and deletion through the shared post-object pass.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSmasherBraceletLoop()
     {
         foreach (bool batch in new[] { false, true })
@@ -335,6 +341,7 @@ public partial class ValidationRoot
         GD.Print("Validated isolated Smasher approach, ROM low-lift contact and recoil, protected 7/11/13-update lift boundaries, reserved throw/drop, occupancy, landing, repeat pickup and cancellation in single/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSmasherLinkResponses()
     {
         foreach (int enemyInvincibility in new[] { 0, -3, 3 })
@@ -377,6 +384,7 @@ public partial class ValidationRoot
         GD.Print("Validated isolated Smasher body damage and shield1 rejection/shield2-3 recoil, signed counters, sound and enemy contact without enemy damage.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSmasherGroundPush()
     {
         foreach (bool batch in new[] { false, true })
@@ -421,6 +429,7 @@ public partial class ValidationRoot
         GD.Print("Validated ground Smasher ball approach and repeat approach through room4:b4 geometry, pre-collision one-pixel push and XY-only gating in single/batched application updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSmasherWeaponResponses()
     {
         var room = Room060MovementFixture(); var db = new EnemyDatabase(AgesGameContent.AssetRoot); var random = new OracleRandom();
@@ -486,6 +495,7 @@ public partial class ValidationRoot
         GD.Print("Validated isolated Smasher weapon masks, mode$45-to$63 handoff, harmless contact versus no-op overlap, seed absorption, and JUST_HIT/death priority.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSmasherRoomLifecycle()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -565,6 +575,7 @@ public partial class ValidationRoot
         GD.Print("Validated Smasher lifecycle in the application loop: linked count ownership, deferred ball death, puff/explosion height, same-slot fairy replacement and inherited-height motion.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSmasherLiveAllocation()
     {
         foreach (bool batch in new[] { false, true })
@@ -624,6 +635,7 @@ public partial class ValidationRoot
         GD.Print("Validated Smasher linked allocation through single/batched application updates: full pool, later-slot release, same-pass higher child and next-pass lower child.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSmasherInitialization()
     {
         foreach (int allocatedSlot in new[] { 2, 9 })
@@ -668,6 +680,7 @@ public partial class ValidationRoot
         GD.Print("Validated isolated Smasher state-zero retries, property/RNG reload, high-byte copies and lower/higher slot role normalization; live allocation adapter pending.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSmasherDeath()
     {
         var room = Room060MovementFixture(); var random = new OracleRandom();
@@ -707,6 +720,7 @@ public partial class ValidationRoot
         GD.Print("Validated isolated Smasher linked-ball death, held drop, failed puff, 120-update flicker and explosion allocation retry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonBraceletLiftCancellation()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -746,6 +760,7 @@ public partial class ValidationRoot
         GD.Print("Validated entity-lift cancellation at all three bracelet animation stages and repeat completion through single/batched application updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSmasherThrowMotion()
     {
         foreach (bool toss in new[] { false, true })
@@ -813,6 +828,7 @@ public partial class ValidationRoot
         GD.Print("Validated Smasher reserved throw-item weight2/Toss motion, high-byte carry copies, wall stop/rebound and final bounce handoff; room bracelet routing pending.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSmasherGrabProtocol()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -871,6 +887,7 @@ public partial class ValidationRoot
         GD.Print("Validated isolated Smasher grabbed/released/rest protocol, collision boundaries, reserved-item reversal, lethal knockback priority and held expiration; live bracelet integration pending.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSmasherMotion()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -934,6 +951,7 @@ public partial class ValidationRoot
         GD.Print("Validated isolated Smasher pursuit, half-pixel pickup, carry/peak throw, parent-to-ball Z ordering, even-frame expiration and puff/respawn timing; room/bracelet integration pending.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSmasherSourceData()
     {
         var drop = EnemyBehaviorTables.For(AgesGameContent.AssetRoot).Smasher;

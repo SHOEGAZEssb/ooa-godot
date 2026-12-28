@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSomariaCollisionData()
     {
         var data = ObjectCollisionDatabase.For(AgesGameContent.AssetRoot);

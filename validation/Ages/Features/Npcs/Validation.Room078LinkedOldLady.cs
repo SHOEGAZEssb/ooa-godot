@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom078LinkedOldLady()
     {
         NpcRecord record = new NpcDatabase(AgesGameContent.AssetRoot).GetRoomNpcs(0, 0x78).Single();

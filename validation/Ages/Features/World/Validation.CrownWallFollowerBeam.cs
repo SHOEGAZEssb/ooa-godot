@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownWallFollowerBeam()
     {
         var beamData = new SwordBeamDatabase(AgesGameContent.AssetRoot + "metadata/sword_beam.tsv").Get(0);

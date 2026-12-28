@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateStoneRabbitStateZeroAdmissionRom()
     {
         foreach (bool afterD7 in new[] { false, true })
@@ -35,6 +36,7 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom184StoneRabbitsAndSoldier()
     {
         const double frame = 1.0 / 60.0;

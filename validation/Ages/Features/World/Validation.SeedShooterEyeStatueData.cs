@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeedShooterEyeStatueData()
     {
         var table = GeneratedTable.Load(AgesGameContent.AssetRoot + "objects/seed_shooter_eye_statues.tsv",

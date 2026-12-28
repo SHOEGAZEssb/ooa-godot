@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCarpenterExitControllerRom()
     {
         foreach (bool linked in new[] { false, true })
@@ -49,6 +50,7 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCarpenterWorkerAdmissionRom()
     {
         foreach (var (linked, zelda, bridge, found) in new[]
@@ -108,6 +110,7 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCarpenterBridgeInitialScriptRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -163,6 +166,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCarpenterScriptPublicationRom()
     {
         ValidateCarpenterBridgeInitialScriptRom();
@@ -216,6 +220,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCarpenterDeparturePublicationRom()
     {
         foreach (bool batched in new[] { false, true })

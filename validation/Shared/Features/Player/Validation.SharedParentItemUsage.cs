@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedParentItemUsage()
     {
         // independent data/{game}/itemUsageTables.s values. Only NONE, SHIELD

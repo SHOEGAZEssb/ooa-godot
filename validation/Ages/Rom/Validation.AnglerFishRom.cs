@@ -3,8 +3,11 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateAnglerFishRom() => ValidateAnglerFishCore(false);
+    [Godot.IgnoreMember]
     private void ValidateAnglerFishPublicationRom() => ValidateAnglerFishCore(true);
+    [Godot.IgnoreMember]
     private void ValidateAnglerFishCore(bool publication)
     {
         foreach(bool batch in new[]{false,true})

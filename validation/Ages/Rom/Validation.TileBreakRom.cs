@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTileMutationRom()
     {
         LoadValidationRoom(0, 0x33); _entities.Clear();
@@ -95,6 +96,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBreakableSourceMasksRom()
     {
         var rom = new TileBreakRom();
@@ -114,6 +116,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated all 30,720 tile/source/collision-set breakability combinations against the ROM.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDropSelectionRom()
     {
         var rom = new TileBreakRom();

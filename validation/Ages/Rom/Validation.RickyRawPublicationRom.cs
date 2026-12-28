@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRickyRawPublicationRom()
     {
         foreach(int terrain in new[]{0,1,2})

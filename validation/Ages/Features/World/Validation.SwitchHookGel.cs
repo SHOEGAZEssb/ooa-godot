@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSwitchHookSplitGels()
     {
         FailIf(!ObjectCollisionDatabase.For(AgesGameContent.AssetRoot).EnemyEnabled(0x43, ItemCollisionType.SwitchHook) ||

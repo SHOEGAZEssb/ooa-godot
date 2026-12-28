@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateParentItemUsage()
     {
         var data=new ParentItemUsageDatabase(AgesGameContent.AssetRoot);

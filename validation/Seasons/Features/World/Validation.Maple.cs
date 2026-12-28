@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsMapleEncounters()
     {
         var data = new MapleEventDatabase(SeasonsGameContent.AssetRoot);
@@ -81,6 +82,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsMapleEggRom()
     {
         foreach (bool batched in new[] { false, true })

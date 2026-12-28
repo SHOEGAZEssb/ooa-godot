@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePlasmarineHookRom()
     {
         foreach(bool batch in new[]{false,true})

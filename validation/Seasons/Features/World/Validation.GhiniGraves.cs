@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsGhiniGravesCheckpoint() => WithGameplayCheckpoint(OracleGame.Seasons, CheckSeasonsGhiniGraves);
 
     private static void CheckSeasonsGhiniGraves(FrontendValidationRoot root,bool batched)

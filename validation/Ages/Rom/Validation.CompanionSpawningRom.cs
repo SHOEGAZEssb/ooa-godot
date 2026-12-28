@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCompanionPresetPrecedenceRom()
     {
         foreach (int subid in new[] { 0, 1, 2, 3, 4, 5 })
@@ -43,6 +44,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionSpawnInitializationRom()
     {
         int hostCase3 = 0;
@@ -98,6 +100,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionSpawnScrollRom()
     {
         int hostCase2 = 0;
@@ -130,6 +133,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionPresetsRom()
     {
         ReinitializeGameplayForValidation();
@@ -191,6 +195,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionFluteGatesRom()
     {
         ReinitializeGameplayForValidation(); PrepareCompanionFidelityRoom(); _entities.Clear();
@@ -253,6 +258,7 @@ public sealed partial class ValidationRoot
         GD.Print($"Validated {cases} native flute room, tileset, icon and occupied-slot gates including text selection.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionRememberedSpawnRom()
     {
         int hostCase1 = 0;
@@ -287,6 +293,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionFluteSpawnRom()
     {
         ReinitializeGameplayForValidation(); PrepareCompanionFidelityRoom(); _entities.Clear();

@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateAnimationGameplayRom()
     {
         var ticks = typeof(NpcCharacter).GetField("_animationTicks", BindingFlags.Instance | BindingFlags.NonPublic)!;

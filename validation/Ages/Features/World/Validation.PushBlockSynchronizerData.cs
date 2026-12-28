@@ -2,6 +2,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePushBlockSynchronizerData()
     {
         var data = new PushBlockSynchronizerDatabase();

@@ -40,6 +40,7 @@ public sealed partial class ValidationRoot
         GD.Print($"VALIDATION_CASES name={_executingValidationName} family={family} first={first} count={count} domain={domain} cases={cases}");
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateMatrixRangePlanning()
     {
         foreach (var (domain, size) in new[] { (32, 4), (4, 1), (7, 2), (1, 8) })

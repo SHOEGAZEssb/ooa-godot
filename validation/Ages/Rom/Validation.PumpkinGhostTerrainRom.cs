@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePumpkinGhostTerrainRom(int firstSchedule, int scheduleCount)
     {
         int moves=0,finalMoves=0,waitChoices=0,cases=0;

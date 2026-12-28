@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private static void ValidateAnimationCounterBoundaries()
     {
         // bank0 enemyAnimate/interactionAnimate use DEC (HL), including $00

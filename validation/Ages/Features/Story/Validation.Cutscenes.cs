@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateNewGameIntro()
     {
         var screen = new NewGameIntroScreen { AssetRoot = AgesGameContent.AssetRoot, Name = "NewGameIntroValidation" };
@@ -255,6 +256,7 @@ public sealed partial class ValidationRoot
             "128-update wave, and transition $0b's three-pose 4-update/59-gravity-update slow fall.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTimePortals()
     {
         var database = new TimePortalDatabase();
@@ -621,6 +623,7 @@ public sealed partial class ValidationRoot
             "and 30/16/30 arrival.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGraveyardGhostKidsCutscene()
     {
         var scene = _roomEvents.Get<GraveyardGhostKidsEvent>();
@@ -693,12 +696,15 @@ public sealed partial class ValidationRoot
         GD.Print("Validated the shared child scripts, native physical allocation, dialogue order, RNG shake, escape and re-entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateEnterPastEvent() => ValidateEnterPastEventCore(false);
+    [Godot.IgnoreMember]
     private void ValidateEnterPastMovementPublicationRom()
     {
         foreach(bool batched in new[]{false,true})
         { ReinitializeGameplayForValidation();ValidateEnterPastEventCore(true,batched); }
     }
+    [Godot.IgnoreMember]
     private void ValidateEnterPastEventCore(bool nativeMovement, bool batched=false)
     {
         void StepRoomEventFrames(int frames)
@@ -994,6 +1000,7 @@ public sealed partial class ValidationRoot
             "imported source trace, input gating, deletion, and persistent flag $41.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateImpaIntroEncounter()
     {
         ImpaIntroEvent impaEvent = _roomEvents.Get<ImpaIntroEvent>();
@@ -2084,6 +2091,7 @@ public sealed partial class ValidationRoot
             "completed re-entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMakuTreeDisappearanceCutscene()
     {
         InitializeCompletedIntroRoom(4, 0x01, clearEntities: false);
@@ -2408,6 +2416,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMakuSproutRescueCutscene()
     {
         const int group = 1;
@@ -2871,6 +2880,7 @@ public sealed partial class ValidationRoot
             "linked offsets, one-update talk animation, plus the postgame $6b:$15 statue.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMakuTreeSavedCutscene()
     {
         const int group = 0;
@@ -3135,6 +3145,7 @@ public sealed partial class ValidationRoot
             "collection, and shared infinite-script cancellation.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom056Comedian()
     {
         const int group = 0;
@@ -3406,6 +3417,7 @@ public sealed partial class ValidationRoot
             "runner, A-button state, native control bytes, and actor animation rate.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNayruIntroCutscene()
     {
         NayruIntroEvent nayruIntro = _roomEvents.Get<NayruIntroEvent>();
@@ -4362,12 +4374,15 @@ public sealed partial class ValidationRoot
             "$22=$d7/flag $40, aftermath, and persistent completion.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRalphPortalDepartureEvent() => ValidateRalphPortalDepartureCore(false);
+    [Godot.IgnoreMember]
     private void ValidateRalphPortalMovementPublicationRom()
     {
         foreach(bool batched in new[]{false,true})
         { ReinitializeGameplayForValidation();ValidateRalphPortalDepartureCore(true,batched); }
     }
+    [Godot.IgnoreMember]
     private void ValidateRalphPortalDepartureCore(bool nativeMovement, bool batched=false)
     {
         void StepRoomEventFrames(int frames)

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSwitchHookTektiteRom()
     {
         LoadValidationRoom(1, 0x2c);

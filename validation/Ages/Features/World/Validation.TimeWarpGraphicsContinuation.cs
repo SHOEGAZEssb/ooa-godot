@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateAgesHarpWarpPhysicalClearRom()
     {
         WithGameplayCheckpoint(OracleGame.Ages, (root, _) =>
@@ -40,6 +41,7 @@ public sealed partial class ValidationRoot
         });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAgesTimeWarpActiveLandingRom()
     {
         WithGameplayCheckpoint(OracleGame.Ages, (root, batched) =>
@@ -84,6 +86,7 @@ public sealed partial class ValidationRoot
         });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAgesTimeWarpGraphicsContinuation()
     {
         WithGameplayCheckpoint(OracleGame.Ages, (root, batched) =>

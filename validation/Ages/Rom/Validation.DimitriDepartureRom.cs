@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateDimitriDepartureGatesRom()
     {
         foreach(bool batched in new[]{false,true})
@@ -136,6 +137,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDimitriDepartureRom()
     {
         foreach(bool batched in new[]{false,true})

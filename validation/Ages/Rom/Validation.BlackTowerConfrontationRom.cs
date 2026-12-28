@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateBlackTowerConfrontationRom()
     {
         foreach (bool batch in new[] { false, true })
@@ -93,6 +94,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBlackTowerConfrontationCancellation()
     {
         foreach (int cancelAt in new[] { 1, 120, 260, 500 })

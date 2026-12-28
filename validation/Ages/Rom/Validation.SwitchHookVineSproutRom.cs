@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSwitchHookVineSproutRom()
     {
         foreach (int releaseHeight in new[] { 0, -4 })

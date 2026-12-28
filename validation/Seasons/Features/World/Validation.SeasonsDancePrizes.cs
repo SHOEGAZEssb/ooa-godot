@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDancePrizes()
     {
         foreach (var prize in new[] { (Wins:0, Kind:0), (Wins:1, Kind:1), (Wins:1, Kind:2),

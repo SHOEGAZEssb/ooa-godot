@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePickaxePresentationRom()
     {
         foreach (int subid in new[] { 0, 3 })

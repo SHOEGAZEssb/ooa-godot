@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateHeadThwompFireballPublicationRom()
     {
         var seeds=new Dictionary<int,(byte Rng1,byte Rng2)>();

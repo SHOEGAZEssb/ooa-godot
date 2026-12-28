@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGalleryControllerPhasesRom()
     {
         foreach(bool batched in new[]{false,true})
@@ -35,6 +36,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGalleryResultCounterRom()
     {
         foreach(bool batched in new[]{false,true})
@@ -84,6 +86,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGalleryBallBirthRom()
     {
         foreach(bool batched in new[]{false,true})
@@ -113,6 +116,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGalleryIncomingPublicationRom()
     {
         var speeds=new HashSet<int>();

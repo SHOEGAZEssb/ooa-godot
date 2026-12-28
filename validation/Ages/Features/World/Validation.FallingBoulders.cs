@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateFallingBoulderMotion()
     {
         LoadValidationRoom(1, 0x33);
@@ -110,6 +111,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated PART $45 source attributes/OAM, all delays, exact bouncing arithmetic, RNG rejection, shadows and retained reset fractions.");
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateFallingBoulderPixels(Image image, int frame)
     {
         // independent SHA-256 fixtures from the disassembly's spr_boulder.png,
@@ -145,6 +147,7 @@ public sealed partial class ValidationRoot
             $"PART $45/$3b frame {frame}: sprite colors/transparency differ from spr_boulder.properties invert:false ({hash}).");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFallingBoulderRooms()
     {
         (int Room, int[] SubIds, int[] Packed)[] rooms = [
@@ -252,6 +255,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated falling rocks in rooms 1:$23/$33/$43, gameplay timing/batching, dialogue freeze, scrolling, teardown and re-entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFallingBoulderContact()
     {
         LoadValidationRoom(1, 0x33);

@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCuccoPartAdmissionRom()
     {
         const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;

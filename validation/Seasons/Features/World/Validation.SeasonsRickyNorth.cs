@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsRickyNorthRom()
     {
         const byte keep = 0x5c, north = 0x4c, hopDelay = 16;

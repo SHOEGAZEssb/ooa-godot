@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSomariaHazardsRom()
     {
         // exhaust the small lookup directly, then exercise each destructive
@@ -73,6 +74,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated all 1536 native Somaria hazard lookup results and 84 source pairs, plus actual water/hole/lava phase-in rejection and throws, aligned effects, text freeze, terrain retention and repeated A/B use through split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSomariaHazardThrowsRom()
     {
         int fixture = 0;

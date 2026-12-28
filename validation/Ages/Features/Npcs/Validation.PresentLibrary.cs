@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom5d0LibraryReaders()
     {
         foreach (bool batched in new[] { false, true })
@@ -70,6 +71,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated room 5:d0 five ordered readers, source poses/radii/solid marking, both pollution texts, entry snapshots versus live carpenter branch, actual collision approach, repeat, re-entry and cancellation in split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom5c8BookOfSeals()
     {
         foreach (bool batched in new[] { false, true })
@@ -139,6 +141,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated room 5:c8 book/giver source order and existence, live fairy gate, three exact 30-update waits, flag/decorative-book timing, native $55 reward, repeat and completed re-entry in split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePresentLibraryCancellationAndMasks()
     {
         foreach (bool batched in new[] { false, true })

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateFaroreDialogueInput()
     {
         foreach (bool batched in new[] { false, true })
@@ -84,6 +85,7 @@ public sealed partial class ValidationRoot
         FailIf(!_entities.EntityAdapters<FaroreRewardRoomEntity>().Any(), "Farore did not allocate reward $d9 through MENU_SECRET.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFaroreUpgradePresentation()
     {
         foreach (bool batched in new[] { false, true })
@@ -147,6 +149,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Farore upgrade glow, failed-allocation retry, native energy swirl, three flashes and palette-gated grant in split/batched updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFaroreChestAllocationFailure()
     {
         foreach (bool batched in new[] { false, true })
@@ -179,6 +182,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Farore exhausted interaction stream, unchecked related-object sound aliases and continued chest creation.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFaroreChestPresentation()
     {
         foreach (bool batched in new[] { false, true })
@@ -268,6 +272,7 @@ public sealed partial class ValidationRoot
             "four flashes, palette completion, reward signal and cancellation in split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFaroreScript()
     {
         var codec = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot);
@@ -334,6 +339,7 @@ public sealed partial class ValidationRoot
             "in split/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFaroreSecretResponses()
     {
         var codec = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot);
@@ -388,6 +394,7 @@ public sealed partial class ValidationRoot
             "through room geometry in split/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFaroreRewards()
     {
         var codec = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot);
@@ -524,6 +531,7 @@ public sealed partial class ValidationRoot
             "done flags and room exit in split/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFaroreUnlinkedSecrets()
     {
         var codec = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot);
@@ -575,6 +583,7 @@ public sealed partial class ValidationRoot
             "TX_5504, Holodrum offer and generated transfer secret in split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFaroreUpgradeVariants()
     {
         var codec = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot);

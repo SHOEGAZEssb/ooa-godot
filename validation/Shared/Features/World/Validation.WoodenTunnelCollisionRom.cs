@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateWoodenTunnelCollisionRom()
     {
         // Synthetic $98 slot in both ROMs. Ages has no known placement. The Seasons

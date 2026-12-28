@@ -5,6 +5,7 @@ public sealed partial class ValidationRoot
 {
     private const double HarpFrame = 1.0 / 60.0;
 
+    [Godot.IgnoreMember]
     private void ValidateHarp()
     {
         byte[] originalSave = new byte[OracleSaveData.FileSize];
@@ -194,6 +195,7 @@ public sealed partial class ValidationRoot
             "INTERAC_TIMEPORTAL return point.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateHarpRejectsOtherEquippedItem()
     {
         if (!_inventory.HasTreasure(TreasureId.Sword))
@@ -289,6 +291,7 @@ public sealed partial class ValidationRoot
         _dialogue.Close();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateHarpInventorySubmenu()
     {
         OracleSaveData save = OracleSaveData.CreateStandardGame(OracleGame.Ages);

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePatchCartPublicationRom()
     {
         // patch_subid02's independent four track values, special packed$15

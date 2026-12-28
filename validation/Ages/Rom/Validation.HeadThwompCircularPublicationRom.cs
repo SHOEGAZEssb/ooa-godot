@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateHeadThwompCircularPublicationRom(int firstAngle, int angleCount)
     {
         int flights=0,immediateDeletes=0,turns=0,counterEdges=0,cases=0;

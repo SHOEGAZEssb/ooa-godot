@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownChestRewards()
     {
         // chestData.s: $9b/$54 boss key31:03, $a5/$53 Cane04:00,

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTingleSecret()
     {
         // scripts/ages/scripts.s:@postgame asks TINGLE_SECRET $07, waits $1e,

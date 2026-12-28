@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom180OwlStatue()
     {
         var owlDatabase = new OwlStatueDatabase(AgesGameContent.AssetRoot);

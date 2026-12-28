@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateBallChainStatus()
     {
         // bank0.enemyStandardUpdate: JUST_HIT wins; then counter&$7f wins

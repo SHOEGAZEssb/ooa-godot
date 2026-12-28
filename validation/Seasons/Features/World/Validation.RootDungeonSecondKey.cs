@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsRootDungeonSecondKey()
     {
         foreach(bool batched in new[]{false,true})

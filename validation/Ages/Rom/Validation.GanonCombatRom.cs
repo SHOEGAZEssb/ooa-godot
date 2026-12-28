@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGanonCombatRom()
     {
         FailIf(ValidationRom.LoadCleanUs().Span[4]!=0x30,"Ganon split-child null related pointer must read the clean ROM's $0004 JR NC opcode.");

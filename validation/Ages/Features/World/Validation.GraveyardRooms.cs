@@ -5,6 +5,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateLinkedSecretNpcAdmissionRom()
     {
         foreach (var (group, room, id, subid, essenceMask) in new[]
@@ -65,6 +66,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGraveyardCrowsAndDropProducers()
     {
         var enemies = new EnemyDatabase(AgesGameContent.AssetRoot);

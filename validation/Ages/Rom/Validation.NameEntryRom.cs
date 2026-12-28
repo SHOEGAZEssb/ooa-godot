@@ -3,18 +3,21 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateNameEntryKeyboardRom()
     {
         foreach (bool batched in new[] { false, true }) RunNameEntryRom(batched, 0);
         GD.Print("Validated clean-US name keyboard: all 60 glyphs, four-way wrapping, lower-option mapping and all 255 masks reaching the name handler through split/batched application updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNameEntryEditingRom()
     {
         foreach (bool batched in new[] { false, true }) RunNameEntryRom(batched, 1);
         GD.Print("Validated clean-US name insertion, overwrite, five-character clamp, deletion, entry arrows, blank cancellation, trimming, confirmation and primary/backup save bytes.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNameEntryAutofireRom()
     {
         foreach (bool batched in new[] { false, true }) RunNameEntryRom(batched, 2);

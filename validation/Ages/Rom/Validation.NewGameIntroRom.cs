@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateNewGameIntroRom()
     {
         uint[] clocks = [0, 5, 7, 0xff, 0xfffffffe];
@@ -13,6 +14,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated clean-US pregame initialization, shared-clock oscillation/flicker, Link/sparkle OAM and graphics, all five dialogue speeds, sound/RNG/save boundaries and arrival through split/batched application updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNewGameIntroInputRom()
     {
         foreach (bool batched in new[] { false, true })

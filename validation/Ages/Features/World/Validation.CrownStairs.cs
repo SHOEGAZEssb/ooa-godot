@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownSwordEnemyFadeInitialization()
     {
         foreach (bool batch in new[] { false, true })
@@ -90,6 +91,7 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownStairEnemyFadeInitialization()
     {
         foreach (bool batch in new[] { false, true })
@@ -198,6 +200,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated 4:$ae stair arrival into 4:$9f: enemy visibility during white fade, frozen state/RNG, exact resume and repeat in single/batched updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownStairs()
     {
         _player.ApplicationUpdateOwned = true;

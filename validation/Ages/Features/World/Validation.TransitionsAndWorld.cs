@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateScreenTransitionSourceBoundaries()
     {
         LoadValidationRoom(0, 0x11);
@@ -76,6 +77,7 @@ public sealed partial class ValidationRoot
             "A batched warp dropped updates at the room-load phase boundary.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateScreenTransitionSourceTiming()
     {
         foreach (bool large in new[] { false, true })
@@ -218,6 +220,7 @@ public sealed partial class ValidationRoot
         _player.Face(Vector2I.Up);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrescentIslandPastStairs()
     {
         const int group = 1;
@@ -274,6 +277,7 @@ public sealed partial class ValidationRoot
             "warpSource786a's final-position default and preserved exact $34 cave routing.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom5ccDiveWarp()
     {
         const int sourceGroup = 5;
@@ -372,6 +376,7 @@ public sealed partial class ValidationRoot
             "two source splashes.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom5ccDiveContactRom()
     {
         LoadValidationRoom(5, 0xcc);
@@ -466,6 +471,7 @@ public sealed partial class ValidationRoot
             "Ages $7:05 must let Link swim down after the initial upward drift.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateHouseWarp()
     {
         LoadHouseValidationRoom();
@@ -638,6 +644,7 @@ public sealed partial class ValidationRoot
             "and non-checkpoint 2:eb -> 2:ea scrolling.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateEraInfoDisplayPredicates(ulong presentEraHash)
     {
         LoadDebugRoom(1, 0x48);
@@ -698,6 +705,7 @@ public sealed partial class ValidationRoot
             0);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCaveWarps()
     {
         // in an unlinked game the $f0 single-tile change covers position $28
@@ -711,6 +719,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated 0:48 cave entries and dungeon00 room 4:04 -> 4:03 top transition.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMakuTreeSouthExitReveal()
     {
         const int group = 0;
@@ -856,6 +865,7 @@ public sealed partial class ValidationRoot
             "and alternating 8-pixel VRAM-column reveal.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLargeDungeonTopTransition()
     {
         float exitX = -1.0f;
@@ -885,6 +895,7 @@ public sealed partial class ValidationRoot
             "Link did not finish 4:04 -> 4:03 at the lower playfield edge.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLargeRoomCaveWarp(int sourcePosition, int destinationRoom)
     {
         LoadNpcValidationRoom();
@@ -932,6 +943,7 @@ public sealed partial class ValidationRoot
             $"The 4:{destinationRoom:x2} padded 16th large-room column allowed Link out of bounds.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateStartupTransition()
     {
         FailIf(_currentRoom.Id != 0x11, "The transition validation expects startup room 11.");
@@ -961,6 +973,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated original-style transition 11 -> 01 through staircase collision $18.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSymmetryTransition()
     {
         FailIf(_currentRoom.Id != 0x22, "The Symmetry transition validation expects room 22.");
@@ -981,6 +994,7 @@ public sealed partial class ValidationRoot
             $"12 ({_currentRoom.TilesetId:x2}).");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLinkScrollsForOneTransitionFrame()
     {
         if (!IsTransitioning)

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom165Woman()
     {
         // femaleVillager.s:@initSubid04 uses miscMan2.s:@data1's single

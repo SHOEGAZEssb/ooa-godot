@@ -3,10 +3,15 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePeahatMovementMemoryRom() => CompareSharedMovementMemoryRom(0);
+    [Godot.IgnoreMember]
     private void ValidateStalfosMovementMemoryRom() => CompareSharedMovementMemoryRom(1);
+    [Godot.IgnoreMember]
     private void ValidateMovingOrbMovementMemoryRom() => CompareSharedMovementMemoryRom(2);
+    [Godot.IgnoreMember]
     private void ValidateMovingPlatformMovementMemoryRom() => CompareSharedMovementMemoryRom(3);
+    [Godot.IgnoreMember]
     private void ValidateCircularPlatformMovementMemoryRom() => CompareSharedMovementMemoryRom(4);
 
     private void CompareSharedMovementMemoryRom(int kind)

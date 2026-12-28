@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateLinkedSecretOfferRom()
     {
         const int room = 0x83, fairy = 0xd5, fairyX = 0x58, fairyY = 0x28, linkY = fairyY + 12;

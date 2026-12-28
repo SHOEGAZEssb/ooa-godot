@@ -3,18 +3,27 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateInventoryMissingEssenceTextRom() => RunInventoryTextPixelsRom(InventoryTextCaseKind.MissingEssences);
+    [Godot.IgnoreMember]
     private void ValidateInventoryEssenceReplayRom() => RunInventoryTextPixelsRom(InventoryTextCaseKind.EssenceReplay);
+    [Godot.IgnoreMember]
     private void ValidateInventoryItemFramesRom()
     {
         RunInventoryTextPixelsRom(InventoryTextCaseKind.Items, true);
         RunInventoryTextPixelsRom(InventoryTextCaseKind.ItemVariants, true);
     }
+    [Godot.IgnoreMember]
     private void ValidateInventoryPassiveFramesRom() => RunInventoryTextPixelsRom(InventoryTextCaseKind.PassiveTreasures, true);
+    [Godot.IgnoreMember]
     private void ValidateInventoryQuestFramesRom() => RunInventoryTextPixelsRom(InventoryTextCaseKind.QuestPage, true);
+    [Godot.IgnoreMember]
     private void ValidateInventoryRingFramesRom() => RunInventoryTextPixelsRom(InventoryTextCaseKind.RingSlots, true);
+    [Godot.IgnoreMember]
     private void ValidateInventorySubmenuFramesRom() => RunInventoryTextPixelsRom(InventoryTextCaseKind.SubmenuTexts, true);
+    [Godot.IgnoreMember]
     private void ValidateInventorySharedSlotFramesRom() => RunInventoryTextPixelsRom(InventoryTextCaseKind.SharedPassiveSlots, true);
+    [Godot.IgnoreMember]
     private void ValidateInventoryRetainedPaletteRom() => RunInventoryTextPixelsRom(InventoryTextCaseKind.PassiveTreasures, true, true);
 
     private void RunInventoryTextPixelsRom(InventoryTextCaseKind kind, bool compareFramePixels = false,

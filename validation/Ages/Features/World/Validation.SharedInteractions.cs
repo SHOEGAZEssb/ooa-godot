@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedDungeonScripts()
     {
         foreach (bool batch in new[] { false, true })
@@ -76,6 +77,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateWingRewardScriptSlotsRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -126,6 +128,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedSwitchesAndSarcophagi()
     {
         foreach (bool batch in new[] { false, true })
@@ -183,6 +186,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedDecorationsAndGasha()
     {
         foreach (bool batch in new[] { false, true })
@@ -258,6 +262,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedEntryText()
     {
         foreach (bool batch in new[] { false, true })
@@ -287,6 +292,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSymmetryCompanionBarrier()
     {
         foreach (bool batch in new[] { false, true })

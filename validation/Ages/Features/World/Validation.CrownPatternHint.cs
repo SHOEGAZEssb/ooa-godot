@@ -4,6 +4,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownPatternHint()
     {
         var setTrigger = (Action<int, bool>)_entities.SetTrigger;

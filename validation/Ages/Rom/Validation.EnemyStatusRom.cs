@@ -120,6 +120,7 @@ public sealed partial class ValidationRoot
     private static void SetEnemyStatusByte(EnemyCharacter enemy, string property, int value) =>
         typeof(EnemyCharacter).GetProperty(property, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(enemy, value);
 
+    [Godot.IgnoreMember]
     private void ValidateEnemyHitRecoveryRom()
     {
         int hostCase3 = 0;
@@ -160,6 +161,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated executed-ROM enemy new-hit priority, signed invincibility/damage palettes, stun/shake boundaries and text/palette/disabled pause/resume through split/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateEnemyKnockbackRom()
     {
         int hostCase2 = 0;
@@ -218,6 +220,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated executed-ROM normal/high recoil, four directions, boundary walls, dust allocation failure/lifetime and pause/resume through split/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateEnemyDeathHandoffRom()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;

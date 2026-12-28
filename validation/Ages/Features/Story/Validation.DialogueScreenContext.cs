@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateDialogueScreenContext()
     {
         // expected display rows follow initTextbox's byte subtraction and

@@ -73,6 +73,7 @@ public sealed partial class ValidationRoot
             : throw new InvalidOperationException(
                 $"{source.Source} has no typed Crow definition.");
 
+    [Godot.IgnoreMember]
     private void ValidatePeahat()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -202,6 +203,7 @@ public sealed partial class ValidationRoot
             "sword immunity, and grounded vulnerability.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTokayIslandEnemies()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -464,6 +466,7 @@ public sealed partial class ValidationRoot
             "ordered room construction including hidden Leever preload.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateObjectSpeedTable()
     {
         OracleObjectSpeedTable speeds = OracleObjectSpeedTable.Shared;
@@ -577,6 +580,7 @@ public sealed partial class ValidationRoot
             "non-cardinal source vectors, and a 64-update cumulative enemy path.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateEnemyBehaviorTables()
     {
         EnemyBehaviorTables tables = EnemyBehaviorTables.For(AgesGameContent.AssetRoot);
@@ -1015,6 +1019,7 @@ public sealed partial class ValidationRoot
             "counter, gravity, bounds, and projectile profiles.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateEnemyPlacementRules()
     {
         var spawnTiles = new EnemySpawnTileDatabase(AgesGameContent.AssetRoot);
@@ -1118,6 +1123,7 @@ public sealed partial class ValidationRoot
             "states, warp-distance exclusion, and all scrolling entry boundaries.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateEnemyObjectPlacementOrder()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -1543,6 +1549,7 @@ public sealed partial class ValidationRoot
             "in rooms 4:9a, 5:b0, and 5:db.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom465PolsVoices()
     {
         const double update = 1.0 / 60.0;
@@ -1947,6 +1954,7 @@ public sealed partial class ValidationRoot
             "30-update Dungeon Map chest reveal.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom462Moldorms()
     {
         const double update = 1.0 / 60.0;
@@ -2217,6 +2225,7 @@ public sealed partial class ValidationRoot
             "death puffs, and right enemy-shutter completion.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateHardhatAndSpinyBeetles()
     {
         const double update = 1.0 / 60.0;
@@ -2627,6 +2636,7 @@ public sealed partial class ValidationRoot
         _entities.FinishScreenTransition();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSpikedBeetles()
     {
         const double update = 1.0 / 60.0;
@@ -3033,6 +3043,7 @@ public sealed partial class ValidationRoot
             "cardinal charge.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateKeese()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -3440,6 +3451,7 @@ public sealed partial class ValidationRoot
             "death puffs with SND_KILLENEMY and palette toggling, and retained/preloaded scrolling.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateOctoroks()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -3642,6 +3654,7 @@ public sealed partial class ValidationRoot
             "sword deflection, 32-update bounce, two-hit blue combat, scrolling, and `$8e item drops.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateScentSeedAttraction()
     {
         const double update = 1.0 / 60.0;
@@ -3851,6 +3864,7 @@ public sealed partial class ValidationRoot
             "and sword-enemy state transitions.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateArrowMoblins()
     {
         static Vector2 OnScreenTarget(Vector2 origin, int angle) =>
@@ -4040,6 +4054,7 @@ public sealed partial class ValidationRoot
             "PART_ENEMY_ARROW state-0 offset without premature movement.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateHostileProjectileLifecycle()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -4167,6 +4182,7 @@ public sealed partial class ValidationRoot
             "PART_ENEMY_ARROW current-tile/immediate collision order.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateEnemySwordKnockback()
     {
         static bool CanOccupy(OracleRoomData room, Vector2 center)
@@ -4426,6 +4442,7 @@ public sealed partial class ValidationRoot
             "effect $0b.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateEnemyShieldBumps()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -4804,6 +4821,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateEnemyHazards()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -4983,6 +5001,7 @@ public sealed partial class ValidationRoot
             "INTERAC_SPLASH / INTERAC_FALLDOWNHOLE, and exact sounds.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateEnemyDamageBlink()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -5034,6 +5053,7 @@ public sealed partial class ValidationRoot
             "wFrameCounter bit-2 OBJ-palette-5 blink/restoration cadence.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateStalfos()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -5201,6 +5221,7 @@ public sealed partial class ValidationRoot
             "dungeon-pot edge/corner bounces, and animation.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateZolsAndGels()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -5590,6 +5611,7 @@ public sealed partial class ValidationRoot
             "sword disabling, combat, drops, and retained/preloaded scrolling.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateItemDrops()
     {
         var database = new ItemDropDatabase(AgesGameContent.AssetRoot);
@@ -6298,6 +6320,7 @@ public sealed partial class ValidationRoot
         drop.Free();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRupeeCountDown()
     {
         _statusBar.SynchronizeRupees();
@@ -6580,6 +6603,7 @@ public sealed partial class ValidationRoot
             $"Room {room.Group:x1}:{room.Id:x2} has no open ITEM_DROP_FAIRY validation route.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTerrain()
     {
         _dialogue.Close();
@@ -6664,6 +6688,7 @@ public sealed partial class ValidationRoot
             "ledge jumps, and original tile-edge sliding.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLargeRoomHoleCameraRecovery()
     {
         FailIf(
@@ -6752,6 +6777,7 @@ public sealed partial class ValidationRoot
 
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom5b3HoleRespawnWarpDeactivation()
     {
         const int group = 5;
@@ -6865,6 +6891,7 @@ public sealed partial class ValidationRoot
                     room.Height - OracleRoomData.ViewportHeight)));
 
 
+    [Godot.IgnoreMember]
     private void ValidateLedgeJumping()
     {
         OracleRandomValidationSnapshot randomSnapshot =
@@ -7140,6 +7167,7 @@ public sealed partial class ValidationRoot
             snapshot.PlacementBufferReady, snapshot.Calls, snapshot.LastResult));
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom56TileEdgeSlide()
     {
         _activeGroup = 0;
@@ -7169,6 +7197,7 @@ public sealed partial class ValidationRoot
             "Link's fixed-point bridge position was rounded instead of rendered from yh/xh.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBridgeSlidePath(Vector2 start, bool expectUp)
     {
         Vector2 position = start;
@@ -7190,6 +7219,7 @@ public sealed partial class ValidationRoot
             $"start={start}, expected={expected}, end={position}.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom01HoleBoundaryCase()
     {
         _activeGroup = 0;

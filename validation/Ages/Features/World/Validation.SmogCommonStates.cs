@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSmogCommonStates()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;

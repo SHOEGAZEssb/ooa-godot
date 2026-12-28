@@ -57,6 +57,7 @@ public sealed partial class ValidationRoot
         throw new InvalidOperationException($"Room0:$aa has no safe approach to Tokay${actor.Record.SubId:x2}.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTokayDimitriDeparture()
     {
         foreach(bool batched in new[]{false,true})
@@ -90,6 +91,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTokayDimitriScrollEntry()
     {
         _saveData.WriteWramByte(AgesWramAddress.wDimitriState,0);_inventory.GiveTreasure(TreasureId.Essence,2);
@@ -133,6 +135,7 @@ public sealed partial class ValidationRoot
         FailIf((_saveData.ReadWramByte(AgesWramAddress.wDimitriState)&1)==0,"Companion script must remember its completed introduction.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTokayRescueEmberEffects()
     {
         foreach(bool batched in new[]{false,true})
@@ -166,6 +169,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDimitriCompanion()
     {
         void StepInput(string action, Vector2 movement = default, int frames = 1)

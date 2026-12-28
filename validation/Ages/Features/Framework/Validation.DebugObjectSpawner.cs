@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateDebugObjectPreviews()
     {
         LoadValidationRoom(4, 0x04);
@@ -64,6 +65,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated imported spawner previews, all supported variants, pickup pixels, caching, missing-image feedback, and RNG isolation.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDebugObjectSpawner()
     {
         LoadValidationRoom(4, 0x04);

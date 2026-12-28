@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateVeranBeeAllocationRom()
     {
         foreach(bool partsFull in new[]{true,false})

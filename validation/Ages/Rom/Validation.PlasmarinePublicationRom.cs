@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePlasmarinePublicationRom()
     {
         int arrivals=0,charges=0,moves=0;

@@ -122,6 +122,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRickyAbilitiesRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -183,6 +184,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMooshAbilitiesRom()
     {
         int hostCase7 = 0;
@@ -197,6 +199,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDimitriAbilitiesRom()
     {
         int hostCase6 = 0;
@@ -218,6 +221,7 @@ public sealed partial class ValidationRoot
         rom.SetTile(x, y, tile, collision);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionTraversalRom()
     {
         int hostCase5 = 0;
@@ -242,6 +246,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionHazardsRom()
     {
         int hostCase3 = 0;
@@ -288,6 +293,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRickyLongJumpsRom()
     {
         int hostCase2 = 0;
@@ -307,6 +313,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMooshFlutterAndWaterRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -329,6 +336,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionFluteArrivalRom()
     {
         int hostCase1 = 0;

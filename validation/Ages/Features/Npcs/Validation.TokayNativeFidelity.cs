@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTokayNativeFidelity()
     {
         var native = new TokayNativeDatabase();
@@ -72,6 +73,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Tokay motion/catch geometry, cook jumps during dialogue, Rosa shovel and digging state, vine proximity/reaction/repeat, held shields and reward flags, and returned-item snapshots.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTokayBusinessScrubs()
     {
         foreach (int level in new[] { 1, 2, 3 })
@@ -103,6 +105,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated both $ce:$00 Business Scrub placements at every shield level.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTokayPresentationAndSocket()
     {
         foreach (Vector2 delta in new[] { new Vector2(10, 10), new Vector2(10, -10),

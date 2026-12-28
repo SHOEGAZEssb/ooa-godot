@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom2e8DumbbellMan()
     {
         DumbbellManEvent script = _roomEvents.Get<DumbbellManEvent>();

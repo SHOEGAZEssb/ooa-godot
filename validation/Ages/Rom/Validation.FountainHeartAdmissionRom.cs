@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateFountainHeartPublicationRom()=>CompareFountainHeartAdmissionRom(publication:true);
     private void CompareFountainHeartAdmissionRom(bool publication=false)
     {

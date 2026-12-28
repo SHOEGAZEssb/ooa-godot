@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSomariaParentPriority()
     {
         // ages/itemUsageTables.s: Cane$03, Shovel$13, Bomb$23, Shooter$43,

@@ -4,8 +4,10 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMinecartMountRom() => ValidateMinecartMountGameplayRom(false);
 
+    [Godot.IgnoreMember]
     private void ValidateMinecartMountGameplayRom(bool bombchu, int heartRing = 0xff)
     {
         foreach (bool batched in new[] { false, true })

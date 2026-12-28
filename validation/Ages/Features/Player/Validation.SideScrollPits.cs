@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSideScrollPitRespawn()
     {
         var checkpoints = new List<(Vector2 Position, int Health, bool Visible, bool Airborne)>();

@@ -4,6 +4,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTingleSparkleLifecycle()
     {
         foreach (bool batched in new[] { false, true })

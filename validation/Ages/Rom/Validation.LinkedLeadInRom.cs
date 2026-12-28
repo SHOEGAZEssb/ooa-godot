@@ -4,11 +4,17 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateLinkedFlameOfSorrowRom()=>VerifyLinkedLeadInRom(0x11);
+    [Godot.IgnoreMember]
     private void ValidateZeldaKidnappingRom()=>VerifyLinkedLeadInRom(0x12);
+    [Godot.IgnoreMember]
     private void ValidateFlameOfDespairRom()=>VerifyLinkedLeadInRom(0x20);
+    [Godot.IgnoreMember]
     private void ValidatePreRitesPalaceRom()=>VerifyLinkedLeadInRom(0x20,start:9,stop:13);
+    [Godot.IgnoreMember]
     private void ValidatePreRitesOracleWarpRom()=>VerifyLinkedLeadInRom(0x20,start:12,stop:23);
+    [Godot.IgnoreMember]
     private void ValidateLinkedLeadInCancellation()
     {
         foreach(var phase in new[]{(0x11,1),(0x11,60),(0x12,2),(0x12,180),(0x20,1),(0x20,45)})

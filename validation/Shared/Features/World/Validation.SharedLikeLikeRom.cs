@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedLikeLikeRom()
     {
         foreach (var game in new[] { OracleGame.Seasons, OracleGame.Ages })

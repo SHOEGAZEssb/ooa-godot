@@ -33,6 +33,7 @@ public sealed partial class ValidationRoot
         FailIf(controller.Substate!=4||_entities.Entities<WildTokayMeat>().Count!=1,"Closing TX_0a16 must begin play with one checked $8c.");
         return controller;
     }
+    [Godot.IgnoreMember]
     private void ValidateWildTokayGameplay()
     {
         foreach(bool batched in new[]{false,true})
@@ -83,6 +84,7 @@ public sealed partial class ValidationRoot
             FailIf(_runtimeState.ReadWramByte(0xcc8a)!=0||_entities.Entities<WildTokayMeat>().Any(),"Leaving Wild Tokay must release input and all room-owned meat.");
         }
     }
+    [Godot.IgnoreMember]
     private void ValidateWildTokayLossAndCancellation()
     {
         foreach(bool batched in new[]{false,true})

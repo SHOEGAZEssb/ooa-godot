@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateEyesoarBodyPublicationRom()
     {
         Vector2I[] far=[new(-16,-16),new(0,-16),new(16,-16),new(-16,0),new(16,0),new(-16,16),new(0,16),new(16,16)];

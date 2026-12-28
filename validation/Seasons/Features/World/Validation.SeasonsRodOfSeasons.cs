@@ -75,6 +75,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsRodAcquisitionPixels(NpcCharacter rod)
     {
         // clean-US spr_item_icons_2 at $1b:7820; $e6:$02 uses tiles $10/$11,
@@ -102,6 +103,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSeasonPowers()
     {
         foreach (bool batched in new[] { false, true })
@@ -245,6 +247,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsTempleRoutes()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -287,6 +290,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsRodSelectionRom()
     {
         var root = StartSeasonsAfterImpa(false);

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMakuTreeFlowerTransitionPresentation()
     {
         foreach (bool batched in new[] { false, true })
@@ -66,6 +67,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Maku $86 flower source OAM bounds and pixels throughout actual north-edge entry, arrival, replacement, repeated entry, and batched updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMakuTreeAdviceAndLayout()
     {
         var advice = _roomEvents.Get<MakuTreeAdviceEvent>();

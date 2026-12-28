@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateNewFileSecretCodecRom()
     {
         var codec = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot);
@@ -64,6 +65,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated 217 clean-ROM game-secret accept/reject and complete primary/backup save images across eight ciphers, linked/hero variants and child personality boundaries.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNewFileSecretMenuRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -173,6 +175,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated native new-file secret entry across all three slots with split/batched application input, twenty keyboard symbols, invalid retry, Back, reopening and complete saved bytes.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNewFileSecretSaveFailure()
     {
         var screen = new MainMenuScreen { AssetRoot = AgesGameContent.AssetRoot }; AddChild(screen);

@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMenuPresentationData()
     {
         var layouts = InventoryPresentationDatabase.For(AgesGameContent.AssetRoot);
@@ -164,6 +165,7 @@ public sealed partial class ValidationRoot
             "cursor, seed, and passive-treasure pixel hashes.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSecretEntryBackground()
     {
         var screen = new MainMenuScreen { AssetRoot = AgesGameContent.AssetRoot, Name = "SecretEntryBackgroundValidation" };
@@ -203,6 +205,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated MENU_SECRET yellow input backgrounds for all twenty slots, short/ring/game secrets, error recovery and reopening.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMainMenu()
     {
         var stored = new OracleSaveData?[OracleSaveStore.SlotCount];
@@ -495,6 +498,7 @@ public sealed partial class ValidationRoot
             "copy, erase, and retryable save failures.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFrontendIntro()
     {
         var introScreen = new FrontendIntroScreen
@@ -1009,6 +1013,7 @@ public sealed partial class ValidationRoot
             "RNG consumption.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDebugFlagMenu()
     {
         FailIf(!InputMap.HasAction("debug_flags"), "The F1 debug_flags input action was not registered.");
@@ -1175,6 +1180,7 @@ public sealed partial class ValidationRoot
             "and gameplay freezing.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDebugCollision()
     {
         bool hasF2Binding = InputMap.HasAction("debug_collision") &&
@@ -1219,6 +1225,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated F2 Link noclip toggle, wall bypass, push suppression, and status label.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRemovedDebugRoomShortcuts()
     {
         string[] removedActions =
@@ -1253,6 +1260,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated removal of fixed test-room shortcuts and the F3 Maple shortcut.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDebugSavestates()
     {
         static DebugSavestateCommand Decode(InputEventKey key)
@@ -1429,6 +1437,7 @@ public sealed partial class ValidationRoot
             "recent kills, room, Link, and animation state.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapScreen()
     {
         int mapFrame = 0;
@@ -1751,6 +1760,7 @@ public sealed partial class ValidationRoot
             "selection retention, and fade-safe interior debug fast travel.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateInventoryFoundation()
     {
         // arrange the story state this validation inspects. The case must not
@@ -1795,6 +1805,7 @@ public sealed partial class ValidationRoot
             "Impa's TREASURE_OBJECT_SWORD_00 gift, and non-rupee chest treasure give path.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRingFunctionality()
     {
         RingId[] ids = Enum.GetValues<RingId>();

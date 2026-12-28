@@ -2,7 +2,9 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedStalfosBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Stalfos);
+    [Godot.IgnoreMember]
     private void ValidateSharedArrowMoblinContactRom()
     {
         CompareSharedEnemyBodyContactRom(EnemyId.ArrowMoblin);
@@ -10,6 +12,7 @@ public sealed partial class ValidationRoot
         // Arrow Darknut presently has an imported standalone owner only in Ages.
         CompareSharedEnemyBodyContactRom(EnemyId.ArrowDarknut, OracleGame.Ages);
     }
+    [Godot.IgnoreMember]
     private void ValidateSharedArrowMoblinScentHoleRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -80,15 +83,21 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedWhispBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Whisp);
+    [Godot.IgnoreMember]
     private void ValidateSharedRopeBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Rope);
+    [Godot.IgnoreMember]
     private void ValidateSharedLeeverBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Leever);
+    [Godot.IgnoreMember]
     private void ValidateSharedHardhatBodyContactRom()
     {
         CompareSharedEnemyBodyContactRom(EnemyId.HardhatBeetle);
         CompareSharedEnemyBodyContactRom(AgesEnemyId.HarmlessHardhatBeetle, OracleGame.Ages);
     }
+    [Godot.IgnoreMember]
     private void ValidateSharedSpikedBeetleBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.SpikedBeetle);
+    [Godot.IgnoreMember]
     private void ValidateSharedSwordEnemyContactRom()
     {
         CompareSharedEnemyBodyContactRom(EnemyId.SwordDarknut, OracleGame.Ages);

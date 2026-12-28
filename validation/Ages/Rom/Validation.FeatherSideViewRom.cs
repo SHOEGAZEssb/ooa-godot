@@ -23,6 +23,7 @@ public sealed partial class ValidationRoot
         return rom;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFeatherSideViewRom()
     {
         int hostCase1 = 0;

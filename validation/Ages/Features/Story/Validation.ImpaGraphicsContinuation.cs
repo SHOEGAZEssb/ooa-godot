@@ -6,6 +6,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateImpaGraphicsContinuation()
     {
         foreach (bool batched in new[] { false, true })
@@ -113,6 +114,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Impa graphics continuations, Octorok scroll projection, shared header reuse, playtime, cancellation and batched updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTasCaptureWindow()
     {
         var directory = Directory.CreateTempSubdirectory("oracle-tas-capture-window-");

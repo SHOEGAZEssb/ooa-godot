@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedTasRawSlotCache()
     {
         var cache = new TasRawSlotCache();
@@ -54,6 +55,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedRoomPackGraphics()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -64,6 +66,7 @@ public sealed partial class ValidationRoot
         WithGameplayCheckpoint(OracleGame.Seasons, CheckOutgoingHoronNpcPackFade);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedOrdinaryWarpItemRetentionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -343,6 +346,7 @@ public sealed partial class ValidationRoot
             $"{save.Game}: room-pack fade did not release on native main update {firstMainPassWithClearedPalette}.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedOctorokArrivalGraphics()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -389,6 +393,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedZolArrivalGraphics()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -453,6 +458,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedZolSplitPositionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -505,6 +511,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedZolAllocationRom()
     {
         ValidateSharedRedZolBodyContactRom();
@@ -566,6 +573,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedRedZolBodyContactRom()
     {
         foreach(var game in new[]{OracleGame.Ages,OracleGame.Seasons})
@@ -618,6 +626,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedScrollTreasureGraphicsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -681,6 +690,7 @@ public sealed partial class ValidationRoot
     }
 
 
+    [Godot.IgnoreMember]
     private void ValidateSharedSidePlatformGraphicsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -735,6 +745,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedDynamicEnemyGraphicsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -816,6 +827,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedDynamicSparkleGraphicsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

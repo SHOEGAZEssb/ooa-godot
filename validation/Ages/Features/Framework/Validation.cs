@@ -348,15 +348,18 @@ public sealed partial class ValidationRoot : GameRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRepresentativeRooms() =>
         _world.ValidateRepresentativeRooms();
 
+    [Godot.IgnoreMember]
     private void ValidateStartupTransitionFromRoom011()
     {
         LoadValidationRoom(0, 0x11);
         ValidateStartupTransition();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSymmetryTransitionFromRoom022()
     {
         LoadValidationRoom(0, 0x22);

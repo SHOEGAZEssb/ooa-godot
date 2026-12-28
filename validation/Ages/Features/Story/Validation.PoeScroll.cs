@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePoeScrollPresentation()
     {
         byte overworldFlags = _saveData.GetRoomFlags(0, 0x7c);

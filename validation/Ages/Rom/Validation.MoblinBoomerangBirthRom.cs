@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMoblinBoomerangBirthRom()
     {
         foreach(bool fractional in new[]{false,true})

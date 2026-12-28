@@ -2,12 +2,14 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedCrowRom()
     {
         foreach (var game in new[] { OracleGame.Seasons, OracleGame.Ages })
             WithGameplayCheckpoint(game, (root, batched) => CheckCrowRooms(root, game, batched));
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedCrowEmberRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

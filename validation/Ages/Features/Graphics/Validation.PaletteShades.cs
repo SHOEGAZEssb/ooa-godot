@@ -9,6 +9,7 @@ public sealed partial class ValidationRoot
         return new Color(Channel(color.R), Channel(color.G), Channel(color.B), Channel(color.A));
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateBulkPaletteShades()
     {
         using Image native = Image.CreateEmpty(32, 1, false, Image.Format.Rgba8);

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateInventorySubmenuHudPixelsRom() => RunInventorySubmenuRom(true);
 
     private void RunInventorySubmenuRom(bool compareHudPixels)

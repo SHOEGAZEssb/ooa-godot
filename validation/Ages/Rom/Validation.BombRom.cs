@@ -107,6 +107,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBombPickupThrowRom()
     {
         int cases = 0;
@@ -150,6 +151,7 @@ public sealed partial class ValidationRoot
         CompareBombMovementHandoffRom();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBombFuseExplosionRom()
     {
         // blast remains away from Link: isolate explosion collision geometry
@@ -188,6 +190,7 @@ public sealed partial class ValidationRoot
         CompareBombExplosionContactsRom(bombchu: false);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBombGameplayRom()
     {
         int hostCase2 = 0;

@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsMittensTradeRom()
     {
         foreach (bool batched in BothRomHostSchedules) ReplayMittensTrade(batched);

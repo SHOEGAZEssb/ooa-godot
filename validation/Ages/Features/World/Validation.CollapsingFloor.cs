@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMoblinKeepCollapsingFloor()
     {
         // independently transcribed from miscellaneous2.s:@listOfTilesToBreak.

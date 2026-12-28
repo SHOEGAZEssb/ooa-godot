@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsStealingFeatherRom()
     {
         foreach (var (batched, jump, available) in new[]
@@ -129,6 +130,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsStrangeBrothersHouseRom()
     {
         foreach (bool batched in new[] { false, true })

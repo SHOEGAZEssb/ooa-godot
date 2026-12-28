@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom147Villager()
     {
         // villager.s:@initSubid07 runs checkNpcShouldExistAtGameStage once.

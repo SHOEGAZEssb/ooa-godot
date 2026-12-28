@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterWalkGraphics()
     {
         foreach (bool batched in new[] { false, true })
@@ -55,6 +56,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated underwater WALK idle/moving/recoil pixels, both frames, four directions, normal/damage palettes and shield priority in split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterWalkFrame(int graphic, string context)
     {
         // Ages specialObjectAnimationData.s graphics $7c-$7f/$a8-$ab,

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePostD7HandoffRom()
     {
         foreach (bool linked in new[] { false, true })

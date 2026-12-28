@@ -126,6 +126,7 @@ public sealed partial class ValidationRoot
                 $"{game}: {boundary} did not consume the published native style in the actual body texture/region.");
         }
     }
+    [Godot.IgnoreMember]
     private void ValidateSharedBombLiftWalkingRom()
     {
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -217,6 +218,7 @@ public sealed partial class ValidationRoot
                 });
         }
     }
+    [Godot.IgnoreMember]
     private void ValidateSharedSwordPokeTilePhaseRom()
     {
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })

@@ -173,6 +173,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedRememberedCompanionInitializationRom()
     {
         int cases = 0;

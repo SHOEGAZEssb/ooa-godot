@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateNpcTerrainBoundsRom()
     {
         foreach(var room in new[]{(Group:4,Id:0xfc),(Group:3,Id:0xef)})

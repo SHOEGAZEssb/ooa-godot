@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateHouse20eEntry()
     {
         foreach (bool savedNayru in new[] { false, true })

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedFairyCollisionPageRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -222,6 +223,7 @@ public sealed partial class ValidationRoot
             spawns.Add(new EnemySplashSpawn(position,HazardType.Water));
         }
     }
+    [Godot.IgnoreMember]
     private void ValidateSharedSwordDropCollectionRom()
     {
         ValidateSharedNativeItemDropSlotStateRom();
@@ -277,6 +279,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedBreakableDropDirectionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -341,6 +344,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedNativeItemDropSlotStateRom()
     {
         foreach(var game in new[]{OracleGame.Ages,OracleGame.Seasons})
@@ -384,6 +388,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedMinecartDropCollectionRom()
     {
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })

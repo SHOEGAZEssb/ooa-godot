@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateColoredCubeGraphicsRom()
     {
         WithGameplayCheckpoint(OracleGame.Ages, (root, _) =>
@@ -49,6 +50,7 @@ public sealed partial class ValidationRoot
         });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateColoredCubeEndpointCollisionRom()
     {
         LoadValidationRoom(4, 0x43);
@@ -113,6 +115,7 @@ public sealed partial class ValidationRoot
             "Cube completion must clamp Link at native endpoint with its fractional coordinates unchanged.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateColoredCubePushAdmissionRom()
     {
         LoadValidationRoom(4, 0x20);
@@ -169,6 +172,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMermaidCubeRom()
     {
         const BindingFlags flags = BindingFlags.Instance|BindingFlags.NonPublic;

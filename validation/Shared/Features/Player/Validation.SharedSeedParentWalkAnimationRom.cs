@@ -3,6 +3,7 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     private enum SeedSwordSequence { None, SatchelFirst, SwordFirst, Simultaneous }
+    [Godot.IgnoreMember]
     private void ValidateSharedSeedParentWalkAnimationRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -11,6 +12,7 @@ public sealed partial class ValidationRoot
             CompareItemParentWalkAnimation(game, item, SeedSwordSequence.None);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedSeedAndSwordOverlapRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

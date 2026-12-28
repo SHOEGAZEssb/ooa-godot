@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateScrollTimingRom()
     {
         var graphics = new ScreenTransitionGraphicsDatabase(AgesGameContent.AssetRoot);

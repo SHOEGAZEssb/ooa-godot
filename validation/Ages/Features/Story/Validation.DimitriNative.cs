@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateDimitriUnmountedHole()
     {
         _saveData.WriteWramByte(AgesWramAddress.wDimitriState, 0x80);
@@ -32,6 +33,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated unmounted Dimitri hole animation and respawn without Link damage or forced mounting.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDimitriCliff()
     {
         _saveData.WriteWramByte(AgesWramAddress.wDimitriState, 0x80);
@@ -72,6 +74,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Dimitri vine-top cliff, $14 anticipation, counter-zero sound, fixed-point launch and rear-wall exit.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDimitriFlute()
     {
         var data = new FluteDatabase(AgesGameContent.AssetRoot);
@@ -122,6 +125,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Dimitri flute source duration, note RNG, ordered entrance search and $3c movement boundary.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDimitriCarrying()
     {
         _saveData.WriteWramByte(AgesWramAddress.wDimitriState, 0x80);
@@ -176,6 +180,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated shared Bracelet lift, Dimitri curled pose/tutorial flag, source throw motion, bounce/landing and group-zero boundary.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDimitriWaterReturn()
     {
         _saveData.WriteWramByte(AgesWramAddress.wDimitriState, 0x80);

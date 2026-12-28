@@ -10,6 +10,7 @@ public sealed partial class ValidationRoot
         protected override void AdvanceNpc(RoomEntityFrame frame) => Entity.PreventPlayerPassing(frame.Player);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAgesConditionalNpcGraphicsRom()
     {
         foreach (bool finished in new[] { false, true })
@@ -96,6 +97,7 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAgesSoldierStateZeroAdmissionRom()
     {
         foreach (bool storyFlag in new[] { false, true })
@@ -129,6 +131,7 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAgesOrdinaryNpcPostMovementCollisionRom()
     {
         LoadValidationRoom(1, 0x48);
@@ -201,6 +204,7 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedNpcPostMovementCollisionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateVeranBossItemsRom()
     {
         // each distinct remaining response, without multiplying weapon rows
@@ -101,6 +102,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateVeranBossSomariaRom()
     {
         foreach(bool fairyForm in new[]{true,false})

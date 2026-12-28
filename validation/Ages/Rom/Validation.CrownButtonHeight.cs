@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownButtonHeight()
     {
         foreach (bool batch in RomHostSchedules(0))

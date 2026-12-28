@@ -3,9 +3,12 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateShieldLifecycleRom() => ValidateShieldLifecycleRom(false);
+    [Godot.IgnoreMember]
     private void ValidateShieldAirborneRom() => ValidateShieldLifecycleRom(true);
 
+    [Godot.IgnoreMember]
     private void ValidateShieldLifecycleRom(bool airborne)
     {
         int hostCase1 = 0;

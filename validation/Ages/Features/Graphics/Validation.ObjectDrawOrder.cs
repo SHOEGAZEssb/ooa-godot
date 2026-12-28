@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedExplicitNpcPriorityRom()
     {
         foreach(var game in new[]{OracleGame.Ages,OracleGame.Seasons})
@@ -70,6 +71,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateObjectDrawOrder()
     {
         // bank0.s @getPriority: CP is unsigned and both Y operands are bytes.
@@ -149,6 +151,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated native priority bytes, subpixel boundaries, byte wrap, positive Z, fixed priority, cross-pool order, ascending slots and event actor slot reuse.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateItemDropDrawPriority()
     {
         foreach (bool batched in new[] { false, true })

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedInventoryPresentation()
     {
         var ages = InventoryPresentationDatabase.For(AgesGameContent.AssetRoot);

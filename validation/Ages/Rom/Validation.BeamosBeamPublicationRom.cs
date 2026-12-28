@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateBeamosBeamPublicationRom()
     {
         foreach(int angle in Enumerable.Range(0,32))

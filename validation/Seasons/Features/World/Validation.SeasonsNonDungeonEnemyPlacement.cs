@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsNonDungeonEnemyPlacementRom()
     {
         var root = StartSeasonsAfterImpa(false);

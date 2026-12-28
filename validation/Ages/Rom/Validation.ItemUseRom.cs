@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateItemSlotAllocationRom()
     {
         var rom = new ItemUseRom();
@@ -32,6 +33,7 @@ public sealed partial class ValidationRoot
         GD.Print($"Validated {cases} executed-ROM parent slot decisions and all $20 imported usage/input rows.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateItemButtonDispatchRom()
     {
         var rom = new ItemUseRom();

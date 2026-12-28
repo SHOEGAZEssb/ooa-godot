@@ -3,19 +3,23 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMinecartDoorsRom()
     {
         ValidateMinecartDoorControlRom(false);
         CompareMinecartDoorAllocationRom();
         CompareMinecartDoorGatesRom();
     }
+    [Godot.IgnoreMember]
     private void ValidateMinecartDoorControllersRom()
     {
         ValidateMinecartDoorControlRom(true);
         CompareMinecartDoorClosingRom();
     }
+    [Godot.IgnoreMember]
     private void ValidateMinecartShutterRespawnRom() => ValidateMinecartDoorControlRom(true, true);
 
+    [Godot.IgnoreMember]
     private void ValidateMinecartDoorControlRom(bool persistent, bool cramped = false)
     {
         Vector2I[] directions = [Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left];

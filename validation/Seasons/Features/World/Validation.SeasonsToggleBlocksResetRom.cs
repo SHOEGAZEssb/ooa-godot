@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsToggleBlocksResetRom()
     {
         const int horon = 0xf7, subrosia = 0x72, toggle = 0xcc31, switches = 0xcc32;

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateFaroreMemory()
     {
         // isolate the shared book's visibility gate from game-specific room construction.
@@ -60,6 +61,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSecretListRom()
     {
         foreach (bool linked in new[] { false, true })

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateEventNpcArrivalVisibility()
     {
         // visibility precedes script execution. plen.s uses AnimateAsNpc, cheval/rafton/patch/carpenter

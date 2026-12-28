@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsBlainoEntranceRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -63,6 +64,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsBlainoPunchesRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -195,6 +197,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsBoxingRewardRom()
     {
         var root=StartSeasonsAfterImpa(false);

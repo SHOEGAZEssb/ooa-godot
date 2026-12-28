@@ -4,19 +4,27 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeedSatchelLifecycleRom() => ValidateSeedSatchelGameplayRom(false);
 
+    [Godot.IgnoreMember]
     private void ValidateSeedSatchelCapacityRom() => ValidateSeedSatchelGameplayRom(true);
 
+    [Godot.IgnoreMember]
     private void ValidateGaleSatchelIndoorRom() => ValidateSeedSatchelGameplayRom(false, gale: true);
+    [Godot.IgnoreMember]
     private void ValidateGaleSatchelAirborneRom() => ValidateSeedSatchelGameplayRom(false, gale: true, airborne: true);
 
+    [Godot.IgnoreMember]
     private void ValidateSeedSatchelClearingRom() => ValidateSeedSatchelGameplayRom(false, clearing: true);
 
+    [Godot.IgnoreMember]
     private void ValidateSeedSatchelReflectorRom() => ValidateSeedSatchelGameplayRom(false, reflectors: true);
 
+    [Godot.IgnoreMember]
     private void ValidateSeedSatchelAirborneRom() => ValidateSeedSatchelGameplayRom(false, airborne: true);
 
+    [Godot.IgnoreMember]
     private void ValidateSeedSatchelGameplayRom(bool capacity, bool gale = false, bool clearing = false, bool reflectors = false, bool airborne = false)
     {
         int hostCase1 = 0;

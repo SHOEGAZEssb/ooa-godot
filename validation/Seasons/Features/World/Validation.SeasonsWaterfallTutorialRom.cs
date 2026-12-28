@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsWaterfallTutorialRom()
     {
         const int flags = 0xc646, voice = 0xc4, textId = 0x2122;

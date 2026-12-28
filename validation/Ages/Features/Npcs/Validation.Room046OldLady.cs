@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom046OldLady()
     {
         // oldLady.s:@initSubid2 compares her subid $02 against

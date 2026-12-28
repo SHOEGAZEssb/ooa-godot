@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGoronElderAdmissionRom()
     {
         ReinitializeGameplayForValidation();
@@ -27,6 +28,7 @@ public sealed partial class ValidationRoot
             "Subid02 must retire its slot at its first original interaction visit, not at room entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGoronGallery()
     {
         LoadValidationRoom(3,0xe7); StepGameplayUpdates(4,Vector2.Zero);

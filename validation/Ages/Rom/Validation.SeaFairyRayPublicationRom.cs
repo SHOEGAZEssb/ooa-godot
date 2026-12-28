@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeaFairyRayPublicationRom()
     {
         foreach(int angle in Enumerable.Range(0,8).Select(index=>index*4))

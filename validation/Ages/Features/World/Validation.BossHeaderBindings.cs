@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateBossHeaderBindings()
     {
         foreach (bool scrolling in new[] { false,true })

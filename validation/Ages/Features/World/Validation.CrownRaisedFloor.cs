@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownRaisedFloor()
     {
         // cutscenes2.s @data_7d63: lowered $28/$00 becomes raised $0e/$1e.

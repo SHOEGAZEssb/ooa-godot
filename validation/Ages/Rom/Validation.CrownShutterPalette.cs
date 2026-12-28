@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownShutterPalette()
     {
         // isolate the actual room4:9d shutter on unchanged floor. Its trigger

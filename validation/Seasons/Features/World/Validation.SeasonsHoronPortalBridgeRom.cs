@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsHoronPortalBridgeRom()
     {
         const int group = 3, room = 0xab, switches = 0xcc32, flags = 0xc8ab;

@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsRosaChase()
     {
         foreach (bool batched in new[] { false, true })
@@ -132,6 +133,7 @@ public sealed partial class ValidationRoot
         FailIf(s.Entities.EntityAdapters<SeasonsRosaChaseRoomEntity>().Any(),
             "Completing the portal entry must suppress a new chase on returning to $0:cb.");
     }
+    [Godot.IgnoreMember]
     private void ValidateSeasonsRosaFullPoolRom()
     {
         foreach (int step in new[] { 0, 4 })
@@ -193,6 +195,7 @@ public sealed partial class ValidationRoot
             if (!session.Collision.Collides(new(x, 12)) && !session.Collision.Collides(new(x, 5))) return new(x, 12);
         throw new InvalidOperationException($"Rosa room $0:{session.RoomId:x2} has no collision-valid northern approach.");
     }
+    [Godot.IgnoreMember]
     private void ValidateSeasonsRosaChaseRom()
     {
         foreach (int step in Enumerable.Range(0, 6))

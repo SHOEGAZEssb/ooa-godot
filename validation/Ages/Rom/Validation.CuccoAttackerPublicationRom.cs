@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCuccoAttackerPublicationRom()
     {
         foreach(int edge in Enumerable.Range(0,4))

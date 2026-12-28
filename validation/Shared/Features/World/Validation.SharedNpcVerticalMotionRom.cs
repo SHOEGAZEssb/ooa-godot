@@ -8,6 +8,7 @@ public sealed partial class ValidationRoot
         internal bool Advance(int gravity) => AdvanceScriptedJump(gravity);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedNpcVerticalMotionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

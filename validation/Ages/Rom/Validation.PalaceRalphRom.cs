@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePalaceRalphRom()
     {
         ValidatePalaceRalphIncomingSlots();
@@ -80,6 +81,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePalaceRalphIncomingSlots()
     {
         ReinitializeGameplayForValidation();

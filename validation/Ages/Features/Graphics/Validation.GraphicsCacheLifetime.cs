@@ -14,6 +14,7 @@ public sealed partial class ValidationRoot
         audit?.Invoke();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGraphicsCacheLifetime()
     {
         (Type Owner, string Field)[] featureCaches =

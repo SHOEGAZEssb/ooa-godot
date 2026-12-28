@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateFloormasterRom()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -159,6 +160,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Floormaster clean-US lifecycle in $5:$19 and $5:$a7 through individual/batched gameplay: native spawner/child order/RNG, hovering/chasing/retreating, respawn quota, lethal recoil/defeat, and actual Link collision, grab animation and dungeon-return handoff.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFloormasterGaleRom()
     {
         ReinitializeGameplayForValidation(); LoadValidationRoom(5, 0xa7);
@@ -202,6 +204,7 @@ public sealed partial class ValidationRoot
             "Gale must delete the uncounted hand and decrement live/quota, without puff, kill-counter or recent-defeat effects.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFloormasterGrabRom(bool batched)
     {
         ReinitializeGameplayForValidation();

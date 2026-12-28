@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom141WaterPushblocks()
     {
         var data = new WaterPushblockDatabase();
@@ -190,6 +191,7 @@ public sealed partial class ValidationRoot
             "exact counters, channel tiles, input/music ownership, twelve XOR flags, re-entry and batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateWaterPushblockInterruption(bool batched)
     {
         void Step(int count, Vector2 input, string[]? held = null, string[]? pressed = null) =>

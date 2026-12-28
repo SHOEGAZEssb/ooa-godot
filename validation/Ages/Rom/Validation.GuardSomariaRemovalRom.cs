@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGuardSomariaRemovalRom()
     {
         foreach (bool attacking in new[] { false, true })

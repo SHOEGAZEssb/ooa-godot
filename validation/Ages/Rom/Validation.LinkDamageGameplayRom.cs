@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateLinkInvincibilityRom()
     {
         var world = new ValidationRingPlayerWorld();
@@ -30,6 +31,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated all 256 signed invincibility bytes and eight flashing phases against the ROM.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLinkDamageGameplayRom()
     {
         int hostCase1 = 0;

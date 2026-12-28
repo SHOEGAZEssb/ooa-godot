@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSynchronizedPushBlocks()
     {
         Vector2 Center(int position) => new((position & 15)*16+8,(position >> 4)*16+8);

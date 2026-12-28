@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSwitchHookStalfosAndRope()
     {
         FailIf(ObjectCollisionDatabase.For(AgesGameContent.AssetRoot).Effect(EnemyCollisionMode.SwitchHookDamageEnemy, ItemCollisionType.SwitchHook) != 8,

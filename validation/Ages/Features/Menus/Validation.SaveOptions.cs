@@ -29,6 +29,7 @@ public sealed partial class ValidationRoot
         _inventoryMenu.CloseImmediatelyForValidation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSaveOptions()
     {
         ValidatePresentationPreferencePersistence();
@@ -150,6 +151,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated save Options, shared noclip, paused overlay settings, cancellation, repeated use and batched input edges.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateHudGameplayPlacement(bool bottom)
     {
         int fieldTop = bottom ? 0 : 16;
@@ -184,6 +186,7 @@ public sealed partial class ValidationRoot
         _dialogue.Close();
     }
 
+    [Godot.IgnoreMember]
     private static void ValidatePresentationPreferencePersistence()
     {
         string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
@@ -234,6 +237,7 @@ public sealed partial class ValidationRoot
         image.SavePng(System.IO.Path.Combine(directory, name + ".png"));
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNativeOptionsLettering()
     {
         using Image image = SaveOptionsBackground();
@@ -254,6 +258,7 @@ public sealed partial class ValidationRoot
             "OPTIONS no longer preserves native O/I stroke positions and proportional spacing.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNativeOptionsS(Image image, int left, int top)
     {
         // independently transcribed from oracles-disasm's

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedWalkingAnimationRom()
     {
         var basic = new LinkWalkingAnimationInputs(false,0,false,0,0,false,0,false,false,true,false,1);

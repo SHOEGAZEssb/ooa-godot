@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsOverworldKeyholesCheckpoint() => WithGameplayCheckpoint(OracleGame.Seasons, CheckSeasonsOverworldKeyholes);
 
     private static void CheckSeasonsOverworldKeyholes(FrontendValidationRoot root,bool batched)

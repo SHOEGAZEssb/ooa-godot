@@ -3,8 +3,11 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGalePromptFramesRom() => RunMapPromptFramesRom(true);
+    [Godot.IgnoreMember]
     private void ValidateMapAreaTextFramesRom() => RunMapPromptFramesRom(false);
+    [Godot.IgnoreMember]
     private void ValidateMapConditionalTextFramesRom() => RunMapPromptFramesRom(false, true);
 
     private void RunMapPromptFramesRom(bool gale, bool conditional = false)

@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDungeonRollerRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -70,6 +71,7 @@ public sealed partial class ValidationRoot
         ValidateAgesDungeonRollerInitializationRom();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAgesDungeonRollerInitializationRom()
     {
         WithGameplayCheckpoint(OracleGame.Ages, (root, batched) =>

@@ -79,6 +79,7 @@ public sealed partial class ValidationRoot
             "The closing update must release the menu and run the first update of Vasu's wait 10.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsVasuTutorial()
     {
         foreach (bool batched in new[] { false, true }) WithSeasonsVasu(batched, (session, app) =>
@@ -148,6 +149,7 @@ public sealed partial class ValidationRoot
         });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsVasuSnakes()
     {
         foreach (bool batched in new[] { false, true }) WithSeasonsVasu(batched, (session, app) =>
@@ -200,6 +202,7 @@ public sealed partial class ValidationRoot
         });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsVasuRingSecrets()
     {
         var source = OracleSaveData.CreateStandardGame(OracleGame.Ages);
@@ -256,6 +259,7 @@ public sealed partial class ValidationRoot
         });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsVasuCancellation()
     {
         foreach (bool batched in new[] { false, true }) WithSeasonsVasu(batched, (session, app) =>
@@ -277,6 +281,7 @@ public sealed partial class ValidationRoot
         });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsVasuAppraisal()
     {
         foreach (int kind in new[] { 0, 1, 2, 3 }) WithSeasonsVasu(kind == 0, (session, app) =>

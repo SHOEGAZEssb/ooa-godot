@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSymmetryHouseExitPalette()
     {
         LoadValidationRoom(1, 0x13);
@@ -62,6 +63,7 @@ public sealed partial class ValidationRoot
             "cached re-entry before/after Tuni Nut placement, and same-room cancellation.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBackgroundPaletteState()
     {
         LoadValidationRoom(5, 0x0b);

@@ -55,6 +55,7 @@ public sealed partial class ValidationRoot
         return seeds;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSeedTreesRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -131,6 +132,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeedTrees()
     {
         var database = new SeedTreeDatabase(AgesGameContent.AssetRoot);

@@ -7,6 +7,7 @@ public sealed partial class ValidationRoot
     private readonly record struct OldManCave(byte Room, byte SubId, byte Exterior, byte Stairs,
         Vector2 Approach, int RupeeChange);
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsOldManPlacementRom() => WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
     {
         const int id = 0x99, slot = 2, page = 0xd200, enabled = 0x40, x = 0x4d, y = 0x4b, wait = 0x46;
@@ -266,6 +267,7 @@ public sealed partial class ValidationRoot
         app.Step(160, Vector2.Zero, batched: batched);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsOldManCave()
     {
         foreach (bool batched in new[] { false, true })

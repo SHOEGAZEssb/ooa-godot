@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGaleMenuNavigationRom() => RunGaleMenuNavigationRom(false);
 
     private void RunGaleMenuNavigationRom(bool compareOam, bool compareFramePixels = false)

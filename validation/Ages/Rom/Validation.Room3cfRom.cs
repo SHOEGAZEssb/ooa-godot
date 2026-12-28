@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom3cfRom()
     {
         // unlike subid $00, $01 has neither GLOBALFLAG_0b dialogue selection

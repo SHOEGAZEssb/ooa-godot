@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateInitialNayruPossessionCounters()
     {
         _saveData.SetGlobalFlag(AgesGlobalFlag.PregameIntroDone);
@@ -42,6 +43,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateInitialNayruSingingBoundary()
     {
         _saveData.SetGlobalFlag(AgesGlobalFlag.PregameIntroDone);
@@ -99,6 +101,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateInitialNayruRecovery()
     {
         _saveData.SetGlobalFlag(AgesGlobalFlag.PregameIntroDone);
@@ -176,6 +179,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateInitialNayruStoneChild()
     {
         _saveData.SetGlobalFlag(AgesGlobalFlag.PregameIntroDone);
@@ -234,6 +238,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateInitialNayruBearReplay()
     {
         _saveData.SetGlobalFlag(AgesGlobalFlag.PregameIntroDone);
@@ -261,6 +266,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateInitialNayruObjectArithmetic()
     {
         _saveData.SetGlobalFlag(AgesGlobalFlag.PregameIntroDone);
@@ -340,6 +346,7 @@ public sealed partial class ValidationRoot
         intro.Cancel();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateInitialNayruLinkedGift()
     {
         _saveData.SetGlobalFlag(AgesGlobalFlag.PregameIntroDone);

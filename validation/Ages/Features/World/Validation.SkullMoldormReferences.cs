@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSkullMoldormReferences()
     {
         foreach (bool batch in new[] { false, true })

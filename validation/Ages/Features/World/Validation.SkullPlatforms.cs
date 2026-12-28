@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSkullDungeonPlatforms()
     {
         var data = new MovingPlatformDatabase(AgesGameContent.AssetRoot);

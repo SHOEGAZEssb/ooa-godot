@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownExteriorWarp()
     {
         // group4WarpSources:$bb mask04 -> group0 destination04:$0a/$17.

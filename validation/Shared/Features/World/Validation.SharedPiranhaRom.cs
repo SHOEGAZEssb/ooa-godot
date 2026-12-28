@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedPiranhaBiteRom()
     {
         foreach (var game in new[] { OracleGame.Seasons, OracleGame.Ages })
@@ -44,6 +45,7 @@ public sealed partial class ValidationRoot
         return fishPosition;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedPiranhaSeedRom()
     {
         foreach (var game in new[] { OracleGame.Seasons, OracleGame.Ages })
@@ -202,6 +204,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedPiranhaRom()
     {
         foreach (var game in new[] { OracleGame.Seasons, OracleGame.Ages })

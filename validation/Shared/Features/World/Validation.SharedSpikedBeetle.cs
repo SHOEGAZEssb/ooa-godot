@@ -2,12 +2,14 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedSpikedBeetleRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
             WithGameplayCheckpoint(game, (root, batched) => CheckSpikedBeetle(root, game, batched));
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedSpikedBeetleWallRecoilRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

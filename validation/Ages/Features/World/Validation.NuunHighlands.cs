@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateNuunHighlands()
     {
         var data = new CarpenterDatabase();
@@ -101,6 +102,7 @@ public partial class ValidationRoot
         GD.Print("Validated all seven Nuun rooms, three companion enemy/worker variants, worker return and bridge completion, and search-exit choices.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNuunEnemyStates()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -156,6 +158,7 @@ public partial class ValidationRoot
         GD.Print("Validated Nuun Goponga 90/60/40/120 counters and red Leever random spawn/retarget consumption.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNuunWaterfall()
     {
         _inventory.AssignAnimalCompanion(0x0c);

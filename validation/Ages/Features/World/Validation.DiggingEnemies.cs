@@ -18,6 +18,7 @@ public sealed partial class ValidationRoot
         throw new InvalidOperationException($"No RNG state produces ${value:x2}.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDiggingEnemies()
     {
         LoadValidationRoom(0, 0x98);
@@ -236,6 +237,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated digging enemy selection for all 256 rolls, state-0 RNG, Maple/restriction gates, enemy capacity/counting, and Rope/Beetle $02/$03 entry timing.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDiggingBounce(RopeCharacter? rope, BeetleCharacter? beetle)
     {
         int z = 0, speed = -0x102;

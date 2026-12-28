@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSubrosiaKeyDoorCheckpoint() => WithGameplayCheckpoint(OracleGame.Seasons, CheckSubrosiaKeyDoor);
 
     private static void CheckSubrosiaKeyDoor(FrontendValidationRoot root,bool batched)

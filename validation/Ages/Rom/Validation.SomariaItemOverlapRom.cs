@@ -4,7 +4,9 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSomariaSatchelInput() => CompareSomariaItemOverlapRom(feather: false);
+    [Godot.IgnoreMember]
     private void ValidateSomariaFeatherInput() => CompareSomariaItemOverlapRom(feather: true);
 
     private void CompareSomariaItemOverlapRom(bool feather)

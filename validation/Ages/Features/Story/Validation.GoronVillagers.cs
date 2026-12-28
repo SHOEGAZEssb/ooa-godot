@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGoronVillagers()
     {
         // independent expectations from scriptHelper.s:goron_determineTextForGenericNpc.
@@ -88,6 +89,7 @@ public sealed partial class ValidationRoot
         FailIf(!reached,$"Goron {actor.Record.Group}:{actor.Record.Room:x2} ${actor.Record.SubId:x2}/v${actor.Record.Var03:x2} unreachable through floor: actor {actor.Position}, Link {_player.Position}, active {actor.Active}, dying {_player.IsDying}.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGoronTrades()
     {
         ValidateGoronWallLayout();
@@ -183,6 +185,7 @@ public sealed partial class ValidationRoot
             "Wandering Goron Elder ignored finished-game deletion.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGoronWallLayout()
     {
         // independent literals from roomSpecificTileChanges.s:

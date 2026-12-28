@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateHeartRingLifecycleRom()
     {
         ValidateHeartRingLifecycleRom(walls: false);
@@ -15,9 +16,11 @@ public sealed partial class ValidationRoot
         ValidateHeartRingCompanionRom();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateHeartRingWallSlideRom()
         => ValidateHeartRingLifecycleRom(walls: true);
 
+    [Godot.IgnoreMember]
     private void ValidateHeartRingLifecycleRom(bool walls)
     {
         FieldInfo counter = typeof(Player).GetField("_heartRingDistanceFixed", BindingFlags.Instance | BindingFlags.NonPublic)!;

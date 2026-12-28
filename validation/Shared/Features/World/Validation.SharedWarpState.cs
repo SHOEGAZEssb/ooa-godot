@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedNativeDirectRoomLoadRom()
     {
         foreach (bool carrying in new[] { false, true })
@@ -104,6 +105,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedNativeCutsceneWarpRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -211,6 +213,7 @@ public sealed partial class ValidationRoot
             $"{game} {phase}: local respawn {link.LocalRespawnPosition}/{link.LocalRespawnFacingVector}, ROM {position}/{direction}.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedStationaryArrivalMenuRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -261,6 +264,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedRewardMenuAdmissionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -310,6 +314,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedPackedWalkArrivalRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -362,6 +367,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedStandingWaterArrivalRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -421,6 +427,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedLedgeLandingWarpRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -493,6 +500,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedStairFadeTimeline()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

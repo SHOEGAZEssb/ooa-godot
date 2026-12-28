@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom35eSubrosian()
     {
         // mainData.s:group3Map5eObjectData contains only $4e:$03 at Y/X=$38/$50.

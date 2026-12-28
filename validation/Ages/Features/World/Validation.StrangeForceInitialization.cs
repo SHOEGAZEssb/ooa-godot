@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateStrangeForceInitializationCheckpoint() => WithGameplayCheckpoint(OracleGame.Ages, CheckStrangeForceInitialization);
 
     private static void CheckStrangeForceInitialization(FrontendValidationRoot root, bool batched)

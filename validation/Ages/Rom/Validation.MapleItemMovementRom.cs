@@ -10,6 +10,7 @@ public sealed partial class ValidationRoot
         FillValidationRoom(0x2c, width: 10, height: 8);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleScatterMovementRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -64,6 +65,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleItemPullRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -118,6 +120,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleItemHandoffRom()
     {
         foreach (bool batched in new[] { false, true })

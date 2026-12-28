@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateStalfosBoneFlightPublicationRom()
     {
         int finishes=0,moves=0,bounces=0,lateTargets=0;
@@ -95,6 +96,7 @@ public sealed partial class ValidationRoot
         FailIf(finishes!=544||moves==0||bounces==0||lateTargets!=128,"Bone flight matrix must complete544 flows, all128 late-target observedCapture.Samples, terrain bounces and movement.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateStalfosBoneBouncePublicationRom()
     {
         int finishes=0,moves=0;

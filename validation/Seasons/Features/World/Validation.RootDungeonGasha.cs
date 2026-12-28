@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsHerosCaveGasha()
     {
         foreach (bool batched in new[] { false, true })
@@ -67,6 +68,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsRootDungeonGasha()
     {
         foreach(bool batched in new[]{false,true})

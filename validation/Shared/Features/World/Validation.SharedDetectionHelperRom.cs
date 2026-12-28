@@ -10,6 +10,7 @@ public sealed partial class ValidationRoot
         public void SignalDetection() => Detected = true;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedOutgoingDetectionHelperStateZeroRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -56,6 +57,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedDetectionHelperRetainedPaddingRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -108,6 +110,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedDetectionHelperRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

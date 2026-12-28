@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSomariaSwingRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -13,6 +14,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated executed-US Cane A/B swings in four directions: parent/weapon timing, geometry, phase-in, repeated use, native slot replacement, tile restoration, sound and RNG through split/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSomariaBlockRom()
     {
         foreach (bool batched in new[] { false, true })

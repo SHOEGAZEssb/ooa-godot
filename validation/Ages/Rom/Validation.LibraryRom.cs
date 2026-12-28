@@ -112,6 +112,7 @@ public sealed partial class ValidationRoot
         _dialogue.Close(); rom[0xcba0] = 0;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLibraryReadersRom()
     {
         int fixture = 0;
@@ -162,6 +163,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated clean-US past/present library initialization, hitboxes/OAM clocks, both pollution snapshots, live carpenter selection, reachable repeated conversations and text freeze/resume.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLibraryBookRewardRom()
     {
         int fixture = 0;
@@ -222,6 +224,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated clean-US Book of Seals live fairy gate, three wait30 boundaries, flag/decorative-book order, native reward allocation/collection and completed repeat through gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLibraryPodiumBookBranchRom()
     {
         foreach (bool hasBook in new[] { false, true })
@@ -253,6 +256,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLibraryPodiumPathRom()
     {
         foreach(bool batch in RomHostSchedules(0))

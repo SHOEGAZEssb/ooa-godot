@@ -18,6 +18,7 @@ public sealed partial class ValidationRoot
         FailIf(!reward.Held, $"Reward {reward.Record.Source} did not enter its held state in three object visits ({reward.State}).");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGetItemState()
     {
         foreach (byte parameter in new byte[] { 0x00, 0x01, 0x80, 0x81 })

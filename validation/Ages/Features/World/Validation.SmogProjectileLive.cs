@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSmogProjectileLive()
     {
         foreach (bool batch in new[] { false, true })

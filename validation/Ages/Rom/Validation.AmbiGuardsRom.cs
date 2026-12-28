@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateAmbiGuardsRom()
     {
         var database = EnemyDatabase.For(AgesGameContent.AssetRoot);

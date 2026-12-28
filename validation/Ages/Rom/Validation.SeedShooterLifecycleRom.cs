@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeedShooterSwordPriorityRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -58,6 +59,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeedShooterWalkLockRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -96,6 +98,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeedShooterFeatherDuringAimRom()
     {
         foreach (bool primary in new[] { false, true })
@@ -158,28 +161,40 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeedShooterLifecycleRom() => ValidateSeedShooterGameplayRom(false);
 
+    [Godot.IgnoreMember]
     private void ValidateSeedShooterCapacityRom() => ValidateSeedShooterGameplayRom(true);
 
+    [Godot.IgnoreMember]
     private void ValidateSeedShooterEyeRom() => ValidateSeedShooterGameplayRom(false, eyes: true);
 
+    [Godot.IgnoreMember]
     private void ValidateSeedShooterAmmoRom() => ValidateSeedShooterGameplayRom(false, ammunition: true);
 
+    [Godot.IgnoreMember]
     private void ValidateSeedShooterGalePegasusRom() => ValidateSeedShooterGameplayRom(false, otherSeeds: true);
 
+    [Godot.IgnoreMember]
     private void ValidateSeedShooterExclusiveAndClearRom() => ValidateSeedShooterGameplayRom(false, exclusive: true);
 
+    [Godot.IgnoreMember]
     private void ValidateSeedShooterReflectorRom() => ValidateSeedShooterGameplayRom(false, reflectors: true);
 
+    [Godot.IgnoreMember]
     private void ValidateRaftSeedShooterRom() => ValidateSeedShooterGameplayRom(false, raft: true);
 
+    [Godot.IgnoreMember]
     private void ValidateMinecartSeedShooterRom() => ValidateSeedShooterGameplayRom(false, minecart: true);
 
+    [Godot.IgnoreMember]
     private void ValidateMinecartShooterPostShotTurnRom() => ValidateSeedShooterGameplayRom(false, minecart: true, mountedTurn: true);
 
+    [Godot.IgnoreMember]
     private void ValidateSeedShooterAirborneRom() => ValidateSeedShooterGameplayRom(false, airborne: true);
 
+    [Godot.IgnoreMember]
     private void ValidateSeedShooterGameplayRom(bool capacity, bool eyes = false, bool ammunition = false, bool otherSeeds = false, bool exclusive = false, bool reflectors = false, bool raft = false, bool minecart = false, bool airborne = false, bool mountedTurn = false)
     {
         int airborneReleases = 0;

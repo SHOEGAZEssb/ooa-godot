@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSwitchHookFlight()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -128,6 +129,7 @@ public sealed partial class ValidationRoot
         longHook.Free();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSwitchHookSourceData()
     {
         var database = new SwitchHookDatabase();

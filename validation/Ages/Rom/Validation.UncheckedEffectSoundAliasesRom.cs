@@ -39,6 +39,7 @@ public sealed partial class ValidationRoot
             $"Allocation alias must reach original sweep reader channel={channel}, sweep=${sweep:x2}, expected frequency=${expected:x4}.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateUncheckedEffectSoundAliasesRom()
     {
         foreach (bool moosh in new[] { true, false })

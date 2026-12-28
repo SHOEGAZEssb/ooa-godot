@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateBusinessScrubBushAllocationRom()
     {
         InitializeCompletedIntroRoom(0, 0x60);
@@ -111,6 +112,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsShieldScrubPlacementsRom()
     {
         WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
@@ -167,6 +169,7 @@ public sealed partial class ValidationRoot
         });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBusinessScrubSalesRom()
     {
         InitializeCompletedIntroRoom(1, 0x81, clearEntities: false);

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePumpkinProjectileBirthRom()
     {
         foreach(int free in Enumerable.Range(0,4))

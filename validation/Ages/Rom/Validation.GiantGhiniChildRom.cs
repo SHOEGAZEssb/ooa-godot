@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGiantGhiniChildRom()
     {
         foreach(int index in Enumerable.Range(0,3))

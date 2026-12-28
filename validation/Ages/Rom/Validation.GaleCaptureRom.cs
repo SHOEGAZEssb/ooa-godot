@@ -4,17 +4,24 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGaleCaptureRom() => ValidateGaleCaptureRom(false);
+    [Godot.IgnoreMember]
     private void ValidateGaleCaptureGatesRom() => ValidateGaleCaptureRom(true);
+    [Godot.IgnoreMember]
     private void ValidateGaleMenuAcceptRom() => ValidateGaleCaptureRom(false, true);
+    [Godot.IgnoreMember]
     private void ValidateGaleAcceptedArrivalRom() => ValidateGaleCaptureRom(false, true, true);
+    [Godot.IgnoreMember]
     private void ValidateGaleAllDestinationsRom() => ValidateGaleCaptureRom(false, true, true, true);
+    [Godot.IgnoreMember]
     private void ValidateGaleArrivalMenuGatesRom()
     {
         foreach (int elapsed in new[] { 33, 34, 64, 65, 66, 98, 99, 100 })
         foreach (int key in new[] { 4, 8, 12 })
             ValidateGaleCaptureRom(false, true, true, arrivalMenuProbe: elapsed, probeKey: key);
     }
+    [Godot.IgnoreMember]
     private void ValidateGaleArrivalMenuResumeRom()
     {
         foreach (int elapsed in new[] { 34, 64, 100 })
@@ -22,6 +29,7 @@ public sealed partial class ValidationRoot
             ValidateGaleCaptureRom(false, true, true, arrivalMenuProbe: elapsed, probeKey: key, resumeMenu: true);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGaleCaptureRom(bool warpGate, bool acceptDestination = false, bool completeArrival = false,
         bool allDestinations = false, int arrivalMenuProbe = 0, int probeKey = 0, bool resumeMenu = false)
     {

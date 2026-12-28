@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateEnemyStatusCounter()
     {
         var counter = typeof(EnemyCharacter).GetProperty("KnockbackCounter",

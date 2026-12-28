@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateApplicationFixedUpdateScheduler()
     {
         ValidateComponentInputEdges();
@@ -61,6 +62,7 @@ public sealed partial class ValidationRoot
             "single-owner input edges, including absent gameplay debug actions.");
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateComponentInputEdges()
     {
         var edge = new ComponentInputEdge();
@@ -83,6 +85,7 @@ public sealed partial class ValidationRoot
             "Returning to direct component calls must consume the next host edge once.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDebugFastForward()
     {
         using var key = new InputEventKey { PhysicalKeycode = Key.F5, Pressed = true };
@@ -124,6 +127,7 @@ public sealed partial class ValidationRoot
             "pending partial update, and clear the fast-forward indicator.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDebugHeal()
     {
         int maximum = _inventory.MaxHealthQuarters;

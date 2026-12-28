@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSwordEnemies()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -59,6 +60,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Crown Dungeon Sword Moblin/Darknut variants, source properties, ordered placements, chase boundaries/speeds/cadence and Scent eligibility.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonSwordSeedCollisions()
     {
         void Step(int count = 1) =>

@@ -21,6 +21,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedGameplaySession(int first, int count)
     {
         int cases = 0;

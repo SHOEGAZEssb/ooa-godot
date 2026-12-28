@@ -31,6 +31,7 @@ public sealed partial class ValidationRoot
         }
         throw new InvalidOperationException($"Library ${actor.Record.Id:x2}:${actor.Record.SubId:x2} is unreachable through room geometry. Link={_player.Position}; active={actor.Active}; sensitive={actor.ScriptButtonSensitive}.");
     }
+    [Godot.IgnoreMember]
     private void ValidateRoom5ecLibraryNpcs()
     {
         foreach (bool batched in new[] { false, true })
@@ -84,6 +85,7 @@ public sealed partial class ValidationRoot
         FailIf(!_dialogue.IsOpen, "Library final path book did not accept reachable A contact.");
         _dialogue.Close(); StepGameplayUpdates(22, Vector2.Zero, batched: batched);
     }
+    [Godot.IgnoreMember]
     private void ValidateRoom5e4FairyPowder()
     {
         foreach (bool batched in new[] { false, true })
@@ -139,6 +141,7 @@ public sealed partial class ValidationRoot
         }
         GD.Print("Validated room 5:e4 powder/secret gates, reachable and repeated keeper conversation, both exact 30-update waits, reward/decoration lifetime and library warp in split/batched gameplay.");
     }
+    [Godot.IgnoreMember]
     private void ValidateRoom5e4BookPaths()
     {
         byte[][] paths = [[0x99,0x9a,0x9b,0x8b,0x7b,0x7c], [0x6d,0x5d,0x5c,0x4c,0x3c,0x3d],
@@ -215,6 +218,7 @@ public sealed partial class ValidationRoot
         }
         GD.Print("Validated room 5:e4 missing/declined/accepted Book of Seals, ordered child podium slots, six source-derived paths, exact tile/terminator counters, repeated book use, re-entry and cancellation in split/batched gameplay.");
     }
+    [Godot.IgnoreMember]
     private void ValidateLibraryCancellation()
     {
         foreach (bool batched in new[] { false, true })
@@ -286,6 +290,7 @@ public sealed partial class ValidationRoot
         }
         GD.Print("Validated library cancellation before/after powder flag $20 and during the secret energy fade, retaining committed flags and releasing masks without delayed rewards in split/batched gameplay.");
     }
+    [Godot.IgnoreMember]
     private void ValidateLibraryTransitionInitialization()
     {
         foreach (bool finished in new[] { false, true })
@@ -324,6 +329,7 @@ public sealed partial class ValidationRoot
         }
         GD.Print("Validated library destination state-zero poses/deletion, pollution snapshots, shared scratch reset and deferred podium children during scrolling preload.");
     }
+    [Godot.IgnoreMember]
     private void ValidateRoom5e4LibrarySecret()
     {
         foreach(bool batched in new[]{false,true})

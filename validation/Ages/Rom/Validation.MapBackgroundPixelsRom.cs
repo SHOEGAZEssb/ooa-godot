@@ -5,6 +5,7 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
 
+    [Godot.IgnoreMember]
     private void ValidateMapBackgroundSubstitutionsRom()
     {
         int hostCase1 = 0;

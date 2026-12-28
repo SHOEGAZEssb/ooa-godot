@@ -13,6 +13,7 @@ public sealed partial class ValidationRoot
         return room;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTektiteSourceBehavior()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -113,6 +114,7 @@ public sealed partial class ValidationRoot
         return contact != SwordContactFlags.None;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSwordMaskedMoblinSourceBehavior()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -169,6 +171,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated sword Masked Moblin $4a:$00 slot retry, source RNG operands, no-movement route selection, cooldown and chase boundaries.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom060EnemyCombat()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -252,6 +255,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated room 0:60 Tektite boundary reflection, airborne collision and suspended leap; blade allocation, deferred recoil, death and recent-defeat re-entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom060Enemies()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);

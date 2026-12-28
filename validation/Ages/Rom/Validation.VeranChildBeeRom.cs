@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateVeranChildBeeGameplayRom()
     {
         foreach(int item in new[]{TreasureId.SwitchHook,TreasureId.Shovel,TreasureId.CaneOfSomaria,ItemId.EmberSeed,ItemId.ScentSeed,ItemId.PegasusSeed,ItemId.GaleSeed,ItemId.MysterySeed})
@@ -48,6 +49,7 @@ public sealed partial class ValidationRoot
             FailIf(_entities.EntityAdapters<VeranChildBeeRoomEntity>().Any()||_entities.EntityAdapters<BurningEnemyRoomEntity>().Any(),"Cancelling live child-bee burn/Gale/stun must release its actors.");
         }
     }
+    [Godot.IgnoreMember]
     private void ValidateVeranChildBeeItemsRom()
     {
         int fixture=0;

@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRaftwreckWindRom()
     {
         foreach(int sub in new[]{0,1,2})
@@ -66,10 +67,14 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRaftwreckFlashCountersRom() => ValidateRaftwreckControllerBoundaryRom(false);
+    [Godot.IgnoreMember]
     private void ValidateRaftwreckControllerRom() => ValidateRaftwreckControllerBoundaryRom(true);
+    [Godot.IgnoreMember]
     private void ValidateRaftwreckMountedRom() => ValidateRaftwreckControllerBoundaryRom(true,true);
 
+    [Godot.IgnoreMember]
     private void ValidateRaftwreckControllerBoundaryRom(bool complete,bool mounted=false)
     {
         foreach(bool batched in new[]{false,true})

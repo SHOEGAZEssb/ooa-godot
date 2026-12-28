@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoomObjectLoadLifetimeRom()
     {
         var policy = NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot);

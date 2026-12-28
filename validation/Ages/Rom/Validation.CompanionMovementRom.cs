@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCompanionDirectionsRom()
     {
         var rom = new LinkCollisionRom();
@@ -28,6 +29,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated native companion direction retention and facing-wall masks, including diagonal and idle input.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionTerrainRom()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;

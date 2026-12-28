@@ -14,6 +14,7 @@ public sealed partial class ValidationRoot
             ?? throw new InvalidOperationException($"Missing Octorok $09:${sub:x2} initializer.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateOctorokInitializationRom()
     {
         foreach (bool batched in new[] { false, true })

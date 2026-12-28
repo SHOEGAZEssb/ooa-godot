@@ -11,6 +11,7 @@ public sealed partial class ValidationRoot
         return save.WriteField("wEssencesObtained", essences) || changed;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFamilyGrowthRom(OracleGame game)
     {
         const byte twoEssences = 0x03, bothRefills = 0x03;
@@ -36,6 +37,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAgesFamilyPlacementsRom()
     {
         ReinitializeGameplayForValidation();

@@ -155,6 +155,7 @@ public sealed partial class ValidationRoot
         rom[0xc688] = primary ? (byte)0 : (byte)treasure;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSomariaCarryThrowRom()
     {
         int hostCase3 = 0;
@@ -215,6 +216,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated executed-US Somaria collision-reachable pickup, exact weight-$00 lift, carry motion, A/B release, four directions, ordinary/Toss drop/throw, pending damage, first-contact deletion and repeat use through split/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSomariaPushRom()
     {
         int hostCase2 = 0;
@@ -301,6 +303,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated executed-US Somaria reachable repeated pushes, 20-update contact and 32/21 movement boundaries, pre-enemy velocity, raw collision rejection/retry, physical cancellation and source tile restoration through split/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSomariaCarryCancellationRom()
     {
         int hostCase1 = 0;

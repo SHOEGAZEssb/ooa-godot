@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCreditsHorizontalRom()
     {
         foreach(int mode in Enumerable.Range(0,3))foreach(int scene in Enumerable.Range(0,mode==0?8:1))foreach(bool batched in new[]{false,true})

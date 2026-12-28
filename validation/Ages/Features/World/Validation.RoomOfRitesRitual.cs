@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoomOfRitesRitualLifecycle()
     {
         var waveActive = typeof(RoomView).GetField("_waveActive", BindingFlags.NonPublic | BindingFlags.Instance)!;

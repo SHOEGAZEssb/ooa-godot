@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSubrosiaPortal()
     {
         foreach (bool batched in new[] { false, true })
@@ -56,6 +57,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsLogicControllerGraphicsRom()
     {
         WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
@@ -89,6 +91,7 @@ public sealed partial class ValidationRoot
         });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsPortalPlacementsRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -139,6 +142,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsOutgoingPortalScroll()
     {
         const int overworld = 0, garden = 0x9a, west = 0x99, chaseStart = 0xcb;

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePeahatTerrainRom()
     {
         int landings=0,bounces=0,moves=0;

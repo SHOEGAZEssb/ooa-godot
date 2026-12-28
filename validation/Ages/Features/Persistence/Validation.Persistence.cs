@@ -5,6 +5,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGameOverRestart()
     {
         const int respawnGroup = 1;
@@ -102,6 +103,7 @@ public sealed partial class ValidationRoot
             "deactivation, and disposed entity subscription cleanup.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDisposedRoomEntitySaveSubscription()
     {
         OracleSaveData save = OracleSaveData.CreateStandardGame(OracleGame.Ages);
@@ -137,6 +139,7 @@ public sealed partial class ValidationRoot
             x: 0x50);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSaveAndQuitToTitle()
     {
         // the suite runs synchronously in one Godot host frame. Each simulated
@@ -239,6 +242,7 @@ public sealed partial class ValidationRoot
             "the frontend title after 30 updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateExplicitSavePersistence()
     {
         int saveWrites = _saveWriteRequests;
@@ -301,6 +305,7 @@ public sealed partial class ValidationRoot
             "in memory, and application exit does not save.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSaveDataFoundation()
     {
         OracleSaveData save = OracleSaveData.CreateStandardGame(OracleGame.Ages);
@@ -403,12 +408,14 @@ public sealed partial class ValidationRoot
             "swordless standard-game state, BCD rupee/death counters, and depleted-health reload.");
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateSaveStore()
     {
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
             ValidateSaveStore(game);
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateSaveStore(OracleGame game)
     {
         string directory = Path.Combine(
@@ -522,6 +529,7 @@ public sealed partial class ValidationRoot
             "identical native primary/backup images, invalid-copy rejection, cleanup, and surfaced I/O errors.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTreasureInterpreter()
     {
         FailIf(
@@ -704,6 +712,7 @@ public sealed partial class ValidationRoot
             "atomic callback-time treasure snapshots, and save persistence.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDungeonCollectibles()
     {
         int currentDungeon = -1;
@@ -800,6 +809,7 @@ public sealed partial class ValidationRoot
             "and save round-trip persistence.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDeathRespawnCheckpoints()
     {
         FailIf(

@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateNayruRescueMovementPublicationRom()
     {
         // scripts.s and scriptHelper.s: independently traced incoming speed,
@@ -85,6 +86,7 @@ public sealed partial class ValidationRoot
         FailIf(checkedCommands!=94,"Rescue publication must cover all47 source motion commands under both host schedules.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNayruRescueNativePublicationRom()
     {
         foreach(int family in new[]{0,1,2,3}) // monkey9, Twinrova arrival/departure, sword

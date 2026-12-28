@@ -3,7 +3,9 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom38fTokkey() => ValidateRoom38fTokkeyCore(false);
+    [Godot.IgnoreMember]
     private void ValidateRoom38fTokkeyCore(bool nativeMovement, bool batched=false)
     {
         var tokkey = _roomEvents.Get<TokkeyEvent>();

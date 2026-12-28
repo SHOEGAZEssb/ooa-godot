@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSkullDungeonLevers()
     {
         void Step(int count = 1, Vector2 move = default, bool held = false, bool press = false) =>

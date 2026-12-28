@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateWizzrobeRom()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -148,6 +149,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated all three Wizzrobe profiles against complete clean-US ENEMY/PART walks in Mermaid's Cave: phase boundaries, motion, shared RNG, ordered reservations and hit release, held animations, projectile allocation/movement/wall deletion, and text gates in individual/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateWizzrobeHookGameplay(bool batched)
     {
         ReinitializeGameplayForValidation();

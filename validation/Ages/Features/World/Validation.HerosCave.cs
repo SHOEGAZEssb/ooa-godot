@@ -16,6 +16,7 @@ public sealed partial class ValidationRoot
 
     private static Vector2 CavePoint(int packed) => new((packed & 15) * 16 + 8, (packed >> 4) * 16 + 8);
 
+    [Godot.IgnoreMember]
     private void ValidateHerosCavePuzzles()
     {
         foreach (bool batch in new[] { false, true })
@@ -96,6 +97,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateHerosCaveSignals()
     {
         foreach (bool batch in new[] { false, true })
@@ -154,6 +156,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateHerosCavePortals()
     {
         // independent minibossPortal.s table, including the two different
@@ -220,6 +223,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateHerosCavePortalScroll()
     {
         foreach (bool batch in new[] { false, true })
@@ -283,6 +287,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateHerosCaveRewards()
     {
         foreach (bool batch in new[] { false, true })

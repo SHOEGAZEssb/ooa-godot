@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom165Ralph()
     {
         // ralph.s:@initSubid12 deletes outside linked games or before room

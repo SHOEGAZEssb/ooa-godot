@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedBuzzBlobBeamRom()
     {
         LoadValidationRoom(0, 0x43);

@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsRemoteMakuScrollAdmissionRom()
     {
         foreach(bool batched in BothRomHostSchedules)
@@ -42,8 +43,10 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsRootDungeonMakuRom() => CompareSeasonsRemoteMaku(0x96, 0x01, false, 0x1704);
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDancingDragonMakuRom()
     {
         CompareSeasonsRemoteMaku(0x1d, 0x17, false, null);
@@ -53,6 +56,7 @@ public sealed partial class ValidationRoot
         CompareSeasonsRemoteMaku(0x1d, 0x1f, true, 0x172b);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsWinterTempleMakuRom()
     {
         CompareSeasonsRemoteMaku(0x2a, 0x01, false, null, winterTemple: true, winterPower: false);

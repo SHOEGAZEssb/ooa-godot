@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom168Woman()
     {
         // femaleVillager.s:@initSubid03 selects the eight-entry script table

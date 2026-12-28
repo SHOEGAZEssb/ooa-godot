@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMapleDropShadows()
     {
         var data = new MapleEventDatabase(AgesGameContent.AssetRoot);

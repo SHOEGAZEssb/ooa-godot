@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCandleRom()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -180,6 +181,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Candle $55 in clean-US ENEMY/PART/INTERACTION walks through actual individual/batched gameplay: RNG and terrain walks, nonlethal weapon bumps, deferred Ember ignition under text, acceleration/flicker boundaries, live explosion page/radius alias, silent defeat and re-entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCandleSeedGameplay(bool batched)
     {
         ReinitializeGameplayForValidation();

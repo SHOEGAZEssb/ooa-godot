@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSmogIntro()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);

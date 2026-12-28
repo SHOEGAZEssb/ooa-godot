@@ -28,6 +28,7 @@ public sealed partial class ValidationRoot
         SomariaPrivate<FrontendRom>(native, "_rom").Call(0xc100, bank);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateInteractionEffectAdmissionRom()
     {
         foreach (bool batched in new[] { false, true })

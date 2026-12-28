@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom168LinkedSubrosian()
     {
         // subrosian.s:subrosian_subid00 selects its script only in state zero.

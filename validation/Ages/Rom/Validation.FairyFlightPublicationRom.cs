@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateFairyFlightPublicationRom()
     {
         // source entry presets: ordinary hide/reveal, companion rescue/guide,

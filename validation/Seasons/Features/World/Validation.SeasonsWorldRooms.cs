@@ -5,6 +5,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsWaterLiliesRom() => WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
     {
         const int roomId = 0x71, gateRoom = 0x81, autumn = 2;
@@ -64,6 +65,7 @@ public sealed partial class ValidationRoot
         });
     });
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsUnavailableWarps()
     {
         foreach (bool batched in new[] { false, true })
@@ -106,6 +108,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsNativeWarpDestinations()
     {
         var rom = ValidationRom.LoadCleanUs(OracleGame.Seasons);
@@ -182,6 +185,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateSeasonsWorldRooms()
     {
         var rom = ValidationRom.LoadCleanUs(OracleGame.Seasons);
@@ -256,10 +260,12 @@ public sealed partial class ValidationRoot
     }
 
     // group0WarpSources $e8 -> group3WarpDestTable[$15] = $91/$ff/$9/$3.
+    [Godot.IgnoreMember]
     private void ValidateSeasonsVasuShopDoorway() => ValidateSeasonsInteriorDoorway(0xe8, 0x91, 0x45);
 
     // warpSource75e3 $43 -> group3WarpDestTable[$03] = $83/$ff/$9/$3;
     // group3WarpSources $83 -> group0WarpDestTable[$11] = $d7/$43/$0/$1.
+    [Godot.IgnoreMember]
     private void ValidateSeasonsTickTockDoorway() => ValidateSeasonsInteriorDoorway(0xd7, 0x83, 0x43);
 
     private async Task ValidateSeasonsHollyChimney()
@@ -326,6 +332,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsInteriorDoorway(int exterior, int interior, int doorway)
     {
         foreach (bool batched in new[] { false, true })

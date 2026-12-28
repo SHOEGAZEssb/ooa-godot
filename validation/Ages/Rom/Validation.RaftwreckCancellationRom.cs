@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRaftwreckCancellationRom()
     {
         foreach(int stage in new[]{0,1,2,3,4})

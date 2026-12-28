@@ -4,6 +4,7 @@ public sealed partial class ValidationRoot
 {
     private enum KeepOutcome { Damage, Recovery, Defeat, HoldingBomb }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsKeepRom()
     {
         foreach (bool batched in BothRomHostSchedules)

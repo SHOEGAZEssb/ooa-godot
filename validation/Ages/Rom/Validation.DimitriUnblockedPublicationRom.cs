@@ -3,7 +3,9 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateDimitriUnblockedPublicationRom() => CompareCompanionUnblockedPublicationRom(0x0c);
+    [Godot.IgnoreMember]
     private void ValidateMooshCliffPublicationRom() => CompareCompanionUnblockedPublicationRom(0x0d);
 
     private void CompareCompanionUnblockedPublicationRom(int id)

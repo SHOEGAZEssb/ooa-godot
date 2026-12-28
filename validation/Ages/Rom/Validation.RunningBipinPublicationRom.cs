@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRunningBipinPublicationRom()
     {
         foreach(int x in new[]{0,0x27,0x28,0x57,0x58,0xff})

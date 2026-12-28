@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRemoteMakuConfettiCoordinates()
     {
         foreach (bool batched in new[] { false, true })
@@ -48,6 +49,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRemoteMakuConfettiDrawOrder()
     {
         foreach (bool past in new[] { false, true })
@@ -124,6 +126,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRemoteMakuFirstEssenceCutscene()
     {
         const int group = 0;
@@ -440,6 +443,7 @@ public sealed partial class ValidationRoot
             "music restore, room flag $40, and Maku-state increment.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRemoteMakuHarpCutscene()
     {
         const int group = 0;

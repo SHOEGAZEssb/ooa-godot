@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateOffscreenCrowFlockRom()
     {
         foreach(var target in new[] { new Vector2(32,32),new Vector2(112,32),new Vector2(32,96),new Vector2(112,96) })

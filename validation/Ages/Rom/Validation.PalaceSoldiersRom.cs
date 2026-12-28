@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePalaceSoldierGatesRom()
     {
         // soldier.s: $03 survives GLOBALFLAG_0b; $05 does not. Both delete

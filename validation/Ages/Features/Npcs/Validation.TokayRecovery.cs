@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTokayItemRecoveryGameplay()
     {
         // tokay.s:@initSubid06-$0a, tokayIslandStolenItems and
@@ -124,6 +125,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated five stolen-item Tokay returns through real collision approach/A input, wait30, player/item completion, repeat and re-entry in split/batched updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTokayTradingGameplay()
     {
         foreach (bool batched in new[] { false, true })

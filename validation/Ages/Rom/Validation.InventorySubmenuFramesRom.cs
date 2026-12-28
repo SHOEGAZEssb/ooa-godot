@@ -3,8 +3,11 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateInventorySubmenuPositionsRom() => RunInventorySubmenuLayoutFramesRom(true);
+    [Godot.IgnoreMember]
     private void ValidateInventorySubmenuAvailabilityRom() => RunInventorySubmenuLayoutFramesRom(false);
+    [Godot.IgnoreMember]
     private void ValidateInventorySubmenuInitialSelectionRom() => RunInventorySubmenuLayoutFramesRom(false, true);
 
     private void RunInventorySubmenuLayoutFramesRom(bool allPositions, bool initialSelections = false)

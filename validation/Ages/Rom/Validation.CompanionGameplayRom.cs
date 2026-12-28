@@ -12,6 +12,7 @@ public sealed partial class ValidationRoot
             $"{context}: native D0/D1 visible=${linkVisible:x2}/${companionVisible:x2}, Godot Z={link.ZIndex}/{companion.ZIndex}, Link in front={linkInFront}.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionMountRom()
     {
         // drawAllSpritesUnconditionally clears each consumed entry's low byte
@@ -112,6 +113,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated native mounting/dismounting ownership, position and airborne gates through completion, walking away and repeated mounting in individual/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionMovementGameplayRom()
     {
         CompareCompanionBarrierRom();

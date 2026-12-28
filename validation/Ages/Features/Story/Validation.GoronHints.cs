@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGoronHints()
     {
         foreach(int room in new[]{0xfd,0xff})

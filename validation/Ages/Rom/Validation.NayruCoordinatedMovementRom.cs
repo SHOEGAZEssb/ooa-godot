@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateNayruCoordinatedMovementRom()
     {
         // source movement operands from Nayru/Ralph/Impa scripts and the
@@ -118,6 +119,7 @@ public sealed partial class ValidationRoot
         ValidateNayruActorOwnedMovementRom();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNayruActorOwnedMovementRom()
     {
         // These movements formerly lived in the scene's synthetic coordinator.

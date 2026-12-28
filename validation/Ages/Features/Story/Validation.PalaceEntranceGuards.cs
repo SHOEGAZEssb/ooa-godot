@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePalaceEntranceGuardCollision()
     {
         // mainData.s places $40:$02/$09 at ($48,$28)/($58,$28).

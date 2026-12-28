@@ -21,6 +21,7 @@ public sealed partial class ValidationRoot
         FailIf(!_dialogue.IsOpen, "3:f8 A-button interaction did not open text.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom3f8Npcs()
     {
         foreach (bool batched in new[] { false, true })
@@ -123,6 +124,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePlenSecret()
     {
         foreach (bool batched in new[] { false, true })

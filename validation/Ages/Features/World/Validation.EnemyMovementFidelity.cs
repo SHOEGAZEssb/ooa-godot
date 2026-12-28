@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateEnemyMovementReturnFlags()
     {
         LoadValidationRoom(4, 0x44);
@@ -94,6 +95,7 @@ public sealed partial class ValidationRoot
             "SPEED_140 slide threshold, signed fractional components, and 8.8 wrap.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateEnemyCornerCharges()
     {
         // actual room geometry with the source's right-facing probes:

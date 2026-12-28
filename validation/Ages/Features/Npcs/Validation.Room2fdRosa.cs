@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom2fdRosa()
     {
         // rosa.s:$68:$01 loads rosa_subid01Script. Its linked check can

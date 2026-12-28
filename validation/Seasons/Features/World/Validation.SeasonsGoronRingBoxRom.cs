@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsGoronRingBoxRom() => WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
     {
         const int group = 5, room = 0xc5, stream = 0x6d90, id = 0x3b, placement = 0x16, variant = 6, slot = 2;

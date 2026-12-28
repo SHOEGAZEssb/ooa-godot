@@ -4,9 +4,13 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateBlackTowerEndingOutdoorRom()=>ValidateBlackTowerEndingRom(palace:false);
+    [Godot.IgnoreMember]
     private void ValidateBlackTowerEndingPalaceRom()=>ValidateBlackTowerEndingRom(palace:true);
+    [Godot.IgnoreMember]
     private void ValidateBlackTowerEndingFarewellRom()=>ValidateBlackTowerEndingRom(palace:true,farewell:true);
+    [Godot.IgnoreMember]
     private void ValidateBlackTowerEndingRom(bool palace,bool farewell=false)
     {
         foreach(bool batched in new[]{false,true})

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownKeyDoorDeath()
     {
         foreach (bool beforeInitialization in new[] { true,false })

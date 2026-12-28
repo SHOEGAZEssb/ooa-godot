@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateDimitriCarryOffsetsRom()
     {
         var weights = BraceletWeightDatabase.For(AgesGameContent.AssetRoot);
@@ -26,6 +27,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDimitriCarryGatesRom()
     {
         PrepareCompanionFidelityRoom(); _entities.Clear();
@@ -54,6 +56,7 @@ public sealed partial class ValidationRoot
         GD.Print($"Validated {cases} native Dimitri carry-direction terrain gates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDimitriThrowRom()
     {
         int hostCase1 = 0;

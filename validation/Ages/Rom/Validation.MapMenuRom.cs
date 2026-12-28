@@ -4,6 +4,7 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
 
+    [Godot.IgnoreMember]
     private void ValidateMapMenuRom(bool interior, bool largeInterior = false, bool compareOam = false,
         bool comparePixels = false, bool compareFramePixels = false)
     {

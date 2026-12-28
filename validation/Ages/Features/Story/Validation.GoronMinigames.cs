@@ -12,6 +12,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(1,Vector2.Zero);
         }
     }
+    [Godot.IgnoreMember]
     private void ValidateGoronBigBangAnimationLatchRom()
     {
         LoadValidationRoom(3,0x3e);StepGameplayUpdates(4,Vector2.Zero);
@@ -40,6 +41,7 @@ public sealed partial class ValidationRoot
         host.SetInputEnabled(true);rom[0xcc8a]=0;Step(1);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGoronBigBang()
     {
         // bank3.objectSpeedTable has 40 words per speed. Halving PART $49's
@@ -179,6 +181,7 @@ public sealed partial class ValidationRoot
             "Room $3:$3e Big Bang did not display and retire its real treasure/puff before play.");
 
     }
+    [Godot.IgnoreMember]
     private void ValidateGoronBigBangPrizeRom()
     {
         LoadValidationRoom(3,0x3e); StepGameplayUpdates(4,Vector2.Zero);
@@ -219,6 +222,7 @@ public sealed partial class ValidationRoot
         FailIf(!prize.Finished||native[address]!=0,"Big Bang state4 must retire the real treasure on its next native visit.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGoronBigBangPartLifetime()
     {
         var traces=new List<string>();
@@ -302,6 +306,7 @@ public sealed partial class ValidationRoot
         }
         FailIf(traces[0]!=traces[1],"Room $3:$3e bomb retirement/loss/fade differs between individual and batched application updates.");
     }
+    [Godot.IgnoreMember]
     private void ValidateGoronBigBangExplosion()
     {
         // independent partAnimation5ba9f and partOamData5334a/53353/
@@ -379,6 +384,7 @@ public sealed partial class ValidationRoot
         }
         FailIf(traces[0]!=traces[1],"Room $3:$3e explosion pixels/timing differ between individual and batched application updates.");
     }
+    [Godot.IgnoreMember]
     private void ValidateGoronTargetCarts()
     {
         _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame);
@@ -529,6 +535,7 @@ public sealed partial class ValidationRoot
             $"Cancelling outside the target-cart course leaked its temporary inventory or active flag: flag={_saveData.HasRoomFlag(5,0xd8,0x80)}, seeds={_inventory.ScentSeeds:x2}/{seeds:x2}, A={_inventory.EquippedA:x2}/{a:x2}, B={_inventory.EquippedB:x2}/{b:x2}.");
         ValidateTargetCartCrystalPreload();
     }
+    [Godot.IgnoreMember]
     private void ValidateOnlyArrivingTargetCart(MinecartRoomEntity? arrivingCart)
     {
         if(arrivingCart?.Riding != true) return;
@@ -606,6 +613,7 @@ public sealed partial class ValidationRoot
             "$5:d8 goron_deleteTreasure did not retire the actual display prize before configuring the ride.");
 
     }
+    [Godot.IgnoreMember]
     private void ValidateTargetCartCrystalPreload()
     {
         // independent targetCartCrystal.s configuration1/2 and behaviourTable.
@@ -656,6 +664,7 @@ public sealed partial class ValidationRoot
             CheckPositions(32);
         }
     }
+    [Godot.IgnoreMember]
     private void ValidateGoronTunnel()
     {
         _inventory.GiveTreasure(TreasureId.Essence,4);

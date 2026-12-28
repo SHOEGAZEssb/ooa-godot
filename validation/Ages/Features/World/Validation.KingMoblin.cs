@@ -2,11 +2,13 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateKingMoblinFight()
     {
         RunKingMoblinFight(false);
         RunKingMoblinFight(true);
     }
+    [Godot.IgnoreMember]
     private void ValidateKingMoblinCancellation()
     {
         void Step(Vector2 movement=default,bool fire=false) =>

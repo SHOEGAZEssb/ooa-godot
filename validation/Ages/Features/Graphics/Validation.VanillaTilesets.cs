@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateVanillaTilesets()
     {
         // independently decoded from the clean-US ROM with upstream common.py,

@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTradeItemBranchRom()
     {
         LoadValidationRoom(2, 0x3e);
@@ -49,6 +50,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGenericNpcScriptRom()
     {
         // US symbols: impaScript_waitForRockToBeMoved and fickleLadyScript_text1.
@@ -90,6 +92,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAgesRetainedNpcTextRom()
     {
         var rom = new LinkCollisionRom(bankedStack: true, game: OracleGame.Ages);
@@ -112,6 +115,7 @@ public sealed partial class ValidationRoot
         Enter(0x1621);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAgesGenericNpcRegistrationRom()
     {
         _saveData.SetLinkedGame(true);
@@ -146,6 +150,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNpcTalkArbitrationRom()
     {
         LoadValidationRoom(5, 0xae);

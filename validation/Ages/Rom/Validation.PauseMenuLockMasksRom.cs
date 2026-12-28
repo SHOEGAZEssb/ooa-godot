@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePauseMenuLockMasksRom()
     {
         // b2_updateMenus checks IntroDone before these two independent bytes.

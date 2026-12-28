@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSpinyVariantsRom()
     {
         foreach (int subid in new[] { 0, 1, 3 })

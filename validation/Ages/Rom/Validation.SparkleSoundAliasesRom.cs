@@ -24,6 +24,7 @@ public sealed partial class ValidationRoot
             $"Failed allocation vibrato alias channel={channel}, active=${active:x2} must reach original reader frequency=${frequency:x4}, phase/wait={counter}.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSparkleSoundAliasesRom()
     {
         foreach (bool queenCase in new[] { false, true })

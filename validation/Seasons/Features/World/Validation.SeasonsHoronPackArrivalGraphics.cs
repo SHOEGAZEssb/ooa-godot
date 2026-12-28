@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsHoronPackArrivalGraphics() =>
         WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
         {
@@ -56,6 +57,7 @@ public sealed partial class ValidationRoot
                 "Held Right must move Link on the first update after the palette clears.");
         });
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsHoronSouthPackArrivalGraphics() =>
         WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
         {
@@ -115,6 +117,7 @@ public sealed partial class ValidationRoot
                 "Held Down must move Link on the native first unfrozen update.");
         });
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsEastHoronPackArrivalGraphics() =>
         WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
         {

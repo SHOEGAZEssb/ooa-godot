@@ -5,6 +5,7 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
 
+    [Godot.IgnoreMember]
     private void ValidateBraceletMovementScratch()
     {
         foreach (bool batch in new[] { false, true })

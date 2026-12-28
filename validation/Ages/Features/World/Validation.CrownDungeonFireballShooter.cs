@@ -4,6 +4,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonFireballShooterSourceData()
     {
         var data = CommonEnemyBehavior.Shared.FireballShooter;
@@ -20,6 +21,7 @@ public partial class ValidationRoot
         GD.Print("Validated fireball-shooter $50 source operands and ordered timing offsets.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonFireballShooter()
     {
         var spawns = new List<RoomEntitySpawn>();
@@ -175,6 +177,7 @@ public partial class ValidationRoot
         GD.Print("Validated fireball shooter source scan/order, child timers, Manhattan gate, RNG, failed allocations, clean-US deletion fallthrough and $4:$b6 empty scan in single/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNativeFireballCollisions()
     {
         var data = new ZoraFireDatabase(AgesGameContent.AssetRoot);

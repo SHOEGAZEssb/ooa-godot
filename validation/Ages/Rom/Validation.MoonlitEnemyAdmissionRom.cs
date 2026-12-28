@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMoonlitEnemyAdmissionRom()
     {
         foreach (bool orbCase in new[] { true, false })

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSmogMerge()
     {
         // SUB/ADD/CP in @checkEnemiesCloseEnoughToMerge wraps each byte;

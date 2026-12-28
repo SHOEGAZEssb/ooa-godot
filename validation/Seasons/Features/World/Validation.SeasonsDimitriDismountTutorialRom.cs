@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDimitriDismountTutorialRom()
     {
         foreach (bool mounted in new[] { false, true })

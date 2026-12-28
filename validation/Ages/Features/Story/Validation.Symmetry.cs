@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSymmetryDungeonEntrance()
     {
         // loadTilesetData.s:getAdjustedRoomGroup uses ROOMFLAG_LAYOUTSWAP,
@@ -61,6 +62,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Symmetry $0:$03 dungeon entrance restoration, collision, warp gating and cached reload.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSymmetryItemBranchesRom()
     {
         // $bf:$0c allocates with the placement stream even when the Tuni Nut
@@ -184,6 +186,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSymmetryFidelity()
     {
         var commands = _roomEvents.Get<SymmetryEvent>().Database.Commands;
@@ -235,6 +238,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Symmetry copied-script jump yield, low airborne trigger height, physical item cleanup, and cancellation.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSymmetrySecrets()
     {
         var quest = _roomEvents.Get<SymmetryEvent>();
@@ -333,6 +337,7 @@ public sealed partial class ValidationRoot
             "Cancelling Symmetry during secret entry retained an actor or input lease.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTuniNutPlacement()
     {
         // include Link/warp eligibility before sampling interaction admission.
@@ -404,6 +409,7 @@ public sealed partial class ValidationRoot
             "Placed Tuni Nut did not reconstruct from the saved global flag on re-entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSymmetryNutHandoff()
     {
         var quest = _roomEvents.Get<SymmetryEvent>();
@@ -483,6 +489,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated both Symmetry brothers' Tuni Nut textbox completion, shared reward ownership, repeat dialogue and re-entry with split/batched updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSymmetryNpcs()
     {
         var quest = _roomEvents.Get<SymmetryEvent>();

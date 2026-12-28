@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGoronMinigamePlacementRom()
     {
         LoadValidationRoom(2, 0xed);
@@ -50,6 +51,7 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGoronDance()
     {
         RunGoronDance(0xed,false);

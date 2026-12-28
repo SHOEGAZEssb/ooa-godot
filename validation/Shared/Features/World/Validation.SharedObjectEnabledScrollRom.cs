@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedObjectEnabledScrollRom()
     {
         // Exercise every possible enabled byte at every physical slot address,

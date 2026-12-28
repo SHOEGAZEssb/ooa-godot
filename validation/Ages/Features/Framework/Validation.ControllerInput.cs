@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateControllerDirectionCombinations()
     {
         // specialObjects.s:updateGameKeysPressed @directionButtonToAngle:
@@ -94,6 +95,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated all $10 direction combinations through physical, buffered and native game input, gameplay movement, release/repeat and split/batched updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateControllerMovement()
     {
         (string action, JoyButton button, JoyAxis axis, float sign, Vector2 direction)[] directions =

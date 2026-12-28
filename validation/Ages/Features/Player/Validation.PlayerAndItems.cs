@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateBombs()
     {
         BombRecord record = new BombDatabase(AgesGameContent.AssetRoot).Data;
@@ -520,6 +521,7 @@ public sealed partial class ValidationRoot
             "35-update expanding explosion, and Bomber/Peace/Blast/Bombproof rings.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLinkTopDownSwimming()
     {
         const double UpdateDelta = 1.0 / 60.0;
@@ -990,6 +992,7 @@ public sealed partial class ValidationRoot
             "no-Flippers/SeaWater drowning boundaries.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLinkSideScrollSwimming()
     {
         const double UpdateDelta = 1.0 / 60.0;
@@ -1377,6 +1380,7 @@ public sealed partial class ValidationRoot
             "scroll retention, water exit, and no-Flippers drowning.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLinkTerrainEffects()
     {
         Vector2 grassPosition = new(56, 120);
@@ -1614,6 +1618,7 @@ public sealed partial class ValidationRoot
             "and walking.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLinkItemGeneratedData()
     {
         LinkItemDatabase database = LinkItemDatabase.For(AgesGameContent.AssetRoot);
@@ -1878,6 +1883,7 @@ public sealed partial class ValidationRoot
             "offset, arc, OAM, sound, aliased clink, and terminal-zero records.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateShield()
     {
         // independent imported-asset goldens and lowered body-contact.
@@ -1968,6 +1974,7 @@ public sealed partial class ValidationRoot
             $"Shield level {level} did not resolve to its source item-icons-2 cell.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeedSatchel()
     {
         var database = new SeedSatchelDatabase(AgesGameContent.AssetRoot);
@@ -2319,6 +2326,7 @@ public sealed partial class ValidationRoot
             "and room 0:48's watcher-backed permanent tree removal across re-entry/save reload.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateScentSeed()
     {
         SeedRecord scent = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Scent;
@@ -2470,6 +2478,7 @@ public sealed partial class ValidationRoot
             "short non-attracting collision animation, and Satchel allocation/consumption.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeedShooter()
     {
         SeedShooterRecord record = SeedShooterRecord.Load(AgesGameContent.AssetRoot);
@@ -2769,6 +2778,7 @@ public sealed partial class ValidationRoot
             "BCD consumption, subid `$63 allocation, sound, and `$0c cleanup boundary.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeedInventorySubmenu()
     {
         InventoryPresentationDatabase layouts = InventoryPresentationDatabase.For(AgesGameContent.AssetRoot);
@@ -2894,6 +2904,7 @@ public sealed partial class ValidationRoot
         screen.QueueFree();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSwordBush()
     {
         OracleRandomResult ExpectedNextRandom()
@@ -3389,6 +3400,7 @@ public sealed partial class ValidationRoot
             "and all 24 swordArcData hitboxes.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAirborneSwordRendering()
     {
         InventoryState NewInventory()
@@ -3573,6 +3585,7 @@ public sealed partial class ValidationRoot
             "LINK_ANIM_MODE_JUMP's terminal frame, and top-down child-item Z.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateHealth()
     {
         _dialogue.Close();
@@ -3614,6 +3627,7 @@ public sealed partial class ValidationRoot
             "per-update damage display, and delayed half-heart damage.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLinkDamagePaletteAssets()
     {
         var player = new Player();
@@ -3627,6 +3641,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated independent imported Link damage-palette assets; ROM fixtures own hit, potion and death behavior.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAnimations()
     {
         OracleRoomData water = _world.LoadRoom(0, 0xb8);

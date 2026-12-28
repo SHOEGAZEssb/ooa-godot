@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCompanionPersistenceRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -78,6 +79,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionRememberedEligibilityRom()
     {
         ReinitializeGameplayForValidation(); PrepareCompanionFidelityRoom();

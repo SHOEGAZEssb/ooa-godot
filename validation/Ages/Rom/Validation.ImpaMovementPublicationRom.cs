@@ -19,6 +19,7 @@ public sealed partial class ValidationRoot
         return owner;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateImpaApproachPublicationRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -59,6 +60,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateImpaScriptPublicationRom()
     {
         // original scriptHelper.s commands and incoming speed/angle bytes.
@@ -93,6 +95,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFakeOctorokPublicationRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -146,6 +149,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateImpaLinkPositioningRom()
     {
         foreach (int speed in new[] { 0x14, 0x1e, 0x28 })
@@ -199,6 +203,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateImpaStonePushPublicationRom()
     {
         foreach (bool right in new[] { false, true })

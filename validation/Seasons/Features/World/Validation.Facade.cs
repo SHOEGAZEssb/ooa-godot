@@ -58,6 +58,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsFacadeAttacksRom()
     {
         var graphics = new LinkCollisionRom(game: OracleGame.Seasons);

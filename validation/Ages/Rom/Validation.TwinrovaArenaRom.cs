@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTwinrovaArenaLayoutRom()
     {
         ReinitializeGameplayForValidation();LoadValidationRoom(5,0xf5);
@@ -39,6 +40,7 @@ public sealed partial class ValidationRoot
                 _currentRoom.GetBackgroundAttributeForValidation(x,y)!=rom.BackgroundAttribute(x,y),
                 $"Twinrova arena {phase}: background tile/attribute ({x},{y}) differs.");
     }
+    [Godot.IgnoreMember]
     private void ValidateMergedTwinrovaArenaRom()
     {
         var animationCounter=typeof(EnemyAnimationPlayer).GetField("_frameCounter",BindingFlags.NonPublic|BindingFlags.Instance)!;

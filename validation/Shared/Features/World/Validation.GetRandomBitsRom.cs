@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGetRandomBitsRom()
     {
         ReinitializeGameplayForValidation();
@@ -102,6 +103,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGoronRandomLayoutRom()
     {
         const int runScript = 0x2552, layoutEntry = 0x7052, scriptPtr = 0xd258, var3d = 0xd27d;

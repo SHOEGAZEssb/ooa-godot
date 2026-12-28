@@ -111,6 +111,7 @@ public sealed partial class ValidationRoot
         FailIf(_dialogue.BlocksPlayerInput, $"{Context()}: modal ownership survived completion.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDialoguePagingRom()
     {
         var birds = new KnowItAllBirdDatabase();
@@ -121,6 +122,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated clean-US dictionary-expanded text, two-line scrolling, automatic second lines, stop clearing, A/B reveal/continue, sounds and closing through split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAgesDialoguePageBreaksRom()
     {
         var tokay = new TokayInteractionDatabase();
@@ -174,6 +176,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDialogueFormattingRom()
     {
         var postD7 = new PostD7EventDatabase();
@@ -238,6 +241,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated clean-US text calls, name substitution, normal/symbol/item glyphs, color/attribute composition, all five speeds and sound timing against generated messages through split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDialogueChoicesRom()
     {
         string prompt = NpcDatabase.For(AgesGameContent.AssetRoot).GetRoomNpcs(3, 0xf7).Single(record => record.SubId == 0).Message;

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateLinkScreenBoundaryRom()
     {
         foreach (bool disabled in new[] { false, true })

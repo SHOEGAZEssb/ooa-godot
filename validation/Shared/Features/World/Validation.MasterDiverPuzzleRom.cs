@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMasterDiverPuzzleRom()
     {
         WithGameplayCheckpoint(OracleGame.Ages, (root, batched) => CompareStatueSpin(root, batched, OracleGame.Ages, false));

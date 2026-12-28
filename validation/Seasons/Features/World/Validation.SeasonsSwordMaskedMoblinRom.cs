@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSwordMaskedMoblinRom()
     {
         const int moblin = 0x4a, sword = 0x1d, fixedRoom = 0xcc, randomRoom = 0x1c;

@@ -4,11 +4,16 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateOutdoorLedgeTilesRom() => ValidateLedgeTilesRom(false, false);
+    [Godot.IgnoreMember]
     private void ValidateIndoorLedgeTilesRom() => ValidateLedgeTilesRom(false, true);
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterLedgeTilesRom() => ValidateLedgeTilesRom(true, false);
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterIndoorLedgeTilesRom() => ValidateLedgeTilesRom(true, true);
 
+    [Godot.IgnoreMember]
     private void ValidateLedgeTilesRom(bool underwater, bool indoors)
     {
         var cliffs = indoors ? new[] { (0xb0, 0x10), (0xb1, 0x18), (0xb2, 0), (0xb3, 8),

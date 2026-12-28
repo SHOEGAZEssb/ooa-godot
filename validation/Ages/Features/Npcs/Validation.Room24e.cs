@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom24eOldMan()
     {
         var commands = new NpcInteractionScriptDatabase(AgesGameContent.AssetRoot).OldManRupees;

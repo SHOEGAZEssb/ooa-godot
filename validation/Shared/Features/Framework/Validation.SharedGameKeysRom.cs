@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedGameKeysRom()
     {
         string[] actions = ["attack", "item", "map", "inventory", "move_right", "move_left", "move_up", "move_down"];

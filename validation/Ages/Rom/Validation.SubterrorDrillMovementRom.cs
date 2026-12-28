@@ -3,9 +3,12 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSubterrorDrillDistanceRom() => CompareSubterrorDrillMovementRom(distance: true);
+    [Godot.IgnoreMember]
     private void ValidateSubterrorDrillFractionsRom() => CompareSubterrorDrillMovementRom(distance: false);
 
+    [Godot.IgnoreMember]
     private void ValidateSubterrorExtraGraphicsRom()
     {
         foreach (bool warm in new[] { false, true })
@@ -58,6 +61,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSubterrorTransitionAnimationRom()
     {
         foreach (var (state, substate, animation) in new[]
@@ -99,6 +103,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSubterrorShovelHandoffRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -155,6 +160,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSubterrorBombEmergenceRom()
     {
         foreach (bool secondBounce in new[] { false, true })
@@ -200,6 +206,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSubterrorLethalDiggingRom()
     {
         ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x4d);
@@ -253,6 +260,7 @@ public sealed partial class ValidationRoot
             "The native boss-death sequence must finish and request its death cue once.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSubterrorPlanarPublicationRom()
     {
         foreach (bool batched in new[] { false, true })

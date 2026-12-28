@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateNativeForcedMovementAdmissionRom()
     {
         var gates = new (string Field, int Address, byte Value, bool BlocksRequest)[]

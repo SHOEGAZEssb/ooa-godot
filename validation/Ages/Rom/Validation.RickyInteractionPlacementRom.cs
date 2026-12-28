@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRickyInteractionPlacementRom()
     {
         ValidateRickyPlacementCapacityRom();
@@ -104,6 +105,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRickyPlacementCapacityRom()
     {
         foreach (bool batched in new[] { false, true })

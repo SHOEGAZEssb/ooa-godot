@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonLikeLikeSeeds()
     {
         var random = CaptureOracleRandomForValidation();
@@ -72,6 +73,7 @@ public partial class ValidationRoot
         GD.Print("Validated Crown Like Like live Ember/Pegasus/Gale collision, burn health handoff, stun duration and enemy-count completion in single/batched updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonLikeLikeContact()
     {
         var random = CaptureOracleRandomForValidation();
@@ -129,6 +131,7 @@ public partial class ValidationRoot
         GD.Print("Validated Crown $4:$9f Like Like approach, real capture, shield dialogue/release, cooldown and repeat in single/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonLikeLikeSourceData()
     {
         var data = LikeLikeBehaviorProfile.For(AgesGameContent.AssetRoot);
@@ -167,6 +170,7 @@ public partial class ValidationRoot
         GD.Print("Validated Like Like $24 source operands, collision masks, graphics and shield-loss text.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonLikeLikeStateMachine()
     {
         LoadValidationRoom(4, 0x91);

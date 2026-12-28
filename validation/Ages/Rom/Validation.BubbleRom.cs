@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateBubbleRom()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -86,6 +87,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated $5:$3e Bubble movement, animation, shared RNG, text/scroll gates and real Link contact against clean-US dispatch; delayed jinx, Whisp Ring, item cancellation, text pause and 180-update sword recovery through split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBubbleJinxRom(bool batched, bool immune)
     {
         ReinitializeGameplayForValidation();

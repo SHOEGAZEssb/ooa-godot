@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedTreasureVisualsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

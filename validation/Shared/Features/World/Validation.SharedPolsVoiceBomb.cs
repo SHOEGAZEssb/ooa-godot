@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedPolsVoiceBombRom()
     {
         LoadValidationRoom(4, 0x65);

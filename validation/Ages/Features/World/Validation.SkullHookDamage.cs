@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSkullHookDamage()
     {
         var collisions = ObjectCollisionDatabase.For(AgesGameContent.AssetRoot);

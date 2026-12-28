@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownPushContact()
     {
         var cases = new[] { 0f,0.25f,0.75f }.Select(fraction => (Room:0x9e,Fraction:fraction,Direction:0))

@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateLinkContactDamageHandoffRom()
     {
         FieldInfo fraction = typeof(Player).GetField("_damageAccumulator", BindingFlags.Instance | BindingFlags.NonPublic)!;

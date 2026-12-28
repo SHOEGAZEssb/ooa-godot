@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateArmosBodyPublicationRom()
     {
         var cases=new System.Collections.Generic.List<(int,int,int,int,Vector2,int)>

@@ -4,8 +4,10 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateBoomerangLifecycleRom() => ValidateBoomerangGameplayRom(0);
 
+    [Godot.IgnoreMember]
     private void ValidateBoomerangTerrainRom()
     {
         // independent source cases: ordinary solid $2e, overworld passable
@@ -13,11 +15,16 @@ public sealed partial class ValidationRoot
         for (int terrain = 1; terrain <= 5; terrain++) ValidateBoomerangGameplayRom(terrain);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBoomerangAllocationRom() => ValidateBoomerangGameplayRom(6);
+    [Godot.IgnoreMember]
     private void ValidateBoomerangAirborneRom() => ValidateBoomerangGameplayRom(0, airborne: true);
+    [Godot.IgnoreMember]
     private void ValidateRaftBoomerangRom() => ValidateBoomerangGameplayRom(0, raft: true);
+    [Godot.IgnoreMember]
     private void ValidateMinecartBoomerangRom() => ValidateBoomerangGameplayRom(0, minecart: true);
 
+    [Godot.IgnoreMember]
     private void ValidateBoomerangGameplayRom(int terrain, bool airborne = false, bool raft = false, bool minecart = false)
     {
         static T Private<T>(object owner, string field) => (T)owner.GetType().GetField(field,

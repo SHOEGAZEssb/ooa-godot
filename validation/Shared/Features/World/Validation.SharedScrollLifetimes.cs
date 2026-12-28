@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedFloatingImageScrollRom()
     {
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -245,6 +246,7 @@ public sealed partial class ValidationRoot
         ((PlayerWorld)root._scene.Player.World).Satchel.Pegasus.Clear();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedScrollAdmissionDraw()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

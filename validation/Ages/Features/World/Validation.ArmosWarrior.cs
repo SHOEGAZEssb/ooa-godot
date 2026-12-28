@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateArmosWarriorFight()
     {
         RunArmosWarriorFight(batch: true, reserveSlots: true);
@@ -222,6 +223,7 @@ public sealed partial class ValidationRoot
         public void SetTransitionDrawOffset(Vector2 offset) { }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateArmosWarriorSourceData()
     {
         var targetBounds = new Rect2(new Vector2(94.75f, 94.75f), new Vector2(12, 12));

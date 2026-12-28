@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRingListTextSpeedsRom() => RunRingListTextRom(true, true, true);
 
     private void RunRingListTextRom(bool comparePixels, bool compareFrames = false, bool otherTextSpeeds = false)

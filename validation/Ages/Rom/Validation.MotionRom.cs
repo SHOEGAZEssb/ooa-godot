@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private static void ValidateOracleMovementRom()
     {
         var rom = new ObjectMotionRom();
@@ -74,6 +75,7 @@ public sealed partial class ValidationRoot
         GD.Print($"Validated {cases} clean-ROM movement cases: all supported speed/angle/fraction combinations, wrapping, slots and raw speeds.");
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateOracleAnglesRom()
     {
         var rom = new ObjectMotionRom();
@@ -101,6 +103,7 @@ public sealed partial class ValidationRoot
         GD.Print($"Validated {cases} clean-ROM relative angles: all signed magnitude pairs, equal positions, band thresholds and coordinate wrap.");
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateOracleVerticalMotionRom()
     {
         var rom = new ObjectMotionRom();

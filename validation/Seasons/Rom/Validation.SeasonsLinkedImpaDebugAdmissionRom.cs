@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsLinkedImpaDebugAdmissionRom() =>
         WithGameplayCheckpoint(OracleGame.Seasons, (root, _) =>
         {

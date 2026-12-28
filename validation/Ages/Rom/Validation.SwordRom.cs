@@ -52,6 +52,7 @@ public sealed partial class ValidationRoot
             $"{context}: native immobilized=${rom[0xcc61]:x2}, runtime sword movement={player.SwordAllowsMovement}.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSwordTimingRom()
     {
         foreach (int direction in Enumerable.Range(0, 4))
@@ -92,6 +93,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated executed-ROM sword swing/hold/charge/spin/Energy timing, four directions, release and repeat, geometry, movement and sound boundaries.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSwordCollisionRngRom()
     {
         int cases = 0, rare = 0;
@@ -131,6 +133,7 @@ public sealed partial class ValidationRoot
         GD.Print($"Validated {cases} ROM sword level/ring/health/RNG combinations including {rare} Whimsical rare hits.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSwordPokeRom()
     {
         foreach (bool wall in new[] { false, true })

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSynchronizedBlockScroll()
     {
         foreach (bool batch in RomHostSchedules(0))

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSmogOwnerEffects()
     {
         var treasures = new TreasureDatabase(AgesGameContent.AssetRoot);

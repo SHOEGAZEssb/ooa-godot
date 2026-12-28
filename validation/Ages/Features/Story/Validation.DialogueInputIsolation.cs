@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateDialogueClockInputIsolation()
     {
         // reproduce serial CI's prior-scenario edge in the same host frame.

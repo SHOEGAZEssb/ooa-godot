@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterWaves()
     {
         // literal source golden for the shared sine table also protects the

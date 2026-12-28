@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoomLoadTileEventsRom()
     {
         // execute native layout decoding and the complete substitution caller;
@@ -101,6 +102,7 @@ public sealed partial class ValidationRoot
             "cache restoration and actual D3 bridge initialization through split/batched updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRollingRidgeVines()
     {
         static Vector2 Point(int packed) => new((packed & 15) * 16 + 8, (packed >> 4) * 16 + 8);

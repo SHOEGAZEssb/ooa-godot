@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGaleMovementScratch()
     {
         // isolate ecom_galeSeedEffect's counter boundary. CrownWhispSeeds

@@ -3,11 +3,16 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterSurfaceRom() => ValidateUnderwaterSurfaceRom(false);
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterDungeonSurfaceRom() => ValidateUnderwaterSurfaceRom(true);
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterWarpHoleRom() => ValidateUnderwaterSurfaceRom(true, down: true);
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterWhirlpoolRom() => ValidateUnderwaterSurfaceRom(false, whirlpool: true);
 
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterEquippedSurfaceRom()
     {
         // checkUseItems checks only A in top-down underwater rooms, before
@@ -21,6 +26,7 @@ public sealed partial class ValidationRoot
             ValidateUnderwaterSurfaceRom(false, equippedB: item);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterSurfaceRom(bool dungeon, bool down = false, bool whirlpool = false,
         int equippedB = 0)
     {

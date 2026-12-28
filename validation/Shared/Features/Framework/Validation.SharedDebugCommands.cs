@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedDebugCommands()
     {
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })

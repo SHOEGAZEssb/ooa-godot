@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoomTransitionSounds()
     {
         // link.s warpTransition2/3/4 request $6e only on the source side.

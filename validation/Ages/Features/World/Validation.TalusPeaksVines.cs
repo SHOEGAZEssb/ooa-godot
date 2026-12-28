@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTalusPeaksVines()
     {
         // roomSpecificTileChanges.s:$21/$22 dispatch to 0:61/0:51.

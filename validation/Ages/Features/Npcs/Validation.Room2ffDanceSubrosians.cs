@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom2ffDanceSubrosians()
     {
         // objects/ages/mainData.s:group2MapffObjectData (US branch) places

@@ -78,6 +78,7 @@ public sealed partial class ValidationRoot
         SomariaPrivate<FrontendRom>(native, "_rom").Call(0xc100, 0x0d);
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePumpkinHeadMultipartAdmissionRom()
     {
         ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x13);
@@ -129,6 +130,7 @@ public sealed partial class ValidationRoot
             "The body must retry its own PART allocation without reallocating any ENEMY children.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePumpkinHeadExposureRom()
     {
         ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x13);
@@ -182,6 +184,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePumpkinHeadFollowOffsetsRom()
     {
         ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x13);
@@ -226,6 +229,7 @@ public sealed partial class ValidationRoot
     private static int F1Count(SomariaRom native, int id) => Enumerable.Range(0, 16)
         .Count(slot => native[0xd0c0 + slot * 256] != 0 && native[0xd0c1 + slot * 256] == id);
 
+    [Godot.IgnoreMember]
     private void ValidateRemainingPartAdmissionRom()
     {
         CompareHeadThwompAdmissionRom();

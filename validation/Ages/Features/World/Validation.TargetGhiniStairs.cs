@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTargetGhiniStairs()
     {
         var source = new EnemyDatabase(AgesGameContent.AssetRoot).GetRoomObjects(5, 0x9b).Single();

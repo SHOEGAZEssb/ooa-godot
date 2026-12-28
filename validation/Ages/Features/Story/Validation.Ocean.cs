@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateOceanZoraDialogue()
     {
         var npcs = new NpcDatabase(AgesGameContent.AssetRoot);
@@ -55,6 +56,7 @@ public sealed partial class ValidationRoot
         FailIf(_entities.Entities<NpcCharacter>().Single(n=>n.Record.Id==0xab).TextId!=0x3442,"Zora pollution text was not reselected on re-entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateKingZoraQuestChoiceHandoff()
     {
         // scripts.s: TX_3408 falls through into TX_3409. Both prompts use
@@ -163,6 +165,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated King Zora $5:ab input-driven Yes/No handoff, refusal/repeat, Library Key, release and cancellation with split/batched updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateKingZoraOceanStory()
     {
         _inventory.GiveTreasure(TreasureId.MermaidSuit,0);
@@ -220,6 +223,7 @@ public sealed partial class ValidationRoot
 
 
 
+    [Godot.IgnoreMember]
     private void ValidateKingZoraSwordSecret()
     {
         foreach(int startingSword in new[]{1,2})

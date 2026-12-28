@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedBuzzBlobEmberRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -84,6 +85,7 @@ public sealed partial class ValidationRoot
         link.EndCutsceneControl();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedBuzzBlobBombRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

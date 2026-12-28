@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePreparedIntroHandoff()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -209,6 +210,7 @@ public sealed partial class ValidationRoot
         ValidatePreparedSavedGameHandoff();
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePreparedSavedGameHandoff()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -315,6 +317,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated saved-file preparation, single entry commit, resumed play, cancellation and repeated selections across host batching.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDeferredGameplayAssets()
     {
         const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -372,6 +375,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated deferred gameplay assets, first-use sword pixels, repeated dispatch and graphics state isolation.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGameplayScenePreload()
     {
         byte[] save = _saveData.Serialize();

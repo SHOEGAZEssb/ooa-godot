@@ -28,6 +28,7 @@ public sealed partial class ValidationRoot
             $"{label}: zero counter must reveal Link and subtract two quarters.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFloorDoorRespawnState()
     {
         foreach (bool batched in new[] { false, true })

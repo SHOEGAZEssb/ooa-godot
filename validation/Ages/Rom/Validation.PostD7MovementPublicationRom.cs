@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePostD7MovementPublicationRom()
     {
         foreach (bool batched in new[] { false, true })

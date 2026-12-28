@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateNayruMonkeyEscapeAnimationRom()
     {
         ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false); LoadNayruIntroValidationRoom();
@@ -28,6 +29,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNayruAudienceFleeRom()
     {
         foreach (string selected in new[] { "Bear", "Monkey", "Rabbit", "Boy", "Bird", "All" })

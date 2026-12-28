@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownDungeonArrowMoblins()
     {
         // enemy0cSubidData: $11/$10 selects extraEnemyData[$11]

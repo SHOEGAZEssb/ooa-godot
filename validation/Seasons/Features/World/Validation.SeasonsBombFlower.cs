@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsBombFlowerDelivery()
     {
         foreach (int occupied in new[] { 0, 29, 31 }) ReplayBombFlowerDelivery(occupied);
@@ -106,6 +107,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsBombFlowerPickupRom()
     {
         var root = StartSeasonsAfterImpa(false);

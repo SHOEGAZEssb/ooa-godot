@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSpikeTilesRom()
     {
         foreach (int ring in new[] { 0xff, (int)RingId.RedLuck, (int)RingId.ArmorL3,

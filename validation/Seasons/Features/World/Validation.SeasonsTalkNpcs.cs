@@ -6,6 +6,7 @@ public sealed partial class ValidationRoot
     private static (LinkCollisionRom Graphics, int TileBase) LoadSeasonsNpcGraphics(int id, int subId = 0) =>
         LoadInteractionGraphics(OracleGame.Seasons, id, subId);
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsMrsRuulRom()
     {
         foreach (bool linked in new[] { false, true })
@@ -132,6 +133,7 @@ public sealed partial class ValidationRoot
         Talk(0x29, 1); ExpectText(0x0b1d);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsNpcBranchTimingRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -176,6 +178,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsMasterDiverReward()
     {
         foreach (bool alreadyMet in new[] { false, true })
@@ -235,6 +238,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsTalkNpcPredicates()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -410,6 +414,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsTalkNpcConversations()
     {
         foreach (bool batched in new[] { false, true })
@@ -480,6 +485,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsNpcInitializationTailsRom()
     {
         WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
@@ -526,6 +532,7 @@ public sealed partial class ValidationRoot
         });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsTalkNpcNativeUpdates()
     {
         foreach(bool batched in new[]{false,true})
@@ -656,6 +663,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsTalkNpcBindings()
     {
         // positioned source rows in mainData.s, including mutually selected story alternatives.
@@ -791,6 +799,7 @@ public sealed partial class ValidationRoot
         finally{root.Free();}
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSokraMittensAndBooks()
     {
         foreach(bool batched in new[]{false,true})
@@ -870,6 +879,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsMiscNpcState()
     {
         foreach (bool batched in new[] { false, true })

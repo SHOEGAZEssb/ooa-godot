@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownWallFollowers()
     {
         foreach (byte collision in new byte[] { 0x10, 0x1c, 0x1f })

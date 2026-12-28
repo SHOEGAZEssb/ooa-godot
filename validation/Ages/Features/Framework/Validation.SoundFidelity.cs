@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSoundShortEffects()
     {
         // independently executed on SameBoy CGB-E, commit 213a12ce93d6:
@@ -152,6 +153,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated CGB envelope-write transients, band-limited PCM, repeated text/cursor effects, and actual file-selection audio updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSoundOutputTiming()
     {
         var data = new OracleSoundData(AgesGameContent.AssetRoot);
@@ -272,6 +274,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated the native mixer across steady/batched/uneven host frames, bounded stall recovery, and a continuous PCM join.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSoundDriverControls()
     {
         var data = new OracleSoundData(AgesGameContent.AssetRoot);
@@ -355,6 +358,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated sound queue, all six exact fades, NR50 publication, restart cancellation, disable and resume.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSoundDriverHandoffs()
     {
         var data = new OracleSoundData(AgesGameContent.AssetRoot);
@@ -411,6 +415,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated shared physical square/wave handoffs, music noise attenuation, and the music-volume mute latch.");
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateNoiseJump()
     {
         // Independent, one-edge CGB recurrence. Exhaust the 15-bit register
@@ -439,6 +444,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSoundApuTiming()
     {
         ValidateNoiseJump();
@@ -498,14 +504,22 @@ public sealed partial class ValidationRoot
 
     // separate contiguous ranges let process shards share the expensive catalog
     // trace. Together they retain every sound and all 4096 original updates.
+    [Godot.IgnoreMember]
     private void ValidateSoundDriverCatalog00To1f() => ValidateSoundDriverCatalogRange(0x00, 0x20);
+    [Godot.IgnoreMember]
     private void ValidateSoundDriverCatalog20To3f() => ValidateSoundDriverCatalogRange(0x20, 0x40);
+    [Godot.IgnoreMember]
     private void ValidateSoundDriverCatalog40To5f() => ValidateSoundDriverCatalogRange(0x40, 0x60);
+    [Godot.IgnoreMember]
     private void ValidateSoundDriverCatalog60To7f() => ValidateSoundDriverCatalogRange(0x60, 0x80);
+    [Godot.IgnoreMember]
     private void ValidateSoundDriverCatalog80To9f() => ValidateSoundDriverCatalogRange(0x80, 0xa0);
+    [Godot.IgnoreMember]
     private void ValidateSoundDriverCataloga0Tobf() => ValidateSoundDriverCatalogRange(0xa0, 0xc0);
+    [Godot.IgnoreMember]
     private void ValidateSoundDriverCatalogc0Tode() => ValidateSoundDriverCatalogRange(0xc0, 0xdf);
 
+    [Godot.IgnoreMember]
     private void ValidateSoundDriverCatalogRange(int first, int end)
     {
         var data = new OracleSoundData(AgesGameContent.AssetRoot);
@@ -620,6 +634,7 @@ public sealed partial class ValidationRoot
             $"{game} standalone audio lost its fractional update or produced different PCM from three application ticks.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSoundApplicationBatching()
     {
         CheckSoundBatching(OracleGame.Ages);

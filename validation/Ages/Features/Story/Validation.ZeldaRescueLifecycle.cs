@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateZeldaRescueLifecycle()
     {
         // independent state-zero gates; the saved bit alone does not create Zelda

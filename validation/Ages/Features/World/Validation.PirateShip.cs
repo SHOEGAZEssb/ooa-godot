@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePirateShipBoarding()
     {
         foreach (bool linked in new[] { false, true })
@@ -60,6 +61,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated visible pirate ship, reserved slot, real sea boarding, both eras and spawn gates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePirateCaptainExchange()
     {
         foreach (bool linked in new[] { false, true })
@@ -149,6 +151,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated captain refusal/retry, era dialogue, crew slot ordering and native jump, Scale/Eyeball handoff, both warps and departure persistence.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePirateShipDeparture()
     {
         foreach (bool linked in new[] { false, true })
@@ -217,6 +220,7 @@ public sealed partial class ValidationRoot
         throw new InvalidOperationException($"Pirate ${actor.Record.Id:x2}:${actor.Record.SubId:x2} is unreachable through $5:f8 collision geometry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePirateCrewDialogueAndCancellation()
     {
         foreach (bool batched in new[] { false, true })

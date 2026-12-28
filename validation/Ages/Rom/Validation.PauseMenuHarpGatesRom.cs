@@ -3,11 +3,16 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePauseMenuHarpGatesRom() => RunPauseMenuInstrumentGatesRom(false);
+    [Godot.IgnoreMember]
     private void ValidatePauseMenuFluteGatesRom() => RunPauseMenuInstrumentGatesRom(true);
+    [Godot.IgnoreMember]
     private void ValidatePauseMenuHarpCompletionRom() => RunPauseMenuInstrumentGatesRom(false, true);
+    [Godot.IgnoreMember]
     private void ValidatePauseMenuFluteTextCompletionRom() => RunPauseMenuInstrumentGatesRom(true,
         lowHealthWarning: true, naturalTextCompletion: true);
+    [Godot.IgnoreMember]
     private void ValidateHudHeartBeepInstrumentRom()
     {
         RunPauseMenuInstrumentGatesRom(false, lowHealthWarning: true);

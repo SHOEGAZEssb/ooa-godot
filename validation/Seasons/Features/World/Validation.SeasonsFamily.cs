@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsFamily()
     {
         // warpSource7623: both doors in Horon Village lead to group 3.

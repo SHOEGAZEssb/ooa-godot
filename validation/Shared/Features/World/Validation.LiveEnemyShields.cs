@@ -14,6 +14,7 @@ public sealed partial class ValidationRoot
             "The $4d Hardhat's thrown-pot column must apply ENEMYDMG_14 recoil and preserve its health.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLiveEnemyShieldCollisions()
     {
         foreach (var game in new[] { OracleGame.Ages,OracleGame.Seasons })

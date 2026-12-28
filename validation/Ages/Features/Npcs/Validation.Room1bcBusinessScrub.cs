@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateIslandBusinessScrubs()
     {
         // businessScrub.s:@sellingShield uses subid $00 plus max(0,shield-1)

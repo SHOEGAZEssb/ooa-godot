@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTokayShopItemScriptRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -105,6 +106,7 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTokayShopkeeperScriptRom()
     {
         foreach(bool batched in new[]{false,true})
@@ -199,6 +201,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTokayMuseumStatuesRom()
     {
         foreach(bool batched in new[]{false,true})

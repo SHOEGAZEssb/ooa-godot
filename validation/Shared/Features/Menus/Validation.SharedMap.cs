@@ -5,6 +5,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedMap()
     {
         // independent clean-US ROM goldens: native $0d/$0e/$0f headers decoded

@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateBlackTowerRestoredRabbitsRom()
     {
         foreach(bool batched in new[]{false,true})
@@ -84,6 +85,7 @@ public sealed partial class ValidationRoot
             FailIf(owner.HasState||_entities.EntityAdapters<RestoredRabbitRoomEntity>().Any(),"Cancellation must retire all restoration rabbits.");
         }
     }
+    [Godot.IgnoreMember]
     private void ValidateBlackTowerRestoredFamilyRom()
     {
         foreach(bool batched in new[]{false,true})

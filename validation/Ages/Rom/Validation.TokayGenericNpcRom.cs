@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTokayGenericNpcRom()
     {
         // tokay.s:@textIndices and @initSubid1f; all eight placed generic

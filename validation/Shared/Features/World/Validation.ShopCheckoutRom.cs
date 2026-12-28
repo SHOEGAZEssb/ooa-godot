@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateShopStockGraphicsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -99,6 +100,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateShopPickupMovementRom()
     {
         InitializeCompletedIntroRoom(2, 0x5e, clearEntities: false);
@@ -166,6 +168,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAdvanceShopOfferRom()
     {
         InitializeCompletedIntroRoom(3, 0xfe, clearEntities: false);
@@ -223,6 +226,7 @@ public sealed partial class ValidationRoot
         throw new InvalidOperationException("Advance keeper never opened the original Gasha offer.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateShopCheckoutRom()
     {
         InitializeCompletedIntroRoom(2, 0x5e, clearEntities: false);

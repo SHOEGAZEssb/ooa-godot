@@ -12,6 +12,7 @@ public sealed partial class ValidationRoot
         else root._seasonsGameplay!.LoadRoom(room, season: 2);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedFlowerScrollRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -114,6 +115,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedFlowerSwordRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

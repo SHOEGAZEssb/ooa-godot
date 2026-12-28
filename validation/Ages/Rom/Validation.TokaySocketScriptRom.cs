@@ -6,6 +6,7 @@ public sealed partial class ValidationRoot
     private void VisitTokayEntranceStateZeroForValidation() =>
         _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
 
+    [Godot.IgnoreMember]
     private void ValidateTokayEntrancePlacementRom()
     {
         foreach (bool completed in new[] { false, true })
@@ -40,6 +41,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTokaySocketScriptRom()
     {
         foreach (bool batch in new[] { false, true })

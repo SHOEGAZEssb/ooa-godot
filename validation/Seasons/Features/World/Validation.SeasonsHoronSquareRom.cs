@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsHoronSquareRom()
     {
         foreach (bool batched in BothRomHostSchedules) ReplayHoronSquare(batched);

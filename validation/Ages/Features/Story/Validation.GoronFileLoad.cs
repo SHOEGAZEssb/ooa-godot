@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGoronFileLoad()
     {
         // scriptHelper.s:goron_determineTextForGenericNpc, subid $0c rows

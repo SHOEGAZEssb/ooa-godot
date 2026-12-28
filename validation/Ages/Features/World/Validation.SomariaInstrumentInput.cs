@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSomariaInstrumentInput()
     {
         // checkUseItems allocates both inputs before updating ParentItem2..5.

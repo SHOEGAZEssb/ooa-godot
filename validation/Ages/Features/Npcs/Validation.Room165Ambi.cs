@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom165Ambi()
     {
         // ambi.s:@initSubid0a reads the linked-game byte and the past

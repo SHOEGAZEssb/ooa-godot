@@ -44,6 +44,7 @@ public sealed partial class ValidationRoot
             $"Heart Ring ${ring:x2} must resume its source refill on fresh accepted ground movement.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateHeartRingCompanionRom()
     {
         int fixture = 0;

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGoronScriptPublicationRom()
     {
         // scripts.s source command lines, with independently traced incoming
@@ -57,6 +58,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGoronRockSpawnerBirthRom()
     {
         foreach (var position in new[] { new Vector2(72, 96), new Vector2(40, 112) })
@@ -88,6 +90,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGoronDebrisPublicationRom()
     {
         foreach (bool punching in new[] { false, true })

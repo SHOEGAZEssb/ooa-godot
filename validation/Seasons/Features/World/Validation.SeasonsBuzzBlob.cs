@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsBuzzBlobRoamingRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -44,6 +45,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsBuzzBlobRom()
     {
         var root = StartSeasonsAfterImpa(false);

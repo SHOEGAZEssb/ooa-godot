@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsBiggoronRom()
     {
         foreach (bool batched in BothRomHostSchedules) ReplayBiggoron(batched);

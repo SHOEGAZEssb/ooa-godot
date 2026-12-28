@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePastBipinGiftRom()
     {
         // Ages-only $28:$0a uses the same slot-dispatched family actor as
@@ -68,6 +69,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFamilyRefillsRom()
     {
         const byte warrior = 1, stage = 9, oneHeart = 1, fullRefill = 2, injuredHealth = 4;
@@ -174,6 +176,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFamilyTimingRom()
     {
         ReinitializeGameplayForValidation();

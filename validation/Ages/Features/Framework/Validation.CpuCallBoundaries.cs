@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private static void ValidateCpuCallBoundaries()
     {
         byte[] memory = new byte[0x10000];

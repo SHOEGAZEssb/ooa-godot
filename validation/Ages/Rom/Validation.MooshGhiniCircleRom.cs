@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMooshGhiniCircleRom()
     {
         // clean-US scripts.s: enter each asm15 helper, then execute the real

@@ -11,6 +11,7 @@ public sealed partial class ValidationRoot
         StageNpcEssences((byte)(stage == 0 ? 0 : stage == 3 ? 0x40 : 4));
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedTownNpcRecords()
     {
         foreach (bool linked in new[] { false, true })
@@ -55,6 +56,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated six newly supported town records' progression, linked/unlinked selection, fixed palettes/poses, initialization lifetime and reachable repeat dialogue.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateForestNpcRecords()
     {
         int[] rooms = [0x82, 0x80, 0x71, 0x82, 0x82, 0x82, 0x72, 0x81];
@@ -120,6 +122,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePostgameNpcRecords()
     {
         int[] ids = [0x36, 0x37, 0x3c, 0x39, 0x5d];
@@ -207,6 +210,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated all five postgame records, dialogue source content, exact waits, repeat/cancellation, shared boy signal and singing children in both stepping modes.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAdlarAndRupeeGift()
     {
         foreach (bool batched in new[] { false, true })
@@ -281,6 +285,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Adlar's five initialization branches, first-talk flag and re-entry; old man's 200-rupee gift, wallet cap, HUD handoff and repeats.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePastNayruAndImpaRecords()
     {
         foreach (bool linked in new[] { false, true })
@@ -330,6 +335,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated past Nayru and Impa visibility lifetimes, source dialogue, linked differences and reachable repeats.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateWaitingAnimalGraphicsRom()
     {
         foreach (var (maku, finished) in new[] { (false, false), (true, false), (true, true) })
@@ -355,6 +361,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateWaitingNayruAnimals()
     {
         foreach (bool batched in new[] { false, true })
@@ -403,6 +410,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated bear $5d:$02/v$00 and its ordered monkey/rabbit children across all 16 progression combinations, including child creation before parent deletion and reachable repeated dialogue.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCheapScrubPurchases()
     {
         foreach(bool batched in new[]{false,true})
@@ -438,8 +446,11 @@ public sealed partial class ValidationRoot
         GD.Print("Validated cheap scrub shield levels, purchase outcomes, repeated prompts and cancellation in both stepping modes.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAdvanceShopRecord() => ValidateAdvanceShopRecordCore(false);
+    [Godot.IgnoreMember]
     private void ValidateAdvanceShopMovementPublicationRom() => ValidateAdvanceShopRecordCore(true);
+    [Godot.IgnoreMember]
     private void ValidateAdvanceShopRecordCore(bool nativeMovement)
     {
         foreach(bool batched in new[]{false,true})
@@ -567,6 +578,7 @@ public sealed partial class ValidationRoot
         _roomEvents.CommandTraceSink=null;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRalphBeforeCurrentsRecord()
     {
         foreach(bool batched in new[]{false,true})

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateAirborneBoundaryRom()
     {
         const byte highBit = 0x80, idle = 2, requested = 4, scrolling = 3, initialDirection = 2;

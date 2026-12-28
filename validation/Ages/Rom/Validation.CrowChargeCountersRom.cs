@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrowChargeCountersRom()
     {
         foreach(int angle in new[]{0,8,16,24})

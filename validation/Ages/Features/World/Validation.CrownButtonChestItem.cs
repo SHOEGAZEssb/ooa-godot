@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownButtonChestItem()
     {
         Vector2 Center(int p)=>new((p&15)*16+8,(p>>4)*16+8);

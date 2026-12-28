@@ -20,6 +20,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSoundMixerBoundaries()
     {
         var bulkSamples = new List<Vector2>();

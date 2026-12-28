@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedMooshShadowRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -99,6 +100,7 @@ public sealed partial class ValidationRoot
             $"{game} Moosh must flutter, alternate shadow frames and land without a shadow.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTerrainShadows()
     {
         // data/terrainEffects.s: shadowAnimation = $01,$13,$04,$20,$08.

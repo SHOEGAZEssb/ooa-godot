@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsNatzuBridgeRom()
     {
         const byte room = 0x56, solved = 0x40;

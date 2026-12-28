@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsHoronShop()
     {
         ValidateSeasonsInteriorDoorway(0xe6, 0xa6, 0x45);

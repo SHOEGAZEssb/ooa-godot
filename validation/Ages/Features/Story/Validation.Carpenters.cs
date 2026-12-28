@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom025Carpenters()
     {
         CarpenterEvent quest = _roomEvents.Get<CarpenterEvent>();
@@ -222,6 +223,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated room 0:25 carpenter search choices, linked gating, all returned masks, source-ordered bridge scripts/jumps/columns/departures, dialogue animation, completion, re-entry, scrolling, and cancellation.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCarpenterFacing()
     {
         ReinitializeGameplayForValidation();

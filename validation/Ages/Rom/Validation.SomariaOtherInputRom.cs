@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSomariaOtherInput()
     {
         // itemUsageTables.s: Shield selector5, Boomerang selector2,

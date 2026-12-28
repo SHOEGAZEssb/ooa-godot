@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSwitchHookUnderwaterVelocityResetRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -49,20 +50,29 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSwitchHookLifecycleRom() => ValidateSwitchHookGameplayRom(false);
 
+    [Godot.IgnoreMember]
     private void ValidateSwitchHookTileExchangeRom() => ValidateSwitchHookGameplayRom(true);
 
+    [Godot.IgnoreMember]
     private void ValidateSwitchHookWaterExchangeRom() => ValidateSwitchHookGameplayRom(true, true);
+    [Godot.IgnoreMember]
     private void ValidateSwitchHookUnderwaterExchangeRom() => ValidateSwitchHookGameplayRom(true, underwater: true);
 
+    [Godot.IgnoreMember]
     private void ValidateSwitchHookAllocationRom() => ValidateSwitchHookGameplayRom(false, allocation: true);
+    [Godot.IgnoreMember]
     private void ValidateSwitchHookAirborneRom() => ValidateSwitchHookGameplayRom(false, airborne: true);
 
+    [Godot.IgnoreMember]
     private void ValidateSwitchHookPegasusExchangeRom() => ValidateSwitchHookGameplayRom(true, pegasus: true);
 
+    [Godot.IgnoreMember]
     private void ValidateSwitchHookGroundAnimationRom() => ValidateSwitchHookGameplayRom(true, checkAnimation: true);
 
+    [Godot.IgnoreMember]
     private void ValidateSwitchHookGameplayRom(bool exchange, bool water = false, bool allocation = false, bool airborne = false, bool underwater = false, bool pegasus = false, bool checkAnimation = false)
     {
         int hostCase1 = 0;

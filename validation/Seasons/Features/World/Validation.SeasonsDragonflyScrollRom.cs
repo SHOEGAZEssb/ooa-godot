@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDragonflyScrollRom()
     {
         const int source = 0xc6, destination = 0xc5, dragonfly = 0x53, autumn = 2;

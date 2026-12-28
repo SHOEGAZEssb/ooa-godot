@@ -5,6 +5,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private static void ValidateHotPaths()
     {
         var snapshot = new ApplicationInputSnapshot(["move_right", "attack"], ["attack"], Vector2.Right);

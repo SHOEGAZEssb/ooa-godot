@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateLinkedCreditsStaffRollRom()
     {
         for(int fixture=0;fixture<4;fixture++)

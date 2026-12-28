@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateBlackTowerShovelPublicationRom()
     {
         foreach (int room in new[] { 0xe1, 0xe2 })
@@ -70,6 +71,7 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBlackTowerPatrolScrollInitializationRom()
     {
         ReinitializeGameplayForValidation();
@@ -112,6 +114,7 @@ public sealed partial class ValidationRoot
         _runtimeState.SetField("wScrollMode", 1);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBlackTowerPatrolPublicationRom()
     {
         var placements = new[] { (Room: 0xe7, Pattern: 0), (Room: 0xe7, Pattern: 1),
@@ -394,6 +397,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateBlackTowerBlockerPublicationRom()
     {
         foreach (int variant in Enumerable.Range(0, 8))

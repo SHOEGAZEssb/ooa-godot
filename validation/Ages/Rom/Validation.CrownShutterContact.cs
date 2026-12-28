@@ -4,6 +4,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownShutterContact()
     {
         var contact = typeof(DungeonDoorRoomEntity).GetMethod("OverlapsLink",

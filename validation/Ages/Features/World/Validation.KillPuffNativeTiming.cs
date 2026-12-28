@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateKillPuffNativeTiming()
     {
         foreach (bool batch in new[] { false, true })

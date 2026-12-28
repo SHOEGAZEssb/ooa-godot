@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateFountainDecorations()
     {
         var data = new FountainDatabase(AgesGameContent.AssetRoot);

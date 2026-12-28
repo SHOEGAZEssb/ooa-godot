@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeaEffectRoomAdmissionRom()
     {
         string pack = AgesGameContent.AssetRoot;
@@ -39,6 +40,7 @@ public sealed partial class ValidationRoot
             "The surface controller must dispatch state zero and remain harmless on dry terrain.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSuctionPitsRom()
     {
         // source-derived literals, independently of the runtime table reader.

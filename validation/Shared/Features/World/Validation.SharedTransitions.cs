@@ -22,6 +22,7 @@ public sealed partial class ValidationRoot
         LargeRoomArrival(room, game, CaveEntrancePosition, CaveEntranceTransition).RevealCameraOrigin();
 
     // staged linkState0e caller. Only Seasons places the Dragon Key controller.
+    [Godot.IgnoreMember]
     private void ValidateSharedBackgroundScrollLinkRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -96,6 +97,7 @@ public sealed partial class ValidationRoot
         });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedLargeRoomRevealRom()
     {
         foreach (var game in new[] { OracleGame.Seasons, OracleGame.Ages })
@@ -193,6 +195,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedDoorwayHandoff()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

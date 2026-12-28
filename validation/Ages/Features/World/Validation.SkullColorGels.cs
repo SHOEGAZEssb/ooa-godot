@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSkullDungeonColorGels()
     {
         var data = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -131,6 +132,7 @@ public sealed partial class ValidationRoot
         ValidateColorGelScreenTransition();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateColorGelScreenTransition()
     {
         void Step(int count = 1, Action? observe = null)
@@ -206,6 +208,7 @@ public sealed partial class ValidationRoot
         FailIf(_entities.OutgoingEntities<ColorChangingGelCharacter>().Count != 0, "Room replacement retained scrolling Gels.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSkullColorGelHookLoop()
     {
         void Step(int n = 1, bool press = false) =>

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSkullStationaryOrb()
     {
         CompareSkullStationaryOrbRom();
@@ -57,6 +58,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated stationary orb source buffers, full solid collision, real Sword repeat, native PART/chest handoff, text freeze and local palette.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSkullOrbScripts()
     {
         CompareSkullMovingOrbRom();

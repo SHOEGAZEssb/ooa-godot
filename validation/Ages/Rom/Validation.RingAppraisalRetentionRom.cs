@@ -3,7 +3,9 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRingAppraisalRetentionRom() => RunRingAppraisalRetentionRom(false);
+    [Godot.IgnoreMember]
     private void ValidateRingAppraisalRepeatedRemovalRom() => RunRingAppraisalRetentionRom(true);
 
     private void RunRingAppraisalRetentionRom(bool repeated)

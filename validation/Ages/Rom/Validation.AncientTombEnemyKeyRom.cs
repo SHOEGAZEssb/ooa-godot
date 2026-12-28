@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateAncientTombEnemyKeyRom()
     {
         ValidateAncientTombEnemyKeyScrollRom();
@@ -116,6 +117,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated clean-US D8 enemy-key slot attachment, XYZ/flicker, fall/puff, other-enemies-alive grant, re-entry and first-slot mismatch bug.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAncientTombEnemyKeyScrollRom()
     {
         foreach (bool collected in new[] { false, true })

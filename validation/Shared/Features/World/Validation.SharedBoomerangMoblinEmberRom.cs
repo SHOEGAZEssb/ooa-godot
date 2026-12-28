@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedBoomerangMoblinEmberRom()
     {
         CheckSharedMoblinEmberRom(EnemyId.BoomerangMoblin);
@@ -68,6 +69,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedArrowMoblinEmberRom() => CheckSharedMoblinEmberRom(EnemyId.ArrowMoblin);
 
     private void CheckSharedMoblinEmberRom(int enemy)

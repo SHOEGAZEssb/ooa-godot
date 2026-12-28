@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSkullPeahatCycle()
     {
         var profile = EnemyBehaviorTables.For(AgesGameContent.AssetRoot).Peahat;

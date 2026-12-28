@@ -4,12 +4,19 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMapFramePixelsRom() => ValidateMapMenuRom(false, compareOam: true, comparePixels: true, compareFramePixels: true);
+    [Godot.IgnoreMember]
     private void ValidateInteriorMapFramePixelsRom() => ValidateMapMenuRom(true, compareOam: true, comparePixels: true, compareFramePixels: true);
+    [Godot.IgnoreMember]
     private void ValidateLargeInteriorMapFramePixelsRom() => ValidateMapMenuRom(true, true, true, comparePixels: true, compareFramePixels: true);
+    [Godot.IgnoreMember]
     private void ValidateRetainedDungeonMapFramePixelsRom() => RunDungeonMapRetainedMinimapRom(true, comparePixels: true, compareFramePixels: true);
+    [Godot.IgnoreMember]
     private void ValidateGaleMapFramePixelsRom() => RunGaleMenuNavigationRom(true, true);
+    [Godot.IgnoreMember]
     private void ValidateDungeonMapFramePixelsRom() => RunDungeonMapInitializationRom(false, true, comparePixels: true, compareFramePixels: true);
+    [Godot.IgnoreMember]
     private void ValidateAlternateDungeonMapFramePixelsRom() => RunDungeonMapInitializationRom(true, true, comparePixels: true, compareFramePixels: true);
 
     private void CompareMapFramePixelsRom(MenuRom rom, ref Texture2D? previousBackground,

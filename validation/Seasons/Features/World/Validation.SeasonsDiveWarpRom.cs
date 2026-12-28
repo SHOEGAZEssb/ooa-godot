@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDiveWarpRom() => WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
     {
         var session = root._seasonsGameplay!;
@@ -12,6 +13,7 @@ public sealed partial class ValidationRoot
         CompareSeasonsDive(session, app, batched, 0, 0x6e, 0x0d, new(0x68, 0x5f), approach: true);
     });
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsUnderwaterPassagesRom() => WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
     {
         var s = root._seasonsGameplay!;

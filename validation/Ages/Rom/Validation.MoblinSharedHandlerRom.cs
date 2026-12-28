@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMoblinSharedHandlerRom()
     {
         foreach (int id in new[] { 0x0c, 0x20, 0x22 })

@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownOrbPlacements()
     {
         // PART_ORB $03:$00 source placements. Isolate their projectile

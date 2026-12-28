@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSnakesRemainsPassage()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -71,6 +72,7 @@ public sealed partial class ValidationRoot
             "The west ladder must return to the $11 stair in top-down $4:1f.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSnakesRemainsThwompsRom()
     {
         foreach (bool small in new[] { true, false })
@@ -131,6 +133,7 @@ public sealed partial class ValidationRoot
         ValidateAgesThwompInitializationRom();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAgesThwompInitializationRom()
     {
         WithGameplayCheckpoint(OracleGame.Ages, (root, batched) =>

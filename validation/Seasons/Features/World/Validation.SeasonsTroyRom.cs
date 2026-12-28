@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsTroyRom()
     {
         const int group = 5, room = 0x0f, slot = 2, page = 0xd200, enemyCount = 0xcc30;

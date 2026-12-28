@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedTileProperties()
     {
         // clean-US tileTypesTable/hazardCollisionTable pointer streams, not

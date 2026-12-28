@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGameplaySceneGraph()
     {
         Vector2 roomViewportSize = new(
@@ -69,6 +70,7 @@ public sealed partial class ValidationRoot
             "world-node containment, top-HUD camera offset, and fixed UI presentation values.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMenuLifecycleFoundation()
     {
         bool processEnabled = _player.IsProcessing();
@@ -187,6 +189,7 @@ public sealed partial class ValidationRoot
             "forced game-over fade-in from white, and captured-state restoration.");
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateOracleObjectMath()
     {
         OracleObjectMovement movement = OracleObjectMovement.Shared;
@@ -282,6 +285,7 @@ public sealed partial class ValidationRoot
             "rendering, Z integration, cardinal decoding, and screen boundaries.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateOracleRandom()
     {
         var firstParse = new OracleRandom();
@@ -368,6 +372,7 @@ public sealed partial class ValidationRoot
             "cutscene-only load exclusion.");
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateCutsceneCommandSchema()
     {
         const string harpPath = AgesGameContent.AssetRoot + "cutscenes/harp_of_ages_commands.tsv";
@@ -486,6 +491,7 @@ public sealed partial class ValidationRoot
             "field shapes, actor enumeration, and runner result contracts.");
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateCutsceneDefaultDeny()
     {
         var source = new CutsceneCommandSource(
@@ -521,6 +527,7 @@ public sealed partial class ValidationRoot
             "script, label, command index, and source line.");
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateRoomTileChanges()
     {
         OracleSaveData save = OracleSaveData.CreateStandardGame(OracleGame.Ages);
@@ -677,6 +684,7 @@ public sealed partial class ValidationRoot
             "operations, and room 0:3a's closed-to-open Nayru-house warp.");
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateRoomEventTimeline()
     {
         var timeline = new RoomEventTimeline();
@@ -1108,6 +1116,7 @@ public sealed partial class ValidationRoot
             "channel priority, stop controls, and output teardown.");
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateGraphicsCache()
     {
         ValidateBulkPaletteShades();

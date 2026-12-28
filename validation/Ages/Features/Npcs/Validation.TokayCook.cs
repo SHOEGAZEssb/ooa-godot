@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTokayCookScript()
     {
         var commands = CutsceneCommandCatalog.Load(AgesGameContent.AssetRoot + "cutscenes/tokay_cook_commands.tsv");
@@ -143,6 +144,7 @@ public sealed partial class ValidationRoot
         ValidateTokayCookCancellation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTokayCookCancellation()
     {
         foreach (bool batched in new[] { false, true })

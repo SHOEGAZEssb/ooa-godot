@@ -42,6 +42,7 @@ public sealed partial class ValidationRoot
         return actor;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionWaitingFidelity()
     {
         foreach (int id in new[] { 0x0b, 0x0c, 0x0d })
@@ -78,6 +79,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated all companions' vulnerable/unencumbered mount gates and unmounted hole respawn without Link damage or ownership transfer.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMooshCliffFidelity()
     {
         PrepareCompanionFidelityRoom();
@@ -111,6 +113,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Moosh state $07 cliff gate, 20-update anticipation, launch, rear-wall crossing and retained airborne arc.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionAttackFidelity()
     {
         PrepareCompanionFidelityRoom();

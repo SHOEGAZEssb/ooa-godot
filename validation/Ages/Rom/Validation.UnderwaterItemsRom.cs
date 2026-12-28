@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterItemsRom()
     {
         // native parent state0 gates, independently traced in itemParents:
@@ -74,6 +75,7 @@ public sealed partial class ValidationRoot
         GD.Print("Compared all 11 rejected Ages items, all five Satchel seeds, both buttons, underwater floors and side-view Flippers/Mermaid water: native parent/child rejection, movement, counters, ammo, sounds, RNG, text and repeats in split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterAllowedItemsRom()
     {
         // these handlers have underwater animations, not a rejection gate.

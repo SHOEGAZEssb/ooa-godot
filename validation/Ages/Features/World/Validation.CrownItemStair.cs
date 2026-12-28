@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownItemStair()
     {
         foreach (int item in new[] { TreasureId.CaneOfSomaria, TreasureId.Shooter, TreasureId.SwitchHook })

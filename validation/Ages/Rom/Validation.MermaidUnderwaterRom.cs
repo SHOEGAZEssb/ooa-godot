@@ -4,19 +4,28 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMermaidUnderwaterRom()
     {
         ValidateMermaidUnderwaterRom(false);
         ValidateMermaidUnderwaterRom(false, punching: true);
     }
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterHoleRom() => ValidateMermaidUnderwaterRom(true);
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterWaterRom() => ValidateMermaidUnderwaterRom(false, water: true);
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterCliffCoastRom() => ValidateMermaidUnderwaterRom(false, cliffCoast: true);
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterCurrentRom() => ValidateMermaidUnderwaterRom(false, currents: true);
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterFloorRom() => ValidateMermaidUnderwaterRom(false, floors: true);
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterConveyorRom() => ValidateMermaidUnderwaterRom(false, conveyors: true);
+    [Godot.IgnoreMember]
     private void ValidateUnderwaterCurrentEdgesRom() => ValidateMermaidUnderwaterRom(false, currents: true, edges: true);
 
+    [Godot.IgnoreMember]
     private void ValidateMermaidUnderwaterRom(bool holes, bool water = false, bool cliffCoast = false,
         bool currents = false, bool floors = false, bool conveyors = false, bool edges = false, bool punching = false)
     {

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePumpkinBodyPublicationRom()
     {
         int moves=0,choices=0,stomps=0;

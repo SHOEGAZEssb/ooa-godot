@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateFrontendIntroRom()
     {
         int hostCase1 = 0;
@@ -99,6 +100,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated clean-US boot/input gate, cinematic, title countdown/replay, sound/RNG order and file-thread transfer through split/batched application updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMainMenuRom()
     {
         foreach (bool batched in new[] { false, true })

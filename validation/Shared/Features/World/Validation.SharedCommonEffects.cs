@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedRockDebrisScrollRom()
     {
         foreach(OracleGame game in new[]{OracleGame.Ages,OracleGame.Seasons})
@@ -45,6 +46,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedGrassDebrisFreezeRom()
     {
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -88,6 +90,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedTerminalSparkleRom()
     {
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -137,6 +140,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedCommonEffects()
     {
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })

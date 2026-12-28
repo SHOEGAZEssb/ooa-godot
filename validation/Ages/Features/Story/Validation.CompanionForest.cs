@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom034Interactions()
     {
         FailIf(_inventory.AnimalCompanion != 0, "Room 0:34 default-companion fixture must start unassigned.");
@@ -81,19 +82,28 @@ public sealed partial class ValidationRoot
         GD.Print("Validated room 0:34 default assignment, all companion descriptions, fairy sequence and persistent flags.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDimitriForestRescue()
         => ValidateDimitriForestRescueRoute(linked: false);
 
+    [Godot.IgnoreMember]
     private void ValidateDimitriForestRescueLinked()
         => ValidateDimitriForestRescueRoute(linked: true);
 
+    [Godot.IgnoreMember]
     private void ValidateRickyForestQuest() => ValidateDimitriForestRescueRoute(false, 0x0b, true);
+    [Godot.IgnoreMember]
     private void ValidateRickyForestQuestLinked() => ValidateDimitriForestRescueRoute(true, 0x0b, true);
+    [Godot.IgnoreMember]
     private void ValidateMooshForestQuest() => ValidateDimitriForestRescueRoute(false, 0x0d, true);
+    [Godot.IgnoreMember]
     private void ValidateMooshForestQuestLinked() => ValidateDimitriForestRescueRoute(true, 0x0d, true);
+    [Godot.IgnoreMember]
     private void ValidateDimitriForestQuest() => ValidateDimitriForestRescueRoute(false, 0x0c, true);
+    [Godot.IgnoreMember]
     private void ValidateDimitriForestQuestLinked() => ValidateDimitriForestRescueRoute(true, 0x0c, true);
 
+    [Godot.IgnoreMember]
     private void ValidateDimitriForestRescueRoute(bool linked, int companion = 0x0c, bool fullQuest = false)
     {
         _saveData.SetLinkedGame(linked);
@@ -179,7 +189,9 @@ public sealed partial class ValidationRoot
         GD.Print($"Validated companion ${companion:x2} forest quest (linked={linked}), fairy signals, flute reward, mount-gated reset and persistence.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDebugRickyFlute() => ValidateDebugCompanionFlute(0x0b, primaryButton: true);
+    [Godot.IgnoreMember]
     private void ValidateFlutePresentation()
     {
         // treasureDisplayData_flute: Strange, Ricky, Dimitri, Moosh.
@@ -233,9 +245,12 @@ public sealed partial class ValidationRoot
         FailIf(ReferenceEquals(high, low), "Absolute tile $118 collided with tile $18/palette $01 in the sprite cache.");
         GD.Print("Validated all four flute inventory/HUD variants and every pixel of seven playing frames, including absolute source tiles and cache isolation.");
     }
+    [Godot.IgnoreMember]
     private void ValidateDebugDimitriFlute() => ValidateDebugCompanionFlute(0x0c, primaryButton: false);
+    [Godot.IgnoreMember]
     private void ValidateDebugMooshFlute() => ValidateDebugCompanionFlute(0x0d, primaryButton: true);
 
+    [Godot.IgnoreMember]
     private void ValidateDebugCompanionFlute(int companion, bool primaryButton)
     {
         // the retail treasure selects an animal but must remain a Strange Flute
@@ -264,6 +279,7 @@ public sealed partial class ValidationRoot
         GD.Print($"Validated F1 callable flute ${companion:x2}, equipped {(primaryButton ? "A" : "B")} input, entrance, waiting, mounting and save state.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAwardedCompanionFlute(int companion, bool primaryButton = false)
     {
         // the quest ends mounted. This isolated call fixture starts with an
@@ -309,6 +325,7 @@ public sealed partial class ValidationRoot
             $"airborne={_player.TopDownAirborne}, Link={_player.Position}, animal={node.Position}, health={_player.HealthQuarters}.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateForestHintFairies()
     {
         for (int bits = 0; bits < 8; bits++)
@@ -335,6 +352,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated forest hint fairies $49:$0e-$10, all eight flag combinations, graphics, Z and talk geometry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateForestQuestIntroduction()
     {
         _saveData.SetGlobalFlag(AgesGlobalFlag.CompanionLostInForest, false);
@@ -387,6 +405,7 @@ public sealed partial class ValidationRoot
         FailIf(_transitions.ScrollActive, "Forest quest scroll did not complete.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDimitriForestEntry()
     {
         _inventory.GiveTreasure(TreasureId.Flute, 0x0c);

@@ -124,6 +124,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedMapleAdmissionRom()
     {
         int cases = 0;

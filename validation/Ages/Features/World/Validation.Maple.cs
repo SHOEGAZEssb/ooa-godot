@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMapleEvents()
     {
         ValidateMapleImportedContract();
@@ -26,6 +27,7 @@ public sealed partial class ValidationRoot
             "outcome/departure persistence, and Touching Book to Magic Oar exchange.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleScreenTransitionLock()
     {
         LoadValidationRoom(1, 0x02);
@@ -64,6 +66,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleImportedContract()
     {
         var database = new MapleEventDatabase(AgesGameContent.AssetRoot);
@@ -271,6 +274,7 @@ public sealed partial class ValidationRoot
     private static int SignedByte(int value) =>
         value >= 0x80 ? value - 0x100 : value;
 
+    [Godot.IgnoreMember]
     private static void ValidateMapleInventoryDrops()
     {
         var treasures = new TreasureDatabase(AgesGameContent.AssetRoot);
@@ -311,6 +315,7 @@ public sealed partial class ValidationRoot
             "Maple dropped Pegasus Seeds without the original mistaken treasure-$07 check.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleSpawnThresholds()
     {
         using var harness = new MapleValidationHarness(
@@ -363,6 +368,7 @@ public sealed partial class ValidationRoot
             "Maple's Ring did not lower the encounter boundary to 15 kills.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleSpecialObjectAdmission()
     {
         // roomInitialization.s tests enabled before resetting kills or writing
@@ -437,6 +443,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleTargetOrdering()
     {
         using var harness = new MapleValidationHarness(
@@ -483,6 +490,7 @@ public sealed partial class ValidationRoot
         return item;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMaplePastEncounter()
     {
         using var harness = new MapleValidationHarness(
@@ -566,6 +574,7 @@ public sealed partial class ValidationRoot
             "Maple's past greeting, race result, departure, or persistent meeting state failed.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleRewards()
     {
         using var harness = new MapleValidationHarness(
@@ -703,6 +712,7 @@ public sealed partial class ValidationRoot
             $"Maple reward item ${record.Index:x2} entered hazards from all six test origins.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleBookExchange()
     {
         using var harness = new MapleValidationHarness(
@@ -738,6 +748,7 @@ public sealed partial class ValidationRoot
             "set completion, clear the temporary bit, and depart.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleLinkedVehicle()
     {
         using var harness = new MapleValidationHarness(

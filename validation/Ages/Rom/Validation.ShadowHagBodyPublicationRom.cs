@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateShadowHagSeedCollisionRom()
     {
         foreach (int item in new[] { ItemId.EmberSeed, ItemId.ScentSeed, ItemId.PegasusSeed })
@@ -33,6 +34,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateShadowHagDoorWaitRom()
     {
         foreach (bool full in new[] { false, true })
@@ -94,6 +96,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateShadowHagBodyPublicationRom()
     {
         int moves=0,ends=0,lateMoves=0;

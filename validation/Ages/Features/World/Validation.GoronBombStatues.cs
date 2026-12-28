@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGoronBombStatueArrivalGraphics()
     {
         LoadValidationRoom(3, 0x1e);
@@ -33,6 +34,7 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGoronBombStatues()
     {
         // mainData.s: group3Map4eObjectData; interactionData.s: $6b:$13/$14;

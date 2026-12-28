@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateLinkAirRecoilRom()
     {
         FieldInfo heartCounter = typeof(Player).GetField("_heartRingDistanceFixed", BindingFlags.Instance | BindingFlags.NonPublic)!;

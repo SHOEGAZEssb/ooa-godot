@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMermaidBridgeRom()
     {
         foreach (bool batch in new[] { false,true })
@@ -149,6 +150,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated clean-US Mermaid orb/bridge actual Sword contact, script carry/order, full-pool failure, timed northward half-steps, text pause and flag-backed re-entry in split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMermaidConjunctionRom()
     {
         foreach (bool batch in new[] { false,true })

@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateKingMoblinDefeatTiming()
     {
         foreach(bool batch in new[]{false,true})
@@ -94,6 +95,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateKingMoblinBombsAndRecentering()
     {
         void Step(Vector2 movement=default)

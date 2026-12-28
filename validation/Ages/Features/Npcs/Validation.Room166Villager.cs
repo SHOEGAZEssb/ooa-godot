@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom166Villager()
     {
         // villager.s:@initSubid08 deletes for getGameProgress_2<$04, then

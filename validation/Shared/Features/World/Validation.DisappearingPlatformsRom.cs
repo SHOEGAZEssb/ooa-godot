@@ -28,6 +28,7 @@ public sealed partial class ValidationRoot
 
     // Independent staged object-pass fixture: retail handlers in both
     // ROMs use only the WRAM page byte, even when the occupants differ.
+    [Godot.IgnoreMember]
     private void ValidateSharedRiderPageAliasRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -101,6 +102,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedDisappearingPlatformsRom()
     {
         const int id = 0xa3, firstSlot = 2, rowBytes = 4;

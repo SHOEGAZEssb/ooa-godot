@@ -40,6 +40,7 @@ public sealed partial class ValidationRoot
         return (hand, adapter, native);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateWallmasterScrollAdmissionRom()
     {
         WithGameplayCheckpoint(OracleGame.Ages, (root, _) =>
@@ -104,6 +105,7 @@ public sealed partial class ValidationRoot
         });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateWallmasterCollisionIdentityRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -163,6 +165,7 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateWallmasterBiggoronMaskRom()
     {
         foreach (bool batched in new[] { false, true })

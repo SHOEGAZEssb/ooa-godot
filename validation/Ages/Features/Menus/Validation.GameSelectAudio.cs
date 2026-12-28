@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGameSelectAudio()
     {
         string directory = Path.Combine(Path.GetTempPath(), $"oracle-selector-audio-{Guid.NewGuid():N}");

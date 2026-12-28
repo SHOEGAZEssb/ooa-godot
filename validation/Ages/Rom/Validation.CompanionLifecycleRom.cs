@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCompanionUpdateGatesRom()
     {
         int hostCase3 = 0;
@@ -36,6 +37,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateDimitriWaterDismountRom()
     {
         int hostCase2 = 0;
@@ -59,6 +61,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionScrollRom()
     {
         var graphics = new ScreenTransitionGraphicsDatabase(AgesGameContent.AssetRoot);
@@ -100,6 +103,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRickyTornadoAllocationRom()
     {
         int hostCase1 = 0;

@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsRootDungeonFirstKey()
     {
         foreach(bool batched in new[]{false,true})
@@ -97,6 +98,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsRootDungeonMapChest()
     {
         foreach(bool batched in new[]{false,true})
@@ -163,6 +165,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsRootDungeonBlockRoom()
     {
         foreach(bool batched in new[]{false,true})

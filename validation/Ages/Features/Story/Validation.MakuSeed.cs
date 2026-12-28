@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMakuSeedSequence()
     {
         foreach (bool linked in new[] { false, true })
@@ -147,6 +148,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Maku $0e source wait/descent boundaries, linked/unlinked Twinrova scenes, ordered room sets $12/$13, reward/flags/map state, actual repeat conversation, and batched updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMakuSeedReturnAndCancellation()
     {
         foreach (bool linked in new[] { false, true })
@@ -243,6 +245,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated both Maku Seed return branches, reachable repeated conversation, and cancellation before/during descent and reveal.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMakuLateAdviceProgression()
     {
         foreach (bool batched in new[] { false, true })

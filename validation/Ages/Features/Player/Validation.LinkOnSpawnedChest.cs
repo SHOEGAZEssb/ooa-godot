@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateLinkOnSpawnedChest()
     {
         var seeds = new SeedSatchelDatabase(AgesGameContent.AssetRoot);

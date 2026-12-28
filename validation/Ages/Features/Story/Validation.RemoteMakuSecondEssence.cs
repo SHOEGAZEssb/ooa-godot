@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRemoteMakuHudPlacement()
     {
         bool originalBottom = _presentationSettings.HudBottom;
@@ -118,6 +119,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated remote Maku top/bottom HUD placement in both eras through hidden dialogue, full-screen fade, completion, cancellation and re-entry with individual/batched gameplay updates.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRemoteMakuSecondEssenceCutscene()
     {
         const int group = 1;

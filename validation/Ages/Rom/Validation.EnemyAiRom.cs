@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateEnemyAiRom()
     {
         LoadValidationRoom(0, 0x33);

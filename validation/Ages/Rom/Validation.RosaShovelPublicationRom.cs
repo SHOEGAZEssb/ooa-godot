@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRosaShovelPublicationRom()
     {
         // Both placed objects reserve pages before the first handler visit.

@@ -3,7 +3,9 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateStalfosWalkPublicationRom() => CompareStalfosPublicationRom([0,2]);
+    [Godot.IgnoreMember]
     private void ValidateStalfosDodgePublicationRom() => CompareStalfosPublicationRom([1,3]);
 
     private void CompareStalfosPublicationRom(int[] forms)

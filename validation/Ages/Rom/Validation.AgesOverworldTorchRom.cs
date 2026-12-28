@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSpiritsGraveTorchScriptRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -64,6 +65,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAgesOverworldTorchRom()
     {
         // Ages has no $90:$02 producer. Stage a permanent PART $06 in group zero on Tokay Island.

@@ -13,6 +13,7 @@ public sealed partial class ValidationRoot
         return new(rgba[at] / 255f, rgba[at + 1] / 255f, rgba[at + 2] / 255f, rgba[at + 3] / 255f);
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateSpritePixelSnapshots()
     {
         var pixels = new byte[16 * 16 * 4];

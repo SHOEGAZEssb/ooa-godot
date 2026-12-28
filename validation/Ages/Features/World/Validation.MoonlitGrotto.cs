@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom449EchoingHowl()
     {
         const double update = FixedUpdateClock.UpdateDelta;
@@ -190,6 +191,7 @@ public sealed partial class ValidationRoot
             "warp, and persistent re-entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom44aShadowHagBoss()
     {
         const double Update = FixedUpdateClock.UpdateDelta;
@@ -625,6 +627,7 @@ public sealed partial class ValidationRoot
             "and re-entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom44dSubterrorMiniboss()
     {
         const double Update = FixedUpdateClock.UpdateDelta;
@@ -905,6 +908,7 @@ public sealed partial class ValidationRoot
             "two-bounce vulnerability, shared RNG, death, portal, and re-entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom44bMoonlitGrottoInteractions()
     {
         const double Update = FixedUpdateClock.UpdateDelta;
@@ -1106,6 +1110,7 @@ public sealed partial class ValidationRoot
             "flag-$80 single-tile persistence, and completed re-entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom44eMoonlitGrotto()
     {
         const double Update = FixedUpdateClock.UpdateDelta;
@@ -1530,6 +1535,7 @@ public sealed partial class ValidationRoot
             "exact respawn timing.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom456MoonlitGrotto()
     {
         const double Update = FixedUpdateClock.UpdateDelta;
@@ -1793,6 +1799,7 @@ public sealed partial class ValidationRoot
             "drop producers, and ROOMFLAG_ITEM re-entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom45eMoonlitGrotto()
     {
         const double Update = FixedUpdateClock.UpdateDelta;
@@ -1980,6 +1987,7 @@ public sealed partial class ValidationRoot
             "small key $58/$58, collection, and ROOMFLAG_ITEM re-entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom458MoonlitGrotto()
     {
         const double Update = FixedUpdateClock.UpdateDelta;
@@ -2297,6 +2305,7 @@ public sealed partial class ValidationRoot
             "Moldorms, live enemy count, and delayed Seed Shooter chest $59.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom45bMoonlitGrotto()
     {
         const double Update = FixedUpdateClock.UpdateDelta;
@@ -2627,6 +2636,7 @@ public sealed partial class ValidationRoot
             "red Zols, live enemy counts, and left/down shutter clear.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom464MoonlitGrotto()
     {
         ComparePatternKeyPlacementRom(blockPatterns:true);
@@ -2728,6 +2738,7 @@ public sealed partial class ValidationRoot
             "source collector/no-change grab and ROOMFLAG_ITEM re-entry checks.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMoonlitGrottoCrystalCutsceneFreeze()
     {
         const double Update = FixedUpdateClock.UpdateDelta;
@@ -2851,6 +2862,7 @@ public sealed partial class ValidationRoot
             "frozen Peahats/Zols, and next-update control restoration.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom461MoonlitGrotto()
     {
         const double Update = FixedUpdateClock.UpdateDelta;

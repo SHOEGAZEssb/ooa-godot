@@ -3,9 +3,12 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateDeepWaterDiveRom() => ValidateDeepWaterDiveRom(false);
+    [Godot.IgnoreMember]
     private void ValidateDeepWaterDungeonDiveRom() => ValidateDeepWaterDiveRom(true);
 
+    [Godot.IgnoreMember]
     private void ValidateDeepWaterDiveRom(bool dungeon)
     {
         int hostCase1 = 0;

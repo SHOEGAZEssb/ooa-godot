@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTimedSeedReflectors()
     {
         var data = new DungeonMechanicDatabase();
@@ -110,6 +111,7 @@ public partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTriggerSeedReflectorsRom()
     {
         foreach (bool batch in new[] { false, true })

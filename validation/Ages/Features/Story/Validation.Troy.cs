@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTroySecret()
     {
         LoadValidationRoom(5,0xd8); StepGameplayUpdates(4,Vector2.Zero);

@@ -4,6 +4,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSmogEntry()
     {
         var signal = new BossShutterSignal(new OracleRuntimeState(OracleGame.Ages));

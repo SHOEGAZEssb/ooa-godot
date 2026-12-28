@@ -17,6 +17,7 @@ public sealed partial class ValidationRoot
         return root;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsFirstSwordBindings()
     {
         var root=StartSeasonsAfterImpa(false);
@@ -57,6 +58,7 @@ public sealed partial class ValidationRoot
         finally {root.Free();}
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsFirstSwordSequence()
     {
         foreach(bool batched in new[]{false,true})
@@ -170,6 +172,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsFirstSwordPuzzles()
     {
         foreach(bool batched in new[]{false,true})
@@ -234,6 +237,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsPushBlockShuttersRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -336,6 +340,7 @@ public sealed partial class ValidationRoot
         finally { button.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsFirstSwordApproach()
     {
         foreach(bool batched in new[]{false,true})

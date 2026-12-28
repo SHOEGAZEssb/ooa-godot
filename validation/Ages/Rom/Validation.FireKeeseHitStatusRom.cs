@@ -4,7 +4,9 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateFireKeeseBiggoronHitStatusRom() => CompareFireKeeseHitStatusRom(false);
+    [Godot.IgnoreMember]
     private void ValidateFireKeeseBombHitStatusRom() => CompareFireKeeseHitStatusRom(true);
 
     private void CompareFireKeeseHitStatusRom(bool bomb)

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownTorchTileQueue()
     {
         int[] positions = [0x22,0x2a,0x82,0x8a];

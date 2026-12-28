@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsTroyCombatRom()
     {
         // troy.s:table_7a3d. Use both Darknuts and the first of each projectile producer.

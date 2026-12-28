@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateFairyControllerSlotsRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -71,6 +72,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFairyRevealSlotsRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -162,6 +164,7 @@ public sealed partial class ValidationRoot
         return fillers;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateFairyExitSlotsRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -199,6 +202,7 @@ public sealed partial class ValidationRoot
             _roomEvents.Get<FairiesWoodsEvent>().Cancel();
         }
     }
+    [Godot.IgnoreMember]
     private void ValidateFairyReturnScrollSlotsRom()
     {
         foreach (bool batched in new[] { false, true })

@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateLinkedCreditsFamilyRom()
     {
         foreach(int fixture in new[]{0,1,2})

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateWallSquish()
     {
         var record = new CrownDungeonDatabase().GetRoomRecords(4,0x9b).Single(row => row.Kind == DungeonObjectKind.WallSquish);

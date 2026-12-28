@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateEndingFinaleRom()
     {
         string[] keys=["attack","item","inventory",""];
@@ -89,6 +90,7 @@ public sealed partial class ValidationRoot
                 _inventory.ActiveRing!=0x20||!_hud.Visible||_endingScreen.Visible,"Ending cancellation must release presentation without undoing completed full-health restoration.");
         }
     }
+    [Godot.IgnoreMember]
     private void ValidateGameTransferSecretRom()
     {
         var codec=new LinkedGameNpcDatabase(AgesGameContent.AssetRoot);

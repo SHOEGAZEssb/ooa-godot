@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePatchRestoration()
     {
         var patch = _roomEvents.Get<PatchEvent>();

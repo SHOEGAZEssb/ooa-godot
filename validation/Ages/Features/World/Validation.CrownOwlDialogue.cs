@@ -3,12 +3,14 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownOwlHintRom()
     {
         LoadValidationRoom(4, 0x9b);
         CompareOwlHintRom(this, 0x3900, "Bring all to me.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCrownOwlDialogue()
     {
         foreach(bool batch in new[]{false,true})

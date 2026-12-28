@@ -4,9 +4,11 @@ public sealed partial class ValidationRoot
 {
     // direct-load fixtures. Ages group $01 has two tracks still queued after its first upload.
     // Biggoron's talking group $0d queues the open mouth just before switching to idle $0b.
+    [Godot.IgnoreMember]
     private void ValidateAgesAnimationReloadRom() =>
         CheckAnimationReload(OracleGame.Ages, 0x01, 0x07, switchAfterUpdates: 2, pending: 2);
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsAnimationReloadRom() =>
         CheckAnimationReload(OracleGame.Seasons, 0x0d, 0x0b, switchAfterUpdates: 16, pending: 1);
 

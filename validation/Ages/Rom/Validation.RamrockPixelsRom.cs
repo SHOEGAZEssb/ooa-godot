@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRamrockHandPixelsRom()
     {
         var graphics = new FrontendRom { VramDmaTransfersEnabled = true };

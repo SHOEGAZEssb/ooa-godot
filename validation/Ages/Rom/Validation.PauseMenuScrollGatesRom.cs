@@ -3,7 +3,9 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePauseMenuScrollGatesRom() => RunPauseMenuScrollGatesRom(false);
+    [Godot.IgnoreMember]
     private void ValidateHudHeartBeepScrollRom() => RunPauseMenuScrollGatesRom(true);
 
     private void RunPauseMenuScrollGatesRom(bool lowHealthWarning)

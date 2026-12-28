@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsGohmaGelsRom()
     {
         const int boss = 0x7b, gel = 0x46, enemies = 0xd080, stride = 0x100;
@@ -161,6 +162,7 @@ public sealed partial class ValidationRoot
         });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsGohmaGelHitRom()
     {
         WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>

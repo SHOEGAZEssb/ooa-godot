@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTokayIslandWorldObjects()
     {
         var eyes = new TokayEntranceEyeDatabase();
@@ -282,6 +283,7 @@ public sealed partial class ValidationRoot
             "independent `$c4:$04 insertion sequence.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTokayPresentVines()
     {
         var specs = new[]
@@ -427,6 +429,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTokayIslandInteractions()
     {
         var database = new TokayInteractionDatabase();

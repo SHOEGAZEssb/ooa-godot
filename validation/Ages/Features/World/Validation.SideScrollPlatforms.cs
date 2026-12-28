@@ -11,6 +11,7 @@ public sealed partial class ValidationRoot
         return new NativeObjectStreamReader(data, memory, () => 0).Read(data.Root(group, room)).ToArray();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMovingSideScrollPlatforms()
     {
         var interactions = new DungeonInteractionDatabase(AgesGameContent.AssetRoot);
@@ -79,6 +80,7 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNativePlatformPlacement()
     {
         foreach (bool batched in new[] { false, true })

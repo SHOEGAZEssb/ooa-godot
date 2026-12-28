@@ -4,6 +4,7 @@ public sealed partial class ValidationRoot
 {
     // Stage real dungeon source/destination rooms, then use the native
     // palette and Link handlers independently of the clone's transition.
+    [Godot.IgnoreMember]
     private void ValidateSharedDungeonHoleArrivalRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

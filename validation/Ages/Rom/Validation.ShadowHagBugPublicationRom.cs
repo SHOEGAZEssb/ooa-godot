@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateShadowHagBugSwordStatusRom()
     {
         ReinitializeGameplayForValidation();
@@ -45,6 +46,7 @@ public sealed partial class ValidationRoot
         FailIf(!actor.IsDead || boss.BugsAlive != 0, "The second native status visit must release the bug and decrement its parent.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateShadowHagBugPublicationRom()
     {
         int ties=0,finishes=0,moves=0;

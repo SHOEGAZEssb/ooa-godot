@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateJabuBubblePublicationRom()
     {
         // partCode16's four source speeds and both native state2 drift sides.

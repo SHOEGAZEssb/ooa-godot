@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMapleCutsceneGates()
     {
         foreach (bool batched in new[] { false, true })
@@ -74,6 +75,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleTransitionVisibility()
     {
         foreach (bool batched in new[] { false, true })

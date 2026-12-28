@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownShutterTriggers()
     {
         var state = typeof(DungeonDoorRoomEntity).GetField("_state",

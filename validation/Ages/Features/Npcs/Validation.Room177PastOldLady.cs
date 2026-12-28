@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom177PastOldLady()
     {
         // pastOldLady.s:@subid1 indexes exactly four scripts with

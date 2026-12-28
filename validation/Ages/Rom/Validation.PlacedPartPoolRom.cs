@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePlacedPartPoolRom()
     {
         foreach (var test in new[] { (Group: 3, Room: 0x4f, Id: 0x28),

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateChangedTileGraphicsRom()
     {
         int hostCase1 = 0;
@@ -71,6 +72,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated native logical/collision/underlying buffers and queued tile/attribute graphics in small/large rooms, full/wrapped queues, room-load clears and individual/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateChangedTileScrollRom()
     {
         foreach (bool batched in new[] { false, true })

@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsGnarledEntranceWarp()
     {
         foreach (bool batched in new[] { false, true })
@@ -71,6 +72,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsGnarledKeyholeRom()
     {
         foreach(var fixture in new[]{(Batched:false,Full:false),(Batched:true,Full:false),(Batched:false,Full:true)})

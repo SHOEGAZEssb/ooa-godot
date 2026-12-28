@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom050BombUpgradeFairy()
     {
         var fairy = _roomEvents.Get<BombUpgradeFairyEvent>();

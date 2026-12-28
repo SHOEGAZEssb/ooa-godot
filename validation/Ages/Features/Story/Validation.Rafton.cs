@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRaft()
     {
         var database = new RaftDatabase();
@@ -192,6 +193,7 @@ public sealed partial class ValidationRoot
         _runtimeState.SetField("wLinkObjectIndex", 0xd1);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRaftwreckCutscene()
     {
         RaftwreckEvent raftwreck = _roomEvents.Get<RaftwreckEvent>();
@@ -385,6 +387,7 @@ public sealed partial class ValidationRoot
             "raft retirement, and hardcoded warp to room 1:aa position $42.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateTokayTheftCutscene()
     {
         TokayTheftEvent tokay = _roomEvents.Get<TokayTheftEvent>();
@@ -451,6 +454,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Tokay theft inventory boundaries, SPECIALOBJECT animation clock, accessories, native exits, control restoration and disposed-actor re-entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRooms21eAnd21fRafton()
     {
         const int group = 2;

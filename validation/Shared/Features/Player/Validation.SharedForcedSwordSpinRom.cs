@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedState08AnimationLatchRom()
     {
         foreach(var game in new[]{OracleGame.Ages,OracleGame.Seasons})
@@ -39,6 +40,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedForcedSwordSpinRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

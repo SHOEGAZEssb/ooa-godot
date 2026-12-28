@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateFireProjectileTargetsRom()
     {
         foreach (bool batched in new[] { false, true })

@@ -7,6 +7,7 @@ public sealed partial class ValidationRoot
         { "attack", "item", "map", "inventory", "move_right", "move_left", "move_up", "move_down" }
         .Where((_, bit) => (keys & (1 << bit)) != 0).ToArray();
 
+    [Godot.IgnoreMember]
     private void ValidateInventoryFramePixelsRom() => RunInventoryMenuRom(true, true);
 
     private void RunInventoryMenuRom(bool compareHudPixels, bool compareFramePixels = false)

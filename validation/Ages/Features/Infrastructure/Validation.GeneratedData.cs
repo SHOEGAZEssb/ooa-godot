@@ -5,6 +5,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private static void ValidateSpritePaletteReaders()
     {
         // independent pins from data/ages/paletteData.s, including the RGB
@@ -45,6 +46,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated source-pinned sprite palettes, transparent RGB, array ownership and length diagnostics.");
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateGeneratedTableReader()
     {
         const string cachedPath = AgesGameContent.AssetRoot + "metadata/maku_tree_layout_override.tsv";

@@ -89,6 +89,7 @@ public sealed partial class ValidationRoot
         entities.Clear();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedWizzrobeBurnReleaseRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -130,6 +131,7 @@ public sealed partial class ValidationRoot
     }
 
 
+    [Godot.IgnoreMember]
     private void ValidateSharedWizzrobeHoleRecoilRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

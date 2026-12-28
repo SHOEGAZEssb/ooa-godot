@@ -22,6 +22,7 @@ public sealed partial class ValidationRoot
         return (maple, native);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleMainFlightHandoffRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -55,6 +56,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleRecoilMovementRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -99,6 +101,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleCollisionHeightRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -135,6 +138,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleContactGatesRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -173,6 +177,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleRaceMovementRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -218,6 +223,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleDepartureMovementRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -248,6 +254,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleRiseHandoffRom()
     {
         foreach (bool batched in new[] { false, true })

@@ -14,6 +14,7 @@ public sealed partial class ValidationRoot
         return count;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSigns()
     {
         var fallbacks = new TileInteractionFallbackDatabase(AgesGameContent.AssetRoot, _treasures);
@@ -426,6 +427,7 @@ public sealed partial class ValidationRoot
             "imported TX_510e/TX_0901 sign fallbacks, and final-message input consumption.");
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateGeneratedDialogueControlCoverage()
     {
         // raw storage markers require owner substitution before DialogueBox. Cheval resolves TX_270b
@@ -573,6 +575,7 @@ public sealed partial class ValidationRoot
         return count;
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateNpcImplementationManifest()
     {
         var database = new NpcDatabase(AgesGameContent.AssetRoot);
@@ -674,6 +677,7 @@ public sealed partial class ValidationRoot
             "enter the ordinary adapter.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNpcs()
     {
         LoadNpcValidationRoom();
@@ -838,6 +842,7 @@ public sealed partial class ValidationRoot
             "priority, and Link sprite palette 0.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNpcInteractionRouting(NpcCharacter villager)
     {
         string[] expectedSources =
@@ -957,6 +962,7 @@ public sealed partial class ValidationRoot
             "single-resolution begin/end/cancel lifecycle ownership.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom20eNpcInteractions()
     {
         const double frame = 1.0 / 60.0;
@@ -1148,6 +1154,7 @@ public sealed partial class ValidationRoot
             "direction cooldown, live refresh, and re-entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRooms145And3fcNpcInteractions()
     {
         const double frame = 1.0 / 60.0;
@@ -1428,6 +1435,7 @@ public sealed partial class ValidationRoot
             "boundary, room flag $20, and TX_4311/TX_4312/TX_4313 loop.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom148NpcInteractions()
     {
         const double frame = 1.0 / 60.0;
@@ -1714,6 +1722,7 @@ public sealed partial class ValidationRoot
             "dialogue states including linked branches and flag precedence.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom149FamilyInteractions()
     {
         const double frame = 1.0 / 60.0;
@@ -1875,6 +1884,7 @@ public sealed partial class ValidationRoot
             "SPEED_200 8.8 parabolic flights.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom149FamilyScreenTransition()
     {
         foreach (bool batched in new[] { false, true })
@@ -1948,6 +1958,7 @@ public sealed partial class ValidationRoot
             "scroll freeze/completion, first throw, repeated entry and cancellation in split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom157NpcInteractions()
     {
         const double frame = 1.0 / 60.0;
@@ -2076,6 +2087,7 @@ public sealed partial class ValidationRoot
             "room-table cases, live refresh, and re-entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom158NpcInteractions()
     {
         const double frame = 1.0 / 60.0;
@@ -2267,6 +2279,7 @@ public sealed partial class ValidationRoot
             "facing, flag precedence, negative room-table cases, and re-entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom175NpcInteractions()
     {
         var validationRoot = new Node { Name = "Room175NpcValidation" };
@@ -2443,6 +2456,7 @@ public sealed partial class ValidationRoot
             "spawned Nayru, gravity, dialogue order, and completion flags.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom176NpcInteractions()
     {
         const int group = 1;
@@ -2595,6 +2609,7 @@ public sealed partial class ValidationRoot
             "flag $01 destinations 4:e7/4:f3, $93/$ff/$01 entrance, and SND_ENTERCAVE.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLynnaShopInteractions()
     {
         if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--profile-native-construction") >= 0)
@@ -2886,6 +2901,7 @@ public sealed partial class ValidationRoot
         CheckRetailShopItemGetBoundary();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateVasuShopInteractions()
     {
         const int group = 2;
@@ -3268,6 +3284,7 @@ public sealed partial class ValidationRoot
             "finished/linked predicates; only Game Link remains a deferred boundary.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom186NpcInteractions()
     {
         const int group = 1;
@@ -3655,6 +3672,7 @@ public sealed partial class ValidationRoot
             "reusable $dc:$07 Heart Piece collection and room flag $20.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLowerBlackTowerInteractions()
     {
         const double frame = 1.0 / 60.0;
@@ -4151,6 +4169,7 @@ public sealed partial class ValidationRoot
             "SPEED_80 patrols, path blocker, exact Shovel giveitem sequence, and TX_020f checkpoint entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNpcFlagVisibility()
     {
         var validationRoot = new Node { Name = "NpcFlagVisibilityValidation" };

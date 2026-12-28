@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCollisionMasksRom()
     {
         var rom = new ObjectCollisionRom();
@@ -41,6 +42,7 @@ public sealed partial class ValidationRoot
         GD.Print($"Validated {cases} native enemy/part mask and eligibility scans plus all 125 Boomerang, Switch Hook and Gale effect rows.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLinkContactGeometryRom()
     {
         var inventory = new InventoryState(_treasures, OracleSaveData.CreateStandardGame(OracleGame.Ages));

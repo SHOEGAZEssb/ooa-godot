@@ -3,13 +3,16 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePegasusLifecycleRom() => ValidatePegasusLifecycleRom(false);
+    [Godot.IgnoreMember]
     private void ValidatePegasusAirborneRom()
     {
         ValidatePegasusLifecycleRom(true);
         ComparePegasusSideViewRom();
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePegasusLifecycleRom(bool airborne)
     {
         int hostCase1 = 0;

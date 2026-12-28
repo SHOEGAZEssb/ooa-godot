@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSpecialMovementPublicationRom()
     {
         var native=new LinkCollisionRom();int cases=0;
@@ -23,6 +24,7 @@ public sealed partial class ValidationRoot
         FailIf(cases!=69632,"Special movement must cover all declared speeds/angles/walls/alignment combinations.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateCompanionGroundPublicationRom()
     {
         foreach(int id in new[]{0x0b,0x0c,0x0d})

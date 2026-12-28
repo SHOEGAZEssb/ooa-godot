@@ -17,6 +17,7 @@ public sealed partial class ValidationRoot
             "Poe's first interaction pass did not resolve every placed slot.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom07cPoe()
     {
         ValidatePoeScrollPresentation();
@@ -372,6 +373,7 @@ public sealed partial class ValidationRoot
             "two-hand Poe Clock reward, and room-bit persistence.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom22ePoe()
     {
         PoeEvent poeEvent = _roomEvents.Get<PoeEvent>();

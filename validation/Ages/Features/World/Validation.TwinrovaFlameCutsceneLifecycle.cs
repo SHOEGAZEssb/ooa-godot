@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateTwinrovaFlameCutsceneLifecycle()
     {
         foreach (int elapsed in new[] { 0, 64, 150, 280, 470, 570 })

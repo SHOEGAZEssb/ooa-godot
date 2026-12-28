@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoom083Interactions()
     {
         var npcs = new NpcDatabase(AgesGameContent.AssetRoot);
@@ -60,6 +61,7 @@ public sealed partial class ValidationRoot
             "$8a:$00/v$01 TX_05b1 remote-Maku continuation.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom083PlacementLifetimeRom()
     {
         var root = new Node { Name = "Room083PlacementLifetimeRom" };
@@ -362,8 +364,10 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom083PickupDispatchRom() => ValidateRoom083WingDungeonCollapse(compareNative: true);
 
+    [Godot.IgnoreMember]
     private void ValidateRoom083WingDungeonCollapse(bool compareNative = false)
     {
         bool roomFlagBefore = _saveData.HasRoomFlag(

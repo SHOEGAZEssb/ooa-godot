@@ -3,10 +3,14 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSwoopFlyingMovementRom() => CompareSwoopMovementRom(0);
+    [Godot.IgnoreMember]
     private void ValidateSwoopStompTargetRom() => CompareSwoopMovementRom(1);
+    [Godot.IgnoreMember]
     private void ValidateSwoopBounceAngleRom() => CompareSwoopMovementRom(2);
 
+    [Godot.IgnoreMember]
     private void ValidateSwoopIntroFallRom()
     {
         foreach (int cameraY in new[] { 0, 0x30, 0x90 })
@@ -64,6 +68,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSwoopGroundedDeathRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -130,6 +135,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSwoopExtraGraphicsRom()
     {
         ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x34);

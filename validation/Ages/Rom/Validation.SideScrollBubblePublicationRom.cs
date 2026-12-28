@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSideScrollBubblePublicationRom()
     {
         var turnSteps=new HashSet<int>();

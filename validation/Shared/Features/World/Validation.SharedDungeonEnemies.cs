@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSharedFloormasterDeathHeightRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -76,11 +77,16 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedMoldormRom() => CompareDungeonEnemy(EnemyId.Moldorm);
+    [Godot.IgnoreMember]
     private void ValidateSharedWhispRom() => CompareDungeonEnemy(EnemyId.Whisp);
+    [Godot.IgnoreMember]
     private void ValidateSharedPeahatRom() => CompareDungeonEnemy(EnemyId.Peahat);
+    [Godot.IgnoreMember]
     private void ValidateSharedArmMimicRom() => CompareDungeonEnemy(EnemyId.ArmMimic);
 
+    [Godot.IgnoreMember]
     private void ValidateSharedArmMimicScrollRom()
     {
         WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
@@ -89,6 +95,7 @@ public sealed partial class ValidationRoot
             CheckDungeonScroll(root, batched, 4, 0x59, 0x58, EnemyId.ArmMimic, EnemyId.Moldorm, 2, 2, 9));
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedDarkRoomScrollRom()
     {
         foreach (var game in new[] { OracleGame.Seasons, OracleGame.Ages })
@@ -219,6 +226,7 @@ public sealed partial class ValidationRoot
         });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSharedEnemyScrollOrderRom()
     {
         WithGameplayCheckpoint(OracleGame.Ages, (root, batched) =>

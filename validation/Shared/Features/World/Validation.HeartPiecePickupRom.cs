@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateHeartPiecePickupRom()
     {
         foreach (byte pieces in new byte[] { 0, 3 })
@@ -27,6 +28,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateAgesHeartPieceProducerRom()
     {
         foreach (bool collected in new[] { false, true })

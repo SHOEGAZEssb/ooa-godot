@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRoomPackTransitions()
     {
         // roomPacksPresent: $38=$80, $39=$01. checkRoomPack compares low
@@ -66,6 +67,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateScreenTransitionRendering()
     {
         MeasureScrollPreparationPublications();
@@ -273,6 +275,7 @@ public sealed partial class ValidationRoot
         finally { _currentRoom.Texture.Changed -= CountRedraw; }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateScreenTransitionGraphicsPayloads()
     {
         var data = new ScreenTransitionGraphicsDatabase(AgesGameContent.AssetRoot);

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateBoomerangDrops()
     {
         FailIf(!ObjectCollisionDatabase.For(AgesGameContent.AssetRoot).PartEnabled(1, ItemCollisionType.L1Boomerang) || ObjectCollisionDatabase.For(AgesGameContent.AssetRoot).Effect(EnemyCollisionMode.Item, ItemCollisionType.L1Boomerang) != 0x24,

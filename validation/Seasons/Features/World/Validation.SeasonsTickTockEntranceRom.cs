@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsTickTockEntranceRom()
     {
         const byte room = 0xd7, target = 0x14, soil = 0x04, leaves = 0xc8, stairs = 0xe7;

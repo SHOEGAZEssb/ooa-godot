@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateLynelRom()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -79,6 +80,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated both Lynel variants against clean-ROM AI: exact RNG, walls, walk/charge animation, counters, scent and successful/failed beam allocation.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLynelGameplayRom()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -151,6 +153,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Lynel/Darknut gameplay slot and RNG order, PART$1b movement/radii/palette/lifetime, text/object/palette gates and batched host updates against ROM.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateLynelCombatRom()
     {
         LoadValidationRoom(1, 0x5b);

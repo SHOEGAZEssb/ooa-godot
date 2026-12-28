@@ -173,6 +173,7 @@ public sealed partial class ValidationRoot
         MeasureRoomAndSpritePreparation();
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateShopPriceRasterization()
     {
         var world = new AgesWorldData();
@@ -392,6 +393,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private static void ValidateUnderwaterPaletteInvalidation()
     {
         // isolate the native 16-byte row stride: only padding column 15 uses

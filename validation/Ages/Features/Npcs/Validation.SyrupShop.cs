@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSyrupShopArrivalVisibility()
     {
         foreach (bool batched in new[] { false, true })
@@ -42,6 +43,7 @@ public sealed partial class ValidationRoot
         ReinitializeGameplayForValidation();
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSyrupShopGraphics()
     {
         // interactionOamData519d4/519e5/519f6 and interactionAnimation5a2a9:
@@ -90,6 +92,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSyrupShopInteractions()
     {
         var data = new LynnaShopDatabase(syrup: true);

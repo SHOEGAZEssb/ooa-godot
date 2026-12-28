@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateEndingSecretRom()
     {
         // bounded native states, not a credits playthrough: save, decline,

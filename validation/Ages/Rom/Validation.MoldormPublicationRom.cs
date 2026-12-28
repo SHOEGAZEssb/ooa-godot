@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMoldormPublicationRom()
     {
         int bounces=0,reversals=0,moves=0;

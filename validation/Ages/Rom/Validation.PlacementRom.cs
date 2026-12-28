@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private static void ValidatePlacementBufferRom()
     {
         var rom = new PlacementRom();
@@ -50,6 +51,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated 2048 executed clean-ROM buffer generations, all 256 bytes/RNG aftermath, cursor retention and 1048576 buffered reads.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMixedRoomPlacementRom()
     {
         var memory = OracleRuntimeState.CreateInitialized(OracleGame.Ages);
@@ -116,6 +118,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoomPlacementRom()
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;

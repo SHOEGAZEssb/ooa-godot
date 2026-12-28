@@ -138,6 +138,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsMakuGate()
     {
         foreach(bool batched in new[]{false,true})
@@ -237,6 +238,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsLateMakuSeedRom()
     {
         foreach (bool linked in new[] { false, true })
@@ -301,6 +303,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsFirstMakuTree()
     {
         foreach(bool batched in new[]{false,true})

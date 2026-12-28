@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateRalphRaftonMovementRom()
     {
         foreach(int linkX in new[]{48,80})
@@ -90,6 +91,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRalphRaftonAlignmentRom()
     {
         foreach(var spec in new (int X,int Link)[]{(56,56),(56,57),(57,56),(56,80),(80,56),(0,255),(255,0)})

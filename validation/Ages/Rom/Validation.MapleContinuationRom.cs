@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMapleBombReleaseRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -48,6 +49,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMapleNoTargetContinuationRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -88,6 +90,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateMaplePartRetirementPhaseRom()
     {
         foreach (bool batched in new[] { false, true })

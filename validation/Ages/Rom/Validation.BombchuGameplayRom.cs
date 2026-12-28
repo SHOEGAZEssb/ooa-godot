@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateBombchuGameplayRom()
     {
         var walkingField = typeof(BombchuItem).GetField("_walking", BindingFlags.Instance | BindingFlags.NonPublic)!;

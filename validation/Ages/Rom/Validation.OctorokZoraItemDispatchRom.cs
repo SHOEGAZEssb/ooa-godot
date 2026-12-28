@@ -3,7 +3,9 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateOctorokItemDispatchRom() => CompareOctorokZoraItemDispatchRom(false);
+    [Godot.IgnoreMember]
     private void ValidateRiverZoraItemDispatchRom() => CompareOctorokZoraItemDispatchRom(true);
 
     private static int OctorokItemStun(EnemyCharacter enemy) =>

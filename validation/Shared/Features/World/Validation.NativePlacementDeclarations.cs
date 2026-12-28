@@ -6,6 +6,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private static void ValidateNativePlacementDeclarations()
     {
         var data = NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot);

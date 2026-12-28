@@ -119,6 +119,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSideViewLaddersRom()
     {
         int hostCase3 = 0;
@@ -158,6 +159,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated executed-ROM sideview ladders, top clamp/fractions, text pause and repeated ascent/descent in split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSideViewWaterRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -210,6 +212,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated executed-ROM sideview water entry, steering/braking, burst/repeat, pause and open/ladder surfaces through split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSideViewPitsRom()
     {
         int hostCase2 = 0;
@@ -235,6 +238,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated executed-ROM sideview ledge fall/pit boundary, fractional respawn, damage/visibility/control recovery and repeated falls in split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSideViewPlatformsRom()
     {
         CompareCircularSidePlatformsRom();
@@ -277,6 +281,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated executed-ROM ordered moving platforms, reachable boarding, rider carry/endpoint reversals, pause, dismount and room cancellation through split/batched gameplay.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSideViewPlatformScriptsRom()
     {
         // every placed $a1 subid $00-$0e, including 30-update waits and

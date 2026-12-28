@@ -41,6 +41,7 @@ public sealed partial class ValidationRoot
         SomariaPrivate<FrontendRom>(native, "_rom").Call(0xc100, 0x0d);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateEnemyAdmissionRom()
     {
         var enemies = EnemyDatabase.For(AgesGameContent.AssetRoot);

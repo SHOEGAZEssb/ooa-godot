@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateObjectSlotLifetime()
     {
         foreach (ObjectSlotPool pool in new ObjectSlotPool[] { new PartSlotPool(), new InteractionSlotPool(() => 0) })

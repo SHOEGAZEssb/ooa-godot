@@ -4,6 +4,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateInventoryIconFidelity()
     {
         // independent clean-US goldens: decode ROM $064000-$0645ff directly,
@@ -115,6 +116,7 @@ public partial class ValidationRoot
             "equipped Harp small pairs, four stored/picker OAM selections, and slate counts.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateComposedInventoryHud()
     {
         // independent RGB5 screen goldens composed from the clean ROM and

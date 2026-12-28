@@ -35,6 +35,7 @@ public sealed partial class ValidationRoot
         public override void ScriptEnded() { }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNativeScriptScrollContactRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -81,6 +82,7 @@ public sealed partial class ValidationRoot
             });
     }
 
+    [Godot.IgnoreMember]
     private void ValidateNativeScriptCountersRom()
     {
         foreach (var (bit, address) in new[] { ("100", "cd00"), ("00", "xyz"), ("08", "bfff"), ("08", "dfff") })

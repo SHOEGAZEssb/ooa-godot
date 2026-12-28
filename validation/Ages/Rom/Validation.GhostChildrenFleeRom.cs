@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateGhostChildrenScriptsRom()
     {
         ReinitializeGameplayForValidation();
@@ -77,6 +78,7 @@ public sealed partial class ValidationRoot
             "The original three child scripts must finish, show five texts and restore control.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateGhostChildrenFleeRom()
     {
         foreach (bool batched in new[] { false, true })

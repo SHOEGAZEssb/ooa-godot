@@ -29,6 +29,7 @@ public sealed partial class ValidationRoot
         StepGameplayUpdates(32, Vector2.Zero, batched: batched);
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom22fPostman()
     {
         // independent source expectations: scriptHelper.s:postmanScript,
@@ -241,6 +242,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Postman through reachable geometry and actual gameplay: repeated no-clock/decline/accept, both counter2 zero boundaries, per-update motion/animation, final wait, reward/cleanup, gates, cancellation, re-entry, and host batching.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePostmanGatesAndCancellation()
     {
         foreach (bool batched in new[] { false, true })

@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateAncientTombSlateRom()
     {
         foreach (bool batch in new[] { false, true })
@@ -63,6 +64,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated clean-US D8 slate socket approach, missing-slate text, repeated push, tile/torch writes, inventory, re-entry and chest/ground sprite pixels.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSlateTreasurePixelsRom()
     {
         ReinitializeGameplayForValidation(); LoadValidationRoom(5, 0x7e);

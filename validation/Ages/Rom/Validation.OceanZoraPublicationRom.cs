@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateOceanZoraPublicationRom()
     {
         var data=new OceanInteractionDatabase();
@@ -63,6 +64,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateOceanZoraAlignmentRom()
     {
         foreach(int counter in new[]{0,1,16,255})

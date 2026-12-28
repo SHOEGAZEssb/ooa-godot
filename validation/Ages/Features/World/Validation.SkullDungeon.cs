@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSkullDungeonBladeTraps()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);
@@ -150,6 +151,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Skull Dungeon blade traps in 4:70/78/8a: ordered placements, non-counting flags, source collision row, common RNG, corridor activation, center limit, retraction and exact cooldown/retrigger.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSkullDungeonFallingRopes()
     {
         void Step(int count = 1) =>
@@ -227,6 +229,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated Skull Dungeon 4:73 falling Ropes: source placement count, RNG order, invisible wait, camera height, gravity, collision/scent gates, landing, batched gameplay and re-entry.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSkullDungeonShroudedStalfos()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);

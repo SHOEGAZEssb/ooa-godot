@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDanceRom()
     {
         ValidateSeasonsDanceFinalTurnPixelsRom();
@@ -103,6 +104,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsDanceFinalTurnPixelsRom()
     {
         var root = StartSeasonsAfterImpa(false);

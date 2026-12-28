@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCrownMinorChestRewards()
     {
         // chestData.s: $99/$19 gives RUPEES_05 (50); $9e/$47,

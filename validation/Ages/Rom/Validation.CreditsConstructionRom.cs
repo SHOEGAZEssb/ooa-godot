@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCreditsConstructionRom()
     {
         // complete individual/batched updates, plus cancellation during impact.

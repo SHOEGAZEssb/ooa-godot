@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateButtonBridge()
     {
         var data = new CrownDungeonDatabase();

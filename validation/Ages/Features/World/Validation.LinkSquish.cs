@@ -4,6 +4,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateLinkSquish()
     {
         var data = LinkSquishDatabase.For(AgesGameContent.AssetRoot);

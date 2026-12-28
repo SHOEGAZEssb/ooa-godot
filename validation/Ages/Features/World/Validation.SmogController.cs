@@ -31,6 +31,7 @@ public partial class ValidationRoot
         public void DecrementEnemyCount() => Events.Add("decrement");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSmogController()
     {
         var data = new SmogControllerDatabase();

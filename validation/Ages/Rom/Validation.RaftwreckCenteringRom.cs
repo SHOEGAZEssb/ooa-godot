@@ -11,6 +11,7 @@ public sealed partial class ValidationRoot
         return actor;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRaftwreckPlacedEntryRom()
     {
         foreach (bool completed in new[] { false, true })
@@ -50,6 +51,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRaftwreckCenteringRom()
     {
         foreach(int x in new[]{0,64,80,96,208,255})

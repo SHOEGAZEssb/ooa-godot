@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateNuunCompanionLayouts()
     {
         int[] nuunRooms = [0x16, 0x17, 0x26, 0x27, 0x35, 0x36, 0x37];
@@ -97,6 +98,7 @@ public sealed partial class ValidationRoot
         GD.Print("Validated all seven Nuun rooms, three companion layouts, F1 switching, unassigned fallback, cache isolation, scrolling and linked/unlinked save reload.");
     }
 
+    [Godot.IgnoreMember]
     private void ValidateRoom054SeedCliffsAndBridge()
     {
         var shooter = SeedShooterRecord.Load(AgesGameContent.AssetRoot);

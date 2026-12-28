@@ -3,6 +3,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidatePalaceScrollPreloadRom()
     {
         ValidatePossessedNayruScrollPreloadRom();
@@ -118,6 +119,7 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
     private void ValidatePossessedNayruScrollPreloadRom()
     {
         // INTERAC$6d:$00 state 0 skips the introduction with flag$18,

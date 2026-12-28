@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private static void ValidateBufferedTilemaps()
     {
         const string root = AgesGameContent.AssetRoot + "cutscenes/";

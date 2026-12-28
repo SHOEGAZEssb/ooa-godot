@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateCreditsPerformanceRom()
     {
         foreach(bool batched in new[]{false,true})foreach(bool cancelFlight in new[]{false,true})

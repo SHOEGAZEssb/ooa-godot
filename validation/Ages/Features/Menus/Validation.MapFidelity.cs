@@ -3,6 +3,7 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateMapPresentationContract()
     {
         Vector2[] crowdedOam = Enumerable.Repeat(new Vector2(-8, 0), 11).ToArray();

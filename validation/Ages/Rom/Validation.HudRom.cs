@@ -4,6 +4,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateHudRom()
     {
         // probe the actual composed tilemap, before rasterization. This private

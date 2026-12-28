@@ -2,6 +2,7 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSnakesRemainsExteriorEnemiesRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -63,6 +64,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSnakesRemainsBombMerchant()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -224,6 +226,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSnakesRemainsShooterSlotReuse()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -252,6 +255,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSnakesRemainsWestKeyRoute()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -301,6 +305,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSnakesRemainsTimedKeyRom()
     {
         foreach (bool batched in new[] { false, true })
@@ -416,6 +421,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSnakesRemainsEssenceReturn()
     {
         CheckSnakesRemainsEssenceReturn(false);
@@ -461,6 +467,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSnakesRemainsWallSparksRom()
     {
         CompareSnakesRemainsEnemies(0x23, EnemyId.Spark, 2, 180);
@@ -509,6 +516,7 @@ public sealed partial class ValidationRoot
             $"angle {actor.Angle}/{native[at+9]}, position {actor.Position}/{new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)}, " +
             $"animation {actor.Animation.RemainingUpdates}/{native[at+0x20]}, parameter {actor.AnimationParameter}/{native[at+0x21]}.");
     }
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSnakesRemainsPolsVoiceRom() => CompareSnakesRemainsEnemies(0x25, EnemyId.PolsVoice, 4, 100);
 
     private void CompareSnakesRemainsEnemies(int room, int id, int expectedCount, int updates)
@@ -583,6 +591,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsFacadeVolcanoRockRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -628,6 +637,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSnakesRemainsOwl()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -659,6 +669,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSnakesRemainsPlatformsRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -716,6 +727,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSnakesRemainsBladeTrapsRom()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -765,6 +777,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSnakesRemainsTreasureRooms()
     {
         var root = StartSeasonsAfterImpa(false);
@@ -858,6 +871,7 @@ public sealed partial class ValidationRoot
         finally { root.Free(); }
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSnakesRemainsRupeeRoomRom()
     {
         var root = StartSeasonsAfterImpa(false);

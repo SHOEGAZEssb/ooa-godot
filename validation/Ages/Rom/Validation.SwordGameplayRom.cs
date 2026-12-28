@@ -39,6 +39,7 @@ public sealed partial class ValidationRoot
         return rom;
     }
 
+    [Godot.IgnoreMember]
     private void ValidateSwordGameplayRom()
     {
         int hostCase1 = 0;
