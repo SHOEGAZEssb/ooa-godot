@@ -1227,7 +1227,8 @@ public sealed partial class RoomEntityManager : IDisposable
 
 		bool textActive = TextActiveSource() || InitializedObjectsDisabledSource();
 		bool roomEntityFreezeActive = RoomEntityFreezeActive();
-		foreach (IRoomEntity entity in _activeEntities.ToArray())
+		using (var snapshot = new RoomEntitySnapshot(_activeEntities))
+		foreach (IRoomEntity entity in snapshot.Entities)
 		{
 			if (interactionsOnly && entity.NativePool != NativeObjectPool.Interaction ||
 				textActive && !UpdatesDuringDialogue(entity) ||
@@ -1254,7 +1255,8 @@ public sealed partial class RoomEntityManager : IDisposable
 			if (interactionsOnly) ProcessSpawns(frame, interactionsOnly: true);
 			else
 			{
-				foreach (IRoomEntity entity in _activeEntities.ToArray())
+				using (var snapshot = new RoomEntitySnapshot(_activeEntities))
+				foreach (IRoomEntity entity in snapshot.Entities)
 				{
 					if ((!textActive || UpdatesDuringDialogue(entity)) &&
 						entity is not MinecartRoomEntity { Riding: true } &&
@@ -1498,7 +1500,8 @@ public sealed partial class RoomEntityManager : IDisposable
 				}
 				if (phase == 2)
 				{
-					foreach (var entity in _activeEntities.ToArray())
+					using (var snapshot = new RoomEntitySnapshot(_activeEntities))
+					foreach (var entity in snapshot.Entities)
 					{
 						if (_updatedEntitiesThisFrame.Contains(entity) && entity is IRoomInteractionChildSource children)
 							children.UpdateChildren(frame, _pendingSpawns);
@@ -1523,7 +1526,8 @@ public sealed partial class RoomEntityManager : IDisposable
 		}
 
 		bool bombCollisionActive = _activeEntities.Any(entity => entity is IBombExplosionRoomEntity { CollisionEnabled: true });
-		foreach (IRoomEntity entity in _activeEntities.ToArray())
+		using (var snapshot = new RoomEntitySnapshot(_activeEntities))
+		foreach (IRoomEntity entity in snapshot.Entities)
 		{
 			if (!interactionsOnly && !timeWarpArrival && !textActive &&
 				!LegacyRoomEntityFreezeActive() &&
@@ -1589,7 +1593,8 @@ public sealed partial class RoomEntityManager : IDisposable
 		Vector2I facing,
 		Vector2 movementInput)
 	{
-		foreach (IRoomEntity entity in _activeEntities.ToArray())
+		using (var snapshot = new RoomEntitySnapshot(_activeEntities))
+		foreach (IRoomEntity entity in snapshot.Entities)
 		{
 			if (entity is IRoomPushableEntity pushable)
 				pushable.UpdatePushAttempt(linkPosition, facing, movementInput);
@@ -1715,7 +1720,8 @@ public sealed partial class RoomEntityManager : IDisposable
 					if (candidate.TryUseBracelet(player, releaseDirection)) return true;
 				}
 		}
-		foreach (IRoomEntity entity in _activeEntities.ToArray())
+		using (var snapshot = new RoomEntitySnapshot(_activeEntities))
+		foreach (IRoomEntity entity in snapshot.Entities)
 		{
 			if (!player.IsCarryingObject && entity is INativeBraceletRoomEntity) continue;
 			if (releaseDirection == Vector2I.Zero &&
@@ -1737,7 +1743,8 @@ public sealed partial class RoomEntityManager : IDisposable
 	internal bool ApplyShovelHit(Rect2 hitbox, Vector2 sourcePosition)
 	{
 		bool hit = false;
-		foreach (IRoomEntity entity in _activeEntities.ToArray())
+		using (var snapshot = new RoomEntitySnapshot(_activeEntities))
+		foreach (IRoomEntity entity in snapshot.Entities)
 		{
 			if (entity is IShovelHittableRoomEntity shovelHittable && entity is not IPostObjectItemCollisionRoomEntity &&
 				entity is not INativeShovelCollisionRoomEntity { HasShovelCollisionIdentity: true })
@@ -1813,7 +1820,8 @@ public sealed partial class RoomEntityManager : IDisposable
 				return true;
 			};
 		};
-		foreach (IRoomEntity entity in _activeEntities.ToArray())
+		using (var snapshot = new RoomEntitySnapshot(_activeEntities))
+		foreach (IRoomEntity entity in snapshot.Entities)
 		{
 			if (collectItemDrops && !deferAll &&
 				entity is ILinkSwordCollectibleRoomEntity collectible && entity is not IPostObjectMeleeCollisionRoomEntity)
@@ -1838,7 +1846,8 @@ public sealed partial class RoomEntityManager : IDisposable
 	{
 		_postObjectThrownHits.Add((hitbox, itemZ, collisionZRadius, damage));
 		Vector2 source = hitbox.GetCenter();
-		foreach (IRoomEntity entity in _activeEntities.ToArray())
+		using (var snapshot = new RoomEntitySnapshot(_activeEntities))
+		foreach (IRoomEntity entity in snapshot.Entities)
 		{
 			if (entity is IPostObjectItemCollisionRoomEntity) continue;
 			if (entity is IThrownObjectCollisionRoomEntity { HasThrownObjectCollisionIdentity: true }) continue;
@@ -2389,7 +2398,8 @@ public sealed partial class RoomEntityManager : IDisposable
 		RodOfSeasons?.Cancel();
 		BoomerangParentSourceCache?.Clear();
 		BombchuParentSourceCache?.Clear();
-		foreach (IRoomEntity entity in _activeEntities.ToArray())
+		using (var snapshot = new RoomEntitySnapshot(_activeEntities))
+		foreach (IRoomEntity entity in snapshot.Entities)
 		{
 			if (entity is SomariaBlockRoomEntity somaria)
 			{
