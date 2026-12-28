@@ -10,7 +10,7 @@ import tempfile
 FILES = ("native/native.meta.json", "native/native.jsonl", "native/inputs.tsv",
          "native/updates.jsonl.gz", "update-inputs.tsv")
 SOURCES = ("native.py", "game_state.py", "slot_state.py", "timeline.py", "compare.py",
-           "run.py", "native_cache.py", "ui_state.py", "slot_transport.py", "cold_pipeline.py")
+           "run.py", "native_cache.py", "ui_state.py", "slot_transport.py")
 
 
 def digest(path):

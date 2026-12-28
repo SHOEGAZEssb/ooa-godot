@@ -47,8 +47,6 @@ def main():
         parser.error("CI needs a positive native logical update count")
     cmd = [sys.executable, str(TOOLS / "run.py"), "--game", args.game, "--updates", str(args.updates),
            "--state-only", "--coverage-mask", "--native-cache", str(args.native_cache)]
-    if sys.platform.startswith("linux"):
-        cmd.append("--pipeline-cold")
     for key in ("rom", "core", "bios", "godot", "out"):
         cmd += ["--" + key, str(getattr(args, key))]
     result = subprocess.run(cmd).returncode

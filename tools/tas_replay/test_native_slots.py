@@ -3,7 +3,7 @@ import io
 import json
 import unittest
 
-from native import OBJECT_POOLS, UpdateTrace, native_object_slots
+from native import OBJECT_POOLS, NativeSlotSnapshot, UpdateTrace, native_object_slots
 from slot_state import compare_slots, decode_native_fields
 from inspect_slots import inventory as diagnostic_inventory
 
@@ -88,6 +88,37 @@ class NativeSlotsTests(unittest.TestCase):
             self.assertEqual(previous["special"][0]["raw"], last)
         with self.assertRaisesRegex(RuntimeError, "incomplete Gambatte"):
             native_object_slots((C.c_ubyte * 0x1fff)())
+
+    def test_incremental_bank_capture_preserves_every_slot_and_delta(self):
+        from slot_transport import SlotDeltaEncoder
+        wram = (C.c_ubyte * 0x8000)()
+        snapshot, actual = NativeSlotSnapshot(), SlotDeltaEncoder()
+        expected = SlotDeltaEncoder()
+        previous = None
+        for update in range(129):
+            if update and update <= 64:
+                # Cover all physical slots, including changing stale bytes on empty ones.
+                offset = 0x1000 + ((update - 1) * 0x40)
+                wram[offset] = 0x80 if update % 2 else 0
+                wram[offset + 0x3f] = update
+            elif update > 64:
+                offset = 0x1000 + ((update - 65) * 0x40)
+                wram[offset] ^= 0x80
+                wram[offset + 0xf] = 0xff
+            reference = native_object_slots(wram, compact=True)
+            result = snapshot.capture(wram)
+            self.assertEqual(reference, result)
+            self.assertEqual(expected.encode(reference, update), actual.encode(result, update))
+            if previous is not None:
+                for pool in OBJECT_POOLS:
+                    if previous[pool] == result[pool]:
+                        self.assertIs(previous[pool], result[pool])
+            previous = result
+        wram[0x2080] ^= 0xff
+        self.assertIs(previous, snapshot.capture(wram))
+        self.assertEqual(previous, native_object_slots(wram, compact=True))
+        with self.assertRaisesRegex(RuntimeError, "incomplete Gambatte"):
+            snapshot.capture((C.c_ubyte * 0x1fff)())
 
     def test_trace_always_writes_rng_and_slots_only_when_requested(self):
         class FakeCore:

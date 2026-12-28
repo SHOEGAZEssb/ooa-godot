@@ -36,6 +36,7 @@ class SlotDeltaEncoder:
         if slots is None or previous is None or index != previous_index + 1:
             return slots
         changed = [record for pool, records in slots.items()
+                   if records is not previous[pool]
                    for record, prior in zip(records, previous[pool], strict=True)
                    if not exact(record, prior)]
         return {"delta_from": previous_index, "changed": changed}

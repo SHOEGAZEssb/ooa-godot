@@ -14,7 +14,6 @@ import time
 from compare import read_trace, logical_comparison, compare as compare_capture
 import native_cache
 from coverage_mask import CoverageWriter
-from cold_pipeline import start_cold_pipeline
 from timeline import Timeline, read_updates, read_streaming_updates, write_capture_plan, update_trace_exists
 
 TOOLS = Path(__file__).resolve().parent
@@ -52,30 +51,27 @@ def write_input_admission_report(out, clock, gate, reference, logic=None):
 
 
 
-def compare_running_child(child, command, native, clone, deadline, timeout, coverage_sink=None):
-    def running():
-        if child.poll() is not None:
-            return False
-        if time.monotonic() >= deadline:
-            raise subprocess.TimeoutExpired(command, timeout)
-        return True
-
-    try:
-        rows = read_streaming_updates(clone / "clone-updates.jsonl.gz", running)
-        logic = logical_comparison(native, clone, verify_state=True, verify_slots=True,
-                                   clone_rows=rows, coverage_sink=coverage_sink)
-        return logic, child.wait(timeout=max(0.01, deadline - time.monotonic()))
-    except BaseException:
-        if child.poll() is None:
-            child.kill()
-            child.wait()
-        raise
-
-
 def replay_and_compare(command, env, log, native, clone, timeout, coverage_sink=None):
     with subprocess.Popen(command, env=env, stdout=log, stderr=subprocess.STDOUT) as child:
-        return compare_running_child(child, command, native, clone, time.monotonic() + timeout,
-                                     timeout, coverage_sink)
+        deadline = time.monotonic() + timeout
+
+        def running():
+            if child.poll() is not None:
+                return False
+            if time.monotonic() >= deadline:
+                raise subprocess.TimeoutExpired(command, timeout)
+            return True
+
+        try:
+            rows = read_streaming_updates(clone / "clone-updates.jsonl.gz", running)
+            logic = logical_comparison(native, clone, verify_state=True, verify_slots=True,
+                                       clone_rows=rows, coverage_sink=coverage_sink)
+            return logic, child.wait(timeout=max(0.01, deadline - time.monotonic()))
+        except BaseException:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+            raise
 
 
 MOVIES = {
@@ -130,93 +126,6 @@ def streaming_playback(args, out, profile):
     return result.returncode
 
 
-def read_reference(args, native):
-    reference = json.loads((native / "native.meta.json").read_text(encoding="utf-8"))
-    frames = reference["frames"]
-    if args.updates is not None and (reference["updates"] != args.updates or reference["whole_log"]):
-        raise ValueError("native reference did not reach the requested logical update count")
-    if args.play and args.play_from_frame >= frames:
-        raise ValueError("the requested playback start is beyond the captured movie")
-    return reference
-
-
-def replay_environment(home):
-    env = dict(os.environ, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home, XDG_CACHE_HOME=home,
-               APPDATA=home, LOCALAPPDATA=home)
-    return env
-
-
-def replay_command(args, native, clone, inputs, capture_slots):
-    godot = (["xvfb-run", "-a"] if args.xvfb else []) + [
-        args.godot, "--path", str(PROJECT), "--rendering-method", "gl_compatibility",
-        "--disable-vsync", "--audio-driver", "Dummy"]
-    if args.play:
-        godot.extend(live_playback_args(native, args.play_from_frame, args.play_scale or 3))
-        if args.play_close_on_end:
-            godot.append("--tas-play-close-on-end")
-    else:
-        godot.extend(("--resolution", "160x144", "--"))
-    godot.extend((f"--game={args.game}", f"--tas-input={inputs}", f"--tas-output={clone}"))
-    if capture_slots:
-        godot.append("--tas-object-slots")
-    if args.state_only:
-        godot[1:1] = ["--headless", "--fixed-fps", "60", "--disable-render-loop"]
-        godot.append("--tas-state-only")
-    return godot
-
-
-def finish_replay(args, out, native, clone, reference, logic, returncode):
-    if args.play:
-        # Interactive viewing may end early; never label it a validation pass.
-        print(f"Playback closed; see {out / 'godot.log'}. Run without --play for strict validation.", file=sys.stderr)
-        return returncode
-    if returncode == INPUT_ADMISSION_MISMATCH_EXIT:
-        status = write_input_admission_report(out, args.clock,
-                                              "capcom" if args.verify_capcom else args.compare, reference, logic)
-        return status
-    if returncode:
-        print(f"Godot stopped before completion; see {out / 'godot.log'}.", file=sys.stderr)
-        return 2
-    expected = "clone-updates.jsonl" if args.state_only else "clone.jsonl"
-    if not update_trace_exists(clone / expected):
-        raise ValueError(f"Godot did not create a capture; see {out / 'godot.log'}")
-    if logic is not None:
-        return compare_capture(native, clone, out / "diff", args.clock, gate=args.compare,
-                               state_only=True, precomputed_logic=logic)
-    compared = subprocess.run([sys.executable, str(TOOLS / "compare.py"), str(native), str(clone),
-                              str(out / "diff"), "--clock", args.clock, "--compare", args.compare, *(["--state-only"] if args.state_only else []),
-                              *(["--verify-capcom"] if args.verify_capcom else []),
-                              *(["--gameplay-only"] if args.gameplay_only else [])])
-    return compared.returncode
-
-
-def publish_reference(args, cache, identity, out):
-    if cache:
-        if native_cache.identity(args, TOOLS) != identity:
-            raise ValueError("native reference inputs or capture tools changed while capturing")
-        native_cache.publish(cache, identity, out)
-
-
-def cold_replay_pipeline(args, out, native_command, cache, identity):
-    native, clone = out / "native", out / "clone"
-    inputs = out / "update-inputs.tsv"
-    timeout = max(120, args.updates // 8)
-    with tempfile.TemporaryDirectory(prefix="ooa-tas-user-") as home:
-        env = replay_environment(home)
-        godot = replay_command(args, native, clone, Path("/dev/stdin"), True)
-        with (out / "godot.log").open("w", encoding="utf-8") as log:
-            with start_cold_pipeline(native_command, godot, env, log, timeout) as (child, deadline):
-                reference = read_reference(args, native)
-                if not inputs.is_file():
-                    raise ValueError("native reference did not emit its complete capture plan")
-                publish_reference(args, cache, identity, out)
-                with CoverageWriter(out / "coverage.mask.gz", reference, native_cache.digest(args.bios),
-                                    native_cache.digest(inputs)) as coverage:
-                    logic, returncode = compare_running_child(child, godot, native, clone, deadline,
-                                                               timeout, coverage.write)
-    return finish_replay(args, out, native, clone, reference, logic, returncode)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game", choices=("ages", "seasons"), required=True)
@@ -240,7 +149,6 @@ def main():
     parser.add_argument("--gameplay-only", action="store_true", help="diagnostic legacy comparison without the object slot gate")
     parser.add_argument("--coverage-mask", action="store_true", help="save a compressed known-field mask for CI regression checks")
     parser.add_argument("--native-cache", type=Path, help="reuse an exact, verified native state reference; always replay the clone")
-    parser.add_argument("--pipeline-cold", action="store_true", help="overlap native and clone cold state-only CI capture on Linux")
     parser.add_argument("--xvfb", action="store_true", help="Render on a virtual X11 display")
     parser.add_argument("--play", action="store_true", help="open a live Gambatte and Godot comparison")
     parser.add_argument("--play-recorded", action="store_true", help="with --play, prepare the entire ROM reference first")
@@ -267,8 +175,6 @@ def main():
         parser.error("--coverage-mask requires the full state-only gate and --bios")
     if args.native_cache and (not args.state_only or args.clock != "updates" or args.gameplay_only or not args.bios):
         parser.error("--native-cache requires --state-only, --clock updates, the required object-slot gate and --bios")
-    if args.pipeline_cold and (not sys.platform.startswith("linux") or not args.native_cache or not args.coverage_mask or not args.updates):
-        parser.error("--pipeline-cold requires Linux, --native-cache, --coverage-mask and --updates")
     if args.frames is not None and args.frames < 0:
         parser.error("--frames cannot be negative")
     if args.play_from_frame < 0:
@@ -306,16 +212,17 @@ def main():
                             else ["--frames", str(args.frames)])
             plan_args = (["--capture-plan", str(out / "update-inputs.tsv")]
                          if args.state_only and args.clock == "updates" else [])
-            native_command = [sys.executable, str(TOOLS / "native.py"),
+            subprocess.run([sys.executable, str(TOOLS / "native.py"),
                             "--game", args.game, "--rom", str(args.rom.resolve()),
                             "--movie", str(args.movie.resolve()), "--core", str(args.core.resolve()),
-                            "--out", str(native), *horizon_args, *profile, *trace_clock, *state_only, *object_slots, *plan_args]
-            if args.pipeline_cold:
-                return cold_replay_pipeline(args, out, native_command, cache, identity)
-            subprocess.run(native_command, check=True)
+                            "--out", str(native), *horizon_args, *profile, *trace_clock, *state_only, *object_slots, *plan_args], check=True)
 
-        reference = read_reference(args, native)
+        reference = json.loads((native / "native.meta.json").read_text(encoding="utf-8"))
         frames = reference["frames"]
+        if args.updates is not None and (reference["updates"] != args.updates or reference["whole_log"]):
+            raise ValueError("native reference did not reach the requested logical update count")
+        if args.play and args.play_from_frame >= frames:
+            raise ValueError("the requested playback start is beyond the captured movie")
         inputs = native / "inputs.tsv"
         if args.clock == "updates":
             inputs = out / "update-inputs.tsv"
@@ -326,7 +233,10 @@ def main():
                 else:
                     with inputs.open("w", encoding="ascii") as output:
                         write_capture_plan(read_trace(native, "native"), Timeline(read_updates(native / "updates.jsonl")), output)
-                publish_reference(args, cache, identity, out)
+                if cache:
+                    if native_cache.identity(args, TOOLS) != identity:
+                        raise ValueError("native reference inputs or capture tools changed while capturing")
+                    native_cache.publish(cache, identity, out)
         elif args.clock == "polled":
             inputs = out / "polled-inputs.tsv"
             with (native / "native.jsonl").open(encoding="utf-8") as trace, inputs.open("w", encoding="ascii") as output:
@@ -338,8 +248,23 @@ def main():
         # The opt-in capture also uses in-memory save slots. Isolating user://
         # keeps user settings, debug saves and imported content out of the run.
         with tempfile.TemporaryDirectory(prefix="ooa-tas-user-") as home:
-            env = replay_environment(home)
-            godot = replay_command(args, native, clone, inputs, capture_slots)
+            env = dict(os.environ, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home, XDG_CACHE_HOME=home,
+                       APPDATA=home, LOCALAPPDATA=home)
+            godot = (["xvfb-run", "-a"] if args.xvfb else []) + [
+                args.godot, "--path", str(PROJECT), "--rendering-method", "gl_compatibility",
+                "--disable-vsync", "--audio-driver", "Dummy"]
+            if args.play:
+                godot.extend(live_playback_args(native, args.play_from_frame, args.play_scale or 3))
+                if args.play_close_on_end:
+                    godot.append("--tas-play-close-on-end")
+            else:
+                godot.extend(("--resolution", "160x144", "--"))
+            godot.extend((f"--game={args.game}", f"--tas-input={inputs}", f"--tas-output={clone}"))
+            if capture_slots:
+                godot.append("--tas-object-slots")
+            if args.state_only:
+                godot[1:1] = ["--headless", "--fixed-fps", "60", "--disable-render-loop"]
+                godot.append("--tas-state-only")
             logic = None
             with (out / "godot.log").open("w", encoding="utf-8") as log:
                 if args.state_only and capture_slots:
@@ -353,7 +278,28 @@ def main():
                 else:
                     returncode = subprocess.run(godot, env=env, stdout=log, stderr=subprocess.STDOUT,
                                                 timeout=None if args.play else max(120, frames // 8)).returncode
-        return finish_replay(args, out, native, clone, reference, logic, returncode)
+        if args.play:
+            # Interactive viewing may end early; never label it a validation pass.
+            print(f"Playback closed; see {out / 'godot.log'}. Run without --play for strict validation.", file=sys.stderr)
+            return returncode
+        if returncode == INPUT_ADMISSION_MISMATCH_EXIT:
+            status = write_input_admission_report(out, args.clock,
+                                                  "capcom" if args.verify_capcom else args.compare, reference, logic)
+            return status
+        if returncode:
+            print(f"Godot stopped before completion; see {out / 'godot.log'}.", file=sys.stderr)
+            return 2
+        expected = "clone-updates.jsonl" if args.state_only else "clone.jsonl"
+        if not update_trace_exists(clone / expected):
+            raise ValueError(f"Godot did not create a capture; see {out / 'godot.log'}")
+        if logic is not None:
+            return compare_capture(native, clone, out / "diff", args.clock, gate=args.compare,
+                                   state_only=True, precomputed_logic=logic)
+        compared = subprocess.run([sys.executable, str(TOOLS / "compare.py"), str(native), str(clone),
+                                  str(out / "diff"), "--clock", args.clock, "--compare", args.compare, *state_only,
+                                  *(["--verify-capcom"] if args.verify_capcom else []),
+                                  *(["--gameplay-only"] if args.gameplay_only else [])])
+        return compared.returncode
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         parser.exit(2, f"TAS run did not complete: {error}. See {out / 'godot.log'} if created.\n")
 
