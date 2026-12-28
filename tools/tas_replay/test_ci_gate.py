@@ -1,12 +1,13 @@
 import copy
 import gzip
 import io
+import struct
 from pathlib import Path
 import tempfile
 import unittest
 
 from ci_gate import complete_report, DIFFERENCES, COUNTS, MISMATCH_COUNTS
-from coverage_mask import ADDRESSES, ROW, CoverageWriter, check_masks, check_rows
+from coverage_mask import ADDRESSES, ROW, CoverageWriter, check_masks, check_rows, read_header
 from native import ROM_HASHES, read_movie, native_object_slots
 from run import bundled_movie
 from slot_state import COVERAGE_BITS, FIELDS, SLOT_COUNT, SlotComparisonCache, compare_slots
@@ -95,6 +96,36 @@ class CiGateTest(unittest.TestCase):
             write(candidate, known, shifted, empty)
             with self.assertRaisesRegex(ValueError, "trailing"):
                 check_masks(candidate, baseline, reference=ref, bios_sha256="bios-sha", plan_sha256="plan-sha")
+
+    def test_buffered_coverage_preserves_every_row_and_validation(self):
+        class MutableIndex:
+            value = 1
+
+            def __index__(self):
+                return self.value
+
+        reference = report()["reference"]
+        immutable = (1,) * SLOT_COUNT
+        mutable = MutableIndex()
+        mutable_tuple = (mutable, *immutable[1:])
+        changed = (1 | COVERAGE_BITS["x_fixed"], *immutable[1:])
+        with tempfile.TemporaryDirectory() as path:
+            target = Path(path) / "buffered.gz"
+            with CoverageWriter(target, reference, "bios-sha", "plan-sha") as out:
+                for index in range(300):  # crosses the 64 KiB buffer boundary
+                    out.write(index, immutable)
+                out.write(300, mutable_tuple)
+                mutable.value = changed[0]
+                out.write(301, mutable_tuple)
+                # Same numeric value, but invalid struct.pack type; no equality shortcut.
+                with self.assertRaises(struct.error):
+                    out.write(302, (1.0, *immutable[1:]))
+                with self.assertRaisesRegex(ValueError, "expected update 302"):
+                    out.write(303, immutable)
+                out.write(302, changed)
+            with gzip.open(target, "rb") as stream:
+                self.assertEqual(read_header(stream)["reference"], {k: reference[k] for k in ("game", "frames", "updates", "rom_sha256", "movie_sha256", "boot")})
+                self.assertEqual(stream.read(), ROW.pack(*immutable) * 301 + ROW.pack(*changed) * 2)
 
     def test_repeated_coverage_rows_keep_counts_and_check_every_baseline_update(self):
         known = (1 | COVERAGE_BITS["x_fixed"],) + (1,) * (SLOT_COUNT - 1)

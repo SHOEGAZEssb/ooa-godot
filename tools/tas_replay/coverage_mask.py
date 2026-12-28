@@ -23,6 +23,10 @@ class CoverageWriter:
         self.path = path
         self.header = identity(reference, bios_sha256, plan_sha256)
         self.index = 0
+        self._pending = bytearray()
+        self._previous_masks = None
+        self._previous_raw = None
+        self._previous_immutable = None
 
     def __enter__(self):
         self.stream = gzip.open(self.path, "wb", compresslevel=1)
@@ -32,11 +36,32 @@ class CoverageWriter:
     def write(self, index, masks):
         if index != self.index:
             raise ValueError(f"coverage: expected update {self.index}, received {index}")
-        self.stream.write(ROW.pack(*masks))
+        # A summary can retain the same immutable tuple on an unchanged
+        # update. Never skip packing based on equality of different objects:
+        # struct.pack also checks every value's type and range.
+        if type(masks) is tuple and masks is self._previous_masks:
+            if self._previous_immutable is None:
+                # Validate immutability lazily, only on the first repeated
+                # object. A mutable __index__ value must be packed again.
+                self._previous_immutable = all(type(value) is int for value in masks)
+            raw = self._previous_raw if self._previous_immutable else ROW.pack(*masks)
+        else:
+            raw = ROW.pack(*masks)
+            self._previous_masks = masks if type(masks) is tuple else None
+            self._previous_raw = raw
+            self._previous_immutable = None
+        self._pending.extend(raw)
+        if len(self._pending) >= 64 * 1024:
+            self.stream.write(self._pending)
+            self._pending.clear()
         self.index += 1
 
     def __exit__(self, *_):
-        self.stream.close()
+        try:
+            if self._pending:
+                self.stream.write(self._pending)
+        finally:
+            self.stream.close()
 
 
 def read_header(stream):
