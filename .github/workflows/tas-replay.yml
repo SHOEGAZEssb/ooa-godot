@@ -83,6 +83,11 @@ jobs:
         shell: bash
         run: bash tools/validation-code-cache.sh restore "$PWD" "$RUNNER_TEMP/validation-compiler-cache" '${{ steps.compiler-key.outputs.fingerprint }}'
 
+      - name: Restore independently verified game assembly
+        id: game-cache
+        if: steps.compiler-cache.outputs.cache-hit != 'true' && steps.compiler-key.outputs.key != ''
+        uses: ./.github/actions/prepare-game-code-cache
+
       - name: Restore verified importer executable
         id: importer-cache
         uses: ./.github/actions/prepare-importer-cache
@@ -112,6 +117,7 @@ jobs:
         env:
           OOA_ROM_BUILD_BASH: /usr/bin/bash
           COMPILER_CACHE_HIT: ${{ steps.compiler-cache.outputs.cache-hit }}
+          GAME_CACHE_HIT: ${{ steps.game-cache.outputs.cache-hit }}
           IMPORTER_CACHE_HIT: ${{ steps.importer-cache.outputs.cache-hit }}
         run: |
           set -euo pipefail
@@ -119,7 +125,7 @@ jobs:
           # code-only outputs as this standalone game build. A cold or changed
           # input still gets a fresh warnings-as-errors build here.
           build_pid=""
-          if [[ "$COMPILER_CACHE_HIT" != true ]]; then
+          if [[ "$COMPILER_CACHE_HIT" != true && "$GAME_CACHE_HIT" != true ]]; then
             dotnet build oracles.csproj --configuration Debug -t:Rebuild -p:Optimize=true --warnaserror &
             build_pid=$!
             trap 'kill "$build_pid" 2>/dev/null || true' EXIT

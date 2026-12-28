@@ -19,6 +19,9 @@ case "$mode" in
     original_commit="$(cat -- "$cache/SOURCE_COMMIT")"
     # The bundle verifier checks the source commit and hashes of every exact
     # compiler output before writing anything into the current checkout.
+    if [[ -f "$cache/GAME_BUILD_PROVENANCE" ]]; then
+      export VALIDATION_GAME_TREE="$(cd "$root"; python3 "$tools/game-code-cache.py" tree-only)"
+    fi
     bash "$tools/validation-code-bundle.sh" restore "$root" "$cache" "$original_commit"
     echo "Verified warnings-as-errors compiler cache from $original_commit for $fingerprint"
     ;;

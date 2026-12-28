@@ -56,6 +56,28 @@ if bash "$tools/validation-code-cache.sh" restore "$root/no-cache" "$cached" "$f
 fi
 [[ ! -e "$root/no-cache" ]]
 
+# A freshly compiled validation assembly may legitimately link an earlier
+# game assembly. Keep both origins and prove the projected game tree before
+# restoring any binary.
+game_tree=$(printf '%064d' 3)
+game_key=$(printf '%064d' 4)
+game_commit=2123456789abcdef0123456789abcdef01234567
+printf '%s\n%s\n%s\n' "$game_commit" "$game_tree" "$game_key" > "$root/game-provenance"
+split="$root/split"
+VALIDATION_GAME_PROVENANCE="$root/game-provenance" bash "$tools/validation-code-bundle.sh" stage "$source" "$split" "$new_commit"
+cmp "$root/game-provenance" "$split/GAME_BUILD_PROVENANCE"
+if VALIDATION_GAME_TREE="$new_fingerprint" bash "$tools/validation-code-bundle.sh" restore "$root/no-game" "$split" "$new_commit"; then
+  echo 'Unexpectedly accepted a different game source tree.' >&2; exit 1
+fi
+[[ ! -e "$root/no-game" ]]
+VALIDATION_GAME_TREE="$game_tree" bash "$tools/validation-code-bundle.sh" restore "$root/game-restored" "$split" "$new_commit"
+diff -r "$source" "$root/game-restored"
+printf 'tamper' >> "$split/GAME_BUILD_PROVENANCE"
+if VALIDATION_GAME_TREE="$game_tree" bash "$tools/validation-code-bundle.sh" restore "$root/no-game" "$split" "$new_commit"; then
+  echo 'Unexpectedly accepted modified game provenance.' >&2; exit 1
+fi
+[[ ! -e "$root/no-game" ]]
+
 # Preexisting directories must not be uploaded, even when valid outputs exist.
 if bash "$tools/validation-code-bundle.sh" stage "$source" "$bundle" "$commit"; then
   echo 'Unexpectedly accepted a preexisting bundle directory.' >&2
