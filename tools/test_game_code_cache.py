@@ -44,7 +44,9 @@ class GameCompilerCacheTest(unittest.TestCase):
             root = Path(directory) / "source"
             (root / cache.OUTPUT).mkdir(parents=True)
             for name in cache.FILES:
-                (root / cache.OUTPUT / name).write_bytes(name.encode())
+                target = cache.output_path(root, name)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(name.encode())
             (root / cache.OUTPUT / "excluded.gbc").write_bytes(b"synthetic excluded")
             destination = Path(directory) / "cache"
             key, commit = "1" * 64, "2" * 40
@@ -53,7 +55,7 @@ class GameCompilerCacheTest(unittest.TestCase):
             restored = Path(directory) / "restored"
             self.assertEqual(cache.restore(restored, destination, key), commit)
             for name in cache.FILES:
-                self.assertEqual((restored / cache.OUTPUT / name).read_bytes(), name.encode())
+                self.assertEqual(cache.output_path(restored, name).read_bytes(), name.encode())
             self.assertEqual(cache.verify_installed(restored, destination, key), commit)
             (restored / cache.OUTPUT / "oracles.pdb").write_bytes(b"changed by validation build")
             with self.assertRaisesRegex(ValueError, "changed during validation build"):

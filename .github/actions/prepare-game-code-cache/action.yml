@@ -22,7 +22,7 @@ runs:
         [[ "$tree" =~ ^[0-9a-f]{64}$ ]]
         echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
         echo "tree=$tree" >> "$GITHUB_OUTPUT"
-        echo "key=validation-game-v1-$GITHUB_REF-$fingerprint" >> "$GITHUB_OUTPUT"
+        echo "key=validation-game-v2-$GITHUB_REF-$fingerprint" >> "$GITHUB_OUTPUT"
     - name: Restore exact verified game compiler outputs
       id: cache
       if: steps.identity.outputs.key != ''

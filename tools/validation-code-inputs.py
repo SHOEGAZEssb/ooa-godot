@@ -39,13 +39,13 @@ def main():
     if sys.argv[1:]:
         raise ValueError("unexpected validation-code-inputs arguments")
     config = {
-        "schema": 1,
+        "schema": 2,
         "sdk": subprocess.check_output(["dotnet", "--version"], text=True).strip(),
         "godot_archive": os.environ["GODOT_ARCHIVE_SHA256"],
         "runner_os": os.environ["ImageOS"],
         "runner_image": os.environ["ImageVersion"],
         "arch": os.environ["RUNNER_ARCH"],
-        "command": "dotnet build validation/oracles.validation.csproj --configuration Debug -t:Rebuild -p:Optimize=true --warnaserror",
+        "command": "dotnet build validation/oracles.validation.csproj --configuration Debug -t:Rebuild -p:Optimize=true -p:UseGameReferenceAssembly=true -p:IncludeSourceRevisionInInformationalVersion=false --warnaserror",
     }
     print(fingerprint(tree, config))
 

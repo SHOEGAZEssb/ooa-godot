@@ -117,7 +117,7 @@ jobs:
           if [[ -z "${ImageOS:-}" || -z "${ImageVersion:-}" ]]; then exit 0; fi
           fingerprint=$(python3 tools/validation-code-inputs.py)
           echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
-          echo "key=validation-compiler-v1-$GITHUB_REF-$fingerprint" >> "$GITHUB_OUTPUT"
+          echo "key=validation-compiler-v2-$GITHUB_REF-$fingerprint" >> "$GITHUB_OUTPUT"
       - name: Restore exact verified compiler outputs
         id: compiler-cache
         if: steps.compiler-key.outputs.key != ''
@@ -145,10 +145,10 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$GAME_CACHE_HIT" == true ]]; then
-            dotnet build validation/oracles.validation.csproj --configuration Debug -t:Rebuild -p:Optimize=true -p:BuildProjectReferences=false --warnaserror
+            dotnet build validation/oracles.validation.csproj --configuration Debug -t:Rebuild -p:Optimize=true -p:UseGameReferenceAssembly=true -p:IncludeSourceRevisionInInformationalVersion=false -p:BuildProjectReferences=false --warnaserror
             python3 tools/game-code-cache.py verify-installed --cache "$RUNNER_TEMP/game-compiler-cache" --key "$GAME_FINGERPRINT"
           else
-            dotnet build validation/oracles.validation.csproj --configuration Debug -t:Rebuild -p:Optimize=true --warnaserror
+            dotnet build validation/oracles.validation.csproj --configuration Debug -t:Rebuild -p:Optimize=true -p:UseGameReferenceAssembly=true -p:IncludeSourceRevisionInInformationalVersion=false --warnaserror
           fi
       - name: Test code-only bundle integrity and independent setup
         shell: bash

@@ -17,7 +17,8 @@
     <PackageReference Include="GodotSharp" Version="4.8.0" />
     <PackageReference Include="Godot.SourceGenerators" Version="4.8.0" PrivateAssets="all" />
     <Reference Include="oracles">
-      <HintPath>..\.godot\mono\temp\bin\Debug\oracles.dll</HintPath>
+      <HintPath Condition="'$(UseGameReferenceAssembly)' != 'true'">..\.godot\mono\temp\bin\Debug\oracles.dll</HintPath>
+      <HintPath Condition="'$(UseGameReferenceAssembly)' == 'true'">..\.godot\mono\temp\obj\Debug\ref\oracles.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Compile Include="**\*.cs" Exclude="bin\**\*.cs;obj\**\*.cs" />

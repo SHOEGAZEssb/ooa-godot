@@ -70,7 +70,7 @@ jobs:
           if [[ -z "${ImageOS:-}" || -z "${ImageVersion:-}" ]]; then exit 0; fi
           fingerprint=$(python3 tools/validation-code-inputs.py)
           echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
-          echo "key=validation-compiler-v1-$GITHUB_REF-$fingerprint" >> "$GITHUB_OUTPUT"
+          echo "key=validation-compiler-v2-$GITHUB_REF-$fingerprint" >> "$GITHUB_OUTPUT"
       - name: Restore exact verified compiler outputs from standard validation
         id: compiler-cache
         if: steps.compiler-key.outputs.key != ''
@@ -115,7 +115,7 @@ jobs:
           # input still gets a fresh warnings-as-errors build here.
           build_pid=""
           if [[ "$COMPILER_CACHE_HIT" != true && "$GAME_CACHE_HIT" != true ]]; then
-            dotnet build oracles.csproj --configuration Debug -t:Rebuild -p:Optimize=true --warnaserror &
+            dotnet build oracles.csproj --configuration Debug -t:Rebuild -p:Optimize=true -p:IncludeSourceRevisionInInformationalVersion=false --warnaserror &
             build_pid=$!
             trap 'kill "$build_pid" 2>/dev/null || true' EXIT
           fi

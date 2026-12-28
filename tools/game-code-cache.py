@@ -12,7 +12,8 @@ import sys
 
 OUTPUT = Path(".godot/mono/temp/bin/Debug")
 FILES = ("oracles.dll", "oracles.pdb", "oracles.deps.json",
-         "oracles.runtimeconfig.json", "GodotSharp.dll", "GodotSharpEditor.dll")
+         "oracles.runtimeconfig.json", "GodotSharp.dll", "GodotSharpEditor.dll", "oracles.ref.dll")
+REFERENCE = Path(".godot/mono/temp/obj/Debug/ref/oracles.dll")
 # The audited game project compiles only src/**/*.cs and the embedded
 # command vocabulary. The validation project reference builds it unchanged.
 # A changed project/build contract must fall back to the full compiler rather
@@ -20,7 +21,7 @@ FILES = ("oracles.dll", "oracles.pdb", "oracles.deps.json",
 CONTRACT = {
     b"oracles.csproj": b"0bfd62e7954b96a4ce5a76c49677d9f01c651212",
     b"Directory.Build.targets": b"f4c05f3dc93a1cdca94a7a5fa57cddfe1ace4067",
-    b"validation/oracles.validation.csproj": b"3e1438ead8fced30c8fe98f3d0f639696390bfc0",
+    b"validation/oracles.validation.csproj": b"5576ccda2b352bd901fa5e25e99b89ebc6e2787a",
 }
 ROOT_BUILD_INPUTS = {b"directory.build.props", b"directory.build.rsp",
                      b"directory.packages.props", b"msbuild.rsp"}
@@ -71,12 +72,12 @@ def current_tree(root):
 
 def key(root):
     config = {
-        "schema": 1,
+        "schema": 2,
         "sdk": subprocess.check_output(["dotnet", "--version"], cwd=root, text=True).strip(),
         "godot_archive": os.environ["GODOT_ARCHIVE_SHA256"],
         "runner_os": os.environ["ImageOS"], "runner_image": os.environ["ImageVersion"],
         "arch": os.environ["RUNNER_ARCH"],
-        "command": "dotnet build oracles.csproj Debug / Rebuild / Optimize=true / warnings-as-errors",
+        "command": "dotnet build oracles.csproj Debug / Rebuild / Optimize=true / IncludeSourceRevisionInInformationalVersion=false / warnings-as-errors",
     }
     return fingerprint(current_tree(root), config)
 
@@ -85,20 +86,24 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def output_path(root, name):
+    return root / (REFERENCE if name == "oracles.ref.dll" else OUTPUT / name)
+
+
 def store(root, cache, identity, commit):
     if not re.fullmatch(r"[0-9a-f]{64}", identity) or not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("invalid game compiler input fingerprint or compile commit")
     cache.mkdir(parents=True, exist_ok=False)
     for name in FILES:
-        shutil.copyfile(root / OUTPUT / name, cache / name)
-    manifest = {"schema": 1, "inputs": identity, "compiled_commit": commit,
+        shutil.copyfile(output_path(root, name), cache / name)
+    manifest = {"schema": 2, "inputs": identity, "compiled_commit": commit,
                 "files": {name: digest(cache / name) for name in FILES}}
     (cache / "manifest.json").write_text(json.dumps(manifest, sort_keys=True) + "\n", encoding="ascii")
 
 
 def verified_manifest(cache, identity):
     data = json.loads((cache / "manifest.json").read_text(encoding="ascii"))
-    if (data.get("schema") != 1 or data.get("inputs") != identity
+    if (data.get("schema") != 2 or data.get("inputs") != identity
             or not re.fullmatch(r"[0-9a-f]{40}", data.get("compiled_commit", ""))
             or set(data.get("files", {})) != set(FILES)):
         raise ValueError("game compiler cache identity mismatch")
@@ -110,16 +115,17 @@ def verified_manifest(cache, identity):
 
 def restore(root, cache, identity):
     data = verified_manifest(cache, identity)
-    (root / OUTPUT).mkdir(parents=True, exist_ok=True)
     for name in FILES:
-        shutil.copyfile(cache / name, root / OUTPUT / name)
+        target = output_path(root, name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(cache / name, target)
     return data["compiled_commit"]
 
 
 def verify_installed(root, cache, identity):
     data = verified_manifest(cache, identity)
     for name in FILES:
-        if digest(root / OUTPUT / name) != data["files"][name]:
+        if digest(output_path(root, name)) != data["files"][name]:
             raise ValueError(f"game compiler output changed during validation build: {name}")
     return data["compiled_commit"]
 
