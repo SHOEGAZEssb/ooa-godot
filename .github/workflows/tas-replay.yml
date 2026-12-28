@@ -83,6 +83,10 @@ jobs:
         shell: bash
         run: bash tools/validation-code-cache.sh restore "$PWD" "$RUNNER_TEMP/validation-compiler-cache" '${{ steps.compiler-key.outputs.fingerprint }}'
 
+      - name: Restore verified importer executable
+        id: importer-cache
+        uses: ./.github/actions/prepare-importer-cache
+
       - name: Prepare pinned ROM build tools and Gambatte
         uses: ./.github/actions/prepare-rom-tools
         with:
@@ -108,6 +112,7 @@ jobs:
         env:
           OOA_ROM_BUILD_BASH: /usr/bin/bash
           COMPILER_CACHE_HIT: ${{ steps.compiler-cache.outputs.cache-hit }}
+          IMPORTER_CACHE_HIT: ${{ steps.importer-cache.outputs.cache-hit }}
         run: |
           set -euo pipefail
           # The standard project's game dependency builds exactly the same six
@@ -124,7 +129,7 @@ jobs:
             . ./tools/Resolve-OracleRom.ps1
             $ages = Resolve-OracleRom -Game ages -RequireSymbols -LockTimeoutSeconds 0
             $seasons = Resolve-OracleRom -Game seasons -RequireSymbols -LockTimeoutSeconds 0
-            & ./tools/import_oracles.ps1 -Rom $ages -SeasonsRom $seasons
+            & ./tools/import_oracles.ps1 -Rom $ages -SeasonsRom $seasons -SkipBuild:($env:IMPORTER_CACHE_HIT -eq "true")
             if ($LASTEXITCODE) { throw "Importer failed ($LASTEXITCODE)" }
             $selected = if ($env:GAME -eq "ages") { $ages } else { $seasons }
             "TAS_ROM=$selected" >> $env:GITHUB_ENV'

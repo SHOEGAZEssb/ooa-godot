@@ -1,0 +1,44 @@
+name: Verify exact importer compiler cache
+description: Reuse only source-identified importer assemblies; never imported assets.
+inputs:
+  lookup-only:
+    description: Only look up the cache key for the fresh importer verification job.
+    default: 'false'
+outputs:
+  fingerprint:
+    description: Exact evaluated importer build fingerprint.
+    value: ${{ steps.key.outputs.fingerprint }}
+  key:
+    description: Exact compiler cache key, or blank when caching is unavailable.
+    value: ${{ steps.key.outputs.key }}
+  cache-hit:
+    description: True only for an exact cache hit.
+    value: ${{ steps.cache.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - name: Identify exact evaluated importer build inputs
+      id: key
+      if: github.event_name == 'push' && github.repository == 'SHOEGAZEssb/ooa-godot'
+      shell: bash
+      run: |
+        set -euo pipefail
+        fingerprint=$(python3 tools/importer-code-cache.py key)
+        if [[ -z "$fingerprint" ]]; then exit 0; fi
+        [[ "$fingerprint" =~ ^[0-9a-f]{64}$ ]]
+        echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
+        echo "key=validation-importer-v1-$GITHUB_REF-$fingerprint" >> "$GITHUB_OUTPUT"
+    - name: Restore exact verified importer executable
+      id: cache
+      if: steps.key.outputs.key != ''
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: ${{ runner.temp }}/importer-compiler-cache
+        key: ${{ steps.key.outputs.key }}
+        lookup-only: ${{ inputs.lookup-only }}
+    - name: Verify the cached importer executable
+      if: steps.cache.outputs.cache-hit == 'true' && inputs.lookup-only != 'true'
+      shell: bash
+      env:
+        IMPORTER_FINGERPRINT: ${{ steps.key.outputs.fingerprint }}
+      run: python3 tools/importer-code-cache.py restore --cache "$RUNNER_TEMP/importer-compiler-cache" --key "$IMPORTER_FINGERPRINT"
