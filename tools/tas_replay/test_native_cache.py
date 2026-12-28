@@ -1,4 +1,5 @@
 from argparse import Namespace
+import ast
 import json
 from pathlib import Path
 import tempfile
@@ -59,6 +60,33 @@ class NativeReferenceCacheTest(unittest.TestCase):
         self.args.frames -= 1
         self.args.game = "seasons"
         self.assertFalse(cache.restore(self.cache, cache.identity(self.args, self.tools), self.restored))
+
+    def test_comparison_only_source_changes_keep_exact_reference(self):
+        cache.publish(self.cache, self.reference, self.original)
+        for name in ("compare.py", "game_state.py", "slot_state.py", "ui_state.py"):
+            (self.tools / name).write_bytes(b"first comparison implementation")
+        self.assertEqual(cache.identity(self.args, self.tools), self.reference)
+        for name in ("compare.py", "game_state.py", "slot_state.py", "ui_state.py"):
+            (self.tools / name).write_bytes(b"changed comparison implementation")
+            self.assertTrue(cache.restore(self.cache, cache.identity(self.args, self.tools), self.restored))
+
+    def test_every_local_native_capture_import_is_in_the_reference_key(self):
+        tools = Path(cache.__file__).resolve().parent
+        pending, seen = ["native.py"], set()
+        while pending:
+            name = pending.pop()
+            if name in seen:
+                continue
+            seen.add(name)
+            self.assertIn(name, cache.SOURCES, f"Unhashed native capture input: {name}")
+            for node in ast.walk(ast.parse((tools / name).read_text(encoding="utf-8"))):
+                modules = ([node.module] if isinstance(node, ast.ImportFrom) else
+                           [alias.name for alias in node.names] if isinstance(node, ast.Import) else [])
+                for module in modules:
+                    if module and (tools / (module + ".py")).is_file():
+                        pending.append(module + ".py")
+        self.assertTrue({"native_game_state.py", "native_ui_state.py", "native_slot_state.py", "timeline.py", "slot_transport.py"} <= seen)
+        self.assertTrue(seen.isdisjoint({"compare.py", "game_state.py", "ui_state.py", "slot_state.py"}))
 
     def test_native_update_horizon_has_distinct_cache_identity(self):
         self.args.updates = self.args.frames

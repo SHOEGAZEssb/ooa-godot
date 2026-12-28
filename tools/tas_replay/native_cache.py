@@ -9,8 +9,10 @@ import tempfile
 
 FILES = ("native/native.meta.json", "native/native.jsonl", "native/inputs.tsv",
          "native/updates.jsonl.gz", "update-inputs.tsv")
-SOURCES = ("native.py", "game_state.py", "slot_state.py", "timeline.py", "compare.py",
-           "run.py", "native_cache.py", "ui_state.py", "slot_transport.py")
+# Exact capture subprocess dependency closure, plus the invocation and cache
+# implementation. Comparison-only modules do not produce reference bytes.
+SOURCES = ("native.py", "native_game_state.py", "native_slot_state.py", "timeline.py",
+           "run.py", "native_cache.py", "native_ui_state.py", "slot_transport.py")
 
 
 def digest(path):
@@ -23,7 +25,7 @@ def digest(path):
 
 def identity(args, tools):
     return {
-        "schema": 1,
+        "schema": 2,
         "game": args.game,
         "horizon": ({"updates": args.updates} if getattr(args, "updates", None) is not None
                     else {"frames": args.frames}),

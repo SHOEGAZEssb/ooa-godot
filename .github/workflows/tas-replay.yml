@@ -148,7 +148,7 @@ jobs:
               bios=Path(os.environ["TAS_BIOS"]), movie=bundled_movie(game))
           key = entry(Path("."), identity(args, TOOLS)).name
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="ascii") as output:
-              output.write("key=tas-native-v1-" + key + "\n")
+              output.write("key=tas-native-v2-" + key + "\n")
           PYTHON
 
       - name: Restore exact verified native reference

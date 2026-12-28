@@ -13,11 +13,11 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from slot_state import POOLS as OBJECT_POOLS, decode_native_fields
+from native_slot_state import POOLS as OBJECT_POOLS, decode_native_fields
 from slot_transport import SlotDeltaEncoder
 from timeline import NativeCapturePlan
-from game_state import native_gameplay, native_prologue_dialogue, native_dialogue_position, native_rng, native_graphics_residency, native_room_dialogue
-from ui_state import native_hud, native_text_content
+from native_game_state import native_gameplay, native_prologue_dialogue, native_dialogue_position, native_rng, native_graphics_residency, native_room_dialogue
+from native_ui_state import native_hud, native_text_content
 
 WIDTH, HEIGHT = 160, 144
 FRAME_SAMPLES = 35112

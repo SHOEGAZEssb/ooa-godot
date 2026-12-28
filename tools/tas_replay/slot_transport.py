@@ -4,7 +4,7 @@ An unchanged slot is inherited from the immediately preceding update, not
 inferred from input or game state. Both null (unavailable) and full snapshots
 reset the base. Raw bytes, owners and every live field are preserved.
 """
-from slot_state import POOLS
+from native_slot_state import POOLS
 
 LOCATIONS = {address: (pool, offset)
              for pool, addresses in POOLS.items()
