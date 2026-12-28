@@ -411,8 +411,37 @@ public sealed partial class ValidationRoot
         GD.Print("Validated shared physical square/wave handoffs, music noise attenuation, and the music-volume mute latch.");
     }
 
+    private static void ValidateNoiseJump()
+    {
+        // Independent, one-edge CGB recurrence. Exhaust the 15-bit register
+        // for the jump size, then exercise remainders and several jumps.
+        static int OneEdge(int state, bool narrow)
+        {
+            int feedback = 1 ^ ((state ^ (state >> 1)) & 1);
+            int result = (state >> 1) | (feedback << 14);
+            if (narrow) result = (result & 0x7fbf) | (feedback << 6);
+            return result;
+        }
+        static void Compare(int state, int count, bool narrow)
+        {
+            int expected = state;
+            for (int edge = 0; edge < count; edge++) expected = OneEdge(expected, narrow);
+            int actual = OracleApu.AdvanceNoise(state, count, narrow);
+            if (actual != expected)
+                throw new InvalidOperationException($"Noise register ${state:x4}, {count} edges, narrow={narrow}: ${actual:x4} != ${expected:x4}.");
+        }
+        foreach (bool narrow in new[] { false, true })
+        {
+            for (int state = 0; state < 0x8000; state++) Compare(state, 8, narrow);
+            foreach (int state in new[] { 0, 1, 0x7f, 0x80, 0x1ff, 0x200, 0x3fff, 0x7fff })
+            foreach (int count in new[] { 0, 1, 7, 9, 16, 63, 128, 1024 })
+                Compare(state, count, narrow);
+        }
+    }
+
     private void ValidateSoundApuTiming()
     {
+        ValidateNoiseJump();
         // these are the original SND_MENU_MOVE register values: cmdf0 $d9
         // installs duty 3, length 64-$19=39, and NRx4 length enable.
         var apu = new OracleApu();

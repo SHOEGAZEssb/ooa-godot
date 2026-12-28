@@ -210,12 +210,7 @@ internal sealed class OracleApu
                 }
                 else if ((_registers[0x12] >> 4) < 14)
                 {
-                    for (int edge = 0; edge < edges; edge++)
-                    {
-                        int bit = (~(voice.Lfsr ^ (voice.Lfsr >> 1))) & 1;
-                        voice.Lfsr = (voice.Lfsr >> 1) | (bit << 14);
-                        if ((_registers[0x12] & 8) != 0) voice.Lfsr = (voice.Lfsr & ~0x40) | (bit << 6);
-                    }
+                    voice.Lfsr = AdvanceNoise(voice.Lfsr, edges, (_registers[0x12] & 8) != 0);
                 }
             }
             if (_divider == 0)
@@ -230,6 +225,48 @@ internal sealed class OracleApu
                 if (_sampleSink is not null) EmitSample();
             }
         }
+    }
+
+    // After eight wide shifts the old high seven bits remain at the bottom;
+    // the eight feedback bits depend only on the old low nine bits. Narrow mode
+    // overwrites bit six each edge, so after eight shifts only the old low seven
+    // bits can affect the complete register. Retain the single-edge recurrence.
+    private static readonly ushort[] WideNoiseJump = BuildNoiseJump(0x200, narrow: false);
+    private static readonly ushort[] NarrowNoiseJump = BuildNoiseJump(0x80, narrow: true);
+
+    private static ushort[] BuildNoiseJump(int count, bool narrow)
+    {
+        var result = new ushort[count];
+        for (int state = 0; state < count; state++)
+        {
+            int next = state;
+            for (int edge = 0; edge < 8; edge++) next = ShiftNoise(next, narrow);
+            result[state] = (ushort)(narrow ? next : next & ~0x7f);
+        }
+        return result;
+    }
+
+    private static int ShiftNoise(int state, bool narrow)
+    {
+        int bit = (~(state ^ (state >> 1))) & 1;
+        state = (state >> 1) | (bit << 14);
+        return narrow ? (state & ~0x40) | (bit << 6) : state;
+    }
+
+    internal static int AdvanceNoise(int state, int edges, bool narrow)
+    {
+        // Only the final register is observed between headless edges. The live
+        // mixer still advances each edge separately at its exact clock.
+        if (narrow)
+        {
+            for (; edges >= 8; edges -= 8) state = NarrowNoiseJump[state & 0x7f];
+        }
+        else
+        {
+            for (; edges >= 8; edges -= 8) state = (state >> 8) | WideNoiseJump[state & 0x1ff];
+        }
+        for (; edges > 0; edges--) state = ShiftNoise(state, narrow);
+        return state;
     }
 
     private void ClockFrameSequencer()
