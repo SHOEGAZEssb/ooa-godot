@@ -181,12 +181,16 @@ jobs:
           fi
       - name: Test code-only bundle integrity and independent setup
         shell: bash
+        env:
+          # Test imports must not create untracked compiler inputs before cache publication.
+          PYTHONDONTWRITEBYTECODE: '1'
         run: |
           bash tools/Test-PrepareValidationInputs.sh
           bash tools/Test-ValidationCodeBundle.sh
           python3 -m unittest discover -s tools -p 'test_validation_code_inputs.py'
           python3 -m unittest discover -s tools -p 'test_game_code_cache.py'
           python3 -m unittest discover -s tools -p 'test_validation_reference_cache.py'
+          test -z "$(git ls-files --others --exclude-standard)"
       - name: Stage code-only bundle
         id: bundle
         shell: bash
