@@ -42,6 +42,10 @@ def equal(left, right):
     return type(left) is type(right) and left == right
 
 
+IDENTITY_FIELDS = FIELDS[:3]  # enabled, id and subid retain independent coverage
+PAYLOAD_FIELDS = FIELDS[3:]
+
+
 def slot_comparison(left, right):
     """Single physical slot; reused by the strict gate and video."""
     delta, missing = {}, []
@@ -55,20 +59,24 @@ def slot_comparison(left, right):
         # D000 is the fixed Link owner even while its native ID changes.
         # Other physical slots can hold different species or subtypes; do
         # not score their payload unless the two identities are confirmed.
-        identity_differs = any(field in rfields and rfields[field] is not None
-                               and not equal(lfields[field], rfields[field])
-                               for field in ("id", "subid"))
-        identity_known = left["address"] == 0xD000 or all(
-            field in rfields and rfields[field] is not None for field in ("id", "subid"))
-        for field in FIELDS:
+        rid, rsubid = rfields.get("id"), rfields.get("subid")
+        identity_differs = ((rid is not None and not equal(lfields["id"], rid))
+                            or (rsubid is not None and not equal(lfields["subid"], rsubid)))
+        identity_known = left["address"] == 0xD000 or (rid is not None and rsubid is not None)
+        comparable = FIELDS if identity_known and not identity_differs else IDENTITY_FIELDS
+        for field in comparable:
             value = rfields.get(field)
-            if value is None or ((identity_differs or not identity_known) and field not in ("id", "subid", "enabled")):
+            if value is None:
                 missing.append(field)
                 continue
             covered += 1
             original = lfields[field]
             if type(original) is not type(value) or original != value:
                 delta[field] = {"native": original, "clone": value}
+        # Unconfirmed identity excludes the whole payload, in the same field
+        # order as the full comparison; do not score even equal coordinates.
+        if comparable is IDENTITY_FIELDS:
+            missing.extend(PAYLOAD_FIELDS)
     return delta, missing, covered
 
 

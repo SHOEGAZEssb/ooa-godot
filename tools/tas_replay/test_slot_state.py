@@ -9,7 +9,7 @@ from compare import logical_comparison, state_result
 from ui_state import HUD_ABSENT
 from game_state import INTEGER_FIELDS
 from native import native_object_slots
-from slot_state import SLOT_COUNT, FIELDS, compare_slots, slot_table
+from slot_state import SLOT_COUNT, FIELDS, COVERAGE_BITS, SlotComparisonCache, compare_slots, slot_comparison, slot_table
 from view_state import slot_rows
 
 
@@ -99,6 +99,27 @@ class ObjectSlotGateTests(unittest.TestCase):
         result = self.compare()
         self.assertEqual(result["differences"][0]["address"], 0xD000)
         self.assertEqual(result["differences"][0]["fields"]["x_fixed"], {"native": 0, "clone": 5})
+
+    def test_identity_gate_preserves_field_order_types_and_exact_mask(self):
+        left, right = self.occupy("enemy", 0)
+        right["fields"] = {"enabled": 1, "id": False, "subid": 0, "x_fixed": 90}
+        delta, missing, covered = slot_comparison(left, right)
+        self.assertEqual(delta, {"id": {"native": 0, "clone": False}})
+        self.assertEqual(missing, list(FIELDS[3:]))
+        self.assertEqual(covered, 3)
+        result = compare_slots(state(self.native), state(self.clone), 42,
+                               cache=SlotComparisonCache(capture_coverage=True))
+        self.assertEqual(result["first_uncovered"]["fields"], list(FIELDS[3:]))
+        self.assertEqual(result["coverage_masks"][32], sum(COVERAGE_BITS[f] for f in ("occupied", *FIELDS[:3])))
+        right["fields"] = {"subid": 0, "x_fixed": 90}
+        delta, missing, covered = slot_comparison(left, right)
+        self.assertEqual((delta, missing, covered), ({}, ["enabled", "id", *FIELDS[3:]], 1))
+        fixed, clone = self.occupy("special", 0)
+        clone["fields"] = {"x_fixed": 90}
+        delta, missing, covered = slot_comparison(fixed, clone)
+        self.assertEqual(delta, {"x_fixed": {"native": 0, "clone": 90}})
+        self.assertEqual(missing, [f for f in FIELDS if f != "x_fixed"])
+        self.assertEqual(covered, 1)
 
     def test_all_represented_active_fields_can_match(self):
         self.occupy("interaction", 0)
