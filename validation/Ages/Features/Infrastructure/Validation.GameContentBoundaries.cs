@@ -31,9 +31,44 @@ public sealed partial class ValidationRoot
             FailIf(!rejected, $"Generated asset boundary accepted '{invalid}'.");
         }
 
-        string[] agesImages = OracleAssetCache.Preload(AgesGameContent.AssetRoot, CancellationToken.None);
-        FailIf(agesImages.Length == 0 || agesImages.Any(path => !path.StartsWith(AgesGameContent.AssetRoot, StringComparison.Ordinal)),
-            "Ages preload crossed into another game's image pack.");
+        foreach (string root in new[] { AgesGameContent.AssetRoot, SeasonsGameContent.AssetRoot })
+        {
+            var expected = new SortedSet<string>(StringComparer.Ordinal);
+            GatherImages(root);
+            using var canceled = new CancellationTokenSource();
+            canceled.Cancel();
+            CheckCanceled();
+            string[] first = OracleAssetCache.Preload(root, CancellationToken.None);
+            FailIf(first.Length == 0 || !first.SequenceEqual(expected),
+                $"{root} preload omitted, duplicated, reordered or crossed the image pack.");
+            string[] warm = OracleAssetCache.Preload(root, CancellationToken.None);
+            FailIf(ReferenceEquals(first, warm) || !warm.SequenceEqual(expected),
+                $"{root} warm preload must return an independent, complete list.");
+            first[0] = string.Empty;
+            warm[^1] = string.Empty;
+            FailIf(!OracleAssetCache.Preload(root, CancellationToken.None).SequenceEqual(expected),
+                $"{root} caller must not mutate the cached image list.");
+            CheckCanceled();
+
+            void CheckCanceled()
+            {
+                bool rejected = false;
+                try { _ = OracleAssetCache.Preload(root, canceled.Token); }
+                catch (OperationCanceledException) { rejected = true; }
+                FailIf(!rejected, $"{root} preload ignored cancellation.");
+            }
+            void GatherImages(string path)
+            {
+                using var directory = DirAccess.Open(path) ?? throw new InvalidOperationException(path);
+                foreach (string file in directory.GetFiles())
+                {
+                    string image = file.EndsWith(".import", StringComparison.Ordinal) ? file[..^7] :
+                        file.EndsWith(".remap", StringComparison.Ordinal) ? file[..^6] : file;
+                    if (image.EndsWith(".png", StringComparison.Ordinal)) expected.Add(path + image);
+                }
+                foreach (string child in directory.GetDirectories()) GatherImages(path + child + "/");
+            }
+        }
         FailIf(GeneratedTableManifest.EntryCount(AgesGameContent.AssetRoot) == 0 ||
             GeneratedTableManifest.EntryCount(SeasonsGameContent.AssetRoot) < 18,
             "Seasons opening tables must retain their own game-pack manifest.");

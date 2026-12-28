@@ -8,6 +8,9 @@ namespace Oracles;
 internal static class OracleAssetCache
 {
     private static readonly ConcurrentDictionary<string, Lazy<byte[]>> Bytes = new(StringComparer.Ordinal);
+    // Source bytes and tokenized tables are immutable for this process.
+    // Publish a completed pack traversal only after every source was prepared.
+    private static readonly ConcurrentDictionary<string, string[]> PreparedImages = new(StringComparer.Ordinal);
 
     internal static byte[] ReadBytes(string path) => (byte[])ReadShared(path).Clone();
 
@@ -27,6 +30,9 @@ internal static class OracleAssetCache
     {
         if (OracleAssetPack.RootFor(root + "preload") != root)
             throw new ArgumentException($"Preload requires a pack root: {root}.", nameof(root));
+        cancellation.ThrowIfCancellationRequested();
+        if (PreparedImages.TryGetValue(root, out string[]? prepared))
+            return (string[])prepared.Clone();
         var images = new HashSet<string>(StringComparer.Ordinal);
         var sources = new List<string>();
         Visit(root);
@@ -42,7 +48,8 @@ internal static class OracleAssetCache
         });
         var orderedImages = new List<string>(images);
         orderedImages.Sort(StringComparer.Ordinal);
-        return orderedImages.ToArray();
+        cancellation.ThrowIfCancellationRequested();
+        return (string[])PreparedImages.GetOrAdd(root, orderedImages.ToArray()).Clone();
 
         void Visit(string directory)
         {
