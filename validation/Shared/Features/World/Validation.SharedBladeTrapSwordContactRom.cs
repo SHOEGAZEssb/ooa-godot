@@ -64,11 +64,12 @@ public sealed partial class ValidationRoot
                         (clink && !recoil && player.HealthQuarters != hp) ||
                         player.PrecisePosition != xy,
                         $"{game}: blade trap clink update {update}: HP {player.HealthQuarters}/{native.ReadNativeByte(hpAddress)}, position {player.PrecisePosition}/{xy}.");
+                    var slots = TasObjectSlots.Capture(session, player, true).Slots["enemy"];
                     for (int index = 0; index < traps.Count; index++)
                     {
                         int slot = 0xd080 + index * 0x100;
                         var trap = traps[index];
-                        var captured = TasObjectSlots.Capture(session, player, true).Slots["enemy"][index].fields;
+                        var captured = slots[index].fields;
                         FailIf(trap.InvincibilityCounter != unchecked((sbyte)native[slot + 0x2b]) ||
                             trap.NativeHitPending != ((native[slot + 0x2a] & 0x80) != 0) ||
                             Convert.ToInt32(captured["invincibility_counter"]) != native[slot + 0x2b] ||
