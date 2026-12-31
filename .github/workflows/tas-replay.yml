@@ -3,7 +3,7 @@ name: TAS replay
 # Trusted branches only: the compatible BIOS is a repository Actions secret.
 on:
   push:
-    branches: [main, validation/tas-live-viewer, performance/ci-speed, validation/tas-comparison-coverage, fix/main-review-findings]
+    branches: [main, validation/tas-live-viewer, performance/ci-speed, validation/tas-comparison-coverage, fix/main-review-findings, fix/native-interaction-retirement]
     paths:
       - '.github/workflows/tas-replay.yml'
       - '.github/actions/prepare-rom-tools/**'
@@ -34,7 +34,7 @@ env:
 jobs:
   replay:
     name: TAS replay (${{ matrix.game }})
-    if: github.repository == 'SHOEGAZEssb/ooa-godot' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/validation/tas-live-viewer' || github.ref == 'refs/heads/performance/ci-speed' || github.ref == 'refs/heads/validation/tas-comparison-coverage' || github.ref == 'refs/heads/fix/main-review-findings')
+    if: github.repository == 'SHOEGAZEssb/ooa-godot' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/validation/tas-live-viewer' || github.ref == 'refs/heads/performance/ci-speed' || github.ref == 'refs/heads/validation/tas-comparison-coverage' || github.ref == 'refs/heads/fix/main-review-findings' || github.ref == 'refs/heads/fix/native-interaction-retirement')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:

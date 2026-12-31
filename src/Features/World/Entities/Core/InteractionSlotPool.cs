@@ -1,6 +1,6 @@
 namespace Oracles;
 
-internal sealed class InteractionSlotPool(Func<int> frameCounter) : ObjectSlotPool("INTERACTION", firstDynamicSlot:2)
+internal sealed class InteractionSlotPool(Func<int> frameCounter, Action<IRoomEntity>? retireFinishedOwner = null) : ObjectSlotPool("INTERACTION", firstDynamicSlot:2)
 {
     // interactionDelete clears $47, but a subsequent ENEMY alias write can
     // repopulate the inactive byte before getFreeInteractionSlot reuses it.
@@ -24,6 +24,13 @@ internal sealed class InteractionSlotPool(Func<int> frameCounter) : ObjectSlotPo
     internal override void Bind(IRoomEntity entity, int index)
     {
         var previous = At(index);
+        // A handler may allocate directly after deleting an interaction.
+        // Retire that owner before handing the physical page to its successor.
+        if (previous is IRoomEntityLifetime { Finished: true } && retireFinishedOwner is not null)
+        {
+            retireFinishedOwner(previous);
+            previous = At(index);
+        }
         base.Bind(entity, index);
         try
         {

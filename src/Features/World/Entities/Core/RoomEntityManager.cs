@@ -30,7 +30,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		PartSlots = new(runtimeState);
 		_dynamicItems = new(runtimeState);
 		_aButtons = new(runtimeState);
-		InteractionSlots = new(() => _enemyFrameCounter);
+		InteractionSlots = new(() => _enemyFrameCounter, entity => RetireFinishedInteraction(entity));
 		_platformRiding = new(runtimeState, NativeRiderPage);
 		_bossShutterSignal = new(runtimeState);
 		_bossEntryRequest = new(runtimeState);
@@ -1202,6 +1202,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				graphics.PendingGraphicsHeader is { } header)
 				ObjectGraphics.RequireForRoomObject(entity, header);
 			if (entity is IFixedRoomEntity fixedEntity) fixedEntity.UpdateFrame(frame, _pendingSpawns);
+			RetireFinishedInteraction(entity);
 			ProcessSpawns(frame);
 			if (entity is IRoomInteractionChildSource children) children.UpdateChildren(frame, _pendingSpawns);
 			if (entity is INativeInteractionRoomEntity { EndsInteractionPass: true }) break;
@@ -1244,6 +1245,7 @@ public sealed partial class RoomEntityManager : IDisposable
 					enemy.PublishNativeStatusPalette();
 				_updatedEntitiesThisFrame.Add(entity);
 			}
+			if (phase == 2) RetireFinishedInteraction(entity);
 			ProcessSpawns(frame);
 			if (phase == 2 && entity is INativeInteractionRoomEntity { EndsInteractionPass: true }) break;
 		}
@@ -1544,6 +1546,7 @@ public sealed partial class RoomEntityManager : IDisposable
 						_activeEntities.Remove(entity);
 						FreeEntity(entity);
 					}
+					if (phase == 2) RetireFinishedInteraction(entity);
 					ProcessSpawns(frame, interactionsOnly);
 					if (phase == 0 && entity is IRoomEntityLifetime { Finished: true })
 						EnemySlots.Release(entity);
@@ -3620,6 +3623,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				else if ((restrictedPart || nativeAlways || entity is INativeInteractionRoomEntity { NativeInitializationPending: true }) &&
 					entity is IFixedRoomEntity pending)
 					pending.UpdateFrame(frame, _pendingSpawns);
+				if (phase == 2) RetireFinishedInteraction(entity);
 				ProcessSpawns();
 				if (phase == 2 && entity is INativeInteractionRoomEntity { EndsInteractionPass: true }) break;
 			}
@@ -3636,6 +3640,13 @@ public sealed partial class RoomEntityManager : IDisposable
 		{
 			ScreenTransitionPresentation presentation =
 				preloader.PrepareForScreenTransition(player, _pendingSpawns);
+			if (entity.NativePool == NativeObjectPool.Interaction && entity is IRoomEntityLifetime { Finished: true })
+			{
+				ValidateScreenTransitionPresentation(entity, presentation);
+				RetireFinishedInteraction(entity);
+				ProcessScreenTransitionPreloadSpawns();
+				return true;
+			}
 			ProcessScreenTransitionPreloadSpawns();
 			if (entity is IRoomEntityLifetime { Finished: true }) EnemySlots.Release(entity);
 			ValidateScreenTransitionPresentation(entity, presentation);
@@ -3981,6 +3992,18 @@ public sealed partial class RoomEntityManager : IDisposable
 			}
 		}
 		return false;
+	}
+
+	// interactionDelete clears the physical page on the handler visit.
+	// A later allocator must never see a finished owner with live bytes.
+	private bool RetireFinishedInteraction(IRoomEntity entity)
+	{
+		if (entity.NativePool != NativeObjectPool.Interaction ||
+			entity is not IRoomEntityLifetime { Finished: true } lifetime ||
+			!(_activeEntities.Remove(entity) || _outgoingEntities.Remove(entity))) return false;
+		lifetime.OnFinished(_pendingSpawns);
+		FreeEntity(entity);
+		return true;
 	}
 
 	private void RemoveFinishedEntities(RoomEntityFrame? frame = null)
