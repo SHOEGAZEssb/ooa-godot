@@ -74,19 +74,28 @@ internal sealed partial class NativeRomAssets
         const string dive = "specialWarp_subidD", fade = "specialWarp_subidC@fadeoutTransition";
         const string trap = "interactionCode9b@state1";
         const string path = "object_code/seasons/interactions/";
-        var rows = new StringBuilder("# id\tsubid\tdest-group\tdest-room\ttransition\tposition\twarp-transition-2\tsource\n");
+        var rows = new StringBuilder("# id\tsubid\tdest-group\tdest-room\ttransition\tposition\twarp-transition-2\tsource\tdive-radius\n");
         // $1f:$08-$0c subtract the first subid and double it to select a room/position pair.
         const int pairBytes = 2, firstSubOperand = 0x1a, groupOperand = 0x28, transitionOperand = 0x2d;
         int first = Operand(indexed, firstSubOperand), start = _symbols[table], request = Operand(fade, 1);
         if (first != 0x08 || _symbols[dive] - start != 5 * pairBytes)
             throw new InvalidDataException($"specialWarp.s:{table} expected five $1f:$08-$0c dive destinations.");
+        int DiveRadius(string label)
+        {
+            int at = _symbols[label];
+            if (_rom[at + 8] != 0x3e || _rom[at + 10] != 0xcd ||
+                Word(at + 11) != _symbols["objectSetCollideRadius"])
+                throw new InvalidDataException($"specialWarp.s:{label} expected an immediate objectSetCollideRadius call.");
+            return _rom[at + 9];
+        }
+        int indexedRadius = DiveRadius(indexed), directRadius = DiveRadius(dive);
         for (int at = start; at < _symbols[dive]; at += pairBytes)
         {
             int subId = first + (at - start) / pairBytes;
-            rows.Append($"1f\t{subId:x2}\t{Operand(indexed, groupOperand):x2}\t{_rom[at]:x2}\t{Operand(indexed, transitionOperand):x2}\t{_rom[at + 1]:x2}\t{request:x2}\t{path}specialWarp.s:{indexed};{table}+{at - start:x2}\n");
+            rows.Append($"1f\t{subId:x2}\t{Operand(indexed, groupOperand):x2}\t{_rom[at]:x2}\t{Operand(indexed, transitionOperand):x2}\t{_rom[at + 1]:x2}\t{request:x2}\t{path}specialWarp.s:{indexed};{table}+{at - start:x2}\t{indexedRadius}\n");
         }
         // $1f:$0d and $9b:$00 write four immediate bytes. Only $1f:$0d shares the fade request.
-        Append(0x1f, 0x0d, dive, 0x1a, request, $"{path}specialWarp.s:{dive};{fade}");
+        Append(0x1f, 0x0d, dive, 0x1a, request, $"{path}specialWarp.s:{dive};{fade}", directRadius);
         AppendDestination(0x6b, 0x03, "miscellaneous1.s", "d4KeyHole@warpDestVariables");
         AppendDestination(0x6d, 0x00, "subrosiansHiding.s", "strangeBrothersSubId0State3@warpDestVariables");
         Append(0x9b, 0, trap, 0x15, Operand(trap, 0x21), $"{path}9b.s:{trap}");
@@ -95,14 +104,14 @@ internal sealed partial class NativeRomAssets
         void AppendDestination(int id, int subId, string file, string label)
         {
             const int warpBytes = 5;
-            rows.Append($"{id:x2}\t{subId:x2}\t{HexFields(_symbols[label], warpBytes)}\t{path}{file}:{label}\n");
+            rows.Append($"{id:x2}\t{subId:x2}\t{HexFields(_symbols[label], warpBytes)}\t{path}{file}:{label}\t-\n");
         }
 
-        void Append(int id, int subId, string label, int firstOperand, int request, string source)
+        void Append(int id, int subId, string label, int firstOperand, int request, string source, int? radius = null)
         {
             // ld (hl),n / inc l and ld a,n / ldi (hl),a both span three bytes.
             int Field(int index) => Operand(label, firstOperand + 3 * index);
-            rows.Append($"{id:x2}\t{subId:x2}\t{Field(0):x2}\t{Field(1):x2}\t{Field(2):x2}\t{Field(3):x2}\t{request:x2}\t{source}\n");
+            rows.Append($"{id:x2}\t{subId:x2}\t{Field(0):x2}\t{Field(1):x2}\t{Field(2):x2}\t{Field(3):x2}\t{request:x2}\t{source}\t{radius?.ToString() ?? "-"}\n");
         }
     }
 

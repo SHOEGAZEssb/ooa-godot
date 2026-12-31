@@ -94,18 +94,16 @@ internal sealed partial class NativeRomAssets
         var balloonGraphic = new VisualActor(VisualDomain.Part, (byte)part, 0).Resolve(_rom, _symbols);
         int chart = BigWord(friend + 5), upgrade = BigWord(satchel + 21);
         string offsets = string.Join(';', new[] { 28, 38, 48 }.Select(i => $"{(sbyte)_rom[leap + i]},{(sbyte)_rom[leap + i + 1]}"));
-        int hit = _symbols["partActiveCollisions"] + part * 4;
-        string collisions = string.Concat(Enumerable.Range(0, 32).Select(i => (_rom[hit + i / 8] >> (i % 8)) & 1));
-        Table("objects/tingle", "# group\troom\tid\tsubid\tballoon-part\tinitial-z\tballoon-counter\tballoon-speed-z\tfall-wait\tfall-gravity\tkooloo-speed-z\tkooloo-gravity\tkooloo-sparkle-interaction\tkooloo-sparkle-subid\tkooloo-sparkle-angle\tkooloo-sparkle-offsets\tkooloo-sparkle-sprite\tkooloo-sparkle-tile-base\tkooloo-sparkle-palette\tkooloo-sparkle-animation\tpost-chart-wait\tupgrade-glow-wait\tseed-threshold\tmet-flag\tupgrade-flag\tbegan-secret-flag\tdone-secret-flag\tisland-chart-treasure\tisland-chart-object\tsatchel-treasure\tsatchel-upgrade-object\tballoon-tile-base\tballoon-palette\texplosion-sprite\texplosion-tile-base\texplosion-palette\texplosion-y-offset\texplosion-x-offset\tballoon-active-collisions\tsecret-index\treturn-secret-index\tsource\n" +
+        Table("objects/tingle", "# group\troom\tid\tsubid\tballoon-part\tinitial-z\tballoon-counter\tballoon-speed-z\tfall-wait\tfall-gravity\tkooloo-speed-z\tkooloo-gravity\tkooloo-sparkle-interaction\tkooloo-sparkle-subid\tkooloo-sparkle-angle\tkooloo-sparkle-offsets\tkooloo-sparkle-sprite\tkooloo-sparkle-tile-base\tkooloo-sparkle-palette\tkooloo-sparkle-animation\tpost-chart-wait\tupgrade-glow-wait\tseed-threshold\tmet-flag\tupgrade-flag\tbegan-secret-flag\tdone-secret-flag\tisland-chart-treasure\tisland-chart-object\tsatchel-treasure\tsatchel-upgrade-object\tballoon-tile-base\tballoon-palette\texplosion-sprite\texplosion-tile-base\texplosion-palette\texplosion-y-offset\texplosion-x-offset\tsecret-index\treturn-secret-index\tsource\n" +
             $"{tingle.Group}\t{tingle.Room:x2}\t{tingle.Id:x2}\t{tingle.Sub:x2}\t{part:x2}\t{(sbyte)_rom[balloon + 13]}\t{_rom[balloon + 6]}\t{(short)Word(balloon + 15)}\t" +
             $"{_rom[fall + 4]}\t{_rom[_symbols["interactionCodec8@state1"] + 9]}\t{(short)Word(leap + 22)}\t{_rom[leap + 58]}\t{id:x2}\t{sub:x2}\t{_rom[leap + 36]:x2}\t" +
             $"{offsets}\t{SpriteName(star)}\t{star.Tiles}\t{star.Palette}\t{star.Default}\t{DelayFrames[_rom[friend + 14] & 15]}\t{DelayFrames[_rom[satchel + 19] & 15]}\t" +
             $"{_rom[init + 42]}\t{_rom[script + 7]:x2}\t{_rom[friend + 54]:x2}\t{_rom[postgame + 29]:x2}\t{_rom[postgame + 41]:x2}\t" +
             $"{chart >> 8:x2}\t{_symbols.Treasures[(ushort)chart]}\t{upgrade >> 8:x2}\t{_symbols.Treasures[(ushort)upgrade]}\t{balloonGraphic.Tiles}\t{balloonGraphic.Palette}\t" +
-            $"{SpriteName(explosion)}\t{explosion.Tiles}\t{explosion.Palette}\t{(sbyte)_rom[pop + 17]}\t{(sbyte)_rom[pop + 16]}\t{collisions}\t{_rom[postgame + 14]:x2}\t{_rom[postgame + 39]:x2}\t" +
+            $"{SpriteName(explosion)}\t{explosion.Tiles}\t{explosion.Palette}\t{(sbyte)_rom[pop + 17]}\t{(sbyte)_rom[pop + 16]}\t{_rom[postgame + 14]:x2}\t{_rom[postgame + 39]:x2}\t" +
             "object_code/ages/interactions/tingle.s:interactionCodec8+objectCreateSparkle;object_code/ages/interactions/sparkle.s:interactionCode84;code/bank0.s:objectCreateSparkle;" +
             "tingleBalloon.s:partCode44;explosion.s:interactionCode56;interactionData.s:INTERAC_SPARKLE/INTERAC_EXPLOSION;interactionAnimations.s:interaction84Animations/interaction56Animations;" +
-            "gfxHeaders.s:GFXH_COMMON_SPRITES;partActiveCollisions.s:0x44;itemCollisionTypes.s:ITEMCOLLISION_SWORD_BEAM;itemAttributes.s:ITEM_SWORD_BEAM/ITEM_28/ITEM_RICKY_TORNADO;" +
+            "gfxHeaders.s:GFXH_COMMON_SPRITES;" +
             "scripts.s:tingleScript;constants/common/secrets.s:TINGLE_SECRET/TINGLE_RETURN_SECRET\n");
     }
 }

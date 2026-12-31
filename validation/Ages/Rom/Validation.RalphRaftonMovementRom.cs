@@ -13,6 +13,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();_saveData.SetGlobalFlag(0x15);LoadValidationRoom(1,0x97);
             var owner=_roomEvents.Get<RalphAfterRaftonEvent>();var actor=_entities.Entities<RalphAfterRaftonCharacter>().Single();
             F1Retain(_entities.EntityAdapters<IRoomEntity>().Single(entity=>ReferenceEquals(entity.Node,actor)));
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled:true);
             FailIf(actor.Record is not{X:0x38,Y:0x38},"Ralph$37:$03's source placement changed.");
             _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(linkX+0.75f,104.25f));
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);_runtimeState.SetWramByte(0xcd00,0);
@@ -26,7 +27,7 @@ public sealed partial class ValidationRoot
             bool lateWait=false,lateApproach=false,lateScript=false;
             int writer=at-256;
             byte[] observed=new byte[4],expected=new byte[4];
-            _entities.AddEntity(new PartMovementScratchProbe(()=>
+            var textProbe=new NativeCategoryProbe(NativeObjectPool.Interaction,()=>
             {
                 if(!late||native[at]==0||native[0xcba0]!=0)return;
                 bool inject=false;
@@ -39,7 +40,10 @@ public sealed partial class ValidationRoot
                 native.Word(writer+0x18,0xc180);native[0xc180]=0x98;native[0xc181]=0x57;native[0xc182]=3;
                 injectThisUpdate=true;lateCount++;
                 _dialogue.ShowMessage("Earlier interaction opens text.",_player.Position.Y);
-            }));
+            });
+            FailIf(writer<0xd040,"Ralph late-text fixture needs an earlier native slot.");
+            _entities.InteractionSlots.Bind(textProbe,(writer-0xd040)/256);
+            _entities.AddEntity(textProbe);
             void Observe()
             {
                 if(!observing||_runtimeState.ReadWramByte(0xcec3)==0xa8)return;
@@ -111,6 +115,7 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation();_saveData.SetGlobalFlag(0x15);LoadValidationRoom(1,0x97);
             var owner=_roomEvents.Get<RalphAfterRaftonEvent>();var actor=_entities.Entities<RalphAfterRaftonCharacter>().Single();
             F1Retain(_entities.EntityAdapters<IRoomEntity>().Single(entity=>ReferenceEquals(entity.Node,actor)));
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled:true);
             _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(spec.Link+0.75f,104.25f));
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);_runtimeState.SetWramByte(0xcd00,0);
             F1Set(owner,"_precisePosition",new Vector2(spec.X+0.25f,104.5f));actor.Position=new(spec.X,104);

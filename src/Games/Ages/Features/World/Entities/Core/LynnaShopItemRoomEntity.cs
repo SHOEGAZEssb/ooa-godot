@@ -8,6 +8,8 @@ internal sealed class LynnaShopItemRoomEntity(ShopItem item, OracleRuntimeState?
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity,
         INativeObjectGraphicsInitialization
 {
+    private LynnaShopEvent? _owner;
+    internal void Bind(LynnaShopEvent owner) => _owner = owner;
     private bool _initialized = initialize is null;
     internal bool NativeStock => memory is not null && initialize is not null;
     private bool _initializationFailed;
@@ -38,6 +40,10 @@ internal sealed class LynnaShopItemRoomEntity(ShopItem item, OracleRuntimeState?
         ICollection<RoomEntitySpawn> spawns)
     {
         if (!_initialized) { Initialize(); return; }
-        if (!Finished) Entity.UpdateFrame(frame.Player);
+        if (!Finished)
+        {
+            _owner?.AdvanceStockSlot(this);
+            if (!Finished) Entity.UpdateFrame(frame.Player);
+        }
     }
 }

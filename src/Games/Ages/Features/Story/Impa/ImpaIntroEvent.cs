@@ -8,7 +8,8 @@ namespace Oracles;
 internal sealed class ImpaIntroEvent :
     RoomCutsceneCommandHost,
     IRoomEntryEvent,
-    ICutsceneCommandHost
+    ICutsceneCommandHost,
+    IExternalNativeLinkHandler
 {
 
     private readonly RoomEventContext _context;
@@ -50,6 +51,7 @@ internal sealed class ImpaIntroEvent :
     private Vector2I _followerDirection, _followerAnimationDirection;
     private Vector2 _followerPresentationOffset;
     private string? _pendingPossessionAnimation;
+    internal Action<NpcCharacter>? PossessionSlotVisit { get; set; }
 
     public ImpaIntroEvent(RoomEventContext context)
     {
@@ -75,6 +77,7 @@ internal sealed class ImpaIntroEvent :
         _stonePrePushRunner.Active || _stonePostPushRunner.Active || StoneBlocksGameplay;
     internal bool Following => _stage == ImpaIntroEventStage.Following;
     internal bool HelpWaitingAtEdge => _helpStage == HelpStage.WaitingAtEdge;
+    internal bool HelpSimulatedInputActive => _helpStage == HelpStage.SimulatedInput;
     public bool DisablesLink => _helpInput.LinkDisabled;
     public bool MenusDisabled => _helpStage is HelpStage.Script or HelpStage.SimulatedInput;
     internal bool FollowingSlotActive => _followingLinkObjectActive;
@@ -134,6 +137,24 @@ internal sealed class ImpaIntroEvent :
     // Link-owned countdown; its angle and speed are the actual push motion.
     internal int? NativeStonePushSubstate => _stoneStage is StoneStage.PushStarted or StoneStage.PostPushScript &&
         _stoneLinkSubstate is >= 0 and <= 2 ? _stoneLinkSubstate : null;
+
+    bool IExternalNativeLinkHandler.RetainsWallsDuringHandoff => true;
+
+    ExternalNativeLinkDispatch? IExternalNativeLinkHandler.ObserveNativeDispatch(int subtype, int overrideRequest)
+    {
+        if (overrideRequest != 0) return null;
+        var link = _context.Player;
+        return subtype switch
+        {
+            1 when NativeEncounterLinkMotion is { } encounter => new(1, encounter.Substate, encounter.Counter, true,
+                encounter.Substate >= 1 ? link.NativePlanarAngle : null, encounter.Substate >= 1 ? link.NativePlanarSpeed : null),
+            2 when NativeStonePositioningMotion is { } stone => new(1, stone.Substate, stone.Counter, true,
+                link.NativePlanarAngle, stone.SpeedKnown ? link.NativePlanarSpeed : null),
+            6 when NativeStonePushSubstate is int push => new(1, push, OwnsPlanarMotion: true,
+                Angle: link.NativePlanarAngle, Speed: link.NativePlanarSpeed),
+            _ => null
+        };
+    }
 
     internal int EncounterCommandIndex =>
         _encounterRunner.CurrentCommand?.Source.CommandIndex ?? -1;
@@ -212,13 +233,35 @@ internal sealed class ImpaIntroEvent :
         group == _stoneRecord.Actor.Group && room.Id == _stoneRecord.Actor.Room;
 
     internal NativeLogicOnlyRoomEntity CreateHelpInteraction(OracleRoomData room, Vector2 position, int var03) =>
-        new(NpcCharacter.CreateLogicOnly(room.Group, room.Id, _helpRecord.InteractionId, _helpRecord.SubId,
-            position, room.AssetRoot, var03), _context.Entities.RuntimeState, _context.Player,
-            (entity, _) =>
+        new HelpInteraction(this, NpcCharacter.CreateLogicOnly(room.Group, room.Id,
+            _helpRecord.InteractionId, _helpRecord.SubId, position, room.AssetRoot, var03));
+
+    private sealed class HelpInteraction(ImpaIntroEvent owner, NpcCharacter npc)
+        : NativeLogicOnlyRoomEntity(npc, owner._context.Entities.RuntimeState, owner._context.Player)
+    {
+        public override bool UpdatesDuringDialogue => NativeInitializationPending;
+
+        protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+        {
+            if (owner._context.Rooms.SaveData.HasRoomFlag(owner._helpRecord.Group,
+                owner._helpRecord.Room, (byte)owner._helpRecord.RoomFlag))
             {
-                if (_context.Rooms.SaveData.HasRoomFlag(_helpRecord.Group, _helpRecord.Room, (byte)_helpRecord.RoomFlag))
-                    entity.Delete();
-            });
+                Delete();
+                return false;
+            }
+            // miscellaneous1.s: state zero falls through to the edge predicate.
+            return true;
+        }
+
+        protected override bool UpdateNativeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+        {
+            if (ReferenceEquals(owner._helpInteraction, this))
+                owner.AdvanceHelpInteraction(Input.OriginalUpdateActive
+                    ? (Input.PhysicalGameKeyMask & 0x40) != 0
+                    : Input.IsActionPressed("move_up"));
+            return true;
+        }
+    }
 
     public void StartHelp()
     {
@@ -367,8 +410,7 @@ internal sealed class ImpaIntroEvent :
     {
         if (_stage != ImpaIntroEventStage.None || _encounterRunner.Active)
             UpdateEncounterFrame();
-        else
-            UpdateHelpFrame(Input.IsActionPressed("move_up"));
+
     }
 
     private void TransferFollowingActor(OracleRoomData room)
@@ -413,12 +455,16 @@ internal sealed class ImpaIntroEvent :
 
     internal void AdvancePossessionAnimationAdmission(NpcCharacter actor)
     {
-        if (!ReferenceEquals(Actor, actor) || _pendingPossessionAnimation is null) return;
-        // impaSubid0 $0d installs the reveal script; its first setanimation
-        // belongs to the next physical $0e interaction visit.
-        actor.SetScriptAnimation(_pendingPossessionAnimation);
-        actor.SetAnimationRate(1);
-        _pendingPossessionAnimation = null;
+        if (!ReferenceEquals(Actor, actor)) return;
+        if (_pendingPossessionAnimation is not null)
+        {
+            // impaSubid0 $0d installs the reveal script; its first setanimation
+            // belongs to the next physical $0e interaction visit.
+            actor.SetScriptAnimation(_pendingPossessionAnimation);
+            actor.SetAnimationRate(1);
+            _pendingPossessionAnimation = null;
+        }
+        PossessionSlotVisit?.Invoke(actor);
     }
 
     internal void SetCutsceneActorPosition(Vector2 position)
@@ -493,6 +539,8 @@ internal sealed class ImpaIntroEvent :
     public void UpdateSpecialObjectFrame()
     {
         _context.Player.ConsumeExternalNativeLinkId();
+        if (_helpStage == HelpStage.SimulatedInput)
+            AdvanceHelpSimulatedInput();
         // LINK_STATE_08 dispatches before the normal-Link scroll gate.
         // Its counter continues while initialized room interactions freeze.
         if (_stage == ImpaIntroEventStage.Following)
@@ -1087,12 +1135,16 @@ internal sealed class ImpaIntroEvent :
         _context.RoomView.QueueRedraw();
     }
 
-    internal void UpdateHelpFrame(bool upPressed)
+    private void AdvanceHelpInteraction(bool upPressed)
     {
         switch (_helpStage)
         {
             case HelpStage.WaitingAtEdge:
-                if (!upPressed || _context.Player.Position.Y >= _helpRecord.EdgeY)
+                // interaction6b_checkLinkPressedUpAtScreenEdge first checks
+                // wScrollMode==$01. Incoming state zero can see the source
+                // edge coordinate while the native scroll still owns Link.
+                if (_context.Entities.RuntimeState.ReadField("wScrollMode") != 1 ||
+                    !upPressed || _context.Player.Position.Y >= _helpRecord.EdgeY)
                     return;
                 _helpStage = HelpStage.Script;
                 _helpInteraction!.WriteByte(0x45, 1);
@@ -1102,20 +1154,22 @@ internal sealed class ImpaIntroEvent :
             case HelpStage.Script:
                 AdvanceHelpScript();
                 break;
-            case HelpStage.SimulatedInput:
-                _counter--;
-                _context.Player.AdvanceNormalGroundSimulatedInput(Vector2I.Up);
-                _context.Transitions.CheckRoomExit(_context.Player);
-                // beginning the scroll synchronously loads room $6a, which
-                // replaces this state with the encounter in the room callback.
-                if (_helpStage != HelpStage.SimulatedInput)
-                    return;
-                if (_counter == 0)
-                {
-                    _helpStage = HelpStage.None;
-                    _context.Player.EndCutsceneControl(this);
-                }
-                break;
+        }
+    }
+
+    // The controller has already been deleted: these are ordinary Link visits,
+    // not interaction visits. The first is on the following gameplay update.
+    private void AdvanceHelpSimulatedInput()
+    {
+        _counter--;
+        _context.Player.AdvanceNormalGroundSimulatedInput(Vector2I.Up);
+        // The shared screen-boundary check runs after all object phases.
+        // Starting the transition here would reset Link's published normal
+        // motion and advance destination object graphics on the same visit.
+        if (_counter == 0)
+        {
+            _helpStage = HelpStage.None;
+            _context.Player.EndCutsceneControl(this);
         }
     }
 
@@ -1203,6 +1257,7 @@ internal sealed class ImpaIntroEvent :
         }
         // the help phase owns wMenuDisabled until its simulated-input handoff;
         // it does not replace Link's special-object ID or cancel his items.
+        _helpInput.SetMenuDisabled(1);
     }
 
     void ICutsceneCommandHost.SetDisabledObjects(int value)

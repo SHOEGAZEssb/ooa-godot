@@ -200,7 +200,7 @@ public partial class Player
         // ground. linkUpdateInAir can fall through to normal movement
         // on the landing visit. Its stationary source input writes the
         // real wLinkAngle and zero speed rather than retaining angle zero.
-        if (!_topDownAirborne && owner is TokayTheftEvent && NativeDispatchId == SpecialObjectId.Link &&
+        if (!_topDownAirborne && owner is IRegisterNativeLinkHandler { AdvancesStationaryInputOnLanding: true } && NativeDispatchId == SpecialObjectId.Link &&
             NativeDispatchState == 1)
             AdvanceTopDownInputMovement(Vector2.Zero, movementAllowed:false);
 		QueueRedraw();

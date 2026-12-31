@@ -31,6 +31,12 @@ internal sealed class HoronShopkeeper : NativeNpcRoomEntity, IPlayerRestriction
 
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
+        ShopkeeperPhysicalVisit.Run(Npc, frame.Player, InitializeShopkeeper);
+        return false;
+    }
+
+    private void InitializeShopkeeper()
+    {
         ConsumePriceUpdate();
         const int alwaysUpdate = 0x80, lockChests = 0x80, initialAngle = 4;
         WriteByte(Enabled, ReadByte(Enabled) | alwaysUpdate);
@@ -44,18 +50,22 @@ internal sealed class HoronShopkeeper : NativeNpcRoomEntity, IPlayerRestriction
         const int shopPage = 0x0e;
         SetHighTextIndex(shopPage);
         Npc.SetScriptButtonSensitive(true);
-        Npc.AnimateAsNpcOneUpdate(frame.Player);
-        return false;
     }
 
     protected override bool UpdateNativeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+    {
+        ShopkeeperPhysicalVisit.Run(Npc, frame.Player, () => AdvanceShopkeeper(frame.Player));
+        return true;
+    }
+
+    private void AdvanceShopkeeper(Player player)
     {
         ConsumePriceUpdate();
         switch (ReadByte(State))
         {
             case Waiting:
             case BehindCounter:
-                WaitForLink(frame.Player);
+                WaitForLink(player);
                 break;
             case Talk:
                 SelectConversation();
@@ -64,12 +74,10 @@ internal sealed class HoronShopkeeper : NativeNpcRoomEntity, IPlayerRestriction
                 Load("shopkeeperScript_blockLinkAccess");
                 break;
             case Running:
-                Script!.AdvanceObjectUpdate(frame.Player);
+                Script!.AdvanceObjectUpdate(player);
                 if (!Script.HasState) CompleteConversation();
                 break;
         }
-        Npc.AnimateAsNpcOneUpdate(frame.Player);
-        return true;
     }
 
     private void ConsumePriceUpdate()

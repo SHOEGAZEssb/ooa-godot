@@ -97,7 +97,12 @@ public sealed partial class ValidationRoot
                     !rooms.RequiresRoomPackFade(rooms.ActiveGroup,rooms.CurrentRoom.Id,room))
                 { direction = candidate; destination = room; selected = true; break; }
             FailIf(!selected,$"{game}: actual scroll fixture requires a supported neighbor in the same room pack.");
+            var drawSource=rooms.CurrentRoom;
+            transitions.SetCutsceneCameraOrigin(DrawScrollBoundaryCamera(drawSource,direction,new(72,80)));
+            transitions.CutsceneCameraFrozen=true;
             transitions.BeginValidationScroll(player,direction,destination);
+            transitions.CutsceneCameraFrozen=false;
+            var drawScroll=CreateDrawScroll(game,drawSource,rooms.CurrentRoom,direction,new(72,80));
             FailIf(!transitions.ScrollActive || !entities.ScreenTransitionActive || rooms.CurrentRoom.Id != destination,
                 $"{game}: fixture must enter the real shared scroll lifecycle.");
             native.BeginScroll(); bannerNative.BeginScroll();
@@ -114,6 +119,7 @@ public sealed partial class ValidationRoot
                     native.Word(0xd00c,(int)(link.X * 256)); native.Word(0xd00a,(int)(link.Y * 256));
                     native.UpdateLinkItems(entities.FrameCounter,0,interactions:true); native.AdvanceParts(); bannerNative.Update();
                     updates++;
+                    if(drawScroll[0xcd04]!=2)drawScroll.Update();
                     if (!transitions.ScrollActive) { native.FinishScroll(); bannerNative.FinishScroll(); }
                     else if (native[markSlot] != 0 && (native[markSlot+0x1a] & 0x80) != 0)
                     {
@@ -123,7 +129,7 @@ public sealed partial class ValidationRoot
                         // positions and enabled/visible bytes remain ROM-owned.
                         native[markSlot+0x1a] = NativeScrollDrawFlags(game, native[markSlot], native[markSlot+0x1a],
                             new Vector2(native[markSlot+0x0d], native[markSlot+0x0b]),
-                            -entities.ToScreen(markNode.TransitionDrawOffset));
+                            drawScroll.CameraOrigin);
                     }
                     bool bannerAlive = entities.OutgoingEntities<EraOrSeasonInfoDisplay>().Contains(banner) ||
                         entities.Entities<EraOrSeasonInfoDisplay>().Contains(banner);
@@ -302,7 +308,7 @@ public sealed partial class ValidationRoot
         // the actual foreground admission, not a direct BeginScroll call.
         rooms.RuntimeState.SetField("wScreenTransitionDirection", (byte)(0x80 | CarriedObjectMotion.DirectionIndex(direction)));
         app.Step(1, Vector2.Zero, batched: batched);
-        byte nativeFlags = NativeScrollDrawFlags(game, 2, 0x82, point, -entities.ToScreen(node.TransitionDrawOffset));
+        byte nativeFlags = NativeScrollDrawFlags(game, 2, 0x82, point, new Vector2(ages?80:0,16));
         FailIf(!transitions.ScrollActive || rooms.CurrentRoom.Id != destination || nativeFlags != 0 ||
             node.Visible || !entities.OutgoingEntities<NpcCharacter>().Contains(node) ||
             !ReferenceEquals(entities.InteractionSlots.Resolve(slot), mark),

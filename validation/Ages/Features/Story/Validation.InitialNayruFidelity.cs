@@ -28,6 +28,10 @@ public sealed partial class ValidationRoot
             FieldInfo stage = typeof(NayruIntroEvent).GetField("_nayruStage", BindingFlags.Instance | BindingFlags.NonPublic)!;
             stage.SetValue(intro, Enum.ToObject(stage.FieldType, 12));
             intro.CommandRunner.Start([new CutsceneWaitFramesCommand(new NayruIntroEventDatabase().Commands[0].Source, 1000)]);
+            SomariaPrivate<HashSet<string>>(intro, "_ghostReactionActors").Clear();
+            // Source phase acceptance is a real visit before the 1-based
+            // movement interval measured by this isolated counter fixture.
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
             int previous = 0;
             foreach (int frame in new[] { 154, 155, 224, 225, 282, 283, 284, 352, 353, 558, 559 })
             {

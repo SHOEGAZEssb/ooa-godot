@@ -66,11 +66,16 @@ public sealed partial class ValidationRoot
                 native.Word(at + 10, point.YFixed); native.Word(at + 12, point.XFixed);
                 native[at + 5] = (byte)(name == "Bear" ? 2 : 1);
             }
-            native[0xcfd0] = 0x10; _runtimeState.SetWramByte(0xcfd0, 0x10);
+            foreach (string name in new[] { "Bear", "Monkey", "Rabbit", "Boy", "Bird" })
+                if (!names.Contains(name)) owner.ActorRegistry[name].SetActive(false);
+            ((ICutsceneCommandHost)owner).RunNativeHandler("AlarmNayruAudience");
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            native[0xcfd0] = 0x10;
             native.AdvanceInteractions(); // source signal observation/setup only.
             ((ICutsceneCommandHost)owner).RunNativeHandler("BeginNayruAudienceEscape");
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
             var fleeing = SomariaPrivate<List<FleeingAudience>>(owner, "_nayruFleeingAudience");
-            fleeing.RemoveAll(actor => !names.Contains(actor.Record.Actor));
+            FailIf(fleeing.Count != names.Length, "Only actual admitted audience slots may observe the escape signal.");
             int visits = 0, moves = 0, releaseVisits = 0;
             bool held = false, releaseDuringPass = false, openTextDuringPass = false, monkeyRefreshRequested = false;
             _entities.AddEntity(new PartMovementScratchProbe(() =>

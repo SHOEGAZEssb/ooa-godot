@@ -44,6 +44,11 @@ public sealed partial class ValidationRoot
                     var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot].fields;
                     FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=native[at+0x1c],
                         $"Tokay shop actual selected subtype palette {palette}/{native[at+0x1c]}.");
+                    if (native[at + 4] != 0)
+                        FailIf(_runtimeState.ReadWramByte(at + 0x26) != native[at + 0x26] ||
+                            _runtimeState.ReadWramByte(at + 0x27) != native[at + 0x27],
+                            source + ": physical stock collision radii must match the admitted native state.");
+
                 }
 
                 FailIf(_runtimeState.ReadWramByte(0xcc8a) != native[0xcc8a] ||

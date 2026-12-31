@@ -65,3 +65,15 @@ internal static class ShopRules
         _ => throw new NotSupportedException($"shopkeeper.s: unsupported normal stock $47:${subId:x2}.")
     };
 }
+
+/// <summary>Common INTERAC_SHOPKEEPER dispatch tail for the game's own state/script variant.</summary>
+internal static class ShopkeeperPhysicalVisit
+{
+    // shopkeeper.s: interactionCode46 calls the state handler, followed by
+    // interactionAnimateAsNpc. Keep both in the same admitted physical visit.
+    internal static void Run(NpcCharacter npc, Player link, Action handler)
+    {
+        handler();
+        npc.AnimateAsNpcOneUpdate(link);
+    }
+}

@@ -93,7 +93,7 @@ internal sealed partial class GohmaGelCharacter : EnemyCharacter, ITerrainShadow
             else _movement.MoveAtAngle(_angle, ObjectSpeed.Speedc0, allowHoles: false);
             return;
         }
-        var target = frame.EnemyTarget ?? frame.Player.Position;
+        var target = frame.LinkTarget ?? frame.Player.EnemyContactPosition;
         if (Variant is 0 or 2)
         {
             if (_phase != Phase.Landed) AdvanceAnimation();

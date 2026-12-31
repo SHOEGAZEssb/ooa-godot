@@ -66,6 +66,9 @@ public sealed partial class ValidationRoot
                 rooms.SaveData.SetRoomFlag(group, room, (byte)data.MoonlitRoomFlag, false);
                 root.LoadDebugRoom(group, room);
                 var crystal = world.Entities<MoonlitGrottoCrystalRoomEntity>().Single();
+                memory.SetField("wDisabledObjects", 0);
+                using (var setup = world.RunObjectPass(FixedUpdateClock.UpdateDelta, link))
+                    while (setup.MoveNext()) { }
                 int column = seed.SeedItem == ItemId.MysterySeed ? 0x1a : seed.Collision & 0x7f;
                 const int part = 0xd0c0, item = 0xd700;
                 int radius = seed.CollisionRadiusX;
@@ -105,8 +108,6 @@ public sealed partial class ValidationRoot
                 rooms.SaveData.SetRoomFlag(group, room, (byte)data.MoonlitRoomFlag, false);
                 root.LoadDebugRoom(group, room);
                 memory.SetField("wDisabledObjects", 0);
-                using (var setup = world.RunObjectPass(FixedUpdateClock.UpdateDelta, link))
-                    while (setup.MoveNext()) { }
                 var crystal = world.Entities<MoonlitGrottoCrystalRoomEntity>().Single();
                 var native = SharedNativeEnemyReference(rooms, link, EnemyId.Armos);
                 const int cursor = 0xcc06, headers = 0xcc08, child = 0xd240;
@@ -119,7 +120,14 @@ public sealed partial class ValidationRoot
                 native[part + 2] = (byte)crystal.SwitchMask;
                 native[part + 0x0b] = (byte)crystal.Position.Y;
                 native[part + 0x0d] = (byte)crystal.Position.X;
+                int allocatedPacked = rooms.CurrentRoom.GetPackedPosition(crystal.Position);
+                FailIf(crystal.Visible || crystal.NativeInitialized ||
+                    rooms.CurrentRoom.GetMetatile(crystal.Position) != native[0xcf00 + allocatedPacked] ||
+                    rooms.CurrentRoom.GetTerrainInfo(crystal.Position).Collision != native[0xce00 + allocatedPacked],
+                    "Crystal allocation must retain the original layout and hidden presentation until its first visit.");
                 native.AdvanceParts();
+                using (var setup = world.RunObjectPass(FixedUpdateClock.UpdateDelta, link))
+                    while (setup.MoveNext()) { }
                 void CheckCrystal()
                 {
                     int slot = world.PartSlots.IndexOf(crystal);
@@ -201,7 +209,7 @@ public sealed partial class ValidationRoot
                 {
                     world.SetScreenTransitionOffsets(new(-512, 0), Vector2.Zero);
                     byte expectedFlags = NativeScrollDrawFlags(OracleGame.Ages, 2, previousFlags,
-                        crystal.Position, -world.ToScreen(crystal.TransitionDrawOffset), part);
+                        new Vector2(native[part+0x0d],native[part+0x0b]), new Vector2(512, 0), part);
                     world.ApplyNativeScrollDrawBoundary();
                     var captured = TasObjectSlots.Capture(session, link, true).Slots["part"][physicalSlot];
                     FailIf(expectedFlags != 0 || !ReferenceEquals(world.PartSlots.Resolve(physicalSlot), crystal) ||

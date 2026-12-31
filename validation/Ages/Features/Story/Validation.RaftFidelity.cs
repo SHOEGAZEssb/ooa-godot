@@ -215,7 +215,29 @@ public sealed partial class ValidationRoot
             CompanionRuntimeState.ReadLastAnimalMountPosition(_saveData) != new Vector2(8, 85),
             "SPECIALOBJECT_RAFT $13 scroll finisher lost its destination terrain/local checkpoint or rewrote remembered state.");
 
+        // a respawn request can already be live while scroll owns D1. The
+        // bank5 rider copy must leave D0 at its independent coordinates.
         _player.RequestForcedRespawn();
+        var rider = new LinkCollisionRom();
+        rider[0xd101] = SpecialObjectId.Raft;
+        rider[_runtimeState.FieldAddress("wLinkForceState")] = 2;
+        rider.Word(0xd00a, (int)(_player.PrecisePosition.Y * 256));
+        rider.Word(0xd00c, (int)(_player.PrecisePosition.X * 256));
+        raft.BeginScreenTransition(_world.LoadRoom(1, 0xa8));
+        foreach (var (position, final) in new[] { (new Vector2(144.5f, 85.25f), false), (new Vector2(8.5f, 85.25f), true) })
+        {
+            rider.Word(0xd10a, (int)(position.Y * 256));
+            rider.Word(0xd10c, (int)(position.X * 256));
+            rider.Call(0x410d, bank: 5);
+            if (final) raft.FinishScreenTransition(position, _player);
+            else raft.SetScreenTransitionPosition(position, new Vector2(-32, 0), _player);
+            FailIf(_player.PrecisePosition != new Vector2(rider.Word(0xd00c), rider.Word(0xd00a)) / 256 ||
+                raft.PrecisePosition != position,
+                "Pending state02 must prevent both scroll rider copies without stopping D1 movement.");
+        }
+        FailIf(_player.LocalRespawnPosition != new Vector2(8, 85) ||
+            CompanionRuntimeState.ReadLastAnimalMountPosition(_saveData) != new Vector2(8, 85),
+            "Blocked rider copy must still publish destination respawn/mount coordinates.");
         Step();
         FailIf(raft.Visible || raft.PrecisePosition != new Vector2(8.5f, 85.25f),
             "SPECIALOBJECT_RAFT $13 @respawning failed to hide at the local high-byte coordinates.");

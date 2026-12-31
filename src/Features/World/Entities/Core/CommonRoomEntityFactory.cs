@@ -591,7 +591,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             var baby = new BabyCuccoCharacter { Name = $"BabyCucco_{source.Order}_{instance}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
             baby.Initialize(record, room, position, owner.Random, (_bracelet ??= new(AssetRoot)).Data,
                 (_bomb ??= new(AssetRoot)).Data, owner.OnSoundRequested, owner.ApplyThrownObjectHit, replacementZHigh);
-            return new BabyCuccoRoomEntity(baby);
+            return new BabyCuccoRoomEntity(baby, owner.EnemySlots);
         }
         if (handler.Handler == EnemyHandlerKind.GreatFairy)
             return new FountainFairyRoomEntity(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId),
@@ -730,17 +730,6 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             var moblin=new BoomerangMoblinCharacter{Name=$"BoomerangMoblin_{source.Order}_{instance}",ZIndex=ObjectDrawPriority.BehindLinkZIndex};
             moblin.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id,source.SubId),room,position,owner.Random);
             return new BoomerangMoblinRoomEntity(moblin,handler.CombatSource(source,killableEnemyIndex),owner,owner.OnSoundRequested);
-        }
-        if (handler.Handler == EnemyHandlerKind.Leever)
-        {
-            var leever = new LeeverCharacter
-            {
-                Name = $"Leever_{source.Order}_{instance}",
-                ZIndex = ObjectDrawPriority.BehindLinkZIndex
-            };
-            leever.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId),
-                room, position, owner.Random);
-            return new LeeverRoomEntity(leever, handler.CombatSource(source, killableEnemyIndex), owner.OnSoundRequested);
         }
         if(handler.Handler==EnemyHandlerKind.BladeTrap)
         {

@@ -51,6 +51,7 @@ addobjectbyte	addobjectbyte	3	CutsceneAddObjectByteCommand	required	hex	hex	none
 jumpifobjectbyteeq	jumpifobjectbyteeq	5	CutsceneObjectByteBranchCommand	required	hex	hex	decimal	continue	ActorId	actor-object-read	Branch on the live interaction byte and continue on either outcome.
 getrandombits	getrandombits	3	CutsceneGetRandomBitsCommand	required	hex	hex	none	yield	ActorId	random|actor-object-write	Mask one shared RNG draw and write an Interaction byte.
 writememory	writememory	4	CutsceneWriteMemoryCommand	none	hex	none	required	continue	-	memory-write	Write one WRAM byte and continue.
+spawnitem	spawnitem	3	CutsceneSpawnItemCommand	none	hex	hex	none	yield	-	item-spawn	Allocate a treasure at the script object position.
 giveitem	giveitem	3	CutsceneGiveItemCommand	none	hex	hex	none	yield	-	item-give	Create a treasure for immediate collection.
 playsound	scriptCmd_playsound	2	CutscenePlaySoundCommand	none	hex	none	none	yield	-	sound	Queue a sound effect.
 playsoundcontinue	asm15:playSound	4	CutscenePlaySoundContinueCommand	none	hex	none	none	continue	-	sound	Queue a sound through the continuing native asm return.

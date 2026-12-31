@@ -60,7 +60,7 @@ internal sealed class TimeWarpEffect
     internal void SpawnParticle(TimeWarpInteractionRoomEntity primary, TimeWarpInteractionRoomEntity beam, ParticleRecord record)
     {
         if (!_entities.PartSlotAvailable) return;
-        var part = new TimeWarpParticleRoomEntity(_data, beam, primary.Position + Vector2.Right * record.XOffset, record);
+        var part = new TimeWarpParticleRoomEntity(_data, beam, primary.Position + Vector2.Right * record.XOffset, record, _entities.RuntimeState);
         _entities.AddEntity(part);
         _allocated.Add(part);
         ParticleSpawnCount++;

@@ -84,8 +84,10 @@ public sealed partial class ValidationRoot
             var script = _roomEvents.Get<TingleEvent>();
             // declare the completed Kooloo script boundary. The existing
             // Tingle event regression covers the ordinary offer/animation path.
-            F1Set(actor, "<KoolooComplete>k__BackingField", true);
-            F1Set(script, "_stage", TingleEventStage.UpgradeAnimation);
+            actor.NativeScriptState[0x7f] = 0;
+            var commands = new TingleDatabase().Commands;
+            int glowCommand = commands.ToList().FindIndex(command => command is CutsceneNativeCommand { Handler: "tingle_createGlowAroundLink" });
+            script.Runner.Start(commands, glowCommand);
             _inventory.GiveTreasure(TreasureId.SeedSatchel, 1);
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 24, 112);
             foreach (int slot in InteractionAdmissionPool.OccupiedSlots().Select(slot => slot.Index))

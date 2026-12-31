@@ -74,6 +74,19 @@ internal sealed partial class NativeRomAssets
         for (int i = 0; i < shutter.Sites.Count; i++)
             shutterRows.Append(i).Append('\t').Append(((shutter.Sites[i].Offset & BankMask) | 0x4000).ToString("x4")).Append('\n');
         Table("cutscenes/enemy_shutter_script_cursors", shutterRows.ToString());
+        // Tingle uses the same interpreter but publishes the source PC in
+        // its physical allocation. Keep the decoded ROM addresses with the
+        // generated command graph; the runtime never guesses script offsets.
+        if (_symbols.Scripts.SingleOrDefault(s => s.Path == "cutscenes/tingle_commands.tsv") is { } tingle)
+        {
+            if (tingle.Sites.Select(s => s.Offset).Distinct().Count() != tingle.Sites.Count ||
+                tingle.Sites.Select(s => s.Offset / BankSize).Distinct().Count() != 1)
+                throw new InvalidDataException("Tingle commands must have distinct native addresses in one bank.");
+            var rows = new StringBuilder("# index\tcursor\n");
+            for (int i = 0; i < tingle.Sites.Count; i++)
+                rows.Append(i).Append('\t').Append(((tingle.Sites[i].Offset & BankMask) | 0x4000).ToString("x4")).Append('\n');
+            Table("cutscenes/tingle_script_cursors", rows.ToString());
+        }
         foreach (var table in _symbols.Scripts)
         {
             _token.ThrowIfCancellationRequested();
@@ -316,6 +329,7 @@ internal sealed partial class NativeRomAssets
                 case 0xd3: Row("checkflagset", A, Word(at + 2).ToString("x4")); break;
                 case 0xd4 or 0xd5: Row("checkmemoryeq", op == 0xd4 ? B : C, payload: ScriptBinding(handler, at)); break;
                 case 0xda: Row("checkrupeedisplayupdated"); break;
+                case 0xdd: Row("spawnitem", A, B); break;
                 case 0xde: Row("giveitem", A, B); break;
                 case 0xe3: Row("playsound", A); break;
                 case 0xe4: Row("setmusic", A); break;

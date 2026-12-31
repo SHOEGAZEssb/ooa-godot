@@ -127,7 +127,7 @@ public sealed partial class ValidationRoot
                     var node = (StatueEyeball)eye.Node;
                     native[slot + 0x1a] = NativeScrollDrawFlags(game, native[slot], native[slot + 0x1a],
                         new Vector2(native[slot + 0x0d], native[slot + 0x0b]),
-                        -world.ToScreen(node.TransitionDrawOffset), slot);
+                        new Vector2(512, 0), slot);
                     world.ApplyNativeScrollDrawBoundary();
                     FailIf(native[slot + 0x1a] != 0, $"{game}: fixture must exercise the native draw rejection.");
                     CompareCapture();

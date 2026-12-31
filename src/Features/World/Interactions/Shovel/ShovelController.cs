@@ -19,6 +19,16 @@ public sealed class ShovelController
     internal int ChildCounter => _child is { Finished: false } child ? child.Counter : 0;
     internal bool ChildActive => _child is { Finished: false };
     internal Vector2 ChildPosition => _child?.Position ?? Vector2.Zero;
+    internal Rect2 ChildHitbox => Hitbox(ChildPosition);
+
+    private NativeItemAttributes Attributes => ObjectCollisionDatabase.For(_rooms.AssetRoot).ItemAttributes(ItemId.Shovel);
+
+    private Rect2 Hitbox(Vector2 point)
+    {
+        var attributes = Attributes;
+        var radius = new Vector2(attributes.RadiusX, attributes.RadiusY);
+        return new Rect2(point - radius, radius * 2);
+    }
 
     public ShovelController(
         RoomSession rooms,
@@ -50,7 +60,7 @@ public sealed class ShovelController
         // On refusal the parent clears; no tile attempt or sound is published.
         if (ChildActive) return false;
         _child = _entities.TryCreateNativeItem(() => new ShovelItemRoomEntity(
-            _rooms.RuntimeState, ObjectCollisionDatabase.For(_rooms.AssetRoot).ItemAttributes(ItemId.Shovel),
+            _rooms.RuntimeState, Attributes,
             pose, this));
         return _child is not null;
     }
@@ -67,11 +77,7 @@ public sealed class ShovelController
 
     public bool TryDig(Vector2 point, Vector2I direction)
     {
-        var attributes = ObjectCollisionDatabase.For(_rooms.AssetRoot).ItemAttributes(ItemId.Shovel);
-        var radius = new Vector2(attributes.RadiusX, attributes.RadiusY);
-        _entities.ApplyShovelHit(
-            new Rect2(point - radius, radius * 2),
-            point);
+        _entities.ApplyShovelHit(Hitbox(point), point);
 
         OracleRoomData room = _rooms.CurrentRoom;
         byte tile = room.GetMetatile(point);

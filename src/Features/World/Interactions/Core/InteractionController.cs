@@ -32,7 +32,6 @@ public sealed class InteractionController : IDisposable
     private ChestTreasureRoomEntity? _chestTreasure;
     private NpcInteractionTarget? _activeNpcTalkTarget;
     private bool _activeNpcDialoguePending;
-    private GashaState _gashaState;
     private GashaSpotInteraction? _gashaSpot;
     private Player? _gashaPlayer;
     private bool _gashaCompletesHeartContainer;
@@ -46,7 +45,7 @@ public sealed class InteractionController : IDisposable
 
     // gameplay follows wTextIsActive; closing-input ownership only belongs to the textbox UI.
     private bool TextOrRewardPresentationActive => _textActive() ||
-        _chestTreasure is not null || _gashaState != GashaState.None;
+        _chestTreasure is not null || _gashaSpot is not null;
 
     private bool TreasureOrTextActive => TextOrRewardPresentationActive || GroundTreasures.Active is not null;
     internal bool ChestRewardActive => _chestTreasure is not null;
@@ -151,7 +150,6 @@ public sealed class InteractionController : IDisposable
             _activeNpcTalkTarget = null;
         }
         _npcScripts?.Update(delta);
-        UpdateGasha();
 
     }
 
@@ -468,7 +466,7 @@ public sealed class InteractionController : IDisposable
         GashaSpotInteraction interaction,
         Player player)
     {
-        if (_gashaState != GashaState.None)
+        if (_gashaSpot is not null)
             return;
         if (_inventory.GashaSeeds == 0)
         {
@@ -486,71 +484,32 @@ public sealed class InteractionController : IDisposable
         GashaSpotInteraction interaction,
         Player player)
     {
-        if (_gashaState != GashaState.None)
+        if (_gashaSpot is not null)
             return;
         _gashaSpot = interaction;
         _gashaPlayer = player;
-        _gashaState = GashaState.AwaitNutIntroClose;
+        interaction.BindHarvestPresentation(ShowGashaReward, _gashaCountersCaughtUp, RetireGashaHarvest);
         _dialogue.ShowGameplayMessage(
             interaction.Database.Text(0x3501),
-            _worldToScreen(player.Position).Y);
+            _worldToScreen(player.Position).Y, sourceTextId: 0x3501);
     }
 
-    private void UpdateGasha()
+    private void ShowGashaReward(Result result, Player player)
     {
-        if (_gashaState == GashaState.None || _gashaSpot is null ||
-            _gashaPlayer is null)
-        {
-            return;
-        }
-
-        switch (_gashaState)
-        {
-            case GashaState.AwaitNutIntroClose:
-                if (_dialogue.IsOpen)
-                    return;
-                GiveGashaReward();
-                return;
-
-            case GashaState.AwaitRewardClose:
-                if (_dialogue.IsOpen)
-                    return;
-                _gashaState = GashaState.AwaitDisplayedCounters;
-                goto case GashaState.AwaitDisplayedCounters;
-
-            case GashaState.AwaitDisplayedCounters:
-                if (!_gashaCountersCaughtUp())
-                    return;
-                _gashaSpot.BeginDisappearance();
-                _gashaState = GashaState.AwaitDisappearance;
-                return;
-
-            case GashaState.AwaitDisappearance:
-                if (_gashaSpot.Finished)
-                    ResetGashaInteraction();
-                return;
-        }
-    }
-
-    private void GiveGashaReward()
-    {
-        GashaSpotDatabase database = _gashaSpot!.Database;
-        Result result = GashaRewardResolver.Give(
-            database, _gashaSpot.Spot, _gashaSpot.Save, _inventory,
-            _entities.NextRandomValue);
-        RewardRecord reward = result.Reward;
         _gashaCompletesHeartContainer = result.CompletesHeartContainer;
         _gashaShowingHeartContainer = false;
-        _gashaSpot.BeginReward(result.RewardType, reward, _gashaPlayer!);
         _dialogue.ShowGameplayMessage(
-            database.Text(reward.TextId),
-            _worldToScreen(_gashaPlayer!.Position).Y);
-        _gashaState = GashaState.AwaitRewardClose;
+            _gashaSpot!.Database.Text(result.Reward.TextId),
+            _worldToScreen(player.Position).Y, sourceTextId: result.Reward.TextId);
+    }
+
+    private void RetireGashaHarvest(GashaSpotInteraction interaction)
+    {
+        if (ReferenceEquals(_gashaSpot, interaction)) ResetGashaInteraction();
     }
 
     private void ResetGashaInteraction()
     {
-        _gashaState = GashaState.None;
         _gashaSpot = null;
         _gashaPlayer = null;
         _gashaCompletesHeartContainer = false;
@@ -591,13 +550,4 @@ public sealed class InteractionController : IDisposable
             _entities.ClearInteractionPage(0);
         _chestTreasure = null;
     }
-}
-
-internal enum GashaState
-{
-    None,
-    AwaitNutIntroClose,
-    AwaitRewardClose,
-    AwaitDisplayedCounters,
-    AwaitDisappearance
 }

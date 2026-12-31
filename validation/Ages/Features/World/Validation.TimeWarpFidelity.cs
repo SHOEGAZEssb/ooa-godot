@@ -312,6 +312,34 @@ public sealed partial class ValidationRoot
                 $"Temporary portal menu={menu}: actual visible byte differs from native.");
         }
 
+        // A stale state-two portal deletes its physical page on its own
+        // visit. A subsequent producer can reuse that lower page before
+        // the general end-of-pass presenter cleanup runs.
+        const byte replacementPacked = 0x48;
+        _saveData.SetTimePortalLocation(0, 0x13, replacementPacked);
+        rom[AgesWramAddress.wPortalPos] = replacementPacked;
+        var expired = (TimePortalRoomEntity)_entities.InteractionSlots.At(2)!;
+        expired.UpdateFrame(new RoomEntityFrame(_player, _entities.FrameCounter, false, null), []);
+        Visit(first);
+        FailIf(!expired.Finished || rom[first] != 0 || _runtimeState.ReadWramByte(first) != 0,
+            "A stale portal must clear its physical allocation before a later producer runs.");
+        _runtimeState.SetWramByte(AgesWramAddress.wcddd, 1);
+        rom[AgesWramAddress.wcddd] = 1;
+        Watchdog();
+        FailIf(ReferenceEquals(_entities.InteractionSlots.At(2), expired) || rom[first] == 0 ||
+            _runtimeState.ReadWramByte(first) != rom[first],
+            "The replacement portal must reuse the released earlier page.");
+        using (var pass = _entities.RunObjectPass(FixedUpdateClock.UpdateDelta, _player))
+            while (pass.MoveNext()) { }
+        Visit(first);
+        FailIf(_entities.InteractionSlots.At(2)?.PresentationNode is not TimePortal replacement ||
+            replacement.NativeState != rom[first + 4] || _runtimeState.ReadWramByte(first) != rom[first],
+            "Retirement of the expired portal must never erase the replacement's live page.");
+
+        // Restore the original saved arrival used by the independent scroll check.
+        _saveData.SetTimePortalLocation(0, 0x13, packed);
+        rom[AgesWramAddress.wPortalPos] = packed;
+
         // A saved portal allocated by room entry receives its state-zero
         // visit on the first restricted incoming scroll pass, not one update
         // after the initial scroll presentation.

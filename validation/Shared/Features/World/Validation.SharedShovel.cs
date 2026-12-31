@@ -282,6 +282,13 @@ public sealed partial class ValidationRoot
                             $"{game}: Shovel child ${child:x4} offset ${offset:x2} differs at {updates}: clone ${entities.RuntimeState.ReadWramByte(child + offset):x2}/ROM ${native[child + offset]:x2}.");
                     FailIf(shovel.ChildCounter != native[child + 6] || shovel.ChildPosition != new Vector2(native.Word(child + 0x0c) / 256f, native.Word(child + 0x0a) / 256f),
                         $"{game}: native Shovel child counter/position differs at {updates}.");
+                    if (native[child + 4] != 0)
+                    {
+                        var center = new Vector2(native.Word(child + 0x0c), native.Word(child + 0x0a)) / 256f;
+                        var radius = new Vector2(native[child + 0x27], native[child + 0x26]);
+                        FailIf(shovel.ChildHitbox != new Rect2(center - radius, radius * 2),
+                            $"{game}: post-object shovel hitbox must consume the native child radii at {updates}.");
+                    }
                 }
                 int packed = room.GetPackedPosition(target);
                 int maturity = game == OracleGame.Ages ? 0xc65f : 0xc65c;

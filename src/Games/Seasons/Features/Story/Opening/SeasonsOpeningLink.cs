@@ -2,7 +2,7 @@
 namespace Oracles;
 
 // object_code/seasons/specialObjects/linkInCutscene.s: linkCutscene1/2.
-internal sealed class SeasonsOpeningLink(SeasonsGameplaySession session)
+internal sealed class SeasonsOpeningLink(SeasonsGameplaySession session) : IExternalNativeLinkHandler
 {
     private int _mode = -1, _state, _counter, _z, _speedZ;
     private SeasonsOpeningActor? _dancePartner;
@@ -28,6 +28,16 @@ internal sealed class SeasonsOpeningLink(SeasonsGameplaySession session)
     private SeasonsOpeningActor? Din => _dancePartner is { Finished: false } ? _dancePartner : null;
     internal int? NativeDancePartnerPage => _mode == 1 && _state is >= 0 and <= 6 && Din is not null
         ? _dancePartnerPage : null;
+    bool IExternalNativeLinkHandler.RetainsPendingAppearance(int subtype) => subtype is 1 or 2;
+
+    ExternalNativeLinkDispatch? IExternalNativeLinkHandler.ObserveNativeDispatch(int subtype, int overrideRequest)
+    {
+        if (overrideRequest != 0 || NativeLinkDispatch is not { } dispatch) return null;
+        var planar = NativePlanarMotion;
+        return new(1, dispatch.Substate, dispatch.Counter, planar.HasValue,
+            planar?.Angle, planar?.Speed, NativeVerticalSpeed, NativeDancePartnerPage);
+    }
+
     internal void Begin(bool dance, SeasonsOpeningActor? partner = null)
     {
         if (dance && partner is not { Id: 0x4e, Subid: 6, Finished: false })

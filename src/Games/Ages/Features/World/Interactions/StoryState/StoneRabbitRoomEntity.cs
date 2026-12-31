@@ -7,10 +7,13 @@ namespace Oracles;
 /// </summary>
 internal sealed class StoneRabbitRoomEntity
     : NpcCharacterRoomEntityAdapter, IFixedRoomEntity, IRoomBlocker,
-        IOrdinaryNpcEntity, INativeObjectGraphicsInitialization,
+        IOrdinaryNpcEntity, IRoomEntityLifetime, INativeObjectGraphicsInitialization,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    private readonly Func<bool> _admit;
     private bool _initialized;
+    public bool Finished { get; private set; }
+    public bool RefreshStoryState => !_initialized;
     internal override bool ReservesInitializationSlot => !_initialized;
     // rabbitMain.s initializes graphics before evaluating the stone predicate.
     public byte? PendingGraphicsHeader => !_initialized
@@ -23,9 +26,10 @@ internal sealed class StoneRabbitRoomEntity
 
     public StoneRabbitRoomEntity(
         NpcCharacter npc,
-        StoneRabbitDatabase database)
+        StoneRabbitDatabase database, Func<bool> admit)
         : base(RequireStoneRabbit(npc, database), npc.SetTransitionDrawOffset)
     {
+        _admit = admit;
         StoneRabbitRecord state = database.Record;
         Entity.SetBasePalette(state.Palette);
         Entity.SetScriptPaletteOverride(database.StonePalette);
@@ -34,6 +38,7 @@ internal sealed class StoneRabbitRoomEntity
             state.CollisionRadius,
             state.CollisionRadius);
         Entity.SetDialogue(0, string.Empty, canFace: false);
+        Entity.ClearNativeVisibility();
     }
 
     public void UpdateFrame(
@@ -41,24 +46,31 @@ internal sealed class StoneRabbitRoomEntity
         ICollection<RoomEntitySpawn> spawns)
     {
         CompleteInitialization();
-        Entity.PushPlayerAwayAndUpdateDrawPriority(frame.Player);
+        if (!Finished) Entity.PushPlayerAwayAndUpdateDrawPriority(frame.Player);
     }
 
     public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         CompleteInitialization();
-        return base.PrepareForScreenTransition(spawns);
+        return Finished ? ScreenTransitionPresentation.Hidden : base.PrepareForScreenTransition(spawns);
     }
 
     private void CompleteInitialization()
     {
         if (_initialized) return;
+        Entity.SetFlagVisible(_admit());
         _initialized = true;
-        if (!Entity.Active) Entity.NativeActivationChanged?.Invoke(false);
+        if (!Entity.Active)
+        {
+            Finished = true;
+            Entity.NativeActivationChanged?.Invoke(false);
+            return;
+        }
+        Entity.ShowInitializedPresentation();
     }
 
     public bool BlocksLink(Vector2 linkCenter) =>
-        Entity.BlocksLinkCenter(linkCenter);
+        _initialized && !Finished && Entity.BlocksLinkCenter(linkCenter);
 
     private static NpcCharacter RequireStoneRabbit(
         NpcCharacter npc,

@@ -27,7 +27,6 @@ internal sealed class MakuSproutRescueEvent :
     private int _moblinSync;
     private bool _buttonSensitive;
     private bool _screenTransitionsDisabled;
-    private byte _closedGateTile;
 
     public MakuSproutRescueEvent(RoomEventContext context)
     {
@@ -207,10 +206,7 @@ internal sealed class MakuSproutRescueEvent :
 
     private bool InitializeGate(NativeEventScriptNpcRoomEntity actor)
     {
-        _closedGateTile = _context.Rooms.CurrentRoom.GetMetatile(PackedCenter(_record.GateInnerLeft));
-        SetInterleaved(_record.GateInnerLeft, 3);
-        SetInterleaved(_record.GateInnerRight, 1);
-        GateBurst(0x74, 0x48, 0x58);
+        ApplyGatePhase(actor.ReadByte(0x42), 0);
         actor.WriteByte(0x46, _record.GateCounter);
         return false;
     }
@@ -222,48 +218,31 @@ internal sealed class MakuSproutRescueEvent :
         if (counter != 0) return;
 
         int state = actor.ReadByte(0x44);
-        switch (state)
+        ApplyGatePhase(actor.ReadByte(0x42), state);
+        if (state == 3)
         {
-            case 1:
-                SetOrdinaryGateTile(_record.GateInnerLeft);
-                SetOrdinaryGateTile(_record.GateInnerRight);
-                GateBurst(0x74, 0x40, 0x60);
-                break;
-            case 2:
-                SetInterleaved(_record.GateLeft, 3);
-                SetInterleaved(_record.GateRight, 1);
-                GateBurst(0x74, 0x38, 0x68);
-                break;
-            case 3:
-                SetOrdinaryGateTile(_record.GateLeft);
-                SetOrdinaryGateTile(_record.GateRight);
-                GateBurst(0x74, 0x30, 0x70);
-                _context.Rooms.SaveData.SetRoomFlag(_record.Group, _record.Room, (byte)_record.RoomFlag);
-                actor.Delete();
-                return;
+            _context.Rooms.SaveData.SetRoomFlag(_record.Group, _record.Room, (byte)_record.RoomFlag);
+            actor.Delete();
+            return;
         }
         actor.WriteByte(0x44, state + 1);
         actor.WriteByte(0x46, _record.GateCounter);
     }
 
-    private void SetInterleaved(int packed, int type) =>
-        _context.Rooms.CurrentRoom.SetInterleavedMetatile(
-            PackedCenter(packed), (byte)_record.ClearTile, _closedGateTile,
-            type, _context.AnimationTick());
-
-    private void SetOrdinaryGateTile(int packed) =>
-        _context.Rooms.CurrentRoom.SetPositionTileAndCollision(
-            PackedCenter(packed), (byte)_record.ClearTile, null,
-            _context.AnimationTick());
-
-    private void GateBurst(int y, int x1, int x2)
+    private void ApplyGatePhase(int subId, int state)
     {
-        bool allPuffs = true;
-        foreach (Vector2 position in new[]
+        var phase = _database.GatePhase(subId, state);
+        foreach (var tile in phase.Tiles)
         {
-            new Vector2(x1, y), new Vector2(x2, y),
-            new Vector2(x1, y + 8), new Vector2(x2, y + 8)
-        })
+            if (phase.Interleaved)
+                _context.Rooms.CurrentRoom.SetInterleavedMetatile(PackedCenter(tile.Position),
+                    (byte)tile.ClearTile, (byte)tile.OldTile, tile.Selector, _context.AnimationTick());
+            else
+                _context.Rooms.CurrentRoom.SetPositionTileAndCollision(PackedCenter(tile.Position),
+                    (byte)tile.ClearTile, null, _context.AnimationTick());
+        }
+        bool allPuffs = true;
+        foreach (Vector2 position in phase.Puffs)
         {
             if (_context.Entities.TryCreateInteraction(new PuzzlePuffSpawn(position, SoundId.SndPoof)) is null)
             { allPuffs = false; break; }
@@ -404,7 +383,7 @@ internal sealed class MakuSproutRescueEvent :
                 break;
             case "SpawnInitialPuff":
                 _context.Entities.TryCreateInteraction(new PuzzlePuffSpawn(
-                    new Vector2(0x28, 0x58), SoundId.SndPoof));
+                    new Vector2(_record.InitialPuffX, _record.InitialPuffY), SoundId.SndPoof));
                 break;
             case "PlayDisasterMusic":
                 _context.Sound.PlaySound(SoundId.MusDisaster);

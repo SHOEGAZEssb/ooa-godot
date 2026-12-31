@@ -6,10 +6,12 @@ namespace Oracles;
 /// script-selected animation instead of using ordinary generic-NPC defaults.
 /// </summary>
 internal sealed class LynnaShopkeeperRoomEntity
-    : NpcCharacterRoomEntityAdapter, IVariableRoomEntity, IFixedRoomEntity,
+    : NpcCharacterRoomEntityAdapter, IFixedRoomEntity,
         IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity, IPlayerRestriction, IUpdatesDuringDialogueRoomEntity,
-        INativeObjectGraphicsInitialization, IScreenTransitionPreloadRoomEntity
+        INativeObjectGraphicsInitialization, IScreenTransitionPreloadRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
+    private LynnaShopEvent? _owner;
+    internal void Bind(LynnaShopEvent owner) => _owner = owner;
     private bool _initialized;
     internal bool NativeInitialized => _initialized;
     public bool GraphicsOnlyOnRoomArrival => false;
@@ -34,7 +36,8 @@ internal sealed class LynnaShopkeeperRoomEntity
 
     public NpcCharacter Npc => Entity;
     public bool DisablesSword => false;
-    public bool UpdatesDuringDialogue => true;
+    public bool UpdatesDuringDialogue => true; // $46 sets enabled bit 7.
+    public bool UpdatesDuringRoomEntityFreeze => true;
     public bool DisablesItems => true;
     public bool DisablesRingTransformations => true;
 
@@ -43,6 +46,7 @@ internal sealed class LynnaShopkeeperRoomEntity
         if (_initialized) return false;
         _initialized = true;
         Entity.ShowInitializedPresentation();
+        _owner?.InitializeKeeperSlot();
         return true;
     }
 
@@ -58,24 +62,19 @@ internal sealed class LynnaShopkeeperRoomEntity
     {
         if (!_initialized && player is not null)
         {
-            InitializePresentation();
-            Entity.PushPlayerAwayAndUpdateDrawPriority(player);
+            ShopkeeperPhysicalVisit.Run(Entity, player, () => InitializePresentation());
         }
         return PrepareForScreenTransition(spawns);
-    }
-
-    public void Update(double delta, Player player)
-    {
-        if (_initialized) Entity.UpdateNpc(delta, player.Position);
     }
 
     public void UpdateFrame(
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns)
     {
-        if (InitializePresentation()) Entity.UpdateNpc(FixedUpdateClock.UpdateDelta, frame.Player.Position);
-        Entity.PreventPlayerPassing(frame.Player);
-        Entity.UpdateDrawPriority(frame.Player, withTerrainEffects: true);
+        ShopkeeperPhysicalVisit.Run(Entity, frame.Player, () =>
+        {
+            if (!InitializePresentation()) _owner?.AdvanceKeeperSlot(this);
+        });
     }
 
     public bool BlocksLink(Vector2 linkCenter) => Entity.BlocksLinkCenter(linkCenter);

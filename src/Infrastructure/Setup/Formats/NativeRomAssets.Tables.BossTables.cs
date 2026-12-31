@@ -45,6 +45,28 @@ internal sealed partial class NativeRomAssets
         }
 
         rows.Clear().Append(profileHeader);
+        const string swoop = "object_code/ages/enemies/swoop.s";
+        int Op(string label, int offset, int opcode)
+        {
+            int at = _symbols[label] + offset;
+            if (_rom[at] != opcode)
+                throw new System.IO.InvalidDataException($"Unexpected Swoop operand in {label}+{offset:x2}.");
+            return _rom[at + 1];
+        }
+        const string intro0 = "swoop_state8@substate0", intro1 = "swoop_state8@substate1", fly = "swoop_state9";
+        Row("intro", swoop + ":" + intro0 + "+" + intro1,
+            [Op(intro0, 0x10, 0x0e), Op(intro0, 0x17, 0x3e), Op(intro0, 0x1b, 0x3e),
+            Op(intro1, 0, 0x0e), Op(intro1, 0x17, 0x01), _rom[_symbols[intro1] + 0x19],
+            Op(intro1, 0x1d, 0x3e)]);
+        Row("flight", swoop + ":" + fly + "+swoop_beginFlyingUp+swoop_flyFurtherUp",
+            [Op("swoop_beginFlyingUp", 2, 0x36), Op("swoop_flyFurtherUp", 2, 0x36),
+            Op(fly, 5, 0x01), _rom[_symbols[fly] + 7], Op(fly, 0x0b, 0x0e), Op(fly, 0x1a, 0x36),
+            Op("swoop_stateA@updatePosition", 0x0d, 0x3e)]);
+        ArrayData("attack-speeds", swoop, "swoop_speedVals", 3);
+        ArrayData("attack-delays", swoop, "swoop_framesBeforeAttacking", 3);
+        Table("objects/swoop_tables", rows.ToString());
+
+        rows.Clear().Append(profileHeader);
         ArrayData("shield-offsets", "object_code/ages/enemies/armosWarrior.s", "armosWarrior_shield_YXOffsets", 4);
         ArrayData("sword-boxes", "object_code/ages/enemies/armosWarrior.s", "armosWarrior_sword_collisionBoxes", 32);
         ArrayData("sword-speeds", "object_code/ages/enemies/armosWarrior.s", "armosWarrior_sword_speedVals", 4);

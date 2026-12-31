@@ -43,6 +43,11 @@ public sealed partial class ValidationRoot
             var initialRandom = _random.CaptureState();
             var rom = new SomariaRom(_saveData, initialRandom, _currentRoom, 1, 24, 60);
             rom[0xd00a] = 0x80; rom[0xd00c] = 0x40; rom.InitializeLinkGameplay();
+            // initializeGame publishes $ff in wcc05. Ages' original
+            // initializeRoom checks bit0 before parseObjectData; previous
+            // bounded constructor omitted it, leaving the ROM's arrival
+            // pool empty while the application parsed the destination.
+            rom[0xcc05]=0xff;
             if (dungeon)
             {
                 rom.CreateMenuView().LoadDungeon(7);
@@ -70,7 +75,7 @@ public sealed partial class ValidationRoot
                         loaded = rom[0xcc2d] != group || rom[0xcc30] != sourceRoom;
                         if (loaded)
                             StageResidentGraphicsForBoundedReference(_entities,
-                                (address, value) => rom[address] = value, "Deep-water dive");
+                                address => rom[address], (address, value) => rom[address] = value, "Deep-water dive");
                     }
                     else if (!loaded)
                     {

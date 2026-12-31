@@ -103,15 +103,34 @@ public partial class Player
         _enemyKnockbackFrames = memory.ReadWramByte(CompanionRuntimeState.KnockbackCounter);
     }
 
-    private void WriteCompanionContact(int raw, bool signal, int invincibility, int angle, int knockback, int? nativeMask = null)
+    private void WriteCompanionContact(int raw, bool signal, int invincibility, int angle, int knockback,
+        int? nativeMask = null, bool accumulateContact = false)
     {
         var memory = _inventory.RuntimeState;
         memory.SetWramByte(CompanionRuntimeState.DamageToApply, unchecked((byte)raw));
-        _nativeCompanionContactMask = signal ? nativeMask : null;
-        memory.SetWramByte(CompanionRuntimeState.ContactSignal, (byte)(signal ? nativeMask ?? 1 : 0));
+        if (accumulateContact && signal)
+            AccumulateCompanionContactMask(nativeMask);
+        else
+        {
+            // func_410d copies the rider's entire contact byte, rather than
+            // adding another collision to the active D1 object's accumulator.
+            _nativeCompanionContactMask = signal ? nativeMask : null;
+            memory.SetWramByte(CompanionRuntimeState.ContactSignal, (byte)(signal ? nativeMask ?? 1 : 0));
+        }
         memory.SetWramByte(CompanionRuntimeState.InvincibilityCounter, unchecked((byte)invincibility));
         memory.SetWramByte(CompanionRuntimeState.KnockbackAngle, (byte)angle);
         memory.SetWramByte(CompanionRuntimeState.KnockbackCounter, (byte)knockback);
+    }
+
+    private void AccumulateCompanionContactMask(int? nativeMask)
+    {
+        var memory = _inventory.RuntimeState;
+        int previous = memory.ReadWramByte(CompanionRuntimeState.ContactSignal);
+        // applyDamageToLink ORs var3e into the target's existing var2a. A
+        // previous unrepresented writer must keep the merged mask unknown.
+        _nativeCompanionContactMask = nativeMask is int mask &&
+            (previous == 0 || _nativeCompanionContactMask == previous) ? previous | mask : null;
+        memory.SetWramByte(CompanionRuntimeState.ContactSignal, (byte)(previous | (nativeMask ?? 1)));
     }
 
     private void ClearContactDamage()
@@ -280,10 +299,7 @@ public partial class Player
         if (_companionRideControlled || _minecartRideControlled)
         {
             var memory = _inventory.RuntimeState;
-            int previous = memory.ReadWramByte(CompanionRuntimeState.ContactSignal);
-            _nativeCompanionContactMask = nativeContactMask is int mask &&
-                (previous == 0 || _nativeCompanionContactMask == previous) ? previous | mask : null;
-            memory.SetWramByte(CompanionRuntimeState.ContactSignal, (byte)(previous | (nativeContactMask ?? 1)));
+            AccumulateCompanionContactMask(nativeContactMask);
             memory.SetWramByte(CompanionRuntimeState.KnockbackAngle, (byte)angle);
             return;
         }
@@ -333,7 +349,7 @@ public partial class Player
 				// @checkHitLink writes the active D1 object. The minecart branch
 				// of func_410d copies only coordinates, not its hit back to Link.
 				_world.PlaySound(SoundId.SndDamageLink);
-				WriteCompanionContact(-2 * quarters, true, invincibilityFrames, angle, knockbackFrames, nativeContactMask);
+				WriteCompanionContact(-2 * quarters, true, invincibilityFrames, angle, knockbackFrames, nativeContactMask, accumulateContact: true);
 				return true;
 			}
 			int raw = RingEffects.ContactDamageRaw(_inventory, quarters, source);
@@ -342,7 +358,7 @@ public partial class Player
 			if (_companionRideControlled)
 			{
 				// @checkHitLink targets wLinkObjectIndex ($d1), not the rider.
-				WriteCompanionContact(raw, true, invincibilityFrames, angle, knockbackFrames, nativeContactMask);
+				WriteCompanionContact(raw, true, invincibilityFrames, angle, knockbackFrames, nativeContactMask, accumulateContact: true);
 				return true;
 			}
 			_pendingContactDamageRaw = raw;

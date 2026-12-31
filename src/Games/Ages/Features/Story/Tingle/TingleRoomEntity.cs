@@ -22,6 +22,7 @@ internal sealed partial class TingleRoomEntity : Node2D,
         ? InteractionGraphicsHeaders.For(_tingle.AssetRoot).Get(_tingle.Record.Id, _tingle.Record.SubId) : null;
     private readonly RoomEntityManager _world;
     private readonly TingleDatabase _database;
+    private readonly InventoryState _inventory;
     private readonly TingleRecord _record;
     private readonly NpcCharacter _tingle;
     private readonly NpcCharacter _balloon;
@@ -31,19 +32,22 @@ internal sealed partial class TingleRoomEntity : Node2D,
     private int _speedZ;
     private TingleBalloonPartRoomEntity? _balloonPart;
     private TingleEvent? _script;
-    private bool _koolooActive;
-    private bool _koolooJumpStarted;
 
     private NativeInteractionState? _allocation;
     public Node2D Node => this;
     public TransitionOffsetNode2D NativeDrawNode => _tingle;
     internal int? NativeEnabled => _allocation?[0x40];
+    internal NativeInteractionState NativeScriptState => _allocation ??
+        throw new InvalidOperationException("Tingle has no physical interaction allocation.");
     internal int NativeFallCounter => _counter;
     internal int NativeFallSpeedZ => _speedZ;
     public void BindNativeInteractionSlot(int slot)
     {
         _allocation = new(_world.RuntimeState, slot);
         _allocation[0x40] = 1;
+        _allocation[0x41] = _tingle.Record.Id;
+        _allocation[0x42] = _tingle.Record.SubId;
+        _allocation.Position = _tingle.Position;
     }
     public void ReleaseNativeInteractionSlot()
     {
@@ -59,11 +63,12 @@ internal sealed partial class TingleRoomEntity : Node2D,
     internal int ZFixed => _zFixed;
     internal int BalloonCounter => BalloonActive ? _balloonPart!.Counter : _counter;
     internal int BalloonSpeedZ => BalloonActive ? _balloonPart!.SpeedZ : _speedZ;
-    internal bool KoolooActive => _koolooActive;
-    internal bool KoolooComplete { get; private set; }
+    internal bool KoolooActive => _allocation?[0x7f] != 0 &&
+        _tingle.CurrentScriptAnimationSource == _database.Animation("tingle", 3);
+    internal bool KoolooComplete => _allocation?[0x7f] == 0 && !KoolooActive;
     public int CollisionZ => _zFixed >> 8;
 
-    internal bool HasEnoughSeedTypes { get; }
+    internal bool HasEnoughSeedTypes => _allocation?[0x7e] > 0;
 
     internal TingleRoomEntity(
         NpcRecord record,
@@ -81,15 +86,7 @@ internal sealed partial class TingleRoomEntity : Node2D,
         _world = world;
         _database = database;
         _record = database.Record;
-        int seedTypes = 0;
-        for (int treasure = TreasureId.EmberSeeds;
-             treasure <= TreasureId.EmberSeeds + 4;
-             treasure++)
-        {
-            if (inventory.HasTreasure(treasure))
-                seedTypes++;
-        }
-        HasEnoughSeedTypes = seedTypes >= _record.SeedThreshold;
+        _inventory = inventory;
         // Tingle's state zero does not set Z; the balloon publishes its high byte.
 
         _tingle = new NpcCharacter
@@ -164,7 +161,7 @@ internal sealed partial class TingleRoomEntity : Node2D,
         Grounded && _tingle.BlocksLinkCenter(linkCenter);
 
     public NpcCharacter? FindTalkTarget(Player player) =>
-        Grounded && !_koolooActive &&
+        Grounded && !KoolooActive &&
         _tingle.CanScriptTalkTo(
             player,
             NpcCharacter.CollisionRadius,
@@ -194,7 +191,17 @@ internal sealed partial class TingleRoomEntity : Node2D,
     private void InitializeNative()
     {
         _state = 1;
-        if (_allocation is { } allocation) allocation[0x40] |= 0x80;
+        if (_allocation is { } allocation)
+        {
+            allocation[0x40] |= 0x80;
+            // tingle.s state0 retains the actual sufficient seed-type count.
+            int seeds = 0;
+            for (int treasure = TreasureId.EmberSeeds; treasure <= TreasureId.EmberSeeds + 4; treasure++)
+                if (_inventory.HasTreasure(treasure)) seeds++;
+            allocation[0x7e] = seeds >= _record.SeedThreshold ? seeds : 0;
+            allocation[0x70] = 0x9e; // interactionSetHighTextIndex(TX_1e00).
+            allocation[0x73] = 0x1e;
+        }
         _tingle.SetScriptVisible(true);
         _tingle.SetExplicitDrawPriority(ObjectDrawPriority.FixedHighPriorityZIndex, withTerrainEffects: true);
 
@@ -210,11 +217,14 @@ internal sealed partial class TingleRoomEntity : Node2D,
     {
         if (!Grounded)
             throw new InvalidOperationException("Airborne Tingle cannot start kooloo-limpah.");
-        _koolooActive = true;
-        KoolooComplete = false;
-        _koolooJumpStarted = false;
-        _zFixed = 0;
-        _speedZ = 0;
+        NativeScriptState[0x7f] = 1;
+        ApplyKoolooAnimation();
+    }
+
+    internal void ApplyKoolooAnimation()
+    {
+        if (!Grounded || NativeScriptState[0x7f] == 0)
+            throw new InvalidOperationException("Kooloo animation requires the script's native var3f signal.");
         _tingle.SetScriptAnimation(_database.Animation("tingle", 3));
     }
 
@@ -248,6 +258,7 @@ internal sealed partial class TingleRoomEntity : Node2D,
                     return;
                 }
                 _state = 4;
+                _script?.InitializeActor(this);
                 _zFixed = 0;
                 _speedZ = 0;
                 _tingle.SetScriptAnimation(_database.Animation("tingle", 1));
@@ -256,6 +267,7 @@ internal sealed partial class TingleRoomEntity : Node2D,
                 UpdateZOffsets();
                 return;
             case 4:
+                NativeScriptState[0x7d] = unchecked((byte)(_inventory.SeedSatchelLevel - 1));
                 _script?.UpdateActor(this);
                 if (player is null)
                     _tingle.AdvanceAnimationUpdates(1);
@@ -271,12 +283,10 @@ internal sealed partial class TingleRoomEntity : Node2D,
 
     private void AdvanceKooloo(ICollection<RoomEntitySpawn>? spawns)
     {
-        if (!_koolooActive)
-            return;
+        if (!KoolooActive) return;
         int parameter = _tingle.CurrentAnimationParameter;
-        if ((parameter & 0x01) != 0 && !_koolooJumpStarted)
+        if ((parameter & 0x01) != 0)
         {
-            _koolooJumpStarted = true;
             _speedZ = _record.KoolooSpeedZ;
             if (spawns is null)
             {
@@ -299,8 +309,7 @@ internal sealed partial class TingleRoomEntity : Node2D,
         if (!landed || (parameter & 0x80) == 0)
             return;
 
-        _koolooActive = false;
-        KoolooComplete = true;
+        NativeScriptState[0x7f] = 0;
         _tingle.SetScriptAnimation(_database.Animation("tingle", 1));
     }
 

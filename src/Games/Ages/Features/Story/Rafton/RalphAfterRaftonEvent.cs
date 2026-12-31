@@ -5,7 +5,6 @@ namespace Oracles;
 internal sealed class RalphAfterRaftonEvent :
     RoomCutsceneCommandHost,
     IRoomEntryEvent,
-    IUpdatesDuringDialogueRoomEvent,
     ICutsceneCommandHost
 {
     private const string ActorName = "Ralph";
@@ -35,6 +34,7 @@ internal sealed class RalphAfterRaftonEvent :
 
     public override RoomEventContext Context => _context;
     public bool HasState => _active;
+    public bool RequiresRoomEventUpdate => false;
     public bool BlocksGameplay => InputControlHeld;
     internal RalphAfterRaftonEventDatabase Database => _database;
     internal int Substate => _substate;
@@ -61,26 +61,24 @@ internal sealed class RalphAfterRaftonEvent :
                 $"{_context.Rooms.ActiveGroup:x}:{room.Id:x2}.");
         }
 
-        NpcCharacter npc = _context.RequireNpc(
-            _record.Group,
-            _record.Room,
-            _record.InteractionId,
-            _record.SubId,
-            "INTERAC_RALPH $37:$03");
-        RalphAfterRaftonCharacter ralph =
-            npc as RalphAfterRaftonCharacter ??
-            throw new InvalidOperationException(
-                "Room 1:97 instantiated Ralph $37:$03 without its native actor.");
+        var slot = _context.Entities.EntityAdapters<RalphAfterRaftonRoomEntity>().SingleOrDefault();
+        if (slot is null) return; // a full interaction pool cannot start this scene.
+        slot.Bind(this);
+    }
 
+    internal void InitializeActor(RalphAfterRaftonRoomEntity slot)
+    {
         OracleSaveData save = _context.Rooms.SaveData;
+        RalphAfterRaftonCharacter ralph = (RalphAfterRaftonCharacter)slot.Npc;
         if (!save.HasGlobalFlag(_record.RequiredGlobalFlag) ||
-            save.HasRoomFlag(
-                _record.Group, _record.Room, (byte)_record.RoomFlag))
+            save.HasRoomFlag(_record.Group, _record.Room, (byte)_record.RoomFlag))
         {
             ralph.SetActive(false);
+            ralph.NativeActivationChanged?.Invoke(false);
             return;
         }
 
+        ralph.SetActive(true);
         _ralph = ralph;
         _precisePosition = ralph.Position;
         _substate = 0;
@@ -95,17 +93,14 @@ internal sealed class RalphAfterRaftonEvent :
         SetDisabledObjects(0x01);
         SetNativeMenuDisabled(0x01);
 
-        // ralphState0 returns after initialization instead of dispatching
-        // ralphSubid03, so this imported count is normally zero.
-        for (int update = 0; update < _record.InitialNativeUpdates; update++)
-            UpdateFrame();
+        // ralphState0 returns after initialization; subid03 starts next visit.
     }
 
-    public void UpdateFrame()
+    public void UpdateFrame() { }
+
+    internal void AdvanceActorSlot(RalphAfterRaftonRoomEntity slot)
     {
-        if (!_active || _ralph is null ||
-            !_context.Entities.InitializedInteractionUpdatesAllowed)
-            return;
+        if (!_active || !ReferenceEquals(_ralph, slot.Npc)) return;
 
         switch (_substate)
         {
@@ -141,8 +136,6 @@ internal sealed class RalphAfterRaftonEvent :
                     $"INTERAC_RALPH $37:$03 entered invalid substate ${_substate:x2}.");
         }
     }
-
-    public void UpdateDuringDialogueFrame() => UpdateFrame();
 
     public void Cancel()
     {

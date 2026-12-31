@@ -93,6 +93,11 @@ public sealed partial class ValidationRoot
             bool CloneResident() => Enumerable.Range(0, 8).Any(slot =>
                 _runtimeState.ReadWramByte(headerAddress + slot * 2) == header);
             bool before = CloneResident();
+            var blocker = actors.Single(actor => actor.Npc.BaseRecord.SubId == 1).Npc;
+            int packed = _currentRoom.GetPackedPosition(blocker.Position);
+            FailIf(blocker.Visible || _currentRoom.GetMetatile(blocker.Position) != native[0xcf00 + packed] ||
+                _currentRoom.GetTerrainInfo(blocker.Position).Collision != native[0xce00 + packed],
+                "Carpenter blocker must not publish tile or visibility before its native slot visit.");
             native.AdvanceInteractions(_entities.FrameCounter);
             _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
             bool global = !bridge && (!linked || zelda);
@@ -104,6 +109,10 @@ public sealed partial class ValidationRoot
                 FailIf(romLive != shouldLive || romLive != cloneLive,
                     $"Carpenter ${i:x2} state-zero: linked={linked}, Zelda={zelda}, bridge={bridge}, found=${found:x2}, native={romLive}, clone={cloneLive}.");
             }
+            FailIf(_currentRoom.GetMetatile(blocker.Position) != native[0xcf00 + packed] ||
+                _currentRoom.GetTerrainInfo(blocker.Position).Collision != native[0xce00 + packed] ||
+                global && !blocker.Visible,
+                "Carpenter blocker must publish native collision and visibility only for admitted state zero.");
             FailIf(CloneResident() != (before || global),
                 "Carpenter graphics must load before rejecting a worker, but after the bridge and linked-Zelda gates.");
         }

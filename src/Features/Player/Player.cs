@@ -808,7 +808,7 @@ public partial class Player : Node2D
 	{
 		// convertLinkAngleToDirectionButtons reads input even when a rider skips
 		// Link movement or a swimmer's velocity still points the other way.
-		int angle = _companionRideControlled || SideScrollSwimming || TopDownSwimming
+		int angle = ApplicationUpdateOwned && _world.SideScrolling || _companionRideControlled || SideScrollSwimming || TopDownSwimming
 			? _inventory.RuntimeState.ReadField("wLinkAngle")
 			: _world.SideScrolling
 				? _sideScrollAngle
@@ -1923,8 +1923,8 @@ public partial class Player : Node2D
         // The three admitted Impa movement handlers (ID08:01/02/06)
         // move via objectApplySpeed, without replacing the D0 wall probe.
         // Their setLinkIDOverride handoff likewise clears only D002-D005.
-        bool retainedImpaWall = _externalNativeLinkOwner is ImpaIntroEvent &&
-            (NativeExternalIdPending || NativeImpaLinkMotion.HasValue);
+        bool retainedExternalWall = _externalNativeLinkOwner is IExternalNativeLinkHandler { RetainsWallsDuringHandoff: true } &&
+            (NativeExternalIdPending || NativeExternalDispatch.HasValue);
 		// BeginLinkUpdate already dispatches the full packed destination's
 		// state00 and standing handler. Its first visit and subsequent
 		// palette-only returns retain those actual bytes regardless of
@@ -1936,9 +1936,8 @@ public partial class Player : Node2D
         // $08:$07 (washed-up Link) animates/waits and returns to the
         // normal ID without writing planar motion. Its room owner then
         // runs the stationary simulated-input/air visits after this pass.
-        bool retainsTokayMotion = _cutsceneControlOwner is TokayTheftEvent &&
-            (NativeDispatchId == SpecialObjectId.LinkCutscene && NativeDispatchSubId == 7 ||
-             NativeDispatchId == SpecialObjectId.Link || NativeTokayTheftHandoffPending);
+        bool retainsControlledMotion = _cutsceneControlOwner is IRegisterNativeLinkHandler handler &&
+            handler.RetainsMotion(NativeDispatchId, NativeDispatchSubId, NativeControlledIdPending);
 		var arrivalVisibility = (NativeLinkVisibilityPublished, _inventory.RuntimeState.ReadWramByte(0xd01a));
 		var arrivalCollision = (NativeLinkCollisionTypePublished, _inventory.RuntimeState.ReadWramByte(0xd024));
         var arrivalImpulses = (_nativeMermaidImpulsePublished, _nativeSideMermaidImpulsePublished,
@@ -1975,7 +1974,7 @@ public partial class Player : Node2D
             if (retainedAnimalWall && arrivalWallsKnown && arrivalWalls == NativeAdjacentWalls &&
                 !NativeWallProbePublished && NativeDispatchId == SpecialObjectId.LinkRidingAnimal && _companionRideControlled)
                 NativeWallProbePublished = _nativeWallProbeRetained = true;
-            if (retainedImpaWall && arrivalWallsKnown && arrivalWalls == NativeAdjacentWalls &&
+            if (retainedExternalWall && arrivalWallsKnown && arrivalWalls == NativeAdjacentWalls &&
                 NativeObjectSlotAllocated && NativeDispatchId is SpecialObjectId.Link or SpecialObjectId.LinkCutscene)
                 NativeWallProbePublished = _nativeWallProbeRetained = true;
 			if (retainsTransitionNormal && (_world.NativeStationaryArrivalNormalLink || _world.NativeTimeWarpSourceLink ||
@@ -2034,7 +2033,7 @@ public partial class Player : Node2D
                 RetainNativeLinkVisibility(arrivalVisibility);
                 RetainNativeLinkCollisionType(arrivalCollision);
             }
-            if (retainsTokayMotion && _cutsceneControlOwner is TokayTheftEvent &&
+            if (retainsControlledMotion && _cutsceneControlOwner is IRegisterNativeLinkHandler &&
                 priorPlanar == (_topDownMovementAngle,_topDownMovementSpeedRaw))
             {
                 _nativePlanarMotionPublished |= knownPlanar;
@@ -3390,6 +3389,7 @@ public partial class Player : Node2D
 			// these callers emulate wSimulatedInput. Preserve the direction
 			// as Link's current angle so screenTransitionState2 can authorize
 			// the matching edge transition on the same update.
+			_inventory.RuntimeState.SetField("wLinkAngle", checked((byte)AngleForVector(direction)));
 			_lastMovementInput = direction;
 			Face(direction);
 			TryMove((Vector2)direction, allowWallSlide: false);
@@ -3414,6 +3414,7 @@ public partial class Player : Node2D
 			// scripted movement uses terrain speed (grass/puddles SPEED_c0, stairs/vines SPEED_080) and 8.8 motion.
 			// Publish Link's angle so screenTransitionState2 reconstructs exit buttons from this step.
 			int speed = GetCutsceneSimulatedInputSpeed(normalSpeed, slowSpeed);
+			_inventory.RuntimeState.SetField("wLinkAngle", checked((byte)angle));
 			_lastMovementInput = OracleObjectMovement.Shared.Direction(angle);
 			Face(direction);
 			ApplyTopDownObjectSpeed(speed, angle, allowWallSlide: true);

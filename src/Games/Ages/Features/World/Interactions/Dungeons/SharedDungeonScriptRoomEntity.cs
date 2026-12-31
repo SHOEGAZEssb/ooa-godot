@@ -22,6 +22,7 @@ internal sealed partial class SharedDungeonScriptRoomEntity : Node2D,
     internal Action<int> SetRoomFlag { get; }
     internal Action<int> Sound { get; }
     internal Action<string> NativeHandler { get; }
+    internal Action<CutsceneSpawnItemCommand> SpawnItem { get; }
     internal int Counter => _script.Counter;
     internal DungeonObjectRecord Record { get; }
     internal bool Initialized => _initialized;
@@ -34,12 +35,12 @@ internal sealed partial class SharedDungeonScriptRoomEntity : Node2D,
 
     internal SharedDungeonScriptRoomEntity(DungeonObjectRecord record, IReadOnlyList<CutsceneCommand> commands,
         OracleRuntimeState runtime, Func<bool> textActive, Func<int> torches, Func<int> enemyCount,
-        Func<int, bool> roomFlag, Action<int> setRoomFlag, Action<int> sound, Action<string> nativeHandler)
+        Func<int, bool> roomFlag, Action<int> setRoomFlag, Action<int> sound, Action<CutsceneSpawnItemCommand> spawnItem, Action<string> nativeHandler)
     {
         Record = record;
         Name = $"SharedDungeonScript_{record.SubId:x2}"; Visible = false; Position = record.Position;
         _runtime = runtime; _textActive = textActive; Torches = torches; EnemyCount = enemyCount;
-        RoomFlag = roomFlag; SetRoomFlag = setRoomFlag; Sound = sound; NativeHandler = nativeHandler;
+        RoomFlag = roomFlag; SetRoomFlag = setRoomFlag; Sound = sound; NativeHandler = nativeHandler; SpawnItem = spawnItem;
         _commands = commands;
     }
 

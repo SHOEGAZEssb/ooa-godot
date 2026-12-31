@@ -75,6 +75,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateSharedPlacedThwompAndPodobooRom()
     {
+        ValidateIndependentEnemyStateZeroRng();
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
             WithGameplayCheckpoint(game, (root, _) =>
             {

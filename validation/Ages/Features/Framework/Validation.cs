@@ -1805,6 +1805,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedArrowMoblinEmberRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBoomerangMoblinSwordRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedEnemyAnimationDirectionRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateLinkOnlyEnemyTargetsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRopeSwordRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedHardhatInitializationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedKeeseFlightRom, requiresRom: true, usesAgesFixture: false);
@@ -2288,6 +2289,9 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateDiggingEnemies);
         RunIsolatedValidation(ValidateTimePortals);
         RunIsolatedValidation(ValidateTimeWarpLandingFidelity);
+        RunIsolatedValidation(ValidateTimeWarpParticleMovementRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateNativePaletteThreadClockRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateExtraGraphicsRefreshRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateAgesTimeWarpGraphicsContinuation, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateAgesTimeWarpActiveLandingRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateAgesHarpWarpPhysicalClearRom, requiresRom: true, usesAgesFixture: false);

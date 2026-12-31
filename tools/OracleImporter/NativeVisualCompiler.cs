@@ -71,6 +71,7 @@ internal static partial class NativeIndexCompiler
             "impaNpc_subid00@state0", "interactionCode61@state0", "interactionCode61@substate0",
             "interactionCode61@leverLengths", "interaction6b_subid0d@state0", "interactionCode61@updatePullOffset",
             "interaction6b_subid0aScript@flippers", "goronDancers", "subrosianDancers",
+            "goron_targetCarts_setLinkPositionToCartPlatform", "goron_targetCarts_setLinkPositionAfterGame", "goron_bigBang_initLinkPosition", "shootingGallery_initLinkPosition", "shootingGallery_initLinkPositionAfterGame", "shootingGallery_initLinkPositionAfterBiggoronGame", "goronDance_initLinkPosition",
             "targetCartCrystal_loadBehaviour@behaviourTable", "targetCartCrystal_loadPosition@configuration0", "targetCartCrystal_loadPosition@configuration1",
             "targetCartCrystal_loadPosition@configuration2", "table_780f", "table_789d",
             "table_790b", "table_791b", "table_7962",

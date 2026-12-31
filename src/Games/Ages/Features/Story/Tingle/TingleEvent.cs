@@ -1,476 +1,237 @@
-
 namespace Oracles;
 
-/// <summary>tingleScript's chart, Seed Satchel, and linked-game secret paths.</summary>
-internal sealed class TingleEvent : IRoomEvent
+/// <summary>Host for the imported tingleScript. The physical $c8 slot dispatches the interpreter.</summary>
+internal sealed class TingleEvent : RoomCutsceneCommandHost, IRoomEvent
 {
-    private readonly RoomEventContext _context;
-    private RoomEventResources? _resources;
-    private RoomEventResources EventResources => _resources ??= new(_context, this);
     private readonly TingleDatabase _database = new();
-    private readonly TingleRecord _record;
     private TingleRoomEntity? _actor;
+    private CutsceneCommandRunner? _runner;
     private TimedSparkleRoomEntity? _upgradeGlow;
-    private TingleEventStage _stage;
-    private TingleAfterKooloo _afterKooloo;
-    private int _counter;
-    private int _choice;
-    private bool _alreadyHasChart;
+    private bool _buttonPending;
     private int _secretGeneration;
     private bool _secretPending;
-    private bool _secretValid;
+    private string? _returnSecret;
 
     internal Func<int, Action<bool>, bool>? OpenSecretMenu { get; set; }
+    public override RoomEventContext Context { get; }
+    internal TingleEvent(RoomEventContext context) => Context = context;
 
-    internal TingleEvent(RoomEventContext context)
-    {
-        _context = context;
-        _record = _database.Record;
-    }
-
-    public bool HasState => _stage != TingleEventStage.Inactive;
-    public bool BlocksGameplay => HasState;
-    internal TingleEventStage Stage => _stage;
+    // An idle checkabutton loop is a retained native script, not a blocking
+    // room-event lease. The interpreter, not a second stage machine, owns it.
+    public bool HasState => _buttonPending || _runner is { Active: true } &&
+        NextSourceLine is not (8988 or 8991 or 9054 or 9088);
+    public bool BlocksGameplay => HasState && (InputControlHeld || Context.DialogueOpen || _secretPending);
+    public bool RequiresRoomEventUpdate => false;
+    void IRoomEvent.UpdateFrame() { }
+    public override bool ScriptExecutionBlocked => base.ScriptExecutionBlocked || _secretPending;
     internal TingleRoomEntity? Actor => _actor;
-    internal int Counter => _counter;
+    internal int Counter => _runner?.NativeCounter1 ?? 0;
+    internal int NextSourceLine => _runner?.CurrentCommand?.Source.SourceLine ?? -1;
+    internal int NativeScriptCursor => _runner is { Active: true } runner
+        ? _database.ScriptCursor(runner.Instruction +
+            (runner.CurrentCommand is CutsceneWaitCommand && runner.CurrentCommandUpdates != 0 ? 1 : 0))
+        : 0;
+
+    // Semantic names retained for diagnostics/fixtures. All are projections
+    // of the current imported instruction, native counter and text state.
+    internal TingleEventStage Stage => !HasState ? TingleEventStage.Inactive : _secretPending
+        ? TingleEventStage.SecretEntry : NextSourceLine switch
+        {
+            8993 or 9035 => TingleEventStage.ItemChecked,
+            9022 when Counter != 0 => TingleEventStage.PostChartWait,
+            9027 => TingleEventStage.RickyDepartureState,
+            9018 => TingleEventStage.ChartReward,
+            9084 => TingleEventStage.UpgradeReward,
+            9082 when Counter != 0 => TingleEventStage.UpgradeGlowWait,
+            9107 when Counter != 0 => TingleEventStage.SecretWait,
+            _ when Context.DialogueOpen => Context.Dialogue.SourceTextId switch
+            {
+                0x1e00 or 0x1e01 => TingleEventStage.FriendPrompt,
+                0x1e02 => TingleEventStage.FriendAcceptedText,
+                0x1e04 when NextSourceLine == 9021 => TingleEventStage.PostChartText,
+                0x1e05 => TingleEventStage.KoolooText,
+                0x1e06 => TingleEventStage.SatchelPrompt,
+                0x1e07 or 0x1e0e => TingleEventStage.UpgradeAcceptedText,
+                0x1e09 => TingleEventStage.PostgamePrompt,
+                0x1e0c => TingleEventStage.UpgradeAnnouncement,
+                0x1e03 or 0x1e04 or 0x1e08 or 0x1e0a or 0x1e0d or 0x1e0f => TingleEventStage.EndText,
+                _ => TingleEventStage.Script
+            },
+            _ => TingleEventStage.Script
+        };
 
     internal void OnRoomLoaded(int group, OracleRoomData room)
     {
-        if (HasState)
-            Cancel();
+        Cancel();
         _actor?.BindScript(null);
         _actor = null;
-        if (group != _record.Group || room.Id != _record.Room)
-            return;
+        if (group != _database.Record.Group || room.Id != _database.Record.Room) return;
+        _actor = Context.Entities.Entities<TingleRoomEntity>().SingleOrDefault();
+        _actor?.BindScript(this); // a refused placement cannot execute its script.
+    }
 
-        _actor = _context.Entities.Entities<TingleRoomEntity>().SingleOrDefault() ??
-            throw new InvalidOperationException(
-                "Room 0:79 did not instantiate INTERAC_TINGLE `$c8:$00.");
-        _actor.BindScript(this);
+    internal void InitializeActor(TingleRoomEntity actor)
+    {
+        if (!ReferenceEquals(actor, _actor)) return;
+        actor.NativeScriptState[0x46] = 0;
+        actor.NativeScriptState[0x47] = 0;
+        _runner = new CutsceneCommandRunner(this, actor.NativeScriptState);
+        _runner.Start(_database.Commands);
+        PublishCursor();
     }
 
     internal bool TryInteractNpc(NpcCharacter npc)
     {
-        if (HasState || _actor is null || !_actor.Grounded ||
-            !ReferenceEquals(npc, _actor.Npc) ||
-            _context.Rooms.ActiveGroup != _record.Group ||
-            _context.Rooms.CurrentRoom.Id != _record.Room)
-        {
+        if (HasState || _actor is not { Grounded: true } actor || !ReferenceEquals(npc, actor.Npc))
             return false;
-        }
-
-        _actor.SetInteractionEnabled(false);
-        _stage = TingleEventStage.ItemCheck;
+        _buttonPending = true;
+        actor.SetInteractionEnabled(false);
         return true;
     }
 
-    public bool RequiresRoomEventUpdate => false;
-    void IRoomEvent.UpdateFrame() { }
-
     internal void UpdateActor(TingleRoomEntity actor)
     {
-        if (!ReferenceEquals(actor, _actor) ||
-            _context.DialogueOpen && !_context.Dialogue.AllowsNativeScriptCommands)
-            return;
+        if (!ReferenceEquals(actor, _actor)) return;
+        if (_runner is null) InitializeActor(actor);
+        _runner!.AdvanceFrame();
+        PublishCursor();
+        actor.SetInteractionEnabled(!HasState);
+    }
 
-        switch (_stage)
-        {
-            case TingleEventStage.ItemCheck:
-                // checkabutton proceeds to jumpifitemobtained, whose native
-                // handler yields before either chart branch executes.
-                _context.Player.ApplyNativeScriptProtection();
-                _alreadyHasChart = _context.Inventory.HasTreasure(_record.IslandChartTreasure);
-                _stage = TingleEventStage.ItemChecked;
-                break;
-            case TingleEventStage.ItemChecked:
-                if (_alreadyHasChart)
-                {
-                    EventResources.ScriptInput.SetEnabled(_context.Player, false);
-                    BeginOwnedChartConversation();
-                }
-                else
-                {
-                    bool met = _context.Rooms.SaveData.HasGlobalFlag(_record.MetFlag);
-                    if (!met) _context.Rooms.SaveData.SetGlobalFlag(_record.MetFlag);
-                    ShowChoice(met ? 0x1e01 : 0x1e00);
-                    _stage = TingleEventStage.FriendPrompt;
-                }
-                break;
-            case TingleEventStage.FriendPrompt:
-                EventResources.ScriptInput.SetDisabledObjects(0x11);
-                _stage = TingleEventStage.FriendChoiceTable;
-                break; // setdisabledobjectsto11 itself yields.
-            case TingleEventStage.FriendChoiceTable:
-                _choice = TakeChoice();
-                _stage = TingleEventStage.FriendChoice;
-                break; // jumptable_memoryaddress ends this native visit.
-            case TingleEventStage.FriendChoice:
-                ResolveFriendChoice(_choice);
-                break;
-            case TingleEventStage.FriendAcceptedText:
-                _stage = TingleEventStage.ChartOfferCheckText;
-                break;
-            case TingleEventStage.ChartOfferCheckText:
-                GrantChart();
-                break;
-            case TingleEventStage.ChartReward:
-                if (_counter == 0 || --_counter == 0)
-                    _stage = TingleEventStage.ChartWait;
-                break;
-            case TingleEventStage.ChartWait: // wait 1 expires and checktext yields.
-                _stage = TingleEventStage.ChartCheckText;
-                break;
-            case TingleEventStage.ChartCheckText:
-                Show(0x1e04);
-                _stage = TingleEventStage.PostChartText;
-                break;
-            case TingleEventStage.PostChartText:
-                BeginKooloo(TingleAfterKooloo.PostChartWait);
-                break;
-            case TingleEventStage.EndText:
-                _stage = TingleEventStage.EndCheckText;
-                break; // checktext yields before callscript.
-            case TingleEventStage.EndCheckText:
-                BeginKooloo(TingleAfterKooloo.Finish);
-                break;
-            case TingleEventStage.KoolooSignal:
-                // writeobjectbyte var3f yields independently of setanimation.
-                _stage = TingleEventStage.KoolooSetAnimation;
-                break;
-            case TingleEventStage.KoolooSetAnimation:
-                RequireActor().StartKooloo();
-                _stage = TingleEventStage.KoolooShowText;
-                break;
-            case TingleEventStage.KoolooShowText:
-                Show(0x1e05);
-                _stage = TingleEventStage.KoolooText;
-                break;
-            case TingleEventStage.KoolooText:
-                _stage = TingleEventStage.KoolooAnimation;
-                break;
-            case TingleEventStage.KoolooAnimation:
-                if (_actor is { KoolooComplete: true })
-                    _stage = TingleEventStage.KoolooReturn;
-                break; // retscript yields before the caller resumes.
-            case TingleEventStage.KoolooReturn:
-                FinishKooloo();
-                break;
-            case TingleEventStage.PostChartWait:
-                _counter--;
-                if (_counter == 0)
-                    BeginRickyDeparture();
-                break;
-            case TingleEventStage.RickyDepartureState:
-                _context.Entities.RuntimeState.SpecialObjectSlotState = AnimalCompanionState.Scripted;
-                Finish(enableInput: false);
-                break;
-            case TingleEventStage.SatchelPrompt:
-                _choice = TakeChoice();
-                _stage = TingleEventStage.SatchelChoice;
-                break;
-            case TingleEventStage.SatchelChoice:
-                ResolveSatchelChoice(_choice);
-                break;
-            case TingleEventStage.UpgradeAcceptedText:
-                _stage = TingleEventStage.UpgradeSetAnimation;
-                break; // writeobjectbyte var3f.
-            case TingleEventStage.UpgradeSetAnimation:
-                RequireActor().StartKooloo();
-                _stage = TingleEventStage.UpgradeShowText;
-                break;
-            case TingleEventStage.UpgradeShowText:
-                Show(0x1e0c);
-                _stage = TingleEventStage.UpgradeAnnouncement;
-                break;
-            case TingleEventStage.UpgradeAnnouncement:
-                _stage = TingleEventStage.UpgradeAnimation;
-                break;
-            case TingleEventStage.UpgradeAnimation:
-                if (_actor is { KoolooComplete: true })
-                {
-                    _upgradeGlow = (TimedSparkleRoomEntity?)_context.Entities.TryCreateInteraction(
-                        new TimedSparkleSpawn(_context.Player.Position.Floor(),
-                            _record.UpgradeGlowWait, _database.UpgradeGlowVisual));
-                    _counter = _record.UpgradeGlowWait;
-                    _stage = TingleEventStage.UpgradeGlowWait;
-                }
-                break;
-            case TingleEventStage.UpgradeGlowWait:
-                _counter--;
-                if (_counter == 0)
-                {
-                    _upgradeGlow = null;
-                    GrantSatchelUpgrade();
-                }
-                break;
-            case TingleEventStage.UpgradeReward:
-                if (_counter == 0 || --_counter == 0)
-                    _stage = TingleEventStage.UpgradeCheckText;
-                break;
-            case TingleEventStage.UpgradeCheckText:
-                _context.Inventory.RefillSeedSatchel();
-                if (_context.Inventory.SeedSatchelLevel == 3)
-                    ShowLevelThreeResponse();
-                else
-                    Finish();
-                break;
-            case TingleEventStage.PostgamePrompt:
-                _choice = TakeChoice();
-                _stage = TingleEventStage.PostgameChoice;
-                break;
-            case TingleEventStage.PostgameChoice:
-                ResolvePostgameChoice(_choice);
-                break;
-            case TingleEventStage.SecretEntry:
-                if (_secretPending) break;
-                _counter = 30;
-                _stage = TingleEventStage.SecretWait;
-                break;
-            case TingleEventStage.SecretWait:
-                if (--_counter == 0)
-                    ResolveSecretResult();
-                break;
-        }
+    private void PublishCursor()
+    {
+        if (_runner is not { Active: true } runner || _actor is null) return;
+        var native = _actor.NativeScriptState;
+        native.SetWord(0x58, NativeScriptCursor);
+        if (runner.ActiveSingleReturnInstruction is int instruction)
+            native.SetWord(0x75, _database.ScriptCursor(instruction));
     }
 
     public void Cancel()
     {
         _secretGeneration++;
         _secretPending = false;
-        if (Godot.GodotObject.IsInstanceValid(_upgradeGlow))
-            _upgradeGlow!.Cancel();
+        _buttonPending = false;
+        _returnSecret = null;
+        if (GodotObject.IsInstanceValid(_upgradeGlow)) _upgradeGlow!.Cancel();
         _upgradeGlow = null;
         EventResources.ScriptInput.Cancel();
-        _actor?.SetInteractionEnabled(true);
-        _stage = TingleEventStage.Inactive;
-        _counter = 0;
+        _runner?.Clear();
+        _runner = null;
+        if (GodotObject.IsInstanceValid(_actor)) _actor!.SetInteractionEnabled(true);
     }
 
-    private void BeginOwnedChartConversation()
+    public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "Tingle";
+    public override bool TryConsumeActorButton(CutsceneActorId actor)
     {
-        if (_actor is null)
-            throw new InvalidOperationException("Tingle interaction lost its actor.");
-        if (!_actor.HasEnoughSeedTypes)
-        {
-            ShowEndText(0x1e04);
-            return;
-        }
-
-        int level = _context.Inventory.SeedSatchelLevel;
-        if (level >= 3)
-        {
-            ShowLevelThreeResponse();
-            return;
-        }
-        if (level == 2 &&
-            _context.Rooms.SaveData.HasGlobalFlag(AgesGlobalFlag.FinishedGame))
-        {
-            ShowChoice(0x1e09);
-            _stage = TingleEventStage.PostgamePrompt;
-            return;
-        }
-        if (_context.Rooms.SaveData.HasGlobalFlag(_record.UpgradeFlag))
-        {
-            ShowEndText(0x1e08);
-            return;
-        }
-
-        ShowChoice(0x1e06);
-        _stage = TingleEventStage.SatchelPrompt;
+        if (!HasActorBinding(actor)) throw UnsupportedCommand($"consume button for {actor}");
+        if (!_buttonPending) return false;
+        _buttonPending = false;
+        return true;
     }
 
-    private void ResolveFriendChoice(int choice)
+    public override int ReadMemory(string binding)
     {
-        if (choice != 0)
+        if (binding.StartsWith("Global:", StringComparison.Ordinal))
+            return Context.Rooms.SaveData.HasGlobalFlag(int.Parse(binding.AsSpan(7))) ? 1 : 0;
+        if (binding.StartsWith("Treasure:", StringComparison.Ordinal))
+            return Context.Inventory.HasTreasure(Convert.ToInt32(binding[9..], 16)) ? 1 : 0;
+        return binding switch
         {
-            ShowEndText(0x1e03);
-            return;
-        }
-        EventResources.ScriptInput.SetEnabled(_context.Player, false);
-        Show(0x1e02);
-        _stage = TingleEventStage.FriendAcceptedText;
+            "Interaction.var3d" => RequireActor().NativeScriptState[0x7d],
+            "wSelectedTextOption" => EventResources.RequireDialogueChoice("Tingle prompt closed without a choice."),
+            "wTextInputResult" => Context.Entities.RuntimeState.ReadField("wTextInputResult"),
+            _ => throw UnsupportedCommand($"read memory '{binding}'")
+        };
     }
 
-    private void GrantChart()
+    public override void WriteMemory(string binding, int value)
     {
-        var reward = _context.Entities.TrySpawnScriptTreasure(_record.IslandChartTreasure, 0, _context.Player, "tingleScript:$de");
-        _counter = reward is null ? 0 : CutsceneGiveItemCommand.SuccessDelay;
-        _stage = TingleEventStage.ChartReward;
-    }
-
-    private void ResolveSatchelChoice(int choice)
-    {
-        if (choice != 0)
+        var memory = Context.Entities.RuntimeState;
+        switch (binding)
         {
-            ShowEndText(0x1e03);
-            return;
+            case "w1Companion.var03": memory.SetWramByte(0xd103, (byte)value); break;
+            case "w1Companion.state":
+                memory.SpecialObjectSlotState = (byte)value;
+                EventResources.ScriptInput.Relinquish(); // departure owns the surviving mask.
+                break;
+            default: throw UnsupportedCommand($"write memory '{binding}'");
         }
-        _context.Rooms.SaveData.SetGlobalFlag(_record.UpgradeFlag);
-        Show(0x1e07);
-        _stage = TingleEventStage.UpgradeAcceptedText;
     }
 
-    private void GrantSatchelUpgrade()
+    public override void WriteObjectByte(string actor, int address, int value)
     {
-        var reward = _context.Entities.TrySpawnScriptTreasure(_record.SatchelTreasure, 4, _context.Player, "tingleScript:$de");
-        _counter = reward is null ? 0 : CutsceneGiveItemCommand.SuccessDelay;
-        _stage = TingleEventStage.UpgradeReward;
+        if (actor != "Tingle" || address != 0x7f)
+            throw UnsupportedCommand($"write object byte {actor}:${address:x2}");
+        RequireActor().NativeScriptState[address] = value;
     }
 
-    private void ResolvePostgameChoice(int choice)
+    public override void SetActorAnimation(string actor, int animation, string encodedAnimation)
     {
-        if (choice != 0)
-        {
-            ShowEndText(0x1e0a);
-            return;
-        }
-
-        _secretPending = true;
-        _secretValid = false;
-        int generation = _secretGeneration;
-        if (OpenSecretMenu is null ||
-            !OpenSecretMenu(_record.SecretIndex, valid =>
-            {
-                if (generation != _secretGeneration) return;
-                _secretValid = valid;
-                _secretPending = false;
-            }))
-            throw new InvalidOperationException(
-                "scripts/ages/scripts.s:tingleScript could not acquire MENU_SECRET for TINGLE_SECRET $07.");
-        _stage = TingleEventStage.SecretEntry;
+        if (actor != "Tingle" || animation != 3 || encodedAnimation != "native")
+            throw UnsupportedCommand($"set Tingle animation ${animation:x2}");
+        RequireActor().ApplyKoolooAnimation();
     }
 
-    private void ResolveSecretResult()
+    public override void ShowText(int textId, string message)
     {
-        if (!_secretValid)
-        {
-            ShowEndText(0x1e0d);
-            return;
-        }
-        Show(0x1e0e);
-        _context.Rooms.SaveData.SetGlobalFlag(_record.BeganSecretFlag);
-        _stage = TingleEventStage.UpgradeAcceptedText;
-    }
-
-    private void ShowLevelThreeResponse()
-    {
-        if (!_context.Rooms.SaveData.HasGlobalFlag(AgesGlobalFlag.FinishedGame))
-        {
-            ShowEndText(0x1e08);
-            return;
-        }
-        string secret = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot).GenerateSecret(
-            _record.ReturnSecretIndex, _context.Rooms.SaveData);
-        _context.Rooms.SaveData.SetGlobalFlag(_record.DoneSecretFlag);
-        _context.ShowDialogue(_database.Text(0x1e0f).Replace(
-            "\\secret1", secret, StringComparison.Ordinal));
-        _stage = TingleEventStage.EndText;
-    }
-
-    private void BeginKooloo(TingleAfterKooloo after)
-    {
-        _afterKooloo = after;
-        _stage = TingleEventStage.KoolooSignal; // callscript yields.
-    }
-
-    private void FinishKooloo()
-    {
-        if (_afterKooloo == TingleAfterKooloo.PostChartWait)
-        {
-            _counter = _record.PostChartWait;
-            _stage = TingleEventStage.PostChartWait;
-        }
+        if (textId is 0x1e00 or 0x1e01 or 0x1e06 or 0x1e09)
+            Context.ShowChoiceDialogue(message, textboxFlags: textId == 0x1e09 ? 0 : DialogueBox.NonExitableFlag,
+                sourceTextId: textId);
         else
         {
-            Finish();
+            if (textId == 0x1e0f)
+                message = message.Replace("\\secret1", _returnSecret ?? throw UnsupportedCommand("display a return secret before generating it"), StringComparison.Ordinal);
+            Context.ShowDialogue(message, sourceTextId: textId);
         }
     }
 
-    private void BeginRickyDeparture()
+    public override void RunNativeHandler(string handler)
     {
-        var memory=_context.Entities.RuntimeState;
-        // tingleScript writes these bytes even if the physical companion slot is inactive.
-        memory.SetWramByte(0xd103,2);
-        // writememory continues; setdisabledobjectsto11 yields before the
-        // script writes the companion's state. Do not touch the menu byte.
-        EventResources.ScriptInput.SetDisabledObjects(0x11);
-        _stage = TingleEventStage.RickyDepartureState;
+        switch (handler)
+        {
+            case "tingle_createGlowAroundLink":
+                _upgradeGlow = (TimedSparkleRoomEntity?)Context.Entities.TryCreateInteraction(
+                    new TimedSparkleSpawn(Context.Player.Position.Floor(),
+                        _database.Record.UpgradeGlowWait, _database.UpgradeGlowVisual));
+                return;
+            case "refillSeedSatchel":
+                Context.Inventory.RefillSeedSatchel();
+                return;
+        }
+        if (handler.StartsWith("AskSecret:", StringComparison.Ordinal))
+        {
+            int index = Convert.ToInt32(handler[10..], 16);
+            _secretPending = true;
+            Context.Entities.RuntimeState.SetField("wTextInputResult", 1);
+            int generation = _secretGeneration;
+            if (OpenSecretMenu is null || !OpenSecretMenu(index, valid =>
+            {
+                if (generation != _secretGeneration) return;
+                Context.Entities.RuntimeState.SetField("wTextInputResult", (byte)(valid ? 0 : 1));
+                _secretPending = false;
+            })) throw UnsupportedCommand($"open Tingle secret menu ${index:x2}");
+            return;
+        }
+        if (handler.StartsWith("GenerateSecret:", StringComparison.Ordinal))
+        {
+            int index = Convert.ToInt32(handler[15..], 16);
+            _returnSecret = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot).GenerateSecret(index, Context.Rooms.SaveData);
+            return;
+        }
+        throw UnsupportedCommand($"run '{handler}'");
     }
 
-    private void ShowEndText(int textId)
-    {
-        Show(textId);
-        _stage = TingleEventStage.EndText;
-    }
+    private TingleRoomEntity RequireActor() => _actor ?? throw UnsupportedCommand("access retired Tingle");
 
-    private void Show(int textId) =>
-        _context.ShowDialogue(_database.Text(textId), sourceTextId: textId);
-
-    private void ShowChoice(int textId) =>
-        _context.ShowChoiceDialogue(_database.Text(textId),
-            textboxFlags: textId is 0x1e00 or 0x1e01 or 0x1e06 ? DialogueBox.NonExitableFlag : 0,
-            sourceTextId: textId);
-
-    private int TakeChoice() =>
-        EventResources.RequireDialogueChoice("Tingle prompt closed without a choice result.");
-
-    private TingleRoomEntity RequireActor() =>
-        _actor ?? throw new InvalidOperationException("Tingle interaction lost its actor.");
-
-    private void Finish(bool enableInput = true)
-    {
-        if (enableInput) EventResources.ScriptInput.SetEnabled(_context.Player, true);
-        else EventResources.ScriptInput.Relinquish();
-        _actor?.SetInteractionEnabled(true);
-        _secretGeneration++;
-        _secretPending = false;
-        _stage = TingleEventStage.Inactive;
-        _counter = 0;
-    }
+    // Validation may stage a source address without manufacturing a parallel
+    // stage/counter state machine. Production always starts at the entry.
+    internal CutsceneCommandRunner Runner => _runner ?? throw new InvalidOperationException("Tingle has no running script.");
 }
 
 internal enum TingleEventStage
 {
-    Inactive,
-    ItemCheck,
-    ItemChecked,
-    FriendPrompt,
-    FriendChoiceTable,
-    FriendChoice,
-    FriendAcceptedText,
-    ChartOfferCheckText,
-    ChartReward,
-    ChartWait,
-    ChartCheckText,
-    PostChartText,
-    EndText,
-    EndCheckText,
-    KoolooSignal,
-    KoolooSetAnimation,
-    KoolooShowText,
-    KoolooText,
-    KoolooAnimation,
-    KoolooReturn,
-    PostChartWait,
-    RickyDepartureState,
-    SatchelPrompt,
-    SatchelChoice,
-    UpgradeAcceptedText,
-    UpgradeSetAnimation,
-    UpgradeShowText,
-    UpgradeAnnouncement,
-    UpgradeAnimation,
-    UpgradeGlowWait,
-    UpgradeReward,
-    UpgradeCheckText,
-    PostgamePrompt,
-    PostgameChoice,
-    SecretEntry,
-    SecretWait
-}
-
-internal enum TingleAfterKooloo
-{
-    Finish,
-    PostChartWait
+    Inactive, Script, ItemChecked, FriendPrompt, FriendAcceptedText, ChartReward, PostChartText,
+    EndText, KoolooText, PostChartWait, RickyDepartureState, SatchelPrompt, UpgradeAcceptedText,
+    UpgradeAnnouncement, UpgradeGlowWait, UpgradeReward, PostgamePrompt, SecretEntry, SecretWait
 }

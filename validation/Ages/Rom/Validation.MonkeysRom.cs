@@ -94,6 +94,9 @@ public sealed partial class ValidationRoot
             {
                 int slot = _entities.InteractionSlots.RequireIndex(accessory), address = 0xd040 + slot * 256;
                 var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                foreach (int offset in new[] { 0, 1, 2, 3, 4, 0x16, 0x17, 0x1a, 0x20, 0x21, 0x3c })
+                    FailIf(_runtimeState.ReadWramByte(address + offset) != rom[address + offset],
+                        $"Saved monkey accessory physical byte {offset:x2} differs at free {free}.");
                 foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("var03",3), ("state",4) })
                     FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[address + offset],
                         $"Saved monkey accessory actual {field} differs at free {free}.");

@@ -151,12 +151,16 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
         return waits;
     }
 
-    internal void ApplyPendingExtraGraphics()
+    internal IEnumerable<byte> RunPendingExtraGraphics()
     {
         byte header = PendingExtraGraphicsHeader();
-        if (header == 0) return;
+        if (header == 0) yield break;
         var ends = ExtraGraphicsEnds();
+        // the interaction subtype is consumed before loading the base header.
+        if (memory.ReadField("wEnemyIDToLoadExtraGfx") == 0)
+            memory.SetWramByte(memory.FieldAddress("wInteractionIDToLoadExtraGfx") + 1, 0);
         Require(header);
+        yield return header;
         int slot = Enumerable.Range(0, 8).Single(index => memory.ReadWramByte(Headers + index * 2) == header);
         do
         {
@@ -175,6 +179,8 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
             memory.SetWramByte(address, header);
             memory.SetWramByte(address + 1, 1);
             if (used && displaced != 0) Require(displaced);
+            // tile base lookups now see relocated live headers on this VBlank.
+            yield return header;
         } while (ends[header] == 0);
         memory.SetWramByte(Cursor, (byte)((slot + 1) & 7));
         memory.SetField("wEnemyIDToLoadExtraGfx", 0);

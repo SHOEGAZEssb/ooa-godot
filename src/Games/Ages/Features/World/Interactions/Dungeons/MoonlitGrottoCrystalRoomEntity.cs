@@ -15,6 +15,9 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
     private readonly DungeonMechanicDatabaseRecord _record;
     private readonly DungeonMechanicDatabase _data;
     private readonly OracleRuntimeState _runtime;
+    private readonly OracleRoomData _room;
+    private readonly OracleSaveData? _save;
+    private readonly Func<long> _animationTick;
     private readonly Func<Vector2, SarcophagusRoomEntity?> _createBreakEffect;
     private readonly EnemyAnimationPlayer _crystal;
     private SarcophagusRoomEntity? _breakEffect;
@@ -72,29 +75,40 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
         _record = record;
         _data = data;
         _runtime = runtime;
+        _room = room;
+        _save = save;
+        _animationTick = animationTick;
         _createBreakEffect = createBreakEffect;
         Name = $"GrottoCrystal_{record.Room:x2}_{record.SubId:x2}";
         Position = Point(record.PackedPosition);
         ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex; // objectSetVisible83
 
         _crystal = Load(crystalVisual);
-        _broken = save?.HasRoomFlag(
-            record.Group, record.Room, (byte)data.MoonlitRoomFlag) == true;
+        Visible = false;
+    }
+
+    private void InitializeNative()
+    {
+        if (_nativeInitialized) return;
+        _nativeInitialized = true;
+        _broken = _save?.HasRoomFlag(
+            _record.Group, _record.Room, (byte)_data.MoonlitRoomFlag) == true;
         _crystal.SetAnimation(_broken ? 1 : 0);
 
         // objectMakeTileSolid writes the full collision byte to $ce. The
         // subsequent direct $cf layout write is item-passable, not a redraw.
-        room.SetPositionTileAndCollision(
+        _room.SetPositionTileAndCollision(
             Position,
-            (byte)data.MoonlitCrystalBackgroundTile,
-            (byte)data.MoonlitCrystalCollision,
-            animationTick(),
+            (byte)_data.MoonlitCrystalBackgroundTile,
+            (byte)_data.MoonlitCrystalCollision,
+            _animationTick(),
             preserveRenderedTile: true);
+        Visible = true;
     }
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
-        _nativeInitialized = true;
+        InitializeNative();
         return ScreenTransitionPresentation.Visible;
     }
 
@@ -102,7 +116,7 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns)
     {
-        _nativeInitialized = true;
+        InitializeNative();
         if (!_hitPending) return;
         // partCode24 consumes its post-collision status on the following
         // physical PART visit. The spawned $82:$80 has a separate checked
@@ -172,7 +186,7 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
 
     private bool TryBreak(Rect2 hitbox)
     {
-        if (_broken || _hitPending || !RoomEntityManager.ObjectCollisionXYOverlaps(CollisionBounds, hitbox))
+        if (!_nativeInitialized || _broken || _hitPending || !RoomEntityManager.ObjectCollisionXYOverlaps(CollisionBounds, hitbox))
             return false;
         _hitPending = true;
         return true;

@@ -139,7 +139,7 @@ internal sealed class RestoredFamilyRoomEntity : RoomCutsceneCommandHost,IRoomEn
         switch(handler)
         {
             case "Accessory":
-                if(Context.Entities.InteractionSlotAvailable)Context.Entities.AddEntity(new AccessoryRoomEntity(
+                if(Context.Entities.InteractionSlotAvailable)Context.Entities.AddEntity(new AccessoryRoomEntity(Context.Entities,
                     _shared.CreateActor(0x63,0x3f,Vector2.Zero),_actor,()=>_var3b!=0,()=>_z,index=>_shared.Animation(0x63,index),_shared.Table("bowtie-offsets")));
                 return;
             case "Ball":

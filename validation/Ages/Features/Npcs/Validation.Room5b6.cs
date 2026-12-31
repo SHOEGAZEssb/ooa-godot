@@ -71,6 +71,10 @@ public sealed partial class ValidationRoot
             record.Room,
             checked((byte)record.ItemRoomFlag));
         LoadValidationRoom(record.Group, record.Room);
+        pickup = _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Single();
+        FailIf(!pickup.NativeInitializationPending || pickup.Npc.Visible,
+            "Collected producer must retain its hidden placement up to the physical state-zero visit.");
+        _entities.AdvanceEntityFrames(frame, _player);
         FailIf(
             _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Count() != 0,
             "ROOMFLAG_ITEM did not suppress room 5:b6's $6b:$0b interaction " +

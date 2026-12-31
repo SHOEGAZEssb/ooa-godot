@@ -2,9 +2,13 @@
 namespace Oracles;
 
 /// <summary>Native PART_LIGHTNING allocation and its shared effect handler.</summary>
-internal sealed class LightningRoomEntity : IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime
+internal sealed class LightningRoomEntity : IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     private readonly LightningEffect _effect;
+    private readonly bool _alwaysUpdate;
+    public bool UpdatesDuringDialogue => _alwaysUpdate || State == 0;
+    public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
     public NativeObjectPool NativePool => NativeObjectPool.Part;
     public Node2D Node { get; }
     public bool Finished => _effect.Finished;
@@ -30,8 +34,9 @@ internal sealed class LightningRoomEntity : IRoomEntity, IFixedRoomEntity, IRoom
     }
 
     internal LightningRoomEntity(RoomEventContext context, Vector2 position, bool signalCutscene = true,
-        int? subId = null, int? var03 = null, Action<IRoomEntity>? onDebrisCreated = null, bool allocatedByGetFreePartSlot = false)
+        int? subId = null, int? var03 = null, Action<IRoomEntity>? onDebrisCreated = null, bool allocatedByGetFreePartSlot = false, bool alwaysUpdate = false)
     {
+        _alwaysUpdate = alwaysUpdate;
         var owner = context.Entities;
         var actor = NpcCharacter.CreateFromRecord(
             new SharedEffectDatabase(owner.AssetRoot).Effect("Lightning").ToNpcRecord(0, 0x38,
@@ -49,6 +54,7 @@ internal sealed class LightningRoomEntity : IRoomEntity, IFixedRoomEntity, IRoom
             signalCutscene ? () => owner.RuntimeState.SetWramByte(0xcfd2, 0xff) : null);
     }
 
+    internal void Cancel() => _effect.Cancel();
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => _effect.UpdateFrame();
     public void SetTransitionDrawOffset(Vector2 offset) => ((NpcCharacter)Node).SetTransitionDrawOffset(offset);
 }

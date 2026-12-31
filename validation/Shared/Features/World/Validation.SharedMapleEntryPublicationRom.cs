@@ -56,8 +56,8 @@ public sealed partial class ValidationRoot
             FailIf(memory.ReadWramByte(0xd100) != 2 || !world.OutgoingEntities<MapleEncounter>().Contains(maple),
                 $"{game}: Maple must retain the outgoing physical special slot.");
             world.SetScreenTransitionOffsets(new(-256, 0), Vector2.Zero);
-            byte expected = NativeScrollDrawFlags(game, 2, 0xc0, maple.Position,
-                -world.ToScreen(maple.TransitionDrawOffset), 0xd100);
+            byte expected = NativeScrollDrawFlags(game, 2, 0xc0, new Vector2(native[0xd10d],native[0xd10b]),
+                new Vector2(256, 0), 0xd100);
             world.ApplyNativeScrollDrawBoundary();
             FailIf(expected != 0 || memory.ReadWramByte(0xd11a) != expected || maple.Visible || memory.ReadWramByte(0xd100) != 2,
                 $"{game}: outgoing Maple must lose native visibility at the draw boundary without premature deletion.");

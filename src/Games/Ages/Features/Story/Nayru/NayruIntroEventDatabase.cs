@@ -66,7 +66,8 @@ public sealed class NayruIntroEventDatabase
                     "npc-jump-gravity", "dark-fade-frames", "white-fade-out-frames",
                     "white-fade-in-frames", "nayru-ascent-speed-z", "nayru-transfer-z",
                     "nayru-landing-delay", "nayru-fall-speed-z", "nayru-fall-gravity", "nayru-portal-wait", "vignette-caption-wait",
-                    "vignette-caption-text", "vignette-post-caption-wait"
+                    "vignette-caption-text", "vignette-post-caption-wait",
+                    "nayru-landing-x", "nayru-landing-y", "portal-lightning-x", "portal-lightning-y"
                 ],
                 headerRequired: true)).SingleRow();
         Event = new NayruIntroEventRecord(
@@ -99,7 +100,8 @@ public sealed class NayruIntroEventDatabase
             eventRow.Decimal(26),
             eventRow.Decimal(27),
             eventRow.UnsignedDecimal(28),
-            eventRow.UnsignedDecimal(29), eventRow.HexWord(30), eventRow.UnsignedDecimal(31));
+            eventRow.UnsignedDecimal(29), eventRow.HexWord(30), eventRow.UnsignedDecimal(31),
+            eventRow.HexByte(32), eventRow.HexByte(33), eventRow.HexByte(34), eventRow.HexByte(35));
         Commands = CutsceneCommandCatalog.Load(
             AgesGameContent.AssetRoot + "cutscenes/nayru_intro_commands.tsv");
         GhostCommands = CutsceneCommandCatalog.Load(
@@ -436,7 +438,11 @@ public readonly record struct NayruIntroEventRecord(
     int NayruPortalWait,
     int VignetteCaptionWait,
     int VignetteCaptionText,
-    int VignettePostCaptionWait);
+    int VignettePostCaptionWait,
+    int NayruLandingX,
+    int NayruLandingY,
+    int PortalLightningX,
+    int PortalLightningY);
 
 /// <summary>Encodes the delay and jump parameters separately from the actor's escape angle and speed.</summary>
 public readonly record struct FleeRecord(

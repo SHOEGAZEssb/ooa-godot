@@ -56,6 +56,27 @@ internal sealed class SomariaRom
     internal void AdvanceScreenBoundary() => _rom.Call(0x4000, 1); // bank1.func_4000, including the wScrollMode=$00 gate.
     internal void AdvanceFairyHidingCutscene() => _rom.Call(0x6103, 3); // miscCutscenes.s:func_03_6103.
     internal void AdvancePaletteThread() => _rom.AdvancePalette();
+    internal void InitializeMysteryItemAtBoss(int bossSlot)
+    {
+        const int item = 0xd700;
+        int enemy = 0xd080 + bossSlot * 256;
+        for (int offset = 0; offset < 64; offset++) this[item + offset] = 0;
+        this[item] = 1; this[item+1] = ItemId.MysterySeed;
+        // source satchel down offset is +5Y, 0X; aim one pixel left.
+        this[item+0x0b] = (byte)(this[enemy+0x0b]-5);
+        this[item+0x0d] = (byte)(this[enemy+0x0d]-1);
+        this[item+8] = 2;
+        AdvanceSeedItem();
+    }
+    internal void AdvanceSeedItem()
+    {
+        // restore updateItems' active ITEM category/page after enemy scan.
+        this[0xffae]=0; this[0xffaf]=0xd7;
+        byte[] caller = [0x16,0xd7,0xcd,0xed,0x4c,0xc9]; // itemCode24, shared seed handler
+        for (int index=0;index<caller.Length;index++) this[0xc100+index]=caller[index];
+        _rom.Call(0xc100,7);
+    }
+
     internal void HitEnemyWithItem(int slot,int collision,int damage,int itemId=0,Godot.Vector2? origin=null)
     {
         int enemy=0xd080+slot*256;

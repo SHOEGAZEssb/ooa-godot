@@ -24,11 +24,12 @@ internal sealed partial class NativeRomAssets
         "linkCutscene1@substate1", "linkCutscene1@substate2", "impaScript0", "interactionCodeb3", "interactionCodec5",
         "nayruState0@init07", "nayruSubid07@substate0", "nayruSubid07@scriptDone", "nayruScript07",
         "makuSprout_subid01Script", "interaction6b_subid04Script", "interaction6b_loadMoblinsAttackingMakuSprout",
-        "interactionCode76@frame0And1_subid1", "interactionCode76@frame2And3", "interactionCode76@state0",
+        "interactionCode76@frame0And1_subid0", "interactionCode76@frame0And1_subid1", "interactionCode76@frame2And3",
+        "interactionCode76@frame0_poof", "interactionCode76@frame1_poof", "interactionCode76@frame2_poof", "interactionCode76@frame3_poof", "interactionCode76@state0",
         "interactionCode76@shakeScreen", "beginJump", "updateGravity", "poeScript", "interactionCode59@initSubid00",
         "interactionCode59@initSubid02", "interactionCode67@subid02", "companionScript_subid03Script_body",
         "rickyStateASubstate0", "rickyStateASubstate6", "nayruSingingCutsceneHandler@state1", "nayruSingingCutsceneHandler@state2",
-        "nayruSingingCutsceneHandler@state6", "nayruSingingCutsceneHandler@state7", "nayruSingingCutsceneHandler@state9", "nayruSingingCutsceneHandler@stateA", "nayruSingingCutsceneHandler@stateB",
+        "nayruSingingCutsceneHandler@state6", "nayruSingingCutsceneHandler@state7", "nayruSingingCutsceneHandler@state8", "nayruSingingCutsceneHandler@state9", "nayruSingingCutsceneHandler@stateA", "nayruSingingCutsceneHandler@stateB",
         "nayruSingingStateE", "nayruSubid00@substate3", "nayruSubid00@substate4", "nayruSubid00@substate5", "nayruSubid00@substate6",
         "nayruSubid00@substate7", "impaScript1", "zelda_state0@initSubid07"
     ];
@@ -155,6 +156,26 @@ internal sealed partial class NativeRomAssets
                 Hex(B("interactionCode76@shakeScreen", 1));
                 AddFields(2);
                 Message(0x0500 | _rom[actor + 47]);
+                // spawninteraction INTERAC_PUFF, $00, Y, X
+                if (!_rom.AsSpan(scene + 12, 3).SequenceEqual(new byte[] { 0x84, 0x05, 0x00 }))
+                    throw new InvalidDataException("Maku rescue initial puff source changed.");
+                Hex(_rom[scene + 16], _rom[scene + 15]);
+                var phases = new System.Text.StringBuilder("# subid\tstate\tinterleaved\tposition1\tclear1\told1\tselector1\tposition2\tclear2\told2\tselector2\tpuff1-yx\tpuff2-yx\tpuff3-yx\tpuff4-yx\n");
+                for (int subid = 0; subid < 2; subid++)
+                for (int state = 0; state < 4; state++)
+                {
+                    int tiles = state >= 2 ? end : state == 0 && subid == 1 ? gate : At("interactionCode76@frame0And1_subid0");
+                    int puffs = At($"interactionCode76@frame{state}_poof");
+                    if (_rom[tiles] != 2 || _rom[puffs] != 4)
+                        throw new InvalidDataException("Maku gate must load two tiles and four ordered puffs.");
+                    phases.Append($"{subid}\t{state}\t{(state & 1) == 0}");
+                    for (int offset = 1; offset <= 8; offset++)
+                        phases.Append($"\t{_rom[tiles + offset]:x2}");
+                    for (int offset = 1; offset <= 7; offset += 2)
+                        phases.Append($"\t{_rom[puffs + offset]:x2}{_rom[puffs + offset + 1]:x2}");
+                    phases.Append('\n');
+                }
+                Table("cutscenes/maku_gate_phases", phases.ToString());
                 break;
             }
             case "poe":
@@ -218,6 +239,12 @@ internal sealed partial class NativeRomAssets
                     B("nayruSingingCutsceneHandler@stateA", 10));
                 Hex(Word(At("nayruSingingCutsceneHandler@stateB") + 10));
                 AddFields(B("nayruSingingCutsceneHandler@stateB", 5));
+                int cliff = At("nayruSubid00@substate5"), lightning = At("nayruSingingCutsceneHandler@state8");
+                if (_rom[cliff + 10] != 0x01 || _rom[cliff + 13] != 0xcd ||
+                    _rom[lightning + 23] != 0x2e || _rom[lightning + 25] != 0x36 ||
+                    _rom[lightning + 27] != 0x2e || _rom[lightning + 29] != 0x36)
+                    throw new InvalidDataException("Nayru portal source coordinates must use the original immediate operands.");
+                Hex(_rom[cliff + 11], _rom[cliff + 12], _rom[lightning + 30], _rom[lightning + 26]);
                 break;
             }
             default: ReadQuestEvent(name, room, sprite, animations, fields); break;

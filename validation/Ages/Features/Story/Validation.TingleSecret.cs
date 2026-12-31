@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
             "Tingle did not ground with three source seed types before secret entry.");
         ApproachLibraryActor(tingle.Npc, false);
         StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
-        StepGameplayUpdates(1, Vector2.Zero);
+        StepGameplayUpdates(2, Vector2.Zero);
         TingleEvent quest = _roomEvents.Get<TingleEvent>();
         FailIf(quest.Stage != TingleEventStage.PostgamePrompt ||
             _dialogue.CurrentMessage != DialogueBox.PlainText(source.Text(0x1e09)),
@@ -62,13 +62,13 @@ public sealed partial class ValidationRoot
             "Tingle set secret flag $6b before the thirtieth wait update.");
         StepGameplayUpdates(1, Vector2.Zero);
         FailIf(quest.Stage != TingleEventStage.UpgradeAcceptedText ||
-            !_saveData.HasGlobalFlag(record.BeganSecretFlag) ||
+            _saveData.HasGlobalFlag(record.BeganSecretFlag) ||
             _dialogue.CurrentMessage != DialogueBox.PlainText(source.Text(0x1e0e)),
-            "Valid Tingle secret did not show TX_1e0e and set flag $6b.");
+            "Valid Tingle secret must show TX_1e0e before writing flag $6b on the next admitted visit.");
         _dialogue.Close();
         StepGameplayUpdates(3, Vector2.Zero);
         FailIf(quest.Stage != TingleEventStage.UpgradeAnnouncement ||
-            _dialogue.CurrentMessage != DialogueBox.PlainText(source.Text(0x1e0c)),
+            !_saveData.HasGlobalFlag(record.BeganSecretFlag) || _dialogue.CurrentMessage != DialogueBox.PlainText(source.Text(0x1e0c)),
             "Valid Tingle secret did not enter the Satchel upgrade animation.");
         _dialogue.Close();
         int animation = 0;
@@ -85,7 +85,7 @@ public sealed partial class ValidationRoot
             _saveData.HasGlobalFlag(record.DoneSecretFlag),
             "Tingle secret did not grant level-3 Satchel after glow or set return flag too early.");
         _dialogue.Close();
-        StepGameplayUpdates(4, Vector2.Zero);
+        StepGameplayUpdates(5, Vector2.Zero);
         FailIf(quest.Stage != TingleEventStage.EndText,
             "Tingle must follow the level-3 branch in the same conversation after refillSeedSatchel.");
         FailIf(!_saveData.HasGlobalFlag(record.DoneSecretFlag) ||
@@ -116,7 +116,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(1, Vector2.Zero);
         ApproachLibraryActor(tingle.Npc, false);
         StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
-        StepGameplayUpdates(1, Vector2.Zero);
+        StepGameplayUpdates(2, Vector2.Zero);
         quest = _roomEvents.Get<TingleEvent>();
         FailIf(quest.Stage != TingleEventStage.PostgamePrompt,
             "Tingle's postgame prompt was unreachable on the invalid-secret path.");

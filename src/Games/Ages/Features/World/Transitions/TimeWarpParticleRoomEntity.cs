@@ -9,12 +9,13 @@ internal sealed partial class TimeWarpParticleRoomEntity : TransitionOffsetNode2
     private readonly TimeWarpInteractionRoomEntity _beam;
     private readonly Texture2D _texture;
     private readonly Vector2 _textureOffset;
-    private readonly int _speedFixed;
+    private readonly OracleRuntimeState _memory;
+    private readonly int _speed;
     // partData $2b selects bank zero and the palette of the actual particle texture.
     internal int NativeRenderOamFlags { get; }
     internal int Subid { get; }
     internal int State { get; private set; }
-    internal int Speed => _speedFixed * 5 / 32;
+    internal int Speed => _speed;
     internal int VisibleFlags { get; private set; }
     internal Vector2 PrecisePosition { get; private set; }
     public NativeObjectPool NativePool => NativeObjectPool.Part;
@@ -24,10 +25,11 @@ internal sealed partial class TimeWarpParticleRoomEntity : TransitionOffsetNode2
     public bool UpdatesDuringRoomEntityFreeze => true;
 
     internal TimeWarpParticleRoomEntity(TimeWarpEffectDatabase data, TimeWarpInteractionRoomEntity beam,
-        Vector2 position, ParticleRecord record)
+        Vector2 position, ParticleRecord record, OracleRuntimeState memory)
     {
         _beam = beam;
-        _speedFixed = record.SpeedFixed;
+        _memory = memory;
+        _speed = record.SpeedFixed * 5 / 32;
         Subid = record.SubId;
         NativeRenderOamFlags = data.ParticlePalette;
         AssetRoot = AgesGameContent.AssetRoot;
@@ -45,10 +47,11 @@ internal sealed partial class TimeWarpParticleRoomEntity : TransitionOffsetNode2
     {
         if (Finished) return;
         State = 1;
-        int y = ((int)(PrecisePosition.Y * 256) - _speedFixed) & 0xffff;
-        PrecisePosition = new(PrecisePosition.X, y / 256.0f);
-        Position = PrecisePosition.Floor();
-        if ((((y >> 8) + 4) & 255) >= 0xf4 || _beam.State >= 3 && (Subid & 2) != 0)
+        var position = NativeObjectMovement.ApplySpeed(_memory, OracleObjectPosition.FromPixels(PrecisePosition),
+            _speed, ObjectAngle.Up);
+        PrecisePosition = position.PrecisePosition;
+        Position = position.PixelPosition;
+        if ((((position.YFixed >> 8) + 4) & 255) >= 0xf4 || _beam.State >= 3 && (Subid & 2) != 0)
         {
             Finished = true;
             Visible = false;

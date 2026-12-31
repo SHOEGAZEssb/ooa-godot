@@ -13,6 +13,8 @@ internal sealed class MakuSproutRescueDatabase
     public IReadOnlyList<CutsceneCommand> MoblinLeft { get; }
     public IReadOnlyList<CutsceneCommand> MoblinRight { get; }
     public string FearfulSproutAnimation { get; }
+    private readonly Dictionary<(int SubId, int State), MakuGatePhase> _gatePhases;
+    internal MakuGatePhase GatePhase(int subId, int state) => _gatePhases[(subId, state)];
 
     public MakuSproutRescueDatabase()
     {
@@ -28,7 +30,8 @@ internal sealed class MakuSproutRescueDatabase
                     "room-flag", "advice-flag", "saved-flag", "state-min", "state-max",
                     "map-text-low", "trigger-radius-y", "trigger-radius-x", "jump-speed-z",
                     "jump-gravity", "jump-sound", "gate-counter", "shake-counter",
-                    "final-text-position", "post-text-id", "post-text-base64"
+                    "final-text-position", "post-text-id", "post-text-base64",
+                    "initial-puff-x", "initial-puff-y"
                 ],
                 headerRequired: true)).SingleRow();
         Record = new MakuSproutRescueDatabaseEventRecord(
@@ -40,7 +43,8 @@ internal sealed class MakuSproutRescueDatabase
             row.HexByte(20), row.HexByte(21), row.HexByte(22),
             row.Decimal(23), row.HexByte(24), row.HexByte(25),
             row.UnsignedDecimal(26), row.HexByte(27), row.UnsignedDecimal(28),
-            row.HexWord(29), row.Base64Utf8(30));
+            row.HexWord(29), row.Base64Utf8(30), row.HexByte(31), row.HexByte(32));
+        _gatePhases = LoadGatePhases();
         Actors = LoadActors();
         Sprout = CutsceneCommandCatalog.Load(Root + "maku_sprout_rescue_sprout.tsv");
         Controller = CutsceneCommandCatalog.Load(Root + "maku_sprout_rescue_controller.tsv");
@@ -53,6 +57,36 @@ internal sealed class MakuSproutRescueDatabase
                 : throw new InvalidOperationException(
                     "makuSprout_subid01Script did not begin with fearful animation $02.");
         Validate();
+    }
+
+    private static Dictionary<(int SubId, int State), MakuGatePhase> LoadGatePhases()
+    {
+        GeneratedTable table = GeneratedTable.Load(Root + "maku_gate_phases.tsv",
+            new GeneratedTableSchema("Maku gate phase operands", GeneratedTableKeySemantics.Unique,
+                ["subid", "state", "interleaved", "position1", "clear1", "old1", "selector1",
+                 "position2", "clear2", "old2", "selector2", "puff1-yx", "puff2-yx", "puff3-yx", "puff4-yx"],
+                ["subid", "state"], headerRequired: true));
+        var result = new Dictionary<(int, int), MakuGatePhase>();
+        foreach (var row in table.Rows)
+        {
+            var key = (row.Decimal(0, 0, 1), row.Decimal(1, 0, 3));
+            bool interleaved = row.RequiredString(2) switch
+            {
+                "True" => true,
+                "False" => false,
+                _ => throw row.Invalid(2, "a boolean")
+            };
+            MakuGateTile Tile(int column) => new(row.HexByte(column), row.HexByte(column + 1),
+                row.HexByte(column + 2), row.HexByte(column + 3));
+            Vector2 Puff(int column)
+            {
+                int yx = row.HexWord(column);
+                return new(yx & 255, yx >> 8);
+            }
+            result.Add(key, new(interleaved, [Tile(3), Tile(7)], [Puff(11), Puff(12), Puff(13), Puff(14)]));
+        }
+        if (result.Count != 8) throw new InvalidOperationException("Maku gate requires four phases for each subid.");
+        return result;
     }
 
     private static IReadOnlyDictionary<string, MakuSproutRescueDatabaseActorRecord> LoadActors()
@@ -113,7 +147,10 @@ internal sealed class MakuSproutRescueDatabase
     }
 }
 
-internal readonly record struct MakuSproutRescueDatabaseEventRecord(int Group, int Room, int SproutId, int SproutSubId, int ControllerY, int ControllerX, int MoblinId, int MoblinY, int LeftX, int RightX, int ClearTile, int GateLeft, int GateInnerLeft, int GateInnerRight, int GateRight, int RoomFlag, int AdviceFlag, int SavedFlag, int StateMin, int StateMax, int MapTextLow, int TriggerRadiusY, int TriggerRadiusX, int JumpSpeedZ, int JumpGravity, int JumpSound, int GateCounter, int ShakeCounter, int FinalTextPosition, int PostTextId, string PostText);
+internal readonly record struct MakuSproutRescueDatabaseEventRecord(int Group, int Room, int SproutId, int SproutSubId, int ControllerY, int ControllerX, int MoblinId, int MoblinY, int LeftX, int RightX, int ClearTile, int GateLeft, int GateInnerLeft, int GateInnerRight, int GateRight, int RoomFlag, int AdviceFlag, int SavedFlag, int StateMin, int StateMax, int MapTextLow, int TriggerRadiusY, int TriggerRadiusX, int JumpSpeedZ, int JumpGravity, int JumpSound, int GateCounter, int ShakeCounter, int FinalTextPosition, int PostTextId, string PostText, int InitialPuffX, int InitialPuffY);
+
+internal readonly record struct MakuGateTile(int Position, int ClearTile, int OldTile, int Selector);
+internal readonly record struct MakuGatePhase(bool Interleaved, MakuGateTile[] Tiles, Vector2[] Puffs);
 
 internal readonly record struct MakuSproutRescueDatabaseActorRecord(string Actor, int Id, int SubId, int Y, int X, string SpriteName, int TileBase, int Palette, string UpAnimation, string RightAnimation, string DownAnimation, string LeftAnimation)
 {

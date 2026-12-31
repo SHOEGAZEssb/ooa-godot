@@ -26,8 +26,8 @@ public sealed partial class ValidationRoot
             int slot = _entities.InteractionSlots.RequireIndex(actor);
             AssertNativeNpcAdmission(actor.Npc, slot, expected: false);
             _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
-            FailIf(_entities.InteractionSlots.At(slot) == actor,
-                "Ralph's rejected state-zero visit must release its physical slot.");
+            FailIf(_entities.InteractionSlots.At(slot) == actor || actor.Npc.Active || roomEvent.HasState,
+                "Ralph's rejected state-zero visit must release its physical slot without locking the scene.");
             _ = _entities.ObjectGraphics.ResidentTileBase(
                 InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(0x37, 3));
         }
@@ -38,16 +38,16 @@ public sealed partial class ValidationRoot
         _saveData.SetGlobalFlag(record.RequiredGlobalFlag, value: false);
         LoadValidationRoom(group, roomId);
         FailIf(
-            Ralph().Active || roomEvent.HasState,
-            "Room 1:97 did not reject Ralph while global flag $15 was clear.");
+            roomEvent.HasState || roomEvent.BlocksGameplay,
+            "Room 1:97 must not lock the scene before Ralph's state-zero refusal.");
         AssertRejectedAllocation();
 
         _saveData.SetGlobalFlag(record.RequiredGlobalFlag);
         _saveData.SetRoomFlag(group, roomId, (byte)record.RoomFlag);
         LoadValidationRoom(group, roomId);
         FailIf(
-            Ralph().Active || roomEvent.HasState,
-            "Room flag $40 did not suppress Ralph $37:$03 in room 1:97.");
+            roomEvent.HasState || roomEvent.BlocksGameplay,
+            "Room flag $40 must not lock the scene before Ralph's state-zero refusal.");
         AssertRejectedAllocation();
 
         _saveData.SetRoomFlag(
@@ -59,6 +59,28 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(group, roomId);
 
         RalphAfterRaftonCharacter ralph = Ralph();
+        FailIf(roomEvent.HasState || roomEvent.BlocksGameplay || roomEvent.MenusDisabled ||
+            _runtimeState.ReadField("wDisabledObjects") != 0 || _runtimeState.ReadField("wMenuDisabled") != 0,
+            "Ralph must not install native locks before his first interaction visit.");
+        int observedObjects = -1, observedMenu = -1;
+        int actorSlot = _entities.InteractionSlot(ralph);
+        int later = Enumerable.Range(actorSlot + 1, 15 - actorSlot).First(i => _entities.InteractionSlots.At(i) is null);
+        var probe = new NativeCategoryProbe(NativeObjectPool.Interaction, () =>
+        {
+            observedObjects = _runtimeState.ReadField("wDisabledObjects");
+            observedMenu = _runtimeState.ReadField("wMenuDisabled");
+        });
+        _entities.InteractionSlots.Bind(probe, later);
+        _entities.AddEntity(probe);
+        var native = new DialogueRom(_saveData);
+        native.InitializeGameplay(_currentRoom, _random.CaptureState(), (int)_player.Position.X, (int)_player.Position.Y);
+        native.AddNpc(actorSlot, ralph.Record.Id, ralph.Record.SubId, (int)ralph.Position.X, (int)ralph.Position.Y);
+        native.InitializeNpcInteractions();
+        _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+        FailIf(observedObjects != native[_runtimeState.FieldAddress("wDisabledObjects")] || observedObjects != 1 ||
+            observedMenu != native[_runtimeState.FieldAddress("wMenuDisabled")] || observedMenu != 1,
+            "Ralph state-zero must publish both native locks before the later physical slot runs.");
+        _entities.RetireEntity(probe);
         FailIf(
             ralph.Record is not { Id: AgesInteractionId.Ralph, SubId: 0x03, Var03: 0x00 } ||
             ralph.Position != new Vector2(0x38, 0x38) ||

@@ -19,6 +19,11 @@ public sealed partial class ValidationRoot
             foreach (var actor in statues)
             {
                 int index = _entities.InteractionSlots.RequireIndex(actor), at = 0xd040 + index*256;
+                int packed = _currentRoom.GetPackedPosition(actor.Npc.Position);
+                FailIf(_currentRoom.GetMetatile(actor.Npc.Position) != rom[0xcf00 + packed] ||
+                    _currentRoom.GetTerrainInfo(actor.Npc.Position).Collision != rom[0xce00 + packed] ||
+                    actor.Npc.Visible != ((rom[at + 0x1a] & 0x80) != 0),
+                    "Goron statue must publish tile, collision and visibility on its admitted physical visit.");
                 foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                     FailIf(!slots[index].fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[at+offset],
                         $"Goron statue physical {field} differs.");
@@ -92,6 +97,11 @@ public sealed partial class ValidationRoot
             FailIf(actors.Length!=2 || _entities.EntityAdapters<GoronBombStatueRoomEntity>().Count()!=2 ||
                 !originalPixels.SequenceEqual(_currentRoom.Texture.GetImage().GetData()),
                 "Room 3:4e did not create both statues while preserving the rendered background.");
+            FailIf(actors.Any(actor => actor.Visible ||
+                    _currentRoom.GetMetatile(actor.Position) != original.GetMetatile(actor.Position) ||
+                    _currentRoom.GetTerrainInfo(actor.Position).Collision != original.GetTerrainInfo(actor.Position).Collision),
+                "Placed Goron statue must retain original room layout and hidden allocation before state zero.");
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
             for(int i=0;i<2;i++)
             {
                 NpcCharacter actor=actors[i];

@@ -45,9 +45,15 @@ public sealed partial class ValidationRoot
                 string[] outgoingState = outgoing.Select(bat => State(bat, false)).ToArray();
                 byte[] outgoingFlags = outgoing.Select(bat => bat.Visible ? (byte)0xc1 : (byte)0).ToArray();
                 var outgoingSlots = slots.OccupiedSlots().ToArray();
+                var drawSource=_currentRoom;
+                _transitions.SetCutsceneCameraOrigin(DrawScrollBoundaryCamera(drawSource,route.Direction,entrance));
+                _transitions.CutsceneCameraFrozen=true;
                 _transitions.BeginValidationScroll(_player, route.Direction, route.Target);
+                _transitions.CutsceneCameraFrozen=false;
+                var drawScroll=CreateDrawScroll(OracleGame.Ages,drawSource,_currentRoom,route.Direction,entrance);
                 // Incoming uploads can suspend the initial enemy visit.
                 Application.StepLogicalUpdates(1, Vector2.Zero);
+                drawScroll.Update();
                 var incomingSlots = slots.OccupiedSlots().Where(pair => !outgoingSlots.Any(old => old.Entity==pair.Entity)).ToArray();
                 int[] expectedSlots = Enumerable.Range(0,16).Except(outgoingSlots.Select(pair=>pair.Index))
                     .Take(incomingSlots.Length).ToArray();
@@ -75,6 +81,7 @@ public sealed partial class ValidationRoot
                 int total = _transitions.ScrollTotalFrames - 1;
                 void CheckFrozen()
                 {
+                    if(drawScroll[0xcd04]!=2)drawScroll.Update();
                     FailIf(!bats.Select(bat => State(bat)).SequenceEqual(frozen),
                         $"4:{route.Target:x2} Fire Keese changed logical/drawn position, animation or counters during scrolling.");
                     if (_transitions.ScrollActive)
@@ -82,7 +89,7 @@ public sealed partial class ValidationRoot
                         for (int i = 0; i < outgoing.Length; i++)
                             if ((outgoingFlags[i] & 0x80) != 0)
                                 outgoingFlags[i] = NativeScrollDrawFlags(OracleGame.Ages, 2, outgoingFlags[i],
-                                    outgoing[i].Position, -_entities.ToScreen(outgoing[i].TransitionDrawOffset));
+                                    outgoing[i].Position, drawScroll.CameraOrigin);
                         FailIf(!outgoing.Select(bat => State(bat, false)).SequenceEqual(outgoingState) ||
                             outgoing.Select((bat, i) => bat.Visible != ((outgoingFlags[i] & 0x80) != 0)).Any(different => different),
                             "Outgoing Fire Keese lifetime, motion or native draw visibility differs while scrolling.");

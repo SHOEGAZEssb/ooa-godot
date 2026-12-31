@@ -24,7 +24,7 @@ internal sealed class ToiletHandEvent :
     private bool _reactionActive;
     private bool _reactionFinished;
     private int _holeReaction = -1;
-    private int _pendingHoleReaction = -1;
+
 
     public ToiletHandEvent(RoomEventContext context) :
         base(context, ActorName)
@@ -35,7 +35,7 @@ internal sealed class ToiletHandEvent :
     internal ToiletHandEventDatabase Database => _database;
     internal bool LinkClose => _linkClose;
     internal bool ReactionActive => _reactionActive;
-    internal int PendingHoleReaction => _pendingHoleReaction;
+    internal int PendingHoleReaction => _reactionActive ? -1 : FallDownHoleEventBuffer.FirstToiletReaction(Context.Entities.RuntimeState);
 
     public bool Matches(int group, OracleRoomData room) =>
         group == _record.Group && room.Id == _record.Room;
@@ -52,7 +52,7 @@ internal sealed class ToiletHandEvent :
         _reactionActive = false;
         _reactionFinished = false;
         _holeReaction = -1;
-        _pendingHoleReaction = -1;
+        FallDownHoleEventBuffer.Clear(Context.Entities.RuntimeState);
         StartInfiniteScript(actor, _database.Commands, bindNativeState: true, retainOutgoingNativeActor: true);
         AdvancePlacedHand(owner); // state0 falls through to state1.
         return false;
@@ -68,9 +68,9 @@ internal sealed class ToiletHandEvent :
         ToiletHandCharacter? actor = ScriptActor;
         if (actor is null || !ReferenceEquals(actor, owner.Npc)) return;
 
-        if (!_reactionActive && _pendingHoleReaction >= 0 && !Context.DialogueOpen)
+        if (!_reactionActive && !Context.DialogueOpen && PendingHoleReaction is int reaction && reaction >= 0)
         {
-            StartReaction(actor);
+            StartReaction(actor, reaction);
             owner.WriteByte(0x78, _holeReaction);
             owner.WriteByte(0x44, 2);
             return; // state1 installs the reaction script and returns.
@@ -83,33 +83,12 @@ internal sealed class ToiletHandEvent :
             _reactionFinished = false;
             _reactionActive = false;
             _holeReaction = -1;
-            _pendingHoleReaction = -1;
+            FallDownHoleEventBuffer.Clear(Context.Entities.RuntimeState);
             owner.WriteByte(0x44, 1);
             StartInfiniteScript(actor, _database.Commands, bindNativeState: true, retainOutgoingNativeActor: true);
             return; // state2 reloads the normal script without dispatching it.
         }
         actor.UpdateVisibleState(Context.Player, _reactionActive ? 2 : 1);
-    }
-
-    internal void OnObjectFellInHole(ObjectFellInHoleKind kind)
-    {
-        if (ScriptActor is null || _reactionActive)
-            return;
-
-        int reaction = kind switch
-        {
-            ObjectFellInHoleKind.Bomb => 0,
-            ObjectFellInHoleKind.Bombchu => 1,
-            ObjectFellInHoleKind.CaneOfSomariaBlock => 2,
-            ObjectFellInHoleKind.EmberSeed => 3,
-            ObjectFellInHoleKind.ScentSeed => 4,
-            ObjectFellInHoleKind.GaleSeed => 5,
-            ObjectFellInHoleKind.MysterySeed => 6,
-            ObjectFellInHoleKind.BraceletObject or
-                ObjectFellInHoleKind.PushBlock => 7,
-            _ => throw new ArgumentOutOfRangeException(nameof(kind))
-        };
-        _pendingHoleReaction = reaction;
     }
 
     protected override void ResetEventState()
@@ -118,7 +97,6 @@ internal sealed class ToiletHandEvent :
         _reactionActive = false;
         _reactionFinished = false;
         _holeReaction = -1;
-        _pendingHoleReaction = -1;
     }
 
     public override int ReadMemory(string binding) => binding switch
@@ -252,10 +230,9 @@ internal sealed class ToiletHandEvent :
         _reactionFinished = true;
     }
 
-    private void StartReaction(ToiletHandCharacter actor)
+    private void StartReaction(ToiletHandCharacter actor, int reaction)
     {
-        _holeReaction = _pendingHoleReaction;
-        _pendingHoleReaction = -1;
+        _holeReaction = reaction;
         _reactionActive = true;
         _reactionFinished = false;
         StartInfiniteScript(actor, _database.ReactionCommands, bindNativeState: true, retainOutgoingNativeActor: true);

@@ -62,13 +62,15 @@ public sealed partial class ValidationRoot
                 var outgoingPositions = outgoing.Select(actor => actor.Position).ToArray();
                 var nativeFlags = outgoing.Select(actor => (byte)(actor.NativeDrawFlags ?? 0)).ToArray();
                 _player.WarpTo(new(6, 64));
+                var drawSource=_currentRoom;
                 _transitions.BeginValidationScroll(_player, Vector2I.Left, 0x7b);
+                var drawScroll=CreateDrawScroll(OracleGame.Ages,drawSource,_currentRoom,Vector2I.Left,new(6,64));
                 void CheckOutgoing()
                 {
                     for (int i = 0; i < outgoing.Length; i++)
                         if ((nativeFlags[i] & 0x80) != 0)
                             nativeFlags[i] = NativeScrollDrawFlags(OracleGame.Ages, 2, nativeFlags[i],
-                                outgoingPositions[i], -_entities.ToScreen(outgoing[i].TransitionDrawOffset));
+                                outgoingPositions[i], drawScroll.CameraOrigin);
                     FailIf(_entities.OutgoingEntities<PoeCharacter>().Count != (expected < 0 ? 0 : 1) ||
                         outgoing.Select((actor, i) => actor.Visible != ((nativeFlags[i] & 0x80) != 0) ||
                             actor.Active != (actor.Record.Var03 == expected)).Any(different => different) ||
@@ -81,7 +83,7 @@ public sealed partial class ValidationRoot
                 CheckOutgoing();
                 for (int update = 0; _transitions.ScrollActive && update < 120; update += 2)
                 {
-                    StepGameplayUpdates(2, Vector2.Zero, batched: batched);
+                    StepGameplayUpdates(2, Vector2.Zero, batched: batched,afterUpdate:()=> {if(drawScroll[0xcd04]!=2)drawScroll.Update();});
                     if (_transitions.ScrollActive)
                         CheckOutgoing();
                 }

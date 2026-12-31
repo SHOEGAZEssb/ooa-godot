@@ -7,7 +7,7 @@ from itertools import islice
 from pathlib import Path
 
 from timeline import read_updates
-from slot_state import decode_native_fields
+from slot_state import FIELDS, SEED_ORIGIN_FIELD, decode_native_fields, slot_field_statuses
 from view_state import state_sources
 
 
@@ -80,21 +80,33 @@ def compare_slots(native, clone, aligned=True):
     for address in sorted(left.keys() | right.keys()):
         lpool, a = left.get(address, (None, {}))
         rpool, b = right.get(address, (None, {}))
-        both_occupied = a.get("occupied") is True and b.get("occupied") is True
-        known_other_identity = any(
-            a.get(key) is not None and b.get(key) is not None and a[key] != b[key]
-            for key in ("fields.id", "fields.subid")
-        )
+        # A standalone inventory may be partial, unlike the validated
+        # strict capture. Missing native values are unavailable even if
+        # the clone published them. Project canonical field observations
+        # into the same comparator the strict gate and video use.
+        def slot(values):
+            occupied = values.get("occupied")
+            return {"address": address, "occupied": occupied, "owner": values.get("owner"),
+                    "fields": {field: values.get("fields." + field) for field in FIELDS}} \
+                if type(occupied) is bool else None
+
+        original, candidate = slot(a), slot(b)
+        if original is not None and candidate is not None:
+            for key in FIELDS:
+                if original["fields"][key] is None:
+                    candidate["fields"].pop(key, None)
+            # The semantic seed identity is only available when the
+            # original seed really has a known numeric ID.
+            if type(original["fields"]["id"]) is not int:
+                candidate["fields"].pop(SEED_ORIGIN_FIELD, None)
+        _, statuses = slot_field_statuses(original, candidate, aligned)
         fields = {}
         for key in sorted(a.keys() | b.keys()):
             x, y = a.get(key), b.get(key)
-            unpaired_payload = key.startswith("fields.") and key != "fields.enabled" and (
-                not both_occupied or known_other_identity and key not in {"fields.id", "fields.subid"}
-            )
-            if x is None or y is None or not aligned or unpaired_payload or key == "owner" or key.startswith("raw["):
-                status = "unknown"
-            else:
-                status = "match" if type(x) is type(y) and x == y else "difference"
+            field = key.removeprefix("fields.") if key.startswith("fields.") else key if key == "occupied" else None
+            # Owners, raw bytes and non-gate aliases remain inspectable
+            # but are never scored as native live field comparisons.
+            status = statuses.get(field, "unknown")
             fields[key] = {"native": x, "clone": y, "status": status}
         yield {"address": f"{address:04X}", "pool": lpool or rpool,
                "native_present": address in left, "clone_present": address in right, "fields": fields}

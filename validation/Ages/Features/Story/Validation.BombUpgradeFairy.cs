@@ -209,6 +209,75 @@ public sealed partial class ValidationRoot
             FailIf(_player.Position.Y <= position.Y, "$83 completion failed to restore movement.");
         }
 
+        // A separate physical allocation fixture invokes the production native
+        // helper and compares it with the original helper. Checked allocation
+        // does not consume RNG, create an actor or retry if the PART pool is
+        // full. The two available slots then demonstrate ordering under $80
+        // and text: state zero samples RNG in slot order, and the next part
+        // visit emits each sound, even while ordinary objects are frozen.
+        Load();
+        _entities.Clear();
+        var lightningSeed = _random.CaptureState();
+        var lightningReference = new BraceletRom(_currentRoom, _player.PrecisePosition, ObjectDirection.Up, 0xff);
+        lightningReference.LoadSave(_saveData);
+        lightningReference.SetNativeByte(0xff94, lightningSeed.Rng1);
+        lightningReference.SetNativeByte(0xff95, lightningSeed.Rng2);
+        lightningReference.SetResidentObjectGraphics(0, PartGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(PartId.Lightning));
+        lightningReference.PublishEnemyTarget();
+        for (int i = 0; i < 16; i++)
+        {
+            FailIf(!_entities.TryCreatePart(new ZoraFireSpawn(new(72, 72))), "Lightning capacity fixture requires a free PART.");
+            lightningReference.Call(0, 0x3e8e); // getFreePartSlot
+        }
+        fairy.RunNativeHandler("bombUpgradeFairy_lightningStrikesLink");
+        lightningReference.Call(0x15, 0x6fad); // scriptHelper.bombUpgradeFairy_lightningStrikesLink
+        FailIf(_entities.EntityAdapters<LightningRoomEntity>().Any() || _entities.PartSlotAvailable ||
+            _random.CaptureState().Calls != lightningSeed.Calls,
+            "$83 must refuse a full PART pool before allocating lightning or consuming RNG.");
+        // Clear all fixture parts instead of dispatching unsupported native
+        // placeholder pages; the next two requests use the actual allocator.
+        _entities.Clear();
+        for (int part = 0; part < 16; part++)
+            lightningReference.SetNativeByte(0xd0c0 + part * 0x100, 0);
+        _runtimeState.SetField("wDisabledObjects", 0x80);
+        lightningReference.SetNativeByte(_runtimeState.FieldAddress("wDisabledObjects"), 0x80);
+        _dialogue.ShowMessage("Lightning restricted part pass", _player.Position.Y);
+        lightningReference.SetNativeByte(0xcba0, 1);
+        var lightningSounds = _sound.AttachPlayRequestAudit();
+        for (int i = 0; i < 2; i++)
+        {
+            fairy.RunNativeHandler("bombUpgradeFairy_lightningStrikesLink");
+            lightningReference.Call(0x15, 0x6fad);
+        }
+        var strikes = _entities.EntityAdapters<LightningRoomEntity>().ToArray();
+        FailIf(strikes.Length != 2, "$83 admitted lightning must occupy actual PART slots.");
+        for (int visit = 0; visit < 3; visit++)
+        {
+            foreach (var strike in strikes)
+            {
+                int index = _entities.PartSlots.RequireIndex(strike), at = 0xd0c0 + index * 0x100;
+                FailIf(_runtimeState.ReadWramByte(at) != lightningReference.ReadNativeByte(at) ||
+                    PartId.Lightning != lightningReference.ReadNativeByte(at + 1) ||
+                    strike.NativeSubId != lightningReference.ReadNativeByte(at + 2) ||
+                    strike.NativeVar03 != lightningReference.ReadNativeByte(at + 3) ||
+                    strike.State != lightningReference.ReadNativeByte(at + 4) ||
+                    strike.Node.Position != new Vector2(lightningReference.ReadNativeByte(at + 0xd), lightningReference.ReadNativeByte(at + 0xb)) ||
+                    strike.RandomOffset != lightningReference.ReadNativeByte(at + 0x30),
+                    $"$83 lightning physical allocation/publication differs at restricted visit {visit} slot {index}.");
+            }
+            var actualRandom = _random.CaptureState();
+            FailIf(actualRandom.Rng1 != lightningReference.ReadNativeByte(0xff94) ||
+                actualRandom.Rng2 != lightningReference.ReadNativeByte(0xff95) ||
+                !lightningSounds.Requests.SequenceEqual(lightningReference.Sounds),
+                $"$83 lightning restricted PART visit {visit} must preserve sound and RNG order.");
+            if (visit == 2) break;
+            _entities.UpdateObjects(1.0 / 60, _player);
+            lightningReference.AdvanceParts();
+        }
+        _dialogue.Close();
+        _runtimeState.SetField("wDisabledObjects", 0);
+        _entities.Clear();
+
         Load(wet: false);
         FailIf(fairy.HasState || Effects(0x83,0).Length != 0, "$83 spawned while the water flag was clear.");
         Load(obtained: true);

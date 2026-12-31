@@ -475,6 +475,9 @@ public sealed partial class ValidationRoot
             ["cutscenes/goron_cave_data.tsv|\\secret1"] = 3,
             ["objects/lynna_shop_texts.tsv|\\num1"] = 10,
             ["objects/npcs.tsv|\\call(TX_270b)"] = 1,
+            // The imported Tingle script's TX_1e0f retains the source placeholder;
+            // TingleEvent.ShowText substitutes the generated return secret before rendering.
+            ["cutscenes/tingle_commands.tsv|\\secret1"] = 1,
             ["objects/tingle_texts.tsv|\\secret1"] = 1,
             ["objects/tokay_interaction_texts.tsv|\\secret1"] = 1,
             ["cutscenes/wild_tokay_present_commands.tsv|\\secret1"] = 1,

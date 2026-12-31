@@ -30,9 +30,10 @@ public sealed partial class ValidationRoot
             native[0xcc2e] = 0; native[0xcc05] = 0xff;
             native.InitializeRoomInteractions(); native[0xff70] = 0;
             int updates = 0;
+            ScrollRom? drawScroll = null;
             void Compare()
             {
-                AdvanceReferenceCompanionScrollDraw(address => native[address], (address, value) => native[address] = value);
+                AdvanceReferenceCompanionScrollDraw(drawScroll, address => native[address], (address, value) => native[address] = value);
                 foreach (int address in new[] { 0xd100, 0xd101, 0xd103, 0xd104, 0xd105, 0xd108, 0xd109,
                     0xd10a, 0xd10b, 0xd10c, 0xd10d, 0xd10e, 0xd10f, 0xd110, 0xd114, 0xd115,
                     0xd11a, 0xd120, 0xd121, 0xd124, 0xd126, 0xd127, 0xd130, 0xd13d, 0xd13e, 0xd13f })
@@ -59,12 +60,13 @@ public sealed partial class ValidationRoot
             native.ClearRoomVariables(scrolling: true); native.BeginObjectScroll();
             native[0xcc30] = (byte)destination; native.CopyRoom(next);
             native.InitializeRoomInteractions(); native[0xff70] = 0;
+            drawScroll = CreateDrawScroll(OracleGame.Ages,_currentRoom,next,direction,link);
             _transitions.BeginValidationScroll(_player, direction, destination);
             Compare();
             FailIf(!_entities.IsOutgoingEntity(body) || body.Npc.IsRetired || !_entities.IsSpecialObjectOwner(body),
                 "Destination entry cancellation must leave the outgoing native D1 allocation and presenter intact.");
             app.Step(3, Vector2.Zero, batched: batched, afterUpdate: () =>
-            { native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter); updates++; Compare(); });
+            { native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter); drawScroll.Update(); updates++; Compare(); });
             if (flags == 0x20)
             {
                 var normal = _entities.OutgoingEntities<MooshCompanionRoomEntity>().Single();
@@ -79,13 +81,14 @@ public sealed partial class ValidationRoot
                 app.Step(batched ? 3 : 1, Vector2.Zero, batched: batched, afterUpdate: () =>
                 {
                     native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter); updates++;
-                    if (!completed && !_transitions.ScrollActive)
+                    if (!completed) drawScroll.Update();
+                    if (!completed && drawScroll[0xcd04]==2)
                     {
                         native.FinishObjectScroll(); native[0xcd00] = 1; completed = true;
                     }
                     Compare();
                 });
-            FailIf(!completed, "The actual transition controller must finish the outgoing companion's scroll.");
+            FailIf(!completed || _transitions.ScrollActive, "The actual transition controller must finish the outgoing companion's scroll.");
             // The outgoing companion may delete itself before INTERAC $67
             // checks D1. Cleanup clears enabled $02 but keeps a new $01 owner.
             var replacement = _entities.EntityAdapters<INativeSpecialObjectRoomEntity>()

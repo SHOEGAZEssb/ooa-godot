@@ -38,6 +38,25 @@ public sealed partial class ValidationRoot
                         _player.IsAttacking != (native[0xd200] != 0 && native[0xd201] == ItemId.Sword),
                         $"Shooter/sword priority fired={fired} update {++update}: native parent ${native[0xd201]:x2}, " +
                         $"XY {_player.PrecisePosition}/{expected}, facing {_player.FacingVector}/{native[0xd008]}.");
+                    // Parent replacement must not delete, reallocate, or
+                    // restart an already-fired child. Observe every physical
+                    // page, including the first update after retirement.
+                    var seeds = _entities.Entities<EmberSeedEffect>();
+                    var children = Enumerable.Range(0xd7, 5).Select(page => page << 8)
+                        .Where(slot => native[slot] != 0 && native[slot + 1] == ItemId.EmberSeed).ToArray();
+                    FailIf(seeds.Count != children.Length ||
+                        _entities.HasActiveShooterSeed != (native[0xccda] != 0),
+                        $"Sword priority fired={fired}: seed allocation/owner differs.");
+                    foreach (var seed in seeds)
+                    {
+                        int slot = _entities.DynamicItemPageOfPresentation(seed) << 8;
+                        FailIf(!children.Contains(slot) || seed.NativeState != native[slot+4] ||
+                            seed.PrecisePosition != new Vector2(native.Word(slot+12)/256f,native.Word(slot+10)/256f) ||
+                            (seed.ZFixed & 0xffff) != native.Word(slot+14) ||
+                            seed.FlameCounter != native[slot+6] ||
+                            seed.CollisionEnabled != ((native[slot+0x24]&0x80)!=0),
+                            $"Sword priority fired={fired}: physical child at ${slot:x4} differs.");
+                    }
                 });
             }
             Step(2);
@@ -55,7 +74,11 @@ public sealed partial class ValidationRoot
                 $"fired={fired}, sword={_player.NativeSwordChildAllocated}/${native[0xd601]:x2}, " +
                 $"shooter={_player.NativeShooterChildActive}, projectiles={_entities.Entities<EmberSeedEffect>().Count}, " +
                 $"ammo=${_saveData.ReadWramByte(0xc6b9):x2}/${native[0xc6b9]:x2}.");
-            for (int i=0; i<10; i++) Step(0);
+            for (int i=0; i<180 && (_player.IsAttacking || _entities.HasActiveShooterSeed); i++) Step(0);
+            FailIf(_player.IsAttacking || _entities.HasActiveShooterSeed ||
+                _entities.Entities<EmberSeedEffect>().Count != 0,
+                "Replaced Shooter's actual child and sword must retire.");
+            Step(0);
         }
     }
 

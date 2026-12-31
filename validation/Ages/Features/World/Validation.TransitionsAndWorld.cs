@@ -139,16 +139,24 @@ public sealed partial class ValidationRoot
         foreach (bool batched in new[] { false, true })
         {
             ReinitializeGameplayForValidation();
+            _saveData.SetRoomFlag(0,0x7a,0x40,false); // original Help controller still pending
             LoadValidationRoom(0, 0x8a);
             _player.WarpTo(new Vector2(0x48, 8));
             StepGameplayUpdates(3, Vector2.Up, batched: batched);
             FailIf(!_transitions.ScrollActive || _currentRoom.Id != 0x7a || _saveData.MinimapRoom != 0x8a,
                 "Actual north exit failed to retain the source minimap while loading 0:$7a.");
+            void CheckHelpAdmission()
+            {
+                var impa = _roomEvents.Get<ImpaIntroEvent>();
+                FailIf(_dialogue.IsOpen || impa.MenusDisabled || !impa.HelpWaitingAtEdge,
+                    $"Incoming INTERAC$6b:$00 started Help before ordinary north-edge input: room={_currentRoom.Id:x2}, scroll={_runtimeState.ReadField("wScrollMode"):x2}, Link={_player.PrecisePosition}.");
+            }
+            CheckHelpAdmission();
             int total = _transitions.ScrollTotalFrames;
-            StepGameplayUpdates(total - 1, Vector2.Up, batched: batched);
+            StepGameplayUpdates(total - 1, Vector2.Up, batched: batched, afterUpdate:CheckHelpAdmission);
             FailIf(!_transitions.ScrollActive || _saveData.MinimapRoom != 0x8a,
                 "Actual scroll published its minimap before the final cleanup update.");
-            StepGameplayUpdates(1, Vector2.Up, batched: batched);
+            StepGameplayUpdates(1, Vector2.Up, batched: batched, afterUpdate:CheckHelpAdmission);
             FailIf(_transitions.ScrollActive || _saveData.MinimapRoom != 0x7a,
                 "Actual scroll completion failed to publish the destination minimap.");
             StepGameplayUpdates(5, Vector2.Down, batched: batched);
@@ -443,21 +451,33 @@ public sealed partial class ValidationRoot
         // visit. Every later graphics continuation advances that same
         // independent palette thread without sampling another Link input.
         rom.AdvancePaletteThread();
-        int completed = 0;
+        rom.SetNativeByte(0xff40,0); // atomic native wrapper observes each source graphics yield.
+        int completed = 0, pendingNativeYields = 0;
         for (int host = 0; completed < 60 && host < 240; host++)
         {
-            bool continuation = _gameplaySession!.ObjectPassSuspended;
-            if (!continuation)
+            // The native atomic object fixture executes the original loader
+            // with LCD disabled. Each actual call of
+            // resumeThreadNextFrameIfLcdIsOn accounts for one corresponding
+            // LCD-on continuation before the next logical main visit.
+            if (pendingNativeYields == 0)
             {
-                rom.UpdateLinkItems(++update, 0x80, interactions: true);
+                int before = rom.GraphicsYieldRequests;
+                rom.UpdateCombatFrame(++update, 0x80, interactions:true);
                 rom.AdvanceScreenBoundary();
                 rom.CheckTileWarps();
+                pendingNativeYields = rom.GraphicsYieldRequests-before;
             }
+            else pendingNativeYields--;
             StepHostGameplayUpdates(1, Vector2.Down);
-            // cutscene03 stationary arrivals run the independent palette
-            // visit at the object tail or at a graphics-transfer yield.
             rom.AdvancePaletteThread();
-            if (_gameplaySession.ObjectPassSuspended) continue;
+            bool nativeSuspended = pendingNativeYields>0;
+            FailIf(_gameplaySession!.ObjectPassSuspended!=nativeSuspended,
+                $"Ages $7:05 host {host}: native graphics continuation {pendingNativeYields}, clone {_gameplaySession.ObjectPassSuspended}.");
+            // Every host, including graphics-only waits, compares the
+            // independently advancing native palette thread.
+            FailIf(_transitions.NativeArrivalPaletteOffset!=(rom[0xc4ab]!=0?(int?)rom[0xc2ff]:null),
+                $"Ages $7:05 host {host}: native palette {rom[0xc2ff]}, clone {_transitions.NativeArrivalPaletteOffset}.");
+            if(nativeSuspended)continue;
             completed++;
             Vector2 expected = new Vector2(rom.Word(0xd00c), rom.Word(0xd00a)) / 256;
             FailIf(_player.PrecisePosition != expected || IsTransitioning != (rom[0xc4ab] != 0) ||

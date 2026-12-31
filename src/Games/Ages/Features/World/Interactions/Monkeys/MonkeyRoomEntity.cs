@@ -83,7 +83,7 @@ internal sealed class MonkeyRoomEntity : CutsceneCommandHost, IRoomEntity, IFixe
         {
             _actor.SetScriptAnimation(_data.Animation(0x39, 7));
             if (_owner.InteractionSlotAvailable)
-                _owner.AddEntity(new AccessoryRoomEntity(_data.CreateActor(_record, accessory: true), _actor, () => Finished,
+                _owner.AddEntity(new AccessoryRoomEntity(_owner, _data.CreateActor(_record, accessory: true), _actor, () => Finished,
                     () => _z, index => _data.Animation(0x63, index), _data.BowtieOffsets, actor => actor.SetBasePalette(2)));
         }
         _actor.SetBasePalette(Index == 5 ? 2 : 3); _actor.Visible = true;

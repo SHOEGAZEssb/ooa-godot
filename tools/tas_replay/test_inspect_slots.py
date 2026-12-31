@@ -55,3 +55,38 @@ class InspectSlotsTests(unittest.TestCase):
         self.assertEqual(data["counts"]["difference"], 0)
         self.assertFalse(data["aligned"])
         self.assertIn("fields.id=0x09/0x0A !", self.invoke("--frame", "1", "--address", "D180").stdout)
+
+    def test_partial_identity_uses_strict_gate_including_link_and_seed_exceptions(self):
+        examples = [
+            # Unknown or conflicting identity does not score equal or unequal coordinates.
+            (0xd080, {"id": 9, "subid": 2}, {"id": 9}, None, "unknown"),
+            (0xd180, {"id": 9, "subid": 2}, {"subid": 2, "x_fixed": 30}, None, "unknown"),
+            (0xd280, {"id": 9, "subid": 2}, {"id": 9, "subid": 3}, None, "unknown"),
+            (0xd380, {"id": 9, "subid": 2}, {"id": 9, "subid": 2}, None, "match"),
+            # Missing native identity in a legacy inventory stays unknown, too.
+            (0xd480, {"id": 9}, {"id": 9, "subid": 2}, None, "unknown"),
+            (0xd000, {}, {}, None, "match"),
+            (0xd800, {"id": 0x20, "subid": 0x73, "ages_seed_shooter_origin": True},
+             {"id": 0x20, "ages_seed_shooter_origin": True}, "EmberSeedRoomEntity", "match"),
+            (0xd900, {"id": 0x20, "subid": 0x73, "ages_seed_shooter_origin": True},
+             {"id": 0x20, "ages_seed_shooter_origin": False}, "EmberSeedRoomEntity", "unknown"),
+            (0xda00, {"id": 0x20, "subid": 0x73, "ages_seed_shooter_origin": True},
+             {"id": 0x20, "ages_seed_shooter_origin": True}, "other", "unknown"),
+        ]
+        def slot(address, identity, owner=None):
+            return {"address": address, "occupied": True, "owner": owner,
+                    "fields": {"enabled": 1, "x_fixed": 10, "x": 10, **identity}}
+        for side, directory in enumerate((self.native, self.clone)):
+            slots = [slot(a, right if side else left, owner if side else None)
+                     for a, left, right, owner, _ in examples]
+            row = {"update": 0, "held": 0, "pressed": 0, "object_slots": slots}
+            jsonl(directory / ("clone-updates.jsonl" if side else "updates.jsonl"),
+                  [{"update": 0, "held": 0, "pressed": 0, "state": row} if side else row])
+        report = json.loads(self.invoke("--update", "0", "--json").stdout)
+        actual = {int(slot["address"], 16): slot["fields"] for slot in report["slots"]}
+        for address, _, _, _, expected in examples:
+            with self.subTest(address=hex(address)):
+                self.assertEqual(actual[address]["fields.x_fixed"]["status"], expected)
+                self.assertEqual(actual[address]["fields.enabled"]["status"], "match")
+                self.assertEqual(actual[address]["fields.x"]["status"], "unknown")
+        self.assertEqual(actual[0xd900]["fields.ages_seed_shooter_origin"]["status"], "difference")

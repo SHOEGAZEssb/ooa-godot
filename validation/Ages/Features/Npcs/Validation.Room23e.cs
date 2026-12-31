@@ -148,7 +148,9 @@ public sealed partial class ValidationRoot
 
         // before the hand has ever emerged, the source's buggy low-priority
         // test is zero and the object-in-hole script takes its 90-update path.
-        _roomEvents.NotifyObjectFellInHole(ObjectFellInHoleKind.PushBlock);
+        _entities.OnObjectFellInHole(ObjectFellInHoleKind.PushBlock);
+        _entities.OnObjectFellInHole(ObjectFellInHoleKind.Bomb);
+        FailIf(toiletEvent.PendingHoleReaction != 7, "The original reaction selects the first entry, not the most recent drop.");
         StepRoomEventFrames(1);
         FailIf(!toiletEvent.ReactionActive || toiletEvent.CurrentCommandIndex != 0,
             "State1 must install the reaction script without executing it.");
@@ -160,9 +162,9 @@ public sealed partial class ValidationRoot
             hand.ScriptVisible,
             "A first hidden pushblock drop did not yield after the source " +
             "jumpifmemoryset miss before its 90-update wait.");
-        _roomEvents.NotifyObjectFellInHole(ObjectFellInHoleKind.Bomb);
+        _entities.OnObjectFellInHole(ObjectFellInHoleKind.Bomb);
         FailIf(
-            toiletEvent.PendingHoleReaction >= 0,
+            toiletEvent.PendingHoleReaction >= 0 || _runtimeState.ReadWramByte(0xcfdd) != ItemId.Bomb,
             "An object dropped during the active reaction escaped the source " +
             "buffer clear and queued a second response.");
         StepRoomEventFrames(1);
@@ -230,7 +232,7 @@ public sealed partial class ValidationRoot
         // source's mistaken bit test sends reactions through the fast retreat.
         int explosionRequests =
             _sound.PlayRequestsFor(SoundId.SndExplosion);
-        _roomEvents.NotifyObjectFellInHole(ObjectFellInHoleKind.Bomb);
+        _entities.OnObjectFellInHole(ObjectFellInHoleKind.Bomb);
         StepRoomEventFrames(1);
         FailIf(!toiletEvent.ReactionActive || toiletEvent.CurrentCommandIndex != 0,
             "Visible state1 must yield before the reaction's retreat command.");
@@ -442,7 +444,7 @@ public sealed partial class ValidationRoot
         // The native always-update interaction stays alive after the destination
         // loads; only its physical slot retirement ends the script binding.
         hand = Hand();
-        _roomEvents.NotifyObjectFellInHole(ObjectFellInHoleKind.PushBlock);
+        _entities.OnObjectFellInHole(ObjectFellInHoleKind.PushBlock);
         AdvanceUntil(() => _dialogue.IsOpen, 120, "Outgoing hand did not reach its pot response.");
         _dialogue.Close();
         int slot = _entities.InteractionSlot(hand);

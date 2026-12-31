@@ -20,6 +20,9 @@ internal partial class BabyCuccoCharacter : EnemyCharacter, ITerrainShadowSource
     private Action<int> _soundRequested = null!;
     private Action<Rect2, int, int, int> _applyThrownObjectHit = null!;
     private BabyCuccoState _state;
+    private BraceletGrabGeometry _grab = null!;
+    private Player? _holder;
+    private bool _heldInitializationPending;
     private int _angle;
     private CarriedObjectMotion _carried;
 
@@ -61,6 +64,7 @@ internal partial class BabyCuccoCharacter : EnemyCharacter, ITerrainShadowSource
         _room = room;
         _random = random;
         _bracelet = bracelet;
+        _grab = new(room.AssetRoot);
         _throwing = throwing;
         _soundRequested = soundRequested;
         _applyThrownObjectHit = applyThrownObjectHit;
@@ -73,6 +77,12 @@ internal partial class BabyCuccoCharacter : EnemyCharacter, ITerrainShadowSource
             position,
             EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         Visible = false;
+    }
+
+    internal void EnterRoom(OracleRoomData room)
+    {
+        _room = room;
+        _movement = new EnemyTerrainMovement(this, room);
     }
 
     internal void InitializeStateZero()
@@ -153,46 +163,62 @@ internal partial class BabyCuccoCharacter : EnemyCharacter, ITerrainShadowSource
 
     internal bool TryUseBracelet(Player player, Vector2I releaseDirection)
     {
-        if (_state == BabyCuccoState.Held)
+        if (_state == BabyCuccoState.Held && _holder == player)
         {
             Release(player, releaseDirection);
             return true;
         }
-        if (_state != BabyCuccoState.Following ||
-            player.IsCarryingObject || player.CutsceneControlled)
-        {
-            return false;
-        }
-
-        Vector2 point =
-            player.Position + (Vector2)player.FacingVector * 6.0f;
-        Vector2 delta = Position - point;
-        if (Mathf.Abs(delta.X) >= 13 || Mathf.Abs(delta.Y) >= 13)
+        // The candidate was published by the preceding state-eight visit.
+        // Recheck the native buffered collision geometry before admission.
+        if (_state is not (BabyCuccoState.Following or BabyCuccoState.Hopping) ||
+            player.IsCarryingObject || player.CutsceneControlled || !player.IsOnGroundForBracelet ||
+            player.Inventory.BraceletLevel == 0 ||
+            !_grab.Overlaps(new(player.EnemyContactPosition - player.NativeLinkCollisionRadii,
+                player.NativeLinkCollisionRadii * 2), player.EnemyContactZ,
+                CarriedObjectMotion.DirectionIndex(player.FacingVector), CollisionBounds,
+                ZFixed >> 8, NativeHitPending))
             return false;
 
         _state = BabyCuccoState.Held;
+        _holder = player;
+        _heldInitializationPending = true;
         player.BeginCarriedObjectPose();
-        RestartAnimation(HeldAnimationIndex(player.FacingVector));
-        UpdateHeld(player, justGrabbed: true);
         return true;
     }
 
-    private void UpdateHeld(Player player, bool justGrabbed = false)
+    private void UpdateHeld(Player player)
     {
-        _carried.Hold(player);
-        Position = _carried.GroundPosition;
-        ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
+        if (_holder != player) return;
+        if (!player.IsCarryingObject) { Release(player, Vector2I.Zero); return; }
         int animation = HeldAnimationIndex(player.FacingVector);
-        if (AnimationIndex != animation)
+        if (_heldInitializationPending || AnimationIndex != animation)
+        {
             RestartAnimation(animation);
-        else if (!justGrabbed)
-            AdvanceAnimation();
+            _heldInitializationPending = false;
+        }
+        else AdvanceAnimation();
+        ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
+        QueueRedraw();
+    }
+
+    // updateGrabbedObjectPosition is the shared final object-pass copy.
+    internal void UpdateHeldPosition(Player player)
+    {
+        if (_state != BabyCuccoState.Held || _holder != player || !player.IsCarryingObject) return;
+        Vector2 fraction = Position - Position.Floor();
+        int zFraction = _carried.ZFixed & 255;
+        _carried.Hold(player);
+        _carried.GroundPosition += fraction;
+        _carried.ZFixed = ((_carried.ZFixed + (player.EnemyContactZ << 8)) & ~255) | zFraction;
+        Position = _carried.GroundPosition;
         QueueRedraw();
     }
 
     private void Release(Player player, Vector2I releaseDirection)
     {
         _state = BabyCuccoState.Thrown;
+        _holder = null;
+        _heldInitializationPending = false;
         _carried.Release(player, releaseDirection, _bracelet);
         Position = OracleObjectMath.ToPixelPosition(_carried.GroundPosition);
         QueueRedraw();

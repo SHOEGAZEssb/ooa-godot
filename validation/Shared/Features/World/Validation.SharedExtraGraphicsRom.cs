@@ -46,7 +46,9 @@ public sealed partial class ValidationRoot
                     FailIf(graphics.PendingExtraGraphicsWaits() != waits,
                         $"{game}: extra graphics native VBlank chain must have {waits} waits.");
                     native.RefreshObjectGraphics();
-                    graphics.ApplyPendingExtraGraphics();
+                    int actualWaits = graphics.RunPendingExtraGraphics().Count();
+                    FailIf(actualWaits != waits,
+                        $"{game}: actual graphics continuation must yield {waits} times, got {actualWaits}.");
                     FailIf(graphics.PendingExtraGraphicsWaits() != 0,
                         $"{game}: a completed extra graphics request must not schedule another wait.");
                     Check("chain insertion and relocation");

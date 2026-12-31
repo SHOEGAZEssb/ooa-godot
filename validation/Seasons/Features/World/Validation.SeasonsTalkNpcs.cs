@@ -571,29 +571,48 @@ public sealed partial class ValidationRoot
                 var states=new System.Collections.Generic.HashSet<int>();bool signalled=false,released=false;
                 var nativeJump = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
                 nativeJump[0xffac] = 0x40; nativeJump[0xffad] = 0xdf;
-                int jumpVisits = 0;
+                // miscBoyNpcs.s @@@substate0 sets speedZ=$fe80 at takeoff,
+                // @@@substate4 sets speedZ=$fd40 and zh=$f6. Neither stage
+                // takes its starting velocity from the managed actor. The
+                // first arc begins on the floor; objectUpdateSpeedZ clamps
+                // the height at landing before the second takeoff.
+                int jumpVisits = 0, jumpEntries = 0, jumpLandings = 0;
+                nativeJump.Word(0xdf4e, 0);
                 for(int update=0;update<600;update++)
                 {
                     int before = boy.ReadByte(0x45);
                     if (before is 2 or 5)
-                    {
-                        nativeJump.Word(0xdf4e, boy.ReadByte(0x4e) | boy.ReadByte(0x4f) << 8);
-                        nativeJump.Word(0xdf54, boy.ReadByte(0x54) | boy.ReadByte(0x55) << 8);
                         nativeJump.Call(0x1f03, bank: 0, objectPage: 0xdf, accumulator: 0x20);
-                    }
-                    Step(1);states.Add(boy.ReadByte(0x45));
-                    if (before is 2 or 5)
+                    Step(1);
+                    int after = boy.ReadByte(0x45);
+                    states.Add(after);
+                    if (before == 0 && after == 1)
                     {
-                        jumpVisits++;
+                        nativeJump.Word(0xdf54, 0xfe80);
+                        jumpEntries++;
+                    }
+                    if (before == 4 && after == 5)
+                    {
+                        nativeJump[0xdf4f] = 0xf6;
+                        nativeJump.Word(0xdf54, 0xfd40);
+                        jumpEntries++;
+                    }
+                    if (before is 2 or 5 || before == 0 && after == 1 ||
+                        before == 1 && after == 2 || before == 4 && after == 5)
+                    {
+                        if (before is 2 or 5) jumpVisits++;
+                        if (before is 2 or 5 && after != before) jumpLandings++;
                         FailIf(boy.ReadByte(0x4e) != nativeJump[0xdf4e] || boy.ReadByte(0x4f) != nativeJump[0xdf4f] ||
                             boy.ReadByte(0x54) != nativeJump[0xdf54] || boy.ReadByte(0x55) != nativeJump[0xdf55] ||
                             boy.Npc.ScriptDrawOffset.Y != unchecked((sbyte)nativeJump[0xdf4f]),
-                            $"Spring boy live native jump state differs at visit {jumpVisits}.");
+                            $"Spring boy live native jump state differs at visit {jumpVisits}, substate {before}->{after}.");
                     }
                     if(session.Memory.ReadWramByte(0xccc3)!=0)signalled=true;
                     if(signalled&&session.Memory.ReadWramByte(0xccc3)==0)released=true;
                     if(states.Count==13)break;
                 }
+                FailIf(jumpEntries != 2 || jumpLandings != 2,
+                    $"Spring boy must independently enter and land both source arcs; {jumpEntries}/{jumpLandings}.");
                 FailIf(states.Count!=13||!signalled||!released||jumpVisits==0,
                     $"Spring boy/flower must traverse $00-$0c and complete the $ccc3 producer/consumer cycle; got {string.Join(',',states.Order())}.");
 

@@ -17,7 +17,7 @@ public partial class Player
             if (_activeTransformation != 0) return _activeTransformation;
             if (_companionRideControlled) return SpecialObjectId.LinkRidingAnimal;
             int explicitId = _inventory.RuntimeState.ReadWramByte(LinkIdAddress);
-            if (explicitId != 0 || NativeExternalIdPending || NativeTokayTheftHandoffPending) return explicitId;
+            if (explicitId != 0 || NativeExternalIdPending || NativeControlledIdPending) return explicitId;
             if (NativeCutsceneControlled && !NativeNormalFreezeActive) return null;
             return SpecialObjectId.Link;
         }
@@ -37,10 +37,10 @@ public partial class Player
         _externalNativeIdRequest != 0 && _activeTransformation == 0 && !_companionRideControlled &&
         _inventory.RuntimeState.ReadField("wLinkIDOverride") == _externalNativeIdRequest;
 
-    // TokayTheftEvent drives the same source override through its own
+    // A register-owned handler drives the same source override through its own
     // special-object dispatch. The original current ID remains valid
     // while the request clears state/substate and selects the next subtype.
-    private bool NativeTokayTheftHandoffPending => _cutsceneControlOwner is TokayTheftEvent &&
+    private bool NativeControlledIdPending => _cutsceneControlOwner is IRegisterNativeLinkHandler &&
         (_inventory.RuntimeState.ReadField("wLinkIDOverride") & OverrideBit) != 0;
 
     internal void RequestExternalNativeLinkId(object owner, int id, int subid = 0)

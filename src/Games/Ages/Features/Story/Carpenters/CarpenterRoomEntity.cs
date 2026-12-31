@@ -10,6 +10,8 @@ internal sealed class CarpenterRoomEntity : NpcCharacterRoomEntityAdapter, IRoom
     private readonly OracleRuntimeState _memory;
     private readonly OracleSaveData? _save;
     private readonly CarpenterDatabase _database;
+    private readonly OracleRoomData _room;
+    private readonly long _initializationTick;
     private NativeInteractionState? _slot;
     private bool _initialized;
     public bool Finished { get; private set; }
@@ -37,6 +39,8 @@ internal sealed class CarpenterRoomEntity : NpcCharacterRoomEntityAdapter, IRoom
         _memory = runtime;
         _save = save;
         _database = database;
+        _room = room;
+        _initializationTick = tick;
         int found = runtime.ReadWramByte(database.Constant("found-address"));
         int subid = npc.Record.SubId & 0x0f;
         if (!GlobalAdmissionAllowed)
@@ -62,21 +66,10 @@ internal sealed class CarpenterRoomEntity : NpcCharacterRoomEntityAdapter, IRoom
         npc.SetCollisionRadii(6, 6);
         npc.SetDialogue(0, string.Empty, canFace: false);
         npc.SetScriptButtonSensitive(false);
-        if (subid == 1)
-        {
-            // objectMakeTileSolid changes collision; the following WRAM write
-            // changes the logical tile only, retaining the original picture.
-            if (npc.Active)
-                room.SetPositionTileAndCollision(npc.Position, 0, 0x0f, tick, preserveRenderedTile: true);
-            npc.SetBlocksLink(false);
-        }
+        if (subid == 1) npc.SetBlocksLink(false);
         npc.SetScriptAnimation(database.Script(ScriptSubid).Animation);
-        // carpenter.s @initialize publishes visiblec2 for every retained
-        // variant, before its script resumes after room entry.
-        npc.ShowInitializedPresentation();
-        // carpenter.s @initialize sets visiblec2. The $01 blocker does not
-        // run interactionAnimateAsNpc, so no later draw-priority write reveals it.
-        if (subid == 1) npc.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+        // The placement is not yet a graphics-admitted interaction.
+        npc.ClearNativeVisibility();
     }
 
     public void BindNativeInteractionSlot(int slot)
@@ -102,6 +95,11 @@ internal sealed class CarpenterRoomEntity : NpcCharacterRoomEntityAdapter, IRoom
             Npc.NativeActivationChanged?.Invoke(false);
             return;
         }
+        // @initialize sets visiblec2, then @initSubid01 writes the
+        // solid collision and logical tile without redrawing the background.
+        Npc.ShowInitializedPresentation();
+        if ((Npc.BaseRecord.SubId & 0x0f) == 1)
+            _room.SetPositionTileAndCollision(Npc.Position, 0, 0x0f, _initializationTick, preserveRenderedTile: true);
         // The script host continues to own the live initialized actor.
         // Retaining the allocation here preserves its original physical slot.
         if (_slot is not null)

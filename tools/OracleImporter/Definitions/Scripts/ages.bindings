@@ -1108,15 +1108,15 @@ use dungeonScripts:makuPathScript_keyFallsFromCeilingWhen1TorchLit
 
 table cutscenes/makuPathScript_spawn30Rupees
 use dungeonScripts:makuPathScript_spawn30Rupees
-  at 1 handler=SpawnRupees
+  at 1 host=Default
 
 table cutscenes/wingDungeonScript_spawnFeather
 use dungeonScripts:wingDungeonScript_spawnFeather
-  at 1 handler=SpawnFeather
+  at 1 host=Default
 
 table cutscenes/wingDungeonScript_spawn30Rupees
 use dungeonScripts:wingDungeonScript_spawn30Rupees
-  at 1 handler=SpawnRupees
+  at 1 host=Default
 
 table cutscenes/makuPathScript_spawnDownStairsWhenEnemiesKilled
 use dungeonScripts:makuPathScript_spawnDownStairsWhenEnemiesKilled
@@ -2909,3 +2909,17 @@ table cutscenes/essence_get_commands
 use commonScripts:essenceScript_essenceGetCutscene
   at 1 handler=StartSwirl
   at 11 handler=StopSwirl
+
+table cutscenes/tingle_commands
+on checkabutton,writeobjectbyte,jumpifobjectbyteeq,setanimation actor=Tingle
+on jumpifitemobtained host=BranchYield handler=Treasure:@hex1
+on jumpifglobalflagset handler=Global:@dec1
+on jumptable_memoryaddress handler=@first group=Count2
+on jumptable_objectbyte host=JumpTableYield handler=@first group=Count3
+on writememory,jumpifmemoryeq handler=@first
+on showtextnonexitablelowindex group=Text
+on setanimation style=Native
+on asm15 handler=@helper
+on askforsecret handler=AskSecret:@hex1
+on generatesecret handler=GenerateSecret:@hex1
+use scripts:tingleScript

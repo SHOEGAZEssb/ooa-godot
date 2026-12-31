@@ -21,18 +21,46 @@ public sealed partial class ValidationRoot
         }
     }
 
-    // The logic-only scroll fixtures do not execute drawAllSprites. Feed
-    // their measured outgoing projection to the original draw routine,
-    // which owns the visible byte even for SPECIALOBJECT $d1.
-    private void AdvanceReferenceCompanionScrollDraw(Func<int, byte> read, Action<int, byte> write)
+    // Execute the same native scroll phase fixture already used in the full
+    // motion tests. Geometry and unique graphics are shared source inputs;
+    // no clone camera, projection, or scroll frame enters this reference.
+    private static ScrollRom CreateDrawScroll(OracleGame game, OracleRoomData source, OracleRoomData destination,
+        Vector2I direction, Vector2 start)
     {
-        if (!_transitions.ScrollActive || (read(0xd100) & 3) != 2 || (read(0xd11a) & 0x80) == 0) return;
-        var outgoing = SomariaPrivate<List<IRoomEntity>>(_entities, "_outgoingEntities");
-        var owner = outgoing.OfType<INativeSpecialObjectRoomEntity>().SingleOrDefault(_entities.IsSpecialObjectOwner);
-        if (owner?.PresentationNode is not TransitionOffsetNode2D node) return;
-        Vector2 effectiveCameraOrigin = -_entities.ToScreen(node.TransitionDrawOffset);
-        write(0xd11a, NativeScrollDrawFlags(OracleGame.Ages, read(0xd100), read(0xd11a),
-            new Vector2(read(0xd10d), read(0xd10b)), effectiveCameraOrigin, 0xd100));
+        var graphics = new ScreenTransitionGraphicsDatabase(source.AssetRoot);
+        int Unique(OracleRoomData room) => graphics.ForTileset(room.TilesetId,room.TilesetStateModifier).Unique |
+            (room.LoadsUniqueGraphicsAfterScroll?0x80:0);
+        bool large=source.Width>160;
+        start=DrawScrollBoundary(source,direction,start);
+        var scroll=new ScrollRom(large,CarriedObjectMotion.DirectionIndex(direction),
+            (int)(start.X*256),(int)(start.Y*256),Unique(destination),Unique(source),game);
+        int y=game==OracleGame.Ages?0xffaa:0xffa8;
+        var camera=DrawScrollBoundaryCamera(source,direction,start);
+        scroll.Word(y,(int)camera.Y);
+        scroll.Word(y+2,(int)camera.X);
+        return scroll;
+    }
+
+    private static Vector2 DrawScrollBoundary(OracleRoomData source, Vector2I direction, Vector2 start)
+    {
+        // Original screenTransitionState2 clamps the high coordinate before
+        // entering scroll state3. Keep the supplied perpendicular and low bytes.
+        if(direction.X!=0) start.X=(direction.X<0?6:source.Width-6)+start.X-Mathf.Floor(start.X);
+        else start.Y=(direction.Y<0?6:source.Height-7)+start.Y-Mathf.Floor(start.Y);
+        return start;
+    }
+    private static Vector2 DrawScrollBoundaryCamera(OracleRoomData source,Vector2I direction,Vector2 start)
+    {
+        start=DrawScrollBoundary(source,direction,start);
+        return new(Math.Clamp((int)start.X-80,0,source.Width-160),
+            Math.Clamp((int)start.Y-64,0,source.Height-128));
+    }
+
+    private static void AdvanceReferenceCompanionScrollDraw(ScrollRom? scroll, Func<int, byte> read, Action<int, byte> write)
+    {
+        if (scroll is null || scroll[0xcd04]==2 || (read(0xd100)&3)!=2 || (read(0xd11a)&0x80)==0) return;
+        write(0xd11a,NativeScrollDrawFlags(OracleGame.Ages,read(0xd100),read(0xd11a),
+            new Vector2(read(0xd10d),read(0xd10b)),scroll.CameraOrigin,0xd100));
     }
 
     private static byte NativeScrollDrawFlags(OracleGame game, byte enabled, byte flags,

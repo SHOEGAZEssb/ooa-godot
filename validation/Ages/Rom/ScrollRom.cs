@@ -76,6 +76,15 @@ internal sealed class ScrollRom
         if (_bank != 1 || this[0xff70] != 0)
             throw new InvalidDataException("Scroll ROM failed to restore ROM/WRAM bank ownership.");
     }
+    internal Vector2 CameraOrigin
+    {
+        get
+        {
+            int y = _game == OracleGame.Ages ? 0xffaa : 0xffa8;
+            return new Vector2(unchecked((short)Word(y+2)),unchecked((short)Word(y)));
+        }
+    }
+
     private int Read(int address)
     {
         if (address < 0x4000) return _rom.Span[address];

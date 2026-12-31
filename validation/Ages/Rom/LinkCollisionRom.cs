@@ -36,7 +36,9 @@ internal sealed class LinkCollisionRom
     private readonly bool _bankedStack;
     internal List<int> SoundRequests { get; } = new();
     internal int RandomUpdates { get; private set; }
+    internal int GraphicsYieldRequests { get; private set; }
     internal Action<int, int, int, int>? ObserveNativeWrite { get; set; }
+    internal Action? ObserveObjectGraphicsVBlank { get; set; }
 
     internal LinkCollisionRom(bool bankedStack = false, OracleGame game = OracleGame.Ages)
     {
@@ -102,7 +104,14 @@ internal sealed class LinkCollisionRom
         if (address < 0x4000) return _rom.Span[address];
         // full room loading also reads compressed graphics and the selected audio bank.
         if (address < 0x8000 && _bank is >= 1 and < 0x40)
+        {
+            if (_bank == 0x3f && address == 0x411d && address == _cpu.InstructionAddress)
+            {
+                GraphicsYieldRequests++;
+                ObserveObjectGraphicsVBlank?.Invoke();
+            }
             return _rom.Span[_bank * 0x4000 + address - 0x4000];
+        }
         if (address is >= 0x8000 and < 0xa000) return _vram[_memory[0xff4f] & 1][address - 0x8000];
         // loadAnimationData@helper reads four pointers even for two-channel
         // group $01. The fourth straddles group $02's pointers ($5c,$a8).

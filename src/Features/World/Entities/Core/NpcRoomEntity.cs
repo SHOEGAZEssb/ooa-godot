@@ -13,13 +13,18 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     protected virtual bool Initialized { get; set; }
     internal byte? OrdinaryInitializationGraphics { private get; set; }
     internal bool InitializationGraphicsBeforePredicate { private get; set; } = true;
+    // Some original dispatchers check their imported admission predicate
+    // before every physical visit, not just before initializing graphics.
+    internal Func<bool>? RecurringNativeAdmission { private get; set; }
+    public virtual bool RefreshVisibility => RecurringNativeAdmission is null || !Initialized;
     // Native handlers that end in interactionAnimateAsNpc resolve physical
     // overlap during the interaction visit, after Link has already moved.
     internal bool NativePostMovementCollision { private get; set; }
     private bool ResolvesPostMovementCollision => _scripted || NativePostMovementCollision ||
         (_initializeStoryOnce && !Entity.Record.CanFace);
     byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader =>
-        Initialized || (!InitializationGraphicsBeforePredicate && !Entity.Active) ? null : OrdinaryInitializationGraphics;
+        Initialized || (!InitializationGraphicsBeforePredicate && !(RecurringNativeAdmission?.Invoke() ?? Entity.Active))
+            ? null : OrdinaryInitializationGraphics;
     public bool Finished { get; protected set; }
     internal override bool ReservesInitializationSlot => _deleteIfInactiveOnInitialization && !Initialized;
     public virtual bool UpdatesDuringDialogue => _deleteIfInactiveOnInitialization && !Initialized;
@@ -55,7 +60,8 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     protected virtual bool CanUpdateNpc => true;
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        if ((!CanUpdateNpc && !ReservesInitializationSlot) || Finished ||
+        if (Finished || !AdmitRecurringVisit()) return;
+        if ((!CanUpdateNpc && !ReservesInitializationSlot) ||
             Script is GenericNpcScriptHost && !Entity.Active && !_deleteIfInactiveOnInitialization) return;
         if (!Initialized)
         {
@@ -96,6 +102,20 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
         if (InitializationTail == NpcInitializationTail.RunScriptTwice) Script!.AdvanceObjectUpdate(frame.Player);
         return true;
     }
+    private bool AdmitRecurringVisit()
+    {
+        if (RecurringNativeAdmission is null) return true;
+        bool admitted = RecurringNativeAdmission();
+        Entity.SetFlagVisible(admitted);
+        if (admitted) return true;
+        // The rejected object deletes its bound allocation now. No later
+        // save refresh may restore a deleted placement before room loading.
+        Initialized = true;
+        Finished = true;
+        Entity.NativeActivationChanged?.Invoke(false);
+        return false;
+    }
+
     private void DeleteIfRejectedByInitialization()
     {
         if (!_deleteIfInactiveOnInitialization || Entity.Active) return;
@@ -116,6 +136,7 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     }
     public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
+        if (Finished || !Initialized && !AdmitRecurringVisit()) return ScreenTransitionPresentation.Hidden;
         if (!_scripted && !Initialized)
         {
             Initialized=true; DeleteIfRejectedByInitialization();

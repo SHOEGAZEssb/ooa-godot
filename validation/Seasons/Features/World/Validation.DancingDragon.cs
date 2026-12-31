@@ -1125,6 +1125,21 @@ public sealed partial class ValidationRoot
                 rom.SetNativeByte(s.Memory.FieldAddress("wDungeonIndex"), group);
                 rom.GeneratePlacementBuffer();
                 rom.ParseObjectAddress(NativeObjectStreamDatabase.For(s.Rooms.AssetRoot).Root(group, source));
+                if (!north)
+                {
+                    // Same declared pressure intervention, but find the
+                    // outgoing Keese exclusively from the original parser.
+                    int lastKeese = Enumerable.Range(0,EnemySlotPool.Capacity)
+                        .Last(slot=>rom[0xd080+slot*256]!=0&&rom[0xd081+slot*256]==EnemyId.Keese);
+                    int from=0xd080+lastKeese*256, to=0xd080+(EnemySlotPool.Capacity-1)*256;
+                    FailIf(from!=to&&rom[to]!=0,"Native pressure fixture requires its final free enemy page.");
+                    if(from!=to)
+                        for(int offset=0;offset<64;offset++)
+                        {
+                            rom[to+offset]=rom[from+offset];
+                            rom[from+offset]=0;
+                        }
+                }
                 for (int slot = 0; slot < EnemySlotPool.Capacity; slot++)
                 {
                     int at = 0xd080 + slot * 256;
@@ -1135,24 +1150,15 @@ public sealed partial class ValidationRoot
                 FailIf(!s.Scrolling || s.RoomId != target || !s.Entities.OutgoingEntities<Node2D>().Any(),
                     $"{route} failed to scroll with outgoing actors at {s.Link.Position}.");
 
-                // This fixture focuses on allocation under equal pool pressure,
-                // not source-room randomized placement. The north route has
-                // the same independently parsed four outgoing slots. For the
-                // southern route, retain the clone fixture's actual outgoing
-                // occupancy, with inert native source enemies (the restricted
-                // pass skips their nonzero states until retirement).
+                // Compare actual outgoing occupancy on both routes before
+                // parsing the incoming stream. Do not repair native slots
+                // from the clone if a room parser misallocates.
                 var outgoing = s.Entities.EnemySlots.ReservedSlots().Where(slot =>
                     s.Entities.EnemySlots.At(slot) is not { } entity || s.Entities.IsOutgoingEntity(entity)).ToHashSet();
-                for (int slot = 0; slot < EnemySlotPool.Capacity; slot++)
+                for(int slot=0;slot<EnemySlotPool.Capacity;slot++)
                 {
-                    int at = 0xd080 + slot * 256;
-                    if (north) FailIf(outgoing.Contains(slot) != (rom[at] != 0), $"{route} outgoing slot ${at:x4} differs.");
-                    else if (!outgoing.Contains(slot))
-                        for (int offset = 0; offset < 64; offset++) rom[at + offset] = 0;
-                    else if (rom[at] == 0)
-                    {
-                        rom[at] = 1; rom[at + 1] = 0x59; rom[at + 4] = 1;
-                    }
+                    int at=0xd080+slot*256;
+                    FailIf(outgoing.Contains(slot)!=(rom[at]!=0),$"{route} outgoing slot ${at:x4} differs.");
                 }
                 rom.BeginScroll();
                 rom.CopyRoom(s.Room);
@@ -1180,10 +1186,8 @@ public sealed partial class ValidationRoot
                 int last = s.Transitions.ScrollTotalFrames, update = 0;
                 int initialCount = s.Entities.RoomEnemyCount;
                 int initialNativeCount = rom.ReadNativeByte(s.Memory.FieldAddress("wNumEnemies"));
-                // The original northern admission compares the complete count.
-                // The southern fixture stages inert outgoing occupancy only,
-                // so verify the changes to each side's initial room count.
-                if (north) FailIf(initialCount != initialNativeCount, $"{route} initial count {initialCount}/{initialNativeCount}.");
+                // Both routes compare the absolute count.
+                FailIf(initialCount != initialNativeCount, $"{route} initial count {initialCount}/{initialNativeCount}.");
                 var leaders = s.Entities.Entities<RollingSpikeCharacter>();
                 FailIf(leaders.Count != 2 || leaders.Any(a => a.Visible || !a.InitializationPending),
                     $"{route} must start with two hidden placements.");
@@ -1199,7 +1203,7 @@ public sealed partial class ValidationRoot
                     rom.AdvanceEnemies(s.FrameCounter);
                     var actors = s.Entities.Entities<RollingSpikeCharacter>();
                     int nativeCount = rom.ReadNativeByte(s.Memory.FieldAddress("wNumEnemies"));
-                    FailIf(s.Entities.RoomEnemyCount - initialCount != nativeCount - initialNativeCount,
+                    FailIf(s.Entities.RoomEnemyCount != nativeCount,
                         $"{route} update {update}: room enemy count {initialCount}->{s.Entities.RoomEnemyCount}/{initialNativeCount}->{nativeCount}. {Layout()}");
                     for (int slot = 0; slot < EnemySlotPool.Capacity; slot++)
                     {

@@ -3,7 +3,8 @@ namespace Oracles;
 internal sealed class NayruPossessionState(Vector2 ralphStart)
 {
     public Vector2 RalphStart { get; } = ralphStart;
-    public int Elapsed { get; set; }
+    // count visits following the initial phase-$15 acceptance.
+    public int Elapsed { get; set; } = -1;
     public int SwayX { get; set; }
     public int MinimumSwayX { get; set; }
     public int MaximumSwayX { get; set; }

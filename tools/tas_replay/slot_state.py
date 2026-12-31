@@ -225,6 +225,20 @@ def compare_slots(native, clone, index, *, cache=None):
     return summary
 
 
+def slot_field_statuses(left, right, aligned):
+    """Classify one physical slot using the strict comparison contract."""
+    delta, missing, _ = slot_comparison(left, right) if aligned else ({}, ["occupied"], 0)
+    status = "difference" if delta else "unknown" if missing else "match"
+    both_occupied = left is not None and right is not None and left["occupied"] and right["occupied"]
+    fields = {}
+    for field in COVERAGE_FIELDS:
+        if not aligned or field in missing or (field != "occupied" and not both_occupied):
+            fields[field] = "unknown"
+        else:
+            fields[field] = "difference" if field in delta else "match"
+    return status, fields
+
+
 def slot_table(native, clone, aligned, index):
     """Address-ordered rows with the same per-field statuses as the strict gate.
 
@@ -247,15 +261,7 @@ def slot_table(native, clone, aligned, index):
         for offset, address in enumerate(addresses):
             left = a[pool][offset] if a is not None else None
             right = b[pool][offset] if b is not None else None
-            delta, missing, _ = slot_comparison(left, right) if aligned else ({}, ["occupied"], 0)
-            status = "difference" if delta else "unknown" if missing else "match"
-            both_occupied = left is not None and right is not None and left["occupied"] and right["occupied"]
-            fields = {}
-            for field in ("occupied", *FIELDS):
-                if not aligned or field in missing or (field != "occupied" and not both_occupied):
-                    fields[field] = "unknown"
-                else:
-                    fields[field] = "difference" if field in delta else "match"
+            status, fields = slot_field_statuses(left, right, aligned)
             rows.append({"address": address, "pool": pool, "status": status, "fields": fields,
                          "native": values(left), "clone": values(right)})
     return sorted(rows, key=lambda row: row["address"])

@@ -12,7 +12,7 @@ internal sealed class BeamosRoomEntity(BeamosCharacter enemy, bool countsAsEnemy
     public byte? PendingGraphicsHeader => Entity.InitializationPending
         ? EnemyDefinitionDatabase.For(AssetRoot).GraphicsHeader(EnemyId.Beamos) : null;
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) =>
-        Entity.UpdateFrame(frame.ScentSeedTarget ?? frame.Player.Position, spawns);
+        Entity.UpdateFrame(frame.LinkTarget ?? frame.Player.EnemyContactPosition, spawns);
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         Entity.InitializeState();

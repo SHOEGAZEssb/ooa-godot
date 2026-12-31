@@ -131,6 +131,9 @@ public sealed partial class ValidationRoot
                         actor.Position!=new Vector2(rom[at+13],rom[at+11])||actor.CurrentAnimationCounter!=rom[at+0x20]||
                         actor.CurrentAnimationParameter!=rom[at+0x21]||actor.Visible!=((rom[at+0x1a]&128)!=0)||actor.ZIndex!=ObjectDrawPriority.FromVisible(rom[at+0x1a]),
                         $"Restored carried ball $63:$3f update{update}: port={actor.Position}/{actor.CurrentAnimationCounter},{actor.CurrentAnimationParameter}/visible{actor.Visible}; ROM={rom[at+13]},{rom[at+11]}/{rom[at+0x20]},{rom[at+0x21]}/visible${rom[at+0x1a]:x2}.");
+                    foreach (int offset in new[] { 0, 1, 2, 3, 4, 0x16, 0x17, 0x1a, 0x20, 0x21, 0x3c })
+                        FailIf(_runtimeState.ReadWramByte(at + offset) != rom[at + offset],
+                            $"Restored accessory physical byte {offset:x2} differs at update {update}.");
                     var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][_entities.InteractionSlot(accessory.Node)];
                     foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("var03",3), ("state",4) })
                         FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[at + offset],

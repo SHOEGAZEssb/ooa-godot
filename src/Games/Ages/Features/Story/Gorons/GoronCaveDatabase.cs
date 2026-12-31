@@ -68,6 +68,13 @@ internal sealed class GoronCaveDatabase
     internal string Reward(int id,int subid) => _rows[$"reward:{id:x2}:{subid:x2}"].RequiredString(2);
     internal NpcRecord Effect(int id, int sub) => _effects[(id, sub)];
     internal int[] Bytes(string key) => _tables[key];
+    internal (int X, int Y, int Direction) LinkPlacement(string helper)
+    {
+        int[] values = Bytes("placement-" + helper);
+        if (values.Length != 3 || values[2] is < 0 or > 3)
+            throw new InvalidOperationException($"Invalid native Goron placement {helper}.");
+        return (values[0], values[1], values[2]);
+    }
     internal int[] DanceAnimationCursors(int index) => _danceAnimationCursors[index];
     internal int SupportScriptCursor(int index) => _supportScriptCursors[index];
     internal string Animation(int id, int animation) => _rows[$"animation:{id:x2}:{animation}"].RequiredString(2);

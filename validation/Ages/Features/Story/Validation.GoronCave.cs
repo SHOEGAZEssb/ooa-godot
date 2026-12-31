@@ -400,12 +400,15 @@ public sealed partial class ValidationRoot
                 _player.WarpTo(new Vector2(0x58, 0x18));
                 FailIf(_rooms.CurrentRoom.GetTerrainInfo(_player.Position).Collision != 0,
                     "Room 2:fd dance approach is not floor.");
+                var drawSource=_currentRoom;
                 var outgoing = _entities.Entities<NpcCharacter>().Where(n => n.Record.Id == 0x66 && n.Active).ToArray();
                 for (int i = 0; i < 40 && !IsTransitioning; i++)
                     StepGameplayUpdates(1, Vector2.Up, ["move_up"], ["move_up"]);
                 FailIf(!IsTransitioning || _rooms.CurrentRoom.Id != 0xed,
                     "Room 2:fd north passage failed to scroll to 2:ed.");
+                var drawScroll=CreateDrawScroll(OracleGame.Ages,drawSource,_currentRoom,Vector2I.Up,new(0x58,5));
                 StepGameplayUpdates(1, Vector2.Zero);
+                drawScroll.Update();
                 var incoming = _entities.Entities<NpcCharacter>().Where(n => n.Record.Id == 0x66).ToArray();
                 FailIf(_player.FacingVector != Vector2I.Up || outgoing.Any(n => !n.Active || !n.Visible) ||
                     incoming.Length != 8 || incoming.Any(n => !n.Active || !n.Visible),
@@ -422,16 +425,21 @@ public sealed partial class ValidationRoot
                     {
                         byte flags = outgoingFlags[actor];
                         flags = NativeScrollDrawFlags(OracleGame.Ages, 2, flags,
-                            actor.Position, -_entities.ToScreen(actor.TransitionDrawOffset));
+                            actor.Position, drawScroll.CameraOrigin);
                         outgoingFlags[actor] = flags;
                         FailIf(!actor.Active || actor.Visible != ((flags & 0x80) != 0),
                             "Outgoing Goron must retain its live actor and the native scroll draw eligibility.");
                     }
                 }
+                void AdvanceDraw()
+                {
+                    if(drawScroll[0xcd04]!=2) drawScroll.Update();
+                    if(IsTransitioning) CheckOutgoingVisibility();
+                }
                 // after setup and some scrolling, the lower dancer row (source
                 // yh=$68) must already be inside the viewport before completion.
                 for (int tick = 0; tick < 16; tick += batched ? 4 : 1)
-                    StepGameplayUpdates(batched ? 4 : 1, Vector2.Zero, batched: batched, afterUpdate: CheckOutgoingVisibility);
+                    StepGameplayUpdates(batched ? 4 : 1, Vector2.Zero, batched: batched, afterUpdate: AdvanceDraw);
                 observations.Add($"{_player.PrecisePosition}:{incoming[0].TransitionDrawOffset}:{Snapshot()}");
                 FailIf(incoming.Any(n => n.TransitionDrawOffset != incoming[0].TransitionDrawOffset) ||
                     incoming[0].TransitionDrawOffset.Y is <= -128 or >= 0,
@@ -448,7 +456,7 @@ public sealed partial class ValidationRoot
                     CheckOutgoingVisibility();
                     FailIf(incoming.Any(n => !n.Active || !n.Visible) || Snapshot() != frozen || _player.FacingVector != Vector2I.Up,
                         "Goron scroll changed frozen actors or Link's facing before completion.");
-                    StepGameplayUpdates(1, Vector2.Zero);
+                    StepGameplayUpdates(1, Vector2.Zero,afterUpdate:AdvanceDraw);
                 }
                 FailIf(IsTransitioning || _entities.OutgoingEntities<NpcCharacter>().Count != 0 ||
                     Snapshot() != frozen || incoming.Any(n => n.TransitionDrawOffset != Vector2.Zero),

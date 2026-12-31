@@ -54,6 +54,7 @@ internal interface ICutsceneCommandHost
     void WriteMemory(string binding, int value);
     /// <summary>The command always yields. Only successful allocation installs the extra wait.</summary>
     bool TrySpawnScriptTreasure(CutsceneGiveItemCommand item);
+    void SpawnItem(CutsceneSpawnItemCommand item);
     void PlaySound(int sound);
     void SetMusic(int music);
     void SetGlobalFlag(int flag);

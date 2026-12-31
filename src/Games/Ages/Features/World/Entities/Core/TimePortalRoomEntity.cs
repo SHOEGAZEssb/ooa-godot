@@ -46,6 +46,7 @@ internal sealed class TimePortalRoomEntity(TimePortal portal, Action<TimePortal>
                     entry.Entity.PresentationNode is TimePortal { Temporary: true }))
             {
                 Entity.ExpireTemporary();
+                DeleteExpiredPortal();
                 return;
             }
         }
@@ -55,6 +56,11 @@ internal sealed class TimePortalRoomEntity(TimePortal portal, Action<TimePortal>
         // the gates before any later interaction receives its update.
         bool contactVisit = Entity.NativeState == (Entity.Temporary ? 2 : 3);
         Entity.UpdateFrame(frame.Counter, frame.Player);
+        if (Entity.Expired)
+        {
+            DeleteExpiredPortal();
+            return;
+        }
         if (initializing) PublishPlacedAlwaysUpdate();
         if (contactVisit && !Entity.TemporaryMenuDisabled &&
             !owner.LinkCollisionsAndMenuDisabled && !owner.IsTextActive() &&
@@ -83,6 +89,15 @@ internal sealed class TimePortalRoomEntity(TimePortal portal, Action<TimePortal>
         if (Entity.NativeInitializationPending)
             UpdateFrame(new RoomEntityFrame(player, owner.FrameCounter, false, null), spawns);
         return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
+    }
+
+    private void DeleteExpiredPortal()
+    {
+        // interactionDelete happens at this physical visit, before a later
+        // handler can allocate the page. Unbind even during outgoing scroll;
+        // the scene presenter may outlive the now-reusable allocation.
+        ReleaseNativeInteractionSlot();
+        owner.RetireEntity(this);
     }
 
     private void PublishPlacedAlwaysUpdate()

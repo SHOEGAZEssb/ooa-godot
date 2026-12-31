@@ -55,6 +55,7 @@ internal sealed class ActorOwnedCutsceneScript : CutsceneCommandHost
         if (actor != _actorName || _actor is null) throw UnsupportedCommand($"animate actor '{actor}' movement");
         _roomHost.SetActorMovementAnimation(actor, angle, encodedAnimation);
     }
+    public override void SpawnItem(CutsceneSpawnItemCommand item) => _roomHost.SpawnItem(item);
     public override void RunNativeHandler(string handler) => _roomHost.RunNativeHandler(handler);
     public override void ShowText(int textId, string message, int? textboxPosition) =>
         _roomHost.ShowText(textId, message, textboxPosition);

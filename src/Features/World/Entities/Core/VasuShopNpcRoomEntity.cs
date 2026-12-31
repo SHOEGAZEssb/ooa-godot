@@ -129,6 +129,8 @@ internal sealed class VasuShopNpcRoomEntity
         }
     }
 
+    public bool BlocksBeforeInteractions => false;
+
     public bool BlocksLink(Vector2 linkCenter) => _vasu && Entity.BlocksLinkCenter(linkCenter);
 
     public NpcCharacter? FindTalkTarget(Player player) =>

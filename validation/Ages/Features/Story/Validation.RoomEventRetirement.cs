@@ -50,6 +50,12 @@ public sealed partial class ValidationRoot
                             "The Harp spawner must wait for its first physical interaction visit.");
                         _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
                     }
+                    if (owner is RalphAfterRaftonEvent)
+                    {
+                        FailIf(owner.HasState || !_entities.EntityAdapters<RalphAfterRaftonRoomEntity>().Any(actor => actor.NativeInitializationPending),
+                            "Ralph must retain his uninitialized physical interaction before acquiring control.");
+                        _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+                    }
                     if (owner is TokayTheftEvent)
                     {
                         FailIf(owner.HasState || _entities.EntityAdapters<NativeEventScriptNpcRoomEntity>()

@@ -6,6 +6,8 @@ namespace Oracles;
 internal sealed class GoronBombStatueRoomEntity
     : NpcCharacterRoomEntityAdapter, IFixedRoomEntity, IRoomBlocker, INativeObjectGraphicsInitialization, IScreenTransitionPreloadRoomEntity
 {
+    private readonly OracleRoomData _room;
+    private readonly Func<long> _animationTick;
     private bool _initialized;
     internal NpcCharacter Npc => Entity;
     internal int NativeState => _initialized ? 1 : 0;
@@ -20,32 +22,45 @@ internal sealed class GoronBombStatueRoomEntity
         // radii rather than the ordinary NPC adapter's $06/$06 defaults.
         npc.SetCollisionRadii(0, 0);
         npc.SetAnimationRate(0);
-        room.SetPositionTileAndCollision(
-            npc.Position, 0x00, 0x0f, animationTick(), preserveRenderedTile: true);
+        _room = room;
+        _animationTick = animationTick;
+        npc.ClearNativeVisibility();
+    }
+
+    private void InitializeNative()
+    {
+        if (_initialized) return;
+        _initialized = true;
+        _room.SetPositionTileAndCollision(
+            Entity.Position, 0x00, 0x0f, _animationTick(), preserveRenderedTile: true);
+        Entity.ShowInitializedPresentation();
+        // The native state-zero handler falls through to the relative-priority
+        // helper with terrain effects before the incoming scrolling pass freezes.
+        Entity.SetTerrainEffectsEnabled(true);
     }
 
     public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
-        _initialized = true;
-        // The native state-zero handler falls through to the relative-priority
-        // helper with terrain effects before the incoming scrolling pass freezes.
-        Entity.SetTerrainEffectsEnabled(true);
+        InitializeNative();
         return base.PrepareForScreenTransition(spawns);
     }
 
     ScreenTransitionPresentation IScreenTransitionPreloadRoomEntity.PrepareForScreenTransition(
         Player? player, ICollection<RoomEntitySpawn> spawns)
     {
-        if (!_initialized && player is not null)
-            Entity.PushPlayerAwayAndUpdateDrawPriority(player);
+        if (!_initialized)
+        {
+            InitializeNative();
+            if (player is not null) Entity.PushPlayerAwayAndUpdateDrawPriority(player);
+        }
         return PrepareForScreenTransition(spawns);
     }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        _initialized = true;
+        InitializeNative();
         Entity.PushPlayerAwayAndUpdateDrawPriority(frame.Player);
     }
 
-    public bool BlocksLink(Vector2 linkCenter) => Entity.BlocksLinkCenter(linkCenter);
+    public bool BlocksLink(Vector2 linkCenter) => _initialized && Entity.BlocksLinkCenter(linkCenter);
 }

@@ -33,6 +33,8 @@ internal sealed class DungeonInteractionDatabase
             : throw new KeyNotFoundException(
                 $"Dungeon interaction constant {key} was not imported.");
 
+    internal int CubeCollisionRadius => Constant("cube-collision-radius");
+
     internal (int Off, int On) SwitchTiles(int index) => (
         Constant($"switch-{index}-off"),
         Constant($"switch-{index}-on"));
@@ -144,7 +146,7 @@ internal sealed class DungeonInteractionDatabase
 
     private void ValidateContract()
     {
-        if (_constants.Count != 104 ||
+        if (_constants.Count != 105 ||
             _platforms.Count != 15 ||
             Constant("red-toggle-floor") != 0xad ||
             Constant("standard-floor") != 0xa0 ||
@@ -154,6 +156,7 @@ internal sealed class DungeonInteractionDatabase
             Constant("platform-wait") != 8 ||
             Constant("cube-push-frames") != 20 ||
             Constant("cube-hole-frames") != 10 ||
+            CubeCollisionRadius is < 1 or > 0x7f ||
             Constant("move-block-sound") != 0x7f ||
             MovingPlatformCollisionRadii(0x09) != new Vector2(8, 16) ||
             MovingPlatformCollisionRadii(0x05) != new Vector2(16, 16) ||

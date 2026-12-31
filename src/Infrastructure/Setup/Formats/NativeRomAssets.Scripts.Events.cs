@@ -19,14 +19,51 @@ internal sealed partial class NativeRomAssets
         "ralphState0@initSubid0d", "interaction6b_subid00", "interaction6b_subid00@substate0",
         "interaction6b_subid00@simulatedInput", "bombUpgradeFairy_subid00@state0", "bombUpgradeFairy_subid00@state1",
         "cheval_subid00Script", "toiletHand_checkLinkIsClose@data", "boy_runFunnyJokeCutscene",
+        "interactionCode0f@specialHoleRooms", "interactionCode5b@objectTypeTable", "interactionCode5b@items",
+        "interactionCode5b@interactions", "interactionCode5b@objectReactionTable",
         "boy_runFunnyJokeCutscene@animations", "darkenRoomLightly", "ralphState0@initSubid03", "ralphState0@initSubid10",
         "ralphSubid10@substate1", "ralphSubid03@substate0", "ralphSubid03@substate1", "ralphSubid03@substate2",
         "ralphSubid03@substate3", "ralphSubid03@substate4", "ralphSubid03@substate5", "ralphSubid03@substate8"
     ];
 
+    private void ReadToiletHandHoleReactions()
+    {
+        const string roomLabel = "interactionCode0f@specialHoleRooms";
+        const string typeLabel = "interactionCode5b@objectTypeTable";
+        const string itemLabel = "interactionCode5b@items", interactionLabel = "interactionCode5b@interactions";
+        const string reactionTable = "interactionCode5b@objectReactionTable";
+        const string holePath = "object_code/common/interactions/fallDownHole.s:",
+            handPath = "object_code/ages/interactions/toiletHand.s:";
+        var rows = new System.Text.StringBuilder("# kind\tkey\tvalue\tsource\n");
+        void ReadPairs(string kind, string symbol, string path, int count, bool type = false)
+        {
+            int at = _symbols[symbol];
+            for (int i = 0; i < count; i++)
+            {
+                int key = _rom[at + i * 2];
+                if (key == 0) throw new InvalidDataException($"Premature {symbol} sentinel.");
+                // The consumer increments the buffered object type before lookupKey.
+                if (type) key--;
+                rows.Append($"{kind}\t{key:x2}\t{_rom[at + i * 2 + 1]:x2}\t{path}{symbol}+{i * 2:x2}\n");
+            }
+            if (_rom[at + count * 2] != 0)
+                throw new InvalidDataException($"Missing {symbol} sentinel.");
+        }
+        int pointers = _symbols[reactionTable];
+        if (Address(pointers / BankSize, Word(pointers)) != _symbols[itemLabel] ||
+            Address(pointers / BankSize, Word(pointers + 2)) != _symbols[interactionLabel])
+            throw new InvalidDataException("Toilet hand reaction lookup must select native item and interaction tables.");
+        ReadPairs("room", roomLabel, holePath, 2);
+        ReadPairs("object-type", typeLabel, handPath, 2, type: true);
+        ReadPairs("item", itemLabel, handPath, 8);
+        ReadPairs("interaction", interactionLabel, handPath, 1);
+        Table("objects/toilet_hand_hole_reactions", rows.ToString());
+    }
+
     private void ReadEvents()
     {
         ReadStoryTables();
+        if (_ages) ReadToiletHandHoleReactions();
         foreach (var (name, animations) in _symbols.EventAnimations)
         {
             var schema = _symbols.Files["event/" + name];

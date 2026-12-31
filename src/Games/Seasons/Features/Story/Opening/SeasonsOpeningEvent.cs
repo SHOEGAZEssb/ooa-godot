@@ -8,9 +8,8 @@ internal sealed partial class SeasonsOpeningEvent
     private readonly CanvasLayer _presentation;
     private readonly Material _whiteFade;
     private readonly CanvasItemMaterial _blackFade = new() { BlendMode = CanvasItemMaterial.BlendModeEnum.Sub };
-    private int _fadeRemaining, _fadeDuration;
-    private bool _fadeOut;
-    internal bool Fading => _fadeRemaining != 0;
+    private readonly NativePaletteThreadClock _paletteClock = new();
+    internal bool Fading => _paletteClock.Active && _paletteClock.Mode != 8;
     internal SeasonsOpeningScreen Screen { get; }
     internal ColorRect Overlay { get; }
     internal bool CallsOrdinaryGameplay => Phase is SeasonsOpeningPhase.Forest or SeasonsOpeningPhase.Troupe or SeasonsOpeningPhase.Aftermath or SeasonsOpeningPhase.Complete;
@@ -41,26 +40,20 @@ internal sealed partial class SeasonsOpeningEvent
         _presentation.QueueFree();
     }
 
-    private bool _nativeWhiteFadeIn;
-
     internal void Fade(bool outward, bool fast = false, bool black = false, bool nativeWhiteFadeIn = false)
     {
-        _fadeOut = outward;
-        // The native white fade-in starts at $20 and finishes on borrow.
-        // This leaves one admitted update at offset zero before the mode clears.
-        _nativeWhiteFadeIn = nativeWhiteFadeIn;
-        // Mode $03 publishes $ff through $e0, then stops on the lower step.
-        _fadeRemaining = _fadeDuration = nativeWhiteFadeIn || black && outward ? 33 : fast ? 11 : 32;
+        _paletteClock.BeginFade(black, outward, speed: fast ? 3 : 1);
+        // reloadGraphicsOnExitMenu owns the first palette visit before
+        // returning to the dance controller; its reveal starts at $1f.
+        if (!outward && !black && !fast && !nativeWhiteFadeIn)
+            _paletteClock.Advance();
         Overlay.Material = black ? _blackFade : _whiteFade;
         Overlay.Color = new(Colors.White, outward ? 0 : 1);
     }
     internal void AdvanceFade()
     {
-        if (_fadeRemaining == 0) return;
-        _fadeRemaining--;
-        float amount = (_fadeDuration - _fadeRemaining) * (_fadeDuration == 11 ? 3 : 1) / 31f;
-        float alpha = _nativeWhiteFadeIn ? (_fadeRemaining - 1) / 31f : _fadeOut ? amount : 1 - amount;
-        Overlay.Color = new(Colors.White, Math.Clamp(alpha, 0, 1));
+        if (_paletteClock.Mode == 8 || _paletteClock.Advance() == NativePaletteClockStep.Waiting) return;
+        Overlay.Color = new(Colors.White, Math.Clamp(_paletteClock.Offset / 31f, 0, 1));
     }
 
     private void SetFlash(bool white) => Overlay.Color = new(Colors.White, white ? 1 : 0);
@@ -79,7 +72,6 @@ internal sealed partial class SeasonsOpeningEvent
     private SeasonsOpeningScreen.DisplayRegisters? _templeDisplayRegisters;
     private Color[,]? _paletteFrom, _paletteTo;
     private Color[,]? _basePalette;
-    private int _paletteFrame;
     private bool _restartAfterTemple;
     internal bool InitializingGame => _restartAfterTemple;
     private bool _initializingAftermath;
@@ -157,8 +149,9 @@ internal sealed partial class SeasonsOpeningEvent
         _paletteTo = OracleGraphicsData.LoadPalette(SeasonsOpeningData.Root + $"opening/palette-{address:x4}.bin", 6, 2);
         // The palette thread consumes the first decrement after the request
         // in this visit, before the next main-thread entry sees mode $08.
-        _paletteFrame = 0x1f;
-        MixPalette(_paletteFrame);
+        _paletteClock.BeginMix();
+        _paletteClock.Advance();
+        MixPalette(_paletteClock.Offset);
     }
     internal void AdvanceFrame()
     {
@@ -173,7 +166,8 @@ internal sealed partial class SeasonsOpeningEvent
         }
         if (Phase is not (SeasonsOpeningPhase.Dance or SeasonsOpeningPhase.Capture or
             SeasonsOpeningPhase.Imprisonment or SeasonsOpeningPhase.TempleSinking or SeasonsOpeningPhase.OnoxTaunt)) return;
-        if (_paletteFrame != 0 && --_paletteFrame != 0) MixPalette(_paletteFrame);
+        if (_paletteClock.Mode == 8 && _paletteClock.Advance() == NativePaletteClockStep.Published)
+            MixPalette(_paletteClock.Offset);
         switch (CutsceneIndex)
         {
             case 0x06: Dance(); break;
@@ -237,7 +231,7 @@ internal sealed partial class SeasonsOpeningEvent
                 session.Sound.PlaySound(SoundId.SndCtrlStopMusic); State = 5;
                 Phase = SeasonsOpeningPhase.Capture; break;
             case 5:
-                if (_paletteFrame != 0) return;
+                if (_paletteClock.Mode == 8) return;
                 session.Signal(0, 3); ApplyLightningTiles();
                 if (!Tick()) return;
                 if (++_index < 10) Strike(); else { _counter = 60; State = 6; }
@@ -443,7 +437,7 @@ internal sealed partial class SeasonsOpeningEvent
         _templeCounter = 31; _paletteCycle = (_paletteCycle + 1) & 3;
         int address = new[] { 0x49b0,0x4a10,0x49e0,0x4a40 }[_paletteCycle];
         PaletteTo(address);
-        _paletteFrame = 0; _paletteFrom = _basePalette;
+        _paletteClock.Cancel(); _paletteFrom = _basePalette;
         MixPalette(_templeCounter);
     }
     private void Earthquake()

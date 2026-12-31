@@ -36,25 +36,28 @@ public sealed partial class ValidationRoot
                 // Set the source RNG to select Scent, just as the real item
                 // state-zero visit does. No collision outcome is pre-applied.
                 world.Random.RestoreState(world.Random.CaptureState() with { Rng1=1,Rng2=0 });
-                var seed=world.Spawn<EmberSeedEffect>(new EmberSeedSpawn(actor.Position,Vector2I.Down,mystery,rooms.ActiveGroup));
+                var origin = position;
+                native.InitializeSeedItem(ItemId.MysterySeed, origin, 2, 1, 0);
+                var seed=world.Spawn<EmberSeedEffect>(new EmberSeedSpawn(origin,Vector2I.Down,mystery,rooms.ActiveGroup));
                 var requests=new List<RoomEntitySpawn>();
                 seed.UpdateFrame(requests);
-                FailIf(seed.MysteryEffect!=1||seed.CollisionType!=ItemCollisionType.ScentSeed,
-                    $"{game}: state-zero Mystery must select the original Scent collision column.");
-                int collision=seed.CollisionType,damage=-unchecked((sbyte)mystery.Damage);
+                FailIf(native[item+3]!=1||seed.MysteryEffect!=native[item+3]||seed.CollisionType!=(native[item+0x24]&0x7f)||seed.PrecisePosition!=new Vector2(native.Word(item+12)/256f,native.Word(item+10)/256f),
+                    $"{game}: state-zero Mystery must select original Scent: effect={seed.MysteryEffect}/{native[item+3]}, column={seed.CollisionType:x2}/{native[item+0x24]:x2}, XY={seed.PrecisePosition}/{native.Word(item+12)/256f},{native.Word(item+10)/256f}.");
+                int collision=ItemCollisionType.ScentSeed;
                 var radius=new Vector2(mystery.CollisionRadiusX,mystery.CollisionRadiusY);
                 native[0xcbca]=0;
-                native.CheckDeclaredItemCollision(collision,damage,actor.Position,-2,(byte)mystery.CollisionRadiusX,itemId:ItemId.MysterySeed);
-                var response=adapter.ApplySeedCollision(new Rect2(actor.Position-radius,radius*2),
-                    actor.Position,mystery,collision,requests);
+                native.CheckEnemyAndPartCollisions();
+                var response=adapter.ApplySeedCollision(new Rect2(seed.Position-radius,radius*2),
+                    seed.Position,mystery,collision,requests);
                 FailIf(native[item+0x2a]==0 || actor.Health!=native[enemy+0x29] ||
                     actor.NativeHitPending!=((native[enemy+0x2a]&0x80)!=0) ||
                     !response.Contact || response.Effect!=SeedHitResult.ActivateRandomSeed,
                     $"{game}: original Scent damage must publish the enemy hit and preserve Mystery's selected-seed dispatch.");
                 seed.QueueNativeCollision(response);seed.UpdateFrame(requests);
+                native.AdvanceSeedItem();
                 var physical=world.InspectDynamicItemSlot(item>>8);
-                FailIf(seed.SeedItem!=ItemId.ScentSeed||physical?.Id!=ItemId.ScentSeed,
-                    $"{game}: Mystery must change the live item ID to Scent on the next eligible visit.");
+                FailIf(native[item+1]!=ItemId.ScentSeed||seed.SeedItem!=native[item+1]||physical?.Id!=native[item+1]||seed.NativeState!=native[item+4]||seed.FlameCounter!=native[item+6]||seed.CollisionEnabled!=((native[item+0x24]&0x80)!=0),
+                    $"{game}: Mystery must change physical ID to Scent: ID={seed.SeedItem:x2}/{native[item+1]:x2}, page ID={physical?.Id:x2}, state={seed.NativeState}/{native[item+4]}, counter={seed.FlameCounter}/{native[item+6]}, contact={seed.CollisionEnabled}/{native[item+0x24]:x2}.");
                 world.EnableLinkCollisionsAndMenu();link.EndCutsceneControl();
             });
     }

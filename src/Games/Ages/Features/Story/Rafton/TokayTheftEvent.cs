@@ -5,7 +5,7 @@ namespace Oracles;
 /// Runs the five INTERAC_TOKAY $48:$00-$04 thieves reached directly from the
 /// room $1:$a8 raftwreck warp.
 /// </summary>
-internal sealed class TokayTheftEvent : IRoomEntryEvent
+internal sealed class TokayTheftEvent : IRoomEntryEvent, IRegisterNativeLinkHandler
 {
     private readonly RoomEventContext _context;
     private readonly TokayTheftEventDatabase _database = new();
@@ -17,6 +17,13 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent
     private int _linkFrameCounter;
 
     internal TokayTheftEvent(RoomEventContext context) => _context = context;
+
+    bool IRegisterNativeLinkHandler.PublishesNativeCounter => true;
+    bool IRegisterNativeLinkHandler.PublishesAppearance(int subtype, int overrideRequest, int? state) =>
+        overrideRequest == 0 && subtype == 7 && state == 1;
+    bool IRegisterNativeLinkHandler.RetainsMotion(int? id, int? subtype, bool pending) =>
+        id == SpecialObjectId.LinkCutscene && subtype == 7 || id == SpecialObjectId.Link || pending;
+    bool IRegisterNativeLinkHandler.AdvancesStationaryInputOnLanding => true;
 
     public bool HasState => _active;
     public bool BlocksGameplay => _active;

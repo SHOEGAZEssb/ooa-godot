@@ -9,7 +9,8 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
     private readonly List<BombFairyActor> _effects = [];
     private NpcCharacter? _fairy;
     private BombFairyActor? _appearancePuff;
-    private LightningEffect? _lightning;
+    private LightningRoomEntity? _lightning;
+    private Vector2? _linkTarget;
     private int _fadeDirection, _fadeCounter, _fadeDelay, _fadeOffset;
     private bool _collapsed;
     private bool _actorVisited, _ordinaryEffectVisit;
@@ -62,14 +63,11 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
         if (ReferenceEquals(_fairy, slot.Npc)) Cancel();
     }
 
-    internal void UpdateActorSlot(BombUpgradeFairyRoomEntity slot)
+    internal void UpdateActorSlot(BombUpgradeFairyRoomEntity slot, RoomEntityFrame frame)
     {
         if (!ReferenceEquals(_fairy, slot.Npc)) return;
         _actorVisited = true;
         UpdateFade();
-        // PART_LIGHTNING's enabled bit 7 keeps it running under $80 and text.
-        // Parts precede interactions, so a helper-created part starts next update.
-        _lightning?.UpdateFrame();
         _ordinaryEffectVisit = !Context.DialogueOpen && !Context.Player.IsUsingHarp;
         switch (State)
         {
@@ -108,6 +106,7 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
             case 3:
                 _fairy!.AdvanceAnimationUpdates(1);
                 if (Context.DialogueOpen || Fading) break;
+                _linkTarget = frame.LinkTarget ?? frame.Player.EnemyContactPosition;
                 _runner.AdvanceFrame();
                 if (!_runner.Active)
                 {
@@ -128,7 +127,6 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
         if (!_actorVisited)
         {
             UpdateFade();
-            _lightning?.UpdateFrame();
         }
         bool ordinary = _actorVisited ? _ordinaryEffectVisit :
             !Context.DialogueOpen && !Context.Player.IsUsingHarp;
@@ -230,12 +228,17 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
                     Spawn("bomb", Context.Player.Position + Database.Bombs[i].Offset, delay: Database.Bombs[i].Delay, variant: i);
                 break;
             case "bombUpgradeFairy_lightningStrikesLink":
-                EffectRecord visual = new SharedEffectDatabase(AgesGameContent.AssetRoot).Effect("Lightning");
-                Vector2 position = Context.Player.Position;
-                NpcCharacter actor = Context.Entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(
-                    visual.ToNpcRecord(Database.Group, Database.Room, (int)position.Y, (int)position.X), "BombFairy_Lightning"));
-                _lightning = new LightningEffect(actor, () => Context.Entities.NextRandomValue(), Context.Sound.PlaySound,
-                    Context.Entities.BeginScreenShake, p => Spawn("debris", p, alwaysUpdate: true), AgesGameContent.AssetRoot);
+                // scriptHelper.bombUpgradeFairy_lightningStrikesLink uses the
+                // target snapshot from the start of the native object pass,
+                // checked PART allocation, and enabled bit 7. The part is
+                // dispatched on its next physical visit before interactions.
+                if (!Context.Entities.PartSlotAvailable) break;
+                var lightning = new LightningRoomEntity(Context,
+                    _linkTarget ?? Context.Player.EnemyContactPosition, signalCutscene: false,
+                    subId: 1, var03: 0, allocatedByGetFreePartSlot: true, alwaysUpdate: true);
+                lightning.Node.Name = "BombFairy_Lightning";
+                _lightning = (LightningRoomEntity)Context.Entities.AddEntity(lightning);
+                Context.Entities.PartSlots.PublishNativeEnabled(lightning, 0x81);
                 break;
             case "bombUpgradeFairy_decreaseLinkHealth":
                 if (Context.Inventory.ApplyFairyHealthPenalty()) Collapse();
@@ -275,6 +278,7 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
         _collapsed = false;
         foreach (BombFairyActor effect in _effects) effect.Finish();
         _effects.Clear(); _lightning?.Cancel(); _lightning = null;
+        _linkTarget = null;
         var fairy = _fairy;
         _fairy = null;
         if (fairy is not null && GodotObject.IsInstanceValid(fairy)) fairy.SetActive(false);

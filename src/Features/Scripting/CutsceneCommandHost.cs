@@ -122,6 +122,8 @@ internal abstract class CutsceneCommandHost : ICutsceneCommandHost
         OnScriptTreasureSpawned(treasure);
         return true;
     }
+    public virtual void SpawnItem(CutsceneSpawnItemCommand item) =>
+        throw UnsupportedCommand($"spawn item ${item.TreasureId:x2}:${item.Parameter:x2}");
     public virtual void PlaySound(int sound) =>
         throw UnsupportedCommand($"play sound ${sound:x2}");
     public virtual void SetMusic(int music) =>

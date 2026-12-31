@@ -20,7 +20,7 @@ public sealed partial class ValidationRoot
                 var actor = new BabyCuccoCharacter();
                 actor.Initialize(database.ImportedEnemy(0x33), _currentRoom, new(80, 72), _random,
                     resources.Bracelet.Data, resources.Bomb.Data, _sound.PlaySound, (_, _, _, _) => { });
-                return new BabyCuccoRoomEntity(actor);
+                return new BabyCuccoRoomEntity(actor, _entities.EnemySlots);
             }
             IRoomEntity Crystal()
             {

@@ -229,6 +229,8 @@ internal static class CutsceneCommandCatalog
                 source,
                 Required(path, physicalLine, "payload", payload),
                 Hex(path, physicalLine, "arg0", arg0)),
+            "spawnitem" => new CutsceneSpawnItemCommand(
+                source, Hex(path, physicalLine, "arg0", arg0), Hex(path, physicalLine, "arg1", arg1)),
             "giveitem" => new CutsceneGiveItemCommand(
                 source,
                 Hex(path, physicalLine, "arg0", arg0),
@@ -972,6 +974,9 @@ internal sealed record CutsceneWriteMemoryCommand(
     CutsceneCommandSource Source,
     string Binding,
     int Value)
+    : CutsceneCommand(Source);
+
+internal sealed record CutsceneSpawnItemCommand(CutsceneCommandSource Source, int TreasureId, int Parameter)
     : CutsceneCommand(Source);
 
 internal sealed record CutsceneGiveItemCommand(

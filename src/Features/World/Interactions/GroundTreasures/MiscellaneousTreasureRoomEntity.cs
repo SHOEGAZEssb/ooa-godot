@@ -16,9 +16,11 @@ internal sealed class MiscellaneousTreasureRoomEntity : NativeNpcRoomEntity, ISc
             throw new ArgumentException("Expected a native miscellaneous treasure producer.");
         _entities = entities;
         RewardRecord = record;
-        InitializationGraphics = () => InteractionGraphicsHeaders.For(entities.AssetRoot).Get(id, subid);
+        InitializationGraphics = () => Collected ? null : InteractionGraphicsHeaders.For(entities.AssetRoot).Get(id, subid);
         Npc.ClearNativeVisibility();
     }
+
+    private bool Collected => _entities.SaveData?.HasRoomFlag(RewardRecord.Group, RewardRecord.Room, OracleSaveData.RoomFlagItem) == true;
 
     private static NpcCharacter CreateActor(GroundTreasureDatabaseRecord record, int id, int subid, int animation, string root)
     {
@@ -38,6 +40,11 @@ internal sealed class MiscellaneousTreasureRoomEntity : NativeNpcRoomEntity, ISc
 
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
+        if (Collected)
+        {
+            Delete();
+            return false;
+        }
         WriteByte(0x43, Npc.Record.SubId - 0x0a);
         SetAnimation(Npc.Record.DefaultAnimation);
         Script = new MiscellaneousTreasureScriptHost(this, _entities);

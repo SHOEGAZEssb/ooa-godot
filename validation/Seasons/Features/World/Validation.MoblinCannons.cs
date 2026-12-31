@@ -241,6 +241,7 @@ public sealed partial class ValidationRoot
             var data = NativeObjectStreamDatabase.For(s.Rooms.AssetRoot);
             rom.ParseObjectAddress(data.Root(0, 0x6c));
             app.Step(5, Vector2.Zero, afterUpdate: rom.AdvanceParts);
+            var source = s.Room;
             s.Link.WarpTo(new(104, 6));
             s.Link.Face(Vector2I.Up);
             app.Step(1, Vector2.Up);
@@ -250,10 +251,12 @@ public sealed partial class ValidationRoot
             rom.CopyRoom(s.Room);
             rom[0xcc30] = 0x5c;
             rom.ParseObjectAddress(data.Root(0, 0x5c));
+            var drawScroll=CreateDrawScroll(OracleGame.Seasons,source,s.Room,Vector2I.Up,new(104,5));
             for (int frame = 1, last = s.Transitions.ScrollTotalFrames; frame <= last + 1; frame++)
             {
                 app.Step(1, Vector2.Zero);
                 rom.AdvanceParts();
+                if(drawScroll[0xcd04]!=2)drawScroll.Update();
                 if (frame == last) { rom.FinishScroll(); rom[0xcd00] = 1; }
                 for (int slot = 0; slot < 2; slot++)
                 {
@@ -261,7 +264,7 @@ public sealed partial class ValidationRoot
                     var cannon = s.Entities.PartSlots.Resolve(slot) as MoblinCannonRoomEntity;
                     if (cannon is not null && (rom[at] & 3) == 2 && frame != last)
                         rom[at + 0x1a] = NativeScrollDrawFlags(OracleGame.Seasons, rom[at], rom[at + 0x1a],
-                            new Vector2(rom[at + 0x0d], rom[at + 0x0b]), -s.Entities.ToScreen(cannon.TransitionDrawOffset));
+                            new Vector2(rom[at + 0x0d], rom[at + 0x0b]), drawScroll.CameraOrigin);
                     FailIf((cannon != null) != (rom[at] != 0) || cannon != null &&
                         (cannon.Visible != ((rom[at+0x1a] & 128) != 0) ||
                         cannon.Animation.RemainingUpdates != rom[at+0x20]),

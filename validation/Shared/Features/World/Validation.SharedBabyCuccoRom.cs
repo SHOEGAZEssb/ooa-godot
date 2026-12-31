@@ -87,6 +87,95 @@ public sealed partial class ValidationRoot
                         $"pos={actor.Position}/{native.Word(at+0x0c)/256f},{native.Word(at+0x0a)/256f}, " +
                         $"rng={rng.Rng1:x2},{rng.Rng2:x2}/{native[0xff94]:x2},{native[0xff95]:x2}).");
                 }
+                // Stage nine real source-order Cuccos. An overlapping ninth
+                // object must not sneak through the eight-entry native buffer.
+                world.Clear();
+                session.Inventory.GiveTreasure(TreasureId.Bracelet, 1);
+                player.WarpTo(new(72, 72), recordSafe: false);
+                player.Face(Vector2I.Right);
+                rooms.RuntimeState.SetField("wDisabledObjects", 0);
+                rooms.RuntimeState.SetField("wScrollMode", 1);
+                var crowd = new BraceletRom(room, player.PrecisePosition, ObjectDirection.Right,
+                    session.Inventory.ActiveRing, game: game);
+                crowd.LoadSave(rooms.SaveData);
+                crowd[0xcd00] = 1;
+                rooms.RuntimeState.SetWramByte(EnemyPlacementMemory.KillableCount, 0);
+                for (int i = 0; i < 9; i++)
+                {
+                    Vector2 start = i == 8 ? new(77, 72) : new(24, 24);
+                    var record = placement with { Order = i, X = (int)start.X, Y = (int)start.Y,
+                        PackedPosition = room.GetPackedPosition(start) };
+                    foreach (var enemy in world.PlaceEnemies(record, room, EnemyPlacementContext.Unrestricted))
+                        world.AddEntity(enemy);
+                    var placedCucco = world.EnemySlots.OccupiedSlots().Last(pair => pair.Entity is BabyCuccoRoomEntity);
+                    int address = 0xd080 + placedCucco.Index * 256;
+                    crowd[address] = world.EnemySlots.ReadPublishedEnabled(placedCucco.Entity)!.Value;
+                    crowd[address + 1] = EnemyId.BabyCucco;
+                    crowd.Word(address + 0x0a, (int)start.Y << 8);
+                    crowd.Word(address + 0x0c, (int)start.X << 8);
+                }
+                var flock = world.EnemySlots.OccupiedSlots().Where(pair => pair.Entity is BabyCuccoRoomEntity).ToArray();
+                FailIf(flock.Length != 9, "The capacity fixture must allocate nine native enemies.");
+                var primitive = SomariaPrivate<LinkCollisionRom>(crowd, "_rom");
+                int candidateBuffer = ages ? 0xcc74 : 0xcc8e;
+                bool NativeGrab()
+                {
+                    primitive.Call(ages ? 0x1c97 : 0x1c5d, bank: 0, objectPage: 0xd2, objectOffset: 0);
+                    return (primitive[0xc201] & 0x10) != 0;
+                }
+                void VisitCrowd(int visit)
+                {
+                    world.ClearSignalsAfterPlayer();
+                    for (int offset = 0; offset < 16; offset++) primitive[candidateBuffer + offset] = 0;
+                    crowd.PublishEnemyTarget();
+                    crowd.AdvanceEnemies(visit);
+                    using var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, player);
+                    while (pass.MoveNext()) { }
+                }
+                VisitCrowd(1);
+                FailIf(NativeGrab() || world.TryUseBracelet(player, Vector2I.Zero),
+                    $"{game}: a state-zero Cucco must not be selectable before publishing.");
+                VisitCrowd(2);
+                FailIf(NativeGrab() || world.TryUseBracelet(player, Vector2I.Zero),
+                    $"{game}: the ninth candidate must be excluded by original capacity.");
+                // The first two candidates now overlap. The original source
+                // buffer has already been published; both consumers see the
+                // same staged physical coordinate change before Link's visit.
+                Vector2 overlapping = new(77.5f, 72.25f);
+                for (int i = 0; i < 2; i++)
+                {
+                    ((BabyCuccoRoomEntity)flock[i].Entity).Node.Position = overlapping;
+                    int address = 0xd080 + flock[i].Index * 256;
+                    crowd.Word(address + 0x0c, (int)(overlapping.X * 256));
+                    crowd.Word(address + 0x0a, (int)(overlapping.Y * 256));
+                    primitive[address + 0x0e] = 0;
+                    primitive[address + 0x0f] = 0;
+                }
+                var first = (BabyCuccoCharacter)flock[0].Entity.Node;
+                int firstAt = 0xd080 + flock[0].Index * 256;
+                bool nativeGrabbed = NativeGrab(), cloneGrabbed = world.TryUseBracelet(player, Vector2I.Zero);
+                FailIf(!nativeGrabbed || !cloneGrabbed ||
+                    first.State != BabyCuccoState.Held || first.Position != overlapping ||
+                    world.EnemySlots.ReadPublishedEnabled(flock[0].Entity) != crowd[firstAt],
+                    $"{game}: overlapping buffered Cuccos must select and retain the same first physical ENEMY " +
+                    $"(grab={cloneGrabbed}/{nativeGrabbed}, pos={first.Position}/{overlapping}, " +
+                    $"state={first.State}/{crowd[firstAt+4]}, enabled={world.EnemySlots.ReadPublishedEnabled(flock[0].Entity)}/{crowd[firstAt]}, " +
+                    $"bracelet={session.Inventory.BraceletLevel}, grounded={player.IsOnGroundForBracelet}, link={player.Position}).");
+                // Stage the actual accepted object's lifted-position write in
+                // native Link's relation, then move Link after the enemy visit.
+                player.SetBraceletEntityLiftFrame(0);
+                player.SetScriptedPosition(new(74.75f, 73.5f));
+                crowd.Word(0xd00c, (int)(player.PrecisePosition.X * 256));
+                crowd.Word(0xd00a, (int)(player.PrecisePosition.Y * 256));
+                crowd.Word(0xd018, firstAt);
+                primitive[ages ? 0xcc5b : 0xcc76] = 0;
+                primitive[ages ? 0xcc5a : 0xcc75] = 0x82;
+                primitive.Call(ages ? 0x54df : 0x5429, bank: 6);
+                world.UpdateHeldObjectPosition(player);
+                Vector2 expectedHeld = new(crowd.Word(firstAt + 0x0c) / 256f,
+                    crowd.Word(firstAt + 0x0a) / 256f);
+                FailIf(first.Position != expectedHeld || first.ZFixed != unchecked((short)crowd.Word(firstAt + 0x0e)),
+                    $"{game}: final carried Cucco must copy native Link high bytes and retain its fractions.");
             });
     }
 }

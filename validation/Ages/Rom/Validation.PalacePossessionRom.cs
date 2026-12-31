@@ -4,6 +4,36 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private void HitPossessionWithLiveMystery(SomariaRom rom, PossessedNayruRoomEntity boss, SeedRecord record,
+        List<RoomEntitySpawn> spawns)
+    {
+        const int item = 0xd700;
+        FailIf(rom[item] != 0 || _entities.InspectDynamicItemSlot(item>>8) is not null,
+            "Possession Mystery fixture needs its first free physical item page.");
+        var origin = boss.Actor.Position.Floor() - Vector2.Right - record.Offset(Vector2I.Down);
+        var seed = _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(origin,Vector2I.Down,record,_gameplaySession!.Rooms.ActiveGroup));
+        rom.InitializeMysteryItemAtBoss(boss.Slot);
+        seed.UpdateFrame(spawns);
+        FailIf(seed.MysteryEffect != rom[item+3] || seed.CollisionType != (rom[item+0x24]&0x7f) ||
+            seed.Position != new Vector2(rom[item+13],rom[item+11]),
+            $"Possession seed initialization: effect={seed.MysteryEffect}/{rom[item+3]}, column={seed.CollisionType:x2}/{rom[item+0x24]:x2}, XY={seed.Position}/{rom[item+13]},{rom[item+11]}.");
+        int nativeColumn = rom[item+0x24]&0x7f;
+        rom.AdvanceEnemyAndPartCollisions();
+        var response = boss.ApplySeedCollision(seed.CollisionBounds,seed.Position,record,seed.CollisionType,spawns);
+        FailIf(!response.Contact || response.Effect != SeedHitResult.Activate ||
+            (rom[0xd080+boss.Slot*256+0x3f]&0x20)==0 ||
+            (rom[item+0x2a]&0x40)==0,
+            $"Possession native Mystery collision column ${nativeColumn:x2} must set the real retained-ID signal.");
+        seed.QueueNativeCollision(response);
+        seed.UpdateFrame(spawns);
+        rom.AdvanceSeedItem();
+        FailIf(rom[item+1] != ItemId.MysterySeed || seed.SeedItem != rom[item+1] ||
+            _entities.InspectDynamicItemSlot(item>>8)?.Id != rom[item+1] ||
+            seed.NativeState != rom[item+4] || seed.FlameCounter != rom[item+6] ||
+            seed.CollisionEnabled != ((rom[item+0x24]&0x80)!=0),
+            $"Possession ITEM24 after actual visit: ID={seed.SeedItem:x2}/{rom[item+1]:x2}, state={seed.NativeState}/{rom[item+4]}, counter={seed.FlameCounter}/{rom[item+6]}, contact={seed.CollisionEnabled}/{rom[item+0x24]:x2}.");
+    }
+
     [Godot.IgnoreMember]
     private void ValidatePalacePossessionRom()
     {
@@ -138,11 +168,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(32,Vector2.Zero,batched:batch,afterUpdate:Compare);
             for(int wait=0;wait<240&&!boss.Actor.CollisionEnabled;wait++) StepGameplayUpdates(1,Vector2.Zero,afterUpdate:Compare);
             FailIf(!new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(ItemId.MysterySeed,out var seed),"Missing Mystery seed record.");
-            rom.HitEnemyWithItem(boss.Slot,0x1a,0,ItemId.MysterySeed);
-            var response=boss.ApplySeedCollision(boss.Actor.CollisionBounds,boss.Actor.Position-Vector2.Right,seed,0x1a,spawns);
-            FailIf(!response.Contact || (rom[0xd080 + boss.Slot * 256 + 0x3f] & 0x20) == 0 ||
-                response.Effect != SeedHitResult.Activate,
-                "Possessed Nayru's native var3f bit5 must retain ITEM24 during the accepted Mystery hit.");
+            HitPossessionWithLiveMystery(rom,boss,seed,spawns);
             StepGameplayUpdates(30,Vector2.Zero,batched:batch,afterUpdate:Compare);
             FailIf(boss.Actor.State!=15 || _entities.EntityAdapters<PossessedNayruRoomEntity>().Count()!=2,
                 "Mystery must collapse Nayru and allocate Veran separately after the source 30-update delay.");
@@ -154,9 +180,7 @@ public sealed partial class ValidationRoot
             for(int remaining=3;remaining>0;remaining--)
             {
                 for(int wait=0;wait<400&&!boss.Actor.CollisionEnabled;wait++) StepGameplayUpdates(1,Vector2.Zero,afterUpdate:Compare);
-                rom.HitEnemyWithItem(boss.Slot,0x1a,0,ItemId.MysterySeed);
-                FailIf(!boss.ApplySeedCollision(boss.Actor.CollisionBounds,boss.Actor.Position-Vector2.Right,seed,0x1a,spawns).Contact,
-                    "Repeat Mystery collision must collapse the host.");
+                HitPossessionWithLiveMystery(rom,boss,seed,spawns);
                 StepGameplayUpdates(42,Vector2.Zero,batched:batch,afterUpdate:Compare);
                 var child=_entities.EntityAdapters<PossessedNayruRoomEntity>().Single(enemy=>enemy.Actor.SubId==2);
                 var approach=new[] {Vector2I.Down,Vector2I.Up,Vector2I.Right,Vector2I.Left}.FirstOrDefault(direction=>

@@ -42,6 +42,7 @@ public sealed partial class ValidationRoot
             var slots = _entities.PartSlots;
             var originalSlots = slots.OccupiedSlots().ToDictionary(slot => slot.Entity, slot => slot.Index);
             var originals = originalSlots.Keys.ToArray();
+            ScrollRom? drawScroll=null;
             void Compare()
             {
                 foreach (var entity in originals)
@@ -51,15 +52,15 @@ public sealed partial class ValidationRoot
                     FailIf(exists != (native[at] != 0), $"PART scroll {ending}, repeat{repeat}: slot ${at:x4} lifetime differs.");
                     if (!exists) continue;
                     if (_transitions.ScrollActive && (native[at] & 3) == 2 && (native[at + 0x1a] & 0x80) != 0 &&
-                        entity.PresentationNode is TransitionOffsetNode2D node)
+                        drawScroll is not null)
                         native[at + 0x1a] = NativeScrollDrawFlags(OracleGame.Ages, native[at], native[at + 0x1a],
-                            new Vector2(native[at + 0x0d], native[at + 0x0b]), -_entities.ToScreen(node.TransitionDrawOffset));
+                            new Vector2(native[at + 0x0d], native[at + 0x0b]), drawScroll.CameraOrigin);
                     FailIf(slot != (at - 0xd0c0) / 256, "Outgoing PARTs must retain their original physical slots.");
                     if (entity is BlueEnergyBeadRoomEntity bead)
                         FailIf(bead.Duration != native[at + 6] || bead.Delay != native[at + 7] ||
                             bead.Initialized != (native[at + 4] != 0) || bead.FlightActive != (native[at + 5] != 0) || bead.Visible != ((native[at + 26] & 128) != 0) ||
                             bead.PrecisePosition != new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f),
-                            $"PART $53 scroll {ending}, index{bead.Index}: duration={bead.Duration}/{native[at + 6]}, delay={bead.Delay}/{native[at + 7]}, position={bead.PrecisePosition}.");
+                            $"PART $53 scroll {ending}, index{bead.Index}: duration={bead.Duration}/{native[at + 6]}, delay={bead.Delay}/{native[at + 7]}, position={bead.PrecisePosition}/{native.Word(at+12)/256f},{native.Word(at+10)/256f}, visible={bead.Visible}/{native[at+26]:x2}, camera={drawScroll?.CameraOrigin}.");
                     else if (entity is JabuBubbleRoomEntity bubble)
                         FailIf(SomariaPrivate<int>(bubble, "_state") != native[at + 4] ||
                             SomariaPrivate<int>(bubble, "_counter") != native[at + 6] ||
@@ -75,7 +76,12 @@ public sealed partial class ValidationRoot
             FailIf(beam.Counter != 2, "The ordinary control must initialize before scrolling.");
             FailIf(!_rooms.TryGetNeighbor(Vector2I.Left, out int target) || target != 0xa0,
                 "PART scroll must use imported dungeon adjacency $4:$a1 -> $4:$a0.");
+            var source=_currentRoom;
+            _transitions.SetCutsceneCameraOrigin(DrawScrollBoundaryCamera(source,Vector2I.Left,new(120,40)));
+            _transitions.CutsceneCameraFrozen=true;
             _transitions.BeginValidationScroll(_player, Vector2I.Left, target);
+            _transitions.CutsceneCameraFrozen=false;
+            drawScroll=CreateDrawScroll(OracleGame.Ages,source,_currentRoom,Vector2I.Left,new(120,40));
             native.SetOutgoingParts(); native[0xcd00] = 8;
             FailIf(native[0xd0c0] != 0x82 || native[0xd8c0] != 0x82 || native[0xdac0] != 2,
                 "setPartsEnabledTo2 must retain enabled bit7 only on its source owners.");
@@ -96,6 +102,7 @@ public sealed partial class ValidationRoot
                 bool movingBubble=native[0xd9c0]!=0&&native[0xd9c4]>=2;
                 if (update == 0) native.AdvanceEnemies(_entities.FrameCounter);
                 update++; native.AdvanceParts(_entities.FrameCounter);
+                if(drawScroll[0xcd04]!=2)drawScroll.Update();
                 if (!_transitions.ScrollActive) { native.ClearOutgoingParts(); native[0xcd00] = 4; }
                 // observe the last moving bubble, before its retirement leaves
                 // a different source movement owner as the final scratch writer.

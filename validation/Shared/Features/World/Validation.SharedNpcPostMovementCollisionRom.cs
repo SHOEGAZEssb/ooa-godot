@@ -171,7 +171,8 @@ public sealed partial class ValidationRoot
                 0, (int)_player.PrecisePosition.X, (int)_player.PrecisePosition.Y);
             native[0xcc05] = 1;
             native.InitializeRoomInteractions();
-            bool expected = !finished && (actor.Npc.Record.Var03 != 0) == storyFlag;
+            bool var03 = actor.Npc.Record.Var03 != 0;
+            bool expected = !finished && var03 == storyFlag;
             FailIf(slot < 0 || native[address] != 1 || native[address+1] != 0x40 ||
                 native[address+2] != actor.Npc.Record.SubId || native[address+3] != actor.Npc.Record.Var03 ||
                 native[address+4] != 0 || !actor.ReservesInitializationSlot || actor.Npc.Active != expected,
@@ -183,6 +184,20 @@ public sealed partial class ValidationRoot
             native[0xcd00] = 1; native.AdvanceInteractions();
             FailIf((native[address] != 0) != expected || (_entities.InteractionSlots.Resolve(slot) is not null) != expected,
                 $"Soldier room $1:{room:x2}: first state-zero visit differs from the native retain/delete decision.");
+            _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, expected);
+            _saveData.SetGlobalFlag(AgesGlobalFlag.Flag0b, var03);
+            int flags = _runtimeState.FieldAddress("wGlobalFlags");
+            native[flags + AgesGlobalFlag.FinishedGame / 8] = _saveData.ReadWramByte(flags + AgesGlobalFlag.FinishedGame / 8);
+            native[flags + AgesGlobalFlag.Flag0b / 8] = _saveData.ReadWramByte(flags + AgesGlobalFlag.Flag0b / 8);
+            FailIf((_entities.InteractionSlots.Resolve(slot) is not null) != expected,
+                "Story refresh changed the soldier's slot before the native dispatch.");
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            native.AdvanceInteractions();
+            FailIf(native[address] != 0 || _entities.InteractionSlots.Resolve(slot) is not null,
+                "A later native soldier visit must delete itself, while a previously deleted soldier stays absent.");
+            _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, false);
+            FailIf(_entities.InteractionSlots.Resolve(slot) is not null,
+                "A retired soldier must not be recreated by changing its save predicate.");
         }
         ReinitializeGameplayForValidation();
     }
@@ -337,6 +352,46 @@ public sealed partial class ValidationRoot
                 npc.UpdateDrawPriority(player, withTerrainEffects: true);
                 FailIf(npc.NativeDrawFlags != native[npcPage + 0x1a],
                     $"{game}: draw priority must use logical Y during screen scrolling, not presentation Y.");
+            });
+
+        // Exercise the real Vasu adapter in both room packs, rather than only
+        // the general scripted NPC fixture. The native handler executes the
+        // common collision clamp after state dispatch.
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                if (game == OracleGame.Ages) root.LoadDebugRoom(2, 0xee);
+                else root._seasonsGameplay!.DebugTravel(3, 0x91);
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var player = root._scene.Player;
+                var vasu = world.EntityAdapters<VasuShopNpcRoomEntity>()
+                    .Single(actor => actor.Npc.Record is { Id: InteractionId.Vasu, SubId: 0 });
+                var center = vasu.Npc.Position;
+                var radii = vasu.Npc.ObjectCollisionBounds.Size / 2;
+                var point = center + new Vector2(0.375f, radii.Y + NpcCharacter.LinkCollisionRadius - 0.25f);
+                player.WarpTo(point);
+                var native = new LinkCollisionRom(bankedStack: true, game: game);
+                const int page = 0xd240;
+                native[0xd000] = 3;
+                native[page] = 1;
+                native.Word(0xd00c, (int)(point.X * 256));
+                native.Word(0xd00a, (int)(point.Y * 256));
+                native[0xd026] = native[0xd027] = (byte)NpcCharacter.LinkCollisionRadius;
+                native[page + 0x26] = (byte)radii.Y;
+                native[page + 0x27] = (byte)radii.X;
+                native[page + 0x0b] = (byte)center.Y;
+                native[page + 0x0d] = (byte)center.X;
+                int activeType = game == OracleGame.Ages ? 0xffae : 0xffac;
+                native[activeType] = 0x40;
+                native[activeType + 1] = 0xd2;
+                native.Call(game == OracleGame.Ages ? 0x2680 : 0x261d, bank: 0, objectPage: 0xd2, objectOffset: 0x40);
+                FailIf(vasu.BlocksBeforeInteractions || !vasu.BlocksLink(point),
+                    $"{game}: Vasu must participate only in the post-interaction clamp, never veto the fractional approach.");
+                vasu.UpdateFrame(new RoomEntityFrame(player, 0, false), []);
+                var expected = new Vector2(native.Word(0xd00c), native.Word(0xd00a)) / 256;
+                FailIf(expected == point || player.PrecisePosition != expected,
+                    $"{game}: Vasu's physical visit must apply native fractional clamp {expected}, got {player.PrecisePosition}.");
             });
     }
 }

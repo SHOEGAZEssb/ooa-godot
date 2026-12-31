@@ -79,11 +79,14 @@ internal sealed class TingleBalloonPartRoomEntity(TingleRoomEntity parent,
     public void SetLinkSwordState(SwordActionState state, int swordLevel, int? itemCollisionType = null) =>
         _swordType = itemCollisionType ?? SwordCollision.Type(state, swordLevel);
 
+    private ObjectCollisionDatabase Collisions => ObjectCollisionDatabase.For(sprite.AssetRoot);
     private bool Contact(Rect2 bounds, int collision)
     {
+        var radii = Collisions.PartRadii(database.Record.BalloonPart);
+        var radius = new Vector2(radii.RadiusX, radii.RadiusY);
         if (Finished || HitPending || State != 1 || parent.State != 1 ||
-            !database.Record.BalloonAcceptsItemCollision(collision) ||
-            !RoomEntityManager.ObjectCollisionXYOverlaps(new(Position - new Vector2(4,4), new(8,8)), bounds))
+            !Collisions.PartEnabled(database.Record.BalloonPart, collision) ||
+            !RoomEntityManager.ObjectCollisionXYOverlaps(new(Position - radius, radius * 2), bounds))
             return false;
         // collisionEffects.s sets the PART hit status after the object pass.
         // partCode44 consumes it in the next physical PART dispatch.
@@ -97,5 +100,5 @@ internal sealed class TingleBalloonPartRoomEntity(TingleRoomEntity parent,
 
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 hitbox,
         Vector2 sourcePosition, int damage, ICollection<RoomEntitySpawn> spawns) =>
-        Contact(hitbox, (int)collision);
+        Contact(hitbox, Collisions.ItemColumn(collision));
 }

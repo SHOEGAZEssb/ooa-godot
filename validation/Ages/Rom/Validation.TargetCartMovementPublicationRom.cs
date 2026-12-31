@@ -64,6 +64,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateTargetCrystalSeedImpactRom()
     {
+        ValidateTargetCrystalLiveSeedImpact();
         var seeds=new SeedSatchelDatabase(AgesGameContent.AssetRoot);
         foreach(var seed in new[]{seeds.Ember,seeds.Scent,seeds.Pegasus,seeds.Gale,seeds.Mystery})
         foreach(int side in new[]{-1,1})
@@ -96,6 +97,68 @@ public sealed partial class ValidationRoot
                 crystal.NativeHitPending!=((rom[enemy+0x2a]&0x80)!=0)||
                 actual.Effect!=(!contacted?SeedHitResult.None:seed.SeedItem==ItemId.MysterySeed?SeedHitResult.ActivateRandomSeed:SeedHitResult.Activate),
                 $"Target crystal seed ${seed.SeedItem:x2}, edge={side}, outside={outside}: native effect20 must retain item impact lifecycle and latch crystal hit.");
+        }
+    }
+
+    [Godot.IgnoreMember]
+    private void ValidateTargetCrystalLiveSeedImpact()
+    {
+        var seeds = new SeedSatchelDatabase(AgesGameContent.AssetRoot);
+        foreach (var record in new[] { seeds.Ember,seeds.Scent,seeds.Pegasus,seeds.Gale,seeds.Mystery })
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(0,0x33); _entities.Clear();
+            _player.WarpTo(new(40,112)); _player.BeginCutsceneControl();
+            FillValidationRoom(0xa0,width:10,height:8);
+            _runtimeState.SetWramByte(0xcfd4,0); _runtimeState.SetWramByte(0xcfdf,0);
+            FailIf(!_entities.TrySpawnEnemy(AgesEnemyId.TargetCartCrystal,0,new(72,64),
+                "Target real seed impact fixture",out string error),error);
+            var native = SharedNativeEnemyReference(_gameplaySession!.Rooms,_player,AgesEnemyId.TargetCartCrystal);
+            const int enemy=0xd080,item=0xd700;
+            native[0xcd00]=1; native[enemy]=1; native[enemy+1]=AgesEnemyId.TargetCartCrystal;
+            native[0xcfd4]=native[0xcfdf]=0;
+            StepGameplayUpdates(1,Vector2.Zero,afterUpdate:()=>native.AdvanceEnemies(_entities.FrameCounter));
+            var crystal = _entities.EntityAdapters<TargetCartCrystalRoomEntity>().Single();
+            var pos = crystal.NativePosition;
+            var expected = new Vector2(native[enemy+13],native[enemy+11]);
+            FailIf(pos!=expected,"Target crystal must initialize independently to its original configuration position.");
+            // The target-cart weapon is the Shooter. Its downwards
+            // source offset is ($03,$0d), with -2Z for every seed type,
+            // including Gale (satchel Gale instead starts at -8Z).
+            var shooter=SeedShooterRecord.Load(AgesGameContent.AssetRoot);
+            var origin = pos-(Vector2)shooter.Offsets[4]-Vector2.Right;
+            var nativeOrigin = expected-new Vector2(3,13)-Vector2.Right;
+            _random.RestoreState(_random.CaptureState() with {Rng1=1,Rng2=0});
+            var seed = _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(origin,Vector2I.Down,record,0,
+                SeedLaunchKind.Shooter,Angle:4));
+            var spawns = new List<RoomEntitySpawn>();
+            native.InitializeSeedItem((byte)record.SeedItem,nativeOrigin,2,1,0,shooter:true);
+            seed.UpdateFrame(spawns);
+            FailIf(seed.Position!=new Vector2(native[item+13],native[item+11])||
+                seed.CollisionType!=(native[item+0x24]&0x7f),
+                $"Target ITEM${record.SeedItem:x2}: source state zero XY={seed.Position}/{native[item+13]},{native[item+11]}, column={seed.CollisionType:x2}/{native[item+0x24]:x2}, angle={seed.NativeAngle}/{native[item+9]}.");
+            native[0xcbca]=0; native.CheckEnemyAndPartCollisions();
+            var response=crystal.ApplySeedCollision(seed.CollisionBounds,seed.Position,record,seed.CollisionType,spawns);
+            FailIf(!response.Contact||native[item+0x2a]==0||!crystal.NativeHitPending||
+                (native[enemy+0x2a]&0x80)==0,
+                $"Target ITEM${record.SeedItem:x2}: real seed must contact the original source target.");
+            seed.QueueNativeCollision(response); seed.UpdateFrame(spawns); native.AdvanceSeedItem();
+            void Compare()
+            {
+                bool live = native[item]!=0;
+                FailIf(seed.Finished==live ||
+                    (live && (seed.SeedItem!=native[item+1] ||
+                       _entities.InspectDynamicItemSlot(item>>8)?.Id!=native[item+1] ||
+                       seed.NativeState!=native[item+4] || seed.FlameCounter!=native[item+6] ||
+                       seed.CollisionEnabled!=((native[item+0x24]&0x80)!=0))),
+                    $"Target ITEM${record.SeedItem:x2}: actual physical seed impact identity/counter/lifetime differs.");
+            }
+            Compare();
+            for(int visit=0;native[item]!=0&&visit<180;visit++)
+            {
+                seed.UpdateFrame(spawns); native.AdvanceSeedItem(); Compare();
+            }
+            FailIf(!seed.Finished||native[item]!=0,
+                $"Target ITEM${record.SeedItem:x2}: original impact must retire in its bounded lifetime.");
         }
     }
 

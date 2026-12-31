@@ -6,12 +6,13 @@ internal sealed class GameplayObjectDispatcher(
     Player player, RoomEntityManager entities, RoomSession rooms, IGameplayObjectPhases phases, Action<double> complete)
 {
     internal bool Suspended { get; private set; }
-    internal bool GraphicsSuspended => Suspended && (_entityPass is not null || _transitionOwner is not null || _arrivalRefreshWaits > 0);
+    internal bool GraphicsSuspended => Suspended && (_entityPass is not null || _transitionOwner is not null || _arrivalRefresh is not null);
     private RoomTransitionController? _transitionOwner;
     private bool _nativeItemPostPending;
     private bool _initialRoomGraphicsAwaitingRefresh;
     private bool _arrivalPaletteAtTail;
-    private int _arrivalRefreshWaits;
+    private IEnumerator<byte>? _arrivalRefresh;
+    private bool _arrivalTreeRefresh;
     private IEnumerator<byte>? _entityPass;
 
     internal void Cancel()
@@ -21,7 +22,9 @@ internal sealed class GameplayObjectDispatcher(
         _transitionOwner?.CancelTransitionObjectPass();
         _transitionOwner = null;
         Suspended = _nativeItemPostPending = _initialRoomGraphicsAwaitingRefresh = _arrivalPaletteAtTail = false;
-        _arrivalRefreshWaits = 0;
+        _arrivalRefresh?.Dispose();
+        _arrivalRefresh = null;
+        _arrivalTreeRefresh = false;
     }
 
     internal void Advance(double delta, RoomTransitionController transitions)
@@ -103,14 +106,16 @@ internal sealed class GameplayObjectDispatcher(
             StartEntityPass(delta, transitions);
             return;
         }
-        if (_arrivalRefreshWaits > 0)
+        if (_arrivalRefresh is not null)
         {
             if (!_arrivalPaletteAtTail) transitions.AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
-            if (--_arrivalRefreshWaits > 0)
+            if (_arrivalRefresh!.MoveNext())
             {
                 if (_arrivalPaletteAtTail) transitions.AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
                 return;
             }
+            _arrivalRefresh.Dispose();
+            _arrivalRefresh = null;
             Suspended = false;
             FinishArrivalGraphicsAndComplete(delta, transitions);
             return;
@@ -180,13 +185,16 @@ internal sealed class GameplayObjectDispatcher(
         if (_initialRoomGraphicsAwaitingRefresh &&
             (rooms.RuntimeState.ReadField("wLoadedTreeGfxIndex") != 0 || rooms.RuntimeState.ReadField("wScrollMode") == 1))
         {
-            _arrivalRefreshWaits = entities.ObjectGraphics.PendingExtraGraphicsWaits();
-            if (_arrivalRefreshWaits > 0)
+            _arrivalTreeRefresh = rooms.RuntimeState.ReadField("wLoadedTreeGfxIndex") != 0;
+            _arrivalRefresh = entities.RunRoomObjectGraphicsRefresh().GetEnumerator();
+            if (_arrivalRefresh.MoveNext())
             {
                 Suspended = true;
                 if (_arrivalPaletteAtTail) transitions.AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
                 return;
             }
+            _arrivalRefresh.Dispose();
+            _arrivalRefresh = null;
         }
         FinishArrivalGraphicsAndComplete(delta, transitions);
     }
@@ -197,13 +205,12 @@ internal sealed class GameplayObjectDispatcher(
         {
             // cutscene00 calls refreshLoadedTreeGfx after every object pass,
             // even while the column reveal still owns wScrollMode=$02.
-            if (rooms.RuntimeState.ReadField("wLoadedTreeGfxIndex") != 0)
-                entities.RefreshRoomObjectGraphicsOwners();
             if (rooms.RuntimeState.ReadField("wScrollMode") == 1)
             {
-                entities.RefreshRoomObjectGraphicsOwners();
+                if (_arrivalTreeRefresh) entities.RefreshRoomObjectGraphicsOwners();
                 _initialRoomGraphicsAwaitingRefresh = false;
             }
+            _arrivalTreeRefresh = false;
         }
         if (_arrivalPaletteAtTail)
         {

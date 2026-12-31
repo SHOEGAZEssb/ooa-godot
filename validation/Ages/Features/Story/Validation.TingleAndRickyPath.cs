@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Oracles;
 
 public sealed partial class ValidationRoot
@@ -125,7 +123,7 @@ public sealed partial class ValidationRoot
             damage: 4,
             projectileHitSpawns);
         FailIf(
-            tingleRecord.BalloonAcceptsItemCollision(0x19) ||
+            ObjectCollisionDatabase.For(AgesGameContent.AssetRoot).PartEnabled(tingleRecord.BalloonPart, 0x19) ||
             projectileBalloonHit || projectileHitSpawns.Count != 0 ||
             tingleEntity.State != 1 || !tingleEntity.BalloonActive,
             "ITEMCOLLISION_SWORD_BEAM $19 used by ITEM_SWORD_BEAM $27 and " +
@@ -522,8 +520,10 @@ public sealed partial class ValidationRoot
             $" | finish@{departureUpdates}:{room079Ricky.PrecisePosition}");
 
         // isolate the script's unchecked writer after the real conversation proved reachability.
-        typeof(TingleEvent).GetField("_stage",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(tingleEvent,TingleEventStage.PostChartWait);
-        typeof(TingleEvent).GetField("_counter",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(tingleEvent,1);
+        int departureWrite = tingleDatabase.Commands.ToList().FindIndex(command =>
+            command is CutsceneWriteMemoryCommand { Binding: "w1Companion.var03" });
+        tingleEvent.Runner.Start(tingleDatabase.Commands, departureWrite);
+        tingleEntity.NativeScriptState[0x46] = 1; // source wait60 final countdown visit.
         try
         {
             byte inactiveMenu = _runtimeState.ReadField("wMenuDisabled");
@@ -578,7 +578,8 @@ public sealed partial class ValidationRoot
 
             TingleEvent upgradeEvent = _roomEvents.Get<TingleEvent>();
             FailIf(!upgradeEvent.TryInteractNpc(upgradeTingle.Npc), "Tingle's upgrade A-button request was rejected.");
-            StepRoomEventFrames(2);
+            // jumpifitemobtained and the var3d jump table each yield.
+            StepRoomEventFrames(3);
             FailIf(
                 upgradeEvent.Stage != TingleEventStage.SatchelPrompt ||
                 !_dialogue.ChoiceActive ||
@@ -691,5 +692,72 @@ public sealed partial class ValidationRoot
             "three `$84:$00 kooloo sparkles, the `$84:$04 pre-upgrade glow's " +
             "source OAM, four-update animation, global flicker and 120-update lifetime, friend/chart/Satchel/kooloo/" +
             "Ricky-departure script paths and companion tutorial `$d0:$01.");
+        ValidateTingleNativeScriptYields();
+
     }
+
+    [Godot.IgnoreMember]
+    private void ValidateTingleNativeScriptYields()
+    {
+        ReinitializeGameplayForValidation();
+        LoadValidationRoom(0, 0x79);
+        _player.WarpTo(new(24, 112));
+        StepGameplayUpdates(2, Vector2.Zero);
+        var actor = _entities.Entities<TingleRoomEntity>().Single();
+        FailIf(!actor.ApplySwordHit(new Rect2(actor.Npc.Position - new Vector2(4,4), new(8,8)),
+            actor.Npc.Position, 1, EnemyKnockbackStrength.Normal, []), "Tingle yield fixture requires the actual balloon hit.");
+        for (int visit = 0; !actor.Grounded && visit < 120; visit++) StepGameplayUpdates(1, Vector2.Zero);
+        FailIf(!actor.Grounded, "Tingle yield fixture failed to admit grounded handler.");
+
+        // Stage the source callscript after the separately proved real chart
+        // route. Both engines independently execute every following opcode,
+        // including the native var3f write and wait loop, return, and two
+        // distinct updates of the unchecked D1 companion writes.
+        const int callPc = 0x7e26;
+        var data = new TingleDatabase();
+        int index = data.Commands.ToList().FindIndex(command => command.Source.SourceLine == 9021);
+        FailIf(data.ScriptCursor(index) != callPc, "Tingle chart callscript address changed in the pinned US source.");
+        var owner = _roomEvents.Get<TingleEvent>();
+        owner.Runner.Start(data.Commands, index);
+        actor.NativeScriptState[0x46] = actor.NativeScriptState[0x47] = actor.NativeScriptState[0x7f] = 0;
+        var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 24, 112);
+        native.InitializeLinkGameplay();
+        int at = 0xd040 + _entities.InteractionSlot(actor) * 256;
+        native[at] = 1; native[at+1] = 0xc8;
+        native[at+11] = (byte)actor.Npc.Position.Y; native[at+13] = (byte)actor.Npc.Position.X;
+        native.AdvanceInteractions();
+        native[at+4] = 4;
+        native.Word(at+0x18, callPc);
+        native[at+6] = native[at+7] = native[at+0x3f] = 0;
+        foreach (int address in new[] { 0xd103, 0xd104, 0xcc8a, 0xcc8b })
+            native[address] = _runtimeState.ReadWramByte(address);
+
+        int visits = 0;
+        bool sawSignal = false, sawWait = false, sawCompanionVar03 = false, sawCompanionState = false;
+        while (visits++ < 250)
+        {
+            native[0xcc00] = (byte)_entities.FrameCounter;
+            native.AdvanceInteractions();
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            int cursor = native.Word(at+0x18);
+            FailIf(owner.NativeScriptCursor != cursor || actor.NativeScriptState.Word(0x58) != cursor ||
+                owner.Counter != native[at+6] || actor.NativeScriptState[0x7f] != native[at+0x3f] ||
+                actor.NativeScriptState.Word(0x75) != native.Word(at+0x35) ||
+                _runtimeState.ReadWramByte(0xd103) != native[0xd103] ||
+                _runtimeState.ReadWramByte(0xd104) != native[0xd104] ||
+                _runtimeState.ReadField("wDisabledObjects") != native[0xcc8a] ||
+                _dialogue.IsOpen != (native[0xcba0] != 0),
+                $"Tingle source yield {visits}: PC ${owner.NativeScriptCursor:x4}/${cursor:x4}, counter {owner.Counter}/{native[at+6]}, var3f {actor.NativeScriptState[0x7f]}/{native[at+0x3f]} or companion writes differ.");
+            sawSignal |= native[at+0x3f] == 1;
+            sawWait |= native[at+6] == 60;
+            sawCompanionVar03 |= native[0xd103] == 2 && native[0xd104] != 0x0a;
+            sawCompanionState |= native[0xd104] == 0x0a;
+            if (_dialogue.IsOpen) { _dialogue.Close(); native[0xcba0] = 0; }
+            if (cursor == 0x7dfe) break;
+        }
+        FailIf(visits >= 250 || !sawSignal || !sawWait || !sawCompanionVar03 || !sawCompanionState,
+            "Tingle source script must complete Kooloo, return, wait60 and both companion writes.");
+        ReinitializeGameplayForValidation();
+    }
+
 }

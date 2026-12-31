@@ -126,6 +126,7 @@ public sealed partial class ValidationRoot
             int destination = entering ? 0x4b : 0x4c;
             s.Link.WarpTo(new(entering ? 6 : 154, 88));
             s.Link.Face(entering ? Vector2I.Left : Vector2I.Right);
+            var source = s.Room;
             app.Step(1, entering ? Vector2.Left : Vector2.Right);
             rom.AdvanceInteractions(2);
             FailIf(!s.Scrolling || s.Room.Id != destination, $"Expected scroll to ${destination:x2}.");
@@ -133,10 +134,12 @@ public sealed partial class ValidationRoot
             rom.CopyRoom(s.Room);
             rom[0xcc30] = (byte)destination;
             rom.ParseObjectAddress(data.Root(0, destination));
+            var drawScroll=CreateDrawScroll(OracleGame.Seasons,source,s.Room,entering?Vector2I.Left:Vector2I.Right,new(entering?5:155,88));
             int frame = 0, last = s.Transitions.ScrollTotalFrames;
             app.Step(last + 1, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 rom.AdvanceInteractions(++frame);
+                if(drawScroll[0xcd04]!=2)drawScroll.Update();
                 if (frame == last) { rom.FinishScroll(); rom[0xcd00] = 1; }
                 var actor = s.Entities.InteractionSlots.Resolve(2) as DecorationRoomEntity;
                 // The native interaction dispatcher doesn't draw. The
@@ -145,9 +148,8 @@ public sealed partial class ValidationRoot
                 if (actor is not null && (rom[at] & 3) == 2 && frame != last)
                 {
                     Vector2 nativePosition = new(rom[at + 0x0d], rom[at + 0x0b]);
-                    Vector2 screen = s.Entities.WorldToScreen(nativePosition + actor.TransitionDrawOffset);
                     rom[at + 0x1a] = NativeScrollDrawFlags(OracleGame.Seasons, rom[at], rom[at + 0x1a],
-                        nativePosition, nativePosition - screen);
+                        nativePosition, drawScroll.CameraOrigin);
                 }
                 FailIf((actor != null) != (rom[at] != 0) || actor != null &&
                     (actor.Visible != ((rom[at + 0x1a] & 0x80) != 0) || actor.RemainingUpdates != rom[at+0x20]),

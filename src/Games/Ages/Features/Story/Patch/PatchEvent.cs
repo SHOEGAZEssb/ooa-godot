@@ -92,7 +92,6 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         _patchInitializing = true;
         if (!_upstairs)
         {
-            Context.Entities.ObjectFellInHole += OnObjectFellInHole;
             Cart!.SetScriptVisible(false);
         }
     }
@@ -158,18 +157,6 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
             case 2: UpdateCart(); break;
             case 4: case 5: UpdateBrokenItem(); break;
             case 6: case 7: UpdateFixedItem(); break;
-        }
-    }
-    private void OnObjectFellInHole(ObjectFellInHoleKind kind)
-    {
-        if (kind != ObjectFellInHoleKind.HarmlessHardhatBeetle) return;
-        // fallDownHole.s:@checkUpdateHoleEvent writes directly on the
-        // physical interaction's state-zero visit. A reused lower page
-        // can precede the manager; a higher page is consumed next pass.
-        for (int address = 0xcfd8; address < 0xcfe0; address += 2)
-        {
-            if (Read(address) != 0xff) continue;
-            Write(address, 0x80); Write(address + 1, 0x5f); break;
         }
     }
     public void UpdateDuringDialogueFrame() => UpdateFrame();
@@ -341,7 +328,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         _beetles.Add(Context.Entities.Entities<HardhatBeetleCharacter>().Last());
         return true;
     }
-    private void ClearHoleBuffer() { for (int i = 0; i < 8; i++) Write(0xcfd8 + i, 0xff); }
+    private void ClearHoleBuffer() => FallDownHoleEventBuffer.Clear(Context.Entities.RuntimeState);
     private void UpdateBrokenItem()
     {
         if (_broken is null) return;
@@ -413,7 +400,6 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     }
     public void Cancel()
     {
-        Context.Entities.ObjectFellInHole -= OnObjectFellInHole;
         Context.Player.CancelOwnedNativeState08(this);
         ReleaseInputControl(); EventResources.ReleaseFullScreenFade();
         if (_stairsClosed && ReferenceEquals(_room, Context.Rooms.CurrentRoom)) SetTile(0x49, 0x44);

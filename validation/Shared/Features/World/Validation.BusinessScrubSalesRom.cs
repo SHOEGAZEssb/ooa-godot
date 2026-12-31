@@ -136,7 +136,7 @@ public sealed partial class ValidationRoot
                         entities.SetScreenTransitionOffsets(new(-512,0),Vector2.Zero);
                         var expected=NativeScrollDrawFlags(game,0x82,initialFlags,
                             new Vector2(rom[childAddress+0x0d],rom[childAddress+0x0b]),
-                            -entities.ToScreen(child.TransitionDrawOffset),childAddress);
+                            new Vector2(512, 0),childAddress);
                         entities.ApplyNativeScrollDrawBoundary();
                         var physical=TasObjectSlots.Capture(session,root._scene.Player,true).Slots["interaction"][15];
                         FailIf(expected!=0 || child.Visible || child.NativeDrawFlags!=expected ||

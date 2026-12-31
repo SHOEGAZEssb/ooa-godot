@@ -8,6 +8,23 @@ internal sealed class TingleDatabase
 
     internal TingleRecord Record { get; }
     internal TimedSparkleVisual UpgradeGlowVisual { get; }
+    internal IReadOnlyList<CutsceneCommand> Commands =>
+        CutsceneCommandCatalog.Load(AgesGameContent.AssetRoot + "cutscenes/tingle_commands.tsv");
+    private IReadOnlyList<int>? _scriptCursors;
+    internal int ScriptCursor(int index)
+    {
+        if (_scriptCursors is null)
+        {
+            var rows = GeneratedTable.Load(AgesGameContent.AssetRoot + "cutscenes/tingle_script_cursors.tsv",
+                new GeneratedTableSchema("Tingle script cursors", GeneratedTableKeySemantics.Ordered,
+                    ["index", "cursor"], headerRequired: true)).Rows;
+            if (rows.Count != Commands.Count)
+                throw new InvalidOperationException("Tingle's native script cursor table does not match the command graph.");
+            _scriptCursors = rows.Select((row, i) => row.UnsignedDecimal(0) == i ? row.HexWord(1) :
+                throw row.Invalid(0, "sequential command index")).ToArray();
+        }
+        return _scriptCursors[index];
+    }
 
     internal TingleDatabase()
     {
@@ -49,7 +66,7 @@ internal sealed class TingleDatabase
                     "explosion-sprite", "explosion-tile-base",
                     "explosion-palette", "explosion-y-offset",
                     "explosion-x-offset",
-                    "balloon-active-collisions", "secret-index",
+                    "secret-index",
                     "return-secret-index", "source"
                 ],
                 headerRequired: true)).SingleRow();
@@ -70,8 +87,8 @@ internal sealed class TingleDatabase
             row.UnsignedDecimal(31), row.UnsignedDecimal(32),
             row.RequiredString(33), row.UnsignedDecimal(34),
             row.UnsignedDecimal(35), row.Decimal(36, -128, 127),
-            row.Decimal(37, -128, 127), row.RequiredString(38),
-            row.HexByte(39), row.HexByte(40), row.RequiredString(41));
+            row.Decimal(37, -128, 127),
+            row.HexByte(38), row.HexByte(39), row.RequiredString(40));
 
         GeneratedTable animations = GeneratedTable.Load(
             AgesGameContent.AssetRoot + "objects/tingle_animations.tsv",
@@ -126,7 +143,6 @@ internal sealed class TingleDatabase
                 ExplosionSprite: "spr_common_sprites",
                 ExplosionTileBase: 0x0c, ExplosionPalette: 2,
                 ExplosionYOffset: -16, ExplosionXOffset: 0,
-                BalloonActiveCollisions: "00001111111101100000000100000000",
                 SecretIndex: 0x07, ReturnSecretIndex: 0x17
             } || Record.KoolooSparkleOffsets is not
             [
@@ -210,28 +226,6 @@ internal readonly record struct TingleRecord(
     int ExplosionPalette,
     int ExplosionYOffset,
     int ExplosionXOffset,
-    string BalloonActiveCollisions,
     int SecretIndex,
     int ReturnSecretIndex,
-    string Source)
-{
-    internal bool BalloonAcceptsItemCollision(int sourceCollision)
-    {
-        if ((uint)sourceCollision >= BalloonActiveCollisions.Length ||
-            BalloonActiveCollisions.Length != 0x20)
-        {
-            throw new InvalidOperationException(
-                $"PART_TINGLE_BALLOON $44 cannot resolve item collision " +
-                $"${sourceCollision:x2} from imported active-collision bits.");
-        }
-        char active = BalloonActiveCollisions[sourceCollision];
-        return active switch
-        {
-            '0' => false,
-            '1' => true,
-            _ => throw new InvalidOperationException(
-                "PART_TINGLE_BALLOON $44 imported a non-binary " +
-                "active-collision bit.")
-        };
-    }
-}
+    string Source);

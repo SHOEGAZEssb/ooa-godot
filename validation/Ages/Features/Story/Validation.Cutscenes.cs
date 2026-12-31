@@ -1022,11 +1022,30 @@ public sealed partial class ValidationRoot
         FailIf(
             !impaEvent.HelpWaitingAtEdge || _roomEvents.Active,
             "Room 0:7a did not arm INTERAC_MISCELLANEOUS_1 $6b:$00.");
-        impaEvent.UpdateHelpFrame(upPressed: true);
+        Godot.Input.ActionPress("move_up");
+        _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+        Godot.Input.ActionRelease("move_up");
         FailIf(_dialogue.IsOpen, "Impa's help text triggered before Link's Y coordinate was below $07.");
 
         _player.WarpTo(new Vector2(0x38, 0x06));
-        impaEvent.UpdateHelpFrame(upPressed: true);
+        int observedHelpMask = -1;
+        bool observedHelpText = false;
+        var probe = new NativeCategoryProbe(NativeObjectPool.Interaction, () =>
+        {
+            observedHelpMask = _runtimeState.ReadField("wDisabledObjects");
+            observedHelpText = _dialogue.IsOpen;
+        });
+        var help = _entities.EntityAdapters<NativeLogicOnlyRoomEntity>().Single(actor => actor.Npc.Record.Id == 0x6b);
+        int helpSlot = _entities.InteractionSlots.RequireIndex(help);
+        int later = Enumerable.Range(helpSlot + 1, 15 - helpSlot).First(i => _entities.InteractionSlots.At(i) is null);
+        _entities.InteractionSlots.Bind(probe, later);
+        _entities.AddEntity(probe);
+        Godot.Input.ActionPress("move_up");
+        _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+        Godot.Input.ActionRelease("move_up");
+        FailIf(observedHelpMask != 1 || !observedHelpText,
+            "A later physical interaction must observe the help controller's mask and text on the trigger visit.");
+        _entities.RetireEntity(probe);
         FailIf(
             !_dialogue.IsOpen || _dialogue.CurrentMessage != "HELLLLP!!!" ||
             _dialogue.Position.Y != 96 || _player.CutsceneControlled || !impaEvent.DisablesLink ||
@@ -1407,7 +1426,9 @@ public sealed partial class ValidationRoot
         LoadValidationRoom(0, 0x7a);
         _player.WarpTo(new Vector2(0x38, 0x06));
         _player.Face(Vector2I.Up);
-        impaEvent.UpdateHelpFrame(upPressed: true);
+        Godot.Input.ActionPress("move_up");
+        _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+        Godot.Input.ActionRelease("move_up");
         FailIf(
             impaEvent.HelpWaitingAtEdge || _roomEvents.Active || _dialogue.IsOpen,
             "Room 0:7a flag $40 did not suppress TX_0100 on re-entry.");
@@ -2435,8 +2456,16 @@ public sealed partial class ValidationRoot
                 continue;
             }
             if (_player.AgesLinkCutscenePathPending) _player.AdvanceApplicationUpdate();
+            var impa = _roomEvents.Get<ImpaIntroEvent>();
+            bool helpInputOnEntry = impa.HelpSimulatedInputActive;
+            if (helpInputOnEntry) impa.UpdateSpecialObjectFrame();
             _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
-            _roomEvents.Update(1.0 / 60.0);
+            // This isolated legacy fixture ordinarily invokes special objects
+            // after interactions. For the help-to-Link handoff, the native
+            // special-object phase must not consume newly installed input.
+            if (helpInputOnEntry || impa.HelpSimulatedInputActive) _roomEvents.UpdateFrame();
+            else _roomEvents.Update(1.0 / 60.0);
+            if (helpInputOnEntry) _transitions.CheckRoomExit(_player);
             // this isolated event fixture explicitly supplies the shared tails.
             _player.PublishNativeWalkAnimation();
             if (!_roomEvents.ObjectUpdateSuspended)
@@ -2453,6 +2482,26 @@ public sealed partial class ValidationRoot
         MakuSproutRescueEvent rescue = _roomEvents.Get<MakuSproutRescueEvent>();
         MakuSproutRescueDatabase database = rescue.Database;
         MakuSproutRescueDatabaseEventRecord record = database.Record;
+        var gateRom = ValidationRom.LoadCleanUs(OracleGame.Ages).Span;
+        const int gateBank = 0x0a * 0x4000;
+        for (int subId = 0; subId < 2; subId++)
+        for (int state = 0; state < 4; state++)
+        {
+            var phase = database.GatePhase(subId, state);
+            int tiles = gateBank + (state >= 2 ? 0x1fa2 : state == 0 && subId == 1 ? 0x1f99 : 0x1f90);
+            int puffs = gateBank + 0x1fab + state * 9;
+            FailIf(phase.Interleaved != ((state & 1) == 0) || phase.Tiles.Length != gateRom[tiles] ||
+                phase.Puffs.Length != gateRom[puffs], $"Maku gate subtype {subId} phase {state}: source table shape.");
+            for (int i = 0; i < phase.Tiles.Length; i++)
+            {
+                int at = tiles + 1 + i * 4;
+                FailIf(phase.Tiles[i] != new MakuGateTile(gateRom[at], gateRom[at + 1], gateRom[at + 2], gateRom[at + 3]),
+                    $"Maku gate subtype {subId} phase {state}: source tile {i}.");
+            }
+            for (int i = 0; i < phase.Puffs.Length; i++)
+                FailIf(phase.Puffs[i] != new Vector2(gateRom[puffs + 2 + i * 2], gateRom[puffs + 1 + i * 2]),
+                    $"Maku gate subtype {subId} phase {state}: source puff order {i}.");
+        }
         var roomDatabase = new MakuSproutRoomDatabase();
         MakuSproutRoomRecord roomRecord = roomDatabase.Record;
         int originalState = _saveData.MakuTreeState;
@@ -4148,9 +4197,9 @@ public sealed partial class ValidationRoot
                 int nayruFrame = currentActors["Nayru"].CurrentAnimationFrame;
                 int ralphFrame = currentActors["Ralph"].CurrentAnimationFrame;
                 bool ghostAdvanced = false;
-                nayruIntro.UpdateDuringDialogueFrame();
+                _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
                 ghostAdvanced |= textboxGhost.CurrentAnimationFrame != ghostFrame;
-                nayruIntro.UpdateDuringDialogueFrame();
+                _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
                 ghostAdvanced |= textboxGhost.CurrentAnimationFrame != ghostFrame;
                 FailIf(
                     !ghostAdvanced ||
@@ -4237,7 +4286,45 @@ public sealed partial class ValidationRoot
             Vector2 risePosition = riseUpdate == 0 && initialRise
                 ? OracleObjectPosition.FromPixels(currentActors["GhostVeran"].Position).PrecisePosition
                 : nayruIntro.GhostRisePosition;
+            bool alarmVisit = nayruIntro.CommandRunner.CurrentCommand is CutsceneNativeCommand { Handler: "SignalImpaReveal" };
+            bool escapeVisit = nayruIntro.CommandRunner.CurrentCommand is CutsceneNativeYieldCommand { Handler: "BeginNayruAudienceEscape" };
+            int observedSignal = -1;
+            PartMovementScratchProbe? signalProbe = null;
+            if (alarmVisit || escapeVisit)
+            {
+                signalProbe = new PartMovementScratchProbe(() => observedSignal = _runtimeState.ReadWramByte(0xcfd0));
+                _entities.EnemySlots.Bind(signalProbe, 15);
+                _entities.AddEntity(signalProbe);
+            }
             StepGameplayUpdates(1, Vector2.Zero);
+            if (signalProbe is not null) _entities.RetireEntity(signalProbe);
+            if (alarmVisit)
+            {
+                // Impa's actual script visit is after ENEMY and before all
+                // audience slots: they must install source animation on the
+                // same update, without ticking the new animation or wait.
+                FailIf(observedSignal != 0x0d || _runtimeState.ReadWramByte(0xcfd0) != 0x0e ||
+                    nayruIntro.CommandRunner.Counter != 60,
+                    "Impa reveal must publish the alarm in its own visit and install the source wait once.");
+                foreach (var (name, animation) in new (string, int)[]
+                    { ("Bear", 2), ("Monkey", 6), ("Rabbit", 2), ("Boy", 2), ("Bird", 1) })
+                {
+                    NpcCharacter audience = currentActors[name];
+                    var nativeAnimation = new ObjectAnimationRom(0, audience.Record.Id);
+                    nativeAnimation.Set(animation);
+                    FailIf(audience.CurrentAnimationCounter != nativeAnimation.Counter ||
+                        audience.CurrentAnimationParameter != nativeAnimation.Parameter,
+                        $"Audience {name} must install the original shocked animation on Impa's signal visit.");
+                }
+            }
+            if (escapeVisit)
+            {
+                // state5 writes $10 before updateAllObjects, so even the
+                // earlier ENEMY probe sees it before any audience dispatch.
+                FailIf(observedSignal != 0x10 ||
+                    SomariaPrivate<List<FleeingAudience>>(nayruIntro, "_nayruFleeingAudience").Count != 5,
+                    "Native palette-complete state must publish escape before all five physical audience visits.");
+            }
             if (initialRise)
             {
                 Vector2 expected = risePosition;

@@ -19,10 +19,14 @@ internal sealed partial class NativeRomAssets
         ObjectConstants("dungeon_boss", ("pumpkin-body-palette", _rom[body + 13] & 7),
             ("pumpkin-ghost-palette", _rom[ghost + 10] & 7));
 
+        int cube = _symbols["interactionCode19@state0"];
+        if (_rom[cube + 10] != 0x3e || _rom[cube + 12] != 0xcd ||
+            Word(cube + 13) != _symbols["objectSetCollideRadius"])
+            throw new System.IO.InvalidDataException("Colored cube state zero must call objectSetCollideRadius with an immediate.");
         var movement = new List<(string, int)>
         {
             ("treasure-puff-wait", _rom[_symbols["interactionCode60@spawnMode1"] + 12]), ("platform-speed", 20),
-            ("platform-wait", 8), ("cube-push-frames", 20), ("cube-hole-frames", 10), ("move-block-sound", 0x7f)
+            ("platform-wait", 8), ("cube-push-frames", 20), ("cube-hole-frames", 10), ("cube-collision-radius", _rom[cube + 11]), ("move-block-sound", 0x7f)
         };
         int radii = _symbols["interactionCode79@collisionRadii"];
         for (int i = 0; i < 6; i++)

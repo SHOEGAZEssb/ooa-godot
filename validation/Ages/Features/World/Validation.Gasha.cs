@@ -115,8 +115,25 @@ public sealed partial class ValidationRoot
                 foreach (int offset in new[] { 0x0a, 0x0c, 0x0e })
                     native[0xd140 + offset] = memory.ReadWramByte(nutAddress + offset);
                 native.AdvanceInteractions(entities.FrameCounter);
+                // A later physical slot must see the state5 writes in the
+                // same pass (not after all interactions in a controller tail).
+                int observedState = -1, observedForceState = -1;
+                long observedRngCalls = -1;
+                var observer = new NativeCategoryProbe(NativeObjectPool.Interaction, () =>
+                {
+                    observedState = (int)nut.State;
+                    observedForceState = memory.ReadField("wLinkForceState");
+                    observedRngCalls = entities.Random.Calls - rng.Calls;
+                });
+                int laterSlot = Enumerable.Range(nutSlot + 1, 16 - nutSlot - 1)
+                    .First(index => entities.InteractionSlots.At(index) is null);
+                entities.InteractionSlots.Bind(observer, laterSlot);
+                entities.AddEntity(observer);
                 root._scene.Dialogue.Close();
                 app.Step(1, Vector2.Zero);
+                FailIf(observedState != native[0xd144] || observedForceState != 4 ||
+                    observedRngCalls != native.RandomCalls,
+                    $"{game} later interaction did not observe Gasha state5's native reward and RNG writes in its pass.");
                 FailIf(!save.HasHarvestedFirstGashaNut || native[0xd142] != 4 ||
                     inventory.UnappraisedRingAt(0) != native.ReadNativeByte(memory.FieldAddress("wUnappraisedRings")) ||
                     entities.Random.Calls - rng.Calls != native.RandomCalls || native.RandomCalls != 1,
@@ -136,7 +153,8 @@ public sealed partial class ValidationRoot
                     $"{game} state04 must initialize the two-handed reward pose while text is active.");
                 root._scene.Dialogue.Close();
                 app.Step(1, Vector2.Zero);
-                FailIf(nut.State != InteractionState.Disappearing || !player.IsHoldingItemTwoHands,
+                FailIf(observedState != (int)InteractionState.Disappearing ||
+                    nut.State != InteractionState.Disappearing || !player.IsHoldingItemTwoHands,
                     $"{game} state6 starts disappearance immediately and retains state04 until objects are enabled.");
                 app.Step(99, Vector2.Zero);
                 int tile = rooms.CurrentRoom.GetMetatile(spot.TreeTopLeft);

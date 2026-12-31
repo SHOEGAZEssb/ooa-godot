@@ -77,6 +77,7 @@ internal sealed partial class NativeRomAssets
         Records("effects", "mode\teffects", "objectCollisionTable", _ages ? 0x7d : 0x73, CollisionTypeCount);
         Records("enemy_masks", "id\tmask", enemyMasks, enemyCount, CollisionMaskBytes);
         Records("part_masks", "id\tmask", partMasks, _ages ? 0x5a : 0x54, CollisionMaskBytes);
+        Records("part_data", "id\tattributes", "partData", _ages ? 0x5b : 0x54, 8);
         Records("enemy_modes", "id\tmode", "enemyData", enemyCount, 4, 1);
         // keep the existing output path so a prior generated pack upgrades in place.
         Records("item_types", "id\tattributes", "itemAttributes", itemCount, 4);

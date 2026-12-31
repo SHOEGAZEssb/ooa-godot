@@ -5,7 +5,7 @@ namespace Oracles;
 /// Shared $46:$00/$01 and $47 shop flow: retail purchases, stock carrying,
 /// theft prevention, and the hidden shop's chest-choice game.
 /// </summary>
-internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDialogueRoomEvent
+internal sealed partial class LynnaShopEvent : IRoomEntryEvent
 {
 
     private readonly RoomEventContext _context;
@@ -49,6 +49,7 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
     }
 
     public bool HasState => _stage != LynnaShopEventStage.Inactive;
+    public bool RequiresRoomEventUpdate => false;
     // shopkeeperState1 and its stopLink scripts own the native mask, not a
     // special Link cutscene or the legacy room-event freeze.
     public bool BlocksGameplay => !_theftInProgress && (_stage switch
@@ -138,8 +139,17 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
         return true;
     }
 
-    public void UpdateFrame()
+    public void UpdateFrame() { }
+
+    internal void AdvanceKeeperSlot(LynnaShopkeeperRoomEntity slot)
     {
+        if (!MatchesCurrentRoom()) return;
+        if (_context.DialogueOpen)
+        {
+            UpdateChestPrizeVisual();
+            if (_context.Dialogue.AllowsNativeScriptCommands) AdvanceCheckout();
+            return;
+        }
         if (_advanceTheft is { } theft) { theft.Advance(); return; }
         UpdateChestPrizeVisual();
         if (UpdateHiddenShop())
@@ -200,9 +210,6 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
                 _purchaseInput.SetDisabledObjects(ShopFreeze);
                 _stage = LynnaShopEventStage.GrantPurchase;
                 break;
-            case LynnaShopEventStage.GrantPurchase:
-                GrantPurchase();
-                break;
             case LynnaShopEventStage.NotEnoughRupees:
                 // shopkeeperCancelPurchase writes var3a, then enableallobjects yields.
                 _stage = LynnaShopEventStage.UnlockRejected;
@@ -216,15 +223,6 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
                 _purchaseInput.SetDisabledObjects(0);
                 _item!.BeginPurchase(_context.Player);
                 _stage = LynnaShopEventStage.Restock;
-                break;
-            case LynnaShopEventStage.Restock:
-                // $47 precedes $46 in the object list, so state 4 runs a visit later.
-                ReturnHeldItem();
-                break;
-
-            case LynnaShopEventStage.ItemText:
-                if (DialogueClosed())
-                    FinishPurchase();
                 break;
 
             case LynnaShopEventStage.TheftDown:
@@ -298,11 +296,23 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
 
     private const byte ShopFreeze = 0x81;
 
-    public void UpdateDuringDialogueFrame()
+    internal void AdvanceStockSlot(LynnaShopItemRoomEntity slot)
     {
-        UpdateChestPrizeVisual();
-        if (_context.Dialogue.AllowsNativeScriptCommands)
-            AdvanceCheckout();
+        if (!ReferenceEquals(slot.Node, _item)) return;
+        // $47 states 3/4/5 run on their own admitted visit, before or
+        // after the keeper according to the actual physical allocation.
+        switch (_stage)
+        {
+            case LynnaShopEventStage.GrantPurchase:
+                GrantPurchase();
+                break;
+            case LynnaShopEventStage.Restock:
+                ReturnHeldItem();
+                break;
+            case LynnaShopEventStage.ItemText:
+                if (DialogueClosed()) FinishPurchase();
+                break;
+        }
     }
 
     private void AdvanceCheckout()
@@ -398,11 +408,8 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
         if (_item is { } item)
         {
             item.FinishPurchase(_context.Player);
-            // The state5 visit can occur after the regular entity sweep
-            // during textbox dispatch. Retire its slot on that visit.
-            var stock = _context.Entities.EntityAdapters<LynnaShopItemRoomEntity>()
-                .FirstOrDefault(candidate => ReferenceEquals(candidate.Node, item));
-            if (stock is not null) _context.Entities.RetireEntity(stock);
+            // The stock reports EndsInteractionPass to the physical walker,
+            // which retires the removed slot before the next update.
         }
         _item = null;
         FinishShopkeeperTalk();

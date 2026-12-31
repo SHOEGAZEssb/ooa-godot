@@ -76,7 +76,8 @@ public sealed partial class ValidationRoot
 
         // bank1.func_4493 enters with screenTransitionState2's clamped high byte.
         var rom = new LinkCollisionRom(bankedStack: true, game: game);
-        rom[ages ? 0xcc2c : 0xcc48] = 0xd1;
+        int linkIndex = ages ? 0xcc2c : 0xcc48;
+        rom[linkIndex] = 0xd1;
         rom[0xcd02] = (byte)direction; rom[0xd100] = 3; rom[0xd101] = SpecialObjectId.Moosh; rom[0xd108] = (byte)direction;
         rom.Word(0xd10a, (int)(boundary.Y * 256)); rom.Word(0xd10c, (int)(boundary.X * 256));
         Vector2 linkBefore = player.PrecisePosition;
@@ -107,10 +108,17 @@ public sealed partial class ValidationRoot
         for (int i = 0; i < 40 && session.Transitions.RoomPackTransitionActive; i++)
             app.Step(1, Vector2.Zero, batched: batched);
         FailIf(session.Transitions.RoomPackTransitionActive, $"{game} mounted room pack did not finish its fade.");
-        if (CompanionRuntimeState.ControlsLink(memory))
-            FailIf(!player.CompanionRideActive || memory.ReadWramByte(0xd030) != 0x18 ||
-                ((int)(player.PrecisePosition.X * 256) & 0xff) != ((int)(linkBefore.X * 256) & 0xff) ||
-                ((int)(player.PrecisePosition.Y * 256) & 0xff) != ((int)(linkBefore.Y * 256) & 0xff),
+        // the native cutscene05 wrap leaves wLinkObjectIndex on D1. Execute
+        // the following bank5 func_410d rider tail; it copies the companion's
+        // high position bytes but preserves the Link fractions and animation.
+        rom[0xd030] = 0x18;
+        if (rom[linkIndex] == 0xd1)
+            rom.Call(ages ? 0x410d : 0x40f1, bank: 5, objectPage: 0xd1);
+        FailIf(rom[linkIndex] != 0xd1 || memory.ReadField("wLinkObjectIndex") != rom[linkIndex] ||
+                !player.CompanionRideActive || !CompanionRuntimeState.ControlsLink(memory) ||
+                memory.ReadWramByte(0xd030) != rom[0xd030] ||
+                ((int)(player.PrecisePosition.X * 256) & 0xff) != (rom.Word(0xd00c) & 0xff) ||
+                ((int)(player.PrecisePosition.Y * 256) & 0xff) != (rom.Word(0xd00a) & 0xff),
                 $"{game} mounted room pack release must retain native rider pose and fractions: active {player.CompanionRideActive}, " +
                 $"mode {memory.ReadWramByte(0xd030):x2}, XY {player.PrecisePosition} from {linkBefore}.");
     }

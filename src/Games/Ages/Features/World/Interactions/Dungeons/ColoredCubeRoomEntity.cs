@@ -38,6 +38,7 @@ internal sealed partial class ColoredCubeRoomEntity : DungeonInteractionVisualEn
     public ColoredCubePuzzleState ColoredCubePuzzleState => _puzzle;
     internal int Orientation => _orientation;
     internal bool Moving => _moving;
+    internal int CollisionRadius => _data.CubeCollisionRadius;
     internal int NativeSubId => _initialOrientation;
     internal int NativeState => !_initialized ? 0 : _moving ? 2 : 1;
     internal int NativePushCounter => _pushCounter;
@@ -214,7 +215,7 @@ internal sealed partial class ColoredCubeRoomEntity : DungeonInteractionVisualEn
         // The native endpoint publication calls objectPreventLinkFromPassing
         // once after restoring collision, not during the intermediate roll.
         if (player is not null)
-            LinkObjectBlocking.PreventPassing(player, Position, 6, 6);
+            LinkObjectBlocking.PreventPassing(player, Position, _data.CubeCollisionRadius, _data.CubeCollisionRadius);
     }
 
     private void SetCubeCollision(byte collision) =>

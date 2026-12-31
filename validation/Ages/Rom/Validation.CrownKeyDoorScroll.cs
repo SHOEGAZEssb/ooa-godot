@@ -91,7 +91,7 @@ public sealed partial class ValidationRoot
                 {
                     if ((rom[0xd25a] & 0x80) != 0)
                         rom[0xd25a] = NativeScrollDrawFlags(OracleGame.Ages, rom[0xd240], rom[0xd25a],
-                            new Vector2(rom[0xd24d], rom[0xd24b]), -_entities.ToScreen(keys[0].TransitionDrawOffset));
+                            new Vector2(rom[0xd24d], rom[0xd24b]), scroll.CameraOrigin);
                     FailIf(keys[0].Initialized != (rom[0xd244] != 0) || keys[0].Counter != rom[0xd246] ||
                         keys[0].Z != unchecked((sbyte)rom[0xd24f]) || keys[0].Visible != ((rom[0xd25a]&0x80) != 0),
                         context+": outgoing key initialization/frozen state differs.");

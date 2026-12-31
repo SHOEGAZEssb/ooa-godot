@@ -152,6 +152,9 @@ public sealed partial class ValidationRoot
         _saveData.SetRoomFlag(
             group, roomId, OracleSaveData.RoomFlagItem);
         LoadValidationRoom(group, roomId);
+        pickup = _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Single();
+        FailIf(!pickup.NativeInitializationPending || pickup.Npc.Visible,
+            "Collected flippers must still reserve their source interaction slot before the first visit.");
         _entities.AdvanceEntityFrames(frame, _player);
         FailIf(
             _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Count() != 0 ||

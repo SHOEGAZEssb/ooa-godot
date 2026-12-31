@@ -67,8 +67,6 @@ internal sealed class WingDungeonCollapseEvent : IRoomEntryEvent,
                 $"{_context.Rooms.ActiveGroup:x}:{room.Id:x2}.");
         }
         _stage = WingDungeonCollapseStage.AwaitingRockLift;
-        // The placed interaction owns the native page and state-zero gate.
-        _context.Entities.EntityAdapters<WingDungeonCollapseRoomEntity>().SingleOrDefault()?.ArmGate();
     }
 
     internal void RestoreCollapsedEntrance(int group, OracleRoomData room)
@@ -98,7 +96,6 @@ internal sealed class WingDungeonCollapseEvent : IRoomEntryEvent,
                 "being replaced by standard ground $3a.");
         }
 
-        ObserveTriggerTile();
     }
 
     // The state-zero interaction checks the tile each visit, including when

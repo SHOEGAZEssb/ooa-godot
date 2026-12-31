@@ -40,8 +40,8 @@ internal sealed class NayruPortalMotion(NayruIntroEventRecord data)
                 {
                     var position = OracleObjectPosition.FromPixels(actor.Position);
                     actor.Position = new OracleObjectPosition(
-                        (ushort)(0x3800 | (position.YFixed & 0xff)),
-                        (ushort)(0x2800 | (position.XFixed & 0xff))).PrecisePosition;
+                        (ushort)((data.NayruLandingY << 8) | (position.YFixed & 0xff)),
+                        (ushort)((data.NayruLandingX << 8) | (position.XFixed & 0xff))).PrecisePosition;
                     _zFixed = data.NayruTransferZ;
                     Counter1 = data.NayruLandingDelay;
                     Substate = 6;

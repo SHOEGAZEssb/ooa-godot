@@ -14,7 +14,7 @@ internal sealed class ObjectCollisionDatabase
     internal int PartCount => _parts.Length;
     private readonly byte[][] _effects, _enemies, _parts;
     private readonly int[] _enemyModes = new int[0x80];
-    private readonly byte[][] _itemAttributes;
+    private readonly byte[][] _itemAttributes, _partAttributes;
 
     private ObjectCollisionDatabase(string assetRoot)
     {
@@ -37,6 +37,8 @@ internal sealed class ObjectCollisionDatabase
             _enemyModes[id] = row.HexByte(1);
             _ = row.RequiredString(2);
         }
+        _partAttributes = LoadRows("part_data", "id", "attributes", 8);
+        if (_partAttributes.Length < PartCount) throw new InvalidOperationException($"{AssetRoot}: missing partData attributes.");
         _itemAttributes = LoadRows("item_types", "id", "attributes", 4);
         if (_itemAttributes.Length != 0x2c || _itemAttributes.Any(row => (row[0] & 0x7f) >= 0x20))
             throw new InvalidOperationException($"{AssetRoot}: itemAttributes requires $2c native item rows.");
@@ -92,6 +94,12 @@ internal sealed class ObjectCollisionDatabase
         return new(source[0], source[1] >> 4, source[1] & 0xf, source[2], source[3]);
     }
 
+    internal (int RadiusY, int RadiusX) PartRadii(int id)
+    {
+        if (id < 0 || id >= _partAttributes.Length) throw new ArgumentOutOfRangeException(nameof(id));
+        int packed = _partAttributes[id][2];
+        return (packed >> 4, packed & 15);
+    }
     internal int ItemType(int id) => ItemAttributes(id).CollisionType & 0x7f;
     internal int ItemColumn(RoomEntityItemCollision item) => item switch
     {

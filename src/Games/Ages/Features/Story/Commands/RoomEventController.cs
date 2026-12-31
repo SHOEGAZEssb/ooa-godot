@@ -320,7 +320,6 @@ public sealed class RoomEventController
         _context.Entities.RoomOfRitesCollapse=Get<BlackTowerEndingEvent>().BeginRoomOfRitesCollapse;
         Get<BlackTowerPossessionEvent>().BeginEscapeAttempt=Get<BlackTowerEscapeAttemptEvent>().Begin;
         Get<RemoteMakuFifthEssenceEvent>().SpawnTunnelGoron=Get<GoronCaveEvent>().SpawnTunnelGoron;
-        _context.Entities.ObjectFellInHole += NotifyObjectFellInHole;
         _context.Entities.DungeonEssenceTriggered += Get<DungeonEssenceEvent>().Begin;
         _context.Entities.WallRetractionTriggered += Get<WallRetractionEvent>().Begin;
         Get<SeaFairyEvent>().BeginWhiteFade = Get<CleanSeasEvent>().BeginFade;
@@ -425,8 +424,6 @@ public sealed class RoomEventController
     {_context.SaveFile=save;_context.ResetGame=reset;}
     internal void NotifyBraceletTileLifted(BraceletTileLifted lifted) =>
         Get<WingDungeonCollapseEvent>().OnTileLifted(lifted);
-    internal void NotifyObjectFellInHole(ObjectFellInHoleKind kind) =>
-        Get<ToiletHandEvent>().OnObjectFellInHole(kind);
     internal void SetSecretMenuOpener(Func<int, Action<bool>, bool> opener)
     {
         Get<WildTokayGameEvent>().SetSecretMenuOpener(opener);

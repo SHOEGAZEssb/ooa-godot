@@ -631,6 +631,11 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
                 Observe(command, $"Memory:{write.Binding}", value: write.Value);
                 return CommandResult.Continue;
 
+            case CutsceneSpawnItemCommand item:
+                host.SpawnItem(item);
+                Observe(command, "SpawnItem", value: item.TreasureId);
+                return CommandResult.Yield;
+
             case CutsceneGiveItemCommand item:
                 if (host.TrySpawnScriptTreasure(item))
                 {

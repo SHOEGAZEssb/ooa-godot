@@ -134,10 +134,11 @@ internal static partial class NativeIndexCompiler
                 "ambiGuard_tossesLinkOut_scriptTable", "ambiGuard_attacksLink_scriptTable", "func_03_7493@table_7513",
             }) Bind(name);
             Bind("objectMakeTileSolid");
+            Bind("objectSetCollideRadius");
             if (game == "ages") foreach (string name in new[]
             {
                 "pumpkinHead_body_state08", "pumpkinHead_ghost_state08", "interactionCode60@spawnMode1",
-                "interactionCode79@collisionRadii", "interactionCodea4@state0", "treasureObjectData30",
+                "interactionCode19@state0", "interactionCode79@collisionRadii", "interactionCodea4@state0", "treasureObjectData30",
                 "interactionCodea4@state1", "interactionCodea4@angles", "interactionCode78@tileReplacement",
                 "interactiondc_subid0D", "interactiondc_subid0E@state1", "partCode33@subid0_state0", "func_65d5",
                 "moonlitGrotto_onArmosSwitchPressed", "moonlitGrotto_orb", "partCode24@normalStatus",

@@ -12,14 +12,15 @@ public sealed partial class ValidationRoot
         foreach(bool batched in new[]{false,true})
         {
             ReinitializeGameplayForValidation();LoadValidationRoom(4,0x13);
-            var parent=StagePumpkinBody();var boss=(PumpkinHeadBoss)parent.Node;
-            F1Retain(parent);F1Set(boss,"_initialized",true);
+            var parent=StagePumpkinBody(retainFollowers: true);var boss=(PumpkinHeadBoss)parent.Node;
+            F1Retain(parent, retainPumpkinFollowers: true);F1Set(boss,"_initialized",true);
             _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(120,144));_player.Face(Vector2I.Up);
             _runtimeState.SetWramByte(0xcc8a,9);_runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
             _runtimeState.SetWramByte(AgesWramAddress.wScrollMode,0);_entities.AddEntity(new ProjectileMotionContactSuppression());
             Vector2 body=new(120,88),head=body+(fractional?new Vector2(.75f,.25f):Vector2.Zero);
             boss.Position=body;F1Set(boss,"_precisePosition",body);F1Set(boss,"_headPosition",head);F1Set(boss,"_headZ",-16);
             F1Set(boss,"_bodyZFixed",0);F1Set(boss,"_state",BossState.Firing);F1Set(boss,"_counter",37);F1Set(boss,"_angle",angle);
+            F1Set(boss,"_headAngle",angle);F1Set(boss,"_headFireState",0x0c);F1Set(boss,"_headFireCounter",1);
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,0,120,144)
                 {HostileEnemiesEnabled=true,HostilePartsEnabled=true,PostObjectCollisionsEnabled=false};
             native.InitializeLinkGameplay();native[0xcd00]=0;native[0xcc8a]=9;native[AgesWramAddress.wWarpsDisabled]=1;

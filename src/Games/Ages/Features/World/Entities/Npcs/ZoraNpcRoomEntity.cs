@@ -8,7 +8,7 @@ internal sealed class ZoraNpcRoomEntity(NpcCharacter actor)
 {
     private bool _storyInitialized;
     public override bool RefreshStoryState => !_storyInitialized || Entity.BaseRecord.SubId < 0x0a;
-    public bool RefreshVisibility => !_storyInitialized;
+    public override bool RefreshVisibility => !_storyInitialized;
     public override void CompleteStoryInitialization() => _storyInitialized = true;
 
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

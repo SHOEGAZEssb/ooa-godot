@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
                     world.SetScreenTransitionOffsets(new(-512, 0), Vector2.Zero);
                     byte expectedFlags = NativeScrollDrawFlags(game, 2, previousFlags,
                         new Vector2(native[outgoingAddress + 0x0d], native[outgoingAddress + 0x0b]),
-                        -world.ToScreen(outgoingOrb.TransitionDrawOffset), outgoingAddress);
+                        new Vector2(512, 0), outgoingAddress);
                     world.ApplyNativeScrollDrawBoundary();
                     var slot = TasObjectSlots.Capture(session, player, true).Slots["part"][outgoingIndex];
                     FailIf(expectedFlags != 0 || !ReferenceEquals(world.PartSlots.Resolve(outgoingIndex), outgoingOrb) ||
@@ -132,7 +132,7 @@ public sealed partial class ValidationRoot
                             world.SetScreenTransitionOffsets(new(-512, 0), Vector2.Zero);
                             byte expectedFlags = NativeScrollDrawFlags(game, 2, native[at + 0x1a],
                                 new Vector2(native[at + 0x0d], native[at + 0x0b]),
-                                -world.ToScreen(moving.TransitionDrawOffset), at);
+                                new Vector2(512, 0), at);
                             world.ApplyNativeScrollDrawBoundary();
                             var slot = TasObjectSlots.Capture(session, player, true).Slots["part"][index];
                             FailIf(expectedFlags != 0 || !ReferenceEquals(world.PartSlots.Resolve(index), moving) ||

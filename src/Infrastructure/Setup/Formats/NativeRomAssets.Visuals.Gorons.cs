@@ -79,6 +79,14 @@ internal sealed partial class NativeRomAssets
         BytesRow("barrier", "goron_clearRockBarrier@clearedTiles", 15);
         Row("bytes", "dialogue-table", string.Join(',', Enumerable.Range(0, 9)
             .Select(i => $"24{_rom[_symbols["goron_showTextForSubid05@text"] + i]:x2}")));
+        foreach (string helper in new[] { "goron_targetCarts_setLinkPositionToCartPlatform", "goron_targetCarts_setLinkPositionAfterGame", "goron_bigBang_initLinkPosition", "shootingGallery_initLinkPosition", "shootingGallery_initLinkPositionAfterGame", "shootingGallery_initLinkPositionAfterBiggoronGame", "goronDance_initLinkPosition" })
+        {
+            int at = _symbols[helper];
+            // ld a,direction; ld bc,YX (ldbc expands to the same instruction).
+            if (_rom[at] != 0x3e || _rom[at + 2] != 0x01 || _rom[at + 1] > 3)
+                throw new InvalidDataException($"Unexpected minigame placement operands in {helper}.");
+            Row("bytes", "placement-" + helper, $"{_rom[at + 3]:x2},{_rom[at + 4]:x2},{_rom[at + 1]:x2}");
+        }
         Table("cutscenes/goron_cave_data", rows.ToString());
         var cursorRows = new StringBuilder("# animation\tframe\tcursor\n");
         for (int animation = 0; animation < 9; animation++)

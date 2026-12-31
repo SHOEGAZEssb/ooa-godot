@@ -12,14 +12,16 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
     private readonly RoomSession _rooms;
     private readonly RoomEntityManager _entities;
     private readonly NayruIntroEventDatabase _database;
+    private readonly Action<string, NpcCharacter> _nativeUpdate;
     private readonly Dictionary<string, NpcCharacter> _actors = new();
     private readonly Dictionary<NpcCharacter, string> _names = new();
 
     public NayruActorRegistry(
         RoomSession rooms,
         RoomEntityManager entities,
-        NayruIntroEventDatabase database)
+        NayruIntroEventDatabase database, Action<string, NpcCharacter> nativeUpdate)
     {
+        _nativeUpdate = nativeUpdate;
         _rooms = rooms;
         _entities = entities;
         _database = database;
@@ -60,7 +62,9 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
         ActorRecord actor = _database.Actor(template);
         NpcCharacter npc = _entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(
             actor.ToNpcRecord(_rooms.ActiveGroup, _rooms.CurrentRoom.Id),
-            $"NayruIntro_{name}", Solid: solid, Diagnostics: diagnostics));
+            $"NayruIntro_{name}", Solid: solid, Diagnostics: diagnostics,
+            NativeUpdate: name is "GhostVeran" or "HumanVeran" or "Impa" ? actor => _nativeUpdate(name, actor) : null,
+            AlwaysUpdate: name == "GhostVeran"));
         ApplyExtraGraphics(npc, actor);
         if (position.HasValue)
             npc.Position = position.Value;
@@ -88,7 +92,7 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
             // its script/body tail never recalculates relative priority.
             fixedVisibleFlags: name == "Ralph" ? 0xc2 : null, initialVisibleFlags: 0xc2,
             logicalPosition: actor => logicalPosition(name, actor),
-            diagnostics: actor => diagnostics(name, actor), updateAtNativeVisit: name == "Ralph");
+            diagnostics: actor => diagnostics(name, actor), updateAtNativeVisit: true);
     }
 
     internal IRoomEntity CreateVignettePlacement(NativeObjectInstruction instruction, string name,

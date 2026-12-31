@@ -85,6 +85,8 @@ public sealed partial class ValidationRoot
             native[0xd008] = 1;
             native.AdvanceInteractions();
             cube.UpdateFrame(new(_player, _entities.FrameCounter, false, null), spawns);
+            FailIf(cube.CollisionRadius != native[slot + 0x26] || cube.CollisionRadius != native[slot + 0x27],
+                "Cube endpoint must use the initialized ROM collision radius in both axes.");
             var captured = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][_entities.InteractionSlot(cube)];
             foreach (var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4),
                 ("direction",8),("counter1",6),("counter2",7),("anim_counter",0x20) })

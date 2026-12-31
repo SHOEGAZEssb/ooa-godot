@@ -93,7 +93,8 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
     private int _ghostAngle;
     private Vector2 _ghostTarget;
     private bool _stompActive;
-    private bool _stompFollowersFalling;
+    private bool _stompFollowersFalling, _stompHeadFalling;
+    private int _headFireState, _headFireCounter;
     private bool _stompGhostVisible;
     private bool _stompGhostLanded;
     private bool _stompGhostFollowing;
@@ -265,10 +266,8 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 _state = BossState.Active;
                 _stompGhostZFixed = _introGhostZFixed;
                 _stompHeadZFixed = _introHeadZFixed;
-                _ghostZ = 0;
                 ChooseStompSchedule();
                 ChooseWalk();
-                UpdateFollowingHead();
                 break;
             case BossState.Active:
                 if ((_frameCounter & 1) == 0)
@@ -281,7 +280,6 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                         // countdownUntilStomp falls through the following
                         // schedule routine before returning to state0b.
                         ChooseStompSchedule();
-                        UpdateFollowingHead();
                         break;
                     }
                 }
@@ -293,8 +291,6 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 else
                     _body.Advance();
                 Position = _precisePosition.Floor();
-                _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
-                UpdateFollowingHead();
                 break;
             case BossState.PreparingStomp:
                 _counter = (_counter - 1) & 0xff;
@@ -304,8 +300,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 {
                     if ((_counter & 1) != 0)
                         FaceCardinalToward(linkTarget);
-                    UpdateFollowingHead();
-                }
+                    }
                 break;
             case BossState.Stomping:
                 bool bodyLanded = OracleObjectMath.UpdateSpeedZ(
@@ -315,7 +310,6 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 if (!bodyLanded)
                     MoveAlongTerrain(ref _precisePosition, 0x28, _angle);
                 Position = _precisePosition.Floor();
-                UpdateStompFollowers();
                 if (bodyLanded)
                 {
                     _counter = _stompsRemaining == 1 ? 30 : 15;
@@ -325,7 +319,6 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 }
                 break;
             case BossState.StompLanded:
-                UpdateStompFollowers();
                 if (--_counter != 0)
                     break;
                 _stompsRemaining--;
@@ -338,19 +331,6 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 }
                 break;
             case BossState.Firing:
-                // source body wait56 and head wait20 expire together at
-                // remaining36; this visit decrements the shared proxy after fire.
-                // head state0c/state0d update priority on non-fire
-                // visits; the fire visit itself retains the previous byte.
-                if (_counter != 37) UpdateHeadRelativePriority();
-                if (!_projectileFired && _counter == 37)
-                {
-                    _projectileFired = true;
-                    bool admitted = _tryCreatePart(new PumpkinHeadProjectileSpawn(
-                        _headPosition.Floor(), _angle, ZHigh: _headZ));
-                    _head.SetAnimation((_angle >> 2) & 6);
-                    if (admitted) _playSound(SoundId.SndVeranFairyAttack);
-                }
                 if (--_counter == 0)
                 {
                     _state = BossState.Active;
@@ -590,6 +570,20 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 spawns.Add(new PuzzlePuffSpawn(_headPosition.Floor(), SoundId.SndPoof, ZHigh: _headZ));
                 QueueRedraw();
             }
+            return;
+        }
+        if (_state is BossState.Active or BossState.PreparingStomp or BossState.Stomping or
+            BossState.StompLanded or BossState.Firing)
+        {
+            _headPriorityLinkY = frame.Player.NativeObjectPriorityY;
+            if (subId == 2) UpdateStompGhost();
+            else if (subId == 3)
+            {
+                if (_headFireState != 0) UpdateHeadFire();
+                else UpdateStompHead();
+            }
+            if (_stompActive && _stompHeadLanded && _stompGhostFollowing) _stompActive = false;
+            QueueRedraw();
             return;
         }
         if (_state != BossState.HeadExposed) return;
@@ -1030,7 +1024,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
             _counter = 56;
             _projectileFired = false;
             _body.SetAnimation(0x0b + (_angle >> 3));
-            _head.SetAnimation(((_angle >> 2) & 6) + 1);
+            _headFireState = 0x0b;
             return;
         }
         ChooseWalk();
@@ -1059,97 +1053,98 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         _bodyZFixed = 0;
         _bodySpeedZ = -0x3a0;
         _stompActive = true;
-        _stompFollowersFalling = false;
-        _stompGhostVisible = false;
-        _stompGhostLanded = false;
-        _stompGhostFollowing = false;
-        _stompHeadLanded = false;
-        _headPosition = CopyPositionHigh(Position, _headPosition);
-        _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
-        _headZ = -16;
-        _ghostZ = -16;
-        _stompHeadZFixed = (_headZ << 8) | (_stompHeadZFixed & 0xff);
-        _stompGhostZFixed = (_ghostZ << 8) | (_stompGhostZFixed & 0xff);
-        _stompHeadSpeedZ = 0;
-        _stompGhostSpeedZ = 0;
+        _stompFollowersFalling = _stompHeadFalling = false;
+        _stompGhostVisible = _stompGhostLanded = _stompGhostFollowing = _stompHeadLanded = false;
         // beginStomp retains the full aim angle; only animation/radius round
         // it to a cardinal direction.
         _angle = OracleObjectMovement.Shared.RelativeAngle(Position, target);
         UpdateFacingAnimations();
-        UpdateHeadAngle();
     }
 
-    private void UpdateStompFollowers()
+    private void CopyGhostBody()
     {
-        if (!_stompActive)
-        {
-            _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
-            _ghostZ = BodyZ;
-            _stompGhostZFixed = (_ghostZ << 8) | (_stompGhostZFixed & 0xff);
-            UpdateFollowingHead();
-            return;
-        }
+        _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
+        _ghostZ = BodyZ;
+        _stompGhostZFixed = (_ghostZ << 8) | (_stompGhostZFixed & 255);
+    }
+
+    private void UpdateStompGhost()
+    {
+        if (!_stompActive || _stompGhostFollowing) { CopyGhostBody(); return; }
         if (!_stompFollowersFalling)
         {
             if (_bodySpeedZ < 0)
             {
-                int bodyZ = _bodyZFixed >> 8;
-                _headPosition = CopyPositionHigh(Position, _headPosition);
                 _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
-                _headZ = bodyZ - 16;
-                _ghostZ = bodyZ - 16;
-                _stompHeadZFixed = (_headZ << 8) | (_stompHeadZFixed & 0xff);
-                _stompGhostZFixed = (_ghostZ << 8) | (_stompGhostZFixed & 0xff);
+                _ghostZ = BodyZ - 16;
+                _stompGhostZFixed = (_ghostZ << 8) | (_stompGhostZFixed & 255);
                 return;
             }
             _stompFollowersFalling = true;
-            // pumpkinHead_head_state0e writes visible80 at the apex.
-            _headFollowingPriority = ObjectDrawPriority.FixedHighPriorityZIndex;
             _stompGhostVisible = true;
             _stompGhostSpeedZ = 0;
-            _stompHeadSpeedZ = 0;
-            // both native follower handlers fall through into their downward
-            // state on the apex visit, including its first gravity update.
         }
-
         if (!_stompGhostLanded)
         {
-            _stompGhostLanded = UpdateStompFollower(
-                ref _stompGhostZFixed, ref _stompGhostSpeedZ, 0x28);
+            _stompGhostLanded = UpdateStompFollower(ref _stompGhostZFixed, ref _stompGhostSpeedZ, 0x28);
             _ghostZ = _stompGhostZFixed >> 8;
-            if (!_stompGhostLanded)
-                _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
-        }
-        else if (_stompGhostFollowing)
-        {
-            _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
-            _ghostZ = BodyZ;
-            _stompGhostZFixed = (_ghostZ << 8) | (_stompGhostZFixed & 0xff);
+            if (!_stompGhostLanded) _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
         }
         else if (_headZ >= -18)
         {
-            // the earlier ghost slot observes the preceding head height and
-            // changes state now; its first body copy is the following visit.
             _stompGhostFollowing = true;
             _stompGhostVisible = false;
         }
-        if (!_stompHeadLanded)
+    }
+
+    private void UpdateStompHead()
+    {
+        if (!_stompActive || _stompHeadLanded) { UpdateFollowingHead(); return; }
+        if (!_stompHeadFalling)
         {
-            _stompHeadLanded = UpdateStompFollower(
-                ref _stompHeadZFixed, ref _stompHeadSpeedZ, 0x20);
-            _headZ = _stompHeadZFixed >> 8;
-            if (!_stompHeadLanded)
+            if (_bodySpeedZ < 0)
+            {
                 _headPosition = CopyPositionHigh(Position, _headPosition);
-            else
-                _headFollowingPriority = ObjectDrawPriority.BehindLinkZIndex; // state0f -> visible82.
+                _headZ = BodyZ - 16;
+                _stompHeadZFixed = (_headZ << 8) | (_stompHeadZFixed & 255);
+                UpdateHeadAngle();
+                return;
+            }
+            _stompHeadFalling = true;
+            _headFollowingPriority = ObjectDrawPriority.FixedHighPriorityZIndex;
+            _stompHeadSpeedZ = 0;
         }
-        else
+        _stompHeadLanded = UpdateStompFollower(ref _stompHeadZFixed, ref _stompHeadSpeedZ, 0x20);
+        _headZ = _stompHeadZFixed >> 8;
+        if (!_stompHeadLanded) _headPosition = CopyPositionHigh(Position, _headPosition);
+        else _headFollowingPriority = ObjectDrawPriority.BehindLinkZIndex;
+    }
+
+    private void UpdateHeadFire()
+    {
+        switch (_headFireState)
         {
-            UpdateFollowingHead();
+            case 0x0b:
+                _headFireState = 0x0c;
+                _headFireCounter = 20;
+                UpdateFollowingHead();
+                _head.SetAnimation(((_headAngle >> 2) & 6) + 1);
+                break;
+            case 0x0c:
+                if (--_headFireCounter != 0) { UpdateHeadRelativePriority(); break; }
+                _headFireState = 0x0d;
+                _headFireCounter = 36;
+                _projectileFired = true;
+                _head.SetAnimation((_headAngle >> 2) & 6);
+                if (_tryCreatePart(new PumpkinHeadProjectileSpawn(_headPosition.Floor(), _headAngle, ZHigh: _headZ)))
+                    _playSound(SoundId.SndVeranFairyAttack);
+                break;
+            case 0x0d:
+                if (--_headFireCounter != 0) { UpdateHeadRelativePriority(); break; }
+                _headFireState = 0;
+                UpdateFollowingHead();
+                break;
         }
-        if (!_stompHeadLanded || !_stompGhostFollowing)
-            return;
-        _stompActive = false;
     }
 
     private static bool UpdateStompFollower(

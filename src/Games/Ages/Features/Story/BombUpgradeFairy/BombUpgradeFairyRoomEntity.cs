@@ -43,7 +43,7 @@ internal sealed class BombUpgradeFairyRoomEntity : NativeNpcRoomEntity,
 
     protected override bool UpdateNativeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        _owner?.UpdateActorSlot(this);
+        _owner?.UpdateActorSlot(this, frame);
         if (!Finished && _owner is { } owner) WriteByte(0x44, owner.State);
         return true;
     }

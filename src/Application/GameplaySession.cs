@@ -157,8 +157,8 @@ internal sealed class GameplaySession : IDisposable
     }
     private void ApplyRequestedWarp(Warp warp)=>Transitions.ApplyWarp(_scene.Player,warp);
 
-    private int _foregroundGraphicsWaits;
-    internal bool ForegroundGraphicsWaiting => Active && _foregroundGraphicsWaits > 0;
+    private IEnumerator<byte>? _foregroundGraphicsRefresh;
+    internal bool ForegroundGraphicsWaiting => Active && _foregroundGraphicsRefresh is not null;
     internal bool ObjectPassSuspended => Active && (ForegroundGraphicsWaiting || _objects.GraphicsSuspended || _phases.ObjectUpdateSuspended);
 
     /// <summary>A suspended interaction resumes before the next playtime increment or game-key sample.</summary>
@@ -195,9 +195,10 @@ internal sealed class GameplaySession : IDisposable
         const double delta = FixedUpdateClock.UpdateDelta;
         if (ForegroundGraphicsWaiting)
         {
-            if (--_foregroundGraphicsWaits == 0)
+            if (!_foregroundGraphicsRefresh!.MoveNext())
             {
-                _entities.RefreshRoomObjectGraphicsOwners();
+                _foregroundGraphicsRefresh.Dispose();
+                _foregroundGraphicsRefresh = null;
                 AdvanceNormalForeground(delta);
             }
             else Transitions.AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
@@ -228,13 +229,17 @@ internal sealed class GameplaySession : IDisposable
                 // Room-loading/scrolling cutscene00 owns its waits at the
                 // object tail; only stationary cutscene01 suspends here.
                 if (_memory.ReadField("wScrollMode") == 1)
-                    _foregroundGraphicsWaits = _entities.ObjectGraphics.PendingExtraGraphicsWaits();
-                if (ForegroundGraphicsWaiting)
                 {
-                    Transitions.AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
-                    return;
+                    _foregroundGraphicsRefresh = _entities.RunRoomObjectGraphicsRefresh().GetEnumerator();
+                    if (_foregroundGraphicsRefresh.MoveNext())
+                    {
+                        Transitions.AdvanceRoomArrivalPaletteDuringGraphicsTransfer();
+                        return;
+                    }
+                    _foregroundGraphicsRefresh.Dispose();
+                    _foregroundGraphicsRefresh = null;
                 }
-                _entities.RefreshRoomObjectGraphicsOwners();
+                else _entities.RefreshRoomObjectGraphicsOwners();
             }
             AdvanceNormalForeground(delta);
         }
@@ -281,6 +286,8 @@ internal sealed class GameplaySession : IDisposable
     {
         // Debug travel can replace a room while its first object pass waits for graphics.
         if (_objects.GraphicsSuspended) _objects.Cancel();
+        _foregroundGraphicsRefresh?.Dispose();
+        _foregroundGraphicsRefresh = null;
         SynchronizeHud();
     }
 
@@ -306,6 +313,8 @@ internal sealed class GameplaySession : IDisposable
     {
         if (!Active) return;
         Active = false;
+        _foregroundGraphicsRefresh?.Dispose();
+        _foregroundGraphicsRefresh = null;
         _objects.Cancel();
         _entities.RoomInitialized -= RoomGraphicsLoaded;
         _entities.ScreenWaveRequested -= ApplyScreenWave;

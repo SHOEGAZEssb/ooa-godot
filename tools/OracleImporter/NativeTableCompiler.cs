@@ -92,6 +92,7 @@ internal static partial class NativeIndexCompiler
             "applyRoomSpecificTileChangesAfterGfxLoad@group2", "armosWarrior_parent_speedVals",
             "armosWarrior_shield_YXOffsets", "armosWarrior_sword_angleBoundaries",
             "armosWarrior_sword_collisionBoxes", "armosWarrior_sword_speedVals",
+            "swoop_state8@substate0", "swoop_state8@substate1", "swoop_state9", "swoop_beginFlyingUp", "swoop_flyFurtherUp", "swoop_stateA@updatePosition", "swoop_speedVals", "swoop_framesBeforeAttacking",
             "bari_setRandomAngleAndCounter2@counter2Vals", "bari_updateZPosition@zVals",
             "blackTower_getMovingFlamesNextTileCoords@bottomFlame",
             "blackTower_getMovingFlamesNextTileCoords@leftFlame",

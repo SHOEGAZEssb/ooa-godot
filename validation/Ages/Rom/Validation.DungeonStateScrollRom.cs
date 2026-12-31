@@ -38,7 +38,13 @@ public sealed partial class ValidationRoot
             rom[address] = 1; rom[address+1] = (byte)test.Id; rom[address+2] = (byte)test.Sub;
             rom[address+0xb] = (byte)record.Y; rom[address+0xd] = (byte)record.X;
             if (initialized) StepSomariaMotionRom(rom,1,batched);
+            var drawSource=_currentRoom;
+            var drawStart=new Vector2(rom.Word(0xd00c)/256f,rom.Word(0xd00a)/256f);
+            _transitions.SetCutsceneCameraOrigin(DrawScrollBoundaryCamera(drawSource,exit.Direction,drawStart));
+            _transitions.CutsceneCameraFrozen=true;
             _transitions.BeginValidationScroll(_player,exit.Direction,exit.Target);
+            _transitions.CutsceneCameraFrozen=false;
+            var drawScroll=CreateDrawScroll(OracleGame.Ages,drawSource,_currentRoom,exit.Direction,drawStart);
             // this isolated retained-interaction fixture models incoming occupancy,
             // not hostile dispatch. Native enemy slots are empty; keep the same
             // scope on the runtime side before the first destination update.
@@ -71,6 +77,7 @@ public sealed partial class ValidationRoot
             void Step(int count = 1) => Application.StepLogicalUpdates(count,Vector2.Zero,batched:batched,afterUpdate:() =>
             {
                 rom.AdvanceInteractions(_entities.FrameCounter); update++;
+                if(drawScroll[0xcd04]!=2)drawScroll.Update();
                 if (!_transitions.ScrollActive) { rom.ClearOutgoingInteractions(); rom[0xcd00] = 1; }
                 bool alive = SomariaPrivate<List<IRoomEntity>>(_entities,"_outgoingEntities").Contains(actor);
                 FailIf(alive != (rom[address] != 0) || _entities.ActiveTriggers != rom[0xcca0] ||
@@ -82,7 +89,7 @@ public sealed partial class ValidationRoot
                 {
                     if (_transitions.ScrollActive && (rom[address] & 3) == 2)
                         rom[address + 0x1a] = NativeScrollDrawFlags(OracleGame.Ages, rom[address], rom[address + 0x1a],
-                            new Vector2(rom[address + 0x0d], rom[address + 0x0b]), -_entities.ToScreen(gate.TransitionDrawOffset));
+                            new Vector2(rom[address + 0x0d], rom[address + 0x0b]), drawScroll.CameraOrigin);
                     CompareMinecartGateStateRom(gate,rom,address,"retained scroll state");
                 }
                 if (alive && actor is DungeonStateController && test.Sub == 4)

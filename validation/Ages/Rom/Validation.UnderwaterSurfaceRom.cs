@@ -74,6 +74,9 @@ public sealed partial class ValidationRoot
                 FailIf(rom[0xcc3b] != (down ? 1 : 0) || rom[0xcc3a] != 0x1b,
                     $"Jabu source 5:{sourceRoom:x2} must occupy floor ${(down ? 1 : 0):x2}/map cell $1b.");
             }
+            // Match initializeGame's original object-load flags. The
+            // destination cutscene03 must execute its actual room parser.
+            rom[0xcc05]=0xff;
             var sounds = _sound.AttachPlayRequestAudit();
             int previousHeld = 0, update = 0, captured = -1, fadeUpdates = 0;
             bool loaded = false;
@@ -94,7 +97,7 @@ public sealed partial class ValidationRoot
                         loaded = rom[0xcc2d] != group || rom[0xcc30] != sourceRoom;
                         if (loaded)
                             StageResidentGraphicsForBoundedReference(_entities,
-                                (address, value) => rom[address] = value, "Underwater surfacing");
+                                address => rom[address], (address, value) => rom[address] = value, "Underwater surfacing");
                     }
                     else
                     {

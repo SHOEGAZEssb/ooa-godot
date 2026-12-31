@@ -29,6 +29,8 @@ public static class ValidationLauncherFixture {
     [DllImport("kernel32.dll")] static extern bool IsProcessInJob(IntPtr process, IntPtr job, out bool result);
     [DllImport("kernel32.dll")] static extern bool QueryInformationJobObject(IntPtr job, int kind, byte[] data, int size, IntPtr returned);
     [DllImport("libc")] static extern int getpgrp();
+    [DllImport("libc")] static extern int getsid(int pid);
+    [DllImport("libc")] static extern int getppid();
     [DllImport("libc")] static extern int getpriority(int which, int who);
     public static int Main(string[] args) {
         bool windows = Environment.OSVersion.Platform == PlatformID.Win32NT;
@@ -39,7 +41,12 @@ public static class ValidationLauncherFixture {
             if ((GetErrorMode() & 3) != 3) return 91;
             bool inJob;
             if (!IsProcessInJob(Process.GetCurrentProcess().Handle, IntPtr.Zero, out inJob) || !inJob) return 97;
-        } else if (!childWorker && getpgrp() != Process.GetCurrentProcess().Id) return 97;
+        } else {
+            // the isolated session leader is now the live supervisor, not
+            // the worker itself. Even descendants must remain in its group.
+            int group = getpgrp();
+            if (group <= 0 || getsid(0) != group || (!childWorker && group != getppid())) return 97;
+        }
         if (childWorker) {
             File.WriteAllText(Environment.GetEnvironmentVariable("OOA_TEST_VALIDATION_CHILD_PID"), Process.GetCurrentProcess().Id.ToString());
             Thread.Sleep(Timeout.Infinite);
@@ -384,6 +391,58 @@ public static class ValidationLauncherFixture {
         }
     }
     finally { $env:OOA_TEST_VALIDATION_CHILD_PID = $previousPidPath }
+    if (-not $isWindowsRunner) {
+        # A completed worker can leave descendants even while another job is
+        # still live. The supervisor must release its own group immediately,
+        # not remember the numeric PGID until launcher shutdown.
+        $completedJob = [OracleValidation.UnixValidationProcessJob]::new()
+        $otherJob = [OracleValidation.UnixValidationProcessJob]::new()
+        $completedWorker = $null
+        $otherWorker = $null
+        $abandonedOut = Join-Path $temporary 'abandoned.out'
+        $abandonedErr = Join-Path $temporary 'abandoned.err'
+        $otherOut = Join-Path $temporary 'other.out'
+        $otherErr = Join-Path $temporary 'other.err'
+        try {
+            $completedWorker = $completedJob.Start('/bin/bash',
+                @('-c', '/bin/sleep 600 & printf "%s\n" "$!"; exit 7'), $temporary, $abandonedOut, $abandonedErr)
+            $completedWorker.WaitForExit()
+            if ($completedWorker.ExitCode -ne 7) { throw 'Supervisor replaced the original worker exit code.' }
+            $stat = "/proc/$([int][IO.File]::ReadAllText($abandonedOut).Trim())/stat"
+            $deadline = [Diagnostics.Stopwatch]::StartNew()
+            while ([IO.File]::Exists($stat)) {
+                try { $state = [IO.File]::ReadAllText($stat) } catch [IO.IOException] { break }
+                if ($state -match '\) Z ') { break }
+                if ($deadline.Elapsed.TotalSeconds -ge 5) { throw 'Completed supervisor left its group alive before final cleanup.' }
+                Start-Sleep -Milliseconds 20
+            }
+
+            # Simulate the stale/reusable process identity by disposing the
+            # completed process handle before overall cleanup. The replacement
+            # group is deliberately independent; no real PID recycling or
+            # signals to an unrelated process are needed for this regression.
+            $completedWorker.Dispose()
+            $completedWorker = $null
+            $otherWorker = $otherJob.Start('/bin/bash',
+                @('-c', 'printf "ready\n"; /bin/sleep 600'), $temporary, $otherOut, $otherErr)
+            $deadline.Restart()
+            while ((-not [IO.File]::Exists($otherOut)) -or ([IO.FileInfo]::new($otherOut).Length -eq 0)) {
+                if ($deadline.Elapsed.TotalSeconds -ge 5) { throw 'Independent supervisor failed to start its worker.' }
+                Start-Sleep -Milliseconds 20
+            }
+            $completedJob.Dispose()
+            if ($otherWorker.HasExited) { throw 'Cleanup of the stale supervisor identity affected another worker.' }
+            $otherJob.Dispose()
+            $otherWorker.WaitForExit()
+            if ($otherWorker.ExitCode -eq 0) { throw 'Cancelled worker was reported as successful.' }
+        } finally {
+            $completedJob.Dispose()
+            $otherJob.Dispose()
+            if ($completedWorker) { $completedWorker.Dispose() }
+            if ($otherWorker) { $otherWorker.Dispose() }
+        }
+        Write-Host 'Linux supervisor lifetime tests passed (immediate group cleanup, exit status, invalidated process identity, independent cancellation).'
+    }
     & $launcher -Godot $fixture -ValidateOnly ValidateRomArgument `
         -Rom (Join-Path $temporary 'reference ROM [US].gbc') `
         -SeasonsRom (Join-Path $temporary 'reference Seasons ROM [US].gbc') -TimeoutSeconds 15

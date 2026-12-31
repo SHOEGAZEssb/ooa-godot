@@ -7,11 +7,16 @@ internal static class SeasonsInteractionWarps
     private static readonly Dictionary<(int Id, int SubId), GeneratedTableRow> Destinations = GeneratedTable.Load(
         SeasonsGameContent.AssetRoot + "objects/interaction_warps.tsv",
         new("Seasons interaction warps", GeneratedTableKeySemantics.Unique,
-            ["id", "subid", "dest-group", "dest-room", "transition", "position", "warp-transition-2", "source"],
+            ["id", "subid", "dest-group", "dest-room", "transition", "position", "warp-transition-2", "source", "dive-radius"],
             ["id", "subid"], headerRequired: true)).Rows.ToDictionary(row => (row.HexByte(0), row.HexByte(1)));
 
     internal static bool HasDestination(NativeObjectInstruction source) =>
         Destinations.ContainsKey((source.Id, source.SubId));
+
+    internal static int DiveRadius(NativeObjectInstruction source) =>
+        Destinations.TryGetValue((source.Id, source.SubId), out var row)
+            ? row.Decimal(8, 1, 0x7f)
+            : throw new InvalidOperationException($"{source.Source}: missing dive radius.");
 
     internal static Warp Create(NativeObjectInstruction source, OracleRoomData room, Vector2 position)
     {

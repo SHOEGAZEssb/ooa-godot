@@ -35,18 +35,21 @@ public sealed partial class ValidationRoot
         }
 
         Enter();
-        // carpenter.s @initialize writes visiblec2. Subid $01 only polls
-        // the bridge signal afterward, so ordinary NPC updates cannot reveal it.
-        FailIf(!Actor(1).Visible||!Actor(1).IsVisibleInTree()||Actor(1).ZIndex!=9||Actor(1).CurrentAnimationOpaquePixels==0,
-            "Room $0:$25 carpenter bridge blocker $9a:$01 did not publish its initialized visiblec2 sprite.");
-        FailIf(!_entities.EntityAdapters<CarpenterRoomEntity>().Select(n => n.Npc.Record.SubId).SequenceEqual(new[] { 0, 1, 2, 3, 4 }) ||
-            !Actor(0).Active || !Actor(1).Active || Actor(2).Active || Actor(3).Active || Actor(4).Active ||
-            Actor(0).Record.Palette != 3 || Actor(1).Record.Palette != 0 ||
+        var blocker = Actor(1);
+        FailIf(blocker.Visible ||
+            !_entities.EntityAdapters<CarpenterRoomEntity>().Select(n => n.Npc.Record.SubId).SequenceEqual(new[] { 0, 1, 2, 3, 4 }) ||
+            !Actor(0).Active || !Actor(1).Active || Actor(2).Active || Actor(3).Active || Actor(4).Active,
+            "Room $0:$25 must reserve all five source slots before admitting their state-zero graphics.");
+        StepRoomEventFrames(1);
+        // carpenter.s @initialize writes visiblec2. The blocker has no
+        // later interactionAnimateAsNpc call to reveal its sprite.
+        FailIf(!blocker.Visible || !blocker.IsVisibleInTree() || blocker.ZIndex != 9 || blocker.CurrentAnimationOpaquePixels == 0 ||
+            Actor(0).Record.Palette != 3 || blocker.Record.Palette != 0 ||
             Actor(0).CurrentScriptAnimationSource != data.Script(0).Animation ||
-            Actor(1).CurrentScriptAnimationSource != data.Script(1).Animation ||
+            blocker.CurrentScriptAnimationSource != data.Script(1).Animation ||
             _rooms.CurrentRoom.GetMetatile(new Vector2(0x58, 0x58)) != 0 ||
             _rooms.CurrentRoom.GetTerrainInfo(new Vector2(0x58, 0x58)).Collision != 0x0f,
-            "Room $0:$25 did not retain source-ordered carpenter slots, palettes, animations, found-bit suppression, and blocker WRAM tile.");
+            "Room $0:$25 failed to publish admitted carpenter graphics or blocker tile during state zero.");
         StepGameplayUpdates(8,Vector2.Zero,batched:true);
         FailIf(!Actor(1).Visible||Actor(1).ZIndex!=9,
             "Room $0:$25 carpenter blocker $9a:$01 did not retain visiblec2 through batched gameplay updates.");
@@ -95,12 +98,14 @@ public sealed partial class ValidationRoot
         {
             _runtimeState.SetWramByte(data.Constant("found-address"), (byte)mask);
             Enter();
-            FailIf(!Actor(1).Visible||Actor(1).ZIndex!=9,
-                $"Room $0:$25 carpenter blocker $9a:$01 was hidden on re-entry with found mask ${mask:x2}.");
+            FailIf(Actor(1).Visible,
+                $"Room $0:$25 carpenter blocker must remain hidden before its state-zero visit with found mask ${mask:x2}.");
             for (int subid = 2; subid <= 4; subid++)
                 FailIf(Actor(subid).Active != ((mask & (1 << subid)) != 0),
                     $"Room $0:$25 returned carpenter ${subid:x2} mismatched found mask ${mask:x2}.");
             StepRoomEventFrames(2);
+            FailIf(!Actor(1).Visible || Actor(1).ZIndex != 9,
+                $"Room $0:$25 carpenter blocker was hidden after admission with found mask ${mask:x2}.");
             int returned = Enumerable.Range(2, 3).First(s => (mask & (1 << s)) != 0);
             FailIf(!quest.TryInteractNpc(Actor(returned)), "Returned carpenter was not A-sensitive.");
             AwaitText(0x2310);
@@ -203,13 +208,19 @@ public sealed partial class ValidationRoot
         FailIf(quest.HasState || _player.CutsceneControlled || _saveData.HasGlobalFlag(data.Constant("bridge-flag")),
             "Leaving the carpenter cutscene leaked control or persisted an incomplete bridge.");
         _transitions.BeginValidationScroll(_player, Vector2I.Right, 0x25);
-        FailIf(!Actor(1).Visible,"Room $0:$25 carpenter blocker $9a:$01 remained hidden during scroll preload.");
+        var incomingBlocker = _entities.EntityAdapters<CarpenterRoomEntity>().Single(actor => actor.Npc.Record.SubId == 1);
+        FailIf(incomingBlocker.Npc.Visible || !incomingBlocker.NativeInitializationPending,
+            "Room $0:$25 incoming blocker must remain pending until its physical scroll visit.");
         NpcCharacter incoming = Actor(0);
         var incomingAdapter = _entities.EntityAdapters<CarpenterRoomEntity>().Single(actor => ReferenceEquals(actor.Npc, incoming));
         // carpenter.s installs enabled bit 7 during state zero. The same native
         // restricted interaction pass keeps the actor's script and animation
         // running while its room scroll is active.
-        StepRoomEventFrames(3);
+        StepRoomEventFrames(1);
+        FailIf(!incomingBlocker.Npc.Visible || incomingBlocker.NativeInitializationPending ||
+            _rooms.CurrentRoom.GetMetatile(new Vector2(0x58,0x58)) != 0,
+            "Room $0:$25 blocker must publish visibility and its logical tile during state-zero scroll admission.");
+        StepRoomEventFrames(2);
         FailIf((incomingAdapter.NativeSlot[0x40] & 0x80) == 0 || !quest.BlocksGameplay,
             "Room $0:$25 incoming native carpenter must admit its always-update script during scrolling.");
         StepRoomEventFrames(57);

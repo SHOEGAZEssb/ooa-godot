@@ -36,6 +36,24 @@ public sealed partial class ValidationRoot
             foreach (int slot in slots)
                 FailIf((native[0xd040 + slot * 256] != 0) != expected || (_entities.InteractionSlots.Resolve(slot) is not null) != expected,
                     "Stone rabbits must retain or delete their physical slot on the native state-zero visit.");
+
+            // Change the original prerequisite after state zero; a living
+            // stone statue does not reevaluate it, and a deleted slot cannot
+            // reappear until the room parser runs again.
+            _saveData.WriteWramByte(AgesWramAddress.wEssencesObtained, (byte)(expected ? 0 : 0x40));
+            _saveData.CommitInventoryChange();
+            _saveData.SetRoomFlag(4, 0xfc, 0x80, expected);
+            native[0xc6bf] = (byte)(expected ? 0 : 0x40);
+            native[0xc9fc] = (byte)(expected ? 0x80 : 0);
+            foreach (int slot in slots)
+                FailIf((_entities.InteractionSlots.Resolve(slot) is not null) != expected,
+                    "Story refresh must not release or reactivate a rabbit's native allocation.");
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            native.AdvanceInteractions();
+            foreach (int slot in slots)
+                FailIf((native[0xd040 + slot * 256] != 0) != expected ||
+                    (_entities.InteractionSlots.Resolve(slot) is not null) != expected,
+                    "Stone rabbit lifetime changed after its one-time state-zero predicate.");
         }
         ReinitializeGameplayForValidation();
     }
@@ -150,6 +168,12 @@ public sealed partial class ValidationRoot
         interactions.Update(frame, _player);
 
         SetEssences(0x40);
+        FailIf(manager.EntityAdapters<StoneRabbitRoomEntity>().Any(),
+            "Setting the D7 bit cannot resurrect previously deleted placements.");
+        manager.LoadRoom(1, rooms.CurrentRoom);
+        rabbits = manager.Entities<NpcCharacter>().Take(3).ToList();
+        soldier = manager.Entities<NpcCharacter>()[3];
+        manager.AdvanceEntityFrames(frame, _player);
         FailIf(
             rabbits.Any(rabbit =>
                 !rabbit.Active ||
@@ -209,52 +233,29 @@ public sealed partial class ValidationRoot
             "RNG during its native update loop.");
 
         save.SetGlobalFlag(AgesGlobalFlag.FinishedGame);
-        FailIf(
-            soldier.Active ||
-            soldier.Visible ||
+        FailIf(!soldier.Active || !soldier.Visible,
+            "The story write must not retire the soldier before its physical visit.");
+        manager.AdvanceEntityFrames(frame, _player);
+        FailIf(manager.Entities<NpcCharacter>().Any(npc => npc.Record.Id == AgesInteractionId.Soldier) ||
             rabbits.Any(rabbit => !rabbit.Active || !rabbit.Visible),
-            "GLOBALFLAG_FINISHEDGAME did not delete only room 1:84's soldier.");
-        save.SetGlobalFlag(
-            AgesGlobalFlag.FinishedGame,
-            value: false);
+            "GLOBALFLAG_FINISHEDGAME must delete only the soldier on its visit.");
+        save.SetGlobalFlag(AgesGlobalFlag.FinishedGame, value: false);
+        FailIf(manager.Entities<NpcCharacter>().Any(npc => npc.Record.Id == AgesInteractionId.Soldier),
+            "A deleted soldier cannot be resurrected until room loading.");
 
         save.SetRoomFlag(4, 0xfc, 0x7f);
         save.SetRoomFlag(4, 0xfb, OracleSaveData.RoomFlag80);
         save.SetRoomFlag(5, 0xfc, OracleSaveData.RoomFlag80);
-        FailIf(
-            rabbits.Any(rabbit => !rabbit.Active || !rabbit.Visible) ||
-            !soldier.Active,
-            "Unrelated room-flag bits, neighboring rooms, or group aliases " +
-            "changed room 1:84's living actors.");
-
         save.SetRoomFlag(4, 0xfc, OracleSaveData.RoomFlag80);
-        FailIf(
-            rabbits.Any(rabbit =>
-                rabbit.Active ||
-                rabbit.Visible ||
-                manager.BlocksLink(rabbit.Position)) ||
-            !soldier.Active,
-            "Room 4:fc flag $80 did not delete only the three stone rabbits.");
-        save.SetRoomFlag(
-            4, 0xfc, OracleSaveData.RoomFlag80, value: false);
-        FailIf(
-            rabbits.Any(rabbit => !rabbit.Active || !rabbit.Visible),
-            "Clearing room 4:fc flag $80 did not restore the stone rabbits live.");
-
         SetEssences(0x00);
-        FailIf(
-            rabbits.Any(rabbit => rabbit.Active || rabbit.Visible) ||
-            !soldier.Active,
-            "Clearing D7 essence bit $40 did not suppress only the rabbits.");
+        manager.AdvanceEntityFrames(frame, _player);
+        FailIf(rabbits.Any(rabbit => !rabbit.Active || !rabbit.Visible),
+            "The rabbit's state-zero predicate must not be re-evaluated in state one.");
         SetEssences(0x40);
-
         save.SetGlobalFlag(AgesGlobalFlag.Flag0b);
-        FailIf(
-            soldier.Active ||
-            soldier.Visible ||
-            rabbits.Any(rabbit => !rabbit.Active || !rabbit.Visible),
-            "GLOBALFLAG_0b did not delete room 1:84's var03-$00 soldier " +
-            "without affecting the rabbits.");
+        manager.AdvanceEntityFrames(frame, _player);
+        FailIf(rabbits.Any(rabbit => !rabbit.Active || !rabbit.Visible),
+            "The ordinary soldier predicate must not affect surviving stone rabbits.");
         save.SetGlobalFlag(AgesGlobalFlag.Flag0b, value: false);
 
         save.SetRoomFlag(4, 0xfc, OracleSaveData.RoomFlag80);

@@ -15,19 +15,29 @@ public sealed partial class ValidationRoot
         // no-op observer; it does not claim the full composite slot footprint.
         int slot = F8Enemies.IndexOf(owner);
         FailIf(slot!=0,"Scratch fixture requires its declared controller slot0.");
+        // Preserve the followers' physical order when this fixture also
+        // stages their independently dispatched source handlers.
+        foreach (var follower in _entities.EntityAdapters<PumpkinHeadFollowerRoomEntity>()
+            .OrderByDescending(follower => F8Enemies.IndexOf(follower)))
+        {
+            int followerSlot = F8Enemies.IndexOf(follower);
+            F8Enemies.Release(follower);
+            F8Enemies.Bind(follower, followerSlot + 1);
+        }
         F8Enemies.Release(owner);
         _entities.EnemySlots.Bind(owner,1);
         _entities.EnemySlots.Bind(probe,0);
         _entities.AddEntity(probe);
     }
-    private void F1Retain(IRoomEntity parent)
+    private void F1Retain(IRoomEntity parent, bool retainPumpkinFollowers = false)
     {
-        foreach (var actor in _entities.EntityAdapters<IRoomEntity>().Where(actor => !ReferenceEquals(actor, parent)).ToArray())
+        foreach (var actor in _entities.EntityAdapters<IRoomEntity>().Where(actor => !ReferenceEquals(actor, parent) &&
+            (!retainPumpkinFollowers || actor is not PumpkinHeadFollowerRoomEntity)).ToArray())
             _entities.RetireEntity(actor);
     }
     // Existing combat matrices stage an already allocated body. Exercise the
     // real spawner, then isolate that body instead of waiting through the intro.
-    private PumpkinHeadBossRoomEntity StagePumpkinBody()
+    private PumpkinHeadBossRoomEntity StagePumpkinBody(bool retainFollowers = false)
     {
         var spawner = _entities.EntityAdapters<MultipartBossSpawner>().Single();
         F1Retain(spawner);
@@ -35,11 +45,21 @@ public sealed partial class ValidationRoot
         spawner.UpdateFrame(frame, []);
         spawner.UpdateFrame(frame, []);
         var parent = _entities.EntityAdapters<PumpkinHeadBossRoomEntity>().Single();
-        F1Retain(parent);
-        // Isolated handler matrices declare their synthetic controller at $d080.
-        // Preserve the actual room allocation in the separate admission proof.
+        F1Retain(parent, retainFollowers);
         _entities.EnemySlots.Release(parent);
         _entities.EnemySlots.Bind(parent, 0);
+        if (retainFollowers)
+        {
+            var followers = _entities.EntityAdapters<PumpkinHeadFollowerRoomEntity>()
+                .OrderBy(follower => F8Enemies.IndexOf(follower)).ToArray();
+            foreach (var follower in followers) F8Enemies.Release(follower);
+            foreach (var (follower, index) in followers.Select((entity, index) => (entity, index)))
+                F8Enemies.Bind(follower, index + 1);
+            F1Set(parent.Node, "_ghostIntroState", 11);
+            F1Set(parent.Node, "_headIntroState", 10);
+        }
+        // Isolated handler matrices declare their synthetic controller at $d080.
+        // Preserve the actual room allocation in the separate admission proof.
         _entities.RefreshRoomObjectGraphicsOwners();
         return parent;
     }
@@ -267,10 +287,30 @@ public sealed partial class ValidationRoot
     private void ValidatePumpkinHeadFollowOffsetsRom()
     {
         ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x13);
-        var owner = StagePumpkinBody();
+        var owner = StagePumpkinBody(retainFollowers: true);
         var boss = (PumpkinHeadBoss)owner.Node;
         var bodyPosition = new Vector2(120, 144);
         var initialHead = new Vector2(96.5f, 104.25f);
+        boss.Position = bodyPosition;
+        F1Set(boss, "_precisePosition", bodyPosition);
+        F1Set(boss, "_initialized", true);
+        F1Set(boss, "_state", BossState.Active);
+        F1Set(boss, "_walkCounter", 40);
+        F1Set(boss, "_stompTimer", 90);
+        F1Set(boss, "_headPosition", initialHead);
+        F1Set(boss, "_ghostPosition", initialHead);
+        var followers = _entities.EntityAdapters<PumpkinHeadFollowerRoomEntity>()
+            .OrderBy(follower => F8Enemies.IndexOf(follower)).ToArray();
+        // Noncontiguous slots make the intervening observation independent
+        // of the body's own movement and the later follower's visit.
+        F8Enemies.Release(followers[1]); F8Enemies.Bind(followers[1], 5);
+        var frame = new RoomEntityFrame(_player, _entities.FrameCounter, false);
+        owner.UpdateFrame(frame, []);
+        FailIf(boss.HeadPosition != initialHead || boss.GhostPosition != initialHead,
+            "The body must not publish the later followers before their visits.");
+        followers[0].UpdateFrame(frame, []);
+        FailIf(boss.GhostPosition == initialHead || boss.HeadPosition != initialHead,
+            "The earlier ghost visit must not publish the later head.");
         boss.Position = bodyPosition;
         F1Set(boss, "_angle", ObjectAngle.Down);
         F1Set(boss, "_headAngle", ObjectAngle.Down);
@@ -281,7 +321,7 @@ public sealed partial class ValidationRoot
         {
             F1Set(boss, "_headPosition", initialHead);
             F1Set(boss, "_headZ", 0);
-            F1Set(boss, "_headPriorityLinkY",(float)linkY);
+            _player.WarpTo(new Vector2(120, linkY), recordSafe: false);
             F1Set(boss, "_stompHeadZFixed", 0x80);
             bodyAnimation.SetParameter(parameter);
             headAnimation.SetAnimation(4);
@@ -295,7 +335,7 @@ public sealed partial class ValidationRoot
             native[0xd189] = ObjectAngle.Down; native[0xd1a1] = (byte)parameter;
             native.SetEnemyAnimation(0, 4);
             F1Enemy(native);
-            typeof(PumpkinHeadBoss).GetMethod("UpdateFollowingHead", F1Hidden)!.Invoke(boss, null);
+            followers[1].UpdateFrame(frame, []);
             FailIf((int)(boss.HeadPosition.X * 256) != native.Word(0xd08c) ||
                 (int)(boss.HeadPosition.Y * 256) != native.Word(0xd08a) ||
                 boss.FollowerNormalZFixed(3) != unchecked((short)native.Word(0xd08e)) ||
@@ -407,9 +447,10 @@ public sealed partial class ValidationRoot
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x13);
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(16, 112)); _player.BeginCutsceneControl();
-            var parent = StagePumpkinBody(); var boss = (PumpkinHeadBoss)parent.Node;
-            F1Retain(parent); F1Set(boss, "_initialized", true);
+            var parent = StagePumpkinBody(retainFollowers: true); var boss = (PumpkinHeadBoss)parent.Node;
+            F1Retain(parent, retainPumpkinFollowers: true); F1Set(boss, "_initialized", true);
             F1Set(boss, "_state", BossState.Firing); F1Set(boss, "_counter", 37); F1Set(boss, "_angle", 8);
+            F1Set(boss, "_headAngle", 8); F1Set(boss, "_headFireState", 0x0c); F1Set(boss, "_headFireCounter", 1);
             F1Set(boss, "_headPosition", new Vector2(80, 72)); F1Set(boss, "_headZ", 0); F1Set(boss, "_bodyZFixed", 0);
             var native = F1Native(0x78, 3, 0x0c, new(80, 72)); native[0xd086] = 1;
             int observed = 0;
@@ -460,6 +501,7 @@ public sealed partial class ValidationRoot
             for (int slot = 0; slot < free; slot++)
                 for (int offset = 0; offset < 0x40; offset++) native[0xd0c0 + slot * 256 + offset] = 0;
             F1Set(boss, "_projectileFired", false); F1Set(boss, "_counter", 37);
+            F1Set(boss, "_headFireState", 0x0c); F1Set(boss, "_headFireCounter", 1);
             native[0xd084] = 0x0c; native[0xd086] = 1; observed = 0;
             _sound.ClearPlayRequestAudit();
             StepGameplayUpdates(1, Vector2.Zero, batched: batched); F1Enemy(native); F1Birth(native);

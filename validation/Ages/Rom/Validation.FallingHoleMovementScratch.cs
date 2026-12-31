@@ -83,6 +83,7 @@ public sealed partial class ValidationRoot
         var signalRom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 2, 120, 40);
         signalRom.InitializeLinkGameplay(); signalRom.InitializeLinkWalkingAnimation();
         for (int i = 0; i < 8; i++) signalRom[0xcfd8 + i] = 0xff;
+        FallDownHoleEventBuffer.Clear(_runtimeState);
         var events = new List<ObjectFellInHoleKind>();
         Action<ObjectFellInHoleKind> observe = events.Add;
         _entities.ObjectFellInHole += observe;
@@ -92,17 +93,42 @@ public sealed partial class ValidationRoot
             var effect = _entities.Entities<FallingDownHoleEffect>().Single();
             int slot = 0xd000 + _entities.InteractionSlot(effect) * 256 + 0x40;
             signalRom[slot] = 1; signalRom[slot + 1] = 0x0f;
-            signalRom[slot + 6] = 1; signalRom[slot + 7] = ItemId.Bracelet;
+            signalRom[slot + 6] = 0; signalRom[slot + 7] = ItemId.Bracelet;
             signalRom[slot + 0xb] = 88; signalRom[slot + 0xd] = 88;
             FailIf(events.Count != 0 || signalRom[0xcfd8] != 0xff,
                 "A newly allocated hole effect must not yet publish its event.");
             StepSomariaMotionRom(signalRom, 1, false);
             FailIf(!events.SequenceEqual([ObjectFellInHoleKind.BraceletObject]) ||
-                signalRom[0xcfd8] != 1 || signalRom[0xcfd9] != ItemId.Bracelet,
+                signalRom[0xcfd8] != 0 || signalRom[0xcfd9] != ItemId.Bracelet,
                 "INTERAC $0f must publish the original item type and ID on state0.");
+            FailIf(Enumerable.Range(0xcfd8, 8).Any(at => _runtimeState.ReadWramByte(at) != signalRom[at]),
+                "Clone must publish the original physical hole event bytes.");
             StepSomariaMotionRom(signalRom, 1, false);
             FailIf(events.Count != 1 || signalRom[0xcfda] != 0xff,
                 "Later hole visits must not publish the same event again.");
+            // Four physical entries, in publication order; the fifth must
+            // not overwrite the first or the last. Patch also consumes this
+            // same buffer; an unrecognized first entry is not skipped.
+            foreach (var (kind, type, id) in new (ObjectFellInHoleKind, byte, byte)[]
+            {
+                (ObjectFellInHoleKind.PushBlock, 0x40, InteractionId.PushBlock),
+                (ObjectFellInHoleKind.HarmlessHardhatBeetle, 0x80, AgesEnemyId.HarmlessHardhatBeetle),
+                (ObjectFellInHoleKind.Bomb, 0, ItemId.Bomb),
+                (ObjectFellInHoleKind.EmberSeed, 0, ItemId.EmberSeed)
+            })
+            {
+                var spawned = _entities.Spawn<FallingDownHoleEffect>(new FallingDownHoleSpawn(
+                    new(88, 88), ObjectKind: kind));
+                int page = 0xd040 + _entities.InteractionSlot(spawned) * 256;
+                signalRom[page] = 1; signalRom[page + 1] = 0x0f;
+                signalRom[page + 6] = type; signalRom[page + 7] = id;
+                signalRom[page + 0x0b] = 88; signalRom[page + 0x0d] = 88;
+            }
+            StepSomariaMotionRom(signalRom, 1, false);
+            FailIf(Enumerable.Range(0xcfd8, 8).Any(at => _runtimeState.ReadWramByte(at) != signalRom[at]) ||
+                signalRom[0xcfde] != 0 || signalRom[0xcfdf] != ItemId.Bomb ||
+                FallDownHoleEventBuffer.FirstToiletReaction(_runtimeState) != 7,
+                "The full native four-entry buffer must retain the first four original type/ID pairs.");
         }
         finally { _entities.ObjectFellInHole -= observe; }
     }

@@ -78,6 +78,7 @@ internal sealed class BraceletRom
     internal void Word(int address, int value) { this[address] = unchecked((byte)value); this[address + 1] = unchecked((byte)(value >> 8)); }
     internal byte Underlying(int offset) => _rom.BankByte(3, 0xdf00 + offset);
     internal int RandomCalls => _rom.RandomUpdates;
+    internal int GraphicsYieldRequests => _rom.GraphicsYieldRequests;
     internal bool ChildActive => this[0xdc00] != 0;
     internal void LoadSave(OracleSaveData save)
     {
@@ -266,6 +267,31 @@ internal sealed class BraceletRom
     internal void LoadPaletteHeader(int header)=>_rom.Call(_game==OracleGame.Ages?0x050b:0x04e7,bank:0,accumulator:header);
     internal byte PaletteByte(int address) => _rom.BankByte(2, address);
     internal int FadingBackgroundColor(int index)=>_rom.BankByte(2,0xdf80+index*2)|(_rom.BankByte(2,0xdf81+index*2)<<8);
+    internal void InitializeSeedItem(byte id, Vector2 origin, int direction, byte rng1, byte rng2, bool shooter = false)
+    {
+        const int item = 0xd700;
+        for (int offset = 0; offset < 64; offset++) _rom[item + offset] = 0;
+        _rom[item] = 1; _rom[item + 1] = id;
+        _rom[item + 0x0b] = (byte)origin.Y; _rom[item + 0x0d] = (byte)origin.X;
+        _rom[item + 8] = (byte)direction;
+        if (shooter)
+        {
+            if (_game != OracleGame.Ages) throw new InvalidOperationException("Shooter item requires Ages.");
+            _rom[item + 2] = 1;
+            _rom[item + 9] = (byte)(direction*8);
+        }
+        _rom[0xff94] = rng1; _rom[0xff95] = rng2;
+        AdvanceSeedItem();
+    }
+    internal void AdvanceSeedItem()
+    {
+        // updateItems establishes the active object category/page before
+        // dispatch. Shooter objectCopyPositionWithOffset reads this category.
+        int activeType = _game == OracleGame.Ages ? 0xffae : 0xffac;
+        _rom[activeType] = 0;
+        _rom[activeType + 1] = 0xd7;
+        _rom.Call(_game == OracleGame.Ages ? 0x4ced : 0x4cc3, bank: 7, objectPage: 0xd7);
+    }
     internal void CheckDeclaredItemCollision(int collision,int damage,Vector2 position,int zHigh,byte radius=6,byte itemId=0)
     {
         // one declared ITEM, then the complete clean-US ENEMY/PART scan.

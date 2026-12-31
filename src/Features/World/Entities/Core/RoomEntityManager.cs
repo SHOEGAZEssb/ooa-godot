@@ -81,13 +81,18 @@ public sealed partial class RoomEntityManager : IDisposable
 
 	internal void RefreshRoomObjectGraphicsOwners()
 	{
+		foreach (byte _ in RunRoomObjectGraphicsRefresh()) { }
+	}
+
+	internal IEnumerable<byte> RunRoomObjectGraphicsRefresh()
+	{
 		// cutscene00's final native refresh scans every live object's declared
 		// identity, including controllers that never initialize graphics.
 		ObjectGraphics.RefreshRoomOwners(NativeGraphicsOwners(), scanDeclared: true);
 		// refreshObjectGfx_body marks live identities before installing
 		// extra headers. The newly loaded chain stays pinned until a later refresh.
 		ObjectGraphics.RefreshNativeUsage();
-		ObjectGraphics.ApplyPendingExtraGraphics();
+		foreach (byte header in ObjectGraphics.RunPendingExtraGraphics()) yield return header;
 		_runtimeState.SetField("wLoadedTreeGfxIndex", 0);
 	}
 
@@ -542,7 +547,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				// dynamic items, just like the other reserved weapon slots.
 				if (Shovel is { ChildActive: true } shovel)
 				{
-					Rect2 bounds = new(shovel.ChildPosition - new Vector2(3, 3), new(6, 6));
+					Rect2 bounds = shovel.ChildHitbox;
 					if (entity is INativeShovelCollisionRoomEntity { HasShovelCollisionIdentity: true } nativeShovel)
 					{
 						if (nativeShovel.ApplyNativeShovelCollision(bounds, shovel.ChildPosition)) continue;
@@ -4212,8 +4217,11 @@ public sealed partial class RoomEntityManager : IDisposable
 	internal void OnItemDropEnteredHazard(
 		Vector2 position,
 		HazardType hazard) => TryCreateSplash(position, hazard);
-	internal void OnObjectFellInHole(ObjectFellInHoleKind kind) =>
+	internal void OnObjectFellInHole(ObjectFellInHoleKind kind)
+	{
+		_factory.PublishFallingHoleEvent(_roomForActiveEntities, kind);
 		ObjectFellInHole?.Invoke(kind);
+	}
 
 	internal void OnDungeonEssenceTriggered(
 		DungeonEssence essence,

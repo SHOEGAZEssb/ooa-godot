@@ -23,6 +23,9 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
     private InventoryState? _inventory;
     private Action<GashaSpotInteraction, Player> _interactionRequested = null!;
     private Action<GashaSpotInteraction, Player> _nutCaught = null!;
+    private Action<Result, Player>? _rewardPresentation;
+    private Func<bool>? _displayedCountersCaughtUp;
+    private Action<GashaSpotInteraction>? _harvestRetired;
     private Action<int> _soundRequested = null!;
     private Action _roomTileChanged = null!;
     private Func<long> _animationTick = null!;
@@ -121,6 +124,18 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
         _control.Cancel();
         if (_native[Id] == InteractionId.GashaSpot) _native.Clear();
         Finished = true;
+        _harvestRetired?.Invoke(this);
+        _harvestRetired = null;
+        _rewardPresentation = null;
+        _displayedCountersCaughtUp = null;
+    }
+
+    internal void BindHarvestPresentation(Action<Result, Player> showReward,
+        Func<bool> displayedCountersCaughtUp, Action<GashaSpotInteraction> retired)
+    {
+        _rewardPresentation = showReward;
+        _displayedCountersCaughtUp = displayedCountersCaughtUp;
+        _harvestRetired = retired;
     }
 
     internal bool TryQueueAButton(Player player)
@@ -213,6 +228,24 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
                 _native.SetWord(Z, zFixed);
                 _native.SetWord(SpeedZ, speedZ);
                 QueueRedraw();
+                return;
+
+            case InteractionState.AwaitingNutText:
+                // gashaSpot.s state5: the physical interaction visit owns the
+                // RNG calls, reward, Link request, position, graphics and text.
+                if (_rewardPresentation is null || _inventory is null)
+                    throw new InvalidOperationException("Gasha harvest has no reward presentation binding.");
+                Result reward = GashaRewardResolver.Give(_database, Spot, _save,
+                    _inventory, _owner.NextRandomValue);
+                BeginReward(reward.RewardType, reward.Reward, player);
+                _rewardPresentation(reward, player);
+                return;
+
+            case InteractionState.RewardHeld:
+                // state6 is admitted after text and waits for the displayed
+                // counters, then falls through to the first state7 decrement.
+                if (_displayedCountersCaughtUp?.Invoke() == true)
+                    BeginDisappearance();
                 return;
 
             case InteractionState.Disappearing:

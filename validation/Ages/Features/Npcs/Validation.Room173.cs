@@ -43,7 +43,10 @@ public sealed partial class ValidationRoot
             "Room 1:72 did not load the pre-GLOBALFLAG_0b soldier " +
             "$40:$00 var03 $00 at $58,$28 with TX_5900.");
 
+        manager.AdvanceEntityFrames(frame, _player);
         save.SetGlobalFlag(AgesGlobalFlag.Flag0b);
+        FailIf(!earlySoldier.Active, "An initialized soldier must not delete before its next physical visit.");
+        manager.AdvanceEntityFrames(frame, _player);
         FailIf(
             earlySoldier.Active ||
             earlySoldier.Visible ||
@@ -124,23 +127,27 @@ public sealed partial class ValidationRoot
             "An unrelated global flag hid room 1:73's soldier or changed its text.");
 
         save.SetGlobalFlag(AgesGlobalFlag.Flag0b, value: false);
+        FailIf(!lateSoldier.Active, "An initialized soldier must retain its live allocation until the next visit.");
+        manager.AdvanceEntityFrames(frame, _player);
         FailIf(
             lateSoldier.Active ||
             lateSoldier.Visible ||
             lateSoldier.CanTalkTo(_player) ||
             manager.BlocksLink(lateSoldier.Position),
-            "Clearing GLOBALFLAG_0b did not live-delete room 1:73's " +
-            "var03-$01 soldier.");
+            "Clearing GLOBALFLAG_0b did not delete room 1:73's var03-$01 soldier on its physical visit.");
 
         save.SetGlobalFlag(AgesGlobalFlag.Flag0b);
-        FailIf(
-            !lateSoldier.Active ||
-            !lateSoldier.Visible ||
-            lateSoldier.TextId != 0x5901,
-            "Restoring GLOBALFLAG_0b did not live-restore room 1:73's " +
-            "soldier with TX_5901.");
+        FailIf(manager.Entities<NpcCharacter>().Any(),
+            "Restoring GLOBALFLAG_0b must not resurrect the deleted physical soldier in the current room.");
+        manager.LoadRoom(1, rooms.CurrentRoom);
+        lateSoldier = manager.Entities<NpcCharacter>().Single();
+        manager.AdvanceEntityFrames(frame, _player);
+        FailIf(!lateSoldier.Active || !lateSoldier.Visible || lateSoldier.TextId != 0x5901,
+            "Room re-entry must create a new source-admitted soldier with TX_5901.");
 
         save.SetGlobalFlag(AgesGlobalFlag.FinishedGame);
+        FailIf(!lateSoldier.Active, "Finished-game rejection must likewise wait for the physical visit.");
+        manager.AdvanceEntityFrames(frame, _player);
         FailIf(
             lateSoldier.Active ||
             lateSoldier.Visible ||

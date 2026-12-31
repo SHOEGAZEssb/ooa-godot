@@ -222,7 +222,7 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
         if(_index==8)
         {
             _counter=250;SetAnimation(7);
-            if(_context.Entities.InteractionSlotAvailable)_context.Entities.AddEntity(new AccessoryRoomEntity(
+            if(_context.Entities.InteractionSlotAvailable)_context.Entities.AddEntity(new AccessoryRoomEntity(_context.Entities,
                 _data.CreateActor(0x63,0x3d,Vector2.Zero),_actor,()=>Finished,()=>_z,index=>_data.Animation(0x63,index),_data.Table("bowtie-offsets"),
                 actor=>{int palette=Substate is 2 or 3?6:2;actor.SetBasePalette(palette);actor.SetScriptPaletteOverride(palette==6?_data.StonePalette:null);}));
         }

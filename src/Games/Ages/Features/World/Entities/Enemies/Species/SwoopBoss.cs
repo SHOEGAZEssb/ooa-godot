@@ -7,8 +7,7 @@ internal sealed partial class SwoopBoss : EnemyCharacter
     internal override bool InitializationPending => !_initialized;
     private bool _initialized;
 
-    private static readonly int[] Speeds = { 0x14, 0x28, 0x3c };
-    private static readonly int[] FramesBeforeAttack = { 255, 150, 60 };
+    private SwoopBehaviorProfile _profile = null!;
 
     private OracleRoomData _room = null!;
     private OracleRandom _random = null!;
@@ -91,6 +90,7 @@ internal sealed partial class SwoopBoss : EnemyCharacter
     {
         AssetRoot = record.AssetRoot;
         Record = record;
+        _profile = new SwoopBehaviorProfile(record.AssetRoot);
         _room = room;
         _random = random;
         _movement = new EnemyTerrainMovement(this, room);
@@ -209,24 +209,24 @@ internal sealed partial class SwoopBoss : EnemyCharacter
     private void BeginIntroFall()
     {
         _state = SwoopState.IntroFalling;
-        _zFixed = ZAboveScreen(_cameraY(), 8, _zFixed);
+        _zFixed = ZAboveScreen(_cameraY(), _profile.IntroOffset, _zFixed);
         _speedZ = 0;
-        _counter = 60;
-        _bounces = 2;
+        _counter = _profile.IntroDelay;
+        _bounces = _profile.IntroLandings;
         Visible = true;
         SetAnimation(2);
     }
 
     private void UpdateIntroFall()
     {
-        if (!UpdateHeight(0x10))
+        if (!UpdateHeight(_profile.IntroGravity))
             return;
         if (_bounces > 0)
         {
             if (--_bounces != 0)
             {
-                _speedZ = -0x180;
-                _screenShake(10);
+                _speedZ = _profile.IntroBounceSpeed;
+                _screenShake(_profile.IntroShake);
                 _playSound(SoundId.SndDoorClose);
                 return;
             }
@@ -242,13 +242,13 @@ internal sealed partial class SwoopBoss : EnemyCharacter
     {
         ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex; // swoop_flyFurtherUp: visible80.
         _state = SwoopState.FlyingUp;
-        _counter = 3;
+        _counter = _profile.WingFlaps;
         BeginWingFlap();
     }
 
     private void BeginWingFlap()
     {
-        _wingFlapCounter = 0x30;
+        _wingFlapCounter = _profile.WingPeriod;
         RestartAnimation(3);
         Visible = true;
     }
@@ -259,9 +259,9 @@ internal sealed partial class SwoopBoss : EnemyCharacter
         if (AnimationParameter != 0)
         {
             _playSound(SoundId.SndJump);
-            _speedZ = -0x100;
+            _speedZ = _profile.WingSpeed;
         }
-        UpdateHeight(0x08);
+        UpdateHeight(_profile.WingGravity);
         if (--_wingFlapCounter != 0)
             return;
         if (--_counter != 0)
@@ -271,8 +271,8 @@ internal sealed partial class SwoopBoss : EnemyCharacter
         }
 
         _state = SwoopState.Flying;
-        _counter = 60;
-        _attackCounter = FramesBeforeAttack[AngerLevel()];
+        _counter = _profile.InitialTurnDelay;
+        _attackCounter = _profile.AttackDelay(AngerLevel());
         _angle = OracleObjectMovement.Shared.RelativeAngle(
             Position, player.Position);
         SetAnimation(0);
@@ -305,12 +305,12 @@ internal sealed partial class SwoopBoss : EnemyCharacter
         }
         if (--_counter == 0)
         {
-            _counter = 60;
+            _counter = _profile.TurnDelay;
             _angle = OracleObjectMovement.Shared.RelativeAngle(
                 Position, player.Position);
         }
         // the expired turn counter changes this update's movement angle.
-        _movement.MoveAtAngle(_angle, Speeds[AngerLevel()], allowHoles: true);
+        _movement.MoveAtAngle(_angle, _profile.AttackSpeed(AngerLevel()), allowHoles: true);
     }
 
     private void UpdateTelegraph(Player player)
@@ -446,4 +446,42 @@ internal enum SwoopState
     Stomping,
     Grounded,
     Bouncing
+}
+
+internal sealed class SwoopBehaviorProfile
+{
+    private readonly Dictionary<string, byte[]> _values = new(StringComparer.Ordinal);
+
+    internal SwoopBehaviorProfile(string assetRoot)
+    {
+        var table = GeneratedTable.Load(assetRoot + "objects/swoop_tables.tsv",
+            new GeneratedTableSchema("Swoop native tables", GeneratedTableKeySemantics.Unique,
+                ["profile", "values", "source"], ["profile"], headerRequired: true));
+        foreach (var row in table.Rows)
+        {
+            _values.Add(row.RequiredString(0), Array.ConvertAll(row.SplitRequired(1, ','), value => Convert.ToByte(value, 16)));
+            _ = row.RequiredString(2);
+        }
+        foreach (var (name, count) in new[] { ("intro", 7), ("flight", 7), ("attack-speeds", 3), ("attack-delays", 3) })
+            if (!_values.TryGetValue(name, out var values) || values.Length != count)
+                throw new InvalidOperationException($"Missing or invalid Swoop profile {name}.");
+        if (_values.Count != 4) throw new InvalidOperationException("Unexpected Swoop profile.");
+    }
+
+    private byte[] Intro => _values["intro"];
+    private byte[] Flight => _values["flight"];
+    internal int IntroOffset => Intro[0];
+    internal int IntroDelay => Intro[1];
+    internal int IntroLandings => Intro[2];
+    internal int IntroGravity => Intro[3];
+    internal int IntroBounceSpeed => (short)(Intro[4] | Intro[5] << 8);
+    internal int IntroShake => Intro[6];
+    internal int WingFlaps => Flight[0];
+    internal int WingPeriod => Flight[1];
+    internal int WingSpeed => (short)(Flight[2] | Flight[3] << 8);
+    internal int WingGravity => Flight[4];
+    internal int InitialTurnDelay => Flight[5];
+    internal int TurnDelay => Flight[6];
+    internal int AttackDelay(int anger) => _values["attack-delays"][anger];
+    internal int AttackSpeed(int anger) => _values["attack-speeds"][anger];
 }

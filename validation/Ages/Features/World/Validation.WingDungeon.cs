@@ -1157,6 +1157,77 @@ public sealed partial class ValidationRoot
                 $"4:{destinationRoom:x2}.");
         }
 
+        // repeat actual side-scrolling physics/post-object admission independently of the
+        // staged warp-table check above. The fourth case is the platform carry tail.
+        foreach ((
+            int room,
+            Vector2 edge,
+            Vector2I direction,
+            int destinationRoom) in sideExits)
+        {
+            PrepareRoom(room);
+            FailIf(
+                _rooms.ActiveGroup != 6 ||
+                _currentRoom.Group != 6 ||
+                (_currentRoom.TilesetFlags & 0x20) == 0,
+                $"Direct Wing Dungeon side room 4:{room:x2} did not select " +
+                "active source group $06.");
+            _player.WarpTo(edge, recordSafe: false);
+            _player.Face(direction);
+            int nativeDirection = direction==Vector2I.Up?0:2;
+            int nativeKeys = direction==Vector2I.Up?0x40:0x80;
+            var boundaryRom = new BraceletRom(_currentRoom,edge,nativeDirection,0xff);
+            boundaryRom.LoadSave(_saveData);boundaryRom.InitializeWalkingAnimation();
+            boundaryRom[0xcc2d]=6;boundaryRom[0xcc2e]=1;boundaryRom[0xcc2b]=(byte)(nativeDirection*8);
+            boundaryRom[0xcd00]=1;boundaryRom[0xcd04]=2;
+            boundaryRom[0xcd0c]=(byte)(_currentRoom.Width-6);
+            boundaryRom[0xcd0d]=(byte)(_currentRoom.Height-7);
+            int visit = 0;
+            void ObserveBoundary(bool platformCarry)
+            {
+                _player.AdvanceSideScrollUpdateForValidation(direction);
+                boundaryRom.UpdateLinkItems(++visit,nativeKeys);
+                if(platformCarry)
+                {
+                    // Stage the same actual object-owned high-byte +1Y
+                    // displacement in both machines, after Link's input.
+                    _player.ApplyMovingPlatformHighByteDisplacement(Vector2I.Down);
+                    boundaryRom[0xd00b]++;
+                }
+                boundaryRom.AdvanceScreenBoundary();
+                UpdatePostObjectPlayerState();
+                bool accepted=boundaryRom[0xcd04]==3;
+                FailIf(_transitions.IsTransitioning!=accepted ||
+                    _transitions.ScreenTransitionDelay!=boundaryRom[0xcd15],
+                    $"D2 ${room:x2} visit {visit}: actual ROM boundary admission/delay differs.");
+            }
+            if (direction == Vector2I.Up || edge.X == 0x48)
+            {
+                // Both upper shafts use source metatile $18 (ladder).
+                // The lower-left exit likewise has ladder-top tile $19.
+                // Ordinary airborne jumps are not legal transitions:
+                // screenTransitionState2 reloads its four-update delay.
+                for (int tick=0;tick<16&&!_transitions.IsTransitioning;tick++)
+                    ObserveBoundary(platformCarry:false);
+            }
+            else
+                ObserveBoundary(platformCarry:true);
+            FailIf(
+                !_transitions.IsTransitioning,
+                $"Side room 6:{room:x2} did not accept its imported edge warp " +
+                $"when Link moved {direction} from {edge} through the live " +
+                $"application update (position={_player.Position}, " +
+                $"precise={_player.PrecisePosition}, " +
+                $"airborne={_player.SideScrollAirborne}, " +
+                $"walls=${_collision.AdjacentWallsBitset(_player.Position):x2}).");
+            CompleteTransition();
+            FailIf(
+                _rooms.ActiveGroup != 4 ||
+                _currentRoom.Id != destinationRoom,
+                $"Side room 6:{room:x2} did not return to Wing Dungeon room " +
+                $"4:{destinationRoom:x2}.");
+        }
+
         // checkWarpsSidescrolling only narrows warp lookup to edge warps; the
         // generic screenTransitionState2 path still owns ordinary open room
         // edges. Walk the live $29 -> $2a corridor in both directions so a

@@ -34,6 +34,8 @@ internal interface IRoomEntityFactory
         throw new System.NotSupportedException($"{source.Source}: native interaction ${source.Id:x2}:${source.SubId:x2} has no construction binding.");
     IRoomEntity CreatePlacedPart(RoomObjectRecord source, OracleRoomData room) =>
         throw new System.NotSupportedException($"{source.Source}: placed PART ${source.Id:x2}:${source.SubId:x2} has no construction binding.");
+    // The effect invokes the selected game's physical state-zero signal.
+    void PublishFallingHoleEvent(OracleRoomData activeRoom, ObjectFellInHoleKind kind);
     void UpdateSeedTreeRefillState(int group, int room);
     IRoomEntity? CreatePlacedEnemy(RoomObjectRecord source,
         OracleRoomData room, Vector2 position, int instance, int killableIndex, EnemyPlacementContext placement);

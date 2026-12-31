@@ -24,6 +24,11 @@ public sealed partial class ValidationRoot
             ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false); LoadNayruIntroValidationRoom();
             var owner=_roomEvents.Get<NayruIntroEvent>();
             ((ICutsceneCommandHost)owner).RunNativeHandler("SetupNayruPossessionScene");
+            // Native comparison below isolates Link's motion; no crowd
+            // interactions are allocated in the oracle's physical pool.
+            // Retain the script actors, but remove unrelated contact owners.
+            foreach (string name in new[] {"Bear","Monkey","Rabbit","Boy","Bird"})
+                owner.ActorRegistry[name].SetActive(false);
             F1Set(owner,"_nayruStage",NayruStage.Script);
             var database=new NayruIntroEventDatabase(); var commands=new List<CutsceneCommand>();
             var aftermath=database.Commands.OfType<CutsceneNativeBlockingCommand>().Single(command=>command.Handler=="LinkAftermathMotion");
@@ -234,6 +239,10 @@ public sealed partial class ValidationRoot
         F1Set(owner,"_nayruStage",NayruStage.Script);
         F1Set(owner,"_nayruTrackLinkVeranFacing",true);
         F1Set(owner,"_nayruUpdateVeranFacingTarget",false);
+        // This ROM fixture admits only Link and the synthetic cache writer.
+        // The real crowd has its own contact visits, which must not move
+        // Link's origin while testing this isolated native facing handler.
+        foreach (var actor in owner.ActorRegistry.Values) actor.SetActive(false);
         Vector2 origin = new(0x59,0x3a);
         _player.WarpTo(origin); _player.BeginCutsceneControl(owner:owner);
         _player.Face(Vector2I.Down); _player.SetNativeCutsceneAnimation(2);
@@ -254,7 +263,7 @@ public sealed partial class ValidationRoot
         _entities.EnemySlots.Bind(probe,15); _entities.AddEntity(probe);
         foreach (Vector2 target in new Vector2[]{new(72,77),new(76,79),new(77,81),new(111,35),origin,new(0xfb,0xf6)})
         {
-            F1Set(owner,"_nayruVeranFacingTarget",target);
+            _runtimeState.SetWramByte(0xcfd5,(byte)target.Y); _runtimeState.SetWramByte(0xcfd6,(byte)target.X);
             native[0xcfd5]=(byte)target.Y; native[0xcfd6]=(byte)target.X;
             StepGameplayUpdates(8,Vector2.Zero,afterUpdate:() =>
             {
@@ -263,7 +272,7 @@ public sealed partial class ValidationRoot
                     Vector2I expected = native[0xd008] switch
                     { 0 => Vector2I.Up, 1 => Vector2I.Right, 2 => Vector2I.Down, _ => Vector2I.Left };
                     FailIf(facing!=expected || mode!=native[0xd030],
-                        $"Ghost facing target {target}, frame {_entities.FrameCounter}: Link's earlier special-object visit must use the native quantized direction and animation.");
+                        $"Ghost facing target {target}, frame {_entities.FrameCounter}: Link's earlier special-object visit must use the native quantized direction and animation ({facing}/{expected}, mode={mode}/{native[0xd030]}, Link={_player.Position}/{native[0xd00d]},{native[0xd00b]}, cache={_runtimeState.ReadWramByte(0xcfd6)},{_runtimeState.ReadWramByte(0xcfd5)}).");
                 });
             });
         }
@@ -335,7 +344,7 @@ public sealed partial class ValidationRoot
         F1Set(owner,"_nayruTrackRalphVeranFacing",true);
         F1Set(owner,"_nayruUpdateVeranFacingTarget",false);
         Vector2 target = ralph.Position + Vector2.Down*24;
-        F1Set(owner,"_nayruVeranFacingTarget",target);
+        _runtimeState.SetWramByte(0xcfd5,(byte)target.Y); _runtimeState.SetWramByte(0xcfd6,(byte)target.X);
         owner.ActorRegistry.SetAnimation("Ralph",2);
         ralph.AdvanceAnimationUpdates(8);
         ralph.SetAnimationRate(0);
@@ -387,6 +396,8 @@ public sealed partial class ValidationRoot
         native.Word(at+0x18,address);
         native[0xcc00]=(byte)_entities.FrameCounter; native.AdvanceInteractions();
         context.UpdateNativeHandler(hold.Handler,null,hold.Frames-1,hold.Frames,hold.Payload);
+        SomariaPrivate<HashSet<string>>(owner,"_ghostReactionActors").Clear();
+        _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
         var lane=SomariaPrivate<ActorOwnedCutsceneScript>(owner,"_nayruPossessionScript");
         int visits=0;
         StepGameplayUpdates(300,Vector2.Zero,afterUpdate:() =>
@@ -453,12 +464,10 @@ public sealed partial class ValidationRoot
         // This fixture isolates the admitted native Ralph handler. The full
         // cold-boot TAS exercises object-pass admission and physical ordering.
         // Match the source's leading animation call, script, and speed tail.
-        var advance=typeof(NayruIntroEvent).GetMethod("AdvanceRalphPossessionScript",
-            System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+        adapter.UpdateFrame(new RoomEntityFrame(_player,_entities.FrameCounter,false), []);
         for(int visits=1;visits<=300;visits++)
         {
             adapter.UpdateFrame(new RoomEntityFrame(_player,_entities.FrameCounter,false), []);
-            advance.Invoke(owner,null);
             native[0xcc00]=(byte)(_entities.FrameCounter+visits); native.AdvanceInteractions();
             Vector2 expected=new(native.Word(at+12)/256f,native.Word(at+10)/256f);
             FailIf(ralph.Position!=expected || lane.Counter1!=native[at+6] || lane.Counter2!=native[at+7] ||
@@ -477,7 +486,15 @@ public sealed partial class ValidationRoot
         actor.Position=start;
         owner.ActorRegistry.SetAnimation("Nayru",2);
         actor.SetAnimationRate(0);
-        var motion=new NayruPortalMotion(new NayruIntroEventDatabase().Event);
+        var portalData = new NayruIntroEventDatabase().Event;
+        var portalRom = ValidationRom.LoadCleanUs().Span;
+        const int cliff = 8 * 0x4000 + 0x2b45, lightning = 3 * 0x4000 + 0x2454;
+        FailIf(portalData.NayruLandingX != portalRom[cliff + 11] ||
+            portalData.NayruLandingY != portalRom[cliff + 12] ||
+            portalData.PortalLightningX != portalRom[lightning + 30] ||
+            portalData.PortalLightningY != portalRom[lightning + 26],
+            "Nayru portal cliff and lightning placement must use the native instruction operands.");
+        var motion=new NayruPortalMotion(portalData);
         motion.Start();
         var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,40,112);
         native.InitializeLinkGameplay();native[0xcc6e]=1;native[0xcc8a]=1;

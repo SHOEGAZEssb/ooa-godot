@@ -46,6 +46,12 @@ internal sealed partial class LynnaShopEvent
 
     public void Start(OracleRoomData room)
     {
+        foreach (var stock in _context.Entities.EntityAdapters<LynnaShopItemRoomEntity>()) stock.Bind(this);
+        foreach (var keeper in _context.Entities.EntityAdapters<LynnaShopkeeperRoomEntity>()) keeper.Bind(this);
+    }
+
+    internal void InitializeKeeperSlot()
+    {
         // shopkeeperState0 samples this once, before any purchase in this visit.
         _chestGame = _database.Hidden &&
             (_context.Rooms.SaveData.ReadWramByte(_database.BoughtItems1Address) & 0x0f) == 0x0f;

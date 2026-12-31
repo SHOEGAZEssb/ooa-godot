@@ -86,7 +86,7 @@ internal sealed class TokayShopItemRoomEntity(TokayShopItem item, RoomEntityMana
         _state[0x44] = 1;
         _state[0x40] |= 0x80;
         _state[0x73] = 0x0a;
-        _state[0x66] = _state[0x67] = 6;
+        _state[0x66] = _state[0x67] = trading.Shop.ItemCollisionRadius;
         _state[0x43] = Entity.OriginalSubId >= 4 ? initialVariant : Entity.OriginalSubId;
         if (unavailable) { Delete(); return; }
         SampleInventory();

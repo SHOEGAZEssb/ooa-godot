@@ -205,7 +205,7 @@ public sealed partial class ValidationRoot
                 {
                     entities.SetScreenTransitionOffsets(new(-512, 0), Vector2.Zero);
                     byte expectedFlags = NativeScrollDrawFlags(game, 2, previousFlags, nativeArrowPosition,
-                        -entities.ToScreen(outgoingArrow.TransitionDrawOffset), arrowAddress);
+                        new Vector2(512, 0), arrowAddress);
                     entities.ApplyNativeScrollDrawBoundary();
                     FailIf(expectedFlags != 0 || outgoingArrow.NativeVisibleFlags != expectedFlags ||
                         outgoingArrow.Visible || outgoingArrow.NativeState != 1 ||

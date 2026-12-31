@@ -90,6 +90,10 @@ public sealed partial class ValidationRoot
             record.Room,
             checked((byte)record.ItemRoomFlag));
         LoadValidationRoom(record.Group, record.Room);
+        pickup = _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Single();
+        FailIf(!pickup.NativeInitializationPending || pickup.Npc.Visible,
+            "Collected producer must retain its hidden placement up to the physical state-zero visit.");
+        _entities.AdvanceEntityFrames(frame, _player);
         FailIf(
             _entities.EntityAdapters<MiscellaneousTreasureRoomEntity>().Count() != 0 ||
             _entities.Entities<BabyCuccoCharacter>().Count != 3,
@@ -181,12 +185,16 @@ public sealed partial class ValidationRoot
             "each and enter the 1-in-64 hop in source order.");
 
         for (int update = 0; update < 22; update++)
+        {
+            _entities.ClearSignalsAfterPlayer();
             _entities.AdvanceEntityFrames(frame, _player);
+        }
         FailIf(cuccos.Any(cucco =>
                 cucco.State != BabyCuccoState.Hopping ||
                 cucco.ZFixed != -66 ||
                 cucco.SpeedZ != 204),
             "Baby Cucco hopping lost the $ff40 speedZ / $12 gravity boundary.");
+        _entities.ClearSignalsAfterPlayer();
         _entities.AdvanceEntityFrames(frame, _player);
         FailIf(cuccos.Any(cucco =>
                 cucco.State != BabyCuccoState.Following ||
@@ -199,11 +207,27 @@ public sealed partial class ValidationRoot
         cuccos[2].Position = new Vector2(0x30, 0x20);
         _player.WarpTo(new Vector2(0x4a, 0x48), recordSafe: false);
         _player.Face(Vector2I.Right);
+        _inventory.GiveTreasure(_treasures.GetObject("TREASURE_OBJECT_BRACELET_00"));
+        FailIf(_entities.TryUseBracelet(_player, Vector2I.Zero),
+            "A Cucco which just returned to state eight must wait to publish a grabbable candidate.");
+        _random.RestoreState(_random.CaptureState() with { Rng1 = 1, Rng2 = 2 });
+        _entities.AdvanceEntityFrames(frame, _player);
+        Vector2 preGrab = carried.Position;
         FailIf(!_entities.TryUseBracelet(_player, Vector2I.Zero) ||
-            carried.State != BabyCuccoState.Held ||
-            carried.CurrentAnimationFrame != 0 ||
+            carried.State != BabyCuccoState.Held || carried.Position != preGrab ||
             !_player.IsCarryingObject,
-            "The first source-order Baby Cucco was not grabbable from state 8.");
+            "The first buffered Baby Cucco was not admitted, or moved during Link's earlier visit.");
+        _entities.ClearSignalsAfterPlayer();
+        // Dispatch only the physical enemy's held-state handler; the
+        // component-frame helper also runs the final carried-position copy.
+        _entities.EntityAdapters<BabyCuccoRoomEntity>().First().UpdateFrame(
+            new RoomEntityFrame(_player, _entities.FrameCounter, false), []);
+        FailIf(carried.Position != preGrab || carried.CurrentAnimationFrame != 0,
+            "The held handler must initialize animation without copying Link's position early.");
+        _entities.UpdateHeldObjectPosition(_player);
+        FailIf(carried.Position != _player.PrecisePosition.Floor() +
+            new Vector2(CarriedObjectMotion.HeldOffset(_player).X, 0),
+            "The native tail must copy the held Cucco's position after object visits.");
         for (int update = 0; update < 3; update++)
             _entities.AdvanceEntityFrames(frame, _player);
         FailIf(

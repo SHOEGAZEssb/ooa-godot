@@ -172,10 +172,9 @@ public class RoomTransitionController : IDisposable
 		static () => false;
 	// palette-thread lifetime, including its terminal update. A held black
 	// screen or a landing animation after fade-in is not an active fade.
-	private int _nativePaletteDirection, _nativePaletteOffset, _nativePaletteDelay = 1, _nativePaletteCounter = 1;
+	private readonly NativePaletteThreadClock _nativePaletteClock = new();
 	private bool _nativePaletteDuringGraphicsTransfer;
 	private Color _nativePaletteColor = Colors.White;
-	private int _nativePaletteSpeed = 1;
 	private Color[,]? _nativeBackgroundFadeSource;
 	private OracleRoomData? _nativeBackgroundFadeRoom;
 	private OracleRoomData? _nativeDarkeningRoom;
@@ -183,7 +182,6 @@ public class RoomTransitionController : IDisposable
 	private int _nativeRoomColorSpeed = 1;
 	private OracleRoomData? _nativePaletteMixRoom;
 	private Color[,]? _nativePaletteMixSource;
-	private int _nativePaletteMixCounter;
 	private int _scrollDarkness;
 	private bool _scrollRoomFade;
 	private int _nativeRoomColorTarget;
@@ -201,7 +199,7 @@ public class RoomTransitionController : IDisposable
 	private void PublishNativeMaskedFade()
 	{
 		if(_nativeMaskedBackground is null)return;
-		int offset=Math.Clamp(_nativePaletteOffset,0,32)*(_nativePaletteColor==Colors.Black?-1:1);
+		int offset=Math.Clamp(_nativePaletteClock.Offset,0,32)*(_nativePaletteColor==Colors.Black?-1:1);
 		Color Blend(Color c)=>new(Math.Clamp(Mathf.RoundToInt(c.R*31)+offset,0,31)/31f,
 			Math.Clamp(Mathf.RoundToInt(c.G*31)+offset,0,31)/31f,Math.Clamp(Mathf.RoundToInt(c.B*31)+offset,0,31)/31f,c.A);
 		var bg=_rooms.BackgroundPalettes.Capture();
@@ -218,12 +216,11 @@ public class RoomTransitionController : IDisposable
 	// native graphics states with the status window off-screen render the
 	// room BG at display y=0 while retaining the original OBJ draw origin.
 	internal bool NativeRoomUsesFullScreen {get;set;}
-	internal int NativePaletteFadeOffset => _nativePaletteDirection == 0 ? 0 : _nativePaletteOffset;
-	internal bool NativePaletteFadeActive => _nativePaletteDirection != 0 || _nativeDarkeningRoom is not null || _nativePaletteMixRoom is not null;
+	internal int NativePaletteFadeOffset => !_nativePaletteClock.Active || _nativePaletteClock.Mode == 8 ? 0 : _nativePaletteClock.Offset;
+	internal bool NativePaletteFadeActive => _nativePaletteClock.Active || _nativeDarkeningRoom is not null || _nativePaletteMixRoom is not null;
 	internal bool ArrivalOwnsRoomDarkening => _warpActive && _warpPhase == WarpPhase.FadeIn &&
 		_arrivalRoomPaletteResolved && ReferenceEquals(_nativeDarkeningRoom, _rooms.CurrentRoom);
-	internal int NativePaletteThreadMode=>_nativePaletteMixRoom is not null ? 8 : _nativeDarkeningRoom is not null ? (_nativeRoomColorTarget == 0 ? 6 : 5) : _nativePaletteDirection==0?0:
-		(_nativePaletteColor==Colors.Black?(_nativePaletteDirection>0?3:4):(_nativePaletteDirection>0?1:2))|(_nativePaletteDelay>1?8:0);
+	internal int NativePaletteThreadMode=>_nativePaletteMixRoom is not null ? 8 : _nativeDarkeningRoom is not null ? (_nativeRoomColorTarget == 0 ? 6 : 5) : _nativePaletteClock.Mode;
 	internal void BeginNativeWhiteFade(bool fadeOut, int delay = 1, int speed = 1, bool advanceDuringGraphicsTransfer = false)
 	{
 		BeginNativePaletteFade(Colors.White, fadeOut, delay, speed);
@@ -238,7 +235,7 @@ public class RoomTransitionController : IDisposable
 		ClearNativePaletteMix();
 		_nativeRoomColorSpeed = speed;
 		// bank0._darkenRoomHelper: BG 2-7 only, speed $01.
-		_nativePaletteDirection = 0;
+		_nativePaletteClock.Cancel();
 		_nativeDarkeningRoom = _rooms.CurrentRoom;
 		_scrollRoomFade = false;
 		_nativeDarkeningOffset = 0;
@@ -271,7 +268,7 @@ public class RoomTransitionController : IDisposable
 		ClearNativePaletteMix();
 		_nativeRoomColorSpeed = speed;
 		_scrollRoomFade = false;
-		_nativePaletteDirection = 0;
+		_nativePaletteClock.Cancel();
 		_nativeDarkeningRoom = _rooms.CurrentRoom;
 		_nativeRoomColorTarget = 0;
 	}
@@ -303,11 +300,7 @@ public class RoomTransitionController : IDisposable
 		_nativeMaskedBackground=null;_nativeMaskedSprites=null;
 		_nativePaletteDuringGraphicsTransfer = false;
 		_nativePaletteColor = color;
-		_nativePaletteSpeed = speed;
-		_nativePaletteDirection = fadeOut ? 1 : -1;
-		_nativePaletteOffset = fadeOut ? 0 : 32;
-		// setPaletteThreadDelay starts at one, then refills with the delay.
-		_nativePaletteDelay = delay; _nativePaletteCounter = 1;
+		_nativePaletteClock.BeginFade(color == Colors.Black, fadeOut, delay, speed);
 	}
 	// bank0.startFadeBetweenTwoPalettes / bank1.paletteFadeHandler08.
 	// Own the native countdown independently of the caller's story state.
@@ -316,22 +309,23 @@ public class RoomTransitionController : IDisposable
 		CancelNativeWhiteFade();
 		_nativePaletteMixRoom = _rooms.CurrentRoom;
 		_nativePaletteMixSource = source;
-		_nativePaletteMixCounter = 32;
+		_nativePaletteClock.BeginMix();
 		_nativePaletteMixRoom.SetTemporaryBackgroundPalette(source, 1);
 	}
 	private void ClearNativePaletteMix()
 	{
-		_nativePaletteMixRoom = null; _nativePaletteMixSource = null; _nativePaletteMixCounter = 0;
+		_nativePaletteMixRoom = null; _nativePaletteMixSource = null;
+		if (_nativePaletteClock.Mode == 8) _nativePaletteClock.Cancel();
 	}
-	internal int NativePaletteMixCounter => _nativePaletteMixCounter;
+	internal int NativePaletteMixCounter => _nativePaletteClock.Mode == 8 ? _nativePaletteClock.Offset : 0;
 
 	internal void AdvanceNativeWhiteFade()
 	{
 		if (_nativePaletteMixRoom is { } mixRoom)
 		{
-			_nativePaletteMixCounter--;
-			mixRoom.SetTemporaryBackgroundPalette(_nativePaletteMixSource!, (_nativePaletteMixCounter >> 1) / 16.0f);
-			if (_nativePaletteMixCounter == 0)
+			var step = _nativePaletteClock.Advance();
+			mixRoom.SetTemporaryBackgroundPalette(_nativePaletteMixSource!, (_nativePaletteClock.Offset >> 1) / 16.0f);
+			if (step == NativePaletteClockStep.Completed)
 			{
 				ClearNativePaletteMix();
 			}
@@ -361,35 +355,24 @@ public class RoomTransitionController : IDisposable
 			room.SetTemporaryBackgroundPaletteOffset(_nativeDarkeningOffset);
 			return;
 		}
-		if (_nativePaletteDirection == 0) return;
-		if (--_nativePaletteCounter != 0) return;
-		_nativePaletteCounter = _nativePaletteDelay;
-		_nativePaletteOffset += _nativePaletteDirection * _nativePaletteSpeed;
+		var fadeStep = _nativePaletteClock.Advance();
+		if (fadeStep == NativePaletteClockStep.Waiting) return;
 		if(_nativeBackgroundFadeSource is not null)
 		{
 			var colors=(Color[,])_nativeBackgroundFadeSource.Clone();
-			float offset=Math.Clamp(_nativePaletteOffset,0,32)/31f;
+			float offset=Math.Clamp(_nativePaletteClock.Offset,0,32)/31f;
 			for(int palette=0;palette<8;palette++)for(int shade=0;shade<4;shade++)
 			{var c=colors[palette,shade];colors[palette,shade]=new(Math.Max(0,c.R-offset),Math.Max(0,c.G-offset),Math.Max(0,c.B-offset),c.A);}
 			_nativeBackgroundFadeRoom!.BackgroundPalettes.Restore(colors);
 		}
-		// black fades use the native negative offset ($e0..$ff). Fade-in
-		// stops on carry to $00; white fade-in stops below zero instead.
-		bool finished = _nativePaletteColor == Colors.Black
-			? _nativePaletteOffset > 32 || _nativePaletteOffset <= 0
-			: _nativePaletteOffset >= 32 || _nativePaletteOffset < 0;
-		if (finished)
-		{
-			_nativePaletteDirection = 0;
-			return;
-		}
+		if (fadeStep == NativePaletteClockStep.Completed) return;
 		PublishNativeMaskedFade();
-		if(_nativeBackgroundFadeSource is null&&_nativeMaskedBackground is null)_warpFade.Color = new Color(_nativePaletteColor, Math.Min(_nativePaletteOffset, 31) / 31f);
+		if(_nativeBackgroundFadeSource is null&&_nativeMaskedBackground is null)_warpFade.Color = new Color(_nativePaletteColor, Math.Min(_nativePaletteClock.Offset, 31) / 31f);
 	}
 	internal void CancelNativeWhiteFade(bool clearPresentation = false)
 	{
 		RestoreNativeBackgroundFade();
-		_nativePaletteDirection = 0;
+		_nativePaletteClock.Cancel();
 		_nativeDarkeningRoom = null;
 		ClearNativePaletteMix();
 		_nativeMaskedBackground=null;_nativeMaskedSprites=null;
@@ -469,7 +452,7 @@ public class RoomTransitionController : IDisposable
 		_nativeWarpRequested = false;
 		_tileWarpCheckRequested = false;
 		_standingArrivalPending = false;
-		_nativePaletteDirection = 0;
+		_nativePaletteClock.Cancel();
 		_nativeDarkeningRoom = null;
 		_nativeBackgroundFadeRoom = null;
 		_nativeBackgroundFadeSource = null;
@@ -738,7 +721,7 @@ public class RoomTransitionController : IDisposable
 	{
 		// the palette thread keeps running while the room's first object pass
 		// yields to VBlank for object graphics, without another Link update.
-		if (_nativePaletteDuringGraphicsTransfer && _nativePaletteDirection != 0)
+		if (_nativePaletteDuringGraphicsTransfer && _nativePaletteClock.Active && _nativePaletteClock.Mode != 8)
 			AdvanceNativeWhiteFade();
 		else if (_warpPhase == WarpPhase.FadeIn && !ExtendedSequenceActive)
 			AdvanceWarpUpdate(paletteOnly: true);
@@ -1252,7 +1235,8 @@ public class RoomTransitionController : IDisposable
 
 	private void BeginScrollRoomFade()
 	{
-		_nativePaletteDirection = 0;
+		ClearNativePaletteMix();
+		_nativePaletteClock.Cancel();
 		_nativeDarkeningRoom = _rooms.CurrentRoom;
 		_nativeDarkeningOffset = _nativeDarkeningRoom.TemporaryBackgroundPaletteOffset ?? 0;
 		_nativeRoomColorSpeed = 1;

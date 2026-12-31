@@ -85,6 +85,31 @@ public sealed partial class ValidationRoot
                 foreach (int offset in new[] { 0x20, 0x21, 0x22, 0x23, 0x30, 0x31 })
                     native[0xd000 + offset] = s.Memory.ReadWramByte(0xd000 + offset);
                 native[0xcc6b] = (byte)(blocked ? 1 : 0);
+                native[0xcc48]=native[0xcd17]=0xd0;
+                native[0xcc49]=4; native[0xcd16]=0;
+                native[0xcd0e]=80; native[0xcd0f]=48;
+                // This bounded state09 fixture begins from the declared
+                // launch center. Stage a common camera reset once, before
+                // either handler owns motion; the native camera evolves
+                // independently from this point.
+                s.Transitions.ResetCamera();
+                native.Call(0x4214,bank:1); // calculateCameraPosition
+                native[0xcd00]=1;
+                void FollowNativeCamera()
+                {
+                    // bank0.updateCamera only invokes updateCameraPosition
+                    // while wScrollMode & $05 is nonzero. State09 launch
+                    // sets zero, freezing camera even while Z changes.
+                    if ((native[0xcd00]&5)!=0) native.Call(0x41bf,bank:1);
+                }
+                void CompareCamera()
+                {
+                    var current=-s.Transitions.WorldToGameplayScreen(Vector2.Zero);
+                    FailIf(current!=new Vector2(native[0xffaa],native[0xffa8]),
+                        $"Trampoline state09: native camera {native[0xffaa]},{native[0xffa8]} vs {current}.");
+                }
+
+
                 if (blocked)
                 {
                     native[0xcf58] = 0x07; // trampoline pushed right from $57.
@@ -94,16 +119,20 @@ public sealed partial class ValidationRoot
                 // dispatching its handler, then substate0 initializes speed.
                 var requested = s.Link.PrecisePosition;
                 app.Step(1, Vector2.Zero);
+                FollowNativeCamera(); CompareCamera();
                 FailIf(s.Link.PrecisePosition != requested || s.Link.ObjectZFixed != native.Word(0xd00e),
                     "Trampoline request must preserve the fractional XYZ bytes until state09 initializes.");
                 native.Call(linkState09);
+                FollowNativeCamera();
                 app.Step(1, Vector2.Zero);
+                CompareCamera();
                 for (int tick = 1; tick <= 100; tick++)
                 {
                     // objectGetZAboveScreen samples the moving camera on every visit.
-                    native[0xffa8] = (byte)-s.Transitions.WorldToGameplayScreen(Vector2.Zero).Y;
                     native.Call(linkState09);
+                    FollowNativeCamera();
                     app.Step(1, Vector2.Zero);
+                    CompareCamera();
                     int z = (sbyte)native[0xd00f];
                     FailIf(s.Link.RoomWarpFallZ != z || s.Link.BodyDrawOffsetY != z ||
                         s.Link.RoomWarpFallCollapsed != (native[0xd005] is 3 or 4) ||

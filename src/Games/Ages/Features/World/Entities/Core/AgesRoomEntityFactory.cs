@@ -40,6 +40,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         string source, out string error) => EnemyFactory.CreateStandaloneEnemy(id,subId,room,position,source,out error);
 
     public string AssetRoot => enemies.AssetRoot;
+    public void PublishFallingHoleEvent(OracleRoomData activeRoom, ObjectFellInHoleKind kind) =>
+        FallDownHoleEventBuffer.Publish(_runtimeState, activeRoom, kind);
     public bool CanReconstructDebugSpecialObject(OracleRuntimeState memory, int group, int room) =>
         memory.ReadWramByte(0xd101) == SpecialObjectId.Raft
             ? RaftRoomEntity.CanReconstruct(memory, Resources.Raft.Behavior)
@@ -1100,18 +1102,13 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             _runtimeState, owner.IsScriptTextActive, () => torches?.LitCount ?? 0, () => owner.RoomEnemyCount,
             flag => owner.ActiveRoomHasFlag(_saveData, (byte)flag),
             flag => _saveData.SetRoomFlag(owner.ActiveRoom.Group, owner.ActiveRoom.Id, (byte)flag),
-            owner.OnNativeSoundRequested, handler => {
+            owner.OnNativeSoundRequested, item =>
+                owner.TryCreateGroundTreasure(GroundTreasureGrantRequest.FromNativeObject(owner.ActiveRoom,
+                    record.Order, record.Y, record.X, _treasures.GetObject(item.TreasureId, item.Parameter), item.Source.ToString())),
+            handler => {
                 switch (handler)
                 {
                     case "SpawnSmallKey": owner.TryCreateGroundTreasure(CreateFallingSmallKeyRequest(record)); break;
-                    case "SpawnRupees":
-                    case "SpawnFeather":
-                        // Both spawnitem commands select a native treasure table row.
-                        // The imported flags distinguish the rupee's no-hold grant from the feather's two-hand pose.
-                        owner.TryCreateGroundTreasure(GroundTreasureGrantRequest.FromNativeObject(owner.ActiveRoom,
-                            record.Order, record.Y, record.X, _treasures.GetObject(handler == "SpawnRupees"
-                                ? "TREASURE_OBJECT_RUPEES_0c" : "TREASURE_OBJECT_FEATHER_00"), record.Source));
-                        break;
                     case "CreatePuff": owner.TryCreatePuzzlePuff(record.Position); break;
                     case "SetStairs": case "SetChest":
                         byte position = (byte)((record.Y & 0xf0) | (record.X >> 4));
@@ -2767,7 +2764,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             return new OldManRupeesRoomEntity(npc);
         if (Resources.StoneRabbit.Matches(record))
         {
-            return new StoneRabbitRoomEntity(npc, Resources.StoneRabbit);
+            return new StoneRabbitRoomEntity(npc, Resources.StoneRabbit, () => owner.ShouldShowAgesNpc(npc));
         }
         if (Resources.BusinessScrub.Matches(record))
         {
@@ -3076,6 +3073,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             { Id: AgesInteractionId.MiscMan, SubId: <= 6 } or
             { Id: AgesInteractionId.PastOldLady, SubId: 0 or 1 } or
             { Id: AgesInteractionId.ImpaNpc, SubId: 1 } or { Id: AgesInteractionId.Zelda, SubId: 8 };
+        if (record is { Id: AgesInteractionId.Soldier, SubId: 0 or 1 })
+            slot.RecurringNativeAdmission = () => owner.ShouldShowAgesNpc(slot.Npc);
         bool direct = record is { Id: AgesInteractionId.Zora or AgesInteractionId.Nayru or
                 AgesInteractionId.Zelda or AgesInteractionId.ImpaNpc }
             or { Id: AgesInteractionId.FemaleVillager, SubId: 8 } or { Id: AgesInteractionId.MustacheMan, SubId: 1 };
@@ -3495,20 +3494,15 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             ? new DeferredCutsceneNpcRoomEntity(npc, _runtimeState, spawn.Talkable, spawn.Solid, header,
                 spawn.InitialAnimation ?? throw new InvalidOperationException("Deferred NPC requires its initial animation."),
                 fixedVisibleFlags: spawn.FixedVisibleFlags, logicalPosition: spawn.LogicalPosition)
-            : new CutsceneNpcRoomEntity(npc, spawn.Talkable, spawn.Solid, spawn.Diagnostics);
+            : spawn.NativeUpdate is { } nativeUpdate
+                ? new PhysicalCutsceneNpcRoomEntity(npc, _runtimeState, spawn.Talkable, spawn.Solid,
+                    spawn.Diagnostics, nativeUpdate, spawn.AlwaysUpdate)
+                : new CutsceneNpcRoomEntity(npc, spawn.Talkable, spawn.Solid, spawn.Diagnostics);
     }
 
     private IRoomEntity? CreateRoom5b6Interaction()
     {
         Room5b6InteractionRecord record = Resources.Room5b6.Record;
-        if (_saveData?.HasRoomFlag(
-                record.Group,
-                record.Room,
-                checked((byte)record.ItemRoomFlag)) == true)
-        {
-            return null;
-        }
-
         var request = new GroundTreasureGrantRequest(
             record.Group,
             record.Room,
@@ -3534,14 +3528,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     private IRoomEntity? CreateRoom2e3Interaction()
     {
         Room2e3InteractionRecord record = Resources.Room2e3.Record;
-        if (_saveData?.HasRoomFlag(
-                record.Group,
-                record.Room,
-                checked((byte)record.ItemRoomFlag)) == true)
-        {
-            return null;
-        }
-
         var request = new GroundTreasureGrantRequest(
             record.Group,
             record.Room,
@@ -3577,13 +3563,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             switch (record.Kind)
             {
                 case Room5bfInteractionKind.Flippers:
-                    if (_saveData?.HasRoomFlag(
-                            Resources.Room5bf.Constants.Group,
-                            Resources.Room5bf.Constants.Room,
-                            checked((byte)Resources.Room5bf.Constants.ItemRoomFlag)) == true)
-                    {
-                        return null;
-                    }
                     var request = new GroundTreasureGrantRequest(
                         Resources.Room5bf.Constants.Group,
                         Resources.Room5bf.Constants.Room,
@@ -3833,7 +3812,9 @@ internal sealed record CutsceneNpcSpawn(
     string? InitialAnimation = null,
     int? FixedVisibleFlags = null,
     Func<NpcCharacter, OracleObjectPosition>? LogicalPosition = null,
-    Func<NpcCharacter, TasNpcSlotSnapshot>? Diagnostics = null)
+    Func<NpcCharacter, TasNpcSlotSnapshot>? Diagnostics = null,
+    Action<NpcCharacter>? NativeUpdate = null,
+    bool AlwaysUpdate = false)
     : RoomEntitySpawn;
 
 

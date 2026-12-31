@@ -96,11 +96,10 @@ public partial class Player
 		get
 		{
 			int? id = NativeDispatchId;
-            if (NativeExternalIdPending || NativeTokayTheftHandoffPending) return _inventory.RuntimeState.ReadWramByte(LinkStateAddress);
+            if (NativeExternalIdPending || NativeControlledIdPending) return _inventory.RuntimeState.ReadWramByte(LinkStateAddress);
 			if (id == SpecialObjectId.LinkRidingAnimal) return 1;
 			if (NativeRegisterOwnedSpecialDispatch) return _inventory.RuntimeState.ReadWramByte(LinkStateAddress);
-			if (NativeNayruMotion.HasValue || NativeImpaLinkMotion.HasValue || NativeSeasonsOpeningDispatch.HasValue) return 1;
-			if (NativeNayruSceneDispatch is { } scene) return scene.State;
+			if (NativeExternalDispatch is { } dispatch) return dispatch.State;
 			if (id != SpecialObjectId.Link) return null;
 			// setLinkIDOverride clears Object.state immediately, while
 			// updateSpecialObjects consumes the new ID on the next visit.
@@ -144,48 +143,23 @@ public partial class Player
 	// controllers have not yet modeled the actual native handler.
 	private bool NativeRegisterOwnedSpecialDispatch =>
 		_inventory.RuntimeState.ReadWramByte(LinkIdAddress) == CutsceneLinkId &&
-		(_agesLinkPathOwner is not null || _cutsceneControlOwner is TokayTheftEvent ||
+		(_agesLinkPathOwner is not null || _cutsceneControlOwner is IRegisterNativeLinkHandler ||
 		 _rescueWalk is not null || _captureRoom is not null) || SubrosianDanceActive;
 
-	// Normal Link consumes the ID override / room initialization that
-	// clears these physical registers. State01 does not rewrite them:
-	// retain the real bytes, including values left by an earlier owner.
-	private (int Substate, int Counter)? NativeNayruMotion =>
-        NativeDispatchId == CutsceneLinkId && _externalNativeLinkOwner is NayruIntroEvent nayru
-            ? nayru.ActiveNativeLinkMotion : null;
+    // The external source owns dispatch registers; the shared dispatcher
+    // admits the ID and requests observations only for the live cutscene ID.
+    private ExternalNativeLinkDispatch? NativeExternalDispatch =>
+        NativeDispatchId == CutsceneLinkId && _externalNativeLinkOwner is IExternalNativeLinkHandler handler
+            ? handler.ObserveNativeDispatch(_inventory.RuntimeState.ReadWramByte(LinkSubIdAddress),
+                _inventory.RuntimeState.ReadField("wLinkIDOverride")) : null;
 
-	private (int State, int Substate)? NativeNayruSceneDispatch =>
-        NativeDispatchId == CutsceneLinkId && _externalNativeLinkOwner is NayruIntroEvent nayru
-            ? nayru.NativeLinkSceneDispatch : null;
-
-	// The Ages Impa subtypes have one external dispatch owner. Do not
-	// reinterpret the request byte as a handler already admitted by the ROM.
-	private (int Substate, int? Counter, bool AngleKnown, bool SpeedKnown)? NativeImpaLinkMotion
-	{
-		get
-		{
-			if (NativeDispatchId != CutsceneLinkId || _externalNativeLinkOwner is not ImpaIntroEvent impa ||
-				_inventory.RuntimeState.ReadField("wLinkIDOverride") != 0) return null;
-			return _inventory.RuntimeState.ReadWramByte(LinkSubIdAddress) switch
-			{
-				1 when impa.NativeEncounterLinkMotion is { } encounter =>
-					(encounter.Substate, encounter.Counter, encounter.Substate >= 1, encounter.Substate >= 1),
-				2 when impa.NativeStonePositioningMotion is { } stone =>
-					(stone.Substate, stone.Counter, true, stone.SpeedKnown),
-				6 when impa.NativeStonePushSubstate is int push => (push, null, true, true),
-				_ => null
-			};
-		}
-	}
-
-	// These concrete source owners called linkCutscene_initOam_setVisible_incState
-	// and their admitted state1 paths retain its physical visual registers.
-	internal bool NativeCutsceneAppearancePublished => NativeLinkOamPublished &&
-		(NativeImpaLinkMotion.HasValue || NativeSeasonsOpeningDispatch.HasValue || NativeAgesLinkPathCursor.HasValue ||
-		 NativeDispatchId == CutsceneLinkId && !NativeExternalIdPending && NativeDispatchState == 1 &&
-		 _externalNativeLinkOwner is NayruIntroEvent { NativeLinkAppearanceInitialized: true } || NativeDispatchId == CutsceneLinkId &&
-		 _cutsceneControlOwner is TokayTheftEvent && _inventory.RuntimeState.ReadField("wLinkIDOverride") == 0 &&
-		 _inventory.RuntimeState.ReadWramByte(LinkSubIdAddress) == 7 && NativeDispatchState == 1);
+    internal bool NativeCutsceneAppearancePublished => NativeLinkOamPublished &&
+        (NativeAgesLinkPathCursor.HasValue || NativeDispatchId == CutsceneLinkId &&
+            (_externalNativeLinkOwner is IExternalNativeLinkHandler external &&
+                external.PublishesAppearance(NativeExternalDispatch, NativeExternalIdPending, NativeDispatchState) ||
+             _cutsceneControlOwner is IRegisterNativeLinkHandler register &&
+                register.PublishesAppearance(_inventory.RuntimeState.ReadWramByte(LinkSubIdAddress),
+                    _inventory.RuntimeState.ReadField("wLinkIDOverride"), NativeDispatchState)));
 
     // setLinkIDOverride clears only D002-D005. The pending Seasons dance
     // request keeps the prior normal Link palette and visibility until the
@@ -196,8 +170,8 @@ public partial class Player
     internal bool NativePendingNormalIdOverride => NativeDispatchId == SpecialObjectId.Link &&
         (_inventory.RuntimeState.ReadField("wLinkIDOverride") & OverrideBit) != 0 && NativeDispatchState == 0;
     internal bool NativeSeasonsOpeningHandoffPending => NativeExternalIdPending &&
-        _externalNativeLinkOwner is SeasonsOpeningLink && NativeDispatchId == SpecialObjectId.Link &&
-        _inventory.RuntimeState.ReadWramByte(LinkSubIdAddress) is 1 or 2;
+        _externalNativeLinkOwner is IExternalNativeLinkHandler handler && NativeDispatchId == SpecialObjectId.Link &&
+        handler.RetainsPendingAppearance(_inventory.RuntimeState.ReadWramByte(LinkSubIdAddress));
     internal bool NativeSeasonsDanceHandoffPending => NativeSeasonsOpeningHandoffPending &&
         _inventory.RuntimeState.ReadWramByte(LinkSubIdAddress) == 1;
 
@@ -206,12 +180,7 @@ public partial class Player
     internal bool NativeClearedRoomLoadAppearance => _nativeRoomLoadStateZeroPending &&
         NativeDispatchId == SpecialObjectId.Link && NativeDispatchState == 0;
 
-    internal int? NativeSeasonsDancePartnerPage => NativeSeasonsOpeningDispatch.HasValue &&
-        _externalNativeLinkOwner is SeasonsOpeningLink opening ? opening.NativeDancePartnerPage : null;
-
-    private (int Substate, int? Counter)? NativeSeasonsOpeningDispatch =>
-        NativeDispatchId == CutsceneLinkId && _externalNativeLinkOwner is SeasonsOpeningLink opening &&
-        _inventory.RuntimeState.ReadField("wLinkIDOverride") == 0 ? opening.NativeLinkDispatch : null;
+    internal int? NativeSeasonsDancePartnerPage => NativeExternalDispatch?.RelatedActorPage;
 
     internal bool NativeFadeSourceOamRetained => NativeDispatchId == SpecialObjectId.Link &&
         _world.NativeLinkFadeSourceWarp && NativeLinkOamPublished;
@@ -220,8 +189,8 @@ public partial class Player
     private bool NativeNormalLinkRegisters => NativeDispatchId == SpecialObjectId.Link && NativeDispatchState == 1;
     internal bool NativeClearedRoomLoadWallProbe => _nativeRoomLoadStateZeroPending && NativeDispatchId == SpecialObjectId.Link && NativeWallProbeComparable;
 
-	internal int? NativeDispatchSubId => NativePendingNormalIdOverride || NativeExternalIdPending || NativeTokayTheftHandoffPending || NativeRegisterOwnedSpecialDispatch || NativeNormalLinkRegisters || NativeImpaLinkMotion.HasValue || NativeSeasonsOpeningDispatch.HasValue ||
-		(_externalNativeLinkOwner is NayruIntroEvent && NativeDispatchId == CutsceneLinkId)
+	internal int? NativeDispatchSubId => NativePendingNormalIdOverride || NativeExternalIdPending || NativeControlledIdPending || NativeRegisterOwnedSpecialDispatch || NativeNormalLinkRegisters || NativeExternalDispatch.HasValue ||
+		(_externalNativeLinkOwner is IExternalNativeLinkHandler { PublishesSubtypeWithoutDispatch: true } && NativeDispatchId == CutsceneLinkId)
 		? _inventory.RuntimeState.ReadWramByte(LinkSubIdAddress) : null;
 
 	internal int? NativeDispatchVar03 => NativePendingNormalIdOverride || NativeRegisterOwnedSpecialDispatch && _agesLinkPathOwner is not null ||
@@ -230,11 +199,8 @@ public partial class Player
 	// Normal Link retains its actual D005 register through state01's early
 	// returns; the forced handlers below own their own published substates.
 	// Unrepresented script controls remain unknown.
-	internal int? NativeDispatchSubstate(int state) => NativePendingNormalIdOverride || NativeExternalIdPending || NativeTokayTheftHandoffPending
-        ? _inventory.RuntimeState.ReadWramByte(0xd005) : NativeImpaLinkMotion is { } impa ? impa.Substate :
-        NativeSeasonsOpeningDispatch is { } opening ? opening.Substate :
-        NativeNayruMotion is { } motion ? motion.Substate :
-        NativeNayruSceneDispatch is { } scene ? scene.Substate : NativeClearedRoomLoadAppearance ? NativeLinkSubstate : NativeRegisterOwnedSpecialDispatch
+	internal int? NativeDispatchSubstate(int state) => NativePendingNormalIdOverride || NativeExternalIdPending || NativeControlledIdPending
+        ? _inventory.RuntimeState.ReadWramByte(0xd005) : NativeExternalDispatch is { } dispatch ? dispatch.Substate : NativeClearedRoomLoadAppearance ? NativeLinkSubstate : NativeRegisterOwnedSpecialDispatch
 		? NativeLinkSubstate : state switch
 	{
 		0x01 when NativeDispatchId == SpecialObjectId.Link => NativeLinkSubstate,
@@ -264,11 +230,8 @@ public partial class Player
 	private bool NativeNormalSwimmingRegisters => NativeNormalLinkRegisters &&
 		!CompanionRideActive && !MinecartRideActive && !RaftRideActive;
 
-	internal int? NativeDispatchCounter1(int state) => NativeImpaLinkMotion is { } impa ? impa.Counter :
-        NativeSeasonsOpeningDispatch is { } opening ? opening.Counter :
-        NativeNayruMotion is { } motion ? motion.Counter :
-        NativeNayruSceneDispatch.HasValue ? null : NativeRegisterOwnedSpecialDispatch
-		? state == 1 && (_cutsceneControlOwner is TokayTheftEvent ||
+	internal int? NativeDispatchCounter1(int state) => NativeExternalDispatch is { } dispatch ? dispatch.Counter : NativeRegisterOwnedSpecialDispatch
+		? state == 1 && (_cutsceneControlOwner is IRegisterNativeLinkHandler { PublishesNativeCounter: true } ||
 			MoblinCaptureActive && NativeLinkSubstate is 1 or 2 or 4) ? NativeLinkCounter : null
 		: state switch
 	{
@@ -361,15 +324,9 @@ public partial class Player
 	internal bool NativePlanarMotionPublished => _nativePlanarMotionPublished;
 	internal bool NativeNormalMotionPublished =>
 		_nativePlanarMotionPublished || _nativeSideScrollMotionPublished || _nativeSwimmingMotionPublished;
-	private bool NativeNayruPlanarMotion => NativeNayruMotion is { } motion &&
-        (NativeDispatchSubId == 3 && motion.Substate >= 5 || NativeDispatchSubId == 4 && motion.Substate >= 3);
-
 	internal int? NativeDispatchAngle(int state) => state == 0 && _nativeRoomLoadStateZeroPending &&
-        NativeDispatchId == SpecialObjectId.Link && _nativePlanarMotionPublished ? NativePlanarAngle : NativeSeasonsOpeningDispatch.HasValue &&
-        _externalNativeLinkOwner is SeasonsOpeningLink opening && opening.NativePlanarMotion is { } planar ? planar.Angle :
-        NativeImpaLinkMotion is { } impa
-        ? impa.AngleKnown ? NativePlanarAngle : null : NativeNayruMotion.HasValue ? NativeNayruPlanarMotion ? NativePlanarAngle : null :
-        NativeNayruSceneDispatch.HasValue ? null : NativeRegisterOwnedSpecialDispatch
+        NativeDispatchId == SpecialObjectId.Link && _nativePlanarMotionPublished ? NativePlanarAngle :
+        NativeExternalDispatch is { OwnsPlanarMotion: true } dispatch ? dispatch.Angle : NativeRegisterOwnedSpecialDispatch
 		? state == 1 && _agesLinkPathOwner is not null ? _inventory.RuntimeState.ReadWramByte(0xd009) : null
 		: state == WarpingState && (_world.NativeWalkingWarpCounter.HasValue || _world.NativeWalkingFadeSourceSelected || _world.NativeTimeWarpArrivalMotionOwner && _nativePlanarMotionPublished) ? NativePlanarAngle
 		: state == 7 && NativeGaleRegistersRetained ? NativePlanarAngle
@@ -385,11 +342,8 @@ public partial class Player
 			state == 0x0b && (NativeLinkSubstate == 1 || _nativePlanarMotionPublished) ||
 			state == SpringLaunchState && NativeLinkSubstate != 0 ? NativePlanarAngle : null;
 	internal int? NativeDispatchSpeed(int state) => state == 0 && _nativeRoomLoadStateZeroPending &&
-        NativeDispatchId == SpecialObjectId.Link && _nativePlanarMotionPublished ? NativePlanarSpeed : NativeSeasonsOpeningDispatch.HasValue &&
-        _externalNativeLinkOwner is SeasonsOpeningLink opening && opening.NativePlanarMotion is { } planar ? planar.Speed :
-        NativeImpaLinkMotion is { } impa
-        ? impa.SpeedKnown ? NativePlanarSpeed : null : NativeNayruMotion.HasValue ? NativeNayruPlanarMotion ? NativePlanarSpeed : null :
-        NativeNayruSceneDispatch.HasValue ? null : NativeRegisterOwnedSpecialDispatch
+        NativeDispatchId == SpecialObjectId.Link && _nativePlanarMotionPublished ? NativePlanarSpeed :
+        NativeExternalDispatch is { OwnsPlanarMotion: true } dispatch ? dispatch.Speed : NativeRegisterOwnedSpecialDispatch
 		? state == 1 && _agesLinkPathOwner is not null ? _inventory.RuntimeState.ReadWramByte(0xd010) : null
 		: state == WarpingState && (_world.NativeWalkingWarpCounter.HasValue || _world.NativeWalkingFadeSourceSelected || _world.NativeTimeWarpArrivalMotionOwner && _nativePlanarMotionPublished) ? NativePlanarSpeed
 		: state == 7 && NativeGaleRegistersRetained ? NativePlanarSpeed
@@ -406,8 +360,7 @@ public partial class Player
 	// grounded and scripted states can retain a previous physical speedZ.
 	internal int? NativeDispatchSpeedZ(int state)
 	{
-        if (NativeSeasonsOpeningDispatch.HasValue && _externalNativeLinkOwner is SeasonsOpeningLink opening)
-            return opening.NativeVerticalSpeed;
+        if (NativeExternalDispatch is { } dispatch) return dispatch.VerticalSpeed;
 		if (NativeDispatchId != SpecialObjectId.Link) return null;
 		if (state == 0x12 && _ledgeJumpState != LedgeJumpState.None) return _ledgeSpeedZ;
 		if (state == WarpingState)

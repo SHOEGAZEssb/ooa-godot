@@ -2926,6 +2926,9 @@ public sealed partial class ValidationRoot
             _entities.Entities<MoonlitGrottoCrystalRoomEntity>().Single();
         ItemDropProducer producer =
             _entities.Entities<ItemDropProducer>().Single();
+        FailIf(crystal.Visible || crystal.NativeInitialized,
+            "The crystal placement must remain hidden before its admitted PART visit.");
+        Step(_entities, _player);
         FailIf(
             key.GoalPosition != 0x4a || key.GoalTile != 0x2a ||
             crystal.Position != Point(0x57) || crystal.SwitchMask != 0x40 ||

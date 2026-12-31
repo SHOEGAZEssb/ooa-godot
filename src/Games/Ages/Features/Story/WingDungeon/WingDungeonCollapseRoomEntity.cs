@@ -26,7 +26,7 @@ internal sealed class WingDungeonCollapseRoomEntity(
 
     public void ReleaseNativeInteractionSlot() => _state.Clear();
 
-    internal void ArmGate()
+    private void ArmGate()
     {
         if (!Finished && _state[0x44] == 0)
             owner.RuntimeState.SetWramByte(AgesWramAddress.wDiggingUpEnemiesForbidden, _state.Page);

@@ -189,6 +189,8 @@ public sealed partial class ValidationRoot
             "Unrelated essence, global, or room flags changed room 1:93.");
 
         save.SetGlobalFlag(AgesGlobalFlag.FinishedGame);
+        FailIf(!soldier.Active, "Room 1:93 soldier must retain allocation until physical finished-game rejection.");
+        manager.AdvanceEntityFrames(frame, _player);
         FailIf(
             mustacheMan.Active ||
             mustacheMan.Visible ||
@@ -203,9 +205,8 @@ public sealed partial class ValidationRoot
         FailIf(
             !mustacheMan.Active ||
             mustacheMan.TextId != 0x0f01 ||
-            !soldier.Active ||
-            soldier.TextId != 0x5901,
-            "Clearing GLOBALFLAG_FINISHEDGAME did not restore room 1:93 live.");
+            manager.Entities<NpcCharacter>().Any(actor => actor.BaseRecord.Id == AgesInteractionId.Soldier),
+            "Clearing GLOBALFLAG_FINISHEDGAME must restore the ordinary villager but not resurrect the deleted soldier.");
 
         manager.LoadRoom(1, _world.LoadRoom(1, 0x94));
         actors = manager.Entities<NpcCharacter>();

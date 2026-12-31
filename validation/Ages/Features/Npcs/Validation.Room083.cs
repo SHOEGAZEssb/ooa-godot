@@ -406,8 +406,13 @@ public sealed partial class ValidationRoot
                 _currentRoom.GetMetatile(rock) != 0xc3 ||
                 collapse.Stage != WingDungeonCollapseStage.AwaitingRockLift,
                 "Room 0:83 did not arm $dc:$02 over its source $c3 rock.");
-            FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wDiggingUpEnemiesForbidden) == 0,
-                "Room 0:83 $dc:$02 did not forbid digging enemies while awaiting the rock lift.");
+            var placement = _entities.EntityAdapters<WingDungeonCollapseRoomEntity>().Single();
+            FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wDiggingUpEnemiesForbidden) != 0,
+                "The digging gate must not be written before the physical interaction visit.");
+            _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+            FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wDiggingUpEnemiesForbidden) !=
+                0xd0 + _entities.InteractionSlots.RequireIndex(placement),
+                "Room 0:83 $dc:$02 did not publish its digging gate during the physical visit.");
 
             _player.WarpTo(rock + Vector2.Left * 10, recordSafe: false);
             _player.Face(Vector2I.Right);
@@ -441,15 +446,36 @@ public sealed partial class ValidationRoot
                     secondaryHeld: true,
                     itemButtonJustPressed: false) ||
                 _bracelet.State != BraceletState.Lifting ||
-                _currentRoom.GetMetatile(rock) != 0x1c ||
+                _currentRoom.GetMetatile(rock) != 0x3a ||
                 collapse.Stage !=
-                    WingDungeonCollapseStage.AwaitingPickup,
-                "$dc:$02 did not replace Bracelet ground $3a with dug " +
-                "dirt $1c while waiting for Link grab state $83.");
+                    WingDungeonCollapseStage.AwaitingRockLift,
+                "Bracelet must leave ground $3a and state zero until the $dc:$02 visit.");
 
             // The rock replacement is observed by the placed $dc state-zero
             // handler before its state-one grab admission.
+            BraceletRom? stateZeroRom = null;
+            int placementAddress = 0xd040 + _entities.InteractionSlots.RequireIndex(placement) * 256;
+            if (compareNative)
+            {
+                stateZeroRom = new BraceletRom(_currentRoom, _player.PrecisePosition, ObjectDirection.Right, 0xff);
+                stateZeroRom.LoadSave(_saveData);
+                stateZeroRom[0xcc2d] = 0; stateZeroRom[0xcc30] = 0x83;
+                stateZeroRom[placementAddress] = 1;
+                stateZeroRom[placementAddress + 1] = 0xdc;
+                stateZeroRom[placementAddress + 2] = 2;
+                stateZeroRom[placementAddress + 0x0b] = (byte)rock.Y;
+                stateZeroRom[placementAddress + 0x0d] = (byte)rock.X;
+                FailIf(stateZeroRom[0xcf43] != 0x3a,
+                    "State-zero ROM fixture must begin after the unmodified Bracelet ground write.");
+                stateZeroRom.AdvanceInteractions(_entities.FrameCounter);
+            }
             _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+            FailIf(_currentRoom.GetMetatile(rock) != 0x1c ||
+                collapse.Stage != WingDungeonCollapseStage.AwaitingPickup ||
+                stateZeroRom is not null && (stateZeroRom[0xcf43] != _currentRoom.GetMetatile(rock) ||
+                    stateZeroRom[placementAddress + 4] != _runtimeState.ReadWramByte(placementAddress + 4) ||
+                    stateZeroRom[0xccde] != _runtimeState.ReadWramByte(AgesWramAddress.wDiggingUpEnemiesForbidden)),
+                "$dc:$02 must exactly reproduce ground, state and digging gate on its own physical visit.");
             int liftUpdates = braceletData.LiftLowFrames +
                 braceletData.LiftMidFrames +
                 braceletData.LiftHighFrames;

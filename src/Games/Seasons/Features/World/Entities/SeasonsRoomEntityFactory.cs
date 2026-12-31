@@ -7,6 +7,8 @@ internal sealed record SeasonsScriptInteractionSpawn(string Symbol, int SubId, i
 internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, RoomEntityManager owner, RoomSession rooms) : IRoomEntityFactory
 {
     public string AssetRoot => SeasonsGameContent.AssetRoot;
+    // fallDownHole.s compiles the room-event writer only for ROM_AGES.
+    public void PublishFallingHoleEvent(OracleRoomData activeRoom, ObjectFellInHoleKind kind) { }
     public IRoomEntity CreateMaple(OracleRoomData room) => _common.CreateMaple(room);
     public bool CanReconstructDebugSpecialObject(OracleRuntimeState memory,int group,int room)=>
         _common.CanReconstructDebugSpecialObject(memory, group, room);
@@ -530,7 +532,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 SeasonsWaterfallRoutes.BySubId[row.SubId], factory.Session.Entities.SetNativeActiveMusic),
         { Id: SeasonsInteractionId.SpecialWarp } when SeasonsInteractionWarps.HasDestination(source) =>
             static (factory, row, room) => new DiveWarpRoomEntity(factory.Session.Memory, row.Id, row.SubId,
-                new(row.X, row.Y), radiusPixels: 2, unpackedPosition: null,
+                new(row.X, row.Y), radiusPixels: SeasonsInteractionWarps.DiveRadius(row), unpackedPosition: null,
                 position => SeasonsInteractionWarps.Create(row, room, position),
                 warp => factory.Session.Transitions.RequestNativeFadeOutWarp(warp)),
         { Id: SeasonsInteractionId.Miscellaneous2, SubId: SeasonsToggleBlocksResetRoomEntity.SubId } =>

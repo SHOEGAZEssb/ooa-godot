@@ -19,7 +19,7 @@ public sealed partial class ValidationRoot
                 // Ages has no imported circular trap placement. Exercise the
                 // actual game-specific variant catalog rather than inventing one.
                 var registered=new EnemyHandlerRegistry(rooms.AssetRoot).Handlers
-                    .Where(entry=>(entry.Id==EnemyId.BladeTrap || entry.Id==0x40 || entry.Handler==EnemyHandlerKind.SwordEnemy) && entry.SupportsStandaloneConstruction)
+                    .Where(entry=>(entry.Id==EnemyId.BladeTrap || entry.Id==EnemyId.Leever || entry.Id==0x40 || entry.Handler==EnemyHandlerKind.SwordEnemy) && entry.SupportsStandaloneConstruction)
                     .OrderBy(entry=>entry.Id).ThenBy(entry=>entry.SubId).Select(entry=>((int)entry.Id,(int)entry.SubId));
                 foreach(var (id,sub) in new (int,int)[]{(8,0),(0x31,0),(EnemyId.WaterTektite,0),(EnemyId.GopongaFlower,0),(EnemyId.SpikedBeetle,0),(EnemyId.PodobooTower,0)}.Concat(registered).Concat(game == OracleGame.Ages ? [(EnemyId.Gibdo, 0),(EnemyId.Bubble,0),(0x55,0)] : Array.Empty<(int, int)>()))
                 foreach(bool scroll in new[]{false,true})
@@ -40,6 +40,17 @@ public sealed partial class ValidationRoot
                     FailIf(!world.TrySpawnEnemy(id,sub,position,"Native state-zero allocation proof",out var error),error);
                     var adapter=world.EnemySlots.Resolve(0)!;
                     var actor=(EnemyCharacter)adapter.Node;
+                    if (id == EnemyId.Leever)
+                    {
+                        var source = ((ITasEnemySlotIdentity)adapter).Source;
+                        FailIf(actor is not LeeverCharacter leever || leever.Record.Id != id || leever.Record.SubId != sub ||
+                            leever.Record.AssetRoot != rooms.AssetRoot ||
+                            source is not { } descriptor || descriptor.Id != id || descriptor.SubId != sub ||
+                            descriptor.AssetRoot != rooms.AssetRoot || descriptor.CountsAsEnemy ||
+                            !descriptor.Source.StartsWith("Native state-zero allocation proof", StringComparison.Ordinal) ||
+                            world.RoomEnemyCount != 0 || !actor.Position.IsEqualApprox(position),
+                            $"{game}: standalone Leever must preserve its imported variant, spawn origin, uncounted source and allocated slot.");
+                    }
                     string at=$"{game} ENEMY${id:x2}:${sub:x2} scroll={scroll}, batch={batched}";
                     FailIf(actor.Health!=native[slot+0x29] || actor.Visible || !actor.InitializationPending ||
                         actor.NativeStandardRandom is not null || world.Random.Calls!=seed.Calls,
