@@ -131,7 +131,32 @@ public sealed partial class ValidationRoot
                 !_player.CutsceneControlled || _player.FacingVector != Vector2I.Up,
                 $"Room 0:50 ordinary bomb hazard failed to hand control to $83: state={fairy.State}, Link={_player.Position}, signal={Signal()}, bomb={bomb.State}.");
             Vector2 position = _player.Position;
+            // Direct source interaction state1 on the same live encounter
+            // position. The original writes the mask and state request
+            // before the next special-object dispatch consumes it.
+            var native = new BraceletRom(_currentRoom, position, 0, 0xff);
+            native.LoadSave(_saveData);
+            var fairySlot = _entities.EntityAdapters<BombUpgradeFairyRoomEntity>().Single();
+            int address = 0xd040 + _entities.InteractionSlots.RequireIndex(fairySlot) * 0x100;
+            native[address] = 0x81; native[address + 1] = 0x83; native[address + 4] = 1;
+            native[address + 0x0b] = (byte)fairySlot.Npc.Position.Y;
+            native[address + 0x0d] = (byte)fairySlot.Npc.Position.X;
+            native[0xcfc0] = 1;
+            native.PublishEnemyTarget();
+            native.AdvanceInteractions(_entities.FrameCounter);
+            foreach (string field in new[] { "wDisabledObjects", "wMenuDisabled", "wLinkForceState", "wcc50" })
+                FailIf(_runtimeState.ReadField(field) != native.ReadNativeByte(_runtimeState.FieldAddress(field)),
+                    $"Bomb fairy native state1 {field} differs.");
+            FailIf(native[address + 4] != 2 || native[0xd001] != 0 ||
+                _runtimeState.ReadField("wLinkForceState") != 8,
+                "The source bomb fairy must select normal Link state08, not a cutscene identity.");
+            native.UpdateLinkItems(_entities.FrameCounter + 1, 0);
+            native.UpdateLinkItems(_entities.FrameCounter + 2, 0);
             Step(18, Vector2.Down);
+            var linkSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+            foreach (var (field, offset) in new (string, int)[] { ("id", 1), ("state", 4), ("substate", 5) })
+                FailIf(!linkSlot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd000 + offset],
+                    $"Bomb fairy Link {field}: {value}/{native[0xd000+offset]}.");
             FailIf(fairy.State != 2 || _player.Position != position || !fairy.MenusDisabled,
                 "$83 revealed before its PUFF02 terminal parameter or released input early.");
             Step(1);
@@ -258,9 +283,20 @@ public sealed partial class ValidationRoot
                 AwaitText(0x0c03); FinishText(); AwaitText(0x0c04);
                 FailIf(_inventory.HealthQuarters != Math.Min(health,4) || _inventory.MaxBombs != 0x10 || _inventory.Bombs != 9,
                     "$83 golden lie did not clamp health to $04 while retaining lower health and bomb inventory.");
-                FailIf(_player.ScriptedLinkAnimationMode != (health >= 4 ? 0x02 : null) ||
+                var penalty = new BraceletRom(_currentRoom, _player.PrecisePosition, ObjectDirection.Up, 0xff);
+                penalty.LoadSave(_saveData);
+                penalty.SetNativeByte(_runtimeState.FieldAddress("wLinkHealth"), (byte)health);
+                penalty.SetNativeByte(_runtimeState.FieldAddress("wDisabledObjects"), 0x80);
+                penalty.SetNativeByte(_runtimeState.FieldAddress("wcc50"), 0);
+                penalty[0xd004] = 8; penalty[0xd005] = 1;
+                penalty.InitializeWalkingAnimation();
+                penalty.Call(0x15, 0x6fc3); // scriptHelper.bombUpgradeFairy_decreaseLinkHealth
+                penalty.UpdateLinkItems(_entities.FrameCounter, 0);
+                FailIf(_player.NativeDispatchState != penalty[0xd004] ||
+                    _runtimeState.ReadWramByte(0xd030) != penalty[0xd030] ||
+                    _runtimeState.ReadField("wcc50") != 0 ||
                     health >= 4 && _player.ScriptedLinkAnimationPixelHash == 0,
-                    "$83 golden penalty lost the source collapsed pose or ignored the below-one-heart early return.");
+                    "$83 golden penalty must consume the original state08 collapsed request, or retain WALK below one heart.");
                 Finish();
                 FailIf(_saveData.HasGlobalFlag(data.GlobalFlag), "$83 punished a lie but consumed the permanent upgrade flag.");
             }

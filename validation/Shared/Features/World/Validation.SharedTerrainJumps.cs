@@ -121,6 +121,7 @@ public sealed partial class ValidationRoot
         ValidationSoundRequestAudit sounds = null!;
         string context = "";
         int updates = 0;
+        int previousNativeLinkState = 1;
         bool compareSword = false;
         bool compareCarry = false;
         bool compareTerrainAirByte = false;
@@ -145,6 +146,7 @@ public sealed partial class ValidationRoot
             }
             random = entities.Random.CaptureState(); native[0xff94] = random.Rng1; native[0xff95] = random.Rng2;
             sounds = root._sound.AttachPlayRequestAudit(); context = $"{game}: {name}, batch={batched}"; updates = 0;
+            previousNativeLinkState = native[0xd004];
         }
         void Compare()
         {
@@ -153,6 +155,7 @@ public sealed partial class ValidationRoot
             Vector2 position = new(native.Word(0xd00c) / 256f,native.Word(0xd00a) / 256f);
             FailIf(player.PrecisePosition != position || (ushort)z != native.Word(0xd00e) ||
                 player.NativeNormalStateForInteraction != (native[0xd004] == 1) ||
+                native[0xd004] == 1 && player.NativeDispatchSubstate(1) != native[0xd005] ||
                 player.NativeInAirForInteraction != (native[0xcc5c] != 0) ||
                 CarriedObjectMotion.DirectionIndex(player.FacingVector) != native[0xd008],
                 $"{context}, update {updates}: native XY/Z/state/facing differs: runtime={player.PrecisePosition}/${(ushort)z:x4}/{player.LedgeJumpPhase}, " +
@@ -166,8 +169,18 @@ public sealed partial class ValidationRoot
                     $"{context}, update {updates}: terrain jump air/delay ${rooms.RuntimeState.ReadField("wLinkInAir"):x2}/{rooms.RuntimeState.ReadField("wScreenTransitionDelay")} vs ROM ${native[0xcc5c]:x2}/{native[0xcd15]}.");
             }
             if (native[0xd004] == 0x12)
-                FailIf(player.LedgeSpeedRaw != native[0xd010] || player.LedgeSpeedZ != unchecked((short)native.Word(0xd014)),
+                FailIf(player.NativeDispatchSubstate(0x12) != native[0xd005] ||
+                    player.NativeDispatchAngle(0x12) != native[0xd009] || player.NativeDispatchSpeed(0x12) != native[0xd010] ||
+                    player.NativeDispatchSpeedZ(0x12) != unchecked((short)native.Word(0xd014)),
                     context + ": native ledge planar/vertical speed differs.");
+            if (previousNativeLinkState == 0x12 && native[0xd004] == 1)
+            {
+                var physical = TasObjectSlots.Capture(root._gameplaySession!,player,true).Slots["special"][0];
+                foreach (var (field,address) in new (string,int)[] { ("angle",0xd009),("speed",0xd010),("var33",0xd033) })
+                    FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[address],
+                        context + $": cliff landing must retain actual {field} at normal-state handoff.");
+            }
+            previousNativeLinkState = native[0xd004];
             FailIf(!sounds.Requests.Where(id => id != SoundId.SndText).SequenceEqual(native.Sounds),context + ": jump/landing sound order differs.");
             var rng = entities.Random.CaptureState();
             FailIf(rng.Rng1 != native[0xff94] || rng.Rng2 != native[0xff95] || rng.Calls != random.Calls + native.RandomCalls,

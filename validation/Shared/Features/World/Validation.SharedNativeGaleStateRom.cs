@@ -67,13 +67,16 @@ public sealed partial class ValidationRoot
                         motion!.PrecisePosition!=new Vector2(native.Word(enemy+12),native.Word(enemy+10))/256 ||
                         motion.Angle!=native[enemy+9] || motion.Counter!=native[enemy+7] ||
                         motion.ZFixed!=unchecked((short)native.Word(enemy+14)) ||
+                        motion.SpeedZ!=unchecked((short)native.Word(enemy+0x14)) ||
+                        Field("speed_z")!=unchecked((short)native.Word(enemy+0x14)) ||
                         actor.NativeHitPending!=((native[enemy+0x2a]&0x80)!=0) ||
                         Field("x_fixed")!=native.Word(enemy+12) || Field("y_fixed")!=native.Word(enemy+10) ||
                         Field("state")!=native[enemy+4] || Field("angle")!=native[enemy+9] ||
                         Field("counter2")!=native[enemy+7] || Field("speed")!=native[enemy+0x10] ||
+                        Field("visible_flags")!=native[enemy+0x1a] ||
                         Field("z_fixed")!=unchecked((short)native.Word(enemy+14)) ||
                         Convert.ToBoolean(slot.fields["hit_pending"])!=((native[enemy+0x2a]&0x80)!=0),
-                        $"{game} Gale visit {visit}: physical XY {motion.PrecisePosition}/{new Vector2(native.Word(enemy+12),native.Word(enemy+10))/256}, Z {motion.ZFixed}/{unchecked((short)native.Word(enemy+14))}, angle {motion.Angle}/{native[enemy+9]}, counter {motion.Counter}/{native[enemy+7]}, pending {actor.NativeHitPending}/{native[enemy+0x2a]:x2}.");
+                        $"{game} Gale visit {visit}: physical XY {motion.PrecisePosition}/{new Vector2(native.Word(enemy+12),native.Word(enemy+10))/256}, Z {motion.ZFixed}/{unchecked((short)native.Word(enemy+14))}, velocity {motion.SpeedZ}/{(short)native.Word(enemy+0x14)}, angle {motion.Angle}/{native[enemy+9]}, counter {motion.Counter}/{native[enemy+7]}, pending {actor.NativeHitPending}/{native[enemy+0x2a]:x2}.");
                 }
                 Compare(0);
                 native[0xcbca]=1;

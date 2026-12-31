@@ -41,7 +41,7 @@ internal sealed class LikeLikeRoomEntity : CombatEnemyRoomEntityAdapter<LikeLike
             !Player.EnemyCollisionOverlaps(player.EnemyContactPosition, Entity.CollisionBounds)) return;
         // $24's active mask excludes all shields. Effect$3a/$3d only publishes
         // status; the next enemy update performs the surrounded-wall test.
-        if (player.RequestLikeLikeGrab()) Entity.MarkCapture();
+        if (player.RequestLikeLikeGrab(Entity.Position, NativeItemReactionFlags)) Entity.MarkCapture();
     }
 
     public void SetLinkSwordState(SwordActionState state, int level,int? itemCollisionType=null) =>

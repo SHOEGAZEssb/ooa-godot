@@ -44,9 +44,15 @@ public sealed partial class ValidationRoot
                 FailIf(live != (native[address] != 0) || live != !(global || local),
                     $"Crystal event must retire on its first native visit: global={global}, local={local}.");
                 if (live)
+                {
+                    var sampled = TasObjectSlots.Capture(session, link, true).Slots["interaction"][slot];
+                    FailIf(sampled.occupied != true ||
+                        Convert.ToInt32(sampled.fields["enabled"]) != native[address],
+                        "Crystal event physical enabled differs from native.");
                     FailIf(actor.NativeState != native[address + 4] ||
                         actor.NativeCounter2 != native[address + 7] || actor.NativeCounter2 != 0x50,
                         "Crystal event state zero must snapshot wSwitchState into its native counter2.");
+                }
             }
 
             // PART $24 uses mode $03. Compare the actual bank-$07 seed contact
@@ -114,6 +120,20 @@ public sealed partial class ValidationRoot
                 native[part + 0x0b] = (byte)crystal.Position.Y;
                 native[part + 0x0d] = (byte)crystal.Position.X;
                 native.AdvanceParts();
+                void CheckCrystal()
+                {
+                    int slot = world.PartSlots.IndexOf(crystal);
+                    var snapshot = TasObjectSlots.Capture(session, link, true).Slots["part"][slot];
+                    foreach (var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4),
+                        ("visible_flags",0x1a),("collision_type",0x24),("collision_mode",0x25),("collision_radius_y",0x26),("collision_radius_x",0x27) })
+                        FailIf(!snapshot.fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != native[part+offset],
+                            $"Crystal PART capture {name} differs from native.");
+                    FailIf(Convert.ToInt32(snapshot.fields["x_fixed"]) != native.Word(part+12) ||
+                        Convert.ToInt32(snapshot.fields["y_fixed"]) != native.Word(part+10) ||
+                        Convert.ToBoolean(snapshot.fields["hit_pending"]) != ((native[part+0x2a]&0x80) != 0),
+                        "Crystal PART actual position or collision latch differs.");
+                }
+                CheckCrystal();
                 int packed = rooms.CurrentRoom.GetPackedPosition(crystal.Position);
                 FailIf(native[0xcf00 + packed] != 0x0a || native[0xce00 + packed] != 0x0f ||
                     rooms.CurrentRoom.GetMetatile(crystal.Position) != native[0xcf00 + packed] ||
@@ -133,8 +153,29 @@ public sealed partial class ValidationRoot
                 native[child + 1] = 0x82;
                 native[child + 2] = 0x80;
                 native.AdvanceInteractions(world.FrameCounter);
-                crystal.ApplySwordHit(crystal.CollisionBounds, crystal.Position, 2,
+                // Execute the native collision scan against the actual crystal
+                // geometry, with a level-one sword in the reserved item slot.
+                collisions.ClearObjects();
+                const int sword = 0xd600;
+                collisions[part + 0x24] = 0xa4;
+                collisions[part + 0x25] = 3;
+                collisions[part + 0x26] = collisions[part + 0x27] = 4;
+                collisions[part + 0x3e] = 8;
+                collisions[part + 0x0b] = (byte)crystal.Position.Y;
+                collisions[part + 0x0d] = (byte)crystal.Position.X;
+                collisions[sword + 1] = 5;
+                collisions[sword + 0x24] = 0x80 | ItemCollisionType.L1Sword;
+                collisions[sword + 0x26] = collisions[sword + 0x27] = 4;
+                collisions[sword + 0x0b] = (byte)crystal.Position.Y;
+                collisions[sword + 0x0d] = (byte)crystal.Position.X;
+                bool accepted = crystal.ApplySwordHit(crystal.CollisionBounds, crystal.Position, 2,
                     EnemyKnockbackStrength.None, new List<RoomEntitySpawn>());
+                collisions.Call(ObjectCollisionRom.Scan);
+                FailIf(!accepted || !crystal.MeleeReportsContact ||
+                    !collisions.Dispatches.Contains((part, ItemCollisionType.L1Sword, 0x26)) ||
+                    (byte)crystal.MeleeContactFlags != collisions[sword + 0x2a] ||
+                    crystal.BreakPending != ((collisions[part + 0x2a] & 0x80) != 0),
+                    "A crystal's effect26 must publish its PART contact bit without consuming the sword.");
                 var transfers = new List<byte>();
                 using (var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, link))
                     while (pass.MoveNext()) transfers.Add(pass.Current);
@@ -149,6 +190,26 @@ public sealed partial class ValidationRoot
                     FailIf(memory.ReadWramByte(address) != native.ReadNativeByte(address),
                         $"Crystal debris graphics residency ${address:x4}, warm={warm}: clone ${memory.ReadWramByte(address):x2}, ROM ${native.ReadNativeByte(address):x2}.");
                 }
+                native[part+0x2a] = collisions[part+0x2a];
+                native.AdvanceParts();
+                CheckCrystal();
+                int physicalSlot = world.PartSlots.RequireIndex(crystal);
+                var destination = rooms.Load(4, 0x61);
+                byte previousFlags = native[part + 0x1a];
+                world.BeginScreenTransition(4, destination, Vector2.Right * destination.Width, link);
+                try
+                {
+                    world.SetScreenTransitionOffsets(new(-512, 0), Vector2.Zero);
+                    byte expectedFlags = NativeScrollDrawFlags(OracleGame.Ages, 2, previousFlags,
+                        crystal.Position, -world.ToScreen(crystal.TransitionDrawOffset), part);
+                    world.ApplyNativeScrollDrawBoundary();
+                    var captured = TasObjectSlots.Capture(session, link, true).Slots["part"][physicalSlot];
+                    FailIf(expectedFlags != 0 || !ReferenceEquals(world.PartSlots.Resolve(physicalSlot), crystal) ||
+                        crystal.Visible || Convert.ToInt32(captured.fields["visible_flags"]) != expectedFlags,
+                        "Outgoing crystal must clear the full native visibility byte and retain physical allocation.");
+                }
+                finally { world.FinishScreenTransition(); }
+
             }
         });
     }

@@ -396,8 +396,10 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedTerrainData, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedCommonEffects, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedFairyCollisionPageRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedBoomerangDropRelatedRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRockDebrisScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedGrassDebrisFreezeRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedClinkAllocationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedQueuedPuffAdmissionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedTerminalSparkleRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedMinecartDropCollectionRom, requiresRom: true, usesAgesFixture: false);
@@ -422,6 +424,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedDiveItemGetRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedShutterEntryGateRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedShutterSourceLayoutRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedDungeonTitleActorRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateAirborneBoundaryRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedEdgeWarpWalkRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedOrdinaryWarpItemRetentionRom, requiresRom: true, usesAgesFixture: false);
@@ -588,6 +591,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateScriptedRewardsRom, requiresRom: true);
         RunIsolatedValidation(ValidateGenericNpcScriptRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedState08AnimationLatchRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedState08AdjacentWallRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedForcedSwordSpinRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFirstSwordSequence, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsFirstMakuTree, usesAgesFixture: false);
@@ -658,6 +662,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsPlatformsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDungeonRollerRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsThwompsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedPlacedThwompAndPodobooRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsPassage, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsRoute, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsBombMerchant, usesAgesFixture: false);
@@ -756,6 +761,13 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeasonsInventoryFramesRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsRingFramesRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsOpeningFlow, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsOpeningMusicRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsTempleExplosionRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsTempleLayersRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsCastleLightningRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsOpeningLightningAllocationRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsOpeningDinRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsOpeningLinkRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPersistence, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsSavedEntranceWarp, usesAgesFixture: false);
         RunIsolatedValidation(ValidateMenuLifecycleFoundation);
@@ -778,6 +790,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedDungeonHoleArrivalRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedThrownTileBoundaryRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStatueGraphicsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedBlueEnergyBeadSlotsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRestrictedObjectPassRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedFollowingLinkTailRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedNpcPostMovementCollisionRom, requiresRom: true, usesAgesFixture: false);
@@ -874,10 +887,12 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateCandleRom, requiresRom: true);
         RunIsolatedValidation(ValidateVireProjectileRom, requiresRom: true);
         RunIsolatedValidation(ValidateWallArrowShooterRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedWallArrowRegistersRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateVireRom, requiresRom: true);
         RunIsolatedValidation(ValidateOctogonEncounterRom, requiresRom: true);
         RunIsolatedValidation(ValidateOctogonEntryRom, requiresRom: true);
         RunIsolatedValidation(ValidateOctogonCombatRom, requiresRom: true);
+        RunIsolatedValidation(ValidateOctogonSplashAllocationRom, requiresRom: true);
         RunIsolatedValidation(ValidateOctogonSpritesRom, requiresRom: true);
         RunIsolatedValidation(ValidateOctogonBubbleRom, requiresRom: true);
         RunIsolatedValidation(ValidateOctogonDeathRom, requiresRom: true);
@@ -1027,6 +1042,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateGhostChildrenFleeRom, requiresRom: true);
         RunIsolatedValidation(ValidateImpaApproachPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateImpaScriptPublicationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateImpaEncounterLinkMotionRom, requiresRom: true);
         RunIsolatedValidation(ValidateImpaLinkPositioningRom, requiresRom: true);
         RunIsolatedValidation(ValidateImpaStonePushPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateTwinrovaRevealPublicationRom, requiresRom: true);
@@ -1035,6 +1051,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateAgesDefeatedMoblinActiveSlotsRom, requiresRom: true);
         RunIsolatedValidation(ValidateMooshGhiniCircleRom, requiresRom: true);
         RunIsolatedValidation(ValidateNayruGhostPublicationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateNayruGhostAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateNayruBearWalkRom, requiresRom: true);
         RunIsolatedValidation(ValidateNayruMonkeyEscapeAnimationRom, requiresRom: true);
         RunIsolatedValidation(ValidateNayruAudienceFleeRom, requiresRom: true);
@@ -1076,6 +1093,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateDungeonCollectibles);
         RunIsolatedValidation(ValidateRoomTileChanges);
         RunIsolatedValidation(ValidateRoomLoadTileEventsRom, requiresRom: true);
+        RunIsolatedValidation(ValidateBridgePublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoomEntryEffectsRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoomObjectLoadLifetimeRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoomInitializationPreambleRom, requiresRom: true);
@@ -1085,6 +1103,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedWalkingAnimationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateScriptedFallRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedLinkAnimationRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedSummonedFallAnimationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedLinkIdOverrideRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateAgesLinkCutscenePathsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedScriptGroundingRom, requiresRom: true, usesAgesFixture: false);
@@ -1145,6 +1164,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateShieldLifecycleRom, requiresRom: true);
         RunIsolatedValidation(ValidateShieldInterruptionsRom, requiresRom: true);
         RunIsolatedValidation(ValidateBraceletLeverRom, requiresRom: true);
+        RunIsolatedValidation(ValidateLavaFillerAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateShieldAirborneRom, requiresRom: true);
         RunIsolatedValidation(ValidateShieldWaterRom, requiresRom: true);
         RunIsolatedValidation(ValidateShieldUnderwaterRom, requiresRom: true);
@@ -1371,6 +1391,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRoom3cfRom, requiresRom: true);
         RunIsolatedValidation(ValidateNewGameIntro);
         RunIsolatedValidation(ValidateNewGameIntroRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSeasonsPregamePhysicalSlotsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateNewGameIntroInputRom, requiresRom: true);
         RunIsolatedValidation(ValidateGameplayScenePreload);
         RunIsolatedValidation(ValidateDeferredGameplayAssets);
@@ -1464,11 +1485,13 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateGuardSomariaRemovalRom, requiresRom: true);
         RunIsolatedValidation(ValidatePalaceButtonsRom, requiresRom: true);
         RunIsolatedValidation(ValidatePalaceApproachRom, requiresRom: true);
+        RunIsolatedValidation(ValidatePalaceStandingEscortSlotRom, requiresRom: true);
         RunIsolatedValidation(ValidateCompanionWeaponUpdateGatesRom, requiresRom: true);
         RunIsolatedValidation(ValidateEnemyInitializationGatesRom, requiresRom: true);
         RunIsolatedValidation(ValidateEnemyInitializationRngOrderRom, requiresRom: true);
         RunIsolatedValidation(ValidateOctorokInitializationRom, requiresRom: true);
         RunIsolatedValidation(ValidatePartInitializationGatesRom, requiresRom: true);
+        RunIsolatedValidation(ValidateFallingBoulderPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateBeamosBeamPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateShadowHagShadowPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateAlwaysUpdatePartsScrollRom, requiresRom: true);
@@ -1526,6 +1549,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateBlackTowerPatrolPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateBlackTowerPatrolScrollInitializationRom, requiresRom: true);
         RunIsolatedValidation(ValidateBlackTowerShovelPublicationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateBlackTowerSoldierPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateVeranSpiderRom, requiresRom: true);
         RunIsolatedValidation(ValidateVeranSpiderDrawingRom, requiresRom: true);
         RunIsolatedValidation(ValidateVeranSpiderItemsRom, requiresRom: true);
@@ -1583,6 +1607,8 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateNayruRescueWarpRom, requiresRom: true);
         RunIsolatedValidation(ValidateNayruRescueMovementPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateNayruRescueNativePublicationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateRescueMakuAdmissionRom, requiresRom: true);
+        RunIsolatedValidation(ValidateRescueCompanionAdmissionRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoom173SoldierPair);
         RunIsolatedValidation(ValidateSharedTownNpcRecords);
         RunIsolatedValidation(ValidateForestNpcRecords);
@@ -1597,6 +1623,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRalphBeforeCurrentsRecord);
         RunIsolatedValidation(ValidateRoom174PastOldLady);
         RunIsolatedValidation(ValidateRoom177PastOldLady);
+        RunIsolatedValidation(ValidateRoom177PastOldLadyPlacementRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoom046OldLady);
         RunIsolatedValidation(ValidateRoom166Villager);
         RunIsolatedValidation(ValidateRoom147Villager);
@@ -1605,6 +1632,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRoom5f1ZeldaRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoom190DekuScrub);
         RunIsolatedValidation(ValidateRoom168Woman);
+        RunIsolatedValidation(ValidateFemaleVillagerTransferCursorRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoom168LinkedSubrosian);
         RunIsolatedValidation(ValidateRoom165Woman);
         RunIsolatedValidation(ValidateRoom165Ambi);
@@ -1759,6 +1787,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedZolAllocationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedZolSplitPositionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedZolMountedTargetRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedGreenZolPayloadRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBoomerangMoblinScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBoomerangMoblinEmberRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedWizzrobeBurnReleaseRom, requiresRom: true, usesAgesFixture: false);
@@ -1775,6 +1804,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSharedSwordEnemyContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedArrowMoblinEmberRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBoomerangMoblinSwordRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedEnemyAnimationDirectionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRopeSwordRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedHardhatInitializationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedKeeseFlightRom, requiresRom: true, usesAgesFixture: false);
@@ -1807,6 +1837,9 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateMakuSeedReturnAndCancellation);
         RunIsolatedValidation(ValidateMakuLateAdviceProgression);
         RunIsolatedValidation(ValidateRoom056Comedian);
+        RunIsolatedValidation(ValidateComedianPlacementRom, requiresRom: true);
+        RunIsolatedValidation(ValidateOrdinarySoldierAndMiscManPlacementRom, requiresRom: true);
+        RunIsolatedValidation(ValidateOrdinaryPastOldLadyAndIntroMonkeysPlacementRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoom07cPoe);
         RunIsolatedValidation(ValidateRoom22ePoe);
         RunIsolatedValidation(ValidateRoom20fCheval);
@@ -1875,15 +1908,18 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRoom5c3GoronEntry);
         RunIsolatedValidation(ValidateGoronArrivalGraphicsRom, requiresRom: true);
         RunIsolatedValidation(ValidateGoronPunchArrivalRom, requiresRom: true);
+        RunIsolatedValidation(ValidateGoronDancerSlotRom, requiresRom: true);
         RunIsolatedValidation(ValidateGoronDanceScrollEntry);
         RunIsolatedValidation(ValidateGoronFileLoad);
         RunIsolatedValidation(ValidateRoom2ffDanceSubrosians);
         RunIsolatedValidation(ValidateNpcInitializationVisibility);
         RunIsolatedValidation(ValidateEventNpcArrivalVisibility);
+        RunIsolatedValidation(ValidateNayruPlacedEventNpcRom, requiresRom: true);
         RunIsolatedValidation(ValidateDeferredEventArrivalVisibility);
         RunIsolatedValidation(ValidateGoronVillagers);
         RunIsolatedValidation(ValidateGoronTrades);
         RunIsolatedValidation(ValidateGoronBombStatues);
+        RunIsolatedValidation(ValidateGoronBombStatuePhysicalSlotsRom, requiresRom: true);
         RunIsolatedValidation(ValidateGoronBombStatueArrivalGraphics);
         RunIsolatedValidation(ValidateGoronMinigamePlacementRom, requiresRom: true);
         RunIsolatedValidation(ValidateGoronDance);
@@ -1923,6 +1959,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSeedTrees);
         RunIsolatedValidation(ValidateSeasonsSeedTreesRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSeedTreeInitializationRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedFireballShooterSlotsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedOwlPartAdmissionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPuzzlePartGraphicsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBossShadowAdmissionRom, requiresRom: true, usesAgesFixture: false);
@@ -1973,10 +2010,12 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateFountainHeartPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateGhiniPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedGhiniScrollAdmissionRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedGhiniPlacementRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateGiantGhiniBodyRom, requiresRom: true);
         RunIsolatedValidation(ValidateGiantGhiniChildRom, requiresRom: true);
         RunIsolatedValidation(ValidateGiantGhiniContactRom, requiresRom: true);
         RunIsolatedValidation(ValidateBossInitializationRom, requiresRom: true);
+        RunIsolatedValidation(ValidateMinibossIntroControlRom, requiresRom: true);
         RunIsolatedValidation(ValidateBossHeaderBindings);
         RunIsolatedValidation(ValidateHeadThwompDropperPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateHeadThwompFireballPublicationRom, requiresRom: true);
@@ -2035,10 +2074,12 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSavedMonkeyTalkRom);
         RunIsolatedValidation(ValidateFaroreMemory);
         RunIsolatedValidation(ValidateSecretListRom);
+        RunIsolatedValidation(ValidateSwitchTriggerTranslatorRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedSwitchesAndSarcophagi);
         RunIsolatedValidation(ValidateSharedDecorationsAndGasha);
         RunIsolatedValidation(ValidateSharedEntryText);
         RunIsolatedValidation(ValidateSymmetryCompanionBarrier);
+        RunIsolatedValidation(ValidateSymmetryCompanionBarrierAllocationRom, requiresRom: true);
         RunIsolatedValidation(ValidateHerosCaveSignals);
         RunIsolatedValidation(ValidateHerosCavePortals);
         RunIsolatedValidation(ValidateHerosCavePortalScroll);
@@ -2149,6 +2190,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateCrownEyeChestBoundaries, requiresRom: true);
         RunIsolatedValidation(ValidateCrownPatternChests, requiresRom: true);
         RunIsolatedValidation(ValidateCrownPatternHint);
+        RunIsolatedValidation(ValidateCrownPatternHintPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidatePushBlockSynchronizerData);
         RunIsolatedValidation(ValidateInteractionSlotOrder);
         RunIsolatedValidation(ValidateSynchronizedPushBlocks, requiresRom: true);
@@ -2170,8 +2212,10 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateTimedSeedReflectors);
         RunIsolatedValidation(ValidateTriggerSeedReflectorsRom, requiresRom: true);
         RunIsolatedValidation(ValidateCrownTorches);
+        RunIsolatedValidation(ValidateCrownTorchTranslatorRom, requiresRom: true);
         RunIsolatedValidation(ValidateCrownTorchTileQueue);
         RunIsolatedValidation(ValidateCrownRetractableChest);
+        RunIsolatedValidation(ValidateCrownRetractableChestAllocationRom, requiresRom: true);
         RunIsolatedValidation(ValidateCrownPlacedAllocation);
         RunIsolatedValidation(ValidatePlacedPartPoolRom, requiresRom: true);
         RunIsolatedValidation(ValidateProjectilePartAdmissionRom, requiresRom: true);
@@ -2250,7 +2294,10 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateTimePortalContactFidelity);
         RunIsolatedValidation(ValidateTemporaryTimePortalWatchdogRom, requiresRom: true);
         RunIsolatedValidation(ValidateHiddenPortalSpots);
+        RunIsolatedValidation(ValidatePortalRevealPhysicalSlotsRom, requiresRom: true);
+        RunIsolatedValidation(ValidatePlacedTriforceStonePhysicalSlotRom, requiresRom: true);
         RunIsolatedValidation(ValidateRoom141WaterPushblocks);
+        RunIsolatedValidation(ValidateWaterPushblockPhysicalSlotsRom, requiresRom: true);
         RunIsolatedValidation(ValidateEnterPastEvent);
         RunIsolatedValidation(ValidateEnterPastMovementPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateCrescentIslandPastStairs);
@@ -2304,6 +2351,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRoom29eOrbBridge,requiresRom:true);
         RunIsolatedValidation(ValidateRollingRidgeButtonBridges);
         RunIsolatedValidation(ValidateAncientTombEntrance, requiresRom: true);
+        RunIsolatedValidation(ValidateCollapsingFloorNativeStateRom, requiresRom: true);
         RunIsolatedValidation(ValidateMoblinKeepCollapsingFloor);
         RunIsolatedValidation(ValidateRoom054SeedCliffsAndBridge);
         RunIsolatedValidation(ValidateRoom449EchoingHowl);
@@ -2312,6 +2360,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateRoom44eMoonlitGrotto);
         RunIsolatedValidation(ValidateRoom44dSubterrorMiniboss);
         RunIsolatedValidation(ValidateSharedArmosInitializationRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedSparkFairyAllocationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateRoom456MoonlitGrotto);
         RunIsolatedValidation(ValidateRoom458MoonlitGrotto);
         RunIsolatedValidation(ValidateRoom45eMoonlitGrotto);
@@ -2330,6 +2379,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateSkullDungeonStalfos);
         RunIsolatedValidation(ValidateEnemyLavaAvoidance);
         RunIsolatedValidation(ValidateSkullDungeonGibdos);
+        RunIsolatedValidation(ValidateGibdoPhysicalReplacementRom, requiresRom: true);
         RunIsolatedValidation(ValidateSkullDungeonFireKeese);
         RunIsolatedValidation(ValidateFireKeeseBiggoronHitStatusRom, requiresRom: true);
         RunIsolatedValidation(ValidateFireKeeseBombHitStatusRom, requiresRom: true);
@@ -2419,6 +2469,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateCrownBoomerangCollisions);
         RunIsolatedValidation(ValidateBoomerangDrops);
         RunIsolatedValidation(ValidateBallChainAllocation);
+        RunIsolatedValidation(ValidateTopDownDrowningEntryRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateDrowningStateBoundary);
         RunIsolatedValidation(ValidateSomariaSatchelInput, requiresRom: true);
         RunIsolatedValidation(ValidateSomariaFeatherInput, requiresRom: true);
@@ -2465,6 +2516,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateCrownToggleScan, requiresRom: true);
         RunIsolatedValidation(ValidateCrownOrbPlacements);
         RunIsolatedValidation(ValidatePuzzlePuffTiming);
+        RunIsolatedValidation(ValidateArmosWarriorNativeContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateArmosWarriorFight);
         RunIsolatedValidation(ValidateKingMoblinFight);
         RunIsolatedValidation(ValidateKingMoblinDefeatTiming);

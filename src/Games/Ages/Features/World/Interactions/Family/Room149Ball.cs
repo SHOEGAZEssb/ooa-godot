@@ -12,6 +12,9 @@ internal partial class Room149Ball : TransitionOffsetNode2D
     private const int Gravity = 0x20;
 
     private Texture2D _texture = null!;
+    private int _renderPalette;
+    internal int NativeRenderOamFlags =>
+        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x95,0) & 0xf8) | _renderPalette;
     private int _direction;
     private float _preciseX;
     private int _zFixed;
@@ -35,6 +38,7 @@ internal partial class Room149Ball : TransitionOffsetNode2D
         if (frames.Length == 0)
             throw new InvalidOperationException(
                 "INTERAC_BALL $95 has malformed imported animation data.");
+        _renderPalette = visual.Palette;
         _texture = OracleOamCompositor.BuildOamTexture(
             source,
             frames[0].EncodedOam,

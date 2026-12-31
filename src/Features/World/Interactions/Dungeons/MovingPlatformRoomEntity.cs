@@ -28,12 +28,24 @@ internal sealed partial class MovingPlatformRoomEntity : DungeonInteractionVisua
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     internal int Script { get; }
+    internal int RawSubId { get; }
+    internal int NativeSubId => _initialized ? _graphicsSubId : RawSubId;
+    internal bool Initialized => _initialized;
+    internal int Speed => _speed;
+    internal int NativeVisibleFlags { get; private set; }
+
+    internal override void ClearNativeScrollVisibility()
+    {
+        NativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
+    }
     internal bool LinkRiding => _riding.IsOwner(this);
     bool IPlayerRideableRoomEntity.LinkRiding => LinkRiding;
     internal Vector2 CollisionRadii { get; }
     internal Vector2 PrecisePosition => _precisePosition;
     internal int Counter => _counter;
     internal int Command => _command;
+    internal int NativeScriptCursor => _program.NativeStartAddress + _command * 2;
     internal int Angle => _angle;
     internal bool Moving => _moving;
 
@@ -43,6 +55,7 @@ internal sealed partial class MovingPlatformRoomEntity : DungeonInteractionVisua
     {
         AssetRoot = visual.AssetRoot;
         _movementMemory = memory;
+        RawSubId = rawSubId;
         Script = rawSubId >> 3;
         _graphicsSubId = rawSubId & 7;
         CollisionRadii = collisionRadii;
@@ -63,7 +76,9 @@ internal sealed partial class MovingPlatformRoomEntity : DungeonInteractionVisua
         {
             _initialized = true;
             RunScript();
-            Visible = true;
+            NativeVisibleFlags = 0x83;
+            ZIndex = ObjectDrawPriority.FromVisible(NativeVisibleFlags);
+            Visible = (NativeVisibleFlags & 0x80) != 0;
         }
         return ScreenTransitionPresentation.Visible;
     }

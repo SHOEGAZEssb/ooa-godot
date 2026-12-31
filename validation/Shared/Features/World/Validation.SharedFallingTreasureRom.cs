@@ -146,6 +146,14 @@ public sealed partial class ValidationRoot
                         rom.UpdateLinkItems(entities.FrameCounter, 0, interactions: true);
                         int afterZ = unchecked((short)rom.Word(address + 0x0e));
                         bool nativeCollected = rom[address + 4] == 3;
+                        var actualSlot = TasObjectSlots.Capture(session, player, true)
+                            .Slots["interaction"][(address - 0xd040) / 256];
+                        FailIf(!actualSlot.fields.TryGetValue("enabled",out var enabled) || Convert.ToInt32(enabled) != rom[address],
+                            $"{game}: falling treasure physical dispatch bit differs on visit {visit}.");
+                        if ((rom[address+0x1a]&0x80)!=0)
+                            foreach (var (field,offset) in new (string,int)[] {("visible_flags",0x1a),("oam_flags",0x1c)})
+                                FailIf(!actualSlot.fields.TryGetValue(field,out var render)||Convert.ToInt32(render)!=rom[address+offset],
+                                    $"{game}: falling treasure {field} differs at visit {visit}.");
                         if (beforeState == 1 && beforeSubstate == 2 && beforeZ <= -7 && afterZ >> 8 > -7)
                             crossedWithoutContact = !nativeCollected;
                         FailIf((int)pickup.State != rom[address + 4] || pickup.ZFixed != afterZ,

@@ -347,6 +347,11 @@ public sealed partial class ValidationRoot
                 FailIf((actor is not null) != expected,
                     $"Room 3:9e state-zero occupancy differs at slot D{slot:x}40.");
                 if (actor is null) continue;
+                FailIf(reference[address] != (manager.IsOutgoingEntity(actor) ? 2 : 1) ||
+                    actor.Npc.Record.Id != reference[address+1] ||
+                    actor.Npc.Record.SubId != reference[address+2] ||
+                    actor.NativeGenericHandlerState != reference[address+4],
+                    $"Room 3:9e D{slot:x}40: placed actor native admission and state differ.");
                 FailIf(actor.Npc.Record.Var03 != reference[address + 3] ||
                     actor.Npc.Position != new Vector2(reference[address + 0x0d], reference[address + 0x0b]) ||
                     actor.Npc.TextId != reference.Word(address + 0x32),

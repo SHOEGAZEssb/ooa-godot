@@ -128,6 +128,27 @@ public sealed partial class ValidationRoot
                     for (int index = 0; index < items.Count; index++)
                     {
                         var item = items[index]; int slot = children.Single(child => rom[child + 1] == item.SeedItem);
+                        var physicalSeed = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                            .Slots["item"].Single(sample => sample.address == slot);
+                        FailIf(_entities.DynamicItemPageOfPresentation(item) != slot >> 8 ||
+                            !physicalSeed.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[slot],
+                            context + ": actual Satchel seed allocation enabled differs.");
+                        FailIf(!physicalSeed.fields.TryGetValue("ages_seed_shooter_origin", out var origin) ||
+                            origin is not bool shotOrigin || shotOrigin != (rom[slot+2] != 0),
+                            context + ": actual native seed launch identity differs.");
+                        if (item.NativeState != 0)
+                            foreach (var (field,offset) in new (string,int)[]
+                                { ("state",4), ("oam_flags",0x1c), ("visible_flags",0x1a) })
+                                FailIf(!physicalSeed.fields.TryGetValue(field,out var render) || Convert.ToInt32(render)!=rom[slot+offset],
+                                    $"{context}: real seed {field} {render}/{rom[slot+offset]:x2}.");
+                        if (item.NativeState == 1)
+                        {
+                            FailIf(!physicalSeed.fields.TryGetValue("var34",out var bounce)||Convert.ToInt32(bounce)!=rom[slot+0x34],
+                                context+" actual active seed bounce count differs.");
+                            if (item.NativePlanarSpeed.HasValue)
+                                FailIf(!physicalSeed.fields.TryGetValue("speed",out var speed)||Convert.ToInt32(speed)!=rom[slot+0x10],
+                                    context+" actual active seed movement speed differs.");
+                        }
                         if (reflectors && (rom[slot + 0x2a] & 0x10) != 0) contacts++;
                         FailIf(reflectors && item.BouncesRemaining != rom[slot + 0x34], context + ": Satchel reflector bounce count differs.");
                         int state = item.State == EmberState.Flying ? 1 : item.State is EmberState.Scent or EmberState.Gale ? 2 : 3;

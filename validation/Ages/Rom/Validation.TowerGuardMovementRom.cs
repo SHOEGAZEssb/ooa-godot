@@ -6,6 +6,69 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateTowerGuardMovementPublicationRom()
     {
+        ReinitializeGameplayForValidation();
+        _saveData.SetRoomFlag(1, 0x86, OracleSaveData.RoomFlag40, false);
+        _saveData.SetRoomFlag(1, 0x86, OracleSaveData.RoomFlag80, false);
+        LoadValidationRoom(1, 0x86);
+        _entities.Clear();
+        var scrollSeed = _random.CaptureState();
+        _player.WarpTo(new(0x18, 0x68), recordSafe: false);
+        var scrollRom = new SomariaRom(_saveData, scrollSeed, _currentRoom, 0, 0x18, 0x68);
+        scrollRom[0xcc05] = 1;
+        scrollRom.InitializeRoomInteractions(); scrollRom.InitializeLinkGameplay();
+        _entities.BeginScreenTransition(1, _currentRoom, new Vector2(_currentRoom.Width, 0), _player);
+        var scrollGuard = _entities.EntityAdapters<InitialVisitEventOwnedNpcRoomEntity>().Single();
+        int scrollIndex = _entities.InteractionSlots.RequireIndex(scrollGuard);
+        int scrollAddress = 0xd040 + scrollIndex * 256;
+        foreach (var actor in _entities.EntityAdapters<IRoomEntity>().Where(actor => !ReferenceEquals(actor, scrollGuard)).ToArray())
+            _entities.RetireEntity(actor);
+        for (int i = 0; i < 16; i++)
+            if (i != scrollIndex) scrollRom[0xd040 + i * 256] = 0;
+        FailIf(!scrollGuard.NativeInitializationPending || scrollRom[scrollAddress + 1] != 0x58 ||
+            scrollRom[scrollAddress + 2] != 2 || scrollRom[scrollAddress + 4] != 0,
+            "Incoming guard must retain its parsed physical state-zero slot before scrolling.");
+        _runtimeState.SetField("wScrollMode", 8); scrollRom[_runtimeState.FieldAddress("wScrollMode")] = 8;
+        for (int visit = 0; visit < 2; visit++)
+        {
+            _entities.DispatchScrollingObjects(_player); scrollRom.AdvanceInteractions();
+            var capture = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][scrollIndex];
+            FailIf(scrollGuard.NativeInitializationPending || scrollRom[scrollAddress + 4] != 1 ||
+                !capture.fields.TryGetValue("state", out var state) || Convert.ToInt32(state) != scrollRom[scrollAddress + 4],
+                $"Incoming guard native restricted state-zero visit {visit} differs.");
+        }
+        _entities.FinishScreenTransition(); _runtimeState.SetField("wScrollMode", 1);
+        foreach (bool batched in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetRoomFlag(1, 0x86, OracleSaveData.RoomFlag40, true);
+            _saveData.SetRoomFlag(1, 0x86, OracleSaveData.RoomFlag80, false);
+            LoadValidationRoom(1, 0x86);
+            var arrivalGuard = _entities.EntityAdapters<InitialVisitEventOwnedNpcRoomEntity>()
+                .Single(actor => actor.Npc.Record is { Id: 0x58, SubId: 2 });
+            var linkPosition = new Vector2(0x54, 0x38);
+            _player.WarpTo(linkPosition, recordSafe: false);
+            _player.ResetLinkInvincibility();
+            var arrivalRom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0,
+                (int)linkPosition.X, (int)linkPosition.Y) { CompanionDispatchEnabled = true };
+            arrivalRom.InitializeLinkGameplay();
+            int arrivalSlot = 0xd040 + _entities.InteractionSlots.RequireIndex(arrivalGuard) * 256;
+            arrivalRom[arrivalSlot] = 1; arrivalRom[arrivalSlot + 1] = 0x58; arrivalRom[arrivalSlot + 2] = 2;
+            arrivalRom.Word(arrivalSlot + 10, (int)(arrivalGuard.Npc.Position.Y * 256));
+            arrivalRom.Word(arrivalSlot + 12, (int)(arrivalGuard.Npc.Position.X * 256));
+            arrivalRom[0xc886] = 0x40;
+            FailIf(!arrivalGuard.NativeInitializationPending || _player.InvincibilityFrames != 0,
+                "Guard aftermath must not protect Link before the physical interaction visit.");
+            StepGameplayUpdates(1, Vector2.Zero, batched: batched, afterUpdate: () =>
+                arrivalRom.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter));
+            FailIf(arrivalGuard.NativeInitializationPending || arrivalRom[arrivalSlot + 4] != 1 ||
+                arrivalRom[0xd02b] != 0x80 || _player.InvincibilityFrames != -128,
+                $"Hardhat worker aftermath state-zero must publish protection on its actual visit: ROM={arrivalRom[0xd02b]:x2}, clone={_player.InvincibilityFrames}.");
+            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                .Slots["interaction"][_entities.InteractionSlots.RequireIndex(arrivalGuard)];
+            foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != arrivalRom[arrivalSlot + offset],
+                    $"Hardhat aftermath actual {field} differs on original state-zero visit.");
+        }
         foreach (bool batched in new[] { false, true })
         {
             ReinitializeGameplayForValidation();

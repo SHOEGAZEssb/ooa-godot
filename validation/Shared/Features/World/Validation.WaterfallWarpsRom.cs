@@ -67,6 +67,14 @@ public sealed partial class ValidationRoot
                 rom.UpdateLinkItems(++tick, 0x20, interactions: true);
                 int state = ages ? session.Entities.Entities<WaterfallWarpRoomEntity>().Single().State :
                     rooms.RuntimeState.ReadWramByte(slot + 4);
+                if (ages)
+                {
+                    var physical = TasObjectSlots.Capture(session, link, true).Slots["interaction"][(slot-0xd040)/256];
+                    foreach (var (field, offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4),
+                        ("collision_radius_y",0x26), ("collision_radius_x",0x27) })
+                        FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[slot+offset],
+                            $"Ages waterfall native {field} differs at visit {tick}.");
+                }
                 FailIf(rom[slot + 1] != 0x1f || state != rom[slot + 4] || session.Transitions.IsTransitioning ||
                     rom.ReadNativeByte(ages ? 0xcc4b : 0xcc67) != 0 ||
                     !ages && rooms.RuntimeState.ReadField("wDisableWarpTiles") != rom.ReadNativeByte(0xccaa),
@@ -74,7 +82,35 @@ public sealed partial class ValidationRoot
                     $"tiles {rooms.RuntimeState.ReadField("wDisableWarpTiles")}/{rom.ReadNativeByte(0xccaa)}.");
             });
         }
-        if (ages) CompareAgesWaterfallCurrent(root);
+        if (ages)
+        {
+            // The original restricted interaction pass admits a cold
+            // waterfall entrance during the first scroll visit, then freezes
+            // state 2 until ordinary updates resume.
+            root.LoadDebugRoom(0, room);
+            Vector2 start = new(54, y);
+            link.WarpTo(start);
+            var native = new BraceletRom(rooms.CurrentRoom, start, 2, 0xff);
+            native.LoadSave(rooms.SaveData);
+            native.ParseObjectAddress(NativeObjectStreamDatabase.For(rooms.AssetRoot).Root(0, room));
+            native[0xcd00] = 8;
+            rooms.RuntimeState.SetField("wScrollMode", 8);
+            var entrance = session.Entities.Entities<WaterfallWarpRoomEntity>().Single();
+            for (int visit = 1; visit <= 2; visit++)
+            {
+                session.Entities.DispatchScrollingObjects(link);
+                native.AdvanceInteractions(visit);
+                var captured = TasObjectSlots.Capture(session, link, true).Slots["interaction"][3];
+                foreach (var (field, offset) in new (string, int)[] {
+                    ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4),
+                    ("collision_radius_y", 0x26), ("collision_radius_x", 0x27) })
+                    FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd340+offset],
+                        $"Ages waterfall scroll visit {visit}: {field} differs from native {native[0xd340+offset]}.");
+                FailIf(entrance.State != 2, $"Ages waterfall scroll visit {visit} didn't retain armed state.");
+            }
+            rooms.RuntimeState.SetField("wScrollMode", 1);
+            CompareAgesWaterfallCurrent(root);
+        }
     }
 
     private static void CompareAgesWaterfallCurrent(FrontendValidationRoot root)

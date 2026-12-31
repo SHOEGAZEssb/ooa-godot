@@ -26,6 +26,9 @@ public sealed partial class RoomEntityManager : IDisposable
 		_inventory = inventory;
 		_treasures = treasures;
 		_runtimeState = runtimeState;
+		EnemySlots = new(runtimeState);
+		PartSlots = new(runtimeState);
+		_dynamicItems = new(runtimeState);
 		_aButtons = new(runtimeState);
 		InteractionSlots = new(() => _enemyFrameCounter);
 		_platformRiding = new(runtimeState, NativeRiderPage);
@@ -58,8 +61,8 @@ public sealed partial class RoomEntityManager : IDisposable
 	private readonly List<INativeBraceletRoomEntity> _grabbableObjects = new(8);
 	internal bool ReservedBraceletChildActive => _activeEntities.OfType<IBraceletChildRoomEntity>()
 		.Any(child => child.ReservedBraceletChildActive);
-	internal NativeBraceletThrow? ReservedNativeBraceletThrow => _activeEntities.OfType<IBraceletChildRoomEntity>()
-        .SingleOrDefault(child => child.ReservedBraceletChildActive)?.NativeThrow;
+	internal NativeBraceletChildMotion? ReservedNativeBraceletMotion => _activeEntities.OfType<IBraceletChildRoomEntity>()
+        .SingleOrDefault(child => child.ReservedBraceletChildActive)?.NativeMotion;
 	internal BraceletController? Bracelet { get; set; }
 	internal void WriteReservedBraceletAngle(int angle)
 	{
@@ -134,16 +137,31 @@ public sealed partial class RoomEntityManager : IDisposable
 		AddEntity(new SynchronizedPushBlockRoomEntity(actor,position,angle,() => _inventory?.BraceletLevel ?? 0));
 		return true;
 	}
-	internal EnemySlotPool EnemySlots { get; } = new();
-	private readonly DynamicItemSlotPool _dynamicItems = new();
+	internal EnemySlotPool EnemySlots { get; }
+	private readonly DynamicItemSlotPool _dynamicItems;
 	internal bool DynamicItemSlotAvailable => _dynamicItems.FindFree() >= 0;
 	internal int FreeDynamicItemSlots => _dynamicItems.FreeCount;
 	internal int DynamicItemSlotOf(IRoomEntity entity) => _dynamicItems.SlotOf(entity);
+	internal int DynamicItemPageOfPresentation(Node2D presentation)
+	{
+		for (int page = 0xd7; page <= 0xdb; page++)
+			if (_dynamicItems.InspectSlot(page) is { Owner: IRoomEntity owner } &&
+				ReferenceEquals(owner.PresentationNode, presentation)) return page;
+		throw new InvalidOperationException("The spawned item has no physical dynamic page.");
+	}
 	internal (object Owner, int Id)? InspectDynamicItemSlot(int page) => _dynamicItems.InspectSlot(page);
+	internal bool NativeDynamicItemEnabledKnown(int page, object owner) => _dynamicItems.NativeEnabledKnown(page, owner);
 	internal T? TryCreateNativeItem<T>(Func<T> create) where T : class, INativeItemRoomEntity =>
 		DynamicItemSlotAvailable ? (T)AddEntity(create()) : null;
-	internal bool TryAllocateSwitchHookChain(SwitchHookItem owner) =>
-		_dynamicItems.TryAllocate(owner,0x0b,()=>SwitchHook?.Item==owner && owner.ChainAllocated)>=0;
+	internal bool TryAllocateSwitchHookChain(SwitchHookItem owner)
+	{
+		int page = _dynamicItems.TryAllocate(owner,0x0b,()=>SwitchHook?.Item==owner && owner.ChainAllocated);
+		if (page < 0) return false;
+		// switchHook.s @noCollisionWithTile writes enabled=$01 after
+		// getFreeItemSlot returns; the chain retains it until deletion.
+		_dynamicItems.BindNativeEnabled(page,owner)(0xff,1);
+		return true;
+	}
 
 	private static int DynamicItemId(IRoomEntity entity) => entity switch
 	{
@@ -196,12 +214,13 @@ public sealed partial class RoomEntityManager : IDisposable
 
 	// getFreeEnemySlot[_uncounted] scans the live pool. In particular, a
 	// later slot freed during this pass cannot satisfy an earlier request.
-	internal IRoomEntity? TryAllocateEnemy(Func<int, IRoomEntity> create)
+	internal IRoomEntity? TryAllocateEnemy(Func<int, IRoomEntity> create, byte? nativeEnabled = null)
 	{
 		int slot = EnemySlots.FindFree();
 		if (slot < 0) return null;
 		IRoomEntity entity = create(slot);
 		EnemySlots.Bind(entity, slot);
+		if (nativeEnabled is byte enabled) EnemySlots.PublishNativeEnabled(slot, enabled);
 		return AddEntity(entity);
 	}
 	internal bool TryCreateEnemy(RoomEntitySpawn spawn) => TryCreateEnemyEntity(spawn) is not null;
@@ -222,8 +241,30 @@ public sealed partial class RoomEntityManager : IDisposable
 		parent.DeleteNative(); SetNativeRoomEnemyCount(count);
 	}
 
-	private IRoomEntity? TryCreateEnemyEntity(RoomEntitySpawn spawn) =>
-		TryAllocateEnemy(_ => _factory.Create(spawn, _roomForActiveEntities));
+	private IRoomEntity? TryCreateEnemyEntity(RoomEntitySpawn spawn)
+    {
+        if (spawn is ArmosSpawnerSpawn)
+        {
+            // Moonlit's nested objectDataOp7 has flags $00, not an
+            // ecom_spawnEnemy child. Allocate its real checked index
+            // before testing free capacity, just like parseGivenObjectData.
+            int index=NextKillableEnemyIndex(0);
+            if (WasKilledDuringPlacement(index)) return null;
+            return TryAllocateEnemy(_ => _factory.Create(spawn,_roomForActiveEntities), (byte)(1 | (index << 4)));
+        }
+        return TryAllocateEnemy(_ => _factory.Create(spawn, _roomForActiveEntities),
+			spawn switch
+			{
+				GelSpawn gel => gel.NativeEnabled,
+				MoldormChildSpawn moldorm => moldorm.NativeEnabled,
+				BariChildSpawn bari => bari.NativeEnabled, // actual parent's full enabled byte
+				FireballShooterChildSpawn or ShadowHagBugSpawn => 1, // ecom_spawnUncountedEnemyWithSubid01
+				FlyingTileSpawn or GiantGhiniChildSpawn => 1, // ecom_spawnEnemyWithSubid01
+				ArmosSpawn => 1, // armos_spawnArmosAtPosition -> ecom_spawnEnemyWithSubid01
+				EnemySlotSpawn allocated => allocated.NativeAllocationEnabled,
+				_ => null
+			});
+    }
 	public event Action<int, OracleRoomData>? RoomEntitiesLoaded;
 	internal event Action<int, OracleRoomData>? RoomInitializing;
 	internal event Action<int, OracleRoomData>? RoomInitialized;
@@ -297,7 +338,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	private readonly List<IRoomEntity> _activeEntities = new();
 	private readonly List<IRoomEntity> _outgoingEntities = new();
 	private readonly List<RoomEntitySpawn> _pendingSpawns = new();
-	internal PartSlotPool PartSlots { get; } = new();
+	internal PartSlotPool PartSlots { get; }
 	// enemyCreateDeathPuff leaves wNumEnemies unreleased if PART allocation
 	// fails. No live entity then owns that count; room loading clears it.
 	private int _unreleasedEnemyCounts;
@@ -552,7 +593,7 @@ public sealed partial class RoomEntityManager : IDisposable
 					if (entity is IAttachableCollectibleRoomEntity drop)
 					{
 						int carrierSlot = _dynamicItems.SlotOf(item);
-						drop.AttachToItem(() => ReadDropCarrier(carrierSlot));
+						drop.AttachToItem(() => ReadDropCarrier(carrierSlot), carrierSlot);
 					}
 					if (boomerangResponse.Returns) boomerang.Item.QueueCollision();
 					if (boomerangResponse.Clink is { } point) TryCreateItemCollisionClink(point, 0);
@@ -1017,7 +1058,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		if (!_screenTransitionActive) return;
 		foreach (var entity in _outgoingEntities)
 		{
-			if (PersistsAcrossScroll(entity) || entity.PresentationNode is not TransitionOffsetNode2D { Visible: true } node) continue;
+			if (PersistsAcrossScroll(entity) || entity.NativeDrawNode is not { Visible: true } node) continue;
 			int address;
 			// The special-object draw queue runs after ordinary objects but
 			// uses the very same native scroll clipping routine.
@@ -1194,6 +1235,8 @@ public sealed partial class RoomEntityManager : IDisposable
 				frame = frame with { Counter = _enemyFrameCounter };
 				SynchronizeEnemyFrameCounter(entity, frame.Counter);
 				fixedEntity.UpdateFrame(frame, _pendingSpawns);
+				if (phase == 0 && entity.PresentationNode is EnemyCharacter enemy)
+					enemy.PublishNativeStatusPalette();
 				_updatedEntitiesThisFrame.Add(entity);
 			}
 			ProcessSpawns(frame);
@@ -1298,7 +1341,8 @@ public sealed partial class RoomEntityManager : IDisposable
 				// and $90 object masks; state-zero items remain eligible.
 				bool itemPassFrozen = textActive || _runtimeState.ReadField("wScrollMode")==8 || (NativeObjectMask&0x90) != 0 ||
 					NativeObjectMask == 0 && roomEntityFreezeActive || DoorPaletteFadeActive;
-	            player.AdvancePunchWeapon(itemPassFrozen);
+	            player.AdvanceNativeSwordCollisionType(itemPassFrozen);
+            player.AdvancePunchWeapon(itemPassFrozen);
             player.AdvanceShooterWeapon();
 				// companionCreateWeaponItem owns $d6, before dynamic $d7-$db.
 				// These children use updateItems' $90/palette/text admission,
@@ -1475,6 +1519,8 @@ public sealed partial class RoomEntityManager : IDisposable
 						else if (phase == 0 && PlayingInstrumentSource() != 0 && entity is IInstrumentReactiveRoomEntity reactive)
 							reactive.UpdateDuringInstrument(frame, _pendingSpawns);
 						else fixedEntity.UpdateFrame(frame, _pendingSpawns);
+						if (phase == 0 && entity.PresentationNode is EnemyCharacter enemy)
+							enemy.PublishNativeStatusPalette();
 						_updatedEntitiesThisFrame.Add(entity);
 						if (entity is INativeSpecialObjectRoomEntity) ReconcileSpecialObjectOwner();
 					}
@@ -1518,6 +1564,7 @@ public sealed partial class RoomEntityManager : IDisposable
 					if (cart.Riding) cart.UpdatePlayerForcedMovement(player);
 				foreach (RaftRoomEntity raft in _activeEntities.OfType<RaftRoomEntity>())
 					if (raft.LinkRiding) raft.UpdatePlayerForcedMovement(player);
+				PublishNativeRiderVisibility(player);
 				AdvanceNativeCameraScreenShake();
 			}
 			_specialObjectsUpdatedBeforePlayer.Clear();
@@ -1533,8 +1580,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				!LegacyRoomEntityFreezeActive() &&
 				((EnemySlots.IndexOf(entity) >= 0) || (PartSlots.IndexOf(entity) >= 0) || _updatedEntitiesThisFrame.Contains(entity)) &&
 				!_linkCollisionsAndMenuDisabled &&
-				(LinkContactDispatchEnabled(player, entity) ||
-					entity is TimePortalRoomEntity && player.AcceptsTimePortalContact) &&
+				LinkContactDispatchEnabled(player, entity) &&
 				entity is ILinkContactEntity contactEntity)
 			{
 				// checkEnemyAndPartCollisions runs after func_410d copies the rider.
@@ -1717,7 +1763,11 @@ public sealed partial class RoomEntityManager : IDisposable
 				{
 					if (releaseDirection == Vector2I.Zero && candidate is IBraceletPullInteractableRoomEntity pull && pull.TryBeginBraceletPull(player))
 					{ pullInteraction = pull; return true; }
-					if (candidate.TryUseBracelet(player, releaseDirection)) return true;
+					if (candidate.TryUseBracelet(player, releaseDirection))
+					{
+						PublishBraceletPartRetention(candidate);
+						return true;
+					}
 				}
 		}
 		using (var snapshot = new RoomEntitySnapshot(_activeEntities))
@@ -1734,10 +1784,20 @@ public sealed partial class RoomEntityManager : IDisposable
 			if (entity is IBraceletInteractableRoomEntity bracelet &&
 				bracelet.TryUseBracelet(player, releaseDirection))
 			{
+				PublishBraceletPartRetention(entity);
 				return true;
 			}
 		}
 		return false;
+	}
+
+	// checkGrabbableObjects sets the related object's enabled bit 1. The
+	// large bomb keeps this retention through its release and bounce.
+	private void PublishBraceletPartRetention(IRoomEntity entity)
+	{
+		if (entity is KingMoblinBombRoomEntity { Node: KingMoblinBomb { Held: true } } &&
+			PartSlots.ReadPublishedEnabled(entity) is byte enabled)
+			PartSlots.PublishNativeEnabled(entity, (byte)(enabled | 2));
 	}
 
 	internal bool ApplyShovelHit(Rect2 hitbox, Vector2 sourcePosition)
@@ -2183,7 +2243,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		return false;
 	}
 
-	internal bool TrySpawnEnemy(int id, int subId, Vector2 position, string source, out string error)
+	internal bool TrySpawnEnemy(int id, int subId, Vector2 position, string source, out string error, byte? nativeEnabled = null)
 	{
 		// native interactions can allocate while scrolling; the debug entry
 		// adds its separate transition gate before this common pool operation.
@@ -2197,6 +2257,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		IRoomEntity? entity = _factory.CreateStandaloneEnemy(id,subId,_roomForActiveEntities,position,source,out error);
 		if (entity is null) return false;
 		EnemySlots.Bind(entity,slot);
+		if (nativeEnabled is byte enabled) EnemySlots.PublishNativeEnabled(slot, enabled);
 		AddEntity(entity);
 		return true;
 	}
@@ -2271,10 +2332,12 @@ public sealed partial class RoomEntityManager : IDisposable
 			throw new InvalidOperationException($"NPC ${actor.Record.Id:x2}:${actor.Record.SubId:x2}: cannot transfer {original.GetType().Name} dispatch.");
 		int index = _activeEntities.IndexOf(original);
 		int slot = InteractionSlots.RequireIndex(original);
+		if (original is INativeInteractionSlotBinding originalBinding)
+			originalBinding.ReleaseNativeInteractionSlot();
 		InteractionSlots.Release(original);
 		// the placed event adapter reserves the page but has no native
 		// byte owner. A native replacement binds that page on transfer.
-		if (replacement is INativeInteractionRoomEntity) InteractionSlots.Bind(replacement, slot);
+		if (replacement is INativeInteractionSlotBinding) InteractionSlots.Bind(replacement, slot);
 		else InteractionSlots.RestoreOwner(replacement, slot);
 		_activeEntities[index] = replacement;
 		UnregisterNpcTalkLifecycle(original);
@@ -2363,7 +2426,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		// decideItemDropForBrokenTile consumes RNG before getFreePartSlot.
 		if (subId.HasValue && PartSlotAvailable)
 			Spawn<ItemDropEffect>(new ItemDropSpawn(subId.Value, position,
-				BreakableTileBreak.NativeDropAngle(RuntimeState), DugUp: dugUp));
+				BreakableTileBreak.NativeDropAngle(RuntimeState), DugUp: dugUp, AllocatedByGetFreePartSlot: true));
 	}
 
 	internal void SpawnBreakableDrop(int dropType, Vector2 position) =>
@@ -2508,7 +2571,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		ClearNativeObjectBank(player);
 		player.WarpTo(position, recordSafe:false, preserveNativeAnimation:true);
 		player.Face(Vector2I.Up);
-		player.ClearAnimationForRoomLoad();
+		player.ClearNativeLinkRegistersForRoomLoad();
 		_runtimeState.SetWramByte(0xd000, 3);
 	}
 
@@ -2744,6 +2807,20 @@ public sealed partial class RoomEntityManager : IDisposable
 		_horizontalScreenShakeCounter = updates;
 	}
 
+	// commonBossCode.s enemyBoss_beginMiniboss and the intro handlers
+	// own these two raw bytes. This is not the boss-death collision gate.
+	internal void LockNativeMinibossIntro()
+	{
+		_runtimeState.SetField("wDisabledObjects",1);
+		_runtimeState.SetField("wMenuDisabled",1);
+	}
+
+	internal void ReleaseNativeMinibossIntro()
+	{
+		_runtimeState.SetField("wDisabledObjects",0);
+		_runtimeState.SetField("wMenuDisabled",0);
+	}
+
 	internal void DisableLinkCollisionsAndMenu() =>
 		_linkCollisionsAndMenuDisabled = true;
 
@@ -2874,6 +2951,16 @@ public sealed partial class RoomEntityManager : IDisposable
 		}
 		if (entity is INativeItemRoomEntity nativeItem)
 			nativeItem.BindNativeItemSlot(dynamicSlot);
+		if (entity is BombRoomEntity bomb)
+			bomb.Bomb.BindNativeEnabled(_dynamicItems.BindNativeEnabled(dynamicSlot, entity));
+		// Native seeds from Satchel, Shooter and Slingshot share
+		// itemCreateChildWithID: getFreeItemSlot returns enabled zero,
+		// the child creator increments it to one before state zero.
+		if (entity is EmberSeedRoomEntity { IsFlamePart: false })
+			_dynamicItems.BindNativeEnabled(dynamicSlot, entity)(0xff, 1);
+		if (entity is SomariaBlockRoomEntity somaria)
+			somaria.Block.BindNativeEnabled(_dynamicItems.BindNativeEnabled(dynamicSlot, entity),
+				() => _runtimeState.ReadWramByte(dynamicSlot << 8));
 		if (entity is INativeBraceletRoomEntity grabbable)
 			grabbable.BindGrabbablePublisher(PublishGrabbableObject);
 		if (entity.NativePool == NativeObjectPool.Interaction && (entity is NpcCharacterRoomEntityAdapter or NpcTalkRoomEntity || entity is INativeInteractionRoomEntity and ITalkTarget) &&
@@ -2979,9 +3066,16 @@ public sealed partial class RoomEntityManager : IDisposable
 		ApplyNativeDrawOrder(entity);
 	}
 
+    internal void BindReservedItemPresentation(TransitionOffsetNode2D drawable, int physicalIndex)
+    {
+        drawable.SetWorldToScreen(position => WorldToScreen(position), () => _screenTransitionActive);
+        drawable.BindTerrainShadow(_roomForActiveEntities, () => _enemyFrameCounter,
+            () => physicalIndex, () => _screenTransitionActive, RuntimeState);
+    }
+
 	private void BindNativePresentation(IRoomEntity entity)
 	{
-		if (entity.PresentationNode is TransitionOffsetNode2D drawable)
+		if (entity.NativeDrawNode is { } drawable)
 		{
 			drawable.SetWorldToScreen(position => WorldToScreen(position),
 				() => _screenTransitionActive && !PersistsAcrossScroll(entity));
@@ -3062,6 +3156,12 @@ public sealed partial class RoomEntityManager : IDisposable
 		// interactionDelete. Their native allocation must still be reusable.
 		if (!active)
 		{
+			// A lightweight binding follows the existing ordinary NPC slot
+			// release, without opting into native handler admission.
+			if (InteractionSlots.IndexOf(entity) >= 0 &&
+				entity is INativeInteractionSlotBinding binding &&
+				(entity is not INativeInteractionRoomEntity || binding.ReleaseBindingOnNpcDeactivation))
+				binding.ReleaseNativeInteractionSlot();
 			int released = InteractionSlots.Release(entity);
 			if (released >= 0) _aButtons.Remove(0xd0 + released);
 			return;
@@ -3191,7 +3291,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		// ecom_spawnEnemyWithSubid01 and object opcode7 retain the parent
 		// allocation during the attempt. A failed checked request creates no
 		// node and never becomes a logical interaction-phase enemy.
-		if (spawn is GelSpawn or FlyingTileSpawn or ArmosSpawnerSpawn or ArmosSpawn or
+		if (spawn is GelSpawn or MoldormChildSpawn or FlyingTileSpawn or ArmosSpawnerSpawn or ArmosSpawn or
 			BariChildSpawn or GiantGhiniChildSpawn or ShadowHagBugSpawn or FireballShooterChildSpawn or
 			GhiniSpawn or EnemySlotSpawn)
 			return TryCreateEnemyEntity(spawn);
@@ -3341,6 +3441,8 @@ public sealed partial class RoomEntityManager : IDisposable
 	{
 		if (original is not IRoomPartReplacementSource source ||
 			!source.TryTakePartReplacement(out var spawn)) return false;
+		// objectReplaceWithID retains only the original enabled low bits.
+		byte? retainedEnabled = PartSlots.ReadPublishedEnabled(original);
 		int slot = PartSlots.Release(original);
 		if (slot < 0)
 			throw new InvalidOperationException($"{original.GetType().Name}: objectReplaceWithID has no native PART slot.");
@@ -3350,6 +3452,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		_activeEntities.RemoveAt(index);
 		FreeEntity(original);
 		PartSlots.Bind(replacement, slot);
+		if (retainedEnabled is byte enabled) PartSlots.PublishNativeEnabled(replacement, (byte)(enabled & 3));
 		AddEntity(replacement);
 		_activeEntities.Remove(replacement);
 		_activeEntities.Insert(index, replacement);
@@ -3480,6 +3583,8 @@ public sealed partial class RoomEntityManager : IDisposable
 			}
 			foreach (var entity in EntitiesForUpdatePhase(phase, scrolling: true))
 			{
+				if (phase == 0 && entity.PresentationNode is EnemyCharacter statusEnemy)
+					statusEnemy.SetStatusPaletteSuppressed(true);
 				// A pending state-zero interaction can receive its first native
 				// visit while outgoing too. Its graphics request must precede
 				// that dispatch, not depend on the incoming preloader.
@@ -3763,7 +3868,8 @@ public sealed partial class RoomEntityManager : IDisposable
 		// ecom_spawnProjectile checks PART capacity. spark_stateA deletes the
 		// enemy regardless of success and never runs enemyDie/kill counters.
 		if (PartSlots.FindFree() >= 0)
-			AddEntity(_factory.Create(new ItemDropSpawn(ItemDropDatabase.Fairy, position, angle), _roomForActiveEntities));
+			AddEntity(_factory.Create(new ItemDropSpawn(ItemDropDatabase.Fairy, position, angle,
+                AllocatedByGetFreePartSlot: true), _roomForActiveEntities));
 	}
 
 	internal bool TryCreateKnockbackDust(Vector2 position, int z)
@@ -3976,7 +4082,9 @@ public sealed partial class RoomEntityManager : IDisposable
 	{
 		_scrollInitialized.Remove(entity);
 		if (entity is INativeItemRoomEntity nativeItem) nativeItem.ReleaseNativeItemSlot();
-		if (entity is INativeInteractionRoomEntity nativeInteraction)
+		if (entity is BombRoomEntity bomb) bomb.Bomb.ReleaseNativeEnabled();
+		if (entity is SomariaBlockRoomEntity somaria) somaria.Block.ReleaseNativeEnabled();
+		if (entity is INativeInteractionSlotBinding nativeInteraction)
 			nativeInteraction.ReleaseNativeInteractionSlot();
 		ReleaseSpecialObject(entity, preserveRetained: false);
 		entity.OnRetired();
@@ -4039,7 +4147,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				_inventory.GiveTreasure(treasureObject);
 				break;
 			case GroundTreasureInventoryWrite.UnappraisedRing:
-				_inventory.GiveUnappraisedRing(record.InventoryParameter);
+				_inventory.GiveTreasure(TreasureId.Ring, record.NativeRingGrantParameter!.Value);
 				break;
 			default:
 				throw new InvalidOperationException(
@@ -4219,7 +4327,8 @@ internal sealed record ItemDropSpawn(
 	bool DugUp = false,
 	bool UpdateThisFrame = false,
 	int ZHigh = 0,
-	int InvincibilityCounter = 0) : RoomEntitySpawn(UpdateThisFrame);
+	int InvincibilityCounter = 0,
+	bool AllocatedByGetFreePartSlot = false) : RoomEntitySpawn(UpdateThisFrame);
 
 internal sealed record FallingDownHoleSpawn(Vector2 Position, bool Silent = false,
     ObjectFellInHoleKind? ObjectKind = null) : RoomEntitySpawn;

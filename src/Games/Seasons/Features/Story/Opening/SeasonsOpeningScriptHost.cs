@@ -19,10 +19,11 @@ internal sealed class SeasonsOpeningScriptHost(SeasonsGameplaySession session, S
         _ => session.Memory.ReadWramByte(Convert.ToInt32(binding, 16))
     };
     public override bool RoomFlagSet(int flag) => session.RoomFlag(flag);
+    protected override Player NativeButtonProtectionPlayer => session.Link;
     public override bool TryConsumeActorButton(CutsceneActorId actor)
     {
         owner.Binding.Require(actor.Value);
-        return owner.Binding.ConsumeButton(session.Link);
+        return owner.Binding.ConsumeButton();
     }
     public override void ShowText(int textId, string message) => session.ShowText(textId);
     public override void ShowText(int textId, string message, int? textboxPosition) => session.ShowText(textId, textboxPosition);

@@ -5,7 +5,23 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
 {
     internal override bool InitializationPending => _state == PeahatState.Uninitialized;
 
-    int? ITerrainShadowSource.TerrainShadowZHigh => ZHigh;
+    // peahat_state_uninitialized and landing use c2; takeoff uses c1.
+    // These are actual terrain rendering and draw-priority owners.
+    private bool _terrainEffectsEnabled;
+    int? ITerrainShadowSource.TerrainShadowZHigh => _terrainEffectsEnabled ? ZHigh : null;
+    internal int NativeVisibleFlags => !_terrainEffectsEnabled ? 0 :
+        (Visible ? 0x80 : 0) | 0x40 | ObjectDrawPriority.ToVisibleBucket(ZIndex);
+    internal override void ClearNativeScrollVisibility()
+    {
+        _terrainEffectsEnabled = false;
+        base.ClearNativeScrollVisibility();
+    }
+    private void ShowWithTerrainEffects(int priority)
+    {
+        _terrainEffectsEnabled = true;
+        ZIndex = priority;
+        Visible = true;
+    }
     private PeahatBehaviorProfile? _behaviorSourceCache;
     private PeahatBehaviorProfile _behavior => _behaviorSourceCache ??= CommonEnemyMotion.Shared.Peahat;
     private OracleRandom _random = null!;
@@ -13,7 +29,13 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
     private PeahatState _state;
     private int _counter;
     private int _angle;
-    private int _zHigh;
+    private int _zFixed;
+    private int _speedZ;
+    private int _stunCounter;
+    internal int StunCounter => _stunCounter;
+    internal int ZFixed => _zFixed;
+    internal int SpeedZ => _speedZ;
+    internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
     private int _speedRaw;
     private bool _hookHitPending;
 
@@ -26,9 +48,9 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
     internal int Counter => _counter;
     internal int Angle => _angle;
     internal int NativeSpeed => _speedRaw;
-    internal int ZHigh => _zHigh;
+    internal int ZHigh => _zFixed >> 8;
     protected override Vector2 AnimationDrawOffset =>
-        new(-16, -16 + _zHigh);
+        new(-16, -16 + ZHigh);
 
     internal void Initialize(
         ImportedEnemyDefinition record,
@@ -44,7 +66,8 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
         _state = PeahatState.Uninitialized;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true,
+            animationNativeCursors: EnemyDefinitionDatabase.For(record.AssetRoot).AnimationCursors(record.Id, record.SubId));
         Visible = false;
     }
 
@@ -59,8 +82,13 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
                 return;
             }
         }
-        if (IsDead || BeginFrame())
-            return;
+        if (IsDead) return;
+        bool stunned = !InitializationPending && !NativeHitPending && !HasActiveKnockback && Health > 0 && _stunCounter != 0;
+        if (stunned)
+            Position = EnemyStunMotion.Update(Position, (int)State, frameCounter,
+                ref _stunCounter, ref _zFixed, ref _speedZ);
+        if (BeginFrame()) return;
+        if (stunned) { QueueRedraw(); return; }
         if (_state == PeahatState.Uninitialized)
         {
             ConsumeNativeStandardInit(_random);
@@ -68,15 +96,14 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
             // peahat_state_uninitialized calls ecom_setSpeedAndState8AndVisible.
             _speedRaw = OracleAssetCache.ReadBytes(AssetRoot + "metadata/peahat_entry_speed.bin").Single();
         }
-        CollisionMode = _zHigh == 0 ? EnemyCollisionMode.PeahatVulnerable : _flyingMode;
+        CollisionMode = ZHigh == 0 ? EnemyCollisionMode.PeahatVulnerable : _flyingMode;
 
         switch (_state)
         {
             case PeahatState.Uninitialized:
                 _state = PeahatState.Stationary;
                 _counter = 1;
-                ZIndex = ObjectDrawPriority.BehindLinkZIndex;
-                Visible = true;
+                ShowWithTerrainEffects(ObjectDrawPriority.BehindLinkZIndex);
                 return;
 
             case PeahatState.Stationary:
@@ -84,7 +111,7 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
                 if (_counter != 0)
                     return;
                 _state = PeahatState.Accelerating;
-                ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex; // peahat_state8: visiblec1.
+                ShowWithTerrainEffects(ObjectDrawPriority.InFrontOfLinkZIndex); // peahat_state8: visiblec1.
                 _counter = _behavior.AccelerationFrames;
                 _speedRaw = _behavior.InitialSpeedRaw;
                 AdvanceAnimation();
@@ -124,7 +151,7 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
                 if (_counter == _behavior.SlowdownFrames)
                 {
                     _state = PeahatState.Stationary;
-                    ZIndex = ObjectDrawPriority.BehindLinkZIndex; // peahat_stateB: visiblec2.
+                    ShowWithTerrainEffects(ObjectDrawPriority.BehindLinkZIndex); // peahat_stateB: visiblec2.
                     // peahat_stateB tests the whole raw collision byte,
                     // including hazards and clear quarters of partial tiles.
                     _counter = _room.GetTerrainInfo(Position).Collision != 0 ? 1 : 0x80;
@@ -144,7 +171,7 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
     }
 
     internal override bool TakeBurnHit(int damage) =>
-        _zHigh == 0 && base.TakeBurnHit(damage);
+        ZHigh == 0 && base.TakeBurnHit(damage);
 
     internal bool TakeSwitchHookHit(Vector2 linkPosition, int damage)
     {
@@ -161,7 +188,7 @@ internal partial class PeahatCharacter : EnemyCharacter, ITerrainShadowSource
             int index = (value & 0x78) >> 3;
             // peahat_updatePosition subtracts six from the speed-table index.
             // Indices 6-8 clamp to ground height; 5-0 become Z -1 through -6.
-            _zHigh = index < 6 ? index - 6 : 0;
+            _zFixed = ((index < 6 ? index - 6 : 0) << 8) | (_zFixed & 0xff);
             _speedRaw = _behavior.Speeds[index].Value;
             MoveBouncing();
         }

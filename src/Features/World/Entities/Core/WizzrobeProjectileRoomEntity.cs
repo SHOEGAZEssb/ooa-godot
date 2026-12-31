@@ -30,6 +30,6 @@ internal sealed class WizzrobeProjectileRoomEntity(WizzrobeProjectile projectile
         if (_data.PartActiveCollisions[0].Value != 0 && player.NativeObjectVulnerable &&
             player.OverlapsEnemyCollision(Entity.CollisionBounds, CollisionZ) &&
             player.ApplyEnemyContactDamage(Entity.Position, (0x100 - _data.PartData[3].Value) / 2,
-                RingDamageSource.Generic, 34, 15)) Entity.PublishCollision();
+                RingDamageSource.Generic, 34, 15, nativeContactMask: Entity.NativeReactionMask)) Entity.PublishCollision();
     }
 }

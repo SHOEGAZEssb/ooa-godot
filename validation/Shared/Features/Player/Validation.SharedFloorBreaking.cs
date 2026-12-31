@@ -69,6 +69,11 @@ public sealed partial class ValidationRoot
             foreach (var effect in effects)
             {
                 int slot = slots.Single(page => page == 0xd0 + entities.InteractionSlot(effect)) << 8;
+                var captured = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["interaction"][(slot >> 8) & 15];
+                foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4),
+                    ("speed",0x10), ("visible_flags",0x1a), ("anim_counter",0x20), ("anim_parameter",0x21) })
+                    FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[slot + 0x40 + offset],
+                        context + $" silent floor effect actual {field} differs on update {update}.");
                 FailIf(effect.PrecisePosition != new Vector2(native.Word(slot + 0x4c) / 256f,native.Word(slot + 0x4a) / 256f) ||
                     effect.CurrentParameter != native[slot + 0x61] || effect.Initialized != (native[slot + 0x44] != 0),
                     context + $" update {update}: floor effect state0/position/animation differs.");

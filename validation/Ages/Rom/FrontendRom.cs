@@ -86,6 +86,18 @@ internal sealed class FrontendRom
         this[0xff9a] = (byte)slot;
         Call(0x09dc, 0); // loadFile -> native verification, recovery, WRAM copy.
     }
+    internal void ExecuteSeasonsDanceVisibilityWrite(bool reveal)
+    {
+        if (Game != OracleGame.Seasons) throw new InvalidOperationException("The Din cutscene is Seasons-specific.");
+        // Execute the actual cutscene06Func1/3 prefix through its
+        // physical D01a RES/SET7, before unrelated menu graphics reload.
+        int entry = reveal ? 0x746a : 0x7348;
+        _stopAddress = reveal ? 0x747a : 0x735c;
+        _stopBank = 3;
+        try { Call(entry, 3); }
+        finally { _stopAddress = -1; }
+    }
+
     internal void SelectRoomPackFade()
     {
         // triggerFadeoutTransition writes CUTSCENE_05 before tail-calling
@@ -95,6 +107,34 @@ internal sealed class FrontendRom
         _stopAddress = entry + 5; _stopBank = 1;
         try { Call(entry, 1); }
         finally { _stopAddress = -1; }
+    }
+
+    internal void BeginImpaNativeFollowing(int slot, bool completeAnimation = false)
+    {
+        if (Game != OracleGame.Ages) throw new InvalidOperationException("Impa $31 is an Ages interaction.");
+        int page = 0xd0 + slot;
+        this[0xffae] = 0x40; this[0xffaf] = (byte)page;
+        // Enter the exact prefix of impaSubid0@beginFollowingLink, through
+        // interactionIncSubstate, makeActiveObjectFollowLink and both flag
+        // setters; the extended follower fixture also executes the actual
+        // animation initialization and priority tail.
+        byte[] caller = [0x11, 0x40, (byte)page, 0xc3, 0xb8, 0x5b];
+        for (int i = 0; i < caller.Length; i++) this[0xc100 + i] = caller[i];
+        _stopAddress = completeAnimation ? -1 : 0x5bc4; _stopBank = 8;
+        try { Call(0xc100, 8); }
+        finally { _stopAddress = -1; }
+    }
+
+    internal void AdvanceImpaNativeFollowerAnimation(int slot)
+    {
+        if (Game != OracleGame.Ages) throw new InvalidOperationException("Impa $31 is an Ages interaction.");
+        int page = 0xd0 + slot;
+        this[0xffae] = 0x40; this[0xffaf] = (byte)page;
+        // The real substate1 applies priority, verifies the room is not
+        // the stone trigger, then consumes direction/Y/X animation latches.
+        byte[] caller = [0x11, 0x45, (byte)page, 0xc3, 0xdf, 0x5b];
+        for (int i = 0; i < caller.Length; i++) this[0xc100 + i] = caller[i];
+        Call(0xc100, 8);
     }
 
     internal void AdvanceMainThreadClock()

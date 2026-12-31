@@ -34,6 +34,13 @@ public sealed partial class ValidationRoot
                 {
                     native.UpdateLinkItems(entities.FrameCounter, press ? 1 : 0);
                     CompareParentAnimationPublicationRom(player, address => native[address], $"{game}: parent picture batch={batched}");
+                    var physical = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["special"];
+                    FailIf(physical[0].fields["var3f"] is not int linkPriority || linkPriority != native[0xd03f],
+                        $"{game}: live Link frame priority differs from the original.");
+                    for (int slot = 2; slot < physical.Length; slot++)
+                        if (physical[slot].occupied == true)
+                            FailIf(!physical[slot].fields.TryGetValue("var3f", out var priority) || priority is not int claim ||
+                                claim != native[(0xd0 + slot) * 256 + 0x3f], $"{game}: physical parent {slot} frame priority differs.");
                 });
             Step(1);
             for (int repeat = 0; repeat < 2; repeat++)

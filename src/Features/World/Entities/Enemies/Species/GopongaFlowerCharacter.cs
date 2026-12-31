@@ -20,7 +20,8 @@ internal sealed partial class GopongaFlowerCharacter : EnemyCharacter
             row.UnsignedDecimal(3), row.UnsignedDecimal(4));
         Record = record;
         _random = random;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true,
+            animationNativeCursors: EnemyDefinitionDatabase.For(record.AssetRoot).AnimationCursors(record.Id, record.SubId));
         Visible = false;
     }
 

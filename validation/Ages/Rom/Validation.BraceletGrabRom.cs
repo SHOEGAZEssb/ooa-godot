@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
             BraceletRom rom = PrepareBraceletRom(tile: 0xb0);
             StepBraceletRom(rom, 1, batched, held: true, pressed: true);
             StepBraceletRom(rom, 23, batched, 16, held: true);
-            FailIf(_bracelet.Counter != 11 || rom.ChildActive || _currentRoom.GetMetatile(new(120, 88)) != 0xb0,
+            FailIf(!_bracelet.NativeWallPullTerminal || rom.ChildActive || _currentRoom.GetMetatile(new(120, 88)) != 0xb0,
                 "An unbreakable wall must retain the terminal pull frame and retry without creating a child.");
             StepBraceletRom(rom, 1, batched);
         }

@@ -26,6 +26,14 @@ internal partial class FallingDownHoleEffect : FixedEffectNode2D
         _animationFrame, _activeDefinition.Frames.Length - 1);
     internal int CurrentParameter =>
         _activeDefinition.Frames[AnimationFrame].Parameter;
+    internal int NativeSubId => _silent ? 0x80 : 0;
+    internal int NativeState => Initialized ? 1 | NativeSubId : 0;
+    internal int NativeAnimationCounter => Initialized ? _animationCounter : 0;
+    internal int NativeAnimationParameter => Initialized ? CurrentParameter : 0;
+    internal int NativeSpeed => Initialized ? _activeDefinition.SpeedRaw : 0;
+    internal int NativeRenderOamFlags =>
+        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x0f,NativeSubId) & 0xf8) | _activeDefinition.Palette;
+    internal int NativeVisibilityFlags => Initialized ? (Visible ? 0x80 : 0) | ObjectDrawPriority.ToVisibleBucket(ZIndex) : 0;
     internal Vector2 PrecisePosition => _precisePosition;
 
 
@@ -57,6 +65,10 @@ internal partial class FallingDownHoleEffect : FixedEffectNode2D
         if (!Initialized)
         {
             Initialized = true;
+            // State0 adds the silent cracked-floor subid's high bit to
+            // state and branches through @dust/visible80. The jump-table
+            // shift discards that high bit on the following state1 visit.
+            ZIndex = ObjectDrawPriority.FromVisible(_silent ? 0x80 : 0x83);
             Visible = true;
             if (!_silent) _playSound?.Invoke(SoundId.SndFallInHole);
             // INTERAC $0f writes the hole event buffer on state0, not when
@@ -156,7 +168,7 @@ internal partial class FallingDownHoleEffect : FixedEffectNode2D
             throw new InvalidOperationException(
                 "INTERAC_FALLDOWNHOLE animation 0 no longer has its 8/12/12 terminal sequence.");
         }
-        return new FallingDownHoleEffectDefinition(frames.ToArray(), speedRaw);
+        return new FallingDownHoleEffectDefinition(frames.ToArray(), speedRaw, palette);
     }
 }
 
@@ -164,4 +176,4 @@ internal sealed record FallingDownHoleEffectFrameRecord(Texture2D Texture, Vecto
 
 internal sealed record FallingDownHoleEffectDefinition(
     FallingDownHoleEffectFrameRecord[] Frames,
-    int SpeedRaw);
+    int SpeedRaw, int Palette);

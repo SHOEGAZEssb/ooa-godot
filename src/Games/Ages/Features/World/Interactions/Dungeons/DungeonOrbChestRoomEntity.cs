@@ -3,7 +3,7 @@ namespace Oracles;
 
 internal sealed partial class DungeonOrbChestRoomEntity : Node2D, IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity,
-    IAlwaysUpdateDuringScreenTransitionRoomEntity
+    IAlwaysUpdateDuringScreenTransitionRoomEntity, INativeInteractionCounter2RoomEntity
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly OracleRuntimeState _runtime;
@@ -19,6 +19,17 @@ internal sealed partial class DungeonOrbChestRoomEntity : Node2D, IRoomEntity, I
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     internal int Counter => _script.Counter;
+    internal int NativeCounter1 => Math.Max(0, _script.Counter);
+    internal int Counter2Alias { get; private set; }
+    public void WriteCounter2Alias(int value) => Counter2Alias = unchecked((byte)value);
+    private bool ConsumeCounter2()
+    {
+        if (Counter2Alias == 0) return false;
+        Counter2Alias--;
+        return true;
+    }
+    internal bool Initialized => _initialized;
+    internal DungeonObjectRecord Record { get; }
     internal DungeonOrbChestRoomEntity(DungeonObjectRecord record,OracleRuntimeState runtime,
         Action<int> sound,Func<bool> textActive,Func<bool> itemFlag,Action writeChest)
     {
@@ -28,6 +39,7 @@ internal sealed partial class DungeonOrbChestRoomEntity : Node2D, IRoomEntity, I
         if (table.Rows.Count != 2 || record.SubId is not (2 or 3)) throw new InvalidOperationException($"Unknown orb script at {record.Source}.");
         var row = table.Rows[record.SubId - 2];
         if (row.HexByte(0) != record.SubId) throw row.Invalid(0, "ordered dungeon04 script subids02/03");
+        Record = record;
         _mask = row.HexByte(1); _script = new(row.UnsignedDecimal(2));
         _runtime = runtime; _sound = sound; _textActive = textActive; _itemFlag = itemFlag; _writeChest = writeChest; Position = record.Position;
         Visible = false;
@@ -54,9 +66,11 @@ internal sealed partial class DungeonOrbChestRoomEntity : Node2D, IRoomEntity, I
         if (!_initialized)
         {
             _initialized = true;
+            Counter2Alias = 0; // interactionSetScript resets both wait registers.
             _runtime.SetWramByte(0xcfc1, 0); _runtime.SetWramByte(0xcfc2, 0);
         }
         if (deathTriggered || _textActive()) return;
+        if (_script.Counter <= 0 && ConsumeCounter2()) return;
         if (_scriptStopped) { Finished = true; return; }
         if (!_itemChecked)
         {
@@ -70,7 +84,7 @@ internal sealed partial class DungeonOrbChestRoomEntity : Node2D, IRoomEntity, I
             }
         }
         Finished = _script.Advance((_runtime.ReadField("wToggleBlocksState")&_mask) != 0,
-            Position,spawns,_sound,_writeChest);
+            Position,spawns,_sound,_writeChest, waitOther: ConsumeCounter2);
     }
     public void SetTransitionDrawOffset(Vector2 offset) { }
 }

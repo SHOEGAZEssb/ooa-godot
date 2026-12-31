@@ -15,7 +15,7 @@ public sealed partial class RoomEntityManager
             { SourceOverride = source };
         return TryAllocateEnemy(slot => _factory.CreatePlacedEnemy(record, room, position, slot, 0,
             EnemyPlacementContext.Unrestricted) ??
-            throw new NotSupportedException($"{source}: no counted ENEMY ${id:x2}:${subId:x2}.")) != null;
+            throw new NotSupportedException($"{source}: no counted ENEMY ${id:x2}:${subId:x2}."), nativeEnabled: 1) != null;
     }
 
     internal IEnumerable<IRoomEntity> PlaceRoomObject(RoomObjectRecord source, OracleRoomData room,
@@ -64,7 +64,7 @@ public sealed partial class RoomEntityManager
                     new((source.PackedPosition&15)*16+8,(source.PackedPosition>>4)*16+8);
                 producer.Initialize(source.SubId,position,
                     room,_inventory,_saveData,_random,TryCreatePart);
-                var wrapper=new ItemDropProducerRoomEntity(producer,index);
+                var wrapper=new ItemDropProducerRoomEntity(producer,index,_runtimeState);
                 EnemySlots.Bind(wrapper,slot);
                 yield return wrapper;
                 break;
@@ -122,6 +122,31 @@ public sealed partial class RoomEntityManager
             if (source.Kind == RoomObjectKind.ParameterEnemy && entity is IRoomEnemyCounterEntity { CountsAsEnemy:true })
                 _enemyCountOffset--;
             EnemySlots.Bind(entity,slot);
+            // These ordinary native handlers retain the placed enabled byte
+            // until the common scroll/deletion lifecycle changes it.
+            if (entity is ITasEnemySlotIdentity { Source: { } identity } && identity.Id == source.Id &&
+                (source.Id is (EnemyId.Keese or EnemyId.Stalfos or EnemyId.ArrowMoblin or
+                    EnemyId.MaskedMoblin or EnemyId.ArrowShroudedStalfos or EnemyId.Tektite or
+                    EnemyId.WaterTektite or EnemyId.GopongaFlower or EnemyId.Rope or EnemyId.Octorok or
+                    EnemyId.Peahat or EnemyId.Wizzrobe or EnemyId.Whisp or EnemyId.ArmMimic or
+                    EnemyId.Zol or EnemyId.Gel or EnemyId.Moldorm or EnemyId.RiverZora or
+                    EnemyId.LikeLike or EnemyId.SpinyBeetle or EnemyId.Buzzblob or
+                    EnemyId.SwordMoblin or EnemyId.SwordShroudedStalfos or EnemyId.SwordMaskedMoblin or
+                    EnemyId.Leever or EnemyId.Crow or EnemyId.BlueCrow or EnemyId.BladeTrap or
+                    EnemyId.SpikedBeetle or EnemyId.HardhatBeetle or EnemyId.PolsVoice or
+                    EnemyId.BoomerangMoblin or EnemyId.SandCrab or EnemyId.Gibdo or EnemyId.Bubble or
+                    EnemyId.ArrowDarknut or EnemyId.CheepCheep or EnemyId.Spark or EnemyId.Wallmaster or EnemyId.Ghini or EnemyId.Thwomp or EnemyId.Thwimp or EnemyId.PodobooTower) || entity is IronMaskRoomEntity or FireKeeseRoomEntity or CandleRoomEntity))
+                EnemySlots.PublishPlacedEnabled(slot,index);
+            else if (entity is FireballShooterRoomEntity or KingMoblinRoomEntity or SwoopBossRoomEntity or FlyingTileSpawnerRoomEntity
+                or ShadowHagBossRoomEntity or VireRoomEntity { Node: VireCharacter { MainForm: true } }
+                or FloormasterRoomEntity or SeedTreeControllerRoomEntity or ArmosWarriorRoomEntity { Node: ArmosWarriorActor { SubId: 0 } }
+                or VineSproutRoomEntity
+                or BeamosRoomEntity
+                or CuccoRoomEntity or BabyCuccoRoomEntity
+                or AmbiGuardRoomEntity or SubterrorBossRoomEntity
+                or TargetCartCrystalRoomEntity or BariRoomEntity or GiantGhiniBossRoomEntity or MultipartBossSpawner
+                or OctogonRoomEntity { Node: OctogonCharacter { ShellForm: false } })
+                EnemySlots.PublishPlacedEnabled(slot,index);
             if (entity is not null) yield return entity;
             if (actors is not null)
                 while (actors.MoveNext()) yield return actors.Current;

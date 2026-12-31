@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
                     // managed node carries its definition before native state0
                     // loads health; compare live HP after that first dispatch.
                     FailIf(rom[a] == 0 || actor.State != rom[a+4] || actor.Depth != rom[a+3] ||
-                        actor.State != 0 && actor.Health != rom[a+41] ||
+                        actor.Health != rom[a+41] ||
                         actor.CollisionType != rom[a+36] || actor.Counter1 != rom[a+6] || actor.Counter2 != rom[a+7] ||
                         actor.Position != new Vector2(rom.Word(a+12)/256f,rom.Word(a+10)/256f),
                         $"Octogon dive update{update} room${_currentRoom.Id:x2}: body/shell handoff differs: runtime={actor.State}/{actor.Depth}/{actor.Health}/{actor.Counter1}/{actor.Counter2}/{actor.Position}, ROM={rom[a+4]}/{rom[a+3]}/{rom[a+41]}/{rom[a+6]}/{rom[a+7]}/{rom.Word(a+12)/256f},{rom.Word(a+10)/256f}; native slots="+

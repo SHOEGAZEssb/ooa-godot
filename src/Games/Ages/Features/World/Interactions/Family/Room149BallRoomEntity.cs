@@ -1,7 +1,7 @@
 namespace Oracles;
 
 internal sealed class Room149BallRoomEntity(Room149Ball ball, Room149FamilyInteraction family)
-    : NativeBallRoomEntity(ball, family.UpdateBall), IRoomSaveStateEntity
+    : NativeBallRoomEntity(ball, family.Memory), IRoomSaveStateEntity
 {
     private FamilyState? _state;
     protected override bool ShowInitializedBall => _state != FamilyState.FatherStone;

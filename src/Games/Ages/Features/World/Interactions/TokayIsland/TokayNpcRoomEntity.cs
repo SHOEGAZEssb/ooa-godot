@@ -5,10 +5,27 @@ internal sealed class TokayNpcRoomEntity(TokayCharacter npc, Action<TokayCharact
     : NpcCharacterRoomEntityAdapter(npc, npc.SetTransitionDrawOffset),
       IFixedRoomEntity, IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity,
       IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IRoomEntityLifetime, INativeObjectGraphicsInitialization,
-      IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity, ITasNpcSlotState
+      IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity, ITasNpcSlotState,
+      INativeInteractionSlotBinding
 {
     private bool _deleted;
     private bool _graphicsAdmitted;
+    internal bool NativeGraphicsAdmitted => _graphicsAdmitted;
+    private NativeInteractionState? _allocation;
+    private bool _nativeEnabledInitialized;
+    internal int? NativeEnabled => _allocation?[0x40];
+    public void BindNativeInteractionSlot(int slot)
+    {
+        _allocation = new(memory, slot);
+        _allocation[0x40] = 1; // getFreeInteractionSlot
+        _nativeEnabledInitialized = false;
+    }
+    public void ReleaseNativeInteractionSlot()
+    {
+        _allocation?.Clear();
+        _allocation = null;
+        _nativeEnabledInitialized = false;
+    }
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => !_graphicsAdmitted && !Finished
         ? InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(npc.Record.Id, npc.Record.SubId) : null;
@@ -17,6 +34,8 @@ internal sealed class TokayNpcRoomEntity(TokayCharacter npc, Action<TokayCharact
     internal TokayNpcScriptHost? Script { get; set; }
     private bool _scriptInitialized;
     internal Action? NativeUpdate { get; set; }
+    internal TokayCookEvent? Cook { get; set; }
+    internal int? NativeCookAwayFromStart => _scriptInitialized && npc.Record.SubId == 5 ? Cook?.NativeAwayFromStart : null;
     internal override bool ReservesInitializationSlot => npc.Record.SubId is 0x0b or 0x0f or 0x10;
     public NpcCharacter Npc => Entity;
     // $0b/$0f/$10 test their visibility predicates only in state0. Publishing
@@ -56,8 +75,15 @@ internal sealed class TokayNpcRoomEntity(TokayCharacter npc, Action<TokayCharact
     {
         // The rejected linked-game predicate still has a state-zero visit
         // after graphics admission, before freeing its source placement.
+        if (!_graphicsAdmitted && npc.Active)
+            npc.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
         _graphicsAdmitted = true;
         if (ReservesInitializationSlot && !npc.Active) { _scriptInitialized = true; DeleteActor(); return ScreenTransitionPresentation.Hidden; }
+        // Generic Tokay state zero loads its script and returns. Its first
+        // admitted incoming scroll visit consumes that state even though the
+        // facing handler cannot run until the next regular interaction pass.
+        if (npc.Active && !_scriptInitialized && npc.Record.SubId is >= 0x12 and <= 0x18 or 0x1f)
+            _scriptInitialized = true;
         // Holder state zero allocates its accessory before the next physical
         // interaction page is visited, including during incoming scrolling.
         if (npc is TokayHoldingItemCharacter && npc.Active && !_scriptInitialized)
@@ -69,8 +95,16 @@ internal sealed class TokayNpcRoomEntity(TokayCharacter npc, Action<TokayCharact
     }
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
+        if (!_graphicsAdmitted && npc.Active)
+            npc.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
         _graphicsAdmitted = true;
         if(!npc.Active){if(ReservesInitializationSlot){_scriptInitialized=true;_deleted=true;}return;}
+        if (!_nativeEnabledInitialized && _allocation is { } allocation)
+        {
+            _nativeEnabledInitialized = true;
+            // Native @initSubid05 sets bit7 before the first script visit.
+            if (AlwaysUpdatesDuringScroll) allocation[0x40] |= 0x80;
+        }
         if(NativeUpdate is not null){_scriptInitialized=true;NativeUpdate();return;}
         if (Script is not null)
         {

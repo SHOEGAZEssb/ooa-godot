@@ -60,7 +60,7 @@ internal sealed class OceanZoraEvent(RoomEventContext context, OceanInteractionD
         else actor.FaceLinkAndAnimateOneUpdate(Context.Player, preventPassing: false);
     }
     public void UpdateDuringDialogueFrame() => UpdateFrame();
-    public override void InitializeActorCollisionRadii(string actor) => RequireScriptActor(actor).InitializeCollisionRadii();
+    public override void InitializeActorCollisionRadii(string actor) => RequireScriptActor(actor).InitializeCollisionRadii(OracleGame.Ages);
     public override bool MemoryEquals(string binding, int value) => binding == "HasZoraScale" && value == 1
         ? Context.Inventory.HasTreasure(TreasureId.ZoraScale) : throw UnsupportedCommand($"compare {binding}");
     public override int ReadMemory(string binding) => binding == "OceanSignal"

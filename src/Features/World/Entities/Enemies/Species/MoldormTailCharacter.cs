@@ -2,9 +2,12 @@
 namespace Oracles;
 
 /// <summary>Native $4f:$02/$03 tail and its independent eight-byte displacement buffer.</summary>
-internal partial class MoldormTailCharacter : EnemyCharacter
+internal partial class MoldormTailCharacter : EnemyCharacter, ITerrainShadowSource
 {
     internal override bool InitializationPending => State == 0;
+    // ecom_setSpeedAndState8AndVisible initializes c2. These grounded
+    // head/tail actors retain the actual terrain-effect rendering owner.
+    int? ITerrainShadowSource.TerrainShadowZHigh => !InitializationPending && Visible && !IsFallingIntoHole ? 0 : null;
 
     private readonly byte[] _offsets = new byte[8];
     private OracleRandom _random = null!;
@@ -33,6 +36,8 @@ internal partial class MoldormTailCharacter : EnemyCharacter
     }
     internal int State { get; private set; }
     internal int SubId { get; private set; }
+    internal int NativeOffsetIndex => _index;
+    internal int NativeFirstOffset => _offsets[0];
     internal override bool CollisionEnabled => State == 8 && base.CollisionEnabled;
 
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room,

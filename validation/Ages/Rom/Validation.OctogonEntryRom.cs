@@ -4,6 +4,38 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    // The existing combat fixtures stage the body coordinates to isolate
+    // encounter dispatch. Independently run the real room parser to obtain
+    // its original killable-placement index; the body is not an unindexed
+    // child like the shell.
+    private byte NativeOctogonPlacedEnabled(OracleRoomData room)
+    {
+        var native = new BraceletRom(room, new Vector2(120, 40), 0, 0xff);
+        native.LoadSave(_saveData);
+        native[0xcc2d] = (byte)room.Group;
+        native[0xcc05] = 1;
+        native[0xcc4a] = 0xf0;
+        native[0xcd00] = 0;
+        // Exercise the precise imported opcode-6 declaration in isolation
+        // on a permissive collision layout, since the combat fixture stages
+        // positions independently and the full room has entrance/event gates.
+        int subid = room.Id == 0x36 ? 0 : 1;
+        var source = NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot)
+            .PlacementInstruction(room.Group, room.Id, null, AgesEnemyId.Octogon, subid);
+        FailIf(source.Opcode != 6, "Octogon body source must be a random-enemy declaration.");
+        native[0xcc33] = 0;
+        for (int y = 0; y < room.HeightInTiles; y++)
+        for (int x = 0; x < room.WidthInTiles; x++)
+        { native[0xce00+y*16+x] = 0; native[0xcf00+y*16+x] = 0xa0; }
+        native[0xff94] = 0x37; native[0xff95] = 0x0d;
+        native.GeneratePlacementBuffer();
+        for (int address = 0xcec0; address < 0xcee0; address++) native[address] = 0;
+        native.ParseObjectStream([0xf6, (byte)source.Flags, (byte)source.Id, (byte)source.SubId, 0xff]);
+        FailIf(native[0xd080] != 0x11 || native[0xd081] != AgesEnemyId.Octogon || native[0xd082] != subid,
+            $"Source Octogon record must allocate killable index 1: {native[0xd080]:x2}/{native[0xd081]:x2}/{native[0xd082]:x2}.");
+        return native[0xd080];
+    }
+
     [Godot.IgnoreMember]
     private void ValidateOctogonEntryRom()
     {
@@ -50,7 +82,7 @@ public sealed partial class ValidationRoot
                 rom[drop+11]=0x58; rom[drop+13]=(byte)(i==0 ? 0x58 : 0x98);
             }
             int bodySlot=incomingSlots[2];
-            rom[0xd080+bodySlot*256]=1; rom[0xd081+bodySlot*256]=0x7d;
+            rom[0xd080+bodySlot*256]=NativeOctogonPlacedEnabled(destination); rom[0xd081+bodySlot*256]=0x7d;
             rom[0xd240]=1; rom[0xd241]=0x1e; rom[0xd242]=0x0a; rom[0xd24b]=0xa7;
             rom[0xd340]=1; rom[0xd341]=0x1e; rom[0xd342]=9; rom[0xd34b]=0x5e;
             rom[0xd440]=1; rom[0xd441]=0x20; rom[0xd44b]=0x58; rom[0xd44d]=0x78;
@@ -68,6 +100,9 @@ public sealed partial class ValidationRoot
                 foreach(var pair in enemySlots.OccupiedSlots().Where(pair => pair.Entity.Node is OctogonCharacter))
                 {
                     var actor=(OctogonCharacter)pair.Entity.Node; int s=0xd080+pair.Index*256;
+                    var capture = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][pair.Index];
+                    FailIf(!capture.fields.TryGetValue("enabled",out var enabled) || Convert.ToInt32(enabled) != rom[s],
+                        $"Octogon {phase}: physical enabled {enabled}/{rom[s]} differs in {s:x4}.");
                     FailIf(rom[s]==0 || actor.State != rom[s+4] || actor.Depth != rom[s+3] || actor.Health != rom[s+41] ||
                         actor.Counter1 != rom[s+6] || actor.Counter2 != rom[s+7] || actor.Direction != rom[s+8] ||
                         actor.Position != new Vector2(rom.Word(s+12)/256f,rom.Word(s+10)/256f),

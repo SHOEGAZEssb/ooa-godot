@@ -12,6 +12,12 @@ internal sealed class GoronDanceController(GoronCaveScriptHost host)
     internal int State => _state;
     internal int Substate => _substate;
     internal int Counter => _counter;
+    // interactionSetScript resets the physical counter and transfers its
+    // ownership to the interpreter during the failure/prize script.
+    internal int NativeCounter1 => _state == 3 && _substate == 4 && _failureScript ||
+        _state == 4 && _substate == 1 ? host.NativeScriptCounter1 : _counter;
+    internal int ZFixed => _z;
+    internal int SpeedZ => _speedZ;
     private int Read(int address) => Wram.ReadWramByte(address);
     private void Write(int address,int value) => Wram.SetWramByte(address,(byte)value);
 

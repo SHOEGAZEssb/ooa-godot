@@ -37,7 +37,8 @@ public sealed partial class ValidationRoot
                 FailIf(actor.PrecisePosition != new Vector2(40, 56), $"{game}: INTERAC$91 must copy coordinate high bytes only.");
                 var native = new BraceletRom(room, player.PrecisePosition, 2, 0xff, game: game);
                 native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
-                int at = 0xd040 + entities.InteractionSlot(actor) * 256;
+                int slotIndex = entities.InteractionSlot(actor);
+                int at = 0xd040 + slotIndex * 256;
                 native[at] = 1; native[at + 1] = 0x91; native[at + 11] = 56; native[at + 13] = 40;
                 int updates = 0;
                 string context = $"{game}: INTERAC$91 tile ${tile:x2}, RNG${randomByte:x2}, batch={batched}";
@@ -51,6 +52,17 @@ public sealed partial class ValidationRoot
                              actor.Angle != native[at + 9] || actor.TurnCounter != native[at + 6] ||
                              actor.TurnsRemaining != native[at + 0x31] || actor.Visible != ((native[at + 0x1a] & 128) != 0)),
                             context + $": update {updates}: native movement, turns, visibility or deletion differs.");
+                        if (!actor.Finished)
+                        {
+                            var capture = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["interaction"][slotIndex];
+                            foreach (var (field, offset) in new (string, int)[]
+                            {
+                                ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("counter1", 6),
+                                ("angle", 9), ("speed", 0x10), ("visible_flags", 0x1a), ("oam_flags", 0x1c), ("var30", 0x30), ("var31", 0x31)
+                            })
+                                FailIf(!capture.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
+                                    context + $": update {updates}: actual physical {field} differs.");
+                        }
                         var rng = entities.Random.CaptureState();
                         FailIf(rng.Rng1 != native[0xff94] || rng.Rng2 != native[0xff95] || rng.Calls != seed.Calls + native.RandomCalls,
                             context + $": update {updates}: initialization RNG admission differs.");

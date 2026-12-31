@@ -42,6 +42,7 @@ internal sealed class DungeonMechanicDatabase : DungeonPuzzleDatabase
     internal int MoonlitCrystalRadiusX => Constant("moonlit-crystal-radius-x");
     internal int MoonlitOrbPosition => Constant("moonlit-orb-position");
     internal int MoonlitOrbMask => Constant("moonlit-orb-mask");
+    internal int MoonlitOrbSubId => Constant("moonlit-orb-subid");
     internal int SeedBouncerBackgroundTile =>
         Constant("seed-bouncer-background-tile");
     internal int SeedBouncerTileCollision =>
@@ -201,7 +202,7 @@ internal sealed class DungeonMechanicDatabase : DungeonPuzzleDatabase
         IReadOnlyList<DungeonMechanicDatabaseRecord> room7a = GetRoomRecords(4, 0x7a);
         IReadOnlyList<DungeonTilePatternRecord> room64Pattern =
             TilePattern(AgesInteractionId.DungeonEvents, 0x09);
-        if (RecordCount != 248 || _constants.Count != 50 || _texts.Count != 2 ||
+        if (RecordCount != 248 || _constants.Count != 51 || _texts.Count != 2 ||
             Constant("ancient-tomb-grave-tile") != 0x02 || Constant("ancient-tomb-solve-wait") != 45 ||
             GetRoomRecords(1, 0x8c) is not [{ Id: AgesInteractionId.Miscellaneous2, SubId: 0x0e, Order: 0, PackedPosition: 0x34 }] ||
             TilePattern(AgesInteractionId.Miscellaneous2, 0x0e).Count != 4 ||
@@ -348,7 +349,7 @@ internal sealed class DungeonMechanicDatabase : DungeonPuzzleDatabase
             MoonlitGlobalFlag != 0x0f || MoonlitAllCrystalsMask != 0xf0 ||
             MoonlitRoomFlag != 0x40 || MoonlitCrystalBackgroundTile != 0x0a || MoonlitCrystalCollision != 0x0f ||
             MoonlitCrystalRadiusY != 4 || MoonlitCrystalRadiusX != 4 ||
-            MoonlitOrbPosition != 0x75 || MoonlitOrbMask != 0x10 ||
+            MoonlitOrbPosition != 0x75 || MoonlitOrbSubId != 0x04 || MoonlitOrbMask != (1 << (MoonlitOrbSubId & 7)) ||
             SeedBouncerBackgroundTile != 0x0a ||
             SeedBouncerTileCollision != 0x0f ||
             SeedBouncerChildY != 12 || SeedBouncerChildX != 0 ||

@@ -80,6 +80,10 @@ public sealed partial class ValidationRoot
                             $"{context}: angle/speed/target/entry/velocity/animation counters differ: runtime={_player.TopDownSwimAngle:x2}/{_player.TopDownSwimSpeedRaw}/{_player.TopDownSwimTargetSpeedRaw}/{_player.TopDownSwimmingEntryCounter}/{Field("_topDownSwimVelocityCounter")}/{_player.TopDownSwimAnimationCounter}, native={rom[0xd009]:x2}/{rom[0xd010]}/{rom[0xd011]}/{rom[0xd006]}/{rom[0xd012]}/{rom[0xd020]}.");
                         if (_player.TopDownSwimmingState == 3)
                         {
+                            var linkSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                            if (linkSlot.fields.TryGetValue("var3e", out var published))
+                                FailIf(published is not int impulse || impulse != rom[0xd03e],
+                                    context + ": Mermaid water impulse publication differs.");
                             FailIf(Field("_topDownMermaidImpulseCounter") != rom[0xd03e] ||
                                 _player.TopDownSwimTargetSpeedRaw != (ring == 0x15 ? 0x37 : 0x2d),
                                 context + ": source-derived Mermaid impulse counter/target differs.");
@@ -136,6 +140,8 @@ public sealed partial class ValidationRoot
                 Step(1, direction);
                 _dialogue.ShowMessage("Mermaid impulse pause.", _player.Position.Y); rom[0xcba0] = 1;
                 Step(6, direction);
+                FailIf(_player.NativeMermaidImpulse != rom[0xd03e],
+                    "A known live Mermaid impulse must remain published through the original text gate.");
                 _dialogue.Close(); rom[0xcba0] = 0;
                 Step(4, direction); Step(18, direction); // held direction outlives the impulse.
                 // SPEED_160=$37 decelerates by $05 on a five-update

@@ -15,6 +15,7 @@ public partial class Player
 		while (_sideScrollUpdateAccumulator + 0.000001 >= 1.0)
 		{
 			_sideScrollUpdateAccumulator -= 1.0;
+			_nativeSideScrollMotionPublished = true;
 			AdvanceSideScrollUpdate(
 				input,
 				movementAllowed,
@@ -34,6 +35,9 @@ public partial class Player
 	{
 		SideScrollPlayerParameters parameters = _world.SideScrollParameters;
 		SideScrollActiveTiles terrain = _world.SideScrollActiveTiles;
+		// linkState01_sidescroll probes after checkUseItems, before
+		// swimming/air/ground dispatch. Air motion may refresh it below.
+		NativeAdjacentWalls = _world.GetAdjacentWallsBitset(_precisePosition);
 
 		if ((terrain.ActiveType & SideScrollTileType.Water) != 0)
 		{
@@ -72,7 +76,7 @@ public partial class Player
 			}
 		}
 
-		int walls = _world.GetAdjacentWallsBitset(_precisePosition);
+		int walls = NativeAdjacentWalls;
 		bool grounded = (walls & parameters.GroundWallMask) != 0;
 		bool onLadder =
 			(terrain.CombinedType & SideScrollTileType.Ladder) != 0;
@@ -127,11 +131,13 @@ public partial class Player
 			_walking = inputAngle < 0x80;
 			if (_sideScrollAngle < 0x80 && _sideScrollSpeedRaw != 0)
 			{
-				ApplySideScrollVelocity(
+				if (!ApplySideScrollVelocity(
 					_sideScrollSpeedRaw,
 					_sideScrollAngle,
-					allowWallSlide: true);
+					allowWallSlide: true))
+					_sideScrollSpeedRaw = 0;
 			}
+			else _sideScrollSpeedRaw = 0;
 		}
 		else
 		{
@@ -144,17 +150,19 @@ public partial class Player
 				initialSpeed: speed,
 				velocityInterval: 0,
 				targetSpeed: speed,
-				writeSpeedDirectly: true);
+				writeSpeedDirectly: true,
+				nativeVisitAdmitted: inputAngle < 0x80);
 			_sideScrollAngle = onLadder
 				? inputAngle
 				: SideScrollHorizontalAngle(inputAngle);
 			_walking = inputAngle < 0x80;
 			if (_walking && _sideScrollAngle < 0x80)
 			{
-				ApplySideScrollVelocity(
+				if (!ApplySideScrollVelocity(
 					_sideScrollSpeedRaw,
 					_sideScrollAngle,
-					allowWallSlide: true);
+					allowWallSlide: true))
+					_sideScrollSpeedRaw = 0; // linkUpdateMovement -> linkResetSpeed.
 			}
 			else
 			{
@@ -294,7 +302,7 @@ public partial class Player
 					? parameters.ReducedGravity
 					: parameters.Gravity));
 
-		walls = _world.GetAdjacentWallsBitset(_precisePosition);
+		NativeAdjacentWalls = walls = _world.GetAdjacentWallsBitset(_precisePosition);
 		if ((walls & parameters.GroundWallMask) != 0)
 		{
 			LandFromSideScrollAir(parameters, snapToGround: true);
@@ -419,8 +427,13 @@ public partial class Player
 		int initialSpeed,
 		int velocityInterval,
 		int targetSpeed,
-		bool writeSpeedDirectly)
+		bool writeSpeedDirectly,
+		bool nativeVisitAdmitted = true)
 	{
+		// updateLinkSpeed_withParam writes the target and raw terrain mode.
+		// The dry no-input branch skips that call; do not score its local reset.
+		_nativeSideScrollTargetPublished = nativeVisitAdmitted;
+		_nativeSideScrollIcePublished = nativeVisitAdmitted && !writeSpeedDirectly;
 		if (_sideScrollTerrainMode != terrainMode)
 		{
 			_sideScrollTerrainMode = terrainMode;

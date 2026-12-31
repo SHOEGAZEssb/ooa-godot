@@ -24,6 +24,14 @@ internal sealed partial class MinecartGateRoomEntity : DungeonInteractionVisualE
     private bool _initialized;
 
     public Node2D Node => this;
+    internal int NativeSubId => _initialized ? _direction : _record.SubId;
+    internal int NativeState => !_initialized ? 0 : _animating ? 3 : _open ? 2 : 1;
+    internal int NativeSwitchMask => _switchMask;
+    internal int NativeAnimationTarget => GateAnimation();
+    internal int NativeAnimationCounter => AnimationCounter;
+    internal int NativeAnimationParameter => AnimationParameter;
+    // The source only hides an initialized gate when outgoing scroll drawing clears the whole byte.
+    internal int NativeVisibleFlags => Visible ? 0x80 | ObjectDrawPriority.ToVisibleBucket(ZIndex) : 0;
     internal bool Open => _open;
     internal bool Animating => _animating;
     internal int CurrentAnimationIndex => AnimationIndex;

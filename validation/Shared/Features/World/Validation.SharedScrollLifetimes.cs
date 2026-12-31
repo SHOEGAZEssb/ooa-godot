@@ -143,6 +143,22 @@ public sealed partial class ValidationRoot
                         (flame.Counter != native[0xd0c6] || target.BurnHealth != native[0xd1a9] ||
                         target.BurnZFixed != unchecked((short)native.Word(0xd18e))),context + ": burning initialization/freeze/retirement differs.");
                     bool noteAlive = entities.InteractionSlots.IndexOf(note) >= 0;
+                    if (noteAlive)
+                    {
+                        var capturedNote = TasObjectSlots.Capture(engine, player, true).Slots["interaction"][(noteSlot >> 8) & 15];
+                        if (native[noteSlot + 4] != 0)
+                        {
+                            string tileField = noteSubid == 1 ? "oam_tile_base" : "sprite_tile_offset";
+                            int tileMask = noteSubid == 1 ? 0xff : 31; // fixed music note versus resident snore.
+                            capturedNote.fields.TryGetValue(tileField, out var value);
+                            FailIf(capturedNote.fields["oam_flags"] is not int palette || palette != native[noteSlot + 0x1c] ||
+                                value is not int tileOffset || tileOffset != (native[noteSlot + 0x1d] & tileMask),
+                                context + $": floating image's actual OAM palette/tile selection {value}/{native[noteSlot + 0x1d] & tileMask} differs from ROM.");
+                        }
+                        FailIf(Convert.ToInt32(capturedNote.fields["anim_counter"]) != native[noteSlot + 0x20] ||
+                            Convert.ToInt32(capturedNote.fields["anim_parameter"]) != native[noteSlot + 0x21],
+                            context + ": static floating image animation must retain its original native clock and parameter.");
+                    }
                     FailIf(noteAlive != (native[noteSlot] != 0) || noteAlive &&
                         (rooms.RuntimeState.ReadWramByte(noteSlot + 6) != native[noteSlot + 6] ||
                         rooms.RuntimeState.ReadWramByte(noteSlot + 0x0f) != native[noteSlot + 0x0f] ||
@@ -170,7 +186,7 @@ public sealed partial class ValidationRoot
                     FailIf(slot.occupied != dustAlive, context + ": reserved dust trace ownership differs.");
                     foreach (var (field, offset) in new (string, int)[] {
                         ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("substate", 5),
-                        ("counter1", 6), ("anim_counter", 0x20), ("anim_parameter", 0x21),
+                        ("counter1", 6), ("visible_flags", 0x1a), ("anim_counter", 0x20), ("anim_parameter", 0x21),
                         ("var30", 0x30), ("var33", 0x33) })
                         FailIf(Convert.ToInt32(slot.fields[field]) != native[0xdf00 + offset],
                             context + $": reserved dust trace {field} differs.");

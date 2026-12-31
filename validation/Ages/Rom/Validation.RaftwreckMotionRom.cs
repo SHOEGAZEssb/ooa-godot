@@ -7,6 +7,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateRaftwreckWindRom()
     {
+        CheckRaftwreckLightningAllocation();
         foreach(int sub in new[]{0,1,2})
         foreach(int speed in new[]{0x50,0x78})
         foreach(int x in new[]{1,239})
@@ -44,6 +45,12 @@ public sealed partial class ValidationRoot
                     effect.ReadByte(0x47)!=native[at+7]||actor.CurrentAnimationCounter!=native[at+0x20]||actor.ZIndex!=ObjectDrawPriority.FromVisible(native[at+0x1a]))||
                     moved&&(observing||Enumerable.Range(0,4).Any(i=>observed[i]!=native[0xcec0+i]))||!moved&&!observing,
                     $"Raftwreck wind$64:${sub:x2}/speed${speed:x2}/x${x:x2} update{updates}: native preset/move/animation/lifetime/publication differs (active={actor.Active}/{native[at]}, position={actor.Position}/{native.Word(at+12)/256f},{native.Word(at+10)/256f}, angle={effect.ReadByte(0x49)}/{native[at+9]}, counter={effect.ReadByte(0x46)}/{native[at+6]}, animation={actor.CurrentAnimationCounter}/{native[at+0x20]}, priority={actor.ZIndex}/{ObjectDrawPriority.FromVisible(native[at+0x1a])}).");
+                if (actor.Active && native[at+4] != 0 && (native[at+0x1a] & 0x80) != 0)
+                {
+                    var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][(at-0xd040)/256].fields;
+                    FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette) != native[at+0x1c],
+                        $"Raftwreck wind actual render palette {palette}/{native[at+0x1c]}.");
+                }
                 Seed();
             });
             _runtimeState.Changed+=Observe;
@@ -63,6 +70,32 @@ public sealed partial class ValidationRoot
                 Step(2);
             }
             finally{_runtimeState.Changed-=Observe;}
+            owner.Cancel();_entities.Clear();
+        }
+    }
+
+    private void CheckRaftwreckLightningAllocation()
+    {
+        foreach(int rowIndex in new[]{0,1,2})
+        {
+            ReinitializeGameplayForValidation();LoadValidationRoom(1,0xa8);
+            var owner=_roomEvents.Get<RaftwreckEvent>();
+            _entities.Clear();
+            var row=new RaftwreckEventDatabase().Helper(5)[rowIndex];
+            var native=new LinkCollisionRom(bankedStack:true,game:OracleGame.Ages);
+            const int parent=0xd340;
+            native[0xffae]=0x40;native[0xffaf]=0xd3;
+            native[parent]=1;native[parent+1]=0x64;native[parent+2]=5;
+            native[parent+4]=1;native[parent+7]=(byte)rowIndex;
+            native.Call(0x74c9,bank:9,objectPage:0xd3,objectOffset:0x40);
+            FailIf(!(bool)typeof(RaftwreckEvent).GetMethod("SpawnLightning",BindingFlags.Instance|BindingFlags.NonPublic)!
+                .Invoke(owner,[row])!,"Raftwreck actual helper must allocate its lightning part.");
+            var effect=_entities.EntityAdapters<LightningRoomEntity>().Single();
+            int slot=_entities.PartSlots.RequireIndex(effect),at=0xd0c0+slot*256;
+            var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["part"][slot].fields;
+            foreach(var (field,offset) in new (string,int)[]{("enabled",0),("id",1),("subid",2),("var03",3),("state",4)})
+                FailIf(!fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=native[at+offset],
+                    $"Raftwreck source lightning row{rowIndex} allocation {field} differs.");
             owner.Cancel();_entities.Clear();
         }
     }
@@ -87,6 +120,13 @@ public sealed partial class ValidationRoot
             if(mounted)((INativeSpecialObjectRoomEntity)raft!).NativeSpecialObjectPosition = new Vector2(96.25f,118.5f);
             _inventory.SetScriptedEquippedItems(0,0);
             _player.WarpTo(mounted?new(96.75f,113.25f):new(initialX+0.25f,118.5f));
+            if (mounted)
+            {
+                // Both bounded fixtures start from an admitted normal Link
+                // before the raft's state0 and the cutscene force-state.
+                _player.InitializeNativeLinkCollisionProperties();
+                _player.PublishNativeLinkVisibility(0xc1);
+            }
             var owner=_roomEvents.Get<RaftwreckEvent>();VisitRaftwreckControllerForValidation();
             var runner=SomariaPrivate<CutsceneCommandRunner>(owner,"_runner");
             var sourceMotion=new (int Index,int Speed,int Angle,int Counter)[]{(4,0x14,0,0x6c),(23,0x14,24,0x61),
@@ -106,7 +146,7 @@ public sealed partial class ValidationRoot
                 {CompanionDispatchEnabled=mounted,HostilePartsEnabled=mounted};
             if(mounted)
             {
-                native.InitializeLinkGameplay();native[0xd100]=3;native[0xd101]=0x13;native[0xd108]=3;
+                native.InitializeLinkGameplay();native.InitializeLinkOamVariables();native[0xd100]=3;native[0xd101]=0x13;native[0xd108]=3;
                 native.Word(0xd10a,0x7680);native.Word(0xd10c,0x6040);
                 native.UpdateGameplay(0,0,0xff,0); // original SPECIALOBJECT_RAFT state0.
                 native.Word(0xd00a,0x7140);native.Word(0xd00c,0x60c0);
@@ -184,6 +224,20 @@ public sealed partial class ValidationRoot
             FailIf(complete&&(updates!=1078||native.Word(at+12)!=0x5580||native.Word(at+10)!=0x4280||native.RandomCalls!=3||
                 native.Sounds.Count(sound=>sound==SoundId.SndKillEnemy)!=5),
                 $"Original raftwreck terminal: update{updates}, XY${native.Word(at+12):x4},${native.Word(at+10):x4}, RNG{native.RandomCalls}, debris{native.Sounds.Count(sound=>sound==SoundId.SndKillEnemy)}.");
+            if (complete && mounted)
+            {
+                FailIf(native[0xd004] != 8 || native[0xd005] != 1,
+                    "Original raftwreck source must retain Link state08 after the terminal warp request.");
+                for (int visit = 0; visit < 8; visit++)
+                {
+                    StepGameplayUpdates(1,Vector2.Zero,batched:batched);
+                    native.AdvanceWarpPalette();
+                    var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0];
+                    foreach (var (field,offset) in new (string,int)[] { ("state",4),("substate",5),("visible_flags",0x1a),("oam_flags",0x1c) })
+                        FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[0xd000+offset],
+                            $"Raftwreck source fade visit {visit}: actual retained Link {field} {value}/{native[0xd000+offset]}.");
+                }
+            }
             owner.Cancel();_entities.Clear();
         }
     }

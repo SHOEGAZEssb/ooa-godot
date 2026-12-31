@@ -90,6 +90,21 @@ public sealed partial class ValidationRoot
                         Vector2 before = player.PrecisePosition;
                         platform.UpdateFrame(frame, []);
                         rom.AdvanceInteractions(visit);
+                        var captured = TasObjectSlots.Capture(session, player, true).Slots["interaction"][platformIndex];
+                        foreach (var (field, offset) in new (string, int)[]
+                        {
+                            ("enabled",0), ("id",1), ("subid",2), ("state",4), ("direction",8),
+                            ("speed",0x10), ("collision_radius_y",0x26), ("collision_radius_x",0x27), ("var34",0x34)
+                        })
+                            FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[pa + offset],
+                                $"{game}: shared side-platform actual {field} {value}/{rom[pa + offset]} differs.");
+                        if (platform.NativeState == 12)
+                            FailIf(Convert.ToInt32(captured.fields["counter1"]) != rom[pa + 6], "Side platform waiting countdown differs.");
+                        else
+                            FailIf(Convert.ToInt32(captured.fields["angle"]) != rom[pa + 9] ||
+                                Convert.ToInt32(captured.fields[platform.NativeState is 8 or 10 ? "var32" : "var33"]) !=
+                                    rom[pa + (platform.NativeState is 8 or 10 ? 0x32 : 0x33)],
+                                "Side platform current movement angle or endpoint differs.");
                         Vector2 expected = new(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f);
                         FailIf(player.PrecisePosition != expected ||
                             rooms.RuntimeState.ReadField("wLinkRidingObject") != rom.ReadNativeByte(riderAddress) ||
@@ -98,6 +113,23 @@ public sealed partial class ValidationRoot
                         if (visit == 1) FailIf((player.PrecisePosition != before) != alias,
                             $"{game} distant platform must move Link only when its page aliases the rider byte.");
                     }
+                    // Full object dispatch, not a direct actor callback: a
+                    // native category freeze must skip this initialized $a1.
+                    var memory = rooms.RuntimeState;
+                    byte previousMask = memory.ReadField("wDisabledObjects");
+                    int maskAddress = memory.FieldAddress("wDisabledObjects");
+                    try
+                    {
+                        memory.SetField("wDisabledObjects", 0x1e);
+                        rom.SetNativeByte(maskAddress, 0x1e);
+                        Vector2 beforeFreeze = platform.PrecisePosition;
+                        rom.AdvanceInteractions(2);
+                        world.UpdateObjects(FixedUpdateClock.UpdateDelta, player);
+                        FailIf(platform.PrecisePosition != beforeFreeze ||
+                            platform.PrecisePosition != new Vector2(rom.Word(pa + 12) / 256f, rom.Word(pa + 10) / 256f),
+                            $"{game}: initialized $a1 must retain the actual fixed position during a disabled interaction pass.");
+                    }
+                    finally { memory.SetField("wDisabledObjects", previousMask); }
                 }
             });
     }

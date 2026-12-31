@@ -98,6 +98,11 @@ public sealed partial class ValidationRoot
             "at $68/$f0 from the Mystery Seeds room-specific predicate.");
 
         _player.WarpTo(new Vector2(0x58, 0x2b), recordSafe: false);
+        var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 2, 0x58, 0x2b);
+        native.InitializeLinkGameplay();
+        native.InitializeRoomSpecificInteractions();
+        native.AdvanceInteractions(); // native state zero initializes the source script.
+        native.AdvanceInteractions(); // checkmemoryeq waits at Y=$2b.
         StepRoomEventFrames(1);
         FailIf(
             !LastTraceIs(0, CutsceneCommandTracePhase.Updated, 0) ||
@@ -106,6 +111,8 @@ public sealed partial class ValidationRoot
             "soldierSubid0aScript passed its exact w1Link.yh=$2a gate early.");
 
         _player.WarpTo(new Vector2(0x58, 0x2a), recordSafe: false);
+        native[0xd00b] = 0x2a;
+        native.AdvanceInteractions();
         StepRoomEventFrames(1);
         FailIf(
             !LastTraceIs(0, CutsceneCommandTracePhase.Completed, 0) ||
@@ -113,7 +120,16 @@ public sealed partial class ValidationRoot
             roomEvent.BlocksGameplay,
             "The matching Link Y update did not yield after checkmemoryeq.");
 
+        native.AdvanceInteractions();
         StepRoomEventFrames(1);
+        var link = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+        FailIf(native[0xcc8a] != 1 || native[0xcc02] != 0x80 ||
+            _runtimeState.ReadField("wDisabledObjects") != native[0xcc8a] ||
+            _runtimeState.ReadField("wMenuDisabled") != native[0xcc02] ||
+            Convert.ToInt32(link.fields["id"]) != native[0xd001] ||
+            Convert.ToInt32(link.fields["state"]) != native[0xd004] ||
+            Convert.ToInt32(link.fields["substate"]) != native[0xd005],
+            "Soldier script must publish actual masks while retaining the ordinary physical Link dispatch.");
         FailIf(
             !LastTraceIs(5, CutsceneCommandTracePhase.Updated, 30) ||
             !soldier.Visible ||

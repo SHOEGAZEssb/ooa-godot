@@ -53,6 +53,21 @@ FILE_MODE, FILE_SUBMODE, FILE_CURSOR = 0xCBB3, 0xCBB4, 0xCBBC
 INTRO_FRAME, CAPCOM_TIMER = 0xCBB7, 0xCBB3
 FADE_MODE, FADE_OFFSET, GAMEBOY_TYPE = 0xC4AB, 0xC2FF, 0xFF96
 MAX_MOVIE_BYTES = 32 * 1024 * 1024
+# Logical WRAM gates, from include/wram.s of the pinned disassembly.
+# Only these named globals are used for bounded motion diagnostics.
+LINK_MOTION_ADDRESSES = {
+    "requested_angle": (0xcc2b, 0xcc47), "disabled": (0xcc8a, 0xcca4),
+    "scroll": (0xcd00, 0xcd00), "suppression": (0xcc95, 0xccaf),
+    "forced_state": (0xcc4f, 0xcc6a), "immobilized": (0xcc61, 0xcc7c),
+    "in_air": (0xcc5c, 0xcc77), "swimming": (0xcc5d, 0xcc78),
+    "text": (0xcba0, 0xcba0), "palette": (0xc4ab, 0xc4ab),
+    "instrument": (0xcc8d, 0xcca7), "object_index": (0xcc2c, 0xcc48),
+    "menu_disabled": (0xcc02, 0xcc02), "grab": (0xcc5a, 0xcc75),
+    "slippery": (0xcc9e, 0xccb8), "turn": (0xcc60, 0xcc7b),
+    "push": (0xcc66, 0xcc81), "death": (0xcdd5, 0xcc34),
+    "active_tile_position": (0xcc99, 0xccb3), "active_tile_index": (0xcc9a, 0xccb4),
+    "active_tile_type": (0xcc9c, 0xccb6), "screen_transition_delay": (0xcd15, 0xcd15),
+}
 ROM_HASHES = {
     "ages": {"0b56b78a9e45452e98c33edd111234931f1e034dc097f6f23082eb8db6055474": "cartridge"},
     "seasons": {
@@ -243,7 +258,7 @@ def native_object_slots(wram, *, compact=False, previous=None):
             if previous is not None and previous[pool][index]["raw"] == raw_hex:
                 slots.append(previous[pool][index])
                 continue
-            fields = {} if compact and raw[0] == 0 else decode_native_fields(raw)
+            fields = {} if compact and raw[0] == 0 else decode_native_fields(raw, address)
             slots.append(dict(address=address, occupied=raw[0] != 0, fields=fields, raw=raw_hex))
     return pools
 
@@ -281,7 +296,7 @@ class NativeSlotSnapshot:
                     slots[pool] = slots[pool].copy()
                     copied.add(pool)
                 slots[pool][index] = dict(address=address, occupied=entry[0] != 0,
-                    fields=decode_native_fields(entry) if entry[0] else {}, raw=entry.hex())
+                    fields=decode_native_fields(entry, address) if entry[0] else {}, raw=entry.hex())
         self.raw, self.slots = raw, slots
         return slots
 
@@ -346,6 +361,10 @@ class UpdateTrace:
             if row["gameplay"] is not None:
                 row["graphics_residency"] = native_graphics_residency(core.read_game_wram, self.game)
         row["rng"] = native_rng(core.read)
+        if self.object_slots and self.game is not None and phase == "gameplay":
+            game_index = int(self.game == "seasons")
+            row["link_motion"] = {name: core.read_game_wram(addresses[game_index])
+                                  for name, addresses in LINK_MOTION_ADDRESSES.items()}
         if self.object_slots:
             slots = self.slot_snapshot.capture(core.wram) if self.slot_snapshot else native_object_slots(core.wram)
             row["object_slots"] = self.slot_encoder.encode(slots, self.count) if self.slot_encoder else slots

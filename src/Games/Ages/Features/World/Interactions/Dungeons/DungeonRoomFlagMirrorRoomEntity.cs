@@ -11,6 +11,7 @@ internal sealed partial class DungeonRoomFlagMirrorRoomEntity : Node2D, IRoomEnt
     private readonly Func<IRoomEntity,bool> _isOutgoing;
     private readonly Func<bool> _flagSet;
     private readonly Action _mirrorFlag;
+    internal DungeonObjectRecord Record { get; }
     public Node2D Node => this;
     public bool Finished { get; private set; }
     public bool UpdatesDuringDialogue => true;
@@ -18,6 +19,7 @@ internal sealed partial class DungeonRoomFlagMirrorRoomEntity : Node2D, IRoomEnt
     internal DungeonRoomFlagMirrorRoomEntity(DungeonObjectRecord record,Func<IRoomEntity,bool> isOutgoing,
         Func<bool> flagSet,Action mirrorFlag)
     {
+        Record = record;
         Position = record.Position; Visible = false; Name = $"DungeonRoomFlagMirror_{record.SubId:x2}";
         _isOutgoing = isOutgoing; _flagSet = flagSet; _mirrorFlag = mirrorFlag;
     }

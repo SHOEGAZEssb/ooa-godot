@@ -14,12 +14,26 @@ internal class BusinessScrubRoomEntity
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly BusinessScrubDatabase _database;
     private readonly NpcCharacter _npc;
-    private Sprite2D? _bush;
-    private Vector2 _transitionDrawOffset;
     private bool _linkWasNear;
     private readonly OracleRoomData _room;
     private readonly RoomEntityManager _owner;
     private readonly Func<int> _shieldLevel;
+    private NativeInteractionState? _slot;
+    internal OracleRuntimeState NativeMemory => _owner.RuntimeState;
+    internal int NativePage => _slot?.Page ?? throw new InvalidOperationException("Business Scrub has no physical allocation.");
+    internal int NativeState => NativeInitializationPending ? 0 : Talking ? 2 : 1;
+    public void BindNativeInteractionSlot(int slot)
+    {
+        _slot = new(NativeMemory, slot);
+        _slot[0x40] = 1;
+        _slot[0x41] = InteractionId.BusinessScrub;
+        _slot[0x42] = _npc.Record.SubId;
+    }
+    public void ReleaseNativeInteractionSlot()
+    {
+        _slot?.Clear();
+        _slot = null;
+    }
     public bool NativeInitializationPending { get; private set; } = true;
     public bool Finished { get; private set; }
     public bool UpdatesDuringRoomEntityFreeze => true;
@@ -54,17 +68,10 @@ internal class BusinessScrubRoomEntity
         }
 
         var room = owner.ActiveRoom;
-        _bush = new Sprite2D
-        {
-            Name = "BusinessScrubBush",
-            Texture = room.BuildMimickedMetatileTexture((byte)_database.BushTileFor(room.Group)),
-            // state0 copies the parent's position before the scroll starts moving.
-            Position = _transitionDrawOffset,
-            // subid $80 stays in front as the merchant's priority changes relative to Link.
-            ShowBehindParent = false
-        };
-        _npc.AddChild(_bush);
-        owner.AddEntity(BushSlot = new(this));
+        var texture = room.BuildMimickedMetatileTexture((byte)_database.BushTileFor(room.Group));
+        // The source allocates a separate drawable interaction. Its logical
+        // position, visibility and bucket can survive a parent clip.
+        owner.AddEntity(BushSlot = new(this, texture));
     }
 
     public BusinessScrubRoomEntity(NpcCharacter npc, BusinessScrubDatabase database,
@@ -81,6 +88,9 @@ internal class BusinessScrubRoomEntity
     private void InitializeMerchant()
     {
         NativeInitializationPending = false;
+        // interactionCodece state0 sets bit7 before the conditional delete.
+        var slot = _slot ?? throw new InvalidOperationException("Business Scrub has no physical state0 owner.");
+        slot[0x40] |= 0x80;
         if (!CanInitialize)
         {
             _npc.SetActive(false);
@@ -88,6 +98,7 @@ internal class BusinessScrubRoomEntity
             return;
         }
         Initialize(_room, _owner.AnimationTick(), _owner.OnRoomTileChanged, _shieldLevel());
+        slot[0x42] = Offer.EffectiveSubId;
         _npc.SetScriptVisible(true);
         OnMerchantInitialized();
         AllocateBushSlot(_owner);
@@ -124,14 +135,13 @@ internal class BusinessScrubRoomEntity
             database.SourceGrayscaleInverted);
         npc.SetScriptAnimation(database.Animation(0));
 
+        npc.SetExplicitDrawPriority(ObjectDrawPriority.FixedHighPriorityZIndex); // state0: objectSetVisible80.
         npc.ShowInitializedPresentation();
     }
 
     public void SetTransitionDrawOffset(Vector2 offset)
     {
-        _transitionDrawOffset = offset;
         _npc.SetTransitionDrawOffset(offset);
-        UpdateBushPosition();
     }
 
     public virtual void UpdateFrame(
@@ -144,6 +154,9 @@ internal class BusinessScrubRoomEntity
             return;
         }
         if (Finished) return;
+        // state1 returns on the source scroll mask even though allocation
+        // bit7 still admits this handler; talking state2 owns its own path.
+        if (!Talking && (NativeMemory.ReadField("wScrollMode") & 0x0e) != 0) return;
         _npc.AnimateAndUpdateDrawPriorityOneUpdate(frame.Player);
         if (Talking)
         {
@@ -176,15 +189,11 @@ internal class BusinessScrubRoomEntity
             ? _npc
             : null;
 
-    internal void UpdateBushPosition()
-    {
-        if (_bush is null) return;
-        _bush.Visible = _npc.Visible;
-        _bush.Position = _transitionDrawOffset + new Vector2(
-            0,
-            _database.BushOffsetForParameter(
-                _npc.CurrentAnimationParameter));
-    }
+    // objectMimicBgTile uses bank 1 and OBJ palette 6; the bush's
+    // actual texture is built from that background tile.
+    internal int BushRenderOamFlags => 0x0e;
+    internal Vector2 BushLogicalPosition => OracleObjectMath.ToPixelPosition(_npc.Position) +
+        new Vector2(0, _database.BushOffsetForParameter(_npc.CurrentAnimationParameter));
 
     private static NpcCharacter RequireBusinessScrub(
         NpcCharacter npc,

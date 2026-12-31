@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
             tingleEntity.State != 1 || tutorial079.State != 1 ||
             _entities.PartSlots.Resolve(0) is not TingleBalloonPartRoomEntity { State: 0 } ||
             _dialogue.IsOpen ||
-            tingleEntity.Npc.ZIndex != ObjectDrawPriority.InFrontOfLinkZIndex,
+            tingleEntity.Npc.ZIndex != ObjectDrawPriority.FixedHighPriorityZIndex,
             "Room 0:79 state-0 objects did not consume exactly one initial " +
             "update while retaining Tingle's source priority $00 above Link.");
         var balloonPart = (TingleBalloonPartRoomEntity)_entities.PartSlots.Resolve(0)!;
@@ -68,18 +68,39 @@ public sealed partial class ValidationRoot
         nativeBalloon[nativeParent + 0x0b] = (byte)tingleEntity.Npc.Position.Y;
         nativeBalloon[nativeParent + 0x0d] = (byte)tingleEntity.Npc.Position.X;
         nativeBalloon.AdvanceInteractions(_entities.FrameCounter);
-        FailIf(nativeBalloon[0xd0c1] != PartId.TingleBalloon || nativeBalloon[0xd0c4] != 0,
+        FailIf(_entities.PartSlots.ReadPublishedEnabled(balloonPart) != nativeBalloon[0xd0c0] ||
+            nativeBalloon[0xd0c1] != PartId.TingleBalloon || nativeBalloon[0xd0c4] != 0,
             "The original Tingle handler must allocate its uninitialized PART.");
+        void CheckTingle()
+        {
+            var snapshot = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                .Slots["interaction"][(nativeParent - 0xd040) / 256];
+            foreach (var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4),
+                ("visible_flags",0x1a),("anim_counter",0x20),("anim_parameter",0x21) })
+                FailIf(!snapshot.fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != nativeBalloon[nativeParent+offset],
+                    $"Tingle actual physical {name} differs in state {tingleEntity.State}.");
+            FailIf(Convert.ToInt32(snapshot.fields["x_fixed"]) != nativeBalloon.Word(nativeParent+12) ||
+                Convert.ToInt32(snapshot.fields["y_fixed"]) != nativeBalloon.Word(nativeParent+10) ||
+                Convert.ToInt32(snapshot.fields["z_fixed"]) != (short)nativeBalloon.Word(nativeParent+14),
+                "Tingle's native logical position differs.");
+            if (tingleEntity.State == 3)
+                FailIf(Convert.ToInt32(snapshot.fields["counter1"]) != nativeBalloon[nativeParent+6] ||
+                    Convert.ToInt32(snapshot.fields["speed_z"]) != (short)nativeBalloon.Word(nativeParent+0x14),
+                    "Tingle's real fall wait and vertical speed differ.");
+        }
+        CheckTingle();
         for (int tick = 0; tick < 55; tick++)
         {
             StepRoomEventFrames(1);
             nativeBalloon.AdvanceParts(_entities.FrameCounter);
-            FailIf(balloonPart.State != nativeBalloon[0xd0c4] ||
+            FailIf(_entities.PartSlots.ReadPublishedEnabled(balloonPart) != nativeBalloon[0xd0c0] ||
+                balloonPart.State != nativeBalloon[0xd0c4] ||
                 balloonPart.Counter != nativeBalloon[0xd0c6] ||
                 balloonPart.ZFixed != unchecked((short)nativeBalloon.Word(0xd0ce)) ||
                 balloonPart.SpeedZ != unchecked((short)nativeBalloon.Word(0xd0d4)) ||
                 tingleEntity.ZFixed != unchecked((short)nativeBalloon.Word(nativeParent + 0x0e)),
                 $"PART $44 native position/counter publication differs on update {tick + 1}.");
+            CheckTingle();
         }
         RickyCompanionRoomEntity room079Ricky = _entities.Entities<RickyCompanionRoomEntity>().Single();
         FailIf(
@@ -204,6 +225,7 @@ public sealed partial class ValidationRoot
             StepRoomEventFrames(1);
             nativeBalloon.AdvanceInteractions(_entities.FrameCounter);
             fallUpdates++;
+            CheckTingle();
             FailIf(tingleEntity.State != nativeBalloon[nativeParent + 4] ||
                 tingleEntity.ZFixed != unchecked((short)nativeBalloon.Word(nativeParent + 0x0e)),
                 $"Tingle's native fall differs on update {fallUpdates}.");
@@ -211,7 +233,7 @@ public sealed partial class ValidationRoot
         FailIf(
             fallUpdates != 26 || !tingleEntity.Grounded ||
             tingleEntity.ZFixed != 0 ||
-            tingleEntity.Npc.ZIndex != ObjectDrawPriority.InFrontOfLinkZIndex ||
+            tingleEntity.Npc.ZIndex != ObjectDrawPriority.FixedHighPriorityZIndex ||
             _entities.Entities<InteractionExplosionEffect>().Count != 0 ||
             tingleEntity.Npc.CurrentScriptAnimationSource !=
                 tingleDatabase.Animation("tingle", 1),
@@ -259,7 +281,8 @@ public sealed partial class ValidationRoot
                 .SequenceEqual([false, true, true]) ||
             koolooSparkles.Any(sparkle =>
                 sparkle.SourceAngle != 0x10 ||
-                sparkle.ZIndex != ObjectDrawPriority.InFrontOfLinkZIndex ||
+                sparkle.NativeVar03 != 0 ||
+                sparkle.ZIndex != ObjectDrawPriority.BehindLinkZIndex ||
                 sparkle.Finished || sparkle.AnimationFrame != 0 ||
                 sparkle.AnimationParameter != 0 ||
                 sparkle.RenderedTextureOrigin !=
@@ -269,7 +292,7 @@ public sealed partial class ValidationRoot
             tingleEntity.ZFixed != tingleRecord.KoolooSpeedZ,
             "Tingle's animation-$03 cue did not create the three native " +
             "INTERAC_SPARKLE $84:$00 children at $e800/$f008/$f0f8, " +
-            "retain $d2/$d4/$d5 birth timing and angle $10/foreground priority, then apply " +
+            "retain $d2/$d4/$d5 birth timing and angle $10/behind-Link priority, then apply " +
             $"-$0200 Z motion (positions=" +
             $"{string.Join(';', koolooSparkles.Select(s => s.Position))}, " +
             $"hashes={string.Join(';', koolooSparkles.Select(s =>
@@ -298,8 +321,11 @@ public sealed partial class ValidationRoot
         FailIf(!ReferenceEquals(tingleEvent.Actor, tingleEntity) ||
             !tingleEvent.TryInteractNpc(tingleEntity.Npc), "Tingle's native A-button request was rejected.");
         StepRoomEventFrames(1);
-        FailIf(_dialogue.IsOpen || tingleEvent.Stage != TingleEventStage.ItemChecked,
-            "jumpifitemobtained must yield before first-meeting text.");
+        var protection = new LinkCollisionRom();
+        protection.Call(0x4177, bank: 0x0c); // checkabutton's original active-Link helper
+        FailIf(_dialogue.IsOpen || tingleEvent.Stage != TingleEventStage.ItemChecked ||
+            unchecked((byte)(int)_player.InvincibilityFrames) != protection[0xd02b],
+            "checkabutton must protect Link before jumpifitemobtained yields on the first meeting.");
         StepRoomEventFrames(1);
         FailIf(
             !_dialogue.ChoiceActive ||

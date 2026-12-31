@@ -28,6 +28,8 @@ internal sealed class SymmetryRoomEntity : NativeNpcRoomEntity, IRoomEntityUpdat
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         Npc.InitializeDeferredGraphics();
+        Npc.SetSourceOamFlags(InteractionGraphicsHeaders.For(AssetRoot)
+            .GetInitialOamFlags(Npc.Record.Id, Npc.Record.SubId));
         Npc.SetScriptVisible(true);
         Npc.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
         SetHighTextIndex(0x2d);

@@ -41,11 +41,19 @@ public abstract class PlayerWorld
     internal TerrainController Terrain => _terrain;
     internal RoomTransitionController Transitions => _roomTransitions;
     public bool NativeLinkWalkingWarp => _roomTransitions.NativeLinkWalkingWarp;
+    public bool NativeLinkFadeSourceWarp => _roomTransitions.NativeLinkFadeSourceWarp;
+    public bool NativeWalkingFadeSourceSelected => _roomTransitions.NativeWalkingFadeSourceSelected;
+    public bool NativePendingOrdinaryLinkWarp => _roomTransitions.NativePendingOrdinaryLinkWarp;
+    public bool NativeUnderwaterSourceFade => _roomTransitions.NativeUnderwaterSourceFade;
+    public bool NativeCutsceneNormalSourceTransition => _roomTransitions.NativeCutsceneNormalSourceTransition;
+    public bool NativeDirectObjectFadeSource => _roomTransitions.NativeDirectObjectFadeSource;
+    public int? NativeWalkingWarpCounter => _roomTransitions.NativeWalkingWarpCounter;
     internal CombatController Combat => _combat;
     private BombController? _bombs;
     internal BombController Bombs => _bombs ??= new(
         _entities.Inventory ?? throw new InvalidOperationException("Bomb input requires live inventory."),
         _entities,_rooms,_sound.PlaySound);
+    internal BombEffect? NativeHeldBomb => _bombs?.NativeHeldBomb;
     public bool BombParentActive => Bombs.Active;
     public virtual bool TryUseBomb(Player player) => Bombs.TryUse(player);
     public bool UpdateBomb(Player player, Vector2 movementInput, bool itemButtonJustPressed) =>
@@ -181,6 +189,8 @@ public abstract class PlayerWorld
     }
     public bool IsTransitioning => _roomTransitions.IsTransitioning;
     public bool ScreenScrolling => _roomTransitions.ScrollActive;
+    public bool NativeRoomPackTransition => _roomTransitions.RoomPackTransitionActive;
+    public bool NativeStationaryArrivalNormalLink => _roomTransitions.NativeStationaryArrivalNormalLink;
     public bool RoomExitPending => _roomTransitions.RoomExitPending;
     public void DeactivateWarpAtPlayerPosition(Player player) => _roomTransitions.DeactivateWarpAtPlayerPosition(player);
     public virtual bool CheckTileWarp(Player player)
@@ -227,7 +237,10 @@ public abstract class PlayerWorld
     public virtual bool MovementDisabled => (_entities.RuntimeState.ReadField("wDisabledObjects") & 0x81) != 0 ||
         _entities.PlayerMovementDisabled;
     public virtual bool PlayerContactDisabled => _entities.PlayerContactDisabled;
-    public bool RoomPaletteThreadActive => _entities.RoomPaletteThreadActive;
+    // The shared transition palette driver is a real native palette-thread
+    // mode owner, not the broader presentation fade predicate.
+    public bool RoomPaletteThreadActive => _entities.RoomPaletteThreadActive ||
+        _roomTransitions.NativePaletteThreadMode != 0;
     public bool FeatherBlockedByMagnet => _entities.RuntimeState.ReadField("wMagnetGloveState") != 0;
     public void PlaySound(int soundId) => _sound.PlaySound(soundId);
     public void RestartNativeSound() => _sound.RestartNativeSound();

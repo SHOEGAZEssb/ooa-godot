@@ -46,6 +46,10 @@ internal sealed class MinibossPortalRoomEntity :
     }
 
     public bool Finished { get; private set; }
+    internal int NativeSubId => _placement.SubId;
+    internal int NativeState => Math.Min((int)_state, 3);
+    internal int NativeSpinCounter => _counter;
+    internal int NativeRadius => _data.PortalRadius;
     private bool ControlsLink => _state is PortalState.Spinning or PortalState.WarpRequested;
     public bool DisablesSword => ControlsLink;
     public bool DisablesItems => ControlsLink;
@@ -63,11 +67,7 @@ internal sealed class MinibossPortalRoomEntity :
 
         if (_state == PortalState.Initialize)
         {
-            if (!PreparePresentation())
-                return;
-            _state = Touching(frame.Player)
-                ? PortalState.WaitForLinkToLeave
-                : PortalState.Ready;
+            Initialize(frame.Player);
             return;
         }
 
@@ -122,11 +122,25 @@ internal sealed class MinibossPortalRoomEntity :
             DirectFadeOut: true));
     }
 
+    // The incoming restricted interaction pass really executes state zero,
+    // including the touch check; the following normal visit must animate
+    // rather than run the state-zero initializer a second time.
     public ScreenTransitionPresentation PrepareForScreenTransition(
         ICollection<RoomEntitySpawn> spawns) =>
-        PreparePresentation()
-            ? ScreenTransitionPresentation.Visible
-            : ScreenTransitionPresentation.Hidden;
+        throw new InvalidOperationException("INTERAC $7e preload requires its live Link owner.");
+
+    public ScreenTransitionPresentation PrepareForScreenTransition(Player? player,
+        ICollection<RoomEntitySpawn> spawns) =>
+        Initialize(player ?? throw new InvalidOperationException("INTERAC $7e preload lost its live Link owner."))
+            ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
+
+    private bool Initialize(Player player)
+    {
+        if (_state != PortalState.Initialize) return Entity.Visible;
+        if (!PreparePresentation()) return false;
+        _state = Touching(player) ? PortalState.WaitForLinkToLeave : PortalState.Ready;
+        return true;
+    }
 
     public void UpdateDuringScreenTransition(RoomEntityFrame frame)
     {
@@ -150,7 +164,7 @@ internal sealed class MinibossPortalRoomEntity :
             Finished = true;
             return false;
         }
-        Entity.Visible = true;
+        Entity.ShowNativePortal();
         Entity.QueueRedraw();
         return true;
     }
@@ -161,6 +175,9 @@ internal sealed class MinibossPortalRoomEntity :
         player.ResetLinkInvincibility();
         player.CopyNativeObjectPositionHighBytes(Entity.Position);
         player.RequestState08Control(this);
+        // INTERAC$7e @state1 writes w1Link.visible=$82 immediately,
+        // before Link consumes the state08 request on his next visit.
+        player.PublishNativeLinkVisibility(0x82);
         _controlledPlayer = player;
         _state = PortalState.Spinning;
         _counter = _data.PortalSpinUpdates;

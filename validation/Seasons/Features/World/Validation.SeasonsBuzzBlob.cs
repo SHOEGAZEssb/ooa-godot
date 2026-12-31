@@ -36,6 +36,8 @@ public sealed partial class ValidationRoot
                 rom.AdvanceEnemies(session.Entities.FrameCounter);
                 CompareBuzzBlobRoamingUpdate(blob, random, seed.Calls, read, rom.RandomCalls, slot,
                     ++update, "Seasons summer Buzz Blob $18 in room 0:58");
+                if (update <= 4 || previousState != rom[slot + 4])
+                    CompareBuzzBlobPhysicalFields(session.Engine!, session.Link, 0, blob, read, slot);
                 if (previousState == 8 && rom[slot + 4] == 9) durations.Add(rom[slot + 6]);
                 movedDiagonally |= x != rom.Word(slot + 12) && y != rom.Word(slot + 10);
             });

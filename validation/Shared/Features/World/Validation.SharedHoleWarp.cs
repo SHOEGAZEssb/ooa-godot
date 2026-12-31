@@ -43,6 +43,12 @@ public sealed partial class ValidationRoot
                     transitions.PhaseName!=(fadeSelected?"FadeOut":"HoleFall") ||
                     player.NativeNormalStateForInteraction!=(native[0xd004]==1),
                     $"{game}/hole/batch{batched}/visit{visits}: native request, centered position or state handoff differs.");
+                if(native[0xd004]==Player.WarpingState)
+                {
+                    var physical = TasObjectSlots.Capture(engine, player, true).Slots["special"][0];
+                    FailIf(!physical.fields.TryGetValue("substate", out var substate) || Convert.ToInt32(substate)!=native[0xd005],
+                        $"{game}: native hole warp substate differs on visit {visits}.");
+                }
                 for(int offset=0x20;offset<=0x23;offset++)
                     FailIf(memory.ReadWramByte(0xd000+offset)!=native[0xd000+offset],
                         $"{game}/hole/visit{visits}: native animation byte${offset:x2} differs.");

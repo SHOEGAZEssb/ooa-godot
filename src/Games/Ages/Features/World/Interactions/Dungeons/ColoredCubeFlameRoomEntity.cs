@@ -3,10 +3,20 @@ namespace Oracles;
 
 internal sealed partial class ColoredCubeFlameRoomEntity : DungeonInteractionVisualEntity,
     IRoomEntity, IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
+    IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization, INativeInteractionRoomEntity
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly ColoredCubePuzzleState _puzzle;
+    private readonly OracleRuntimeState _runtime;
+    private NativeInteractionState? _slot;
+    private int _nativeVisibleFlags;
+    internal bool Initialized => _initialized;
+    internal int NativeVisibleFlags => _nativeVisibleFlags;
+    internal int NativeAnimationCounter => _palettes[_palette].RemainingUpdates;
+    internal int NativeAnimationParameter => _palettes[_palette].CurrentParameter;
+    internal int NativeRenderOamFlags =>
+        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x1a,0) & 0xf8) | _palettes[_palette].BasePalette;
+    public bool NativeInitializationPending => !_initialized;
     private readonly EnemyAnimationPlayer[] _palettes = new EnemyAnimationPlayer[3];
     private int _palette;
     private bool _initialized;
@@ -22,10 +32,11 @@ internal sealed partial class ColoredCubeFlameRoomEntity : DungeonInteractionVis
     internal ColoredCubeFlameRoomEntity(
         DungeonObjectRecord record,
         DungeonInteractionVisual visual,
-        ColoredCubePuzzleState puzzle)
+        ColoredCubePuzzleState puzzle, OracleRuntimeState runtime)
     {
         AssetRoot = visual.AssetRoot;
         _puzzle = puzzle;
+        _runtime = runtime;
         Name = $"ColoredCubeFlame_{record.Group}_{record.Room:x2}_{record.Order}";
         Position = record.Position;
         Image source = EnemyVisualSource.LoadComposite(visual.Sprites, visual.AssetRoot);
@@ -34,9 +45,27 @@ internal sealed partial class ColoredCubeFlameRoomEntity : DungeonInteractionVis
         {
             _palettes[index] = new EnemyAnimationPlayer(this, 1);
             _palettes[index].Load(source, visual.Animations, visual.TileBase, sourcePalettes[index]);
-            _palettes[index].SetAnimation(0);
+            _palettes[index].PrepareAnimation(0);
         }
         Visible = false;
+    }
+
+    public void BindNativeInteractionSlot(int slot)
+    {
+        _slot = new(_runtime, slot);
+        _slot[0x40] = 1;
+    }
+
+    public void ReleaseNativeInteractionSlot()
+    {
+        _slot?.Clear();
+        _slot = null;
+    }
+
+    internal override void ClearNativeScrollVisibility()
+    {
+        _nativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
     }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
@@ -57,6 +86,8 @@ internal sealed partial class ColoredCubeFlameRoomEntity : DungeonInteractionVis
         {
             if (_puzzle.CubePosition == 0) return;
             _palette = _puzzle.CubeColor & 0x7f;
+            foreach (var palette in _palettes) palette.SetAnimation(0);
+            _nativeVisibleFlags = 0x82;
             _initialized = true;
         }
         ApplyPuzzleState(advanceAnimation: true);
@@ -65,6 +96,7 @@ internal sealed partial class ColoredCubeFlameRoomEntity : DungeonInteractionVis
     private void ApplyPuzzleState(bool advanceAnimation)
     {
         Visible = (_puzzle.CubeColor & 0x80) != 0;
+        _nativeVisibleFlags = Visible ? _nativeVisibleFlags | 0x80 : _nativeVisibleFlags & 0x7f;
         if (!Visible)
             return;
         _palette = _puzzle.CubeColor & 0x7f;

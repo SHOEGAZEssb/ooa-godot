@@ -68,8 +68,8 @@ public sealed partial class ValidationRoot
             data.LinkSprites.Record.LinkSummonedFlag != 0x2a || data.LinkSprites.Record.PregameIntroDoneFlag != 0x21 ||
             !data.Text(0x0c16).Contains("Accept our\nquest, hero!"), "Seasons pregame lost its source text, flags or $012c wait.");
         var troupe = data.TroupePlacements();
-        FailIf(data.CastleLightning.Length != 13 || data.CastleLightning[0] != (60,0) ||
-            data.CastleLightning[4] != (120,0) || data.CastleLightning[11] != (12,2),
+        FailIf(data.CastleLightning.Length != 13 || data.CastleLightning[0] != (60,0,0x7f33) ||
+            data.CastleLightning[4] != (120,0,0x7f3b) || data.CastleLightning[11] != (12,2,0x7f49),
             "INTERAC_88 lost the source flash sequence or its $78 pause.");
         FailIf(troupe.Count != 7 || troupe[0] != (0x4e,0,new Vector2(0x18,0x29)) ||
             troupe[6] != (0x4e,6,new Vector2(0x48,0x10)), "Seasons troupe placement order/coordinates differ from objectData7e4e.");
@@ -149,6 +149,40 @@ public sealed partial class ValidationRoot
                 root.CompleteBootToTitle(false);
                 StartSeasonsFileForValidation(root, batched);
                 var session = root._seasonsGameplay ?? throw new InvalidOperationException("Seasons selection did not start its new game.");
+                // The opening importer must retain the actual source-bank
+                // cursor for the selected frame, including original loops.
+                foreach (var (id, subid, animation) in new (int, int, int?)[]
+                {
+                    (0x4e, 0, null), (0x4e, 6, null), (0x4e, 7, null),
+                    (0x4e, 6, 6), (0x4f, 0, 0x0e), (0x4f, 3, 6), (0x4f, 1, null), (0xa5, 6, null), (0xa5, 9, null)
+                })
+                {
+                    var data = session.OpeningData;
+                    var actor = data.CreateActor(id, subid, Vector2.Zero);
+                    try
+                    {
+                        int index = animation ?? actor.Record.DefaultAnimation;
+                        if (animation.HasValue)
+                            actor.SetScriptAnimation(data.Animation(id, index), frameSourceOffsets: null,
+                                nativeAnimationCursors: data.AnimationCursors(id, index));
+                        var native = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+                        const int page = 0xd140;
+                        native[page + 1] = (byte)id; native[page + 2] = (byte)subid;
+                        native[0xffac] = 0x40; native[0xffad] = 0xd1;
+                        native.Call(0x25cb, bank: 0, objectPage: 0xd1, accumulator: index);
+                        for (int visit = 0; visit < 48; visit++)
+                        {
+                            FailIf(actor.CurrentNativeAnimationPointer != native.Word(page + 0x22) ||
+                                actor.CurrentAnimationCounter != native[page + 0x20] ||
+                                actor.CurrentAnimationParameter != native[page + 0x21],
+                                $"Opening actor ${id:x2}:{subid:x2} animation ${index:x2} visit {visit}: actual cursor/counter/parameter differs.");
+                            if (native[page + 0x21] == 0xff) break;
+                            native.Call(0x25b8, bank: 0, objectPage: 0xd1);
+                            actor.AdvanceAnimationUpdates(1);
+                        }
+                    }
+                    finally { actor.Free(); }
+                }
                 // let Godot publish the new viewport/camera before inspecting
                 // canvas transforms during many manually scheduled updates.
                 var preparedFrame=session.FrameCounter;
@@ -160,8 +194,87 @@ public sealed partial class ValidationRoot
                 int forestFadeUpdates = 0;
                 int troupeArrivalTransfers = 0;
                 bool sawForestFade = false, sawTroupeLoad = false;
+                FrontendRom? danceVisibility = null;
+                bool danceHidden = false;
+                var sourceOamFlags = new Dictionary<(int Id,int Subid),byte>();
+                void CompareOpeningOam(SeasonsOpeningActor actor, TasObjectSlot captured)
+                {
+                    if (!actor.Initialized || !actor.Node.Visible) return;
+                    CompareSourceOam(actor.Id, actor.Subid, actor.Slot, captured);
+                }
+                void CompareSourceOam(int id, int subid, int slot, TasObjectSlot captured)
+                {
+                    if (!sourceOamFlags.TryGetValue((id,subid),out byte expected))
+                    {
+                        var native = new LinkCollisionRom(bankedStack:true,game:OracleGame.Seasons);
+                        int page = 0xd0 + slot, address = (page << 8) | 0x40;
+                        native[address] = 1; native[address+1]=(byte)id; native[address+2]=(byte)subid;
+                        native[0xffac]=0x40; native[0xffad]=(byte)page;
+                        native.Call(0x15e9,bank:8,objectPage:page); // actual interactionInitGraphics
+                        sourceOamFlags[(id,subid)] = expected = native[address+0x1c];
+                    }
+                    FailIf(!captured.fields.TryGetValue("oam_flags",out var value) || Convert.ToInt32(value)!=expected,
+                        $"Opening actor {id:x2}:{subid:x2}: source render attribute {value}/{expected:x2}.");
+                }
                 var application = new ApplicationValidationFixture(root, () =>
                 {
+                    foreach (var actor in session.Actors.Where(actor => actor.Initialized && actor.Node.Visible &&
+                        actor.Id == 0xa5 && actor.Subid is 6 or 9))
+                        if (!sourceOamFlags.ContainsKey((actor.Id,actor.Subid)))
+                            CompareOpeningOam(actor, TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][actor.Slot]);
+                    foreach (var binding in session.Entities.InteractionSlots.OccupiedSlots())
+                    {
+                        if (binding.Entity?.Node.Visible != true) continue;
+                        var identity = binding.Entity switch
+                        {
+                            ExclamationMarkRoomEntity { Initialized: true } => ((int)InteractionId.ExclamationMark, 0),
+                            EraOrSeasonInfoRoomEntity { Node: EraOrSeasonInfoDisplay info } => ((int)InteractionId.EraOrSeasonInfo, info.SubId),
+                            _ => (-1,-1)
+                        };
+                        if (identity.Item1 >= 0 && !sourceOamFlags.ContainsKey(identity))
+                            CompareSourceOam(identity.Item1, identity.Item2,binding.Index,
+                                TasObjectSlots.Capture(root._gameplaySession!, session.Link,true).Slots["interaction"][binding.Index]);
+                    }
+                    if (session.Phase == SeasonsOpeningPhase.Troupe && session.Fading && (session.Signal(3) & 0x40) != 0)
+                    {
+                        var slot = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["special"][0];
+                        var native = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+                        native[0xd000] = 3;
+                        native.Call(0x41b5, bank: 5, objectPage: 0xd0);
+                        native.Call(0x1dfa, bank: 0, objectPage: 0xd0);
+                        FailIf(!slot.fields.TryGetValue("visible_flags", out var flags) ||
+                            Convert.ToInt32(flags) != native[0xd01a] || session.Link.NativeDispatchState != 1,
+                            "The actual normal Link palette gate must retain the preceding native draw byte.");
+                    }
+                    if (session.Link.NativeSeasonsDanceHandoffPending)
+                    {
+                        if (danceVisibility is null)
+                        {
+                            danceVisibility = new FrontendRom(OracleGame.Seasons);
+                            var native = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+                            native[0xd000] = 3;
+                            native.Call(0x41b5, bank: 5, objectPage: 0xd0);
+                            native.Call(0x1dfa, bank: 0, objectPage: 0xd0);
+                            danceVisibility[0xd01a] = native[0xd01a];
+                        }
+                        if (!danceHidden && session.Opening!.Screen.Visible)
+                        {
+                            danceVisibility.ExecuteSeasonsDanceVisibilityWrite(reveal: false);
+                            danceHidden = true;
+                        }
+                        var slot = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["special"][0];
+                        FailIf(!slot.fields.TryGetValue("visible_flags", out var flags) ||
+                            Convert.ToInt32(flags) != danceVisibility[0xd01a],
+                            "The original pending dance Link must carry the actual fullscreen D01a bit write.");
+                    }
+                    if (danceHidden && danceVisibility is not null && session.Opening?.Screen.Visible == false && !session.Link.NativeSeasonsDanceHandoffPending)
+                    {
+                        danceVisibility.ExecuteSeasonsDanceVisibilityWrite(reveal: true);
+                        FailIf(!session.Link.NativeLinkVisibilityPublished || session.Memory.ReadWramByte(0xd01a) != danceVisibility[0xd01a],
+                            "The original fullscreen restore and admitted Link must restore the physical draw byte.");
+                        danceHidden = false;
+                        danceVisibility = null;
+                    }
                     if (session.Phase == SeasonsOpeningPhase.Arrival)
                         FailIf(!session.Hud.Visible || session.Hud.StatusBarHidden ||
                             session.Memory.ReadField("wDontUpdateStatusBar") != 0,
@@ -177,6 +290,9 @@ public sealed partial class ValidationRoot
                                 !session.Save.HasGlobalFlag(SeasonsGlobalFlag.SeasonAlwaysSpring),
                                 "Din's $83 warp must set permanent spring and keep the forest loaded under the source fade.");
                             var pose = SomariaPrivate<ObjectSpriteFrame?>(session.Link, "_cutsceneSpriteFrame");
+                            FailIf(session.Link.NativeDispatchId != SpecialObjectId.LinkCutscene ||
+                                session.Memory.ReadWramByte(0xd002) != 2,
+                                "Forest source fade must retain the actual sleeping cutscene dispatch ID/subid until room reload.");
                             FailIf(!pose.HasValue || session.Link.FacingVector != Vector2I.Down ||
                                 session.Memory.ReadWramByte(0xd030) != 0x09 ||
                                 session.Memory.ReadWramByte(0xd031) != 0x22,
@@ -231,6 +347,49 @@ public sealed partial class ValidationRoot
                 FailIf(session.Scrolling || session.Random.Calls != rngBeforeScroll, "Destination actors and placement RNG must remain frozen during scrolling.");
                 application.Step(4, Vector2.Zero);
                 if (!batched) await CaptureSeasonsOpeningScreen("troupe",root.GetViewport());
+                var capturedTroupe = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"];
+                foreach (var actor in session.Actors.Where(actor => actor.Id == 0x4e))
+                {
+                    var allocator = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+                    for (int slot = 2; slot <= actor.Slot; slot++) allocator.Call(0x3ac6, bank: 0);
+                    int address = 0xd040 + actor.Slot * 0x100;
+                    var captured = capturedTroupe[actor.Slot];
+                    CompareOpeningOam(actor,captured);
+                    FailIf(captured.fields["id"] is not int id || id != actor.Id ||
+                        captured.fields["subid"] is not int subid || subid != actor.Subid ||
+                        captured.fields["state"] is not int state || state != (actor.Initialized ? 1 : 0) ||
+                        captured.fields["enabled"] is not int enabled || enabled != allocator[address] ||
+                        session.Memory.ReadWramByte(address) != allocator[address],
+                        "The troupe must publish its own live native allocation, identity and handler state.");
+                    if (actor.Initialized && actor.Subid is >= 0 and <= 6)
+                    {
+                        // The troupe's actual post-push priority helper reads
+                        // the two live Y high bytes and writes the draw register.
+                        allocator[0xffac] = 0x40; allocator[0xffad] = (byte)(0xd0 + actor.Slot);
+                        allocator[0xd00b] = (byte)OracleObjectPosition.HighByte(session.Link.NativeObjectPriorityY);
+                        allocator[address + 0x0b] = (byte)OracleObjectPosition.HighByte(actor.Node.Position.Y);
+                        allocator[address + 0x0f] = unchecked((byte)(actor.ZFixed >> 8));
+                        allocator.Call(0x229b, bank: 0, objectPage: 0xd0 + actor.Slot);
+                        FailIf(captured.fields["visible_flags"] is not int flags || flags != allocator[address + 0x1a],
+                            $"Troupe {actor.Subid}: source draw priority {allocator[address + 0x1a]:x2}, actual {captured.fields["visible_flags"]}.");
+                        if (actor.Subid == 5)
+                            allocator.Call(0x248d, bank: 0, objectPage: 0xd0 + actor.Slot, accumulator: 6);
+                        else
+                        {
+                            // Run the real initial troupe scripts, whose first
+                            // command installs the contact radii. Din has a
+                            // wider vertical hitbox than the other actors.
+                            int scriptAddress = new[] { 0x60c7, 0x60d4, 0x60e8, 0x60f5, 0x6102, 0, 0x611b }[actor.Subid];
+                            allocator[address + 1] = 0x4e;
+                            allocator[address + 2] = (byte)actor.Subid;
+                            allocator.Call(0x24fe, bank: 8, objectPage: 0xd0 + actor.Slot, dataAddress: scriptAddress);
+                            allocator.Call(0x250c, bank: 8, objectPage: 0xd0 + actor.Slot);
+                        }
+                        FailIf(captured.fields["collision_radius_y"] is not int radiusY || radiusY != allocator[address + 0x26] ||
+                            captured.fields["collision_radius_x"] is not int radiusX || radiusX != allocator[address + 0x27],
+                            $"Troupe {actor.Subid}: deployed contact radii must match the original initialization command.");
+                    }
+                }
                 Vector2 troupeEntry = session.Link.PrecisePosition;
                 // Clean US $0:$98, native update $083b: hold Right+Down at
                 // ($6319,$3989). Link moves, then the $4e:$05 fire pushes X.
@@ -257,10 +416,203 @@ public sealed partial class ValidationRoot
                 long upTurnUpdate = -1;
                 long explosionInitUpdate = -1;
                 bool checkedExplosionPhases = false;
+                var nativeExplosions = new Dictionary<int, LinkCollisionRom>();
+                int checkedExplosionFlicker = 0;
                 bool checkedTornadoInitialization = false;
                 int checkedCastleLightningRows = 0;
+                int checkedTroupeShakes = 0, checkedTroupeFlee = 0;
+                int checkedMainBeads = 0, checkedBeadArcs = 0, checkedBeadParticles = 0, checkedOscillator = 0;
+                var previousBeads = new Dictionary<int, (int State, int Timer, int Angle, OracleObjectPosition Position)>();
+                int? previousDinZ = null;
+                LinkCollisionRom? particleReference = null;
+                var previousTroupe = new Dictionary<int, (int State, OracleObjectPosition Position)>();
+                (int State, OracleObjectPosition Position)? previousDancingDin = null;
+                bool checkedDinMotion = false, checkedDinMove = false, checkedDinPartner = false;
+                var checkedTempleFallPalettes = new HashSet<int>();
                 void ObservePhase()
                 {
+                    var visibleOpeningActors=session.Actors.Where(actor => actor.Initialized && actor.Node.Visible &&
+                        (actor.Id == 0x4e && actor.Subid is >= 0 and <= 7 || actor.Id == 0x4f && actor.Subid is >= 0 and <= 5)).ToArray();
+                    if (visibleOpeningActors.Length != 0)
+                    {
+                        var physical= TasObjectSlots.Capture(root._gameplaySession!, session.Link,true).Slots["interaction"];
+                        foreach (var actor in visibleOpeningActors) CompareOpeningOam(actor,physical[actor.Slot]);
+                    }
+                    foreach (var actor in session.Actors.Where(actor => actor.Id == 0x4e && actor.Subid is >= 0 and <= 4))
+                    {
+                        var position = OracleObjectPosition.FromPixels(actor.Node.Position);
+                        if (actor.State == 2 && previousTroupe.TryGetValue(actor.Subid, out var previous) && previous.State == 1)
+                        {
+                            // Execute the actual source substate1 visit with
+                            // the same pre-visit coordinate and fear signal.
+                            // The script's wait prevents motion on this visit.
+                            var rom = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+                            int address = 0xd040 + actor.Slot * 0x100;
+                            rom[address] = 1; rom[address + 1] = 0x4e;
+                            rom[address + 2] = (byte)actor.Subid; rom[address + 4] = 1; rom[address + 5] = 1;
+                            rom.Word(address + 0x0a, previous.Position.YFixed);
+                            rom.Word(address + 0x0c, previous.Position.XFixed);
+                            rom[0xcfd1] = (byte)(1 << actor.Subid);
+                            rom[0xffac] = 0x40; rom[0xffad] = (byte)(0xd0 + actor.Slot);
+                            rom.Call(0x75c5, bank: 8, objectPage: 0xd0 + actor.Slot);
+                            var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][actor.Slot];
+                            FailIf(captured.fields["x_fixed"] is not ushort x || x != rom.Word(address + 0x0c) ||
+                                captured.fields["substate"] is not int substate || substate != rom[address + 5] ||
+                                captured.fields["counter1"] is not int counter || counter != rom[address + 6],
+                                $"Troupe {actor.Subid} must retain the original xh byte in xl when shaking: {captured.fields["x_fixed"]:x4}/{rom.Word(address + 0x0c):x4}, " +
+                                $"substate {captured.fields["substate"]}/{rom[address + 5]}, countdown {captured.fields["counter1"]}/{rom[address + 6]}.");
+                            checkedTroupeShakes |= 1 << actor.Subid;
+                        }
+                        if (actor.State == 3 && previousTroupe.TryGetValue(actor.Subid, out var beforeFlee) && beforeFlee.State == 2)
+                        {
+                            // The actual last shaking visit selects angle and
+                            // speed before the first two-step flee movement.
+                            var rom = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+                            int address = 0xd040 + actor.Slot * 0x100;
+                            rom[address + 1] = 0x4e; rom[address + 2] = (byte)actor.Subid;
+                            rom[address + 4] = 1; rom[address + 5] = 2; rom[address + 6] = 1;
+                            rom[0xffac] = 0x40; rom[0xffad] = (byte)(0xd0 + actor.Slot);
+                            rom.Call(0x75ea, bank: 8, objectPage: 0xd0 + actor.Slot);
+                            var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][actor.Slot];
+                            FailIf(captured.fields["angle"] is not int angle || angle != rom[address + 9] ||
+                                captured.fields["speed"] is not int speed || speed != rom[address + 0x10] ||
+                                actor.State != rom[address + 5],
+                                $"Troupe {actor.Subid}: original flee motion registers differ.");
+                            checkedTroupeFlee |= 1 << actor.Subid;
+                        }
+                        previousTroupe[actor.Subid] = (actor.State, position);
+                    }
+                    if (session.Actors.SingleOrDefault(actor => actor is { Id: 0x4e, Subid: 6, Initialized: true }) is { } dancingDin)
+                    {
+                        var position = OracleObjectPosition.FromPixels(dancingDin.Node.Position);
+                        if (!checkedDinPartner && session.Link.NativeSeasonsDancePartnerPage is int partnerPage)
+                        {
+                            var native = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+                            int page = 0xd0 + dancingDin.Slot, address = (page << 8) | 0x40;
+                            native[address] = 1; native[address + 1] = 0x4e; native[address + 2] = 6;
+                            native[address + 4] = 1; native[address + 5] = 2;
+                            native[0xd018] = 0xa5; native[0xffac] = 0x40; native[0xffad] = (byte)page;
+                            native.Call(0x765e, bank: 8, objectPage: page);
+                            var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["special"][0];
+                            FailIf(native[0xd018] != 0xa5 || native[0xd019] != partnerPage ||
+                                session.Memory.ReadWramByte(0xd019) != partnerPage ||
+                                captured.fields["related_obj2_page"] is not int capturedPage || capturedPage != native[0xd019],
+                                "The dance must retain the actual allocated Din page without comparing an unused low byte.");
+                            checkedDinPartner = true;
+                        }
+                        if (dancingDin.State == 6 && previousDancingDin is { } prior &&
+                            (prior.State == 5 && !checkedDinMotion || prior.State == 6 && !checkedDinMove))
+                        {
+                            var rom = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+                            int address = 0xd040 + dancingDin.Slot * 0x100;
+                            rom[address + 1] = 0x4e; rom[address + 2] = 6;
+                            rom[address + 4] = 1; rom[address + 5] = (byte)prior.State;
+                            rom.Word(address + 0x0a, prior.Position.YFixed);
+                            rom.Word(address + 0x0c, prior.Position.XFixed);
+                            rom[0xcfd0] = 7; rom[0xffac] = 0x40; rom[0xffad] = (byte)(0xd0 + dancingDin.Slot);
+                            if (prior.State == 6)
+                            {
+                                rom[address + 9] = (byte)dancingDin.TroupeMotionAngle;
+                                rom[address + 0x10] = (byte)dancingDin.TroupeMotionSpeed;
+                            }
+                            rom.Call(prior.State == 5 ? 0x7695 : 0x76a7, bank: 8, objectPage: 0xd0 + dancingDin.Slot);
+                            var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][dancingDin.Slot];
+                            FailIf(captured.fields["angle"] is not int angle || angle != rom[address + 9] ||
+                                captured.fields["speed"] is not int speed || speed != rom[address + 0x10] ||
+                                dancingDin.State != rom[address + 5] ||
+                                position.XFixed != rom.Word(address + 0x0c) || position.YFixed != rom.Word(address + 0x0a),
+                                "Dancing Din: native motion register handoff or movement differs.");
+                            if (prior.State == 5) checkedDinMotion = true;
+                            else checkedDinMove = true;
+                        }
+                        previousDancingDin = (dancingDin.State, position);
+                    }
+                    foreach (var bead in session.Actors.Where(actor => actor is { Id: 0x4f, Subid: 2, Initialized: true, State: 1 }))
+                    {
+                        if ((checkedMainBeads & (1 << bead.Variable)) != 0) continue;
+                        // Execute actual allocation and source substate0,
+                        // including the native fall-through decrement.
+                        var rom = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+                        for (int slot = 2; slot <= bead.Slot; slot++) rom.Call(0x3ac6, bank: 0);
+                        int address = 0xd040 + bead.Slot * 0x100;
+                        rom[address + 1] = 0x4f; rom[address + 2] = 2;
+                        rom[address + 3] = (byte)bead.Variable; rom[address + 4] = 1;
+                        rom[0xffac] = 0x40; rom[0xffad] = (byte)(0xd0 + bead.Slot);
+                        // The actual state-zero visible81 byte is the input
+                        // to the first state-one flicker, which flips bit 7.
+                        rom.Call(0x1e1e, bank: 0, objectPage: 0xd0 + bead.Slot);
+                        rom.Call(0x7814, bank: 8, objectPage: 0xd0 + bead.Slot);
+                        var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][bead.Slot];
+                        foreach (var (field, expected) in new (string, int)[]
+                        {
+                            ("enabled", rom[address]), ("substate", rom[address + 5]),
+                            ("counter1", rom[address + 6]), ("angle", rom[address + 9]),
+                            ("visible_flags", rom[address + 0x1a]),
+                            ("x_fixed", rom.Word(address + 0x0c)), ("y_fixed", rom.Word(address + 0x0a))
+                        })
+                            FailIf(!captured.fields.TryGetValue(field, out object? observed) || observed is null ||
+                                Convert.ToInt32(observed) != expected,
+                                $"Imprisonment bead {bead.Variable}: source first visit {field} {observed}/{expected}.");
+                        checkedMainBeads |= 1 << bead.Variable;
+                    }
+                    foreach (var bead in session.Actors.Where(actor => actor is { Id: 0x4f, Subid: 2, Initialized: true }))
+                    {
+                        var position = OracleObjectPosition.FromPixels(bead.Node.Position);
+                        if (bead.State == 5 && previousBeads.TryGetValue(bead.Variable, out var previous) &&
+                            previous.State == 5 && (checkedBeadArcs & (1 << bead.Variable)) == 0 &&
+                            ((previous.Position.XFixed | previous.Position.YFixed) & 0xff) != 0)
+                        {
+                            var rom = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+                            int address = 0xd040 + bead.Slot * 0x100;
+                            rom[address + 2] = 2; rom[address + 3] = (byte)bead.Variable;
+                            rom[address + 4] = 1; rom[address + 5] = 5;
+                            rom[address + 6] = (byte)previous.Timer; rom[address + 9] = (byte)previous.Angle;
+                            rom.Word(address + 0x0a, previous.Position.YFixed);
+                            rom.Word(address + 0x0c, previous.Position.XFixed);
+                            rom[0xffac] = 0x40; rom[0xffad] = (byte)(0xd0 + bead.Slot);
+                            rom.Call(0x78a0, bank: 8, objectPage: 0xd0 + bead.Slot);
+                            FailIf(position.XFixed != rom.Word(address + 0x0c) || position.YFixed != rom.Word(address + 0x0a),
+                                $"Imprisonment bead {bead.Variable}: circular visit must retain actual XY fractions.");
+                            checkedBeadArcs |= 1 << bead.Variable;
+                        }
+                        previousBeads[bead.Variable] = (bead.State, bead.ImprisonmentCounter1, bead.ImprisonmentAngle, position);
+                    }
+                    foreach (var particle in session.Actors.Where(actor => actor is { Id: 0x4f, Subid: 3, State: 0 }))
+                    {
+                        if ((checkedBeadParticles & (1 << particle.Variable)) != 0) continue;
+                        if (particleReference is null)
+                        {
+                            particleReference = new(bankedStack: true, game: OracleGame.Seasons);
+                            // The actual emitter stores its origin and lifetime,
+                            // but leaves the allocated coordinate bytes zero.
+                            particleReference.Call(0x7968, bank: 8, accumulator: 0xfe, angle: 0x48, speed: 0x82);
+                        }
+                        var reference = particleReference;
+                        int address = Enumerable.Range(2, 8).Select(slot => 0xd040 + slot * 0x100)
+                            .Single(at => reference[at + 1] == 0x4f && reference[at + 2] == 3 &&
+                                reference[at + 3] == particle.Variable);
+                        var position = OracleObjectPosition.FromPixels(particle.Node.Position);
+                        FailIf(position.XFixed != particleReference.Word(address + 0x0c) ||
+                            position.YFixed != particleReference.Word(address + 0x0a),
+                            $"Imprisonment particle {particle.Variable}: initial hidden page must retain cleared coordinates.");
+                        checkedBeadParticles |= 1 << particle.Variable;
+                    }
+                    if (session.Actors.SingleOrDefault(actor => actor is { Id: 0x4f, Subid: 0, Initialized: true }) is { } imprisonedDin)
+                    {
+                        if (imprisonedDin.State == 1 && session.Signal(0) == 0x0d && previousDinZ is int priorZ)
+                        {
+                            var rom = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+                            int address = 0xd040 + imprisonedDin.Slot * 0x100;
+                            int frame = session.FrameCounter;
+                            rom[0xcc00] = (byte)frame;
+                            rom.Word(address + 0x0e, priorZ);
+                            rom.Call(0x50f6, bank: 8, objectPage: 0xd0 + imprisonedDin.Slot);
+                            FailIf(imprisonedDin.ZFixed != unchecked((short)rom.Word(address + 0x0e)),
+                                $"Imprisoned Din frame {frame}: native oscillator height {unchecked((short)rom.Word(address + 0x0e))}, actual {imprisonedDin.ZFixed}.");
+                            checkedOscillator |= (frame & 7) == 0 ? 1 : 2;
+                        }
+                        previousDinZ = imprisonedDin.ZFixed;
+                    }
                     if (session.Actors.SingleOrDefault(actor => actor is { Id: 0x88, Subid: 0, Initialized: true }) is { } lightning)
                     {
                         int row = SomariaPrivate<int>(lightning, "_lightningRow");
@@ -280,6 +632,22 @@ public sealed partial class ValidationRoot
                         var tornado = session.Actors.Single(actor => actor is { Id: 0x4e, Subid: 7 });
                         FailIf(tornado.Runner.Instruction != 0 || !tornado.Runner.Active,
                             "INTERAC_4e:07 state zero must bind the script and return before its first command.");
+                        var allocated = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+                        for (int slot = 2; slot <= tornado.Slot; slot++) allocated.Call(0x3ac6, bank: 0);
+                        // Publish the actual source-bank destruction script
+                        // and the always-update bit exactly as state00 does.
+                        allocated.Call(0x24fe, bank: 8, objectPage: 0xd0 + tornado.Slot, dataAddress: 0x4a0f);
+                        allocated.Call(0x26ac, bank: 0, objectPage: 0xd0 + tornado.Slot);
+                        int address = 0xd040 + tornado.Slot * 0x100;
+                        allocated[0xffac] = 0x40; allocated[0xffad] = (byte)(0xd0 + tornado.Slot);
+                        allocated.Call(0x1e15, bank: 0, objectPage: 0xd0 + tornado.Slot); // objectSetVisible80
+                        var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][tornado.Slot];
+                        FailIf(captured.fields["enabled"] is not int enabled || enabled != allocated[address] ||
+                            session.Memory.ReadWramByte(address) != allocated[address] || !tornado.AlwaysUpdate ||
+                            captured.fields["counter1"] is not int counter || counter != allocated[address + 6] ||
+                            captured.fields["substate"] is not int substate || substate != allocated[address + 5] ||
+                            captured.fields["visible_flags"] is not int flags || flags != allocated[address + 0x1a],
+                            "Tornado state zero must bind the native script wait/substate and always-update bit on its actual allocation.");
                         checkedTornadoInitialization = true;
                     }
                     if (session.Phase == SeasonsOpeningPhase.TempleSinking && session.Signal(3) == 0 &&
@@ -293,6 +661,38 @@ public sealed partial class ValidationRoot
                                 explosionInitUpdate = application.UpdateCount;
                                 FailIf(explosions.Any(actor => actor.Node.CurrentAnimationFrame != 0),
                                     "Temple explosions must all display the native first frame before the stagger.");
+                                foreach (var actor in explosions)
+                                {
+                                    var native = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+                                    int page = 0xd0 + actor.Slot, address = (page << 8) | 0x40;
+                                    native[address] = 1; native[address + 1] = 0x86; native[address + 2] = (byte)actor.Subid;
+                                    native[0xffac] = 0x40; native[0xffad] = (byte)page;
+                                    native.Call(0x7c57, bank: 9, objectPage: page);
+                                    var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][actor.Slot];
+                                    FailIf(captured.fields["visible_flags"] is not int flags || flags != native[address + 0x1a] ||
+                                        captured.fields["oam_tile_base"] is not int tile || tile != native[address + 0x1d] ||
+                                        captured.fields["oam_flags"] is not int palette || palette != native[address + 0x1c] ||
+                                        captured.fields["animation_pointer"] is not int cursor || cursor != native.Word(address + 0x22),
+                                        $"Temple explosion {actor.Subid}: original initialization draw flags, tile base, graphics palette/bank or retained animation cursor differs.");
+                                    nativeExplosions.Add(actor.Subid, native);
+                                }
+                            }
+                            if (application.UpdateCount > explosionInitUpdate && application.UpdateCount <= explosionInitUpdate + 6)
+                            {
+                                foreach (var actor in explosions)
+                                {
+                                    var native = nativeExplosions[actor.Subid];
+                                    int page = 0xd0 + actor.Slot, address = (page << 8) | 0x40;
+                                    native[0xcc00] = (byte)session.FrameCounter;
+                                    native.Call(0x7c7e, bank: 9, objectPage: page);
+                                    var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][actor.Slot];
+                                    FailIf(captured.fields["visible_flags"] is not int flags || flags != native[address + 0x1a] ||
+                                        captured.fields["oam_tile_base"] is not int tile || tile != native[address + 0x1d] ||
+                                        captured.fields["oam_flags"] is not int palette || palette != native[address + 0x1c] ||
+                                        captured.fields["animation_pointer"] is not int cursor || cursor != native.Word(address + 0x22),
+                                        $"Temple explosion {actor.Subid}: source flicker must retain actual draw bucket, tile base, graphics palette/bank and animation cursor.");
+                                    checkedExplosionFlicker |= 1 << (actor.Subid * 2 + ((native[address + 0x1a] & 0x80) != 0 ? 1 : 0));
+                                }
                             }
                             if (application.UpdateCount == explosionInitUpdate + 6)
                             {
@@ -355,6 +755,17 @@ public sealed partial class ValidationRoot
                     if (session.Opening?.Screen is { Visible: true, Dance: false })
                     foreach (var actor in session.Actors.Where(actor => actor.Id == 0x77 && actor.Initialized))
                     {
+                        if (checkedTempleFallPalettes.Add(actor.Subid))
+                        {
+                            var native = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+                            int page = 0xd0 + actor.Slot, address = (page << 8) | 0x40;
+                            native[address] = 1; native[address + 1] = 0x77; native[address + 2] = (byte)actor.Subid;
+                            native[0xffac] = 0x40; native[0xffad] = (byte)page;
+                            native.Call(0x74a0, bank: 9, objectPage: page);
+                            var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][actor.Slot];
+                            FailIf(captured.fields["oam_flags"] is not int palette || palette != native[address + 0x1c],
+                                "Temple fall: original graphics palette differs from the actual render palette.");
+                        }
                         int minY = actor.Subid == 0 ? 8 : -8;
                         int priority = actor.Subid == 0 ? 9 : 8;
                         FailIf(actor.Node.GetGlobalTransformWithCanvas().Origin.Y + actor.Node.CurrentAnimationOffset.Y !=
@@ -436,7 +847,15 @@ public sealed partial class ValidationRoot
                     $"Impa's post-dialogue turns must preserve the native 56-update interval; observed {leftTurnUpdate} and {upTurnUpdate}.");
                 FailIf(danceUpdates is < 360 or > 363, $"Din's $0258 close-up must reject A until its counter is below $00f0; observed {danceUpdates} active updates.");
                 FailIf(!checkedExplosionPhases, "Temple opening never verified the native explosion animation phase offset.");
+                FailIf(checkedExplosionFlicker != 0x3ff, "All five temple explosions must verify both native flicker states.");
                 FailIf(!checkedTornadoInitialization, "The opening did not exercise the native tornado state-zero handoff.");
+                FailIf(checkedTroupeShakes != 0x1f || checkedTroupeFlee != 0x1f, "All five fleeing troupe actors must execute their native shaking-origin handoff.");
+                FailIf(checkedTempleFallPalettes.Count != 2, "Both temple fall graphics palettes must execute the original initializer.");
+                FailIf(!checkedDinPartner, "Original dance partner allocation must be compared.");
+                FailIf(!checkedDinMotion || !checkedDinMove, "Dancing Din must execute her original movement register handoff and moving visit.");
+                FailIf(checkedMainBeads != 0x0f, "The original opening must dispatch all four main imprisonment beads.");
+                FailIf(checkedBeadArcs != 0x0f || checkedBeadParticles != 0xff || checkedOscillator != 3,
+                    "Imprisonment must verify all four native arcs, eight hidden particle allocations and oscillator writes/holds.");
                 FailIf(checkedCastleLightningRows != (1 << session.OpeningData.CastleLightning.Length) - 1,
                     "The opening must exercise each native castle lightning row.");
                 FailIf(restoredLightningBits != 0x0f, "The opening must verify all four lightning destruction lists through actual PART updates.");

@@ -9,6 +9,7 @@ internal sealed class LynnaShopItemRoomEntity(ShopItem item, OracleRuntimeState?
         INativeObjectGraphicsInitialization
 {
     private bool _initialized = initialize is null;
+    internal bool NativeStock => memory is not null && initialize is not null;
     private bool _initializationFailed;
     // shopItemState5 deletes the purchased interaction once its text closes.
     // The slot lifetime follows the stock, not merely its hidden presentation.

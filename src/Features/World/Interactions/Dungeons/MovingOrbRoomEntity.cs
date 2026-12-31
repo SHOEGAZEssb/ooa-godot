@@ -28,6 +28,13 @@ internal sealed partial class MovingOrbRoomEntity : TransitionOffsetNode2D, IRoo
     public bool UpdatesDuringRoomEntityFreeze => State == 0;
     internal int State { get; private set; }
     internal int Palette { get; private set; }
+    internal int NativeVisibleFlags { get; private set; }
+    internal override void ClearNativeScrollVisibility()
+    {
+        NativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
+    }
+    internal int NativeToggleMask => _mask;
     internal int HitLockout { get; private set; }
     internal bool PendingHit => _pending;
     internal Rect2 CollisionBounds => new(Position - Vector2.One * 4, Vector2.One * 8);
@@ -50,7 +57,8 @@ internal sealed partial class MovingOrbRoomEntity : TransitionOffsetNode2D, IRoo
         {
             State = 9;
             Palette = (_runtime.ReadField("wToggleBlocksState") & _mask) == 0 ? 1 : 2;
-            _collisionEnabled = true; _pending = false; Visible = true;
+            _collisionEnabled = true; _pending = false; NativeVisibleFlags = 0x82;
+            ZIndex = ObjectDrawPriority.FromVisible(NativeVisibleFlags); Visible = true;
         }
         return ScreenTransitionPresentation.Visible;
     }

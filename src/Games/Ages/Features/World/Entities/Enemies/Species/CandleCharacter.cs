@@ -2,7 +2,7 @@
 namespace Oracles;
 
 // ENEMY_CANDLE $55; the enemy remains the collision owner during INTERAC$56.
-internal sealed partial class CandleCharacter : EnemyCharacter
+internal sealed partial class CandleCharacter : EnemyCharacter, ITerrainShadowSource
 {
     private readonly CandleBehaviorProfile _data = EnemyBehaviorTables.For(AgesGameContent.AssetRoot).Candle;
     private OracleRoomData _room = null!;
@@ -23,6 +23,7 @@ internal sealed partial class CandleCharacter : EnemyCharacter
     internal bool ExplosionCompleted { get; private set; }
     internal int CollisionMode => State == 14 ? _data.ExplosionMode : 0x3e;
     internal override bool InitializationPending => State == 0;
+    int? ITerrainShadowSource.TerrainShadowZHigh => State != 0 && Visible ? 0 : null;
     // objectSetInvisible does not clear collisionType. The source Candle
     // supplies its own radii for the invisible explosion, unlike most enemies.
     internal override bool CollisionEnabled => State != 0 && !IsDead && !DiedInHazard;

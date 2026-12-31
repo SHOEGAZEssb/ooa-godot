@@ -35,6 +35,17 @@ public sealed partial class ValidationRoot
                 "Placed/remembered raft construction must allocate first-free $d2 and leave source state0 pending.");
             rom[slot] = 1; rom[slot + 1] = 0xe6; rom[slot + 2] = (byte)subid;
             rom[slot + 0x0b] = 88; rom[slot + 0x0d] = 80;
+            void ComparePhysical()
+            {
+                var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][2];
+                foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4),("direction",8),("visible_flags",0x1a) })
+                    FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=rom[slot+offset],
+                        $"Original placed/remembered raft physical {field} {value}/{rom[slot+offset]:x2}.");
+                if (actor.State != 0 && actor.Visible)
+                    FailIf(!physical.fields.TryGetValue("oam_flags",out var draw) || Convert.ToInt32(draw)!=rom[slot+0x1c],
+                        $"Placed/remembered raft actual palette {draw}/{rom[slot+0x1c]}.");
+            }
+            ComparePhysical();
             byte[] companion = Enumerable.Range(0xd100, 0x40).Select(_runtimeState.ReadWramByte).ToArray();
             _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter);
             rom.AdvanceInteractions(_entities.FrameCounter);
@@ -46,6 +57,7 @@ public sealed partial class ValidationRoot
                 $"{context}: source state0 admission/deletion differs.");
             if (survives)
             {
+                ComparePhysical();
                 foreach (int offset in new[] { 0, 1, 2, 4, 8, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
                     0x1a, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23 })
                     FailIf(_runtimeState.ReadWramByte(slot + offset) != rom[slot + offset],

@@ -46,6 +46,13 @@ public sealed partial class ValidationRoot
                     _ => (-1, -1)
                 };
                 int at = 0xd040 + slot * 256;
+                if (entity is CompanionPresetSpawnerRoomEntity)
+                {
+                    var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot].fields;
+                    foreach(var (field,offset) in new (string,int)[]{("enabled",0),("id",1),("subid",2),("state",4)})
+                        FailIf(!fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=native[at+offset],
+                            $"Ages native placed companion preset {field} differs.");
+                }
                 FailIf(slot != index + 2 || identity != expected[index] || native[at] != 1 ||
                     native[at + 1] != identity.Item1 || native[at + 2] != identity.Item2,
                     $"Moosh source stream row{index}: port slot$d{slot:x1} ${identity.Item1:x2}:${identity.Item2:x2}; " +

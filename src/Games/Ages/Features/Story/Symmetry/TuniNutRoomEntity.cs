@@ -20,6 +20,15 @@ internal sealed partial class TuniNutRoomEntity : TransitionOffsetNode2D, INativ
     private int _z;
     private int _speedZ;
     private bool _ownsPalette;
+    private int _nativeVisibleFlags;
+    internal int NativeVisibleFlags => _nativeVisibleFlags;
+    internal int NativeRenderOamFlags =>
+        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0xb1,0) & 0xf8) | _nut.BasePalette;
+    internal override void ClearNativeScrollVisibility()
+    {
+        _nativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
+    }
     public bool Finished { get; private set; }
     public bool NativeInitializationPending => State == 0 && !Finished;
     public bool GraphicsOnlyOnRoomArrival => false;
@@ -32,6 +41,7 @@ internal sealed partial class TuniNutRoomEntity : TransitionOffsetNode2D, INativ
     internal int Substate => _substate;
     internal int Counter => _counter;
     internal int Height => _z;
+    internal Vector2 PrecisePosition => _precisePosition;
     public Node2D Node => this;
 
     public TuniNutRoomEntity(TuniNutDatabase data, SymmetryDatabase npcs, InventoryState? inventory, OracleSaveData? save, OracleRoomData room)
@@ -161,6 +171,7 @@ internal sealed partial class TuniNutRoomEntity : TransitionOffsetNode2D, INativ
         context.Sound.PlaySound(_data.Constant("stop-music"));
         Visible = true;
         ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex; // objectSetVisiblec0
+        _nativeVisibleFlags = 0xc0;
         State = 3;
     }
     private void CenterOnTile()
@@ -174,6 +185,7 @@ internal sealed partial class TuniNutRoomEntity : TransitionOffsetNode2D, INativ
         Position = new(_data.Constant("x"), _data.Constant("placed-y"));
         _precisePosition = Position;
         ZIndex = ObjectDrawPriority.BehindLinkZIndex; // objectSetVisible82
+        _nativeVisibleFlags = 0x82;
         State = 4;
         Visible = true;
     }

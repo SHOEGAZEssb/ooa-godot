@@ -115,7 +115,7 @@ internal sealed class DepressedBoyEvent :
     }
 
     public override void InitializeActorCollisionRadii(string actor) =>
-        RequireScriptActor(actor).InitializeCollisionRadii();
+        RequireScriptActor(actor).InitializeCollisionRadii(OracleGame.Ages);
 
     void ICutsceneCommandHost.SetActorCollisionRadii(
         string actor,

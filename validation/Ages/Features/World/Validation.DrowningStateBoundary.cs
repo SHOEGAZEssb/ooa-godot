@@ -4,6 +4,58 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateTopDownDrowningEntryRom()
+    {
+        foreach (bool lava in new[] { false, true })
+            WithGameplayCheckpoint(OracleGame.Ages, (root, batched) =>
+            {
+                root.LoadDebugRoom(lava ? 4 : 0, lava ? 0x7b : 0);
+                var session = root._gameplaySession!;
+                var player = root._scene.Player;
+                var room = session.Rooms.CurrentRoom;
+                var memory = session.Rooms.RuntimeState;
+                session.Entities.Clear();
+                player.Inventory.EquipA(0); player.Inventory.EquipB(0);
+                var hazard = lava ? HazardType.Lava : HazardType.Water;
+                Vector2 start = default, movement = default;
+                for (int y=24;y<room.Height-16 && movement==Vector2.Zero;y+=16)
+                for (int x=24;x<room.Width-16 && movement==Vector2.Zero;x+=16)
+                foreach (Vector2 dir in new[] { Vector2.Left,Vector2.Right,Vector2.Up,Vector2.Down })
+                {
+                    Vector2 point = new(x,y);
+                    if (room.IsSolid(point) || room.GetTerrainInfo(point).Hazard!=HazardType.None ||
+                        room.GetTerrainInfo(point+dir*16).Hazard!=hazard) continue;
+                    start=point; movement=dir; break;
+                }
+                FailIf(movement==Vector2.Zero,$"Original room must expose a real {hazard} boundary.");
+                player.WarpTo(start); player.Face((Vector2I)movement);
+                player.SetLocalRespawnPosition(start);
+                player.InitializeNativeLinkCollisionProperties();
+                var native = new BraceletRom(room,start,CarriedObjectMotion.DirectionIndex((Vector2I)movement),0xff);
+                native.LoadSave(session.Rooms.SaveData); native.InitializeLinkOamVariables(); native.InitializeWalkingAnimation();
+                native.SetNativeByte(memory.FieldAddress("wActiveGroup"),(byte)session.Rooms.ActiveGroup);
+                native.SetNativeByte(memory.FieldAddress("wDisabledObjects"),0);
+                native[0xcd00]=1;
+                int keys=movement==Vector2.Left?0x20:movement==Vector2.Right?0x10:movement==Vector2.Up?0x40:0x80;
+                var app=new ApplicationValidationFixture(root);
+                for (int visit=0;!player.IsDrowning && visit<48;visit++)
+                {
+                    app.Step(1,movement,batched:batched);
+                    native.UpdateLinkItems(session.Entities.FrameCounter,keys);
+                    FailIf(player.IsDrowning!=(native[0xcc4f]==2) ||
+                        player.PrecisePosition!=new Vector2(native.Word(0xd00c),native.Word(0xd00a))/256,
+                        $"{hazard}: original approach/request timing differs at {visit}: clone={player.PrecisePosition}/{player.IsDrowning}, native={native.Word(0xd00c):x4}/{native.Word(0xd00a):x4}/{native[0xcc4f]:x2}.");
+                }
+                FailIf(!player.IsDrowning || native[0xd004]!=1 || native[0xcc51]!=4,
+                    $"{hazard}: original overworldSwimmingState1 must request drowning before state02.");
+                var physical=TasObjectSlots.Capture(session,player,true).Slots["special"][0].fields;
+                foreach(var (field,offset) in new (string,int)[] { ("angle",0x09), ("speed",0x10), ("var33",0x33) })
+                    FailIf(!physical.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[0xd000+offset],
+                        $"{hazard}: pending drowning must retain actual {field} {value}/{native[0xd000+offset]:x2}.");
+            });
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateDrowningStateBoundary()
     {
         foreach (bool batched in new[] { false, true })

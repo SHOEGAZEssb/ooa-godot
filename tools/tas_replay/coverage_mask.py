@@ -6,12 +6,17 @@ import struct
 from slot_state import COVERAGE_FIELDS, COVERAGE_ALL, POOLS, SLOT_COUNT
 
 ADDRESSES = tuple(address for addresses in POOLS.values() for address in addresses)
-ROW = struct.Struct("<" + "I" * SLOT_COUNT)
+ROW32 = struct.Struct("<" + "I" * SLOT_COUNT)
+ROW64 = struct.Struct("<" + "Q" * SLOT_COUNT)
+if not 0 < len(COVERAGE_FIELDS) <= 64:
+    raise ValueError("coverage field count exceeds the supported physical mask")
+SCHEMA = 1 if len(COVERAGE_FIELDS) <= 32 else 2
+ROW = ROW32 if SCHEMA == 1 else ROW64
 IDENTITY_KEYS = ("game", "frames", "updates", "rom_sha256", "movie_sha256", "boot")
 
 
 def identity(reference, bios_sha256, plan_sha256):
-    return {"schema": 1, "fields": list(COVERAGE_FIELDS), "addresses": list(ADDRESSES),
+    return {"schema": SCHEMA, "fields": list(COVERAGE_FIELDS), "addresses": list(ADDRESSES),
             "reference": {key: reference[key] for key in IDENTITY_KEYS},
             "bios_sha256": bios_sha256, "plan_sha256": plan_sha256}
 
@@ -66,10 +71,48 @@ class CoverageWriter:
 
 def read_header(stream):
     header = json.loads(stream.readline(8192))
-    if (not isinstance(header, dict) or header.get("schema") != 1 or header.get("fields") != list(COVERAGE_FIELDS)
+    if (not isinstance(header, dict) or header.get("schema") != SCHEMA or header.get("fields") != list(COVERAGE_FIELDS)
             or header.get("addresses") != list(ADDRESSES)):
         raise ValueError("coverage schema or physical slot order mismatch")
     return header
+
+
+def append_coverage_fields(source, target):
+    """Explicit offline schema migration; preserve every existing physical bit.
+
+    The caller supplies uncompressed streams. The strict gate still rejects
+    a baseline with a different header, so this cannot silently relax CI.
+    """
+    header = json.loads(source.readline(8192))
+    old_fields = header.get("fields") if isinstance(header, dict) else None
+    if (not isinstance(old_fields, list) or not old_fields
+            or len(old_fields) >= len(COVERAGE_FIELDS)
+            or old_fields != list(COVERAGE_FIELDS[:len(old_fields)])
+            or header.get("schema") != (1 if len(old_fields) <= 32 else 2)
+            or header.get("addresses") != list(ADDRESSES)):
+        raise ValueError("coverage migration requires a strictly appended field schema")
+    count = header["reference"]["updates"]
+    if type(count) is not int or count <= 0:
+        raise ValueError("invalid coverage migration update count")
+    previous_bits = (1 << len(old_fields)) - 1
+    old_row = ROW32 if header["schema"] == 1 else ROW64
+    old_format = "<I" if old_row is ROW32 else "<Q"
+    header["fields"] = list(COVERAGE_FIELDS)
+    header["schema"] = SCHEMA
+    target.write(json.dumps(header, separators=(",", ":"), sort_keys=True).encode("ascii") + b"\n")
+    for first in range(0, count, 256):
+        length = min(count - first, 256) * old_row.size
+        block = source.read(length)
+        if len(block) != length:
+            raise ValueError("truncated coverage migration rows")
+        values = tuple(mask for (mask,) in struct.iter_unpack(old_format, block))
+        if any(mask & ~previous_bits or mask and not mask & 1 for mask in values):
+            raise ValueError("coverage migration row contains an invalid previous bit")
+        # Schema 2 extends each independent address mask, not the physical
+        # row order. All old numeric values survive, high new bits are zero.
+        target.write(block if old_row is ROW else struct.pack("<" + "Q" * len(values), *values))
+    if source.read(1):
+        raise ValueError("coverage migration contains trailing rows")
 
 
 def check_masks(candidate_path, baseline_path=None, *, reference, bios_sha256, plan_sha256):

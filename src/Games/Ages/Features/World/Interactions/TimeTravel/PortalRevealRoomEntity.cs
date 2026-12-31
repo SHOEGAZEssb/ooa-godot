@@ -3,7 +3,7 @@ namespace Oracles;
 
 /// <summary>INTERAC_MISCELLANEOUS_2 $dc:$03/$04, before the placed $e1 portals.</summary>
 internal sealed class PortalRevealRoomEntity
-    : RoomEntityAdapter<Node2D>, IFixedRoomEntity, IRoomEntityLifetime
+    : RoomEntityAdapter<Node2D>, IFixedRoomEntity, IRoomEntityLifetime, INativeInteractionRoomEntity
 {
     private readonly PortalRevealRecord _record;
     private readonly OracleRoomData _room;
@@ -14,6 +14,9 @@ internal sealed class PortalRevealRoomEntity
     private bool _initialized;
 
     public bool Finished { get; private set; }
+    public bool NativeInitializationPending => !_initialized && !Finished;
+    internal PortalRevealRecord Record => _record;
+    internal int NativeState => _initialized ? 1 : 0;
 
     internal PortalRevealRoomEntity(
         PortalRevealRecord record, OracleRoomData room, OracleSaveData save,

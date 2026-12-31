@@ -12,6 +12,7 @@ internal abstract class FamilyActorRoomEntity(NpcCharacter npc, bool initialized
     private Player? _link;
     internal FamilyNpcScriptHost? Script { get; set; }
     public NpcCharacter Npc => Entity;
+    internal bool NativePresentationInitialized => Npc.NativeState is { } state ? state[State] != 0 : initialized;
 
     internal void BindSpawn(OracleRuntimeState memory, Player link)
     {

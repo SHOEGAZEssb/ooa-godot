@@ -30,22 +30,49 @@ public sealed class BraceletController
 
     private BraceletState _state;
     private int _counter;
+    private bool _nativeThrowAnimation;
     private int _targetPackedPosition = -1;
     private byte _targetTile;
     private BreakableTileRecord _targetRecord;
     private BraceletLiftedObject? _object;
     private IBraceletPullInteractableRoomEntity? _pullInteraction;
     private bool _leverParentReady;
-    private int _leverAnimationPhase;
-    private int _leverAnimationCounter;
     private int _breakEffect;
     private BombRecord? _throwing;
 
     internal BraceletState State => _state;
-    internal int Counter => _counter;
+    // bombsBraceletParent.s shares state 2 for both tile/entity lifts,
+    // with an explicit one-visit transition to state 5 for lever pulling.
+    internal int? NativeParentState => _state switch
+    {
+        BraceletState.SeekingWall => 0,
+        BraceletState.GrabbingWall => 1,
+        BraceletState.Lifting or BraceletState.LiftingEntity => 2,
+        BraceletState.Holding or BraceletState.HoldingEntity => 3,
+        BraceletState.Throwing => 4,
+        BraceletState.PullingInteraction => _leverParentReady ? 5 : 2,
+        _ => null
+    };
+    internal bool NativeLiftAnimationActive => _state is BraceletState.Lifting or BraceletState.LiftingEntity;
+    internal bool NativeThrowAnimationActive => _state == BraceletState.Throwing && _nativeThrowAnimation &&
+        _rooms.RuntimeState.ReadWramByte(0xd201) == TreasureId.Bracelet;
+    internal bool NativeLeverAnimationActive => _state == BraceletState.PullingInteraction &&
+        _rooms.RuntimeState.ReadWramByte(0xd201) == TreasureId.Bracelet;
+    internal bool NativeWallAnimationActive => _state == BraceletState.GrabbingWall &&
+        _rooms.RuntimeState.ReadWramByte(0xd201) == TreasureId.Bracelet;
+    internal bool NativeWallPullTerminal => NativeWallAnimationActive &&
+        (_rooms.RuntimeState.ReadWramByte(0xd221) & 0x80) != 0;
     internal BraceletLiftedObject? LiftedObject => _object;
     internal byte LiftedTileId => _targetTile;
+    internal int NativeThrowGravity => _record.Gravity;
+    // The parent consumes the retained source tile to select the throw path;
+    // the child retains its real debris selector until release/impact.
+    internal int? NativeParentLiftedTile => NativeHeldTile ? _targetTile : null;
+    internal int? NativeChildBreakEffect => _object is not null && _targetTile != _record.BouncingTile
+        ? _breakEffect : null;
     internal bool HoldingTile => _state == BraceletState.Holding;
+    internal bool NativeHeldTile => _state is BraceletState.Lifting or BraceletState.Holding &&
+        _object is { Thrown: false, NativeDropPending: false };
 
     public BraceletController(
         Node worldRoot,
@@ -116,20 +143,20 @@ public sealed class BraceletController
             {
                 _pullInteraction = pullInteraction;
                 _leverParentReady = false;
-                _leverAnimationPhase = 0;
-                _leverAnimationCounter = _record.LeverInitialFrames;
                 // linkState01@notInAir restores collisionType bit 7 after
                 // checkUseItems, including the lever's $c2/$83 grab states.
                 // The lever has no lifted child requiring collision suppression.
                 player.SetBraceletLiftCollisionsDisabled(false);
                 _state = BraceletState.PullingInteraction;
                 ParentItemAnimationState.Begin(_rooms.RuntimeState, 2, TreasureId.Bracelet, 0x0f);
+                BraceletLiftSequence.Begin(_rooms.RuntimeState, AssetRoot);
                 ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bracelet, true);
                 _playSound(_record.PickupSound);
                 return true;
             }
             if (wasCarrying && !player.IsCarryingObject)
             {
+                _nativeThrowAnimation = BraceletLiftSequence.BeginThrow(_rooms.RuntimeState, AssetRoot, TreasureId.Bracelet);
                 _counter = 0;
                 ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bracelet, true);
                 _state = BraceletState.Throwing;
@@ -181,8 +208,9 @@ public sealed class BraceletController
                             movementInput)))
                 {
                     player.SetBraceletEntityLiftFrame(null);
+                    _nativeThrowAnimation = BraceletLiftSequence.BeginThrow(_rooms.RuntimeState, AssetRoot, TreasureId.Bracelet);
                     player.SetBraceletActionPose(
-                        BraceletActionPose.Throw);
+                        BraceletActionPose.Throw, publishParentGraphic: !_nativeThrowAnimation);
                     _playSound(_record.ThrowSound);
                     _counter = 0;
                     ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bracelet, true);
@@ -211,20 +239,20 @@ public sealed class BraceletController
                 // advances its 1/40/20 animation only with the counter-direction
                 // held; the interaction consumes animParameter after this phase.
                 if (!_leverParentReady)
-                    _leverParentReady = true;
-                else if (movementInput.Dot(-(Vector2)player.FacingVector) <= 0.5f)
                 {
-                    _leverAnimationPhase = 0;
-                    _leverAnimationCounter = _record.LeverInitialFrames;
+                    // State2 advances LIFT_4 once before selecting LIFT_2.
+                    LinkNativeAnimationDatabase.For(AssetRoot).Animate(_rooms.RuntimeState, page: 0xd2);
+                    LinkNativeAnimationDatabase.For(AssetRoot).Set(_rooms.RuntimeState, 0x13, page: 0xd2);
+                    _leverParentReady = true;
                 }
+                else if (movementInput.Dot(-(Vector2)player.FacingVector) <= 0.5f)
+                    LinkNativeAnimationDatabase.For(AssetRoot).Set(_rooms.RuntimeState, 0x13, page: 0xd2);
                 else
                 {
-                    if (--_leverAnimationCounter == 0)
-                    {
-                        _leverAnimationPhase = _leverAnimationPhase == 1 ? 2 : 1;
-                        _leverAnimationCounter = _leverAnimationPhase == 1 ? _record.LeverPullFrames : _record.LeverRestFrames;
-                    }
-                    if (_leverAnimationPhase == 1) leverInput = movementInput;
+                    LinkNativeAnimationDatabase.For(AssetRoot).Animate(_rooms.RuntimeState, page: 0xd2);
+                    // The interaction checks the live parent parameter,
+                    // rather than maintaining a second pull-phase clock.
+                    if (_rooms.RuntimeState.ReadWramByte(0xd221) != 0) leverInput = movementInput;
                 }
                 if (_pullInteraction is not null &&
                     _pullInteraction.UpdateBraceletPull(
@@ -253,10 +281,12 @@ public sealed class BraceletController
                 return false;
 
             case BraceletState.Throwing:
-                _counter++;
-                // state4 checks the terminal parameter before animating:
-                // eight animation updates precede the parent deletion update.
-                if (_counter > _record.ThrowFrames)
+                // The live native parent owns its terminal animation. A
+                // legacy unbound presentation path keeps its existing timing
+                // and is not published as a native cursor.
+                if (NativeThrowAnimationActive
+                    ? BraceletLiftSequence.AdvanceThrow(_rooms.RuntimeState, AssetRoot)
+                    : ++_counter > _record.ThrowFrames)
                 {
                     ParentItemAnimationState.Clear(_rooms.RuntimeState, 2, TreasureId.Bracelet);
                     player.ClearBraceletActionPose();
@@ -383,7 +413,9 @@ public sealed class BraceletController
         _rooms.RuntimeState.SetField("wLinkGrabState", 0x41);
         ParentItemAnimationState.Begin(_rooms.RuntimeState, 2, TreasureId.Bracelet,
             LinkItemDatabase.For(AssetRoot).ParentAnimationPriority(TreasureId.Bracelet));
-        player.SetBraceletActionPose(BraceletActionPose.Pull);
+        LinkNativeAnimationDatabase.For(AssetRoot).Set(_rooms.RuntimeState, 0x14, page: 0xd2);
+        ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bracelet, true);
+        player.SetBraceletActionPose(BraceletActionPose.Pull, publishParentGraphic: false);
         return true;
     }
 
@@ -401,23 +433,17 @@ public sealed class BraceletController
         Vector2 opposite = -(Vector2)player.FacingVector;
         if (movementInput.Dot(opposite) <= 0.5f)
         {
-            _counter = 0;
-            player.SetBraceletActionPose(BraceletActionPose.Pull);
+            // The source reloads LINK_ANIM_MODE_LIFT_3 on every
+            // non-opposite visit, resetting the actual animation cursor.
+            LinkNativeAnimationDatabase.For(AssetRoot).Set(_rooms.RuntimeState, 0x14, page: 0xd2);
+            player.SetBraceletActionPose(BraceletActionPose.Pull, publishParentGraphic: false);
             return true;
         }
 
-        player.SetBraceletActionPose(BraceletActionPose.PullStrain);
-        _counter++;
-        if (_counter < _record.GrabPullFrames)
-            return true;
-
-        if (!TryLiftTarget(player))
-        {
-            // LINK_ANIM_MODE_LIFT_3 remains on its terminal $e0 frame while
-            // tryToBreakTile is retried. Restarting the 11-update animation
-            // makes Link visibly flicker between pull and strain poses.
-            _counter = _record.GrabPullFrames;
-        }
+        LinkNativeAnimationDatabase.For(AssetRoot).Animate(_rooms.RuntimeState, page: 0xd2);
+        player.SetBraceletActionPose(BraceletActionPose.PullStrain, publishParentGraphic: false);
+        if (NativeWallPullTerminal)
+            TryLiftTarget(player); // a failed attempt keeps advancing the original terminal frame.
         return true;
     }
 
@@ -444,6 +470,9 @@ public sealed class BraceletController
         }
         result.ApplyCommonEffects(_playSound, _entities.SpawnBreakableDrop);
 
+        // bombsBraceletParent writes enabled=$03 while the physical
+        // reserved metatile child is held; itemBeginThrow clears bit 1.
+        _rooms.RuntimeState.SetWramByte(0xdc00, 3);
         _object = new BraceletLiftedObject
         {
             Name = $"LiftedTile_{_targetTile:x2}"
@@ -458,6 +487,7 @@ public sealed class BraceletController
         _counter = 0;
         _state = BraceletState.Lifting;
         ParentItemAnimationState.Begin(_rooms.RuntimeState, 2, TreasureId.Bracelet, 0x0f);
+        BraceletLiftSequence.Begin(_rooms.RuntimeState, AssetRoot);
         ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bracelet, true);
         player.SetBraceletLiftCollisionsDisabled(true);
         _playSound(_record.PickupSound);
@@ -485,10 +515,8 @@ public sealed class BraceletController
 
         if (!BraceletLiftSequence.Advance(
                 player,
-                ref _counter,
-                _record.LiftLowFrames,
-                _record.LiftMidFrames,
-                _record.LiftHighFrames,
+                _rooms.RuntimeState,
+                AssetRoot,
                 stage => _object.SetHeldOffset(
                     GetLiftOffset(player, stage))))
         {
@@ -508,7 +536,8 @@ public sealed class BraceletController
         ParentItemAnimationState.Begin(_rooms.RuntimeState, 2, TreasureId.Bracelet, 0x0f);
         ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bracelet, true);
         ParentItemButtons.Set(_rooms.RuntimeState, 2, primaryButton ? 1 : 2);
-        player.SetBraceletActionPose(BraceletActionPose.PullStrain);
+        BraceletLiftSequence.Begin(_rooms.RuntimeState, AssetRoot);
+        player.SetBraceletActionPose(BraceletActionPose.PullStrain, publishParentGraphic: false);
         player.SetBraceletEntityLiftFrame(0);
         _counter = 0;
         _state = BraceletState.LiftingEntity;
@@ -528,10 +557,8 @@ public sealed class BraceletController
         }
         if (!BraceletLiftSequence.Advance(
                 player,
-                ref _counter,
-                _record.LiftLowFrames,
-                _record.LiftMidFrames,
-                _record.LiftHighFrames,
+                _rooms.RuntimeState,
+                AssetRoot,
                 stage => player.SetBraceletEntityLiftFrame(stage)))
         {
             return;
@@ -576,7 +603,8 @@ public sealed class BraceletController
                     ? _record.TossSpeedRaw
                     : _record.SpeedRaw);
         player.EndCarriedObjectPose();
-        player.SetBraceletActionPose(BraceletActionPose.Throw);
+        _nativeThrowAnimation = BraceletLiftSequence.BeginThrow(_rooms.RuntimeState, AssetRoot, TreasureId.Bracelet);
+        player.SetBraceletActionPose(BraceletActionPose.Throw, publishParentGraphic: !_nativeThrowAnimation);
         _playSound(_record.ThrowSound);
         _counter = 0;
         ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bracelet, true);
@@ -611,6 +639,12 @@ public sealed class BraceletController
             _object.BeginPendingNativeDrop(player.FacingVector);
         if (_object is null || !_object.Thrown)
             return;
+
+        // The parent release (or script drop) queues the physical throw.
+        // Only this ITEM visit runs itemBeginThrow and clears the held bit.
+        int enabled = _rooms.RuntimeState.ReadWramByte(0xdc00);
+        if ((enabled & 2) != 0)
+            _rooms.RuntimeState.SetWramByte(0xdc00, (byte)(enabled & ~2));
 
         OracleRoomData room = _rooms.CurrentRoom;
         Vector2 ground = _object.GroundPosition;
@@ -725,6 +759,7 @@ public sealed class BraceletController
         parent?.RemoveChild(_object);
         _object.QueueFree();
         _object = null;
+        _rooms.RuntimeState.SetWramByte(0xdc00, 0);
     }
 
     private void FinishProjectileState()

@@ -8,6 +8,8 @@ internal sealed class StalfosDatabase
     internal static StalfosDatabase For(string root)=>Packs.GetOrAdd(root,
         static key=>new Lazy<StalfosDatabase>(()=>new(key))).Value;
     private readonly Dictionary<int,StalfosRecord> _records=[];
+    private readonly Dictionary<int, int[][]> _animationCursors;
+    internal IReadOnlyList<int[]> AnimationCursors(int subId) => _animationCursors[subId];
     internal StalfosBehaviorProfile Behavior {get;}
     internal bool TryGet(int subId, out StalfosRecord record) => _records.TryGetValue(subId, out record);
     internal StalfosRecord Get(int subid)=>_records.TryGetValue(subid,out var record)?record:
@@ -33,6 +35,9 @@ internal sealed class StalfosDatabase
             _records.Add(record.SubId,record);
         }
         if(_records.Count==0)throw new InvalidOperationException($"{table.Path}: missing native Stalfos definitions.");
+        _animationCursors = EnemyAnimationPlayer.LoadNativeCursors(root, "stalfos",
+            _records.Values.ToDictionary(record => record.SubId,
+                record => new[] { record.WalkAnimation, record.JumpAnimation }));
     }
 }
 

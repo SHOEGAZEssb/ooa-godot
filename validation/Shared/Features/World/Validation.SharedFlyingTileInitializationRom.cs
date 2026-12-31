@@ -16,10 +16,14 @@ public sealed partial class ValidationRoot
                 if (game == OracleGame.Ages) root.LoadDebugRoom(4, 0x5b);
                 world.Clear();
                 world.DisableLinkCollisionsAndMenu();
-                var definition = EnemyDefinitionDatabase.For(rooms.AssetRoot).Get(EnemyId.FlyingTile);
                 var profile = FlyingTileBehaviorProfile.For(rooms.AssetRoot);
                 Vector2 spawnerPosition = new(80, 72);
-                var spawner = new FlyingTileSpawnerRoomEntity(0, definition, spawnerPosition, true, world.Random);
+                EnemyPlacementReservations.BeginRoomParse(memory);
+                var room = rooms.CurrentRoom;
+                var placement = new RoomObjectRecord(rooms.ActiveGroup, room.Id, 0, RoomObjectKind.FixedEnemy,
+                    EnemyId.FlyingTile, 0, 1, 1, 72, 80, room.GetPackedPosition(spawnerPosition), 0xff);
+                var spawner = world.PlaceRoomObject(placement, room, EnemyPlacementContext.Unrestricted)
+                    .OfType<FlyingTileSpawnerRoomEntity>().Single();
                 byte packed = profile.Layouts[0].Positions[0];
                 Vector2 tileStart = new((packed & 15) * 16 + 8, (packed >> 4) * 16 + 8);
                 link.WarpTo(tileStart + new Vector2(18, 12));
@@ -27,9 +31,7 @@ public sealed partial class ValidationRoot
                 int parent = 0xd080 + world.EnemySlots.IndexOf(spawner) * 0x100;
                 int child = parent + 0x100;
                 var native = SharedNativeEnemyReference(rooms, link, EnemyId.FlyingTile);
-                native[parent] = 1; native[parent + 1] = EnemyId.FlyingTile;
-                native.Word(parent + 0x0a, (int)spawnerPosition.Y * 256);
-                native.Word(parent + 0x0c, (int)spawnerPosition.X * 256);
+                native.ParseObjectStream([0xf7, 1, EnemyId.FlyingTile, 0, 72, 80, 0xff]);
                 native.SetNativeByte(memory.FieldAddress("wActiveGroup"), (byte)rooms.ActiveGroup);
                 native.SetNativeByte(memory.FieldAddress("wDisabledObjects"), 0);
                 memory.SetField("wDisabledObjects", 0);
@@ -49,10 +51,10 @@ public sealed partial class ValidationRoot
                         FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != expected,
                             $"{game}: flying tile slot ${address:x4} field {field} differs; clone={value}, native={expected}.");
                 }
-                void CheckParent() => CheckSlot(parent, ("id", native[parent + 1]), ("subid", native[parent + 2]),
+                void CheckParent() => CheckSlot(parent, ("enabled", native[parent]), ("id", native[parent + 1]), ("subid", native[parent + 2]),
                     ("state", native[parent + 4]), ("substate", native[parent + 5]), ("var03", native[parent + 3]),
                     ("counter1", native[parent + 6]), ("x_fixed", native.Word(parent + 12)), ("y_fixed", native.Word(parent + 10)));
-                void CheckChild() => CheckSlot(child, ("id", native[child + 1]), ("subid", native[child + 2]),
+                void CheckChild() => CheckSlot(child, ("enabled", native[child]), ("id", native[child + 1]), ("subid", native[child + 2]),
                     ("state", native[child + 4]), ("counter1", native[child + 6]), ("angle", native[child + 9]),
                     ("x_fixed", native.Word(child + 12)), ("y_fixed", native.Word(child + 10)),
                     ("z_fixed", unchecked((short)native.Word(child + 14))), ("speed", native[child + 0x10]),

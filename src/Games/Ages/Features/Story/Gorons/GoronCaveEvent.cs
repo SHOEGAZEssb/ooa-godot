@@ -12,16 +12,13 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
     internal System.Func<int,System.Action<bool>,bool>? OpenSecretMenu { get; set; }
     private readonly List<GoronCaveScriptHost> _actors = new();
     private GroundTreasurePickup? _bombFlower, _prizeTreasure;
-    private NpcCharacter? _exclamation;
-    private bool _exclamationFresh;
-    private int _exclamationCounter;
+    private ExclamationMarkRoomEntity? _exclamation;
     private int _fadeDirection, _fadeCounter, _fadeDelay, _fadeOffset;
     private RoomEventResources? _resources;
     private OracleRoomData? _ownedRoom;
     internal bool PaletteBusy => _fadeDirection != 0;
     internal bool MovingLink => context.Player.AgesLinkCutscenePathActive(this);
     internal IReadOnlyList<GoronCaveScriptHost> Actors => _actors;
-    internal int DanceJumpZ => _actors.FirstOrDefault(a=>a.Actor.Record is {Id:AgesInteractionId.Goron,SubId:2}&&a.Actor.Active)?.JumpZ??0;
     public bool HasState => _actors.Count != 0;
     public bool BlocksGameplay => _actors.Any(actor => actor.InputLocked);
     public bool MenusDisabled => BlocksGameplay||_actors.Any(actor=>actor.MenusDisabled);
@@ -42,14 +39,11 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
     public void UpdateFrame()
     {
         UpdatePresentation();
-        UpdateSlots(false);
+        if (_exclamation is { Finished: true }) _exclamation = null;
     }
-    public void UpdateDuringDialogueFrame() => UpdateSlots(true);
-    private void UpdateSlots(bool dialogue)
+    public void UpdateDuringDialogueFrame()
     {
-        // Script actors, treasure, explosions and falling rocks use the native scheduler.
-        if (!dialogue)
-            RoomEventResources.UpdateExclamation(ref _exclamation,ref _exclamationFresh,ref _exclamationCounter);
+        if (_exclamation is { Finished: true }) _exclamation = null;
     }
     public bool TryInteractNpc(NpcCharacter npc) =>
         _actors.Any(actor => actor.TryInteract(npc));
@@ -85,14 +79,8 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
         }
         _bombFlower = null;
         _prizeTreasure = null;
-        if (deactivateActors)
-            RoomEventResources.RetireExclamation(ref _exclamation, ref _exclamationFresh, ref _exclamationCounter);
-        else
-        {
-            _exclamation = null;
-            _exclamationFresh = false;
-            _exclamationCounter = 0;
-        }
+        if (deactivateActors) _exclamation?.Cancel();
+        _exclamation = null;
         _resources?.ReleaseFullScreenFade();
         context.Player.CancelAgesLinkCutscenePath(this);
         context.Player.EndCutsceneControl(this);
@@ -158,9 +146,11 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
     }
     internal void CreateExclamation(Vector2 position, int frames)
     {
-        if (!context.Entities.InteractionSlotAvailable) return;
-        _exclamation=SpawnEffect(Database.Effect(0x9f,0), position+new Vector2(0,-13));
-        _exclamationFresh=true; _exclamationCounter=frames;
+        // The script helper uses objectCreateExclamationMark and the ordinary
+        // live interaction walk; its bit7 keeps the mark active during text.
+        _exclamation=context.Entities.TryCreateInteractionEntity(new ExclamationMarkSpawn(
+            position.Floor()+new Vector2(0,-13),Duration:frames,Record:Database.Effect(0x9f,0)))
+            as ExclamationMarkRoomEntity;
     }
     internal void CreateBombFlower()
     {
@@ -194,12 +184,6 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
     {
         int[] positions=Database.Bytes("explosion-positions");
         context.Entities.TryCreateInteractionExplosion(new(positions[index*2+1],positions[index*2]),var03:0);
-    }
-    private NpcCharacter SpawnEffect(NpcRecord record, Vector2 position)
-    {
-        var actor=context.Entities.Spawn<NpcCharacter>(new GoronCaveNpcSpawn(
-            record with { X=(int)position.X,Y=(int)position.Y },false));
-        actor.SetAnimationRate(0); return actor;
     }
     internal void CreateDebris(Vector2 position, bool punching)
     {

@@ -34,6 +34,17 @@ internal sealed partial class DungeonOrbRoomEntity : TransitionOffsetNode2D,
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     internal int ToggleMask => _toggleMask;
+    internal int? NativeSubId { get; }
+    internal bool Initialized => _initialized;
+    internal int NativeVisibleFlags { get; private set; }
+
+    // drawAllSprites clears the complete visible byte when the outgoing
+    // part crosses the original scroll draw boundary.
+    internal override void ClearNativeScrollVisibility()
+    {
+        NativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
+    }
     internal int Palette { get; private set; } = 1;
     internal int HitLockout => _hitLockout;
     internal bool PendingHit => _pending;
@@ -68,7 +79,8 @@ internal sealed partial class DungeonOrbRoomEntity : TransitionOffsetNode2D,
             roomData,
             runtime,
             animationTick,
-            playSound)
+            playSound,
+            nativeSubId: record.SubId)
     {
         AssetRoot = visual.AssetRoot;
         if (record.Id != InteractionId.Splash || record.SubId > 0x07)
@@ -85,9 +97,14 @@ internal sealed partial class DungeonOrbRoomEntity : TransitionOffsetNode2D,
         OracleRoomData roomData,
         OracleRuntimeState runtime,
         Func<long> animationTick,
-        Action<int> playSound)
+        Action<int> playSound,
+        int? nativeSubId = null)
     {
         AssetRoot = visual.AssetRoot;
+        if (nativeSubId is int subtype && (subtype is < 0 or > 255 ||
+            (1 << (subtype & PartOrbDatabase.For(AssetRoot).SubidMask)) != toggleMask))
+            throw new ArgumentOutOfRangeException(nameof(nativeSubId));
+        NativeSubId = nativeSubId;
         if (toggleMask is <= 0 or > 0x80 || (toggleMask & (toggleMask - 1)) != 0)
             throw new ArgumentOutOfRangeException(nameof(toggleMask));
         _switchSound = switchSound;
@@ -125,7 +142,9 @@ internal sealed partial class DungeonOrbRoomEntity : TransitionOffsetNode2D,
             _room.SetPositionTileAndCollision(Position, _orbData.BackgroundTile,
                 _orbData.TileCollision, _animationTick(), preserveRenderedTile: true);
             Palette = IsOn ? 2 : 1;
-            Visible = true;
+            NativeVisibleFlags = 0x82;
+            ZIndex = ObjectDrawPriority.FromVisible(NativeVisibleFlags);
+            Visible = (NativeVisibleFlags & 0x80) != 0;
         }
         return ScreenTransitionPresentation.Visible;
     }

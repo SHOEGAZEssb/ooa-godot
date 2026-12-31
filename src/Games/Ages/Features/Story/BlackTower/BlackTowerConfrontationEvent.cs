@@ -43,13 +43,7 @@ internal sealed class BlackTowerConfrontationEvent(RoomEventContext context) : I
     internal void Input(bool enabled)
     {
         _ownsMasks = !enabled;
-        context.Entities.RuntimeState.SetWramByte(AgesWramAddress.wDisabledObjects, enabled ? (byte)0 : (byte)0x81);
-        context.Entities.RuntimeState.SetWramByte(AgesWramAddress.wMenuDisabled, enabled ? (byte)0 : (byte)0x80);
-        if (!enabled)
-        {
-            context.Player.ClearNativeItemParents(); context.Player.DropHeldItemsForScript();
-            context.Player.ApplyInteractionInvincibility(0x80);
-        }
+        NativeScriptInputControl.SetEnabled(context.Entities.RuntimeState, context.Player, enabled);
     }
     internal void Fade(bool fadeOut, int delay = 1, int speed = 1)
     {

@@ -85,6 +85,15 @@ public sealed partial class ValidationRoot
                     {
                         Compare("held slot", s.Memory.ReadWramByte(0xd019), rom[0xd019]);
                         Compare("held type", s.Memory.ReadWramByte(0xd018), rom[0xd018]);
+                        // The normal pickup source visits retain this actual
+                        // physical target until the source clears grab ownership.
+                        if (link.IsCarryingObject && rom[page + state] == grabbed &&
+                            rom[page + substate] < dropped && (rom[page + 0x40] & 2) != 0)
+                        {
+                            var linkSlot = TasObjectSlots.Capture(root._gameplaySession!, link, true).Slots["special"][0];
+                            FailIf(!linkSlot.fields.TryGetValue("related_obj2", out var held) || held is not int pointer ||
+                                pointer != rom.Word(0xd018), $"{at}: held rooster's actual native relation differs.");
+                        }
                     }
                     Compare("offset", s.Memory.ReadField("wLinkGrabState2"), rom.ReadNativeByte(0xcc76));
                     Compare("disabled", s.DisabledObjects, rom.ReadNativeByte(0xcca4));

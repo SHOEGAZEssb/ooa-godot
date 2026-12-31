@@ -60,6 +60,7 @@ public sealed partial class ValidationRoot
             FailIf(((PlayerWorld)link.World).Bracelet.State != BraceletState.SeekingWall || rom[0xd204] != 0 || rom[0xd201] != ItemId.Bracelet,
                 $"{context}: the existing held parent must keep state zero before its rock publication.");
         FailIf(entities.EnemySlots.At(0) != adapter || entities.EnemySlots.At(1)?.PresentationNode is not SpinyBeetleCoverCharacter ||
+            !entities.EnemySlots.NativeEnabledKnown(1) || rooms.RuntimeState.ReadWramByte(rock) != rom[rock] ||
             rom[parent + 1] != 0x1b || rom[rock + 1] != 0x58 || rom[parent + 0x19] != rock >> 8 ||
             adapter.DimitriCollisionType != EnemyId.Beamos || rom[parent + type] != (ObjectCollisionFlags.Enabled | EnemyId.Beamos),
             $"{context}: expected the protected parent before its rock.");
@@ -87,6 +88,7 @@ public sealed partial class ValidationRoot
         }
         Step(1, lift: true, pressed: !heldBeforePublication);
         FailIf(!link.IsCarryingObject || !beetle.ParentVisible || beetle.CoverProtects ||
+            rooms.RuntimeState.ReadWramByte(rock) != rom[rock] || rom[rock] != 3 ||
             rom[rock + 4] != 2 || rom[parent + 0x19] != 0 || (rom[parent + 0x1a] & 0x80) == 0,
             $"{context}: the later rock slot must detach and show the parent on pickup.");
 
@@ -196,13 +198,25 @@ public sealed partial class ValidationRoot
                 beetle.Record.SubId != rom[parent + 2] || (int)beetle.State != rom[parent + 4] ||
                 beetle.Counter1 != rom[parent + 6] || beetle.Angle != rom[parent + 9] ||
                 beetle.Position != Position(parent) || beetle.Health != rom[parent + 0x29] ||
+                beetle.Animation.RemainingUpdates != rom[parent + 0x20] ||
+                beetle.AnimationParameter != rom[parent + 0x21] ||
                 (beetle.Visible && beetle.ParentVisible) != ((rom[parent + 0x1a] & 128) != 0),
                 $"{at}: parent state {beetle.State}/{rom[parent + 4]}, angle {beetle.Angle}/{rom[parent + 9]}, " +
                 $"counter {beetle.Counter1}/{rom[parent + 6]}, XY {beetle.Position}/{Position(parent)}.");
+            if (beetle.Visible && beetle.ParentVisible && beetle.State != SpinyBeetleState.CoveredWaiting)
+                FailIf((0xc0 | ObjectDrawPriority.ToVisibleBucket(beetle.ZIndex)) != rom[parent+0x1a],
+                    $"{at}: physical Spiny Beetle parent draw flags differ from {rom[parent+0x1a]}.");
             var cover = entities.EnemySlots.At(outgoing + counted)?.PresentationNode as SpinyBeetleCoverCharacter;
             FailIf((cover != null) != (rom[child] != 0) || (cover != null) != (tick > 0),
                 $"{at}: cover slot ${child:x4} allocation differs.");
             if (cover == null) return;
+            if (cover.NativeAttached && cover.Visible)
+                FailIf(cover.NativeCoverOamFlags != rom[child+0x1c] ||
+                    (0x80 | ObjectDrawPriority.ToVisibleBucket(cover.ZIndex)) != rom[child+0x1a],
+                    $"{at}: actual attached cover draw priority/palette differs.");
+            FailIf(!entities.EnemySlots.NativeEnabledKnown(outgoing + counted) ||
+                rooms.RuntimeState.ReadWramByte(child) != rom[child],
+                $"{at}: actual cover enabled lifecycle differs.");
             FailIf(cover.Parent != beetle || rom[child + 1] != 0x58 || rom[child + 2] != beetle.Record.SubId ||
                 rom[child + 0x17] != parent >> 8 || rom[parent + 0x19] != child >> 8 ||
                 cover.InitializationPending || rom[child + 4] != 8 || cover.Visible != ((rom[child + 0x1a] & 128) != 0) ||

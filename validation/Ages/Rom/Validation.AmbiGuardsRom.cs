@@ -35,10 +35,27 @@ public sealed partial class ValidationRoot
             rom[0xff94] = seed.Rng1; rom[0xff95] = seed.Rng2;
             rom[0xd024] = 0x80; // Link's initialized collision identity.
             rom[0xd026] = rom[0xd027] = 6;
+            var placed = SharedNativeEnemyReference(_rooms, _player, 0x54);
+            placed[0xcd00] = 0;
+            placed.GeneratePlacementBuffer();
+            var stream = NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot);
+            var bytes = new List<byte>();
+            foreach (var guard in guards.OrderBy(guard => guard.Slot))
+            {
+                var declaration = stream.PlacementInstruction(group, room, null, 0x54, guard.Actor.SubId, guard.Actor.Position);
+                FailIf(declaration.Opcode != 7, "The original Ambi guard fixture requires fixed source placement.");
+                bytes.AddRange([0xf7, (byte)declaration.Flags, (byte)declaration.Id,
+                    (byte)declaration.SubId, (byte)declaration.Y, (byte)declaration.X]);
+            }
+            bytes.Add(0xff);
+            placed.ParseObjectStream(bytes.ToArray());
             foreach (var guard in guards)
             {
                 int address = 0xd080 + guard.Slot * 256;
-                rom[address] = 0x11; rom[address + 1] = 0x54; rom[address + 2] = (byte)guard.Actor.SubId;
+                FailIf(placed[address+1] != 0x54 || placed[address+2] != guard.Actor.SubId ||
+                    _entities.EnemySlots.ReadPublishedEnabled(guard) != placed[address],
+                    $"Ambi guard original physical slot {guard.Slot} enabled differs.");
+                rom[address] = placed[address]; rom[address + 1] = 0x54; rom[address + 2] = (byte)guard.Actor.SubId;
                 rom.Word(address + 10, (int)(guard.Actor.Position.Y * 256));
                 rom.Word(address + 12, (int)(guard.Actor.Position.X * 256));
                 FailIf(!guard.Actor.InitializationPending || guard.Actor.Health!=rom[address+0x29],
@@ -62,6 +79,10 @@ public sealed partial class ValidationRoot
                 {
                     FailIf(_player.PalaceTossSubstate >= 0 && _player.Position != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f),
                         $"Palace toss Link motion differs at update {update}: port={_player.Position}, ROM={rom.Word(0xd00c)/256f},{rom.Word(0xd00a)/256f}, substate={_player.PalaceTossSubstate}/{rom[0xd005]}.");
+                    if (_player.PalaceTossSubstate >= 0)
+                        FailIf(_player.NativeDispatchSubstate(0x0f) != rom[0xd005] ||
+                            rom[0xd005] != 0 && _player.NativeDispatchCounter1(0x0f) != rom[0xd006],
+                            $"Palace toss substate/counter differs at update {update}.");
                     if (_dialogue.IsOpen)
                     {
                         FailIf(rom[0xcba0] == 0 || _player.PalaceTossSubstate != 2 || rom[0xd005] != 2,
@@ -73,7 +94,8 @@ public sealed partial class ValidationRoot
                 {
                     int address = 0xd080 + guard.Slot * 256;
                     var actor = guard.Actor;
-                    FailIf(actor.State != rom[address + 4] || actor.Counter != rom[address + 6] || actor.Counter2 != rom[address + 7] ||
+                    FailIf(_entities.EnemySlots.ReadPublishedEnabled(guard) != rom[address] ||
+                        actor.State != rom[address + 4] || actor.Counter != rom[address + 6] || actor.Counter2 != rom[address + 7] ||
                         actor.Angle != rom[address + 9] || actor.Speed != rom[address + 0x10] ||
                         actor.Health != rom[address + 0x29] ||
                         actor.Position != new Vector2(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f) ||
@@ -123,6 +145,43 @@ public sealed partial class ValidationRoot
             FailIf(!accepted,$"Ambi guard collision${collision:x2} violates its native active-collision mask.");
             StepGameplayUpdates(4,Vector2.Zero,afterUpdate:Compare);
         }
+        // The stealth guard's mode $5a contact is collisionEffect30: LINKDMG_1c
+        // still publishes the contact signal and angle without damaging Link.
+        ReinitializeGameplayForValidation();
+        _inventory.GiveTreasure(TreasureId.Essence, 5);
+        _saveData.SetGlobalFlag(0x0b); _saveData.SetGlobalFlag(0x32);
+        LoadValidationRoom(5, 0xd4);
+        var stealth = _entities.EntityAdapters<AmbiGuardRoomEntity>().Single(actor => actor.Actor.SubId == 0x89);
+        foreach (var other in _entities.EntityAdapters<IRoomEntity>().Where(entity => !ReferenceEquals(entity, stealth)).ToArray())
+            _entities.RetireEntity(other);
+        _inventory.EquipA(0); _inventory.EquipB(0);
+        _player.WarpTo(new(80, 104));
+        var contactRom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 80, 104)
+            { HostileEnemiesEnabled = true, HostilePartsEnabled = true };
+        int contactAt = 0xd080 + stealth.Slot * 256;
+        contactRom[contactAt] = 0x11; contactRom[contactAt + 1] = 0x54; contactRom[contactAt + 2] = 0x89;
+        contactRom.Word(contactAt + 10, (int)(stealth.Actor.Position.Y * 256));
+        contactRom.Word(contactAt + 12, (int)(stealth.Actor.Position.X * 256));
+        contactRom.InitializeLinkGameplay();
+        // Keep the first state-zero visit isolated from all collision consumers.
+        contactRom.AdvanceEnemies(_entities.FrameCounter + 1);
+        stealth.UpdateFrame(new(_player, _entities.FrameCounter + 1, false, null), []);
+        FailIf(stealth.Actor.CollisionMode != 0x5a || !stealth.Actor.CollisionEnabled ||
+            stealth.Actor.Position != new Vector2(contactRom.Word(contactAt + 12), contactRom.Word(contactAt + 10)) / 256,
+            "Stealth body-contact fixture must initialize the native guard before collision.");
+        Vector2 contactLink = stealth.Actor.Position.Floor() - Vector2.Right * 6;
+        _player.WarpTo(contactLink); _player.ResetLinkInvincibility();
+        contactRom.Word(0xd00a, (int)(contactLink.Y * 256));
+        contactRom.Word(0xd00c, (int)(contactLink.X * 256));
+        contactRom[0xd024] = 0x80; contactRom[0xd026] = contactRom[0xd027] = 6;
+        contactRom[0xffb0] = (byte)contactLink.Y; contactRom[0xffb1] = (byte)contactLink.X;
+        contactRom.AdvanceEnemyAndPartCollisions();
+        stealth.HandleLinkContact(_player);
+        FailIf(contactRom[0xd02a] == 0 || !_player.NativeContactSignal ||
+            _player.NativeKnockbackAngle != contactRom[0xd02c] ||
+            _player.PendingContactDamageRaw != 0 || contactRom[0xd025] != 0,
+            "Guard mode $5a must publish its original harmless Link contact/angle, not damage.");
+
         // A scent seed alerts guards but native facing reads hEnemyTarget,
         // rather than the independent scent coordinates in hFFB2/3.
         ReinitializeGameplayForValidation();

@@ -21,6 +21,8 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         throw new NotSupportedException($"{Entity.GetType().Name}: bombchuTargets requires the original ENEMY ID."),
         Entity.Visible, Entity.Position, Entity.CollisionBounds, Entity.Health);
     EnemyCombatSourceDescriptor? ITasEnemySlotIdentity.Source => combatDescriptor.Source;
+    internal virtual int? NativeObjectId => combatDescriptor.Source?.Id;
+    int? ITasEnemySlotIdentity.NativeObjectId => NativeObjectId;
     private bool _seedBurning;
     // updateEnemy always uses enemyStandardUpdate before dispatch. The live
     // state-zero visit owns the imported header, including in-room births.
@@ -30,6 +32,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
             ? EnemyDefinitionDatabase.For(source.AssetRoot).GraphicsHeader(source.Id) : null;
     // bank0.enemyStandardUpdate initializes var3e to $01.
     protected virtual int NativeItemReactionFlags => 1;
+    int? ITasEnemySlotIdentity.NativeItemReactionByte => NativeItemReactionFlags;
     public virtual bool ApplyMinecartCollision(MinecartCollisionRoomEntity item, ICollection<RoomEntitySpawn> spawns)
     {
         if (!item.CollisionEnabled || !Entity.CollisionEnabled || Entity.NativeHitPending || Entity.InvincibilityCounter != 0 ||
@@ -423,6 +426,10 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
     // special combat owners without a source collision identity are explicitly
     // excluded until they supply their native type, rather than borrowing $00.
     public virtual int DimitriCollisionType => combatDescriptor.Source?.Id ?? -1;
+    // enemyLoadGraphicsAndProperties copies the species collision identity,
+    // with bit7 independently owned by the live collision admission flag.
+    int? ITasEnemySlotIdentity.NativeCollisionTypeByte => DimitriCollisionType is >= 0 and < 0x80
+        ? DimitriCollisionType | (Entity.NativeCollisionEnabled ? 0x80 : 0) : null;
     public bool OverlapsMouth(Rect2 hitbox, int mouthZ) =>
         !GaleCaught && !Entity.NativeHitPending && Entity.CollisionEnabled && Entity.InvincibilityCounter == 0 &&
         RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ, mouthZ, 7) &&
@@ -445,7 +452,8 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
     protected void ApplyNativeLinkContactDamage(Player player, int damageQuarters,
         RingDamageSource source = RingDamageSource.Generic)
     {
-        if (player.ApplyEnemyContactDamage(Entity.Position, damageQuarters, source)) OnNativeLinkHit();
+        if (player.ApplyEnemyContactDamage(Entity.Position, damageQuarters, source,
+            nativeContactMask: NativeItemReactionFlags)) OnNativeLinkHit();
     }
 
     protected virtual void OnNativeLinkHit() => Entity.DeferNativeHitStatus();
@@ -680,5 +688,8 @@ internal enum SeedHitResult
 }
 
 internal abstract record RoomEntitySpawn(bool UpdateThisFrame = false);
-internal abstract record EnemySlotSpawn() : RoomEntitySpawn;
+internal abstract record EnemySlotSpawn() : RoomEntitySpawn
+{
+    internal virtual byte? NativeAllocationEnabled => null;
+}
 internal abstract record PartSlotSpawn() : RoomEntitySpawn;

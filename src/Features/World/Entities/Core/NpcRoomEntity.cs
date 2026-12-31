@@ -8,6 +8,8 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
 {
     private readonly bool _initializeStoryOnce, _animateBeforeDialogue, _deleteIfInactiveOnInitialization, _scripted;
     internal NpcInitializationTail InitializationTail { private get; set; } = NpcInitializationTail.RunScript;
+    internal int? NativeInitialVisibleFlags { private get; set; }
+    internal int? NativeInitialOamFlags { private get; set; }
     protected virtual bool Initialized { get; set; }
     internal byte? OrdinaryInitializationGraphics { private get; set; }
     internal bool InitializationGraphicsBeforePredicate { private get; set; } = true;
@@ -23,6 +25,11 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     public virtual bool UpdatesDuringDialogue => _deleteIfInactiveOnInitialization && !Initialized;
     public virtual bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
     internal NpcInteractionCommandHost? Script { get; set; }
+    // Ordinary source adapters may install the script in state0 before
+    // the interpreter publishes its first cursor.
+    internal int NativeGenericHandlerState => Initialized ? 1 : 0;
+    internal int? NativeGenericScriptCursor => Initialized && !Finished && Npc.Active && Script is GenericNpcScriptHost generic
+        ? generic.NativeScriptCursor : null;
     private Func<bool>? _pendingDialogue;
     private bool _storyInitialized;
     public bool RefreshDialogue => Script is not GenericNpcScriptHost { RetainsText: true };
@@ -55,6 +62,7 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
             Initialized=true;
             BeforeInitializationPredicate(frame, spawns);
             DeleteIfRejectedByInitialization();
+            if (!Finished) PublishNativeInitialAppearance();
             if (Finished || !InitializeNpc(frame,spawns)) return;
         }
         if (Finished || UpdateNativeNpc(frame,spawns)) return;
@@ -68,6 +76,13 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
         if (_pendingDialogue?.Invoke() == true) _pendingDialogue = null;
         if (!_animateBeforeDialogue) AdvanceNpc(frame);
         Entity.ProjectNativePosition();
+    }
+    private void PublishNativeInitialAppearance()
+    {
+        if (NativeInitialVisibleFlags is int visible)
+            Entity.SetExplicitDrawPriority(ObjectDrawPriority.FromVisible(visible), (visible & 0x40) != 0);
+        if (NativeInitialOamFlags is int flags)
+            Entity.SetSourceOamFlags(flags);
     }
     protected virtual void BeforeInitializationPredicate(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) { }
     protected virtual bool InitializeNpc(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
@@ -102,7 +117,10 @@ internal class NpcRoomEntity : NpcCharacterRoomEntityAdapter,
     public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         if (!_scripted && !Initialized)
-        { Initialized=true; DeleteIfRejectedByInitialization(); }
+        {
+            Initialized=true; DeleteIfRejectedByInitialization();
+            if (!Finished) PublishNativeInitialAppearance();
+        }
         return Finished ? ScreenTransitionPresentation.Hidden : base.PrepareForScreenTransition(spawns);
     }
     protected virtual void AdvanceNpc(RoomEntityFrame frame)

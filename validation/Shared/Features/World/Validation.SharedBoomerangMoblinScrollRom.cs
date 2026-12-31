@@ -49,6 +49,14 @@ public sealed partial class ValidationRoot
                     {
                         var moblin = (BoomerangMoblinCharacter)actor.Node;
                         int address = 0xd080 + 0x100 * slot;
+                        var physical = TasObjectSlots.Capture(session,player,true).Slots["enemy"][slot];
+                        foreach(var (field,offset) in new (string,int)[]
+                        {
+                            ("collision_radius_y",0x26),("collision_radius_x",0x27),("damage",0x28),("collision_type",0x24),
+                            ("state",4),("counter1",6),("angle",9),("speed",0x10)
+                        })
+                            FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[address+offset],
+                                $"{game}: actual incoming Moblin {field} differs.");
                         FailIf(moblin.InitializationPending || !moblin.Visible ||
                             moblin.Health!=native[address+0x29] || moblin.NativeStandardRandom!=native[address+0x3d] ||
                             (int)moblin.State != native[address + 4] ||

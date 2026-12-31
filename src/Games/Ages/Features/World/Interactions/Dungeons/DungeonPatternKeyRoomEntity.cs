@@ -17,6 +17,7 @@ internal sealed partial class DungeonPatternKeyRoomEntity : Node2D,
     private readonly Func<GroundTreasureGrantRequest, bool> _createTreasure;
     private readonly Func<IRoomEntity, bool> _isOutgoing;
 
+    internal DungeonObjectRecord Record => _record;
     public Node2D Node => this;
     public bool Finished { get; private set; }
 

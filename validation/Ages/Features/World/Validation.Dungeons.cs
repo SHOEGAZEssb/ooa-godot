@@ -132,6 +132,11 @@ public sealed partial class ValidationRoot
         manager.AdvanceEntityFrames(update, _player);
         FailIf(!eyes[0].Visible || !eyes[0].Initialized || eyes[0].Position != initialEyePositions[0],
             "The lower-slot statue eye must initialize on the next pass without starting its aiming update.");
+        // A direct fixture room load does not run the gameplay transition
+        // handler that selects ordinary wScrollMode. Enter that mode before
+        // testing statueEyeball.s state one's eight aiming directions.
+        byte previousScrollMode = runtime.ReadField("wScrollMode");
+        runtime.SetField("wScrollMode", 1);
         ulong fixedEyePixelHash = eyes[0].PixelHash;
         Vector2 firstEyeTileCenter = new(0x98, 0x78);
         for (int direction = 0; direction < 8; direction++)
@@ -151,6 +156,8 @@ public sealed partial class ValidationRoot
                 $"Room 4:24's upper statue eye did not preserve fixed " +
                 $"animation-$04 OAM at aiming direction {direction}.");
         }
+
+        runtime.SetField("wScrollMode", previousScrollMode);
 
         // the whiteout-only handler clears the three dungeon session fields,
         // applies D1's spinner byte, then shows TX_0201 at strict collision.
@@ -1638,7 +1645,7 @@ public sealed partial class ValidationRoot
         }
         FailIf(
             _bracelet.State != BraceletState.GrabbingWall ||
-            _bracelet.Counter != braceletData.GrabPullFrames ||
+            !_bracelet.NativeWallPullTerminal ||
             _currentRoom.GetMetatile(fixedWallCenter) != 0xb0,
             "Failed tryToBreakTile retries restarted LINK_ANIM_MODE_LIFT_3 " +
             "instead of holding its terminal strain frame.");

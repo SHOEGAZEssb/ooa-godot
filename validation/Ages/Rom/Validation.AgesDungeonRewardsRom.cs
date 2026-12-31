@@ -57,6 +57,58 @@ public sealed partial class ValidationRoot
                         $"{game}: reentry visit {visit} differs in reward retirement or resident portal slot.");
                 }
                 FailIf(!script.Finished, $"{game}: original completed reward script must retire without reallocating its portal.");
+                var memory = rooms.RuntimeState;
+                // Stage identical off-portal position and collision admission;
+                // execute the actual interaction to leave state2, then contact
+                // the portal on the same physical slot.
+                player.WarpTo(portal.Node.Position + Vector2.Down * 24);
+                void PlaceNative(Vector2 position)
+                {
+                    native.Word(0xd00a, (int)(position.Y * 256));
+                    native.Word(0xd00c, (int)(position.X * 256));
+                }
+                PlaceNative(player.PrecisePosition);
+                world.EnableLinkCollisionsAndMenu();
+                foreach (string field in new[] { "wDisabledObjects", "wMenuDisabled", "wDisableLinkCollisionsAndMenu", "wLinkDeathTrigger", "wcc95", "wLinkInAir" })
+                {
+                    memory.SetField(field, 0);
+                    native.SetNativeByte(memory.FieldAddress(field), 0);
+                }
+                native[0xd024] = 0x80;
+                void StepPortal(int visit)
+                {
+                    native.AdvanceInteractions(visit);
+                    using var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, player);
+                    while (pass.MoveNext()) { }
+                    var captured = TasObjectSlots.Capture(session, player, true).Slots["interaction"][scriptSlot + 1];
+                    foreach (var (field, expected) in new (string, int)[]
+                    {
+                        ("enabled", native[portalAt]), ("id", native[portalAt + 1]), ("subid", native[portalAt + 2]),
+                        ("state", native[portalAt + 4]), ("x_fixed", native.Word(portalAt + 12)),
+                        ("y_fixed", native.Word(portalAt + 10)), ("visible_flags", native[portalAt + 0x1a]),
+                        ("collision_radius_y", native[portalAt + 0x26]), ("collision_radius_x", native[portalAt + 0x27]),
+                        ("anim_counter", native[portalAt + 0x20]), ("anim_parameter", native[portalAt + 0x21])
+                    })
+                        FailIf(!captured.fields.TryGetValue(field, out object? observed) || observed is null ||
+                            Convert.ToInt32(observed) != expected, $"{game}: actual miniboss portal {field} differs.");
+                    if (native[portalAt + 4] == 3)
+                        FailIf(!captured.fields.TryGetValue("counter1", out object? counter) ||
+                            Convert.ToInt32(counter) != native[portalAt + 6], $"{game}: actual portal spin countdown differs.");
+                }
+                StepPortal(4);
+                FailIf(native[portalAt + 4] != 1 || !player.CanEnterMinibossPortal,
+                    $"{game}: staged off-portal position must admit the original portal's waiting state.");
+                player.SetScriptedPosition(portal.Node.Position);
+                PlaceNative(player.PrecisePosition);
+                memory.SetWramByte(0xd01a, 0xc1);
+                native[0xd01a] = 0xc1;
+                StepPortal(5);
+                FailIf(native[portalAt + 4] != 3 || native[0xd01a] != 0x82 ||
+                    !player.NativeLinkVisibilityPublished || memory.ReadWramByte(0xd01a) != native[0xd01a] ||
+                    memory.ReadField("wLinkForceState") != native.ReadNativeByte(memory.FieldAddress("wLinkForceState")),
+                    $"{game}: portal interaction must publish the actual $82 visibility byte on contact, before Link state08.");
+                for (int visit = 6; visit <= 9; visit++) StepPortal(visit);
+
             });
     }
 

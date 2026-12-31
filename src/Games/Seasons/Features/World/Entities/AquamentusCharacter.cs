@@ -125,7 +125,7 @@ internal sealed partial class AquamentusCharacter : EnemyCharacter
         switch(State)
         {
             case 8:
-                if(!TrySpawnNativePart(new BossShadowSpawn(()=>Position,()=>ZFixed>>8,()=>!IsDead,2,12),spawns))return;
+                if(!TrySpawnNativePart(new BossShadowSpawn(this,()=>ZFixed>>8,()=>!IsDead,2,12),spawns))return;
                 State=9;ActiveCollisionMode=EnemyCollisionMode.AquamentusBody;PoseMask=1;Counter=90;return;
             case 9:
                 if(((ZFixed>>8)&255)>=0xf4){State=10;PoseMask=2;return;}

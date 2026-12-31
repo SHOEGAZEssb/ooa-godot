@@ -70,6 +70,24 @@ public partial class ValidationRoot
                     FailIf(part.Finished != (rom[0xd0c0] == 0) || part.HitLockout != -unchecked((sbyte)rom[0xd0eb]) ||
                         _entities.RuntimeState.ReadWramByte(AgesGameContent.SwitchStateAddress) != rom[0xcdd3],
                         $"{context}: part lifetime/lockout/shared switch state differs: runtime={part.HitLockout}/${_entities.RuntimeState.ReadWramByte(AgesGameContent.SwitchStateAddress):x2}, native={unchecked((sbyte)rom[0xd0eb])}/${rom[0xcdd3]:x2}, hit=${rom[0xd0ea]:x2}, state=${rom[0xd0c4]:x2}.");
+                    if (!part.Finished)
+                    {
+                        var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][0];
+                        var fields = new System.Collections.Generic.Dictionary<string,int>
+                        {
+                            ["enabled"]=rom[0xd0c0], ["id"]=rom[0xd0c1], ["subid"]=rom[0xd0c2], ["state"]=rom[0xd0c4],
+                            ["x_fixed"]=rom.Word(0xd0cc), ["y_fixed"]=rom.Word(0xd0ca)
+                        };
+                        if (part.NativeInitialized)
+                        {
+                            fields["z_fixed"]=unchecked((short)rom.Word(0xd0ce)); fields["var30"]=rom[0xd0f0];
+                            fields["hit_pending"]=(rom[0xd0ea]&0x80)!=0?1:0; fields["invincibility_counter"]=rom[0xd0eb];
+                            fields["collision_radius_x"]=rom[0xd0e7]; fields["collision_radius_y"]=rom[0xd0e6];
+                        }
+                        foreach (var (field,value) in fields)
+                            FailIf(!captured.fields.TryGetValue(field,out var actual)||Convert.ToInt32(actual)!=value,
+                                context+$": actual PART switch {field} differs.");
+                    }
                     FailIf(_currentRoom.Layout[c.Switch] != rom[0xcf00+c.Switch] ||
                         _currentRoom.GetTerrainInfo(Point(c.Switch)).Collision != rom[0xce00+c.Switch] ||
                         _currentRoom.GetUnderlyingMetatile(Point(c.Switch)) != rom.Underlying(c.Switch),

@@ -99,13 +99,27 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     public string Message => Record.Message;
     public int TextId => NativeState?.Word(0x72) ?? Record.TextId;
     internal NativeInteractionState? NativeState { get; private set; }
+    internal bool NativeScriptCollisionRadiiPublished { get; private set; }
+    internal bool NativeScriptButtonPublished { get; private set; }
+    internal bool NativeScriptTextIdPublished { get; private set; }
+    internal void PublishNativeScriptTextId() => NativeScriptTextIdPublished = NativeState is not null;
+    internal void PublishNativeScriptButton() => NativeScriptButtonPublished = NativeState is not null;
+    internal bool NativeFacingCooldownPublished { get; private set; }
+    internal void PublishNativeScriptCollisionRadii() =>
+        NativeScriptCollisionRadiiPublished = NativeState is not null;
     public new Vector2 Position
     {
         get => NativeState?.Position ?? base.Position;
         set { if (NativeState is { } state) state.Position = value; base.Position = NativeState?.Position ?? value; }
     }
     internal void BindNativeState(NativeInteractionState? state)
-    { ProjectNativePosition(); NativeState = state; ProjectNativePosition(); }
+    {
+        ProjectNativePosition();
+        if (!ReferenceEquals(NativeState, state))
+            NativeScriptCollisionRadiiPublished = NativeFacingCooldownPublished = NativeScriptButtonPublished = NativeScriptTextIdPublished = false;
+        NativeState = state;
+        ProjectNativePosition();
+    }
     internal void ProjectNativePosition()
     { if (NativeState is { } state) base.Position = state.Position; }
     public int TextPosition => _textPosition;
@@ -115,6 +129,24 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     public Rect2 SpriteBounds => new(Position + new Vector2(-8, -8), new Vector2(16, 16));
     public int CurrentFrameColumn => GetFrameColumn();
     public int CurrentAnimationFrame => _animationFrame;
+    private int[][]? _nativeFacingCursors;
+    private int[]? _nativeScriptCursors;
+    internal int? CurrentNativeAnimationPointer => NativeAnimationPointerAfterFrame(_animationFrame);
+
+    internal int? NativeAnimationPointerAfterFrame(int frame)
+    {
+        if (CurrentAnimation.Count == 0) return null;
+        var cursors = _scriptAnimationActive ? _nativeScriptCursors : _nativeFacingCursors?[(int)_facing];
+        return cursors?[frame];
+    }
+    internal void InitializeNativeFacingCursors(int[][] cursors)
+    {
+        if (cursors.Length != _facingAnimations.Length ||
+            cursors.Where((frames, direction) => frames.Length != _facingAnimations[direction].Count).Any())
+            throw new InvalidOperationException("Native facing cursor count differs from the imported animation.");
+        _nativeFacingCursors = cursors;
+    }
+
     internal bool IsLogicOnly => _logicOnly;
     private bool _nativeGraphicsDeferred;
     private static readonly List<NpcCharacterAnimationFrame> NoAnimation = [];
@@ -224,6 +256,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     };
 
     public Rect2 BodyBounds => ObjectCollisionBounds;
+    internal Vector2 LiveCollisionRadii => new(_collisionRadiusX, _collisionRadiusY);
     public Rect2 ObjectCollisionBounds => new(
         Position - new Vector2(_collisionRadiusX, _collisionRadiusY),
         new Vector2(_collisionRadiusX * 2.0f, _collisionRadiusY * 2.0f));
@@ -278,6 +311,9 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         _nativeVisible = false;
         _logicOnly = false;
         _nativeGraphicsDeferred = false;
+        _nativeFacingCursors = null;
+        _nativeScriptCursors = null;
+        NativeFacingCooldownPublished = NativeScriptButtonPublished = NativeScriptTextIdPublished = false;
         _nativeDrawFlagsCleared = false;
         _nativeHiddenDrawFlags = null;
         _terrainEffectsEnabled = false;
@@ -335,11 +371,11 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         _collisionRadiusX = radiusX;
     }
 
-    internal void InitializeCollisionRadii()
+    internal void InitializeCollisionRadii(OracleGame game)
     {
-        // Ages scriptCmd_initNpcHitbox ($eb) preserves both radii when Y
-        // is already nonzero. The macro comment describes Seasons instead.
-        if (_collisionRadiusY == 0)
+        // scriptCmd_initNpcHitbox ($eb): Ages preserves both radii when
+        // Y is already nonzero; Seasons always writes the six-pixel pair.
+        if (game == OracleGame.Seasons || _collisionRadiusY == 0)
             SetCollisionRadii(6, 6);
     }
 
@@ -358,12 +394,16 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     internal bool RegisterScriptButton(bool replace)
     {
         PressedAButton = 0;
+        // objectAddToAButtonSensitiveObjectList writes the source byte
+        // before searching for a list entry, even if the list is full.
+        PublishNativeScriptButton();
         if (replace) RegisterButton?.Invoke(false);
         _scriptButtonSensitive = RegisterButton?.Invoke(true) != false;
         return _scriptButtonSensitive;
     }
     internal bool ScriptButtonSensitive => _scriptButtonSensitive;
     internal int NativeAngle => _nativeNpcAngle;
+    internal int NativeFacingCooldown => (int)_faceCooldownFrames;
     internal void SetNativeAngle(int angle)
     {
         if (angle is < 0 or > 0xff) throw new ArgumentOutOfRangeException(nameof(angle));
@@ -530,6 +570,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
 
         if (Record.CanFace)
         {
+            NativeFacingCooldownPublished = true;
             if (_faceCooldownFrames > 0.0)
             {
                 _faceCooldownFrames = Math.Max(
@@ -739,13 +780,16 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
 
     internal void SetScriptAnimation(
         string encodedAnimation,
-        int[]? frameSourceOffsets)
+        int[]? frameSourceOffsets, int[]? nativeAnimationCursors = null)
     {
         _scriptAnimationSource = encodedAnimation;
+        _nativeScriptCursors = nativeAnimationCursors;
         _scriptAnimationSourceOffsets = frameSourceOffsets is null
             ? null
             : (int[])frameSourceOffsets.Clone();
         RebuildScriptAnimation();
+        if (_nativeScriptCursors is { } cursors && cursors.Length != _scriptAnimation.Count)
+            throw new InvalidOperationException("Native script cursor count differs from the imported animation.");
         _animationFrame = 0;
         _animationTicks = 0.0;
         _animationParameterConsumed=false;
@@ -815,6 +859,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         string downAnimation,
         string leftAnimation)
     {
+        _nativeFacingCursors = null; // replacing directional source invalidates the previous cursor metadata.
         Record = Record with
         {
             UpAnimation = upAnimation,
@@ -982,6 +1027,19 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     /// their graphics record's base palette, but native handlers can replace
     /// those bits after interactionInitGraphics (for example $3c:$03).
     /// </summary>
+    private int? _sourceOamFlags;
+    internal int? NativeExplicitOamFlags => _sourceOamFlags is int flags
+        ? (flags & 0xf8) | Record.Palette : null;
+
+    // A concrete source handler selects the atlas bank and palette together.
+    // The managed sprite still renders through its actual source image.
+    internal void SetSourceOamFlags(int flags)
+    {
+        if (flags is < 0 or > 0xff) throw new ArgumentOutOfRangeException(nameof(flags));
+        _sourceOamFlags = flags;
+        SetBasePalette(flags & 7);
+    }
+
     internal void SetBasePalette(int palette)
     {
         if (palette is < 0 or > 7)

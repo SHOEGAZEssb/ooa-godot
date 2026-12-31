@@ -24,6 +24,16 @@ internal sealed class ExclamationMarkRoomEntity(NpcCharacter actor,int frames)
         if(!_initialized)Advance();
         return Finished || !Entity.Visible ? ScreenTransitionPresentation.Hidden : ScreenTransitionPresentation.Visible;
     }
+    internal void Cancel()
+    {
+        if (Finished) return;
+        Finished = true;
+        // interactionDelete releases the page on this actual handler visit.
+        // Deactivate instead of mutating the manager's entity collection
+        // while a parent room actor is being retired during room cleanup.
+        if (GodotObject.IsInstanceValid(Entity) && !Entity.IsRetired)
+            Entity.SetActive(false);
+    }
     private void Advance()
     {
         if(Finished)return;
@@ -33,7 +43,7 @@ internal sealed class ExclamationMarkRoomEntity(NpcCharacter actor,int frames)
         if(_counter!=255)
         {
             _counter=unchecked((byte)(_counter-1));
-            if(_counter==0) {Finished=true; return;}
+            if(_counter==0) {Cancel(); return;}
         }
         Entity.AdvanceAnimationUpdates(1);
     }

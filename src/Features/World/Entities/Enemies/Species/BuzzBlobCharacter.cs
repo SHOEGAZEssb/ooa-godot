@@ -1,8 +1,9 @@
 
 namespace Oracles;
 
-internal sealed partial class BuzzBlobCharacter : EnemyCharacter
+internal sealed partial class BuzzBlobCharacter : EnemyCharacter, ITerrainShadowSource
 {
+    int? ITerrainShadowSource.TerrainShadowZHigh => !InitializationPending ? BurnZFixed >> 8 : null;
     internal override bool InitializationPending => State == 0;
     private BuzzBlobBehaviorProfile? _behaviorSourceCache;
     private BuzzBlobBehaviorProfile _behavior => _behaviorSourceCache ??= BuzzBlobBehaviorProfile.For(AssetRoot);
@@ -22,6 +23,8 @@ internal sealed partial class BuzzBlobCharacter : EnemyCharacter
     internal int State { get; private set; }
     internal int Counter { get; private set; }
     internal int Angle { get; private set; }
+    internal int NativeSpeed => _behavior.Speed;
+    internal int NativeFormAnimation => IsCukeman ? 2 : 0;
     internal bool IsCukeman { get; private set; }
     internal override bool CollisionEnabled => !_burnCollisionDisabled && !_shockPending && State != 0x0a && base.CollisionEnabled;
 
@@ -77,6 +80,7 @@ internal sealed partial class BuzzBlobCharacter : EnemyCharacter
         // subsequently decrements that same byte, rather than starting at zero.
         _scent.Initialize(ConsumeNativeStandardInit(_random).Value);
         State = 8;
+        ZIndex = ObjectDrawPriority.BehindLinkZIndex; // ecom_setSpeedAndState8AndVisible: visiblec2.
         Visible = true;
     }
 
@@ -148,7 +152,7 @@ internal sealed partial class BuzzBlobCharacter : EnemyCharacter
                 if (--Counter == 0)
                 {
                     State = 8;
-                    RestartAnimation(IsCukeman ? 2 : 0);
+                    RestartAnimation(NativeFormAnimation);
                 }
                 break;
         }

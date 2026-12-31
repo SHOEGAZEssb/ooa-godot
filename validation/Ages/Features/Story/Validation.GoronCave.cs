@@ -25,6 +25,18 @@ public sealed partial class ValidationRoot
             {
                 int address=0xd040+slot*256;
                 var actor=(GoronCaveRoomEntity)_entities.InteractionSlots.Resolve(slot)!;
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("var03",3) })
+                    FailIf(captured.fields[field] is not int value || value != native[address+offset],
+                        $"Goron punch slot {slot:x} {field} differs at visit {visit}.");
+                FailIf(!captured.fields.TryGetValue("visible", out var visible) ||
+                    Convert.ToBoolean(visible) != ((native[address+0x1a]&0x80)!=0) ||
+                    !captured.fields.TryGetValue("visible_flags", out var flags) ||
+                    Convert.ToInt32(flags) != native[address+0x1a] ||
+                    ((native[address+0x1a]&0x80)!=0 &&
+                    (!captured.fields.TryGetValue("oam_flags", out var palette) ||
+                    Convert.ToInt32(palette) != native[address+0x1c])),
+                    $"Goron punch slot {slot:x} actual visibility/palette differs on visit {visit}.");
                 FailIf(actor.Npc.CurrentAnimationCounter!=native[address+0x20] ||
                     actor.Npc.CurrentAnimationParameter!=native[address+0x21],
                     $"Goron punch slot {slot:x} animation differs at visit {visit}: clone {actor.Npc.CurrentAnimationCounter}/{actor.Npc.CurrentAnimationParameter}, ROM {native[address+0x20]}/{native[address+0x21]}.");
@@ -91,6 +103,269 @@ public sealed partial class ValidationRoot
             memory.ReadField("wLoadedTreeGfxIndex") != 0,
             "The original extra graphics request must be consumed by the arrival refresh.");
         ReinitializeGameplayForValidation();
+    }
+
+    [Godot.IgnoreMember]
+    private void ValidateGoronDancerSlotRom()
+    {
+        ReinitializeGameplayForValidation();
+        LoadValidationRoom(2, 0xed);
+        _player.WarpTo(new Vector2(0x58, 0x78));
+        var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom,
+            0, (int)_player.PrecisePosition.X, (int)_player.PrecisePosition.Y);
+        native[0xcc05] = 1;
+        native.InitializeRoomInteractions();
+        native[0xcd00] = 1;
+        // A retired clone owner left bit7 in physical page D7. The actual
+        // native allocator starts at enabled=1, not a stale update flag.
+        FailIf(_entities.InteractionSlots.At(7) is not null,
+            "The stale-slot fixture requires an unallocated support dancer page.");
+        _runtimeState.SetWramByte(0xd740, 0x81);
+
+        void Visit()
+        {
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            native.AdvanceInteractions(_entities.FrameCounter);
+        }
+
+        for (int visit = 0; visit < 4; visit++)
+        {
+            Visit();
+            var actor = _entities.EntityAdapters<GoronCaveRoomEntity>().Single(entity =>
+                entity.Npc.Record is { Id: AgesInteractionId.Goron, SubId: 0 });
+            int slot = _entities.InteractionSlot(actor.Npc), address = 0xd040 + slot * 256;
+            if (native[address + 4] == 1)
+            {
+                var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot].fields;
+                FailIf(!fields.TryGetValue("var31",out var latch) || Convert.ToInt32(latch)!=native[address+0x31],
+                    $"Graceful Goron first actual source state1 button latch visit {visit}: {latch}/{native[address+0x31]:x2}.");
+            }
+        }
+        var dancers = _entities.EntityAdapters<GoronCaveRoomEntity>().Where(entity =>
+            entity.Npc.Record is { Id: AgesInteractionId.Goron, SubId: 1 }).ToArray();
+        FailIf(dancers.Length != 7, "The original dance hall allocates seven supporting Gorons.");
+        void AssertSlots(bool dancing)
+        {
+            var slots = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"];
+            foreach (var dancer in dancers)
+            {
+                int slot = _entities.InteractionSlot(dancer.Npc), address = 0xd040 + slot * 256;
+                var fields = slots[slot].fields;
+                FailIf(native[address + 1] != 0x66 || native[address + 2] != 1 ||
+                    native[address + 4] != (dancing ? 2 : 1),
+                    $"Support dancer slot {slot}: original physical dispatch differs.");
+                foreach (var (field, expected) in new (string, int)[]
+                {
+                    ("enabled", native[address]),
+                    ("collision_radius_y", native[address + 0x26]), ("collision_radius_x", native[address + 0x27]),
+                    ("x_fixed", native.Word(address + 12)), ("y_fixed", native.Word(address + 10)),
+                    ("z_fixed", unchecked((short)native.Word(address + 14))),
+                    ("anim_counter", native[address + 0x20]), ("anim_parameter", native[address + 0x21]),
+                    ("oam_flags_backup", native[address + 0x1b]), ("oam_flags", native[address + 0x1c]),
+                    ("animation_pointer", native.Word(address + 0x22)),
+                    ("angle", native[address + 0x09]), ("invincibility_counter", native[address + 0x2b]),
+                    ("var31", native[address + 0x31]),
+                    ("related_obj2", native.Word(address + 0x18))
+                })
+                    FailIf(!fields.TryGetValue(field, out object? observed) || observed is null ||
+                        Convert.ToInt32(observed) != expected,
+                        $"Support dancer slot {slot}: {field} {fields[field]}/{expected}, dancing={dancing}.");
+                if (!dancing)
+                    FailIf(!fields.TryGetValue("var37", out var facingBase) || Convert.ToInt32(facingBase) != native[address + 0x37],
+                        $"Support dancer slot {slot}: actual imported directional animation base differs.");
+            }
+        }
+        AssertSlots(false);
+        // wScrollMode=$08 admits only state zero or enabled bit7. The
+        // actual restricted dispatch must freeze every initialized dancer,
+        // including the reused D7 page, over multiple visits.
+        native[0xcd00] = 8;
+        for (int visit = 0; visit < 3; visit++)
+        {
+            _entities.DispatchScrollingObjects(_player);
+            native.AdvanceInteractions(_entities.FrameCounter);
+            AssertSlots(false);
+        }
+        native[0xcd00] = 1;
+        // Enter the real state2 branch with a deliberately nonzero fractional
+        // Link height. Both physical dispatchers independently copy it.
+        _runtimeState.SetWramByte(0xcfd4, 1); native[0xcfd4] = 1;
+        _runtimeState.SetWramByte(0xcfd2, 6); native[0xcfd2] = 6;
+        _player.SetCutsceneDrawZFixed(-0x345); native.Word(0xd00e, -0x345);
+        Visit();
+        AssertSlots(true);
+        _player.SetCutsceneDrawZFixed(-0x189); native.Word(0xd00e, -0x189);
+        Visit();
+        AssertSlots(true);
+        _runtimeState.SetWramByte(0xcfd4, 0); native[0xcfd4] = 0;
+        Visit();
+        AssertSlots(false); // @gotoState1 retains the last copied Z.
+
+        // Stage the same instructor state immediately after the source
+        // script handoff. Execute the actual subsequent original state2
+        // dispatch, including one real jump pattern selected from the
+        // imported native rounds, not precomputed countdowns or height.
+        var instructor = _entities.EntityAdapters<GoronCaveRoomEntity>().Single(entity =>
+            entity.Npc.Record is { Id: AgesInteractionId.Goron, SubId: 0 });
+        var host = instructor.Host!;
+        var dance = host.Dance!;
+        int instructorSlot = _entities.InteractionSlot(instructor.Npc);
+        int instructorAddress = 0xd040 + instructorSlot * 256;
+        var instructorFields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][instructorSlot].fields;
+        FailIf(instructorFields["counter1"] is not int scriptCounter || scriptCounter != native[instructorAddress + 6] ||
+            instructorFields["collision_radius_y"] is not int initialY || initialY != native[instructorAddress + 0x26] ||
+            instructorFields["collision_radius_x"] is not int initialX || initialX != native[instructorAddress + 0x27] ||
+            instructorFields["angle"] is not int facingAngle || facingAngle != native[instructorAddress + 9] ||
+            instructorFields["invincibility_counter"] is not int facingCooldown || facingCooldown != native[instructorAddress + 0x2b] ||
+            instructorFields["oam_flags_backup"] is not int initialBackup || initialBackup != native[instructorAddress + 0x1b] ||
+            instructorFields["oam_flags"] is not int initialFlags || initialFlags != native[instructorAddress + 0x1c] ||
+            instructorFields["animation_pointer"] is not int initialCursor || initialCursor != native.Word(instructorAddress + 0x22) ||
+            instructorFields["var31"] is not int button || button != native[instructorAddress + 0x31],
+            "Graceful Goron must publish the actual state1 script countdown, collision radii and native facing registers.");
+        dance.ScriptEnded();
+        FailIf(dance.State != 2 || dance.Counter != 29,
+            "The instructor must finish the source script handoff before the demonstration.");
+        native[instructorAddress + 4] = 2;
+        native[instructorAddress + 5] = 0;
+        native[instructorAddress + 6] = 29;
+        int level = -1, pattern = -1;
+        string[] levels = ["platinum", "gold", "silver", "bronze"];
+        for (int l = 0; l < levels.Length && pattern < 0; l++)
+        {
+            var moves = host.Database.Bytes("dance-" + levels[l]);
+            for (int round = 0; round < 10 && pattern < 0; round++)
+                for (int beat = 0; beat <= 11; beat++)
+                    if (moves.Skip(round * 16 + beat).Take(5).All(move => move == 2))
+                    { level = l; pattern = round; break; }
+        }
+        FailIf(pattern < 0, "The original dance tables must contain a five-B jump pattern.");
+        foreach (var (address, value) in new (int, int)[]
+        { (0xcfdd, level), (0xcfde, 1), (0xcee0, pattern), (0xcfd2, 2), (0xcfd4, 0) })
+        {
+            _runtimeState.SetWramByte(address, (byte)value);
+            native[address] = (byte)value;
+        }
+        var random = _random.CaptureState();
+        native[0xff94] = random.Rng1;
+        native[0xff95] = random.Rng2;
+        _player.SetCutsceneDrawZFixed(0);
+        native.Word(0xd00e, 0);
+        bool jumped = false, landed = false;
+        int visits = 0;
+        while (dance.State == 2 && visits < 800)
+        {
+            int before = dance.Substate;
+            Visit();
+            visits++;
+            if (dance.Substate == 3) jumped = true;
+            if (before == 3 && dance.Substate != 3) landed = true;
+            var expectedZ = unchecked((short)native.Word(instructorAddress + 14));
+            var expectedSpeedZ = unchecked((short)native.Word(instructorAddress + 0x14));
+            FailIf(dance.State != native[instructorAddress + 4] || dance.Substate != native[instructorAddress + 5] ||
+                dance.Counter != native[instructorAddress + 6] || dance.ZFixed != expectedZ || dance.SpeedZ != expectedSpeedZ,
+                $"Graceful Goron visit {visits}: state {dance.State}/{native[instructorAddress+4]}, substate {dance.Substate}/{native[instructorAddress+5]}, countdown {dance.Counter}/{native[instructorAddress+6]}, Z {dance.ZFixed}/{expectedZ}, speedZ {dance.SpeedZ}/{expectedSpeedZ}.");
+            if (dance.State is >= 2 and <= 4)
+            {
+                var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][instructorSlot].fields;
+                FailIf(fields["substate"] is not int substate || substate != dance.Substate ||
+                    fields["counter1"] is not int counter || counter != dance.Counter ||
+                    fields["z_fixed"] is not int z || z != expectedZ ||
+                    fields["speed_z"] is not int speedZ || speedZ != expectedSpeedZ ||
+                    fields["collision_radius_y"] is not int radiusY || radiusY != native[instructorAddress + 0x26] ||
+                    fields["collision_radius_x"] is not int radiusX || radiusX != native[instructorAddress + 0x27] ||
+                    fields["angle"] is not int angle || angle != native[instructorAddress + 0x09] ||
+                    fields["invincibility_counter"] is not int cooldown || cooldown != native[instructorAddress + 0x2b] ||
+                    fields["oam_flags_backup"] is not int backup || backup != native[instructorAddress + 0x1b] ||
+                    fields["oam_flags"] is not int flags || flags != native[instructorAddress + 0x1c] ||
+                    fields["animation_pointer"] is not int cursor || cursor != native.Word(instructorAddress + 0x22),
+                    $"Graceful Goron visit {visits}: TAS capture does not expose the active native dance registers.");
+            }
+        }
+        FailIf(!jumped || !landed || dance.State != 3,
+            "The source demonstration must jump, land, and reach the real player-input state.");
+        ValidateGoronSupportScriptContinuationRom();
+    }
+
+    [Godot.IgnoreMember]
+    private void ValidateGoronSupportScriptContinuationRom()
+    {
+        ReinitializeGameplayForValidation(); LoadValidationRoom(2, 0xed);
+        _player.WarpTo(new Vector2(0x58, 0x78));
+        var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom,
+            0, (int)_player.PrecisePosition.X, (int)_player.PrecisePosition.Y);
+        native[0xcc05] = 1; native.InitializeRoomInteractions(); native[0xcd00] = 1;
+        void Visit()
+        {
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            native.AdvanceInteractions(_entities.FrameCounter);
+        }
+        for (int i = 0; i < 4; i++) Visit();
+        var support = _entities.EntityAdapters<GoronCaveRoomEntity>().First(a => a.Npc.Record.SubId == 1);
+        int slot = _entities.InteractionSlot(support.Npc), at = 0xd040 + slot * 256;
+        int idleAddress = native.Word(at + 0x18);
+        FailIf(!support.Host!.TryInteract(support.Npc), "Supporting dancer must accept its actual A-button latch.");
+        native[at + 0x31] = 1;
+        bool opened = false, progressed = false, returned = false, observedCall = false;
+        for (int i = 0; i < 12; i++)
+        {
+            Visit();
+            int pointer = native.Word(at + 0x18);
+            var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot].fields;
+            FailIf(fields["related_obj2"] is not int observed || observed != pointer,
+                $"Supporting dancer continuation at visit {i}: {fields["related_obj2"]}/{pointer:x4}.");
+            progressed |= pointer != idleAddress;
+            // The original call stores the address of the scriptjump at the
+            // caller; it is consumed by retscript, not cleared on return.
+            if (pointer >= idleAddress + 6)
+            {
+                observedCall = true;
+                FailIf(!fields.TryGetValue("var35", out var low) || !fields.TryGetValue("var36", out var high) ||
+                    low is not int lo || lo != native[at + 0x35] || high is not int hi || hi != native[at + 0x36] ||
+                    native.Word(at + 0x35) != idleAddress + 4,
+                    $"Supporting dancer visit {i}: actual active native script return differs.");
+            }
+            else
+                FailIf(fields.ContainsKey("var35") || fields.ContainsKey("var36"),
+                    $"Supporting dancer visit {i}: stale return bytes must not be published outside a call.");
+            if (_dialogue.IsOpen)
+            {
+                opened = true;
+                FailIf(native[0xcba0] == 0, "Original supporting dancer did not open text.");
+                // Leave both actual interpreters blocked for this visit;
+                // then dismiss the same textbox before the next dispatch.
+                if (i > 3) { _dialogue.Close(); native[0xcba0] = 0; }
+            }
+            if (opened && pointer == idleAddress && !_dialogue.IsOpen) { returned = true; break; }
+        }
+        FailIf(!opened || !progressed || !returned || !observedCall, "Supporting dancer must traverse the native call/text/return path.");
+        // The script interpreter is disposed at the actual outgoing room
+        // handoff, before the physical interaction page is deleted.
+        FailIf(!support.Host.TryInteract(support.Npc), "Supporting dancer must have a live button latch before the scroll.");
+        native[at + 0x31] = 1;
+        var instructor = _entities.EntityAdapters<GoronCaveRoomEntity>().Single(a => a.Npc.Record.SubId == 0);
+        int instructorSlot = _entities.InteractionSlot(instructor.Npc), instructorAt = 0xd040 + instructorSlot * 256;
+        var instructorBefore = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][instructorSlot].fields;
+        FailIf(!instructorBefore.TryGetValue("var31", out var instructorLatch) ||
+            Convert.ToInt32(instructorLatch) != native[instructorAt + 0x31],
+            "Graceful Goron must have its actual registered latch before scroll.");
+        _transitions.BeginValidationScroll(_player, Vector2I.Down, 0xfd);
+        native.BeginObjectScroll();
+        FailIf(!_entities.IsOutgoingEntity(support), "Supporting dancer must retain its outgoing physical allocation.");
+        for (int visit = 0; visit < 2; visit++)
+        {
+            _entities.DispatchScrollingObjects(_player);
+            native.AdvanceInteractions(_entities.FrameCounter+visit);
+            var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot].fields;
+            FailIf(!fields.TryGetValue("var31", out var button) || Convert.ToInt32(button) != native[at+0x31] ||
+                !fields.TryGetValue("related_obj2", out var cursor) || Convert.ToInt32(cursor) != native.Word(at+0x18),
+                "Outgoing supporting dancer must retain its actual script latch and continuation until native deletion.");
+            FailIf(!_entities.IsOutgoingEntity(instructor) || native[instructorAt] == 0,
+                "Graceful Goron's physical page must also be retained during scroll.");
+            var instructorFields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][instructorSlot].fields;
+            FailIf(!instructorFields.TryGetValue("var31", out instructorLatch) ||
+                Convert.ToInt32(instructorLatch) != native[instructorAt + 0x31],
+                "Outgoing Graceful Goron must retain its actual A-button latch until native deletion.");
+        }
     }
 
     [Godot.IgnoreMember]

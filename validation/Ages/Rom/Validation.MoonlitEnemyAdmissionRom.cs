@@ -80,10 +80,23 @@ public sealed partial class ValidationRoot
                     NativeAdmissionChildren(native, 0x60, 0x30).Length != 0,
                     "The Moonlit $12:$01 watcher must yield at checknoenemies on birth, even when ENEMY allocation failed.");
                 int watcherAt = sourceWatchers.Single(), pointer = native.Word(watcherAt + 0x18);
+                void CompareWatcher()
+                {
+                    var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                        .Slots["interaction"][(watcherAt >> 8) - 0xd0];
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4) })
+                        FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[watcherAt + offset],
+                            $"Small-key watcher physical {field} {value}/{native[watcherAt + offset]}.");
+                    FailIf(Convert.ToInt32(slot.fields["x_fixed"]) != native.Word(watcherAt + 12) ||
+                        Convert.ToInt32(slot.fields["y_fixed"]) != native.Word(watcherAt + 10),
+                        "Small-key watcher actual source position differs.");
+                }
+                CompareWatcher();
                 _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 6); native[0xcc8a] = 6;
                 StepGameplayUpdates(2, Vector2.Zero, batched: batched, afterUpdate: () =>
                 {
                     native.AdvanceEnemies(_entities.FrameCounter); native.AdvanceInteractions(_entities.FrameCounter);
+                    CompareWatcher();
                     FailIf(keyWatcher.Finished || _entities.Entities<GroundTreasurePickup>().Count != 0 ||
                         NativeAdmissionChildren(native, 0x60, 0x30).Length != 0 || native.Word(watcherAt + 0x18) != pointer,
                         "An initialized small-key watcher must retain its yielded command under INTERACTION mask $02.");
@@ -95,6 +108,14 @@ public sealed partial class ValidationRoot
                 _entities.Entities<ArmosSpawnerRoomEntity>().Any(scanner => scanner.State != 0) ||
                 _runtimeState.ReadWramByte(AgesGameContent.ArmosTriggerAddress) != 1 || _random.Calls != seed.Calls,
                 "Nested object opcode7 must skip a full ENEMY pool without initialization RNG, preserving the controller's trigger/deletion continuation.");
+            foreach (var allocated in F8Enemies.OccupiedSlots().Where(slot => slot.Entity is ArmosSpawnerRoomEntity))
+            {
+                var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["enemy"][allocated.Index].fields;
+                int at=0xd080 + 256*allocated.Index;
+                foreach (var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
+                    FailIf(!physical.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[at+offset],
+                        $"Moonlit nested original parser {field} {value}/{native[at+offset]}.");
+            }
             StepGameplayUpdates(1, Vector2.Zero, batched: batched); native.AdvanceEnemies(_entities.FrameCounter); native.AdvanceInteractions(_entities.FrameCounter);
             FailIf(_entities.Entities<ArmosSpawnerRoomEntity>().Any(scanner => scanner.State != 1) || _random.Calls - seed.Calls != native.RandomCalls,
                 "An admitted Moonlit ENEMY$1d must wait for the next ENEMY phase before state0 RNG.");

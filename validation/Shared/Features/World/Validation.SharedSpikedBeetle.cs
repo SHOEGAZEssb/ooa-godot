@@ -163,6 +163,10 @@ public sealed partial class ValidationRoot
             $"{context}: flipped mode ${target.DimitriCollisionMode:x2}/${native[0xd0a5]:x2}, " +
             $"state {(int)beetle.State}/{native[0xd084]}, timer {beetle.Counter1}/{native[0xd086]}, animation {beetle.AnimationIndex}.");
 
+        var physical = TasObjectSlots.Capture(session, link, true).Slots["enemy"][0];
+        FailIf(physical.fields["collision_mode"] is not int mode || mode != native[0xd0a5],
+            $"{context}: TAS flipped collision mode differs.");
+
         // The shield fixture above deliberately compared the flip dispatch
         // rather than the pre-contact walk. Anchor both fixtures at that
         // same real flipped pose, then exercise the descending Z boundary.

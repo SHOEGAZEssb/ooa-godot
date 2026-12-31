@@ -4,6 +4,42 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateCollapsingFloorNativeStateRom()
+    {
+        foreach (bool batch in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            LoadValidationRoom(2, 0x9f);
+            var trap = _entities.EntityAdapters<CollapsingFloorRoomEntity>().Single();
+            var seed = _random.CaptureState();
+            var rom = new SomariaRom(_saveData, seed, _currentRoom, 0, 0x18, 0x18);
+            int index = _entities.InteractionSlots.RequireIndex(trap);
+            int at = 0xd040 + index*256;
+            rom[at] = 1; rom[at+1] = 0xdc; rom[at+2] = 0x0b; rom[at+11] = 0x18; rom[at+13] = 0x18;
+            rom.InitializeLinkGameplay();
+            _player.WarpTo(new(0x18, 0x18));
+            for (int visit = 0; visit < 252; visit++)
+            {
+                _entities.AdvanceEntityFrames(1.0/60, _player);
+                rom.AdvanceInteractions(visit);
+                bool live = rom[at] != 0;
+                var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][index];
+                FailIf(slot.occupied != live, $"Collapsing floor visit {visit}: original slot lifetime differs.");
+                if (!live) break;
+                foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                    FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[at+offset],
+                        $"Collapsing floor visit {visit}: original {field} differs.");
+                if (rom[at+4] is 2 or 3)
+                    FailIf(Convert.ToInt32(slot.fields["counter1"]) != rom[at+6], "Collapsing floor native wait differs.");
+                FailIf(_runtimeState.ReadField("wDisabledObjects") != rom[0xcc8a],
+                    "Collapsing floor native Link mask differs.");
+            }
+            FailIf(!trap.Finished, "The original collapsing floor sequence must finish.");
+        }
+        ReinitializeGameplayForValidation();
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateMoblinKeepCollapsingFloor()
     {
         // independently transcribed from miscellaneous2.s:@listOfTilesToBreak.

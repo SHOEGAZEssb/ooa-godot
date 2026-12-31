@@ -38,6 +38,14 @@ public sealed partial class ValidationRoot
                 foreach (var sword in _entities.EntityAdapters<LinkedSwordRoomEntity>())
                 {
                     int address = 0xd040 + slots.RequireIndex(sword) * 256;
+                    var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slots.RequireIndex(sword)];
+                    foreach (var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("state",4) })
+                        FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[address+offset],
+                            $"Black Tower linked sword {field} differs update {update}.");
+                    if (rom[address+4] != 0)
+                        FailIf(!physical.fields.TryGetValue("var37",out var selector) || Convert.ToInt32(selector) != rom[address+0x37],
+                            $"Black Tower linked sword actual animation selector differs update {update}.");
+
                     FailIf(sword.Node.Visible != ((rom[address + 0x1a] & 0x80) != 0), $"Ralph linked sword $5e visibility differs update {update}.");
                     sawSword |= sword.Node.Visible;
                 }

@@ -51,7 +51,7 @@ public partial class ValidationRoot
             FailIf(essence.SwirlActive || _roomEvents.Get<DungeonEssenceEvent>().Counter!=0,
                 "Native playsound must end the music dispatch before the following asm/wait.");
             Step();
-            FailIf(!essence.SwirlActive || _roomEvents.Get<DungeonEssenceEvent>().Counter!=360,
+            FailIf(!essence.SwirlActive || _roomEvents.Get<DungeonEssenceEvent>().Counter!=180,
                 "Crown Essence must enter the common360-update swirl after script initialization.");
             Step(360); Step(); Step(20); Step(); Step(20); Step(); Step(40); Step(); Step(28);
             FailIf(IsTransitioning,"Crown Essence exited before the final warp-delay update.");

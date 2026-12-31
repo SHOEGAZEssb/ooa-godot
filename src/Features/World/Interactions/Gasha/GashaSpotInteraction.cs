@@ -27,6 +27,9 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
     private Action _roomTileChanged = null!;
     private Func<long> _animationTick = null!;
     private Texture2D? _texture;
+    private int _renderPalette;
+    internal int NativeRenderOamFlags =>
+        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(InteractionId.GashaSpot,_native[SubId]) & 0xf8) | _renderPalette;
     private Vector2 _textureOffset;
     private int _disappearanceCounter;
     private int _disappearancePhase;
@@ -339,6 +342,7 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
 
     private void SetVisual(GashaSpotDatabaseVisualRecord visual)
     {
+        _renderPalette = visual.Palette;
         Image source = OracleGraphicsCache.LoadImage(
             AssetRoot + $"gfx/{visual.Sprite}.png");
         AnimationDefinition animation =

@@ -34,10 +34,12 @@ public sealed partial class ValidationRoot
             int[] positions=[0x16,0x18,0x66,0x68]; int[] subids=[0,9,9,0];
             FailIf(producers.Length!=4 || entities.RoomEnemyCount!=0 || native[0xcdd1]!=0 || memory.ReadWramByte(0xcec1)!=4,
                 "Ages4:d3 supplied program must admit four uncounted item producers and skip its full fixed-enemy run.");
+            var allocated = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["enemy"];
             for (int index=0; index<4; index++)
             {
                 int address=0xdc80+index*256;
-                FailIf(memory.ReadWramByte(0xced0+index)!=positions[index] || native[address+1]!=0x59 || native[address+2]!=subids[index] ||
+                FailIf(allocated[12 + index].fields["enabled"] is not int enabled || enabled != native[address] ||
+                    memory.ReadWramByte(0xced0+index)!=positions[index] || native[address+1]!=0x59 || native[address+2]!=subids[index] ||
                     producers[index].Position!=new Vector2((positions[index]&15)*16+8,(positions[index]>>4)*16+8),
                     $"Ages4:d3 item run index${index:x2} lost native ID/subid, reservation or packed position.");
             }
@@ -45,6 +47,10 @@ public sealed partial class ValidationRoot
             {
                 native.AdvanceEnemies(entities.FrameCounter); native.AdvanceParts();
                 var rng=entities.Random.CaptureState();
+                var captured = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["enemy"];
+                for (int index = 0; index < 4; index++)
+                    FailIf(captured[12 + index].fields["enabled"] is not int enabled || enabled != native[0xdc80 + index * 256],
+                        "Ages $fa item producer must retain the actual killable placement index after initialization.");
                 FailIf(producers.Any(producer=>!producer.Initialized || producer.Finished) ||
                     rng.Rng1!=native[0xff94] || rng.Rng2!=native[0xff95] || rng.Calls!=seed.Calls+native.RandomCalls,
                     "Ages4:d3 shared native item projection must preserve common initialization order under its category mask.");
@@ -73,6 +79,7 @@ public sealed partial class ValidationRoot
             rooms.SaveData.WriteWramByte(0xc608,0xff);
             foreach (int subid in new[] {1,0x0a})
             foreach (bool counted in new[] {false,true})
+            foreach (int sourceZ in new[] {0,-0x380})
             {
                 entities.ClearRecentEnemyDefeats(); entities.LoadRoom(rooms.ActiveGroup,room); entities.Clear();
                 EnemyPlacementReservations.BeginRoomParse(memory);
@@ -94,6 +101,47 @@ public sealed partial class ValidationRoot
                 void Compare()
                 {
                     var rng=entities.Random.CaptureState();
+                    var slot = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["enemy"][0];
+                    FailIf(slot.occupied != (native[0xd080] != 0), $"{source.Source}: TAS slot occupancy differs at update {updates}.");
+                    if (slot.occupied == true)
+                    {
+                        foreach (var (name, value) in new (string, int)[]
+                        {
+                            ("enabled", native[0xd080]), ("id", native[0xd081]), ("subid", native[0xd082]), ("state", native[0xd084]),
+                            ("counter1", native[0xd086]), ("x_fixed", native.Word(0xd08c)), ("y_fixed", native.Word(0xd08a)),
+                            ("z_fixed", unchecked((short)native.Word(0xd08e)))
+                        })
+                        {
+                            // fixed coordinates are unsigned native words while other
+                            // fields are ints; both serialize as JSON integers.
+                            int actual = slot.fields.GetValueOrDefault(name) switch
+                            {
+                                int integer => integer,
+                                ushort word => word,
+                                _ => -1
+                            };
+                            FailIf(actual != value,
+                                $"{source.Source}: TAS field {name} differs at update {updates}: clone {actual:x4}, native {value:x4}.");
+                        }
+                        FailIf(!Equals(slot.fields["visible"], (native[0xd09a] & 0x80) != 0),
+                            $"{source.Source}: TAS producer visibility differs.");
+                        FailIf(producer.Initialized ? !Equals(slot.fields["var30"], (int)native[0xd0b0]) : slot.fields.ContainsKey("var30"),
+                            $"{source.Source}: TAS producer must expose the captured metatile only after its native state-zero visit.");
+                        FailIf(producer.Initialized ? !Equals(slot.fields["var3d"], (int)native[0xd0bd]) : slot.fields.ContainsKey("var3d"),
+                            $"{source.Source}: TAS producer must expose the actual retained native initialization draw only after dispatch.");
+                    }
+                    for (int index = 0; index < 16; index++)
+                    {
+                        int address = 0xd0c0 + index * 0x100;
+                        var drop = entities.PartSlots.Resolve(index) as ItemDropRoomEntity;
+                        bool expected = native[address] != 0 && native[address + 1] == PartId.ItemDrop;
+                        FailIf(expected != (drop is not null) ||
+                            drop is not null && (entities.PartSlots.ReadPublishedEnabled(drop) != native[address] ||
+                                ((ItemDropEffect)drop.Node).ZFixed != unchecked((short)native.Word(address+0x0e))),
+                            $"{source.Source}: child PART enabled allocation or inherited height differs at update {updates}.");
+                    }
+                    FailIf(memory.ReadWramByte(0xd080)!=native[0xd080],
+                        $"{source.Source}: physical producer enabled byte must clear upon deletion.");
                     FailIf(producer.Finished!=(native[0xd080]==0) || native[0xd080]!=0 && producer.Initialized!=(native[0xd084]!=0) ||
                         entities.RoomEnemyCount!=native[0xcdd1] || rng.Rng1!=native[0xff94] || rng.Rng2!=native[0xff95] ||
                         rng.Calls!=seed.Calls+native.RandomCalls,
@@ -111,6 +159,11 @@ public sealed partial class ValidationRoot
                 FailIf(entities.RoomEnemyCount!=(counted?1:0),
                     $"{source.Source}: native fixed-enemy flags must select the initial room count.");
                 Step(1);
+                // The normal parser is independently verified at ground Z.
+                // Declare an elevated source position in both engines to
+                // exercise objectCopyPosition's high-byte-only child handoff.
+                producer.ZFixed=sourceZ; native.Word(0xd08e,unchecked((ushort)sourceZ));
+                Compare();
                 root._scene.Dialogue.ShowMessage("Item producer pause.",player.Position.Y); native[0xcba0]=1;
                 Step(2); root._scene.Dialogue.Close(); native[0xcba0]=0;
                 memory.SetField("wDisabledObjects",4); native[0xcc8a]=4;

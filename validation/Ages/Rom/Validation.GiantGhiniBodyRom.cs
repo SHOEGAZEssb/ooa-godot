@@ -4,8 +4,55 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateGiantGhiniAllocationRom()
+    {
+        ReinitializeGameplayForValidation();
+        LoadValidationRoom(4, 0x18);
+        _player.WarpTo(new(120, 144));
+        var parent = _entities.EntityAdapters<GiantGhiniBossRoomEntity>().Single();
+        int slot = _entities.EnemySlots.IndexOf(parent), at = 0xd080 + slot * 256;
+        var native = SharedNativeEnemyReference(_gameplaySession!.Rooms, _player, AgesEnemyId.GiantGhini);
+        native[0xcc05] = 2; native[0xcd00] = 0;
+        native.GeneratePlacementBuffer();
+        native.ParseObjectAddress(0x6703); // group4Map18ObjectData
+        FailIf(native[at+1] != AgesEnemyId.GiantGhini || _entities.EnemySlots.ReadPublishedEnabled(parent) != native[at],
+            "Giant Ghini must publish the actual checked source placement.");
+        var seed = _random.CaptureState();
+        native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
+        native.AdvanceEnemies(_entities.FrameCounter);
+        var children = _entities.EntityAdapters<GiantGhiniChildRoomEntity>().ToArray();
+        FailIf(children.Length != 3, "Original Giant Ghini initialization must allocate all three children.");
+        foreach (var child in children)
+        {
+            int address = 0xd080 + _entities.EnemySlots.IndexOf(child) * 256;
+            FailIf(native[address + 1] != AgesEnemyId.GiantGhiniChild || _entities.EnemySlots.ReadPublishedEnabled(child) != native[address],
+                "Giant Ghini child physical enabled differs from native ecom_spawnEnemyWithSubid01.");
+        }
+        // The native child checks its actual parent's health before AI,
+        // then executes enemyDie, which copies the enabled low bits into
+        // the newly allocated PART. Exercise the same parent death in both.
+        ((GiantGhiniBoss)parent.Node).Health = 0;
+        native[at + 0x29] = 0;
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
+        native.AdvanceEnemies(_entities.FrameCounter);
+        int matched = 0;
+        foreach (var pair in _entities.PartSlots.OccupiedSlots())
+        {
+            if (pair.Entity.PresentationNode is not EnemyDeathPuffEffect { EnemyId: AgesEnemyId.GiantGhiniChild }) continue;
+            int address = 0xd0c0 + pair.Index * 256;
+            FailIf(native[address + 1] != 2 || native[address + 2] != AgesEnemyId.GiantGhiniChild ||
+                _entities.PartSlots.ReadPublishedEnabled(pair.Entity) != native[address],
+                $"Giant Ghini child death must transfer actual enabled byte to native PART slot {pair.Index}.");
+            matched++;
+        }
+        FailIf(matched != 3, "All three actual Giant Ghini child deaths must publish their native PART enabled byte.");
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateGiantGhiniBodyRom()
     {
+        ValidateGiantGhiniAllocationRom();
         foreach(int scenario in Enumerable.Range(0,10))
         foreach(bool fractional in new[]{false,true})
         foreach(bool batched in new[]{false,true})

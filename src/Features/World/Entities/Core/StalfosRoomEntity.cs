@@ -47,7 +47,7 @@ internal sealed class StalfosRoomEntity
                 stalfos.TakeSwordHit,
                 damage => stalfos.TakeSwordHit(Vector2.Zero, damage),
                 stalfos.ApplySwordKnockback,
-                soundRequested, deathPuffZHigh: () => stalfos.ZFixed >> 8, acceptedLinkContact: stalfos.DeferNativeHitStatus), collisionZ: () => stalfos.ZFixed >> 8)
+                soundRequested, deathPuffZHigh: () => stalfos.ZFixed >> 8, acceptedLinkContact: stalfos.DeferNativeHitStatus, nativeContactMask: 1), collisionZ: () => stalfos.ZFixed >> 8)
     { _owner = owner; }
 
 

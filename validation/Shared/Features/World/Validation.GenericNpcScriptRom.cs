@@ -147,6 +147,54 @@ public sealed partial class ValidationRoot
             }
             FailIf(!slot.Npc.ScriptButtonSensitive || slot.Npc.TextId != text || rom.Word(0xd272) != text,
                 $"Ages ${id:x2} var03=${variant:x2}: expected registration with TX_{text:x4}.");
+            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                .Slots["interaction"][_entities.InteractionSlot(slot.Npc)].fields;
+            FailIf(captured["related_obj2"] is not int genericPointer || genericPointer != rom.Word(0xd258),
+                $"Ages ${id:x2} var03=${variant:x2}: native generic conversation script cursor differs.");
+            if (slot.Npc.NativeState is not null)
+            {
+                var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                    .Slots["interaction"][_entities.InteractionSlot(slot.Npc)].fields;
+                FailIf(!slot.Npc.NativeScriptCollisionRadiiPublished ||
+                    fields["collision_radius_y"] is not int radiusY || radiusY != rom[0xd266] ||
+                    fields["collision_radius_x"] is not int radiusX || radiusX != rom[0xd267] ||
+                    !slot.Npc.NativeScriptButtonPublished || fields["var31"] is not int button || button != rom[0xd271] ||
+                    !slot.Npc.NativeScriptTextIdPublished ||
+                    fields["var32"] is not int textLow || textLow != rom[0xd272] ||
+                    fields["var33"] is not int textHigh || textHigh != rom[0xd273],
+                    $"Ages ${id:x2} var03=${variant:x2}: native script hitbox differs from TAS fields.");
+            }
+        }
+        // The room$1:$48 villager publishes identity/state before its
+        // selected progression script has a captured interpreter cursor.
+        _saveData.SetLinkedGame(false);
+        _saveData.WriteField("wEssencesObtained", 0);
+        foreach (var (group, room, id, subid) in new[]
+        {
+            (1, 0x48, AgesInteractionId.MaleVillager, 6),
+            (1, 0x57, AgesInteractionId.FemaleVillager, 5),
+            (0, 0x68, AgesInteractionId.MiscMan2, 2),
+            (1, 0x58, AgesInteractionId.MiscMan2, 4)
+        })
+        {
+            LoadValidationRoom(group, room);
+            var villager = _entities.EntityAdapters<NpcRoomEntity>().Single(actor =>
+                actor.Npc.Record.Id == id && actor.Npc.Record.SubId == subid && actor.Npc.Active);
+            var nativeVillager = new DialogueRom(_saveData);
+            nativeVillager.InitializeGameplay(_currentRoom, _random.CaptureState(), 24, 112);
+            int page = _entities.InteractionSlot(villager.Npc);
+            int nativeAddress = 0xd040 + page * 256;
+            nativeVillager.AddNpc(page, id, subid, villager.Npc.Record.X, villager.Npc.Record.Y);
+            for (int visit = 0; visit < 4; visit++)
+            {
+                villager.UpdateFrame(new(_player, visit, false, null), Array.Empty<RoomEntitySpawn>());
+                nativeVillager.AdvanceTalkInteractions(0);
+                var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                    .Slots["interaction"][page].fields;
+                foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4) })
+                    FailIf(!fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != nativeVillager[nativeAddress + offset],
+                        $"NPC ${id:x2}:${subid:x2} actual placement {field} {value}/{nativeVillager[nativeAddress + offset]}, visit {visit}.");
+            }
         }
     }
 
@@ -211,10 +259,17 @@ public sealed partial class ValidationRoot
                 Write(list + i, 0xd4);
                 Write(list + i + 1, 0xb1);
             }
+            // Ordinary managed NPCs retain the actual A-button latch without
+            // binding a NativeInteractionState. Only bound actors can publish
+            // its physical WRAM byte to strict TAS capture.
+            var npc = actors[0].Npc;
+            npc.PressedAButton = rom[(page << 8) | 0x71] = 0x81;
             TickRegistration();
             FailIf(runner.Instruction != 0 || rom.Word((page << 8) | 0x58) != generic ||
-                actors[0].Npc.PressedAButton != 0 || rom[(page << 8) | 0x71] != 0,
+                npc.PressedAButton != 0 || rom[(page << 8) | 0x71] != 0,
                 $"{game}: a full list must clear the button and hold $eb for retry.");
+            FailIf(npc.NativeScriptButtonPublished != (npc.NativeState is not null),
+                $"{game}: only a physically bound actor can publish the cleared native button register.");
             Write(list + 8, 0); Write(list + 9, 0);
             TickRegistration();
             FailIf(runner.Instruction != 1 || rom.Word((page << 8) | 0x58) != generic + 1 ||

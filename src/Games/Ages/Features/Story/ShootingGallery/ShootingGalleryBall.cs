@@ -23,6 +23,15 @@ internal sealed partial class ShootingGalleryBall : TransitionOffsetNode2D
     private int _speed;
     private int _collisionCounter;
 
+    private int _nativeVisibleFlags;
+    internal int NativeVisibleFlags => _nativeVisibleFlags;
+    internal int NativeRenderOamFlags =>
+        (PartGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x38) & 0xf8) | _record.BallPalette;
+    internal override void ClearNativeScrollVisibility()
+    {
+        _nativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
+    }
     internal bool Finished { get; private set; }
     internal ShootingGalleryBallState State => _state;
     internal int Angle => _angle;
@@ -50,6 +59,7 @@ internal sealed partial class ShootingGalleryBall : TransitionOffsetNode2D
         Func<Vector2,Vector2>? toScreen = null)
     {
         AssetRoot = room.AssetRoot;
+        Visible = false;
         _database = database;
         _record = database.Record;
         _session = session;
@@ -94,6 +104,8 @@ internal sealed partial class ShootingGalleryBall : TransitionOffsetNode2D
         {
             case ShootingGalleryBallState.Initializing:
                 _state = ShootingGalleryBallState.Incoming;
+                _nativeVisibleFlags = 0x81;
+                Visible = true;
                 _angle = _record.BallAngle;
                 QueueRedraw();
                 bool slow = (_random.Next().Value & 0x0f) < 4;
@@ -261,6 +273,7 @@ internal sealed class ShootingGalleryBallRoomEntity(
 {
     public bool Finished => Entity.Finished;
     public bool MeleeReportsContact => true;
+    public SwordContactFlags MeleeContactFlags => SwordContactFlags.Part;
     public bool UpdatesDuringDialogue => Entity.State == ShootingGalleryBallState.Initializing;
     public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
 

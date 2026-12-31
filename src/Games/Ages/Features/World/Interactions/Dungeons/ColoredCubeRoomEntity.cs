@@ -25,6 +25,7 @@ internal sealed partial class ColoredCubeRoomEntity : DungeonInteractionVisualEn
     private readonly Action<int> _playSound;
     private readonly Action _roomTileChanged;
     private readonly Func<long> _animationTick;
+    private readonly int _initialOrientation;
     private int _orientation;
     private int _pushCounter;
     private int _holeCounter;
@@ -37,6 +38,11 @@ internal sealed partial class ColoredCubeRoomEntity : DungeonInteractionVisualEn
     public ColoredCubePuzzleState ColoredCubePuzzleState => _puzzle;
     internal int Orientation => _orientation;
     internal bool Moving => _moving;
+    internal int NativeSubId => _initialOrientation;
+    internal int NativeState => !_initialized ? 0 : _moving ? 2 : 1;
+    internal int NativePushCounter => _pushCounter;
+    internal int NativeHoleCounter => _holeCounter;
+    internal int NativeAnimationCounter => AnimationCounter;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     public bool GraphicsOnlyOnRoomArrival => false;
@@ -61,6 +67,7 @@ internal sealed partial class ColoredCubeRoomEntity : DungeonInteractionVisualEn
         _playSound = playSound;
         _roomTileChanged = roomTileChanged;
         _animationTick = animationTick;
+        _initialOrientation = record.SubId;
         _orientation = record.SubId;
         Name = "ColoredCubeRoomEntity";
         ZIndex = ObjectDrawPriority.BehindLinkZIndex;

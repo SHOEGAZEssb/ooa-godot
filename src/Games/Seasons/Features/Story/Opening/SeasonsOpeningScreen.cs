@@ -19,6 +19,17 @@ internal partial class SeasonsOpeningScreen : Control
     internal int WindowX { get => _windowX; set { _windowX = value; QueueRedraw(); } }
     internal int WindowY { get => _windowY; set { _windowY = value; QueueRedraw(); } }
     internal bool Dance => _dance is not null;
+    internal readonly record struct DisplayRegisters(int Lcdc,int ScrollY,int ScrollX,int WindowY,int WindowX);
+    internal DisplayRegisters CaptureRegisters() => new(_lcdc, ScrollY, ScrollX, WindowY, WindowX);
+    internal void RestoreRegisters(DisplayRegisters registers)
+    {
+        // Restoring wGfxRegs1 does not change the separate logical camera.
+        _lcdc = registers.Lcdc;
+        ScrollY = registers.ScrollY; ScrollX = registers.ScrollX;
+        WindowY = registers.WindowY; WindowX = registers.WindowX;
+        QueueRedraw();
+    }
+
     internal void Initialize(SeasonsOpeningData data)
     {
         _data = data;

@@ -5,7 +5,7 @@ namespace Oracles;
 internal sealed partial class DungeonTriggerChestScriptRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IAlwaysUpdateDuringScreenTransitionRoomEntity
+    IAlwaysUpdateDuringScreenTransitionRoomEntity, INativeInteractionCounter2RoomEntity
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly OracleRuntimeState _runtime;
@@ -22,6 +22,17 @@ internal sealed partial class DungeonTriggerChestScriptRoomEntity : Node2D,
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     internal int Counter => _script.Counter;
+    internal int NativeCounter1 => Math.Max(0, _script.Counter);
+    internal int Counter2Alias { get; private set; }
+    public void WriteCounter2Alias(int value) => Counter2Alias = unchecked((byte)value);
+
+    private bool ConsumeCounter2()
+    {
+        if (Counter2Alias == 0) return false;
+        Counter2Alias--;
+        return true;
+    }
+    internal bool Initialized => _initialized;
     internal int Id => InteractionId.DungeonScript;
     internal int SubId { get; }
     internal int PackedPosition => ((int)Position.Y >> 4) * 16 + ((int)Position.X >> 4);
@@ -62,9 +73,11 @@ internal sealed partial class DungeonTriggerChestScriptRoomEntity : Node2D,
         if (!_initialized)
         {
             _initialized = true;
+            Counter2Alias = 0; // interactionSetScript resets both counters.
             _runtime.SetWramByte(0xcfc1,0); _runtime.SetWramByte(0xcfc2,0);
         }
         if (deathTriggered || _scriptSuspended()) return;
+        if (_script.Counter <= 0 && ConsumeCounter2()) return;
         if (_scriptStopped) { Finished = true; return; }
         if (!_itemChecked)
         {
@@ -91,7 +104,7 @@ internal sealed partial class DungeonTriggerChestScriptRoomEntity : Node2D,
             // carry set, so its scriptjump and playsound run on this visit.
             if (_predicate == TriggerPredicate.Exact) return;
         }
-        Finished = _script.Advance(true,Position,spawns,_sound,_writeChest);
+        Finished = _script.Advance(true,Position,spawns,_sound,_writeChest, waitOther: ConsumeCounter2);
     }
 
     public void SetTransitionDrawOffset(Vector2 offset) { }

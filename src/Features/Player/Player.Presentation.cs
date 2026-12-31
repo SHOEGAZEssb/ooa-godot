@@ -163,7 +163,7 @@ public partial class Player
 		{
 			_newGameFallRenderer.DrawRelativeFrame(
 				this,
-				_newGameFallFrames[_newGameFallFrame],
+				_newGameFallFrames[NewGameSlowFallFrame],
 				_newGameFallZFixed >> 8);
 		}
 		else if (_cutsceneSpriteFrame is ObjectSpriteFrame cutsceneFrame &&

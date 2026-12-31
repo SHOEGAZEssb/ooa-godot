@@ -10,6 +10,7 @@ internal sealed class ConditionalEventOwnedNpcRoomEntity(NpcCharacter npc)
 {
     private bool _initialized;
     public bool NativeInitializationPending => !_initialized;
+    internal Action<NpcCharacter>? OnAdmittedInitialization { private get; init; }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Initialize();
 
@@ -26,5 +27,6 @@ internal sealed class ConditionalEventOwnedNpcRoomEntity(NpcCharacter npc)
         _initialized = true;
         RetainInitializedVisibility();
         if (!Npc.Active) Npc.NativeActivationChanged?.Invoke(false);
+        else OnAdmittedInitialization?.Invoke(Npc);
     }
 }

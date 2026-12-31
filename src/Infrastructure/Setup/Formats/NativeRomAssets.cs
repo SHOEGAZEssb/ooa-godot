@@ -118,10 +118,17 @@ internal sealed partial class NativeRomAssets
         int partCount = _ages ? 0x5b : 0x54;
         Add("metadata/part_graphics_headers.bin",
             Enumerable.Range(0, partCount).Select(id => _rom[partData + id * 8]).ToArray());
+        // partLoadGraphicsAndProperties copies row byte 6 into the OAM
+        // flags. The graphics header (byte 0) is a separate residency index.
+        Add("metadata/part_oam_flags.bin",
+            Enumerable.Range(0, partCount).Select(id => _rom[partData + id * 8 + 6]).ToArray());
         // itemGetObjectGfxIndex indexes the first byte of the original 3-byte rows.
         int itemData = _symbols["itemData"];
         Add("metadata/item_graphics_headers.bin",
             Enumerable.Range(0, 0x2b).Select(id => _rom[itemData + id * 3]).ToArray());
+        // itemLoadGraphics copies row byte 2 to the actual and backup OAM flags.
+        Add("metadata/item_oam_flags.bin",
+            Enumerable.Range(0, 0x2b).Select(id => _rom[itemData + id * 3 + 2]).ToArray());
         ReadTables(index);
         ReadScripts();
         const int linkAddress = 0x68000, linkLength = 0x22e0, rodAddress = 0x6af40, rodLength = 0xa0;
@@ -154,16 +161,18 @@ internal sealed partial class NativeRomAssets
         // interactionData.s ends at $e6 in Ages and $e7 in Seasons.
         // getDataForInteraction clamps a subtype at the end of its graphics table.
         int lastId = _ages ? 0xe6 : 0xe7;
-        var rows = new StringBuilder("# id\tsubid\theader\n");
+        var rows = new StringBuilder("# id\tsubid\theader\toam-flags\n");
         for (int id = 0; id <= lastId; id++)
         {
-            int previous = -1;
+            (int Header, int OamFlags) previous = (-1, -1);
             for (int subId = 0; subId <= byte.MaxValue; subId++)
             {
-                int header = InteractionGraphics(id, subId).Graphic;
-                if (header == previous) continue;
-                rows.Append($"{id:x2}\t{subId:x2}\t{header:x2}\n");
-                previous = header;
+                var graphic = InteractionGraphics(id, subId);
+                int flags = _rom[graphic.Address + 2] >> 4;
+                var entry = (graphic.Graphic, flags);
+                if (entry == previous) continue;
+                rows.Append($"{id:x2}\t{subId:x2}\t{graphic.Graphic:x2}\t{flags:x2}\n");
+                previous = entry;
             }
         }
         Table("metadata/interaction_graphics_headers", rows.ToString());

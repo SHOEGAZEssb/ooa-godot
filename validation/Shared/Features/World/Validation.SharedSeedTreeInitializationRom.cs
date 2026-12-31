@@ -51,6 +51,14 @@ public sealed partial class ValidationRoot
                     FailIf(random.Rng1 != native[0xff94] || random.Rng2 != native[0xff95] ||
                         random.Calls != native.RandomCalls || random.Calls != 1,
                         $"{game}: native seed tree state-zero RNG, refilled {refilled}, visit {visit}: clone {random.Calls}, ROM {native.RandomCalls}.");
+                    foreach (var tree in world.EntityAdapters<SeedTreeControllerRoomEntity>())
+                    {
+                        int slot = world.EnemySlots.IndexOf(tree), at = 0xd080 + slot * 256;
+                        var captured = TasObjectSlots.Capture(session, player, true).Slots["enemy"][slot];
+                        foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                            FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
+                                $"{game}: seed tree controller actual {field} differs.");
+                    }
                     var children = world.Entities<SeedOnTree>();
                     int[] slots = Enumerable.Range(0, 16).Select(i => 0xd0c0 + 0x100 * i)
                         .Where(at => native[at] != 0 && native[at + 1] == 0x10).ToArray();
@@ -62,8 +70,19 @@ public sealed partial class ValidationRoot
                         !Enumerable.Range(0, 8).Any(i => native.ReadNativeByte(headerAddress + i * 2) == header)),
                         $"{game}: seed-on-tree cold part graphics header differs.");
                     for (int i = 0; i < slots.Length; i++)
-                        FailIf(children[i].Position != new Vector2(native[slots[i] + 13], native[slots[i] + 11]) ||
+                    {
+                        if ((native[slots[i]+0x1a]&0x80)!=0)
+                        {
+                            var physical=TasObjectSlots.Capture(session,player,true).Slots["part"][(slots[i]-0xd0c0)/256];
+                            foreach(var (field,offset) in new (string,int)[] {("visible_flags",0x1a),("oam_flags",0x1c)})
+                                FailIf(!physical.fields.TryGetValue(field,out var render)||Convert.ToInt32(render)!=native[slots[i]+offset],
+                                    $"{game} actual seed part {field} differs.");
+                        }
+                        FailIf(!world.PartSlots.NativeEnabledKnown((slots[i] - 0xd0c0) / 256) ||
+                            memory.ReadWramByte(slots[i]) != native[slots[i]] ||
+                            children[i].Position != new Vector2(native[slots[i] + 13], native[slots[i] + 11]) ||
                             children[i].SeedType != native[slots[i] + 2], $"{game}: seed child position or type differs.");
+                    }
                 }
             });
     }

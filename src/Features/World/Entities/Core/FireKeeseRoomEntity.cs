@@ -44,7 +44,8 @@ internal sealed class FireKeeseRoomEntity : CombatEnemyRoomEntityAdapter<FireKee
             return;
         }
         if (Entity.StunCounter == 0 && player.OverlapsEnemyCollision(Entity.CollisionBounds, CollisionZ) &&
-            player.ApplyEnemyContactDamage(Entity.Position, Entity.DamageQuarters))
+            player.ApplyEnemyContactDamage(Entity.Position, Entity.DamageQuarters, RingDamageSource.Generic,
+                nativeContactMask: NativeItemReactionFlags))
             Entity.NotifyLinkCollision();
     }
     public SeedCollisionResponse ApplySeedCollision(Rect2 hitbox, Vector2 origin, SeedRecord seed,

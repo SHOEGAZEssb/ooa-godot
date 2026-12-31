@@ -12,12 +12,16 @@ public static class InteractionId
     public const int RedGrassDebris = 0x01;
     // constants/common/interactions.s: INTERAC_SPLASH
     public const int Splash = 0x03;
+    // constants/common/interactions.s: INTERAC_LAVASPLASH
+    public const int LavaSplash = 0x04;
     // constants/common/interactions.s: INTERAC_PUFF
     public const int Puff = 0x05;
     // constants/common/interactions.s: INTERAC_ROCKDEBRIS
     public const int RockDebris = 0x06;
     // constants/common/interactions.s: INTERAC_CLINK
     public const int Clink = 0x07;
+    // constants/common/interactions.s: INTERAC_KILLENEMYPUFF
+    public const int KillEnemyPuff = 0x08;
     // constants/common/interactions.s: INTERAC_SNOWDEBRIS
     public const int SnowDebris = 0x09;
     // constants/common/interactions.s: INTERAC_0b
@@ -60,6 +64,7 @@ public static class InteractionId
     public const int Roller = 0x7a;
     // constants/common/interactions.s: INTERAC_MOVING_PLATFORM
     public const int MovingPlatform = 0x79;
+    public const int MinibossPortal = 0x7e;
     // constants/common/interactions.s: INTERAC_SPINNER
     public const int Spinner = 0x7d;
     // constants/common/interactions.s: INTERAC_ESSENCE

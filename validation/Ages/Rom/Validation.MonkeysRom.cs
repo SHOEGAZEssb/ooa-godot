@@ -67,12 +67,36 @@ public sealed partial class ValidationRoot
             int at = 0xd040 + _entities.InteractionSlots.RequireIndex(parent) * 256;
             rom[at] = 1; rom[at + 1] = 0x39; rom[at + 2] = 5;
             FillInteractionAdmissionPool(rom, free);
-            StepGameplayUpdates(2, Vector2.Zero, afterUpdate: () => rom.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter));
+            void CompareMonkeySlots()
+            {
+                var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"];
+                foreach (var actor in _entities.EntityAdapters<MonkeyRoomEntity>())
+                {
+                    int slot = _entities.InteractionSlots.RequireIndex(actor), address = 0xd040 + slot * 256;
+                    foreach (var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("var03",3),("state",4) })
+                        FailIf(!physical[slot].fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=rom[address+offset],
+                            $"Saved monkey actual {field}, slot {slot}, free {free}: {value}/{rom[address+offset]:x2}.");
+                }
+            }
+            CompareMonkeySlots();
+            StepGameplayUpdates(2, Vector2.Zero, afterUpdate: () =>
+            {
+                rom.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter);
+                CompareMonkeySlots();
+            });
             foreach (var monkey in _entities.EntityAdapters<MonkeyRoomEntity>())
             {
                 int address = 0xd040 + _entities.InteractionSlots.RequireIndex(monkey) * 256;
                 FailIf(rom[address + 1] != 0x39 || rom[address + 3] != monkey.Index,
                     $"Monkey exhausted pool free={free}: descending child identity differs at ${address:x4}.");
+            }
+            foreach (var accessory in _entities.EntityAdapters<AccessoryRoomEntity>())
+            {
+                int slot = _entities.InteractionSlots.RequireIndex(accessory), address = 0xd040 + slot * 256;
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("var03",3), ("state",4) })
+                    FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[address + offset],
+                        $"Saved monkey accessory actual {field} differs at free {free}.");
             }
             FailIf(_entities.EntityAdapters<MonkeyRoomEntity>().Count() != 1 + Math.Min(9, free) ||
                 _entities.EntityAdapters<AccessoryRoomEntity>().Count() != (free == 10 ? 1 : 0) ||

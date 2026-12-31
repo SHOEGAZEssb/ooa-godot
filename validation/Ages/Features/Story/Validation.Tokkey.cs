@@ -174,6 +174,11 @@ public sealed partial class ValidationRoot
         FailIf(tokkey.State != 2 || tokkey.BlocksGameplay || tokkey.ZFixed != 0 ||
             !_entities.Entities<NpcCharacter>().Any(npc => npc.Record.Id == 0x9f),
             "Tokkey recognition must create the 60-update exclamation and install, but not run, his script.");
+        var mark=_entities.EntityAdapters<ExclamationMarkRoomEntity>().Single();
+        int markIndex=_entities.InteractionSlots.RequireIndex(mark);
+        var markSlot=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][markIndex];
+        FailIf(!mark.Initialized||mark.Counter!=60||Convert.ToInt32(markSlot.fields["enabled"])!=0x81||
+            Convert.ToInt32(markSlot.fields["state"])!=1,"Tokkey's successful harp recognition must create its later $9f slot on the same admitted pass.");
         StepRoomEventFrames(1);
         FailIf(!tokkey.BlocksGameplay || tokkey.Counter != 60 || tokkey.ZFixed != -416 ||
             tokkey.SpeedZ != -384,

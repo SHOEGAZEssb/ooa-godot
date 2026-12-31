@@ -118,6 +118,7 @@ internal sealed partial class NativeRomAssets
         Ledge();
         Values("collision", "data/ages/objectCollisionTable.s:objectCollisionTable+0a00", "objectCollisionTable", CollisionTypeCount, 0x50 * CollisionTypeCount);
         ArrayData("defeat-warp", "object_code/ages/enemies/kingMoblin.s", "kingMoblin_state15@warpDest", 5);
+        Part(0x47); // small bomb contact descriptor
         Table("objects/king_moblin_tables", rows.ToString());
 
         rows.Clear().Append(profileHeader);

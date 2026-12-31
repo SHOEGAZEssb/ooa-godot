@@ -39,6 +39,7 @@ public sealed partial class ValidationRoot
             rom[0xd00c] = 0x40; rom[0xd00a] = 0x80;
             var sounds = _sound.AttachPlayRequestAudit();
             int update = 0;
+            bool repeatedRequest = false;
             void SetGate(bool enabled)
             {
                 byte value = enabled ? gate.Value : (byte)0;
@@ -55,6 +56,13 @@ public sealed partial class ValidationRoot
                         _player.NativeForcedMovementActive != (rom[0xd004] == 0x0b) ||
                         _runtimeState.ReadField("wLinkForceState") != rom[0xcc4f],
                         $"{context}: request/selected state, facing or fixed position differs (XY={_player.PrecisePosition}/{rom.Word(0xd00c) / 256f},{rom.Word(0xd00a) / 256f}, native=${rom[0xd004]:x2}:${rom[0xd005]:x2}).");
+                    if (repeatedRequest && rom[0xd004] == 0x0b && rom[0xd005] == 0)
+                    {
+                        var actual = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                        foreach (var (field, offset) in new (string, int)[] { ("speed",0x10), ("angle",9), ("var33",0x33) })
+                            FailIf(!actual.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[0xd000 + offset],
+                                $"{context}: selected state$0b before entry must retain the actual {field}.");
+                    }
                     if (rom[0xd004] == 0x0b && rom[0xd005] == 1)
                         FailIf(_runtimeState.ReadWramByte(0xd006) != rom[0xd006],
                             $"{context}: selected state$0b countdown differs.");
@@ -64,6 +72,7 @@ public sealed partial class ValidationRoot
             }
             for (int repeat = 0; repeat < 2; repeat++)
             {
+                repeatedRequest = repeat != 0;
                 _player.RequestNativeForcedMovement(14, 0, 0);
                 rom[0xd008] = 0; rom[0xd009] = 0; rom[0xcc4f] = 0x0b; rom[0xcc51] = 14;
                 Vector2 before = _player.PrecisePosition;

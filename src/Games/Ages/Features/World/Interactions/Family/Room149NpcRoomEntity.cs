@@ -22,12 +22,19 @@ internal sealed class Room149NpcRoomEntity(
     {
         if (_initialized) return;
         _initialized = true;
+        // The three source state-zero paths admit their graphics with
+        // terrain priority; the later family movement tail adjusts it.
+        Entity.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
         InitializeBall();
     }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
+        bool first = !_initialized;
         InitializeNative();
+        // Boy/villager state0 loads the script, then returns. The
+        // observer has its own init-and-dispatch handler.
+        if (first && Entity.Record.Id is 0x3c or 0x3a) return;
         updateFrame(Entity, frame);
     }
 

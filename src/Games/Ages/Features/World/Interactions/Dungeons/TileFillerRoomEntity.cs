@@ -18,6 +18,7 @@ internal sealed partial class TileFillerRoomEntity : Node2D, IRoomEntity, IFixed
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     internal int Endpoint => _endpoint;
+    internal int NativeState => _initialized ? 1 : 0;
 
     internal TileFillerRoomEntity(DungeonObjectRecord record, OracleRoomData room, DungeonInteractionDatabase data,
         Action<int> playSound, Func<byte, byte, bool> setTile, Func<Vector2, bool> createPuff)

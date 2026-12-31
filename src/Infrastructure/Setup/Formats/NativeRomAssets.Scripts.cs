@@ -19,6 +19,61 @@ internal sealed partial class NativeRomAssets
         ReadSceneTables();
         ReadNpcDispatch();
         ReadPuzzleScriptBindings();
+        // genericNpcScript is four native commands (the synthetic transfer
+        // command has no PC in this script). Validate actual original bytes
+        // and jump target independently for each ROM before exposing cursors.
+        int generic = _symbols["genericNpcScript"];
+        int entry = (generic & BankMask) | 0x4000;
+        if (_rom[generic] != 0xeb || _rom[generic + 1] != 0x9e || _rom[generic + 2] != 0x9d ||
+            BigWord(generic + 3) != entry + 1)
+            throw new InvalidDataException($"{_game} original generic NPC script opcode or loop target differs.");
+        var genericRows = new StringBuilder("# index\tcursor\n");
+        for (int i = 0; i < 4; i++)
+            genericRows.Append(i).Append('\t').Append((entry + i).ToString("x4")).Append('\n');
+        Table("metadata/generic_npc_script_cursors", genericRows.ToString());
+        if (_ages)
+        {
+            // The original female-villager state-zero table selects a real
+            // $97 command, then its first state-one visit transfers to the
+            // generic interpreter. Retain the selected source text and PC.
+            var entries = new SortedDictionary<(int Subid, int Text), int>();
+            foreach (var (first, last, name, count) in new[] {
+                (1, 2, "subid1And2ScriptTable", 6),
+                (3, 4, "subid3And4ScriptTable", 8),
+                (5, 5, "subid5ScriptTable", 8) })
+            {
+                int table = _symbols["interactionCode3b@" + name];
+                for (int i = 0; i < count; i++)
+                {
+                    int cursor = Word(table + i * 2);
+                    int command = Address(generic / BankSize, cursor);
+                    if (_rom[command] != 0x97)
+                        throw new InvalidDataException($"Female villager source {name} row {i} is not rungenericnpc.");
+                    int text = BigWord(command + 1);
+                    for (int subid = first; subid <= last; subid++)
+                    {
+                        var key = (subid, text);
+                        if (entries.TryGetValue(key, out int prior) && prior != cursor)
+                            throw new InvalidDataException($"Ambiguous female villager source {subid:x2}/TX_{text:x4}.");
+                        entries[key] = cursor;
+                    }
+                }
+            }
+            var transferRows = new StringBuilder("# subid\ttext_id\tcursor\n");
+            foreach (var (key, cursor) in entries)
+                transferRows.Append($"{key.Subid:x2}\t{key.Text:x4}\t{cursor:x4}\n");
+            Table("metadata/female_villager_transfer_cursors", transferRows.ToString());
+        }
+        // Enemy shutter scripts are compiled from the original command graph
+        // in each ROM. The actual interpreter index identifies the native PC.
+        var shutter = _symbols.Scripts.Single(s => s.Path == "cutscenes/enemy_shutter_commands.tsv");
+        if (!shutter.GlobalIndex || shutter.Sites.Select(s => s.Offset).Distinct().Count() != shutter.Sites.Count ||
+            shutter.Sites.Select(s => s.Offset / BankSize).Distinct().Count() != 1)
+            throw new InvalidDataException("Enemy shutter commands must have distinct native addresses in one bank.");
+        var shutterRows = new StringBuilder("# index\tcursor\n");
+        for (int i = 0; i < shutter.Sites.Count; i++)
+            shutterRows.Append(i).Append('\t').Append(((shutter.Sites[i].Offset & BankMask) | 0x4000).ToString("x4")).Append('\n');
+        Table("cutscenes/enemy_shutter_script_cursors", shutterRows.ToString());
         foreach (var table in _symbols.Scripts)
         {
             _token.ThrowIfCancellationRequested();
@@ -242,6 +297,9 @@ internal sealed partial class NativeRomAssets
                 case 0xbe: Row("enableinput"); break;
                 case 0xc0: Row("callscript", Target(Word(at + 1))); break;
                 case 0xc1: Row("return"); break;
+                case 0xc9: // jumpIfNoEnemies: both outcomes yield.
+                    Row("jumpifmemoryeqyield", "00", Target(Word(at + 1)), ScriptBinding(handler, at));
+                    break;
                 case 0xcc when site.Actor.Length != 0 && handler.Length == 0:
                     Row("jumpifobjectbyteeq", A, B, Target(Word(at + 3))); break;
                 case 0xb3 or 0xb5 or 0xc7 or 0xcb or 0xcc or 0xdf:

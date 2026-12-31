@@ -4,10 +4,63 @@ public partial class Player
 {
     private int _pendingContactDamageRaw;
     private bool _nativeContactSignal;
+    private int? _nativeContactMask, _nativeCompanionContactMask;
+
+    // applyDamageToLink ORs the source object's live var3e into the
+    // target's one-pass contact byte. Unrepresented collision writers
+    // still provide the existing nonzero gameplay signal, not guessed bits.
+    private void PublishNativeContactMask(int? mask)
+    {
+        if (_tasProtectionDiagnosticEnabled && mask is null)
+        {
+            var frames = new System.Diagnostics.StackTrace(1, false).GetFrames();
+            _tasUnknownContactWriter = string.Join(" > ", frames.Take(7).Select(frame =>
+            {
+                var method = frame.GetMethod();
+                return $"{method?.DeclaringType?.Name}.{method?.Name}";
+            }));
+        }
+        if (!_nativeContactSignal) _nativeContactMask = mask;
+        else if (_nativeContactMask is int previous && mask is int next)
+            _nativeContactMask = previous | next;
+        else _nativeContactMask = null;
+        _nativeContactSignal = true;
+    }
+
+    private void ClearNativeContactMask()
+    {
+        _nativeContactSignal = false;
+        _nativeContactMask = null;
+    }
+    private bool _tasProtectionDiagnosticEnabled;
+    private string? _tasProtectionWriter;
+    private string? _tasUnknownContactWriter;
+
+    internal string? CaptureTasProtectionWriter()
+    {
+        _tasProtectionDiagnosticEnabled = true;
+        return _enemyInvincibilityFrames == -128 ? _tasProtectionWriter : null;
+    }
+
+    private void RecordTasProtectionWriter(int counter)
+    {
+        if (!_tasProtectionDiagnosticEnabled || counter != -128) return;
+        // Diagnostic only, opt-in on TAS capture. Keep method names, not paths
+        // or raw ROM bytes; capture the actual source call, not a guessed owner.
+        var frames = new System.Diagnostics.StackTrace(1, false).GetFrames();
+        _tasProtectionWriter = string.Join(" > ", frames.Take(7).Select(frame =>
+        {
+            var method = frame.GetMethod();
+            return $"{method?.DeclaringType?.Name}.{method?.Name}";
+        }));
+    }
 
     // w1Link.var2a is a one-object-pass publication, independently of the
     // damageToApply byte which remains pending until a consuming handler runs.
     internal bool NativeContactSignal => _nativeContactSignal;
+    internal int? NativeContactMask => _nativeContactSignal ? _nativeContactMask : null;
+    internal int NativeDamageAccumulator => _damageAccumulator;
+    internal int NativeKnockbackAngle => _enemyKnockbackAngle;
     internal int PendingContactDamageRaw => _pendingContactDamageRaw;
 
     internal void TransferNativeCompanionContact()
@@ -21,6 +74,7 @@ public partial class Player
             ReadCompanionContact(memory);
         }
         memory.SetWramByte(CompanionRuntimeState.ContactSignal, 0);
+        _nativeCompanionContactMask = null;
         memory.SetWramByte(CompanionRuntimeState.InvincibilityCounter, 0);
     }
 
@@ -35,23 +89,26 @@ public partial class Player
             ReadCompanionContact(memory);
         else
             WriteCompanionContact(_pendingContactDamageRaw, _nativeContactSignal,
-                (int)_enemyInvincibilityFrames, _enemyKnockbackAngle, (int)_enemyKnockbackFrames);
+                (int)_enemyInvincibilityFrames, _enemyKnockbackAngle, (int)_enemyKnockbackFrames, NativeContactMask);
     }
 
     private void ReadCompanionContact(OracleRuntimeState memory)
     {
         _pendingContactDamageRaw = unchecked((sbyte)memory.ReadWramByte(CompanionRuntimeState.DamageToApply));
-        _nativeContactSignal = memory.ReadWramByte(CompanionRuntimeState.ContactSignal) != 0;
+        int mask = memory.ReadWramByte(CompanionRuntimeState.ContactSignal);
+        _nativeContactSignal = mask != 0;
+        _nativeContactMask = _nativeContactSignal && _nativeCompanionContactMask == mask ? mask : null;
         _enemyInvincibilityFrames = unchecked((sbyte)memory.ReadWramByte(CompanionRuntimeState.InvincibilityCounter));
         _enemyKnockbackAngle = memory.ReadWramByte(CompanionRuntimeState.KnockbackAngle);
         _enemyKnockbackFrames = memory.ReadWramByte(CompanionRuntimeState.KnockbackCounter);
     }
 
-    private void WriteCompanionContact(int raw, bool signal, int invincibility, int angle, int knockback)
+    private void WriteCompanionContact(int raw, bool signal, int invincibility, int angle, int knockback, int? nativeMask = null)
     {
         var memory = _inventory.RuntimeState;
         memory.SetWramByte(CompanionRuntimeState.DamageToApply, unchecked((byte)raw));
-        memory.SetWramByte(CompanionRuntimeState.ContactSignal, Convert.ToByte(signal));
+        _nativeCompanionContactMask = signal ? nativeMask : null;
+        memory.SetWramByte(CompanionRuntimeState.ContactSignal, (byte)(signal ? nativeMask ?? 1 : 0));
         memory.SetWramByte(CompanionRuntimeState.InvincibilityCounter, unchecked((byte)invincibility));
         memory.SetWramByte(CompanionRuntimeState.KnockbackAngle, (byte)angle);
         memory.SetWramByte(CompanionRuntimeState.KnockbackCounter, (byte)knockback);
@@ -62,7 +119,8 @@ public partial class Player
         // clearLinkObject/full room loading and resetLinkInvincibility clear
         // both bytes. Coordinate-only scrolling does not reset either byte.
         _pendingContactDamageRaw = 0;
-        _nativeContactSignal = false;
+        ClearNativeContactMask();
+        _nativeCompanionContactMask = null;
     }
 
     private bool ConsumeContactDamageBeforeStateDispatch()
@@ -177,7 +235,7 @@ public partial class Player
             return RoomEntityManager.ObjectCollisionXYOverlaps(bounds,
                 new Rect2(EnemyContactPosition - radii, radii * 2));
         }
-        return EnemyCollisionOverlaps(EnemyContactPosition, bounds);
+        return EnemyCollisionOverlaps(EnemyContactPosition, bounds, NativeLinkCollisionRadii);
     }
 
     internal bool CheckScriptCollisionIgnoringHeight(Rect2 bounds)
@@ -189,47 +247,58 @@ public partial class Player
         var position = mounted ? CompanionRuntimeState.Read(memory).Position : PrecisePosition;
         if (!EnemyCollisionOverlaps(position, bounds)) return false;
 
-        // scriptCmd_checkCollidedWithLink_ignoreZ writes through wLinkObjectIndex on success.
+        ApplyNativeScriptProtection();
+        return true;
+    }
+
+    // scripting.s:func_0c_4177 is shared by checkabutton, disablemenu and
+    // script collision checks. It writes through the actual active Link object.
+    internal void ApplyNativeScriptProtection()
+    {
+        var memory = _inventory.RuntimeState;
         const byte protection = 0x80;
-        if (mounted)
+        if (CompanionRuntimeState.ControlsLink(memory))
         {
             memory.SetWramByte(CompanionRuntimeState.InvincibilityCounter, protection);
             memory.SetWramByte(CompanionRuntimeState.KnockbackCounter, 0);
         }
         else ApplyInteractionInvincibility(protection);
-        return true;
     }
 
 	internal void ApplyInteractionInvincibility(int frames)
 	{
 		_enemyInvincibilityFrames = -frames;
+		RecordTasProtectionWriter(-frames);
 		_enemyKnockbackFrames = 0;
 	}
 
     // LINKDMG_1c publishes the contact signal and angle without changing
     // damage, invincibility, knockback duration, animation or sound.
-    internal void PublishNativeHarmlessContact(Vector2 sourcePosition)
+    internal void PublishNativeHarmlessContact(Vector2 sourcePosition, int? nativeContactMask = null)
     {
         int angle = OracleObjectMovement.Shared.RelativeAngle(sourcePosition, EnemyContactPosition);
         if (_companionRideControlled || _minecartRideControlled)
         {
             var memory = _inventory.RuntimeState;
-            memory.SetWramByte(CompanionRuntimeState.ContactSignal, 1);
+            int previous = memory.ReadWramByte(CompanionRuntimeState.ContactSignal);
+            _nativeCompanionContactMask = nativeContactMask is int mask &&
+                (previous == 0 || _nativeCompanionContactMask == previous) ? previous | mask : null;
+            memory.SetWramByte(CompanionRuntimeState.ContactSignal, (byte)(previous | (nativeContactMask ?? 1)));
             memory.SetWramByte(CompanionRuntimeState.KnockbackAngle, (byte)angle);
             return;
         }
-        _nativeContactSignal = true;
+        PublishNativeContactMask(nativeContactMask);
         _enemyKnockbackAngle = angle;
     }
 
     // collisionEffect01..04 select the same imported LINKDMG rows in both games.
-    internal bool ApplyNativeLinkContactEffect(Vector2 origin, int quarters, int effect, bool allowZeroDamage = false)
+    internal bool ApplyNativeLinkContactEffect(Vector2 origin, int quarters, int effect, bool allowZeroDamage = false, int? nativeContactMask = null)
     {
         if (effect is < CollisionEffect.DamageLinkLowKnockback or > CollisionEffect.DamageLinkNoKnockback)
             throw new ArgumentOutOfRangeException(nameof(effect));
         var profile = CommonEnemyBehavior.Shared.LinkContactDamageProfiles[effect - CollisionEffect.DamageLinkLowKnockback];
         return ApplyEnemyContactDamage(origin, quarters, RingDamageSource.Generic,
-            profile.First, profile.Second, allowZeroDamage);
+            profile.First, profile.Second, allowZeroDamage, nativeContactMask);
     }
 
 	internal bool ApplyEnemyContactDamage(
@@ -238,7 +307,8 @@ public partial class Player
 		RingDamageSource source,
 		int invincibilityFrames = EnemyInvincibilityFrames,
 		int knockbackFrames = EnemyKnockbackFrames,
-		bool allowZeroDamage = false)
+		bool allowZeroDamage = false,
+        int? nativeContactMask = null)
 	{
 		// the native collision caller has already checked target XY/Z.
 		// Ordinary Feather air does not disable Link's collision flag.
@@ -252,6 +322,9 @@ public partial class Player
 		{
 			// bombs.s explicitly calls linkApplyDamage during the item pass.
 			if (quarters != 0 && !ApplyDamage(quarters, source)) return false;
+			// The bomb writes var2a=$01 before linkApplyDamage, retaining it
+			// through the remaining item/collision pass.
+			PublishNativeContactMask(1);
 		}
 		else
 		{
@@ -260,7 +333,7 @@ public partial class Player
 				// @checkHitLink writes the active D1 object. The minecart branch
 				// of func_410d copies only coordinates, not its hit back to Link.
 				_world.PlaySound(SoundId.SndDamageLink);
-				WriteCompanionContact(-2 * quarters, true, invincibilityFrames, angle, knockbackFrames);
+				WriteCompanionContact(-2 * quarters, true, invincibilityFrames, angle, knockbackFrames, nativeContactMask);
 				return true;
 			}
 			int raw = RingEffects.ContactDamageRaw(_inventory, quarters, source);
@@ -269,14 +342,15 @@ public partial class Player
 			if (_companionRideControlled)
 			{
 				// @checkHitLink targets wLinkObjectIndex ($d1), not the rider.
-				WriteCompanionContact(raw, true, invincibilityFrames, angle, knockbackFrames);
+				WriteCompanionContact(raw, true, invincibilityFrames, angle, knockbackFrames, nativeContactMask);
 				return true;
 			}
 			_pendingContactDamageRaw = raw;
-			_nativeContactSignal = true;
+			PublishNativeContactMask(nativeContactMask);
 		}
 
 		_enemyInvincibilityFrames = invincibilityFrames;
+		RecordTasProtectionWriter(invincibilityFrames);
 		_enemyKnockbackFrames = source == RingDamageSource.OwnBomb
 			? RingEffects.KnockbackFrames(_inventory, knockbackFrames) : knockbackFrames;
 		_enemyKnockbackAngle = angle;
@@ -295,7 +369,7 @@ public partial class Player
 	internal void ApplyShieldCollisionRecoil(
 		Vector2 sourcePosition,
 		int invincibilityFrames,
-		int knockbackFrames)
+		int knockbackFrames, int? nativeContactMask = null)
 	{
 		if (!CanAcceptShieldCollision)
 		{
@@ -305,25 +379,27 @@ public partial class Player
 		// the shield branch of enemyCheckCollisions supplies wShieldY/X to
 		// @handleCollision. Recoil is directed toward that contact point,
 		// whose one-pixel sideways offset can change the quantized angle.
-		ApplyCollisionRecoil(sourcePosition, invincibilityFrames, knockbackFrames,ShieldCollisionBounds.GetCenter());
+		ApplyCollisionRecoil(sourcePosition, invincibilityFrames, knockbackFrames,ShieldCollisionBounds.GetCenter(), nativeContactMask);
 	}
 
 	internal void SetNativeContactRecoilCounters(int counter, int? angle = null)
 	{
 		if (angle.HasValue) _enemyKnockbackAngle = angle.Value;
 		_enemyInvincibilityFrames = counter;
+		RecordTasProtectionWriter(counter);
 		_enemyKnockbackFrames = counter;
 	}
 
-	internal bool TryApplyHarmlessContactRecoil(Vector2 sourcePosition, int invincibilityFrames = 0x0f, int knockbackFrames = 0x13)
+	internal bool TryApplyHarmlessContactRecoil(Vector2 sourcePosition, int invincibilityFrames = 0x0f, int knockbackFrames = 0x13,
+        int? nativeContactMask = null)
 	{
 		if (!PatchCollisionsEnabled || IsDying ||
 			_enemyInvincibilityFrames != 0 || _enemyKnockbackFrames != 0) return false;
-		ApplyCollisionRecoil(sourcePosition, invincibilityFrames, knockbackFrames);
+		ApplyCollisionRecoil(sourcePosition, invincibilityFrames, knockbackFrames, nativeContactMask: nativeContactMask);
 		return true;
 	}
 
-	private void ApplyCollisionRecoil(Vector2 sourcePosition, int invincibilityFrames, int knockbackFrames,Vector2? collisionTarget=null)
+	private void ApplyCollisionRecoil(Vector2 sourcePosition, int invincibilityFrames, int knockbackFrames,Vector2? collisionTarget=null, int? nativeContactMask = null)
 	{
 		if (invincibilityFrames < 0)
 			throw new ArgumentOutOfRangeException(nameof(invincibilityFrames));
@@ -331,8 +407,9 @@ public partial class Player
 			throw new ArgumentOutOfRangeException(nameof(knockbackFrames));
 
 		_enemyInvincibilityFrames = -invincibilityFrames;
+		RecordTasProtectionWriter(-invincibilityFrames);
 		_enemyKnockbackFrames = knockbackFrames;
-		_nativeContactSignal = true;
+		PublishNativeContactMask(nativeContactMask);
 		int angle = OracleObjectMovement.Shared.RelativeAngle(
 			sourcePosition,
 			collisionTarget??Position);
@@ -364,6 +441,11 @@ public partial class Player
 		QueueRedraw();
 		return true;
 	}
+
+	// The native child owns the pending recoil until itemTransferKnockbackToLink
+	// consumes its counter. A retained angle with zero counter has no effect.
+	internal int NativeSwordPendingRecoilCounter => _pendingSwordKnockbackFrames;
+	internal int? NativeSwordPendingRecoilAngle => _pendingSwordKnockbackFrames != 0 ? _pendingSwordKnockbackAngle : null;
 
 	/// <summary>COLLISIONEFFECT_$15-$17 stores recoil on ITEM_SWORD for transfer after Link's next physics step.</summary>
 	internal void QueueSwordCollisionKnockback(
@@ -446,6 +528,11 @@ public partial class Player
 			// linkUpdateKnockback calls the native collision helper,
 			// including tile-edge adjustment and its scratch writes.
 			AdvanceTopDownKnockback(delta);
+			// linkState01@notInAir reaches func_5631 while recoil remains.
+			// On ice that actual source tail changes the retained movement
+			// angle to recoil's angle, leaving its previous speed alone.
+			if (!_topDownAirborne && _enemyKnockbackFrames > 0 && UsesTopDownIcePhysics)
+				_topDownMovementAngle = _enemyKnockbackAngle;
 			if (_topDownAirborne)
 			{
 				// linkState01 always runs linkUpdateInAir after recoil.
@@ -500,6 +587,9 @@ public partial class Player
 	{
 		// resetLinkInvincibility clears the whole collision/damage/recoil
 		// block. The portal's IPlayerRestriction owns collision eligibility.
+		PublishNativeLinkCollisionType(0);
+		if (NativeLinkOamPublished)
+			_inventory.RuntimeState.SetWramByte(0xd01c, _inventory.RuntimeState.ReadWramByte(0xd01b));
 		ClearInteractionKnockback(clearInvincibility: true);
 		ClearContactDamage();
 		_enemyKnockbackAngle = 0;

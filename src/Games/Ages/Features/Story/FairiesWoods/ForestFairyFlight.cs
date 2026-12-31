@@ -11,6 +11,7 @@ internal sealed class ForestFairyFlight : NpcCharacterRoomEntityAdapter,
 {
     // forestFairy_initCollisionRadiusAndSetZAndIncState sets zh=$fc.
     private const int NativeHeight = -4;
+    internal const int NativeSpeed = 0x50;
     private readonly FairiesWoodsDatabase _database;
     private readonly FairiesWoodsEventRecord _event;
     private readonly OracleRuntimeState _runtime;
@@ -49,6 +50,24 @@ internal sealed class ForestFairyFlight : NpcCharacterRoomEntityAdapter,
     internal int YFixed => unchecked((short)_yFixed);
     internal int XFixed => unchecked((short)_xFixed);
     internal int Stage => (int)_stage;
+    internal int NativeState => _stateZeroPending ? 0 : (_subId, _stage) switch
+    {
+        (3, FairyFlightStage.Circle) => 2,
+        (3, FairyFlightStage.WaitForSignal) => 3,
+        (3, FairyFlightStage.SecondLeg) => 4,
+        (4, FairyFlightStage.WaitForSignal) => 1,
+        (4, FairyFlightStage.SecondLeg) => 2,
+        (_, FairyFlightStage.FirstLeg) => 1,
+        (_, FairyFlightStage.WaitForSignal) => 2,
+        (_, FairyFlightStage.SecondLeg) => 3,
+        _ => throw new InvalidOperationException("Unknown native fairy flight state.")
+    };
+    internal int NativeSubId => _subId;
+    internal int NativeDirection => _direction;
+    internal int NativeTargetY => _targetY;
+    internal int NativeTargetX => _targetX;
+    internal int NativeZFixed => NativeHeight * 256;
+
 
     internal ForestFairyFlight(
         FairiesWoodsDatabase database,
@@ -101,7 +120,7 @@ internal sealed class ForestFairyFlight : NpcCharacterRoomEntityAdapter,
     {
         if (!_stateZeroPending || !Active) return;
         _stateZeroPending = false;
-        Actor.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex); // $49: objectSetVisiblec1
+        Actor.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex, withTerrainEffects: true); // $49: objectSetVisiblec1
     }
 
     private void Advance(int globalFrame)
@@ -281,7 +300,7 @@ internal sealed class ForestFairyFlight : NpcCharacterRoomEntityAdapter,
             new OracleObjectPosition(
                 unchecked((ushort)_yFixed),
                 unchecked((ushort)_xFixed)),
-            0x50,
+            NativeSpeed,
             _angle);
         _yFixed = position.YFixed;
         _xFixed = position.XFixed;

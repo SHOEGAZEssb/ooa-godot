@@ -47,7 +47,7 @@ internal sealed class SymmetryScriptHost : RoomCutsceneCommandHost, ICutsceneCom
     }
     public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "Symmetry";
     public override void InitializeActorCollisionRadii(string actor) =>
-        Npc.InitializeCollisionRadii();
+        Npc.InitializeCollisionRadii(OracleGame.Ages);
 
     public override void SetActorCollisionRadii(string actor, int radiusY, int radiusX) => Npc.SetCollisionRadii(radiusY, radiusX);
     public override void SetActorButtonSensitive(string actor)
@@ -59,7 +59,6 @@ internal sealed class SymmetryScriptHost : RoomCutsceneCommandHost, ICutsceneCom
     {
         bool pressed = ButtonPressed;
         ButtonPressed = false;
-        if (pressed) Context.Player.ApplyObjectInteractionGrace();
         return pressed;
     }
     public override void SetInputEnabled(bool enabled) => _owner.SetInputEnabled(enabled);

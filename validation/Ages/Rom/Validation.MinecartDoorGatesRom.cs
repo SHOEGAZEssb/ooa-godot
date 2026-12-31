@@ -60,6 +60,9 @@ public partial class ValidationRoot
                     _entities.SwitchHook!.ExchangeState != rom[0xccdd],
                     $"Minecart door queued={queued}, batch={batch}: runtime state={door.State}/finished={door.Finished}/counter={SomariaPrivate<int>(door,"_counter")}/queue={_rooms.PendingTileGraphics}/Hook={_entities.SwitchHook.ExchangeState}, " +
                     $"native slot=${slot:x4}/state={rom[slot+4]}/enabled={rom[slot]}/counter={rom[slot+6]}/queue={(rom[0xcce0]-rom[0xccdf])&31}/Hook={rom[0xccdd]}.");
+                if (alive && rom[slot+4] != 0)
+                    FailIf(door.NativeScriptCursor != rom.Word(slot+0x18),
+                        $"Minecart one-shot actual imported script cursor {door.NativeScriptCursor:x4}/{rom.Word(slot+0x18):x4} differs.");
                 FailIf(RandomDiffers(seed, rom[0xff94], rom[0xff95], rom.RandomCalls) || !sounds.Requests.SequenceEqual(rom.Sounds),
                     "Minecart door eligibility/rejected publication must retain ordered cues and RNG.");
                 });

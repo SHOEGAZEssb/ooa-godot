@@ -45,6 +45,7 @@ public sealed partial class ValidationRoot
                 native.Word(0xd08c,64 << 8); native.Word(0xd08a,56 << 8);
                 native[game == OracleGame.Ages ? 0xffaa : 0xffa8] = 0xf0;
                 int updates = 0;
+                bool checkedReaction = false;
                 void Step(int count)
                 {
                     app.StepLogicalUpdates(count,Vector2.Zero,batched:batched,afterUpdate:() =>
@@ -59,6 +60,21 @@ public sealed partial class ValidationRoot
                             RopeState.Charging => subId == 1 ? 12 : 10,
                             _ => throw new InvalidOperationException(context + ": unexpected ordinary Rope state.")
                         };
+                        if (!checkedReaction && !rope.InitializationPending)
+                        {
+                            var slot = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["enemy"][0];
+                            FailIf(slot.fields["var3e"] is not int reaction || reaction != native[0xd0be],
+                                context + ": Rope's first admitted native combat reaction byte differs.");
+                            checkedReaction = true;
+                        }
+                        if (rope.NativeVerticalSpeedApplicable || rope.NativeScentCounterApplicable)
+                        {
+                            var slot = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["enemy"][0];
+                            if (rope.NativeVerticalSpeedApplicable)
+                                FailIf(slot.fields["speed_z"] is not int velocity || velocity != unchecked((short)native.Word(0xd094)), context + ": Rope native vertical velocity differs.");
+                            if (rope.NativeScentCounterApplicable)
+                                FailIf(slot.fields["var3d"] is not int scentCounter || scentCounter != native[0xd0bd], context + ": Rope native scent cadence differs.");
+                        }
                         var rng = entities.Random.CaptureState();
                         FailIf(state != native[0xd084] || rope.Counter != native[0xd086] || rope.Cooldown != native[0xd087] ||
                             rope.Position != new Vector2(native.Word(0xd08c) / 256f,native.Word(0xd08a) / 256f) ||
@@ -75,6 +91,7 @@ public sealed partial class ValidationRoot
                 native[0xcba0] = 1; Step(1); Step(3);
                 root._scene.Dialogue.Close(); native[0xcba0] = 0;
                 Step(240);
+                FailIf(!checkedReaction, context + ": native reaction byte must be tested after initialization.");
             }
         }
         finally

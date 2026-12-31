@@ -43,7 +43,7 @@ public sealed class TimePortalDatabase
                 GeneratedTableKeySemantics.Grouped,
                 [
                     "group", "room", "subid", "y", "x", "sprite",
-                    "tile-base", "palette", "loop-start", "animation"
+                    "tile-base", "palette", "loop-start", "animation", "collision-radius", "oam-flags", "animation-cursors"
                 ],
                 ["group", "room"],
                 headerRequired: true));
@@ -60,7 +60,8 @@ public sealed class TimePortalDatabase
                 row.UnsignedDecimal(6),
                 row.UnsignedDecimal(7),
                 row.UnsignedDecimal(8),
-                row.RequiredString(9));
+                row.RequiredString(9), row.UnsignedDecimal(10), row.HexByte(11),
+                ReadAnimationCursors(row, 12, 9));
             _byRoom.Add(MakeKey(record.Group, record.Room), record);
             count++;
         }
@@ -74,9 +75,9 @@ public sealed class TimePortalDatabase
                 "temporary time portal",
                 GeneratedTableKeySemantics.Ordered,
                 [
-                    "sprite", "tile-base", "palette", "contact-radius",
+                    "sprite", "tile-base", "palette", "collision-radius",
                     "animation", "entry-tile-replacements",
-                    "return-tile-replacements"
+                    "return-tile-replacements", "oam-flags", "animation-cursors"
                 ],
                 headerRequired: true)).SingleRow();
         TemporaryVisual = new TemporaryPortalVisualRecord(
@@ -84,7 +85,8 @@ public sealed class TimePortalDatabase
             temporary.UnsignedDecimal(1),
             temporary.UnsignedDecimal(2),
             temporary.UnsignedDecimal(3),
-            temporary.RequiredString(4));
+            temporary.RequiredString(4), temporary.HexByte(7),
+            ReadAnimationCursors(temporary, 8, 4));
         EntryTileReplacements = ParseTileReplacements(
             temporary.RequiredString(5), "time-warp entry");
         ReturnTileReplacements = ParseTileReplacements(
@@ -94,7 +96,7 @@ public sealed class TimePortalDatabase
                 SpriteName: "spr_common_sprites",
                 TileBase: 0x4a,
                 Palette: 1,
-                ContactRadius: 9
+                CollisionRadius: 3
             } ||
             !TileReplacementsMatch(
                 EntryTileReplacements,
@@ -189,16 +191,29 @@ public sealed class TimePortalDatabase
         return true;
     }
 
+    private static int[] ReadAnimationCursors(GeneratedTableRow row, int field, int animation)
+    {
+        string[] encoded = row.RequiredString(field).Split(',');
+        int count = OracleGraphicsCache.GetAnimationDefinition(row.RequiredString(animation)).Frames.Length;
+        if (encoded.Length != count)
+            throw row.Invalid(field, "one native animation cursor per source frame");
+        return encoded.Select(cursor => int.TryParse(cursor, System.Globalization.NumberStyles.HexNumber,
+            null, out var address) && address is >= 0x4000 and <= 0x7fff
+            ? address : throw row.Invalid(field, "native banked animation cursor")).ToArray();
+    }
+
     private static int MakeKey(int group, int room) => (group << 8) | room;
 }
 
 /// <summary>LoopStart identifies the repeating portion of the placed portal's animation.</summary>
-public readonly record struct PortalRecord(int Group, int Room, int SubId, int Y, int X, string SpriteName, int TileBase, int Palette, int LoopStart, string Animation);
+public readonly record struct PortalRecord(int Group, int Room, int SubId, int Y, int X, string SpriteName, int TileBase, int Palette, int LoopStart, string Animation, int CollisionRadius, int InitialOamFlags, IReadOnlyList<int> AnimationCursors);
 
 /// <summary>Supplies contact and animation data for a portal with no permanent placement.</summary>
 public readonly record struct TemporaryPortalVisualRecord(
     string SpriteName,
     int TileBase,
     int Palette,
-    int ContactRadius,
-    string Animation);
+    int CollisionRadius,
+    string Animation,
+    int InitialOamFlags,
+    IReadOnlyList<int> AnimationCursors);

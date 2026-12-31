@@ -105,6 +105,7 @@ public sealed partial class ValidationRoot
                 var app = new ApplicationValidationFixture(root);
                 int update = 0;
                 int previous = 0;
+                bool knownVisibilityEstablished = false;
                 void Step(int keys = 0)
                 {
                     int edge = keys & ~previous; previous = keys;
@@ -113,7 +114,51 @@ public sealed partial class ValidationRoot
                         {
                             native.UpdateLinkItems(++update, keys);
                             bool enabled = (native[0xd024] & 0x80) != 0;
+                            if (player.TopDownSwimming && !player.TopDownAirborne)
+                            {
+                                var collisionSlot = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                                FailIf(!player.NativeLinkCollisionTypePublished || collisionSlot.fields["collision_type"] is not int collisionType ||
+                                    collisionType != native[0xd024], $"{game}: native surface/diving collision type differs at update {update}.");
+                                if (player.TopDownSwimmingState is 2 or 3)
+                                {
+                                    FailIf(collisionSlot.fields["var35"] is not int stroke || stroke != native[0xd035] ||
+                                        session.Rooms.RuntimeState.ReadWramByte(0xd035) != native[0xd035],
+                                        $"{game}: native flipper-stroke handler differs at update {update}.");
+                                    foreach (var (field, offset) in new[] { ("speed_tmp", 0x11), ("var12", 0x12), ("var13", 0x13) })
+                                        FailIf(collisionSlot.fields[field] is not int observed || observed != native[0xd000 + offset],
+                                            $"{game}: native swim convergence {field} differs at update {update}.");
+                                }
+                                if (player.NativeSwimmingCounter2 is int diveCounter)
+                                    FailIf(collisionSlot.fields["counter2"] is not int timer2 ||
+                                        timer2 != diveCounter || timer2 != native[0xd007],
+                                        $"{game}: native dive countdown differs at update {update}.");
+                                if (player.TopDownSwimmingState == 2 || player.TopDownSwimBurstState != 0)
+                                    FailIf(collisionSlot.fields["counter1"] is not int timer || timer != native[0xd006],
+                                        $"{game}: native active flipper/entry countdown differs at update {update}.");
+                            }
+                            if (player.TopDownSwimmingState == 3 && !player.TopDownAirborne || player.TopDownAirborne ||
+                                knownVisibilityEstablished && player.TopDownSwimmingState == 2)
+                            {
+                                FailIf(!player.NativeLinkVisibilityPublished || rooms.RuntimeState.ReadWramByte(0xd01a) != native[0xd01a],
+                                    $"{game}: swimming/diving/air visibility byte differs at update {update}.");
+                                knownVisibilityEstablished = true;
+                            }
+                            if (player.TopDownAirborne && native[0xd004] == 1)
+                            {
+                                FailIf(player.NativeDispatchSpeedZ(1) != unchecked((short)native.Word(0xd014)),
+                                    $"{game}: normal airborne speedZ differs during dive-to-Feather update {update}.");
+                                var capture = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                                FailIf(!player.NativeLinkCollisionTypePublished ||
+                                    !capture.fields.TryGetValue("collision_type", out var collision) ||
+                                    Convert.ToInt32(collision) != native[0xd024],
+                                    $"{game}: native airborne collision byte differs during dive-to-Feather update {update}.");
+                                FailIf(capture.fields["speed_z"] is not int speedZ || speedZ != unchecked((short)native.Word(0xd014)),
+                                    $"{game}: TAS normal airborne speedZ differs at update {update}.");
+                            }
                             int z = unchecked((short)native.Word(0xd00e));
+                            if (player.TopDownSwimming && player.NativeNormalMotionPublished)
+                                FailIf(!player.NativeWallProbePublished || rooms.RuntimeState.ReadWramByte(0xd033) != native[0xd033],
+                                    $"{game}: swimming wall register differs at update {update}.");
                             FailIf(player.PatchCollisionsEnabled != enabled || player.ObjectZFixed != z ||
                                 player.PrecisePosition != new Vector2(native.Word(0xd00c), native.Word(0xd00a)) / 256,
                                 $"{game}, dive-to-jump update {update}: contact {player.PatchCollisionsEnabled}/{enabled}, Z {player.ObjectZFixed}/{z}, position {player.PrecisePosition}/{native.Word(0xd00c)/256f},{native.Word(0xd00a)/256f}.");
@@ -121,8 +166,9 @@ public sealed partial class ValidationRoot
                 }
                 for (int i = 0; i < 12; i++) Step();
                 Step(2);
-                FailIf(!player.TopDownDiving || player.PatchCollisionsEnabled,
-                    $"{game}: native diving must disable Link body contact.");
+                FailIf(!player.TopDownDiving || player.PatchCollisionsEnabled ||
+                    player.NativeSwimmingCounter2 != 0x78 || native[0xd007] != 0x78,
+                    $"{game}: native diving must initialize counter2 and disable Link body contact.");
                 if (reenterWater)
                 {
                     // Leave a nonzero var12 in the preceding swimming owner.
@@ -147,6 +193,25 @@ public sealed partial class ValidationRoot
                     Step(0x41); // A burst on the final locked swimming visit.
                     for (int i = 0; i < 12; i++) Step(0x40);
                 }
+                // Same-room exit/landing retains the live counter. Both full
+                // object bank clear and cutscene Link slot clear erase it.
+                var clear = new LinkCollisionRom(bankedStack: true, game: game);
+                clear[0xd007] = native[0xd007];
+                FailIf(clear[0xd007] == 0 || player.TopDownDiveCounter != clear[0xd007],
+                    $"{game}: a real dive countdown must survive the earlier swim exit.");
+                if (reenterWater)
+                {
+                    clear.Call(game == OracleGame.Ages ? 0x35ba : 0x353c, bank: 0);
+                    player.ClearLinkObjectForCutscene();
+                }
+                else
+                {
+                    clear.Call(game == OracleGame.Ages ? 0x3597 : 0x3519, bank: 0);
+                    player.ClearNativeLinkRegistersForRoomLoad();
+                }
+                FailIf(clear[0xd007] != 0 || player.TopDownDiveCounter != clear[0xd007] ||
+                    player.NativeSwimmingCounter2 is not null,
+                    $"{game}: native object clear must erase the live dive countdown and its publication.");
             });
     }
     [Godot.IgnoreMember]
@@ -188,12 +253,17 @@ public sealed partial class ValidationRoot
                 byte mode = dive ? (byte)0x0c : (byte)0x0b;
                 FailIf(!player.TopDownSwimming || player.TopDownDiving != dive || native[0xd030] != mode,
                     $"{game}: native swim/dive item-get fixture must begin in mode {mode:x2}.");
+                FailIf(player.NativeDispatchAngle(1) != native[0xd009] || player.NativeDispatchSpeed(1) != native[0xd010],
+                    $"{game}: item-get must start with matching live swim motion registers.");
                 player.RequestGetItemState(0x80); native.RequestGetItemState(0x80);
                 bool itemPose = false, restored = false;
                 for (int i = 0; i < 8 && !restored; i++)
                 {
                     Step();
                     int reported = rooms.RuntimeState.ReadWramByte(0xd030);
+                    int state = native[0xd004];
+                    FailIf(player.NativeDispatchAngle(state) != native[0xd009] || player.NativeDispatchSpeed(state) != native[0xd010],
+                        $"{game}: item-get must retain the actual swim movement owner through state {state:x2}.");
                     FailIf(reported != native[0xd030] || rooms.RuntimeState.ReadWramByte(0xd020) != native[0xd020],
                         $"{game}: item-get while swimming must select and restore the original mode/counter.");
                     if (native[0xd030] == 0x0e) itemPose = true;

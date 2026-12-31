@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
                 var allocation = new FrontendRom(game);
                 for(int address=0xc5b0;address<0xcb00;address++) allocation[address]=root._saveData.ReadWramByte(address);
                 FailIf(!transitions.NativeRoomLoadPending || !transitions.IsTransitioning ||
-                    link.NativeObjectSlotAllocated || link.Visible || allocation[0xd000]!=0 || root._scene.StatusStripPresented,
+                    link.NativeObjectSlotAllocated || link.NativeLinkEnabled != allocation[0xd000] || link.Visible || allocation[0xd000]!=0 || root._scene.StatusStripPresented,
                     $"{game}: no live Link slot or room status strip may exist before native initializeGame.");
                 allocation.InitializeSavedGame();
                 FailIf(!allocation.InitializationHandoff || allocation[0xd000]!=3,
@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
                     memory.FrameCounter != clock[0xcc00] || clock[0xcc00] != 0,
                     $"{game}: initializeGame must advance saved playtime once then clear the live counter.");
                 FailIf(transitions.NativeRoomLoadPending || !link.NativeObjectSlotAllocated || !root._scene.StatusStripPresented ||
-                    link.Visible!=((allocation[0xd01a]&0x80)!=0), $"{game}: checkpoint initialization must publish the allocated but not yet initialized Link slot.");
+                    link.Visible!=((allocation[0xd01a]&0x80)!=0) || link.NativeLinkEnabled != allocation[0xd000], $"{game}: checkpoint initialization must publish the allocated but not yet initialized Link slot.");
                 Compare(0, 0, 0);
                 clock.AdvanceMainThreadClock();
                 Step(); // screenTransitionState0 initializes room bounds.

@@ -30,6 +30,29 @@ public sealed class NewGameIntroController
     // state on the following two updates.
     internal int TotalVanishFrames => _record.VanishDurations[..^1].Sum() + 2;
     internal NewGameIntroRecord Record => _record;
+    // The pregame renderer owns two distinct sparkle lifetimes. The growing
+    // orb is created before the descent orb retires on the same object pass;
+    // the terminal animation signal retires it one visit before Link.
+    internal bool LinkAllocated => CurrentStage is Stage.WaitingForVoice or Stage.Dialogue or Stage.Vanishing;
+    internal bool DescendingOrbAllocated => CurrentStage is Stage.WaitingForVoice or Stage.Dialogue;
+    internal bool GlowingOrbAllocated => CurrentStage == Stage.Vanishing && _stageFrame < TotalVanishFrames - 1;
+    internal int LinkSubstate => CurrentStage switch
+    {
+        Stage.WaitingForVoice => _stageFrame < _record.InitialWaitFrames ? 0 : 1,
+        Stage.Dialogue => 2,
+        Stage.Vanishing => 3,
+        _ => throw new InvalidOperationException("Pregame Link is no longer allocated.")
+    };
+    internal int? LinkWait => CurrentStage != Stage.WaitingForVoice ? null :
+        _stageFrame < _record.InitialWaitFrames ? _record.InitialWaitFrames - _stageFrame :
+        TotalVoiceWaitFrames - _stageFrame;
+    internal bool LinkVisible => _screen.LinkVisible;
+    internal bool OrbVisible => _screen.OrbVisible;
+    // Both pregame source sparkle descriptors use bank zero and their
+    // actual imported rendered frame supplies the palette bits.
+    internal int OrbRenderPalette => _screen.OrbFrame.BasePalette;
+    internal int LinkZHigh => _screen.LinkZ;
+
 
     public NewGameIntroController(
         NewGameIntroScreen screen,

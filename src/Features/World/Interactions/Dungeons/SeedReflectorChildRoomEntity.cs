@@ -11,6 +11,9 @@ internal sealed partial class SeedReflectorChildRoomEntity(RotatableSeedThingRoo
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => !Initialized ? parent.NativeGraphicsHeader : null;
     internal bool Initialized { get; private set; }
+    internal RotatableSeedThingRoomEntity Parent => parent;
+    internal int NativeZFixed => Initialized ? z * 256 : 0;
+
     internal Vector2 CollisionRadii { get; private set; }
     public int SeedBounceOrientation { get; private set; }
     public Node2D Node => this;

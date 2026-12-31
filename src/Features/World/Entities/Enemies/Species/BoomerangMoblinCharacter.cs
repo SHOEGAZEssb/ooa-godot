@@ -1,8 +1,10 @@
 
 namespace Oracles;
 
-internal partial class BoomerangMoblinCharacter : EnemyCharacter
+internal partial class BoomerangMoblinCharacter : EnemyCharacter, ITerrainShadowSource
 {
+    // Native visible bit 6 enables the existing terrain-effect renderer.
+    int? ITerrainShadowSource.TerrainShadowZHigh => _initialized ? BurnZFixed >> 8 : null;
     internal override bool InitializationPending => !_initialized;
 
 
@@ -44,6 +46,9 @@ internal partial class BoomerangMoblinCharacter : EnemyCharacter
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal BoomerangMoblinCharacterMoblinState State => _state;
+    internal int Counter => _counter;
+    internal int Angle => _angle;
+    internal int NativeSpeed => _data.SpeedRaw;
     internal int ScentAttractionCounter => _scentAttraction.Counter;
 
     internal void Initialize(

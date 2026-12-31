@@ -55,7 +55,7 @@ internal sealed class HardhatBeetleRoomEntity
         // collision $42/$00 selects collisionEffect06: LINKDMG_14 and
         // ENEMYDMG_1c. Only Link recoils, but the enemy still sets JUST_HIT.
         if (!Entity.IsDead && !Entity.NativeHitPending && Entity.CollisionEnabled && Entity.InvincibilityCounter == 0 &&
-            player.OverlapsEnemyCollision(Entity.CollisionBounds) && player.TryApplyHarmlessContactRecoil(Entity.Position))
+            player.OverlapsEnemyCollision(Entity.CollisionBounds) && player.TryApplyHarmlessContactRecoil(Entity.Position, nativeContactMask: NativeItemReactionFlags))
         {
             OnNativeLinkHit();
             CombatDescriptor.RequestSound(SoundId.SndBombLand);

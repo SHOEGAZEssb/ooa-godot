@@ -7,7 +7,7 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
 {
     internal CoveredEnemyCharacter Parent { get; }
     private readonly OracleRandom _random;
-    private readonly Texture2D _texture;
+    private readonly Texture2D _texture, _damageTexture;
     private OracleRoomData _room;
     private readonly BraceletDatabaseRecord _bracelet;
     private readonly BombRecord _throwing;
@@ -25,6 +25,9 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
     internal bool RockCollision { get; }
     internal bool Grabbable => Settings.AllowsGrab && _initialized && !_detached && !_held && !IsDead;
     internal bool Held => _held;
+    internal bool NativeAttached => _initialized && !_detached && !_held && !_thrown && !SwitchHookHeld;
+    // objectMimicBgTile uses OBJ6, not the ITEM_BRACELET copy's OBJ7.
+    internal int NativeCoverOamFlags => DrawsDamagePalette ? 0x0d : 0x0e;
     internal bool Thrown => _thrown;
     internal Vector2I ThrowDirection => _motion.Direction;
     internal void EnterRoom(OracleRoomData room) => _room = room;
@@ -42,7 +45,9 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
         RockCollision = settings.Mode == covers.RockMode;
         RawDamage = covers.Stats.RawDamage;
         Parent = parent; _random = random;
-        _texture = parent.CoverTexture; _room = room; _bracelet = bracelet; _throwing = throwing;
+        _texture = parent.CoverTexture;
+        _damageTexture = room.BuildMimickedMetatileTexture(settings.Tile, spritePalette: 5);
+        _room = room; _bracelet = bracelet; _throwing = throwing;
         _applyThrownHit = applyThrownHit; _motion = new(parent.Position.Floor());
         InitializeEnemy(parent.Position.Floor(), EnemyCharacterConfiguration.FromImported(
             covers.Stats with { SubId = settings.SubId }));
@@ -67,7 +72,7 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
         QueueRedraw();
     }
 
-    internal void UpdateFrame(Player player, int frame, ICollection<RoomEntitySpawn> spawns)
+    internal void UpdateFrame(Player player, int frame, ICollection<RoomEntitySpawn> spawns, Action clearScrollRetention)
     {
         if (!_initialized) { InitializeState(player); return; }
         if (!_detached && Parent.IsDead) { Finish(); return; }
@@ -99,6 +104,7 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
         }
         else if (_thrown)
         {
+            clearScrollRetention(); // bushOrRock.s: state_grabbed substate 2 clears enabled bit 1.
             if (Position.X < 0 || Position.X >= _room.Width || Position.Y < 0 || Position.Y >= _room.Height)
             { Finish(); return; }
             if (_motion.AdvanceHorizontal(_throwing,_room,ApplyMovementSpeed,breakOnCollision:true) || _motion.AdvanceVertical(_bracelet))
@@ -169,7 +175,7 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
     public override void _Draw()
     {
         if (!Visible || IsDead) return;
-        DrawTexture(_texture, new Vector2(-8,-8 + ZHigh) + TransitionDrawOffset);
+        DrawTexture(DrawsDamagePalette ? _damageTexture : _texture, new Vector2(-8,-8 + ZHigh) + TransitionDrawOffset);
     }
     public bool SwitchHookHeld { get; private set; }
     public Vector2 SwitchHookPosition => Position;

@@ -65,6 +65,18 @@ public sealed partial class ValidationRoot
                     boss.Counter2!=native[parent+7]||boss.Visible!=((native[parent+0x1a]&128)!=0)||
                     observedCapture.Samples!=1||Enumerable.Range(0,4).Any(i=>observedCapture.Bytes[i]!=native[0xcec0+i]),
                     $"PART$41 index${index:x2}/fraction{fractional}/update{updates}: original nudge/target/motion/return lifetime or scratch differs: angle${actor.Angle:x2}/${native[at+9]:x2}.");
+                if (!actor.Finished)
+                {
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                        .Slots["part"][F1Parts.RequireIndex(adapter)];
+                    foreach (var (field, offset) in new (string, int)[]
+                    {
+                        ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4),
+                        ("counter1", 6), ("angle", 9), ("speed", 0x10)
+                    })
+                        FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
+                            $"PART $41 actual {field} differs from original.");
+                }
                 observedCapture.Samples=0;
             });
             Step(1);

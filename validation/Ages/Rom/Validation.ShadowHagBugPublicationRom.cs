@@ -6,6 +6,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateShadowHagBugSwordStatusRom()
     {
+        ValidateShadowHagBugAllocationRom();
         ReinitializeGameplayForValidation();
         LoadValidationRoom(4, 0x4a);
         var parent = _entities.EntityAdapters<ShadowHagBossRoomEntity>().Single();
@@ -44,6 +45,37 @@ public sealed partial class ValidationRoot
                 $"Shadow Hag bug health/status visit {visit}: dead={actor.IsDead}/{native[at] == 0}, parent={boss.BugsAlive}/{native[parentAt + 0x30]}, puffs={_entities.EntityAdapters<DeathPuffRoomEntity>().Count()}/{F1Count(native, 2)}.");
         }
         FailIf(!actor.IsDead || boss.BugsAlive != 0, "The second native status visit must release the bug and decrement its parent.");
+    }
+
+    [Godot.IgnoreMember]
+    private void ValidateShadowHagBugAllocationRom()
+    {
+        ReinitializeGameplayForValidation();
+        LoadValidationRoom(4, 0x4a);
+        var parent = _entities.EntityAdapters<ShadowHagBossRoomEntity>().Single();
+        F1Retain(parent);
+        var boss = (ShadowHagBoss)parent.Node;
+        F1Set(boss, "_initialized", true); F1Set(boss, "_introActive", false);
+        F1Set(boss, "_state", ShadowHagState.SpawningBugs);
+        F1Set(boss, "_counter1", 0x41); F1Set(boss, "_bugsAlive", 0);
+        boss.Position = new(72, 56); boss.Visible = true;
+        boss.Animation.SetAnimation(4);
+        _player.WarpTo(new(160, 88));
+        var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 160, 88);
+        native[0xcc08] = ValidationRom.LoadCleanUs().Span[0xfdd4b + 0x7a * 4];
+        int parentIndex = _entities.EnemySlots.IndexOf(parent), at = 0xd080 + 256 * parentIndex;
+        native[at] = 1; native[at + 1] = AgesEnemyId.ShadowHag;
+        native[at + 4] = 0x0d; native[at + 6] = 0x41; native[at + 0x29] = (byte)boss.Health;
+        native[at + 11] = 56; native[at + 13] = 72;
+        native.SetEnemyAnimation(parentIndex, 4);
+        _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
+        native.AdvanceEnemies(_entities.FrameCounter);
+        var child = _entities.EntityAdapters<ShadowHagBugRoomEntity>().Single();
+        int slot = _entities.EnemySlots.IndexOf(child), address = 0xd080 + 256 * slot;
+        FailIf(native[address + 1] != AgesEnemyId.ShadowHagBug || native[address + 2] != 1 ||
+            _entities.EnemySlots.ReadPublishedEnabled(child) != native[address] ||
+            boss.BugsAlive != native[at + 0x30],
+            "Shadow Hag stateD must allocate its uncounted bug with the original physical enabled byte.");
     }
 
     [Godot.IgnoreMember]

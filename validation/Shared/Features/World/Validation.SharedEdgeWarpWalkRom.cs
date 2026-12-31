@@ -61,6 +61,16 @@ public sealed partial class ValidationRoot
                         $"{game}/batch{batched}/pegasus={pegasus}/edge visit{visit}: Link {x:x4}/{y:x4} cursor " +
                         $"{memory.ReadWramByte(0xd031):x2}/{player.LinkAnimationCounter}; ROM " +
                         $"{rom.Word(0xd00c):x4}/{rom.Word(0xd00a):x4} {rom[0xd031]:x2}/{rom[0xd020]}.");
+                    if (rom[0xd004] == Player.WarpingState && rom[0xd005] == 1)
+                    {
+                        var physical = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                        foreach (var (field, offset) in new (string, int)[]
+                        {
+                            ("substate", 5), ("counter1", 6), ("angle", 9), ("speed", 0x10), ("visible_flags", 0x1a)
+                        })
+                            FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[0xd000 + offset],
+                                $"{game}/batch{batched}/pegasus={pegasus}/edge visit{visit}: actual {field} {value}/{rom[0xd000 + offset]}.");
+                    }
                     var dust = session.Entities.ReservedPegasusDust;
                     FailIf((dust is null) != (rom[0xdf00] == 0) || dust is not null &&
                         (dust.NativeSubid != rom[0xdf02] || dust.Substate != rom[0xdf05] ||
@@ -102,6 +112,58 @@ public sealed partial class ValidationRoot
                 FailIf(!selected || !transitions.IsTransitioning || session.Rooms.CurrentRoom.Id != room.Id,
                     $"{game}: source walk must remain in the old room for all fifteen moves.");
             });
+
+        // The large-room source uses the real $30 edge qualifier. Its
+        // counter-zero visit requests a white fade, retaining state0a:01
+        // until loadingRoom clears the physical D0 page.
+        WithGameplayCheckpoint(OracleGame.Ages, (root, batched) =>
+        {
+            root.LoadDebugRoom(7, 0x05);
+            var session = root._gameplaySession!;
+            var room = session.Rooms.CurrentRoom;
+            var player = root._scene.Player;
+            var memory = session.Rooms.RuntimeState;
+            session.Entities.Clear();
+            player.ClearNativeItemParents(); player.Inventory.EquipA(0); player.Inventory.EquipB(0);
+            var lip = new Vector2(48, 6);
+            player.WarpTo(lip); player.Face(Vector2I.Up);
+            player.InitializeNativeLinkCollisionProperties();
+            player.PublishNativeLinkVisibility(0xc1);
+            var rom = new BraceletRom(room,lip,ObjectDirection.Up,0xff);
+            rom.LoadSave(session.Rooms.SaveData);
+            rom.InitializeLinkOamVariables(); rom[0xd01a] = 0xc1;
+            rom.InitializeWalkingAnimation();
+            rom.SetNativeByte(memory.FieldAddress("wActiveRoom"), (byte)room.Id);
+            rom.SetNativeByte(memory.FieldAddress("wActiveGroup"), 7);
+            rom.SetNativeByte(memory.FieldAddress("wEnteredWarpPosition"), 0xff);
+            rom[0xcd00] = 4;
+            rom.SetNativeByte(memory.FieldAddress("wScreenTransitionDirection"), 0);
+            rom.SetNativeByte(memory.FieldAddress("wScreenTransitionState"), 3);
+            rom[0xcd0c] = (byte)(room.Width-6); rom[0xcd0d] = (byte)(room.Height-7);
+            rom.SelectScreenEdgeWarp();
+            bool found=WarpDatabase.For(session.Rooms.AssetRoot).TryGetEdgeWarp(7,room.Id,Vector2I.Up,lip,out var edge);
+            FailIf(rom.ReadNativeByte(memory.FieldAddress("wLinkForceState")) != Player.WarpingState || !found,
+                "Actual side-view edge source must queue the original walking-warp handler.");
+            session.Transitions.ApplyWarp(player,edge);
+            var app = new ApplicationValidationFixture(root);
+            int visits=0;
+            while (rom.ReadNativeByte(memory.FieldAddress("wWarpTransition2")) == 0 && visits++ < 20)
+            {
+                app.Step(1,Vector2.Zero,batched:batched);
+                rom.UpdateLinkItems(session.Entities.FrameCounter,0);
+            }
+            FailIf(rom.ReadNativeByte(memory.FieldAddress("wWarpTransition2"))!=3 ||
+                rom[0xd004]!=Player.WarpingState || rom[0xd005]!=1 || rom[0xd006]!=0,
+                "The original side-view source must select fade from state0a:01/counter zero.");
+            for (int visit=0;visit<8;visit++)
+            {
+                app.Step(1,Vector2.Zero,batched:batched);
+                var fields=TasObjectSlots.Capture(session,player,true).Slots["special"][0].fields;
+                foreach (var (field,offset) in new (string,int)[] { ("state",4),("substate",5),("counter1",6),("visible_flags",0x1a),("oam_flags",0x1c) })
+                    FailIf(!fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=rom[0xd000+offset],
+                        $"Side-view edge fade visit {visit}: actual retained Link {field} {value}/{rom[0xd000+offset]}.");
+            }
+        });
 
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
             WithGameplayCheckpoint(game, (root, batched) =>

@@ -191,7 +191,7 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         else if (useSavedSpawn)
         {
             GameplayInitialization.RestorePlayer(_saveData, _player,
-                protect: initialRoomLoadKind == InitialRoomLoadKind.Ordinary);
+                protect: initialRoomLoadKind == InitialRoomLoadKind.Ordinary && !nativeCheckpoint);
         }
         if (!useSavedSpawn && !useDebugSavestate && initialRoomLoadKind == InitialRoomLoadKind.Ordinary)
             _deathRespawnPoints.RecordRoomInitialization();
@@ -361,7 +361,12 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
     }
 
     // warpTransitionB's final initialization returns before Link movement.
-    bool IGameplayObjectPhases.HandleSpecialLinkUpdate() => _objectPass.InitializingArrival;
+    bool IGameplayObjectPhases.HandleSpecialLinkUpdate()
+    {
+        if (!_objectPass.InitializingArrival) return false;
+        _player.CompleteSummonedWarpState();
+        return true;
+    }
     void IGameplayObjectPhases.AfterLinkUpdate() => _roomEvents.UpdateSpecialObjects();
 
     // A Harp parent or portal interaction selects CUTSCENE_TIMEWARP during
@@ -375,7 +380,10 @@ public partial class GameRoot : IGameplayObjectPhases, IGameplayForegroundPhases
         (!_transitions.TimeWarpActive || TimeWarpOwnsObjectPass) &&
         (!_objectPass.NativeCutsceneOwnedUpdate ||
          _transitions.LinkArrivalActive && !_roomEvents.DisablesLink && !_player.NativeCutsceneControlled);
-    bool IGameplayObjectPhases.EntityUpdatesAllowed => !TimeWarpOwnsObjectPass;
+    // The final Link handler releases the transition before the remaining
+    // object slots run, including any newly allocated destination portal.
+    bool IGameplayObjectPhases.EntityUpdatesAllowed =>
+        !TimeWarpOwnsObjectPass || !_transitions.TimeWarpActive;
 
     bool IGameplayObjectPhases.UpdateRoomInteractions(double delta, bool resuming)
     {

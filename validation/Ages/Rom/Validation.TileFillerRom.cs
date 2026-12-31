@@ -62,6 +62,13 @@ public sealed partial class ValidationRoot
             {
                 rom.AdvanceTileGraphics();
                 string context = $"Tile filler$25 room$4:${room:x2}, mode={mode}, batch={batched}, update{++update}";
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                    .Slots["interaction"][_entities.InteractionSlot(filler)];
+                foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                    FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[fillerSlot + offset],
+                        context + $": actual {field} differs.");
+                if (filler.NativeState != 0)
+                    FailIf(Convert.ToInt32(captured.fields["var30"]) != rom[fillerSlot+0x30], context + ": actual endpoint differs.");
                 int[] nativePuffs = Enumerable.Range(0xd2,14).Select(page => page*256+0x40)
                     .Where(address => rom[address] != 0 && rom[address+1] == 5).ToArray();
                 var puffs = _entities.Entities<StationaryDebrisEffect>().OrderBy(_entities.InteractionSlot).ToArray();

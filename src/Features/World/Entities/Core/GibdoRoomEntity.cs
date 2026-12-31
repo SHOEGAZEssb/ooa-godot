@@ -40,7 +40,7 @@ internal sealed class GibdoRoomEntity : CombatEnemyRoomEntityAdapter<GibdoCharac
             Id = behavior[5].Value, SubId = behavior[6].Value,
             X = (int)Entity.Position.X, Y = (int)Entity.Position.Y,
             SourceOverride = _source.Source + " via gibdo.s:@stateA/enemyReplaceWithID"
-        }, KillableEnemyIndex, Entity.ZFixed >> 8);
+        }, KillableEnemyIndex, Entity.ZFixed >> 8, NativeEnabledMask: 0x73);
         return true;
     }
 

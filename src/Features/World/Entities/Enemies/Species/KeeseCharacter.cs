@@ -19,6 +19,20 @@ public partial class KeeseCharacter : EnemyCharacter
     private int _turnAmount;
     private int _speed;
     private bool _flying;
+    private int _stunCounter, _zFixed, _speedZ;
+    private bool _burnCollisionDisabled;
+    internal int StunCounter => _stunCounter;
+    internal int ZFixed { get => _zFixed; set => _zFixed = value; }
+    internal int SpeedZ => _speedZ;
+    internal override bool NativeCollisionEnabled => !_burnCollisionDisabled && base.NativeCollisionEnabled;
+    internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
+    internal void BeginSeedStatus(bool ember, int damage)
+    {
+        _stunCounter = ApplySeedDamageStatus(ember, damage);
+        if (ember && Health == 0) _burnCollisionDisabled = true;
+    }
+    internal void ClearSeedStun() => _stunCounter = 0;
+
 
     public KeeseDefinition Record { get; private set; }
     internal KeeseState State => _state;
@@ -28,8 +42,13 @@ public partial class KeeseCharacter : EnemyCharacter
     internal int Speed => _speed;
     internal int TurnAmount => _turnAmount;
     internal bool Flying => _flying;
+    internal byte NativeVisibleFlags { get; private set; }
+    // Both original enemyData $32 rows load palette zero; the shared
+    // post-update damage flash selects the actual animation damage palette.
+    internal int NativePaletteBackup => Animation.BasePalette;
+    internal int NativeDrawPalette => DrawsDamagePalette ? Animation.DamagePalette : NativePaletteBackup;
     internal int CurrentAnimationFrame => AnimationFrame;
-    internal int SpriteHeight => _initialized && Record.SubId == 1 ? -1 : 0;
+    internal int SpriteHeight => _zFixed >> 8;
     protected override Vector2 AnimationDrawOffset =>
         new(-16, -16 + SpriteHeight);
 
@@ -46,6 +65,8 @@ public partial class KeeseCharacter : EnemyCharacter
         _initialized = false; _state = KeeseState.Uninitialized;
         _counter1 = _counter2 = _angle = _turnAmount = _speed = 0;
         _flying = false;
+        _stunCounter = _zFixed = _speedZ = 0;
+        _burnCollisionDisabled = false;
 
         InitializeEnemy(
             position,
@@ -56,11 +77,13 @@ public partial class KeeseCharacter : EnemyCharacter
                 record.SpriteName,
                 new[] { record.IdleAnimation, record.FlyAnimation },
                 record.TileBase,
-                record.Palette), deferNativeInitialization: true);
+                record.Palette), deferNativeInitialization: true,
+                animationNativeCursors: _behavior.AnimationCursors(record.SubId));
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.ScreenBoundary,
             nativeSpeed: () => _speed);
+        NativeVisibleFlags = 0;
         Visible = false;
     }
 
@@ -72,11 +95,21 @@ public partial class KeeseCharacter : EnemyCharacter
         _counter1 = Record.SubId == 0 ? _behavior.KeeseState.InitialRestFrames : 0;
         if (Record.SubId == 1)
         {
+            _zFixed = -256; // keese_initializeSubid writes zh=$ff.
             _turnAmount = _behavior.KeeseState.InitialTurnAmount;
             if ((_random.Next().Value & _behavior.KeeseState.ReverseTurningMask) == 0) _turnAmount = -_turnAmount;
         }
         _initialized = true; _state = KeeseState.Resting;
+        // keese_state_uninitialized ends with objectSetVisible82.
+        NativeVisibleFlags = 0x82;
+        ZIndex = ObjectDrawPriority.FromVisible(NativeVisibleFlags);
         Visible = true;
+    }
+
+    internal override void ClearNativeScrollVisibility()
+    {
+        NativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
     }
 
     internal void UpdateFrame(Vector2 linkPosition, int frameCounter, Vector2? angleTarget = null)
@@ -86,6 +119,20 @@ public partial class KeeseCharacter : EnemyCharacter
             return;
         if (BeginFrame())
             return;
+        // enemyCode32 returns on ENEMYSTATUS_NO_HEALTH or STUNNED;
+        // the native common status update owns the timer and vertical motion.
+        if (Health == 0)
+        {
+            Finish();
+            return;
+        }
+        if (_stunCounter != 0)
+        {
+            Position = EnemyStunMotion.Update(Position, (int)_state, frameCounter,
+                ref _stunCounter, ref _zFixed, ref _speedZ);
+            QueueRedraw();
+            return;
+        }
 
         if (Record.SubId == 1)
             UpdateApproachKeese(linkPosition,angleTarget ?? linkPosition);

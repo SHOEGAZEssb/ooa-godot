@@ -29,6 +29,14 @@ public sealed partial class ValidationRoot
             native.ParseObjectAddress(NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot).Root(group, room));
             FailIf(native[at+1] != 0xdc || native[at+2] != 0,
                 "The Graveyard Key producer must allocate the same original physical slot.");
+            void CompareProducer()
+            {
+                var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][parent];
+                foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                    FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[at+offset],
+                        $"Graveyard reward physical {field} differs (lit {lit}, collected {collected}).");
+            }
+            CompareProducer();
             if (full)
             {
                 native.SetNativeByte(0xcc8a, 2);
@@ -52,6 +60,7 @@ public sealed partial class ValidationRoot
                 var child = _entities.Entities<GroundTreasurePickup>().SingleOrDefault();
                 FailIf(producer.Finished != (native[at] == 0) || (child is not null) != (childSlot >= 0),
                     $"Graveyard reward visit {visit}, lit {lit}, collected {collected}, full {full}: allocation differs.");
+                if (!producer.Finished) CompareProducer();
                 if (child is null) continue;
                 int address = 0xd040 + childSlot*256;
                 FailIf(_entities.InteractionSlot(child) != childSlot || child.State != PickupState.Spawning ||

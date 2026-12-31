@@ -14,10 +14,22 @@ public partial class BossShadowEffect : TransitionOffsetNode2D
     private Func<Vector2> _parentPosition = null!;
     private Func<int> _parentZ = null!;
     private Func<bool> _parentExists = null!;
-    private Texture2D[] _textures = null!;
+    private BossShadowEffectDefinition _definition = null!;
     private int _size;
     private int _yOffset;
     private bool _initialized;
+    private Node2D? _parent;
+    internal int? NativeParentAddress { get; private set; }
+    private Func<int?>? _parentIdentity;
+    // partCode07 initializes the expected enemy identity on the first
+    // part visit, then retires the shadow when the parent identity changes.
+    internal int? NativeParentId { get; private set; }
+    internal int NativeVisibleFlags { get; private set; }
+    // The part takes the parent's high XYZ then explicitly writes zh=0.
+    // Its own ground projection is separate from the parent's airborne Z.
+    internal int GroundZFixed { get; private set; }
+    internal int? NativeOamFlags => _initialized ? _definition.Palette : null;
+    internal int NativeTileOffset => _definition.TileBase;
 
     public bool Finished { get; private set; }
     internal bool InitializationPending => !_initialized && !Finished;
@@ -36,19 +48,24 @@ public partial class BossShadowEffect : TransitionOffsetNode2D
         Func<int> parentZ,
         Func<bool> parentExists,
         int size,
-        int yOffset)
+        int yOffset, Node2D? parent = null, int? nativeParentAddress = null, Func<int?>? parentIdentity = null)
     {
         AssetRoot = assetRoot;
         if (size is < 0 or > 2)
             throw new ArgumentOutOfRangeException(nameof(size));
 
-        BossShadowEffectDefinition definition = Definitions.GetOrAdd(AssetRoot, LoadDefinition);
+        _definition = Definitions.GetOrAdd(AssetRoot, LoadDefinition);
         _parentPosition = parentPosition;
+        _parent = parent;
+        NativeParentAddress = nativeParentAddress;
+        _parentIdentity = parentIdentity;
+        NativeParentId = null;
+        NativeVisibleFlags = 0;
         _parentZ = parentZ;
         _parentExists = parentExists;
-        _textures = definition.Textures;
         _size = size;
         _yOffset = yOffset;
+        GroundZFixed = 0;
         Position = Vector2.Zero; // allocation stores only the parent reference, not its position.
         Visible = false;
         QueueRedraw();
@@ -61,29 +78,44 @@ public partial class BossShadowEffect : TransitionOffsetNode2D
         if (!_initialized)
         {
             _initialized = true;
-            Visible = true;
+            NativeParentId = _parentIdentity?.Invoke();
+            PublishVisibility(0x83);
         }
-        if (!_parentExists())
+        if (_parent is not null && !GodotObject.IsInstanceValid(_parent) || !_parentExists() ||
+            _parentIdentity is not null && (NativeParentId is null || _parentIdentity() != NativeParentId))
         {
             Finished = true;
-            Visible = false;
+            PublishVisibility(0);
             return;
         }
 
-        Vector2 parent=_parentPosition().Floor();
+        Vector2 parent = (_parent?.Position ?? _parentPosition()).Floor();
         Position = new((int)parent.X&255,((int)parent.Y+_yOffset)&255);
+        GroundZFixed &= 0xff; // partCode07's explicit zh clear after objectTakePositionWithOffset.
         int z = _parentZ();
         if (z == 0)
         {
-            Visible = false;
+            PublishVisibility(NativeVisibleFlags & 0x7f);
             return;
         }
 
         // partCode07 works on the parent's raw Z high byte. The four entries
         // correspond to >=-$20, >=-$40, >=-$60, and higher than -$60.
         AnimationIndex = AnimationIndexFor(_size, z);
-        Visible = !Visible;
+        PublishVisibility(NativeVisibleFlags ^ 0x80);
         QueueRedraw();
+    }
+
+    private void PublishVisibility(int flags)
+    {
+        NativeVisibleFlags = flags;
+        Visible = (flags & 0x80) != 0;
+    }
+
+    internal override void ClearNativeScrollVisibility()
+    {
+        PublishVisibility(0);
+        base.ClearNativeScrollVisibility();
     }
 
     internal static int AnimationIndexFor(int size, int z)
@@ -105,8 +137,8 @@ public partial class BossShadowEffect : TransitionOffsetNode2D
         if (!Finished)
         {
             DrawTexture(
-                _textures[AnimationIndex],
-                new Vector2(-16, -16) + TransitionDrawOffset);
+                _definition.Textures[AnimationIndex],
+                new Vector2(-16, -16 + (GroundZFixed >> 8)) + TransitionDrawOffset);
         }
     }
 

@@ -67,7 +67,7 @@ def inventory(snapshot, side):
                 raise ValueError(f"{side}: expected 64 raw bytes at 0x{address:04X}")
             raw_bytes = bytes.fromhex(raw)
             if side == "native" and fields.get("occupied") is False and fields.get("fields") == {}:
-                fields["fields"] = decode_native_fields(raw_bytes)
+                fields["fields"] = decode_native_fields(raw_bytes, address)
             fields["raw"] = list(raw_bytes)
         slots[address] = pool, dict(flatten(fields))
     return slots

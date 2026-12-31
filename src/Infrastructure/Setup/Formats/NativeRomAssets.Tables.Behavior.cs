@@ -180,8 +180,8 @@ internal sealed partial class NativeRomAssets
                 "partCode1d@table_524d", 16, signed: true);
             Stream("enemy-sword", "radii", PartSource + "enemySword.s:@table_525d",
                 "partCode1d@table_525d", 4);
-            if (_ages) Effects("enemy-sword", "collision-effects", 0x70);
-            else Effects("enemy-sword", "collision-effects", 0x67);
+            PartRecord("enemy-sword", "part-data", 0x1d, "partData+$00e8");
+            Effects("enemy-sword", "collision-effects", PartMode(0x1d));
         }
 
         void Leever()

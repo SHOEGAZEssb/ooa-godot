@@ -229,10 +229,10 @@ internal sealed partial class SubterrorBoss : EnemyCharacter
 
     private void UpdateIntro(ICollection<RoomEntitySpawn> spawns)
     {
-        _disableLink();
         switch (_substate)
         {
             case 0:
+                _disableLink();
                 if (!_shuttersClosed())
                     return;
                 _counter2 = DecrementCounter2(_counter2);

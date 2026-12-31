@@ -235,7 +235,7 @@ internal sealed class MakuSeedEvent : RoomCutsceneCommandHost, IRoomEntryEvent
     public override bool TryConsumeActorButton(CutsceneActorId actor)
     { bool pressed = _pressed; _pressed = false; return pressed; }
     public override void SetActorButtonSensitive(string actor) => _tree!.SetScriptButtonSensitive(true);
-    public override void InitializeActorCollisionRadii(string actor) => _tree!.InitializeCollisionRadii();
+    public override void InitializeActorCollisionRadii(string actor) => _tree!.InitializeCollisionRadii(OracleGame.Ages);
     public override void SetActorCollisionRadii(string actor, int y, int x) => _tree!.SetCollisionRadii(y, x);
     public override bool MemoryEquals(string binding, int value) => binding == "SeedSignal" ? Read(0xcfc0) == value : throw UnsupportedCommand(binding);
     public override bool GateOpen(string gate) => gate == "PaletteDone" ? !Context.Transitions.NativePaletteFadeActive : throw UnsupportedCommand(gate);

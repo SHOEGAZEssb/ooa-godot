@@ -5,7 +5,7 @@ internal sealed class ShadowHagBossRoomEntity(ShadowHagBoss boss, RoomEntityMana
         new(boss.AssetRoot, boss.Record.Id, boss.Record.SubId,
             ObjectCollisionDatabase.For(boss.AssetRoot).EnemyMode(boss.Record.Id), 0, 0,
             "shadowHag.s:enemyCode7a"), world, () => boss.ZFixed >> 8, true,
-        contactDamage: boss.Record.DamageQuarters), IPlayerRestriction
+        contactDamage: boss.Record.DamageQuarters), IPlayerRestriction, IRoomEntity
 {
     public override int DimitriCollisionType => Entity.Vulnerable ? Entity.Record.Id : EnemyId.Podoboo;
     public override int DimitriCollisionMode => ObjectCollisionDatabase.For(Entity.AssetRoot).EnemyMode(DimitriCollisionType);
@@ -16,6 +16,7 @@ internal sealed class ShadowHagBossRoomEntity(ShadowHagBoss boss, RoomEntityMana
     public bool DisablesItems => DisablesSword;
     public bool DisablesMovement => DisablesSword;
     public bool DisablesMenus => DisablesSword;
+    void IRoomEntity.OnRetired() => Entity.RetireIntroInput();
 
     public override void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) =>
         Entity.UpdateFrame(frame.Player, frame.Counter, spawns, frame.LinkTarget ?? frame.Player.EnemyContactPosition, World);

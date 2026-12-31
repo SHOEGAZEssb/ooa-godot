@@ -3,6 +3,86 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateSharedEnemyAnimationDirectionRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                if (game == OracleGame.Ages) root.LoadDebugRoom(4, 0x70);
+                else root._seasonsGameplay!.DebugTravel(4, 0x34);
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var room = rooms.CurrentRoom;
+                var player = root._scene.Player;
+                world.Clear();
+                for (int y = 2; y <= 6; y++)
+                for (int x = 2; x <= 8; x++)
+                    room.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), 0xa0, 0, 0);
+                player.WarpTo(new(40, 40));
+
+                const int slot = 0xd080;
+                var point = new Vector2(80, 72);
+                foreach (int id in new[] { EnemyId.Rope, EnemyId.Octorok })
+                {
+                    world.Clear();
+                    var native = SharedNativeEnemyReference(rooms, player, id);
+                    native[slot] = 1; native[slot+1] = (byte)id;
+                    native.Word(slot+10, (int)point.Y*256);
+                    native.Word(slot+12, (int)point.X*256);
+                    var initial = world.Random.CaptureState();
+                    native[0xff94] = initial.Rng1; native[0xff95] = initial.Rng2;
+                    FailIf(!world.TrySpawnEnemy(id, 0, point, "native animation direction fixture", out var error), error);
+                    var actor = world.Entities<EnemyCharacter>().Single();
+                    if (actor is RopeCharacter rope) rope.PrepareForScreenTransition();
+                    else ((OctorokCharacter)actor).UpdateFrame(player.Position);
+                    native.AdvanceEnemies(0);
+                    FailIf(actor.Animation.RemainingUpdates != native[slot+0x20] ||
+                        actor.AnimationParameter != native[slot+0x21], $"{game}: state-zero animation differs.");
+                    int angle;
+                    Func<OracleRandomResult, bool> choose;
+                    if (actor is RopeCharacter r)
+                    {
+                        // State8 falls directly into the wander handler; with a
+                        // terminal counter it selects a new horizontal angle.
+                        FailIf(native[slot+8] != 0xff || native[slot+4] != 8,
+                            $"{game}: native Rope must retain its unset direction after state zero.");
+                        native[slot+6] = 1; r.Counter = 1;
+                        angle = ObjectAngle.Left;
+                        choose = draw => (draw.High & 0x18) == angle;
+                    }
+                    else
+                    {
+                        var octorok = (OctorokCharacter)actor;
+                        angle = octorok.Angle;
+                        native[slot+4] = 9; native[slot+6] = 1;
+                        octorok.SetStateForValidation(OctorokState.Standing, counter1: 1, angle: angle);
+                        choose = draw => (draw.Low & 0x18) == angle && (draw.High & 3) != 0;
+                    }
+                    // Select a real existing RNG state with the intended
+                    // native direction, then execute both live handlers.
+                    var probe = new OracleRandom();
+                    probe.RestoreState(world.Random.CaptureState());
+                    OracleRandomState seed;
+                    do { seed = probe.CaptureState(); } while (!choose(probe.Next()));
+                    world.Random.RestoreState(seed);
+                    native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
+                    actor.Animation.SetFrameCounter(5); native[slot+0x20] = 5;
+                    if (actor is RopeCharacter moving) moving.UpdateFrame(player.Position);
+                    else ((OctorokCharacter)actor).UpdateFrame(player.Position);
+                    native.AdvanceEnemies(1);
+                    var observed = world.Random.CaptureState();
+                    FailIf(native[slot+9] != angle || native[slot+0x20] != (id == EnemyId.Rope ? 16 : 5) ||
+                        actor.Animation.RemainingUpdates != native[slot+0x20] ||
+                        actor.AnimationParameter != native[slot+0x21] ||
+                        observed.Rng1 != native[0xff94] || observed.Rng2 != native[0xff95],
+                        $"{game} enemy ${id:x2}: direction update must restart only on the native direction change; " +
+                        $"angle={native[slot+9]:x2}, counter={actor.Animation.RemainingUpdates}/{native[slot+0x20]}.");
+                }
+            });
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateSharedRopeSwordRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -69,6 +149,9 @@ public sealed partial class ValidationRoot
                     FailIf((world.EnemySlots.At(0)?.Node != rope) != retired,
                         $"{game} update {update}: sword death must retire on the native slot visit.");
                     if (retired) return;
+                    FailIf(rope.Animation.RemainingUpdates != native[slot + 0x20] ||
+                        rope.AnimationParameter != native[slot + 0x21],
+                        $"{game} Rope update {update}: animation {rope.AnimationIndex}:{rope.Animation.RemainingUpdates}/{native[slot+0x20]}, parameter {rope.AnimationParameter}/{native[slot+0x21]}.");
                     bool justHit = (native[slot + 0x2a] & 0x80) != 0;
                     int recoil = native[slot + 0x2d];
                     hit |= justHit;

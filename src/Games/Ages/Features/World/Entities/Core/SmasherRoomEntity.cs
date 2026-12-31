@@ -13,7 +13,7 @@ internal sealed class SmasherRoomEntity(SmasherCharacter actor, SmasherRoomEnvir
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
         INativeBraceletRoomEntity, IBraceletChildRoomEntity, IReservedBraceletCollisionRoomEntity,
         INativeEnemyCounter1RoomEntity, IScreenTransitionPreloadRoomEntity,
-        IAlwaysUpdateDuringScreenTransitionRoomEntity
+        IAlwaysUpdateDuringScreenTransitionRoomEntity, INativeLinkHeldRelation
 {
     public void UpdateDuringScreenTransition(RoomEntityFrame frame)
     {
@@ -32,6 +32,8 @@ internal sealed class SmasherRoomEntity(SmasherCharacter actor, SmasherRoomEnvir
     }
     private Action<INativeBraceletRoomEntity>? _publishGrabbable;
     private Player? _holder;
+    bool INativeLinkHeldRelation.IsHeldBy(Player player) => _holder == player &&
+        Entity.IsBall && !Entity.IsDead && Entity.State == 2 && Entity.GrabSubstate < 2;
     private NativeBraceletThrow? _throw;
     private static readonly Lazy<BraceletGrabGeometry> GrabGeometry = new(() => new(AgesGameContent.AssetRoot));
     private static readonly Lazy<BraceletWeightDatabase> Weights = new(() => new(AgesGameContent.AssetRoot));
@@ -50,6 +52,7 @@ internal sealed class SmasherRoomEntity(SmasherCharacter actor, SmasherRoomEnvir
     public bool ReservedBraceletChildActive => _throw?.Active == true;
     public void WriteReservedBraceletAngle(int angle) => _throw!.SetAngle(angle);
     internal NativeBraceletThrow? ReservedThrow => _throw;
+    public NativeBraceletThrow? NativeThrow => ReservedThrow;
     public void BindGrabbablePublisher(Action<INativeBraceletRoomEntity> publish)
     {
         _publishGrabbable = publish;

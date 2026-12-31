@@ -37,8 +37,21 @@ public sealed partial class ValidationRoot
                     native.UpdateGameplay(press ? 1 : 0, keys, angle, _entities.FrameCounter); visits++;
                     if (native[at + 4] != 0 && native.Word(at + 10) != y && native[at + 0x10] != 0) moves++;
                     if (!compare) return;
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                        .Slots["interaction"].Single(slot => slot.address == at);
+                    if (press)
+                        FailIf(unchecked((byte)(int)_player.InvincibilityFrames) != native[0xd02b] ||
+                            _player.KnockbackFrames != native[0xd02d],
+                            $"Nayru bear A-button visit {visits}: protection {unchecked((byte)(int)_player.InvincibilityFrames):x2}/{native[0xd02b]:x2}, recoil {_player.KnockbackFrames}/{native[0xd02d]}.");
+                    var snapshot = TasObjectSlots.Capture(_gameplaySession!, _player, true);
+                    if ((native[0xcc8a] & 0x11) == 0x11 && native[0xd001] == 0 && native[0xd004] == 1)
+                    {
+                        var link = snapshot.Slots["special"][0];
+                        foreach (var (field, offset) in new (string, int)[] {
+                            ("id",1), ("state",4), ("substate",5), ("angle",9), ("speed",16),
+                            ("visible_flags",0x1a), ("collision_type",0x24), ("var33",0x33) })
+                            FailIf(!link.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd000+offset],
+                                $"Nayru bear held normal Link {field} at {visits}: {value}/{native[0xd000+offset]}.");
+                    }
+                    var captured = snapshot.Slots["interaction"].Single(slot => slot.address == at);
                     FailIf(Convert.ToInt32(captured.fields["x_fixed"]) != native.Word(at + 12) ||
                         Convert.ToInt32(captured.fields["y_fixed"]) != native.Word(at + 10),
                         "Bear TAS slot must report the authoritative native fixed coordinate, not the rendered pixel.");

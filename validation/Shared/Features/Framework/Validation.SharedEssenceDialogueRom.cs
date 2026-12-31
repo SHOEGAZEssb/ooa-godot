@@ -2,6 +2,35 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private static void CompareSharedEssenceSlots(GameplaySession session, Player player, Func<int, int> read)
+    {
+        var physical = TasObjectSlots.Capture(session, player, true).Slots["interaction"];
+        foreach (var binding in session.Entities.InteractionSlots.OccupiedSlots())
+        {
+            if (binding.Entity is not (DungeonEssence or DungeonEssencePedestal or DungeonEssenceGlow)) continue;
+            int at = 0xd040 + binding.Index * 256;
+            var slot = physical[binding.Index];
+            int Word(int offset) => read(at + offset) | read(at + offset + 1) << 8;
+            var expected = new Dictionary<string, int>
+            {
+                ["enabled"] = read(at), ["id"] = read(at + 1), ["subid"] = read(at + 2),
+                ["state"] = read(at + 4), ["var03"] = read(at + 3), ["counter1"] = read(at + 6),
+                ["angle"] = read(at + 9), ["x_fixed"] = Word(12), ["y_fixed"] = Word(10),
+                ["z_fixed"] = unchecked((short)Word(14)), ["speed"] = read(at + 0x10), ["speed_z"] = unchecked((short)Word(0x14)),
+                ["related_obj1"] = Word(0x16), ["visible_flags"] = read(at + 0x1a),
+                ["anim_counter"] = read(at + 0x20), ["anim_parameter"] = read(at + 0x21),
+                ["collision_radius_y"] = read(at + 0x26), ["collision_radius_x"] = read(at + 0x27)
+            };
+            foreach (var field in expected)
+                if (slot.fields.TryGetValue(field.Key, out var value))
+                    FailIf(value is not (int or ushort or short or byte or sbyte) || Convert.ToInt32(value) != field.Value,
+                        $"Native essence slot ${at:x4} {field.Key}: {value}/{field.Value}.");
+            FailIf(!slot.fields.TryGetValue("id", out var id) || id is not int identity ||
+                identity != 0x7f || read(at + 1) != 0x7f || read(at) == 0,
+                $"Expected live native essence slot ${at:x4}.");
+        }
+    }
+
     [Godot.IgnoreMember]
     private void ValidateSharedEssencePedestalBlockingRom()
     {

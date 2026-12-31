@@ -683,14 +683,18 @@ public sealed partial class ValidationRoot
             stock.Any(item => item.CollisionRadius != 0x06) ||
             !_entities.BlocksLink(stock[0].Position + Vector2.Down * 11) ||
             _entities.BlocksLink(stock[0].Position + Vector2.Down * 12) ||
-            _collision.ResolveMovement(
-                stock[0].Position + Vector2.Down * 13,
-                Vector2.Up * 2,
-                allowWallSlide: false) != Vector2.Zero,
+            _entities.BlocksLink(stock[0].Position + Vector2.Down * 11,
+                beforeInteractions: true),
             "Room 2:e4 did not instantiate source-ordered `$81 stock with " +
             "its `$06 collision radii and `$48:$0e shopkeeper.");
         _dialogue.Close();
         StepRoomEventFrames(1);
+        // the native stock interaction resolves contact after Link's movement.
+        _player.WarpTo(stock[0].Position + Vector2.Down * 11, recordSafe: false);
+        using (var pass = _entities.RunObjectPass(FixedUpdateClock.UpdateDelta, _player, interactionsOnly: true))
+            while (pass.MoveNext()) { }
+        FailIf(_player.PrecisePosition != stock[0].Position + Vector2.Down * 12,
+            "The stock interaction did not resolve Link contact on its physical object visit.");
         _player.WarpTo(stock[0].Position + Vector2.Down * 10, recordSafe: false);
         _player.Face(Vector2I.Up);
         bool selectedStock = trading.TryInteractPlayer(_player);

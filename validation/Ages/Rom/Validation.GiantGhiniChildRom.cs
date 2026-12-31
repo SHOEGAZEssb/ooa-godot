@@ -50,6 +50,12 @@ public sealed partial class ValidationRoot
                 native[0xcc2a]=(byte)pressed;
                 native.Update(_entities.FrameCounter,_player.Position,afterEnemies:()=>
                 {for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];});updates++;
+                if (!child.IsDead && child.Visible)
+                {
+                    var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["enemy"][1];
+                    FailIf(!physical.fields.TryGetValue("visible_flags", out var draw) || Convert.ToInt32(draw)!=native[at+0x1a],
+                        $"Giant Ghini child update {updates}: actual draw flags {draw}/{native[at+0x1a]}.");
+                }
                 FailIf(child.IsDead!=(native[at]==0)||!child.IsDead&&(SourceState()!=native[at+4]||child.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
                     SomariaPrivate<int>(child,"_counter")!=native[at+6]||SomariaPrivate<int>(child,"_angle")!=native[at+9]||
                     child.Visible!=((native[at+0x1a]&128)!=0)||child.AnimationParameter!=native[at+0x21]||

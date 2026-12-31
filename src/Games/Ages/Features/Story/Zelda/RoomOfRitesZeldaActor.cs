@@ -89,7 +89,6 @@ internal sealed class RoomOfRitesZeldaActor : RoomCutsceneCommandHost, IRoomEnti
     public override bool TryConsumeActorButton(CutsceneActorId actor)
     {
         bool pressed = _binding.ConsumeButton();
-        if (pressed) Context.Player.ApplyInteractionInvincibility(0x80);
         return pressed;
     }
     public override void SetDisabledObjects(int value)

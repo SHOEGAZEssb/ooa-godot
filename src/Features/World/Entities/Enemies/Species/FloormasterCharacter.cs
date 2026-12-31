@@ -161,7 +161,7 @@ internal sealed partial class FloormasterCharacter : EnemyCharacter, ITerrainSha
                 switch (AnimationParameter)
                 {
                     case 1:
-                        Animation.ConsumeParameter(); link.Visible = false;
+                        Animation.ConsumeParameter(); link.HideForWallmasterGrab();
                         Position = link.Position.Floor() + Position - Position.Floor();
                         return;
                     case 2: Animation.ConsumeParameter(); ZFixed &= 0xff; break;

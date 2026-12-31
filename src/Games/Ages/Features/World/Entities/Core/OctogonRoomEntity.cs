@@ -88,7 +88,7 @@ internal sealed class OctogonRoomEntity(OctogonCharacter actor,OctogonRoomEnviro
             return;
         }
         if (player.NativeObjectVulnerable && Overlaps(ItemCollisionType.Link,new(player.EnemyContactPosition-new Vector2(6,6),new(12,12)),false))
-            if (player.ApplyNativeLinkContactEffect(Entity.Position,Entity.Record.DamageQuarters,Effects[ItemCollisionType.Link])) Entity.PublishCollision();
+            if (player.ApplyNativeLinkContactEffect(Entity.Position,Entity.Record.DamageQuarters,Effects[ItemCollisionType.Link], nativeContactMask: 1)) Entity.PublishCollision();
     }
     public SeedHitResult ApplySeedHit(Rect2 bounds,Vector2 origin,int item,ICollection<RoomEntitySpawn> spawns)
     {
@@ -99,6 +99,11 @@ internal sealed class OctogonRoomEntity(OctogonCharacter actor,OctogonRoomEnviro
     {
         int damage = seed.SeedItem is ItemId.EmberSeed or ItemId.ScentSeed ? 2 : 0;
         if (!Hit(collision,bounds,origin,damage,spawns)) return default;
-        return Effects[collision] == 0 ? new(true,SeedHitResult.None,false) : new(true,seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate,true);
+        // effect21 publishes the pending item hit without clearing its collision bit.
+        // The later shell page must still see that seed; effect20 clears the bit.
+        int effect = Effects[collision];
+        return effect == 0 ? new(true,SeedHitResult.None,false) : new(true,
+            seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate,
+            effect == CollisionEffect.Effect20);
     }
 }

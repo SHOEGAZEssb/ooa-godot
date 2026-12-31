@@ -28,7 +28,7 @@ internal sealed class InteractionSlotPool(Func<int> frameCounter) : ObjectSlotPo
         try
         {
             if (_inactiveCounter2[index] != 0) WriteCounter2(index, _inactiveCounter2[index]);
-            if (entity is INativeInteractionRoomEntity native) native.BindNativeInteractionSlot(index);
+            if (entity is INativeInteractionSlotBinding native) native.BindNativeInteractionSlot(index);
             if (entity.PresentationNode is INativeInteractionTiming timing) timing.BindNativeTiming(index, frameCounter);
             _inactiveCounter2[index] = 0;
         }

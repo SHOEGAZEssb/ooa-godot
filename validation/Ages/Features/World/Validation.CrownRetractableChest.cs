@@ -5,6 +5,28 @@ namespace Oracles;
 public partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateCrownRetractableChestAllocationRom()
+    {
+        ReinitializeGameplayForValidation();
+        _saveData.SetRoomFlag(4,0xbc,OracleSaveData.RoomFlagItem,false);
+        LoadValidationRoom(4,0xbc);
+        var chest=_entities.Entities<RetractableTriggerChestRoomEntity>().Single();
+        int slot=_entities.InteractionSlots.RequireIndex(chest),at=0xd040+slot*256;
+        var native=new BraceletRom(_currentRoom,_player.PrecisePosition,ObjectDirection.Up,0xff,game:OracleGame.Ages);
+        native.LoadSave(_saveData);
+        native[0xcc05]=2;native[0xcd00]=0;
+        native.GeneratePlacementBuffer();
+        native.ParseObjectAddress(0x6d98); // actual group4MapbcObjectData
+        var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot];
+        foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
+            FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=native[at+offset],
+                $"Original retractable chest allocation {field} differs.");
+        foreach(var (field,offset) in new (string,int)[] { ("y_fixed",10),("x_fixed",12) })
+            FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=native.Word(at+offset),
+                $"Original retractable chest packed tile/trigger selector {field} differs.");
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateCrownRetractableChest()
     {
         var set=(Action<int, bool>)_entities.SetTrigger;

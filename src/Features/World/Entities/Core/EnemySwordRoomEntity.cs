@@ -14,8 +14,24 @@ internal sealed class EnemySwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRoo
     private readonly SwordEnemyCharacter _parent;
     private readonly Action<int> _soundRequested;
     private readonly Func<bool> _parentCollisionAllowed;
+    private readonly EnemyWeaponTables _weaponTables;
     private readonly Node2D _node = new() { Name = "EnemySword_1d", Visible = false };
     private bool _initialized;
+    private int _reactionMask;
+    internal int? NativeReactionMask => _initialized && CollisionEnabled ? _reactionMask : null;
+    private int? _nativeParentId;
+    internal int NativeState => _initialized ? 1 : 0;
+    internal int? NativeParentId => _nativeParentId;
+    internal int? NativeParentAddress { get; }
+    // Both axes come from the actual source-derived collision bounds
+    // updated in the part pass, not the parent's body radii.
+    internal (int Y, int X)? NativeCollisionRadii => _initialized
+        ? ((int)(_bounds.Size.Y / 2), (int)(_bounds.Size.X / 2)) : null;
+    internal int? NativeCollisionType => _initialized
+        ? PartId.EnemySword | (_enabled ? ObjectCollisionFlags.Enabled : 0) : null;
+    internal int? NativeCollisionMode => _initialized ? _weaponTables.EnemySwordPartData[1].Value & 0x7f : null;
+    internal int? NativeDamage => _initialized ? _weaponTables.EnemySwordPartData[3].Value : null;
+    private int ContactDamageQuarters => -unchecked((sbyte)_weaponTables.EnemySwordPartData[3].Value) / 2;
     private bool _enabled;
     private int _invincibility;
     private int _knockback;
@@ -28,12 +44,19 @@ internal sealed class EnemySwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRoo
     private const int BumpInvincibility = -16, BumpFrames = 8, AttackerBumpFrames = 11;
     private Rect2 _bounds;
 
-    internal EnemySwordRoomEntity(SwordEnemyCharacter parent, Action<int> soundRequested, Func<bool> parentCollisionAllowed)
-    { _parent = parent; _soundRequested = soundRequested; _parentCollisionAllowed = parentCollisionAllowed; }
+    internal EnemySwordRoomEntity(SwordEnemyCharacter parent, Action<int> soundRequested,
+        Func<bool> parentCollisionAllowed, int? nativeParentAddress = null)
+    {
+        _parent = parent; _soundRequested = soundRequested;
+        _parentCollisionAllowed = parentCollisionAllowed;
+        _weaponTables = EnemyWeaponTables.For(parent.AssetRoot);
+        NativeParentAddress = nativeParentAddress;
+    }
 
     public Node2D Node => _node;
     public bool Finished { get; private set; }
-    private bool ParentGone => !GodotObject.IsInstanceValid(_parent) || _parent.IsDead;
+    private bool ParentGone => !GodotObject.IsInstanceValid(_parent) || _parent.IsDead ||
+        _nativeParentId is int initializedId && initializedId != _parent.Record.Id;
     internal bool CollisionEnabled => _enabled && !ParentGone;
     internal int InvincibilityCounter => _invincibility;
     internal int KnockbackCounter => _knockback;
@@ -53,7 +76,13 @@ internal sealed class EnemySwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRoo
             Finished = true;
             return;
         }
-        if (!_initialized) _healthCleared = false; // common state-zero property reload.
+        if (!_initialized)
+        {
+            _healthCleared = false; // common state-zero property reload.
+            // partCode1d stores relatedObj1.id in var30 on this visit.
+            _nativeParentId = _parent.Record.Id;
+            _reactionMask = 4; // partCode1d @func_5261 overrides the common part reaction flags.
+        }
         else if (_invincibility != 0) _invincibility += _invincibility > 0 ? -1 : 1;
         if (_pendingBumpSource is not null || _healthCleared)
         {
@@ -66,7 +95,9 @@ internal sealed class EnemySwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRoo
         // relatedObj1.var30, health, stun and var3f before enabling collision.
         // The part reads parent health and var30; the body's collision-enable
         // bit is not a gate (the Switch Hook clears it while holding the body).
-        _enabled = !_initialized || _parent.SwordBlocking && _parent.Health != 0 && _parentCollisionAllowed();
+        _enabled = !_initialized
+            ? (_weaponTables.EnemySwordPartData[1].Value & ObjectCollisionFlags.Enabled) != 0
+            : _parent.SwordBlocking && _parent.Health != 0 && _parentCollisionAllowed();
         _initialized = true;
         _node.Position = _parent.EnemySwordPosition;
         _bounds = _parent.EnemySwordCollisionBounds;
@@ -86,7 +117,7 @@ internal sealed class EnemySwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRoo
         if (!CollisionEnabled || _invincibility != 0 || !_bounds.Intersects(hitbox)) return false;
         int collision = _swordCollision;
         if (!ObjectCollisionDatabase.For(_parent.AssetRoot).PartEnabled(PartId.EnemySword, collision)) return false;
-        int effect = EnemyWeaponTables.For(_parent.AssetRoot).EnemySwordCollisionEffects[collision].Value;
+        int effect = _weaponTables.EnemySwordCollisionEffects[collision].Value;
         if (effect == CollisionEffect.None) return false;
         if (effect == CollisionEffect.ShieldBumpWithClink)
         {
@@ -140,7 +171,8 @@ internal sealed class EnemySwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRoo
             return;
         }
         if (player.OverlapsEnemyCollision(_bounds))
-            player.ApplyEnemyContactDamage(_node.Position, 2);
+            player.ApplyNativeLinkContactEffect(_node.Position, ContactDamageQuarters,
+                _weaponTables.EnemySwordCollisionEffects[0].Value, nativeContactMask: _reactionMask);
     }
 
     private void PublishBump(Vector2 sourcePosition)

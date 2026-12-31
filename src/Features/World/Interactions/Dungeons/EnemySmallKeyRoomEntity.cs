@@ -15,11 +15,13 @@ internal sealed partial class EnemySmallKeyRoomEntity : Node2D, IRoomEntity, IFi
     public bool Finished => !_script.Active;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
+    internal int NativeState => _initialized ? 1 : 0;
     internal bool PlayerDying { get; private set; }
 
     internal EnemySmallKeyRoomEntity(RoomEntityManager owner, GroundTreasureGrantRequest treasure)
     {
         _treasure = treasure;
+        Position = new(treasure.X, treasure.Y);
         _script = new(new EnemySmallKeyScriptHost(this, owner, treasure));
         _script.Start(DungeonRewardDatabase.For(owner.AssetRoot).SmallKeyCommands);
         TreeExiting += _script.Clear;

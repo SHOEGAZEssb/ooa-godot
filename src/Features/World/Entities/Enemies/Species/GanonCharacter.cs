@@ -50,7 +50,7 @@ internal sealed partial class GanonCharacter : EnemyCharacter
                 case 0:
                     State=1;Position=new(0x78,0x48);ZFixed=-256;
                     if(!World.Entities.PartSlotAvailable)throw new NotSupportedException("ganon_state_uninitialized: unchecked shadow allocation aliases an occupied PART slot.");
-                    _shadow=(BossShadowEffect)World.Entities.Spawn(new BossShadowSpawn(()=>Position,()=>ZFixed>>8,()=>!IsDead,0,0x12));
+                    _shadow=(BossShadowEffect)World.Entities.Spawn(new BossShadowSpawn(this,()=>ZFixed>>8,()=>!IsDead,0,0x12));
                     World.Initialize(this);Visible=true;World.Fade(false,1,false);return;
                 case 1:
                     if(World.Entities.TryAllocateEnemy(_=>new GanonRevivalRoomEntity(new(World,0,Slot,Vector2.Zero,0))) is null)return;

@@ -76,6 +76,10 @@ public sealed partial class ValidationRoot
                         _runtimeState.ReadWramByte(0xd034) != rom[0xd034] || _player.World.TilePushingDirection != rom[0xcc65],
                         $"{context}: native force/style/push publication differs: port ${_runtimeState.ReadField("wForceLinkPushAnimation"):x2}/${_runtimeState.ReadWramByte(0xd034):x2}/${_player.World.TilePushingDirection:x2}, ROM ${rom[0xcc66]:x2}/${rom[0xd034]:x2}/${rom[0xcc65]:x2}.");
                     if (_player.MinecartJumpActive)
+                        FailIf(!_player.NativePlanarMotionPublished || _player.NativePlanarAngle != rom[0xd009] ||
+                            _player.NativePlanarSpeed != rom[0xd010],
+                            $"{context}: real locked minecart angle/speed publication differs.");
+                    if (_player.MinecartJumpActive)
                         FailIf(_runtimeState.ReadField("wLinkInAir") != rom[0xcc5c],
                             context + ": minecart boarding/dismount must publish native airborne flags.");
                     if (sword)

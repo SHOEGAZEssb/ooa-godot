@@ -129,7 +129,13 @@ internal sealed partial class SmallFairyRoomEntity : DungeonInteractionVisualEnt
     public BoomerangCollisionResponse ApplyBoomerangCollision(BoomerangItem item, ICollection<RoomEntitySpawn> spawns) =>
         item.CollisionEnabled && RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ, item.ZHigh, 7) &&
         Overlaps(ItemCollisionType.L1Boomerang, item.CollisionBounds) ? new(true, true) : default;
-    public void AttachToItem(Func<ItemDropCarrier?> carrier) { _carrier = carrier; _attachmentPending = true; }
+    internal int? RelatedItemAddress { get; private set; }
+    public void AttachToItem(Func<ItemDropCarrier?> carrier, int? nativePage = null)
+    {
+        RelatedItemAddress = nativePage << 8;
+        _carrier = carrier;
+        _attachmentPending = true;
+    }
     public bool ApplySwitchHookHit(SwitchHookItem hook, Vector2 linkPosition)
     {
         if (!hook.CollisionEnabled || !RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ, hook.ZHigh, 7) ||

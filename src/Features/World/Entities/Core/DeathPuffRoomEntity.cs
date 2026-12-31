@@ -8,13 +8,15 @@ internal sealed class DeathPuffRoomEntity(
     InventoryState? inventory,
     OracleSaveData? saveData,
     bool decrementsRoomCount,
-    bool dropsItem = true)
+    bool dropsItem = true,
+    byte? allocatedEnabled = null)
     : RoomEntityAdapter<EnemyDeathPuffEffect>(puff, puff.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity,
         IRoomEnemyOutcomeSource, IRoomPartReplacementSource,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
         INativePartHealthRoomEntity
 {
+    internal byte? AllocatedEnabled => allocatedEnabled;
     private bool _outcomeTaken;
     private bool _replacementTaken;
     public bool UpdatesDuringDialogue => Entity.ElapsedFrames == 0;

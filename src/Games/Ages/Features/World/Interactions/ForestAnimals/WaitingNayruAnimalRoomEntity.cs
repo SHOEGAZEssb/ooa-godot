@@ -16,6 +16,7 @@ internal sealed class WaitingNayruAnimalRoomEntity : NpcCharacterRoomEntityAdapt
     public NpcCharacter Npc => Entity;
     public bool RefreshStoryState => false;
     public bool Finished { get; private set; }
+    internal int NativeState => _initialized ? 1 : 0;
     public bool UpdatesDuringDialogue => !_initialized;
     // The bear parses its children after room entry. Rabbit/monkey state
     // zero loads graphics before the story predicate, on every slot birth.
@@ -60,6 +61,7 @@ internal sealed class WaitingNayruAnimalRoomEntity : NpcCharacterRoomEntityAdapt
             Entity.SetDialogue(saved?0x5718:0x5717,_data.Text(saved?0x5718:0x5717),true);
         }
         else throw new NotSupportedException($"Waiting animal ${id:x2}:${Entity.Record.SubId:x2}.");
+        Entity.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
         Entity.SetScriptVisible(true);
         Entity.SetScriptButtonSensitive(true);
         Entity.ShowInitializedPresentation();

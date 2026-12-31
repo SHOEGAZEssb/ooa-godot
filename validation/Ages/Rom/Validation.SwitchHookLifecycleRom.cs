@@ -39,6 +39,13 @@ public sealed partial class ValidationRoot
                         _player.NativePlanarAngle != native[0xd009],
                         $"Underwater Hook visit {++visit}: XY {_player.PrecisePosition}/{expected}, " +
                         $"angle ${_player.NativePlanarAngle:x2}/${native[0xd009]:x2}, speed {_player.NativePlanarSpeed}/{native[0xd010]}.");
+                    if (_player.IsUsingSwitchHook && native[0xd004] == 1)
+                    {
+                        var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                        foreach (var (name,offset) in new (string,int)[] { ("angle",9),("speed",0x10),("var3e",0x3e) })
+                            FailIf(!fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != native[0xd000+offset],
+                                $"Active original Hook must publish its actual cleared {name}.");
+                    }
                 });
             }
             Step(0); Step(16); for (int i=0; i<4; i++) Step(16);
@@ -116,6 +123,10 @@ public sealed partial class ValidationRoot
             var rom = new SomariaRom(_saveData, initialRandom, _currentRoom, 0, 80, 64);
             rom[0xd00a] = 0x80; rom[0xd00c] = 0x40;
             rom.InitializeLinkGameplay();
+            // The source resetLinkInvincibility on exchange clears the stale
+            // recoil angle even when the counter is already zero.
+            _player.SetNativeContactRecoilCounters(0, angle: 12);
+            rom[0xd02c] = 12;
             if (pegasus || checkAnimation) rom.InitializeLinkWalkingAnimation();
             var sounds = _sound.AttachPlayRequestAudit();
             int button = primary ? 1 : 2, update = 0;
@@ -149,16 +160,44 @@ public sealed partial class ValidationRoot
                     var hook = _entities.SwitchHook!.Item;
                     bool nativeActive = rom[0xd600] != 0 && rom[0xd601] == 0x0a;
                     FailIf(_player.NativeItemUseActive != (rom[0xcc5f] != 0),context + ": wLinkUsingItem1 must survive child deletion until the parent clears.");
+                    FailIf(_player.NativeKnockbackAngle != rom[0xd02c],
+                        context + $": native Link recoil angle {_player.NativeKnockbackAngle}/{rom[0xd02c]} differs.");
                     FailIf((hook is { Finished: false }) != nativeActive ||
                         _player.IsUsingSwitchHook != (rom[0xd200] != 0 && rom[0xd201] == 0x0a),
                         $"{context}: reserved weapon/parent deletion or release differs: runtime={hook?.State}/{hook?.Substate}/{hook?.ZHigh}/finished={hook?.Finished}/parent={_player.IsUsingSwitchHook}, native=${rom[0xd604]:x2}/${rom[0xd605]:x2}/${rom[0xd60f]:x2}/enabled={rom[0xd600]}/parent={rom[0xd200]}.");
+                    if (rom[0xd200] != 0 && rom[0xd201] == TreasureId.SwitchHook)
+                    {
+                        var snapshot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"];
+                        var captured = snapshot[2];
+                        // The normal source handler after checkUseItems can
+                        // overwrite the parent's angle/impulse clear. Verify
+                        // direction held during flight and actual exchange.
+                        if (rom[0xd004] == 1 && rom[0xcc5d] == 0 && rom[0xcba0] == 0)
+                        {
+                            foreach (var (field,offset) in new (string,int)[] { ("angle",9),("speed",0x10),
+                                ("var33",0x33),("visible_flags",0x1a),("collision_type",0x24) })
+                                FailIf(!snapshot[0].fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=rom[0xd000+offset],
+                                    $"{context}: active Hook ground/air retained {field}: {value}/{rom[0xd000+offset]:x2}.");
+                            if (underwater)
+                                FailIf(!snapshot[0].fields.TryGetValue("var3e",out var impulse) || Convert.ToInt32(impulse)!=rom[0xd03e],
+                                    $"{context}: underwater Hook actual impulse {impulse}/{rom[0xd03e]:x2}.");
+                        }
+                        foreach (var (field, offset) in new (string,int)[] {
+                            ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4) })
+                            FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[0xd200+offset],
+                                $"{context}: hook parent {field}={value}/{rom[0xd200+offset]}.");
+                    }
                     if (pegasus || checkAnimation)
                     {
                         FailIf(pegasus && _seedSatchel.Pegasus.RawCounter != rom.Word(0xcc6c) ||
                             _runtimeState.ReadWramByte(0xd030) != rom[0xd030] ||
                             _runtimeState.ReadWramByte(0xd031) != rom[0xd031] ||
                             _runtimeState.ReadWramByte(0xd020) != rom[0xd020],
-                            context + ": Pegasus timer or native Link animation cursor differs during the exchange.");
+                            context + $": Pegasus timer {_seedSatchel.Pegasus.RawCounter}/{rom.Word(0xcc6c)}, " +
+                            $"animation mode {_runtimeState.ReadWramByte(0xd030):x2}/{rom[0xd030]:x2}, " +
+                            $"variant {_runtimeState.ReadWramByte(0xd031):x2}/{rom[0xd031]:x2}, " +
+                            $"counter {_runtimeState.ReadWramByte(0xd020)}/{rom[0xd020]}, hook {hook?.State}:{hook?.Substate}, " +
+                            $"air {_player.TopDownAirborne}/{rom[0xcc5c]:x2}, text {_dialogue.IsOpen}/{rom[0xcba0]:x2}, held angle {angle:x2}.");
                         if (pegasus) ComparePegasusDustRom(rom, false, context);
                     }
                     if (underwater && _player.IsUsingSwitchHook)
@@ -172,6 +211,14 @@ public sealed partial class ValidationRoot
                             hook.Visible != ((rom[0xd61a] & 0x80) != 0) ||
                             hook.CollisionEnabled != ((rom[0xd624] & 0x80) != 0),
                             $"{context}: hook state/count/XY differs: runtime={hook.State}/{hook.Substate}/{hook.Counter}/{hook.PrecisePosition}, native={rom[0xd604]}/{rom[0xd605]}/{rom[0xd606]}/{rom.Word(0xd60c) / 256.0f},{rom.Word(0xd60a) / 256.0f}.");
+                        if (hook.State != 0 && hook.NativeVisible)
+                        {
+                            var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                                .Slots["item"][0].fields;
+                            foreach (var (name, offset) in new (string, int)[] { ("oam_flags", 0x1c), ("visible_flags", 0x1a) })
+                                FailIf(!fields.TryGetValue(name, out var value) || Convert.ToInt32(value) != rom[0xd600 + offset],
+                                    $"{context}: actual rendered Hook {name} {value}/{rom[0xd600 + offset]:x2}.");
+                        }
                         var animation = (EnemyAnimationPlayer)typeof(SwitchHookItem).GetField("_animation", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(hook)!;
                         // itemMimicBgTile replaces the hook animation with a
                         // static tile sprite. The port's tile texture owns
@@ -225,7 +272,21 @@ public sealed partial class ValidationRoot
                     if (chains.Length == 1)
                     {
                         int chain = chains[0];
-                        FailIf(hook!.ChainPosition != new Vector2(rom[chain + 0x0d], rom[chain + 0x0b]) ||
+                        var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                            .Slots["item"].Single(slot => slot.address == chain);
+                        FailIf(captured.occupied != true || captured.owner != nameof(SwitchHookItem),
+                            $"{context}: chain owner differs at ${chain:x4}, {captured.owner}.");
+                        foreach (var (field, expected) in new (string, int)[] {
+                            ("enabled", rom[chain]), ("id", rom[chain+1]), ("subid", rom[chain+2]),
+                            ("x_fixed", rom.Word(chain+12)), ("y_fixed", rom.Word(chain+10)),
+                            ("z_fixed", unchecked((short)rom.Word(chain+14))), ("counter1", rom[chain+6]) })
+                            FailIf(!captured.fields.TryGetValue(field, out var actual) || Convert.ToInt32(actual) != expected,
+                                $"{context}: chain ${chain:x4} {field} {actual}/{expected}.");
+                        if (hook!.ChainVisible)
+                            foreach (var (name, offset) in new (string, int)[] { ("oam_flags", 0x1c), ("visible_flags", 0x1a) })
+                                FailIf(!captured.fields.TryGetValue(name, out var render) || Convert.ToInt32(render) != rom[chain + offset],
+                                    $"{context}: actual rendered chain {name} {render}/{rom[chain + offset]:x2}.");
+                        FailIf(hook.ChainPosition != new Vector2(rom[chain + 0x0d], rom[chain + 0x0b]) ||
                             hook.ChainZHigh != (sbyte)rom[chain + 0x0f] ||
                             hook.ChainVisible != ((rom[chain + 0x1a] & 0x80) != 0),
                             context + ": unconditional chain post-pass XY/Z/visibility differs.");
@@ -311,8 +372,9 @@ public sealed partial class ValidationRoot
                 _dialogue.Close(); rom[0xcba0] = 0;
                 int started = update;
                 while (_player.IsUsingSwitchHook && update - started < 160)
-                    Step(3, angle: checkAnimation && _entities.SwitchHook.Item is { State: 3, Substate: 3 }
-                        ? direction * 8 : 0xff);
+                    Step(3, angle: exchange && !water && _entities.SwitchHook.Item is { State: 3, Substate: >= 1 and <= 3 }
+                        ? (direction * 8 + 8) & 0x1f : checkAnimation && _entities.SwitchHook.Item is { State: 3, Substate: 3 }
+                            ? direction * 8 : 0xff);
                 FailIf(_player.IsUsingSwitchHook || _entities.SwitchHook.Item is not { Finished: true },
                     "Switch Hook failed to retract, delete its chain and release its parent.");
                 if (full)

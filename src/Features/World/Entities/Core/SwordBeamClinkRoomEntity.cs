@@ -15,6 +15,10 @@ internal sealed class SwordBeamClinkRoomEntity(ClinkEffect clink, Action? initia
     internal byte Counter2Alias { get; private set; }
     public void WriteCounter2Alias(int value) => Counter2Alias = unchecked((byte)value);
     private Action? _initializeOnUpdate = initializeOnUpdate;
+    internal int NativeState => Entity.ElapsedFrames == 0 ? 0 : 1;
+    // All native clink producers pass subids $00/$01/$80/$81. Their bit1 is
+    // clear, so breakTileDebris state0 sets the always-update bit.
+    internal int NativeEnabled(bool outgoing) => (outgoing ? 2 : 1) | (NativeState == 1 ? 0x80 : 0);
     public bool Finished => Entity.Finished;
     public void UpdateDuringScreenTransition(RoomEntityFrame frame) => Advance();
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)

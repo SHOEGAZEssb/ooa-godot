@@ -134,7 +134,9 @@ def logical_comparison(original_dir, clone_dir, *, verify_state=False, verify_sl
             for difference in slots["differences"]:
                 address = f"{difference['address']:04X}"
                 result["first_difference_by_slot"].setdefault(address, {
-                    "update": index, "samples": a["samples"], **difference})
+                    "update": index, "samples": a["samples"],
+                    "room": {key: (a.get("gameplay") or {}).get(key) for key in ("group", "room")},
+                    "clone_palette_timing": b["state"].get("palette_timing"), **difference})
             if slots["differences"] and result["first_object_slot_difference"] is None:
                 result["first_object_slot_difference"] = {
                     "update": index, "samples": a["samples"], "slots": slots["differences"]}

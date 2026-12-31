@@ -156,7 +156,7 @@ internal static partial class NativeIndexCompiler
             "interactionCodebd", "interactionCoded8@counter2Vals", "interactionCoded8@subid0Script",
             "interactionCoded8@subid1Script", "interactionCoded8@subid2Script",
             "interactionCoded8@subid3Script", "interactionCoded8@subid4Script",
-            "interactionCoded8@subid5Script", "interactionCodede", "interactionCodee2", "interactionData",
+            "interactionCoded8@subid5Script", "interactionCodede@state0", "interactionCodee1@commonInit", "interactionCodee2", "interactionData",
             "interactionOamData50205", "interactiondc_subid00", "interactiondc_subid09@tiles0",
             "interactiondc_subid09@tiles1", "interactiondc_subid09@tiles2", "interactiondc_subid09@tiles3",
             "interactiondc_subid09@tiles4", "interactiondc_subid0B@listOfTilesToBreak",

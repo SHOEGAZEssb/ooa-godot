@@ -6,6 +6,7 @@ internal sealed class ZolRoomEntity
         IScreenTransitionPreloadRoomEntity, IPostObjectMeleeCollisionRoomEntity, ISomariaBlockCollisionRoomEntity,
         IBoomerangCollisionRoomEntity
 {
+    private readonly RoomEntityManager _owner;
     protected override bool Stunned => Entity.StunCounter != 0;
     protected override bool BoomerangHitPending => Entity.DamageHitPending || base.BoomerangHitPending;
     public bool MeleeReportsContact => true;
@@ -13,7 +14,7 @@ internal sealed class ZolRoomEntity
     public ZolRoomEntity(
         ZolCharacter zol,
         EnemyCombatSourceDescriptor combatSource,
-        Action<int> soundRequested)
+        Action<int> soundRequested, RoomEntityManager owner)
         : base(
             zol,
             zol.SetTransitionDrawOffset,
@@ -33,9 +34,9 @@ internal sealed class ZolRoomEntity
                             combatSource.CountsAsEnemy)
                         : RoomEnemyOutcome.EnemyDie(
                             combatSource.KillableEnemyIndex),
-                acceptedLinkContact: zol.DeferNativeHitStatus), // common ENEMYDMG_1c body contact
+                acceptedLinkContact: zol.DeferNativeHitStatus, nativeContactMask: 1), // common ENEMYDMG_1c body contact
             collisionZ: () => zol.ZFixed >> 8)
-    { }
+    { _owner = owner; }
 
     public bool ApplySomariaBlockCollision(SomariaBlock block, ICollection<RoomEntitySpawn> spawns) =>
         ApplySomariaBlockCollision(block, Entity.Record.RawDamage, Entity.DamageHitPending, spawns, deferNativeStatus: false);
@@ -63,12 +64,16 @@ internal sealed class ZolRoomEntity
                 spawns.Add(new KillEnemyPuffSpawn(Entity.Position));
                 break;
             case UpdateEvent.SpawnGels:
+                // zol_spawnGel transfers the whole parent enabled byte before
+                // enemyDelete releases the original page. Preserve that actual
+                // register only when its allocation producer is modeled.
+                byte? enabled = _owner.EnemySlots.ReadPublishedEnabled(this);
                 spawns.Add(new GelSpawn(
                     OracleObjectMath.CopyPositionWithOffset(Entity.Position, Vector2I.Right * 4),
-                    "SplitGelRight", KillableEnemyIndex));
+                    "SplitGelRight", KillableEnemyIndex, enabled));
                 spawns.Add(new GelSpawn(
                     OracleObjectMath.CopyPositionWithOffset(Entity.Position, Vector2I.Left * 4),
-                    "SplitGelLeft", KillableEnemyIndex));
+                    "SplitGelLeft", KillableEnemyIndex, enabled));
                 break;
         }
     }
@@ -87,5 +92,6 @@ internal sealed class ZolRoomEntity
 internal sealed record GelSpawn(
     Vector2 Position,
     string Name = "Gel",
-    int KillableEnemyIndex = 0)
+    int KillableEnemyIndex = 0,
+    byte? NativeEnabled = null)
     : RoomEntitySpawn;

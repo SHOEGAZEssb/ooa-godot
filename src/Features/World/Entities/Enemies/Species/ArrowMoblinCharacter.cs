@@ -25,10 +25,11 @@ internal partial class ArrowMoblinCharacter : EnemyCharacter, ISwitchHookEnemy, 
     private int _stunCounter;
     private bool _burnCollisionDisabled;
     internal int StunCounter => _stunCounter;
+    internal int SpeedZ => _speedZ;
     internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
     internal int ZFixed { get => _zFixed; set => _zFixed = value; }
     internal int SwitchHookSubstate { get; private set; }
-    internal override bool CollisionEnabled => !_burnCollisionDisabled && base.CollisionEnabled && _state != ArrowMoblinState.SwitchHook;
+    internal override bool NativeCollisionEnabled => !_burnCollisionDisabled && base.NativeCollisionEnabled && _state != ArrowMoblinState.SwitchHook;
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + Vector2.Down * (_zFixed >> 8);
 
     internal void BeginSeedStatus(bool ember, int damage)
@@ -49,6 +50,7 @@ internal partial class ArrowMoblinCharacter : EnemyCharacter, ISwitchHookEnemy, 
     internal ArrowMoblinState State => _state;
     internal int Counter { get => _counter; set => _counter = checked((byte)value); }
     internal int Angle => _angle;
+    internal int NativeSpeed => InitializationPending ? 0 : _behavior.SpeedRaw;
     internal int MoveCycles => _moveCycles;
     internal int ScentAttractionCounter => _scentAttraction.Counter;
     protected virtual bool FollowsScentSeeds => true;
@@ -83,7 +85,9 @@ internal partial class ArrowMoblinCharacter : EnemyCharacter, ISwitchHookEnemy, 
 
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true,
+            animationNativeCursors: record.Id == EnemyId.ArrowDarknut ? null :
+                EnemyDefinitionDatabase.For(record.AssetRoot).AnimationCursors(record.Id, record.SubId));
         Visible = false;
         ConfigureSwordKnockback(
             room,

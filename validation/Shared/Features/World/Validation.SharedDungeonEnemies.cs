@@ -51,6 +51,8 @@ public sealed partial class ValidationRoot
                 native[parentAt + 0x30] = (byte)controller.LiveChildren;
                 native[parentAt + 0x33] = (byte)controller.RemainingChildren;
                 native[parentAt + 0x34] = (byte)controller.ChildSubId;
+                // the source's uncounted child allocation leaves enabled=1.
+                world.EnemySlots.PublishNativeEnabled(target.Slot, 1);
                 native[handAt] = 1; native[handAt + 1] = EnemyId.Floormaster;
                 native[handAt + 2] = (byte)hand.Record.SubId;
                 native[handAt + 4] = (byte)hand.State;
@@ -70,7 +72,11 @@ public sealed partial class ValidationRoot
                 FailIf(puffOwner is null, $"{game}: native uncounted Floormaster death must allocate a puff.");
                 var puff = (EnemyDeathPuffEffect)puffOwner!.Node;
                 int at = 0xd0c0 + world.PartSlots.RequireIndex(puffOwner) * 256;
-                FailIf(native[at + 1] != 2 || native[at + 2] != EnemyId.Floormaster ||
+                FailIf(world.PartSlots.ReadPublishedEnabled(puffOwner) != native[at] ||
+                    native[at + 1] != PartId.EnemyDestroyed || native[at + 2] != EnemyId.Floormaster ||
+                    puff.NativeState != native[at + 4] ||
+                    puff.NativeAnimationCounter != native[at + 0x20] ||
+                    puff.Visible != ((native[at + 0x1a] & 0x80) != 0) ||
                     native.Word(at + 0x0e) != 0xfa00 || puff.ZHigh != unchecked((sbyte)native[at + 0x0f]) ||
                     puff.Position != new Vector2(native.Word(at + 0x0c), native.Word(at + 0x0a)) / 256,
                     $"{game}: death puff must preserve native high XYZ, including ZH -6.");
@@ -399,6 +405,8 @@ public sealed partial class ValidationRoot
                 rng.Rng2 != native[0xff95] || rng.Calls - seed.Calls != native.RandomCalls,
                 $"{context} update {tick}: count {entities.RoomEnemyCount}/{native[0xcdd1]}, " +
                 $"RNG calls {rng.Calls - seed.Calls}/{native.RandomCalls}.");
+            var captures = id is EnemyId.Moldorm or EnemyId.Peahat or EnemyId.Whisp or EnemyId.ArmMimic
+                ? TasObjectSlots.Capture(root._gameplaySession!, link, true).Slots["enemy"] : null;
             for (int slot = 0; slot < EnemySlotPool.Capacity; slot++)
             {
                 int at = first + slot * pageSize;
@@ -406,13 +414,43 @@ public sealed partial class ValidationRoot
                 string where = $"{context} update {tick} slot ${slot:x2}";
                 FailIf((actor is null) != (native[at] == 0), $"{where}: allocation differs.");
                 if (actor is null) continue;
+                if (actor is PeahatCharacter or WhispCharacter or ArmMimicCharacter)
+                    FailIf(!entities.EnemySlots.NativeEnabledKnown(slot) || rooms.RuntimeState.ReadWramByte(at) != native[at],
+                        $"{where}: actual parsed enemy enabled byte differs.");
                 int state = native[at + 4], angle = native[at + 9], counter = native[at + 6];
+                if (id is EnemyId.Moldorm or EnemyId.Whisp or EnemyId.Peahat or EnemyId.ArmMimic && actor is EnemyCharacter { InitializationPending:false,Visible:true })
+                {
+                    FailIf(!captures![slot].fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=native[at+0x1c],
+                        $"{where}: actual shared enemy render palette {palette}/{native[at+0x1c]:x2}.");
+                    if (id is EnemyId.Moldorm or EnemyId.Whisp or EnemyId.ArmMimic)
+                        FailIf(!captures[slot].fields.TryGetValue("visible_flags",out var draw) || Convert.ToInt32(draw)!=native[at+0x1a],
+                        $"{where}: actual common enemy draw flags {draw}/{native[at+0x1a]:x2}.");
+                }
                 var expected = new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f);
                 var actual = actor.Position;
                 int sub = subId;
                 if (actor is MoldormCharacter or MoldormTailCharacter or MoldormSpawnerCharacter)
                 {
                     var moldorm = (EnemyCharacter)actor;
+                    var captured = captures![slot];
+                    FailIf(!entities.EnemySlots.NativeEnabledKnown(slot) || rooms.RuntimeState.ReadWramByte(at) != native[at],
+                        $"{where}: Moldorm spawner/head/tail actual enabled byte differs.");
+                    var fields = new List<(string, int)> { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4) };
+                    if (actor is MoldormCharacter head)
+                    {
+                        fields.AddRange([("counter1", 6), ("angle", 9), ("anim_counter", 0x20), ("anim_parameter", 0x21)]);
+                        if (head.Tail1Slot >= 0) fields.Add(("var30", 0x30));
+                        if (head.State == 9) fields.AddRange([("speed", 0x10), ("var33", 0x33)]);
+                    }
+                    else if (actor is MoldormTailCharacter)
+                    {
+                        FailIf(captured.fields["related_obj1"] is not int pointer || pointer != native.Word(at + 0x16),
+                            $"{where}: Moldorm tail physical related-object pointer differs.");
+                        fields.AddRange([("anim_counter", 0x20), ("anim_parameter", 0x21), ("var30", 0x30), ("var33", 0x33)]);
+                    }
+                    foreach (var (field, offset) in fields)
+                        FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
+                            $"{where}: Moldorm captured {field}={value}/{native[at + offset]}.");
                     FailIf(moldorm.Health != native[at + 0x29] ||
                         moldorm.InitializationPending != (native[at + 4] == 0),
                         $"{where}: Moldorm allocation and state-zero visit must publish health at the native slot: {moldorm.Health}/{native[at + 0x29]}.");
@@ -428,7 +466,8 @@ public sealed partial class ValidationRoot
                     FailIf(allocatedPeahat.Health != native[at + 0x29] ||
                         allocatedPeahat.Visible != ((native[at + 0x1a] & 0x80) != 0) ||
                         allocatedPeahat.Animation.RemainingUpdates != native[at + 0x20] ||
-                        allocatedPeahat.AnimationParameter != native[at + 0x21],
+                        allocatedPeahat.AnimationParameter != native[at + 0x21] ||
+                        !allocatedPeahat.InitializationPending && allocatedPeahat.Animation.NativeAnimationPointer != native.Word(at + 0x22),
                         $"{where}: Peahat health/visibility/animation must match from initial allocation.");
                 if (tick != 0)
                 {
@@ -467,8 +506,13 @@ public sealed partial class ValidationRoot
                             turned |= angle != initialAngle;
                             break;
                         case PeahatCharacter peahat:
+                            foreach (var (field, offset) in new[] { ("collision_type", 0x24), ("collision_mode", 0x25),
+                                ("collision_radius_y", 0x26), ("collision_radius_x", 0x27), ("damage", 0x28), ("var3e", 0x3e), ("visible_flags", 0x1a), ("stun_counter", 0x2e) })
+                                FailIf(captures![slot].fields[field] is not int raw || raw != native[at + offset],
+                                    $"{where}: Peahat physical {field} differs from the original property loader/flight handler.");
                             FailIf(peahat.Record.AssetRoot != rooms.AssetRoot || peahat.Record.SubId != subId || (int)peahat.State != state ||
-                                peahat.Counter != counter || peahat.ZHigh != unchecked((sbyte)native[at + 15]) ||
+                                peahat.Counter != counter || peahat.ZFixed != unchecked((short)native.Word(at + 14)) ||
+                                peahat.StunCounter != native[at + 0x2e] || peahat.SpeedZ != unchecked((short)native.Word(at + 0x14)) ||
                                 peahat.CollisionMode != (native[at + 0x25] & 0x7f) ||
                                 SomariaPrivate<int>(peahat, "_angle") != angle ||
                                 peahat.NativeSpeed != native[at + 16],
@@ -516,6 +560,36 @@ public sealed partial class ValidationRoot
         FailIf(id == EnemyId.Moldorm && System.Numerics.BitOperations.PopCount((uint)movingTails) != 4 ||
             id == EnemyId.Peahat && !landed || id == EnemyId.Whisp && !turned,
             $"{context}: expected all four tails to move, a complete Peahat flight or a Whisp bounce.");
+        if (id == EnemyId.Peahat)
+        {
+            var stunTarget = entities.Entities<PeahatCharacter>().Single();
+            // Wait for the real preceding-Z collision-mode update, not merely
+            // a rendered grounded sprite. The source mode controls admission.
+            for (int wait = 0; wait < 520 && stunTarget.CollisionMode != EnemyCollisionMode.PeahatVulnerable; wait++)
+                Step(1, Vector2.Zero);
+            FailIf(stunTarget.CollisionMode != EnemyCollisionMode.PeahatVulnerable,
+                $"{context}: expected native vulnerable collision mode after landing.");
+            int slot = Enumerable.Range(0, EnemySlotPool.Capacity).Single(i => ReferenceEquals(entities.EnemySlots.Resolve(i)?.Node, stunTarget));
+            int at = first + slot * pageSize;
+            var boomerang = new BoomerangItem(rooms.RuntimeState, room, stunTarget.Position,
+                8, stunTarget.ZHigh, () => 0, entities.OnSoundRequested, (_, _) => { });
+            try
+            {
+                boomerang.UpdateFrame(link.Position, link.Position, 0);
+                native.CheckDeclaredItemCollision(boomerang.CollisionType, boomerang.Damage,
+                    boomerang.Position, boomerang.ZHigh, (byte)(boomerang.CollisionBounds.Size.X / 2), ItemId.Boomerang);
+                FailIf(native[at + 0x2e] != EnemyDamageStatusDatabase.Shared.BoomerangStun.StunCounter,
+                    $"{context}: native vulnerable Peahat must admit boomerang stun.");
+                var actor = entities.EnemySlots.Resolve(slot)!;
+                var response = ((IBoomerangCollisionRoomEntity)actor).ApplyBoomerangCollision(boomerang, new List<RoomEntitySpawn>());
+                FailIf(!response.Contact || !response.Returns || stunTarget.StunCounter != native[at + 0x2e] ||
+                    unchecked((byte)stunTarget.InvincibilityCounter) != native[at + 0x2b],
+                    $"{context}: Peahat actual stun admission differs.");
+                // The whole countdown includes the source's final X shake.
+                Step(242, Vector2.Zero);
+            }
+            finally { boomerang.Free(); }
+        }
         if (id != EnemyId.Moldorm) return;
 
         // A lethal Moldorm head still uses SPEED_100 as the wall-slide

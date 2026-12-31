@@ -4,18 +4,17 @@ namespace Oracles;
 /// <summary>
 /// Room 1:49 actors $3c:$0e, $3a:$0c, $43:$06 and ball $95 share cfd3 for catch timing and the stone gate.
 /// </summary>
-internal sealed class Room149FamilyInteraction(OracleSaveData? save, Room149FamilyDatabase database)
+internal sealed class Room149FamilyInteraction(OracleSaveData? save, Room149FamilyDatabase database, OracleRuntimeState memory)
 {
     private const int D7EssenceMask = 0x40;
     private const int VeranRoomGroup = 4;
     private const int VeranRoom = 0xfc;
     private const byte VeranDefeatedMask = 0x80;
 
-    private int _boyCounter;
-    private int _fatherCounter;
-    private ScriptPhase _boyPhase;
-    private ScriptPhase _fatherPhase;
-    private int _ballSignal;
+    private CutsceneCommandRunner? _boyScript;
+    private CutsceneCommandRunner? _fatherScript;
+
+    internal OracleRuntimeState Memory => memory;
 
     public void UpdateBoy(NpcCharacter boy, RoomEntityFrame frame)
     {
@@ -24,52 +23,44 @@ internal sealed class Room149FamilyInteraction(OracleSaveData? save, Room149Fami
             // boyRunSubid0e calls interactionAnimate2Times while var03 is 1.
             boy.AdvanceAnimationUpdates(2);
         }
-        else if (--_boyCounter == 0)
-        {
-            if (_boyPhase == ScriptPhase.SetAnimation)
-            {
-                boy.SetScriptAnimation(database.Visual("boy").Animation);
-                _boyPhase = ScriptPhase.Throw;
-                _boyCounter = 30;
-            }
-            else
-            {
-                // loadNextAnimationFrameAndMore parameter $02 writes cfd3 and
-                // forces the next animation frame on the same update.
-                boy.ForceNextAnimationFrame();
-                _ballSignal = 2;
-                _boyPhase = ScriptPhase.SetAnimation;
-                _boyCounter = 90;
-            }
-        }
+        else
+            _boyScript!.AdvanceFrame();
 
         boy.PreventPlayerPassing(frame.Player);
-        boy.UpdateDrawPriority(frame.Player);
+        boy.UpdateDrawPriority(frame.Player, withTerrainEffects: true);
     }
 
     public void UpdateFather(NpcCharacter father, RoomEntityFrame frame)
     {
-        if (State != FamilyState.FatherStone && --_fatherCounter == 0)
-        {
-            if (_fatherPhase == ScriptPhase.SetAnimation)
-            {
-                father.SetScriptAnimation(
-                    database.Visual("father-throw").Animation);
-                _fatherPhase = ScriptPhase.Throw;
-                _fatherCounter = 30;
-            }
-            else
-            {
-                // the father's helper writes cfd3=$01 after its 60+30 waits.
-                father.ForceNextAnimationFrame();
-                _ballSignal = 1;
-                _fatherPhase = ScriptPhase.SetAnimation;
-                _fatherCounter = 90;
-            }
-        }
-
         father.PreventPlayerPassing(frame.Player);
-        father.UpdateDrawPriority(frame.Player);
+        father.UpdateDrawPriority(frame.Player, withTerrainEffects: true);
+        if (State != FamilyState.FatherStone)
+            _fatherScript!.AdvanceFrame();
+    }
+
+    private CutsceneCommandRunner Start(NpcCharacter actor, IReadOnlyList<CutsceneCommand> commands)
+    {
+        var runner = new CutsceneCommandRunner(new CatchCommandHost(actor, memory));
+        runner.Start(commands);
+        return runner;
+    }
+
+    private sealed class CatchCommandHost(NpcCharacter actor, OracleRuntimeState memory) : CutsceneCommandHost
+    {
+        // The entity scheduler admits the script only when its native visit runs.
+        public override bool ScriptExecutionBlocked => false;
+        public override bool HasActorBinding(CutsceneActorId id) => id.Value == "Actor";
+        public override void InitializeActorCollisionRadii(string id) => actor.InitializeCollisionRadii(OracleGame.Ages);
+        public override bool TryRegisterActorButton(string id, bool replace) => actor.RegisterScriptButton(replace);
+        public override void SetActorAnimation(string id, int index, string animation) => actor.SetScriptAnimation(animation);
+        public override void RunNativeHandler(string handler)
+        {
+            if (!handler.StartsWith("Throw:", StringComparison.Ordinal)) throw UnsupportedCommand(handler);
+            // loadNextAnimationFrameAndMore writes cfd3 and forces the next
+            // animation frame on this same script dispatch.
+            memory.SetWramByte(0xcfd3, byte.Parse(handler.AsSpan(6)));
+            actor.ForceNextAnimationFrame();
+        }
     }
 
     public void UpdateObserver(NpcCharacter observer, RoomEntityFrame frame)
@@ -77,20 +68,7 @@ internal sealed class Room149FamilyInteraction(OracleSaveData? save, Room149Fami
         if (State != FamilyState.FatherStone)
             observer.AdvanceAnimationUpdates(1);
         observer.PreventPlayerPassing(frame.Player);
-        observer.UpdateDrawPriority(frame.Player);
-    }
-
-    public void UpdateBall(Room149Ball ball)
-    {
-        if (_ballSignal != 0 && ball.Idle)
-        {
-            ball.Launch(_ballSignal);
-            _ballSignal = 0;
-            // @substate0 installs the angle and Z speed, then returns. Motion
-            // begins when the ball handler next runs in @substate1.
-            return;
-        }
-        ball.UpdateFrame();
+        observer.UpdateDrawPriority(frame.Player, withTerrainEffects: true);
     }
 
     internal FamilyState State => save?.HasRoomFlag(VeranRoomGroup, VeranRoom, VeranDefeatedMask) == true
@@ -105,9 +83,8 @@ internal sealed class Room149FamilyInteraction(OracleSaveData? save, Room149Fami
         switch (actor.Record.Id)
         {
             case 0x3c:
-                _boyPhase = ScriptPhase.Throw;
-                _boyCounter = 30;
-                _ballSignal = 0;
+                _boyScript = Start(actor, database.BoyCommands);
+                if (!stone) memory.SetWramByte(0xcfd3, 0);
                 actor.Position = new Vector2(stone ? 0x48 : 0x78, 0x48);
                 actor.SetScriptPaletteOverride(null);
                 actor.SetScriptAnimation(database.Visual("boy").Animation);
@@ -115,8 +92,7 @@ internal sealed class Room149FamilyInteraction(OracleSaveData? save, Room149Fami
                 actor.SetDialogue(text, database.Text(text), canFace: false, textPosition: stone ? 2 : 0);
                 break;
             case 0x3a:
-                _fatherPhase = ScriptPhase.SetAnimation;
-                _fatherCounter = 60;
+                _fatherScript = Start(actor, database.FatherCommands);
                 actor.Position = new Vector2(0x38, 0x48);
                 actor.SetBasePalette(stone ? 6 : actor.BaseRecord.Palette);
                 actor.SetScriptPaletteOverride(stone ? database.StonePalette : null);
@@ -135,12 +111,6 @@ internal sealed class Room149FamilyInteraction(OracleSaveData? save, Room149Fami
                 throw new InvalidOperationException($"Room $1:$49 has no family handler for ${actor.Record.Id:x2}.");
         }
     }
-}
-
-internal enum ScriptPhase
-{
-    SetAnimation,
-    Throw
 }
 
 internal enum FamilyState

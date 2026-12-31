@@ -36,6 +36,8 @@ internal abstract class CutsceneCommandHost : ICutsceneCommandHost
         throw UnsupportedCommand($"read text option ${value:x2}");
     public virtual bool TryConsumeActorButton(CutsceneActorId actor) =>
         throw UnsupportedCommand($"consume A for actor '{actor}'");
+    protected virtual Player? NativeButtonProtectionPlayer => null;
+    public void OnNativeActorButtonConsumed() => NativeButtonProtectionPlayer?.ApplyNativeScriptProtection();
     public virtual void ShowText(int textId, string message) =>
         throw UnsupportedCommand($"show text ${textId:x4}");
     public virtual void ShowText(
@@ -47,6 +49,7 @@ internal abstract class CutsceneCommandHost : ICutsceneCommandHost
             throw UnsupportedCommand($"show text ${textId:x4} at position ${position:x2}");
         ((ICutsceneCommandHost)this).ShowText(textId, message);
     }
+    public virtual void EnterGenericNpc(string actor) { }
     public virtual void ShowLoadedText() =>
         throw UnsupportedCommand("show the loaded text");
     public virtual void SetActorTextId(string actor, int textId, string message) =>

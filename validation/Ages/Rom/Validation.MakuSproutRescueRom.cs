@@ -75,6 +75,13 @@ public sealed partial class ValidationRoot
                 foreach (int offset in new[] { 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x4b, 0x4c, 0x4d })
                     FailIf(actor.ReadByte(offset) != rom[address + offset - 0x40],
                         $"{scenario} {visit}: slot ${address:x4} offset ${offset:x2} differs, runtime ${actor.ReadByte(offset):x2} vs ROM ${rom[address + offset - 0x40]:x2}.");
+                if (!actor.NativeInitializationPending && actor.Npc.Record.Id == 0x88 &&
+                    (rom[address+0x1a] & 0x80) != 0)
+                {
+                    var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot].fields;
+                    FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette) != rom[address+0x1c],
+                        $"{scenario} {visit}: Maku Sprout actual render palette {palette}/{rom[address+0x1c]}.");
+                }
                 if (!actor.NativeInitializationPending && !actor.Npc.IsLogicOnly)
                     FailIf(actor.Npc.NativeDrawFlags != rom[address + 0x1a] ||
                         actor.Npc.CurrentAnimationCounter != rom[address + 0x20] ||
@@ -181,6 +188,7 @@ public sealed partial class ValidationRoot
                 Check($"slot {slot}", enemy?.Record.Id ?? 0, rom[page] != 0 ? rom[page + id] : 0);
                 if (enemy == null) continue;
                 Check("subid", enemy.Record.SubId, rom[page + subId]);
+                Check("script-spawned enabled", (int?)_entities.EnemySlots.ReadPublishedEnabled(_entities.EnemySlots.At(slot)!) ?? -1, rom[page]);
                 Check("initialization", enemy.InitializationPending ? 0 : 1, rom[page + state] == 0 ? 0 : 1);
                 Check("X", (int)enemy.Position.X, rom[page + x + 1]);
                 Check("Y", (int)enemy.Position.Y, rom[page + y + 1]);
@@ -196,7 +204,11 @@ public sealed partial class ValidationRoot
                 int part = firstPart + slot * stride;
                 bool puff = rom[part] != 0 && rom[part + id] == puffId;
                 Check($"puff {slot}", _entities.PartSlots.Resolve(slot) is DeathPuffRoomEntity ? 1 : 0, puff ? 1 : 0);
-                if (puff) puffs++;
+                if (puff)
+                {
+                    puffs++;
+                    Check($"puff enabled {slot}", (int?)_entities.PartSlots.ReadPublishedEnabled(_entities.PartSlots.Resolve(slot)!) ?? -1, rom[part]);
+                }
             }
             if (priorPuffs > puffs)
             {

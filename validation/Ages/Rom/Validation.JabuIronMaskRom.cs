@@ -43,6 +43,24 @@ public sealed partial class ValidationRoot
                         enemy.CollisionMode!=rom[address+0x25] || enemy.Position!=new Vector2(rom.Word(address+12)/256f,rom.Word(address+10)/256f) ||
                         SomariaPrivate<int>(enemy.Animation,"_frameCounter")!=rom[address+0x20] || enemy.AnimationParameter!=rom[address+0x21],
                         $"Iron Mask$1c:$00 slot${slot:x2}, update{update}, batch={batch}: runtime state/counter/angle/mode={enemy.State}/{enemy.Counter1}/${enemy.Angle:x2}/${enemy.CollisionMode:x2}, XY={enemy.Position}, animation={SomariaPrivate<int>(enemy.Animation,"_frameCounter")}/{enemy.AnimationParameter}; ROM={rom[address+4]}/{rom[address+6]}/${rom[address+9]:x2}/${rom[address+0x25]:x2}, XY={rom.Word(address+12)/256f},{rom.Word(address+10)/256f}, animation={rom[address+0x20]}/{rom[address+0x21]}.");
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][slot];
+                    void Field(string name,int expected)
+                    {
+                        FailIf(!captured.fields.TryGetValue(name,out var value) || Convert.ToInt32(value)!=expected,
+                            $"Iron Mask slot {slot}: actual {name} differs at visit {update}: {value}/{expected}.");
+                    }
+                    Field("enabled", rom[address]);
+                    Field("state", rom[address+4]);
+                    if (!enemy.InitializationPending)
+                    {
+                        foreach (var (name,offset) in new (string,int)[]
+                        {
+                            ("counter1",6),("angle",9),("direction",8),("speed",0x10),("visible_flags",0x1a),
+                            ("collision_mode",0x25),("anim_counter",0x20),("anim_parameter",0x21),("stun_counter",0x2e)
+                        }) Field(name,rom[address+offset]);
+                        Field("z_fixed",unchecked((short)rom.Word(address+14)));
+                        Field("animation_pointer",rom.Word(address+0x22));
+                    }
                     if(enemy.State==8)turns++;
                 }
                 FailIf(RandomDiffers(seed, rom[0xff94], rom[0xff95], rom.RandomCalls),

@@ -50,7 +50,13 @@ internal sealed class AmbiGuardRoomEntity : CombatEnemyRoomEntityAdapter<AmbiGua
             return;
         }
         if (!player.OverlapsEnemyCollision(Entity.CollisionBounds, CollisionZ)) return;
-        if (Entity.CollisionMode == 0x5a) Entity.RecordCollision(0, player.Position);
+        if (Entity.CollisionMode == 0x5a)
+        {
+            // collisionEffect30 applies LINKDMG_1c as well as ENEMYDMG_44:
+            // the guard capture is harmless to HP but publishes live contact.
+            player.PublishNativeHarmlessContact(Entity.Position, NativeItemReactionFlags);
+            Entity.RecordCollision(0, player.Position);
+        }
         else base.HandleLinkContact(player);
     }
     public override bool ApplySwordHit(Rect2 bounds, Vector2 origin, int damage,

@@ -38,6 +38,21 @@ internal sealed class SomariaRom
     }
     internal void AdvanceEnemyAndPartCollisions() => _rom.Call(0x41d1,7);
     internal void AdvanceInteractions() => _rom.Call(0x3b36,0); // bank0.updateInteractions, including the scroll/always-update gates.
+    internal void SetInteractionAnimationAt(int slot, byte animation)
+    {
+        // Original interactionSetAnimation with its native D page and A selector.
+        byte[] caller=[0x16,(byte)(slot>>8),0x3e,animation,0xcd,0x2e,0x26,0xc9];
+        for(int index=0;index<caller.Length;index++) this[0xc100+index]=caller[index];
+        _rom.Call(0xc100,0);
+    }
+    internal void CreateLinkedSwordAt(int slot)
+    {
+        // Original Ralph helper allocates the real lowest free INTERACTION.
+        byte[] caller=[0x16,(byte)(slot>>8),0xcd,0x3a,0x56,0xc9];
+        for(int index=0;index<caller.Length;index++) this[0xc100+index]=caller[index];
+        _rom.Call(0xc100,0x15);
+    }
+
     internal void AdvanceScreenBoundary() => _rom.Call(0x4000, 1); // bank1.func_4000, including the wScrollMode=$00 gate.
     internal void AdvanceFairyHidingCutscene() => _rom.Call(0x6103, 3); // miscCutscenes.s:func_03_6103.
     internal void AdvancePaletteThread() => _rom.AdvancePalette();
@@ -397,6 +412,9 @@ internal sealed class SomariaRom
         for (int row = 0; row < 11; row++)
             this[0xce0f + row * 16] = this[0xce00 + (this[0xcc87] >> 4) + row * 16] = 0xff;
     }
+
+    // Actual linkState00 source graphics register initializer.
+    internal void InitializeLinkOamVariables() => CallLink(0x41f7);
 
     internal void InitializeLinkWalkingAnimation()
     {

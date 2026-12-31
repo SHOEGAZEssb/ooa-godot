@@ -15,7 +15,7 @@ internal sealed partial class TingleRoomEntity : Node2D,
     IRoomBlocker,
     ITalkTarget,
     IOrdinaryNpcEntity,
-    IObjectCollisionHeightRoomEntity, INativeObjectGraphicsInitialization
+    IObjectCollisionHeightRoomEntity, INativeObjectGraphicsInitialization, INativeInteractionSlotBinding
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public byte? PendingGraphicsHeader => _state == 0
@@ -34,7 +34,22 @@ internal sealed partial class TingleRoomEntity : Node2D,
     private bool _koolooActive;
     private bool _koolooJumpStarted;
 
+    private NativeInteractionState? _allocation;
     public Node2D Node => this;
+    public TransitionOffsetNode2D NativeDrawNode => _tingle;
+    internal int? NativeEnabled => _allocation?[0x40];
+    internal int NativeFallCounter => _counter;
+    internal int NativeFallSpeedZ => _speedZ;
+    public void BindNativeInteractionSlot(int slot)
+    {
+        _allocation = new(_world.RuntimeState, slot);
+        _allocation[0x40] = 1;
+    }
+    public void ReleaseNativeInteractionSlot()
+    {
+        _allocation?.Clear();
+        _allocation = null;
+    }
     public bool UpdatesDuringRoomEntityFreeze => true;
     internal void BindScript(TingleEvent? script) => _script = script;
     public NpcCharacter Npc => _tingle;
@@ -179,7 +194,10 @@ internal sealed partial class TingleRoomEntity : Node2D,
     private void InitializeNative()
     {
         _state = 1;
+        if (_allocation is { } allocation) allocation[0x40] |= 0x80;
         _tingle.SetScriptVisible(true);
+        _tingle.SetExplicitDrawPriority(ObjectDrawPriority.FixedHighPriorityZIndex, withTerrainEffects: true);
+
         if (!_world.PartSlotAvailable) return;
         _balloonPart = new TingleBalloonPartRoomEntity(this, _balloon, _database);
         _world.AddEntity(_balloonPart);

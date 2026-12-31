@@ -39,6 +39,10 @@ public sealed partial class ValidationRoot
                     FailIf(rooms.RuntimeState.ReadField("wLinkTurningDisabled") != native[turning] ||
                         rooms.RuntimeState.ReadWramByte(0xd030) != native[0xd030],
                         $"{game} shovel/Feather +{update}: native turning mask or Link animation differs.");
+                    if (player.TopDownAirborne && native[0xd004] == 1)
+                        FailIf(player.NativeDispatchAngle(1) != native[0xd009] || player.NativeDispatchSpeed(1) != native[0xd010],
+                            $"{game} shovel/Feather +{update}: air angle/speed {player.NativeDispatchAngle(1)}/{native[0xd009]}, " +
+                            $"{player.NativeDispatchSpeed(1)}/{native[0xd010]}.");
                     if (update == 2)
                         FailIf(!player.TopDownAirborne || native[0xd030] != 0x10,
                             $"{game}: a Feather launch during the shovel parent's lock must retain WALK.");
@@ -87,6 +91,9 @@ public sealed partial class ValidationRoot
                         player.PrecisePosition != expected || rooms.RuntimeState.ReadWramByte(0xd033) != native[0xd033],
                         $"{game}: final recoil wall sample visit {visit}: runtime {player.PrecisePosition}/${rooms.RuntimeState.ReadWramByte(0xd033):x2}; " +
                         $"native {expected}/${native[0xd033]:x2}.");
+                    var actual = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    FailIf(!actual.fields.TryGetValue("var33", out var wall) || Convert.ToInt32(wall) != native[0xd033],
+                        $"{game}: source recoil probe must be published independently of normal velocity.");
                     if (visit == 0)
                         FailIf(native[0xd033] != 3 || expected != start + new Vector2(0,313f/256),
                             $"{game}: native final recoil must keep both old wall bits and move only from recoil.");
@@ -121,7 +128,7 @@ public sealed partial class ValidationRoot
                 var app = new ApplicationValidationFixture(root);
                 app.StepLogicalUpdates(1,Vector2.Zero,["item"],["item"],batched);
                 native.UpdateLinkItems(world.FrameCounter,2);
-                FailIf(native[0xd009] != 0xff || player.NativePlanarAngle != native[0xd009],
+                FailIf(native[0xd009] != 0xff || player.NativeDispatchAngle(1) != native[0xd009] || player.NativeDispatchSpeed(1) != native[0xd010],
                     $"{game}: stationary shovel parent must publish the native stopped angle before recoil.");
                 const int recoil = 12, recoilAngle = 19;
                 player.TransferItemKnockback(recoil,recoilAngle);
@@ -135,6 +142,9 @@ public sealed partial class ValidationRoot
                     int slot = Enumerable.Range(0xd7,5).Select(page=>page<<8).FirstOrDefault(address=>native[address]!=0 && native[address+1]==ItemId.Shovel);
                     FailIf(player.PrecisePosition != new Vector2(native.Word(0xd00c),native.Word(0xd00a))/256,
                         $"{game}: native recoil position at shovel update {visit} differs.");
+                    var actual = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    FailIf(!actual.fields.TryGetValue("var33", out var wall) || Convert.ToInt32(wall) != native[0xd033],
+                        $"{game}: source shovel recoil visit {visit} must publish the actual wall probe.");
                     var shovel = ((PlayerWorld)player.World).Shovel;
                     FailIf(shovel.ChildActive != (slot!=0), $"{game}: shovel allocation differs at recoil update {visit}.");
                     if (slot==0) continue;
@@ -187,11 +197,16 @@ public sealed partial class ValidationRoot
                     SpawnMode = TreasureSpawnMode.Buried, RoomFlagTiming = GroundTreasureRoomFlagTiming.Never
                 });
                 int tick = 0;
+                int seedSlot = entities.InteractionSlot(item);
                 void Step(int count, bool dig = false) => app.Step(count, Vector2.Zero, dig ? ["item"] : [], dig ? ["item"] : [],
                     afterUpdate: () =>
                     {
                         tick++;
                         native.UpdateLinkItems(entities.FrameCounter, dig ? 2 : 0, interactions: true, parts: true);
+                        var seedCapture = TasObjectSlots.Capture(root._gameplaySession!, player, true)
+                            .Slots["interaction"][seedSlot];
+                        FailIf(!seedCapture.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[0xd240],
+                            $"{game}: buried treasure actual allocation/always-update flag differs at update {tick}.");
                         FailIf(entities.RuntimeState.ReadField("wccaa") != native[0xccaa] ||
                             item.Visible != ((native[0xd25a] & 0x80) != 0) || item.Position != new Vector2(native[0xd24d], native[0xd24b]) ||
                             (ushort)item.ZFixed != native.Word(0xd24e) || (ushort)item.SpeedZ != native.Word(0xd254),
@@ -280,6 +295,18 @@ public sealed partial class ValidationRoot
                 for (int index = 0; index < slots.Length; index++)
                 {
                     var chip = chips[index]; int slot = slots[index];
+                    int physicalIndex = (slot - 0xd040) / 256;
+                    var physical = TasObjectSlots.Capture(root._gameplaySession!,player,true).Slots["interaction"][physicalIndex];
+                    foreach (var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("state",4),("direction",8),("angle",9) })
+                        FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[slot+offset],
+                            $"{game}: actual Shovel debris {field} {value}/{native[slot+offset]:x2} at {updates}.");
+                    if (chip.Initialized)
+                    {
+                        foreach (var (field,offset) in new (string,int)[] { ("speed",0x10),("anim_parameter",0x21) })
+                            FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[slot+offset],
+                                $"{game}: actual initialized Shovel debris {field} {value}/{native[slot+offset]:x2} at {updates}.");
+                    }
+
                     FailIf(chip.AssetRoot != rooms.AssetRoot || chip.PrecisePosition != new Vector2(native.Word(slot + 0x0c) / 256f, native.Word(slot + 0x0a) / 256f) ||
                         chip.ZFixed != unchecked((short)native.Word(slot + 0x0e)) || chip.SpeedZ != unchecked((short)native.Word(slot + 0x14)),
                         $"{game}: native Shovel debris XYZ/speed differs at {updates}.");

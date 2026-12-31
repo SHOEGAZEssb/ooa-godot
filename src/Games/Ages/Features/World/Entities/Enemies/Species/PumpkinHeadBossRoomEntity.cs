@@ -179,6 +179,12 @@ internal sealed class PumpkinHeadFollowerRoomEntity(PumpkinHeadBoss boss, EnemyC
             return true;
         }
         if (!boss.TryBeginHeadGrab(player)) return false;
+        // checkGrabbableObjects sets enabled bit 1 on the actual held
+        // ENEMY, independently of the reserved Bracelet ITEM's throw bit.
+        // Pumpkin's grabbed/released/at-rest handlers retain this byte
+        // until its native physical slot is deleted.
+        if (world.EnemySlots.ReadPublishedEnabled(this) is byte enabled)
+            world.EnemySlots.PublishNativeEnabled(world.EnemySlots.IndexOf(this), (byte)(enabled | 2));
         _holder = player;
         return true;
     }
@@ -192,6 +198,7 @@ internal sealed class PumpkinHeadFollowerRoomEntity(PumpkinHeadBoss boss, EnemyC
             CarriedObjectMotion.DirectionIndex(player.FacingVector));
     }
     public bool ReservedBraceletChildActive => _throw?.Active == true;
+    public NativeBraceletThrow? NativeThrow => _throw;
     public void WriteReservedBraceletAngle(int angle) => _throw?.SetAngle(angle);
     public void UpdateBraceletChild(Player player, bool frozen = false)
     {

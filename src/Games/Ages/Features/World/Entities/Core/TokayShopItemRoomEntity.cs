@@ -67,6 +67,9 @@ internal sealed class TokayShopItemRoomEntity(TokayShopItem item, RoomEntityMana
             return;
         }
 
+        // interactionAnimateAsNpc resolves the stock collision after Link's
+        // physical movement; it must not cancel his native speed beforehand.
+        LinkObjectBlocking.PreventPassing(frame.Player,_state.Position,_state[0x66],_state[0x67]);
         Entity.UpdateFrame();
         Entity.ZIndex = ObjectDrawPriority.RelativeToLink(Entity.Position.Y, frame.Player);
         _state[0x5a] = 0xc0 | ObjectDrawPriority.ToVisibleBucket(Entity.ZIndex);
@@ -137,5 +140,6 @@ internal sealed class TokayShopItemRoomEntity(TokayShopItem item, RoomEntityMana
         return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
     }
 
+    public bool BlocksBeforeInteractions => false;
     public bool BlocksLink(Vector2 linkCenter) => Entity.BlocksLink(linkCenter);
 }

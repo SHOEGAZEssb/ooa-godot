@@ -49,8 +49,17 @@ public sealed partial class ValidationRoot
             rom[slot] = 1; rom[slot + 1] = 0x16;
             rom[slot + 0x0b] = 0x88; rom[slot + 0x0d] = 0x78;
             rom[slot + 0x16] = 0x90; rom[slot + 0x17] = 0xcd;
+            // The native fixture explicitly dispatches linkState00 on this
+            // setup visit. Do the real managed state-zero visit too; debug
+            // travel alone does not publish an initialized D0 owner.
+            _player.RequestNativeLinkInitialization();
+            _player.AdvanceApplicationUpdate();
             rom.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter);
             _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter);
+            FailIf(!_player.NativeLinkOamPublished || !_player.NativeLinkCollisionRadiiPublished ||
+                Enumerable.Range(0x1b, 3).Concat(new[] { 0x26, 0x27 }).Any(offset =>
+                    _runtimeState.ReadWramByte(0xd000 + offset) != rom[0xd000 + offset]),
+                "Minecart source setup must initialize the same native D0 geometry before boarding.");
             var sounds = _sound.AttachPlayRequestAudit();
             byte[] linkScratch = new byte[4], sourceLinkScratch = new byte[4];
             int jumpScratchVisits = 0;
@@ -64,7 +73,7 @@ public sealed partial class ValidationRoot
                 });
                 _entities.EnemySlots.Bind(probe, 15); _entities.AddEntity(probe);
             }
-            int update = 0, previousDirections = 0;
+            int update = 0, previousDirections = 0, previousAir = 0;
             int Field(string name) => (int)typeof(Player).GetField(name,
                 BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_player)!;
             void Step(int count = 1, int angle = 0xff, bool useItem = false)
@@ -82,6 +91,8 @@ public sealed partial class ValidationRoot
                     if (_player.MinecartJumpActive || _player.MinecartRideActive)
                         FailIf(_player.CaptureNativeItemChildPose().Angle != rom[0xd009],
                             $"{context}: item child angle {_player.CaptureNativeItemChildPose().Angle:x2}/{rom[0xd009]:x2}.");
+                    if (_player.MinecartRideActive && rom[0xd001] == SpecialObjectId.Link)
+                        CompareNormalVehicleRiderGeometry(_gameplaySession!, _player, address => rom[address], context);
                     int[] nativeInteractions = Enumerable.Range(2, 14).Where(page =>
                         rom[0xd040 + page * 256] != 0 && rom[0xd041 + page * 256] == 0x16).ToArray();
                     int[] portInteractions = _entities.EntityAdapters<MinecartInteractionRoomEntity>()
@@ -113,8 +124,23 @@ public sealed partial class ValidationRoot
                     if (!bombchu && _player.MinecartJumpActive && (rom[0xcc5c] & 0x80) != 0)
                     {
                         jumpScratchVisits++;
+                        if (rom[0xcc5c] is 0x81 or 0x82 && rom[0xd004] == 1)
+                        {
+                            var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0];
+                            foreach(var (field,offset) in new (string,int)[] { ("var33",0x33),("visible_flags",0x1a),("collision_type",0x24) })
+                                FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[0xd000+offset],
+                                    context+$": airborne cart Link's actual retained {field} differs: sampled={value ?? "missing"} clone={_runtimeState.ReadWramByte(0xd000+offset):x2} rom={rom[0xd000+offset]:x2} visibilityPublished={_player.NativeLinkVisibilityPublished} id={_player.NativeDispatchId} state={_player.NativeDispatchState}.");
+                        }
                         FailIf(!linkScratch.SequenceEqual(sourceLinkScratch), context + ": airborne Link movement must publish source scratch before ITEM/ENEMY/PART/INTERACTION consumers.");
                     }
+                    if (!bombchu && previousAir != 0 && rom[0xcc5c] == 0 && rom[0xcc2c] == 0xd0 && rom[0xd004] == 1)
+                    {
+                        var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0];
+                        foreach(var (field,offset) in new (string,int)[] { ("var33",0x33),("visible_flags",0x1a),("collision_type",0x24) })
+                            FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=rom[0xd000+offset],
+                                context+$": landed cart Link's actual {field} {value}/{rom[0xd000+offset]:x2}.");
+                    }
+                    previousAir=rom[0xcc5c];
                     if (heartRing != 0xff) CompareHeartRingVehicle(rom, context);
                     Vector2 expected = new(rom.Word(0xd00c) / 256.0f, rom.Word(0xd00a) / 256.0f);
                     int z = unchecked((short)rom.Word(0xd00e));
@@ -167,6 +193,21 @@ public sealed partial class ValidationRoot
                 for (int wait = 0; !cart.Riding && wait < 64; wait++) Step();
                 FailIf(!cart.Riding || rom[0xcc2c] != 0xd1, "Minecart boarding must transfer into the native companion slot.");
                 Step(4);
+                FailIf(!_player.NativePlanarMotionPublished, "A stable minecart ride must retain the preceding authoritative Link motion bytes.");
+                if (!bombchu && heartRing == 0xff && repeat == 0)
+                {
+                    // Stage the actual bank1 scroll admission byte while the
+                    // normal mounted object remains live. Both native state1
+                    // handlers return before replacing the D0 body registers.
+                    _runtimeState.SetField("wScrollMode",8); rom[0xcd00]=8;
+                    Step();
+                    var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                    foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("collision_type",0x24),("var33",0x33) })
+                        FailIf(!physical.TryGetValue(field,out var value) || Convert.ToInt32(value)!=rom[0xd000+offset],
+                            $"Ages mounted scroll source must retain {field}.");
+                    _runtimeState.SetField("wScrollMode",1); rom[0xcd00]=1;
+                }
+
                 if (bombchu)
                 {
                     Step(useItem: true);

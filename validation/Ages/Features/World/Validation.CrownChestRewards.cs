@@ -10,10 +10,10 @@ public sealed partial class ValidationRoot
         // $ad/$8b compass32:02, $be/$17 map33:02.
         foreach (var test in new[]
         {
-            (Room: 0x9b, Position: 0x54, Treasure: 0x31),
-            (Room: 0xa5, Position: 0x53, Treasure: 0x04),
-            (Room: 0xad, Position: 0x8b, Treasure: 0x32),
-            (Room: 0xbe, Position: 0x17, Treasure: 0x33)
+            (Room: 0x9b, Position: 0x54, Treasure: 0x31, SubId: 3, SpawnMode: 3),
+            (Room: 0xa5, Position: 0x53, Treasure: 0x04, SubId: 0, SpawnMode: 3),
+            (Room: 0xad, Position: 0x8b, Treasure: 0x32, SubId: 2, SpawnMode: 6),
+            (Room: 0xbe, Position: 0x17, Treasure: 0x33, SubId: 2, SpawnMode: 6)
         })
         {
             _saveData.SetRoomFlag(4, test.Room, OracleSaveData.RoomFlagItem, false);
@@ -44,17 +44,26 @@ public sealed partial class ValidationRoot
                 $"Crown4:{test.Room:x2}/${test.Position:x2} chest must open from reachable floor.");
             Vector2 heldPosition = _player.Position;
             int pushCounter = _keyDoors.RemainingPushFrames;
-            // treasure.s spawnMode3 retains disabledObjects=$83 until the
-            // interaction deletes after text. Link's gate precedes its tile
-            // handler, so reserved0 cannot contend with a key-door attempt.
-            StepGameplayUpdates(33, Vector2.Down, [], [], true);
+            // treasure.s mode03 rises for 32 updates after two setup visits;
+            // mode06 stays hidden for 15 updates after its load visit and
+            // requests the source state04 hold on the grant. Both own the
+            // input gate while the reserved interaction is active.
+            var record = _treasures.GetObject(test.Treasure, test.SubId);
+            FailIf(((record.NativeFlags >> 4) & 7) != test.SpawnMode,
+                "Crown chest fixture must use its imported native reward mode.");
+            int preGrantUpdates = test.SpawnMode == TreasureSpawnMode.FromChestB ? 15 : 33;
+            StepGameplayUpdates(preGrantUpdates, Vector2.Down, [], [], true);
             FailIf(Owns(5) || _player.Position != heldPosition ||
-                _keyDoors.RemainingPushFrames != pushCounter,
-                "Chest setup plus rise must retain reward ownership and Link's tile-input gate through update33.");
+                _keyDoors.RemainingPushFrames != pushCounter ||
+                _interactions.ChestReward is not { } reward || reward.Visible != (test.SpawnMode == 3),
+                $"Chest mode {test.SpawnMode} must retain reward ownership, visibility and Link's tile-input gate through update{preGrantUpdates}.");
             StepGameplayUpdates(1, Vector2.Down, [], [], false);
             FailIf(!Owns(5) || !_dialogue.IsOpen || !_saveData.HasRoomFlag(4, test.Room, OracleSaveData.RoomFlagItem) ||
                 _inventory.GetDungeonSmallKeys(5) != keys || test.Treasure != 0x04 && Owns(4) != otherDungeon,
                 $"Crown reward${test.Treasure:x2} must grant exactly its inventory entry and preserve other dungeon data.");
+            if (test.SpawnMode == TreasureSpawnMode.FromChestB)
+                FailIf(_runtimeState.ReadField("wLinkForceState") != 4 || _runtimeState.ReadField("wcc50") != 0x81,
+                    "The delayed map/compass grant must request the native two-handed item-get pose.");
             StepGameplayUpdates(10, Vector2.Down, [], [], true);
             FailIf(_player.Position != heldPosition || !_interactions.ChestRewardActive ||
                 _keyDoors.RemainingPushFrames != pushCounter,

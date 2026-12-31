@@ -431,7 +431,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         foreach (var record in Resources.CollapsingFloors.InRoom(group, room.Id))
             placements.Bind(record.Order, 0xdc, 0x0b, () => [new CollapsingFloorRoomEntity(record,owner.OnSoundRequested,
                 (position,tile) => owner.BreakCrackedFloor(rooms ?? throw new InvalidOperationException("INTERAC$dc:$0b requires its room session."),position,tile),
-                () => owner.InteractionSlotAvailable)]);
+                () => owner.InteractionSlotAvailable, owner.RuntimeState)]);
 
         foreach (FountainPlacement fountain in Resources.Fountains.InRoom(group, room.Id))
             placements.Bind(null, 0x80, fountain.SubId, () => [new FountainDecorationRoomEntity(fountain, Resources.Fountains, _runtimeState, _saveData)]);
@@ -506,7 +506,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 RequireNpcImplementation(record, NpcImplementationClassification.EventOwned);
                 if (record.Id != AgesInteractionId.Patch || record.SubId > 2)
                     throw new InvalidOperationException($"patch.s: unexpected room NPC ${record.Id:x2}:${record.SubId:x2}.");
-                placements.BindNpc(record, () => new PatchRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot)));
+                placements.BindNpc(record, () => new PatchRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), _runtimeState));
             }
         }
         else if (roomNpcs.Any(record => record.Id == AgesInteractionId.SymmetryNpc))
@@ -694,7 +694,14 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                         {
                             // Native palace soldiers check admission before graphics.
                             ArrivalGraphics = () => soldier.Active ? InteractionGraphicsHeaders.For(AssetRoot)
-                                .Get(record.Id, record.SubId) : null
+                                .Get(record.Id, record.SubId) : null,
+                            OnAdmittedInitialization = record.SubId == 0x0b ? npc =>
+                            {
+                                // soldierSubid0b writes palette2 and visible82;
+                                // state one only advances animation.
+                                npc.SetSourceOamFlags(2);
+                                npc.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+                            } : null
                         };
                         break;
                     }
@@ -769,6 +776,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                             ArrivalGraphics = () => InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot)
                                 .Get(AgesInteractionId.Ralph, record.SubId)
                         }
+                        : record is { Id: AgesInteractionId.HardhatWorker, SubId: 2 }
+                        ? new InitialVisitEventOwnedNpcRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
                         : record is { Id: AgesInteractionId.Plen, SubId: 0 }
                         ? new PlenRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
                         : record is { Id: AgesInteractionId.KingMoblinDefeated, SubId: 0 }
@@ -779,7 +788,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                         : record is { Id: AgesInteractionId.BombUpgradeFairy, SubId: 0 }
                         ? new BombUpgradeFairyRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), _runtimeState)
                         : record.Id is AgesInteractionId.Goron or AgesInteractionId.GoronElder || record is {Id:AgesInteractionId.ShootingGallery,SubId:1} or {Id:AgesInteractionId.Troy,SubId:0}
-                            ? new GoronCaveRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot))
+                            ? new GoronCaveRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), _runtimeState)
                             : record is { Id: AgesInteractionId.Zelda, SubId: 0 }
                             ? RoomOfRitesZeldaFactory?.Invoke(record) ?? throw new InvalidOperationException("Room $5:$f1 requires its Zelda $ad:$00 native owner.")
                             : record is { Id: 0x31, SubId: 0x07 } or { Id: 0x4c, SubId: 0x04 }
@@ -825,9 +834,10 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 () =>
                 {
                     foreach (int packed in new[] { doorway.ClearPositionA, doorway.ClearPositionB })
-                        room.SetPositionTileAndCollision(
-                            new((packed & 15) * 16 + 8, (packed >> 4) * 16 + 8), 0, null,
-                            _animationTick(), preserveRenderedTile: true);
+                        // interactiondc_subid10 writes wRoomLayout only.
+                        // Preserve the independently loaded collision byte and tilemap.
+                        room.SetLayoutTileOnly(
+                            OracleRoomData.MetatileCenter(packed), 0, _animationTick());
                 },
                 () =>
                 {
@@ -862,7 +872,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         // $dc:$03/$04 precede both $e1 portals in the source object stream.
         // Keep their state-0 updates separate from creation and from reveal.
         foreach (var portal in timePortals.GetRoomPortals(group, room.Id))
-            placements.Bind(null, 0xe1, portal.SubId, () => [CreatePlacedPortal(portal, group, room)], new Vector2(portal.X, portal.Y));
+            placements.Bind(null, 0xe1, portal.SubId, () => [CreatePlacedPortal(portal, room)], new Vector2(portal.X, portal.Y));
         if (_saveData is not null)
         {
             foreach (PortalRevealRecord record in timePortals.GetRoomReveals(group, room.Id))
@@ -980,17 +990,22 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 ImportedEnemyDefinition pumpkin = Resources.DungeonBosses.Enemy(AgesEnemyId.PumpkinHead);
                 var pumpkinSource = new EnemyCombatSourceDescriptor(AssetRoot, pumpkin.Id, 0,
                     ObjectCollisionDatabase.For(AssetRoot).EnemyMode(pumpkin.Id), 0, 0, record.Source);
-                return new MultipartBossSpawner(owner, pumpkinSource, 3, () =>
+                return new MultipartBossSpawner(owner, pumpkinSource, 3, parentEnabled =>
                 {
                     var boss = new PumpkinHeadBoss(pumpkin, room, record.Position, _random, owner.OnSoundRequested,
                         () => -Mathf.FloorToInt(owner.ToScreen(Vector2.Zero).Y), owner.BeginScreenShake,
                         owner.DisableLinkCollisionsAndMenu, () => owner.OnRoomMusicRequested(record.Group, record.Room),
                         Resources.DungeonBosses.Constant("pumpkin-body-palette"),
                         Resources.DungeonBosses.Constant("pumpkin-ghost-palette"), _runtimeState, owner.TryCreateQueuedPart);
-                    owner.TryAllocateEnemy(_ => new PumpkinHeadBossRoomEntity(boss, pumpkin.DamageQuarters, pumpkinSource with { SubId = 1 }));
+                    // The original spawner allocates the body and head through
+                    // ecom_spawnUncountedEnemyWithSubid01, but transfers its
+                    // complete live enabled byte to the ghost before deletion.
+                    owner.TryAllocateEnemy(_ => new PumpkinHeadBossRoomEntity(boss, pumpkin.DamageQuarters,
+                        pumpkinSource with { SubId = 1 }), nativeEnabled: 1);
                     for (int subId = 2; subId <= 3; subId++)
                         owner.TryAllocateEnemy(_ => new PumpkinHeadFollowerRoomEntity(boss, pumpkinSource with
-                        { SubId = subId, CollisionMode = subId == 2 ? 0x5e : 0x5d, ObjectFlags = EnemyCombatSourceDescriptor.Uncounted }, owner, room, new BossBraceletData(AssetRoot)));
+                        { SubId = subId, CollisionMode = subId == 2 ? 0x5e : 0x5d, ObjectFlags = EnemyCombatSourceDescriptor.Uncounted },
+                        owner, room, new BossBraceletData(AssetRoot)), nativeEnabled: subId == 2 ? parentEnabled : (byte)1);
                 }, ready: owner.BossShuttersClosed, nativePosition: record.Position) { Position = record.Position };
             case DungeonObjectKind.Essence:
                 return new DungeonEssence(
@@ -1034,7 +1049,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             case DungeonObjectKind.CubeFlame:
                 return new ColoredCubeFlameRoomEntity(
                     record, Resources.DungeonVisuals.Visual("cube-flame"),
-                    RequireColoredCubePuzzle(puzzle, record));
+                    RequireColoredCubePuzzle(puzzle, record), owner.RuntimeState);
             case DungeonObjectKind.CubeLightSensor:
             case DungeonObjectKind.CubeTriggerSensor:
                 return new ColoredCubeSensorRoomEntity(
@@ -1054,7 +1069,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     {
         if (rooms is null || _saveData is null) throw new InvalidOperationException($"{record.Source}: dungeon signal script requires active room/save owners.");
         var profile=Resources.SignalScripts.Profile(rooms.World.GetDungeonIndex(record.Group,record.Room),record);
-        return new(profile,_runtimeState,() => owner.ActiveTriggers,owner.SetTrigger,
+        return new(record,profile,_runtimeState,() => owner.ActiveTriggers,owner.SetTrigger,
             () => owner.ActiveRoomHasFlag(_saveData,(byte)profile.OutputMask),
             () => _saveData.SetRoomFlag(owner.ActiveRoom.Group,owner.ActiveRoom.Id,(byte)profile.OutputMask),
             owner.IsScriptTextActive,owner.TryCreateBridgeSpawner,owner.OnSoundRequested)
@@ -1090,9 +1105,13 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 {
                     case "SpawnSmallKey": owner.TryCreateGroundTreasure(CreateFallingSmallKeyRequest(record)); break;
                     case "SpawnRupees":
-                    case "SpawnFeather": owner.TryCreateGroundTreasure(new(record.Group, record.Room, record.Order,
-                        record.Y, record.X, handler == "SpawnRupees" ? "TREASURE_OBJECT_RUPEES_0c" : "TREASURE_OBJECT_FEATHER_00", record.Source) {
-                            SpawnMode = TreasureSpawnMode.Instant, GrabMode = TreasureGrabMode.TwoHands }); break;
+                    case "SpawnFeather":
+                        // Both spawnitem commands select a native treasure table row.
+                        // The imported flags distinguish the rupee's no-hold grant from the feather's two-hand pose.
+                        owner.TryCreateGroundTreasure(GroundTreasureGrantRequest.FromNativeObject(owner.ActiveRoom,
+                            record.Order, record.Y, record.X, _treasures.GetObject(handler == "SpawnRupees"
+                                ? "TREASURE_OBJECT_RUPEES_0c" : "TREASURE_OBJECT_FEATHER_00"), record.Source));
+                        break;
                     case "CreatePuff": owner.TryCreatePuzzlePuff(record.Position); break;
                     case "SetStairs": case "SetChest":
                         byte position = (byte)((record.Y & 0xf0) | (record.X >> 4));
@@ -1290,8 +1309,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     owner.BossShuttersClosed,
                     () => -Mathf.FloorToInt(owner.ToScreen(Vector2.Zero).Y),
                     owner.BeginScreenShake,
-                    owner.DisableLinkCollisionsAndMenu,
-                    owner.EnableLinkCollisionsAndMenu,
+                    owner.LockNativeMinibossIntro,
+                    owner.ReleaseNativeMinibossIntro,
                     owner,
                     owner.OnRoomEntityDialogueRequested,
                     owner.IsTextActive,
@@ -1368,8 +1387,8 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     _random,
                     owner.OnSoundRequested,
                     owner.BossShuttersClosed,
-                    owner.DisableLinkCollisionsAndMenu,
-                    owner.EnableLinkCollisionsAndMenu,
+                    owner.LockNativeMinibossIntro,
+                    owner.ReleaseNativeMinibossIntro,
                     owner,
                     owner.OnRoomEntityDialogueRequested,
                     owner.IsTextActive,
@@ -1435,8 +1454,9 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         actor.Initialize(Resources.DungeonBosses.Enemy(AgesEnemyId.ArmosWarrior), new ArmosWarriorEnvironment(room, Resources.ArmosWarrior, Resources.DungeonBosses,
             _random, owner.BossShuttersClosed, () => owner.PartSlotAvailable, owner.CanAllocateEnemies,
             () => -(int)owner.ToScreen(Vector2.Zero).Y, owner.OnSoundRequested, owner.BeginScreenShake,
-            owner.DisableLinkCollisionsAndMenu, owner.EnableLinkCollisionsAndMenu,
-            () => owner.OnRoomMusicRequested(record.Group, record.Room), owner.OnRoomEntityDialogueRequested, owner.InitializeBossRoom), record.Position);
+            owner.DisableLinkCollisionsAndMenu, owner.ReleaseNativeMinibossIntro,
+            () => owner.OnRoomMusicRequested(record.Group, record.Room), owner.OnRoomEntityDialogueRequested, owner.InitializeBossRoom,
+            owner.LockNativeMinibossIntro, owner.EnemySlots.ReadPublishedEnabled), record.Position);
         return new ArmosWarriorRoomEntity(actor);
     }
 
@@ -1453,7 +1473,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     return new BlueStalfosRoomEntity(child, world!, counted, killableIndex);
                 })?.Node as BlueStalfosCharacter,
             slot => owner.EnemySlots.Resolve(slot)?.Node as BlueStalfosCharacter,
-            parent => owner.TryCreatePart(new BossShadowSpawn(() => parent.Position, () => parent.ZFixed >> 8,
+            parent => owner.TryCreatePart(new BossShadowSpawn(parent, () => parent.ZFixed >> 8,
                 () => !parent.IsDead, 1, 11)),
             (position, z) => owner.TryCreateVirePuff(position, z, 2), owner.InteractionAnimationParameter,
             parent => owner.TryCreatePart(new BlueStalfosProjectileSpawn(parent.Position, parent.ZFixed, parent.Slot, parent.Angle)),
@@ -1482,7 +1502,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         })?.Node as RamrockCharacter,
         slot => owner.EnemySlots.Resolve(slot)?.Node as RamrockCharacter,
         id => owner.SetNativeObjectPalette(RamrockProfile.Shared.Palette(id)),
-        parent => owner.TryCreatePart(new BossShadowSpawn(() => parent.Position, () => parent.ZFixed >> 8, () => !parent.IsDead, 0, 12)),
+        parent => owner.TryCreatePart(new BossShadowSpawn(parent, () => parent.ZFixed >> 8, () => !parent.IsDead, 0, 12)),
         (position, z) => owner.TryCreateVirePuff(position, z, 0), owner.TryCreatePart,
         () => owner.EntityAdapters<BombRoomEntity>().Where(b => !b.Finished).OrderBy(owner.DynamicItemSlotOf).Select(b => b.Bomb).ToArray(),
         owner.ToScreen,
@@ -1635,7 +1655,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 var shell = new OctogonCharacter { Name = "Octogon_7d_Shell" };
                 shell.Initialize(enemies.ImportedEnemy(AgesEnemyId.Octogon,2),Vector2.Zero,_random,_runtimeState,world!,parent.Slot);
                 return new OctogonRoomEntity(shell,world!);
-            });
+            }, nativeEnabled: 1);
             return childSlot;
         },slot => owner.EnemySlots.Resolve(slot)?.Node as OctogonCharacter,owner.TryCreatePart,SpawnInteraction);
         var actor = new OctogonCharacter { Name = $"Octogon_7d_{record.SubId:x2}" };
@@ -1859,6 +1879,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             return new ExtendableBridgeRoomEntity(
                 record,
                 room,
+                () => owner.ActiveRoom,
                 Resources.DungeonMechanics,
                 _runtimeState,
                 _animationTick,
@@ -2194,7 +2215,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             room,
             _runtimeState,
             _animationTick,
-            owner.OnSoundRequested),
+            owner.OnSoundRequested, nativeSubId: Resources.DungeonMechanics.MoonlitOrbSubId),
         EnemyClearChestSpawn chest => _common.CreateEnemyClearChest(new(chest.Group,chest.Room,0,
             InteractionId.DungeonStuff,2,chest.PackedPosition,0,TriggerPredicate.None,true)),
         EnemySmallKeyRewardSpawn key => CreateEnemySmallKeyReward(key.Request),
@@ -2224,8 +2245,10 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             () => owner.PartSlots.Resolve(dropper.DropSlot)?.Node as ItemDropEffect, dropper.Position, _runtimeState),
         GreenPoofSpawn poof => new GreenPoofRoomEntity(Resources.DungeonVisuals.Visual("green-poof"), poof.Position, poof.Z),
         TingleKoolooSparkleSpawn sparkle =>
-            CommonRoomEntityFactory.CreateInteractionSparkle(sparkle.Position, sparkle.SourceAngle, sparkle.Visual),
-        GoronCaveNpcSpawn goron => new GoronCaveRoomEntity(NpcCharacter.CreateFromRecord(goron.Record, AgesGameContent.AssetRoot), goron.Interactive),
+            // tingle.s writes Interaction.angle ($49), not the separate var03
+            // foreground selector. objectCreateSparkle leaves var03 clear.
+            CommonRoomEntityFactory.CreateInteractionSparkle(sparkle.Position, sparkle.SourceAngle, sparkle.Visual, nativeVar03: 0),
+        GoronCaveNpcSpawn goron => new GoronCaveRoomEntity(NpcCharacter.CreateFromRecord(goron.Record, AgesGameContent.AssetRoot), _runtimeState, goron.Interactive),
         GoronBombSpawn bomb => new GoronBombRoomEntity(NpcCharacter.CreateFromRecord(bomb.Owner.Database.BombRecord, AgesGameContent.AssetRoot),bomb.Owner,bomb.SubId),
         TingleBalloonExplosionSpawn explosion =>
             _common.CreateInteractionExplosion(new(explosion.Position, explosion.ZOffset, explosion.Visual)),
@@ -2377,7 +2400,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         var eye = new StatueEyeball();
         eye.Initialize(spawn.Position, Resources.DungeonEntrances);
         if (spawn.Puzzle) return new EyePuzzleStatueRoomEntity(eye, owner);
-        return new StatueEyeballRoomEntity(eye);
+        return new StatueEyeballRoomEntity(eye, owner);
     }
 
     private WildTokayMeatRoomEntity CreateWildTokayMeat()
@@ -2583,7 +2606,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 ZIndex = ObjectDrawPriority.BehindLinkZIndex
             };
             comedian.InitializeComedian(record, Resources.Comedian.Record);
-            return new NpcTalkRoomEntity(comedian, scriptSensitive: true);
+            return new ComedianRoomEntity(comedian);
         }
         if (record.Id == AgesInteractionId.Tokkey && record.SubId == 0)
             return new TokkeyRoomEntity(NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot), _runtimeState);
@@ -3076,6 +3099,17 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             slot.OrdinaryInitializationGraphics = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(record.Id, record.SubId);
             slot.InitializationGraphicsBeforePredicate = record.Id is not (AgesInteractionId.MiscMan or AgesInteractionId.MiscMan2 or AgesInteractionId.PastOldLady or AgesInteractionId.Soldier or AgesInteractionId.ImpaNpc);
         }
+        // The source state-zero graphics/visibility writes precede the
+        // script and remain live through scroll preload.
+        if (record.Id is AgesInteractionId.MaleVillager or 0x39)
+            slot.NativeInitialVisibleFlags = 0xc2;
+        slot.NativeInitialOamFlags = record switch
+        {
+            { Id: AgesInteractionId.MaleVillager, SubId: 4 or 5 } => 2,
+            { Id: AgesInteractionId.MaleVillager, SubId: 8 } => 3,
+            { Id: 0x39, SubId: 2 } => 2,
+            _ => null
+        };
         slot.InitializationTail = record switch
         {
             // these native dispatchers return after selecting the state-1 script.
@@ -3361,7 +3395,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
 
     private void BindRoom149Family(AgesRoomPlacements placements, IReadOnlyList<NpcRecord> records)
     {
-        var family = new Room149FamilyInteraction(_saveData, Resources.Room149);
+        var family = new Room149FamilyInteraction(_saveData, Resources.Room149, owner.RuntimeState);
         Bind(0x3c, 0x0e, family.UpdateBoy, CreateBall);
         Bind(0x3a, 0x0c, family.UpdateFather);
         Bind(0x43, 0x06, family.UpdateObserver);
@@ -3392,29 +3426,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         }
     }
 
-    private bool StartsActive(PortalRecord record, int group, int room)
-    {
-        // bit 7 in object data always activates a portal. timeportalSpawner.s also sets it for $01 until
-        // Maku Tree rescue and $02 until Seed Satchel acquisition. $00 waits for a fresh Tune of Echoes.
-        int subId = record.SubId;
-        int type = subId & 0x0f;
-        if ((subId & 0x80) != 0)
-            return true;
-        if ((subId & 0x40) != 0 &&
-            _saveData?.HasRoomFlag(group, room, 0x02) != true)
-        {
-            return true;
-        }
-        return type switch
-        {
-            0 => false,
-            1 => _saveData is null ||
-                !_saveData.HasGlobalFlag(AgesGlobalFlag.MakuTreeSaved),
-            2 => _saveData is null ||
-                !_saveData.HasTreasure(TreasureId.SeedSatchel),
-            _ => false
-        };
-    }
 
     private IRoomEntity CreateCuccoAttacker(CuccoAttackerSpawn spawn)
     {
@@ -3469,7 +3480,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             dirt, NativeObjectPool.Part);
     }
 
-    private static IRoomEntity CreateCutsceneNpc(CutsceneNpcSpawn spawn)
+    private IRoomEntity CreateCutsceneNpc(CutsceneNpcSpawn spawn)
     {
         RequireNpcImplementation(
             spawn.Record,
@@ -3481,7 +3492,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         };
         npc.Initialize(spawn.Record, AgesGameContent.AssetRoot);
         return spawn.GraphicsHeader is { } header
-            ? new DeferredCutsceneNpcRoomEntity(npc, spawn.Talkable, spawn.Solid, header,
+            ? new DeferredCutsceneNpcRoomEntity(npc, _runtimeState, spawn.Talkable, spawn.Solid, header,
                 spawn.InitialAnimation ?? throw new InvalidOperationException("Deferred NPC requires its initial animation."),
                 fixedVisibleFlags: spawn.FixedVisibleFlags, logicalPosition: spawn.LogicalPosition)
             : new CutsceneNpcRoomEntity(npc, spawn.Talkable, spawn.Solid, spawn.Diagnostics);
@@ -3626,13 +3637,24 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     {
         foreach (var portal in SavedTimePortal(group, room)) yield return portal;
         foreach (PortalRecord record in timePortals.GetRoomPortals(group, room.Id))
-            if (owner.InteractionSlotAvailable) yield return CreatePlacedPortal(record, group, room);
+            if (owner.InteractionSlotAvailable) yield return CreatePlacedPortal(record, room);
     }
 
-    private IRoomEntity CreatePlacedPortal(PortalRecord record, int group, OracleRoomData room)
+    internal IRoomEntity CreateCutsceneTimePortal(NativeObjectInstruction source, int group, OracleRoomData room)
+    {
+        if (!source.IsInteraction || source.Id != 0xe1)
+            throw new ArgumentException($"{source.Source}: expected a positioned time portal.", nameof(source));
+        // Reuse the imported portal presentation for the same position,
+        // but the cutscene's own object stream is authoritative for subid.
+        var visual = timePortals.GetRoomPortals(group, room.Id).Single(record =>
+            record.X == source.X && record.Y == source.Y);
+        return CreatePlacedPortal(visual with { SubId = source.SubId }, room);
+    }
+
+    private IRoomEntity CreatePlacedPortal(PortalRecord record, OracleRoomData room)
     {
         var portal = new TimePortal { Name = $"TimePortal_{record.SubId:x2}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
-        portal.InitializePlaced(record, room, StartsActive(record, group, room.Id), _saveData,
+        portal.InitializePlaced(record, room, _saveData,
             owner.ReadPlayingInstrument, owner.OnSoundRequested);
         return new TimePortalRoomEntity(portal, owner.OnTimePortalEntered, owner);
     }

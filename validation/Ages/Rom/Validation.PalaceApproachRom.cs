@@ -4,6 +4,41 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidatePalaceStandingEscortSlotRom()
+    {
+        foreach (bool hasSeeds in new[] { false, true })
+        foreach (bool completed in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            if (hasSeeds) _inventory.GiveTreasure(TreasureId.MysterySeeds, 0x20);
+            _saveData.SetGlobalFlag(AgesGlobalFlag.Flag0b, completed);
+            LoadValidationRoom(1, 0x46);
+            _player.WarpTo(new(120,96));
+            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0,120,96);
+            native[0xcc05] = 1; native.InitializeRoomInteractions(); native[0xff70] = 0;
+            var guard = _entities.EntityAdapters<ConditionalEventOwnedNpcRoomEntity>().Single(actor =>
+                actor.Npc.Record is { Id: AgesInteractionId.Soldier, SubId: 0x0b });
+            int index = _entities.InteractionSlots.RequireIndex(guard), address = 0xd040 + index*256;
+            void Compare()
+            {
+                var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][index];
+                FailIf((native[address] != 0) != (_entities.InteractionSlots.Resolve(index) == guard),
+                    "Standing escort source admission differs.");
+                if (native[address] == 0) return;
+                foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                    FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[address+offset],
+                        $"Standing escort source {field} differs.");
+            }
+            Compare();
+            _runtimeState.SetField("wScrollMode", 8); native[0xcd00] = 8;
+            _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter,lcdDisabled:true);
+            native.AdvanceInteractions(); Compare();
+            FailIf((native[address] != 0) != (hasSeeds && !completed),
+                "Standing escort must retain only the source-admitted physical page.");
+        }
+    }
+
+    [Godot.IgnoreMember]
     private void ValidatePalaceApproachRom()
     {
         foreach (bool batch in new[] { false, true })
@@ -34,6 +69,8 @@ public sealed partial class ValidationRoot
                 // another request must not turn active state08 back into a
                 // pending normal state or starve substate0 initialization.
                 bool nativeNormal = rom[0xd004] == 1;
+                FailIf(unchecked((byte)(int)_player.InvincibilityFrames) != rom[0xd02b],
+                    $"Palace approach Link protection differs update={update}: port={_player.InvincibilityFrames}, ROM={rom[0xd02b]:x2}.");
                 if (rom[0xd02b] == 0x80 && rom[0xcc8a] == 0x81)
                 {
                     sawProtection = true;

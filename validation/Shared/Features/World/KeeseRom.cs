@@ -10,11 +10,24 @@ internal sealed class KeeseRom
     private int Bank => _game == OracleGame.Ages ? 0x0e : 0x0d;
     internal int State => _rom[0xd084];
     internal int Health => _rom[0xd0a9];
+    internal int RawDamage => _rom[0xd0a8];
+    internal int CollisionType => _rom[0xd0a4];
+    internal int CollisionMode => _rom[0xd0a5];
+    internal int CollisionRadiusY => _rom[0xd0a6];
+    internal int CollisionRadiusX => _rom[0xd0a7];
     internal byte StandardRandom => _rom[0xd0bd];
+    internal byte ItemReactionFlags => _rom[0xd0be];
     internal int Counter1 => _rom[0xd086];
     internal int Counter2 => _rom[0xd087];
     internal int Angle => _rom[0xd089];
     internal int Speed => _rom[0xd090];
+    internal int VisibleFlags => _rom[0xd09a];
+    internal int PaletteBackup => _rom[0xd09b];
+    internal int DrawPalette => _rom[0xd09c];
+    internal int OamTileBase => _rom[0xd09d];
+    internal int AnimationCounter => _rom[0xd0a0];
+    internal int AnimationParameter => _rom[0xd0a1];
+    internal int AnimationPointer => _rom.Word(0xd0a2);
     internal int Z => unchecked((sbyte)_rom[0xd08f]);
     internal int TurnAmount => unchecked((sbyte)_rom[0xd0b0]);
     internal int RandomUpdates => _rom.RandomUpdates;
@@ -35,13 +48,46 @@ internal sealed class KeeseRom
         // ecom_bounceOffScreenBoundary reads the room collision padding.
         for (int packed = 0; packed < 256; packed++)
             _rom[0xce00+packed] = (packed>>4) < 8 && (packed&15) < 10 ? (byte)0 : (byte)0xff;
-        _rom.Call(game == OracleGame.Ages ? 0x282b : 0x2772,bank:Bank,accumulator:0,objectOffset:0x81);
+        // The native free slot has no animation yet. enemyStandardUpdate
+        // loads its actual animation/properties during Initialize(), even
+        // with the graphics header already resident. Calling enemySetAnimation
+        // here would fabricate a nonzero allocation-time counter.
+    }
+
+    // Fixture input: both engines begin the enemy's graphics initialization
+    // with an explicitly chosen already-resident header slot.
+    internal void SetResidentHeaderSlot(int slot)
+    {
+        int gfx = _game == OracleGame.Ages ? 0xcc08 : 0xcc07;
+        byte header = _game == OracleGame.Ages ? (byte)0x9d : (byte)0x84;
+        _rom[gfx] = _rom[gfx + 1] = 0;
+        _rom[gfx + slot * 2] = header;
+        _rom[gfx + slot * 2 + 1] = 1;
     }
 
     // include enemyStandardUpdate's initialization draw and properties, not
     // only the species' state-zero handler.
     internal void Initialize() => _rom.Call(_game == OracleGame.Ages ? 0x2ea5 : 0x2e86,
         bank:0,restoresBank:false);
+
+    // Stage an outgoing object at a fixed offscreen projection. Execute the
+    // real draw boundary with its actual collision byte, independently of
+    // the clone's current screen coordinates.
+    internal (byte Visible, byte CollisionType) CullOutgoingForDraw()
+    {
+        const int address = 0xd080;
+        var native = new LinkCollisionRom(bankedStack: true, game: _game);
+        for (int offset = 0; offset < 0x40; offset++)
+            native[address + offset] = _rom[address + offset];
+        native[address] = 2;
+        native[0xff8a] = 1;
+        int cameraY = _game == OracleGame.Ages ? 0xffaa : 0xffa8;
+        native.Word(cameraY, native[address + 0x0b]);
+        native.Word(cameraY + 2, native[address + 0x0d] + 256);
+        native.Call(_game == OracleGame.Ages ? 0x0fc1 : 0x0f8f, bank: 0,
+            objectPage: address >> 8, dataAddress: address + 0x0b);
+        return (native[address + 0x1a], native[address + 0x24]);
+    }
 
     internal void Update(Vector2 link, Vector2 sampledTarget, int frameCounter)
     {

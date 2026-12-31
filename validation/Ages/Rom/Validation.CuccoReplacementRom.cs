@@ -20,6 +20,8 @@ public sealed partial class ValidationRoot
                 _sound.PlaySound, _ => { }, (_, _, _, _) => { });
             var parent = new CuccoRoomEntity(cucco, source);
             _entities.EnemySlots.Bind(parent, parentSlot); _entities.AddEntity(parent);
+            // declared checked placement at the already-transforming source boundary.
+            _entities.EnemySlots.PublishPlacedEnabled(parentSlot, 1);
             F1Set(cucco, "_state", CuccoState.Transforming); F1Set(cucco, "_transformationCounter", 2);
             var carried = SomariaPrivate<CarriedObjectMotion>(cucco, "_carried");
             carried.ZFixed = elevated ? -0x580 : 0; carried.SpeedZ = -0x123;
@@ -55,6 +57,7 @@ public sealed partial class ValidationRoot
                 baby.State != BabyCuccoState.Uninitialized || baby.Visible ||
                 baby.Position != new Vector2(80, 72) || baby.ZFixed != z || baby.SpeedZ != 0 ||
                 baby.InvincibilityCounter != 0 || _entities.RoomEnemyCount != 1 || native[0xcdd1] != 1 ||
+                _entities.EnemySlots.ReadPublishedEnabled(replacement) != native[at] ||
                 native[at] != 1 || native[at + 1] != 0x33 || native[at + 2] != 0 || native[at + 4] != 0 ||
                 native.Word(at + 10) != 0x4800 || native.Word(at + 12) != 0x5000 ||
                 native.Word(at + 14) != (elevated ? 0xfa00 : 0) || native.Word(at + 0x14) != 0 ||

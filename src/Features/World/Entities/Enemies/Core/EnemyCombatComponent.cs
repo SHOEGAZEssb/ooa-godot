@@ -25,7 +25,8 @@ internal sealed class EnemyCombatComponent(
         int damageQuarters,
         Func<EnemyDeathPuffSpawn?> createDeathPuff,
         Action<Vector2, EnemyKnockbackStrength>? acceptedSwordHit = null,
-        Action? acceptedLinkContact = null)
+        Action? acceptedLinkContact = null,
+        int? nativeContactMask = null)
     {
         return new EnemyCombatComponent(
             isDead,
@@ -36,7 +37,8 @@ internal sealed class EnemyCombatComponent(
             {
                 if (overlapsLink(player.EnemyContactPosition) &&
                     (!player.MinecartRideActive || player.OverlapsEnemyCollision(collisionBounds())) &&
-                    player.ApplyEnemyContactDamage(contactOrigin(), damageQuarters))
+                    player.ApplyEnemyContactDamage(contactOrigin(), damageQuarters, RingDamageSource.Generic,
+                        nativeContactMask: nativeContactMask))
                     acceptedLinkContact?.Invoke();
             },
             createDeathPuff,
@@ -138,7 +140,8 @@ internal sealed class EnemyCombatDescriptor
         int acceptedHitSound = SoundId.SndDamageEnemy,
         bool dropsItem = true,
         Func<int>? deathPuffZHigh = null,
-        Action? acceptedLinkContact = null)
+        Action? acceptedLinkContact = null,
+        int? nativeContactMask = null)
     {
         if (source.AssetRoot != enemy.AssetRoot)
             throw new InvalidOperationException($"{source.Source}: ENEMY ${source.Id:x2}:${source.SubId:x2} combat pack '{source.AssetRoot}' does not match actor pack '{enemy.AssetRoot}'.");
@@ -159,7 +162,8 @@ internal sealed class EnemyCombatDescriptor
                         HighKnockback: (enemy.KnockbackCounter & 0x80) != 0,
                         EnemyId: source.Id,
                         DropsItem: dropsItem,
-                        ZHigh: deathPuffZHigh?.Invoke() ?? 0)
+                        ZHigh: deathPuffZHigh?.Invoke() ?? 0,
+                        SourceEnemy: enemy)
                     : null,
             (sourcePosition, strength) =>
             {
@@ -167,7 +171,7 @@ internal sealed class EnemyCombatDescriptor
                 if (acceptedHitSound != 0)
                     soundRequested(acceptedHitSound);
             },
-            acceptedLinkContact);
+            acceptedLinkContact, nativeContactMask);
         return FromSource(
             source, combat, completedOutcome, soundRequested);
     }

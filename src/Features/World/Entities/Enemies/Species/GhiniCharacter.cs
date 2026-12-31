@@ -18,11 +18,13 @@ internal partial class GhiniCharacter : EnemyCharacter
     private int _stunCounter, _speedZ;
     internal int ZFixed { get; set; }
     internal int StunCounter => _stunCounter;
+    internal int SpeedZ => _speedZ;
     internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
     internal int Counter { get => _counter; set => _counter = value; }
     internal int Speed => _speed;
-    internal override bool CollisionEnabled => !_burnCollisionDisabled && (Record.SubId != 1
-        ? base.CollisionEnabled : _spawnCollisionEnabled && Health > 0 && !GaleCollisionDisabled && !IsDead);
+    internal override bool NativeCollisionEnabled => !_burnCollisionDisabled && (Record.SubId != 1
+        ? base.NativeCollisionEnabled : _spawnCollisionEnabled && Health > 0 && !GaleCollisionDisabled && !IsDead);
+    internal override bool CollisionEnabled => NativeCollisionEnabled && (Record.SubId == 1 || Visible);
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal int Angle => _angle;
@@ -45,7 +47,8 @@ internal partial class GhiniCharacter : EnemyCharacter
         Record = record;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true,
+            animationNativeCursors: EnemyDefinitionDatabase.For(record.AssetRoot).AnimationCursors(record.Id, record.SubId));
         _random = random;
         _killSpawnedGhinis = killSpawnedGhinis;
         _room = room;
@@ -63,6 +66,7 @@ internal partial class GhiniCharacter : EnemyCharacter
         _speed = _behavior.SpeedRaw;
         ZFixed = -512;
         Visible = true;
+        ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex; // objectSetVisiblec1
         if (Record.SubId == 1)
         {
             _state = GhiniState.Spawning;

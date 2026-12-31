@@ -132,6 +132,8 @@ public sealed partial class ValidationRoot
                     System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(dust[0])!;
                 FailIf((byte)z != rom[0xdf0f], context + ": dust startup copied height differs.");
             }
+            FailIf(dust[0].NativeVisibleFlags != rom[0xdf1a],
+                context + $": reserved dust visibility byte differs: {dust[0].NativeVisibleFlags:x2}/{rom[0xdf1a]:x2}.");
             FailIf(dust[0].Substate != rom[0xdf05] || dust[0].Position != new Vector2(rom[0xdf0d], rom[0xdf0b]) ||
                 dust[0].Visible != ((rom[0xdf1a] & 0x80) != 0) || dust[0].TileBase != rom[0xdf1d] ||
                 dust[0].OamFlags != rom[0xdf1c] ||

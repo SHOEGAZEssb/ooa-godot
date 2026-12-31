@@ -2,7 +2,7 @@ namespace Oracles;
 
 // flyingRooster.s: the Bracelet moves the held sprite after the interaction pass.
 // the rooster's low bytes accumulate motion even while Link retains his own.
-internal sealed class SeasonsFlyingRooster : NativeNpcRoomEntity, INativeBraceletRoomEntity
+internal sealed class SeasonsFlyingRooster : NativeNpcRoomEntity, INativeBraceletRoomEntity, INativeLinkHeldRelation
 {
     private const int Enabled = 0x40, State = 0x44, Substate = 0x45, Counter = 0x46, Angle = 0x49;
     private const int Y = 0x4b, X = 0x4d, Z = 0x4e, Speed = 0x50, Visible = 0x5a;
@@ -23,6 +23,9 @@ internal sealed class SeasonsFlyingRooster : NativeNpcRoomEntity, INativeBracele
     private NativeInteractionState Slot => Npc.NativeState!;
     private Player Link => _session.Link;
     private int Variant => Npc.Record.SubId;
+    bool INativeLinkHeldRelation.IsHeldBy(Player player) => player == Link && !Finished &&
+        Slot[State] == Grabbed && Slot[Substate] is JustGrabbed or Lifting or Centering &&
+        (Slot[Enabled] & HeldFlag) != 0;
     private int VisualY => ((int)Link.Position.Y + Link.ScriptedZHigh) & 0xff;
     private Vector2 Home => new(Slot[HomeX], Slot[HomeY]);
 

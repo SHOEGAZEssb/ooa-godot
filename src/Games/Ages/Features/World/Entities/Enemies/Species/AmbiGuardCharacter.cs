@@ -96,7 +96,9 @@ internal sealed partial class AmbiGuardCharacter : EnemyCharacter, ITerrainShado
         _detector = TryCreateDetector();
         if (_detector is null) { State = 0; return; }
         Angle = _patrol.InitialDirection << 3;
-        SetAnimation(_patrol.InitialDirection); Visible = true;
+        SetAnimation(_patrol.InitialDirection);
+        ZIndex = ObjectDrawPriority.BehindLinkZIndex; // ambiGuard.s: objectSetVisiblec2.
+        Visible = true;
     }
     internal void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {

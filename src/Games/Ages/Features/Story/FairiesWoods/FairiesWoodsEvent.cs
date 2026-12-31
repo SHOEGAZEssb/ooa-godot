@@ -156,6 +156,11 @@ internal sealed class FairiesWoodsEvent : RoomCutsceneCommandHost, IRoomEvent
                 if (_context.Transitions.NativePaletteFadeActive) break;
                 Signal = 0;
                 LoadCutsceneRoom(_record.StartRoom);
+                // miscCutscenes.s @stateA enters @loadNewFairyRoom, which
+                // clears bank1 before allocating D0 and restoring Y/X/direction.
+                // Keep the real cleared planar and adjacent-wall bytes through
+                // linkState00 and the ensuing palette-only source visits.
+                _context.Player.ClearNativeLinkRegistersForRoomLoad();
                 NativeState++;
                 _context.Player.SetScriptedPosition(new(_runtime.ReadField("wTmpcbb4"), _runtime.ReadField("wTmpcbb3")));
                 _context.Player.Face((Vector2I)OracleObjectMath.StrictCardinalVector(_runtime.ReadField("wTmpcbb5") * 8));

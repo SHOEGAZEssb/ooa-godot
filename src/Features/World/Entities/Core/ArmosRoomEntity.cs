@@ -30,7 +30,7 @@ internal sealed class ArmosRoomEntity
                     () => armos.Position,
                     armos.Record.DamageQuarters,
                     () => armos.IsDead && !armos.DiedInHazard
-                        ? new EnemyDeathPuffSpawn(armos.Position, EnemyId: EnemyId.Armos)
+                        ? new EnemyDeathPuffSpawn(armos.Position, EnemyId: EnemyId.Armos, SourceEnemy: armos)
                         : null,
                     armos.ApplySwordKnockback),
                 countsAsEnemy: true,
@@ -64,7 +64,7 @@ internal sealed class ArmosRoomEntity
             collisions.Effect(DimitriCollisionMode, ItemCollisionType.Link) == CollisionEffect.Effect1c &&
             player.OverlapsEnemyCollision(Entity.CollisionBounds, CollisionZ))
         {
-            player.PublishNativeHarmlessContact(Entity.Position);
+            player.PublishNativeHarmlessContact(Entity.Position, NativeItemReactionFlags);
             Entity.MarkNativeLinkContact();
         }
     }

@@ -45,6 +45,7 @@ public sealed partial class ValidationRoot
             link.Inventory.EquipA(TreasureId.Shield);
             link.Inventory.EquipB(0);
             link.WarpTo(positions[0] + Vector2.Right * approachPixels);
+            link.ResetLinkInvincibility();
             link.Face(Vector2I.Left);
             FailIf(session.Rooms.CurrentRoom.IsSolid(link.Position), $"{context} approach starts on solid terrain.");
             var seed = entities.Random.CaptureState() with { Rng1 = 0x37, Rng2 = 0x0d };
@@ -60,6 +61,7 @@ public sealed partial class ValidationRoot
             rom[scroll] = 1;
             rom[linkSlot + 8] = 3;
             rom[linkSlot + 9] = 24;
+            rom.InitializeLinkOamVariables();
             rom.InitializeWalkingAnimation();
             int tick = 0, startFrame = entities.FrameCounter, health = link.HealthQuarters;
             int initialSounds = sounds.Requests.Count(cue => cue == SoundId.SndDamageLink);
@@ -86,6 +88,7 @@ public sealed partial class ValidationRoot
                 app.StepLogicalUpdates(updates, left ? Vector2.Left : Vector2.Zero, press ? ["attack"] : [],
                     press ? ["attack"] : [], batched, () =>
                 {
+                    bool terminalGrab = rom[linkSlot + 4] == grabbed && rom[linkSlot + 5] == 4;
                     tick++;
                     rom.UpdateCombatFrame((startFrame + tick) & 0xff, left ? 0x20 : press ? 1 : 0);
                     string where = $"{context} update {tick}";
@@ -114,22 +117,45 @@ public sealed partial class ValidationRoot
                     if (rom[linkSlot + 4] == grabbed && rom[linkSlot + 5] == 1)
                     {
                         var memory = session.Rooms.RuntimeState;
+                        var physical = TasObjectSlots.Capture(session, link, true).Slots["special"][0];
+                        FailIf(!link.NativeEnemyGrabCollisionRetained ||
+                            Convert.ToInt32(physical.fields["collision_type"]) != rom[linkSlot + 0x24],
+                            $"{where} held Link's actual collision byte must remain disabled until release.");
+                        foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a), ("oam_flags",0x1c) })
+                            FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[linkSlot+offset],
+                                $"{where} held Link's actual retained rendering {field} differs: sampled={value ?? "missing"} clone={memory.ReadWramByte(linkSlot+offset):x2} rom={rom[linkSlot+offset]:x2} visible={link.Visible} oamPublished={link.NativeLinkOamPublished}.");
                         FailIf(memory.ReadWramByte(linkSlot + 0x30) != rom[linkSlot + 0x30] ||
                             memory.ReadWramByte(linkSlot + 0x31) != rom[linkSlot + 0x31] ||
                             memory.ReadWramByte(linkSlot + 0x20) != rom[linkSlot + 0x20],
                             $"{where} held Link must retain the native cleared animation mode and frozen graphics cursor.");
                     }
+                    if (rom[linkSlot + 4] == grabbed && rom[linkSlot + 5] == 4 || terminalGrab)
+                    {
+                        var physical = TasObjectSlots.Capture(session, link, true).Slots["special"][0];
+                        foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a), ("oam_flags",0x1c), ("collision_type",0x24) })
+                            FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[linkSlot+offset],
+                                $"{where} simple release must retain actual {field} {value}/{rom[linkSlot+offset]:x2}.");
+                        if (terminalGrab)
+                            foreach (var (field,offset) in new (string,int)[] { ("angle",0x09), ("speed",0x10), ("var33",0x33) })
+                                FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[linkSlot+offset],
+                                    $"{where} terminal simple release must retain actual {field} {value}/{rom[linkSlot+offset]:x2}.");
+                    }
                     FailIf(link.PrecisePosition != Position(linkSlot) || link.EnemyGrabPending != (rom[forceState] == grabbed) ||
                         link.EnemyGrabActive != (rom[linkSlot + 4] == grabbed) ||
-                        link.EnemyGrabActive && link.EnemyGrabSubstate != rom[linkSlot + 5] ||
+                        link.EnemyGrabActive && (link.EnemyGrabSubstate != rom[linkSlot + 5] ||
+                            link.NativeDispatchSubstate(grabbed) != rom[linkSlot + 5]) ||
                         link.HealthQuarters != health || link.World.NativeWarpsDisabled != (rom.ReadNativeByte(warpsDisabled) != 0) ||
                         link.InvincibilityFrames != unchecked((sbyte)rom[linkSlot + 0x2b]) ||
+                        link.NativeContactSignal != (rom[linkSlot + 0x2a] != 0) ||
+                        rom[linkSlot + 0x2a] != 0 && link.NativeContactMask != rom[linkSlot + 0x2a] ||
+                        link.NativeKnockbackAngle != rom[linkSlot + 0x2c] ||
                         dialogue.IsOpen != (rom[textActive] != 0) ||
                         link.Inventory.HasTreasure(TreasureId.Shield) != ((rom.ReadNativeByte(treasureFlags) & shieldFlag) != 0) ||
                         damageSounds != nativeSounds,
                         $"{where} Link {link.PrecisePosition}/{Position(linkSlot)}, grab {link.EnemyGrabPending}," +
                         $"{link.EnemyGrabSubstate}/{rom[forceState]},{rom[linkSlot + 4]},{rom[linkSlot + 5]}, " +
                         $"invincibility {link.InvincibilityFrames}/{unchecked((sbyte)rom[linkSlot + 0x2b])}, " +
+                        $"contact {link.NativeContactSignal}/{rom[linkSlot + 0x2a]:x2}, angle {link.NativeKnockbackAngle}/{rom[linkSlot + 0x2c]}, " +
                         $"health {link.HealthQuarters}/{health}, warp gate {link.World.NativeWarpsDisabled}/{rom.ReadNativeByte(warpsDisabled)}, " +
                         $"text {dialogue.IsOpen}/{rom[textActive]}, shield {link.Inventory.HasTreasure(TreasureId.Shield)}/{rom.ReadNativeByte(treasureFlags):x2}, " +
                         $"damage sounds {damageSounds}/{nativeSounds}.");

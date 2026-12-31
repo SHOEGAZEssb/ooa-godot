@@ -22,7 +22,15 @@ public sealed partial class ValidationRoot
             EnterRoom();
             byte entryTime = _saveData.ReadWramByte(0xc622);
             Vector2 entryPosition = _player.Position;
+            var entryLink = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
             StepHostGameplayUpdates(1, Vector2.Zero, batched: batched);
+            // While the scroll owns wScrollMode=$08, linkState01 returns
+            // before movement, wall probes or draw/collision writes. The
+            // incoming Impa graphics continuation must not erase the old D0.
+            var suspendedLink = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+            foreach (string field in new[] { "state", "angle", "speed", "var33", "visible_flags", "collision_type" })
+                FailIf(!entryLink.TryGetValue(field,out var prior) || !suspendedLink.TryGetValue(field,out var current) || !Equals(prior,current),
+                    $"Impa scroll suspension lost actual {field}: before={entryLink.GetValueOrDefault(field)}, after={suspendedLink.GetValueOrDefault(field)}, owner={JsonSerializer.Serialize(_player.CaptureTasMotionOwnerContext())}.");
             byte objectTime = unchecked((byte)(entryTime + 1));
             FailIf(!_gameplaySession!.ObjectPassSuspended || _player.NativeCutsceneControlled ||
                 _saveData.ReadWramByte(0xc622) != objectTime || _player.Position != entryPosition ||
@@ -35,6 +43,10 @@ public sealed partial class ValidationRoot
             byte retainedPressed = _runtimeState.ReadField("wGameKeysJustPressed");
             if (batched) StepHostGameplayUpdates(1, Vector2.Left, batched: true);
             else FailIf(!AdvanceTasDisplayContinuation(), "The first recorded graphics-only frame must resume Impa's pending pass.");
+            var pendingLink = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+            FailIf(!pendingLink.TryGetValue("visible_flags",out var pendingVisible) ||
+                !entryLink.TryGetValue("visible_flags",out var entryVisible) || !Equals(pendingVisible,entryVisible),
+                "Impa's setLinkIDOverride must retain the old normal D0 draw byte until its next special-object visit.");
             FailIf(!_gameplaySession!.ObjectPassSuspended || !_player.NativeCutsceneControlled ||
                 _runtimeState.ReadField("wGameKeysPressed") != retainedKeys || _runtimeState.ReadField("wGameKeysJustPressed") != retainedPressed ||
                 _saveData.ReadWramByte(0xc622) != objectTime || _player.Position != entryPosition ||
@@ -103,8 +115,23 @@ public sealed partial class ValidationRoot
             void EnterRoom()
             {
                 LoadValidationRoom(0, 0x7a);
-                _player.WarpTo(new Vector2(0x48, 8));
-                StepHostGameplayUpdates(3, Vector2.Up, ["move_up"], batched: batched);
+                // Approach the edge from inside the room so a real normal
+                // handler has already published the live physical bytes.
+                _player.WarpTo(new Vector2(0x48, 0x18));
+                for (int step = 0; step < 48 && !_transitions.ScrollActive; step++)
+                {
+                    var before = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+                    StepHostGameplayUpdates(1, Vector2.Up, ["move_up"], batched: batched);
+                    if (!_transitions.ScrollActive) continue;
+                    var after = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+                    foreach (string field in new[] { "state", "angle", "speed", "var33", "visible_flags", "collision_type" })
+                    {
+                        FailIf(!before.TryGetValue(field,out var prior) || prior is null,
+                            $"Impa approach did not establish actual {field} before source placement.");
+                        FailIf(!after.TryGetValue(field,out var current) || current is null,
+                            $"Impa first placement lost physical {field}={prior}; owner={JsonSerializer.Serialize(_player.CaptureTasMotionOwnerContext())}.");
+                    }
+                }
                 FailIf(!_transitions.ScrollActive || _currentRoom.Id != 0x6a ||
                     _player.NativeCutsceneControlled || impa.FakeOctoroks.Count != 0,
                     $"Impa placement: room={_currentRoom.Id:x2}, scroll={_transitions.ScrollActive}, " +

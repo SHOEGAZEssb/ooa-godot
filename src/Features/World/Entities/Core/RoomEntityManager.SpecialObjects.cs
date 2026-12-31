@@ -5,6 +5,22 @@ public sealed partial class RoomEntityManager
 {
     private INativeSpecialObjectRoomEntity? _specialObjectOwner;
 
+    // Read the bound physical owner without reconciling/deleting any slot.
+    internal int? InspectHeldNativeActorRelation(Player player)
+    {
+        if (!player.IsCarryingObject || (_runtimeState.ReadField("wLinkGrabState") & 7) is not (2 or 3))
+            return null;
+        if (_specialObjectOwner is INativeLinkHeldRelation companion && companion.IsHeldBy(player))
+            return 0xd100;
+        for (int slot = 0; slot < ObjectSlotPool.Capacity; slot++)
+            if (InteractionSlots.Resolve(slot) is INativeLinkHeldRelation actor && actor.IsHeldBy(player))
+                return 0xd040 + slot * 0x100;
+        for (int slot = 0; slot < EnemySlotPool.Capacity; slot++)
+            if (EnemySlots.At(slot) is INativeLinkHeldRelation enemy && enemy.IsHeldBy(player))
+                return 0xd080 + slot * 0x100;
+        return null;
+    }
+
     internal bool SpecialObjectPresentationAvailable
     {
         get { ReconcileSpecialObjectOwner(); return _specialObjectOwner is null; }
@@ -95,6 +111,28 @@ public sealed partial class RoomEntityManager
 
     internal bool IsSpecialObjectOwner(INativeSpecialObjectRoomEntity entity)
     { ReconcileSpecialObjectOwner(); return ReferenceEquals(_specialObjectOwner, entity); }
+
+    // func_410d's physical rider visibility publication is part of the
+    // post-object visit, not mount handling or renderer synchronization.
+    internal void PublishNativeRiderVisibility(Player player)
+    {
+        if (!CompanionRuntimeState.ControlsLink(_runtimeState)) return;
+        int owner = _runtimeState.ReadWramByte(0xd101);
+        if (owner is SpecialObjectId.Ricky or SpecialObjectId.Dimitri or SpecialObjectId.Moosh)
+            player.PublishNativeMountedVisibility((byte)(_runtimeState.ReadWramByte(0xd11a) & 0x83));
+        // Both vehicle posts clear Link's terrain-effects bit6. Raft's
+        // trailing objectSetVisiblec3 writes D1, not D0: DE is still the
+        // source companion page after objectCopyPositionWithOffset.
+        else if (owner == SpecialObjectId.Minecart ||
+            owner == SpecialObjectId.Raft && !player.RaftRespawnPreventsSynchronization)
+        {
+            byte flags = (byte)(_runtimeState.ReadWramByte(0xd01a) & 0xbf);
+            if (player.NativeLinkVisibilityPublished)
+                player.PublishNativeMountedVisibility(flags);
+            else
+                _runtimeState.SetWramByte(0xd01a, flags);
+        }
+    }
 
     internal void RestoreDebugPlayerBindings(Player player)
     {

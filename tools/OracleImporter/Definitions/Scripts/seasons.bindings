@@ -909,3 +909,53 @@ use scripts2:seasonsSpirits_createBridgeOnOrbHit as=seasonsSpiritsScript_winterT
   at 0 host=NativeYield handler=StopIfRoomFlag40
   at 6 handler=@instruction
   at 8 handler=settilehere~${a}
+
+
+table cutscenes/enemy_shutter_commands global
+on setangle,setcollisionradii host=Default actor=Self
+on scriptjump host=Default
+on jumpifnoenemies host=BranchYield handler=EnemyCount
+on checknoenemies host=Gate handler=NoEnemies
+on checknotcollidedwithlink_ignorez host=Gate handler=ClearIgnoringHeight
+on asm15 host=Native handler=UpdateRespawn
+on setstate,incstate host=NativeYield handler=State:@hex1
+use commonScripts:doorController_shutUntilEnemiesDead_up
+use commonScripts:doorController_shutUntilEnemiesDead_right
+use commonScripts:doorController_shutUntilEnemiesDead_down
+use commonScripts:doorController_shutUntilEnemiesDead_left
+use commonScripts:doorController_shutUntilEnemiesDead
+use commonScripts:doorController_open
+use commonScripts:doorController_updateRespawnWhenLinkNotTouching
+
+on jumptable_memoryaddress host=JumpTableYield handler=DoorDecision group=Count3
+use commonScripts:doorController_controlledByTriggers_up
+use commonScripts:doorController_controlledByTriggers_right
+use commonScripts:doorController_controlledByTriggers_down
+use commonScripts:doorController_controlledByTriggers_left
+use commonScripts:doorController_controlledByTriggers
+  at 1 handler=DecideTriggerAction
+
+on jumptable_memoryaddress host=JumpTableYield handler=DoorDecision group=Count2
+use commonScripts:doorController_minecartDoor_up
+use commonScripts:doorController_minecartDoor_right
+use commonScripts:doorController_minecartDoor_down
+use commonScripts:doorController_minecartDoor_left
+use commonScripts:doorController_minecart
+  at 0 handler=CheckMinecartTrack
+use commonScripts:doorController_openOnMinecartCollision
+  at 0 handler=CheckMinecartCollision
+use commonScripts:doorController_closeDoorWhenLinkNotTouching
+use commonScripts:doorOpenerScript
+
+on xorcfc0bit host=NativeYield handler=FlipEntryScratch
+use commonScripts:doorController_closeAfterLinkEnters_up
+use commonScripts:doorController_closeAfterLinkEnters_right
+use commonScripts:doorController_closeAfterLinkEnters_down
+use commonScripts:doorController_closeAfterLinkEnters_left
+use commonScripts:doorController_closeDoorWhenLinkNotTouchingAndFlipcfc0
+
+# Shared INTERAC_ESSENCE state6 uses this exact native command stream.
+table cutscenes/essence_get_commands
+use commonScripts:essenceScript_essenceGetCutscene
+  at 1 handler=StartSwirl
+  at 11 handler=StopSwirl

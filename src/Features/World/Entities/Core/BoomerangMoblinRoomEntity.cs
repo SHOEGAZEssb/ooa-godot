@@ -70,7 +70,8 @@ internal sealed record EnemyDeathPuffSpawn(
     int EnemyId = -1,
     bool DecrementsRoomCount = false,
     bool DropsItem = true,
-    int ZHigh = 0)
+    int ZHigh = 0,
+    EnemyCharacter? SourceEnemy = null)
     : RoomEntitySpawn;
 
 internal sealed record MoblinBoomerangSpawn(

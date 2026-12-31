@@ -21,6 +21,9 @@ public partial class EnemyDeathPuffEffect : TransitionOffsetNode2D
     public bool Finished { get; private set; }
     public int EnemyId { get; private set; } = -1;
     internal int ZHigh { get; private set; }
+    // partCode02 selects state 1 on its first physical PART visit.
+    internal int NativeState => ElapsedFrames == 0 ? 0 : 1;
+    internal int NativeAnimationCounter => NativeState == 0 ? 0 : _animationCounter;
     internal int AnimationFrame => Math.Min(_animationFrame, _animation.Count - 1);
     internal int DurationFrames { get; private set; }
     internal int ElapsedFrames { get; private set; }

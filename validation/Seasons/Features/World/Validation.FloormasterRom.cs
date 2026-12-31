@@ -39,6 +39,8 @@ public sealed partial class ValidationRoot
                     foreach(var adapter in hands)
                     {
                         var hand=(FloormasterCharacter)adapter.Node;int at=0xd080+adapter.Slot*256;sawRetreat|=hand.State==13;
+                        FailIf(entities.EnemySlots.ReadPublishedEnabled(adapter) != native[at],
+                            $"Seasons Floormaster physical allocation differs at slot {adapter.Slot}, update {update}.");
                         FailIf(hand.Record.SubId!=native[at+2]||hand.State!=native[at+4]||hand.Counter!=native[at+6]||
                             hand.Angle!=native[at+9]||hand.Speed!=native[at+16]||
                             hand.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||

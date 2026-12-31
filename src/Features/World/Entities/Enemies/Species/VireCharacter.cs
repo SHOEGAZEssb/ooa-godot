@@ -3,13 +3,17 @@ namespace Oracles;
 
 // ENEMY_VIRE $75, both native forms. State, health and children follow their
 // ENEMY pages; projectiles and puffs resolve live pointers through room owners.
-internal sealed partial class VireCharacter : EnemyCharacter
+internal sealed partial class VireCharacter : EnemyCharacter, ITerrainShadowSource
 {
+    // Native visible bit 6 enables the existing terrain-effect renderer.
+    int? ITerrainShadowSource.TerrainShadowZHigh => !InitializationPending ? ZFixed >> 8 : null;
     private VireBehaviorProfile? _dataSourceCache;
     private VireBehaviorProfile _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Vire;
     private OracleRoomData _room = null!;
     private OracleRandom _random = null!;
     private OracleRuntimeState _memory = null!;
+    private NativeScriptInputControl _introInput = null!;
+    internal void RetireIntroInput() => _introInput?.Cancel();
     private VireRoomEnvironment _world = null!;
     private EnemyTerrainMovement _movement = null!;
     private bool _collision;
@@ -47,6 +51,7 @@ internal sealed partial class VireCharacter : EnemyCharacter
         if (record.Id != EnemyId.Vire || record.SubId is < 0 or > 1)
             throw new NotSupportedException($"vire.s: ENEMY${record.Id:x2} subid${record.SubId:x2}.");
         Record = record; _room = room; _random = random; _memory = memory; _world = world;
+        _introInput = new(memory);
         ParentSlot = parentSlot; Var03 = batIndex;
         if (!MainForm) OrbitOffset = _data.BatOffsets[batIndex].Value;
         ZFixed = unchecked((short)(zHigh << 8));
@@ -138,7 +143,10 @@ internal sealed partial class VireCharacter : EnemyCharacter
                 if ((byte)((int)target.Y - 0x38) >= 0x41 || (byte)((int)target.X - 0x50) >= 0x51 || dying) return;
                 int puff = _world.Puff(Position.Floor(),ZFixed >> 8,2);
                 if (puff < 0) return;
-                PuffSlot = puff; Substate = 1; _world.DisableLinkCollisionsAndMenu(); return;
+                PuffSlot = puff; Substate = 1;
+                _introInput.SetDisabledObjects(1);
+                _introInput.SetLinkCollisionsAndMenuDisabled(1);
+                _world.DisableLinkCollisionsAndMenu(); return;
             case 1:
                 if ((_world.PuffParameter(PuffSlot) & 0x80) == 0) return;
                 Substate = 2; Counter1 = _data.IntroWait; ShowNative(); return;
@@ -148,7 +156,10 @@ internal sealed partial class VireCharacter : EnemyCharacter
             case 3:
                 if (_world.Puff(Position.Floor(),ZFixed >> 8,0) < 0) return;
                 State = 9; Substate = 0; Counter1 = _data.HiddenWait; PreviousHealth = Health;
-                Visible = false; _world.EnableLinkCollisionsAndMenu(); _world.BeginBattle(); return;
+                Visible = false;
+                _introInput.SetDisabledObjects(0);
+                _introInput.SetLinkCollisionsAndMenuDisabled(0);
+                _world.EnableLinkCollisionsAndMenu(); _world.BeginBattle(); return;
             default: throw UnsupportedSubstate();
         }
     }
@@ -275,7 +286,8 @@ internal sealed partial class VireCharacter : EnemyCharacter
                 if (FairySpawned == 0)
                 {
                     FairySpawned = 1; // allocation failure does not retry.
-                    _world.Part(new ItemDropSpawn(ItemDropDatabase.Fairy,Position.Floor(),Angle:Angle,ZHigh:ZFixed >> 8));
+                    _world.Part(new ItemDropSpawn(ItemDropDatabase.Fairy,Position.Floor(),Angle:Angle,ZHigh:ZFixed >> 8,
+                        AllocatedByGetFreePartSlot: true));
                 }
                 AdvanceAnimation(); ZFixed = unchecked((short)(ZFixed - _data.DepartureZStep));
                 if (OnScreen()) { Move(Speed,Angle); return; }
@@ -292,7 +304,8 @@ internal sealed partial class VireCharacter : EnemyCharacter
         }
         Dec(); if (Counter1 != 0) { Visible = !Visible; return; }
         Counter1 = 1;
-        if (!_world.Part(new BossDeathExplosionSpawn(Position.Floor(),EnemyId.Vire,ZFixed >> 8))) return;
+        if (!_world.Part(new BossDeathExplosionSpawn(Position.Floor(),EnemyId.Vire,ZFixed >> 8,
+            NativeSubid: EnemyId.Vire, AllocatedByGetFreePartSlot: true))) return;
         _world.RestoreMusic(); Finish();
     }
     private VireCharacter Parent() => _world.Parent(ParentSlot) ??

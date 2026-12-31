@@ -24,6 +24,11 @@ public partial class SplashEffect : FixedEffectNode2D
     internal byte CurrentParameter => _frames >= DurationFrames ? (byte)0xff : (byte)0;
 
     internal int ZHigh { get; private set; }
+    internal int NativeId => IsLava ? InteractionId.LavaSplash : InteractionId.Splash;
+    internal int NativeVisibleFlags => Visible ? 0x83 : 0;
+    private static int BasePalette(bool lava) => lava ? 2 : 1;
+    internal int NativeRenderOamFlags =>
+        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(NativeId,0) & 0xf8) | BasePalette(IsLava);
 
     internal void InitializeNative(string assetRoot, Vector2 position, HazardType hazard, Action<int> playSound, int zHigh = 0)
     {
@@ -84,7 +89,7 @@ public partial class SplashEffect : FixedEffectNode2D
         int sourceCell = lava ? 0x26 / 2 : 0x04 / 2;
         int sourceCellX = (sourceCell % 16) * 8;
         int sourceCellY = (sourceCell / 16) * 16;
-        int basePalette = lava ? 2 : 1;
+        int basePalette = BasePalette(lava);
         Image output = Image.CreateEmpty(frames.Length * 32, 32, false, Image.Format.Rgba8);
 
         for (int frame = 0; frame < frames.Length; frame++)

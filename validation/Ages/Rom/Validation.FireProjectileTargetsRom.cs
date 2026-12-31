@@ -51,6 +51,16 @@ public sealed partial class ValidationRoot
                     {
                         int at = 0xd0c0 + index * 0x100;
                         var shot = shots[index];
+                        if (native[at] != 0)
+                        {
+                            var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["part"][index].fields;
+                            FailIf(!fields.TryGetValue("visible_flags",out var flags) || Convert.ToInt32(flags)!=native[at+0x1a],
+                                $"Fire actual visibility flags {flags}/{native[at+0x1a]}.");
+                            if (shot.Visible)
+                                FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=native[at+0x1c],
+                                    $"Fire actual flashed palette {palette}/{native[at+0x1c]}.");
+                        }
+
                         FailIf(shot.Finished != (native[at] == 0) || native[at] != 0 &&
                             (shot.State != native[at + 4] || shot.Counter != native[at + 6] ||
                              shot.Angle != native[at + 9] || shot.Position != new Vector2(native[at + 13], native[at + 11])),

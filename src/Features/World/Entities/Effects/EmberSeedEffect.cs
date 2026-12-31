@@ -5,7 +5,7 @@ namespace Oracles;
 /// Satchel child for Ember ($20), Scent ($21), Gale ($23) and Mystery ($24) seeds. The first update only
 /// initializes.
 /// </summary>
-public partial class EmberSeedEffect : TransitionOffsetNode2D
+public partial class EmberSeedEffect : TransitionOffsetNode2D, ITerrainShadowSource
 {
 
     private SeedRecord _record;
@@ -81,6 +81,40 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
     internal int BouncesRemaining => _bouncesRemaining;
     internal byte ShooterElevation => _shooterElevation;
     internal int SeedItem => _record.SeedItem;
+    internal int? NativePlanarSpeed => _state == EmberState.Flying && NativeAngle != 0xff
+        ? _launchKind == SeedLaunchKind.Shooter ? _shooter.SpeedRaw :
+            _launchKind == SeedLaunchKind.Slingshot ? ObjectSpeed.Speed300 : _record.SpeedRaw
+        : null;
+    internal int NativeState => _state switch
+    {
+        EmberState.Initializing => 0,
+        EmberState.Flying => 1,
+        EmberState.Scent => 2,
+        EmberState.Gale => _galeLanded ? 2 : 3,
+        _ => 3
+    };
+    internal int NativeRenderOamFlags => _state switch
+    {
+        EmberState.Gale => _galePalette,
+        EmberState.Burning or EmberState.Mystery or EmberState.Scent => _record.FlameOamFlags,
+        EmberState.Dissipating => _record.CollisionEffectOamFlags,
+        _ => _record.Palette // both imported itemData tables use bank zero
+    };
+    private bool _nativeScrollVisibilityCleared;
+    private bool NativeTerrainEffectsEnabled => !_nativeScrollVisibilityCleared &&
+        _state is EmberState.Flying or EmberState.Dissipating;
+    internal override void ClearNativeScrollVisibility()
+    {
+        base.ClearNativeScrollVisibility();
+        // Native draw rejection for outgoing enabled$02 clears the entire
+        // visible byte, not just the sprite's bit7. Later flicker toggles
+        // only bit7 until a handler explicitly selects a new draw mode.
+        _nativeScrollVisibilityCleared = true;
+    }
+    int? ITerrainShadowSource.TerrainShadowZHigh => NativeTerrainEffectsEnabled ? _zFixed >> 8 : null;
+    internal int NativeRenderVisibleFlags => (Visible ? 0x80 : 0) |
+        (_nativeScrollVisibilityCleared ? 0 :
+            (NativeTerrainEffectsEnabled ? 0x40 : 0) | ObjectDrawPriority.ToVisibleBucket(ZIndex));
     internal SeedRecord Record => _record;
     internal int CollisionType => (_record.Collision & ObjectCollisionFlags.TypeMask) +
         (_record.SeedItem == ItemId.MysterySeed ? 1 + _mysteryEffect : 0);
@@ -253,6 +287,8 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
                 _mysteryEffectSource = null;
             }
             _state = EmberState.Flying;
+            _nativeScrollVisibilityCleared = false;
+            ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex; // seeds.s: objectSetVisiblec1.
             Visible = true;
             QueueRedraw();
             return;
@@ -502,6 +538,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
 
     private void BeginBurning()
     {
+        _nativeScrollVisibilityCleared = false;
         ZIndex = ObjectDrawPriority.BehindLinkZIndex; // @emberStandard: visible82.
         _state = EmberState.Burning;
         _flameCounter = _record.FlameCounter;
@@ -511,6 +548,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
 
     private void BeginMystery()
     {
+        _nativeScrollVisibilityCleared = false;
         ZIndex = ObjectDrawPriority.BehindLinkZIndex; // @mysteryStandard: visible82.
         _state = EmberState.Mystery;
         _collisionEnabled = false;
@@ -523,6 +561,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
         _state = EmberState.Scent;
         // @scentLanded calls objectSetVisible83. Source priority 3 is the
         // fixed low-priority group, below normal Link and priority-2 enemies.
+        _nativeScrollVisibilityCleared = false;
         ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex;
         _scentPublished = false;
         _collisionEnabled = false;
@@ -590,6 +629,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D
 
     private void BeginEnemyBurn(ISeedBurnTarget target, bool playSound)
     {
+        _nativeScrollVisibilityCleared = false;
         ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex; // PART_BURNING_ENEMY: visible80.
         _burnTarget = target;
         _state = EmberState.Burning;

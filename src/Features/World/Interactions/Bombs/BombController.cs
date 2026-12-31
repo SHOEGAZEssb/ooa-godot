@@ -18,10 +18,22 @@ public sealed class BombController
     private BombParentState _state;
     private BombEffect? _bomb;
     private int _counter;
-    private int _liftLowFrames;
+    private bool _nativeThrowAnimation;
 
     internal BombParentState State => _state;
+    internal bool NativeLiftAnimationActive => _state == BombParentState.Lifting;
+    internal bool NativeThrowAnimationActive => _state == BombParentState.Throwing && _nativeThrowAnimation &&
+        _rooms.RuntimeState.ReadWramByte(0xd201) == TreasureId.Bombs;
+    internal int? NativeParentState => _state switch
+    {
+        BombParentState.Lifting => 2,
+        BombParentState.Holding => 3,
+        BombParentState.Throwing => 4,
+        _ => null
+    };
     internal BombEffect? Bomb => _bomb;
+    internal BombEffect? NativeHeldBomb => _state is BombParentState.Lifting or BombParentState.Holding &&
+        _bomb is { State: BombState.Held } ? _bomb : null;
     internal bool Active => _state != BombParentState.Idle;
 
     public BombController(
@@ -60,9 +72,9 @@ public sealed class BombController
             return false;
         }
 
-        if (!_entities.TryPickupBomb(player, out BombEffect? bomb))
+        bool createdBomb = !_entities.TryPickupBomb(player, out BombEffect? bomb);
+        if (createdBomb)
         {
-            _liftLowFrames = _record.CreationLiftLowFrames;
             if (!_entities.DynamicItemSlotAvailable || _inventory.Bombs == 0 ||
                 _entities.ActiveBombCount >=
                     RingEffects.BombObjectLimit(_inventory))
@@ -83,7 +95,6 @@ public sealed class BombController
         }
         else
         {
-            _liftLowFrames = _record.LiftLowFrames;
             bomb!.BeginHeld(player, OnHeldExplosion);
         }
 
@@ -93,7 +104,8 @@ public sealed class BombController
         _state = BombParentState.Lifting;
         ParentItemAnimationState.Begin(_rooms.RuntimeState, 2, TreasureId.Bombs, 0x0f);
         ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bombs, true);
-        player.SetBraceletActionPose(BraceletActionPose.PullStrain);
+        BraceletLiftSequence.Begin(_rooms.RuntimeState, _rooms.AssetRoot, createdBomb);
+        player.SetBraceletActionPose(BraceletActionPose.PullStrain, publishParentGraphic: false);
         player.SetBraceletLiftCollisionsDisabled(true);
         _bomb.SetHeldOffset(player, GetLiftOffset(player, 0));
         _playSound(_record.PickupSound);
@@ -124,17 +136,21 @@ public sealed class BombController
                     Interrupt(player, discard: false);
                     return false;
                 }
-                UpdateHeldPosition(player);
                 if (!itemButtonJustPressed && !player.NativeContactSignal)
+                {
+                    UpdateHeldPosition(player);
                     return false;
+                }
                 Throw(player, movementInput);
                 return true;
 
             case BombParentState.Throwing:
-                _counter++;
-                // state4 observes the terminal marker before animating, so
-                // the eight animation updates precede one deletion update.
-                if (_counter > _record.ThrowFrames)
+                // The live native parent owns its terminal animation. A
+                // legacy unbound presentation path keeps its existing timing
+                // and is not published as a native cursor.
+                if (NativeThrowAnimationActive
+                    ? BraceletLiftSequence.AdvanceThrow(_rooms.RuntimeState, _rooms.AssetRoot)
+                    : ++_counter > _record.ThrowFrames)
                 {
                     ParentItemAnimationState.Clear(_rooms.RuntimeState, 2, TreasureId.Bombs);
                     player.ClearBraceletActionPose();
@@ -196,10 +212,8 @@ public sealed class BombController
 
         if (!BraceletLiftSequence.Advance(
                 player,
-                ref _counter,
-                _liftLowFrames,
-                _record.LiftMidFrames,
-                _record.LiftHighFrames,
+                _rooms.RuntimeState,
+                _rooms.AssetRoot,
                 stage => _bomb.SetHeldOffset(
                     player, GetLiftOffset(player, stage))))
         {
@@ -228,9 +242,11 @@ public sealed class BombController
         Vector2I direction =
             player.SelectCarriedObjectReleaseDirection(movementInput);
         bool dropped = direction == Vector2I.Zero;
-        _bomb.Throw(
+        // itemBeginThrow advances the last published physical position.
+        // Releasing clears the grab before the post-Link carry copy, so
+        // a turn on the throw update must not re-anchor the held bomb.
+        _bomb.ThrowFromHeldPosition(
             player,
-            CarriedObjectMotion.HeldOffset(player),
             direction,
             dropped ? 0 : _record.InitialSpeedZ,
             dropped
@@ -239,7 +255,8 @@ public sealed class BombController
                     ? _record.TossSpeedRaw
                     : _record.SpeedRaw);
         player.EndCarriedObjectPose();
-        player.SetBraceletActionPose(BraceletActionPose.Throw);
+        _nativeThrowAnimation = BraceletLiftSequence.BeginThrow(_rooms.RuntimeState, _rooms.AssetRoot, TreasureId.Bombs);
+        player.SetBraceletActionPose(BraceletActionPose.Throw, publishParentGraphic: !_nativeThrowAnimation);
         _playSound(_record.ThrowSound);
         _counter = 0;
         ParentItemAnimationState.SetTurningLocked(_rooms.RuntimeState, 2, TreasureId.Bombs, true);

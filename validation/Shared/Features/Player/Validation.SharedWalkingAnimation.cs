@@ -52,6 +52,7 @@ public sealed partial class ValidationRoot
                 FailIf(room.IsSolid(player.Position) || player.Position != new Vector2(92, 72) || (memory.ReadWramByte(0xd033) & 3) != 3,
                     $"{game}: WALK repeat{repeat} must reach the wall through collision geometry: XY={player.PrecisePosition}, walls=${memory.ReadWramByte(0xd033):x2}, solid={player.World.Collides(player.Position)}, masks=${memory.ReadField("wDisabledObjects"):x2}, visits={visits}.");
                 Require(0x10, 1, "held wall contact");
+                FailIf(!player.NativeWalkVariantPublished, $"{game}: a live wall-contact visit must publish its WALK variant.");
                 transitions.BeginNativeWhiteFade(true);
                 app.Step(3, Vector2.Right, batched: batched, afterUpdate: () => Require(0, 0xff, "normal palette gate publishes suppression"));
                 transitions.CancelNativeWhiteFade(clearPresentation: true);
@@ -118,6 +119,11 @@ public sealed partial class ValidationRoot
             FailIf(memory.ReadWramByte(0xd034) != style || player.World.TilePushingDirection != pushing ||
                 player.IsPushing != (style == 0x10 && pushing != 0xff),
                 $"{game}, batch={batched}, {boundary}: var34=${memory.ReadWramByte(0xd034):x2}, push=${player.World.TilePushingDirection:x2}, expected ${style:x2}/${pushing:x2}.");
+            var fields = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["special"][0].fields;
+            FailIf(player.NativeWalkVariantPublished
+                ? !fields.TryGetValue("var34", out var value) || value is not int variant || variant != style
+                : fields.ContainsKey("var34"),
+                $"{game}, batch={batched}, {boundary}: TAS capture does not reflect the actual source WALK publication.");
             var body = player.CurrentWalkBodyFrame;
             Texture2D expected = style == 0x10 ? player.Sprites.PushTexture : style == 0 ? player.Sprites.WalkTexture : player.Sprites.ShieldLinkTexture;
             int column = style is 0x1c or 0x20 ? (style - 0x14) / 4 : 0;
@@ -131,10 +137,14 @@ public sealed partial class ValidationRoot
     {
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
         foreach (int ring in new[] { 0xff, (int)RingId.Bombers })
-            WithGameplayCheckpoint(game, (root, batched) => CheckBombLiftWalkingRom(root, batched, ring));
+        foreach (var releaseDirection in new[] { Vector2.Right, Vector2.Up })
+            WithGameplayCheckpoint(game, (root, batched) => CheckBombLiftWalkingRom(root, batched, ring, releaseDirection));
+        foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) => CheckBombLiftWalkingRom(root, batched, 0xff, Vector2.Right, replaceThrow: false));
     }
 
-    private static void CheckBombLiftWalkingRom(FrontendValidationRoot root, bool batched, int ring)
+    private static void CheckBombLiftWalkingRom(FrontendValidationRoot root, bool batched, int ring, Vector2 releaseDirection,
+        bool replaceThrow = true)
     {
         var rooms = root._gameplaySession!.Rooms;
         var entities = root._gameplaySession.Entities;
@@ -172,9 +182,20 @@ public sealed partial class ValidationRoot
         FailIf(liftVisits < 10 || !resumed,
             $"{memory.Game}: expected native lock and same-visit release, observed {liftVisits} lift visits, resumed={resumed}.");
 
-        Step(1, Vector2.Right, action: "item"); // release the physical bomb using B.
+        Step(1, releaseDirection, action: "item"); // also release while changing facing from right to up.
         FailIf(rom[0xd201] != ItemId.Bomb || rom[0xd204] != 4,
             $"{memory.Game}: B must leave an active throw parent, with a released physical bomb.");
+        if (!replaceThrow)
+        {
+            Step(8, Vector2.Zero);
+            FailIf(rom[0xd204] != 4 || (rom[0xd221] & 0x80) == 0 ||
+                ((PlayerWorld)player.World).Bombs.NativeParentState != 4,
+                $"{memory.Game}: the terminal throw frame must remain active for this visit.");
+            Step(1, Vector2.Zero);
+            FailIf(rom[0xd200] != 0 || ((PlayerWorld)player.World).Bombs.NativeParentState.HasValue,
+                $"{memory.Game}: state4 must retire on the visit after the terminal parameter.");
+            return;
+        }
         Step(1, Vector2.Right, action: "attack"); // replace the old parent before state4 advances.
         bool allowsSecond = ring == (int)RingId.Bombers;
         int expectedCount = allowsSecond ? 2 : 1;
@@ -191,17 +212,37 @@ public sealed partial class ValidationRoot
             app.Step(count, movement, held: keys, pressed: keys,
                 batched: batched, afterUpdate: () =>
                 {
-                    rom.UpdateLinkItems(entities.FrameCounter, (movement == Vector2.Right ? 0x10 : 0) | button);
+                    rom.UpdateLinkItems(entities.FrameCounter, (movement == Vector2.Right ? 0x10 :
+                        movement == Vector2.Up ? 0x40 : 0) | button);
                     update++;
                     bool lifting = rom[0xd201] == ItemId.Bomb && rom[0xd204] == 2;
-                    if (rom[0xd700] != 0 && rom[0xd701] == ItemId.Bomb && rom[0xd705] == 1)
+                    var slots = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["special"];
+                    if (rom[0xd201] == ItemId.Bomb && rom[0xd204] is 2 or 4)
+                        CheckNativeLiftAnimation(slots[2], rom, memory.Game, update);
+                    var capturedLink = slots[0];
+                    bool holdingBomb = rom[0xd201] == ItemId.Bomb && rom[0xd204] is 2 or 3;
+                    if (holdingBomb)
+                        FailIf(!capturedLink.fields.TryGetValue("related_obj2", out var held) ||
+                            held is not int pointer || pointer != rom.Word(0xd018),
+                            $"{memory.Game}, batch={batched}: physical held Bomb relation differs at update {update}.");
+                    else
+                        FailIf(capturedLink.fields.ContainsKey("related_obj2"),
+                            $"{memory.Game}, batch={batched}: released Bomb must not claim Link's live relation.");
+                    if (rom[0xd700] != 0 && rom[0xd701] == ItemId.Bomb && rom[0xd705] is 1 or 3)
                     {
                         var bomb = entities.Entities<BombEffect>().First();
                         var expected = new Vector2(rom.Word(0xd70c) / 256f, rom.Word(0xd70a) / 256f);
-                        FailIf(bomb.PrecisePosition != expected,
-                            $"{memory.Game}, batch={batched}: held Bomb must copy native full XY at update {update}: {bomb.PrecisePosition}/{expected}.");
+                        FailIf(bomb.PrecisePosition != expected || bomb.ZFixed != unchecked((short)rom.Word(0xd70e)),
+                            $"{memory.Game}, batch={batched}: held/released Bomb must match native full XYZ at update {update}: " +
+                            $"{bomb.PrecisePosition}/{expected}, Z {bomb.ZFixed}/{unchecked((short)rom.Word(0xd70e))}.");
                     }
-                    if (lifting) liftVisits++;
+                    if (lifting)
+                    {
+                        liftVisits++;
+                        FailIf(player.NativeDispatchAngle(1) != rom[0xd009] || player.NativeDispatchSpeed(1) != rom[0xd010],
+                            $"{memory.Game}, batch={batched}: immobilized Bomb lift update {update}: angle/speed " +
+                            $"{player.NativeDispatchAngle(1)}/{rom[0xd009]}, {player.NativeDispatchSpeed(1)}/{rom[0xd010]}.");
+                    }
                     resumed |= rom[0xd201] == ItemId.Bomb && rom[0xd204] == 3 && rom[0xd010] != 0;
                     var expectedXY = new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f);
                     FailIf(player.PrecisePosition != expectedXY ||
@@ -267,6 +308,7 @@ public sealed partial class ValidationRoot
         Step(26, Vector2.Zero);
         for (int tick = 0; tick < 50 && !broke; tick++) Step(1, Vector2.Right);
         FailIf(!broke, $"{game}: holding the sword into dungeon pot $21 must break it.");
+        Step(12, Vector2.Zero); // observe retained child and the terminal poke reinitialization.
 
         void Step(int count, Vector2 movement, bool press = false)
         {
@@ -278,10 +320,22 @@ public sealed partial class ValidationRoot
                         beforeInteractions: () => sourceBeforePost = rom[0xcf00 + packed]);
                     byte sourceAfterPost = rom[0xcf00 + packed];
                     update++;
+                    if (rom[0xd600] != 0 && rom[0xd204] == 5)
+                    {
+                        var physical = TasObjectSlots.Capture(root._gameplaySession!, player,true).Slots["item"][0];
+                        foreach (var (field,offset) in new (string,int)[] { ("state",4),("var30",0x30),("collision_radius_y",0x26),("collision_radius_x",0x27) })
+                            FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[0xd600+offset],
+                                $"{game}: physical sword poke update {update} {field} {value}/{rom[0xd600+offset]:x2}.");
+                        foreach (var (field,offset) in new (string,int)[] { ("x_fixed",12),("y_fixed",10),("z_fixed",14) })
+                            FailIf(!physical.fields.TryGetValue(field,out var value) || (Convert.ToInt32(value)&0xffff) != rom.Word(0xd600+offset),
+                                $"{game}: physical sword poke update {update} {field} {value}/{rom.Word(0xd600+offset):x4}.");
+                        if (rom[0xd604] == 3)
+                            FailIf(player.NativeSwordChildFlashCounter != rom[0xd606], $"{game}: retained charged child flash countdown differs.");
+                    }
                     FailIf(hostBeforePost != sourceBeforePost || room.GetMetatile(pot) != sourceAfterPost,
                         $"{game}, batch={batched}, sword poke update {update}: pot before/after ITEM post " +
                         $"${hostBeforePost:x2}/${room.GetMetatile(pot):x2} vs ${sourceBeforePost:x2}/${sourceAfterPost:x2}.");
-                    if (sourceAfterPost != 0x21)
+                    if (sourceAfterPost != 0x21 && !broke)
                     {
                         FailIf(sourceBeforePost != 0x21 || rom[0xd204] != 5,
                             $"{game}: poke must break the pot only in ITEM post, while the parent is state 5.");

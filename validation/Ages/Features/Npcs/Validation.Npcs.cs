@@ -1839,12 +1839,12 @@ public sealed partial class ValidationRoot
             "1:49's post-Veran catch interaction live.");
 
         _player.WarpTo(new Vector2(0x18, 0x70));
-        for (int update = 0; update < 29; update++)
+        for (int update = 0; update < 30; update++)
             manager.AdvanceEntityFrames(frame, _player);
         FailIf(
             !ball.Idle || ball.Position != new Vector2(0x75, 0x4a) ||
             boy.CurrentAnimationFrame != 0,
-            "The room 1:49 boy threw the ball before his initial 30-update wait.");
+            "The room 1:49 boy threw the ball before the initial wait opcode and 30 decrements.");
 
         manager.AdvanceEntityFrames(frame, _player);
         FailIf(
@@ -1864,16 +1864,16 @@ public sealed partial class ValidationRoot
             "The boy's ball did not land at the father's original $4a/$3c " +
             "position after the exact SPEED_200/-$01c0/$20 flight.");
 
-        for (int update = 0; update < 30; update++)
+        for (int update = 0; update < 31; update++)
             manager.AdvanceEntityFrames(frame, _player);
-        FailIf(!ball.Idle, "The father threw before his initial 60+30 update script waits.");
+        FailIf(!ball.Idle, "The father threw before his initial wait60, setanimation yield, and wait30.");
         manager.AdvanceEntityFrames(frame, _player);
         FailIf(
             ball.Idle || ball.SubId != 0 ||
             ball.Position != new Vector2(0x3c, 0x4a) ||
             ball.SpeedZ != -0x1c0 || father.CurrentAnimationFrame != 1,
             "The father's cfd3=$01 update did not force his throw frame and " +
-            "launch INTERAC_BALL $95 right on update 90.");
+            "launch INTERAC_BALL $95 right on script visit 92.");
 
         manager.Clear();
         RemoveChild(validationRoot);
@@ -1933,7 +1933,7 @@ public sealed partial class ValidationRoot
 
                 // neither preload nor scrolling may spend the boy's initial
                 // wait 30. Launch installs -$01c0; movement starts next update.
-                Step(29);
+                Step(30);
                 FailIf(ball is not null && (!ball.Idle || !ball.Visible),
                     "Room 1:49 $95 launched early or popped in after scrolling.");
                 Step(1);
@@ -2514,11 +2514,22 @@ public sealed partial class ValidationRoot
             int nativeAt = 0xd040 + (doorwaySlot << 8);
             FailIf(native[nativeAt + 1] != record.InteractionId || native[nativeAt + 2] != record.SubId,
                 "The doorway must be allocated at its actual source stream slot.");
-            void Visit(bool text = false)
+            void Visit(bool text = false, bool compareNativeLink = false)
             {
                 native.Word(0xd00c, (int)(_player.PrecisePosition.X * 256));
                 native.Word(0xd00a, (int)(_player.PrecisePosition.Y * 256));
                 native[0xcba0] = text ? (byte)1 : (byte)0;
+                if (compareNativeLink)
+                {
+                    // The debug room fixture places Link without an admitted
+                    // state00 visit. Initialize the same actual OAM/radii on
+                    // both sides before running the live normal handler.
+                    _player.InitializeNativeLinkCollisionProperties();
+                    native.InitializeLinkOamVariables();
+                    native.InitializeWalkingAnimation();
+                    native[0xcd00] = 1;
+                    native.UpdateLinkItems(_entities.FrameCounter + 1, 0);
+                }
                 native.AdvanceInteractions(_entities.FrameCounter);
                 StepGameplayUpdates(1, Vector2.Zero);
                 FailIf((native[nativeAt] == 0) != doorway.Finished ||
@@ -2526,14 +2537,27 @@ public sealed partial class ValidationRoot
                         !ReferenceEquals(_entities.InteractionSlots.At(doorwaySlot), doorway)),
                     "Black Tower doorway physical slot and contact state must match the original interaction visit.");
             }
+            byte firstCollision = native[0xce44], secondCollision = native[0xce45];
             Visit();
             FailIf(
                 _currentRoom.GetMetatile(firstDoorTile) != 0x00 ||
                 _currentRoom.GetMetatile(secondDoorTile) != 0x00 ||
                 native[0xcf44] != 0 || native[0xcf45] != 0 ||
+                native[0xce44] != firstCollision || native[0xce45] != secondCollision ||
+                _currentRoom.GetTerrainInfo(firstDoorTile).Collision != firstCollision ||
+                _currentRoom.GetTerrainInfo(secondDoorTile).Collision != secondCollision ||
                 doorway.State != 1 || !ReferenceEquals(_entities.InteractionSlots.At(doorwaySlot), doorway) ||
                 _transitions.IsTransitioning,
-                "Room 1:76 state 0 did not clear $44/$45 and retain an initially overlapping Link in state 1.");
+                "Room 1:76 state 0 must clear layout $44/$45 only, retain their original collision bytes and retain overlapping Link in state 1.");
+            // The cleared logical tile continues to block the actual upper
+            // wall probes. Run the independent original bank5 probe at the
+            // doorway's lower edge, not the clone's collision calculator.
+            var probe = new Vector2(record.X, 0x48);
+            native.Word(0xd00c, (int)probe.X * 256);
+            native.Word(0xd00a, (int)probe.Y * 256);
+            native.Probe();
+            FailIf(_player.World.GetAdjacentWallsBitset(probe) != native[0xd033],
+                $"Room 1:76 flag={flagSet}: layout-only doorway clear must preserve the native adjacent-wall byte.");
             for (int pixelY = 0x40; pixelY < 0x50; pixelY++)
             for (int pixelX = 0x40; pixelX < 0x60; pixelX++)
             {
@@ -2574,7 +2598,7 @@ public sealed partial class ValidationRoot
                 "Room 1:76 ignored checkLinkVulnerable's active-text gate.");
             _dialogue.Close();
             var contact = _player.PrecisePosition;
-            Visit();
+            Visit(compareNativeLink: true);
             FailIf(
                 _activeGroup != group || _currentRoom.Id != roomId ||
                 native.ReadNativeByte(_runtimeState.FieldAddress("wWarpDestRoom")) != destination ||
@@ -2586,6 +2610,12 @@ public sealed partial class ValidationRoot
             native.ApplyRequestedWarp();
             FailIf(native.ReadNativeByte(0xc2ee) /* wGameState */ != 1,
                 "Native applyWarpTransition2 must select loadingRoom.");
+            var pendingSource= TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+            foreach (var (field,offset) in new (string,int)[] {
+                ("state",4),("substate",5),("angle",9),("speed",0x10),("var33",0x33),
+                ("visible_flags",0x1a),("oam_flags",0x1c),("collision_radius_y",0x26),("collision_radius_x",0x27) })
+                FailIf(!pendingSource.TryGetValue(field,out var value) || value is null || Convert.ToInt32(value)!=native[0xd000+offset],
+                    $"Black Tower's actual direct loadingRoom request must retain source {field}: {value}/{native[0xd000+offset]:x2}.");
             StepGameplayUpdates(1, Vector2.Zero);
             FailIf(_activeGroup != 4 || _currentRoom.Id != destination ||
                 !_transitions.IsTransitioning || _player.PrecisePosition != new Vector2(0xf8, 0xf8),
@@ -2794,7 +2824,11 @@ public sealed partial class ValidationRoot
         StepRoomEventFrames(1);
         FailIf(
             shop.Stage != LynnaShopEventStage.TheftDown ||
-            _player.Position.Y != database.TheftLinkY || !_player.CutsceneControlled ||
+            _player.Position.Y != database.TheftLinkY || _player.CutsceneControlled ||
+            _runtimeState.ReadField("wDisabledObjects") != 0x81 ||
+            _runtimeState.ReadField("wMenuDisabled") != 0 ||
+            _player.NativeDispatchId != SpecialObjectId.Link || _player.NativeDispatchState != 1 ||
+            _runtimeState.ReadField("wLinkGrabState") != 0x83 ||
             _sound.PlayRequestsFor(SoundId.SndClink) == 0,
             "Crossing shop Y=$69 with held stock did not clamp Link and start theft prevention.");
         StepRoomEventFrames(4 + 12);
@@ -2807,7 +2841,8 @@ public sealed partial class ValidationRoot
         StepRoomEventFrames(1 + 12 + 4);
         FailIf(
             shop.Stage != LynnaShopEventStage.Holding ||
-            shopkeeper.Position != shopkeeperStart || _player.CutsceneControlled || !hearts.Held,
+            shopkeeper.Position != shopkeeperStart || _player.CutsceneControlled || !hearts.Held ||
+            _runtimeState.ReadField("wDisabledObjects") != 0 || _runtimeState.ReadField("wLinkGrabState") != 0x83,
             "Shopkeeper theft script did not return right-24/up-8 and restore Link's held item.");
 
         _player.WarpTo(hearts.ShelfPosition + Vector2.Down * 16, recordSafe: false);
@@ -2908,6 +2943,14 @@ public sealed partial class ValidationRoot
         const int roomId = 0xee;
         VasuShopEvent shop = _roomEvents.Get<VasuShopEvent>();
         VasuShopDatabase database = shop.Database;
+        bool TalkToVasu(NpcCharacter npc)
+        {
+            if (!shop.TryInteractNpc(npc)) return false;
+            FailIf(_dialogue.IsOpen || shop.Stage != EventStage.Inactive,
+                "Vasu must queue A without executing its script before the physical interaction.");
+            StepRoomEventFrames(1);
+            return true;
+        }
 
         _saveData.SetGlobalFlag(database.GlobalObtainedRingBox, value: false);
         _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, value: false);
@@ -2952,8 +2995,10 @@ public sealed partial class ValidationRoot
         // and tests his strict $12/$06 collision radii.
         _player.WarpTo(new Vector2(vasu.Position.X, vasu.Position.Y + 27), recordSafe: false);
         _player.Face(Vector2I.Up);
+        FailIf(!TryInteract(_player) || _dialogue.IsOpen,
+            "Vasu's A-button must be queued before his interaction visit.");
+        StepRoomEventFrames(1);
         FailIf(
-            !TryInteract(_player) ||
             shop.Stage != EventStage.VasuFirstExplanation,
             "Vasu could not be talked to across his counter at the final valid $12 boundary.");
         shop.Cancel();
@@ -3071,9 +3116,10 @@ public sealed partial class ValidationRoot
             _ = _entities.ObjectGraphics.ResidentTileBase(
                 InteractionGraphicsHeaders.For(actor.Npc.AssetRoot).Get(actor.Npc.Record.Id, actor.Npc.Record.SubId));
         int unappraisedBefore = _inventory.UnappraisedRingCount;
+        _saveData.SetRoomFlag(database.Group, database.Room, OracleSaveData.RoomFlagItem, value: false);
         _sound.ClearPlayRequestAudit();
         FailIf(
-            !shop.TryInteractNpc(vasu) ||
+            !TalkToVasu(vasu) ||
             shop.Stage != EventStage.VasuFirstExplanation ||
             !_dialogue.CurrentMessage.Contains("Understood?", StringComparison.Ordinal),
             "Vasu did not open expanded TX_3000/TX_303a.");
@@ -3096,6 +3142,7 @@ public sealed partial class ValidationRoot
         InitializeGetItemStateForValidation();
         FailIf(
             shop.Stage != EventStage.VasuRingBoxReward ||
+            _saveData.HasRoomFlag(database.Group, database.Room, OracleSaveData.RoomFlagItem) ||
             _inventory.RingBoxLevel != 1 || !_player.IsHoldingItemTwoHands ||
             vasuRingBox.Record is not
             {
@@ -3120,10 +3167,14 @@ public sealed partial class ValidationRoot
                 .Single(treasure => !treasure.Finished);
         FailIf(vasuRing.State != PickupState.Spawning || _dialogue.IsOpen || _inventory.UnappraisedRingCount != unappraisedBefore,
             "Vasu must allocate the friendship-ring interaction before granting it.");
+        var ringFields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][_entities.InteractionSlot(vasuRing)].fields;
+        FailIf(!ringFields.TryGetValue("var34", out var ringParameter) || Convert.ToInt32(ringParameter) != 0x40,
+            "Vasu's explicit Friendship Ring child must consume the native encoded parameter $40.");
         StepRoomEventFrames(2);
         InitializeGetItemStateForValidation();
         FailIf(
             shop.Stage != EventStage.VasuFriendshipReward ||
+            !_saveData.HasRoomFlag(database.Group, database.Room, OracleSaveData.RoomFlagItem) ||
             _inventory.UnappraisedRingCount != unappraisedBefore + 1 ||
             _inventory.UnappraisedRingAt(unappraisedBefore) != 0x40 ||
             !_player.IsHoldingItemOneHand ||
@@ -3132,7 +3183,7 @@ public sealed partial class ValidationRoot
                 GrabMode: TreasureGrabMode.OneHand,
                 InventoryWrite: GroundTreasureInventoryWrite.UnappraisedRing,
                 InventoryParameter: 0,
-                RoomFlagTiming: GroundTreasureRoomFlagTiming.Never,
+                RoomFlagTiming: GroundTreasureRoomFlagTiming.OnActivation,
                 DialogueTiming: GroundTreasureDialogueTiming.BeforeGrab,
                 CompletionOwner: GroundTreasureCompletionOwner.SharedInteraction
             } ||
@@ -3210,7 +3261,7 @@ public sealed partial class ValidationRoot
         vasu = _entities.Entities<NpcCharacter>().Single(npc =>
             npc.Record is { Id: InteractionId.Vasu, SubId: 0x00 });
         FailIf(
-            !shop.TryInteractNpc(vasu) ||
+            !TalkToVasu(vasu) ||
             shop.Stage != EventStage.VasuLinkedGreeting ||
             !_dialogue.CurrentMessage.StartsWith("Good to see you", StringComparison.Ordinal),
             "Linked wObtainedRingBox bit-$01-clear state did not select TX_303e.");
@@ -3246,7 +3297,7 @@ public sealed partial class ValidationRoot
         // with Vasu initialized and no unappraised rings, Appraise reaches
         // TX_3014; earned special-ring flags are claimed in source priority and grant
         // the concrete ring index before returning to the NPC loop.
-        FailIf(!shop.TryInteractNpc(vasu), "Initialized Vasu was no longer talkable.");
+        FailIf(!TalkToVasu(vasu), "Initialized Vasu was no longer talkable.");
         _dialogue.SubmitChoiceForValidation(0);
         StepRoomEventFrames(1);
         FailIf(
@@ -3260,7 +3311,7 @@ public sealed partial class ValidationRoot
         _saveData.SetGlobalFlag(database.GlobalGotSlayer, value: false);
         int ringsBeforeSpecial = _inventory.UnappraisedRingCount;
         FailIf(
-            !shop.TryInteractNpc(vasu) ||
+            !TalkToVasu(vasu) ||
             shop.Stage != EventStage.VasuSpecialText ||
             !_saveData.HasGlobalFlag(database.GlobalGotSlayer),
             "Vasu did not claim the first earned unreceived special ring before TX_3036.");

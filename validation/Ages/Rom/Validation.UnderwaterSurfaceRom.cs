@@ -115,6 +115,13 @@ public sealed partial class ValidationRoot
                     // During cutscene03 and its destination pass the palette thread
                     // visits after the foreground, including the request and load.
                     rom.AdvanceWarpPalette();
+                    if (!loaded && rom[0xc2ef]==3)
+                    {
+                        var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                        foreach(var (field,offset) in new (string,int)[] { ("state",4),("substate",5),("visible_flags",0x1a),("collision_type",0x24) })
+                            FailIf(!fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=rom[0xd000+offset],
+                                $"Source underwater fade {field}: {value}/{rom[0xd000+offset]:x2}.");
+                    }
                     edge = 0;
                     string context = $"Surfacing {group:x1}:{sourceRoom:x2} B=${equippedB:x2} batched={batched} update={++update}";
                     FailIf(_rooms.ActiveGroup != rom[0xcc2d] || _currentRoom.Id != rom[0xcc30] ||

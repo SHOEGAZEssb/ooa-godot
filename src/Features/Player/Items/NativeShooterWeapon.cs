@@ -9,12 +9,9 @@ internal static class NativeShooterWeapon
     internal static void Allocate(OracleRuntimeState memory, NativeItemChildPose pose)
     {
         NativeWeaponSlot.Allocate(memory, ItemId.Shooter, 0, 3, pose);
-        // itemCreateChild attaches the reserved child to ParentItem2.
-        NativeWeaponSlot.Write(memory, 0x18, 0);
-        NativeWeaponSlot.Write(memory, 0x19, 0xd2);
     }
 
-    internal static void Advance(OracleRuntimeState memory, NativeItemAttributes attributes)
+    internal static void Advance(OracleRuntimeState memory, NativeItemAttributes attributes, int oamFlags)
     {
         if (!Active(memory) || NativeWeaponSlot.Read(memory, 4) != 0) return;
         NativeWeaponSlot.Write(memory, 0x24, attributes.CollisionType);
@@ -23,6 +20,8 @@ internal static class NativeShooterWeapon
         NativeWeaponSlot.Write(memory, 0x28, attributes.Damage);
         NativeWeaponSlot.Write(memory, 0x29, attributes.Health);
         NativeWeaponSlot.Write(memory, 0x1a, 0x81);
+        NativeWeaponSlot.Write(memory, 0x1b, oamFlags);
+        NativeWeaponSlot.Write(memory, 0x1c, oamFlags);
         NativeWeaponSlot.Write(memory, 0x30, 0xff);
         NativeWeaponSlot.Write(memory, 4, 1);
     }
@@ -31,7 +30,7 @@ internal static class NativeShooterWeapon
     {
         if (!Active(memory)) return;
         // itemCode0fPost checks relatedObj1.id before copying the high XYZ.
-        if (memory.ReadWramByte(0xd201) != ItemId.Shooter)
+        if (memory.ReadWramByte(NativeWeaponSlot.RelatedParent(memory) + 1) != ItemId.Shooter)
         {
             Clear(memory);
             return;

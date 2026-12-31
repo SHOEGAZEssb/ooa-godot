@@ -114,7 +114,15 @@ internal sealed partial class NativeRomAssets
         for (int i = 0; i < 5; i++) rows.Append($"\t{Word(input + i * 3)}");
         foreach (int i in new[] { 10, 14, 21, 28, 34, 40 })
             rows.Append($"\t{(_rom[script + i] == 0xd7 ? _rom[script + i + 1] : DelayFrames[_rom[script + i] & 15])}");
-        rows.Append($"\t{_rom[warp + 2]}\t{_rom[warp] & 7}\t{_rom[warp + 1]:x2}\t{_rom[warp + 3]:x2}\t{(_rom[warp + 4] >> 4) & 7}\t{_rom[warp + 4] & 3}");
+        // m_HardcodedWarpA is copied directly into wWarpDestVariables:
+        // byte 2 is wWarpTransition (arrival handler/parameter), byte 4
+        // is wWarpTransition2 (cutscene03 with the delayed fade flag).
+        // The source tile's ordinary departure handler is not executed.
+        int arrival = _rom[warp + 2], fade = _rom[warp + 4];
+        if ((fade & 0x8f) != 0x83)
+            throw new System.IO.InvalidDataException("Maku hardcoded warp must select delayed cutscene03.");
+        const int fadeOutHandler = 2;
+        rows.Append($"\t{fadeOutHandler}\t{_rom[warp] & 7}\t{_rom[warp + 1]:x2}\t{_rom[warp + 3]:x2}\t{(arrival >> 4) & 7}\t{arrival & 0x0f}");
         for (int i = 0; i < 5; i++) rows.Append('\t').Append(ObjectPose("interaction87", i, includeTerminalLoop: true));
         var props = InteractionGraphics(tree.Id, tree.Sub);
         rows.Append($"\t{SpriteName(props with { Graphic = props.Graphic + 1 })}\t2");

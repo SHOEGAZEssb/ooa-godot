@@ -21,6 +21,8 @@ internal sealed partial class ShadowHagShadowEffect : TransitionOffsetNode2D
     internal int NativeCounter => _counter1;
     internal int NativeAngle => _initialized ? _angle : _angleIndex;
     internal int NativeSpeed => _initialized ? 0x28 : 0;
+    internal int NativeRenderOamFlags => _animation.BasePalette; // PART$41 partData bank zero.
+    internal int NativeRenderVisibleFlags => (Visible ? 0x80 : 0) | ObjectDrawPriority.ToVisibleBucket(ZIndex);
 
     internal void Initialize(
         ShadowHagBoss owner,

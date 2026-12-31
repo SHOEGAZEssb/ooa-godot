@@ -5,6 +5,50 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateArmosWarriorNativeContactRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Ages, (root, _) =>
+        {
+            root.LoadDebugRoom(4, 0x80);
+            var session = root._gameplaySession!;
+            var world = session.Entities;
+            var player = root._scene.Player;
+            var spawner = world.Entities<ArmosWarriorActor>().Single();
+            // Use the actual imported child and its first two source visits;
+            // isolate body collision from the unrelated sword/shield actors.
+            var body = spawner.CreateChild(1);
+            try
+            {
+                world.Clear(); player.ClearNativeItemParents();
+                player.Inventory.EquipA(0); player.Inventory.EquipB(0);
+                player.WarpTo(body.Position + Vector2.Right);
+                player.ClearInteractionKnockback(clearInvincibility:true);
+                world.EnableLinkCollisionsAndMenu();
+                var native = SharedNativeEnemyReference(session.Rooms, player, AgesEnemyId.ArmosWarrior);
+                native.SetNativeByte(session.Rooms.RuntimeState.FieldAddress("wDisableLinkCollisionsAndMenu"), 0);
+                const int slot = 0xd080;
+                native[0xcd00]=1; native[0xcc93]=0;
+                native[slot]=1; native[slot+1]=AgesEnemyId.ArmosWarrior; native[slot+2]=1;
+                native.Word(slot+10,(int)(body.Position.Y*256)); native.Word(slot+12,(int)(body.Position.X*256));
+                var seed=world.Random.CaptureState(); native[0xff94]=seed.Rng1; native[0xff95]=seed.Rng2;
+                body.InitializeState(); native.AdvanceEnemies(0);
+                body.UpdateFrame(player, 1, new List<RoomEntitySpawn>()); native.AdvanceEnemies(1);
+                FailIf(body.State!=9 || native[slot+4]!=9 || body.CollisionMode!=native[slot+0x25] ||
+                    native[slot+0x3e]!=1 || !body.CollisionEnabled,
+                    "Armos body must enter its actual visible protected handler with the native standard enemy reaction byte.");
+                var adapter = new ArmosWarriorRoomEntity(body);
+                native.CheckEnemyAndPartCollisions(); adapter.HandleLinkContact(player);
+                var physical = TasObjectSlots.Capture(session,player,true).Slots["special"][0];
+                FailIf(native[0xd02a]==0 || player.NativeContactMask!=native[0xd02a] ||
+                    !physical.fields.TryGetValue("var2a",out var mask) || Convert.ToInt32(mask)!=native[0xd02a] ||
+                    (player.PendingContactDamageRaw&255)!=native[0xd025],
+                    $"Armos source body contact reaction mask differs: native={native[0xd02a]:x2}, clone={player.NativeContactMask}.");
+            }
+            finally { body.Free(); }
+        });
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateArmosWarriorFight()
     {
         RunArmosWarriorFight(batch: true, reserveSlots: true);
@@ -190,7 +234,23 @@ public sealed partial class ValidationRoot
                 "Armos death must retry a full part pool at counter1 without releasing its room count.");
             ReleaseParts(reservations);
         }
+        // The actual live body reached its terminal common death counter.
+        // Execute the original shared allocator independently with the same
+        // physical occupied PART pages and source boss identity.
+        var deathReference = F1Native(AgesEnemyId.ArmosWarrior,1,8,body.Position);
+        deathReference[0xd0a9]=0;deathReference[0xd0a4]=0;deathReference[0xd086]=1;
+        foreach(var part in _entities.PartSlots.OccupiedSlots())
+            deathReference[0xd0c0+part.Index*256]=1;
+        byte[] caller=[0x16,0xd0,0xcd,0xf0,0x44,0xc9];
+        for(int i=0;i<caller.Length;i++)deathReference[0xc100+i]=caller[i];
+        SomariaPrivate<FrontendRom>(deathReference,"_rom").Call(0xc100,0x0f);
         Step();
+        var explosionOwner=_entities.EntityAdapters<BossDeathExplosionRoomEntity>().Single();
+        int explosionSlot=_entities.PartSlots.RequireIndex(explosionOwner),at=0xd0c0+explosionSlot*256;
+        var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["part"][explosionSlot];
+        foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2) })
+            FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=deathReference[at+offset],
+                $"Armos actual terminal explosion {field} differs.");
         FailIf(_entities.Entities<ArmosWarriorActor>().Count != 0 || _entities.Entities<BossDeathExplosionEffect>().Count != 1 ||
             _entities.RoomEnemyCount != 1, "Armos did not transfer its live count to the boss explosion.");
         // partCode04 ignores its own DEAD status and retains the boss count

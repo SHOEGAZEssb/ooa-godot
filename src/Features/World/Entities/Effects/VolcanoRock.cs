@@ -29,10 +29,16 @@ internal sealed partial class VolcanoRock : TransitionOffsetNode2D
     internal int State { get; private set; }
     internal int Counter { get; private set; }
     internal int Z => _zFixed >> 8;
+    internal int ZFixed => _zFixed;
     internal int SpeedZ => _speedZ;
     internal int Angle { get; private set; }
     internal bool Finished { get; private set; }
     internal Texture2D CurrentTexture => ActiveAnimation.CurrentTexture;
+    internal int NativeRenderVisibleFlags => (Visible ? 0x80 : 0) |
+        (Kind == VolcanoRockKind.Falling && State == 3 ? 0x40 : 0) |
+        ObjectDrawPriority.ToVisibleBucket(ZIndex);
+    internal int NativeRenderOamFlags => (PartGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x11) & 0xf8) |
+        ActiveAnimation.BasePalette;
     private EnemyAnimationPlayer ActiveAnimation => State == 5 ? _impact : _animation;
     internal Rect2 CollisionBounds => new(Position.Floor() - new Vector2(_radiusX, _radiusY), new(_radiusX * 2, _radiusY * 2));
 

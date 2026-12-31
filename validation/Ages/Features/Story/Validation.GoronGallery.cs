@@ -19,12 +19,19 @@ public sealed partial class ValidationRoot
             _entities.InteractionSlots.Resolve(3) is not GoronCaveRoomEntity {NativeInitializationPending:true},
             "The original allocates the Elder before its state-zero FINISHEDGAME guard.");
         var elder=(GoronCaveRoomEntity)_entities.InteractionSlots.Resolve(3)!;
+        var keeper=(GoronCaveRoomEntity)_entities.InteractionSlots.Resolve(2)!;
+        var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"];
+        FailIf(!elder.NativeEnabledKnown || !keeper.NativeEnabledKnown ||
+            Convert.ToInt32(captured[3].fields["enabled"]) != native[address] ||
+            Convert.ToInt32(captured[2].fields["enabled"]) != native[0xd240],
+            "The original gallery keeper and rejected Elder publish their actual allocated enabled bytes.");
         FailIf(elder.PendingGraphicsHeader is not null,
             "The rejected Elder must not request graphics before the native global flag guard.");
         native[0xd240]=0; // isolate only the Elder's flag guard.
         native.AdvanceInteractions(_entities.FrameCounter);
         _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter,lcdDisabled:true);
-        FailIf(native[address]!=0||_entities.InteractionSlots.Resolve(3)!=null,
+        FailIf(native[address]!=0||_entities.InteractionSlots.Resolve(3)!=null ||
+            elder.NativeEnabledKnown || _runtimeState.ReadWramByte(address) != native[address],
             "Subid02 must retire its slot at its first original interaction visit, not at room entry.");
     }
 

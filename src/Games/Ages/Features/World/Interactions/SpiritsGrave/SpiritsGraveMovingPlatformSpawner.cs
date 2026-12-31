@@ -4,7 +4,7 @@ namespace Oracles;
 internal sealed partial class SpiritsGraveMovingPlatformSpawner : Node2D,
     IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
+    IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity, INativeInteractionCounter2RoomEntity
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly Func<int, bool> _triggerActive;
@@ -17,6 +17,10 @@ internal sealed partial class SpiritsGraveMovingPlatformSpawner : Node2D,
     private bool _initialized;
     private int _state;
     private int _counter;
+    internal bool Initialized => _initialized;
+    internal int NativeCounter1 => _counter;
+    internal int Counter2Alias { get; private set; }
+    public void WriteCounter2Alias(int value) => Counter2Alias = unchecked((byte)value);
 
     public Node2D Node => this;
     public bool Finished { get; private set; }
@@ -67,10 +71,13 @@ internal sealed partial class SpiritsGraveMovingPlatformSpawner : Node2D,
         if (!_initialized)
         {
             _initialized = true;
+            Counter2Alias = 0; // interactionSetScript.
             _runtime.SetWramByte(0xcfc1, 0);
             _runtime.SetWramByte(0xcfc2, 0);
         }
         if (deathTriggered || _scriptSuspended()) return;
+        if (_counter > 0 && --_counter != 0) return;
+        if (Counter2Alias != 0) { Counter2Alias--; return; }
         // dungeonScripts.s: spiritsGraveScript_spawnMovingPlatform. Each
         // setcoords yields; asm15 continues to the next command. Failed
         // checked allocations advance the script without retrying.
@@ -92,7 +99,6 @@ internal sealed partial class SpiritsGraveMovingPlatformSpawner : Node2D,
                 _state = 3;
                 break;
             case 3:
-                if (--_counter != 0) return;
                 _createPlatform(new(0x78, 0x50), 0x09);
                 _state = 4;
                 break;

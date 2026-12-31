@@ -26,6 +26,11 @@ public sealed partial class ValidationRoot
                 FailIf(controller.State!=native[parent+4]||controller.Counter!=native[parent+6]||
                     session.Round!=native[parent+0x3f]||rng.Rng1!=native[0xff94]||rng.Rng2!=native[0xff95],
                     $"Gallery controller visit{visit}: first physical state0 and state1→2 fallthrough counters/RNG differ.");
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2];
+                FailIf(captured.occupied != true ||
+                    !captured.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[parent] ||
+                    !captured.fields.TryGetValue("var3f", out var round) || Convert.ToInt32(round) != native[parent+0x3f],
+                    $"Gallery controller visit{visit}: actual allocated slot and round register differ.");
                 bool nativeBall=native[child]!=0&&native[child+1]==0x38;
                 var ball=_entities.Entities<ShootingGalleryBall>().SingleOrDefault();
                 FailIf(nativeBall!=(ball is not null)||ball is not null&&ball.NativeState!=native[child+4],
@@ -106,6 +111,9 @@ public sealed partial class ValidationRoot
             {
                 native.AdvanceParts(_entities.FrameCounter);native.AdvanceInteractions(_entities.FrameCounter);visit++;
                 var ball=_entities.Entities<ShootingGalleryBall>().Single();
+                var actual = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][0];
+                FailIf(!actual.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[child],
+                    $"Gallery birth visit{visit}: actual allocated PART byte differs.");
                 var rng=_random.CaptureState();
                 FailIf(native[child]!=1||native[child+1]!=0x38||controller.State!=native[parent+4]||
                     ball.NativeState!=native[child+4]||ball.NativeAngle!=native[child+9]||ball.Speed!=native[child+0x10]||
@@ -143,6 +151,15 @@ public sealed partial class ValidationRoot
                 int oldY=native.Word(at+10);bool live=native[at]!=0;
                 native.AdvanceParts(_entities.FrameCounter);updates++;
                 if(updates==1)speeds.Add(ball.Speed);
+                if (native[at] != 0)
+                {
+                    var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["part"][(at-0xd0c0)/256].fields;
+                    FailIf(!fields.TryGetValue("visible_flags",out var flags) || Convert.ToInt32(flags)!=native[at+0x1a],
+                        $"Gallery ball actual visibility flags {flags}/{native[at+0x1a]}.");
+                    if (ball.NativeState != 0)
+                        FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=native[at+0x1c],
+                            $"Gallery ball actual renderer palette {palette}/{native[at+0x1c]}.");
+                }
                 if(live&&native[at]!=0&&oldY!=native.Word(at+10))moves++;
                 FailIf(ball.Finished!=(native[at]==0)||!ball.Finished&&(
                     SomariaPrivate<Vector2>(ball,"_precisePosition")!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||

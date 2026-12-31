@@ -16,6 +16,41 @@ public sealed partial class ValidationRoot
             var memory = rooms.RuntimeState;
             int headers = memory.FieldAddress("wLoadedObjectGfx"), cursor = headers - 2;
             byte header = EnemyDefinitionDatabase.For(rooms.AssetRoot).GraphicsHeader(EnemyId.Beamos);
+            // The common source uses objectDataOp7's real placement index,
+            // not the manually enabled debug actor of the graphics test.
+            int placedRoom = game == OracleGame.Ages ? 0xa4 : 0x69;
+            var placementSeed = world.Random.CaptureState();
+            if (game == OracleGame.Ages) root.LoadDebugRoom(4, placedRoom);
+            else root._seasonsGameplay!.DebugTravel(4, placedRoom);
+            var original = SharedNativeEnemyReference(rooms, player, EnemyId.Beamos);
+            original[0xff94] = placementSeed.Rng1; original[0xff95] = placementSeed.Rng2;
+            original.SetNativeByte(memory.FieldAddress("wActiveGroup"), 4);
+            original[0xcd00] = 0;
+            original.GeneratePlacementBuffer();
+            var placed = world.EnemySlots.OccupiedSlots().Where(pair => pair.Entity is BeamosRoomEntity).ToArray();
+            FailIf(placed.Length != (game == OracleGame.Ages ? 2 : 1), $"{game}: expected original placed Beamos.");
+            // These declarations are the first enemy records of their
+            // original rooms. Execute the exact op7 operands independently
+            // of the unrelated room-pointer/event gates.
+            var stream = NativeObjectStreamDatabase.For(rooms.AssetRoot);
+            var bytes = new List<byte>();
+            foreach (var pair in placed)
+            {
+                var source = stream.PlacementInstruction(4, placedRoom, null, EnemyId.Beamos, 0, pair.Entity.Node.Position);
+                FailIf(source.Opcode != 7, "Native Beamos must use fixed enemy placement.");
+                bytes.AddRange([0xf7,(byte)source.Flags,(byte)source.Id,(byte)source.SubId,(byte)source.Y,(byte)source.X]);
+            }
+            bytes.Add(0xff);
+            original.ParseObjectStream(bytes.ToArray());
+            foreach (var pair in placed)
+            {
+                int address = 0xd080 + pair.Index*256;
+                var slot = TasObjectSlots.Capture(session, player, true).Slots["enemy"][pair.Index];
+                bool known = slot.fields.TryGetValue("enabled", out var enabled);
+                FailIf(original[address+1] != EnemyId.Beamos ||
+                    !known || Convert.ToInt32(enabled) != original[address],
+                    $"{game}: original Beamos placed slot {pair.Index}, enabled {enabled}/{original[address]} differs.");
+            }
             foreach (bool scrolling in new[] { false, true })
             foreach (bool resident in new[] { false, true })
             {
@@ -52,6 +87,9 @@ public sealed partial class ValidationRoot
                 native.AdvanceEnemies(world.FrameCounter);
                 FailIf(actor.State != native[0xd084] || actor.Health != native[0xd0a9] || world.Random.CurrentBytes != (native[0xff94], native[0xff95]),
                     $"{game}: Beamos initialization must retain the real native state and RNG.");
+                var physical = TasObjectSlots.Capture(session,player,true).Slots["enemy"][0];
+                FailIf(!physical.fields.TryGetValue("visible_flags",out var draw) || Convert.ToInt32(draw) != native[0xd09a],
+                    $"{game}: Beamos source draw flags {draw}/{native[0xd09a]:x2} differ.");
                 FailIf(memory.ReadWramByte(cursor) != native.ReadNativeByte(cursor) ||
                     Enumerable.Range(0, 16).Any(i => memory.ReadWramByte(headers + i) != native.ReadNativeByte(headers + i)),
                     $"{game}/scroll={scrolling}/resident={resident}: Beamos must admit and lease its native graphics header.");
@@ -144,6 +182,7 @@ public sealed partial class ValidationRoot
                         context + ": native turret state, counters, angle, visibility, cue or RNG differs.");
                     FailIf(room.GetTerrainInfo(eye.Position).Collision != 0x0f || native[0xce45] != 0x0f,
                         context + ": state zero must solidify its source tile.");
+                    TasObjectSlots? capturedState = null;
                     for (int slot=0; slot<16; slot++)
                     {
                         int at = 0xd0c0 + slot * 256;
@@ -154,6 +193,14 @@ public sealed partial class ValidationRoot
                         var position = SomariaPrivate<OracleObjectPosition>(segment, "_position");
                         var velocity = SomariaPrivate<OracleObjectVelocity>(segment, "_velocity");
                         beamVisits++;
+                        capturedState ??= TasObjectSlots.Capture(root._gameplaySession!, player, true);
+                        var physical = capturedState.Slots["part"][slot];
+                        foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("counter1",6), ("angle",9) })
+                            FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
+                                $"{context}: beam actual {field} differs.");
+                        FailIf(Convert.ToInt32(physical.fields["x_fixed"]) != native.Word(at + 12) ||
+                            Convert.ToInt32(physical.fields["y_fixed"]) != native.Word(at + 10),
+                            $"{context}: beam actual physical fixed coordinates differ.");
                         FailIf(native[at + 1] != 0x29 || segment.AssetRoot != rooms.AssetRoot ||
                             segment.SubId != native[at + 2] || segment.State != native[at + 4] || segment.Counter != native[at + 6] ||
                             segment.Angle != native[at + 9] || position.YFixed != native.Word(at + 10) || position.XFixed != native.Word(at + 12) ||

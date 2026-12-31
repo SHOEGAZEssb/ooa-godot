@@ -34,6 +34,7 @@ internal sealed partial class NativeRomAssets
         }
         Gravity(top, 90, 94, 107, _ages ? 62 : 50);
         Link("hole-standing-counter", Value(top, 142), top);
+        Field("companion-mount-angle", Value(mount, 4), "commonCode.s:" + mount);
         Field("companion-jump-speed-raw", Value(mount, 18), "commonCode.s:" + mount);
         Field("companion-jump-speed-z", (short)(Value(mount, 22) | Value(mount, 25) << 8), "commonCode.s:" + mount);
         Field("companion-dismount-z", (sbyte)Value(dismount, 55), "commonCode.s:" + dismount);

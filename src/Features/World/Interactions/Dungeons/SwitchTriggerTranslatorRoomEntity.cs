@@ -22,6 +22,7 @@ internal sealed partial class SwitchTriggerTranslatorRoomEntity : Node2D,
         Visible = false;
     }
 
+    internal int NativeSubId => _record.SubId;
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     public Node2D Node => this;
     public bool Finished { get; private set; }

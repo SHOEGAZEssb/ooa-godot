@@ -114,24 +114,29 @@ public partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateTriggerSeedReflectorsRom()
     {
+        foreach (bool timed in new[] { false, true })
         foreach (bool batch in new[] { false, true })
         {
             ReinitializeGameplayForValidation();
-            LoadValidationRoom(4, 0x53);
-            var placed = _entities.Entities<RotatableSeedThingRoomEntity>().OrderBy(p => p.Position.X).ToArray();
-            FailIf(placed.Length != 2 || placed[0].Position != new Vector2(200, 56) ||
-                placed[1].Position != new Vector2(216, 56), "Room 4:53 must import both $33:$1a source placements.");
+            int room = timed ? 0xa6 : 0x53;
+            LoadValidationRoom(4, room);
+            var placed = _entities.Entities<RotatableSeedThingRoomEntity>().OrderBy(p => p.Position.X).ThenBy(p => p.Position.Y).ToArray();
+            Vector2 first = timed ? new(104, 40) : new(200, 56);
+            Vector2 second = timed ? new(104, 136) : new(216, 56);
+            FailIf(placed.Length != 2 || placed[0].Position != first ||
+                placed[1].Position != second, "The original room must import both actual $33 parent placements.");
             // Isolate the source parents in the first two slots, so their children
             // are reached later in this same native PART pass.
             _entities.Clear();
             var data = new DungeonMechanicDatabase();
             var visual = new DungeonInteractionVisualDatabase(AgesGameContent.AssetRoot).Visual("rotatable-seed-thing");
-            foreach (var record in data.GetRoomRecords(4, 0x53).Where(r => r.Id == PartId.RotatableSeedThing))
+            foreach (var record in data.GetRoomRecords(4, room).Where(r => r.Id == PartId.RotatableSeedThing))
                 _entities.AddEntity(new RotatableSeedThingRoomEntity(record, data, visual, _currentRoom, _runtimeState,
                     () => _entities.FrameCounter, _entities.TryCreateSeedReflectorChild, () => _entities.ActiveTriggers));
             var parents = _entities.Entities<RotatableSeedThingRoomEntity>().OrderBy(p => p.Position.X).ToArray();
-            _player.WarpTo(new(120, 88));
-            var rom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 120, 88);
+            int linkX = timed ? 56 : 120;
+            _player.WarpTo(new(linkX, 88));
+            var rom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, linkX, 88);
             // The common PART dispatcher loads partData's graphics before
             // the handler. Cold parents and their children share one lease.
             _entities.ObjectGraphics.ClearResidentHeaders();
@@ -142,16 +147,26 @@ public partial class ValidationRoot
             foreach (var parent in parents)
             {
                 int address = 0xd0c0 + 256 * _entities.PartSlots.RequireIndex(parent);
-                rom[address] = 1; rom[address + 1] = PartId.RotatableSeedThing; rom[address + 2] = 0x1a;
-                rom[address + 3] = 1; rom[address + 11] = (byte)parent.Position.Y; rom[address + 13] = (byte)parent.Position.X;
+                rom[address] = 1; rom[address + 1] = PartId.RotatableSeedThing; rom[address + 2] = (byte)parent.NativeSubId;
+                rom[address + 3] = (byte)parent.ToggleMask; rom[address + 11] = (byte)parent.Position.Y; rom[address + 13] = (byte)parent.Position.X;
             }
-            foreach (int mask in new[] { 0, 0, 2, 1, 1, 3, 0, 1, 0 })
+            foreach (int mask in timed ? Enumerable.Repeat(0, 125) : new[] { 0, 0, 2, 1, 1, 3, 0, 1, 0 })
             {
-                // The unrelated toggle source is deliberately different.
-                _runtimeState.SetWramByte(AgesGameContent.ToggleBlocksStateAddress, (byte)(mask ^ 1));
-                _entities.WriteActiveTriggers((byte)mask);
-                rom[0xcca0] = (byte)mask;
-                rom[AgesGameContent.ToggleBlocksStateAddress] = (byte)(mask ^ 1);
+                if (!timed)
+                {
+                    // The trigger fixture deliberately distinguishes both
+                    // source bytes. The timed room has a separate floor-toggle
+                    // controller: changing its bit in only the application
+                    // starts a freeze not present in the isolated native PART
+                    // pass. Leave that independent input untouched for timed
+                    // motion, just as in the actual timed gameplay fixture.
+                    _runtimeState.SetWramByte(AgesGameContent.ToggleBlocksStateAddress, (byte)(mask ^ 1));
+                    _entities.WriteActiveTriggers((byte)mask);
+                    rom[0xcca0] = (byte)mask;
+                    rom[AgesGameContent.ToggleBlocksStateAddress] = (byte)(mask ^ 1);
+                }
+                else FailIf(_entities.FloorToggle?.Active == true,
+                    "Timed reflector native comparison must not start an unrelated floor-toggle cutscene.");
                 Application.StepLogicalUpdates(1, Vector2.Zero, batched: batch,
                     afterUpdate: () => rom.AdvanceParts(_entities.FrameCounter));
                 FailIf(!Enumerable.Range(0,8).Any(slot =>
@@ -161,9 +176,25 @@ public partial class ValidationRoot
                 for (int i=0;i<16;i++)
                     FailIf(_runtimeState.ReadWramByte(headers+i)!=rom[headers+i],
                         $"Reflector graphics residency byte {i} differs from original ROM.");
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"];
                 foreach (var parent in parents)
                 {
-                    int address = 0xd0c0 + 256 * _entities.PartSlots.RequireIndex(parent);
+                    int index = _entities.PartSlots.RequireIndex(parent);
+                    int address = 0xd0c0 + 256 * index;
+                    foreach (var (field, offset) in new (string, int)[]
+                    {
+                        ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4),
+                        ("direction", 8), ("visible_flags", 0x1a), ("anim_parameter", 0x21), ("collision_radius_y", 0x26),
+                        ("collision_radius_x", 0x27), ("var31", 0x31),
+                        (timed ? "counter1" : "var03", timed ? 6 : 3),
+                        (timed ? "var30" : "var32", timed ? 0x30 : 0x32)
+                    })
+                        FailIf(!captured[index].fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[address + offset],
+                            $"Trigger reflector actual {field} differs: {value}/{rom[address + offset]}.");
+                    if (!timed)
+                        FailIf(!captured[index].fields.TryGetValue("related_obj2", out var triggerSource) ||
+                            Convert.ToInt32(triggerSource) != rom.Word(address + 0x18),
+                            "Trigger reflector must use the actual native trigger source address.");
                     FailIf(!parent.Initialized || parent.Counter != rom[address + 6] ||
                         parent.Orientation != rom[address + 8] || parent.SeedBounceOrientation != rom[address + 0x21] ||
                         parent.CollisionRadii != new Vector2(rom[address + 0x27], rom[address + 0x26]),
@@ -173,7 +204,19 @@ public partial class ValidationRoot
                 FailIf(children.Count != 2, "Both native reflector parents must allocate their own child slots.");
                 foreach (var child in children)
                 {
-                    int address = 0xd0c0 + 256 * _entities.PartSlots.RequireIndex(child);
+                    int index = _entities.PartSlots.RequireIndex(child);
+                    int address = 0xd0c0 + 256 * index;
+                    foreach (var (field, offset) in new (string, int)[]
+                    {
+                        ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4),
+                        ("anim_parameter", 0x21), ("collision_radius_y", 0x26), ("collision_radius_x", 0x27)
+                    })
+                        FailIf(!captured[index].fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[address + offset],
+                            $"Trigger reflector child actual {field} differs: {value}/{rom[address + offset]}.");
+                    FailIf(!captured[index].fields.TryGetValue("related_obj1", out var relation) ||
+                        Convert.ToInt32(relation) != rom.Word(address + 0x16) ||
+                        child.NativeZFixed != unchecked((short)rom.Word(address + 14)),
+                        "Trigger reflector child must retain the actual parent address and collision height.");
                     FailIf(rom[address + 1] != PartId.RotatableSeedThing || rom[address + 2] != 3 ||
                         child.Position != new Vector2(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f) ||
                         child.CollisionRadii != new Vector2(rom[address + 0x27], rom[address + 0x26]) ||

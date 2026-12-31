@@ -20,7 +20,10 @@ internal sealed class ArmosWarriorRoomEntity : CombatEnemyRoomEntityAdapter<Armo
                 soundRequested: actor.RequestSound),
             collisionZ: () => actor.ZFixed >> 8) { }
 
-    public override int DimitriCollisionType => 0x73;
+    // The multipart body's combat policy is custom, but its allocated
+    // object identity still comes from the real imported enemy record.
+    internal override int? NativeObjectId => Entity.Record.Id;
+    public override int DimitriCollisionType => Entity.Record.Id;
     public override int DimitriCollisionMode => Entity.CollisionMode;
     public bool UpdatesDuringDialogue => Entity.Initializing;
     public bool UpdatesDuringRoomEntityFreeze => Entity.Initializing;
@@ -133,14 +136,15 @@ internal sealed class ArmosWarriorRoomEntity : CombatEnemyRoomEntityAdapter<Armo
                 CollisionEffect.Effect07 => (22, 25), // collisionEffect07: LINK18.
                 _ => throw new System.NotSupportedException($"ENEMY_ARMOS_WARRIOR $73:${Entity.SubId:x2}: shield collision effect ${effect:x2} is unsupported.")
             };
-            player.ApplyShieldCollisionRecoil(Entity.Position, invincibility, recoil);
+            player.ApplyShieldCollisionRecoil(Entity.Position, invincibility, recoil, nativeContactMask: NativeItemReactionFlags);
             Entity.MarkContact(); // ENEMYDMG_1c writes var2a, preserving invincibility.
             return;
         }
-        if (player.OverlapsEnemyCollision(Entity.CollisionBounds))
-        {
-            player.ApplyEnemyContactDamage(Entity.Position, Entity.Record.DamageQuarters);
+        // The native scan calls checkLinkVulnerable before publishing
+        // ENEMYDMG_1c. An overlap rejected by Link's contact gate must not
+        // latch the boss as just hit, especially during Link's invincibility.
+        if (player.OverlapsEnemyCollision(Entity.CollisionBounds) &&
+            player.ApplyEnemyContactDamage(Entity.Position, Entity.Record.DamageQuarters, RingDamageSource.Generic, nativeContactMask: NativeItemReactionFlags))
             Entity.MarkContact();
-        }
     }
 }

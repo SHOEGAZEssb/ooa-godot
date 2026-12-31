@@ -3183,18 +3183,19 @@ public sealed partial class ValidationRoot
         _player.AdvanceSwordForValidation(1, buttonHeld: true);
         FailIf(
             _player.SwordState != SwordActionState.Charged ||
-            _player.SwordCanRestart || _player.SwordUsesChargedPalette ||
+            _player.SwordCanRestart || !_player.SwordUsesChargedPalette ||
             _player.SwordKnockbackStrength != EnemyKnockbackStrength.Low ||
             _sound.PlayRequestsFor(SoundId.SndChargeSword) != 1,
             "The 41st held update did not enter the charged state with SND_CHARGE_SWORD.");
+        // The native child has already visited once on the parent transition.
         _player.AdvanceSwordForValidation(3, buttonHeld: true);
         FailIf(
             _player.SwordUsesChargedPalette,
-            "The charged sword selected palette 5 before counter bit 2 was set.");
-        _player.AdvanceSwordForValidation(1, buttonHeld: true);
+            "The charged child must restore its base palette when counter bit 2 is set.");
+        _player.AdvanceSwordForValidation(4, buttonHeld: true);
         FailIf(
             !_player.SwordUsesChargedPalette,
-            "The charged sword did not select palette 5 when counter bit 2 became set.");
+            "The charged child must select palette 5 when counter bit 2 clears.");
 
         _player.AdvanceSwordForValidation(1, buttonHeld: false);
         FailIf(

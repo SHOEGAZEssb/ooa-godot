@@ -8,7 +8,7 @@ namespace Oracles;
 internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
     IFixedRoomEntity, IRoomEntityLifetime, IBossShutterState,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    IAlwaysUpdateDuringScreenTransitionRoomEntity, INativeInteractionCounter2RoomEntity
+    IAlwaysUpdateDuringScreenTransitionRoomEntity, INativeInteractionCounter2RoomEntity, INativeInteractionRoomEntity
 {
 
     private readonly DungeonMechanicDatabaseRecord _record;
@@ -37,10 +37,80 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
     private int _speed;
     private Vector2 _precisePosition;
     private readonly OracleRuntimeState _movementMemory;
-    internal byte Counter2Alias { get; private set; }
+    private NativeInteractionState? _slot;
+    // Enemy- and trigger-controlled shutters run through the common imported
+    // command interpreter; the physical door animation still owns states 2/3.
+    private CutsceneCommandRunner? _shutterScript;
+    private Player? _shutterScriptPlayer;
+    private Vector2I? _shutterRadii;
+    private bool UsesShutterScript => _controlledByTrigger || _closeAfterEntry || _record.SubId is >= 8 and <= 0x0b && _enemyCompletionSupported;
+    public bool NativeInitializationPending => !Finished && _state == DoorState.Initialize;
+
+    public void BindNativeInteractionSlot(int slot)
+    {
+        _slot = new(_movementMemory, slot);
+        // Parser allocation publishes $01; the door controller never sets bit7.
+        _slot[0x40] = 1;
+    }
+
+    public void ReleaseNativeInteractionSlot()
+    {
+        if (!Finished) _slot?.Clear();
+        _slot = null;
+    }
+
+    private void Finish()
+    {
+        // interactionDelete returns the physical page before the next
+        // handler's allocation. Avoid clearing a successor on later retirement.
+        if (Finished) return;
+        _slot?.Clear();
+        _counter2Alias = 0; // interactionDelete clears the physical script counter.
+        Finished = true;
+    }
+    private byte _counter2Alias;
+    internal byte Counter2Alias
+    {
+        get => UsesShutterScript && _slot is not null ? (byte)_slot[0x47] : _counter2Alias;
+        private set
+        {
+            _counter2Alias = value;
+            if (UsesShutterScript && _slot is not null) _slot[0x47] = value;
+        }
+    }
     public void WriteCounter2Alias(int value) => Counter2Alias = unchecked((byte)value);
 
     internal int SubId => _record.SubId;
+    // doorController.s states 0/1/2/3 are allocation, script, opening and
+    // closing. The managed script-step enum preserves the native owner.
+    internal int NativeState => _state switch
+    {
+        DoorState.Initialize => 0,
+        DoorState.ReadyToOpen or DoorState.OpeningInterleaved => 2,
+        DoorState.ReadyToClose or DoorState.ClosingInterleaved => 3,
+        _ => 1
+    };
+    internal int NativeSubstate => _state is DoorState.OpeningInterleaved or DoorState.ClosingInterleaved ? 1 : 0;
+    internal int NativeCounter => NativeState == 1 && _shutterScript is { } script ? script.NativeCounter1 : _counter;
+    internal int? NativeScriptCursor => _shutterScript is { Active: true } script
+        ? _data.ShutterCursor(script.Instruction +
+            (script.CurrentCommand is CutsceneWaitCommand && script.CurrentCommandUpdates != 0 ? 1 : 0)) : null;
+    internal int? NativeScriptReturn => _shutterScript?.ActiveSingleReturnInstruction is int instruction
+        ? _data.ShutterCursor(instruction) : null;
+    internal int NativeAngle => _angle;
+    internal int NativeSpeed => _speed;
+    private Vector2I DoorCollisionRadii => _shutterRadii ??
+        new(_data.DoorRadiusX(_record.SubId), _data.DoorRadiusY(_record.SubId));
+    // setcollisionradii is the first admitted script command for every
+    // shutter but subid0, which simply opens the tile and has no collision.
+    internal Vector2I? NativeDoorCollisionRadii => UsesShutterScript ? _shutterRadii :
+        _record.SubId != 0 && _state is not (DoorState.Initialize or DoorState.SetRadii) ? DoorCollisionRadii : null;
+    // The trigger script uses the state-zero mask of the placed X parameter.
+    // Other controller scripts never consume var3d; leave those bytes unscored.
+    private int TriggerBit => _record.Parameter & 0x07;
+    internal int? NativeTriggerMask => _controlledByTrigger && NativeState != 0 ? 1 << TriggerBit : null;
+    internal Vector2 NativePosition => _precisePosition;
+
     internal int PackedPosition => _record.PackedPosition;
     internal bool EnteredThroughThisDoor => _enteredThroughThisDoor;
     internal bool EnemyCompletionSupported => _enemyCompletionSupported;
@@ -113,7 +183,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
         // scroll mode$08 dispatches only state0 (this object has no bit$80).
         // enabled$02 deletion precedes returnIfScrollMode01Unset. Incoming
         // state0 returns there; initialized outgoing objects await bulk clear.
-        if (_state == DoorState.Initialize && _isOutgoing(this)) Finished = true;
+        if (_state == DoorState.Initialize && _isOutgoing(this)) Finish();
     }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
@@ -129,7 +199,18 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
         {
             Counter2Alias = 0; // interactionSetScript clears both script counters.
             if (_room.GetTerrainInfo(Position).Collision == 0) _shutterSignal?.Invoke(true);
-            _state = _record.SubId == 0 ? DoorState.SelectOpening : DoorState.SetRadii;
+            if (UsesShutterScript)
+            {
+                _shutterScript = new(new ShutterScriptHost(this), _slot);
+                _shutterScript.Start(_data.ShutterCommands, _data.ShutterEntry(SubId));
+                _state = DoorState.RunImportedScript; // native script dispatch state 1
+            }
+            else _state = _record.SubId == 0 ? DoorState.SelectOpening : DoorState.SetRadii;
+        }
+        if (_shutterScript is not null && NativeState == 1)
+        {
+            AdvanceShutterScript(frame.Player);
+            return;
         }
         // updateInteractions admits state0 even under text/disable masks.
         // interactionRunScript then checks death/text before any command.
@@ -158,7 +239,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
                 return;
 
             case DoorState.InitialBranch:
-                _state = _controlledByTrigger || _closeAfterEntry || _controlledByTorches ? DoorState.WaitingForLinkClear
+                _state = _closeAfterEntry || _controlledByTorches ? DoorState.WaitingForLinkClear
                     : _enemyCompletionSupported && _roomEnemyCount() == 0
                         ? DoorState.SelectOpening : DoorState.CallLinkWait;
                 return;
@@ -177,8 +258,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
                 frame.Player.MoveLocalRespawnOffShutter(
                     _room, PackedPosition,(_data.DoorAngle(_record.SubId)>>1)&3);
                 // asm15 continues to retscript, which yields to the caller.
-                _state = _controlledByTrigger ? DoorState.WatchingTrigger
-                    : _closeAfterEntry || _controlledByTorches ? DoorState.SelectClosing : DoorState.CheckEnemiesBeforeClose;
+                _state = _closeAfterEntry || _controlledByTorches ? DoorState.SelectClosing : DoorState.CheckEnemiesBeforeClose;
                 return;
 
             case DoorState.CheckEnemiesBeforeClose:
@@ -203,7 +283,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
                 return;
 
             case DoorState.ScriptEnd:
-                Finished = true;
+                Finish();
                 return;
 
             case DoorState.FlipEntryScratch:
@@ -231,17 +311,8 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
                 _state = DoorState.ReadyToClose;
                 return;
 
-            case DoorState.PlayTriggerSolve:
-                _playSound(_data.SolveSound);
-                _state = DoorState.SelectOpening;
-                return;
-
             case DoorState.SelectOpening:
                 _state = DoorState.ReadyToOpen;
-                return;
-
-            case DoorState.WatchingTrigger:
-                DecideTriggerAction();
                 return;
 
             case DoorState.ReadyToClose:
@@ -345,28 +416,103 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
 
     private void ResumeScriptAfterAnimation(bool opening, Player player)
     {
+        if (_shutterScript is not null)
+        {
+            _state = DoorState.RunImportedScript;
+            AdvanceShutterScript(player);
+            return;
+        }
         // @gotoState1 immediately runs the saved script pointer. Trigger
         // scriptjump + asm15 continue through the jump table in this update;
         // enemy scripts execute checknoenemies or scriptend instead.
-        _state = _controlledByTrigger ? DoorState.WatchingTrigger
-            : _closeAfterEntry ? DoorState.FlipEntryScratch
+        _state = _closeAfterEntry ? DoorState.FlipEntryScratch
             : _controlledByTorches && !opening ? DoorState.WatchingTorches
             : opening ? DoorState.ScriptEnd : DoorState.WaitingForEnemies;
         if (ScriptPaused(player) || WaitForCounter2()) return;
-        if (_controlledByTrigger)
-        {
-            _state = DoorState.WatchingTrigger;
-            DecideTriggerAction();
-        }
-        else if (_closeAfterEntry)
+        if (_closeAfterEntry)
         {
             _flipEntryScratch();
             _state = DoorState.ScriptEnd;
         }
         else if (_controlledByTorches && !opening) DecideTorchAction();
-        else if (opening) Finished = true;
+        else if (opening) Finish();
         else _state = _enemyCompletionSupported && _roomEnemyCount() == 0
             ? DoorState.PlayEnemySolve : DoorState.WaitingForEnemies;
+    }
+
+    private void AdvanceShutterScript(Player player)
+    {
+        if (ScriptPaused(player)) return;
+        var script = _shutterScript ?? throw new InvalidOperationException("Door shutter script is not initialized.");
+        // Unbound direct fixtures still use the same interpreter. When bound,
+        // its native counter2 path consumes the physical interaction alias.
+        if (_slot is null && Counter2Alias != 0)
+        {
+            if (script.NativeCounter1 != 0 && --script.NativeCounter1 != 0) return;
+            if (WaitForCounter2()) return;
+        }
+        _shutterScriptPlayer = player;
+        try
+        {
+            script.AdvanceFrame();
+            if (!Finished) _angle = script.ActorAngle("Self");
+        }
+        finally { _shutterScriptPlayer = null; }
+    }
+
+    private sealed class ShutterScriptHost(DungeonDoorRoomEntity owner) : CutsceneCommandHost
+    {
+        private Player Link => owner._shutterScriptPlayer ??
+            throw new InvalidOperationException("Door shutter script requires the current Link owner.");
+        public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "Self";
+        public override bool DialogueOpen => owner.ScriptPaused(Link);
+        public override bool GateOpen(string gate) => gate switch
+        {
+            "NoEnemies" => owner._roomEnemyCount() == 0,
+            "ClearIgnoringHeight" => !owner.OverlapsLink(Link),
+            _ => throw UnsupportedCommand($"read door shutter gate '{gate}'")
+        };
+        public override int ReadMemory(string binding) => binding switch
+        {
+            "EnemyCount" => owner._roomEnemyCount(),
+            "DoorDecision" => owner._movementMemory.ReadField("wTmpcfc0", 1),
+            _ => throw UnsupportedCommand($"read door shutter binding '{binding}'")
+        };
+        public override void SetActorCollisionRadii(string actor, int radiusY, int radiusX)
+        {
+            if (actor != "Self") throw UnsupportedCommand($"set door shutter radii for '{actor}'");
+            owner._shutterRadii = new(radiusX, radiusY);
+        }
+        public override void MoveActorAtSpeed(string actor, int speed, int angle)
+        {
+            if (actor != "Self") throw UnsupportedCommand($"move door shutter '{actor}'");
+            owner.Position = NativeObjectMovement.ApplySpeed(owner._movementMemory, ref owner._precisePosition, speed, angle);
+        }
+        public override void PlaySound(int sound) => owner._playSound(sound);
+        public override void RunNativeHandler(string handler)
+        {
+            switch (handler)
+            {
+                case "UpdateRespawn":
+                    Link.MoveLocalRespawnOffShutter(owner._room, owner.PackedPosition, (owner._angle >> 1) & 3);
+                    break;
+                case "DecideTriggerAction":
+                    owner.UpdateTriggerDecision();
+                    break;
+                case "State:02":
+                case "State:ff": // incstate from the current script dispatch state (1).
+                    owner._state = DoorState.ReadyToOpen;
+                    break;
+                case "State:03":
+                    owner._state = DoorState.ReadyToClose;
+                    break;
+                case "FlipEntryScratch":
+                    owner._flipEntryScratch();
+                    break;
+                default: throw UnsupportedCommand($"execute door shutter handler '{handler}'");
+            }
+        }
+        public override void ScriptEnded() => owner.Finish();
     }
 
     private void PlayDoorSoundIfVisible()
@@ -378,22 +524,14 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
         }
     }
 
-    private void DecideTriggerAction()
+    // scriptHelp.doorController_decideActionBasedOnTriggers publishes
+    // the shared scratch byte consumed immediately by the original jump table.
+    internal void UpdateTriggerDecision()
     {
-        bool active = _triggerActive(_record.Parameter & 0x07);
-        if (active)
-        {
-            // scriptHelp checks the directional wRoomLayout byte, not
-            // collision: another solid tile must not be opened as a door.
-            if (_room.GetMetatile(Position) != _data.ClosedTile(_record.SubId))
-                return;
-            _state = DoorState.PlayTriggerSolve;
-            return;
-        }
-
-        // the inactive branch tests the entire wRoomCollisions byte.
-        if (_room.GetTerrainInfo(Position).Collision == 0)
-            _state = DoorState.SelectClosing;
+        int decision = _triggerActive(TriggerBit)
+            ? (_room.GetMetatile(Position) == _data.ClosedTile(_record.SubId) ? 1 : 0)
+            : (_room.GetTerrainInfo(Position).Collision == 0 ? 2 : 0);
+        _movementMemory.SetField("wTmpcfc0", (byte)decision, 1);
     }
 
     private void DecideTorchAction()
@@ -404,10 +542,11 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
 
     private bool OverlapsLink(Player player)
     {
-        int radiusY = _data.DoorRadiusY(_record.SubId);
-        int radiusX = _data.DoorRadiusX(_record.SubId);
+        var radii = DoorCollisionRadii;
+        int radiusY = radii.Y;
+        int radiusX = radii.X;
         // commonScripts sets the same directional radii for trigger and
-        // enemy shutters. checknotcollidedwithlink_ignorez uses byte XY,
+        // door shutters. checknotcollidedwithlink_ignorez uses byte XY,
         // includes the negative radius edge, and deliberately ignores Z.
         return RoomEntityManager.ObjectCollisionXYOverlaps(
             new Rect2(Position-new Vector2(radiusX,radiusY),new Vector2(radiusX*2,radiusY*2)),
@@ -420,6 +559,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
 internal enum DoorState
 {
     Initialize,
+    RunImportedScript,
     SetRadii,
     SetAngle,
     InitialBranch,
@@ -428,9 +568,7 @@ internal enum DoorState
     UpdateRespawn,
     CheckEnemiesBeforeClose,
     ScriptEnd,
-    WatchingTrigger,
     SelectClosing,
-    PlayTriggerSolve,
     SelectOpening,
     ReadyToClose,
     ClosingInterleaved,

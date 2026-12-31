@@ -8,7 +8,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     IRoomEntity, IFixedRoomEntity, IPlayerRestriction, IPlayerForcedMovement,
     IPlayerRideableRoomEntity, IPlayerScreenTransitionRoomEntity,
     IRoomEntityLifetime, ICompanionBarrierTarget,
-    INativeBraceletRoomEntity, IBraceletChildRoomEntity, IRoomInitializedCompanion, INativeSpecialObjectRoomEntity
+    INativeBraceletRoomEntity, IBraceletChildRoomEntity, IRoomInitializedCompanion, INativeSpecialObjectRoomEntity, INativeLinkHeldRelation
 {
     int? ITerrainShadowSource.TerrainShadowZHigh => CompanionNativeTerrain.ShadowZHigh(_runtime, ZFixed);
 
@@ -185,6 +185,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     bool ICompanionBarrierTarget.BarrierMounted => LinkRiding;
     Vector2 ICompanionBarrierTarget.BarrierPosition => _precisePosition;
     internal DimitriPhase Phase => _phase;
+    bool INativeLinkHeldRelation.IsHeldBy(Player player) => _phase == DimitriPhase.Carried && _holder == player;
     internal int Direction => _direction;
     internal bool InWater => _water != 0;
     internal int AnimationIndex => _animation.AnimationIndex;
@@ -771,6 +772,10 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     }
 
     bool IBraceletChildRoomEntity.ReservedBraceletChildActive => _phase == DimitriPhase.Thrown;
+    NativeBraceletChildMotion? IBraceletChildRoomEntity.NativeMotion => _phase == DimitriPhase.Thrown
+        ? new(!_braceletChildStarting, _braceletChildMotion.GroundPosition, _braceletChildMotion.ZFixed,
+            _braceletChildMotion.Angle, _braceletChildMotion.SpeedRaw, _braceletChildMotion.SpeedZ, _bracelet.Gravity)
+        : null;
     void IBraceletChildRoomEntity.WriteReservedBraceletAngle(int angle) => _braceletChildMotion.Angle = angle;
 
     void IBraceletChildRoomEntity.UpdateBraceletChild(Player player, bool frozen)

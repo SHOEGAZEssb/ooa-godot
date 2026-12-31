@@ -38,6 +38,12 @@ public sealed partial class ValidationRoot
                 if (banner is not null && active.Length == 1)
                 {
                     int at = active.Single();
+                    if ((native[at + 0x1a] & 0x80) != 0)
+                    {
+                        var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(at - 0xd040) / 256];
+                        FailIf(!physical.fields.TryGetValue("oam_flags", out var palette) || Convert.ToInt32(palette) != native[at + 0x1c],
+                            "The actual era banner draw palette differs.");
+                    }
                     FailIf(banner.SubId != native[at + 2] || (int)banner.Stage != native[at + 4] ||
                         unchecked((byte)(int)banner.Position.X) != native[at + 13] ||
                         unchecked((byte)(int)banner.Position.Y) != native[at + 11],

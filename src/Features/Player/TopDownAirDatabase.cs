@@ -27,6 +27,7 @@ internal sealed class TopDownAirDatabase
             Constant("animation-phase-1"),
             Constant("animation-phase-2")
         ],
+        CompanionMountAngle: Constant("companion-mount-angle"),
         CompanionJumpSpeedRaw: Constant("companion-jump-speed-raw"),
         CompanionJumpSpeedZ: Constant("companion-jump-speed-z"),
         CompanionDismountZ: Constant("companion-dismount-z"),
@@ -54,7 +55,7 @@ internal sealed class TopDownAirDatabase
 
         TopDownAirParameters parameters = Parameters;
         bool seasons = OracleAssetPack.GameFor(assetRoot) == OracleGame.Seasons;
-        if (_constants.Count != 21 ||
+        if (_constants.Count != 22 ||
             parameters.Gravity != 0x20 ||
             parameters.ReducedGravity != 0x0a ||
             parameters.MaximumFallSpeed != 0x0300 ||
@@ -63,6 +64,7 @@ internal sealed class TopDownAirDatabase
             parameters.IceVelocityInterval != 6 ||
             parameters.JumpSound != SoundId.SndJump ||
             parameters.LandSound != SoundId.SndLand ||
+            parameters.CompanionMountAngle != 0x81 ||
             parameters.CompanionJumpSpeedRaw != 0x14 ||
             parameters.CompanionJumpSpeedZ != -0x01c0 ||
             parameters.CompanionDismountZ != -8 ||
@@ -95,6 +97,7 @@ internal readonly record struct TopDownAirParameters(
     int JumpSound,
     int LandSound,
     int[] AnimationPhaseDurations,
+    int CompanionMountAngle,
     int CompanionJumpSpeedRaw,
     int CompanionJumpSpeedZ,
     int CompanionDismountZ,

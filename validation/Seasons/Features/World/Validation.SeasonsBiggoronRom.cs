@@ -191,6 +191,11 @@ public sealed partial class ValidationRoot
                 rom.SetNativeByte(0xcc4c, room);
                 rom.SetNativeByte(0xcd00, 1);
                 rom.ParseObjectAddress(stream); // Seasons $11:69dc group0Map08ObjectData
+                // Both independent worlds start at the same live RNG state
+                // before the cutscene creates its eight randomized energy beads.
+                var rng = s.Random.CaptureState();
+                rom[0xff94] = rng.Rng1;
+                rom[0xff95] = rng.Rng2;
                 cpu = new(OracleGame.Seasons) { VramDmaTransfersEnabled = true };
                 cpu[0xcc49] = group;
                 cpu[0xcc4c] = room;
@@ -261,6 +266,20 @@ public sealed partial class ValidationRoot
                         int at = 0xd0c0 + 256 * i;
                         var bead = s.Entities.PartSlots.Resolve(i) as BlueEnergyBeadRoomEntity;
                         Compare($"swirl {i}", bead?.Duration ?? -1, rom[at] != 0 && rom[at + 1] == 0x53 ? rom[at + 6] : -1);
+                        if (bead != null)
+                        {
+                            var captured = TasObjectSlots.Capture(s.Engine!, s.Link, true).Slots["part"][i];
+                            foreach (var (field, offset) in new (string, int)[] {
+                                ("id", 1), ("subid", 2), ("var03", 3), ("state", 4), ("substate", 5),
+                                ("counter1", 6), ("counter2", 7), ("var30", 0x30) })
+                                Compare($"swirl {i} {field}", captured.fields[field] is int value ? value : -1, rom[at + offset]);
+                            if (bead.Initialized)
+                            {
+                                Compare($"swirl {i} angle", Convert.ToInt32(captured.fields["angle"]), rom[at + 9]);
+                                Compare($"swirl {i} speed", Convert.ToInt32(captured.fields["speed"]), rom[at + 0x10]);
+                            }
+                        }
+
                     }
                     var frames = SomariaPrivate<List<NpcCharacterAnimationFrame>>(actor.Npc, "_scriptAnimation");
                     var pose = frames[actor.Npc.CurrentAnimationFrame];

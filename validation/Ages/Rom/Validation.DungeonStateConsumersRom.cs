@@ -70,6 +70,16 @@ public sealed partial class ValidationRoot
                 StepSomariaMotionRom(rom,1,batched,afterUpdate:() =>
                 {
                     update++;
+                    var captured = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][_entities.InteractionSlot(actor)];
+                    var fields = new List<(string Field,int Expected)> { ("enabled",rom[address]),("id",rom[address+1]),
+                        ("subid",rom[address+2]),("state",rom[address+4]) };
+                    if (test.Sub is 4 or 7 or 8) fields.Add(("x_fixed",rom.Word(address+0xc)));
+                    if (test.Sub is 4 or 7) fields.Add(("y_fixed",rom.Word(address+0xa)));
+                    if (test.Sub == 4 && rom[address+4] != 0) fields.Add(("var03",rom[address+3]));
+                    foreach (var (field,expected) in fields)
+                        FailIf(captured.occupied != true || !captured.fields.ContainsKey(field) ||
+                            Convert.ToInt32(captured.fields[field]) != expected,
+                            $"Dungeon state consumer {test.Sub:x2} native field {field} differs.");
                     FailIf(_entities.ActiveTriggers != rom[0xcca0] || _entities.ActiveTriggers != expectedTrigger ||
                         _runtimeState.ReadWramByte(AgesGameContent.SwitchStateAddress) != rom[0xcdd3] || rom[0xcdd3] != expectedSwitch ||
                         puzzle.CubeColor != rom[0xccad] || puzzle.CubePosition != rom[0xccae] ||

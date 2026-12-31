@@ -12,16 +12,61 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
     internal int Subid { get; private set; }
     internal int Variable { get; }
     internal NpcCharacter Node { get; }
+    private readonly int _nativeOamFlags;
+    internal int NativeOamFlags => _nativeOamFlags;
     internal CutsceneCommandRunner Runner { get; }
     internal byte[] Bytes { get; } = new byte[256];
     internal ScriptActorBinding<NpcCharacter> Binding { get; } = new("Self");
     internal bool Initialized { get; private set; }
-    internal bool AlwaysUpdate => (Id == 0x4e && Subid == 7) || Id == 0x88;
+    private NativeInteractionState? _openingAllocation;
+    internal int? NativeOpeningEnabled => _openingAllocation?[0x40];
+    internal bool AlwaysUpdate => Id == 0x88 && Initialized ||
+        (_openingAllocation is not null && (_openingAllocation[0x40] & 0x80) != 0);
+
+    public void BindNativeInteractionSlot(int slot)
+    {
+        if (Id is not (0x4e or 0x4f)) return;
+        _openingAllocation = new(_session.Memory, slot);
+        // getFreeInteractionSlot / the object parser publish the physical
+        // allocation and identity before the first handler visit.
+        _openingAllocation[0x40] = 1;
+        _openingAllocation[0x41] = Id;
+        _openingAllocation[0x42] = Subid;
+        _openingAllocation[0x43] = Variable;
+    }
+
+    public void ReleaseNativeInteractionSlot()
+    {
+        _openingAllocation?.Clear();
+        _openingAllocation = null;
+    }
     internal int ZFixed, SpeedZ;
     internal int State { get; private set; }
-    private int _counter, _counter2, _savedX, _angle, _speed, _lightningRow;
+    private int _counter, _counter2, _angle, _speed, _lightningRow;
     private bool _scriptStarted, _deleted;
-    private bool _explosionFirstFrame;
+    private int? _explosionNextFrame;
+    // The source cursor is advanced at initialization, even while the
+    // initial frame is still displayed. The retained target owns the
+    // first actual transition and the corresponding imported cursor.
+    internal int? ExplosionAnimationPointer => _explosionNextFrame is int nextFrame
+        ? Node.NativeAnimationPointerAfterFrame(nextFrame - 1) : Node.CurrentNativeAnimationPointer;
+    internal int ExplosionSceneLatch => _counter2;
+    internal int LightningCounter => _counter;
+    internal int LightningPalette => _session.OpeningData.CastleLightning[_lightningRow].Palette;
+    internal int LightningPaletteApplied => _counter2;
+    // seasonsFunc_09_7f01 writes the high byte before the low byte.
+    // The following tick reads this actual table row to advance the flash.
+    internal int LightningRowNativeWord
+    {
+        get
+        {
+            int address = _session.OpeningData.CastleLightning[_lightningRow].NativeAddress;
+            return (address >> 8) | ((address & 0xff) << 8);
+        }
+    }
+    internal int TroupeMotionAngle => _angle;
+    internal int TroupeMotionSpeed => _speed;
+
 
     Node2D IRoomEntity.Node => Node;
     public bool Finished => _deleted;
@@ -47,7 +92,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
     internal SeasonsOpeningActor(SeasonsGameplaySession session, int id, int subid, Vector2 position, int variable)
     {
         _session = session; Id = id; Subid = subid; Variable = variable;
-        Node = id == 0x85 ? new NpcCharacter { AssetRoot = SeasonsGameContent.AssetRoot } : session.OpeningData.CreateActor(id, subid, position);
+        Node = id == 0x85 ? new NpcCharacter { AssetRoot = SeasonsGameContent.AssetRoot } : session.OpeningData.CreateActor(id, subid, position, out _nativeOamFlags);
         Node.ZIndex = id switch {
             0x4e => subid == 7 ? ObjectDrawPriority.FixedHighPriorityZIndex : ObjectDrawPriority.FixedLowPriorityZIndex,
             0x4f => subid switch { 2 => ObjectDrawPriority.InFrontOfLinkZIndex, 3 => ObjectDrawPriority.FixedHighPriorityZIndex,
@@ -66,7 +111,8 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
     }
     internal void SetAnimation(int animation)
     {
-        Node.SetScriptAnimation(_session.OpeningData.Animation(Id, animation));
+        Node.SetScriptAnimation(_session.OpeningData.Animation(Id, animation), frameSourceOffsets: null,
+            nativeAnimationCursors: _session.OpeningData.AnimationCursors(Id, animation));
     }
     internal void SetZ(int zFixed) { ZFixed = zFixed; Node.SetScriptDrawOffset(new(0, zFixed >> 8)); }
     internal void Move(int speed, int angle) => Node.Position = NativeObjectMovement.ApplySpeed(_session.Memory,
@@ -85,7 +131,10 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
     {
         int speed = Runner.ActorSpeed("Self"), angle = Runner.ActorAngle("Self"), counter = Runner.NativeCounter1;
         Runner.Start(_session.OpeningData.Scripts[name]);
-        Runner.SetInitialMotionRegisters("Self", speed, angle); Runner.NativeCounter1 = counter;
+        Runner.SetInitialMotionRegisters("Self", speed, angle);
+        // The troupe and imprisonment script transitions call
+        // interactionSetScript, clearing counters but retaining motion.
+        Runner.NativeCounter1 = Id is 0x4e or 0x4f ? 0 : counter;
         _scriptStarted = true;
     }
     private bool Tick() { _counter = (_counter - 1) & 0xff; return _counter == 0; }
@@ -120,13 +169,22 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
                         }
                         Delete(); return;
                     }
+                    // dinDancingEvent.s initializes the actual visible byte
+                    // ($83 for the troupe, $80 for the tornado). The troupe's
+                    // later relative-priority routine owns subsequent writes.
+                    Node.SetExplicitDrawPriority(Subid == 7 ? ObjectDrawPriority.FixedHighPriorityZIndex : ObjectDrawPriority.FixedLowPriorityZIndex);
                     if (Subid != 5)
                         Script(Subid switch { 0 => "troupeScript1", 1 => "troupeScript2", 2 => "troupeScript3", 3 => "troupeScript4",
                             4 => "troupeScript_Impa", 6 => "troupeScript_Din", 7 => "tornadoScript_startDestruction", _ => throw Unsupported() });
                     else Node.SetCollisionRadii(6, 6);
                     // dinDancingEvent.s state zero returns after publishing
                     // the tornado's always-update and visible bits.
-                    if (Subid == 7) return;
+                    if (Subid == 7)
+                    {
+                        var allocation = _openingAllocation ?? throw new InvalidOperationException("Tornado has no physical interaction allocation.");
+                        allocation[0x40] |= 0x80;
+                        return;
+                    }
                     break;
                 case 0x9d:
                     if (_session.Save.HasGlobalFlag(SeasonsGlobalFlag.FinishedGame) ||
@@ -139,10 +197,16 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
                 case 0x4f: InitializeImprisonment(); return;
                 case 0x77: SetAnimation(Subid); return;
                 case 0x86:
-                    SetAnimation(0); _explosionFirstFrame = true;
+                    // The initializer publishes bucket $01, and the later
+                    // flicker toggles only the visibility bit.
+                    Node.SetExplicitDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex);
+                    SetAnimation(0); _explosionNextFrame = Subid + 1;
                     RepositionExplosion(); return;
                 case 0x88:
-                    Node.Hide(); Node.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+                    Node.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+                    // interactionCode88 publishes bucket $02 but clears
+                    // the visible bit until a lightning palette is applied.
+                    Node.SetScriptVisible(false);
                     Node.Position = new(0, Subid == 0 ? 0x28 : (0x28 - _session.ActiveOpening.Screen.ScrollY) & 255);
                     if (Subid == 0) { State = 1; SetLightningRow(0); }
                     else if (_session.Save.HasGlobalFlag(0x30)) Delete();
@@ -237,7 +301,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
             string name = new[] { "PALH_TILESET_ONOX_CASTLE_OUTSIDE_WINTER", "PALH_SEASONS_99", "PALH_SEASONS_9a" }[palette];
             _session.World.Palettes.Restore(OracleGraphicsData.LoadPalette(SeasonsOpeningData.Root + $"opening/{name}-bg.bin"));
             if (palette != 0) _session.Sound.PlaySound(SoundId.SndLightning);
-            if (palette != 2) Node.Hide();
+            if (palette != 2) Node.SetScriptVisible(false);
             else
             {
                 int direction = _session.Random.Next().Value & 1;
@@ -245,10 +309,10 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
                 var colors = OracleGraphicsData.LoadPalette(SeasonsOpeningData.Root + "opening/PALH_SEASONS_9a-spr.bin");
                 Node.SetScriptPaletteOverrides(new System.Collections.Generic.Dictionary<int, Color[]> {
                     [7] = [Colors.Transparent, colors[7, 1], colors[7, 2], colors[7, 3]] });
-                SetAnimation(direction); Node.Show();
+                SetAnimation(direction); Node.SetScriptVisible(true);
             }
         }
-        if (palette == 2) { Node.AdvanceAnimationUpdates(1); if (Node.CurrentAnimationParameter == 0xff) Node.Hide(); }
+        if (palette == 2) { Node.AdvanceAnimationUpdates(1); if (Node.CurrentAnimationParameter == 0xff) Node.SetScriptVisible(false); }
         if (Tick()) SetLightningRow(_lightningRow + 1);
     }
     private void Troupe()
@@ -277,7 +341,12 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
             case 1:
                 if ((_session.Signal(1) & (1 << Subid)) != 0)
                 {
-                    State = 2; Runner.NativeCounter1 = 0x20; _savedX = (int)Node.Position.X;
+                    State = 2; Runner.NativeCounter1 = 0x20;
+                    // The native handler copies xh into xl as the shaking
+                    // origin. The fractional byte remains part of the actual
+                    // position when the actor later flees.
+                    int xHigh = OracleObjectPosition.HighByte(Node.Position.X);
+                    Node.Position = new(xHigh + xHigh / 256f, Node.Position.Y);
                 }
                 RunAndPush(); break;
             case 2:
@@ -287,7 +356,9 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
                 {
                     State = 3; _angle = new[] { 4, 0x1d, 0x1e, 5, 0x15 }[Subid]; _speed = 0x78; return;
                 }
-                Node.Position = new((_savedX + (_session.Random.Next().Value & 15) - 8) & 255, Node.Position.Y);
+                int savedX = OracleObjectPosition.FromPixels(Node.Position).XFixed & 0xff;
+                int shakenX = (savedX + (_session.Random.Next().Value & 15) - 8) & 0xff;
+                Node.Position = new(shakenX + savedX / 256f, Node.Position.Y);
                 RunAndPush(); break;
             case 3:
                 Move(_speed, _angle); Move(_speed, _angle);
@@ -317,7 +388,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
                 if (_session.Fading) return;
                 _session.Signal(3, 0x80);
                 _session.Memory.SetField("wCutsceneTrigger", 0x06);
-                _session.ActiveOpening.NativeLink.Begin(true);
+                _session.ActiveOpening.NativeLink.Begin(true, this);
                 State = 3; break;
             case 3:
                 if (_session.Signal(0) != 0) return;
@@ -327,9 +398,9 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
                 State = 5; SetAnimation(0x0d); break;
             case 5:
                 if (_session.Signal(0) != 7) return;
-                State = 6; break;
+                State = 6; _speed = 0x0a; _angle = 8; break;
             case 6:
-                Move(0x0a, 8);
+                Move(_speed, _angle);
                 if ((_session.Signal(1) & 0x80) == 0) return;
                 _session.Signal(0, 8); Delete(); break;
         }
@@ -341,10 +412,10 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
             [0x2c,0x7e,0x1e,0x9e,0x50,0x6e,0x28,0x24,0x60,0x20],
             [0x1c,0x18,0x44,0x64,0,0x5c,0x68,0x70,0x74,0x34],
             [0xe0,0xe0,0x7b,0x4e,0x7e,0x58,0x80,0x68,0x81,0x80]];
-        _counter2 = _session.Signal(3) & 0x7f;
-        if (_counter2 >= positions.Length) throw Unsupported();
-        int y = positions[_counter2][Subid * 2] + (_session.Random.Next().Value & 3) - 2;
-        int x = positions[_counter2][Subid * 2 + 1] + (_session.Random.Next().Value & 3) - 2;
+        int scene = _session.Signal(3) & 0x7f;
+        if (scene >= positions.Length) throw Unsupported();
+        int y = positions[scene][Subid * 2] + (_session.Random.Next().Value & 3) - 2;
+        int x = positions[scene][Subid * 2 + 1] + (_session.Random.Next().Value & 3) - 2;
         Node.Position = new(x & 255, y & 255);
     }
     private void Explosion()
@@ -352,15 +423,23 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
         if (_session.Signal(3) == 0xff) { Delete(); return; }
         // templeSinkingExplosion.s relocates on a scene change or a $ff
         // animation marker; it does not restart the animation.
-        if (_counter2 != (_session.Signal(3) & 0x7f) || Node.CurrentAnimationParameter == 0xff)
+        int scene = _session.Signal(3) & 0x7f;
+        if (_counter2 != scene)
+        {
+            // State zero loads coordinates but only state one publishes
+            // the new scene in var03 and consumes the second RNG pair.
+            _counter2 = scene;
+            RepositionExplosion();
+        }
+        else if (Node.CurrentAnimationParameter == 0xff)
             RepositionExplosion();
         Node.AdvanceAnimationUpdates(1);
         // The native initializer offsets the next animation pointer by the
         // subid without altering the first visible frame or its duration.
-        if (_explosionFirstFrame && Node.CurrentAnimationFrame != 0)
+        if (_explosionNextFrame is int nextFrame && Node.CurrentAnimationFrame != 0)
         {
-            _explosionFirstFrame = false;
-            for (int skipped = 0; skipped < Subid; skipped++) Node.ForceNextAnimationFrame();
+            _explosionNextFrame = null;
+            for (int skipped = Node.CurrentAnimationFrame; skipped < nextFrame; skipped++) Node.ForceNextAnimationFrame();
         }
         Node.SetScriptVisible(((_session.FrameCounter ^ Subid) & 1) != 0);
     }

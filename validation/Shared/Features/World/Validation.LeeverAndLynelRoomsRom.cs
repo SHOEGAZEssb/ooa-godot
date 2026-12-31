@@ -121,6 +121,12 @@ public sealed partial class ValidationRoot
                     sank |= chased && leever.State == LeeverState.Sinking;
                     resurfaced |= sank && leever.State == LeeverState.Emerging;
                 }
+                if (actor is LynelCharacter { InitializationPending: false })
+                {
+                    var captured = TasObjectSlots.Capture(root._gameplaySession!, link, true).Slots["enemy"][slot];
+                    FailIf(!captured.fields.TryGetValue("stun_counter", out var actual) ||
+                        actual is not int stun || stun != rom[at + 0x2e], $"{where}: native Lynel stun counter differs.");
+                }
                 if (!actor.Visible) continue;
                 FailIf(actor.AnimationParameter != rom[at + 0x21] || actor.Animation.RemainingUpdates != rom[at + 0x20],
                     $"{where} animation parameter or frame timing differs.");

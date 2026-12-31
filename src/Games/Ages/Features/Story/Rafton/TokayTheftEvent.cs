@@ -121,7 +121,7 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent
             memory.SetField("wLinkIDOverride", 0);
             memory.SetWramByte(0xd001, SpecialObjectId.LinkCutscene);
             memory.SetWramByte(0xd004, 1);
-            memory.SetWramByte(0xd01a, 0xc1);
+            _context.Player.InitializeNativeCutsceneAppearance();
             memory.SetWramByte(0xd006, (byte)_database.Record.LinkWait);
             _context.Player.SetNativeCutsceneAnimation(0x14);
             PublishWashedUpAnimation();
@@ -134,6 +134,7 @@ internal sealed class TokayTheftEvent : IRoomEntryEvent
             memory.SetWramByte(0xd001, SpecialObjectId.Link);
             memory.SetWramByte(0xd004, 1);
             _context.Player.RestoreNativeLinkAfterCutscene(this);
+            _context.Player.PublishNativeLinkVisibility(0xc1); // linkState00 actually writes c1.
             _context.Player.BeginSimulatedInputControl(this);
             // linkState00 returns after initializing the adopted normal ID.
             return;

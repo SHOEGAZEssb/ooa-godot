@@ -32,7 +32,7 @@ internal sealed class TokayThiefScriptHost : RoomCutsceneCommandHost
 
     public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "Thief";
     public override void SetMenuEnabled(bool enabled) =>
-        Context.Entities.RuntimeState.SetWramByte(AgesWramAddress.wMenuDisabled, enabled ? (byte)0 : (byte)0x80);
+        NativeScriptInputControl.SetMenuEnabled(Context.Entities.RuntimeState, Context.Player, enabled);
     public override void SetActorAnimation(string actor, int animation, string encodedAnimation) => Actor.SetScriptAnimation(encodedAnimation);
     public override void MoveActorAtSpeed(string actor, int speed, int angle) => Move(speed,angle);
     internal void Move(int speed,int angle)

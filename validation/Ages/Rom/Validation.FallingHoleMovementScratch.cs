@@ -50,6 +50,18 @@ public sealed partial class ValidationRoot
                         new Vector2(rom.Word(slot+0xc)/256f,rom.Word(slot+0xa)/256f) ||
                         effect.CurrentParameter != rom[slot+0x21]),
                     $"INTERAC$0f native movement/animation/deletion differs on update{updates}.");
+                if (!effect.Finished)
+                {
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                        .Slots["interaction"][_entities.InteractionSlot(effect)];
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4),
+                        ("speed",0x10), ("visible_flags",0x1a), ("anim_counter",0x20), ("anim_parameter",0x21) })
+                        FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[slot + offset],
+                            $"Falling hole actual {field} differs on update {updates}.");
+                    if (effect.Initialized && effect.Visible)
+                        FailIf(!captured.fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette) != rom[slot+0x1c],
+                            $"Falling hole actual OAM palette differs on update {updates}.");
+                }
                 // source state0 yields; state1 reaches parameter$ff after
                 // 8/12/12 animations and deletes on the following update.
                 if (updates == 33)

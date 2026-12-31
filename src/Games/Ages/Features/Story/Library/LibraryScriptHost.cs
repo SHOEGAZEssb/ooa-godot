@@ -164,12 +164,11 @@ internal sealed class LibraryScriptHost : RoomCutsceneCommandHost
         return true;
     }
     public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "Library";
-    public override void InitializeActorCollisionRadii(string actor) => Npc.InitializeCollisionRadii();
+    public override void InitializeActorCollisionRadii(string actor) => Npc.InitializeCollisionRadii(OracleGame.Ages);
     public override void SetActorButtonSensitive(string actor) { ButtonSensitive = true; Npc.SetScriptButtonSensitive(true); }
     public override bool TryConsumeActorButton(CutsceneActorId actor)
     {
         bool pressed = ButtonPressed; ButtonPressed = false;
-        if (pressed) Context.Player.ApplyObjectInteractionGrace();
         return pressed;
     }
     public override void SetInputEnabled(bool enabled) => _owner.SetInputEnabled(enabled);

@@ -44,7 +44,7 @@ internal sealed class PlasmarineRoomEntity : CombatEnemyRoomEntityAdapter<Plasma
             case CollisionEffect.Effect26:Entity.PublishCollision(item,unchecked((sbyte)0xe4));return true;
             case CollisionEffect.Effect1c:case CollisionEffect.Effect20:Entity.PublishCollision(item);return true;
             case CollisionEffect.ElectricShock:
-                Entity.PublishShock();(_player??throw new InvalidOperationException("plasmarine.s: shock requires live Link.")).ApplyElectricShock(Entity.Position);return true;
+                Entity.PublishShock();(_player??throw new InvalidOperationException("plasmarine.s: shock requires live Link.")).ApplyElectricShock(Entity.Position, NativeItemReactionFlags);return true;
             default:throw new NotSupportedException($"plasmarine.s mode${Entity.CollisionMode:x2}: item${item:x2}, effect${effect:x2} unsupported.");
         }
     }
@@ -90,7 +90,7 @@ internal sealed class PlasmarineRoomEntity : CombatEnemyRoomEntityAdapter<Plasma
             player.ApplyShieldCollisionRecoil(Entity.Position,inv,recoil);Entity.PublishCollision(shield);return;
         }
         if(!player.NativeObjectVulnerable || !player.OverlapsEnemyCollision(Entity.CollisionBounds,CollisionZ))return;
-        if(Entity.CollisionMode==0x68) {Entity.PublishShock();player.ApplyElectricShock(Entity.Position);}
+        if(Entity.CollisionMode==0x68) {Entity.PublishShock();player.ApplyElectricShock(Entity.Position, NativeItemReactionFlags);}
         else if(player.ApplyEnemyContactDamage(Entity.Position,Entity.ContactDamageQuarters))Entity.PublishCollision(ItemCollisionType.Link);
     }
 }

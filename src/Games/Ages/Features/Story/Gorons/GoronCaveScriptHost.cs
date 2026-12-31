@@ -22,22 +22,48 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
     internal bool MenusDisabled => Gallery?.MenusDisabled==true;
     private OracleRuntimeState Wram => Context.Entities.RuntimeState;
     private bool _pending, _sensitive, _fixedAnimation, _initialized;
+    private bool _nativeButtonPublished;
+    // The outgoing physical page retains live script registers until
+    // clearInteractionsWithEnabled2; disposing the managed interpreter is
+    // not that native deletion boundary.
+    private (int? Button, int? Cursor, int? Return)? _outgoingScriptRegisters;
+    internal int? NativeScriptButton => _outgoingScriptRegisters?.Button ??
+        (_nativeButtonPublished || _initialized && Actor.Record is { Id: AgesInteractionId.Goron, SubId: 0 }
+            ? (_pending ? 1 : 0) : null);
     private bool _zero, _carry;
     private int _angle, _speed, _movement, _walkingAnimation;
     private int _loadedText;
     private int _var3c, _var3d, _var3e;
+    internal int? NativeBigBangAnimationGate => _initialized && BigBang is not null ? _var3e : null;
     private int _jumpZ, _jumpSpeedZ;
     private bool _dancing;
-    internal int JumpZ => _jumpZ;
+    private int _supportDancerZ;
+    internal int SupportDancerZ => _supportDancerZ;
+    internal int? NativeOamFlags { get; private set; }
+    internal int? NativeOamFlagsBackup { get; private set; }
     private bool Past => (Context.Rooms.CurrentRoom.TilesetFlags & (int)TilesetFlags.Past) != 0;
     private int _explosionCounter, _explosionIndex, _soundCounter;
     private Vector2 _position;
     internal bool Initialized => _initialized;
+    internal int SupportDancerState => !_initialized ? 0 : _dancing ? 2 : 1;
+    internal int? NativeSupportFacingAnimationBase => SupportDancerState == 1 &&
+        Actor.Record is { Id: AgesInteractionId.Goron, SubId: 1 }
+        ? Data.SupportFacingAnimationBase(Actor.Record) : null;
+    // The managed interpreter's current instruction is the next admitted
+    // source command; support dancer's direct command bindings are one-to-one.
+    internal int? NativeSupportScriptCursor => _outgoingScriptRegisters?.Cursor ??
+        (_initialized && _runner.Active && Actor.Record is { Id: AgesInteractionId.Goron, SubId: 1 }
+        ? Data.SupportScriptCursor(_runner.Instruction) : null);
+    internal int? NativeSupportScriptReturn => _outgoingScriptRegisters?.Return ??
+        (_initialized && Actor.Record is { Id: AgesInteractionId.Goron, SubId: 1 } &&
+        _runner.ActiveSingleReturnInstruction is int instruction
+        ? Data.SupportScriptCursor(instruction) : null);
     internal bool RejectPostgameElder => Actor.Record is {Id:AgesInteractionId.GoronElder,SubId:2} &&
         !Context.Rooms.SaveData.HasGlobalFlag(AgesGlobalFlag.FinishedGame);
     internal bool InputLocked => InputControlHeld||Gallery?.ResultBlocksGameplay==true;
     internal int CommandIndex => _runner.Instruction;
     internal int Counter => _runner.Counter;
+    internal int NativeScriptCounter1 => _runner.NativeCounter1;
     internal int MovementCounter => _movement;
     internal int LoadedTextId => _loadedText;
 
@@ -92,11 +118,22 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
                 Wram.SetField("wLoadedTreeGfxIndex", AgesInteractionId.Goron);
             }
             Actor.AppendScriptGraphics(Data.ExtraSprite(AgesInteractionId.Goron));
+            // Both dance handlers call interactionInitGraphics, which loads
+            // the raw palette nibble into $1b and $1c independently. The
+            // instructor then changes only $1c for the current era.
+            if (Actor.Record.SubId is 0 or 1)
+            {
+                int flags = Data.Bytes("palette-66")[0];
+                NativeOamFlagsBackup = flags;
+                WriteNativeOamFlags(flags);
+                Actor.InitializeNativeFacingCursors(Enumerable.Range(0, 4)
+                    .Select(Data.DanceAnimationCursors).ToArray());
+            }
         }
         if(Actor.Record.SubId==0&&Actor.Record.Id==AgesInteractionId.Goron)
         {
             Dance=new(this);
-            Actor.SetBasePalette(Past?2:1);
+            WriteNativeOamFlags(Past ? 2 : 1);
             _owner.SpawnDancers(IsLinkedGame&&Past);
             Dance.Initialize();
         }
@@ -129,15 +166,36 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
         if(RejectPostgameElder){Actor.SetActive(false);return;}
         if(Gallery is not null) { Gallery.Update(); Animate(); return; }
         if(Actor.Record.SubId==2&&Actor.Record.Id==AgesInteractionId.Goron) { UpdateDanceJump(); return; }
-        if(Dance is not null) { Dance.Update(); if(Dance.State==1) Animate(); return; }
+        if(Dance is not null)
+        {
+            int enteredState = Dance.State;
+            Dance.Update();
+            // The state1 tail alone animates. State4's prize script can
+            // restore state1 on this visit, but still uses @pushLinkAway.
+            if (enteredState == 1 && Dance.State == 1) Animate();
+            else Actor.PushPlayerAwayAndUpdateDrawPriority(Context.Player);
+            return;
+        }
         if(Actor.Record.SubId==1)
         {
             if(Wram.ReadWramByte(0xcfd4)!=0)
             {
                 _dancing=true; SetNativeAnimation(Wram.ReadWramByte(0xcfd2));
-                Actor.SetScriptDrawOffset(new Vector2(0,_owner.DanceJumpZ>>8)); return;
+                // goronSubid01@updateAnimation copies both bytes of w1Link.z
+                // on this physical visit, then resolves contact/priority.
+                _supportDancerZ = Context.Player.ObjectZFixed;
+                Actor.SetScriptDrawOffset(new Vector2(0,_supportDancerZ>>8));
+                Actor.PushPlayerAwayAndUpdateDrawPriority(Context.Player);
+                return;
             }
-            if(_dancing) { _dancing=false; Animation(2,false); Actor.SetScriptDrawOffset(Vector2.Zero); return; }
+            if(_dancing)
+            {
+                _dancing=false;
+                // @gotoState1 jumps to @faceDown and falls through the
+                // state1 script and animation on this same physical visit.
+                Animation(2,false);
+                Actor.SetFacingDirection(Vector2I.Down, restartAnimation: true);
+            }
         }
         _runner.AdvanceFrame();
         Animate();
@@ -179,7 +237,13 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
     }
     internal void Cancel(bool deactivateActor = true)
     {
+        // Both dance actors use the source A-button latch; ordinary outgoing
+        // physical pages keep it until the scroll deletion pass.
+        if (!deactivateActor && _initialized && Actor.Record is { Id: AgesInteractionId.Goron, SubId: 0 or 1 })
+            _outgoingScriptRegisters ??= (NativeScriptButton, NativeSupportScriptCursor, NativeSupportScriptReturn);
+        if (deactivateActor) _outgoingScriptRegisters = null;
         ReleaseInputControl(); _runner.Clear(); _pending = false;
+        _nativeButtonPublished = _sensitive = false;
         Gallery?.Cancel(); BigBang?.Cancel(); Carts?.Cancel(); _generation++; _secretPending=false;
         if(Dance is not null || Actor.Record is {Id:AgesInteractionId.Goron,SubId:2})
         { Context.Player.SetCutsceneDrawZFixed(0); Context.Player.SetScriptedLinkAnimationMode(null); }
@@ -204,26 +268,44 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
     }
     internal void ReleaseSharedInput() => ReleaseInputControl();
     public override void SetMusic(int music) => Context.Sound.PlayMusicIfChanged(music);
-    public override void InitializeActorCollisionRadii(string actor) => Actor.InitializeCollisionRadii();
+    public override void InitializeActorCollisionRadii(string actor) => Actor.InitializeCollisionRadii(OracleGame.Ages);
     public override void SetActorCollisionRadii(string actor,int radiusY,int radiusX) => Actor.SetCollisionRadii(radiusY,radiusX);
-    public override void SetActorButtonSensitive(string actor)
+    // Script $9b/$eb uses the shared native A-list allocation. The
+    // source clears pressedAButton even when there is no free list entry.
+    public override bool TryRegisterActorButton(string actor, bool replace)
     {
-        _sensitive = true; Actor.SetScriptButtonSensitive(true);
+        if (actor != "Goron") throw UnsupportedCommand($"register button for '{actor}'");
+        _pending = false;
+        _nativeButtonPublished = true;
+        return _sensitive = Actor.RegisterScriptButton(replace);
     }
+    public override void SetActorButtonSensitive(string actor) =>
+        TryRegisterActorButton(actor, replace: false);
     public override bool TryConsumeActorButton(CutsceneActorId actor)
     {
         bool value = _pending; _pending = false; return value;
     }
     public override void SetActorAnimation(string actor, int animation, string encodedAnimation) =>
-        Actor.SetScriptAnimation(encodedAnimation);
+        SetNativeScriptAnimation(animation, encodedAnimation);
+
+    private void SetNativeScriptAnimation(int animation, string encodedAnimation) =>
+        Actor.SetScriptAnimation(encodedAnimation, frameSourceOffsets: null,
+            nativeAnimationCursors: NativeOamFlagsBackup.HasValue ? Data.DanceAnimationCursors(animation) : null);
     public override void SetActorCoordinates(string actor, int y, int x)
     {
         _position = new(x, y); Actor.Position = _position;
     }
+    private void WriteNativeOamFlags(int flags)
+    {
+        // The script write affects live $1c but not the graphics backup.
+        if (NativeOamFlagsBackup.HasValue) NativeOamFlags = flags;
+        Actor.SetBasePalette(flags);
+    }
+
     private void Animation(int index, bool fixedAnimation)
     {
         _fixedAnimation = fixedAnimation;
-        if (fixedAnimation) Actor.SetScriptAnimation(Data.Animation(Actor.Record.Id, index));
+        if (fixedAnimation) SetNativeScriptAnimation(index, Data.Animation(Actor.Record.Id, index));
         else Actor.SetFacingDirection(index switch
         { 0 => Vector2I.Up, 1 => Vector2I.Right, 3 => Vector2I.Left, _ => Vector2I.Down });
     }
@@ -471,7 +553,7 @@ internal sealed class GoronCaveScriptHost : RoomCutsceneCommandHost
                 { if (Context.Inventory.HasTreasure(TreasureId.LavaJuice)) tip = 9; }
                 else if (tip >= 5 && Context.Rooms.SaveData.HasRoomFlag(3,0x3e,OracleSaveData.RoomFlag40)) tip = 10;
                 Text((Past ? 0x3143 : 0x314f) + tip); return;
-            case "Write:Interaction.oamFlags": Actor.SetBasePalette(arg); return;
+            case "Write:Interaction.oamFlags": WriteNativeOamFlags(arg); return;
             case "Write:Interaction.var3c": _var3c=arg; return;
             case "goron_checkGracefulGoronQuestStatus":
                 _var3e=!Context.Inventory.HasTreasure(TreasureId.LavaJuice) ? 2 : !Context.Inventory.HasTreasure(TreasureId.OldMermaidKey) ? 1 : 0; return;

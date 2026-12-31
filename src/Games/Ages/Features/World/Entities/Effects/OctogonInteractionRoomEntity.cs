@@ -16,6 +16,23 @@ internal sealed partial class OctogonInteractionRoomEntity : TransitionOffsetNod
     private readonly int _parameter;
     private readonly int _parentSlot;
     private int _zHigh;
+    private bool _nativeScrollFlagsCleared;
+    internal int NativeId => _id;
+    internal int NativeSubId => _id == 0x8e ? 0 : _parameter; // splash allocator writes direction, not subtype.
+    internal int NativeSplashDirection => _id == 0x8e ? _parameter : throw new InvalidOperationException();
+    internal int NativeSplashAnimationCounter => _animation.RemainingUpdates;
+    internal int NativeSplashAnimationParameter => _animation.CurrentParameter;
+    internal int NativeParentSlot => _parentSlot;
+    internal int NativeZFixed => unchecked((short)(_zHigh << 8));
+    internal int NativeBubbleSpeed => 0x14;
+    internal int NativeVisibleFlags => State == 0 || _parameter == 1 || _nativeScrollFlagsCleared
+        ? 0 : (Visible ? 0x80 : 0) | ObjectDrawPriority.ToVisibleBucket(ZIndex);
+    internal override void ClearNativeScrollVisibility()
+    {
+        _nativeScrollFlagsCleared = true;
+        base.ClearNativeScrollVisibility();
+    }
+
     internal int State { get; private set; }
     internal int Counter1 { get; private set; }
     internal int Counter2 { get; private set; }
@@ -31,7 +48,10 @@ internal sealed partial class OctogonInteractionRoomEntity : TransitionOffsetNod
     {
         AssetRoot = AgesGameContent.AssetRoot;
         _id = id; _parameter = parameter; _parentSlot = parentSlot; _random = random; _memory = memory; _parent = parent; _spawn = spawn;
-        Position = point.Floor(); _zHigh = zHigh; Visible = false;
+        // octogon_state creates the attached producer with only its parent
+        // pointer; its first state-one visit takes the parent's coordinate highs.
+        Position = id == 0x91 && parameter == 1 ? Vector2.Zero : point.Floor();
+        _zHigh = zHigh; Visible = false;
         var visual = OctogonEffectsDatabase.Shared.Visual(id);
         _animation = new(this,visual.Animations.Length);
         _animation.Load(EnemyVisualSource.LoadComposite(visual.Sprites, visual.AssetRoot),visual.Animations,visual.TileBase,visual.Palette,
@@ -61,7 +81,11 @@ internal sealed partial class OctogonInteractionRoomEntity : TransitionOffsetNod
         }
         Counter2 = (Counter2-1)&255;
         if (Counter2 == 0) { Delete(); return; }
-        if (Counter2 < 60) Visible = !Visible;
+        if (Counter2 < 60)
+        {
+            Visible = !Visible;
+            _nativeScrollFlagsCleared = false;
+        }
         if (State == 0)
         {
             State = 1; Counter1 = 4; Counter2 = 180; Turns = 5;
@@ -70,7 +94,7 @@ internal sealed partial class OctogonInteractionRoomEntity : TransitionOffsetNod
             do { direction = _random.Next().Value&7; } while (direction >= 5);
             Angle = (direction-2)&31; Visible = true; ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex; QueueRedraw(); return;
         }
-        var velocity = NativeObjectMovement.Velocity(_memory,0x14,Angle);
+        var velocity = NativeObjectMovement.Velocity(_memory,NativeBubbleSpeed,Angle);
         Position = OracleObjectPosition.FromPixels(Position).Add(velocity.YFixed,velocity.XFixed).PrecisePosition;
         if ((byte)OracleObjectPosition.HighByte(Position.Y) >= 0xf0) { Delete(); return; }
         Counter1 = (Counter1-1)&255;
@@ -82,6 +106,9 @@ internal sealed partial class OctogonInteractionRoomEntity : TransitionOffsetNod
         }
         QueueRedraw();
     }
+    internal int NativeRenderOamFlags => (InteractionGraphicsHeaders.For(AssetRoot)
+        .GetInitialOamFlags(_id,NativeSubId) & 0xf8) | _animation.BasePalette;
+
     private void CopyHigh(Vector2 point) => Position = new((byte)OracleObjectPosition.HighByte(point.X)+Position.X-Position.Floor().X,
         (byte)OracleObjectPosition.HighByte(point.Y)+Position.Y-Position.Floor().Y);
     private void Delete() { Finished = true; Visible = false; }

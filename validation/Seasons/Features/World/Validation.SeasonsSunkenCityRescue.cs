@@ -55,6 +55,10 @@ public sealed partial class ValidationRoot
                     slots.Resolve(5) is not SeasonsCompanionInteraction { Npc.Record.SubId: 5 } ||
                     rom[0xd441] != 0x5f || rom[0xd541] != 0x71,
                     "Expected the $5f:$04 preset and $71:$05 controller after both fickle girl placements.");
+                var physical=TasObjectSlots.Capture(root._gameplaySession!,s.Link,true).Slots["interaction"][4].fields;
+                foreach(var (field,offset) in new (string,int)[]{("enabled",0),("id",1),("subid",2),("state",4)})
+                    FailIf(!physical.TryGetValue(field,out var value)||Convert.ToInt32(value)!=rom[0xd440+offset],
+                        $"Seasons native placed companion preset {field} differs.");
 
                 int tick = 0;
                 void Step(int count = 1, int keys = 0)

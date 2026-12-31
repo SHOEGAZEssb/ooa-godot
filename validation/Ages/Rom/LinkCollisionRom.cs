@@ -36,6 +36,7 @@ internal sealed class LinkCollisionRom
     private readonly bool _bankedStack;
     internal List<int> SoundRequests { get; } = new();
     internal int RandomUpdates { get; private set; }
+    internal Action<int, int, int, int>? ObserveNativeWrite { get; set; }
 
     internal LinkCollisionRom(bool bankedStack = false, OracleGame game = OracleGame.Ages)
     {
@@ -127,7 +128,13 @@ internal sealed class LinkCollisionRom
         { _vram[_memory[0xff4f] & 1][address - 0x8000] = (byte)value; return; }
         if (address is >= 0xd000 and < 0xe000 && _memory[0xff70] > 1)
         { _wram[_memory[0xff70]][address - 0xd000] = (byte)value; return; }
-        if (Allowed(address)) { _memory[address] = (byte)value; return; }
+        if (Allowed(address))
+        {
+            if (_memory[address] != (byte)value)
+                ObserveNativeWrite?.Invoke(address, value & 0xff, _bank, _cpu.InstructionAddress);
+            _memory[address] = (byte)value;
+            return;
+        }
         throw new InvalidDataException($"Link collision ROM ${_bank:x2}:${_cpu.InstructionAddress:x4}: undeclared write ${address:x4}.");
     }
 

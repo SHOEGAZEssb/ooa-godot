@@ -4,6 +4,82 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateBridgePublicationRom()
+    {
+        foreach (int room in new[] { 0x4c,0x4e })
+        {
+            ReinitializeGameplayForValidation();
+            _runtimeState.SetWramByte(0xcdd3,0);
+            LoadValidationRoom(4,room);
+            var bridges = _entities.Entities<ExtendableBridgeRoomEntity>().ToArray();
+            var data = new DungeonMechanicDatabase();
+            var patterns = bridges.ToDictionary(bridge => bridge,
+                bridge => data.TilePattern(AgesInteractionId.ExtendableBridge,bridge.PatternVariant));
+            var native = new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,120,72);
+            native[0xcdd3] = 0;
+            foreach (var bridge in bridges)
+            {
+                int address = 0xd040 + _entities.InteractionSlot(bridge)*0x100;
+                native[address] = 1; native[address+1] = 0x23;
+                native[address+2] = (byte)bridge.NativeSubId;
+                native[address+0xb] = (byte)bridge.PackedPosition;
+                native[address+0xd] = (byte)bridge.PatternVariant;
+            }
+            int tick = _entities.FrameCounter;
+            // Keep the exact source-placed owners and physical slots.
+            var active = SomariaPrivate<List<IRoomEntity>>(_entities,"_activeEntities");
+            var free = typeof(RoomEntityManager).GetMethod("FreeEntity",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+            foreach (var actor in active.Where(actor => actor is not ExtendableBridgeRoomEntity).ToArray())
+            { active.Remove(actor); free.Invoke(_entities,[actor]); }
+            _runtimeState.SetField("wScrollMode",8); native[0xcd00] = 8;
+            foreach (byte restrictedSwitch in new byte[] { 0,3 })
+            {
+                _runtimeState.SetWramByte(0xcdd3,restrictedSwitch);
+                native[0xcdd3] = restrictedSwitch;
+                _entities.DispatchScrollingObjects(_player);
+                native.AdvanceInteractions(++tick);
+                foreach (var bridge in bridges)
+                {
+                    int address = 0xd040+_entities.InteractionSlot(bridge)*0x100;
+                    FailIf(bridge.NativeState != native[address+4] || bridge.NativeState == 0 ||
+                        bridge.NativeSubstate != native[address+5] || bridge.UpdatingTiles ||
+                        bridge.NativeLastSwitchState != native[address+0x30],
+                        $"Bridge room{room:x2} restricted state-zero visit or frozen state diverged.");
+                }
+            }
+            _runtimeState.SetField("wScrollMode",1); native[0xcd00] = 1;
+            foreach (byte switches in new byte[] { 0,1,2,3,0 })
+            {
+                _runtimeState.SetWramByte(0xcdd3,switches);
+                native[0xcdd3] = switches;
+                for (int visit = 0; visit < 55; visit++)
+                {
+                    _entities.UpdateNativeInteractionPass(_player,++tick);
+                    native.AdvanceInteractions(tick);
+                    native.AdvanceTileGraphics();
+                    var capture = TasObjectSlots.Capture(_gameplaySession!,_player,true);
+                    foreach (var bridge in bridges)
+                    {
+                        int slot = _entities.InteractionSlot(bridge), address = 0xd040+slot*0x100;
+                        var captured = capture.Slots["interaction"][slot];
+                        var fields = new List<(string Field,int Expected)> { ("enabled",native[address]),("id",native[address+1]),
+                            ("subid",native[address+2]),("state",native[address+4]),("x_fixed",native.Word(address+0xc)),
+                            ("y_fixed",native.Word(address+0xa)),("substate",native[address+5]),("var03",native[address+3]),("var30",native[address+0x30]) };
+                        if (native[address+5] == 1) { fields.Add(("counter1",native[address+6])); fields.Add(("var31",native[address+0x31])); }
+                        foreach (var (field,expected) in fields)
+                            FailIf(captured.occupied != true || !captured.fields.ContainsKey(field) ||
+                                Convert.ToInt32(captured.fields[field]) != expected,
+                                $"Bridge room{room:x2} switch{switches:x2} visit{visit} field {field} differs.");
+                        foreach (var step in patterns[bridge])
+                            FailIf(_currentRoom.Layout[step.PackedPosition] != native[0xcf00+step.PackedPosition],
+                                $"Bridge room{room:x2} switch{switches:x2} tile{step.PackedPosition:x2} differs.");
+                    }
+                }
+            }
+        }
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateRoomLoadTileEventsRom()
     {
         // execute native layout decoding and the complete substitution caller;

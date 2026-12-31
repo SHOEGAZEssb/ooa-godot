@@ -22,14 +22,17 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
     internal override bool Finished { get; private protected set; }
     internal bool Initialized => _initialized;
     internal int ElapsedUpdates { get; private set; }
-    internal bool Flickers { get; private set; }
-    internal bool AlwaysUpdates { get; private set; }
+    internal int NativeSubId { get; private set; }
+    internal bool Flickers => (NativeSubId & 1) != 0;
+    internal bool AlwaysUpdates => (NativeSubId & 2) == 0;
+    internal int NativeVisibleFlags { get; private set; }
     internal int AnimationFrame => Math.Min(_animationFrame, _animation.Count - 1);
     internal int CurrentParameter => _animation[AnimationFrame].Parameter;
     internal int NativeAnimationCounter => Initialized ? _animationCounter : 0;
     internal Texture2D CurrentTexture => _animation[AnimationFrame].Texture;
     internal int ZHigh { get; private set; }
     internal int InteractionId { get; private set; }
+    internal int? NativeRenderOamFlags => _animation[AnimationFrame].NativeOamFlags;
 
     internal void Initialize(string assetRoot,
         Vector2 position,
@@ -59,8 +62,12 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
         ZHigh = (sbyte)(byte)zHigh;
         SelectAnimation(animation);
         _sound = sound;
-        Flickers = flickers;
-        AlwaysUpdates = alwaysUpdates;
+        // breakTileDebris.s consumes these physical subtype bits directly.
+        // Puff's default cue is SND_POOF, suppressed by bit 7; snow's
+        // source cue is already SND_NONE and does not require that bit.
+        NativeSubId = (flickers ? 1 : 0) | (alwaysUpdates ? 0 : 2) |
+            (interactionId == Oracles.InteractionId.Puff && sound == SoundId.MusNone ? 0x80 : 0);
+        NativeVisibleFlags = 0;
         _playSound = playSound ?? (static _ => { });
         Visible = false;
         QueueRedraw();
@@ -91,6 +98,10 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
         {
             _initialized = true;
             OnNativeInitialization();
+            // The common source sound/priority table chooses the exact
+            // objectSetVisible80 or objectSetVisible83 helper.
+            NativeVisibleFlags = InteractionId is Oracles.InteractionId.GrassDebris or
+                Oracles.InteractionId.RedGrassDebris or Oracles.InteractionId.SnowDebris ? 0x83 : 0x80;
             Visible = true;
             if (_sound != SoundId.MusNone)
                 _playSound(_sound);
@@ -100,6 +111,7 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
         if ((CurrentParameter & 0x80) != 0)
         {
             Finished = true;
+            NativeVisibleFlags = 0;
             Visible = false;
             return;
         }
@@ -107,9 +119,12 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
         // subid bit 0 uses (wFrameCounter XOR the interaction slot page) bit
         // 0. Neither effect age nor the spawning owner's slot sets this phase.
         if (Flickers)
+        {
             Visible = (((_frameCounter ?? throw new InvalidOperationException(
                 "breakTileDebris.s: flickering state1 requires native interaction timing."))()
                 ^ _interactionSlot) & 1) == 0;
+            NativeVisibleFlags = Visible ? NativeVisibleFlags | 0x80 : NativeVisibleFlags & 0x7f;
+        }
 
         _animationCounter--;
         if (_animationCounter == 0)
@@ -118,12 +133,19 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
             if (_animationFrame >= _animation.Count)
             {
                 Finished = true;
+                NativeVisibleFlags = 0;
                 Visible = false;
                 return;
             }
             _animationCounter = _animation[_animationFrame].Duration;
         }
         QueueRedraw();
+    }
+
+    internal override void ClearNativeScrollVisibility()
+    {
+        NativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
     }
 
     public override void _Draw()
@@ -182,7 +204,7 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
                 OracleOamCompositor.BuildOamTexture(
                     source, frame.EncodedOam, tileBase, palette),
                 frame.Duration,
-                frame.Parameter));
+                frame.Parameter, 8 | palette)); // imported common bank-1 graphics.
         }
         if (animation.Count < 2 ||
             (animation[^1].Parameter & 0x80) == 0)
@@ -196,4 +218,4 @@ internal partial class StationaryDebrisEffect : FixedEffectNode2D, INativeIntera
     }
 }
 
-internal sealed record StationaryDebrisEffectFrameRecord(Texture2D Texture, int Duration, int Parameter);
+internal sealed record StationaryDebrisEffectFrameRecord(Texture2D Texture, int Duration, int Parameter, int? NativeOamFlags = null);

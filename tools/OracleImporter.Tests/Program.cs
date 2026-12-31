@@ -18,6 +18,7 @@ try
     Oracles.Importer.Tests.NativeSelectorTests.Run(temporaryRoot);
     RunManifestTests(temporaryRoot);
     GeneratedGrayscalePngTests.Run(temporaryRoot);
+    RunNativeAnimationCursorTests();
     RunReferenceTests();
     RuntimeSourceSymbolTests.CheckGameAddresses(temporaryRoot);
     if (args is ["--verify-import-source", string source])
@@ -43,6 +44,29 @@ finally
     if (!resolved.StartsWith(temp, StringComparison.OrdinalIgnoreCase))
         throw new InvalidOperationException($"Refusing to remove non-temporary test path: {resolved}");
     Directory.Delete(resolved, recursive: true);
+}
+
+static void RunNativeAnimationCursorTests()
+{
+    // One introductory frame jumps backward into a distinct repeating
+    // stream. Cursors must follow the actual ROM addresses, not frame index.
+    var rom = new byte[0xc000];
+    rom[0x8120] = 4;
+    rom[0x8123] = 0xff; rom[0x8124] = 0xdc; // $4124 - $24 = $4100
+    rom[0x8100] = 5;
+    rom[0x8103] = 6;
+    rom[0x8106] = 0xff; rom[0x8107] = 0xf9; // jump to $4100
+    rom[0x8200] = 0x00; rom[0x8201] = 0x43; // OAM pointer $4300
+    rom[0x8300] = 1;
+    rom[0x8301] = 7; rom[0x8302] = 8; rom[0x8303] = 9; rom[0x8304] = 10;
+    var animation = new NativeAnimation(0x8120, 0x8200, 2, 3, true, true);
+    var cursors = new List<int>();
+    string withCursors = animation.Decode(rom, cursors);
+    Assert(withCursors == animation.Decode(rom) &&
+        withCursors == "4@7,8,9,10|5@7,8,9,10|6@7,8,9,10~1",
+        "Recording native cursors must not alter decoded rendering or loop metadata.");
+    Assert(cursors.SequenceEqual([0x4123, 0x4103, 0x4106]),
+        "Enemy native animation cursors must store the CPU address after each real three-byte frame, including a non-adjacent jump.");
 }
 
 static void RunSourceModelTests(string root)

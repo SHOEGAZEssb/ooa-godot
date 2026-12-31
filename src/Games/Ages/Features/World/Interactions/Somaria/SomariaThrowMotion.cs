@@ -11,6 +11,8 @@ internal sealed class SomariaThrowMotion(OracleRoomData room, SomariaPlacementDa
     private Vector2 _position;
     private int _z, _speedZ, _flags;
     internal Vector2 Position => _position.Floor();
+    internal Vector2 PrecisePosition => _position;
+    internal int ZFixed => _z;
     internal int ZHigh => (sbyte)(byte)(_z >> 8);
     internal int SpeedZ => _speedZ;
     internal int Angle { get; private set; }

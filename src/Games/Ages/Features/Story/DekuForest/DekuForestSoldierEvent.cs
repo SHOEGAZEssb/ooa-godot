@@ -100,8 +100,7 @@ internal sealed class DekuForestSoldierEvent :
 
     public void Cancel()
     {
-        if (_triggered)
-            _context.Player.EndCutsceneControl(this);
+        ReleaseInputControl();
         if (_soldier is not null &&
             GodotObject.IsInstanceValid(_soldier))
         {
@@ -114,7 +113,6 @@ internal sealed class DekuForestSoldierEvent :
         _menusDisabled = false;
         _warpRequested = false;
         _precisePosition = Vector2.Zero;
-        _context.Player.EndCutsceneControl(this);
     }
 
     public override RoomEventContext Context => _context;
@@ -129,6 +127,7 @@ internal sealed class DekuForestSoldierEvent :
             throw new InvalidOperationException(
                 "soldierSubid0aScript only supports disablemenu.");
         }
+        base.SetMenuEnabled(enabled);
         _menusDisabled = true;
     }
 
@@ -213,6 +212,7 @@ internal sealed class DekuForestSoldierEvent :
             throw new InvalidOperationException(
                 "wDisabledObjects was written before dropLinkHeldItem took cutscene control.");
         }
+        SetDisabledObjects(value);
     }
 
     public override void OrRoomFlag(int flag)
@@ -235,7 +235,10 @@ internal sealed class DekuForestSoldierEvent :
                 return;
 
             case "DropLinkHeldItem":
-                _context.Player.BeginCutsceneControl(owner: this);
+                // soldierSubid0aScript drops, rather than deletes, the held
+                // item and disables the normal Link handler via mask $01.
+                _context.Player.DropHeldItemsForScript();
+                _context.Player.BeginCutsceneControl(interruptBracelet: false, owner: this, retainsNativeNormalDispatch: true);
                 _triggered = true;
                 return;
 

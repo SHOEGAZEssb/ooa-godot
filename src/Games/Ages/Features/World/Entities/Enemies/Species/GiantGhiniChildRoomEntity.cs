@@ -21,7 +21,7 @@ internal sealed class GiantGhiniChildRoomEntity
                     () => child.IsDead
                         ? new EnemyDeathPuffSpawn(
                             child.Position,
-                            EnemyId: child.Record.Id, ZHigh: child.ZHigh)
+                            EnemyId: child.Record.Id, ZHigh: child.ZHigh, SourceEnemy: child)
                         : null,
                     (sourcePosition, strength) =>
                     {

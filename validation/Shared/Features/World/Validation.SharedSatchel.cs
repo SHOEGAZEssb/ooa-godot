@@ -45,6 +45,7 @@ public sealed partial class ValidationRoot
                 native[0xff94] = random.Rng1; native[0xff95] = random.Rng2;
                 var sounds = root._sound.AttachPlayRequestAudit();
                 int update = 0;
+                var capturedDustStates = new HashSet<(int Substate, bool FirstCloud, bool SecondCloud)>();
                 void Compare()
                 {
                     string context = $"{game}: Satchel ITEM 0x{scenario.Item:x2}, A={scenario.Primary}, update={++update}";
@@ -69,10 +70,24 @@ public sealed partial class ValidationRoot
                     var dust = entities.Entities<PegasusDustRoomEntity>();
                     FailIf(dust.Count != (native[0xdf00] == 0 ? 0 : 1),context + ": reserved Pegasus dust allocation differs.");
                     if (dust.Count != 0)
+                    {
+                        if (capturedDustStates.Add((dust[0].Substate, dust[0].Clouds[0] != 0, dust[0].Clouds[4] != 0)))
+                        {
+                            var capture = TasObjectSlots.Capture(root._gameplaySession!,player,true).Slots["item"][9];
+                            FailIf(capture.fields["oam_flags"] is not int flags || flags != native[0xdf1c] ||
+                                capture.fields["oam_tile_base"] is not int tile || tile != native[0xdf1d] ||
+                                capture.fields["animation_pointer"] is not int cursor || cursor != native.Word(0xdf22),
+                                context + ": live dust TAS OAM flags or tile base differs.");
+                            for (int offset = 0x30; offset <= 0x37; offset++)
+                                FailIf(capture.fields[$"var{offset:x2}"] is not byte actual || actual != native[0xdf00 + offset],
+                                    context + $": native dust TAS cloud register ${offset:x2} differs.");
+                        }
                         FailIf(dust[0].Substate != native[0xdf05] || dust[0].Position != new Vector2(native[0xdf0d],native[0xdf0b]) ||
                             dust[0].Visible != ((native[0xdf1a] & 0x80) != 0) || dust[0].TileBase != native[0xdf1d] || dust[0].OamFlags != native[0xdf1c] ||
+                            dust[0].NativeAnimationPointer != native.Word(0xdf22) ||
                             !dust[0].Clouds.SequenceEqual(Enumerable.Range(0,8).Select(index => native[0xdf30 + index]).ToArray()),
                             context + ": native dust initialization/clouds/presentation differs.");
+                    }
                     var rng = entities.Random.CaptureState();
                     FailIf(rng.Rng1 != native[0xff94] || rng.Rng2 != native[0xff95] || rng.Calls != random.Calls + native.RandomCalls,
                         context + ": shared RNG order differs.");

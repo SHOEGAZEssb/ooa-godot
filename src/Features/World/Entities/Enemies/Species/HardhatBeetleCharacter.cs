@@ -6,8 +6,9 @@ namespace Oracles;
 /// cannot enter holes, and converts sword collisions into recoil without
 /// losing health.
 /// </summary>
-internal partial class HardhatBeetleCharacter : EnemyCharacter
+internal partial class HardhatBeetleCharacter : EnemyCharacter, ITerrainShadowSource
 {
+    int? ITerrainShadowSource.TerrainShadowZHigh => !InitializationPending ? 0 : null;
     internal override bool InitializationPending => !_initialized;
     internal override bool CollisionEnabled => _initialized && base.CollisionEnabled;
     private EnemyTerrainMovement _movement = null!;
@@ -54,6 +55,7 @@ internal partial class HardhatBeetleCharacter : EnemyCharacter
         if (_initialized) return;
         ConsumeNativeStandardInit(_random);
         _initialized = true;
+        ZIndex = ObjectDrawPriority.BehindLinkZIndex; // ecom_setSpeedAndState8AndVisible: visiblec2.
         Visible = true;
     }
 

@@ -45,6 +45,22 @@ public sealed partial class ValidationRoot
                     $"{game}: the full dungeon arrival must leave Link hidden before its state-zero visit (walking={walking}).");
                 FailIf(session.Entities.Entities<KeeseCharacter>().Any(keese => keese.Health != 0),
                     $"{game}: the allocated Keese slots must not publish health before their first visit.");
+                var native = SharedNativeEnemyReference(rooms, player, EnemyId.Keese);
+                if (ages) native[0xcc05] = 2;
+                native.GeneratePlacementBuffer();
+                native.ParseObjectAddress(NativeObjectStreamDatabase.For(rooms.AssetRoot).Root(4,target));
+                var physical = TasObjectSlots.Capture(session,player,true).Slots["enemy"];
+                int checkedKeese=0;
+                foreach(var (entity,index) in session.Entities.EnemySlots.OccupiedSlots())
+                {
+                    if(entity.Node is not KeeseCharacter keese)continue;
+                    int at=0xd080+index*256;
+                    FailIf(native[at+1]!=EnemyId.Keese||native[at+4]!=0||
+                        !physical[index].fields.TryGetValue("stun_counter",out var counter)||Convert.ToInt32(counter)!=native[at+0x2e],
+                        $"{game}: actual placed pre-init Keese stun countdown differs.");
+                    checkedKeese++;
+                }
+                FailIf(checkedKeese==0,$"{game}: expected actual allocated Keese source pages.");
                 for (int offset = 0; offset < 16; offset++)
                     memory.SetWramByte(cursor + 2 + offset, 0);
                 memory.SetWramByte(cursor, nextSlot);

@@ -14,6 +14,7 @@ internal partial class MoldormSpawnerCharacter : EnemyCharacter
     private MoldormCharacter _head = null!;
     internal int State { get; private set; }
     internal bool CountsAsEnemy => _source.CountsAsEnemy && !IsDead;
+    internal EnemyCombatSourceDescriptor Source => _source;
     internal override bool CollisionEnabled => false;
 
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room,
@@ -27,12 +28,15 @@ internal partial class MoldormSpawnerCharacter : EnemyCharacter
         Visible = false; ZIndex = ObjectDrawPriority.BehindLinkZIndex;
     }
 
-    internal void UpdateFrame(ICollection<RoomEntitySpawn> spawns)
+    internal void UpdateFrame(ICollection<RoomEntitySpawn> spawns, byte? parentEnabled)
     {
         if (IsDead) return;
         if (State == 0) { ConsumeNativeStandardInit(_random); State = 1; }
         if (!_slots(3)) { Visible = true; return; }
-        for (int subid = 1; subid <= 3; subid++) spawns.Add(new MoldormChildSpawn(this, subid));
+        // moldorm_state1 transfers the spawner's actual enabled byte only
+        // to the head; each counted tail retains getFreeEnemySlot's $01.
+        for (int subid = 1; subid <= 3; subid++)
+            spawns.Add(new MoldormChildSpawn(this, subid, subid == 1 ? parentEnabled : (byte)1));
         Finish(); // count transfers to head; tails acquire two additional counts.
     }
 
@@ -53,4 +57,4 @@ internal partial class MoldormSpawnerCharacter : EnemyCharacter
     }
 }
 
-internal sealed record MoldormChildSpawn(MoldormSpawnerCharacter Spawner, int SubId) : RoomEntitySpawn;
+internal sealed record MoldormChildSpawn(MoldormSpawnerCharacter Spawner, int SubId, byte? NativeEnabled) : RoomEntitySpawn;

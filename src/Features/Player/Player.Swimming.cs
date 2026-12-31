@@ -51,6 +51,9 @@ public partial class Player
 			ClearTopDownSwimmingState();
 			_world.ClearItemParents(this);
 			ClearShieldParent();
+            // Source state01 probes walls before dispatching swimming.
+            ProbeNativeTopDownAdjacentWalls();
+            PublishDrowningEntrySpeed();
 			StartDrowning(HazardType.Lava);
 			return true;
 		}
@@ -64,7 +67,7 @@ public partial class Player
 			ClearTopDownSwimmingState();
 			return false;
 		}
-		NativeAdjacentWalls = _world.GetAdjacentWallsBitset(_precisePosition);
+		ProbeNativeTopDownAdjacentWalls();
 
 		// checkSwimmingOverSeawater returns nonzero with var2f bit 6;
 		// ordinary Flippers still drown on TILETYPE_SEAWATER ($fc).
@@ -77,6 +80,7 @@ public partial class Player
 			ClearTopDownSwimmingState();
 			_world.ClearItemParents(this);
 			ClearShieldParent();
+            PublishDrowningEntrySpeed();
 			StartDrowning(HazardType.Water);
 			return true;
 		}
@@ -85,6 +89,7 @@ public partial class Player
 		// State 3 clears it again while diving; clearing the swimming state
 		// alone (for example a Feather jump directly onto land) does not.
 		_nativeGroundCollisionDisabled = false;
+		SetNativeLinkCollisionEnabled(true);
 		if (_topDownSwimmingState is 0 or 1)
 		{
 			BeginTopDownSwimming(entryAngle);
@@ -115,7 +120,10 @@ public partial class Player
 			return true;
 		}
 		UpdateTopDownDiving(diveJustPressed);
+		// overworldSwimmingState3 sets c1, then c3 for diving.
+		PublishNativeLinkVisibility(TopDownDiving ? (byte)0xc3 : (byte)0xc1);
 		_nativeGroundCollisionDisabled = TopDownDiving;
+		SetNativeLinkCollisionEnabled(!TopDownDiving);
 		int inputAngle = AngleForVector(input);
 		if (inputAngle < 0x80)
 			UpdateFacing(input);
@@ -126,6 +134,19 @@ public partial class Player
 		FinalizeTopDownSwimmingUpdate(movementStart);
 		return true;
 	}
+
+    private void PublishDrowningEntrySpeed()
+    {
+        // overworldSwimmingState1 calls linkSetSwimmingSpeed before the
+        // water/lava drowning branches. It writes speed even though this
+        // visit requests state02 instead of running swimming movement.
+        var parameters = _topDownSwimmingData.Parameters;
+        _topDownMovementSpeedRaw = _topDownMovementTargetSpeedRaw = RingEffects.UsesFastSwim(_inventory)
+            ? parameters.FastSpeed : parameters.BaseSpeed;
+        _topDownMovementVelocityInterval = 3;
+        PublishNativeFlipperStroke(0);
+        _nativeDrowningEntrySpeedPublished = true;
+    }
 
 	private void BeginTopDownSwimming(int entryAngle)
 	{
@@ -150,6 +171,7 @@ public partial class Player
 		// linkSetSwimmingSpeed writes speed/target and var13=$03, retaining
 		// var12. Re-entering water must preserve its convergence phase.
 		_topDownSwimBurstState = 0;
+		PublishNativeFlipperStroke(0);
 		_topDownSwimBurstCounter = 0;
 		_topDownDiving = false;
 		if (ZIndex == DivingZIndex)
@@ -209,6 +231,7 @@ public partial class Player
 	private void UpdateMermaidImpulseVelocity(ref int angle, ref int speed, int target,
 		ref int velocityCounter, int inputAngle, bool movementAllowed = true)
 	{
+		_nativeMermaidImpulsePublished = true;
 		var parameters = MermaidSwimming;
 		// Immobilization suppresses a new impulse, not the preceding impulse
 		// or the native angle used by its convergence step.
@@ -254,6 +277,7 @@ public partial class Player
 			}
 
 			_topDownSwimBurstState = 1;
+			PublishNativeFlipperStroke(1);
 			int facingAngle = ((int)_facing * 8) & 0x1f;
 			for (int update = 0;
 				update < parameters.BurstTurnUpdates;
@@ -275,12 +299,14 @@ public partial class Player
 			if (_topDownSwimBurstState == 1)
 			{
 				_topDownSwimBurstState = 2;
+				PublishNativeFlipperStroke(2);
 				_topDownSwimBurstCounter =
 					parameters.BurstDecelerateUpdates;
 			}
 			else
 			{
 				_topDownSwimBurstState = 0;
+				PublishNativeFlipperStroke(0);
 				_topDownSwimSpeedRaw = baseSpeed;
 				_topDownSwimTargetSpeedRaw = baseSpeed;
 				UpdateTopDownSwimVelocity(
@@ -316,6 +342,25 @@ public partial class Player
 
 	private void AdvanceTopDownSwimmingAnimation() => AdvanceNativeLinkAnimation();
 
+	// $07 belongs to the actual diver or bubble scheduler on its write
+	// visit. Dormant movement state and presentation timers do not own it.
+	private bool _nativeTopDownDiveCounterPublished;
+	private bool _nativeSideScrollBubbleCounterPublished;
+
+	internal int? NativeSwimmingCounter2 => _nativeTopDownDiveCounterPublished ? _topDownDiveCounter :
+		_nativeSideScrollBubbleCounterPublished ? _sideScrollBubbleCounter : null;
+
+	private void ClearNativeSwimmingCounter2Publication() =>
+		_nativeTopDownDiveCounterPublished = _nativeSideScrollBubbleCounterPublished = false;
+
+	// clearLinkObject and clearWramBank1 both erase the physical $07.
+	// Retain the byte on ordinary swimming exits, never across that clear.
+	private void ResetNativeSwimmingCounter2()
+	{
+		_topDownDiveCounter = _sideScrollBubbleCounter = 0;
+		ClearNativeSwimmingCounter2Publication();
+	}
+
 	private void UpdateTopDownDiving(bool diveJustPressed)
 	{
 		if (diveJustPressed)
@@ -334,6 +379,7 @@ public partial class Player
 			return;
 
 		_topDownDiveCounter = (_topDownDiveCounter - 1) & 0xff;
+		_nativeTopDownDiveCounterPublished = true;
 		if (_topDownDiveCounter == 0)
 			SurfaceFromTopDownDive();
 	}
@@ -344,6 +390,7 @@ public partial class Player
 			_topDownSwimmingData.Parameters;
 		_topDownDiving = true;
 		_topDownDiveCounter = parameters.DiveUpdates;
+		_nativeTopDownDiveCounterPublished = true;
 		SetSwimmingAnimation(0x0c);
 		ZIndex = DivingZIndex;
 		_world.SpawnDrowningSplash(Position, HazardType.Water);
@@ -371,6 +418,7 @@ public partial class Player
 
 	private void FinalizeTopDownSwimmingUpdate(Vector2 movementStart)
 	{
+		_nativeSwimmingMotionPublished = true;
 		_walking = false;
 
 		Position = OracleObjectMath.ToPixelPosition(_precisePosition);
@@ -384,10 +432,11 @@ public partial class Player
 	{
 		// clearWramBank1 resets Link.var12, counter2 and the Mermaid
 		// impulse in var3e. Same-room water reentry retains those bytes.
+		ResetNativeSwimmingCounter2();
 		_topDownSwimVelocityCounter = 0;
-		_topDownDiveCounter = 0;
 		_topDownMermaidImpulseCounter = 0;
 		_sideScrollMermaidImpulseCounter = 0;
+		_nativeMermaidImpulsePublished = _nativeSideMermaidImpulsePublished = false;
 	}
 
 	private void ClearTopDownSwimmingState()
@@ -452,6 +501,8 @@ public partial class Player
 			CancelSwordAttack();
 			CancelShovelAction();
 			_sideScrollSwimmingState = 2;
+			// linkUpdateSwimming_sidescroll@swimmingState1 sets c1.
+			PublishNativeLinkVisibility(0xc1);
 			int swimSpeed = RingEffects.UsesFastSwim(_inventory)
 				? parameters.FastSwimSpeed
 				: parameters.SwimSpeed;
@@ -464,6 +515,7 @@ public partial class Player
 			// linkSetSwimmingSpeed writes var13=$03 after two LDI stores
 			// starting at speed ($10); var12 and var36 remain intact.
 			_sideScrollSwimBurstState = 0;
+			PublishNativeFlipperStroke(0);
 			if (!_inventory.HasTreasure(TreasureId.Flippers))
 			{
 				_sideScrollSwimmingState = 3;
@@ -480,6 +532,9 @@ public partial class Player
 		if (_sideScrollSwimmingState == 3)
 			return;
 
+		// linkUpdateSwimming_sidescroll@swimmingState2 sets bit7 even
+		// before the immobilized return.
+		SetNativeLinkCollisionEnabled(true);
 		if (movementAllowed && !_world.MovementDisabled)
 		{
 			int inputAngle = AngleForVector(input);
@@ -515,6 +570,7 @@ public partial class Player
 
 		_sideScrollBubbleCounter =
 			(_sideScrollBubbleCounter - 1) & 0xff;
+		_nativeSideScrollBubbleCounterPublished = true;
 		if ((_sideScrollBubbleCounter & 0x80) != 0)
 		{
 			// Link consumes the interval draw now. INTERAC_BUBBLE $91:$00
@@ -546,6 +602,7 @@ public partial class Player
 			}
 
 			_sideScrollSwimBurstState = 1;
+			PublishNativeFlipperStroke(1);
 			for (int update = 0;
 				 update < swimmingParameters.BurstTurnUpdates;
 				 update++)
@@ -571,12 +628,14 @@ public partial class Player
 			if (_sideScrollSwimBurstState == 1)
 			{
 				_sideScrollSwimBurstState = 2;
+				PublishNativeFlipperStroke(2);
 				_sideScrollSwimBurstCounter =
 					swimmingParameters.BurstDecelerateUpdates;
 			}
 			else
 			{
 				_sideScrollSwimBurstState = 0;
+				PublishNativeFlipperStroke(0);
 				_sideScrollSpeedRaw = baseSpeed;
 				_sideScrollTargetSpeedRaw = baseSpeed;
 				_sideScrollVelocityInterval = swimmingParameters.VelocityInterval;
@@ -607,6 +666,7 @@ public partial class Player
 		bool movementAllowed,
 		bool directionJustPressed)
 	{
+		_nativeSideMermaidImpulsePublished = true;
 		var parameters = MermaidSwimming;
 		SetSideScrollTerrainSpeed(
 			terrainMode: 0x10,

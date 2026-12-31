@@ -28,6 +28,7 @@ internal sealed class MonkeyRoomEntity : CutsceneCommandHost, IRoomEntity, IFixe
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     public int CollisionZ => _z >> 8;
     internal int Index => _record.Var03;
+    internal int NativeState => _initialized ? 1 : 0;
     internal int ZFixed => _z;
     internal int SpeedZ => _speedZ;
     internal int Substate => _substate;
@@ -114,12 +115,12 @@ internal sealed class MonkeyRoomEntity : CutsceneCommandHost, IRoomEntity, IFixe
         return true;
     }
     public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "Monkey";
-    public override void InitializeActorCollisionRadii(string actor) => _actor.InitializeCollisionRadii();
+    public override void InitializeActorCollisionRadii(string actor) => _actor.InitializeCollisionRadii(OracleGame.Ages);
     public override void SetActorButtonSensitive(string actor) => _actor.SetScriptButtonSensitive(true);
+    protected override Player NativeButtonProtectionPlayer => _player!;
     public override bool TryConsumeActorButton(CutsceneActorId actor)
     {
         bool pressed = _pressed; _pressed = false;
-        if (pressed) _player!.ApplyInteractionInvincibility(0x80);
         return pressed;
     }
     public override int ReadMemory(string binding) => binding switch {

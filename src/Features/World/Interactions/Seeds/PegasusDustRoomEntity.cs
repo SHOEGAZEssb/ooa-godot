@@ -16,7 +16,9 @@ internal sealed partial class PegasusDustRoomEntity : TransitionOffsetNode2D,
     internal int NativeCounter => _counter;
     internal int NativeAnimationCounter => _frameCounter;
     internal int NativeAnimationParameter { get; private set; }
+    internal int NativeAnimationPointer { get; private set; }
     internal int NativeZFixed => _z << 8;
+    internal int NativeVisibleFlags { get; private set; }
     internal int OamFlags { get; private set; }
     internal int TileBase { get; private set; }
     internal ReadOnlySpan<byte> Clouds => _clouds;
@@ -35,6 +37,19 @@ internal sealed partial class PegasusDustRoomEntity : TransitionOffsetNode2D,
     void IAlwaysUpdateDuringScreenTransitionRoomEntity.UpdateDuringScreenTransition(RoomEntityFrame frame)
         => UpdateFrame(frame, Array.Empty<RoomEntitySpawn>());
 
+    private void SetNativeVisibility(bool visible)
+    {
+        // dust.s uses objectSetVisible80, objectSetInvisible (clear bit7).
+        NativeVisibleFlags = visible ? 0x80 : NativeVisibleFlags & 0x7f;
+        Visible = visible;
+    }
+
+    internal override void ClearNativeScrollVisibility()
+    {
+        NativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
+    }
+
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         if (Substate == 0)
@@ -45,7 +60,7 @@ internal sealed partial class PegasusDustRoomEntity : TransitionOffsetNode2D,
             OamFlags = _pegasus.Data.DustFlags;
             TileBase = _pegasus.Data.DustTile;
             SetFrame(0, 0, applyTile: false);
-            Visible = true;
+            SetNativeVisibility(true);
         }
         else if (Substate == 1)
         {
@@ -54,11 +69,11 @@ internal sealed partial class PegasusDustRoomEntity : TransitionOffsetNode2D,
             TileBase = entry.Parameter & 0x7f;
             OamFlags = ((OamFlags + 1) & 0xfb) ^ 0x60;
             if ((entry.Parameter & 0x80) != 0)
-            { OamFlags = 0x0b; _z = 0; Visible = false; Substate = 2; }
+            { OamFlags = 0x0b; _z = 0; SetNativeVisibility(false); Substate = 2; }
         }
         else
         {
-            if (!_pegasus.Active) { Finished = true; Visible = false; return; }
+            if (!_pegasus.Active) { Finished = true; SetNativeVisibility(false); return; }
             if ((_subid & 1) != 0)
             {
                 _subid = 0;
@@ -72,14 +87,14 @@ internal sealed partial class PegasusDustRoomEntity : TransitionOffsetNode2D,
             }
             _counter = (_counter - 1) & 255;
             int slot = (_counter & 1) * 4;
-            Visible = (_clouds[slot] & 0x80) != 0;
+            SetNativeVisibility((_clouds[slot] & 0x80) != 0);
             if (Visible)
             {
                 if (++_clouds[slot] >= 0x82)
                 {
                     _clouds[slot] = 0x80;
                     if (++_clouds[slot + 1] >= 3)
-                    { Array.Clear(_clouds, slot, 4); Visible = false; QueueRedraw(); return; }
+                    { Array.Clear(_clouds, slot, 4); SetNativeVisibility(false); QueueRedraw(); return; }
                 }
                 Position = new Vector2(_clouds[slot + 3], _clouds[slot + 2]);
                 SetFrame(_clouds[slot + 1] + 1, 0, applyTile: true);
@@ -93,6 +108,7 @@ internal sealed partial class PegasusDustRoomEntity : TransitionOffsetNode2D,
         var entry = OracleGraphicsCache.GetAnimationDefinition(_pegasus.Data.Animations[animation]).Frames[frame];
         _frame = frame; _frameCounter = entry.Duration; _oam = entry.EncodedOam;
         NativeAnimationParameter = entry.Parameter;
+        NativeAnimationPointer = _pegasus.Data.AnimationCursors[animation][frame];
         if (applyTile) TileBase = entry.Parameter & 0x7f;
     }
 

@@ -5,21 +5,50 @@ internal sealed partial class SeasonsOpeningActor
 {
     private int _targetY, _delay, _wait, _beadKind;
     private Vector2 _beadOrigin;
+    // dinImprisonedEvent.s uses $46 for either the script wait or
+    // the bead countdown/lifetime, and $47 for the particle delay.
+    internal int ImprisonmentCounter1 => Subid is 0 or 1 or 5 ? Runner.NativeCounter1 : _counter;
+    internal int ImprisonmentCounter2 => _counter2;
+    internal int ImprisonmentAngle => _angle;
+    internal int ImprisonmentSpeed => _speed;
+    // objectSetPositionInCircleArc and the source bead teleports replace
+    // YH/XH without disturbing the live low coordinate bytes.
+    private void SetImprisonmentPositionHigh(int x, int y)
+    {
+        var current = OracleObjectPosition.FromPixels(Node.Position);
+        Node.Position = new OracleObjectPosition(
+            (ushort)(((y & 0xff) << 8) | (current.YFixed & 0xff)),
+            (ushort)(((x & 0xff) << 8) | (current.XFixed & 0xff))).PrecisePosition;
+    }
     private void InitializeImprisonment()
     {
         switch (Subid)
         {
-            case 0: Script("dinImprisonedScript_setDinCoords"); break;
-            case 1: Script("dinImprisoned_OnoxExplainsMotive"); break;
-            case 5: Script("dinImprisoned_OnoxSaysComeIfYouDare"); break;
-            case 2: break;
+            case 0:
+                Script("dinImprisonedScript_setDinCoords");
+                Node.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true); // c2
+                break;
+            case 1:
+                Script("dinImprisoned_OnoxExplainsMotive");
+                Node.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex); // 82
+                break;
+            case 5:
+                Script("dinImprisoned_OnoxSaysComeIfYouDare");
+                Node.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex); // 82
+                break;
+            case 2:
+                Node.SetExplicitDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex); // 81
+                break;
             case 3:
                 _counter2 = (_session.Random.Next().Value & 7) + 1;
                 _angle = (Variable * 4 + 0x10) & 0x1f; _speed = 0x78;
-                Node.Hide(); break;
+                Node.SetExplicitDrawPriority(ObjectDrawPriority.FixedHighPriorityZIndex); // 80
+                Node.HideNativeSprite(); break;
             case 4:
                 _counter = Variable == 0 ? 10 : 20;
-                if (Variable != 0) SetAnimation(5); break;
+                if (Variable != 0) SetAnimation(5);
+                Node.SetExplicitDrawPriority(Variable == 0 ? ObjectDrawPriority.FixedLowPriorityZIndex : ObjectDrawPriority.BehindLinkZIndex);
+                break;
             default: throw Unsupported();
         }
     }
@@ -38,8 +67,11 @@ internal sealed partial class SeasonsOpeningActor
                 if (_session.Signal(0) == 0x0e) { Delete(); return; }
                 if (_session.Signal(0) == 0x0d)
                 {
-                    if (State == 0) { State++; Node.Position = new(0x81, 0x4a); SetAnimation(0x0e); }
-                    int[] wave = [0, -1, -2, -1]; SetZ(wave[(_session.FrameCounter >> 3) & 3] << 8);
+                    if (State == 0) { State++; SetImprisonmentPositionHigh(0x81, 0x4a); SetAnimation(0x0e); }
+                    // objectOscillateZ_body only writes ZH every eighth
+                    // native update and uses the imported eight-phase table.
+                    if ((_session.FrameCounter & 7) == 0)
+                        SetZ((_session.OpeningData.OscillatingHeight(_session.FrameCounter) << 8) | (ZFixed & 0xff));
                 }
                 Node.AdvanceAnimationUpdates(1); Runner.AdvanceFrame(); break;
             case 1:
@@ -55,7 +87,7 @@ internal sealed partial class SeasonsOpeningActor
                 }
                 else if (State == 1 && _session.Signal(0) == 0x0e)
                 {
-                    State = 2; Node.Hide(); Script("dinImprisonedScript_OnoxSendsTempleDown");
+                    State = 2; Node.HideNativeSprite(); Script("dinImprisonedScript_OnoxSendsTempleDown");
                 }
                 else if (State == 2) Runner.AdvanceFrame();
                 break;
@@ -80,10 +112,12 @@ internal sealed partial class SeasonsOpeningActor
                 _targetY = Variable < 2 ? 0x30 : 0x60;
                 _delay = new[] { 0x3c, 0x46, 0x50, 0x5a }[Variable];
                 _wait = new[] { 0x5a, 0x50, 0x46, 0x3c }[Variable];
-                Node.Position = new(xs[Variable], ys[Variable]); _counter = 0x3c;
+                SetImprisonmentPositionHigh(xs[Variable], ys[Variable]); _counter = 0x3c;
                 goto case 1;
             case 1:
-                if (Tick()) { State++; Node.Show(); } else Node.Visible = !Node.Visible;
+                if (Tick()) { State++; Node.ShowInitializedPresentation(); }
+                else if (Node.Visible) Node.HideNativeSprite();
+                else Node.ShowInitializedPresentation();
                 break;
             case 2:
                 if (--_delay != 0) return;
@@ -106,16 +140,18 @@ internal sealed partial class SeasonsOpeningActor
             case 5:
                 if (Tick())
                 {
-                    Node.Show(); _counter = 0x28; Node.Position = new(xs[Variable + 4], ys[Variable + 4]); State++; return;
+                    Node.ShowInitializedPresentation(); _counter = 0x28; SetImprisonmentPositionHigh(xs[Variable + 4], ys[Variable + 4]); State++; return;
                 }
                 _angle = (_angle + 1) & 0x1f;
                 var offset = NativeObjectMovement.CircleArcOffset(_session.Memory, 0x20, _angle);
-                Node.Position = new(0x82 + offset.X, 0x48 + offset.Y); break;
+                SetImprisonmentPositionHigh(0x82 + offset.X, 0x48 + offset.Y); break;
             case 6:
                 if (!Tick()) return;
                 _speed = 0x14; _counter = 0x3c; _angle = angles[Variable + 4]; State++;
+                // objectCopyPosition copies high bytes to the new slot.
+                var childOrigin = OracleObjectPosition.FromPixels(Node.Position).PixelPosition;
                 for (int child = 1; child >= 0; child--)
-                    if (_session.ActiveOpening.Spawn(0x4f, 4, Node.Position, child) is { } actor) { actor._angle = _angle; actor._speed = _speed; }
+                    if (_session.ActiveOpening.Spawn(0x4f, 4, childOrigin, child) is { } actor) { actor._angle = _angle; actor._speed = _speed; }
                 break;
             case 7:
                 Move(_speed, _angle);
@@ -128,9 +164,12 @@ internal sealed partial class SeasonsOpeningActor
     }
     private void EmitParticles(Vector2 origin, int lifetime, int kind)
     {
+        // The emitter writes the separate origin bytes ($70/$71), not
+        // physical coordinates. The new hidden page is still at zero.
+        var originHigh = OracleObjectPosition.FromPixels(origin).PixelPosition;
         for (int index = 7; index >= 0; index--)
-            if (_session.ActiveOpening.Spawn(0x4f, 3, origin, index) is { } actor)
-            { actor._counter = lifetime; actor._beadOrigin = origin; actor._beadKind = kind; }
+            if (_session.ActiveOpening.Spawn(0x4f, 3, Vector2.Zero, index) is { } actor)
+            { actor._counter = lifetime; actor._beadOrigin = originHigh; actor._beadKind = kind; }
     }
     private void BeadParticles()
     {
@@ -142,13 +181,13 @@ internal sealed partial class SeasonsOpeningActor
             if (_beadKind == 0)
             {
                 var offset = NativeObjectMovement.CircleArcOffset(_session.Memory, 0x38, Variable * 4);
-                Node.Position = _beadOrigin + new Vector2(offset.X, offset.Y);
+                SetImprisonmentPositionHigh((int)_beadOrigin.X + offset.X, (int)_beadOrigin.Y + offset.Y);
             }
-            else Node.Position = _beadOrigin;
-            Node.Show(); State = 1; return;
+            else SetImprisonmentPositionHigh((int)_beadOrigin.X, (int)_beadOrigin.Y);
+            Node.ShowInitializedPresentation(); State = 1; return;
         }
         Move(_speed, _angle); Node.AdvanceAnimationUpdates(1);
         if (Node.CurrentAnimationParameter != 0xff) return;
-        State = 0; _counter2 = (_session.Random.Next().Value & 7) + 1; Node.Hide();
+        State = 0; _counter2 = (_session.Random.Next().Value & 7) + 1; Node.HideNativeSprite();
     }
 }

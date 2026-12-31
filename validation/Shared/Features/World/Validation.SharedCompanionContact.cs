@@ -20,6 +20,7 @@ public sealed partial class ValidationRoot
         rom[0xcbca] = 0; // enable the enemy collision pass against the rider.
         rom[0xcc2c] = 0xd1;
         rom[0xd001] = 0x09; // SPECIALOBJECT_LINK_RIDING_ANIMAL, state 1
+        rom[0xd029] = 1; // fresh normal Link retains its source fractional-damage register.
         rom[0xd100] = 3;
         rom[0xd101] = (byte)id;
         rom[0xd104] = AnimalCompanionState.Riding;
@@ -96,7 +97,10 @@ public sealed partial class ValidationRoot
             string context = $"{game} $0:{room:x2} mount ${id:x2} vs Buzz Blob $18, update {tick}, batched={batched}";
             FailIf(!link.CompanionRideActive || link.Position != new Vector2(rom[0xd00d], rom[0xd00b]) ||
                 link.HealthQuarters != rom[health] || (link.PendingContactDamageRaw & 0xff) != rom[0xd025] ||
-                link.InvincibilityFrames != rom[0xd02b] || link.KnockbackFrames != rom[0xd02d],
+                link.InvincibilityFrames != rom[0xd02b] || link.KnockbackFrames != rom[0xd02d] ||
+                link.NativeDamageAccumulator != rom[0xd029] ||
+                link.NativeContactSignal != (rom[0xd02a] != 0) ||
+                link.NativeKnockbackAngle != rom[0xd02c],
                 $"{context}: HP {link.HealthQuarters}/{rom[health]}, damage {link.PendingContactDamageRaw & 0xff}/{rom[0xd025]}, " +
                 $"invincibility {link.InvincibilityFrames}/{rom[0xd02b]}, recoil {link.KnockbackFrames}/{rom[0xd02d]}, " +
                 $"position {link.Position}/{rom[0xd00d]},{rom[0xd00b]}.");

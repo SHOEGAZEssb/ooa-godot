@@ -62,6 +62,19 @@ public sealed partial class ValidationRoot
                     int direction = input == Vector2.Up ? 0x40 : input == Vector2.Down ? 0x80
                         : input == Vector2.Right ? 0x10 : input == Vector2.Left ? 0x20 : 0;
                     rom.UpdateLinkItems(session.Entities.FrameCounter, direction | buttons);
+                    if (item is TreasureId.SeedSatchel or TreasureId.Slingshot)
+                    {
+                        var captured = TasObjectSlots.Capture(session, player, true).Slots["special"];
+                        for (int slot = 2; slot < 6; slot++)
+                        {
+                            int at = 0xd000 + slot * 256;
+                            if (rom[at] == 0 || rom[at + 1] != item) continue;
+                            foreach (var (field, offset) in new (string, int)[] {
+                                ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4) })
+                                FailIf(!captured[slot].fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[at+offset],
+                                    $"{game}: seed parent slot {slot} {field}={value}/{rom[at+offset]}.");
+                        }
+                    }
                     if (session.Entities.Entities<EmberSeedEffect>().Any(seed => seed.State != EmberState.Initializing))
                         FailIf(!Enumerable.Range(0,8).Any(slot => memory.ReadWramByte(headers + slot * 2) == seedHeader),
                             $"{game}: native seed item state zero must admit its common graphics header.");

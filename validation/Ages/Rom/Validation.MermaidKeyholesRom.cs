@@ -67,6 +67,9 @@ public partial class ValidationRoot
                         key.Visible != ((rom[slot + 0x1a] & 0x80) != 0),context + ": key sprite state/clock/XYZ/speed/visibility differs.");
                     if (key.State != 0)
                     {
+                        var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][(slot>>8)-0xd0].fields;
+                        FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=rom[slot+0x1c],
+                            context + $": original key sprite palette {palette}/{rom[slot+0x1c]} differs.");
                         byte header = InteractionGraphicsHeaders.For(_rooms.AssetRoot).Get(InteractionId.OverworldKeySprite, key.SubId);
                         int gfx = _runtimeState.FieldAddress("wLoadedObjectGfx");
                         FailIf(!Enumerable.Range(0, 8).Any(i => rom[gfx + i*2] == header && rom[gfx + i*2+1] != 0) ||

@@ -50,6 +50,7 @@ public sealed partial class ValidationRoot
                             _runtimeState.ReadWramByte(AgesWramAddress.wDisableScreenTransitions) != rom[0xcc91] ||
                             _player.HealthQuarters != rom[0xc6aa] ||
                             _player.PendingContactDamageRaw != unchecked((sbyte)rom[0xd025]) ||
+                            pollution && rom[0xd02a] != 0 && _player.NativeContactMask != rom[0xd02a] ||
                             _player.InvincibilityFrames != unchecked((sbyte)rom[0xd02b]) ||
                             SomariaPrivate<float>(_player, "_enemyKnockbackFrames") != rom[0xd02d] ||
                             _runtimeState.ReadField("wLinkForceState") != rom[0xcc4f] ||

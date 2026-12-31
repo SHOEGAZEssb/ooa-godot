@@ -121,6 +121,14 @@ public sealed partial class ValidationRoot
                     // swordParent.s @enemyContact adds var3a to Link's damage byte after
                     // updateLinkDamageTaken. Only the next Link update consumes it.
                     swingUpdate++;
+                    if (rom[0xd200] != 0)
+                        FailIf(player.NativeSwordParentEnabled != rom[0xd200] ||
+                            s.Memory.ReadWramByte(0xd220) != rom[0xd220] ||
+                            s.Memory.ReadWramByte(0xd221) != rom[0xd221],
+                            $"{at} native sword parent priority/animation " +
+                            $"{player.NativeSwordParentEnabled:x2}/{rom[0xd200]:x2}, " +
+                            $"{s.Memory.ReadWramByte(0xd220):x2}/{rom[0xd220]:x2}, " +
+                            $"{s.Memory.ReadWramByte(0xd221):x2}/{rom[0xd221]:x2}.");
                     int pending = chargePenalty && swingUpdate == swingEnd ? pendingPenalty : 0;
                     int expectedHealth = initialHealth - (chargePenalty && swingUpdate > swingEnd ? penaltyQuarters : 0);
                     FailIf(player.IsAttacking != (rom[weapon] != 0) || player.IsAttacking != (swingUpdate < swingEnd) ||
@@ -213,10 +221,15 @@ public sealed partial class ValidationRoot
                         hit = tick;
                         FailIf(hit <= spawned || (rom[part + contact] & 0x7f) != (guarded ? shieldLevel : 0),
                             $"{at} expected the first shot to reach Link in flight, collision ${rom[part+contact]:x2}.");
+                        if (child.Node is WizzrobeProjectile && !guarded)
+                            FailIf(rom[link + contact] == 0 || player.NativeContactMask != rom[link + contact],
+                                $"{at} actual Wizzrobe body-contact reaction flags differ.");
                     }
                     if (child.Node is WizzrobeProjectile projectile)
-                        FailIf(projectile.PendingCollision != ((rom[part + contact] & hitMask) != 0) ||
-                            projectile.InvincibilityCounter != (sbyte)rom[part + 0x2b],
+                        FailIf(entities.PartSlots.ReadPublishedEnabled(child!) != rom[part] ||
+                            projectile.PendingCollision != ((rom[part + contact] & hitMask) != 0) ||
+                            projectile.InvincibilityCounter != (sbyte)rom[part + 0x2b] ||
+                            projectile.State != 0 && (rom[part + 0x24] & 0x80) != 0 && projectile.NativeReactionMask != rom[part + 0x3e],
                             $"{at} Wizzrobe shot contact {projectile.PendingCollision}/{rom[part+contact]:x2} inv {projectile.InvincibilityCounter}/{(sbyte)rom[part+0x2b]}.");
                     if (child.Node is LynelBeamRoomEntity boltEntity)
                         FailIf(boltEntity.Palette != (rom[part + 0x1c] & 7), $"{at} Lynel beam palette.");

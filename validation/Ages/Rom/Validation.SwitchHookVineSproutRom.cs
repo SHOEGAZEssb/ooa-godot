@@ -21,7 +21,10 @@ public sealed partial class ValidationRoot
             byte saved = SomariaPrivate<byte>(vine, "_underlyingTile");
             var rom = new EnemyStatusRom(_currentRoom, _saveData, 0);
             const int address = 0xd080;
-            rom[address] = 1; rom[address + 1] = AgesEnemyId.VineSprout;
+            var placement = new BraceletRom(_currentRoom, _player.Position, 2, 0xff);
+            placement.LoadSave(_saveData);
+            placement.ParseObjectStream([0xf7,0,0x62,(byte)vine.NativeSubId,0,0,0xff]);
+            rom[address] = placement[0xd080]; rom[address + 1] = AgesEnemyId.VineSprout;
             rom[address + 2] = (byte)vine.NativeSubId;
             rom[address + 4] = 1; rom[address + 6] = (byte)vine.NativeCounter;
             rom.Word(address + 10, (int)(origin.Y * 256));
@@ -43,6 +46,10 @@ public sealed partial class ValidationRoot
             {
                 vine.UpdateFrame(new(_player, update, false, null), []);
                 rom.Update(update++, _player.Position);
+                int page = _entities.EnemySlots.IndexOf(vine);
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][page];
+                FailIf(!captured.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[address],
+                    $"Vine actual allocation retained through hook update {update} differs.");
                 FailIf(vine.NativeState != rom[address + 4] || vine.NativeSubstate != rom[address + 5] ||
                     vine.NativeCounter != rom[address + 6] || (vine.NativeZFixed & 0xffff) != rom.Word(address + 14) ||
                     vine.Position != new Vector2(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f) ||

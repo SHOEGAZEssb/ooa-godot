@@ -14,6 +14,8 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
     private Vector2 _precise;
     private int _counter,_counter2,_z,_speedZ,_direction,_palette,_motion,_preset,_presetIndex,_jumpSpeed,_airAnimation;
     private int _twinrovaAnimation=-1;
+    // monkey9Disappearance uses var38 for turning waits, not counter1.
+    private int _monkeyTurnCounter;
     private bool _scriptEnded,_pressed;
     private int _noteFrame=-1;
     private bool _flowerCreated;
@@ -24,6 +26,19 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
     internal int Substate {get;private set;}
     internal Vector2 PrecisePosition => _precise;
     internal int ZFixed => _z;
+    internal bool NativeVisible => _actor.Visible;
+    internal int? NativeVisibleFlags => State == 0 ? 0 : _actor.NativeDrawFlags;
+    internal int NativeRenderOamFlags =>
+        (InteractionGraphicsHeaders.For(_actor.AssetRoot).GetInitialOamFlags(Id,SubId) & 0xf8) | _actor.Record.Palette;
+    internal bool RescueMonkey => Id == 0x39 && SubId == 4;
+    internal int NativeMonkeyIndex => _index;
+    internal int NativeMonkeyCounter1 => _counter;
+    internal int NativeMonkeyCounter2 => _counter2;
+    internal int NativeMonkeyAnimationCounter => State == 0 ? 0 : _actor.CurrentAnimationCounter;
+    internal int NativeMonkeyAnimationParameter => State == 0 ? 0 : _actor.CurrentAnimationParameter;
+    internal int? NativeMonkeyVisibleFlags => State == 0 ? 0 : _actor.NativeDrawFlags;
+    internal int? NativeMonkeyPalette => State == 0 ? null : _palette;
+    internal int? NativeMonkeySpeedZ => Substate >= 4 && _index is 0 or 1 or 2 or 4 or 9 ? _speedZ : null;
     public Node2D Node => _actor;
     public bool Finished {get;private set;}
     public bool UpdatesDuringDialogue => State==0 || Id is 0x87 or 0x93;
@@ -72,9 +87,11 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
         switch(Id)
         {
             case 0x36:
+                _actor.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
                 SetAnimation(Read(0xcfd0)==3?2:5);_actor.Visible=Read(0xcfd0)==3;
                 Start(Read(0xcfd0)==3?"nayru-song":"nayru-arrival");break;
             case 0x37:
+                _actor.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
                 SetAnimation(1);_actor.Visible=Read(0xcfd0)==3;
                 Start(Read(0xcfd0)==3?"ralph-greeting":"ralph-arrival");break;
             case 0x87:
@@ -85,9 +102,11 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
                 SetAnimation(Read(0xcfd0)==3?1:0);Start("maku");
                 _actor.SetFixedDrawPriority(ObjectDrawPriority.FixedLowPriorityZIndex);
                 CreateFlower();break;
-            case 0x8d: SetAnimation(3);SetPosition(new(0x88,0x40));_actor.Visible=false;Start("cloaked");break;
-            case 0x3c: SetPalette(6);SetAnimation(3);_counter=60;break;
-            case 0x3d: SetAnimation(3);_counter=220;break;
+            case 0x8d: SetAnimation(3);SetPosition(new(0x88,0x40));_actor.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex,withTerrainEffects:true);_actor.HideNativeSprite();Start("cloaked");break;
+            case 0x3c:
+                _actor.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
+                SetPalette(6);SetAnimation(3);_counter=60;break;
+            case 0x3d: _actor.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex,withTerrainEffects:true);SetAnimation(3);_counter=220;break;
             case 0x39: InitializeMonkey();break;
             case 0x93: InitializeTwinrova();break;
             default:throw new NotSupportedException($"Nayru rescue: INTERAC${Id:x2}:${SubId:x2}.");
@@ -194,7 +213,11 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
         _counter2=_context.Entities.Random.Next().Value&15;
         _actor.AdjustInitialAnimationCounter(_counter2-7);
         _speedZ=_jumpSpeed=unchecked((short)_data.Table("monkey-jumps")[_context.Entities.Random.Next().Value&3]);
-        _counter2=60;SetPalette(6);_actor.Visible=false;
+        _counter2=60;SetPalette(6);
+        // interactionCode39 state0 publishes $c2, then @subid4Init
+        // clears only its draw bit. Keep the actual terrain/priority bits.
+        _actor.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
+        _actor.HideNativeSprite();
         if(_index==9) {SetPosition(new(0x24,0x64));_motion=1;}
         if(_index==8)
         {
@@ -211,17 +234,29 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
             case 0:if(--_counter2==0) Substate=1;return;
             case 1:if(--_counter==0) {_counter=60;Substate=2;_context.Sound.PlaySound(SoundId.SndGaleSeed);}return;
             case 2:
-                if(--_counter==0) {_counter=60;Substate=3;_actor.Visible=true;}
-                else _actor.Visible=(FrameCounter&1)!=0;return;
+                if(--_counter==0) {_counter=60;Substate=3;_actor.ShowInitializedPresentation();}
+                else if((FrameCounter&1)!=0) _actor.ShowInitializedPresentation();
+                else _actor.HideNativeSprite();
+                return;
             case 3:
-                if(--_counter==0) {Substate=4;SetPalette(_index==5?2:3);if(_index==8) {_counter=180;SetPalette(2);}}
+                if(--_counter==0)
+                {
+                    Substate=4;SetPalette(_index==5?2:3);
+                    // @substate3 writes palette 2 to the bowtie child, not its parent.
+                    if(_index==8) _counter=180;
+                }
                 return;
             default:
                 if(_index==9) {UpdateWalkingMonkey();return;}
                 if(_index is 0 or 1 or 2 or 4)
                 {if(OracleObjectMath.UpdateSpeedZ(ref _z,ref _speedZ,0x10)) _speedZ=_jumpSpeed;}
                 _actor.AdvanceAnimationUpdates(1);
-                if(_index==8 && --_counter==0) Write(0xcfdf,0xff);return;
+                if(_index==8)
+                {
+                    _counter=(_counter-1)&255;
+                    if(_counter==0) Write(0xcfdf,0xff);
+                }
+                return;
         }
     }
     private void UpdateWalkingMonkey()
@@ -232,11 +267,11 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
         if(Substate==5)
         {
             if(!OracleObjectMath.UpdateSpeedZ(ref _z,ref _speedZ,0x20)) MoveRaw(0x28,_direction);
-            else {_speedZ=-0x100;if(++_motion==3) {Substate=6;_counter=16;}}
+            else {_speedZ=-0x100;if(++_motion==3) {Substate=6;_monkeyTurnCounter=16;}}
         }
-        else if(Substate==6 && --_counter==0)
-        {_counter=16;Substate=7;_direction^=0x10;SetAnimation((_direction&0x10)==0?8:3);_speedZ=-0x100;}
-        else if(Substate==7 && --_counter==0) {_motion=0;Substate=5;}
+        else if(Substate==6 && --_monkeyTurnCounter==0)
+        {_monkeyTurnCounter=16;Substate=7;_direction^=0x10;SetAnimation((_direction&0x10)==0?8:3);_speedZ=-0x100;}
+        else if(Substate==7 && --_monkeyTurnCounter==0) {_motion=0;Substate=5;}
     }
     private void InitializeTwinrova()
     {
@@ -283,6 +318,7 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
     public bool BlocksLink(Vector2 center) => _actor.BlocksLinkCenter(center);
     public bool TryInteract(Player player) {if(!_actor.ScriptButtonSensitive||!_actor.CanTalkTo(player)) return false;_pressed=true;return true;}
     public override bool HasActorBinding(CutsceneActorId actor) => actor.Value=="Actor";
+    protected override Player NativeButtonProtectionPlayer => _context.Player;
     public override bool TryConsumeActorButton(CutsceneActorId actor) {bool pressed=_pressed;_pressed=false;return pressed;}
     public override void SetActorButtonSensitive(string actor) => _actor.SetScriptButtonSensitive(true);
     public override void SetActorCollisionRadii(string actor,int radiusY,int radiusX) => _actor.SetCollisionRadii(radiusY,radiusX);
@@ -316,14 +352,21 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
         else if(EscapeCompanion&&address is 0x4b or 0x4d)SetPosition(address==0x4b?new(_precise.X,value+_precise.Y%1):new(value+_precise.X%1,_precise.Y));
         else throw UnsupportedCommand($"object byte${address:x2}");}
     public override void SetInputEnabled(bool enabled)
-    {Write(AgesWramAddress.wDisabledObjects,enabled?0:0x81);Write(AgesWramAddress.wMenuDisabled,enabled?0:0x80);if(enabled)_context.Player.EndCutsceneControl();else _context.Player.ClearNativeItemParents();}
+    {
+        NativeScriptInputControl.SetEnabled(_context.Entities.RuntimeState, _context.Player, enabled);
+        if (enabled) _context.Player.EndCutsceneControl();
+    }
     public override void PlaySound(int sound) => _context.Sound.PlaySound(sound);
     public override void RunNativeHandler(string handler)
     {
         var pieces=handler.Split(':');
         switch(pieces[0])
         {
-            case "Reveal":if(CreditsMakuActor)_actor.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);_actor.Visible=true;break;
+            case "Reveal":
+                // cloakedTwinrova scriptHelp explicitly writes $82, not just bit7.
+                if(CreditsMakuActor || Id==0x8d)_actor.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+                if(Id==0x8d)_actor.SetScriptVisible(true);else _actor.Visible=true;
+                break;
             case "CreditsJump":Substate++;break;
             case "CreditsExclaim":if(_context.Entities.InteractionSlotAvailable)_context.Entities.TryCreateExclamation(_precise.Floor()+new Vector2(13,-13),40);break;
             case "LinkDirection":_context.Player.RequestNativeScriptFacing(this,int.Parse(pieces[1]));break;

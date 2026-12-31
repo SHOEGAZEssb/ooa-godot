@@ -1217,8 +1217,14 @@ public sealed partial class ValidationRoot
             "Pumpkin Head spawner must allocate body/ghost/head and consume each native state-zero RNG draw.");
         int pumpkinImpactRandomCalls = _entities.RandomCalls;
         bool observedInitialPumpkinShake = false;
+        int expectedHeadPriority = pumpkin.HeadDrawPriority;
         for (int frame = 0; frame < 240 && pumpkin.IntroActive; frame++)
         {
+            // Source head state0a computes relative priority before copying
+            // its body's position and replacing zh. Capture the old head
+            // position for the final intro-to-follower visit.
+            expectedHeadPriority = ObjectDrawPriority.RelativeToLink(
+                pumpkin.HeadPosition.Y, _player.NativeObjectPriorityY, pumpkin.HeadZ);
             StepPumpkinEntities();
             if (!observedInitialPumpkinShake && _entities.ScreenShakeCounter > 0)
             {
@@ -1241,7 +1247,7 @@ public sealed partial class ValidationRoot
             pumpkin.BodyPalette != 1 ||
             pumpkin.GhostPalette != 5 ||
             pumpkin.HeadPalette != 3 ||
-            pumpkin.BodyDrawPriority != 8 || pumpkin.GhostDrawPriority != 8 || pumpkin.HeadDrawPriority != 9 ||
+            pumpkin.BodyDrawPriority != 8 || pumpkin.GhostDrawPriority != 8 || pumpkin.HeadDrawPriority != expectedHeadPriority ||
             pumpkinShadow.Size != 1 || pumpkinShadow.YOffset != 6 ||
             pumpkinShadow.Position != pumpkin.Position + Vector2.Down * 6 ||
             pumpkinShadow.Visible,

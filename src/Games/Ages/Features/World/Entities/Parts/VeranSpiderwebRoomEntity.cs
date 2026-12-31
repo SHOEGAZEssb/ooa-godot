@@ -118,6 +118,6 @@ internal sealed partial class VeranSpiderwebRoomEntity : EnemyCharacter,IRoomEnt
     public void HandleLinkContact(Player player)
     {
         if(!CollisionEnabled||_hit||!player.OverlapsEnemyCollision(CollisionBounds,CollisionZ))return;
-        if(player.RequestLikeLikeGrab())_hit=true;
+        if(player.RequestLikeLikeGrab(Position))_hit=true;
     }
 }

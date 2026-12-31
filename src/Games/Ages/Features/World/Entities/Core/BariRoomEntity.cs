@@ -9,20 +9,21 @@ internal sealed class BariRoomEntity : CombatEnemyRoomEntityAdapter<BariCharacte
 {
     private readonly BariBehaviorProfile _behavior = EnemyBehaviorTables.For(AgesGameContent.AssetRoot).Bari;
     private readonly Func<byte> _random;
+    private readonly EnemySlotPool _nativeSlots;
     private Player? _player;
     protected override bool Stunned => Entity.StunCounter != 0;
     public bool MeleeReportsContact => true;
     public override int DimitriCollisionMode => Entity.CollisionMode;
     private IReadOnlyList<EnemyBehaviorValue> Effects => Entity.CollisionMode == _behavior.ElectricMode ?
         _behavior.ElectricEffects : _behavior.NormalEffects;
-    internal BariRoomEntity(BariCharacter enemy, EnemyCombatSourceDescriptor source, Action<int> sound, Func<byte> random)
+    internal BariRoomEntity(BariCharacter enemy, EnemyCombatSourceDescriptor source, Action<int> sound, Func<byte> random, EnemySlotPool nativeSlots)
         : base(enemy, enemy.SetTransitionDrawOffset,
             EnemyCombatDescriptor.WithContactDamage(source, enemy, enemy.Record.DamageQuarters,
                 enemy.TakeSwordHit, enemy.TakeBurnHit, enemy.ApplySwordKnockback, sound,
                 deathPuffAllowed: () => !enemy.SplitCompleted,
                 completedOutcome: () => enemy.SplitCompleted ? RoomEnemyOutcome.ReplacementDeletion(source.CountsAsEnemy) :
                     RoomEnemyOutcome.EnemyDie(source.KillableEnemyIndex)), collisionZ: () => enemy.ZFixed >> 8)
-    { _random = random; }
+    { _random = random; _nativeSlots = nativeSlots; }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
@@ -37,7 +38,7 @@ internal sealed class BariRoomEntity : CombatEnemyRoomEntityAdapter<BariCharacte
                 foreach (int offset in new[] { _behavior.ChildOffset, -_behavior.ChildOffset })
                     spawns.Add(new BariChildSpawn(new((Mathf.FloorToInt(Entity.Position.X) + offset) & 0xff,
                         Mathf.FloorToInt(Entity.Position.Y)), (Entity.Angle + offset) & ObjectAngle.Mask,
-                        KillableEnemyIndex, CombatDescriptor.Source!.Value.ObjectFlags, Entity.ZFixed >> 8));
+                        KillableEnemyIndex, CombatDescriptor.Source!.Value.ObjectFlags, Entity.ZFixed >> 8, _nativeSlots.ReadPublishedEnabled(this)));
                 break;
         }
     }
@@ -75,7 +76,7 @@ internal sealed class BariRoomEntity : CombatEnemyRoomEntityAdapter<BariCharacte
         {
             if (!player.PatchCollisionsEnabled || player.IsDying || player.InvincibilityFrames != 0 || player.KnockbackFrames != 0) return;
             Entity.ReceiveElectricCollision();
-            player.ApplyElectricShock(Entity.Position);
+            player.ApplyElectricShock(Entity.Position, NativeItemReactionFlags);
         }
         else if (player.ApplyEnemyContactDamage(Entity.Position, Entity.Record.DamageQuarters))
             Entity.NotifyCollision(ItemCollisionType.Link);
@@ -102,7 +103,7 @@ internal sealed class BariRoomEntity : CombatEnemyRoomEntityAdapter<BariCharacte
     {
         if (_player is null) throw new InvalidOperationException("ENEMY_BARI $3c effect$36 requires the live Link collision owner.");
         Entity.ReceiveElectricCollision();
-        _player.ApplyElectricShock(Entity.Position);
+        _player.ApplyElectricShock(Entity.Position, NativeItemReactionFlags);
         return true;
     }
     private bool ApplyEffect(int collision, Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns)
@@ -151,4 +152,4 @@ internal sealed class BariRoomEntity : CombatEnemyRoomEntityAdapter<BariCharacte
     }
 }
 
-internal sealed record BariChildSpawn(Vector2 Position, int Angle, int KillableEnemyIndex, int ObjectFlags, int ZHigh) : RoomEntitySpawn;
+internal sealed record BariChildSpawn(Vector2 Position, int Angle, int KillableEnemyIndex, int ObjectFlags, int ZHigh, byte? NativeEnabled) : RoomEntitySpawn;

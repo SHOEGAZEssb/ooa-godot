@@ -39,6 +39,7 @@ internal sealed class EnemyWeaponTables
     internal IReadOnlyList<EnemyBehaviorValue> SwordEnemyBlockingBits { get; }
     internal IReadOnlyList<EnemyBehaviorValue> EnemySwordOffsets { get; }
     internal IReadOnlyList<EnemyBehaviorValue> EnemySwordRadii { get; }
+    internal IReadOnlyList<EnemyBehaviorValue> EnemySwordPartData { get; }
     internal IReadOnlyList<EnemyBehaviorValue> EnemySwordCollisionEffects { get; }
 
     internal EnemyWeaponTables(Dictionary<(string Owner, string Table), List<EnemyBehaviorPair>> groups, OracleGame game)
@@ -65,6 +66,7 @@ internal sealed class EnemyWeaponTables
             _swordEnemyCollisions.Add(mode, TakeValues(groups, "sword-enemy", $"collision-{mode:x2}", 32));
         EnemySwordOffsets = TakeValues(groups, "enemy-sword", "offsets", 16);
         EnemySwordRadii = TakeValues(groups, "enemy-sword", "radii", 4);
+        EnemySwordPartData = TakeValues(groups, "enemy-sword", "part-data", 8);
         EnemySwordCollisionEffects = TakeValues(groups, "enemy-sword", "collision-effects", 32);
         var values = TakeValues(groups, "sword-enemy", "state-profile", 12);
         SwordEnemy = new(

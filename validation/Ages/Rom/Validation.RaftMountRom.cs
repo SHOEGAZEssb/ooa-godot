@@ -132,7 +132,15 @@ public sealed partial class ValidationRoot
             rom[slot + 0x0b] = 88; rom[slot + 0x0d] = 80;
             // room construction has initialized the waiting graphics. Native
             // state zero supplies the same setup before the approach begins.
+            // Run the real managed Link state-zero handler on the same
+            // visit, instead of treating debug placement as native state00.
+            _player.RequestNativeLinkInitialization();
+            _player.AdvanceApplicationUpdate();
             rom.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter);
+            FailIf(!_player.NativeLinkOamPublished || !_player.NativeLinkCollisionRadiiPublished ||
+                Enumerable.Range(0x1b, 3).Concat(new[] { 0x26, 0x27 }).Any(offset =>
+                    _runtimeState.ReadWramByte(0xd000 + offset) != rom[0xd000 + offset]),
+                "Raft source setup must initialize the same native D0 geometry before boarding.");
             FailIf(rom[slot + 4] != 1, "Native raft placement must survive flag $26 and initialize its waiting state.");
             var sounds = _sound.AttachPlayRequestAudit();
             int update = 0, previousDirections = 0;
@@ -212,9 +220,34 @@ public sealed partial class ValidationRoot
                         _player.HealthQuarters != rom[0xc6aa] || _player.TopDownSwimming || _player.IsDrowning ||
                         CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008],
                         $"{context}: Link motion/ride/facing differs: runtime={_player.PrecisePosition}, native={expected}, facing={_player.FacingVector}/${rom[0xd008]:x2}, HP={_player.HealthQuarters}/${rom[0xc6aa]:x2}, swimming={_player.TopDownSwimming}, drowning={_player.IsDrowning}, companion=${rom[0xd100]:x2}:${rom[0xd101]:x2}/${rom[0xd104]:x2}, raftXY={rom.Word(0xd10c) / 256.0f},{rom.Word(0xd10a) / 256.0f}, parameter=${rom[0xd121]:x2}, interactionXY={rom[slot + 0x0d]},{rom[slot + 0x0b]}, rider=${rom[0xcc2c]:x2}.");
+                    if (_player.RaftRideActive && rom[0xd001] == SpecialObjectId.Link && !_player.RaftRespawnPreventsSynchronization)
+                        CompareNormalVehicleRiderGeometry(_gameplaySession!, _player, address => rom[address], context);
+                    if (_player.RaftRideActive && !_player.RaftRespawnPreventsSynchronization &&
+                        _player.NativeLinkMountedVisibilityPublished)
+                        FailIf(_runtimeState.ReadWramByte(0xd01a) != rom[0xd01a],
+                            context + ": native raft post visibility differs.");
                     if (_player.RaftRideActive && rom[0xd104] == 1)
+                    {
                         FailIf(_player.NativeNormalStateForInteraction != (rom[0xd004] == 1),
                             context + ": the mounted active-object index must not change Link's native normal state.");
+                        if (_player.NativeWallProbePublished && rom[0xd004] == 1)
+                        {
+                            FailIf(_runtimeState.ReadWramByte(0xd033) != rom[0xd033],
+                                context + ": Link must clear its own wall probe while the raft owns movement.");
+                            if (rom[0xd001] == 0)
+                            {
+                                var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                                FailIf(Convert.ToInt32(physical.fields["var33"]) != rom[0xd033],
+                                    context + ": actual captured raft rider wall byte differs.");
+                                if (_player.NativeVehicleCollisionTypePublished)
+                                    FailIf(Convert.ToInt32(physical.fields["collision_type"]) != rom[0xd024],
+                                        context + ": actual raft rider collision byte differs.");
+                            }
+                        }
+                        if (_player.NativeWalkVariantPublished)
+                            FailIf(_runtimeState.ReadWramByte(0xd034) != rom[0xd034],
+                                context + ": actual mounted WALK variant differs from native.");
+                    }
                     if (rom[0xd100] != 0 && rom[0xd104] != 0)
                     {
                         if (admission.HasValue && rom[0xd104] == 1)
@@ -430,6 +463,37 @@ public sealed partial class ValidationRoot
             Step(24);
             if(nativeMovement)
             {
+                // INTERAC$9b's original raftwreck entry requests state08
+                // while the raft remains D1 and the normal Link object D0
+                // retains its preceding motion registers. Test an admitted
+                // source request on the real mounted gameplay path.
+                FailIf(_player.NativeDispatchAngle(1) != rom[0xd009] || _player.NativeDispatchSpeed(1) != rom[0xd010],
+                    "Raft pre-state08 must own the real distinct Link motion registers.");
+                // Source raft state1 returns on mode8 before its D1 visit;
+                // normal D0 also retains its collision/visibility and walls.
+                byte previousScroll = rom[0xcd00];
+                _runtimeState.SetField("wScrollMode",8); rom[0xcd00]=8;
+                Step(1);
+                var retained = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                foreach(var (field,offset) in new (string,int)[] {("visible_flags",0x1a),("collision_type",0x24),("var33",0x33)})
+                    FailIf(!retained.TryGetValue(field,out var value)||Convert.ToInt32(value)!=rom[0xd000+offset],
+                        $"Actual raft scroll source retains {field}.");
+                _runtimeState.SetField("wScrollMode",previousScroll); rom[0xcd00]=previousScroll;
+                _player.RequestNativeState08Control(raft);
+                rom[0xcc4f] = 8; rom[0xcc50] = 0;
+                _runtimeState.SetField("wDisabledObjects",1); rom[0xcc8a] = 1;
+                for (int visit = 0; visit < 4; visit++)
+                {
+                    Step(1);
+                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                    FailIf(rom[0xd004] != 8 || !_player.NativeState08Active ||
+                        !physical.fields.TryGetValue("angle", out var angleValue) || Convert.ToInt32(angleValue) != rom[0xd009] ||
+                        !physical.fields.TryGetValue("speed", out var speedValue) || Convert.ToInt32(speedValue) != rom[0xd010],
+                        "Actual mounted state08 must retain Link's own source planar bytes.");
+                    FailIf(!physical.fields.TryGetValue("collision_type",out var collision) || Convert.ToInt32(collision)!=rom[0xd024],
+                        $"Actual mounted state08 preserves the physical D0 collision byte: {collision}/{rom[0xd024]:x2}.");
+                }
+                _runtimeState.SetField("wDisabledObjects",0); rom[0xcc8a] = 0; Step(2);
                 // explicit post-contact boundary; normal raft dispatch owns
                 // both counter decrements through zero, including text holds.
                 F1Set(_player,"_enemyKnockbackFrames",8f);F1Set(_player,"_enemyKnockbackAngle",direction);

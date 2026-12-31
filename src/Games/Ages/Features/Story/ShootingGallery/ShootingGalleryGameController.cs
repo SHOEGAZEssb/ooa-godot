@@ -63,6 +63,7 @@ internal sealed partial class ShootingGalleryGameController
 
     internal bool Finished { get; private set; }
     internal int State => _state;
+    internal int NativeRound => _session.Round;
     internal int Counter => _state==6&&_resultScript is not null?_resultScript.Counter:_counter;
     internal bool ResultActive=>_resultScript?.Active==true;
     internal bool ResultBlocksGameplay=>_resultScript?.LinkLocked==true;

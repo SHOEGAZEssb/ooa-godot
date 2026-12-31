@@ -7,6 +7,40 @@ public sealed partial class ValidationRoot
     private async Task ValidateRoom149StonePresentationRom()
     {
         ReinitializeGameplayForValidation();
+        LoadValidationRoom(1, 0x49);
+        _player.WarpTo(new(80, 112), recordSafe: false);
+        var family = new BraceletRom(_currentRoom, _player.PrecisePosition, ObjectDirection.Up, 0xff);
+        family.LoadSave(_saveData);
+        family.SetNativeByte(_runtimeState.FieldAddress("wActiveGroup"), 1);
+        family.SetNativeByte(_runtimeState.FieldAddress("wActiveRoom"), 0x49);
+        family[0xcd00] = 1;
+        family.GeneratePlacementBuffer();
+        family.ParseObjectAddress(0x5ff7); // actual group1Map49ObjectData
+        int firstBoyThrow = -1, firstFatherThrow = -1;
+        for (int visit = 0; visit < 360; visit++)
+        {
+            StepGameplayUpdates(1, Vector2.Zero);
+            family.AdvanceInteractions(_entities.FrameCounter);
+            var owner = _entities.EntityAdapters<Room149BallRoomEntity>().Single();
+            int index = _entities.InteractionSlots.RequireIndex(owner), at = 0xd040+index*256;
+            var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][index];
+            foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("substate",5) })
+                FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != family[at+offset],
+                    $"Room149 ordinary ball actual source {field} differs on visit {visit+1} ({value}/{family[at+offset]}).");
+            foreach (var (field, offset) in new (string, int)[] { ("z_fixed",14), ("speed_z",20) })
+                FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != unchecked((short)(family[at+offset] | family[at+offset+1]<<8)),
+                    $"Room149 ordinary ball {field} differs on visit {visit+1} ({value}/{unchecked((short)(family[at+offset] | family[at+offset+1]<<8))}).");
+            if (family[0xcfd3] == 2 && firstBoyThrow < 0) firstBoyThrow = visit+1;
+            if (family[0xcfd3] == 1 && firstFatherThrow < 0) firstFatherThrow = visit+1;
+            FailIf(_runtimeState.ReadWramByte(0xcfd3) != family[0xcfd3],
+                $"Room149 catch signal differs on visit {visit+1} ({_runtimeState.ReadWramByte(0xcfd3)}/{family[0xcfd3]}).");
+        }
+        // Original state0 loads the script without running it. The next
+        // admitted visit loads the wait, then 30 decrements launch the
+        // boy; the father's setanimation consumes its own visit.
+        FailIf(firstBoyThrow != 32 || firstFatherThrow != 93,
+            $"Room149 actual first native throws {firstBoyThrow}/{firstFatherThrow} (expected 32/93 including state0).");
+        ReinitializeGameplayForValidation();
         _inventory.GiveTreasure(TreasureId.Essence, 6);
         LoadValidationRoom(1, 0x49);
         _player.WarpTo(new(0x50, 0x70), recordSafe: false);
@@ -21,6 +55,14 @@ public sealed partial class ValidationRoot
         }
         StepGameplayUpdates(1, Vector2.Zero);
         rom.AdvanceInteractions(_entities.FrameCounter);
+        foreach (var actor in _entities.EntityAdapters<Room149NpcRoomEntity>())
+        {
+            int slot = _entities.InteractionSlots.RequireIndex(actor), at = 0xd040 + slot * 256;
+            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+            foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[at + offset],
+                    $"Room149 actual family {field} differs from original.");
+        }
         string captureDirectory = OS.GetEnvironment("OOA_POST_D7_SCREENSHOT_OUTPUT");
         if (!string.IsNullOrEmpty(captureDirectory))
         {

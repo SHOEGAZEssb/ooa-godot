@@ -13,6 +13,62 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateAgesConditionalNpcGraphicsRom()
     {
+        foreach (bool finishedGame in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, finishedGame);
+            LoadValidationRoom(0, 0x48);
+            _player.WarpTo(new(120,96));
+            var villager = _entities.EntityAdapters<NpcRoomEntity>().Single(actor =>
+                actor.Npc.Record is { Id: AgesInteractionId.MaleVillager, SubId: 3 });
+            int index = _entities.InteractionSlots.RequireIndex(villager), address = 0xd040+index*256;
+            var native = new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,120,96);
+            native[0xcc05] = 1; native.InitializeRoomInteractions(); native[0xff70] = 0;
+            void Compare()
+            {
+                var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][index];
+                foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                    FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[address+offset],
+                        $"Progress-dependent villager $3a:03 actual slot {field} differs.");
+            }
+            Compare();
+            _runtimeState.SetField("wScrollMode",1); native[0xcd00] = 1;
+            _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter,lcdDisabled:true);
+            native.AdvanceInteractions(); Compare();
+            FailIf(native[address+4] != 1,"Progress-dependent villager must initialize its actual script in state1.");
+        }
+
+        foreach (bool hasSatchel in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            if (hasSatchel) _inventory.GiveTreasure(TreasureId.SeedSatchel, 0);
+            LoadValidationRoom(0, 0x68);
+            var child = _entities.EntityAdapters<NpcRoomEntity>().Single(actor =>
+                actor.Npc.Record is { Id: AgesInteractionId.Boy, SubId: 2 });
+            int index = _entities.InteractionSlots.RequireIndex(child), address = 0xd040 + index*256;
+            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom,
+                0, (int)_player.PrecisePosition.X, (int)_player.PrecisePosition.Y);
+            native[0xcc05] = 1; native.InitializeRoomInteractions(); native[0xff70] = 0;
+            void Compare()
+            {
+                FailIf((native[address] != 0) != (_entities.InteractionSlots.Resolve(index) == child),
+                    "Boy native physical admission differs from source.");
+                if (native[address] == 0) return;
+                var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][index];
+                foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                    FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[address+offset],
+                        $"Boy source {field} differs (seed satchel={hasSatchel}).");
+            }
+            Compare();
+            _runtimeState.SetField("wScrollMode", 8); native[0xcd00] = 8;
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            native.AdvanceInteractions(); Compare();
+            FailIf((native[address] != 0) != hasSatchel, "Boy source early-game seed satchel predicate differs.");
+            _runtimeState.SetField("wScrollMode", 1); native[0xcd00] = 1;
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter+1, lcdDisabled: true);
+            native.AdvanceInteractions(); Compare();
+        }
+
         foreach (bool finished in new[] { false, true })
         foreach (var (room, id, header) in new[] { (0x83,0x41,0x42), (0x74,0x45,0x49) })
         {

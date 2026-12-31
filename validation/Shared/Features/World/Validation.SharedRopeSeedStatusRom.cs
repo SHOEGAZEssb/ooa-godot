@@ -70,6 +70,12 @@ public sealed partial class ValidationRoot
                         (native[flame]!=0 && native[flame+1]==0x12)!=world.Entities<BurningEnemyPart>().Any(),
                         $"{context}: visit {visit} physical enemy/flame lifetime differs.");
                     if (!alive) return;
+                    if (actor.NativeVerticalSpeedApplicable)
+                    {
+                        var fields = TasObjectSlots.Capture(session, link, true).Slots["enemy"][0].fields;
+                        FailIf(fields["speed_z"] is not int velocity || velocity != unchecked((short)native.Word(enemy+0x14)),
+                            $"{context}: visit {visit} actual stun vertical velocity differs.");
+                    }
                     FailIf(actor.Health!=native[enemy+0x29] || actor.NativeHitPending!=((native[enemy+0x2a]&0x80)!=0) ||
                         unchecked((byte)actor.InvincibilityCounter)!=native[enemy+0x2b] ||
                         actor.StunCounter!=native[enemy+0x2e] ||

@@ -51,6 +51,21 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
     private int _collisionRadiusY;
     private int _globalFrameCounter;
     private bool _statusPaletteSuppressed;
+    private bool _publishedDamagePalette;
+    private (int Id,int SubId,byte? Flags)? _nativeOamSource;
+    // The existing damage palette selection is the actual renderer owner.
+    // Combine its live palette with the source graphics bank bit, as the
+    // native updateEnemies tail does, never infer an unimported attribute.
+    internal int? NativeRenderOamFlags(int id,int subId)
+    {
+        if (_nativeOamSource is not { } source || source.Id!=id || source.SubId!=subId)
+            _nativeOamSource=(id,subId,EnemyDefinitionDatabase.For(AssetRoot).NativeOamFlags(id,subId));
+        if (_nativeOamSource?.Flags is not byte flags) return null;
+        // The animation player owns the actual texture selection. Preserve
+        // only the native source bank bit which has no Godot texture analogue.
+        if (_animation is null || !_animation.HasFrames) return null;
+        return (flags & 0xf8) | (_publishedDamagePalette ? _animation.DamagePalette : _animation.BasePalette);
+    }
     private OracleRoomData? _knockbackRoom;
     private EnemyKnockbackMotion _knockbackMotion;
     private Func<Vector2>? _knockbackPosition;
@@ -131,15 +146,19 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
         DrawsDamagePalette
             ? _animation.DamageTexture
             : _animation.CurrentTexture;
-    protected bool DrawsDamagePalette =>
-        !_statusPaletteSuppressed && InvincibilityCounter > 0 && (_globalFrameCounter & 4) == 0;
+    protected bool DrawsDamagePalette => _publishedDamagePalette;
     internal bool SwallowPending { get; private set; }
-    internal virtual bool CollisionEnabled =>
-        !GaleCollisionDisabled && !IsDead && !SwallowPending && !_pendingKnockbackDeath && !_hazardActive && Visible;
+    // Native draw culling clears $1a, not collisionType bit 7 ($24).
+    // Keep the raw collision flag independent of presentation admission.
+    internal virtual bool NativeCollisionEnabled =>
+        !GaleCollisionDisabled && !IsDead && !SwallowPending && !_pendingKnockbackDeath && !_hazardActive;
+    internal virtual bool CollisionEnabled => NativeCollisionEnabled && Visible;
     /// <summary>Room-space contact region. Overlap alone does not establish damage eligibility.</summary>
     public virtual Rect2 CollisionBounds => new(
         Position - new Vector2(_collisionRadiusX, _collisionRadiusY),
         new Vector2(_collisionRadiusX * 2, _collisionRadiusY * 2));
+    internal int NativeCollisionRadiusX => _collisionRadiusX;
+    internal int NativeCollisionRadiusY => _collisionRadiusY;
     internal EnemyAnimationPlayer Animation => _animation;
     protected virtual bool DrawsAnimation => !IsDead && Visible;
     protected virtual Vector2 AnimationDrawOffset => _animation.CurrentOffset;
@@ -152,7 +171,8 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
         bool positionedOam = false,
         IReadOnlyList<int>? paletteVariants = null,
         IReadOnlyList<int[]>? animationSourceOffsets = null,
-        bool deferNativeInitialization = false)
+        bool deferNativeInitialization = false,
+        IReadOnlyList<int[]>? animationNativeCursors = null)
     {
         AssetRoot = configuration.AssetRoot;
         Position = position;
@@ -169,6 +189,8 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
         KnockbackAngle = 0;
         _globalFrameCounter = 0;
         _statusPaletteSuppressed = false;
+        _publishedDamagePalette = false;
+        _nativeOamSource = null;
         _knockbackRoom = null;
         _knockbackMotion = EnemyKnockbackMotion.None;
         _knockbackPosition = null;
@@ -198,7 +220,8 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
             configuration.SourceGrayscaleInverted,
             positionedOam,
             paletteVariants,
-            animationSourceOffsets);
+            animationSourceOffsets,
+            animationNativeCursors);
         // The native graphics loader publishes the first animation only at
         // the first eligible enemy update. Preload its texture separately.
         if (deferNativeInitialization)
@@ -326,7 +349,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
         QueueRedraw();
     }
 
-    internal bool TakeDeferredNoKnockbackHit(Vector2 sourcePosition, int damage)
+    internal virtual bool TakeDeferredNoKnockbackHit(Vector2 sourcePosition, int damage)
     {
         if (!CollisionEnabled || InvincibilityCounter != 0) return false;
         ApplyDamage(damage, invincibilityFrames: 0);
@@ -695,7 +718,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
     {
         return NativeBossDeathSequence.Advance(ref started, counter, world.DisableLinkCollisionsAndMenu,
             () => world.OnSoundRequested(SoundId.SndBossDead), () => Visible = !Visible,
-            () => TrySpawnNativePart(new BossDeathExplosionSpawn(Position.Floor(), id, zHigh, NativeSubid: id), spawns),
+            () => TrySpawnNativePart(new BossDeathExplosionSpawn(Position.Floor(), id, zHigh, NativeSubid: id, AllocatedByGetFreePartSlot: true), spawns),
             () =>
             {
                 int music = world.NativeRoomMusicSource();
@@ -721,20 +744,26 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
         return effect;
     }
 
-    internal void SetGlobalFrameCounter(int frameCounter)
-    {
+    internal void SetGlobalFrameCounter(int frameCounter) =>
         _globalFrameCounter = frameCounter & 0xff;
-        if (InvincibilityCounter > 0)
-            QueueRedraw();
+
+    // bank0.updateEnemies publishes oamFlags at the end of each slot's
+    // visit, before the later collision pass can install a new hit timer.
+    // The renderer retains that selection until another enemy visit.
+    internal void PublishNativeStatusPalette()
+    {
+        bool damagePalette = !_statusPaletteSuppressed && InvincibilityCounter > 0 && (_globalFrameCounter & 4) == 0;
+        if (_publishedDamagePalette == damagePalette) return;
+        _publishedDamagePalette = damagePalette;
+        QueueRedraw();
     }
 
     internal void SetStatusPaletteSuppressed(bool suppressed)
     {
         // bank0._updateEnemiesIfStateIsZero restores oamFlagsBackup even
         // when it skips an initialized enemy; its hit counter stays frozen.
-        if (_statusPaletteSuppressed == suppressed) return;
         _statusPaletteSuppressed = suppressed;
-        QueueRedraw();
+        if (suppressed) PublishNativeStatusPalette();
     }
 
     public override void _Draw()

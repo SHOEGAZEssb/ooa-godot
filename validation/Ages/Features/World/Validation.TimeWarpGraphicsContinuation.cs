@@ -41,9 +41,62 @@ public sealed partial class ValidationRoot
         });
     }
 
+    private void CompareAgesTimeWarpSourceRegistersRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Ages,(root,batched)=>
+        {
+            root.LoadDebugRoom(0,0x06);
+            var session=root._gameplaySession!;
+            var rooms=session.Rooms;
+            var world=session.Entities;
+            var player=root._scene.Player;
+            var memory=rooms.RuntimeState;
+            var transitions=(AgesRoomTransitionController)session.Transitions;
+            world.Clear(); player.ClearNativeItemParents(); player.Inventory.EquipA(0); player.Inventory.EquipB(0);
+            var point=new Vector2(72,88);
+            player.WarpTo(point); player.Face(Vector2I.Right);
+            var native=new BraceletRom(rooms.CurrentRoom,point,ObjectDirection.Right,0xff);
+            native.LoadSave(rooms.SaveData);
+            player.ClearNativeLinkRegistersForRoomLoad();
+            player.RequestNativeLinkInitialization();
+            native[0xd004]=0; native[0xcd00]=1;
+            var app=new ApplicationValidationFixture(root);
+            app.Step(1,Vector2.Zero,batched:batched); native.UpdateLinkItems(world.FrameCounter,0);
+            app.Step(1,Vector2.Right,batched:batched); native.UpdateLinkItems(world.FrameCounter,0x10);
+            FailIf(!player.NativePlanarMotionPublished,
+                "Timewarp source must have actual preceding Link motion.");
+            void Compare()
+            {
+                var fields=TasObjectSlots.Capture(session,player,true).Slots["special"][0].fields;
+                foreach(var (name,offset) in new (string,int)[] { ("state",4),("substate",5),("angle",9),("speed",0x10),("var33",0x33),("visible_flags",0x1a),("collision_type",0x24) })
+                    FailIf(!fields.TryGetValue(name,out var value)||Convert.ToInt32(value)!=native[0xd000+offset],
+                        $"Actual source timewarp must retain Link {name}: {value}/{native[0xd000+offset]}.");
+            }
+            Compare();
+            var position=player.Position;
+            transitions.ApplyTimePortalWarp(player,position);
+            // interactionBeginTimewarp runs the real portal handler with
+            // the portal's physical high coordinates and writes its masks.
+            const int portal=0xd240;
+            native[portal]=1; native[portal+1]=0xe1;
+            native[portal+0x0b]=(byte)position.Y; native[portal+0x0d]=(byte)position.X;
+            var source=SomariaPrivate<LinkCollisionRom>(native,"_rom");
+            source.Call(0x7bce,bank:0x10,objectPage:0xd2,objectOffset:0x40);
+            native[0xcd00]=0; // func_03_7244 state0's source object gate.
+            for(int visit=0;visit<5;visit++)
+            {
+                app.Step(1,Vector2.Zero,batched:batched);
+                native.UpdateLinkItems(world.FrameCounter,0);
+                FailIf(!transitions.NativeTimeWarpSourceLink,"Source timewarp fixture must remain on the live D0.");
+                Compare();
+            }
+        });
+    }
+
     [Godot.IgnoreMember]
     private void ValidateAgesTimeWarpActiveLandingRom()
     {
+        CompareAgesTimeWarpSourceRegistersRom();
         WithGameplayCheckpoint(OracleGame.Ages, (root, batched) =>
         {
             var session = root._gameplaySession!;
@@ -79,9 +132,54 @@ public sealed partial class ValidationRoot
                 FailIf(rooms.ActiveGroup != 1 || rooms.RuntimeState.ReadField("wWarpDestPos") != expected ||
                     player.Position != OracleRoomData.MetatileCenter(expected),
                     $"Timewarp destination must match original state3 position ${expected:x2}, harp={harp}.");
+                // Independently execute state00 and the admitted destination
+                // handler at its source phase boundaries. VBlank-only graphics
+                // continuations are not additional native Link visits.
+                var arrival = new BraceletRom(rooms.CurrentRoom, player.PrecisePosition, ObjectDirection.Up, 0xff);
+                arrival.LoadSave(rooms.SaveData);
+                arrival.SetNativeByte(rooms.RuntimeState.FieldAddress("wActiveGroup"), (byte)rooms.ActiveGroup);
+                arrival.SetNativeByte(rooms.RuntimeState.FieldAddress("wWarpDestPos"), expected);
+                // loadingRoom clears the physical D0 movement and wall bytes.
+                arrival[0xd009] = arrival[0xd010] = arrival[0xd033] = 0;
+                arrival.InitializeWarpDestinationFromStateZero(WarpDestinationTransition.TimeWarp);
+                void Reach(string phase)
+                {
+                    for (int visit = 0; visit < 300 && (transitions.TimeWarpPhaseName != phase ||
+                        transitions.NativeTimeWarpArrivalRegisters is null); visit++)
+                        app.StepHostUpdates(1, Vector2.Zero, batched: batched);
+                    FailIf(transitions.TimeWarpPhaseName != phase || transitions.NativeTimeWarpArrivalRegisters is null,
+                        $"Timewarp failed to reach active destination phase {phase}.");
+                }
+                void CompareArrival(string phase)
+                {
+                    var fields = TasObjectSlots.Capture(session, player, true).Slots["special"][0].fields;
+                    foreach (var (field, offset) in new (string, int)[] { ("state", 4), ("substate", 5),
+                        ("counter1", 6), ("visible_flags", 0x1a), ("collision_type", 0x24),
+                        ("angle",9),("speed",0x10),("var33",0x33),
+                        ("oam_flags",0x1c),("oam_flags_backup",0x1b),
+                        ("collision_radius_y", 0x26), ("collision_radius_x", 0x27) })
+                        FailIf(!fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != arrival[0xd000 + offset],
+                            $"Timewarp {phase}: {field} {value}/{arrival[0xd000+offset]}.");
+                }
+                Reach("TimeWarpArrivalFadeIn");
+                CompareArrival("state00 and hidden state1");
+                Reach("TimeWarpArrivalWait");
+                CompareArrival("palette completion");
+                for (int visit = 0; visit < 30; visit++) arrival.AdvanceWarpArrival();
+                Reach("TimeWarpArrivalEffect");
+                CompareArrival("admitted destination effect");
+                for (int visit = 0; visit < 16; visit++) arrival.AdvanceWarpArrival();
+                Reach("TimeWarpArrivalFlicker");
+                CompareArrival("visible start");
                 for (int visit = 0; visit < 1000 && transitions.IsTransitioning; visit++)
                     app.StepHostUpdates(1, Vector2.Zero, batched: batched);
                 FailIf(transitions.IsTransitioning, "Timewarp landing fixture did not finish.");
+                for (int visit = 0; visit < 30; visit++) arrival.AdvanceWarpArrival();
+                var final = TasObjectSlots.Capture(session, player, true).Slots["special"][0].fields;
+                foreach (var (field,offset) in new (string,int)[] { ("state",4),("substate",5),
+                    ("angle",9),("speed",0x10),("var33",0x33),("visible_flags",0x1a),("collision_type",0x24) })
+                    FailIf(!final.TryGetValue(field,out var value) || Convert.ToInt32(value)!=arrival[0xd000+offset],
+                        $"Actual timewarp completion retains {field}: {value}/{arrival[0xd000+offset]}.");
             }
         });
     }
@@ -153,7 +251,8 @@ public sealed partial class ValidationRoot
             native[0xd02b] = 0;
             native.UpdateLinkItems(world.FrameCounter, 0);
             FailIf(native[0xd004] != 1 || native[0xd02b] != 0x89 ||
-                player.InvincibilityFrames != unchecked((sbyte)native[0xd02b]),
+                player.InvincibilityFrames != unchecked((sbyte)native[0xd02b]) ||
+                !player.NativeLinkVisibilityPublished || rooms.RuntimeState.ReadWramByte(0xd01a) != native[0xd01a],
                 $"Ages timewarp completion must consume the first protection visit: clone {player.InvincibilityFrames}, original {unchecked((sbyte)native[0xd02b])}, state {native[0xd004]}.");
 
             // The past-to-present transfer has a cold male villager $3a:$03

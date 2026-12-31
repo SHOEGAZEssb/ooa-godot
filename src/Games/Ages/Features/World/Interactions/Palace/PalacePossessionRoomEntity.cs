@@ -22,9 +22,25 @@ internal sealed class PalacePossessionRoomEntity : CutsceneCommandHost, IRoomEnt
     internal int SubId { get; }
     internal int State { get; private set; }
     internal int Counter { get; private set; }
+    // Ambi's native counter1 is a script wait in states 1/4, and the
+    // explicit turning countdown in states 2/3. Ghost Veran owns it directly.
+    internal int NativeCounter1 => Id == 0x6e && SubId == 1 && State is 0 or 1 or 4
+        ? _runner.NativeCounter1 : Counter;
+    internal bool UsesRescueScriptMotion => Id == 0x6e && State == 1 && SubId is 0 or 1 or 3 or 4;
+    internal int ScriptWaitCounter => _runner.NativeCounter1;
+    internal int ScriptMotionCounter => _runner.MovementCounter("Actor");
     internal int GhostSignal { get; private set; }
+    internal PalacePossessionRoomEntity? NativeParent => _parent;
     internal int ZFixed => _z;
+    internal int NativeSpeed => _speed;
+    internal int NativeAngle => _angle;
+    internal int NativeGuardIndex => _guardIndex;
+    internal int NativeTurnAnimation => _turnAnimation;
     internal Vector2 PrecisePosition => _precise;
+    internal int? NativeVisibleFlags => State == 0 ? null : _actor.NativeDrawFlags;
+    internal int NativeRenderOamFlags => _actor.Record.Palette;
+    internal int NativePossessionRenderOamFlags =>
+        (InteractionGraphicsHeaders.For(_actor.AssetRoot).GetInitialOamFlags(Id,SubId) & 0xf8) | _actor.Record.Palette;
     public Node2D Node => _actor;
     public bool Finished { get; private set; }
     public bool UpdatesDuringDialogue => State == 0;
@@ -38,6 +54,7 @@ internal sealed class PalacePossessionRoomEntity : CutsceneCommandHost, IRoomEnt
         _actor = NpcCharacter.CreateFromRecord(data.Actor(subid,position,id==0x6d), AgesGameContent.AssetRoot);
         _actor.SetAnimationRate(0); _actor.SetBlocksLink(false); _actor.SetDialogue(0,"",false);
         _precise=position; _runner=new(this);
+        if (Id == 0x6d) _actor.ClearNativeVisibility();
         _actor.TreeExiting += () => { if (Id==0x6d && SubId==0 && !Finished) SetControl(false); };
     }
     public void SetTransitionDrawOffset(Vector2 offset) => _actor.SetTransitionDrawOffset(offset);
@@ -65,12 +82,15 @@ internal sealed class PalacePossessionRoomEntity : CutsceneCommandHost, IRoomEnt
                 if (!_owner.InteractionSlotAvailable) return;
                 _owner.AddEntity(new PalacePossessionRoomEntity(_owner,_data,0x6d,2,Node.Position,this));
                 _player.RequestNativeForcedMovement(0x0e,_entryDirection*8,_entryDirection);
-                SetControl(true); State=1; _actor.ShowInitializedPresentation(); Start("possessedNayru_beginFightScript");
+                SetControl(true); State=1; _actor.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex); _actor.ShowInitializedPresentation(); Start("possessedNayru_beginFightScript");
             }
             else { State=1; _z=-0x400; }
             return;
         }
-        State=1; _actor.ShowInitializedPresentation();
+        State=1;
+        // nayruSavedCutscene.s: actual source native visible buckets.
+        _actor.SetFixedDrawPriority(SubId == 2 ? ObjectDrawPriority.InFrontOfLinkZIndex : ObjectDrawPriority.BehindLinkZIndex,
+            withTerrainEffects: SubId == 1);
         switch (SubId)
         {
             case 0:
@@ -112,7 +132,7 @@ internal sealed class PalacePossessionRoomEntity : CutsceneCommandHost, IRoomEnt
             }
             else if (State==1)
             {
-                if (_parent!.GhostSignal!=0) { _parent.GhostSignal++; State=2; _speed=0x14; _actor.ShowInitializedPresentation(); Start("possessedNayru_veranGhostScript"); }
+                if (_parent!.GhostSignal!=0) { _parent.GhostSignal++; State=2; _speed=0x14; _actor.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex); _actor.ShowInitializedPresentation(); Start("possessedNayru_veranGhostScript"); }
             }
             else
             {
@@ -195,7 +215,7 @@ internal sealed class PalacePossessionRoomEntity : CutsceneCommandHost, IRoomEnt
             Counter=0x50; State=3; _speed=5; _angle=0x10; _owner.OnSoundRequested(SoundId.SndBossDamage);
         }
         if (--Counter==0) { WriteMemory("RescueSignal",7); Finish(); return; }
-        _actor.Visible=!_actor.Visible; Move(); _actor.AdvanceAnimationUpdates(1);
+        _actor.SetScriptVisible(!_actor.Visible); Move(); _actor.AdvanceAnimationUpdates(1);
     }
     private bool Gravity() => OracleObjectMath.UpdateSpeedZ(ref _z,ref _speedZ,0x30);
     private void DrawZ() => _actor.SetScriptDrawOffset(Vector2.Down*(_z>>8));

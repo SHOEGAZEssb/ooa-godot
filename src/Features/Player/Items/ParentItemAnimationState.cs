@@ -8,6 +8,11 @@ internal static class ParentItemAnimationState
     {
         int address = Address(slot);
         memory.SetWramByte(address | 1, checked((byte)id));
+        // clearParentItem clears the full page before allocation. These
+        // specific source handlers never modify the parent's subid byte;
+        // establish it at their real admission, independently of child subids.
+        if (id is ItemId.Bomb or ItemId.Bracelet or ItemId.Shovel or ItemId.SwitchHook or ItemId.SeedSatchel or ItemId.Shooter or ItemId.Punch or ItemId.CaneOfSomaria or TreasureId.Slingshot)
+            memory.SetWramByte(address | 2, 0);
         memory.SetWramByte(address | 0x3f, checked((byte)priority));
         // Sword, shovel and Shooter state zero use parentItemLoadAnimationAndIncState,
         // which locks turning until their own native parent retires.
@@ -29,6 +34,12 @@ internal static class ParentItemAnimationState
         int address = Address(slot);
         // a replaced parent's later cleanup cannot retire its successor.
         if (memory.ReadWramByte(address | 1) != id) return;
+        if (id is ItemId.Sword or ItemId.Punch or ItemId.Shooter)
+        {
+            // clearParentItem clears the outgoing reciprocal child pointer.
+            memory.SetWramByte(address | 0x18, 0);
+            memory.SetWramByte(address | 0x19, 0);
+        }
         memory.SetWramByte(address | 1, 0);
         memory.SetWramByte(address | 0x3f, 0);
         ParentItemButtons.Set(memory, slot, 0);

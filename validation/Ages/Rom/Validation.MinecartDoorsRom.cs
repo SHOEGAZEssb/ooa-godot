@@ -108,6 +108,14 @@ public sealed partial class ValidationRoot
                     FailIf(_currentRoom.GetMetatile(doorway) != rom[0xcf00 + packed] ||
                         _currentRoom.GetTerrainInfo(doorway).Collision != rom[0xce00 + packed],
                         $"{context}: door layout/collision differ: runtime=${_currentRoom.GetMetatile(doorway):x2}/${_currentRoom.GetTerrainInfo(doorway).Collision:x2}, native=${rom[0xcf00 + packed]:x2}/${rom[0xce00 + packed]:x2}, controller=${rom[0xd244]:x2}/${rom[0xd245]:x2}, counter={rom[0xd246]}.");
+                    foreach (var actor in _entities.Entities<MinecartShutterRoomEntity>())
+                    {
+                        int index = _entities.InteractionSlots.RequireIndex(actor), at = 0xd040+index*256;
+                        if (rom[at] == 0 || rom[at+4] == 0) continue;
+                        FailIf(actor.NativeScriptCursor != rom.Word(at+0x18), $"{context}: actual imported minecart script cursor differs.");
+                        if (actor.NativeScriptReturn is int ret)
+                            FailIf(ret != rom.Word(at+0x35), $"{context}: actual minecart call return differs.");
+                    }
                     if (persistent) FailIf(_player.LocalRespawnPosition != new Vector2(rom[0xcc22], rom[0xcc21]) ||
                         CarriedObjectMotion.DirectionIndex(_player.LocalRespawnFacingVector) != rom[0xcc23],
                         $"{context}: local respawn differs: runtime={_player.LocalRespawnPosition}, native={rom[0xcc22]},{rom[0xcc21]}.");

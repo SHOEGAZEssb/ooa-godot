@@ -15,8 +15,10 @@ public sealed partial class ValidationRoot
         var projection = entities.WorldToScreen;
         int originalGroup = rooms.ActiveGroup, originalRoom = rooms.CurrentRoom.Id;
         var slots = entities.PartSlots;
+        var capturedArrowStates = new HashSet<(EnemyArrowProjectile Arrow, int State)>();
         void Load(int group, int room)
         {
+            capturedArrowStates.Clear();
             root._scene.Dialogue.Close(); memory.SetField("wDisabledObjects",0);
             if (game == OracleGame.Ages) root.LoadDebugRoom(group,room);
             else root._seasonsGameplay!.DebugTravel(group,room);
@@ -48,16 +50,32 @@ public sealed partial class ValidationRoot
                 FailIf((entry is null)!=(native[at]==0),context+$": PART${0xd0+slot:x2} membership differs.");
                 if (entry is null) continue;
                 var arrow=(EnemyArrowProjectile)entry.PresentationNode!;
-                FailIf(native[at+1]!=0x1a || arrow.AssetRoot!=rooms.AssetRoot || arrow.NativeState!=native[at+4] ||
+                FailIf(slots.ReadPublishedEnabled(entry) != native[at] || native[at+1]!=0x1a || arrow.AssetRoot!=rooms.AssetRoot || arrow.NativeState!=native[at+4] ||
                     arrow.Counter!=native[at+6] || arrow.Angle!=native[at+9] ||
                     arrow.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f) ||
                     (ushort)arrow.ZFixed!=native.Word(at+14) || arrow.Visible!=((native[at+0x1a]&128)!=0) ||
                     arrow.AnimationCounter!=native[at+0x20] || arrow.AnimationParameter!=native[at+0x21] ||
+                    arrow.NativeSpeedRaw!=native[at+0x10] ||
+                    arrow.NativeSpeedZ!=unchecked((short)native.Word(at+0x14)) ||
+                    arrow.NativeCollisionTypeByte!=native[at+0x24] ||
                     arrow.State==HostileProjectileState.Bouncing && arrow.AnimationFrame!=((32-arrow.Counter)/6)%4 ||
                     arrow.CollisionBounds.Size!=new Vector2(native[at+0x27]*2,native[at+0x26]*2),
                     context+$": PART${0xd0+slot:x2} native state/counter/angle/XYZ/visibility/radii differ; " +
                     $"runtime={arrow.NativeState}/{arrow.Counter}/{arrow.Position}/{arrow.CollisionBounds.Size}/{arrow.AnimationCounter}, " +
                     $"native={native[at+4]}/{native[at+6]}/{native.Word(at+12):x4},{native.Word(at+10):x4}/{native[at+0x26]:x2},{native[at+0x27]:x2}/{native[at+0x20]:x2}.");
+                if (capturedArrowStates.Add((arrow, arrow.NativeState)))
+                {
+                    var capture = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["part"][slot];
+                    FailIf(capture.fields["collision_radius_y"] is not int radiusY || radiusY != native[at + 0x26] ||
+                        capture.fields["collision_radius_x"] is not int radiusX || radiusX != native[at + 0x27] ||
+                        capture.fields["speed"] is not int speed || speed != native[at+0x10] ||
+                        capture.fields["speed_z"] is not int speedZ || speedZ != unchecked((short)native.Word(at+0x14)) ||
+                        capture.fields["collision_type"] is not int type || type != native[at+0x24],
+                        context + $": PART slot {slot} live TAS collision radii differ.");
+                    if ((native[at + 0x24] & 0x80) != 0)
+                        FailIf(!capture.fields.TryGetValue("damage", out var damage) || Convert.ToInt32(damage) != native[at + 0x28],
+                            context + $": PART slot {slot} actual projectile damage differs.");
+                }
             }
         }
         try
@@ -98,8 +116,22 @@ public sealed partial class ValidationRoot
                     if (updates==1)
                         FailIf(actor.NativeStandardRandom!=native[0xd0bd] ||
                             actor.Record.RadiusY!=native[0xd0a6] || actor.Record.RadiusX!=native[0xd0a7] ||
-                            actor.Record.RawDamage!=native[0xd0a8] || actor.Record.Palette!=(native[0xd09b]&7),
+                            actor.Record.RawDamage!=native[0xd0a8] || actor.Record.Palette!=(native[0xd09b]&7) ||
+                            actor.NativeCollisionRadiusY!=native[0xd0a6] || actor.NativeCollisionRadiusX!=native[0xd0a7],
                             context+": native variant properties differ.");
+                    FailIf(actor.NativeCollisionRadiusY != native[0xd0a6] || actor.NativeCollisionRadiusX != native[0xd0a7],
+                        context+": live enemy contact radii differ.");
+                    if (updates == 1)
+                    {
+                        var slot = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["enemy"][0];
+                        FailIf(slot.fields["collision_radius_y"] is not int radiusY || radiusY != native[0xd0a6] ||
+                            slot.fields["collision_radius_x"] is not int radiusX || radiusX != native[0xd0a7] ||
+                            slot.fields["collision_mode"] is not int collisionMode || collisionMode != native[0xd0a5] ||
+                            slot.fields["collision_type"] is not int collisionType || collisionType != native[0xd0a4] ||
+                            slot.fields["damage"] is not int damage || damage != native[0xd0a8] ||
+                            slot.fields["var3d"] is not int scentCounter || scentCounter != native[0xd0bd] ||
+                            slot.fields["var3e"] is not int reaction || reaction != native[0xd0be], context+": TAS archer contact properties or scent counter differ.");
+                    }
                     Parts(native,context);
                     foreach (var arrow in entities.Entities<EnemyArrowProjectile>()) if (seen.Add(arrow)) births++;
                     // explicit next-update Link input makes eligible natural turns face him.
@@ -133,6 +165,15 @@ public sealed partial class ValidationRoot
                 for (int i = 0; i < 16; i++) native.SetNativeByte(headers + i, 0);
                 native[0xd0c0]=1; native[0xd0c1]=0x1a; native[0xd0c2]=(byte)sub; native[0xd0c9]=(byte)angle;
                 native.Word(0xd0ca,72*256); native.Word(0xd0cc,80*256);
+                var birth = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["part"][0];
+                FailIf(native[0xd0e4] != 0 || native[0xd0e6] != 0 || native[0xd0e7] != 0 ||
+                    birth.fields["collision_radius_y"] is not int radiusY || radiusY != native[0xd0e6] ||
+                    birth.fields["collision_radius_x"] is not int radiusX || radiusX != native[0xd0e7] ||
+                    birth.fields["speed"] is not int speed || speed != native[0xd0d0] ||
+                    birth.fields["speed_z"] is not int speedZ || speedZ != unchecked((short)native.Word(0xd0d4)) ||
+                    birth.fields["collision_type"] is not int type || type != native[0xd0e4] ||
+                    arrow.CollisionBounds.Size != Vector2.Zero || arrow.DeflectWithSword(),
+                    $"{game}: allocated arrow must not publish collision properties or accept a hit before state zero.");
                 int updates=0; bool bounced=false;
                 // arrow code has no Octorok-style camera-boundary kill.
                 Vector2 camera=new(128,80); entities.WorldToScreen=point=>point-camera;

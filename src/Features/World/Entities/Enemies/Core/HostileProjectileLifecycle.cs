@@ -13,12 +13,17 @@ internal sealed class HostileProjectileLifecycle
     private readonly TransitionOffsetNode2D _entity;
     private readonly OracleRoomData _room;
     private readonly HostileProjectileProfile _profile;
-    private readonly Vector2 _collisionRadii;
+    private Vector2 _collisionRadii;
     private int _speedZ;
     private bool _bounceContactPending;
     private bool _bodyContactPending;
-    private bool _collisionEnabled = true;
+    private bool _collisionEnabled;
     private readonly OracleRuntimeState _movementMemory;
+    // partCommon_standardUpdate writes Part.var3e=$08 on the actual
+    // initialization visit. applyDamageToLink consumes it at body contact.
+    internal const int StandardPartReactionMask = 8;
+    private int _reactionMask;
+    internal int? NativeActiveReactionMask => _collisionEnabled ? _reactionMask : null;
 
     public HostileProjectileLifecycle(
         TransitionOffsetNode2D entity,
@@ -39,7 +44,6 @@ internal sealed class HostileProjectileLifecycle
         _room = room;
         _movementMemory = movementMemory;
         _profile = profile;
-        _collisionRadii = profile.CollisionRadii;
         Angle = angle & ObjectAngle.CardinalMask;
     }
 
@@ -50,9 +54,25 @@ internal sealed class HostileProjectileLifecycle
     public int ZFixed { get; private set; }
     public int ElapsedFrames { get; private set; }
     internal bool NativeHitPending => _bounceContactPending || _bodyContactPending;
+    internal int NativeSpeedRaw => State switch
+    {
+        HostileProjectileState.Initializing => 0,
+        HostileProjectileState.Bouncing => _bounce.SpeedRaw,
+        _ => _profile.SpeedRaw
+    };
+    internal int NativeSpeedZ => _speedZ;
+    internal int NativeCollisionTypeByte(int partId) =>
+        State == HostileProjectileState.Initializing ? 0 : partId | (_collisionEnabled ? 0x80 : 0);
     public Rect2 CollisionBounds => new(
         _entity.Position - _collisionRadii,
         _collisionRadii * 2.0f);
+    // The active projectile collision consumes this imported damage
+    // and geometry. Bounce disables collisions; the retained raw bytes
+    // then have no gameplay purpose.
+    internal int? NativeActiveDamage => _collisionEnabled
+        ? unchecked((byte)(-2 * _profile.DamageQuarters)) : null;
+    internal (int Y, int X)? NativeActiveCollisionRadii => _collisionEnabled
+        ? ((int)_collisionRadii.Y, (int)_collisionRadii.X) : null;
 
     public void UpdateFrame(Player player)
     {
@@ -95,7 +115,7 @@ internal sealed class HostileProjectileLifecycle
                     // exits the wall. Ordinary wall collisions remain live
                     // for Link/items, but cannot bounce this launch yet.
                     if (LaunchOutsideBoundary()) { Finish(); return; }
-                    Move(_profile.SpeedRaw);
+                    Move(NativeSpeedRaw);
                     _entity.QueueRedraw();
                     return;
                 }
@@ -122,7 +142,7 @@ internal sealed class HostileProjectileLifecycle
                     BeginBounce();
                     return;
                 }
-                Move(_profile.SpeedRaw);
+                Move(NativeSpeedRaw);
                 break;
             case HostileProjectileTileProbe.CurrentWithPendingBounce:
                 if (!WithinRoom(_entity.Position))
@@ -133,7 +153,7 @@ internal sealed class HostileProjectileLifecycle
                 if (_room.IsSolidForEnemyMovement(_entity.Position, holesAreWalls: false))
                     State = HostileProjectileState.CollisionPending;
                 // partCode18 still moves after scheduling state $02.
-                Move(_profile.SpeedRaw);
+                Move(NativeSpeedRaw);
                 break;
             default:
                 throw new InvalidOperationException(
@@ -146,6 +166,12 @@ internal sealed class HostileProjectileLifecycle
     internal void InitializeFlight()
     {
         if (State != HostileProjectileState.Initializing) return;
+        // partLoadGraphicsAndProperties writes the collision type/radii on
+        // the first admitted visit, not when getFreePartSlot allocates a page.
+        // Before dispatch both the physical bounds and contact flag are clear.
+        _collisionRadii = _profile.CollisionRadii;
+        _reactionMask = StandardPartReactionMask;
+        _collisionEnabled = true;
         Counter = _profile.LaunchDelay;
         State = Counter == 0 ? HostileProjectileState.Flying : HostileProjectileState.Launching;
     }
@@ -164,7 +190,7 @@ internal sealed class HostileProjectileLifecycle
     {
         if (Finished || !_collisionEnabled || _bounceContactPending || _bodyContactPending) return;
         var contact = ResolveLinkContact(player, CollisionBounds, _entity.Position, ZFixed >> 8,
-            _profile.DamageQuarters, _profile.DamageSource);
+            _profile.DamageQuarters, _profile.DamageSource, _reactionMask);
         _bounceContactPending = contact == HostileProjectileContact.Shield;
         _bodyContactPending = contact == HostileProjectileContact.Body;
     }
@@ -173,7 +199,7 @@ internal sealed class HostileProjectileLifecycle
     // The PART's own status handler decides whether this contact deletes,
     // bounces, returns, or continues its ordinary state on the next visit.
     internal static HostileProjectileContact ResolveLinkContact(Player player, Rect2 bounds,
-        Vector2 origin, int z, int damage, RingDamageSource source)
+        Vector2 origin, int z, int damage, RingDamageSource source, int nativeReactionMask)
     {
         if (!player.NativeObjectVulnerable ||
             !RoomEntityManager.ObjectCollisionZOverlaps(player.EnemyContactZ, z, 7))
@@ -181,7 +207,7 @@ internal sealed class HostileProjectileLifecycle
         if (player.TryBlockWithShield(bounds)) return HostileProjectileContact.Shield;
         if (player.OverlapsEnemyCollision(bounds, z) &&
             (RingEffects.PreventsDamage(player.Inventory, source) ||
-             player.ApplyEnemyContactDamage(origin, damage, source)))
+             player.ApplyEnemyContactDamage(origin, damage, source, nativeContactMask: nativeReactionMask)))
             return HostileProjectileContact.Body;
         return HostileProjectileContact.None;
     }
@@ -229,7 +255,7 @@ internal sealed class HostileProjectileLifecycle
         OracleObjectMath.UpdateSpeedZ(
             ref zFixed, ref _speedZ, _bounce.Gravity);
         ZFixed = zFixed;
-        Move(_bounce.SpeedRaw);
+        Move(NativeSpeedRaw);
         _entity.QueueRedraw();
     }
 

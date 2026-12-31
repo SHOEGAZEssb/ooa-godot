@@ -50,19 +50,56 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
     private int _damage;
     private bool _setupPending;
     private bool _deleteRequested; // Item.var2f bit 5, consumed on the next item update.
+    private Action<byte, byte>? _writeNativeEnabled;
     private bool _linkHit;
-    private bool _explosionCollisionEnabled;
+
+    internal void BindNativeEnabled(Action<byte, byte> write)
+    {
+        _writeNativeEnabled = write;
+        // itemCreateChild publishes $01 and the parent's immediate
+        // makeLinkPickupObjectH sets bit 1 before the child dispatch.
+        write(0xff, 3);
+    }
+
+    internal void ReleaseNativeEnabled()
+    {
+        _writeNativeEnabled?.Invoke(0xff, 0);
+        _writeNativeEnabled = null;
+    }
+    // itemInitializeBombExplosion sets bit 7 of the actual imported
+    // item collision type. itemUpdateExplosion clears the entire byte.
+    private int _explosionCollisionType;
     private int _explosionRadius;
 
     public bool Finished => _state == BombState.Finished;
     internal BombState State => _state;
     internal bool SetupPending => _setupPending;
+    // itemData $03 supplies bank-zero fuse graphics; the explosion
+    // renderer uses the imported actual full attribute from bombs.s.
+    internal int NativeRenderOamFlags => State == BombState.Exploding ? _record.ExplosionOamFlags : _record.Palette;
+    internal int NativeRenderVisibleFlags => 0x80 |
+        (((ITerrainShadowSource)this).TerrainShadowZHigh is not null ? 0x40 : 0) |
+        ObjectDrawPriority.ToVisibleBucket(ZIndex);
     internal int ZFixed => _zFixed;
     internal int SpeedZ => _speedZ;
     internal int SpeedRaw => _speedRaw;
     internal Vector2I ThrowDirection => _throwDirection;
     internal int AnimationFrame => _frameIndex;
     internal int AnimationCounter => _frameCounter;
+    // ITEM$03 has one subtype: allocation of the ordinary bomb is distinct
+    // from the Bombchu actor and from the parent slot.
+    internal int NativeSubId => 0;
+    internal int? NativeState => _setupPending ? null : _state switch
+    {
+        BombState.Held or BombState.Thrown => 2,
+        BombState.Grounded or BombState.MaplePulling => 1,
+        BombState.Exploding => 0xff,
+        _ => null
+    };
+    internal int NativeAnimationCounter => _setupPending ? 0 : _frameCounter;
+    internal int NativeAnimationParameter => _setupPending ? 0 :
+        (_state == BombState.Exploding ? _explosionFrames : _fuseFrames)[_frameIndex].Parameter;
+
     internal int BreakProbe => _breakProbe;
     internal int ElapsedFrames { get; private set; }
     internal Vector2 PrecisePosition => _precisePosition;
@@ -73,7 +110,7 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
     }
     internal bool TryEatThrownBomb(Vector2 mouth)
     {
-        if (_state != BombState.Thrown || _deleteRequested || _explosionCollisionEnabled) return false;
+        if (_state != BombState.Thrown || _deleteRequested || ExplosionCollisionEnabled) return false;
         Vector2 delta = Position.Floor() - mouth.Floor();
         if ((byte)((int)delta.Y + 12) >= 25 || (byte)((int)delta.X + 8) >= 17) return false;
         _deleteRequested = true;
@@ -82,13 +119,23 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
     internal bool CanBePickedUp =>
         !Finished && !_setupPending &&
         _state is BombState.Thrown or BombState.Grounded &&
-        !_explosionCollisionEnabled;
+        !ExplosionCollisionEnabled;
     internal bool CanMaplePull =>
         !Finished &&
         _state is BombState.Grounded or BombState.MaplePulling;
     internal bool ExplosionCollisionEnabled =>
         _state == BombState.Exploding &&
-        _explosionCollisionEnabled;
+        (_explosionCollisionType & 0x80) != 0;
+    internal int? NativeExplosionCollisionType => _state == BombState.Exploding ? _explosionCollisionType : null;
+    // The same geometry is consumed by the ordinary pickup collision and
+    // the live explosion overlap. Uninitialized and held objects cannot
+    // be picked up, so their geometry is not claimed here.
+    internal (int Y, int X)? NativeCollisionRadii => _state == BombState.Exploding
+        ? (_explosionRadius, _explosionRadius)
+        : CanBePickedUp ? (_record.RadiusY, _record.RadiusX) : null;
+    internal int? NativeDamage => _state == BombState.Exploding ? unchecked((byte)-_damage) : null;
+    internal int? NativeThrownAngle => _state != BombState.Thrown ? null :
+        _throwDirection == Vector2I.Zero ? 0xff : DirectionAngle(_throwDirection);
     internal int ExplosionRadius =>
         _state == BombState.Exploding
             ? _explosionRadius
@@ -181,6 +228,7 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
         _sideScrollMerged = false;
         _sideScrollGroundCollisionLastUpdate = false;
         _state = BombState.Held;
+        _writeNativeEnabled?.Invoke(2, 2); // makeLinkPickupObjectH
         QueueRedraw();
     }
 
@@ -194,7 +242,14 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
         QueueRedraw();
     }
 
-    internal void UpdateHeldPosition(Player player) => SetHeldOffset(player, _heldOffset);
+    internal void UpdateHeldPosition(Player player)
+    {
+        // updateGrabbedObjectPosition runs after Link's animation visit.
+        // Holding uses the live carry-frame bob; lifting retains its stage.
+        SetHeldOffset(player, player.IsCarryingObject
+            ? CarriedObjectMotion.HeldOffset(player)
+            : _heldOffset);
+    }
 
     // makeLinkPickupObjectH sets enabled bit 1; setObjectsEnabledTo2 only
     // marks enabled=$01, so a held ITEM$03 survives scroll cleanup. Its next
@@ -215,6 +270,17 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
         if (_state != BombState.Held || !ReferenceEquals(_heldBy, player))
             return;
         CopyHeldPosition(player, heldOffset);
+        ThrowFromHeldPosition(player, direction, speedZ, speedRaw);
+    }
+
+    internal void ThrowFromHeldPosition(
+        Player player,
+        Vector2I direction,
+        int speedZ,
+        int speedRaw)
+    {
+        if (_state != BombState.Held || !ReferenceEquals(_heldBy, player))
+            return;
         _precisePosition += player.FacingVector;
         _speedZ = speedZ;
         _speedRaw = speedRaw;
@@ -224,6 +290,7 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
         _heldBy = null;
         _heldExplosion = null;
         _state = BombState.Thrown;
+        _writeNativeEnabled?.Invoke(2, 0); // itemBeginThrow
         SyncPosition();
     }
 
@@ -617,13 +684,14 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
     {
         ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex; // bombs.s: objectSetVisible80.
         _state = BombState.Exploding;
+        _writeNativeEnabled?.Invoke(2, 0); // itemInitializeBombExplosion
         _frameIndex = 0;
         _frameCounter = _explosionFrames[0].Duration;
         _breakProbe = 8;
         _damage = RingEffects.BombDamage(
             _record.BaseDamage,
             _inventory);
-        _explosionCollisionEnabled = true;
+        _explosionCollisionType = _record.Collision | 0x80;
         _explosionRadius = initialRadius ?? _record.RadiusY;
         _linkHit = false;
         _playSound(_record.ExplosionSound);
@@ -642,11 +710,11 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
             return;
         }
         if ((parameter & 0x40) != 0)
-            _explosionCollisionEnabled = false;
+            _explosionCollisionType = 0;
 
         int radius = parameter & 0x1f;
         _explosionRadius = radius;
-        if (_explosionCollisionEnabled && !_linkHit &&
+        if (ExplosionCollisionEnabled && !_linkHit &&
             // explosionCheckAndApplyLinkCollision compares Item.zh to the
             // live w1Link.zh, even while Link jumps over the blast.
             ZOverlaps(_zFixed >> 8, player.ObjectZHigh, radius) &&
@@ -740,6 +808,7 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
     private void Finish()
     {
         _state = BombState.Finished;
+        ReleaseNativeEnabled(); // itemDelete clears the physical byte.
         _heldBy = null;
         _heldExplosion = null;
         Visible = false;

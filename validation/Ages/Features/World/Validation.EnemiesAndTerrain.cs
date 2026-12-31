@@ -3318,41 +3318,48 @@ public sealed partial class ValidationRoot
             new EmberSeedSpawn(
                 burningKeese.Position - emberRecord.RightOffset,
                 Vector2I.Right, emberRecord, 4));
-        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
-        FailIf(
-            !burningKeese.IsVisibleInTree() ||
-            attachedFlame.State != EmberState.Burning ||
-            attachedFlame.FlameCounter != 59 ||
-            attachedFlame.Position != burningKeese.Position ||
+        void BurnStep()
+        {
+            _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+            _entities.ResolvePostObjectCollisions(_player);
+        }
+        // collisionEffect27 allocates a separate PART$12 and publishes
+        // ENEMYDMG_2c; the contacted ITEM$20 retains its own lifetime.
+        for (int visit = 0; visit < 8 && !attachedFlame.HasPendingNativeCollision; visit++)
+            BurnStep();
+        FailIf(!attachedFlame.HasPendingNativeCollision || attachedFlame.CollisionEnabled ||
+            burningKeese.Health != 0 || !burningKeese.NativeHitPending || burningKeese.StunCounter != 90 ||
+            burningKeese.NativeCollisionEnabled || burningKeese.IsDead ||
             _entities.Entities<KeeseCharacter>().Count != keeseBeforeBurn ||
-            _entities.Entities<EnemyDeathPuffEffect>().Count != 0,
-            "COLLISIONEFFECT_BURN did not attach PART_BURNING_ENEMY to the live Keese before damage resolution.");
+            _entities.Entities<BurningEnemyPart>().Count != 1,
+            "COLLISIONEFFECT_BURN did not publish the separate PART and original enemy status.");
+        BurnStep();
+        var burningPart = _entities.Entities<BurningEnemyPart>().Single();
+        FailIf(burningPart.Counter != 58 || burningKeese.Health != 1 ||
+            burningKeese.NativeHitPending || burningPart.Position != burningKeese.Position.Floor(),
+            "PART_BURNING_ENEMY must borrow health on its first native part update.");
         KeeseState burningState = burningKeese.State;
         int burningCounter1 = burningKeese.Counter1;
         int burningCounter2 = burningKeese.Counter2;
 
         burningKeese.Position += new Vector2(3, 2);
-        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
-        FailIf(
-            attachedFlame.Position != burningKeese.Position ||
-            attachedFlame.FlameCounter != 58,
-            "PART_BURNING_ENEMY did not follow its related enemy on the first burn update.");
-        for (int update = 1; update < 58; update++)
-            _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
-        FailIf(
-            attachedFlame.FlameCounter != 1 || burningKeese.State != burningState ||
-            burningKeese.Counter1 != burningCounter1 ||
-            burningKeese.Counter2 != burningCounter2 ||
+        BurnStep();
+        FailIf(burningPart.Position != burningKeese.Position.Floor() || burningPart.Counter != 57,
+            "PART_BURNING_ENEMY did not follow its related enemy on the next visit.");
+        for (int update = 0; update < 56; update++) BurnStep();
+        FailIf(burningPart.Counter != 1 || burningKeese.State != burningState ||
+            burningKeese.Counter1 != burningCounter1 || burningKeese.Counter2 != burningCounter2 ||
             _entities.Entities<KeeseCharacter>().Count != keeseBeforeBurn,
-            "PART_BURNING_ENEMY did not stun Keese through counter1 value 1 without killing it.");
-        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
-        FailIf(
-            _entities.Entities<EmberSeedEffect>().Count != 0 ||
+            "PART_BURNING_ENEMY did not stun Keese through its final nonzero counter.");
+        BurnStep();
+        FailIf(_entities.Entities<BurningEnemyPart>().Count != 0 || burningKeese.Health != 0 || burningKeese.IsDead,
+            "The flame must restore zero health before the following enemy visit.");
+        BurnStep();
+        FailIf(_entities.Entities<EmberSeedEffect>().Count != 0 ||
             _entities.Entities<KeeseCharacter>().Count != keeseBeforeBurn - 1 ||
             _entities.Entities<EnemyDeathPuffEffect>().Count != 1 ||
-            _sound.PlayRequestsFor(SoundId.SndKillEnemy) !=
-                killSoundsBeforeBurn + 1,
-            "PART_BURNING_ENEMY did not resolve Ember damage and enemy death on update 59.");
+            _sound.PlayRequestsFor(SoundId.SndKillEnemy) != killSoundsBeforeBurn + 1,
+            "The following enemy visit must retire the burned Keese and create its puff.");
 
         // reproduce the edge case where the moving seed narrowly misses but
         // its already-landed flame overlaps the enemy on a later collision pass.
@@ -3380,29 +3387,31 @@ public sealed partial class ValidationRoot
         edgeKeese.Position = landedFlame.Position + Vector2.Right * edgeOverlap;
         int edgeKillSounds =
             _sound.PlayRequestsFor(SoundId.SndKillEnemy);
-        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
+        BurnStep();
         KeeseState edgeState = edgeKeese.State;
         int edgeCounter1 = edgeKeese.Counter1;
         int edgeCounter2 = edgeKeese.Counter2;
-        FailIf(
-            landedFlame.FlameCounter != 59 ||
-            landedFlame.Position != edgeKeese.Position,
-            "A landed Ember flame touching the edge of ENEMY_KEESE did not adopt its burn target.");
-        for (int update = 1; update < 59; update++)
-            _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
-        FailIf(
-            landedFlame.FlameCounter != 1 || edgeKeese.State != edgeState ||
-            edgeKeese.Counter1 != edgeCounter1 ||
-            edgeKeese.Counter2 != edgeCounter2,
-            "The edge-contact Ember flame did not retain its enemy through burn counter 1.");
-        _entities.AdvanceEntityFrames(1.0 / 60.0, _player);
-        FailIf(
-            _entities.Entities<EmberSeedEffect>().Count != 0 ||
+        FailIf(!landedFlame.HasPendingNativeCollision || landedFlame.CollisionEnabled ||
+            edgeKeese.Health != 0 || !edgeKeese.NativeHitPending ||
+            _entities.Entities<BurningEnemyPart>().Count != 1,
+            "A landed Ember ITEM touching the Keese edge must allocate its own PART$12.");
+        BurnStep();
+        var edgePart = _entities.Entities<BurningEnemyPart>().Single();
+        FailIf(edgePart.Counter != 58 || edgePart.Position != edgeKeese.Position.Floor() || edgeKeese.Health != 1,
+            "The edge-contact flame did not adopt its related native enemy.");
+        for (int update = 0; update < 57; update++) BurnStep();
+        FailIf(edgePart.Counter != 1 || edgeKeese.State != edgeState ||
+            edgeKeese.Counter1 != edgeCounter1 || edgeKeese.Counter2 != edgeCounter2,
+            "The edge-contact Ember part did not retain its enemy through burn counter 1.");
+        BurnStep();
+        FailIf(_entities.Entities<BurningEnemyPart>().Count != 0 || edgeKeese.Health != 0 || edgeKeese.IsDead,
+            "The edge-contact flame must restore health before the next enemy visit.");
+        BurnStep();
+        FailIf(_entities.Entities<EmberSeedEffect>().Count != 0 ||
             _entities.Entities<KeeseCharacter>().Count != 0 ||
             _entities.Entities<EnemyDeathPuffEffect>().Count != 1 ||
-            _sound.PlayRequestsFor(SoundId.SndKillEnemy) !=
-                edgeKillSounds + 1,
-            "An edge-contact Ember burn left ENEMY_KEESE inactive instead of resolving its death.");
+            _sound.PlayRequestsFor(SoundId.SndKillEnemy) != edgeKillSounds + 1,
+            "An edge-contact Ember burn must retire its enemy on the next visit.");
 
         var normalPuff = new EnemyDeathPuffEffect();
         normalPuff.Initialize(AgesGameContent.AssetRoot, Vector2.Zero);
@@ -5031,6 +5040,7 @@ public sealed partial class ValidationRoot
         for (int frame = 0; frame <= 8; frame++)
         {
             enemy.SetGlobalFrameCounter(frame);
+            enemy.PublishNativeStatusPalette();
             bool expectedDamagePalette = (frame & 4) == 0;
             bool usesDamagePalette =
                 ReferenceEquals(enemy.CurrentDrawTexture, damage);
@@ -5042,6 +5052,9 @@ public sealed partial class ValidationRoot
         }
 
         enemy.InvincibilityCounter = 0;
+        FailIf(!ReferenceEquals(enemy.CurrentDrawTexture, damage),
+            "Damage palette must be retained until the next native enemy post visit.");
+        enemy.PublishNativeStatusPalette();
         FailIf(
             !ReferenceEquals(enemy.CurrentDrawTexture, normal),
             "Enemy damage blink did not restore its normal OBJ palette " +

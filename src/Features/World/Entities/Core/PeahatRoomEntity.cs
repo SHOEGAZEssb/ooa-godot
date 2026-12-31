@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed class PeahatRoomEntity
-    : CombatEnemyRoomEntityAdapter<PeahatCharacter>, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity
+    : CombatEnemyRoomEntityAdapter<PeahatCharacter>, IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, IBoomerangCollisionRoomEntity
 {
     internal PeahatRoomEntity(
         PeahatCharacter peahat,
@@ -21,6 +21,8 @@ internal sealed class PeahatRoomEntity
                 soundRequested),
             collisionZ: () => peahat.ZHigh)
     { }
+
+    protected override bool Stunned => Entity.StunCounter != 0;
 
     public override int DimitriCollisionMode => Entity.CollisionMode;
 

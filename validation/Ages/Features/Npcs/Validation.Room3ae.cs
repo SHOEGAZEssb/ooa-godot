@@ -85,6 +85,12 @@ public sealed partial class ValidationRoot
                 _entities.InteractionSlots.At(slot + 2) is not AttachedInteractionSparkleRoomEntity,
                 "The actual $b3 state-zero dispatch must allocate treasure then attached sparkle in the next physical slots.");
             StepRoomEventFrames(1);
+            source.InitializeNpcInteractions(); // run the actual attached sparkle state0.
+            int sparkAddress=0xd040+(slot+2)*256;
+            var sparkPhysical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot+2];
+            if ((source[sparkAddress+0x1a]&0x80)!=0)
+                FailIf(!sparkPhysical.fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=source[sparkAddress+0x1c],
+                    $"Harp attached sparkle actual palette {palette}/{source[sparkAddress+0x1c]}.");
 
             GroundTreasurePickup harp =
                 _entities.Entities<GroundTreasurePickup>().Single();

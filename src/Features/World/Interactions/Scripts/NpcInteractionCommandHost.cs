@@ -183,28 +183,38 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
             ScriptPlayer.CheckScriptCollisionIgnoringHeight(ScriptActor.ObjectCollisionBounds);
     }
 
+    protected override Player NativeButtonProtectionPlayer => ScriptPlayer;
     public override bool TryConsumeActorButton(CutsceneActorId actor)
     {
         RequireActor(actor.Value);
-        return _binding.ConsumeButton(ScriptPlayer);
+        return _binding.ConsumeButton();
     }
 
-    public override void InitializeActorCollisionRadii(string actor) =>
-        RequireActor(actor).InitializeCollisionRadii();
+    public override void InitializeActorCollisionRadii(string actor)
+    {
+        var npc = RequireActor(actor);
+        npc.InitializeCollisionRadii(Entities.RuntimeState.Game);
+        npc.PublishNativeScriptCollisionRadii();
+    }
 
     public override void SetActorCollisionRadii(
         string actor,
         int radiusY,
-        int radiusX) =>
-        RequireActor(actor).SetCollisionRadii(radiusY, radiusX);
+        int radiusX)
+    {
+        var npc = RequireActor(actor);
+        npc.SetCollisionRadii(radiusY, radiusX);
+        npc.PublishNativeScriptCollisionRadii();
+    }
 
     public override bool TryRegisterActorButton(string actor, bool replace)
         => _binding.TryRegisterButton(actor, replace);
 
     public override void SetActorButtonSensitive(string actor)
     {
-        _ = RequireActor(actor);
+        var npc = RequireActor(actor);
         _binding.EnableButton();
+        npc.PublishNativeScriptButton();
     }
 
     public override void SetInputEnabled(bool enabled)
@@ -259,8 +269,16 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
     public override void MoveActorAtSpeed(string actor, int speed, int angle) =>
         (_native ?? throw UnsupportedCommand("move native NPC")).Move(speed, angle);
     public override void ScriptEnded() => (_native ?? throw UnsupportedCommand("delete native NPC")).Delete();
-    public override void SetActorTextId(string actor, int textId, string message) =>
+    public override void SetActorTextId(string actor, int textId, string message)
+    {
         _binding.SetText(actor, textId, message);
+        RequireActor(actor).PublishNativeScriptTextId();
+    }
+
+    // $97 transfers to the generic conversation with the retained text ID.
+    // The checked value is the actor's authoritative text, used by $9d.
+    public override void EnterGenericNpc(string actor) =>
+        RequireActor(actor).PublishNativeScriptTextId();
 
     protected virtual void BeforeAdvanceFrame()
     {

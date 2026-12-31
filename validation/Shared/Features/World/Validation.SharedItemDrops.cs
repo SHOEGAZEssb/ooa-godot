@@ -68,10 +68,92 @@ public sealed partial class ValidationRoot
                         fairy.ZFixed != unchecked((short)native.Word(address+14)) ||
                         now.Rng1 != native[0xff94] || now.Rng2 != native[0xff95] || now.Calls-seed.Calls != native.RandomCalls,
                         $"{game}: native fairy tick {tick}, state {fairy.State}/{native[address+4]}, XY {fairy.PrecisePosition}/{native.Word(address+12)/256f},{native.Word(address+10)/256f}, angle {fairy.Angle}/{native[address+9]}, speed {fairy.Speed}/{native[address+16]}, RNG {now.Rng1:x2}{now.Rng2:x2}/{native[0xff94]:x2}{native[0xff95]:x2}.");
+                    if (fairy.Visible && fairy.State != DropState.Initializing)
+                    {
+                        var physical=TasObjectSlots.Capture(session,player,true).Slots["part"][(address-0xd0c0)/256];
+                        foreach(var (field,offset) in new (string,int)[] {("visible_flags",0x1a),("oam_flags",0x1c)})
+                            FailIf(!physical.fields.TryGetValue(field,out var render)||Convert.ToInt32(render)!=native[address+offset],
+                                $"{game}: fairy actual {field} differs at tick {tick}.");
+                    }
                     movedOffscreen |= fairy.State == DropState.Grounded && prior.Y >= room.Height && fairy.PrecisePosition != prior;
                     if (movedOffscreen) break;
                 }
                 FailIf(!movedOffscreen, $"{game}: native fairy must move despite its offscreen position when the wrapped forward collision byte is not $ff.");
+            });
+    }
+
+    [Godot.IgnoreMember]
+    private void ValidateSharedBoomerangDropRelatedRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                var app = new ApplicationValidationFixture(root);
+                var room = rooms.CurrentRoom;
+                world.Clear();
+                player.ClearNativeItemParents();
+                player.Inventory.EquipA(0); player.Inventory.EquipB(0);
+                for (int y = 1; y < room.HeightInTiles - 1; y++)
+                for (int x = 1; x < room.WidthInTiles - 1; x++)
+                    room.SetPositionTileAndCollision(new(x*16+8,y*16+8),
+                        game == OracleGame.Ages ? (byte)0x3a : (byte)4,0,0);
+                player.WarpTo(new(40,40));
+                var drop = world.Spawn<ItemDropEffect>(new ItemDropSpawn(ItemDropDatabase.OneRupee,new(104,56)));
+                app.StepLogicalUpdates(70, Vector2.Zero, batched:batched);
+                FailIf(drop.State != DropState.Grounded || !drop.CollisionEnabled || drop.Finished,
+                    $"{game}: declared drop must be grounded away from Link.");
+                var adapter = world.EntityAdapters<ItemDropRoomEntity>().Single();
+                int slot = world.PartSlots.IndexOf(adapter);
+                int address = 0xd0c0 + slot * 256;
+                var item = world.Spawn<BoomerangItem>(new BoomerangSpawn(drop.Position,ObjectAngle.Right));
+                var carrier = world.EntityAdapters<BoomerangRoomEntity>().Single();
+                int itemAddress = world.DynamicItemSlotOf(carrier) << 8;
+                // This is a declared contact, not a second flight timing
+                // oracle. Execute the clean ROM collision walk on the same
+                // live grounded page and ITEM geometry.
+                app.StepLogicalUpdates(1,Vector2.Zero,batched:batched);
+                FailIf(!drop.NativeHitPending || drop.State != DropState.Grounded || itemAddress < 0xd700,
+                    $"{game}: effect24 must publish attachment before the next PART visit.");
+                var native = new BraceletRom(room,player.PrecisePosition,0,0xff,game:game);
+                native.LoadSave(rooms.SaveData);
+                native[0xd024] = 0;
+                native[address] = 1; native[address+1] = PartId.ItemDrop; native[address+2] = (byte)drop.SubId;
+                native[address+4] = 2; native[address+6] = (byte)drop.Counter;
+                native[address+0x24] = 0x81; native[address+0x25] = 1;
+                native[address+0x26] = native[address+0x27] = 4;
+                native[address+0x29] = 1;
+                native.Word(address+0x0a,(int)(drop.PrecisePosition.Y*256));
+                native.Word(address+0x0c,(int)(drop.PrecisePosition.X*256));
+                native.Word(address+0x0e,drop.ZFixed);
+                native[itemAddress] = 1; native[itemAddress+1] = ItemId.Boomerang;
+                native[itemAddress+0x24] = (byte)(0x80 | item.CollisionType);
+                native[itemAddress+0x26] = (byte)(item.CollisionBounds.Size.Y/2);
+                native[itemAddress+0x27] = (byte)(item.CollisionBounds.Size.X/2);
+                void PublishItemPosition()
+                {
+                    native[itemAddress+0x0b] = (byte)item.Position.Y;
+                    native[itemAddress+0x0d] = (byte)item.Position.X;
+                    native[itemAddress+0x0f] = unchecked((byte)item.ZHigh);
+                }
+                PublishItemPosition();
+                native.CheckEnemyAndPartCollisions();
+                var capture = TasObjectSlots.Capture(session,player,true).Slots["part"][slot];
+                FailIf((native[address+0x2a]&0x80)==0 || native.Word(address+0x16)!=itemAddress ||
+                    capture.fields["related_obj1"] is not int pointer || pointer != native.Word(address+0x16),
+                    $"{game}: native collisionEffect24 must publish the full actual carrier address.");
+                app.StepLogicalUpdates(1,Vector2.Zero,batched:batched);
+                PublishItemPosition();
+                native.AdvanceParts();
+                capture = TasObjectSlots.Capture(session,player,true).Slots["part"][slot];
+                FailIf(drop.State != DropState.Attached || native[address+4]!=3 ||
+                    capture.fields["related_obj1"] is not int retained || retained != native.Word(address+0x16) ||
+                    capture.fields["substate"] is not int substate || substate != native[address+5] ||
+                    capture.fields["var30"] is not int itemId || itemId != native[address+0x30],
+                    $"{game}: first state3 visit must retain the pointer and cache the actual carrier ID.");
             });
     }
 
@@ -323,7 +405,9 @@ public sealed partial class ValidationRoot
                     FailIf(native[at] == 0 || native[at + 1] != PartId.ItemDrop, $"{game}: native producer failed to allocate.");
                     entities.SpawnBreakableDrop(1, point, dugUp);
                     var drop = entities.Entities<ItemDropEffect>().Single();
-                    FailIf(drop.Angle != native[at + 9] || drop.SubId != native[at + 2] ||
+                    var owner = entities.EntityAdapters<ItemDropRoomEntity>().Single();
+                    FailIf(entities.PartSlots.ReadPublishedEnabled(owner) != native[at] ||
+                        drop.Angle != native[at + 9] || drop.SubId != native[at + 2] ||
                         drop.NativeVar03 != native[at + 3] || drop.Speed != native[at + 0x10] ||
                         entities.Random.CaptureState().Rng1 != native[0xff94] || entities.Random.CaptureState().Rng2 != native[0xff95] ||
                         entities.Random.Calls - selected.Value.Calls != native.RandomCalls,
@@ -336,7 +420,7 @@ public sealed partial class ValidationRoot
                         var broken = new BreakableTileBreak(record, 0, rooms.CurrentRoom.GetPackedPosition(point), point, 0);
                         broken.ApplyCommonEffects(_ => { }, value => entities.ItemDrops.DecideBreakableDrop(value, entities.Random, player.Inventory, rooms.SaveData), spawns, rooms.RuntimeState);
                         var queued = spawns.OfType<ItemDropSpawn>().Single();
-                        FailIf(queued.Angle != native[at + 9] || queued.SubId != native[at + 2],
+                        FailIf(!queued.AllocatedByGetFreePartSlot || queued.Angle != native[at + 9] || queued.SubId != native[at + 2],
                             $"{game}: queued breakable producer must use the same direction as direct allocation.");
                     }
                 }
@@ -373,6 +457,7 @@ public sealed partial class ValidationRoot
                         ["state"]=native[at+4],["var03"]=native[at+3],["counter1"]=native[at+6],
                         ["angle"]=native[at+9],["speed"]=native[at+0x10],["x_fixed"]=native.Word(at+0xc),
                         ["y_fixed"]=native.Word(at+0xa),["z_fixed"]=unchecked((short)native.Word(at+0xe)),
+                        ["speed_z"]=unchecked((short)native.Word(at+0x14)),
                         ["health"]=native[at+0x29],["invincibility_counter"]=native[at+0x2b],
                         ["hit_pending"]=(native[at+0x2a]&0x80)!=0?1:0,["visible"]=(native[at+0x1a]&0x80)!=0?1:0};
                     FailIf(data.occupied!=true || drop.Finished,"Native test drop must remain allocated through its bounce.");

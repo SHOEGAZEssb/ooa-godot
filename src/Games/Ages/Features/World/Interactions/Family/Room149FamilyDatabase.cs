@@ -8,6 +8,10 @@ internal sealed class Room149FamilyDatabase
     private readonly Dictionary<int, string> _texts = new();
 
     public Color[] StonePalette { get; }
+    internal IReadOnlyList<CutsceneCommand> BoyCommands { get; } =
+        CutsceneCommandCatalog.Load(AgesGameContent.AssetRoot + "cutscenes/room149_boy_commands.tsv");
+    internal IReadOnlyList<CutsceneCommand> FatherCommands { get; } =
+        CutsceneCommandCatalog.Load(AgesGameContent.AssetRoot + "cutscenes/room149_father_commands.tsv");
 
     public Room149FamilyDatabase()
     {

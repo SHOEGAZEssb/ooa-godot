@@ -40,6 +40,13 @@ internal sealed class SeasonsPlayerWorld(SeasonsGameplaySession session)
     public byte NativeObjectDisableMask => session.DisabledObjects;
     public bool PlayerUpdatesFrozen => session.Entities.PlayerUpdatesFrozen;
     public bool NativePaletteChanging => session.Entities.DoorPaletteFadeActive;
+    // Din's source troupe handler starts a real fast palette fade after
+    // signal bit6. Its presentation-owned countdown is the native normal
+    // Link palette gate even though this foreground owner has no WRAM
+    // palette-mode mirror. Do not lose the last actual body registers.
+    bool IPlayerWorld.RoomPaletteThreadActive => base.RoomPaletteThreadActive ||
+        session.Opening is { Phase: SeasonsOpeningPhase.Troupe, Fading: true } &&
+        (session.Signal(3) & 0x40) != 0;
     public bool TryInteract(Player player) => session.TryTalk();
     public bool TrySecondaryInteract(Player player) => session.Interactions.TrySecondaryInteract(player);
     /// <inheritdoc/>

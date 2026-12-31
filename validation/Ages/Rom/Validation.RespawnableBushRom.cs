@@ -56,10 +56,15 @@ public sealed partial class ValidationRoot
                         string context = $"Room$5:$78 bush${target:x2}, batch={batched}, update{update}";
                         FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f),
                             $"{context}: Link runtime={_player.PrecisePosition}, ROM={rom.Word(0xd00c)/256f},{rom.Word(0xd00a)/256f}.");
+                        if (rom[0xd600] != 0 && _player.IsAttacking)
+                            FailIf((byte)_player.PendingSwordContact != rom[0xd62a],
+                                context + ": actual sword contact must retain the PART $08 flag until the parent consumes it.");
                         foreach (var candidate in bushes)
                         {
                             int address = 0xd0c0 + slots.RequireIndex(candidate) * 256;
-                            FailIf((int)candidate.State + 1 != rom[address + 4] || candidate.Counter != rom[address + 6] ||
+                            FailIf(slots.ReadPublishedEnabled(candidate) != rom[address] ||
+                                candidate.NativeState != rom[address + 4] || candidate.Counter != rom[address + 6] ||
+                                candidate.NativeHitPending != ((rom[address + 0x2a] & 0x80) != 0) ||
                                 candidate.CollisionEnabled != ((rom[address + 0x24] & 0x80) != 0) ||
                                 _currentRoom.GetPackedStorageMetatile((byte)candidate.PackedPosition) != rom[0xcf00 + candidate.PackedPosition] ||
                                 _currentRoom.GetTerrainInfo(candidate.Position).Collision != rom[0xce00 + candidate.PackedPosition],

@@ -84,7 +84,8 @@ internal sealed class GraveyardGhostKidsEvent : IRoomEntryEvent
         {
             case ChildRole.Red:
                 actor.WriteByte(0x5c, _record.RedPalette);
-                _context.Player.BeginCutsceneControl(owner: this);
+                // boy.s @initSubid03 writes the input/menu mask, not a Link ID override.
+                _context.Player.BeginCutsceneControl(owner: this, retainsNativeNormalDispatch: true);
                 Memory.SetWramByte(AgesWramAddress.wDisabledObjects, 1);
                 Memory.SetWramByte(AgesWramAddress.wMenuDisabled, 1);
                 LoadScript(child);

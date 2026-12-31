@@ -74,7 +74,7 @@ internal sealed class PlenEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     }
 
     public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "Plen";
-    public override void InitializeActorCollisionRadii(string actor) => _npc!.InitializeCollisionRadii();
+    public override void InitializeActorCollisionRadii(string actor) => _npc!.InitializeCollisionRadii(OracleGame.Ages);
     public override void SetActorButtonSensitive(string actor)
     {
         _buttonSensitive = true;
@@ -84,7 +84,6 @@ internal sealed class PlenEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     {
         bool pressed = _buttonPressed;
         _buttonPressed = false;
-        if (pressed) Context.Player.ApplyObjectInteractionGrace();
         return pressed;
     }
     public override bool MemoryEquals(string binding, int value)

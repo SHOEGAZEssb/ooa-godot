@@ -23,6 +23,9 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
     private Func<WallmasterCharacter?>? _spawnChild;
     internal WallmasterCharacter? Child { get; private set; }
     private bool _initialized;
+    private bool _drawInitialized;
+    internal int? NativeVisibleFlags => !_drawInitialized ? null :
+        (Visible ? 0x80 : 0) | 0x40 | ObjectDrawPriority.ToVisibleBucket(ZIndex);
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal WallmasterState State => _state;
@@ -110,6 +113,8 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
                 _zFixed = _behavior.SpawnZ << 8;
                 _speedZ = 0;
                 _active = true;
+                _drawInitialized = true;
+                ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
                 Visible = true;
                 _state = WallmasterState.Falling;
                 // wallmaster_state8 borrows ENEMY_FLOORMASTER ($35),
@@ -152,6 +157,9 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
                     break;
                 if (_grabbedPlayer is not null)
                 {
+                    // stateB clears the live visible bit before requesting
+                    // the terminal return, including the carried-Link path.
+                    Visible = false;
                     _warpRequested = true;
                     return;
                 }
@@ -219,7 +227,7 @@ internal partial class WallmasterCharacter : EnemyCharacter, ITerrainShadowSourc
         if (!_deathPuffPending)
             return null;
         _deathPuffPending = false;
-        return new EnemyDeathPuffSpawn(Position, EnemyId: Record.Id);
+        return new EnemyDeathPuffSpawn(Position, EnemyId: Record.Id, SourceEnemy: this);
     }
 
     internal Player? TakeWarpedPlayer()

@@ -43,10 +43,25 @@ public sealed partial class ValidationRoot
                 {
                     if(!compare)return;
                     native.UpdateLinkItems(s.Entities.FrameCounter,input==Vector2.Up?0x40:0,interactions:true);update++;
+                    var captured = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["item"];
+                    for (int page = 0xd7; page <= 0xdb; page++)
+                        CompareMinecartCollisionTasSlot(captured[page - 0xd6], address => native[address], $"Seasons cart update {update}");
                     sawBoarding|=s.Link.MinecartJumpActive;
                     if (s.Link.MinecartJumpActive || s.Link.MinecartRideActive)
                         FailIf(s.Link.CaptureNativeItemChildPose().Angle != native[0xd009],
                             $"Seasons cart/update{update}: item child angle {s.Link.CaptureNativeItemChildPose().Angle:x2}/{native[0xd009]:x2}.");
+                    if (s.Link.MinecartRideActive && native[0xd001] == SpecialObjectId.Link)
+                        CompareNormalVehicleRiderGeometry(root._gameplaySession!, s.Link, address => native[address], $"Seasons cart/update{update}");
+                    if (s.Link.MinecartRideActive && s.Link.NativeVehicleCollisionTypePublished)
+                    {
+                        var physical = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["special"][0];
+                        FailIf(Convert.ToInt32(physical.fields["collision_type"]) != native[0xd024] ||
+                            s.Link.KnockbackFrames != native[0xd02d],
+                            $"Seasons cart/update{update}: true cart collision and recoil state differs.");
+                        if (s.Link.NativeWallProbePublished)
+                            FailIf(Convert.ToInt32(physical.fields["var33"]) != native[0xd033],
+                                $"Seasons cart/update{update}: actual Link wall probe differs.");
+                    }
                     if (s.Link.MinecartJumpActive)
                     {
                         byte nativeAir = native.ReadNativeByte(s.Memory.FieldAddress("wLinkInAir"));
@@ -72,6 +87,15 @@ public sealed partial class ValidationRoot
                     s.Entities.Entities<MinecartRoomEntity>().Count!=1 || s.Entities.EntityAdapters<MinecartCollisionRoomEntity>().Count()!=1,
                     "Pushing from the original platform must jump aboard D1, delete its static record and allocate independent ITEM$1d.");
                 Step(8);
+                FailIf(!s.Link.NativePlanarMotionPublished, "A stable minecart ride must retain the preceding authoritative Link motion bytes.");
+                s.Memory.SetField("wScrollMode",8); native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"),8);
+                Step(1);
+                var scrollBody = TasObjectSlots.Capture(root._gameplaySession!,s.Link,true).Slots["special"][0].fields;
+                foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("collision_type",0x24),("var33",0x33) })
+                    FailIf(!scrollBody.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[0xd000+offset],
+                        $"Seasons mounted scroll source must retain {field}.");
+                s.Memory.SetField("wScrollMode",1); native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"),1);
+
                 var body=s.Entities.Entities<MinecartRoomEntity>().Single();
                 // declare a reversed native cart on the same original rail to
                 // exercise platform return without a whole-dungeon cart route.

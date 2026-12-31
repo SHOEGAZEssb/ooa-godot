@@ -29,13 +29,19 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
     public bool UpdatesDuringDialogue => !Initialized;
     public bool UpdatesDuringRoomEntityFreeze => !Initialized;
     internal int DrawZ => _zFixed >> 8;
+    internal int NativeRenderOamFlags => _essence.BasePalette; // essence.s @essenceOamData selects bank zero.
     private readonly EnemyAnimationPlayer[] _beads = new EnemyAnimationPlayer[8];
     private IReadOnlyList<BlueEnergyBeadRoomEntity> _energyParts = [];
     private Vector2 _precisePosition;
     private readonly RoomEntityManager _entities;
     private Player? _heldBy;
+    private Func<(int? State, int? Counter)>? _nativeScriptState;
     private MotionState _state;
     private int _floatCounter;
+    private const int ApproachSpeed = 0x14;
+    private int _approachAngle;
+    private int _collisionRadiusX = 4;
+    private const int CollisionRadiusY = 4;
     private int _zFixed = -0x1000;
     private int _speedZ;
     private int _delay;
@@ -49,6 +55,25 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
     };
 
     public Node2D Node => this;
+    internal Vector2 NativePosition => _precisePosition;
+    internal int NativeZFixed => Initialized ? _zFixed : 0;
+    internal int? NativeMotionState => !Initialized ? 0 :
+        _state == MotionState.Held ? _nativeScriptState?.Invoke().State : (int)_state + 1;
+    internal int? NativeMotionCounter => _state switch
+    {
+        MotionState.Waiting when Initialized => _floatCounter,
+        MotionState.Delay => _delay,
+        MotionState.Held => _nativeScriptState?.Invoke().Counter,
+        _ => null
+    };
+    internal int? NativeApproachAngle => _state == MotionState.Approaching ? _approachAngle : null;
+    internal int? NativeApproachSpeed => _state == MotionState.Approaching ? ApproachSpeed : null;
+    internal int? NativeSpeedZ => _state == MotionState.Falling ? _speedZ : null;
+    internal int? NativeCollisionRadiusX => Initialized ? _collisionRadiusX : null;
+    internal int? NativeCollisionRadiusY => Initialized ? CollisionRadiusY : null;
+    internal int NativeAnimationCounter => Initialized ? _essence.RemainingUpdates : 0;
+    internal int NativeAnimationParameter => Initialized ? _essence.CurrentParameter : 0;
+    internal byte NativeVisibleFlags { get; private set; }
     internal bool ReadyForDialogue => _state == MotionState.Held;
     internal bool SwirlActive => _swirl;
     internal bool Collected => _collected;
@@ -109,6 +134,7 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
         Initialized = true;
         _entities.CreateEssenceChildren(this);
         Visible = !_collected;
+        NativeVisibleFlags = _collected ? (byte)0 : (byte)0x81;
         _zFixed = -0x1000;
     }
 
@@ -131,11 +157,12 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
                 // native state1 returns before both floating and approach
                 // detection on the other three updates.
                 if ((frame.Counter & 3) != 0) break;
-                _floatCounter = (_floatCounter + 1) & 0x0f;
-                _zFixed = (-16 + FloatOffsets[_floatCounter]) << 8;
+                _floatCounter = (_floatCounter + 1) & 0xff;
+                _zFixed = (-16 + FloatOffsets[_floatCounter & 0x0f]) << 8;
                 if (!_triggerSent && CanTrigger(frame.Player))
                 {
                     _triggerSent = true;
+                    _approachAngle = OracleObjectMovement.Shared.RelativeAngle(_precisePosition, frame.Player.Position);
                     _state = MotionState.Approaching;
                     _triggered(this, frame.Player);
                 }
@@ -143,13 +170,13 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
 
             case MotionState.Approaching:
             {
-                int angle = OracleObjectMovement.Shared.RelativeAngle(
+                _approachAngle = OracleObjectMovement.Shared.RelativeAngle(
                     _precisePosition, frame.Player.Position);
                 Position = NativeObjectMovement.ApplySpeed(
-                    _entities.RuntimeState, ref _precisePosition, 0x14, angle);
-                if (Player.EnemyCollisionOverlaps(frame.Player.Position,
-                    new Rect2(Position - new Vector2(4, 4), new Vector2(8, 8))))
+                    _entities.RuntimeState, ref _precisePosition, ApproachSpeed, _approachAngle);
+                if (Player.EnemyCollisionOverlaps(frame.Player.Position, NativeContactBounds()))
                 {
+                    _collisionRadiusX = 6;
                     _state = MotionState.Falling;
                     _speedZ = 0;
                 }
@@ -158,8 +185,7 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
 
             case MotionState.Falling:
                 if (OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, 0x08) ||
-                    (Player.EnemyCollisionOverlaps(frame.Player.Position,
-                        new Rect2(Position - new Vector2(6, 4), new Vector2(12, 8))) &&
+                    (Player.EnemyCollisionOverlaps(frame.Player.Position, NativeContactBounds()) &&
                      // _checkCollidedWithLink subtracts object.zh from
                      // Link.zh; unlike enemy/item collisions, -7 is excluded.
                      RoomEntityManager.ObjectCollisionZOverlaps(frame.Player.EnemyContactZ, _zFixed >> 8, 7)))
@@ -191,6 +217,20 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
 
         QueueRedraw();
     }
+
+    private Rect2 NativeContactBounds()
+    {
+        var radii = new Vector2(_collisionRadiusX, CollisionRadiusY);
+        return new Rect2(Position - radii, radii * 2);
+    }
+
+    internal override void ClearNativeScrollVisibility()
+    {
+        NativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
+    }
+
+    internal void BindNativeScriptState(Func<(int? State, int? Counter)> reader) => _nativeScriptState = reader;
 
     internal void StartEnergySwirl()
     {

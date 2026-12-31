@@ -7,6 +7,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedNativeDirectRoomLoadRom()
     {
         foreach (bool carrying in new[] { false, true })
+        foreach (bool forcePose in carrying ? new[] { false } : new[] { false, true })
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
             WithGameplayCheckpoint(game, (root, batched) =>
             {
@@ -71,6 +72,7 @@ public sealed partial class ValidationRoot
                 Write("wWarpDestPos", destination);
                 Write("wWarpTransition2", 1);
                 var initialPosition = link.PrecisePosition;
+                var sourceFields = TasObjectSlots.Capture(session, link, true).Slots["special"][0].fields;
                 native.ApplyRequestedWarp();
                 session.Transitions.ApplyWarp(link, new Warp(rooms.ActiveGroup, source.Id, -1, 0, 0,
                     0, target, destination, 0, transition, DirectRoomLoad: true));
@@ -79,6 +81,11 @@ public sealed partial class ValidationRoot
                     !ReferenceEquals(rooms.CurrentRoom, source) || !session.Transitions.NativeRoomLoadPending ||
                     link.PrecisePosition != initialPosition,
                     $"{game}: direct request must select loadingRoom without initializing the destination yet.");
+                var pendingFields = TasObjectSlots.Capture(session, link, true).Slots["special"][0].fields;
+                foreach (string field in new[] { "state", "substate", "angle", "speed", "var33", "visible_flags", "oam_flags", "collision_radius_y", "collision_radius_x" })
+                    if (sourceFields.TryGetValue(field, out var prior) && prior is not null)
+                        FailIf(!pendingFields.TryGetValue(field, out var value) || !Equals(prior,value),
+                            $"{game}: selecting loadingRoom must retain the actual source {field}.");
                 if (carrying)
                     FailIf(!native.ChildActive || native[0xd200] == 0 || bracelet.LiftedObject == null ||
                         bracelet.State != BraceletState.Throwing,
@@ -98,10 +105,123 @@ public sealed partial class ValidationRoot
                     session.Transitions.PhaseName != "RoomLoadColumnReveal",
 					$"{game}: native loadingRoom and the shared destination publication differ.");
                 CompareLocalWarpRespawn(game, link, memory, native, "loadingRoom");
+                void CompareClearedOrStanding(string phase)
+                {
+                    var physical = TasObjectSlots.Capture(session, link, true).Slots["special"][0];
+                    foreach (var (field, offset) in new (string, int)[]
+                    { ("state",4), ("angle",9), ("speed",0x10), ("var33",0x33) })
+                        FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[0xd000+offset],
+                            $"{game}: native {phase} {field} differs: {value}/{native[0xd000+offset]}.");
+                }
+                CompareClearedOrStanding("cleared destination");
+                var cleared = TasObjectSlots.Capture(session, link, true).Slots["special"][0];
+                foreach (var (field, offset) in new (string, int)[]
+                { ("substate",5), ("visible_flags",0x1a), ("oam_flags",0x1c), ("oam_flags_backup",0x1b), ("oam_tile_base",0x1d) })
+                    FailIf(!cleared.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd000 + offset],
+                        $"{game}: cleared destination {field} differs from actual loadingRoom.");
+                if (!carrying)
+                {
+                    // Independently execute the original first standing object
+                    // pass and every restricted reveal visit, not a guessed
+                    // frame offset or copy of the native reference bytes.
+                    for (int visit = 0; !native.RevealFinished && visit < 200; visit++)
+                    {
+                        string RegisterContext() => $"phase={session.Transitions.PhaseName} active={session.Transitions.NativeStationaryArrivalNormalLink} scroll={memory.ReadField("wScrollMode")} palette={memory.ReadField("wPaletteThread_mode")} mask={memory.ReadField("wDisabledObjects")} dispatch={link.NativeDispatchState} known={link.NativePlanarMotionPublished} angle={link.NativePlanarAngle} speed={link.NativePlanarSpeed} wall={memory.ReadWramByte(0xd033)}/{link.NativeWallProbeComparable}";
+                        string before = RegisterContext();
+                        app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                        native.UpdateLinkItems(session.Entities.FrameCounter, 0);
+                        native.AdvanceRoomReveal();
+                        if (native[0xd004] == 1) CompareClearedOrStanding($"standing reveal visit {visit}, before [{before}], after [{RegisterContext()}]");
+                        if (forcePose && visit == 1)
+                        {
+                            // Source interaction requests state08 while the
+                            // column reveal still owns the state01 gates.
+                            SomariaPrivate<LinkCollisionRom>(native, "_rom").Call(ages ? 0x2aad : 0x29f4, bank: 0);
+                            link.RequestNativeState08Control(this);
+                            memory.SetField("wDisabledObjects",1);
+                            Write("wDisabledObjects",1);
+                        }
+                    }
+                    FailIf(!native.RevealFinished || session.Transitions.RoomLoadColumnRevealActive,
+                        $"{game}: basic arrival reveal boundary differs.");
+                }
+                if (carrying)
+                {
+                    // loadingRoom installed the force-state and the cleared
+                    // Link slot. Run the independent original dispatcher and
+                    // native bank1 reveal tail for each actual update.
+                    int visits = 0, paletteVisits = 0;
+                    while (!native.RevealFinished && visits++ < 200)
+                    {
+                        app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                        native.UpdateLinkItems(session.Entities.FrameCounter, 0);
+                        native.AdvanceRoomReveal();
+                        CompareWalkingWarp();
+                    }
+                    FailIf(!native.RevealFinished || session.Transitions.RoomLoadColumnRevealActive,
+                        $"{game}: direct walking arrival's reveal boundary differs.");
+                    for (int visit = 0; visit < RoomTransitionController.WarpEnterFrames; visit++)
+                    {
+                        app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                        native.AdvanceWarpArrival();
+                        if (native[0xd006] != 0) CompareWalkingWarp();
+                    }
+                    FailIf(paletteVisits == 0, $"{game}: destination walking fixture must observe the initialized palette.");
+                    FailIf(native[0xd006] != 0 || link.PrecisePosition !=
+                        new Vector2(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f),
+                        $"{game}: direct arrival's final counter and displacement must match.");
+                    void CompareWalkingWarp()
+                    {
+                        var slot = TasObjectSlots.Capture(session, link, true).Slots["special"][0];
+                        FailIf(native[0xd004] != 0x0a || native[0xd005] != 1 ||
+                            link.PrecisePosition != new Vector2(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f),
+                            $"{game}: walking arrival must retain native state, substate and position.");
+                        foreach (var (field, offset) in new (string, int)[]
+                        {
+                            ("substate", 5), ("counter1", 6), ("angle", 9), ("speed", 0x10)
+                        })
+                            FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd000 + offset],
+                                $"{game}: walking destination actual {field} {value}/{native[0xd000 + offset]}.");
+                        if ((native[0xd01a] & 0x80) != 0)
+                        {
+                            paletteVisits++;
+                            foreach (var (field, offset) in new[] { ("oam_flags", 0x1c), ("oam_flags_backup", 0x1b),
+                                ("visible_flags", 0x1a), ("collision_type", 0x24), ("collision_radius_y", 0x26), ("collision_radius_x", 0x27) })
+                                FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd000 + offset],
+                                    $"{game}: walking destination retained {field} differs: {value}/{native[0xd000 + offset]}.");
+                        }
+                    }
+                }
                 for (int visit = 0; session.Transitions.IsTransitioning && visit < 200; visit++)
                     app.StepHostUpdates(1, Vector2.Zero, batched: batched);
                 FailIf(session.Transitions.IsTransitioning, $"{game}: direct arrival did not complete.");
                 if (!carrying) CompareLocalWarpRespawn(game, link, memory, native, "after basic arrival");
+                if (carrying)
+                {
+                    // warpTransition3's zero-count visit uses
+                    // warpUpdateRespawnPoint -> initLinkStateAndAnimateStanding.
+                    // It does not initialize D0 again or write angle/speed.
+                    var physical = TasObjectSlots.Capture(session,link,true).Slots["special"][0];
+                    foreach (var (field,offset) in new (string,int)[] { ("state",4),("substate",5),("angle",9),("speed",0x10),("var33",0x33),("visible_flags",0x1a),("collision_type",0x24) })
+                        FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[0xd000+offset],
+                            $"{game}: terminal walking arrival retained {field} {value}/{native[0xd000+offset]:x2}.");
+                }
+                if (forcePose)
+                {
+                    FailIf(memory.ReadField("wLinkForceState") != native.ReadNativeByte(memory.FieldAddress("wLinkForceState")) ||
+                        link.NativeDispatchState != native[0xd004],
+                        $"{game}: native room reveal completion must preserve the admitted queued forced pose: request {memory.ReadField("wLinkForceState"):x2}/{native.ReadNativeByte(memory.FieldAddress("wLinkForceState")):x2}, state {link.NativeDispatchState:x2}/{native[0xd004]:x2}.");
+                    for (int visit = 0; visit < 6; visit++)
+                    {
+                        app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                        native.UpdateLinkItems(session.Entities.FrameCounter,0);
+                        var physical = TasObjectSlots.Capture(session, link,true).Slots["special"][0];
+                        foreach (var (field,offset) in new (string,int)[] { ("state",4),("substate",5),("angle",9),("speed",0x10) })
+                            FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[0xd000+offset],
+                                $"{game}: post-reveal forced pose visit {visit}, {field} {value}/{native[0xd000+offset]}.");
+                    }
+                    memory.SetField("wDisabledObjects",0); Write("wDisabledObjects",0);
+                }
             });
     }
 
@@ -136,6 +256,14 @@ public sealed partial class ValidationRoot
                 Write("wWarpDestPos", 0x44);
                 Write("wWarpTransition2", delay == 4 ? (byte)0x83 : (byte)3);
                 if (ages) native.SetNativeByte(0xcc05, 0xff);
+                // Stage the actual admitted normal Link without copying
+                // source-game bytes into the clone. The direct cutscene
+                // must retain the physical D0 state and geometry.
+                app.Step(1, Vector2.Zero, batched: batched);
+                native.InitializeWalkingAnimation();
+                native.Update();
+                FailIf(link.NativeDispatchState != 1 || native[0xd004] != 1,
+                    $"{game}: direct fade requires an admitted normal Link on both sides.");
                 native.ApplyRequestedWarp();
                 FailIf(native.ReadNativeByte(mode) != (delay == 4 ? 9 : 1),
                     $"{game}: native warp delay {delay} must select its source palette mode.");
@@ -160,6 +288,11 @@ public sealed partial class ValidationRoot
                     FailIf(native.ReadNativeByte(activeRoom) != source.Id ||
                         !ReferenceEquals(rooms.CurrentRoom, source),
                         $"{game}: the source fade loaded the destination on palette visit {visit}.");
+                    var fields = TasObjectSlots.Capture(session, link, true).Slots["special"][0].fields;
+                    foreach (var (name, offset) in new (string, int)[]
+                        { ("state", 4), ("substate", 5), ("collision_radius_y", 0x26), ("collision_radius_x", 0x27) })
+                        FailIf(!fields.TryGetValue(name, out var value) || Convert.ToInt32(value) != native[0xd000 + offset],
+                            $"{game}: direct fade retained {name} {value}/{native[0xd000 + offset]:x2} at visit {visit}.");
                 }
                 FailIf(native.ReadNativeByte(mode) != 0 ||
                     session.Transitions.PhaseName != "LoadFadedRoom",
@@ -353,16 +486,30 @@ public sealed partial class ValidationRoot
                     rom.LoadSave(rooms.SaveData);
                     rom.SetNativeByte(memory.FieldAddress("wWarpDestPos"), packed);
                     rom[0xd01a] = cleared[0xd01a];
-                    rom.InitializeWarpArrival(mode | (parameter << 4), 0);
+                    rom.InitializeWarpDestinationFromStateZero(mode | (parameter << 4));
                     var facing = (Vector2I)OracleObjectMath.StrictCardinalVector(rom[0xd008] * 8);
                     app.Step(1, Vector2.Zero, batched: batched);
                     FailIf(player.FacingVector != facing || player.Visible != ((rom[0xd01a] & 0x80) != 0) ||
+                        !player.NativeLinkVisibilityPublished || memory.ReadWramByte(0xd01a) != rom[0xd01a] ||
                         mode == WarpDestinationTransition.EnterScreen && rom[0xd008] != (parameter == 4 ? ObjectDirection.Down : ObjectDirection.Up) ||
                         player.PrecisePosition != new Vector2(rom.Word(0xd00c), rom.Word(0xd00a)) / 256 ||
                         memory.ReadWramByte(0xd01e) != rom[0xd01e] || player.LinkAnimationCounter != rom[0xd020],
-                        $"{game}: first packed destination visit must publish the original standing animation without a forced entrance walk.");
-                    app.Step((int)RoomTransitionController.WarpFadeInFrames - 1, Vector2.Zero, batched: batched);
+                        $"{game}: first packed destination visit mode {mode:x2}/{parameter:x2}: facing {player.FacingVector}/{facing}, visible {player.Visible}/{rom[0xd01a]:x2}, known {player.NativeLinkVisibilityPublished}, flags {memory.ReadWramByte(0xd01a):x2}/{rom[0xd01a]:x2}, XY {player.PrecisePosition}/{rom.Word(0xd00c)/256f},{rom.Word(0xd00a)/256f}, d01e {memory.ReadWramByte(0xd01e):x2}/{rom[0xd01e]:x2}, clock {player.LinkAnimationCounter}/{rom[0xd020]}, state {player.NativeDispatchState}/{rom[0xd004]}.");
+                    // A destination interaction may write the original script
+                    // protection byte before the palette completes. Compare the
+                    // original counter on every subsequent live object visit.
+                    int protectionVisit = 0;
+                    rom[0xd02b] = 0x80;
+                    player.ApplyInteractionInvincibility(0x80);
+                    app.Step((int)RoomTransitionController.WarpFadeInFrames - 1, Vector2.Zero, batched: batched, afterUpdate: () =>
+                    {
+                        rom.UpdateLinkItems(++protectionVisit, 0);
+                        FailIf(unchecked((byte)(int)player.InvincibilityFrames) != rom[0xd02b],
+                            $"{game}: packed arrival must retain native script protection during palette completion: port={unchecked((byte)(int)player.InvincibilityFrames):x2} ROM={rom[0xd02b]:x2}.");
+                    });
                     FailIf(transitions.IsTransitioning, $"{game}: packed arrival must release control by the end of the fade.");
+                    FailIf(!player.NativeLinkVisibilityPublished || memory.ReadWramByte(0xd01a) != rom[0xd01a],
+                        $"{game}: packed arrival fade completion must retain the actual source draw byte.");
                 }
             });
     }
@@ -389,7 +536,8 @@ public sealed partial class ValidationRoot
                 var spawn = PackedPosition(packed);
                 foreach (var (mode, parameter) in new (int, int)[]
                     { (WarpDestinationTransition.Basic, 0), (WarpDestinationTransition.SetRespawn, 0), (0x0a, 0),
-                      (WarpDestinationTransition.EnterScreen, 0), (WarpDestinationTransition.EnterScreen, 4) })
+                      (WarpDestinationTransition.EnterScreen, 0), (WarpDestinationTransition.EnterScreen, 4),
+                      (WarpDestinationTransition.UnknownC, 0) })
                 {
                     session.Entities.Clear();
                     link.WarpTo(spawn);
@@ -415,7 +563,17 @@ public sealed partial class ValidationRoot
                     for (int i = 0; i < 80 && visits < 12; i++)
                     {
                         app.Step(1, Vector2.Zero, batched: batched);
-                        if (transitions.IsTransitioning) continue;
+                        if (transitions.IsTransitioning)
+                        {
+                            if (link.NativeDispatchState == 1)
+                            {
+                                var physical = TasObjectSlots.Capture(session, link, true).Slots["special"][0];
+                                foreach (var (field, offset) in new (string, int)[] { ("angle",9), ("speed",0x10) })
+                                    FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd000+offset],
+                                        $"{game}: standing arrival ${mode:x2} actual {field} {value}/{native[0xd000+offset]}.");
+                            }
+                            continue;
+                        }
                         native.UpdateLinkItems(++visits, 0);
                         var expected = new Vector2(native.Word(0xd00c), native.Word(0xd00a)) / 256;
                         FailIf(link.PrecisePosition != expected || link.TopDownSwimmingState != native[0xcc5d] ||
@@ -466,6 +624,10 @@ public sealed partial class ValidationRoot
                 rom.SetNativeByte(memory.FieldAddress("wActiveRoom"), (byte)roomId);
                 rom.SetNativeByte(memory.FieldAddress("wEnteredWarpPosition"), 0xff);
                 rom.SetNativeByte(memory.FieldAddress("wScrollMode"), 1);
+                // State00 installs the actual D0 collision type; a ledge
+                // never rewrites it, including its terminal state01 visit.
+                rom.InitializeLinkOamVariables();
+                link.InitializeNativeLinkCollisionProperties();
                 rom[0xd004] = 0x12; rom[0xd005] = 1; rom[0xd009] = ObjectAngle.Down;
                 rom[0xd010] = 0; rom.Word(0xd00e, 0); rom.Word(0xd014, 0x20);
                 rom.SetLinkAnimation(0x18);
@@ -480,6 +642,10 @@ public sealed partial class ValidationRoot
                 // warp selector; the synthetic room has no live camera scroll.
                 // The native screen-boundary dispatcher is tested separately.
                 rom.AdvanceLedgeHandler();
+                var landedPhysical = TasObjectSlots.Capture(session, link, true).Slots["special"][0];
+                FailIf(!landedPhysical.fields.TryGetValue("collision_type", out var bodyType) ||
+                    Convert.ToInt32(bodyType) != rom[0xd024],
+                    $"{game}: state12 terminal visit must retain actual collision type {bodyType}/{rom[0xd024]:x2}.");
                 FailIf(link.TopDownAirSpeedZ!=unchecked((short)rom.Word(0xd014)),
                     $" {game}: state12 must retain shared vertical velocity after landing.");
                 FailIf(memory.ReadWramByte(0xd033) != rom[0xd033] || rom[0xd033] == 0xff,
@@ -525,8 +691,33 @@ public sealed partial class ValidationRoot
                 session.Entities.Clear();
                 player.Inventory.EquipA(0);
                 player.Inventory.EquipB(0);
-                player.WarpTo(selected);
                 var data = WarpDatabase.For(rooms.AssetRoot);
+                // Establish an actual normal source visit, before moving
+                // the test fixture onto the original staircase.
+                var safe = Enumerable.Range(1,rooms.CurrentRoom.HeightInTiles-2)
+                    .SelectMany(y=>Enumerable.Range(1,rooms.CurrentRoom.WidthInTiles-2)
+                        .Select(x=>new Vector2(x*16+8,y*16+8)))
+                    .First(point=>rooms.CurrentRoom.GetTerrainInfo(point) is {Collision:0,Hazard:HazardType.None} &&
+                        !data.IsWarpTile(rooms.CurrentRoom.ActiveCollisions,rooms.CurrentRoom.GetMetatile(point)));
+                player.WarpTo(safe);
+                app.Step(1,Vector2.Zero,batched:batched);
+                var native = new BraceletRom(rooms.CurrentRoom,safe,CarriedObjectMotion.DirectionIndex(player.FacingVector),0xff,game:game);
+                native.LoadSave(rooms.SaveData);
+                native.SetNativeByte(memory.FieldAddress("wActiveGroup"),4);
+                native.SetNativeByte(memory.FieldAddress("wActiveRoom"),(byte)sourceRoom);
+                native.SetNativeByte(memory.FieldAddress("wWarpDestPos"),(byte)rooms.CurrentRoom.GetPackedPosition(safe));
+                native.InitializeWarpDestinationFromStateZero(WarpDestinationTransition.Basic);
+                FailIf(!player.NativeLinkVisibilityPublished || memory.ReadWramByte(0xd01a)!=native[0xd01a],
+                    $"{game}: source fixture requires the matching admitted Link draw byte before the transition.");
+                player.SetScriptedPosition(selected);
+                native.Word(0xd00a,(int)(selected.Y*256)); native.Word(0xd00c,(int)(selected.X*256));
+                native[0xd004] = Player.WarpingState; native[0xd005] = 0;
+                native.SetNativeByte(memory.FieldAddress("wWarpTransition"),2);
+                native.UpdateLinkItems(session.Entities.FrameCounter,0);
+                FailIf(native.ReadNativeByte(memory.FieldAddress("wWarpTransition2"))!=3,
+                    $"{game}: original fade source Link handler must request a fade.");
+                int sourceDrawFlags = native[0xd01a];
+
                 FailIf(!data.TryGetTileWarpSource(4, sourceRoom, packedSource, out var warp) ||
                     warp.SourceTransition != WarpSourceTransition.FadeOut,
                     $"{game}: test requires the imported ordinary staircase.");
@@ -544,6 +735,13 @@ public sealed partial class ValidationRoot
                     int expectedGroup = visit < 33 ? 4 : 6;
                     int expectedRoom = visit < 33 ? sourceRoom : destinationRoom;
                     Vector2 expectedPosition = visit < 33 ? selected : new(40, 8);
+                    if (visit < 33)
+                    {
+                        var fields = TasObjectSlots.Capture(session,player,true).Slots["special"][0].fields;
+                        FailIf(!fields.TryGetValue("visible_flags",out var flags) || Convert.ToInt32(flags)!=sourceDrawFlags,
+                            $"{game}: original source fade retains the admitted draw register at visit {visit}: {flags}/{sourceDrawFlags}.");
+                    }
+
                     FailIf(rooms.ActiveGroup != expectedGroup || rooms.CurrentRoom.Id != expectedRoom ||
                         player.PrecisePosition != expectedPosition,
                         $"{game}: source fade visit {visit} must retain the original room and Link position until the load boundary.");
@@ -601,9 +799,28 @@ public sealed partial class ValidationRoot
                 byte liveFlags = (byte)(originalFlags ^ 0x80); // declared live input change after the warp request.
                 rooms.RuntimeState.SetField("wcc50",0x55);
                 var age = (AgesRoomTransitionController)transitions;
+                // Seed the actual source state-zero draw/geometry publication
+                // in each engine, then execute the admitted normal handler
+                // under the original time-warp masks without moving Link.
+                player.InitializeNativeLinkCollisionProperties();
+                player.PublishNativeLinkVisibility(0xc1);
+                var sourceLink = new BraceletRom(rooms.CurrentRoom, player.PrecisePosition, ObjectDirection.Down, 0xff);
+                sourceLink.LoadSave(rooms.SaveData);
+                sourceLink.SetNativeByte(rooms.RuntimeState.FieldAddress("wWarpDestPos"), 0x22);
+                sourceLink.InitializeWarpDestinationFromStateZero(WarpDestinationTransition.Basic);
+                sourceLink.SetNativeByte(rooms.RuntimeState.FieldAddress("wDisabledObjects"), 0x6d);
                 StageHarpWarpRequest(age, player, player.Position);
                 app.Step(AgesRoomTransitionController.TimeWarpInitializeFrames + AgesRoomTransitionController.TimeWarpDissolveFrames,
-                    Vector2.Zero,batched:batched);
+                    Vector2.Zero,batched:batched,afterUpdate:() =>
+                    {
+                        sourceLink.SetNativeByte(rooms.RuntimeState.FieldAddress("wScrollMode"), rooms.RuntimeState.ReadField("wScrollMode"));
+                        sourceLink.UpdateLinkItems(entities.FrameCounter, 0);
+                        var fields = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["special"][0].fields;
+                        foreach (var (field, offset) in new (string, int)[] { ("state", 4), ("substate", 5),
+                            ("visible_flags", 0x1a), ("collision_radius_y", 0x26), ("collision_radius_x", 0x27) })
+                            FailIf(!fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != sourceLink[0xd000 + offset],
+                                $"Timewarp source Link retains {field} {value}/{sourceLink[0xd000 + offset]}.");
+                    });
                 FailIf(age.TimeWarpPhaseName != "TimeWarpSetup" || rooms.RuntimeState.ReadField("wcc50") != 0x55,
                     "Ages time-warp request/dissolve must not publish the source palette selector early.");
                 rooms.RuntimeState.SetField("wTilesetFlags",liveFlags);

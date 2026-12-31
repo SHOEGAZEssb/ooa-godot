@@ -7,7 +7,8 @@ internal sealed class NativeBraceletThrow(OracleRoomData room, int weight,
     Func<bool> relatedHeld, Func<bool> relatedThrowing, Func<Vector2> relatedPosition,
     Func<int> relatedZ, Action<Vector2, int> copyPosition, Action<int> release,
     Action finishBounce, Func<OracleObjectPosition, int, int, OracleObjectPosition> move,
-    BraceletWeightDatabase weights, BombRecord commonThrow)
+    BraceletWeightDatabase weights, BombRecord commonThrow,
+    Action<int>? publishRelatedAngle = null)
 {
     private readonly BraceletWeight _weight = weights.Weight(weight);
     private int _z, _speedZ;
@@ -17,6 +18,7 @@ internal sealed class NativeBraceletThrow(OracleRoomData room, int weight,
     internal Vector2 Position { get; private set; }
     internal int ZFixed => _z;
     internal int SpeedZ => _speedZ;
+    internal int Gravity => _weight.Gravity;
     internal int Speed { get; private set; }
     internal int Angle { get; private set; } = 0xff;
     internal void Cancel()=>Active=false;
@@ -68,9 +70,13 @@ internal sealed class NativeBraceletThrow(OracleRoomData room, int weight,
     {
         if (!Active || frozen && _initialized) return;
         // updateItems always admits state $00, including its throwing tail.
+        bool firstVisit = !_initialized;
         _initialized = true;
         // braceletCheckDeleteSelfWhileThrowing runs before any movement.
         if (!relatedThrowing()) { Active = false; return; }
+        // itemCode16 state0 copies its angle to the related non-item before
+        // itemBeginThrow and later lateral collision can change ITEM.angle.
+        if (firstVisit) publishRelatedAngle?.Invoke(Angle);
         if (Angle != 0xff)
         {
             var offset = commonThrow.EdgeOffsets[(Angle & ObjectAngle.CardinalMask) >> 3];

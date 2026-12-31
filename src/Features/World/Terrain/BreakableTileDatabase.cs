@@ -172,7 +172,7 @@ public readonly record struct BreakableTileBreak(
             (drop, position) =>
             {
                 if (decideDrop(drop) is int subId)
-                    spawns.Add(new ItemDropSpawn(subId, position, NativeDropAngle(memory)));
+                    spawns.Add(new ItemDropSpawn(subId, position, NativeDropAngle(memory), AllocatedByGetFreePartSlot: true));
             });
     }
 }

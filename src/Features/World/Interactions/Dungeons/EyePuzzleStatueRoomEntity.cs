@@ -12,6 +12,9 @@ internal sealed class EyePuzzleStatueRoomEntity(StatueEyeball eye, RoomEntityMan
 
     private int _counter;
     private bool _spinning, _stopped;
+    internal int NativeState => !Entity.Initialized ? 0 : _stopped ? 2 : 1;
+    internal int NativeSubstate => _spinning ? EyePuzzleDatabase.For(AssetRoot).SpinUpdates : 0;
+    internal int NativeCounter => _counter;
     public bool UpdatesDuringDialogue => !Entity.Initialized;
     public bool UpdatesDuringRoomEntityFreeze => !Entity.Initialized;
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

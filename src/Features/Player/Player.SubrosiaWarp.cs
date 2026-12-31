@@ -96,7 +96,7 @@ public partial class Player
                 if (memory.ReadWramByte(0xd008) != 2) { Spin(); break; }
                 _subrosiaWarpActive = false;
                 _subrosiaWarpControl!.Relinquish(); _subrosiaWarpControl = null;
-                ResetLinkInvincibility(); memory.SetWramByte(0xd004, 1); NativeLinkSubstate = 0; memory.SetWramByte(0xd035, 0);
+                ResetLinkInvincibility(); memory.SetWramByte(0xd004, 1); NativeLinkSubstate = 0; PublishNativeFlipperStroke(0);
                 SetScriptedLinkAnimationMode(null); ResetLinkWalkAnimation();
                 break;
             default: throw new NotSupportedException($"link.s:warpTransition8 substate ${NativeLinkSubstate:x2} is unsupported.");

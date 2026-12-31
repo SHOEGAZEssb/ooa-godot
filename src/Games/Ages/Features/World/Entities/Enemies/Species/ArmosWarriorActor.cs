@@ -29,9 +29,13 @@ internal sealed partial class ArmosWarriorActor : EnemyCharacter
     internal int ShieldHits { get; private set; }
     internal int CollisionMode { get; private set; } = 0x44;
     internal int ZFixed => _zFixed;
+    internal int SpeedZ => _speedZ;
     internal bool ControlsDisabled => _controlsDisabled && !IsDead;
     internal bool Dying => _dying;
     internal bool JustHit => _justHit;
+    internal override bool NativeHitPending => _justHit;
+    internal override void DeferNativeHitStatus() => _justHit = true;
+    private protected override void ClearNativeHitStatus() => _justHit = false;
     internal bool Initializing => State == 0 && Substate == 0;
     internal ArmosWarriorActor? Body { get; private set; }
     internal ArmosWarriorActor? Shield { get; private set; }
@@ -80,6 +84,7 @@ internal sealed partial class ArmosWarriorActor : EnemyCharacter
         if (SubId == 0)
         {
             State = 1;
+            _world.LockIntro();
             _world.InitializeBossRoom();
         }
         else { State = 8; Speed = SubId; }
@@ -110,7 +115,9 @@ internal sealed partial class ArmosWarriorActor : EnemyCharacter
         int z = sum > 255 ? c : sum;
         if ((z & 128) == 0) z = 128;
         _zFixed = (sbyte)z * 256;
-        for (int subid = 1; subid <= 3; subid++) spawns.Add(new ArmosWarriorChildSpawn(this, subid));
+        byte? enabled = _world.ReadEnabled(this);
+        for (int subid = 1; subid <= 3; subid++)
+            spawns.Add(new ArmosWarriorChildSpawn(this, subid, subid == 1 ? enabled : (byte)1));
         Finish(); // the body receives the counted enabled byte; no kill outcome.
     }
 
@@ -120,7 +127,7 @@ internal sealed partial class ArmosWarriorActor : EnemyCharacter
         {
             case 8:
                 if (!_world.ShuttersClosed() || !_world.PartSlotAvailable()) return;
-                spawns.Add(new BossShadowSpawn(() => Position, () => _zFixed >> 8,
+                spawns.Add(new BossShadowSpawn(this, () => _zFixed >> 8,
                     () => GodotObject.IsInstanceValid(this) && !IsDead, 1, 8));
                 State = 9; Speed = 0x14; CollisionMode = EnemyCollisionMode.ArmosWarriorProtected; Visible = true; ZIndex = ObjectDrawPriority.BehindLinkZIndex;
                 return;
@@ -319,16 +326,15 @@ internal sealed partial class ArmosWarriorActor : EnemyCharacter
             Finish(); return;
         }
         if (SubId != 1) { Finish(); return; }
-        if (!_dying)
-        {
-            _dying = true; Counter = 120; _world.DisableLink();
-            _world.Sound(SoundId.SndBossDead);
-        }
-        if (--Counter != 0) { Visible = (Counter & 1) != 0; return; }
-        Counter = 1;
-        if (!_world.PartSlotAvailable()) return;
-        spawns.Add(new BossDeathExplosionSpawn(Position, AgesEnemyId.ArmosWarrior));
-        _world.RestoreMusic(); Finish();
+        Counter = NativeBossDeathSequence.Advance(ref _dying, Counter, _world.DisableLink,
+            () => _world.Sound(SoundId.SndBossDead), () => Visible = !Visible,
+            () =>
+            {
+                if (!_world.PartSlotAvailable()) return false;
+                spawns.Add(new BossDeathExplosionSpawn(Position, AgesEnemyId.ArmosWarrior, NativeSubid: AgesEnemyId.ArmosWarrior, AllocatedByGetFreePartSlot: true));
+                return true;
+            },
+            () => { _world.RestoreMusic(); Finish(); });
     }
     private void ShowText(int id)
     {
@@ -348,6 +354,10 @@ internal sealed partial class ArmosWarriorActor : EnemyCharacter
 internal sealed record ArmosWarriorEnvironment(OracleRoomData Room, ArmosWarriorDatabase Data, DungeonBossDatabase Bosses,
     OracleRandom Random, Func<bool> ShuttersClosed, Func<bool> PartSlotAvailable, Func<int, bool> EnemySlotsAvailable,
     Func<int> CameraY, Action<int> Sound, Action<int> Shake, Action DisableLink, Action EnableLink,
-    Action RestoreMusic, Action<int, string, Vector2> ShowDialogue, Action InitializeBossRoom);
+    Action RestoreMusic, Action<int, string, Vector2> ShowDialogue, Action InitializeBossRoom, Action LockIntro,
+    Func<EnemyCharacter, byte?> ReadEnabled);
 
-internal sealed record ArmosWarriorChildSpawn(ArmosWarriorActor Spawner, int SubId) : RoomEntitySpawn;
+internal sealed record ArmosWarriorChildSpawn(ArmosWarriorActor Spawner, int SubId, byte? Enabled = null) : EnemySlotSpawn
+{
+    internal override byte? NativeAllocationEnabled => Enabled;
+}

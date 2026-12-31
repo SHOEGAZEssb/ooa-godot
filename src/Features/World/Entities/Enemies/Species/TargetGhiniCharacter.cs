@@ -23,7 +23,7 @@ internal sealed partial class TargetGhiniCharacter : EnemyCharacter
     internal int StunCounter => _stunCounter;
     internal int SpeedZ => _speedZ;
     internal override bool InitializationPending => State == 0;
-    internal override bool CollisionEnabled => !_collisionDisabled && Health > 0 && base.CollisionEnabled;
+    internal override bool NativeCollisionEnabled => !_collisionDisabled && Health > 0 && base.NativeCollisionEnabled;
     internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + Vector2.Down * (ZFixed >> 8);
 

@@ -94,6 +94,17 @@ public sealed partial class ValidationRoot
                 FailIf(controller.Finished != (rom[parent] == 0 || rom[parent+1] != 0x21) || keys.Count != nativeKeys.Length ||
                     !sounds.Requests.Where(cue => cue != SoundId.SndText).SequenceEqual(rom.Sounds),
                     $"Pattern key update{update}: parent lifetime/treasure allocation/cues differ.");
+                if (test.Sub == 0x0e && !controller.Finished)
+                {
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                        .Slots["interaction"][(parent - 0xd040) / 256];
+                    foreach (var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
+                        FailIf(!captured.fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != rom[parent+offset],
+                            $"Moonlit falling key parent actual {name} differs.");
+                    FailIf(Convert.ToInt32(captured.fields["x_fixed"]) != rom.Word(parent+12) ||
+                        Convert.ToInt32(captured.fields["y_fixed"]) != rom.Word(parent+10),
+                        "Moonlit falling key parent actual spawn position differs.");
+                }
                 if (keys.Count == 1)
                 {
                     var key = keys[0]; int address = nativeKeys[0];

@@ -24,15 +24,28 @@ internal partial class ShovelDebrisEffect : FixedEffectNode2D
     internal override bool Finished { get; private protected set; }
     internal int ElapsedFrames => _elapsedFrames;
     internal bool Initialized => _initialized;
+    private int _nativeVisibleFlags;
+    private int _basePalette;
+    internal int NativeVisibleFlags => _nativeVisibleFlags;
+    internal int NativeRenderOamFlags =>
+        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x0a,0) & 0xf8) | _basePalette;
+    internal override void ClearNativeScrollVisibility()
+    {
+        _nativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
+    }
     internal int CurrentParameter => _elapsedFrames < _lifetimeFrames ? 0 : 0xff;
     internal int ZFixed => _zFixed;
     internal int SpeedZ => _speedZ;
+    internal int NativeDirection => DirectionIndex(_direction);
+    internal int NativeSpeed => _speed;
     internal Vector2 PrecisePosition => _precisePosition;
 
     internal void Initialize(OracleRuntimeState memory, string assetRoot, Vector2 position, Vector2I direction)
     {
         _movementMemory = memory;
         AssetRoot = assetRoot;
+        Visible = false;
         int index = DirectionIndex(direction);
         GeneratedTable table = GeneratedTable.Load(assetRoot + "effects/shovel_debris.tsv",
             new("native Shovel debris", GeneratedTableKeySemantics.Unique,
@@ -48,6 +61,7 @@ internal partial class ShovelDebrisEffect : FixedEffectNode2D
             frames[0].EncodedOam != frames[1].EncodedOam)
             throw row.Invalid(6, "one 14-update native debris frame followed by its terminal marker");
         _lifetimeFrames = frames[0].Duration;
+        _basePalette = row.UnsignedDecimal(2);
         _speed = row.UnsignedDecimal(3); _speedZ = row.Decimal(4); _gravity = row.UnsignedDecimal(5);
         Image source = OracleGraphicsCache.LoadImage(
             assetRoot + "gfx/spr_common_sprites.png");
@@ -68,6 +82,8 @@ internal partial class ShovelDebrisEffect : FixedEffectNode2D
         if (!_initialized)
         {
             _initialized = true;
+            Visible = true;
+            _nativeVisibleFlags = 0x83;
             return;
         }
         _elapsedFrames++;

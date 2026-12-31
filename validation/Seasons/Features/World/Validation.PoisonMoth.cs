@@ -257,6 +257,7 @@ public sealed partial class ValidationRoot
                 native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"), 1);
                 foreach (int offset in new[] { 0, 1, 2, 11, 13 })
                     native[at + offset] = s.Memory.ReadWramByte(at + offset);
+                CompareDungeonScriptTasSlot(root._gameplaySession!, s.Link, native, at, "Seasons native dungeon script allocation");
                 bool Spawned(int id) => Enumerable.Range(2, ObjectSlotPool.Capacity - 2)
                     .Any(i => native[0xd040 + i * 256] != 0 && native[0xd041 + i * 256] == id);
                 bool puffSeen = false, rewardSeen = false;
@@ -272,6 +273,8 @@ public sealed partial class ValidationRoot
                     bool ended = s.Entities.InteractionSlots.Resolve(script.Index) != script.Entity;
                     // a later interaction can reuse the retired page in this same pass.
                     bool nativeEnded = native[at] == 0 || native[at + 1] != InteractionId.DungeonScript;
+                    if (!ended)
+                        CompareDungeonScriptTasSlot(root._gameplaySession!, s.Link, native, at, $"Seasons dungeon script tick {tick}");
                     int flags = s.Save.GetRoomFlags(4, room);
                     FailIf(puff != Spawned(InteractionId.Puff) || spawned != Spawned(reward) ||
                         flags != native[group4Flags + room] || ended != nativeEnded ||

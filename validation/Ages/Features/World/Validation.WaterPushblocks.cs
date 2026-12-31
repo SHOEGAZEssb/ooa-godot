@@ -4,6 +4,82 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateWaterPushblockPhysicalSlotsRom()
+    {
+        foreach (bool swapped in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetRoomFlag(1, 0x41, 1, swapped);
+            LoadValidationRoom(1, 0x41);
+            _player.WarpTo(new(120, 104));
+            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 120, 104);
+            native[0xcc05] = 1; native.InitializeRoomInteractions(); native[0xff70] = 0;
+            var blocks = _entities.EntityAdapters<WaterPushblockRoomEntity>().ToArray();
+            FailIf(blocks.Length != 2, "Both source water pushblocks must allocate before their flag test.");
+            var addresses = blocks.ToDictionary(actor => actor, actor => 0xd040 + _entities.InteractionSlots.RequireIndex(actor)*256);
+            void Compare()
+            {
+                var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"];
+                foreach (var (actor, address) in addresses)
+                {
+                    int index = (address-0xd040)/256;
+                    FailIf((native[address] != 0) != (_entities.InteractionSlots.Resolve(index) == actor),
+                        "Water pushblock flag selection must retire the original slot.");
+                    if (native[address] == 0) continue;
+                    var slot = physical[index];
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("substate",5), ("counter1",6) })
+                        FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[address+offset],
+                            $"Water pushblock source {field} differs (swapped={swapped}).");
+                    if (native[address+4] != 0)
+                        foreach (var (field, offset) in new (string, int)[] { ("collision_radius_y",0x26), ("collision_radius_x",0x27) })
+                            FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[address+offset],
+                                $"Water pushblock source {field} differs (swapped={swapped}).");
+                }
+            }
+            Compare();
+            _runtimeState.SetField("wScrollMode", 1); native[0xcd00] = 1;
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            native.AdvanceInteractions(); Compare();
+            FailIf(_entities.Entities<WaterPushblockRoomEntity>().Single().Record.SubId != (swapped ? 1 : 0),
+                "Original source must select the matching water pushblock.");
+            // Exercise the real $9e accepted push through the original
+            // object scheduler, then compare the retained live Link page
+            // during the complete source movement/flood lock.
+            LoadValidationRoom(1,0x41);
+            Vector2 start = new(swapped ? 0x18 : 0x78,0x68);
+            _player.WarpTo(start);
+            _inventory.EquipA(0); _inventory.EquipB(0);
+            _player.Face(swapped ? Vector2I.Right : Vector2I.Left);
+            var rom = new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,swapped ? 1 : 3,(int)start.X,(int)start.Y);
+            rom.InitializeLinkGameplay(); rom[0xcc05]=1; rom.InitializeRoomInteractions(); rom[0xff70]=0;
+            rom[0xcd00]=1; _runtimeState.SetField("wScrollMode",1);
+            StepGameplayUpdates(1,Vector2.Zero,afterUpdate:()=>rom.UpdateGameplay(0,0,0xff,_entities.FrameCounter));
+            var block = _entities.Entities<WaterPushblockRoomEntity>().Single();
+            bool entered=false;
+            for (int visit=0;visit<560 && block.State!=4;visit++)
+            {
+                bool pushing=block.State==1;
+                Vector2 input=pushing ? (swapped ? Vector2.Right : Vector2.Left) : Vector2.Zero;
+                int held=pushing ? (swapped ? 0x10 : 0x20) : 0;
+                int angle=pushing ? (swapped ? 8 : 24) : 0xff;
+                StepGameplayUpdates(1,input,afterUpdate:()=>rom.UpdateGameplay(0,held,angle,_entities.FrameCounter));
+                FailIf(_runtimeState.ReadField("wDisabledObjects")!=rom[AgesWramAddress.wDisabledObjects] ||
+                    _runtimeState.ReadField("wMenuDisabled")!=rom[AgesWramAddress.wMenuDisabled],
+                    $"Water pushblock real source mask visit {visit}, phase {block.State}, reverse {swapped}.");
+                if (block.State is 2 or 3 && entered)
+                {
+                    var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                    foreach (var (field,offset) in new (string,int)[] { ("angle",9),("speed",0x10),("var33",0x33),("visible_flags",0x1a),("collision_type",0x24) })
+                        FailIf(!fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=rom[0xd000+offset],
+                            $"Water pushblock retained Link {field}, visit {visit}, reverse {swapped}: {value}/{rom[0xd000+offset]:x2}.");
+                }
+                entered |= block.State is 2 or 3;
+            }
+            FailIf(!entered || block.State!=4,"Source water pushblock lock must be exercised through flood completion.");
+        }
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateRoom141WaterPushblocks()
     {
         var data = new WaterPushblockDatabase();

@@ -18,6 +18,8 @@ internal sealed partial class LeverRoomEntity : NpcCharacter,
     private bool _pullRequested;
     private bool _movedSincePause;
     private bool _releasedThisUpdate;
+    private bool _retracting, _grabEntryPending;
+    private int _motionAngle, _motionSpeed;
     private readonly Func<LeverRoomEntity,LeverChildAllocation>? _createConnection;
     private bool _connectionCreated;
     private bool _initialized;
@@ -27,6 +29,29 @@ internal sealed partial class LeverRoomEntity : NpcCharacter,
     internal int PullDistance => _state.PullDistance;
     internal int BaseY => _baseY;
     internal int DirectionSign => _sign;
+    internal bool NativeInitialized => _initialized;
+    // The four source states are the actual allocation/grab/retract owners.
+    internal int NativeLeverState => !_initialized ? 0 : _grabbed || _releasedThisUpdate ? 2 : _retracting ? 3 : 1;
+    // checkGrabbableObjects sets the retention bit when it enters state2.
+    // The original release visit clears it only when state3 begins.
+    internal bool NativeGrabRetained => _grabbed || _releasedThisUpdate;
+    internal int? NativeLeverSubstate => _grabbed ? _grabEntryPending ? 0 : 1 : null;
+    // A pending release can be substate 2 or scripted drop substate 3
+    // (the latter publishes angle $ff); the retract visit owns its next angle.
+    internal int? NativeLeverAngle => NativeLeverState is 2 or 3 && !_grabEntryPending &&
+        !_releasedThisUpdate ? _motionAngle : null;
+    internal int? NativeLeverSpeed => NativeLeverAngle.HasValue ? _motionSpeed : null;
+    // The allocated page starts with a cleared latch and substate0
+    // writes only motion. The actual sound gate survives releases and
+    // subsequent grabs until substate1 clears or increments it.
+    internal int? NativeLeverPullLatch => _initialized && _grabbed && !_grabEntryPending
+        ? (_movedSincePause ? 1 : 0) : null;
+    internal int NativeSubid => _initialized ? Record.SubId & 1 : Record.SubId;
+    internal Vector2 NativePrecisePosition => _precisePosition;
+    internal int NativePullLength => _constants.LeverLength;
+    internal int NativePullAddress => _state.NativeAddress;
+    internal int NativeLinkYOffset => _constants.LinkYOffset & 255;
+    internal Vector2I NativeLeverRadii => new(_constants.LeverRadiusX,_constants.LeverRadiusY);
     public byte? PendingGraphicsHeader => !_initialized
         ? InteractionGraphicsHeaders.For(AssetRoot).Get(Record.Id, Record.SubId) : null;
     public bool GraphicsOnlyOnRoomArrival => false;
@@ -87,8 +112,9 @@ internal sealed partial class LeverRoomEntity : NpcCharacter,
         }
 
         _grabbed = true;
+        _grabEntryPending = true;
+        _retracting = false;
         _pullRequested = false;
-        _movedSincePause = false;
         _releasedThisUpdate = false;
         _precisePosition = new Vector2(Position.X, Position.Y);
         player.SetScriptedPosition(new Vector2(
@@ -124,7 +150,6 @@ internal sealed partial class LeverRoomEntity : NpcCharacter,
             return;
         _grabbed = false;
         _pullRequested = false;
-        _movedSincePause = false;
         _releasedThisUpdate = true;
         player.ClearBraceletActionPose();
     }
@@ -137,21 +162,37 @@ internal sealed partial class LeverRoomEntity : NpcCharacter,
         if (!_initialized) { InitializeConnection(); return; }
         if (_grabbed)
         {
+            if (_grabEntryPending)
+            {
+                // @substate0 initializes the speed and angle, without
+                // consuming the old pull-sound latch or moving the lever.
+                _grabEntryPending = false;
+                SetMotion(pulling: true);
+                _pullRequested = false;
+                return;
+            }
             if (_pullRequested)
                 Pull(frame.Player);
             else
+            {
                 _movedSincePause = false;
+            }
             _pullRequested = false;
             return;
         }
 
         if (_releasedThisUpdate)
         {
+            // @substate2/3 select state3 and change motion; the actual
+            // retracting displacement is on the next admitted visit.
             _releasedThisUpdate = false;
+            _grabEntryPending = false;
+            _retracting = true;
+            SetMotion(pulling: false);
             return;
         }
 
-        if ((_state.PullDistance & 0x7f) != 0)
+        if (_retracting)
             Retract();
 
         // lever.s uses objectPushLinkAwayOnCollision, with byte half-open
@@ -188,6 +229,12 @@ internal sealed partial class LeverRoomEntity : NpcCharacter,
         return _initialized ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
     }
 
+    private void SetMotion(bool pulling)
+    {
+        _motionSpeed = _constants.PullSpeed;
+        _motionAngle = (_sign > 0) == pulling ? ObjectAngle.Down : ObjectAngle.Up;
+    }
+
     private void Pull(Player player)
     {
         int currentOffset =
@@ -196,7 +243,7 @@ internal sealed partial class LeverRoomEntity : NpcCharacter,
             return;
 
         int oldDistance = _state.PullDistance;
-        player.AdvanceInteractionVelocity(_constants.PullSpeed, _sign > 0 ? ObjectAngle.Down : ObjectAngle.Up);
+        player.AdvanceInteractionVelocity(_motionSpeed, _motionAngle);
         Vector2 linkPrecise = player.PrecisePosition;
 
         int leverY = Mathf.FloorToInt(linkPrecise.Y) -
@@ -222,7 +269,7 @@ internal sealed partial class LeverRoomEntity : NpcCharacter,
     private void Retract()
     {
         SetStatePosition(NativeObjectMovement.ApplySpeed(_state.Runtime,
-            ref _precisePosition, _constants.PullSpeed, _sign > 0 ? ObjectAngle.Up : ObjectAngle.Down));
+            ref _precisePosition, _motionSpeed, _motionAngle));
         int y = Mathf.FloorToInt(Position.Y);
         // the native helper runs before the retraction cap and also sets bit
         // 7/plays OPENCHEST while an upward lever still has its full YHIGH
@@ -234,6 +281,8 @@ internal sealed partial class LeverRoomEntity : NpcCharacter,
                 Mathf.Floor(_precisePosition.Y);
             _precisePosition = new Vector2(Position.X, _baseY + fraction);
             SetStatePosition(new Vector2(Position.X, _baseY));
+            _retracting = false;
+            SetMotion(pulling: true);
             return;
         }
     }

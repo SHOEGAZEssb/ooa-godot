@@ -19,6 +19,7 @@ internal sealed class RalphAfterRaftonRoomEntity(
         if (_nativeInitialized) return;
         _nativeInitialized = true;
         if (!Entity.Active) Entity.NativeActivationChanged?.Invoke(false);
+        else Entity.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
     }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => InitializeNative();

@@ -31,6 +31,12 @@ public sealed partial class ValidationRoot
                 rom.AdvanceInteractions(_entities.FrameCounter); updates++;
                 publication.Compare(rom, "Pirate departure $c2");
                 bool nativeFinished = rom[slot] == 0;
+                if (!nativeFinished)
+                {
+                    var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][2].fields;
+                    FailIf(!fields.TryGetValue("enabled",out var enabled)||Convert.ToInt32(enabled)!=rom[slot],
+                        "Original placed departure ship native admission differs.");
+                }
                 FailIf(ship.Finished != nativeFinished || !nativeFinished &&
                     (ship.State != rom[slot + 4] || ship.Counter != rom[slot + 6] ||
                     ((int)ship.Node.Position.X & 255) != rom[slot + 13] ||

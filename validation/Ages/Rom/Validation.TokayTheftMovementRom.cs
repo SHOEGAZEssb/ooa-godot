@@ -15,12 +15,18 @@ public sealed partial class ValidationRoot
             foreach(int treasure in new[]{0x05,0x15,0x11,0x2e,0x19,0x01,0x03,0x16,0x17})
                 _inventory.GiveTreasure(treasure,treasure==3?0x10:1);
             LoadValidationRoom(1,0xaa);_inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(40,88));
+            // The raftwreck destination's full native room load clears
+            // planar velocity before its first standing handler.
+            _player.ClearNativeLinkRegistersForRoomLoad();
+            _player.InitializeStandingWarpAnimation();
+            _player.PublishNativeLinkVisibility(0xc1);
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);_runtimeState.SetWramByte(0xcd00,0);
             var owner=_roomEvents.Get<TokayTheftEvent>();
             var actors=_entities.Entities<NpcCharacter>().Where(actor=>actor.Record is{Id:0x48,SubId:<5}).OrderBy(actor=>actor.Record.SubId).ToArray();
             FailIf(actors.Length!=5,"Room$1:$aa must retain five ordered Tokay thief actors.");
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,2,40,88)
                 {CompanionDispatchEnabled=true};
+            native[0xd009]=native[0xd010]=native[0xd033]=0;
             var source=new (int X,int Y)[]{(0x18,0x48),(0x38,0x58),(0x28,0x58),(0x18,0x58),(0x38,0x48)};
             int[] slots=actors.Select(actor=>0xd040+_entities.InteractionSlot(actor)*256).ToArray();
             for(int sub=0;sub<5;sub++)
@@ -31,6 +37,10 @@ public sealed partial class ValidationRoot
             // declared original state0 initialization before compared script
             // updates. The native Link override is adopted on its next pass.
             native.AdvanceInteractions();_entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter,lcdDisabled:true);
+            var pending = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+            foreach (var (field, offset) in new (string, int)[] { ("id",1), ("subid",2), ("state",4), ("substate",5) })
+                FailIf(!pending.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd000 + offset],
+                    $"Tokay source pending Link ID request {field} differs.");
             int[] soundIds=[SoundId.SndJump,SoundId.SndLand,SoundId.SndStrike,SoundId.SndUnknown5,SoundId.SndGetItem];
             var sounds=soundIds.ToDictionary(sound=>sound,sound=>(Port:_sound.PlayRequestsFor(sound),Rom:native.Sounds.Count(value=>value==sound)));
             var states=owner.Thieves.ToArray();
@@ -88,8 +98,23 @@ public sealed partial class ValidationRoot
                         FailIf(_sound.PlayRequestsFor(sound)-sounds[sound].Port!=native.Sounds.Count(value=>value==sound)-sounds[sound].Rom,
                             $"Tokay update{updates}: original sound${sound:x2} order/cadence differs.");
                     if (native[0xd001] == SpecialObjectId.LinkCutscene && native[0xd002] == 7)
-                        FailIf(owner.LinkFrameCounter != native[0xd020] || _runtimeState.ReadWramByte(0xd006) != native[0xd006],
-                            $"Link's original special-object animation/wait differs at update {updates}.");
+                        FailIf(owner.LinkFrameCounter != native[0xd020] || _runtimeState.ReadWramByte(0xd006) != native[0xd006] ||
+                            _player.NativeDispatchState != native[0xd004] ||
+                            _player.NativeDispatchSubId != native[0xd002] ||
+                            _player.NativeDispatchSubstate(native[0xd004]) != native[0xd005] ||
+                            _player.NativeDispatchCounter1(native[0xd004]) != native[0xd006] || !_player.NativeCutsceneAppearancePublished ||
+                            _runtimeState.ReadWramByte(0xd01a) != native[0xd01a] ||
+                            _runtimeState.ReadWramByte(0xd01b) != native[0xd01b] || _runtimeState.ReadWramByte(0xd01c) != native[0xd01c] ||
+                            unchecked((byte)(int)_player.InvincibilityFrames) != native[0xd02b] ||
+                            _player.KnockbackFrames != native[0xd02d],
+                            $"Link's original special-object animation/wait/protection differs at update {updates}.");
+                    if (native[0xd001] == SpecialObjectId.Link && native[0xd004] == 1 && owner.HasState)
+                    {
+                        var normal = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                        foreach (var (field, offset) in new (string, int)[] { ("id",1), ("state",4), ("substate",5), ("angle",9), ("speed",0x10), ("var33",0x33), ("visible_flags",0x1a), ("collision_type",0x24) })
+                            FailIf(!normal.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd000 + offset],
+                                $"Tokay actual simulated-input normal Link {field} {value}/{native[0xd000 + offset]} differs at update {updates}.");
+                    }
                     FailIf(_runtimeState.ReadField("wLinkInAir") != native[_runtimeState.FieldAddress("wLinkInAir")],
                         $"Tokay Link jump update {updates}: native air classification differs.");
                     if(injecting){native[writer]=0;injecting=false;}

@@ -3,7 +3,7 @@ namespace Oracles;
 // Native multipart spawners retain their counted slot until every child fits.
 // enemyDelete then transfers the room contribution to the encounter owner.
 internal sealed partial class MultipartBossSpawner(RoomEntityManager world, EnemyCombatSourceDescriptor source,
-    int requiredSlots, Action allocate, bool allocateOnInitialize = false, Func<bool>? ready = null, Vector2? nativePosition = null) : Node2D, IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
+    int requiredSlots, Action<byte?> allocate, bool allocateOnInitialize = false, Func<bool>? ready = null, Vector2? nativePosition = null) : Node2D, IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
     IRoomEnemyCounterEntity, IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization, ITasEnemySlotIdentity
 {
     private bool _initialized;
@@ -55,6 +55,6 @@ internal sealed partial class MultipartBossSpawner(RoomEntityManager world, Enem
     {
         if (ready?.Invoke() == false || !world.CanAllocateEnemies(requiredSlots)) return;
         Finished = true;
-        allocate();
+        allocate(world.EnemySlots.ReadPublishedEnabled(this));
     }
 }

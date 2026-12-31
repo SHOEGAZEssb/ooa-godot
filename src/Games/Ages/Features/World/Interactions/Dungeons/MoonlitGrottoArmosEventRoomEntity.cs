@@ -25,6 +25,8 @@ internal sealed partial class MoonlitGrottoArmosEventRoomEntity : Node2D,
     public Node2D Node => this;
     public bool Finished { get; private set; }
     internal bool Initialized => _initialized;
+    internal int NativeSubId => _record.SubId;
+    internal int NativeState => _initialized && _record.SubId == 0x0a ? 1 : 0;
 
     internal MoonlitGrottoArmosEventRoomEntity(
         DungeonMechanicDatabaseRecord record,

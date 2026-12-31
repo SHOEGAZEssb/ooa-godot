@@ -47,6 +47,18 @@ public sealed partial class ValidationRoot
                             $"Fairy flight ${subId:x2}/${preset:x2} visit {updates + 1}: child slot {slot} height {z} differs from native {unchecked((sbyte)native[child + 15])}.");
                 }
                 updates++;
+                if (flight.Active)
+                {
+                    var capture = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][_entities.InteractionSlot(flight.Actor)];
+                    foreach (var (field, value) in new (string, int)[] {
+                        ("enabled",native[at]),("id",native[at+1]),("subid",native[at+2]),("var03",native[at+3]),("state",native[at+4]),
+                        ("x_fixed",native.Word(at+12)),("y_fixed",native.Word(at+10)),("z_fixed",unchecked((short)native.Word(at+14))),
+                        ("angle",native[at+9]),("direction",native[at+8]),("speed",native[at+0x10]),("counter1",native[at+6]),("counter2",native[at+7]),
+                        ("var38",native[at+0x38]),("var39",native[at+0x39]),("var3a",native[at+0x3a]),("oam_flags",native[at+0x1c]),
+                        ("visible_flags",native[at+0x1a]) })
+                        FailIf(!capture.fields.TryGetValue(field,out var actual) || actual is null || Convert.ToInt32(actual)!=value,
+                            $"Fairy flight ${subId:x2}/${preset:x2} visit {updates}: actual {field} {actual}/{value} differs.");
+                }
                 if (native[at] != 0 && (beforeY != native.Word(at + 10) || beforeX != native.Word(at + 12)) && !text) motions++;
                 if (flight.Stage == (int)FairyFlightStage.Circle) circleVisits++;
                 FailIf(flight.Active != (native[at] != 0) ||

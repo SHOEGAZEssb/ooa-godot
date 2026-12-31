@@ -29,15 +29,26 @@ public sealed partial class ValidationRoot
                 var placement = new RoomObjectRecord(rooms.ActiveGroup, room.Id, 0, RoomObjectKind.FixedEnemy,
                     EnemyId.BabyCucco, 0, 0, 1, (int)position.Y, (int)position.X,
                     room.GetPackedPosition(position), 0xff);
+                rooms.RuntimeState.SetWramByte(EnemyPlacementMemory.KillableCount, 0);
                 foreach (var enemy in world.PlaceEnemies(placement, room, EnemyPlacementContext.Unrestricted))
                     world.AddEntity(enemy);
                 var actor = world.Entities<BabyCuccoCharacter>().Single();
+                var placed = world.EnemySlots.OccupiedSlots().Single(pair => pair.Entity is BabyCuccoRoomEntity);
+                var originalPlacement = SharedNativeEnemyReference(rooms, player, EnemyId.BabyCucco);
+                originalPlacement[0xcd00] = 0;
+                originalPlacement.GeneratePlacementBuffer();
+                originalPlacement.ParseObjectStream([0xf7, (byte)placement.Flags, EnemyId.BabyCucco, 0,
+                    (byte)placement.Y, (byte)placement.X, 0xff]);
+                int placedAt = 0xd080 + placed.Index * 256;
+                FailIf(originalPlacement[placedAt + 1] != EnemyId.BabyCucco ||
+                    world.EnemySlots.ReadPublishedEnabled(placed.Entity) != originalPlacement[placedAt],
+                    $"{game}: declared Baby Cucco op7 placement must expose the actual checked slot index.");
                 var native = new BraceletRom(room, player.PrecisePosition, ObjectDirection.Right, session.Inventory.ActiveRing, game: game);
                 native.LoadSave(rooms.SaveData);
                 native[0xcd00] = 1;
                 native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
                 const int at = 0xd080;
-                native[at] = 1; native[at+1] = EnemyId.BabyCucco;
+                native[at] = originalPlacement[placedAt]; native[at+1] = EnemyId.BabyCucco;
                 native.Word(at + 0x0a, (int)(position.Y * 256));
                 native.Word(at + 0x0c, (int)(position.X * 256));
                 byte header = EnemyDefinitionDatabase.For(rooms.AssetRoot).GraphicsHeader(EnemyId.BabyCucco);
@@ -64,6 +75,7 @@ public sealed partial class ValidationRoot
                     var rng = world.Random.CaptureState();
                     FailIf(transfers != (visit == 1 ? 1 : 0) || rooms.RuntimeState.ReadWramByte(headers) != header ||
                         native.ReadNativeByte(nativeHeaders) != header ||
+                        world.EnemySlots.ReadPublishedEnabled(placed.Entity) != native[at] ||
                         (int)actor.State != native[at+4] || actor.Health != native[at+0x29] ||
                         actor.NativeSpeed != native[at+0x10] || actor.Animation.RemainingUpdates != native[at+0x20] ||
                         actor.Position != new Vector2(native.Word(at+0x0c)/256f, native.Word(at+0x0a)/256f) ||

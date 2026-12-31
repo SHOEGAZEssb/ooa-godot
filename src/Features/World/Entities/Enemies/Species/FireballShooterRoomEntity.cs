@@ -17,6 +17,7 @@ internal sealed partial class FireballShooterRoomEntity : TransitionOffsetNode2D
     private readonly Func<int> _roomEnemyCount;
     private readonly int _timingIndex;
     internal int SubId { get; }
+    internal int NativeTimingIndex => _timingIndex;
     internal int State { get; private set; }
     public int Counter1 { get; set; }
     public bool RetainsCounter1AfterDeletion { get; private set; }

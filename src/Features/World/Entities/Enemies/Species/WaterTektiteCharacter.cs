@@ -12,6 +12,13 @@ internal sealed partial class WaterTektiteCharacter : EnemyCharacter
     private EnemyTerrainMovement _movement = null!;
     private int _stunCounter, _stunZ, _stunSpeedZ;
     internal int StunCounter => _stunCounter;
+    internal byte NativeVisibleFlags { get; private set; }
+
+    internal override void ClearNativeScrollVisibility()
+    {
+        NativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
+    }
     internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
     internal ImportedEnemyDefinition Record { get; private set; }
     internal int State { get; private set; }
@@ -28,8 +35,10 @@ internal sealed partial class WaterTektiteCharacter : EnemyCharacter
         _room = room;
         _random = random;
         _movement = new(this, room);
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true,
+            animationNativeCursors: EnemyDefinitionDatabase.For(record.AssetRoot).AnimationCursors(record.Id, record.SubId));
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain);
+        NativeVisibleFlags = 0;
         Visible = false;
     }
 
@@ -47,8 +56,10 @@ internal sealed partial class WaterTektiteCharacter : EnemyCharacter
             case 0:
                 // bank0.enemyStandardUpdate seeds var3d before native state 0.
                 ConsumeNativeStandardInit(_random);
+                // waterTektite_state_uninitialized calls objectSetVisible82.
+                NativeVisibleFlags = 0x82;
+                ZIndex = ObjectDrawPriority.FromVisible(NativeVisibleFlags);
                 Visible = true;
-                ZIndex = ObjectDrawPriority.BehindLinkZIndex;
                 ChooseAngle(scentTarget);
                 return;
             case 8:

@@ -16,6 +16,8 @@ public partial class GelCharacter : EnemyCharacter, ITerrainShadowSource
     private int _counter1;
     private int _counter2;
     private int _angle;
+    private int _nativeDrawOrder = 2;
+    internal int NativeVisibleFlags => (Visible ? 0x80 : 0) | 0x40 | _nativeDrawOrder;
     private bool _collisionEnabled;
     private bool _linkContactPending;
     internal bool LinkContactPending => _linkContactPending;
@@ -66,6 +68,8 @@ public partial class GelCharacter : EnemyCharacter, ITerrainShadowSource
         _state = GelState.Waiting;
         _counter1 = _behavior.InitialWaitFrames;
         _collisionEnabled = true;
+        _nativeDrawOrder = 2;
+        ZIndex = ObjectDrawPriority.FromVisible(_nativeDrawOrder); // enemyCode43: visiblec2.
         Visible = true;
         RestartAnimation(0);
     }
@@ -111,8 +115,12 @@ public partial class GelCharacter : EnemyCharacter, ITerrainShadowSource
             if (anyButtonJustPressed)
                 _counter2 = Math.Max(1, _counter2 - 3);
             if ((_counter2 & 0x03) == 0)
-                ZIndex = ZIndex <= Player.NormalZIndex
-                    ? ObjectDrawPriority.InFrontOfLinkZIndex : ObjectDrawPriority.BehindLinkZIndex;
+            {
+                // gel_stateD XORs the low three priority bits; the renderer
+                // consumes the actual low two bits for its draw bucket.
+                _nativeDrawOrder ^= 7;
+                ZIndex = ObjectDrawPriority.FromVisible(_nativeDrawOrder);
+            }
             AttachmentRestrictionActive = true;
             AdvanceAnimation();
             QueueRedraw();
@@ -166,6 +174,8 @@ public partial class GelCharacter : EnemyCharacter, ITerrainShadowSource
                 _state = GelState.Waiting;
                 _counter1 = _behavior.InitialWaitFrames;
                 _collisionEnabled = true;
+                _nativeDrawOrder = 2;
+                ZIndex = ObjectDrawPriority.FromVisible(_nativeDrawOrder); // gel_stateB landing: visiblec2.
                 RestartAnimation(0);
                 return;
         }
@@ -227,7 +237,8 @@ public partial class GelCharacter : EnemyCharacter, ITerrainShadowSource
         // gel_beginHop does not alter collisionType. A Gel hopping normally
         // therefore stays enabled, while a Gel whose Link collision disabled
         // it stays disabled until state $0b restores bit 7 on landing.
-        ZIndex = ObjectDrawPriority.BehindLinkZIndex;
+        _nativeDrawOrder = 1;
+        ZIndex = ObjectDrawPriority.FromVisible(_nativeDrawOrder); // gel_beginHop: visiblec1.
         RestartAnimation(0);
     }
 

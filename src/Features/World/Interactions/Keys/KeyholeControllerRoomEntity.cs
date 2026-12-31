@@ -14,6 +14,7 @@ internal sealed class KeyholeControllerRoomEntity : IRoomEntity,
     private readonly OracleSaveData _save;
     private readonly RoomSession? _rooms;
     private Action? _advanceScript;
+    internal KeyholeControllerRecord Record => _record;
     internal bool Initialized { get; private set; }
     public bool Finished { get; private set; }
     public Node2D? PresentationNode => null;

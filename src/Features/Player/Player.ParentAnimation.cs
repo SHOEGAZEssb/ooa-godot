@@ -3,6 +3,13 @@ namespace Oracles;
 
 public partial class Player
 {
+    internal int ShooterAimGraphic(int angle)
+    {
+        int variant = NativeItemUnderwater ? 2 :
+            _inventory.RuntimeState.ReadWramByte(0xd101) == SpecialObjectId.Minecart ? 1 : 0;
+        return _linkItems.Graphic("shooter", variant, 0, CheckedSeedShooterAngle(angle)).GraphicsIndex;
+    }
+
     private void DrawPublishedParentBody()
     {
         if (_publishedParentSprite is { } sprite)
@@ -49,8 +56,13 @@ public partial class Player
                 return null;
             case TreasureId.Shooter when IsUsingSeedShooter:
             {
-                int angle = CheckedSeedShooterAngle(_world.SeedShooterAngle);
-                int variant = _world.Underwater ? 2 : _minecartRideControlled ? 1 : 0;
+                // seedsParent writes the base graphic during aim and retains
+                // it across release/post-shot updates. Draw that actual claim.
+                int graphic = _inventory.RuntimeState.ReadWramByte(0xd231);
+                int angle = CheckedSeedShooterAngle((graphic - 0x38) & 7);
+                int variant = (graphic - 0x38) >> 3;
+                if (variant is < 0 or > 2 || _linkItems.Graphic("shooter", variant, 0, angle).GraphicsIndex != graphic)
+                    throw new InvalidOperationException($"Invalid Shooter parent graphic ${graphic:x2}.");
                 return (DamagePaletteActive ? Sprites.DamageSeedShooterPoseTextures[variant, angle] : Sprites.SeedShooterPoseTextures[variant, angle],
                     null, Sprites.SeedShooterPoseOffsets[variant, angle]);
             }

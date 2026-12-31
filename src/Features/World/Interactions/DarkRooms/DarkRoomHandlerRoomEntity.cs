@@ -19,6 +19,7 @@ internal sealed partial class DarkRoomHandlerRoomEntity : Node2D,
 
     public Node2D Node => this;
     internal bool Initialized => _initialized;
+    internal int NativeSubId => _record.SubId;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     internal DarkRoomState State => _state;

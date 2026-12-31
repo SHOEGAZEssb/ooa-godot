@@ -134,12 +134,23 @@ public sealed partial class ValidationRoot
             _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame, false);
             LoadValidationRoom(0, 0x3a);
             int[] sourceSlots = [3, 4, 5, 7, 8];
+            var nativePlacement=new BraceletRom(_currentRoom,_player.Position,0,_inventory.ActiveRing);
+            nativePlacement.LoadSave(_saveData);
+            nativePlacement.SetNativeByte(0xcc05,2);
+            nativePlacement.ParseObjectAddress(NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot).Root(0,0x3a));
+            var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"];
             for (int i = 0; i < ids.Length; i++)
             {
                 var actor = _entities.EntityAdapters<AgesScriptNpcRoomEntity>().Single(a => a.Npc.Record.Id == ids[i]);
                 int physicalSlot = _entities.InteractionSlots.RequireIndex(actor);
                 FailIf(physicalSlot != sourceSlots[i] || actor.Npc.Visible,
                     $"Postgame actor ${ids[i]:x2} must reserve native slot D{sourceSlots[i]:x}40 before its state-zero predicate.");
+                int at=0xd040+physicalSlot*256;
+                foreach(var (field,offset) in new (string,int)[]{("enabled",0),("id",1),("subid",2),("var03",3),("state",4)})
+                    FailIf(!physical[physicalSlot].fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=nativePlacement[at+offset],
+                        $"Postgame source placement {field} differs at slot {physicalSlot}.");
+                FailIf(actor.Npc.Position!=new Vector2(nativePlacement.Word(at+12)/256f,nativePlacement.Word(at+10)/256f),
+                    "Postgame source placement must retain native physical coordinates.");
                 if (!batched) AssertNativeNpcAdmission(actor.Npc, physicalSlot, expected: false);
             }
             StepGameplayUpdates(3, Vector2.Zero, batched: batched);
@@ -338,6 +349,29 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateWaitingAnimalGraphicsRom()
     {
+        // The source room148 girl is an ordinary progression-script
+        // interaction. Use its actual placement and original dispatcher.
+        ReinitializeGameplayForValidation();
+        LoadValidationRoom(1, 0x48);
+        var girl = _entities.EntityAdapters<NpcRoomEntity>().Single(actor =>
+            actor.Npc.Record is { Id: AgesInteractionId.PastGirl, SubId: 0 });
+        int girlIndex = _entities.InteractionSlots.RequireIndex(girl);
+        int girlAddress = 0xd040 + girlIndex * 256;
+        var girlRom = new BraceletRom(_currentRoom, _player.Position, 0, _inventory.ActiveRing);
+        girlRom.LoadSave(_saveData);
+        girlRom.SetNativeByte(0xcc2d, 1); girlRom.SetNativeByte(0xcc30, 0x48);
+        girlRom.SetNativeByte(0xcd00, 1);
+        girlRom[girlAddress] = 1; girlRom[girlAddress + 1] = 0x38;
+        girlRom[girlAddress + 0x0b] = 0x38; girlRom[girlAddress + 0x0d] = 0x78;
+        StepGameplayUpdates(2, Vector2.Zero, afterUpdate: () =>
+        {
+            girlRom.AdvanceInteractions(_entities.FrameCounter);
+            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][girlIndex];
+            foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != girlRom[girlAddress + offset],
+                    $"Past girl actual {field} differs from original.");
+        });
+
         foreach (var (maku, finished) in new[] { (false, false), (true, false), (true, true) })
         {
             ReinitializeGameplayForValidation();
@@ -358,6 +392,37 @@ public sealed partial class ValidationRoot
             FailIf(!Enumerable.Range(0, 8).Any(slot => native.ReadNativeByte(headers + slot * 2) == header) ||
                 (native[at] != 0) != (maku && !finished),
                 $"Original rabbit $4b:$07 must load its graphic before the story gate, maku {maku}, finished {finished}.");
+            // The live room bears the parent-owned source stream. Compare
+            // each surviving child's actual physical payload to the same
+            // native handler initialized from the original placement.
+            if (maku && !finished)
+            {
+                _saveData.SetGlobalFlag(GlobalFlag.IntroDone);
+                _saveData.SetGlobalFlag(AgesGlobalFlag.RalphEnteredPortal);
+                LoadValidationRoom(0, 0x39);
+                StepGameplayUpdates(4, Vector2.Zero);
+                foreach (var animal in _entities.EntityAdapters<WaitingNayruAnimalRoomEntity>())
+                {
+                    int slot = _entities.InteractionSlots.RequireIndex(animal);
+                    int address = 0xd040 + slot * 256;
+                    var record = animal.Npc.Record;
+                    var original = new BraceletRom(_currentRoom, _player.Position, 0, _inventory.ActiveRing);
+                    original.LoadSave(_saveData);
+                    original.SetNativeByte(0xcc2d, 0); original.SetNativeByte(0xcc30, 0x39);
+                    original.SetNativeByte(0xcd00, 1);
+                    original[address] = 1; original[address + 1] = (byte)record.Id;
+                    original[address + 2] = (byte)record.SubId; original[address + 3] = (byte)record.Var03;
+                    original[address + 0x0b] = (byte)animal.Npc.Position.Y; original[address + 0x0d] = (byte)animal.Npc.Position.X;
+                    original.AdvanceInteractions(_entities.FrameCounter);
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("var03",3), ("state",4) })
+                    {
+                        if (offset == 3 && record.Id == 0x4b) continue;
+                        FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != original[address + offset],
+                            $"Waiting animal actual {field} differs from original.");
+                    }
+                }
+            }
         }
     }
 
@@ -453,6 +518,29 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateAdvanceShopRecordCore(bool nativeMovement)
     {
+        if (nativeMovement)
+        {
+            // Execute each original shopkeeperState1 theft boundary. The
+            // stopLink scripts preserve the ordinary Link object and stock.
+            foreach (byte subid in new byte[] { 0, 1, 2 })
+            {
+                var original = new LinkCollisionRom(bankedStack: true);
+                original[0xd040] = 1; original[0xd041] = InteractionId.Shopkeeper;
+                original[0xd042] = subid; original[0xd044] = 1;
+                original[0xd000] = 3; original[0xd004] = 1;
+                original[0xd00b] = (byte)(subid == 1 ? 0x26 : 0x6a);
+                original[0xd00d] = 0x40;
+                original[0xcc5a] = 0x83; original[0xcc5b] = 8;
+                original[0xffae] = 0x40; original[0xffaf] = 0xd0;
+                original.Call(0x4072, bank: 9, objectPage: 0xd0, objectOffset: 0x44);
+                FailIf(original[0xcc8a] != 0x81 || original[0xcc02] != 0 ||
+                    original[0xd001] != SpecialObjectId.Link || original[0xd004] != 1 ||
+                    original[0xd00b] != (subid == 1 ? 0x27 : 0x69) ||
+                    original[0xcc5a] != 0x83 || original[0xcc5b] != 8 ||
+                    original[0xd044] != 4 || original[0xd066] != 6 || original[0xd067] != 6,
+                    $"Original shopkeeper ${subid:x2} theft boundary must retain ordinary Link and stock, select state4 and set mask $81.");
+            }
+        }
         foreach(bool batched in new[]{false,true})
         foreach(bool linked in new[]{false,true})
         {
@@ -525,12 +613,15 @@ public sealed partial class ValidationRoot
                     // scriptCmd_moveNpc counts the zero update without moving:
                     // $10 gives 15*2 down pixels; $18 gives 23*2 right pixels.
                     FailIf(!_dialogue.IsOpen||!PlainWords(_dialogue.CurrentMessage).Contains("Thief!",StringComparison.Ordinal)||
-                        keeper.Position!=new Vector2(0x56,0x66)||!stock[0].Held||!_player.CutsceneControlled,
+                        keeper.Position!=new Vector2(0x56,0x66)||!stock[0].Held||_player.CutsceneControlled||
+                        _runtimeState.ReadField("wDisabledObjects")!=0x81||_runtimeState.ReadField("wMenuDisabled")!=0||
+                        _player.NativeDispatchId!=SpecialObjectId.Link||_player.NativeDispatchState!=1,
                         $"Advance theft lost source counter2 movement, text or held-stock/input ownership: {keeper.Position}.");
                     _dialogue.Close();
-                    for(int update=0;_player.CutsceneControlled&&update<70;update++)Step();
+                    for(int update=0;_runtimeState.ReadField("wDisabledObjects")!=0&&update<70;update++)Step();
                     Step(2);
                     FailIf(keeper.Position!=new Vector2(0x28,0x48)||!stock[0].Held||_player.CutsceneControlled||
+                        _runtimeState.ReadField("wDisabledObjects")!=0||_runtimeState.ReadField("wLinkGrabState")!=0x83||
                         keeper.CurrentScriptAnimationSource!=data.Animation(0x46,1),
                         "Advance theft failed its left/up return, angle $08, retained stock or enableallobjects handoff.");
                     FailIf(motion is not null&&(motion.MotionVisits!=76||motion.Visited.Count!=4),

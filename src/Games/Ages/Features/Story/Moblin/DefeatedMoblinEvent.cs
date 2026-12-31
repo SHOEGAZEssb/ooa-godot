@@ -33,7 +33,7 @@ internal sealed class DefeatedMoblinEvent : RoomCutsceneCommandHost, IRoomEntryE
                     var host = _actors.Single(a => a.Remote && a.Slot == state.Page - 0xd0 && !a.Initialized);
                     host.Initialized = true;
                     _remote.StartMessage(state);
-                }, _remote.AdvancePlacedScript);
+                }, _remote.AdvancePlacedScript, () => _remote.NativeWaitCursor);
         }
         var actor = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
         actor.DeferNativeGraphics();

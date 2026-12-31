@@ -28,7 +28,8 @@ internal sealed class BlackTowerEntranceEvent :
     private int _simulatedDirectFrames;
     private int _simulatedTailPhase;
     private int _simulatedTailFrames;
-    private bool _explanationPending;
+    private bool _explanationPending, _aftermathInitialPending;
+    private int? _aftermathInitialVisitFrame;
 
     public BlackTowerEntranceEvent(RoomEventContext context)
     {
@@ -60,8 +61,11 @@ internal sealed class BlackTowerEntranceEvent :
         _guard = _context.RequireNpc(
             _record.Group, _record.Room, _record.GuardId, _record.GuardSubId,
             "INTERAC_HARDHAT_WORKER");
+        var guardSlot = _context.Entities.EntityAdapters<InitialVisitEventOwnedNpcRoomEntity>()
+            .Single(actor => ReferenceEquals(actor.Npc, _guard));
+        guardSlot.InitialVisit = AdvanceInitialAftermathVisit;
         _guardPrecisePosition = _guard.Position;
-        _guard.UpdateDrawPriority(_context.Player); // hardhatWorker.s state 0 falls through interactionAnimateAsNpc
+        _guard.UpdateDrawPriority(_context.Player, withTerrainEffects: true); // hardhatWorker.s state 0 falls through interactionAnimateAsNpc
 
         OracleSaveData save = _context.Rooms.SaveData;
         if (save.HasRoomFlag(_record.Group, _record.Room, (byte)_record.CompleteFlag))
@@ -132,7 +136,11 @@ internal sealed class BlackTowerEntranceEvent :
                 break;
             case BlackTowerEntranceEventStage.Aftermath:
                 AdvanceSimulatedInput();
-                _runner.AdvanceFrame();
+                // The first actor visit can precede this tail during arrival.
+                // Do not advance it twice in that same logical object pass.
+                if (!_aftermathInitialPending && _aftermathInitialVisitFrame != _context.Entities.FrameCounter)
+                    _runner.AdvanceFrame();
+                _aftermathInitialVisitFrame = null;
                 break;
         }
         _palette.Advance();
@@ -171,6 +179,8 @@ internal sealed class BlackTowerEntranceEvent :
         _simulatedTailPhase = 0;
         _simulatedTailFrames = 0;
         _explanationPending = false;
+        _aftermathInitialPending = false;
+        _aftermathInitialVisitFrame = null;
         ReleaseInputControl();
     }
 
@@ -180,6 +190,22 @@ internal sealed class BlackTowerEntranceEvent :
         _stage = BlackTowerEntranceEventStage.Aftermath;
         _guardPrecisePosition = _guard!.Position;
         _runner.Start(_database.Aftermath);
+        _aftermathInitialPending = true;
+        // A direct re-entry to an already visited guard (rather than room
+        // state-zero) still uses the normal event script dispatcher.
+        var slot = _context.Entities.EntityAdapters<InitialVisitEventOwnedNpcRoomEntity>()
+            .Single(actor => ReferenceEquals(actor.Npc, _guard));
+        if (!slot.NativeInitializationPending) _aftermathInitialPending = false;
+    }
+
+    private void AdvanceInitialAftermathVisit()
+    {
+        if (!_aftermathInitialPending || _stage != BlackTowerEntranceEventStage.Aftermath) return;
+        _aftermathInitialPending = false;
+        _aftermathInitialVisitFrame = _context.Entities.FrameCounter;
+        // hardhatWorker.s state zero falls through interactionRunScript.
+        // Its imported disableinput must execute before checkpalettefadedone.
+        _runner.AdvanceFrame();
     }
 
     private void BeginExplanation()

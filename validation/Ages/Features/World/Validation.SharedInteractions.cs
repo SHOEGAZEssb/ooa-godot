@@ -114,18 +114,124 @@ public sealed partial class ValidationRoot
                 _runtimeState.ReadWramByte(0xcfc1) != native[0xcfc1] || _runtimeState.ReadWramByte(0xcfc2) != native[0xcfc2] ||
                 (child is null) != full || nativeChildren.Length != (full ? 0 : 1),
                 $"Wing reward $20:{subid:x2} full={full}: first visit must retain its parent, clear scratch, and allocate only if a separate child slot is available.");
+            VerifyCapturedSharedDungeonScript(script, native, parent, slot);
             if (!full)
             {
                 int childAddress = 0xd040+_entities.InteractionSlot(child!)*256;
                 FailIf(childAddress != nativeChildren[0] || childAddress == parent ||
                     child!.Record.TreasureObject != name || (int)child.State != native[childAddress+4],
                     $"Wing reward $20:{subid:x2}: original treasure must initialize from a distinct physical slot on the same visit.");
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                    .Slots["interaction"][(childAddress - 0xd040) / 256];
+                foreach (var (field,offset) in new (string,int)[] { ("id",1),("subid",2),("state",4),
+                    ("var30",0x30),("var31",0x31),("var32",0x32) })
+                    FailIf(!captured.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[childAddress+offset],
+                        $"Wing reward $20:{subid:x2} actual source treasure {field} differs.");
+                FailIf(child.Record.GrabMode != (subid == 1 ? TreasureGrabMode.NoChange : TreasureGrabMode.TwoHands),
+                    "The actual native rupee row must not start a feather-like item hold.");
             }
             Step();
             FailIf(!script.Finished || native[parent] != 0 || _entities.InteractionSlots.Resolve(slot) is not null ||
                 _entities.Entities<GroundTreasurePickup>().Count != (full ? 0 : 1),
                 $"Wing reward $20:{subid:x2} full={full}: source scriptend must release the parent on the following visit with no retry or duplicate child.");
         }
+        foreach (bool batched in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            LoadValidationRoom(4, 0x09);
+            var script = _entities.Entities<SharedDungeonScriptRoomEntity>().Single(actor => actor.Record.SubId == 1);
+            F1Retain(script);
+            _player.WarpTo(new(120, 72));
+            _player.BeginCutsceneControl();
+            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom,
+                0, (int)_player.Position.X, (int)_player.Position.Y);
+            native[0xcc39] = 0x0d; // Maku Path source table.
+            int slot = _entities.InteractionSlot(script);
+            int parent = 0xd040 + slot * 256;
+            native[parent] = 1; native[parent + 1] = 0x20; native[parent + 2] = 1;
+            native[parent + 11] = (byte)script.Position.Y; native[parent + 13] = (byte)script.Position.X;
+            // Keep the native script in its first 30-update wait, before the
+            // enemy gate and tile mutation run in the full gameplay fixture.
+            for (int tick = 0; tick < 30; tick++)
+            {
+                if (tick == 5)
+                {
+                    script.WriteCounter2Alias(3);
+                    native[parent + 7] = 3;
+                }
+                StepGameplayUpdates(1, Vector2.Zero, batched: batched,
+                    afterUpdate: () => native.AdvanceInteractions());
+                FailIf(script.Finished || native[parent + 6] != 30 - tick,
+                    $"Maku Path stair script native wait at visit {tick}: {native[parent + 6]}.");
+                VerifyCapturedSharedDungeonScript(script, native, parent, slot);
+            }
+            for (int remaining = 2; remaining >= 0; remaining--)
+            {
+                StepGameplayUpdates(1, Vector2.Zero, batched: batched,
+                    afterUpdate: () => native.AdvanceInteractions());
+                FailIf(script.Finished || native[parent + 6] != 0 || native[parent + 7] != remaining,
+                    $"Maku Path script alias must consume counter2 only after counter1: {remaining}.");
+                VerifyCapturedSharedDungeonScript(script, native, parent, slot);
+            }
+        }
+    }
+
+    private void VerifyCapturedSharedDungeonScript(SharedDungeonScriptRoomEntity script, SomariaRom native, int parent, int slot)
+    {
+        var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+        FailIf(captured.occupied != true, "Live shared dungeon script was not captured in its physical allocation.");
+        foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4) })
+            FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[parent + offset],
+                $"Shared dungeon script {field}: {value}/{native[parent + offset]}.");
+        FailIf(Convert.ToInt32(captured.fields["x_fixed"]) != native.Word(parent + 0x0c) ||
+            Convert.ToInt32(captured.fields["y_fixed"]) != native.Word(parent + 0x0a),
+            "Shared dungeon script source coordinates differ.");
+        foreach (var (field, offset) in new (string, int)[] { ("counter1", 6), ("counter2", 7) })
+            FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[parent + offset],
+                $"Shared dungeon interpreter {field}: {value}/{native[parent + offset]}.");
+    }
+
+    [Godot.IgnoreMember]
+    private void ValidateSwitchTriggerTranslatorRom()
+    {
+        foreach (bool batch in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            LoadValidationRoom(4, 0x53);
+            IsolateHerosCave(e => e is SwitchTriggerTranslatorRoomEntity);
+            var translator = _entities.Entities<SwitchTriggerTranslatorRoomEntity>().Single();
+            var rom = new BraceletRom(_currentRoom, _player.Position, 2, _inventory.ActiveRing);
+            rom.LoadSave(_saveData);
+            rom[0xcd00] = 1;
+            rom.ParseObjectAddress(0x698f); // actual group4Map53ObjectData
+            int index = _entities.InteractionSlots.RequireIndex(translator);
+            int address = 0xd040 + index * 256;
+            FailIf(rom[address+1] != 0x24 || rom[address+2] != 0x21,
+                "The source translator must occupy the actual first placed slot.");
+            for (int slot = 2; slot < 16; slot++)
+                if (slot != index) rom[0xd040+slot*256] = 0;
+            var priorText = _entities.TextActiveSource;
+            try
+            {
+                foreach (bool text in new[] { false, true })
+                foreach (byte value in new byte[] { 0, 4, 0x80, 0x84, 0 })
+                {
+                    _entities.TextActiveSource = () => text;
+                    _runtimeState.SetWramByte(0xcdd3, value); rom[0xcdd3] = value;
+                    _entities.SetTrigger(1, true); _entities.SetTrigger(7, true); rom[0xcca0] = 0x82;
+                    rom[0xcba0] = text ? (byte)1 : (byte)0;
+                    StepGameplayUpdates(1, Vector2.Zero, batched: batch);
+                    rom.AdvanceInteractions(_entities.FrameCounter);
+                    var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][index].fields;
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                        FailIf(!fields.TryGetValue(field, out var actual) || Convert.ToInt32(actual) != rom[address+offset],
+                            $"Trigger translator native {field} differs.");
+                    FailIf(_entities.ActiveTriggers != rom[0xcca0], "Trigger translator actual source switch bit differs.");
+                }
+            }
+            finally { _entities.TextActiveSource = priorText; }
+        }
+        ReinitializeGameplayForValidation();
     }
 
     [Godot.IgnoreMember]
@@ -289,6 +395,40 @@ public sealed partial class ValidationRoot
                 FailIf(_entities.Entities<RoomEntryTextRoomEntity>().Count != 0 || _dialogue.IsOpen,
                     "Entry text must delete after opening its message and remain closed until re-entry.");
             }
+        }
+    }
+
+    [Godot.IgnoreMember]
+    private void ValidateSymmetryCompanionBarrierAllocationRom()
+    {
+        foreach (var (room, root, next) in new[] { (0x22, 0x5a69, 0x24), (0x24, 0x5a72, 0x22) })
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetGlobalFlag(AgesGlobalFlag.TuniNutPlaced, false);
+            LoadValidationRoom(0, room);
+            var barrier = _entities.EntityAdapters<SymmetryCompanionBarrierRoomEntity>().Single();
+            int slot = _entities.InteractionSlots.RequireIndex(barrier), at = 0xd040 + slot * 256;
+            var native = new BraceletRom(_currentRoom, _player.PrecisePosition, ObjectDirection.Up, 0xff, game: OracleGame.Ages);
+            native.LoadSave(_saveData);
+            native[0xcc05] = 2; native[0xcd00] = 0;
+            native.GeneratePlacementBuffer();
+            native.ParseObjectAddress(root);
+            void Compare()
+            {
+                var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                    FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
+                        $"Original Symmetry restriction room {room:x2}, slot {slot}, {field} differs.");
+            }
+            Compare();
+            var destination = _gameplaySession!.Rooms.GetRoom(0, next);
+            _entities.BeginScreenTransition(0, destination, Vector2.Right * destination.Width, _player);
+            SomariaPrivate<LinkCollisionRom>(native, "_rom").Call(0x49d7, bank: 1); // setObjectsEnabledTo2
+            FailIf(native[at] != 2 || !_entities.IsOutgoingEntity(barrier),
+                "Original source and clone must retain the outgoing physical barrier slot.");
+            Compare();
+            _entities.FinishScreenTransition();
+            FailIf(_entities.InteractionSlots.Resolve(slot) == barrier, "Outgoing restriction must retire at scroll completion.");
         }
     }
 

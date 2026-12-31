@@ -48,6 +48,8 @@ internal sealed class NayruHouseNpcRoomEntity
 
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
+        if (Entity.Record.Id == AgesInteractionId.ImpaNpc)
+            Entity.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
         Entity.SetScriptVisible(true);
         if (Entity.Record is { Id: AgesInteractionId.ImpaNpc, Var03: 0x01 or 0x0a })
             Entity.SetFacingDirection(Vector2I.Up);

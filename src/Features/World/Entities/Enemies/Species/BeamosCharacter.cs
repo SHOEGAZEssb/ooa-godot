@@ -2,8 +2,10 @@
 namespace Oracles;
 
 /// <summary>Common enemyCode16: a solid tile with a rotating, charging eye.</summary>
-internal sealed partial class BeamosCharacter : EnemyCharacter
+internal sealed partial class BeamosCharacter : EnemyCharacter, ITerrainShadowSource
 {
+    // Native visible bit 6 enables the existing terrain-effect renderer.
+    int? ITerrainShadowSource.TerrainShadowZHigh => State == 0 ? null : 0;
     internal override bool InitializationPending => State == 0;
     private BeamosBehaviorProfile? _dataSourceCache;
     private BeamosBehaviorProfile _data => _dataSourceCache ??= BeamosDatabase.For(AssetRoot).Behavior;

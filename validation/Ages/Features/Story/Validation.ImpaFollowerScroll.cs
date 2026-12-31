@@ -31,15 +31,37 @@ public sealed partial class ValidationRoot
             FailIf(_collision.Collides(_player.Position) || !owner.Actor.Visible,
                 "Impa follower fixture must start in room $00:$6a's clear north/south corridor.");
 
+            var flagNative = new DialogueRom(_saveData);
+            flagNative.AddNpc(1, 0x31, 0, (int)followerNpc.Position.X, (int)followerNpc.Position.Y);
+            flagNative[0xd144] = 1;
+            flagNative[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(_player.FacingVector);
+            flagNative[0xd00b] = (byte)_player.Position.Y; flagNative[0xd00d] = (byte)_player.Position.X;
+            flagNative.BeginImpaNativeFollowing(1, completeAnimation: true);
+            FailIf(flagNative[0xd140] != 0x83 || flagNative[0xd145] != 1 ||
+                flagNative[0xcce7] != 0x40 || flagNative[0xcce8] != 0xd1,
+                "The original Impa handoff must reserve its physical slot and admit always-update.");
+            void CompareNativeEnabled()
+            {
+                int slot = _entities.InteractionSlot(followerNpc);
+                var actual = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                FailIf(!actual.fields.TryGetValue("enabled", out var enabled) ||
+                    enabled is not int observed || observed != flagNative[0xd140],
+                    "Impa's retained physical enabled byte must agree with the original handoff.");
+            }
+            CompareNativeEnabled();
+
             var path = (LinkWalkPath)typeof(ImpaIntroEvent).GetField("_linkPath", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .GetValue(owner)!;
-            var native = new DialogueRom(_saveData);
-            native[0xcce6] = 0x80; // wLinkPathIndex requests resetFollowingLinkPath
-            native[0xcce7] = 0x40; // INTERACTION
-            native[0xcce8] = 0xd1; // slot 1
+            // The complete source handoff initialized the path and the
+            // actual animation latches in this same physical slot.
+            var native = flagNative;
             native.UpdateLinkFollower(_player);
             void CompareFollower(string phase, Vector2I scrollDirection = default)
             {
+                native[0xcc30] = (byte)_currentRoom.Id;
+                native[0xd00b] = unchecked((byte)(int)_player.PrecisePosition.Y);
+                native[0xd00d] = unchecked((byte)(int)_player.PrecisePosition.X);
+                native.AdvanceImpaNativeFollowerAnimation(1);
                 if (scrollDirection != Vector2I.Zero)
                     native.UpdateLinkFollower(_player, scrollDirection);
                 // screenTransitionState6 resets the path before the shared
@@ -49,6 +71,13 @@ public sealed partial class ValidationRoot
                 var pixels = new Vector2((byte)(int)Mathf.Floor(position.X), (byte)(int)Mathf.Floor(position.Y));
                 FailIf(path.Index != expected.Index || pixels != expected.Position,
                     $"Impa {phase}: path {path.Index}/{expected.Index}, position {position}/{expected.Position}, Link {_player.Position}.");
+                int slot = _entities.InteractionSlot(followerNpc);
+                var actual = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                foreach (var (field, address) in new[] { ("direction", 0xd148), ("var37", 0xd177), ("var38", 0xd178), ("var39", 0xd179) })
+                    FailIf(!actual.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[address],
+                        $"Impa {phase}: actual follower {field} {value}/{native[address]}.");
+                FailIf(owner.NativeFollowerAnimationState?.AnimationDirection != native[0xd179],
+                    $"Impa {phase}: actual retained animation direction differs.");
             }
 
             var start = _player.Position;
@@ -71,6 +100,7 @@ public sealed partial class ValidationRoot
                         $"Impa $31:$00 vanished on update {updates} toward room $00:${destination:x2}.");
                     var resetDirection = !_transitions.ScrollActive && transferred && !arrived
                         ? (Vector2I)movement : Vector2I.Zero;
+                    CompareNativeEnabled();
                     CompareFollower($"toward ${destination:x2} update {updates}", resetDirection);
                     if (!_transitions.ScrollActive) arrived = transferred;
                     FailIf(actor != outgoing || _entities.InteractionSlot(actor) != followerSlot,

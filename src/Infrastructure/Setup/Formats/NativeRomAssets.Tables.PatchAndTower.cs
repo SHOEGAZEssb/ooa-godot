@@ -17,7 +17,7 @@ internal sealed partial class NativeRomAssets
         Table("objects/patch_constants", "# key`tvalue\n" +
             $"repaired-flag\t{Patch(0x4a)}\nspeed\t{Patch(0x45)}\nbeetle-delay\t{Patch(0x2e6)}\nfixed-item-life\t{Patch(0x3dc)}\n" +
             $"jump-sound\t{jump}\nwhistle\t{Patch(0x106)}\nsolve-sound\t{Patch(0x18f)}\n" +
-            $"cart-switch-mask\t{Cart(8)}\ncart-switch-position\t{Cart(0x0c)}\ncart-switch-index\t{Cart(0x10)}\ncart-angle\t{Cart(0x1a)}\ncart-speed\t{Cart(0x1e)}\n");
+            $"cart-switch-mask\t{Cart(8)}\ncart-switch-position\t{Cart(0x0c)}\ncart-switch-index\t{Cart(0x10)}\ncart-angle\t{Cart(0x1a)}\ncart-speed\t{Cart(0x1e)}\ncart-radius\t{Cart(0x20)}\n");
         var reset = _placements.Single(p => p.Op == 1 && p.Id == 0x90 && p.Sub == 0x10);
         int resetRoutine = _symbols["miscPuzzles_subid10"];
         Table("objects/patch_reset", "# group`troom`taddress`tcount\n" +

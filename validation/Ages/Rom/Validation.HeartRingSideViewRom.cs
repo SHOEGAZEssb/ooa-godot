@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
             FailIf(_collision.Collides(start), "Heart Ring side-view fixture must start in reachable open geometry.");
             var rom = new SideViewRom(_saveData, _random.CaptureState(), _currentRoom, start, _entities.FrameCounter);
             var sounds = _sound.AttachPlayRequestAudit();
-            int previousHeld = 0, update = 0;
+            int previousHeld = 0, update = 0, comparedMermaidImpulse = 0;
             void SeedCounter(int value)
             {
                 counter.SetValue(_player, value);
@@ -55,6 +55,13 @@ public sealed partial class ValidationRoot
                     rom.Update(angle, edge, held); edge = 0;
                     string context = $"Heart Ring side-view ${group:x1}:${room:x2} ring=${ring:x2} terrain={terrain} batch={batched} update={++update}";
                     CompareSideViewRom(rom, context);
+                    var linkSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                    if (linkSlot.fields.TryGetValue("var3e", out var value))
+                    {
+                        comparedMermaidImpulse++;
+                        FailIf(terrain != 4 || value is not int impulse || impulse != rom[0xd03e],
+                            context + ": actual side-view Mermaid impulse differs from the native register.");
+                    }
                     int nativeCounter = rom.Word(0xcc53) | rom[0xcc55] << 16;
                     FailIf((int)counter.GetValue(_player)! != nativeCounter,
                         $"{context}: movement eligibility/distance differs: runtime={(int)counter.GetValue(_player)!:x6}, native={nativeCounter:x6}.");
@@ -101,6 +108,8 @@ public sealed partial class ValidationRoot
                     Step(3, recoilAngle); _dialogue.Close(); rom[0xcba0] = 0;
                     Step(11, recoilAngle); Step(20); Step(2, recoilAngle);
                 }
+            FailIf(terrain == 4 && comparedMermaidImpulse == 0,
+                "Side-view Mermaid fixture must exercise the actual impulse owner.");
         }
         GD.Print("Validated clean-US Heart Ring L1/L2 side-view movement, normal/ice floor, repeated A/B Feather arcs and landing, ladder axes, Flippers/Mermaid swimming rejection, recoil/recovery, idle/text/full-health and treasure/maturity effects through split/batched gameplay.");
     }

@@ -46,6 +46,15 @@ public sealed partial class ValidationRoot
                 FailIf(_saveData.GetRoomFlags(5,roomId) != rom[0xca00+roomId],context+": ROOMFLAG_ITEM handoff differs.");
                 FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != rom[0xcc8a] ||
                     _runtimeState.ReadWramByte(AgesWramAddress.wDisableLinkCollisionsAndMenu) != rom[0xcbca],context+": chest object/collision/menu masks differ.");
+                foreach (var mirror in _entities.Entities<DungeonBossKeyMirrorRoomEntity>())
+                {
+                    int slot = _entities.InteractionSlot(mirror);
+                    int at = 0xd040 + slot * 256;
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                        FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[at + offset],
+                            $"{context}: live boss key mirror {field} differs from original.");
+                }
                 if (_interactions.ChestReward is { } reward)
                     FailIf(reward.Position != new Vector2(rom[0xd04d],rom[0xd04b]) ||
                         reward.Visible != ((rom[0xd05a]&0x80) != 0),$"{context}: reserved treasure runtime={reward.Position}/{reward.Visible}, native={rom[0xd04d]},{rom[0xd04b]}/{rom[0xd05a]:x2}.");

@@ -42,6 +42,21 @@ public partial class ValidationRoot
                     attack ? ["attack"] : [],attack ? ["attack"] : [],batch,() => {
                     rom.UpdateGameplay(attack && tick++ == 0 ? 1 : 0,(attack ? 1 : 0) | (angle == 0 ? 0x40 : 0),angle,_entities.FrameCounter);
                     CompareSomariaMotionRom(rom,$"Moving orb/chest batch={batch}, update{++update}"); rom.AdvanceTileGraphics();
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][_entities.PartSlots.RequireIndex(orb)];
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("var03",3), ("state",4),
+                        ("oam_flags",0x1c), ("visible_flags",0x1a), ("invincibility_counter",0x2b) })
+                    {
+                        if (orb.State == 0 && offset >= 0x1a) continue;
+                        FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[0xd0c0 + offset],
+                            $"Moving orb actual {field} differs on update {update}.");
+                    }
+                    if (!chest.Finished)
+                    {
+                        var physicalChest = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2];
+                        foreach (var (field, offset) in new (string, int)[] { ("counter1",6), ("counter2",7) })
+                            FailIf(!physicalChest.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[0xd240 + offset],
+                                $"Moving orb chest actual {field} differs at {update}.");
+                    }
                     FailIf(orb.State != rom[0xd0c4] || orb.Position != new Vector2(rom.Word(0xd0cc)/256f,rom.Word(0xd0ca)/256f) ||
                         orb.Palette != rom[0xd0db] || orb.PendingHit != ((rom[0xd0ea]&0x80) != 0) ||
                         orb.HitLockout != -unchecked((sbyte)rom[0xd0eb]) ||

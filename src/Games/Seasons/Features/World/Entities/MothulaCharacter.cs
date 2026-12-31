@@ -53,7 +53,7 @@ internal sealed partial class MothulaCharacter : EnemyCharacter
             case 0:
                 ConsumeNativeStandardInit(_world.Random);
                 _world.InitializeBossRoomWithExtraGraphics(SeasonsEnemyId.Mothula);
-                if (!TrySpawnNativePart(new BossShadowSpawn(() => Position, () => ZHigh, () => !IsDead, 1, 8), spawns)) return;
+                if (!TrySpawnNativePart(new BossShadowSpawn(this, () => ZHigh, () => !IsDead, 1, 8), spawns)) return;
                 _z = ZAboveScreen(-Mathf.FloorToInt(_world.ToScreen(Vector2.Zero).Y), 16);
                 State = 8;
                 return;

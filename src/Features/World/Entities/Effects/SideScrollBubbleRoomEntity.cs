@@ -23,6 +23,12 @@ internal sealed partial class SideScrollBubbleRoomEntity : TransitionOffsetNode2
     public bool Finished { get; private set; }
     internal int Angle { get; private set; }
     internal int TurnCounter => _counter;
+    internal bool Initialized => _initialized;
+    internal int NativeSpeed => _definition.Speed;
+    internal int NativeRenderOamFlags => (InteractionGraphicsHeaders.For(AssetRoot)
+        .GetInitialOamFlags(0x91,0) & 0xf8) | _definition.Palette;
+    internal int NativeTurnStep => unchecked((byte)_turnStep);
+    internal int NativeVisibleFlags => Visible ? 0x80 | ObjectDrawPriority.ToVisibleBucket(ZIndex) : 0;
     internal int TurnsRemaining => _turns;
     internal Vector2 PrecisePosition => _precisePosition;
     public bool UpdatesDuringDialogue => !_initialized;
@@ -41,7 +47,7 @@ internal sealed partial class SideScrollBubbleRoomEntity : TransitionOffsetNode2
         Position = OracleObjectMath.ToPixelPosition(position);
         Visible = false;
         // objectSetVisible83: behind Link, with room-space coordinates.
-        ZIndex = ObjectDrawPriority.BehindLinkZIndex;
+        ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex;
     }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
@@ -125,12 +131,12 @@ internal sealed partial class SideScrollBubbleRoomEntity : TransitionOffsetNode2
             OracleGraphicsCache.LoadImage(assetRoot + "gfx/spr_common_sprites.png"),
             animation.Frames[0].EncodedOam, row.UnsignedDecimal(0), row.UnsignedDecimal(1),
             paletteOverride: null, sourceGrayscaleInverted: true);
-        return new BubbleDefinition(texture, offset, row.UnsignedDecimal(2),
+        return new BubbleDefinition(texture, offset, row.UnsignedDecimal(1), row.UnsignedDecimal(2),
             row.UnsignedDecimal(3), row.UnsignedDecimal(4), row.UnsignedDecimal(5));
     }
 
     private sealed record BubbleDefinition(Texture2D Texture, Vector2 Offset,
-        int Speed, int TurnCounter, int InitialTurns, int Turns);
+        int Palette, int Speed, int TurnCounter, int InitialTurns, int Turns);
 }
 
 internal sealed record SideScrollBubbleSpawn(Vector2 Position) : RoomEntitySpawn;

@@ -15,6 +15,18 @@ internal sealed class BlueEnergyBeadDatabase
     internal int DelayMask { get; }
     internal int DeleteAddress { get; }
 
+    internal int[][] NativeAnimationCursors(DungeonInteractionVisual visual)
+    {
+        var table = GeneratedTable.Load(AssetRoot + "objects/blue_energy_bead_animation_cursors.tsv",
+            new GeneratedTableSchema("PART $53 source animation cursors", GeneratedTableKeySemantics.Unique,
+                ["index", "animation", "cursors"], ["index"], headerRequired: true));
+        if (table.Rows.Count != visual.Animations.Length)
+            throw new InvalidOperationException($"{table.Path}: missing source animation cursor streams.");
+        return visual.Animations.Select((animation, index) =>
+            EnemyAnimationPlayer.LoadTerminalNativeCursors(
+                table.Rows.Single(row => row.UnsignedDecimal(0) == index), animation)).ToArray();
+    }
+
     private BlueEnergyBeadDatabase(string assetRoot)
     {
         AssetRoot = assetRoot;

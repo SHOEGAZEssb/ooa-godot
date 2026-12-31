@@ -64,7 +64,8 @@ internal static partial class NativeIndexCompiler
                 if (line.Length > 9 && line.AsSpan(9).StartsWith("TREASURE_OBJECT_", StringComparison.Ordinal))
                     bindings.Treasures.Add(Convert.ToUInt16(line[..8], 16), line[9..]);
             foreach (string name in game == "ages"
-                ? new[] { "roomsInAltWorldTable", "checkTilesetOverride@checkJabuFlooded@jabuBitset", "room0595", "room0543" }
+                ? new[] { "roomsInAltWorldTable", "checkTilesetOverride@checkJabuFlooded@jabuBitset", "room0595", "room0543",
+                    "interactionCode3b@subid1And2ScriptTable", "interactionCode3b@subid3And4ScriptTable", "interactionCode3b@subid5ScriptTable" }
                 : new[] { "mapMenu_drawJewelLocations@jewelLocations", "itemDrop_magnetGlovePullSpeed",
                     "subrosiaDropSet", "table_67f0", "gfx_key_orechunk", "objectOscillateZ_body@zOffsets",
                     "screenFlashingData@data1", "specialWarp_subidC", "table_52a4",
@@ -139,7 +140,7 @@ internal static partial class NativeIndexCompiler
                 "interactionCode79@collisionRadii", "interactionCodea4@state0", "treasureObjectData30",
                 "interactionCodea4@state1", "interactionCodea4@angles", "interactionCode78@tileReplacement",
                 "interactiondc_subid0D", "interactiondc_subid0E@state1", "partCode33@subid0_state0", "func_65d5",
-                "moonlitGrotto_onArmosSwitchPressed", "partCode24@normalStatus",
+                "moonlitGrotto_onArmosSwitchPressed", "moonlitGrotto_orb", "partCode24@normalStatus",
             }) Bind(name);
             foreach (string name in new[]
             {

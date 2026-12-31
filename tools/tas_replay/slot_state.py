@@ -44,6 +44,22 @@ def equal(left, right):
 
 IDENTITY_FIELDS = FIELDS[:3]  # enabled, id and subid retain independent coverage
 PAYLOAD_FIELDS = FIELDS[3:]
+SEED_ORIGIN_FIELD = "ages_seed_shooter_origin"
+
+
+def semantic_seed_origin_admitted(left, right):
+    """The Ages source only reads the seed child subtype's zero/nonzero test.
+
+    The clone must explicitly identify the actual Ages seed launch owner.
+    An ordinary raw subtype conflict continues to block the payload.
+    Seasons' slingshot subtype is an angle selector, not this identity.
+    """
+    native, clone = left["fields"], right["fields"]
+    return (left["address"] in POOLS["item"] and
+            0x20 <= native["id"] <= 0x24 and
+            right.get("owner") == "EmberSeedRoomEntity" and
+            type(clone.get(SEED_ORIGIN_FIELD)) is bool and
+            equal(native["id"], clone.get("id")))
 
 
 def slot_comparison(left, right):
@@ -62,8 +78,13 @@ def slot_comparison(left, right):
         rid, rsubid = rfields.get("id"), rfields.get("subid")
         identity_differs = ((rid is not None and not equal(lfields["id"], rid))
                             or (rsubid is not None and not equal(lfields["subid"], rsubid)))
-        identity_known = left["address"] == 0xD000 or (rid is not None and rsubid is not None)
-        comparable = FIELDS if identity_known and not identity_differs else IDENTITY_FIELDS
+        seed_origin = SEED_ORIGIN_FIELD in rfields and semantic_seed_origin_admitted(left, right)
+        if seed_origin:
+            origin_differs = not equal(lfields[SEED_ORIGIN_FIELD], rfields[SEED_ORIGIN_FIELD])
+            identity_differs |= origin_differs
+        identity_known = left["address"] == 0xD000 or (rid is not None and rsubid is not None) or seed_origin
+        comparable = FIELDS if identity_known and not identity_differs else (
+            (*IDENTITY_FIELDS, SEED_ORIGIN_FIELD) if seed_origin else IDENTITY_FIELDS)
         for field in comparable:
             value = rfields.get(field)
             if value is None:
@@ -75,8 +96,8 @@ def slot_comparison(left, right):
                 delta[field] = {"native": original, "clone": value}
         # Unconfirmed identity excludes the whole payload, in the same field
         # order as the full comparison; do not score even equal coordinates.
-        if comparable is IDENTITY_FIELDS:
-            missing.extend(PAYLOAD_FIELDS)
+        if comparable is not FIELDS:
+            missing.extend(field for field in PAYLOAD_FIELDS if field not in comparable)
     return delta, missing, covered
 
 

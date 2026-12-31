@@ -47,6 +47,9 @@ public sealed partial class ValidationRoot
                 int address = 0xd040 + slot * 256;
                 var actor = (MovingPlatformRoomEntity)world.InteractionSlots.Resolve(slot)!;
                 Vector2 xy = new(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f);
+                var captured = TasObjectSlots.Capture(s.Engine!, s.Link, true).Slots["interaction"][slot];
+                FailIf(!captured.fields.TryGetValue("related_obj2", out object? cursor) ||
+                    Convert.ToInt32(cursor) != rom.Word(address + 0x18), "Actual Seasons platform script cursor differs.");
                 FailIf(rom[address + 1] != 0x79 || actor.PrecisePosition != xy || actor.Counter != rom[address + 6] ||
                     actor.Angle != rom[address + 9] || actor.Moving != (rom[address + 5] != 0) ||
                     actor.CollisionRadii != new Vector2(rom[address + 0x27], rom[address + 0x26]) ||
@@ -70,6 +73,7 @@ public sealed partial class ValidationRoot
                 sounds.Clear();
                 tick = 0;
                 FailIf(world.PartSlots.Resolve(0) is not GroundButtonRoomEntity || rom[button + 1] != 9 ||
+                    !world.PartSlots.NativeEnabledKnown(0) || s.Memory.ReadWramByte(button) != rom[button] ||
                     world.InteractionSlots.Resolve(3) is not SeasonsTriggeredRingRoomEntity || rom[parent + 1] != 0x6b,
                     "$5:bb did not allocate the button and ring producer in source order.");
             }
@@ -87,6 +91,8 @@ public sealed partial class ValidationRoot
                     string at = $"$5:bb batch={batched} update {tick}";
                     var link = new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f);
                     FailIf(s.Link.PrecisePosition != link || (world.PartSlots.Resolve(0) != null) != (rom[button] != 0) ||
+                        world.PartSlots.NativeEnabledKnown(0) != (rom[button] != 0) ||
+                        s.Memory.ReadWramByte(button) != rom[button] ||
                         (world.InteractionSlots.Resolve(3) is SeasonsTriggeredRingRoomEntity) != (rom[parent] != 0) ||
                         s.Room.GetUnderlyingMetatile(new(104, 72)) != rom.Underlying(0x46) ||
                         s.Room.GetPackedStorageMetatile(0x46) != rom[0xcf46] || world.ActiveTriggers != rom.ReadNativeByte(0xccba),

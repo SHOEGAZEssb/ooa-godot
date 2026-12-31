@@ -2106,7 +2106,9 @@ public sealed partial class ValidationRoot
         FailIf(
             swoop.State != SwoopState.IntroDialogue ||
             !_dialogue.IsOpen ||
-            !_entities.LinkCollisionsAndMenuDisabled,
+            _runtimeState.ReadField("wDisabledObjects") != 1 ||
+            _runtimeState.ReadField("wMenuDisabled") != 1 ||
+            _entities.LinkCollisionsAndMenuDisabled,
             "Swoop did not close its shutters, land/bounce, lock Link, and " +
             "open imported TX_2f00.");
         _dialogue.Close();

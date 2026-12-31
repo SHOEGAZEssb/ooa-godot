@@ -27,6 +27,10 @@ public sealed partial class ValidationRoot
                     $"LINK_STATE $09 update {update}, batch={batched}: XY={_player.PrecisePosition}/{rom.Word(0xd00c)/256f},{rom.Word(0xd00a)/256f}, " +
                     $"Z={_player.ScriptedZHigh:x2}/{rom[0xd00f]:x2}, speedZ={SomariaPrivate<int>(_player,"_topDownAirSpeedZ")}/{unchecked((short)rom.Word(0xd014))}, " +
                     $"direction={_player.FacingVector}/{rom[0xd008]}, nativeState={rom[0xd004]:x2}:{rom[0xd005]:x2}, sounds={string.Join(',',sounds.Requests)}/{string.Join(',',rom.Sounds)}.");
+                if (rom[0xd004] == 9)
+                    FailIf(_player.NativeDispatchSubstate(9) != rom[0xd005] ||
+                        rom[0xd005] != 0 && _player.NativeDispatchCounter1(9) != rom[0xd006],
+                        $"Link $09 must publish the actual native substate/counter at update {update}.");
                 jumped|=_player.ScriptedZHigh!=0;
                 if(rom[0xd004]==9&&rom[0xd005] is 1 or 2 or 5)
                     for(int address=0xcec0;address<0xcec4;address++)

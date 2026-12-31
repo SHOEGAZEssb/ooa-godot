@@ -32,7 +32,7 @@ internal sealed class SubrosiaKeyDoorController(RoomSession rooms,RoomEntityMana
         rooms.TrySetTile(packed,0xe8); // TILEINDEX_OPEN_CAVE_DOOR; no key debit or input mask.
         if(entities.InteractionSlotAvailable)
             entities.Spawn<DungeonKeyUseEffect>(new DungeonKeyUseSpawn(
-                new((packed&15)*16+8,(packed>>4)*16+8),entities.Treasures.GetObjectVisual(0x42)));
+                new((packed&15)*16+8,(packed>>4)*16+8),entities.Treasures.GetObjectVisual(0x42), tile));
         return true;
     }
 }

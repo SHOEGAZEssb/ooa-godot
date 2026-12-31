@@ -50,11 +50,14 @@ internal sealed partial class NativeRomAssets
         string Replacements(string symbol, int count) =>
             string.Join(',', Enumerable.Range(0, count).Select(i => $"{Operand(symbol, i * 2):x2}:{Operand(symbol, i * 2 + 1):x2}"));
         var portal = InteractionGraphics(0xde, 0);
-        string pose = ObjectPose("interactionde", portal.Default);
-        int radius = Operand("interactionCodede", 36) + Operand("specialObjectCode_link", 0x41);
+        var portalCursors = new System.Collections.Generic.List<int>();
+        string pose = ObjectPose("interactionde", portal.Default, cursors: portalCursors);
+        int flags = _rom[portal.Address + 2] >> 4;
+        string cursorStream = string.Join(',', portalCursors.Select(cursor => cursor.ToString("x4")));
+        int radius = Operand("interactionCodede@state0", 11);
         string enter = Replacements("timewarpEntryTileReplacementDict", 3), leave = Replacements("timewarpReturnTileReplacementDict", 9);
-        Table("objects/temporaryTimePortal", "# sprite\ttile-base\tpalette\tcontact-radius\tanimation\tentry-tile-replacements\treturn-tile-replacements\n" +
-            $"{SpriteName(portal)}\t{portal.Tiles}\t{portal.Palette}\t{radius}\t{pose}\t{enter}\t{leave}\n");
+        Table("objects/temporaryTimePortal", "# sprite\ttile-base\tpalette\tcollision-radius\tanimation\tentry-tile-replacements\treturn-tile-replacements\toam-flags\tanimation-cursors\n" +
+            $"{SpriteName(portal)}\t{portal.Tiles}\t{portal.Palette}\t{radius}\t{pose}\t{enter}\t{leave}\t{flags:x2}\t{cursorStream}\n");
 
         var primary = InteractionGraphics(0xdd, 0);
         var trail = InteractionGraphics(0xdd, 2);

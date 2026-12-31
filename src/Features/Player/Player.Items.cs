@@ -20,9 +20,19 @@ public partial class Player
 	{
 		if (_enemyInvincibilityFrames == 0.0f) return;
 		float frameDelta = (float)delta * FixedUpdateClock.UpdatesPerSecond;
-		_enemyInvincibilityFrames = _enemyInvincibilityFrames > 0.0f
+		bool flashes = _enemyInvincibilityFrames > 0.0f;
+		_enemyInvincibilityFrames = flashes
 			? Mathf.Max(0.0f, _enemyInvincibilityFrames - frameDelta)
 			: Mathf.Min(0.0f, _enemyInvincibilityFrames + frameDelta);
+		// The native helper writes actual OAM flags only for nonzero
+		// invincibility, after Link dispatch. The final countdown visit
+		// restores the backup even when the frame bit would flash red.
+		if (NativeLinkOamPublished)
+		{
+			var memory = _inventory.RuntimeState;
+			memory.SetWramByte(0xd01c, flashes && _enemyInvincibilityFrames > 0 && (_world.FrameCounter & 4) == 0
+				? (byte)0x0d : memory.ReadWramByte(0xd01b));
+		}
 		QueueRedraw();
 	}
 
@@ -199,6 +209,17 @@ public partial class Player
 		_topDownMovementSpeedRaw = _sideScrollSpeedRaw = 0;
 		_topDownMovementVelocityCounter = _sideScrollVelocityCounter = 0;
 		_topDownMermaidImpulseCounter = _sideScrollMermaidImpulseCounter = 0;
+        // The native Hook parent just wrote physical angle=$ff and
+        // speed=$00. These are known registers even when Link's own
+        // movement handler is suppressed by the parent.
+        _nativePlanarMotionPublished = !_world.SideScrolling;
+        _nativeSideScrollMotionPublished = _world.SideScrolling;
+        _nativeSwimmingMotionPublished = false;
+        if (HasMermaidSuit && _world.Underwater)
+        {
+            _nativeMermaidImpulsePublished = !_world.SideScrolling;
+            _nativeSideMermaidImpulsePublished = _world.SideScrolling;
+        }
 		_inventory.RuntimeState.SetWramByte(0xd036, 0);
 	}
 

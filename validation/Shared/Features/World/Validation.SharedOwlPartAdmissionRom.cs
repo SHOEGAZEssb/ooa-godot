@@ -38,6 +38,13 @@ public sealed partial class ValidationRoot
                 var app = new ApplicationValidationFixture(root);
                 app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                 native.AdvanceParts();
+                FailIf(!world.PartSlots.NativeEnabledKnown(slot) || memory.ReadWramByte(at) != native[at] ||
+                    owl.NativeSubId != native[at + 2] || owl.NativeState != native[at + 4],
+                    $"{game}: owl native enabled/identity/state differs.");
+                var physical = TasObjectSlots.Capture(session, player, true).Slots["part"][slot];
+                foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a), ("oam_flags",0x1c) })
+                    FailIf(!physical.fields.TryGetValue(field,out var render)||Convert.ToInt32(render)!=native[at+offset],
+                        $"{game}: owl actual {field} differs.");
                 FailIf(native[at + 4] != 1 || !owl.Visible || owl.ElapsedUpdates != 1 ||
                     room.GetMetatile(point) != native[0xcf00 + packed] ||
                     room.GetTerrainInfo(point).Collision != native[0xce00 + packed] ||

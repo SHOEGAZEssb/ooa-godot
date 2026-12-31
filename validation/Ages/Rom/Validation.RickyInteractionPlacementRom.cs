@@ -35,6 +35,30 @@ public sealed partial class ValidationRoot
                     native[at + 1] != actual.Id || native[at + 2] != actual.SubId,
                     $"Ricky source stream row{index} must retain its original allocation before state0.");
             }
+            void CompareWatcher(IRoomEntity entity, int slot)
+            {
+                if (entity is RickyGlovesControllerRoomEntity)
+                {
+                    int address = 0xd040 + slot * 256;
+                    var controller = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                    foreach (var (field, expected) in new (string, int)[] { ("id", native[address + 1]),
+                        ("subid", native[address + 2]), ("enabled", native[address]), ("state", native[address + 4]) })
+                        FailIf(!controller.fields.TryGetValue(field, out var value) || value is not int observed || observed != expected,
+                            $"Native $71:$03 controller {field} {value}/{expected}.");
+                }
+                if (entity is not RoomTileChangeWatcherRoomEntity watcher) return;
+                int at = 0xd040 + slot * 256;
+                var capture = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                foreach (var (field, expected) in new (string, int)[]
+                    { ("id", native[at + 1]), ("subid", native[at + 2]), ("enabled", native[at]),
+                      ("state", native[at + 4]), ("x_fixed", native.Word(at + 12)), ("y_fixed", native.Word(at + 10)) })
+                    FailIf(!capture.fields.TryGetValue(field, out var value) || value is not int observed || observed != expected,
+                        $"Native $dc:$08 watcher {field} {value}/{expected}.");
+                FailIf(watcher.Initialized && (!capture.fields.TryGetValue("var03", out var tile) ||
+                    tile is not int sampled || sampled != native[at + 3]),
+                    "The watcher must sample the original room layout byte on its state-zero visit.");
+            }
+            foreach (var slot in slots.OccupiedSlots()) CompareWatcher(slot.Entity, slot.Index);
             int updates = 0;
             void Compare(int pressed = 0, int held = 0)
             {
@@ -46,6 +70,7 @@ public sealed partial class ValidationRoot
                     FailIf((entity is not null) != (native[at] != 0),
                         $"Ricky placed slot$d{slot:x1} lifetime differs at update{updates}, flags=${flags:x2}, prerequisite={prerequisite}.");
                     if (entity is null) continue;
+                    CompareWatcher(entity, slot);
                     var actual = RickyPlacementIdentity(entity);
                     FailIf(native[at] != 1 || native[at + 1] != actual.Id || native[at + 2] != actual.SubId || native[at + 4] != actual.State,
                         $"Ricky slot$d{slot:x1} source identity/state differs at update{updates}: ${actual.Id:x2}:${actual.SubId:x2}/{actual.State} vs ${native[at + 1]:x2}:${native[at + 2]:x2}/{native[at + 4]}.");

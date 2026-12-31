@@ -33,6 +33,7 @@ public sealed partial class ValidationRoot
                 batched: batch, afterUpdate: () => {
                     rom.UpdateGameplay(0, approach ? 0x40 : 0, approach ? 0 : 0xff, _entities.FrameCounter);
                     rom.AdvanceTileGraphics(); update++;
+                    CompareSharedEssenceSlots(_gameplaySession!, _player, at => rom[at]);
                     CompareSomariaMotionRom(rom, $"Rolling Sea update{update}");
                     FailIf(RandomDiffers(seed, rom[0xff94], rom[0xff95], rom.RandomCalls) ||
                         _inventory.Essences != rom[AgesWramAddress.wEssencesObtained] || _saveData.GetRoomFlags(5, 0x61) != rom[0xca61] ||

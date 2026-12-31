@@ -19,6 +19,8 @@ internal sealed partial class EraOrSeasonInfoDisplay : TransitionOffsetNode2D
     internal int SubId => _record.SubId;
     internal EraOrSeasonInfoStage Stage => _stage;
     internal int Counter => _counter;
+    // All imported $e0 variants use the source bank zero.
+    internal int? NativeRenderPalette => _animation?.BasePalette;
     internal int NativeAnimationCounter => _animation?.RemainingUpdates ?? 0;
     internal int NativeAnimationParameter => _animation?.CurrentParameter ?? 0;
     internal bool Finished => _stage == EraOrSeasonInfoStage.Finished;

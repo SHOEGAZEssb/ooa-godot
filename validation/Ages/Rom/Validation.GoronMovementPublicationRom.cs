@@ -6,6 +6,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateGoronScriptPublicationRom()
     {
+        CheckGoronExclamationPublication();
         // scripts.s source command lines, with independently traced incoming
         // motion registers. scriptHelper.s:5259 has the final half-speed move.
         var cases = new[] { (5579, 0x50, 0x18, 0x11), (5586, 0x50, 8, 0x11),
@@ -56,6 +57,40 @@ public sealed partial class ValidationRoot
             FailIf(movements != (frames == 0 ? 1 : frames - 1), $"Goron line{line} did not exercise its native motion count.");
             owner.Cancel(); _entities.Clear();
         }
+    }
+
+    private void CheckGoronExclamationPublication()
+    {
+        ReinitializeGameplayForValidation();LoadValidationRoom(5,0xc3);
+        var owner=_roomEvents.Get<GoronCaveEvent>();
+        foreach(var host in owner.Actors)host.Cancel();
+        _entities.Clear();
+        var native=new LinkCollisionRom(bankedStack:true,game:OracleGame.Ages);
+        const int parent=0xd340;
+        native[0xffae]=0x40;native[0xffaf]=0xd3;
+        native[parent+0x0b]=96;native[parent+0x0d]=72;
+        // scriptHelp.createExclamationMark tail calls bank0 with BC=$f300.
+        native.Call(0x27e0,bank:0,objectPage:0xd3,objectOffset:0x40,accumulator:40,angle:0xf3,speed:0);
+        owner.CreateExclamation(new Vector2(72,96),40);
+        var mark=_entities.EntityAdapters<ExclamationMarkRoomEntity>().Single();
+        int index=_entities.InteractionSlots.RequireIndex(mark),at=0xd040+index*256;
+        FailIf(native[at]!=1||native[at+1]!=0x9f,"Goron source helper must allocate shared exclamation interaction.");
+        for(int visit=0;visit<=40;visit++)
+        {
+            _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter,lcdDisabled:true);
+            native[0xffae]=0x40;native[0xffaf]=(byte)(at>>8);
+            native.Call(0x4048,bank:0x0b,objectPage:at>>8,objectOffset:0x40);
+            if(native[at]==0)
+            {
+                FailIf(!mark.Finished,"The native mark must retire at its actual zero counter.");
+                break;
+            }
+            var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][index].fields;
+            foreach(var (field,offset) in new (string,int)[]{("enabled",0),("id",1),("state",4),("counter1",6),("visible_flags",0x1a),("oam_flags",0x1c),("anim_counter",0x20),("anim_parameter",0x21)})
+                FailIf(!fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=native[at+offset],
+                    $"Goron source exclamation visit{visit} {field} differs: {value}/{native[at+offset]}.");
+        }
+        owner.Cancel();_entities.Clear();
     }
 
     [Godot.IgnoreMember]
@@ -125,6 +160,12 @@ public sealed partial class ValidationRoot
                 native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter, afterInteractions: () =>
                 { for (int i = 0; i < 4; i++) expected[i] = native[0xcec0 + i]; }); update++;
                 if (native[at] != 0 && (native.Word(at + 10) != beforeY || native.Word(at + 12) != beforeX)) movements++;
+                if (!rock.Finished)
+                {
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                    FailIf(!captured.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[at],
+                        $"Goron debris native enabled byte differs at visit {update}.");
+                }
                 FailIf(!rock.Finished != (native[at] != 0) ||
                     Enumerable.Range(0, 4).Any(i => _runtimeState.ReadWramByte(0xcec0 + i) != expected[i]) ||
                     !rock.Finished && (rock.PrecisePosition != new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f) ||

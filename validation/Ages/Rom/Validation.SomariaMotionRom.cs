@@ -76,6 +76,14 @@ public sealed partial class ValidationRoot
             _player.BraceletLiftCollisionsDisabled !=
                 (rom[0xd200] != 0 && rom[0xd201] is 0x03 or 0x16 && rom[0xd204] == 2),
             $"{context}: lift/carry ownership runtime={_player.IsCarryingObject}/{_player.BraceletLiftCollisionsDisabled}, ROM grab=${rom[0xcc5a]:x2}.");
+        if (rom[0xd200] != 0 && rom[0xd201] == ItemId.CaneOfSomaria)
+        {
+            var parentSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][2];
+            foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1),
+                ("subid", 2), ("state", 4), ("var3f", 0x3f) })
+                FailIf(!parentSlot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[0xd200 + offset],
+                    $"{context}: real Somaria parent {field}: {value}/{rom[0xd200 + offset]}.");
+        }
         if (rom[0xd200] != 0 && rom[0xd201] == 0x16)
         {
             BraceletState state = rom[0xd204] switch
@@ -100,6 +108,42 @@ public sealed partial class ValidationRoot
             var block = blocks[index].Block;
             int slot = slots[index];
             Vector2 point = new(rom[slot + 0xd], rom[slot + 0xb]);
+            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                .Slots["item"].Single(sample => sample.address == slot);
+            FailIf(captured.occupied != true || captured.owner != nameof(SomariaBlockRoomEntity),
+                $"{context}: actual physical Somaria owner differs at ${slot:x4}, {captured.owner}.");
+            foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4) })
+                FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[slot+offset],
+                    $"{context}: actual physical Somaria {field} {value}/{rom[slot+offset]}.");
+            foreach (var (field, expected) in new (string, int)[] {
+                ("x_fixed", rom.Word(slot+12)), ("y_fixed", rom.Word(slot+10)),
+                ("z_fixed", unchecked((short)rom.Word(slot+14))) })
+                FailIf(!captured.fields.TryGetValue(field, out var actual) || Convert.ToInt32(actual) != expected,
+                    $"{context}: actual Somaria {field} {actual}/{expected}.");
+            if (block.State == 4 && block.Substate == 1 || block.State == 2 && block.Substate >= 2 && block.NativeMovementAngle.HasValue)
+                foreach (var (field, offset) in new (string, int)[] { ("angle", 9), ("speed", 0x10) })
+                    FailIf(!captured.fields.TryGetValue(field, out var actual) || Convert.ToInt32(actual) != rom[slot+offset],
+                        $"{context}: actual Somaria movement {field} {actual}/{rom[slot+offset]}.");
+            if (block.NativeMovementSpeedZ.HasValue)
+                FailIf(Convert.ToInt32(captured.fields["speed_z"]) != unchecked((short)rom.Word(slot+0x14)),
+                    $"{context}: actual Somaria vertical velocity differs.");
+            if (block.State != 0)
+            {
+                if (block.Visible)
+                    foreach (var (name, offset) in new (string, int)[] { ("oam_flags", 0x1c), ("visible_flags", 0x1a) })
+                        FailIf(!captured.fields.TryGetValue(name, out var render) || Convert.ToInt32(render) != rom[slot + offset],
+                            $"{context}: actual Somaria rendered {name} {render}/{rom[slot + offset]:x2}.");
+                foreach (var (field, offset) in new (string, int)[]
+                    { ("substate", 5), ("health", 0x29), ("collision_type", 0x24),
+                      ("collision_radius_x", 0x27), ("collision_radius_y", 0x26),
+                      ("anim_counter", 0x20), ("anim_parameter", 0x21) })
+                    FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[slot+offset],
+                        $"{context}: actual physical Somaria {field} {value}/{rom[slot+offset]}.");
+                if (block.State == 3)
+                    FailIf(Convert.ToInt32(captured.fields["var32"]) != rom[slot+0x32], context + ": actual solid block packed tile differs.");
+                if (block.State == 4 && block.Substate == 1)
+                    FailIf(Convert.ToInt32(captured.fields["counter1"]) != rom[slot+6], context + ": actual block push counter differs.");
+            }
             FailIf(_entities.DynamicItemSlotOf(blocks[index]) != slot >> 8 ||
                 block.State != rom[slot + 4] || block.Substate != rom[slot + 5] || block.Position != point ||
                 block.ZHigh != unchecked((sbyte)rom[slot + 0xf]) || block.Flags != rom[slot + 0x2f] ||
@@ -213,7 +257,34 @@ public sealed partial class ValidationRoot
                 Step(1);
             }
         }
-        GD.Print("Validated executed-US Somaria collision-reachable pickup, exact weight-$00 lift, carry motion, A/B release, four directions, ordinary/Toss drop/throw, pending damage, first-contact deletion and repeat use through split/batched gameplay updates.");
+        // The native held item retains enabled=$03 through an object
+        // scroll. Exercise the independently allocated, actually lifted
+        // block before retiring the source room and adopting the next.
+        {
+            var rom = PrepareSomariaMotionRom(0);
+            void Step(int count, int angle = 0xff, int held = 0, int pressed = 0) =>
+                StepSomariaMotionRom(rom, count, false, angle, held, pressed);
+            Step(1, held: 1, pressed: 1); Step(24);
+            EquipSomariaMotionItem(rom, TreasureId.Bracelet, true);
+            Step(12, 0); Step(1, held: 1, pressed: 1); Step(13, held: 1);
+            var held = _entities.EntityAdapters<SomariaBlockRoomEntity>().Single();
+            int address = _entities.DynamicItemSlotOf(held) << 8;
+            FailIf(!held.Block.IsHeld || !_player.IsCarryingObject ||
+                address != rom.Blocks.Single() || rom[address] != 3,
+                "The scroll fixture must reach an actual native held ITEM$18.");
+            var destination = _world.LoadRoom(4, 0x92);
+            rom.BeginObjectScroll();
+            _entities.BeginScreenTransition(4, destination, Vector2.Right * destination.Width, _player);
+            FailIf(_runtimeState.ReadWramByte(address) != rom[address],
+                "The native mark pass must retain the held Somaria enabled byte.");
+            rom.FinishObjectScroll();
+            _entities.FinishScreenTransition();
+            FailIf(_entities.DynamicItemSlotOf(held) << 8 != address ||
+                _runtimeState.ReadWramByte(address) != rom[address] || !held.Block.IsHeld ||
+                !_player.IsCarryingObject || !_entities.EntityAdapters<SomariaBlockRoomEntity>().Contains(held),
+                "Native clearObjectsWithEnabled2 must preserve the same held ITEM$18 in the next room.");
+        }
+        GD.Print("Validated executed-US Somaria collision-reachable pickup, exact weight-$00 lift, carry motion, A/B release, four directions, ordinary/Toss drop/throw, pending damage, first-contact deletion, retained scroll slot and repeat use through split/batched gameplay updates.");
     }
 
     [Godot.IgnoreMember]

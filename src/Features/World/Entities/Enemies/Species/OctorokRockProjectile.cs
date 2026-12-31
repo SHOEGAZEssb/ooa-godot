@@ -6,6 +6,8 @@ public partial class OctorokRockProjectile
     : TransitionOffsetNode2D, IHostileProjectile, ILinkContactEntity
 {
     private Texture2D _normalTexture = null!;
+    internal int NativeRenderOamFlags { get; private set; }
+    internal int NativeRenderVisibleFlags => 0x80 | ObjectDrawPriority.ToVisibleBucket(ZIndex);
     private Texture2D _bounceTexture = null!;
     private HostileProjectileLifecycle _lifecycle = null!;
 
@@ -16,6 +18,12 @@ public partial class OctorokRockProjectile
     internal int Angle => _lifecycle.Angle;
     internal int Counter => _lifecycle.Counter;
     internal int ZFixed => _lifecycle.ZFixed;
+    internal int NativeSpeedRaw => _lifecycle.NativeSpeedRaw;
+    internal int NativeSpeedZ => _lifecycle.NativeSpeedZ;
+    internal int? NativeActiveDamage => _lifecycle.NativeActiveDamage;
+    internal int? NativeActiveReactionMask => _lifecycle.NativeActiveReactionMask;
+    internal (int Y, int X)? NativeActiveCollisionRadii => _lifecycle.NativeActiveCollisionRadii;
+    internal int NativeCollisionTypeByte => _lifecycle.NativeCollisionTypeByte(PartId.OctorokProjectile);
     internal int ElapsedFrames => _lifecycle.ElapsedFrames;
     /// <inheritdoc/>
     public Rect2 CollisionBounds => _lifecycle.CollisionBounds;
@@ -28,6 +36,7 @@ public partial class OctorokRockProjectile
         int angle)
     {
         AssetRoot = record.AssetRoot;
+        NativeRenderOamFlags = record.Palette; // partData $18, bank zero
         Position = position;
         _lifecycle = new HostileProjectileLifecycle(
             this,

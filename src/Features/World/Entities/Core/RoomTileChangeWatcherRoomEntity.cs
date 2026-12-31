@@ -14,6 +14,7 @@ internal sealed class RoomTileChangeWatcherRoomEntity
     internal bool Initialized { get; private set; }
     public bool Finished { get; private set; }
     internal RoomTileChangeWatcherDatabaseRecord Record => _record;
+    internal int? NativeInitialTile => Initialized ? _initialTile : null;
     public bool UpdatesDuringDialogue => !Initialized;
     public bool UpdatesDuringRoomEntityFreeze => !Initialized;
 

@@ -14,6 +14,7 @@ internal sealed class CompanionForestControllerRoomEntity : RoomCutsceneCommandH
     private readonly Func<CompanionForestEvent?> _ownerSource;
     private readonly CutsceneCommandRunner _runner;
     private int _companionId, _choice, _companionDescription = 0x1124;
+    private int _fluteCompanionIndex;
     private readonly NpcCharacter? _flute;
     private int _role => _record.SubId;
     private OracleSaveData Save => _save;
@@ -28,6 +29,8 @@ internal sealed class CompanionForestControllerRoomEntity : RoomCutsceneCommandH
     public bool UpdatesDuringDialogue => State == 0;
     public bool UpdatesDuringRoomEntityFreeze => State == 0;
     internal int State { get; private set; }
+    internal ForestNativeObjectRecord Record => _record;
+    internal int? NativeFluteCompanionIndex => _role == 10 && State != 0 ? _fluteCompanionIndex : null;
     internal int Counter => _runner.NativeCounter1;
     internal int Instruction => _runner.Instruction;
     internal int Signal => _memory.ReadWramByte(0xcfd2);
@@ -96,6 +99,8 @@ internal sealed class CompanionForestControllerRoomEntity : RoomCutsceneCommandH
         if (_role == 8) return;
         if (_role == 10)
         {
+            // state0 installs var39 as the zero-based companion index.
+            _fluteCompanionIndex = _companionId - 0x0b;
             HoldNativeControl(1); _memory.SetWramByte(0xcfd2, 1);
             Context.Player.Face(Vector2I.Up);
             for (int preset = 0x11; preset <= 0x13; preset++) SpawnFairy(4, preset);
@@ -124,7 +129,7 @@ internal sealed class CompanionForestControllerRoomEntity : RoomCutsceneCommandH
         if (_role == 10 && State == 3)
         {
             if (Context.ScriptDialogueOpen) return;
-            WriteMountMask(); _flute!.SetScriptVisible(false);
+            WriteMountMask(); _flute!.HideNativeSprite();
         }
         _runner.AdvanceFrame();
     }
@@ -189,18 +194,21 @@ internal sealed class CompanionForestControllerRoomEntity : RoomCutsceneCommandH
                 State = 2;
                 break;
             case "GiveFluteNow":
-                ShowText((Context.Inventory.HasTreasure(TreasureId.Flute) ? 0x0069 : 0x0038) + _companionId - 0x0b, string.Empty);
+                ShowText((Context.Inventory.HasTreasure(TreasureId.Flute) ? 0x0069 : 0x0038) + _fluteCompanionIndex, string.Empty);
                 // companionScript_subid0a_state2 writes $01 before the flute grant.
                 SetNativeMenuDisabled(0x01);
-                Save.WriteWramByte(AgesWramAddress.wFluteIcon, (byte)(_companionId - 0x0a));
-                int stateAddress = 0xc646 + _companionId - 0x0b;
+                // The native reward increments and retains var39. The same
+                // one-based index selects the saved icon, state and palette.
+                _fluteCompanionIndex++;
+                Save.WriteWramByte(AgesWramAddress.wFluteIcon, (byte)_fluteCompanionIndex);
+                int stateAddress = 0xc646 + _fluteCompanionIndex - 1;
                 Save.WriteWramByte(stateAddress, (byte)(Save.ReadWramByte(stateAddress) | 0x80));
                 Context.Inventory.GiveTreasure(TreasureId.Flute, 1);
                 Context.Sound.PlaySound(SoundId.SndGetItem);
                 _flute!.Name = "CompanionFluteReward";
                 // objectTakePositionWithOffset copies YH/XH, leaving this new graphic's subpixels zero.
                 _flute.Position = OracleObjectMath.ToPixelPosition(Context.Player.PrecisePosition) + new Vector2(0, -14);
-                _flute.SetBasePalette(((_companionId - 0x0a) & 1) * 2 ^ (_companionId - 0x0a));
+                _flute.SetBasePalette((_fluteCompanionIndex & 1) * 2 ^ _fluteCompanionIndex);
                 _flute.SetFixedDrawPriority(ObjectDrawPriority.FixedHighPriorityZIndex); // objectSetVisible80.
                 _flute.SetScriptVisible(true);
                 _memory.SetField("wLinkForceState", 4);

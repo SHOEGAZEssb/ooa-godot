@@ -59,6 +59,11 @@ public sealed partial class ValidationRoot
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData,seed,_currentRoom,0,x,0x60) { HostileEnemiesEnabled = true };
             rom.InitializeLinkGameplay(); rom[0xd009] = 0xff; rom[0xcc39] = 6;
+            // The falling Rope's state9 computes Z from hCameraY. This
+            // fixture begins mid-room; stage the same starting camera,
+            // then execute the independent native post-object camera.
+            rom.SeedNativeCamera(-_transitions.WorldToGameplayScreen(Vector2.Zero));
+
             int p = 0xd040+_entities.InteractionSlot(controller)*256;
             rom[p] = 1; rom[p+1] = 0x90; rom[p+11] = 0x18; rom[p+13] = 0x78;
             foreach (var actor in levers)
@@ -84,6 +89,7 @@ public sealed partial class ValidationRoot
                     rom.UpdateGameplay(edge,keys,angle,_entities.FrameCounter); edge = 0; update++;
                     rom.CheckTileWarps(); // same post-object scratch alias as GameRoot.
                     rom.AdvanceTileGraphics();
+                    rom.AdvanceNativePostObjectCamera();
                     string context = $"Mermaid boss-key lever${subid:x2}, opened={opened}, pressure={pressure}, batch={batch}, update{update}";
                     Vector2 link = new(rom.Word(0xd00c)/256f,rom.Word(0xd00a)/256f);
                     FailIf(_player.PrecisePosition != link ||
@@ -93,10 +99,37 @@ public sealed partial class ValidationRoot
                     FailIf(controller.Finished != (rom[p] == 0) || !controller.Finished && controller.State != rom[p+4] ||
                         _entities.RoomEnemyCount != rom[0xcdd1] || _entities.ActiveTriggers != rom[0xcca0],
                         $"{context}: controller/count/trigger runtime={controller.State}/{controller.Finished}/{_entities.RoomEnemyCount}/${_entities.ActiveTriggers:x2}, native={rom[p+4]}/{rom[p] == 0}/{rom[0xcdd1]}/${rom[0xcca0]:x2}.");
+                    var physicalSlots = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"];
+                    void CheckField(int address, string field, int expected)
+                    {
+                        var slot = physicalSlots[(address - 0xd040) / 256];
+                        FailIf(!slot.fields.TryGetValue(field, out var value) ||
+                            value is not (int or ushort or short or byte or sbyte) || Convert.ToInt32(value) != expected,
+                            $"{context}: lever ${address:x4} {field} {value}/{expected}.");
+                    }
+                    if (!controller.Finished)
+                    {
+                        foreach (var (field, offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("counter2",7) })
+                            CheckField(p, field, rom[p+offset]);
+                    }
                     foreach (var actor in levers)
                     {
                         int a = 0xd040+_entities.InteractionSlot(actor)*256;
                         int signal = actor == levers[0] ? 0xccab : 0xccac;
+                        CheckField(a, "id", rom[a+1]);
+                        CheckField(a, "subid", rom[a+2]);
+                        CheckField(a, "x_fixed", rom.Word(a+12));
+                        CheckField(a, "y_fixed", rom.Word(a+10));
+                        if (rom[a+4] != 0)
+                        {
+                            foreach (var (field, offset) in new (string, int)[]
+                                { ("var30", 0x30), ("var31", 0x31), ("var32", 0x32), ("var33", 0x33),
+                                  ("var34", 0x34), ("collision_radius_y", 0x26), ("collision_radius_x", 0x27),
+                                  ("visible_flags", 0x1a), ("anim_counter", 0x20), ("anim_parameter", 0x21) })
+                                CheckField(a, field, rom[a+offset]);
+                        }
+                        else CheckField(a, "state", 0);
+                        if (rom.Word(a+0x16) != 0) CheckField(a, "related_obj1", rom.Word(a+0x16));
                         FailIf(actor.Position != new Vector2(rom[a+13],rom[a+11]) || actor.PullDistance != rom[signal],
                             context+": native short lever position or independent pull signal differs.");
                         // lever.s state0 publishes objectSetVisible83 only after
@@ -114,6 +147,19 @@ public sealed partial class ValidationRoot
                     foreach (var child in children)
                     {
                         int a = 0xd040+_entities.InteractionSlot(child)*256;
+                        CheckField(a, "enabled", rom[a]);
+                        CheckField(a, "id", rom[a+1]);
+                        CheckField(a, "subid", rom[a+2]);
+                        CheckField(a, "state", rom[a+4]);
+                        CheckField(a, "related_obj1", rom.Word(a+0x16));
+                        if (rom[a+4] != 0)
+                        {
+                            CheckField(a, "x_fixed", rom.Word(a+12));
+                            CheckField(a, "y_fixed", rom.Word(a+10));
+                            CheckField(a, "visible_flags", rom[a+0x1a]);
+                            CheckField(a, "anim_counter", rom[a+0x20]);
+                            CheckField(a, "anim_parameter", rom[a+0x21]);
+                        }
                         // uninitialized connections have not copied X yet.
                         FailIf(rom[a+2] != 0x80 || rom[a+4] != 0 &&
                             child.Position != new Vector2(rom[a+13],rom[a+11]),$"{context}: native connection slot${a:x4} runtime={child.Position}, native={rom[a+13]},{rom[a+11]}/${rom[a+2]:x2}/${rom[a+4]:x2}.");
@@ -128,7 +174,13 @@ public sealed partial class ValidationRoot
                         var actor = enemySlots.OccupiedSlots().Select(occupied => occupied.Entity).Single(entity => entity.Node == rope);
                         int a = 0xd080+enemySlots.IndexOf(actor)*256;
                         FailIf(rom[a] == 0 || (rom[a+1]&0x7f) != 0x10 || rom[a+2] != 1 ||
-                            rope.Position != new Vector2(rom[a+13],rom[a+11]),context+": falling Rope ordered allocation/position differs.");
+                            rope.Position != new Vector2(rom[a+13],rom[a+11]) ||
+                            rope.NativeState != rom[a+4] || rope.Counter != rom[a+6] || rope.Cooldown != rom[a+7] ||
+                            rope.NativeDirection != rom[a+8] || rope.Angle != rom[a+9] || rope.SpeedRaw != rom[a+0x10] ||
+                            rope.ZFixed != unchecked((short)rom.Word(a+14)),
+                            $"{context}: falling Rope ${a:x4} state={rope.NativeState}/{rom[a+4]}, counter={rope.Counter}/{rom[a+6]}, "+
+                            $"cooldown={rope.Cooldown}/{rom[a+7]}, direction={rope.NativeDirection}/{rom[a+8]}, angle={rope.Angle}/{rom[a+9]}, "+
+                            $"speed={rope.SpeedRaw}/{rom[a+0x10]}, Z={rope.ZFixed}/{unchecked((short)rom.Word(a+14))}, XY={rope.Position}/{rom[a+13]},{rom[a+11]}.");
                     }
                     var rng = _random.CaptureState();
                     FailIf(rng.Rng1 != rom[0xff94] || rng.Rng2 != rom[0xff95] || rng.Calls-seed.Calls != rom.RandomCalls,

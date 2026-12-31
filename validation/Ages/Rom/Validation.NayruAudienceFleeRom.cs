@@ -105,6 +105,12 @@ public sealed partial class ValidationRoot
                 {
                     string name = names[index]; int at = addresses[name]; var actor = fleeing.Single(row => row.Record.Actor == name);
                     bool live = native[at] != 0;
+                    if (actor.Actor.Active && live)
+                        FailIf(_runtimeState.ReadWramByte(at) != native[at],
+                            $"Audience {name}/{selected} visit{visits}: allocated enabled byte differs.");
+                    else if (!actor.Actor.Active && !live && _entities.InteractionSlots.At((at >> 8) - 0xd0) is null)
+                        FailIf(_runtimeState.ReadWramByte(at) != 0,
+                            $"Audience {name}/{selected} visit{visits}: retired physical byte must be cleared.");
                     if (live && native.Word(at + 10) != before[index]) moves++;
                     FailIf(actor.Actor.Active != live || live && (actor.Position.YFixed != native.Word(at + 10) ||
                         actor.Position.XFixed != native.Word(at + 12) || actor.ZFixed != (short)native.Word(at + 14) ||

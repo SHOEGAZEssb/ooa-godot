@@ -18,6 +18,8 @@ class NativeSlotsTests(unittest.TestCase):
         wram[start:start + 0x40] = data
         wram[start] = 0x80
         wram[start + 0x0F] = 0xff
+        wram[start + 0x14] = 0x40
+        wram[start + 0x15] = 0xff
         wram[start + 0x1A] = 0x82
         wram[start + 0x2A] = 0x94
         pools = native_object_slots(wram)
@@ -31,11 +33,64 @@ class NativeSlotsTests(unittest.TestCase):
         self.assertEqual(slot["raw"], wram[start:start + 0x40].hex())
         self.assertTrue(slot["fields"]["visible"])
         self.assertEqual(slot["fields"]["visible_flags"], 0x82)
+        self.assertEqual(slot["fields"]["speed_tmp"], 0x11)
+        self.assertEqual(slot["fields"]["var12"], 0x12)
+        self.assertEqual(slot["fields"]["var13"], 0x13)
+        self.assertEqual(slot["fields"]["oam_flags_backup"], 0x1B)
+        self.assertEqual(slot["fields"]["oam_flags"], 0x1C)
+        self.assertEqual(slot["fields"]["oam_tile_base"], 0x1D)
+        self.assertEqual(slot["fields"]["sprite_tile_offset"], 0x1D)
+        # Native loadGraphics's relocation changes the absolute VRAM
+        # address by 32 tiles without changing the source-relative index.
+        for absolute in (0x0A, 0x2A, 0xCA):
+            data = bytearray(0x40); data[0x1D] = absolute
+            fields = decode_native_fields(data)
+            self.assertEqual(fields["oam_tile_base"], absolute)
+            self.assertEqual(fields["sprite_tile_offset"], 0x0A)
+
         self.assertEqual(slot["fields"]["x_fixed"], 0x0D0C)
         self.assertEqual(slot["fields"]["z_fixed"], -242)
+        self.assertEqual(slot["fields"]["speed_z"], -192)
+        self.assertEqual(slot["fields"]["collision_radius_y"], 0x26)
+        self.assertEqual(slot["fields"]["collision_radius_x"], 0x27)
+        self.assertEqual(slot["fields"]["collision_type"], 0x24)
+        self.assertEqual(slot["fields"]["collision_mode"], 0x25)
+        self.assertEqual(slot["fields"]["damage"], 0x28)
+        self.assertEqual(slot["fields"]["related_obj1"], 0x1716)
+        self.assertEqual(slot["fields"]["related_obj2"], 0x1918)
+        self.assertEqual(slot["fields"]["related_obj2_page"], 0x19)
+        self.assertEqual(slot["fields"]["var18"], 0x18)
+        self.assertEqual(slot["fields"]["var19"], 0x19)
+        self.assertEqual(slot["fields"]["animation_pointer"], 0x2322)
         self.assertEqual(slot["fields"]["var30"], 0x30)
+        self.assertEqual(slot["fields"]["var3d"], 0x3D)
+        self.assertEqual(slot["fields"]["var3e"], 0x3E)
+        self.assertEqual(slot["fields"]["var3f"], 0x3F)
+        self.assertEqual(slot["fields"]["var2a"], 0x94)
+        self.assertEqual(slot["fields"]["var3a"], 0x3A)
         self.assertTrue(slot["fields"]["hit_pending"])
-        self.assertEqual(slot["fields"]["var33"], 0x33)
+        for offset in range(0x31, 0x3A):
+            self.assertEqual(slot["fields"][f"var{offset:02x}"], offset)
+
+    def test_seed_origin_is_a_boolean_from_the_physical_item_page(self):
+        for subtype in (0, 1, 0x02, 0x43, 0x73):
+            raw = bytearray(64)
+            raw[0:3] = bytes((1, 0x20, subtype))
+            self.assertIs(decode_native_fields(raw, 0xd700)["ages_seed_shooter_origin"], subtype != 0)
+            self.assertIs(decode_native_fields(raw, 0xd080)["ages_seed_shooter_origin"], False)
+
+    def test_link_contact_signal_checks_whole_byte_not_enemy_just_hit_bit(self):
+        wram = bytearray(0x8000)
+        wram[0x1000] = wram[0x1080] = 1
+        wram[0x102a] = wram[0x10aa] = 1
+        wram[0x1025] = 0xfe  # Link's pending damage shares the mode byte
+        wram[0x10a5] = 0x4e
+        pools = native_object_slots(wram, compact=True)
+        self.assertEqual(pools["special"][0]["fields"]["collision_mode"], 0xfe)
+        self.assertEqual(pools["enemy"][0]["fields"]["collision_mode"], 0x4e)
+        self.assertTrue(pools["special"][0]["fields"]["hit_pending"])
+        self.assertFalse(pools["enemy"][0]["fields"]["hit_pending"])
+        self.assertEqual(NativeSlotSnapshot().capture(wram), pools)
 
     def test_compact_empty_slots_are_lossless_for_comparison_and_inspection(self):
         wram = bytearray(0x8000)
@@ -78,7 +133,7 @@ class NativeSlotsTests(unittest.TestCase):
                         start = address - 0xc000
                         raw = bytes(wram[start:start + 0x40])
                         expected = dict(address=address, occupied=raw[0] != 0, raw=raw.hex(),
-                                        fields={} if compact and raw[0] == 0 else decode_native_fields(raw))
+                                        fields={} if compact and raw[0] == 0 else decode_native_fields(raw, address))
                         self.assertEqual(result[pool][index], expected)
                         if previous is not None and previous[pool][index]["raw"] == expected["raw"]:
                             self.assertIs(result[pool][index], previous[pool][index])

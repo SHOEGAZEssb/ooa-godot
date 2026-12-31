@@ -33,7 +33,7 @@ internal sealed class PirateCaptainEvent(RoomEventContext context)
         return Context.Entities.EntityAdapters<PirateCrewRoomEntity>()
             .Single(crew => ReferenceEquals(crew.Node, npc)).QueueButton();
     }
-    public override void InitializeActorCollisionRadii(string actor) => RequireScriptActor(actor).InitializeCollisionRadii();
+    public override void InitializeActorCollisionRadii(string actor) => RequireScriptActor(actor).InitializeCollisionRadii(OracleGame.Ages);
     public override void ShowText(int id, string message) => ShowText(id, message, null);
     public override void ShowText(int id, string message, int? position)
     {

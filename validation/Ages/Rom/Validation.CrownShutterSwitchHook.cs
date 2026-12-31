@@ -86,7 +86,7 @@ public sealed partial class ValidationRoot
             FailIf(SomariaPrivate<int>(door,"_counter") != 1 || SomariaPrivate<DoorState>(door,"_state") != interleave,
                 "Resumed shutter must retain the final collision boundary.");
             Step(); Step(3);
-            FailIf(_currentRoom.IsSolid(door.Position) == opening || SomariaPrivate<DoorState>(door,"_state") != DoorState.WatchingTrigger,
+            FailIf(_currentRoom.IsSolid(door.Position) == opening || door.NativeState != 1 || door.NativeScriptCursor != rom.Word(0xd258),
                 "Shutter must complete after six eligible updates and remain stable after exchange.");
         }
     }

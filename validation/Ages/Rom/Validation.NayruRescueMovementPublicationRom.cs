@@ -87,6 +87,63 @@ public sealed partial class ValidationRoot
     }
 
     [Godot.IgnoreMember]
+    private void ValidateRescueMakuAdmissionRom()
+    {
+        foreach (byte phase in new byte[] { 0,3 })
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(0,0x38); _entities.Clear();
+            _player.WarpTo(new(80,104));
+            var context = SomariaPrivate<RoomEventContext>(_roomEvents,"_context");
+            var actor = new NayruRescueActorRoomEntity(context,new NayruRescueWarpDatabase(),0x87,3,new(80,64));
+            _entities.AddEntity(actor); _runtimeState.SetWramByte(0xcfd0,phase);
+            var native = new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,80,104);
+            native.InitializeLinkGameplay(); native[0xcfd0] = phase;
+            int slot = _entities.InteractionSlot(actor.Node), address = 0xd040+slot*0x100;
+            native[address] = 1; native[address+1] = 0x87; native[address+2] = 3;
+            native[address+0xb] = 64; native[address+0xd] = 80;
+            _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter+1,lcdDisabled:true);
+            native.AdvanceInteractions(_entities.FrameCounter+1);
+            var captured = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot];
+            FailIf(native[address] != 0x81 || actor.State != native[address+4] ||
+                captured.occupied != true || !captured.fields.ContainsKey("enabled") ||
+                Convert.ToInt32(captured.fields["enabled"]) != native[address],
+                $"Rescue Maku phase{phase:x2}: original state-zero admission differs.");
+            _entities.Clear();
+        }
+    }
+
+    [Godot.IgnoreMember]
+    private void ValidateRescueCompanionAdmissionRom()
+    {
+        foreach (var (id, subid) in new (int, int)[] { (0x36, 2), (0x37, 4) })
+        foreach (byte phase in new byte[] { 0, 3 })
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(0,0x38); _entities.Clear();
+            _player.WarpTo(new(80,104));
+            var context = SomariaPrivate<RoomEventContext>(_roomEvents,"_context");
+            var actor = new NayruRescueActorRoomEntity(context,new NayruRescueWarpDatabase(),id,subid,new(80,64));
+            _entities.AddEntity(actor); _runtimeState.SetWramByte(0xcfd0,phase);
+            var native = new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,80,104);
+            native.InitializeLinkGameplay(); native[0xcfd0] = phase;
+            int slot = _entities.InteractionSlot(actor.Node), address = 0xd040+slot*0x100;
+            native[address] = 1; native[address+1] = (byte)id; native[address+2] = (byte)subid;
+            native[address+0xb] = 64; native[address+0xd] = 80;
+            _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter+1,lcdDisabled:true);
+            native.AdvanceInteractions(_entities.FrameCounter+1);
+            var captured = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot];
+            FailIf(native[address] != 1 || actor.State != native[address+4] ||
+                captured.occupied != true || !captured.fields.TryGetValue("enabled", out var enabled) ||
+                Convert.ToInt32(enabled) != native[address],
+                $"Rescue companion {id:x2}:{subid:x2} phase{phase:x2}: original state-zero admission differs.");
+            if ((native[address+0x1a]&0x80)!=0)
+                FailIf(!captured.fields.TryGetValue("visible_flags", out var render) ||
+                    Convert.ToInt32(render)!=native[address+0x1a],
+                    $"Rescue companion {id:x2}:{subid:x2} actual draw flags {render}/{native[address+0x1a]:x2}.");
+            _entities.Clear();
+        }
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateNayruRescueNativePublicationRom()
     {
         foreach(int family in new[]{0,1,2,3}) // monkey9, Twinrova arrival/departure, sword
@@ -104,6 +161,22 @@ public sealed partial class ValidationRoot
             int at=0xd040+_entities.InteractionSlot(actor.Node)*256;
             native[at]=1;native[at+1]=(byte)id;native[at+2]=(byte)sub;native[at+3]=(byte)(family==0?9:0);
             StepGameplayUpdates(1,Vector2.Zero,afterUpdate:()=>native.UpdateGameplay(0,0,255,_entities.FrameCounter));
+            void CompareMonkeyRegisters()
+            {
+                if (family != 0 || actor.Finished) return;
+                var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                    .Slots["interaction"][(at - 0xd040) / 256];
+                foreach (var (field, expected) in new (string, int)[]
+                    { ("enabled", native[at]), ("visible_flags", native[at + 0x1a]),
+                      ("anim_counter", native[at + 0x20]), ("anim_parameter", native[at + 0x21]),
+                      ("oam_flags", native[at + 0x1c]) })
+                    FailIf(!slot.fields.TryGetValue(field, out var value) || value is not int observed || observed != expected,
+                        $"Native rescue monkey {field}: {value}/{expected}.");
+                if (slot.fields.TryGetValue("speed_z", out var velocity))
+                    FailIf(velocity is not int motion || motion != unchecked((short)native.Word(at + 0x14)),
+                        "Native rescue monkey airborne velocity differs.");
+            }
+            CompareMonkeyRegisters();
             // isolate the moving primary. Mirror/linked-sword presentation is
             // checked by existing scene validations, not this shared call.
             F1Retain(actor);
@@ -141,6 +214,7 @@ public sealed partial class ValidationRoot
                     !_runtimeState.ReadWramByte(0xcfd0).Equals(native[0xcfd0])||
                     Enumerable.Range(0,4).Any(i=>_runtimeState.ReadWramByte(0xcec0+i)!=expected[i]),
                     $"Rescue native family{family} update{updates}: source movement/gravity/state/publication differs (XY {actor.PrecisePosition}/{native.Word(at+12)/256f},{native.Word(at+10)/256f}, state{actor.Substate}/{native[at+5]}).");
+                CompareMonkeyRegisters();
                 Seed();
             });
             Seed();Step(4);

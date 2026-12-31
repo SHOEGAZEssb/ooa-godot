@@ -45,6 +45,20 @@ public partial class ValidationRoot
                     FailIf(!Enumerable.Range(0, 8).Any(slot => _runtimeState.ReadWramByte(graphicsHeaders + slot * 2) == header) ||
                         !Enumerable.Range(0, 8).Any(slot => rom[graphicsHeaders + slot * 2] == header),
                         "Native moving-platform initialization must load its original source header.");
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][_entities.InteractionSlots.RequireIndex(platform)];
+                foreach (var (field, expected) in new (string, int)[]
+                {
+                    ("enabled", rom[0xd240]), ("id", rom[0xd241]), ("subid", rom[0xd242]),
+                    ("state", rom[0xd244]), ("substate", rom[0xd245]), ("counter1", rom[0xd246]),
+                    ("speed", rom[0xd250]), ("var32", rom[0xd272]), ("related_obj2", rom.Word(0xd258)),
+                    ("collision_radius_y", rom[0xd266]), ("collision_radius_x", rom[0xd267]),
+                    ("visible_flags", rom[0xd25a]), ("x_fixed", rom.Word(0xd24c)), ("y_fixed", rom.Word(0xd24a))
+                })
+                    FailIf(!captured.fields.TryGetValue(field, out object? observed) || observed is null ||
+                        Convert.ToInt32(observed) != expected, $"Actual Ages moving platform {field} differs.");
+                if (platform.Moving)
+                    FailIf(!captured.fields.TryGetValue("angle", out object? angle) ||
+                        Convert.ToInt32(angle) != rom[0xd249], "Actual Ages moving platform angle differs.");
                 if (scriptStart == 0) scriptStart = rom.Word(0xd258)-2;
                 FailIf(platform.PrecisePosition != new Vector2(rom.Word(0xd24c)/256f,rom.Word(0xd24a)/256f) ||
                     platform.Counter != rom[0xd246] || platform.Moving != (rom[0xd245] != 0) || platform.Angle != rom[0xd249] ||
@@ -82,6 +96,11 @@ public partial class ValidationRoot
             }
             FailIf(!looped,"Bounded native motion must complete the initial leg and one whole script loop.");
             Step(10);
+            byte culled = NativeScrollDrawFlags(OracleGame.Ages, 2, rom[0xd25a],
+                new Vector2(rom[0xd24d], rom[0xd24b]), new Vector2(512, 0), 0xd240);
+            platform.ClearNativeScrollVisibility();
+            FailIf(culled != 0 || platform.NativeVisibleFlags != culled || platform.Visible,
+                "Ages platform must clear the full outgoing draw byte.");
             LoadValidationRoom(4,0x91);
             FailIf(_entities.Entities<MovingPlatformRoomEntity>().Count != 0 || _entities.PlayerRidingObject,
                 "Room replacement must retire the platform and its shared rider publication.");

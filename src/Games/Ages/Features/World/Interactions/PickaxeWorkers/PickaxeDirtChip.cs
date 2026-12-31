@@ -19,6 +19,8 @@ internal partial class PickaxeDirtChip : FixedEffectNode2D
 
     internal override bool Finished { get; private protected set; }
     internal int Palette { get; private set; }
+    // fallingRock_subid06 selects fixed bank 1 and the actual debris palette.
+    internal int NativeRenderOamFlags => 0x08 | Palette;
     internal int Angle { get; private set; }
     internal int ZFixed { get; private set; }
     internal int SpeedZ { get; private set; }

@@ -64,8 +64,28 @@ public partial class Player
             IsUsingSeedShooter || IsUsingSwitchHook || IsUsingSomaria || IsUsingBiggoron || IsUsingRodOfSeasons ||
             _world.BombParentActive || _world.BraceletParentActive;
         int id = memory.ReadWramByte(0xd201);
-        if (fixedParent && id != 0) parents[0] = new(1, (byte)id);
+        if (fixedParent && id != 0)
+        {
+            // The common bomb/bracelet handlers retain the original table
+            // priority in the enabled byte throughout their parent lifetime.
+            byte enabled = id switch
+            {
+                TreasureId.Bombs or TreasureId.Bracelet or TreasureId.Shovel or TreasureId.Shooter or TreasureId.CaneOfSomaria => (byte)_parentItemUsage.Item(id).Enabled,
+                // switchHookParent state0 raises the priority to $ff.
+                TreasureId.SwitchHook or TreasureId.Punch => 0xff,
+                TreasureId.Sword => (byte)(NativeSwordParentEnabled ?? 1),
+                _ => 1
+            };
+            parents[0] = new(enabled, (byte)id);
+        }
         parents[3] = new(memory.ReadWramByte(0xd500), memory.ReadWramByte(0xd501));
+    }
+
+    internal int? NativeSeedParentState(int slot, int id)
+    {
+        if (_seedParentId == id && _seedSatchelParentSlot == slot) return 1;
+        if (id == TreasureId.SeedSatchel && _pendingSeedSatchelSlot == slot) return 0;
+        return null;
     }
 
     internal void ReassignNativeParentButtons()

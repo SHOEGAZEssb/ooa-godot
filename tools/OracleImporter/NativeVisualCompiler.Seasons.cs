@@ -483,9 +483,9 @@ internal static partial class NativeIndexCompiler
 
         private void SeasonsOpening()
         {
-            Table("opening/actors", "id\tsubid\tsprite\ttile-base\tpalette\tdefault-animation\tappend-sprites\tsource-offset\tsource\tsource-inverted",
+            Table("opening/actors", "id\tsubid\tsprite\ttile-base\tpalette\tdefault-animation\tappend-sprites\tsource-offset\tsource\tsource-inverted\tnative-oam-flags",
                 F.Selector, F.Selector, F.Sprite, F.Tiles, F.Palette, F.DefaultAnimation, F.AppendSprites,
-                F.HexOffset, F.Source, F.Inverted);
+                F.HexOffset, F.Source, F.Inverted, F.NativeFlags);
             ActorSet(0x4e, 6);
             ActorSet(0x4e, "spr_din_2", [0x06]);
             ActorSet(0x4e, [0x07, 0x08, 0x09, 0x0a]);

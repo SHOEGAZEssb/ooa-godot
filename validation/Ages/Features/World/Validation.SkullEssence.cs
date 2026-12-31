@@ -113,7 +113,7 @@ public sealed partial class ValidationRoot
             FailIf(essence.SwirlActive || _roomEvents.Get<DungeonEssenceEvent>().Counter != 0,
                 "Native playsound must end the music dispatch before the following asm/wait.");
             Step();
-            FailIf(!essence.SwirlActive || _roomEvents.Get<DungeonEssenceEvent>().Counter != 360,
+            FailIf(!essence.SwirlActive || _roomEvents.Get<DungeonEssenceEvent>().Counter != 180,
                 "Burning Flame did not begin the shared two180-update energy waits.");
             var energyParts = _entities.Entities<BlueEnergyBeadRoomEntity>();
             FailIf(energyParts.Count != 8 || energyParts.Any(part => part.Initialized || part.Visible),

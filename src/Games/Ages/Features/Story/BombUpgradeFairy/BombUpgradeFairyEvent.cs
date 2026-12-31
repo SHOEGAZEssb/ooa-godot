@@ -80,9 +80,16 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
                     _appearancePuff = Spawn("puff", _fairy!.Position, alwaysUpdate: false);
                     // clearAllParentItems/dropLinkHeldItem: release the held child,
                     // preserving other existing bombs, which freeze under $80.
+                    Context.Player.ClearNativeItemParents();
                     Context.Player.DropHeldItemsForScript();
-                    EventResources.LockInput(interruptBracelet: false);
-                    Context.Player.Face(Vector2I.Up); Signal = 0; State = 2;
+                    Context.Player.Face(Vector2I.Up);
+                    Signal = 0;
+                    // bombUpgradeFairy.s state1 writes both physical $80
+                    // masks, then requests normal Link's state08 handler.
+                    SetDisabledObjects(0x80);
+                    SetNativeMenuDisabled(0x80);
+                    Context.Player.RequestNativeState08Control(this);
+                    State = 2;
                 }
                 break;
             case 2:
@@ -105,7 +112,8 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
                 if (!_runner.Active)
                 {
                     ReleaseInputControl(); Signal = 1;
-                    if (_collapsed) Context.Player.SetScriptedLinkAnimationMode(null);
+                    // State08 restores standing on the next Link dispatch
+                    // after the source interaction clears both masks.
                     _collapsed = false;
                     Spawn("puff", _fairy.Position, alwaysUpdate: true);
                     _fairy = null; State = 0;
@@ -240,7 +248,13 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
             default: throw UnsupportedCommand($"run {handler}");
         }
     }
-    private void Collapse() { _collapsed = true; Context.Player.SetScriptedLinkAnimationMode(0x02); }
+    private void Collapse()
+    {
+        _collapsed = true;
+        // bombUpgradeFairy_linkCollapsed queues wcc50; the native state08
+        // visit consumes the animation request, not the interaction pass.
+        Context.Entities.RuntimeState.SetField("wcc50", 0x02);
+    }
     private void BeginFade(int direction, int delay)
     {
         EventResources.CaptureFullScreenFade();
@@ -255,6 +269,7 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
     }
     public void Cancel()
     {
+        Context.Player.CancelOwnedNativeState08(this);
         ReleaseInputControl(); EventResources.ReleaseFullScreenFade();
         if (_collapsed) Context.Player.SetScriptedLinkAnimationMode(null);
         _collapsed = false;

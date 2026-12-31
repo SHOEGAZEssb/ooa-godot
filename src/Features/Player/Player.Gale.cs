@@ -6,7 +6,13 @@ public partial class Player
     private int _galePending;
     private bool _galeReturning;
     private bool _galeReturnPending;
+    private bool _galeMenuReady;
     internal bool GaleActive { get; private set; }
+    // linkState07 initializes both registers before spin animation and
+    // neither the retained animation nor the menu publication rewrites them.
+    internal bool NativeGaleRegistersRetained => GaleActive && _galePending == 0 &&
+        !_galeReturning && NativeDispatchState == 7;
+
     internal int GaleZFixed => _topDownAirborne ? _topDownAirZFixed : 0;
     internal int GaleCollisionZ => GaleZFixed >> 8;
     internal Vector2 GalePosition => _precisePosition;
@@ -24,6 +30,7 @@ public partial class Player
         // linkState07 substate 0 initializes on the following dispatch.
         _galePending = 2;
         _galeReturning = false;
+        _galeMenuReady = false;
     }
 
     internal void SetGalePosition(Vector2 position, int zFixed)
@@ -32,6 +39,10 @@ public partial class Player
         SetCutsceneDrawZFixed(zFixed);
         _topDownSwimmingState = 0;
     }
+
+    // seeds.s publishes w1Link.substate=$02 on the item visit that
+    // opens the Gale menu, before the next special-object update.
+    internal void CompleteGaleCapture() => _galeMenuReady = true;
 
     private void AdvanceGale()
     {
@@ -51,6 +62,12 @@ public partial class Player
         if (_galePending != 0)
         {
             if (--_galePending != 0) return;
+            PublishNativeLinkCollisionType(0); // linkState07 substate0.
+            NativeAdjacentWalls = 0; // linkCancelAllItemUsageAndClearAdjacentWallsBitset.
+            // clearVariousLinkVariables cancels the shared physical
+            // planar movement before switching to the Gale animation.
+            _topDownMovementAngle = _sideScrollAngle = _topDownSwimAngle = 0xff;
+            _topDownMovementSpeedRaw = _sideScrollSpeedRaw = _topDownSwimSpeedRaw = 0;
             _world.InterruptBracelet(this, discard: false);
             _world.InterruptBomb(this, discard: false);
             _world.InterruptSeedShooter();
@@ -100,6 +117,7 @@ public partial class Player
         _galePending = 0;
         _galeReturning = false;
         _galeReturnPending = false;
+        _galeMenuReady = false;
         SetCutsceneSpriteFrame(null);
         SetCutsceneDrawZFixed(0);
     }

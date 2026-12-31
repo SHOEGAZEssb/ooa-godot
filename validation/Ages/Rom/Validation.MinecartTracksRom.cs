@@ -93,6 +93,17 @@ public sealed partial class ValidationRoot
                     FailIf(cart.Position != nativeCart || cart.Direction != rom[0xd108] || cart.Angle != rom[0xd109] ||
                         _player.PrecisePosition != nativeLink || !_player.MinecartRideActive,
                         $"{context}: cart/rider motion differs: cart={cart.Position}/{nativeCart}, dir={cart.Direction}/{rom[0xd108]}, Link={_player.PrecisePosition}/{nativeLink}.");
+                    FailIf(!_player.NativeLinkMountedVisibilityPublished || _runtimeState.ReadWramByte(0xd01a) != rom[0xd01a],
+                        $"{context}: real minecart post visibility byte differs.");
+                    if (rom[0xcba0] == 0)
+                    {
+                        var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                        FailIf(!_player.NativeVehicleCollisionTypePublished ||
+                            Convert.ToInt32(physical.fields["collision_type"]) != rom[0xd024] ||
+                            Convert.ToInt32(physical.fields["var33"]) != rom[0xd033] ||
+                            _player.KnockbackFrames != rom[0xd02d],
+                            context + ": real cart state1 collision suppression, recoil clear and Link wall probe differ.");
+                    }
                     if (update == 1)
                     {
                         int expected = row.Allowed.Contains(next) ? row.Exit : row.Direction ^ 2;

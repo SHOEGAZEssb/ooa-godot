@@ -3,9 +3,9 @@ namespace Oracles;
 
 // ITEM18 state machine. The item owner supplies eligible updates and native
 // shared signals; this actor does not poll input or own room/save state.
-internal sealed partial class SomariaBlock : TransitionOffsetNode2D
+internal sealed partial class SomariaBlock : TransitionOffsetNode2D, ITerrainShadowSource
 {
-    private readonly OracleRoomData _room;
+    private OracleRoomData _room;
     private readonly SomariaPlacementDatabase _geometry;
     private readonly SomariaLifecycleDatabase _data;
     private readonly SomariaBlockEnvironment _world;
@@ -16,9 +16,44 @@ internal sealed partial class SomariaBlock : TransitionOffsetNode2D
     private int _direction, _speed;
     private SomariaThrowMotion? _throw;
     private int _throwAngle;
+    private Action<byte, byte>? _writeNativeEnabled;
+    private Func<byte>? _readNativeEnabled;
+    internal void BindNativeEnabled(Action<byte, byte> write, Func<byte> read)
+    {
+        _writeNativeEnabled = write;
+        _readNativeEnabled = read;
+        write(0xff, 1); // getFreeItemSlot: standing block allocation
+    }
+    internal void ReleaseNativeEnabled()
+    {
+        _writeNativeEnabled?.Invoke(0xff, 0);
+        _writeNativeEnabled = null;
+        _readNativeEnabled = null;
+    }
+    internal bool RetainedAcrossScroll => !Finished && _readNativeEnabled is not null &&
+        NativeObjectEnabledState.IsRetained(_readNativeEnabled());
+    internal void EnterRoom(OracleRoomData room)
+    {
+        if (!RetainedAcrossScroll || _throw is not null)
+            throw new InvalidOperationException("Only a physically retained ITEM$18 may enter the next scrolling room.");
+        _room = room;
+        _placement.EnterRoom(room);
+    }
     private readonly BraceletWeightDatabase _weights = new(AgesGameContent.AssetRoot);
     internal int State { get; private set; }
     internal int Substate { get; private set; }
+    internal Vector2 NativePrecisePosition => _throw?.PrecisePosition ?? (State == 0 ? Position : _precisePosition);
+    internal int NativeZFixed => _throw?.ZFixed ?? ZHigh * 256;
+    internal int? NativeMovementAngle => _throw?.Angle ?? (State == 4 && Substate == 1 ? _direction * 8 : null);
+    internal int? NativeMovementSpeed => _throw?.Speed ?? (State == 4 && Substate == 1 ? _speed : null);
+    internal int? NativeMovementSpeedZ => _throw?.SpeedZ;
+    internal int NativeAnimationCounter => _visual.NativeCounter;
+    internal int NativeAnimationParameter => _visual.Parameter;
+    internal int NativeRenderOamFlags => _visual.NativeRenderOamFlags;
+    private bool _terrainEffectsEnabled;
+    int? ITerrainShadowSource.TerrainShadowZHigh => _terrainEffectsEnabled ? ZHigh : null;
+    internal int NativeRenderVisibleFlags => (Visible ? 0x80 : 0) |
+        (_terrainEffectsEnabled ? 0x40 : 0) | ObjectDrawPriority.ToVisibleBucket(ZIndex);
     internal int Counter { get; private set; }
     internal int ZHigh { get; private set; }
     internal int Health { get; private set; }
@@ -51,6 +86,7 @@ internal sealed partial class SomariaBlock : TransitionOffsetNode2D
     internal void BeginPickup()
     {
         if (Finished || State != 3) throw new InvalidOperationException("ITEM$18 pickup requires a solid block.");
+        _writeNativeEnabled?.Invoke(2, 2); // makeLinkPickupObjectH
         State = 2; Substate = 0;
     }
 
@@ -115,6 +151,7 @@ internal sealed partial class SomariaBlock : TransitionOffsetNode2D
                 Position = _geometry.Align(Position);
                 _precisePosition = Position;
                 _visual.SetPose(0); State = 1;
+                ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex; // objectSetVisible83
                 _world.PlaySound(_data.PhaseSound); Visible = true;
                 break;
             case 1:
@@ -130,6 +167,10 @@ internal sealed partial class SomariaBlock : TransitionOffsetNode2D
                 if (Substate == 0)
                 {
                     Substate = 1; _placement.Remove(tick); _visual.SetPose(2);
+                    // The pickup handler switches to the source terrain-effect
+                    // queue for the rest of the block's held/thrown lifetime.
+                    ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
+                    _terrainEffectsEnabled = true;
                 }
                 else if (Substate == 1)
                 {
@@ -200,15 +241,24 @@ internal sealed partial class SomariaBlock : TransitionOffsetNode2D
     private void Delete()
     {
         if ((Flags & 0x10) == 0) _world.CreatePuff(Position, ZHigh);
+        Finish();
+    }
+
+    private void Finish()
+    {
         Finished = true; Visible = false;
+        ReleaseNativeEnabled();
     }
 
     private void UpdateThrow(int linkDirection, bool tossRing)
     {
         if (Position.X >= _room.Width || Position.Y >= _room.Height || Position.X < 0 || Position.Y < 0)
-        { Finished = true; Visible = false; return; }
+        { Finish(); return; }
         if (_throw is null)
         {
+            // itemBeginThrow, not dropLinkHeldItem or the input request,
+            // clears the retention bit on the first actual throw visit.
+            _writeNativeEnabled?.Invoke(2, 0);
             _throw = new(_room, _geometry, _movementMemory);
             _throw.Begin(Position, ZHigh, linkDirection, _throwAngle, tossRing);
         }
@@ -219,7 +269,7 @@ internal sealed partial class SomariaBlock : TransitionOffsetNode2D
             (_world.CreateHazardEffect ?? throw new InvalidOperationException("ITEM$18 requires a hazard-effect owner."))(kind, point, z),
             out bool hazardDelete);
         Position = _throw.Position; ZHigh = _throw.ZHigh;
-        if (hazardDelete) { Finished = true; Visible = false; }
+        if (hazardDelete) Finish();
         else if (landed) Delete();
     }
 

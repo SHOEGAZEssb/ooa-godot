@@ -66,8 +66,12 @@ internal sealed class PalaceRalphEvent(RoomEventContext context) :
         _runner = new(this, ralph.NativeState);
         _runner.Start(_commands);
         _runner.SetInitialMotionRegisters("Ralph", _constants["speed"], ObjectAngle.Up);
-        SetInputEnabled(false);
         context.Player.RequestState08Control(this);
+        // ralph.s @initSubid09 writes $01 directly after requesting
+        // state08. It does not execute scriptCmd_disableInput, which
+        // would cancel parents early and publish protection $80.
+        SetDisabledObjects(1);
+        SetNativeMenuDisabled(1);
         Vector2I direction = context.Transitions.ScreenEntryDirection;
         context.Player.Face(direction == Vector2I.Zero ? Vector2I.Up : direction);
         context.Sound.PlayMusicIfChanged(_constants["music"]);

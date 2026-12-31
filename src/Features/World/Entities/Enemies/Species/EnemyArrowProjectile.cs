@@ -21,11 +21,18 @@ public partial class EnemyArrowProjectile
     internal int Counter => _lifecycle.Counter;
     internal bool NativeHitPending => _lifecycle.NativeHitPending;
     internal int ZFixed => _lifecycle.ZFixed;
+    internal int NativeSpeedRaw => _lifecycle.NativeSpeedRaw;
+    internal int NativeSpeedZ => _lifecycle.NativeSpeedZ;
+    internal int? NativeActiveDamage => _lifecycle.NativeActiveDamage;
+    internal int? NativeActiveReactionMask => _lifecycle.NativeActiveReactionMask;
+    internal int NativeCollisionTypeByte => _lifecycle.NativeCollisionTypeByte(PartId.EnemyArrow);
     internal int ElapsedFrames => _lifecycle.ElapsedFrames;
     internal int AnimationFrame => _animation.FrameIndex;
     internal int AnimationCounter => _animation.RemainingUpdates;
     internal int AnimationParameter => _animation.CurrentParameter;
     internal int SubId { get; private set; }
+    internal int NativeRenderOamFlags => _animation.BasePalette; // partData $1a, bank zero
+    internal int NativeRenderVisibleFlags => 0x80 | ObjectDrawPriority.ToVisibleBucket(ZIndex);
     internal int NativeState => State switch
     {
         HostileProjectileState.Initializing => 0,

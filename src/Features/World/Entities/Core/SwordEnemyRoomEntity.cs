@@ -35,10 +35,17 @@ internal sealed class SwordEnemyRoomEntity : CombatEnemyRoomEntityAdapter<SwordE
             spawns.Add(puff with { DecrementsRoomCount = CombatDescriptor.CountsAsEnemy });
     }
 
-    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns) =>
+        PrepareForScreenTransition(null, spawns);
+
+    public ScreenTransitionPresentation PrepareForScreenTransition(Player? player, ICollection<RoomEntitySpawn> spawns)
     {
         bool initializing = Entity.State == SwordEnemyState.Uninitialized;
-        ScreenTransitionPresentation result = Entity.PrepareForScreenTransition(!initializing || _freePartSlot());
+        // hEnemyTargetY/X are the logical active special object coordinates.
+        // During scrolling the normal Link node itself has a draw offset.
+        Vector2? target = player is null ? null : player.CompanionRideActive || player.RaftRideActive || player.MinecartRideActive
+            ? player.EnemyContactPosition : player.PrecisePosition;
+        ScreenTransitionPresentation result = Entity.PrepareForScreenTransition(!initializing || _freePartSlot(), target);
         if (initializing && Entity.State != SwordEnemyState.Uninitialized)
             spawns.Add(new EnemySwordSpawn(Entity, CombatDescriptor.RequestSound, () => !IsSeedBurning));
         return result;
@@ -63,7 +70,7 @@ internal sealed class SwordEnemyRoomEntity : CombatEnemyRoomEntityAdapter<SwordE
     private bool ApplyDamageCollision(int collision, Rect2 hitbox, Vector2 origin, int damage,
         ICollection<RoomEntitySpawn> spawns)
     {
-        int effect = EnemyWeaponTables.For(AssetRoot).SwordEnemyCollisionEffect(Entity.CollisionMode, collision);
+        int effect = ObjectCollisionDatabase.For(AssetRoot).Effect(Entity.CollisionMode, collision);
         if (effect == CollisionEffect.None) return false;
         if (effect == CollisionEffect.Bump)
             return Entity.TryApplyCollisionBump(hitbox, origin, EnemyKnockbackStrength.Normal);
@@ -74,7 +81,7 @@ internal sealed class SwordEnemyRoomEntity : CombatEnemyRoomEntityAdapter<SwordE
         int collisionType, ICollection<RoomEntitySpawn> spawns)
     {
         if (!NativeCollisionEligible(collisionType, bounds, EnemyWeaponTables.For(AssetRoot).SwordEnemyActiveCollisions, false)) return default;
-        return ApplyStatusSeedCollision(EnemyWeaponTables.For(AssetRoot).SwordEnemyCollisionEffect(Entity.CollisionMode, collisionType), collisionType,
+        return ApplyStatusSeedCollision(ObjectCollisionDatabase.For(AssetRoot).Effect(Entity.CollisionMode, collisionType), collisionType,
             bounds, origin, seed, spawns, _freePartSlot, _random);
     }
     protected override void BeginSeedStatus(bool ember, int damage)

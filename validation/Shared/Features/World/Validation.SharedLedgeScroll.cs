@@ -45,6 +45,18 @@ public sealed partial class ValidationRoot
                 native.LoadSave(rooms.SaveData); native.InitializeWalkingAnimation();
                 native[0xd009] = unchecked((byte)SomariaPrivate<int>(player,"_topDownMovementAngle"));
                 native[0xcc2d] = (byte)rooms.ActiveGroup; native[0xcd00] = 1; native[0xcd0d] = 121;
+                // Both actual state00 visits install the source OAM palette,
+                // rather than staging guessed palette bytes for the cliff.
+                player.ClearNativeLinkRegistersForRoomLoad();
+                player.RequestNativeLinkInitialization();
+                native[0xd004] = 0;
+                app.StepLogicalUpdates(1,Vector2.Zero,batched:batched,
+                    afterUpdate:() => native.UpdateLinkItems(entities.FrameCounter,0));
+                FailIf(!player.NativeLinkOamPublished || !player.NativeLinkVisibilityPublished ||
+                    rooms.RuntimeState.ReadWramByte(0xd01b)!=native[0xd01b] ||
+                    rooms.RuntimeState.ReadWramByte(0xd01c)!=native[0xd01c],
+                    $"{game}: cliff must begin with the actual initialized palette in both engines.");
+                int priorNativeState = native[0xd004];
                 void Compare(string phase)
                 {
                     int z = player.LedgeJumpPhase == LedgeJumpState.None ? player.ItemCreationZFixed : SomariaPrivate<int>(player,"_ledgeZFixed");
@@ -53,9 +65,37 @@ public sealed partial class ValidationRoot
                         $"{game}: cross-screen ledge {phase} differs from native Link state12, XY/Z/air: runtime={player.PrecisePosition}/${(ushort)z:x4}/{player.LedgeJumpPhase}, " +
                         $"native=({native.Word(0xd00c) / 256f},{native.Word(0xd00a) / 256f})/${native.Word(0xd00e):x4}/${native[0xd004]:x2}:${native[0xd005]:x2}, scroll=${native[0xcd00]:x2}.");
                     if (native[0xd004] == 0x12)
+                        FailIf(player.NativeDispatchSubstate(0x12) != native[0xd005] ||
+                            player.NativeDispatchAngle(0x12) != native[0xd009] || player.NativeDispatchSpeed(0x12) != native[0xd010] ||
+                            player.NativeDispatchSpeedZ(0x12) != unchecked((short)native.Word(0xd014)),
+                            $"{game}: ledge {phase} speedZ differs: {player.NativeDispatchSpeedZ(0x12)}/{unchecked((short)native.Word(0xd014))}.");
+                    if (native[0xd004] == 0x12)
+                    {
+                        var physical = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["special"][0];
+                        FailIf(!physical.fields.TryGetValue("visible_flags", out var flags) ||
+                            Convert.ToInt32(flags) != native[0xd01a],
+                            $"{game}: cliff {phase} must retain body visibility and source shadow bit across scrolling.");
+                        if ((native[0xd01a] & 0x80) != 0)
+                            foreach (var (field,address) in new (string,int)[] { ("oam_flags",0xd01c),("oam_flags_backup",0xd01b) })
+                                FailIf(!physical.fields.TryGetValue(field,out var palette) || Convert.ToInt32(palette)!=native[address],
+                                    $"{game}: cliff {phase} must retain actual initialized {field} across scrolling.");
+                        bool expectedShadow = native[0xd005] == 1 && (native[0xd01a] & 0x40) != 0 &&
+                            unchecked((short)native.Word(0xd00e)) < 0 && (entities.FrameCounter & 1) != 0;
+                        FailIf(player.LedgeShadowDrawn != expectedShadow,
+                            $"{game}: cliff {phase} shadow rendering must follow the actual terrain-effect bit.");
+                    }
+                    if (native[0xd004] == 0x12)
                         foreach (int address in new[] { 0xd020, 0xd021, 0xd022, 0xd023, 0xd030, 0xd031 })
                             FailIf(rooms.RuntimeState.ReadWramByte(address) != native[address],
                                 $"{game}: ledge {phase} native animation ${address:x4} differs: runtime {rooms.RuntimeState.ReadWramByte(address):x2}, ROM {native[address]:x2}.");
+                    if (priorNativeState == 0x12 && native[0xd004] == 1)
+                    {
+                        var physical = TasObjectSlots.Capture(root._gameplaySession!,player,true).Slots["special"][0];
+                        foreach (var (field,address) in new (string,int)[] { ("angle",0xd009),("speed",0xd010),("var33",0xd033) })
+                            FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[address],
+                                $"{game}: destination cliff landing must retain actual {field} at normal-state handoff.");
+                    }
+                    priorNativeState = native[0xd004];
                     FailIf(player.IsAttacking != (native[0xd200] != 0) ||
                         player.IsAttacking && unchecked((byte)player.MeleeItemZ) != native[0xd60f],
                         $"{game}: cross-screen ledge {phase} lost retained sword parent/height.");
@@ -113,7 +153,8 @@ public sealed partial class ValidationRoot
                     for (int landing = 0; landing < 80 && player.LedgeJumpPhase != LedgeJumpState.None; landing++)
                         app.StepLogicalUpdates(1,Vector2.Zero,batched:batched,afterUpdate:() =>
                         { native.UpdateLinkItems(entities.FrameCounter,0); Compare("destination fall/landing"); });
-                    FailIf(player.LedgeJumpPhase != LedgeJumpState.None || native[0xd004] != 1,
+                    FailIf(player.LedgeJumpPhase != LedgeJumpState.None || native[0xd004] != 1 ||
+                        player.NativeDispatchSubstate(1) != native[0xd005],
                         $"{game}: the retained-speed destination fall must finish in ordinary Link state01.");
                     app.StepLogicalUpdates(2,Vector2.Zero,batched:batched,afterUpdate:() =>
                     { native.UpdateLinkItems(entities.FrameCounter,0); Compare("normal control after landing"); });

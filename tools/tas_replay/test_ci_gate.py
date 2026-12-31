@@ -1,16 +1,17 @@
 import copy
 import gzip
 import io
+import json
 import struct
 from pathlib import Path
 import tempfile
 import unittest
 
 from ci_gate import complete_report, DIFFERENCES, COUNTS, MISMATCH_COUNTS
-from coverage_mask import ADDRESSES, ROW, CoverageWriter, check_masks, check_rows, read_header
+from coverage_mask import ADDRESSES, ROW, ROW32, ROW64, SCHEMA, CoverageWriter, check_masks, check_rows, read_header, append_coverage_fields, identity
 from native import ROM_HASHES, read_movie, native_object_slots
 from run import bundled_movie
-from slot_state import COVERAGE_BITS, FIELDS, SLOT_COUNT, SlotComparisonCache, compare_slots
+from slot_state import COVERAGE_BITS, COVERAGE_FIELDS, FIELDS, SLOT_COUNT, SlotComparisonCache, compare_slots
 
 
 def report():
@@ -96,6 +97,69 @@ class CiGateTest(unittest.TestCase):
             write(candidate, known, shifted, empty)
             with self.assertRaisesRegex(ValueError, "trailing"):
                 check_masks(candidate, baseline, reference=ref, bios_sha256="bios-sha", plan_sha256="plan-sha")
+
+    def test_append_field_migration_keeps_exact_floor_rows_and_identity(self):
+        ref = report()["reference"]
+        header = identity(ref, "bios-sha", "plan-sha")
+        previous_fields = COVERAGE_FIELDS[:-1]
+        previous_schema = 1 if len(previous_fields) <= 32 else 2
+        old_row = ROW32 if previous_schema == 1 else ROW64
+        previous = {**header, "schema": previous_schema, "fields": list(previous_fields)}
+        values = (1 | COVERAGE_BITS["x_fixed"] | (1 << (len(previous_fields) - 1)), *([1] * (SLOT_COUNT - 1)))
+        rows = old_row.pack(*values) * ref["updates"]
+        def source(h, raw):
+            return io.BytesIO(json.dumps(h).encode() + b"\n" + raw)
+        output = io.BytesIO()
+        append_coverage_fields(source(previous, rows), output)
+        output.seek(0)
+        self.assertEqual(read_header(output), header)
+        self.assertEqual(output.read(), ROW.pack(*values) * ref["updates"])
+        output.seek(0)
+        read_header(output)
+        self.assertEqual(check_rows(output, ref["updates"]), (SLOT_COUNT * ref["updates"], 2 * ref["updates"]))
+        invalid_prefix = {**previous, "fields": list(previous_fields[:-1])}
+        for invalid in (
+            source(header, rows),
+            source({**previous, "schema": 3 - previous_schema}, rows),
+            source({**previous, "fields": list(reversed(previous["fields"]))}, rows),
+            source(previous, rows[:-1]),
+            source(previous, rows + b"x"),
+            source(invalid_prefix, rows),
+            source(previous, old_row.pack(1 << (len(previous_fields) - 1), *([1] * (SLOT_COUNT - 1))) * ref["updates"]),
+        ):
+            with self.assertRaises(ValueError):
+                append_coverage_fields(invalid, io.BytesIO())
+        # No implicit backwards-compatible acceptance in the strict CI gate.
+        with self.assertRaises(ValueError):
+            read_header(source(previous, rows))
+
+    def test_legacy_32_bit_floor_survives_later_wide_schema_expansions(self):
+        ref = report()["reference"]
+        header = identity(ref, "bios-sha", "plan-sha")
+        legacy = {**header, "schema": 1, "fields": list(COVERAGE_FIELDS[:32])}
+        values = (0x80000001, *([1] * (SLOT_COUNT - 1)))
+        original = ROW32.pack(*values) * ref["updates"]
+        source = io.BytesIO(json.dumps(legacy).encode() + b"\n" + original)
+        migrated = io.BytesIO()
+        append_coverage_fields(source, migrated)
+        migrated.seek(0)
+        self.assertEqual(read_header(migrated), header)
+        self.assertEqual(migrated.read(), ROW64.pack(*values) * ref["updates"])
+        migrated.seek(0)
+        read_header(migrated)
+        self.assertEqual(check_rows(migrated, ref["updates"]), (SLOT_COUNT * ref["updates"], ref["updates"]))
+
+    def test_wide_mask_scores_high_bit_and_rejects_moved_coverage(self):
+        self.assertGreaterEqual(len(COVERAGE_FIELDS), 33)
+        self.assertEqual(SCHEMA, 2)
+        advanced = COVERAGE_BITS["damage"]
+        self.assertGreater(advanced, 0xffffffff)
+        values = (1 | advanced, *([1] * (SLOT_COUNT - 1)))
+        baseline = ROW.pack(*values)
+        self.assertEqual(check_rows(io.BytesIO(baseline), 1), (SLOT_COUNT, 1))
+        moved = ROW.pack(1, 1 | advanced, *values[2:])
+        with self.assertRaisesRegex(ValueError, "slot 0xD000"):
+            check_rows(io.BytesIO(moved), 1, io.BytesIO(baseline))
 
     def test_buffered_coverage_preserves_every_row_and_validation(self):
         class MutableIndex:

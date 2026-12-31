@@ -33,6 +33,15 @@ public sealed partial class ValidationRoot
             for (int tile=0;tile<256;tile++) FailIf(rom.TileCollision(tile) != _currentRoom.GetCollision((byte)tile),
                 $"Torch native tileset collision${tile:x2} differs: ${rom.TileCollision(tile):x2}/${_currentRoom.GetCollision((byte)tile):x2}.");
             int slot=0xd040+_entities.InteractionSlot(controller)*256;
+            var placement = new BraceletRom(_currentRoom, _player.PrecisePosition, ObjectDirection.Up, 0xff, game: OracleGame.Ages);
+            placement.LoadSave(_saveData);
+            placement[0xcc05] = 2; placement[0xcd00] = 0;
+            placement.GeneratePlacementBuffer();
+            placement.ParseObjectAddress(0x709b); // group5Map43ObjectData
+            var allocated = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(slot - 0xd040)/256];
+            foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                FailIf(!allocated.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != placement[slot + offset],
+                    $"Original torch order placement {field} differs.");
             rom[slot]=1; rom[slot+1]=0x90; rom[slot+2]=7;
             var retraction=_roomEvents.Get<WallRetractionEvent>();
             var sounds=_sound.AttachPlayRequestAudit(); int update=0,steps=0,previousHeld=0,cutsceneItemUpdates=0;
@@ -58,6 +67,13 @@ public sealed partial class ValidationRoot
                     FailIf(controller.Finished != (rom[slot] == 0) || !controller.Finished &&
                         (controller.Initialized != (rom[slot+4] != 0) || controller.Step != rom[slot+5] || controller.LastLitMask != rom[slot+6]),
                         context+": controller state/cache/order/lifetime differs.");
+                    if (!controller.Finished)
+                    {
+                        var physical= TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(slot - 0xd040)/256];
+                        foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("substate",5), ("counter1",6) })
+                            FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[slot + offset],
+                                $"{context}: native physical controller {field} differs.");
+                    }
                     FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != rom[0xcc8a] ||
                         _runtimeState.ReadWramByte(AgesWramAddress.wMenuDisabled) != rom[0xcc02] || retraction.HasState != (rom[0xc2ef] == 0x0b),
                         $"{context}: mask/menu/cutscene differs: masks=${_runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects):x2}/${rom[0xcc8a]:x2}, cutscene={retraction.HasState}/${rom[0xc2ef]:x2}.");

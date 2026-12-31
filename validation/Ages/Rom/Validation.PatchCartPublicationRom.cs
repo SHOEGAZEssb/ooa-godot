@@ -28,7 +28,9 @@ public sealed partial class ValidationRoot
             Vector2 center=new((target.Packed&15)*16+8,(target.Packed>>4)*16+8);
             Vector2 initial=center-(Vector2)OracleObjectMath.StrictCardinalVector(incoming);
             if(fractional)initial+=new Vector2(0.25f,0.5f);
-            F1Set(owner,"_cartPosition",initial);actor.Position=initial.Floor();F1Set(owner,"_cartAngle",incoming);F1Set(owner,"_cartState",2);
+            var cart = owner.CartOwner!;
+            cart.InitializeCart(incoming, owner.Database.Constant("cart-speed"), owner.Database.Constant("cart-radius"));
+            cart.SetCartPosition(initial); cart.CartState = 2;
             native.Word(at+10,(int)(initial.Y*256));native.Word(at+12,(int)(initial.X*256));native[at+4]=2;native[at+9]=(byte)incoming;
             _currentRoom.SetPositionTileAndCollision(center,(byte)target.Tile,null,0);native[0xcf00+target.Packed]=(byte)target.Tile;
             foreach(int address in new[]{0xcfd4,0xcfd5,0xcfd6}){_runtimeState.SetWramByte(address,(byte)(address==0xcfd4?1:0));native[address]=(byte)(address==0xcfd4?1:0);}
@@ -44,9 +46,22 @@ public sealed partial class ValidationRoot
             {
                 bool moving=native[at+4]==2&&native[0xcfd4]!=0&&native[0xcfd5]==0&&native[0xcba0]==0&&native[0xcd00]!=8&&(native[0xcc8a]&2)==0;
                 native.AdvanceInteractions(_entities.FrameCounter);updates++;if(moving)movements++;
-                FailIf(SomariaPrivate<Vector2>(owner,"_cartPosition")!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
-                    actor.Position!=new Vector2(native[at+13],native[at+11])||SomariaPrivate<int>(owner,"_cartState")!=native[at+4]||
-                    SomariaPrivate<int>(owner,"_cartAngle")!=native[at+9]||actor.CurrentAnimationCounter!=native[at+0x20]||
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                    .Slots["interaction"][(at - 0xd040) / 256];
+                foreach (var (field, offset) in new (string, int)[]
+                {
+                    ("enabled",0),("id",1),("subid",2),("state",4),("angle",9),("speed",16),
+                    ("visible_flags",0x1a),("oam_flags",0x1c),("anim_counter",0x20),("anim_parameter",0x21),
+                    ("collision_radius_y",0x26),("collision_radius_x",0x27)
+                })
+                    FailIf(!captured.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[at+offset],
+                        $"Patch cart physical {field} differs at update {updates}.");
+                FailIf(Convert.ToInt32(captured.fields["x_fixed"]) != native.Word(at+12) ||
+                    Convert.ToInt32(captured.fields["y_fixed"]) != native.Word(at+10),
+                    "Patch cart actual fixed position differs.");
+                FailIf(cart.CartPosition!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
+                    actor.Position!=new Vector2(native[at+13],native[at+11])||cart.CartState!=native[at+4]||
+                    cart.CartAngle!=native[at+9]||actor.CurrentAnimationCounter!=native[at+0x20]||
                     !actor.Visible||moving&&(observing||Enumerable.Range(0,4).Any(i=>observed[i]!=native[0xcec0+i]))||!moving&&!observing||
                     Enumerable.Range(1,3).Any(i=>_runtimeState.ReadWramByte(0xcec0+i)!=native[0xcec0+i]),
                     $"Patch cart tile${target.Tile:x2}/packed${target.Packed:x2} incoming${incoming:x2} update{updates}: native movement/turn/animation/gate/publication differs.");
@@ -71,7 +86,7 @@ public sealed partial class ValidationRoot
                 else{_runtimeState.SetWramByte(0xcfd4,0);native[0xcfd4]=0;Step(1);}
                 Step(1);
                 _runtimeState.SetWramByte(0xcfd4,0);native[0xcfd4]=0;Step(2);
-                FailIf(movements!=4||publications!=4||SomariaPrivate<int>(owner,"_cartState")!=1,
+                FailIf(movements!=4||publications!=4||cart.CartState!=1,
                     "Patch cart must publish four moves, then honor failure/fade or game stop and return to waiting.");
             }
             finally{_runtimeState.Changed-=Observe;}

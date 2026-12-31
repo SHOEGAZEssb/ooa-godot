@@ -36,7 +36,11 @@ internal sealed partial class DungeonSwitchRoomEntity : DungeonMechanicRoomEntit
     public bool Finished { get; private set; }
 
     public int CollisionZ => _data.SwitchCollisionZ;
-    internal int PackedPosition => _record.PackedPosition;
+    internal int PackedPosition { get; private set; }
+    internal bool NativeInitialized => _initialized;
+    internal bool NativeHitPending => _pendingHit;
+    internal Vector2I NativeCollisionRadii => new(_data.SwitchRadiusX, _data.SwitchRadiusY);
+    internal int NativeInvincibility => unchecked((byte)-_hitLockout);
     internal int SwitchMask => _record.SubId;
     internal int HitLockout => _hitLockout;
     internal Rect2 CollisionBounds => new(
@@ -58,6 +62,7 @@ internal sealed partial class DungeonSwitchRoomEntity : DungeonMechanicRoomEntit
         if (record.Id != PartId.Switch || record.SubId == 0)
             throw new ArgumentOutOfRangeException(nameof(record));
         _record = record;
+        PackedPosition = record.PackedPosition;
         _room = room;
         _data = data;
         _runtime = runtime;
@@ -94,6 +99,7 @@ internal sealed partial class DungeonSwitchRoomEntity : DungeonMechanicRoomEntit
     private void InitializePart()
     {
         _initialized = true;
+        PackedPosition = _room.GetPackedPosition(Position);
         _healthCleared = false; // partCommon_standardUpdate reloads state-zero properties.
         _pendingHit = false;
     }
@@ -210,7 +216,7 @@ internal sealed partial class DungeonSwitchRoomEntity : DungeonMechanicRoomEntit
     {
         // switch.s changes wSwitchState before setTile. Queue rejection
         // leaves the old tile but still consumes the hit and plays its cue.
-        if (_setTile((byte)_record.PackedPosition,(byte)tile)) _roomTileChanged();
+        if (_setTile((byte)PackedPosition,(byte)tile)) _roomTileChanged();
     }
 }
 

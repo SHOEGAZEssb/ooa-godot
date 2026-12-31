@@ -9,23 +9,22 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     public override RoomEventContext Context { get; }
     private readonly CutsceneCommandRunner _runner;
     private NpcCharacter? _patch;
-    private NpcCharacter? _cart;
+    internal PatchRoomEntity? CartOwner { get; private set; }
+    private NpcCharacter? Cart => CartOwner?.Npc;
     private NpcCharacter? _broken;
     private NpcCharacter? _fixed;
     private Vector2 _patchPosition;
-    private Vector2 _cartPosition;
     private int _z, _speedZ, _var38;
     private bool _buttonSensitive, _buttonPressed, _upstairs, _patchInitializing;
-    private int _cartState, _cartAngle, _brokenState;
+    private int _brokenState;
     private int _managerState, _managerCounter, _extraPending, _extraSpawned, _wonSignal;
     private int _fixedCounter;
-    private int _pendingHoleEvents;
     private int _fadeDirection, _fadeOffset, _fadeCounter, _fadeDelay;
     private readonly List<HardhatBeetleCharacter> _beetles = new();
     private readonly List<GroundTreasurePickup> _rewards = new();
     private OracleRoomData? _room;
     private bool _stairsClosed;
-    public bool HasState => _patch is not null || _cart is not null;
+    public bool HasState => _patch is not null || Cart is not null;
     public bool BlocksGameplay => InputControlHeld;
     public bool MenusDisabled => InputControlHeld;
     public bool ScreenTransitionsDisabled => InputControlHeld;
@@ -34,14 +33,14 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     internal bool SlotInitializationPending(int subid) => subid switch
     {
         0 or 1 => _patchInitializing,
-        2 => _cartState == 0,
+        2 => CartOwner?.CartState == 0,
         4 or 5 => _brokenState == 0,
         6 or 7 => _fixedCounter < 0,
         _ => false,
     };
     internal bool GraphicsAdmissionReady(int subid) => subid switch
     {
-        2 => _cartState == 0 && Context.Entities.InteractionSlotAvailable,
+        2 => CartOwner?.CartState == 0 && Context.Entities.InteractionSlotAvailable,
         4 or 5 => _brokenState == 0,
         6 or 7 => _fixedCounter < 0 && Read(0xcfd3) != 0,
         0 => _patchInitializing && Read(0xcfd2) != 1,
@@ -49,6 +48,10 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         _ => false,
     };
     internal int State { get; private set; }
+    internal int BrokenItemState => _brokenState;
+    internal int? FixedItemState(NpcCharacter actor) => ReferenceEquals(_fixed, actor) ? _fixedCounter < 0 ? 0 : 1 : null;
+    internal int? FixedItemCounter(NpcCharacter actor) => ReferenceEquals(_fixed, actor) && _fixedCounter >= 0 ? _fixedCounter : null;
+    internal NpcCharacter? FixedItemParent(NpcCharacter actor) => ReferenceEquals(_fixed, actor) ? _patch : null;
     internal int BeetlesRemaining => _managerCounter;
     internal int ScriptIndex => _runner.Instruction;
     internal bool Fading => _fadeDirection != 0;
@@ -81,7 +84,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
             entity.Bind(this);
             entity.Npc.SetAnimationRate(0);
             entity.Npc.SetScriptButtonSensitive(false);
-            if (entity.Npc.Record.SubId == 2) _cart = entity.Npc;
+            if (entity.Npc.Record.SubId == 2) CartOwner = entity;
             else _patch = entity.Npc;
         }
         _upstairs = _patch!.Record.SubId == 0;
@@ -90,8 +93,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         if (!_upstairs)
         {
             Context.Entities.ObjectFellInHole += OnObjectFellInHole;
-            _cartPosition = _cart!.Position; _cartAngle = 0; _cartState = 0;
-            _cart.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex);
+            Cart!.SetScriptVisible(false);
         }
     }
 
@@ -126,7 +128,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         }
         // patch.s subids $00/$01 publish objectSetVisiblec2 in state 0;
         // all deletion branches above return before exposing a renderer.
-        _patch?.ShowInitializedPresentation();
+        _patch?.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
     }
     private void InitializeDownstairs()
     {
@@ -143,20 +145,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         _runner.Start(Database.Commands, Database.Entry(name));
         _runner.SetInitialMotionRegisters("Patch", Database.Constant("speed"), ObjectAngle.Up);
     }
-    public void UpdateFrame()
-    {
-        // enemy-created $0f slots follow the manager. Their state-0 writes
-        // become visible to the manager on its next update, including text.
-        while (_pendingHoleEvents > 0)
-        {
-            _pendingHoleEvents--;
-            for (int address = 0xcfd8; address < 0xcfe0; address += 2)
-            {
-                if (Read(address) != 0xff) continue;
-                Write(address, 0x80); Write(address + 1, 0x5f); break;
-            }
-        }
-    }
+    public void UpdateFrame() { }
     internal void UpdateActorSlot(int subid)
     {
         switch (subid)
@@ -173,7 +162,15 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     }
     private void OnObjectFellInHole(ObjectFellInHoleKind kind)
     {
-        if (kind == ObjectFellInHoleKind.HarmlessHardhatBeetle) _pendingHoleEvents++;
+        if (kind != ObjectFellInHoleKind.HarmlessHardhatBeetle) return;
+        // fallDownHole.s:@checkUpdateHoleEvent writes directly on the
+        // physical interaction's state-zero visit. A reused lower page
+        // can precede the manager; a higher page is consumed next pass.
+        for (int address = 0xcfd8; address < 0xcfe0; address += 2)
+        {
+            if (Read(address) != 0xff) continue;
+            Write(address, 0x80); Write(address + 1, 0x5f); break;
+        }
     }
     public void UpdateDuringDialogueFrame() => UpdateFrame();
     private void UpdateUpstairs()
@@ -265,9 +262,9 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     }
     private void UpdateCart()
     {
-        if (_cart is null) return;
+        if (CartOwner is not { } cart) return;
         Write(AgesGameContent.SwitchStateAddress, Context.Entities.ActiveTriggers);
-        switch (_cartState)
+        switch (cart.CartState)
         {
             case 0:
                 // The native cart retries state zero until its shared $78 child
@@ -275,34 +272,36 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
                 if (Context.Entities.TryCreateInteractionEntity(new SwitchTileTogglerSpawn(
                     Database.Constant("cart-switch-mask"), Database.Constant("cart-switch-position"),
                     Database.Constant("cart-switch-index"), "patch_subid02@state0")) is null) return;
-                _cartAngle = Database.Constant("cart-angle");
-                _cartState = 1;
+                cart.InitializeCart(Database.Constant("cart-angle"), Database.Constant("cart-speed"), Database.Constant("cart-radius"));
                 return;
             case 1:
                 if (Read(0xcfd4) == 0) return;
                 _broken = SpawnVisual(Read(0xcfd0) + 4, new Vector2(0x78, 0x18));
-                _brokenState = 0; _cartState = 2; return;
+                _brokenState = 0; cart.CartState = 2; return;
             case 2:
-                if (Read(0xcfd4) == 0) { _cartState = 3; return; }
+                if (Read(0xcfd4) == 0) { cart.CartState = 3; return; }
                 if (Read(0xcfd5) != 0)
                 {
                     if (Read(0xcfd6) == 0) return;
-                    _cart.Position = _cartPosition = new Vector2(0x68, 8); _cartState = 3; return;
+                    cart.ResetCartPositionHigh(new Vector2(0x68, 8)); cart.CartState = 3; return;
                 }
-                _cart.Position = NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState, ref _cartPosition, Database.Constant("cart-speed"), _cartAngle);
-                _cart.AdvanceAnimationUpdates(1);
-                int x = (int)_cart.Position.X, y = (int)_cart.Position.Y;
+                cart.AdvanceCart(Context.Entities.RuntimeState);
+                cart.Npc.AdvanceAnimationUpdates(1);
+                int x = (int)cart.Npc.Position.X, y = (int)cart.Npc.Position.Y;
                 if ((x & 15) != 8 || (y & 15) != 8) return;
                 int packed = ((y >> 4) << 4) | (x >> 4);
-                int tile = Context.Rooms.CurrentRoom.GetMetatile(_cart.Position);
+                int tile = Context.Rooms.CurrentRoom.GetMetatile(cart.Npc.Position);
                 int angle = packed == 0x15 ? ObjectAngle.Right : tile switch { 0x5c => ObjectAngle.Down, 0x5a => ObjectAngle.Left, 0x5b => ObjectAngle.Up, 0x59 => ObjectAngle.Right, _ => -1 };
                 if (angle < 0) return;
-                _cartAngle = angle; _cart.SetScriptAnimation(Database.Animation((angle & 8) == 0 ? 7 : 8)); return;
-            case 3: if (Read(0xcfd4) == 0) _cartState = 1; return;
+                cart.CartAngle = angle; cart.Npc.SetScriptAnimation(Database.Animation((angle & 8) == 0 ? 7 : 8)); return;
+            case 3: if (Read(0xcfd4) == 0) cart.CartState = 1; return;
         }
     }
     internal bool ManagerInitializationPending => _managerState == 1;
     internal bool ManagerFinished => _managerState == 0;
+    internal int ManagerNativeState => _managerState - 1;
+    internal int ManagerNativeCounter => _managerCounter;
+    internal NpcCharacter? ManagerSourceNpc => _patch;
     internal void UpdateManager()
     {
         if (_managerState == 0) return;
@@ -332,8 +331,9 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     private bool SpawnBeetle(int packed)
     {
         var position = new Vector2((packed & 15) * 16 + 8, (packed >> 4) * 16 + 8);
-        SpawnPuff(position);
-        if (!Context.Entities.TrySpawnEnemy(AgesEnemyId.HarmlessHardhatBeetle, 0, position, "patch.s:@spawnBeetle", out string error))
+        // The native producer first allocates its puff, then calls getFreeEnemySlot.
+        if (Context.Entities.TryCreateInteraction(new PuzzlePuffSpawn(position, SoundId.SndPoof)) is null) return false;
+        if (!Context.Entities.TrySpawnEnemy(AgesEnemyId.HarmlessHardhatBeetle, 0, position, "patch.s:@spawnBeetle", out string error, nativeEnabled: 1))
         {
             if (error.Contains("slots are occupied", StringComparison.Ordinal)) return false;
             throw new InvalidOperationException($"patch.s:@spawnBeetle: {error}");
@@ -349,7 +349,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         if (_brokenState == 1)
         {
             if (Fading) { _brokenState = 2; return; }
-            if (!Player.EnemyCollisionOverlaps(_cart!.Position, new Rect2(_broken.Position - Vector2.One * 6, Vector2.One * 12))) return;
+            if (!Player.EnemyCollisionOverlaps(Cart!.Position, new Rect2(_broken.Position - Vector2.One * 6, Vector2.One * 12))) return;
             Write(0xcfd5, 1);
             if (!Context.Entities.InteractionSlotAvailable) return;
             Context.Entities.Spawn(new InteractionExplosionSpawn(_broken.Position - Vector2.Right * 8, 0, Database.ExplosionVisual));
@@ -366,7 +366,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
             _fixedCounter = Database.Constant("fixed-item-life");
             _fixed.Position = _patch!.Position + new Vector2(-8, -14); _fixed.SetScriptVisible(true);
             if (Read(0xcfd0) != 0 && Read(0xcfd1) == 0)
-            { _fixed.SetBasePalette(4); _fixed.SetScriptAnimation(Database.Animation(12)); }
+            { _fixed.SetSourceOamFlags(4); _fixed.SetScriptAnimation(Database.Animation(12)); }
             return;
         }
         if (--_fixedCounter == 0) { _fixed.SetActive(false); _fixed = null; }
@@ -379,7 +379,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
             visual.Animation, visual.Animation, visual.Animation, visual.Animation, string.Empty, NpcImplementationClassification.EventOwned);
         var actor = NpcCharacter.CreateFromRecord(record, AgesGameContent.AssetRoot);
         actor.Name = $"PatchItem{subid:x2}";
-        var owner = new PatchRoomEntity(actor); owner.Bind(this);
+        var owner = new PatchRoomEntity(actor, Context.Entities.RuntimeState); owner.Bind(this);
         Context.Entities.AddEntity(owner);
         actor.SetAnimationRate(0);
         // patch_subid04/05 uses objectSetVisible83: the broken item is behind
@@ -414,7 +414,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     public void Cancel()
     {
         Context.Entities.ObjectFellInHole -= OnObjectFellInHole;
-        _pendingHoleEvents = 0;
+        Context.Player.CancelOwnedNativeState08(this);
         ReleaseInputControl(); EventResources.ReleaseFullScreenFade();
         if (_stairsClosed && ReferenceEquals(_room, Context.Rooms.CurrentRoom)) SetTile(0x49, 0x44);
         _stairsClosed = false; _room = null;
@@ -423,7 +423,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         foreach (var reward in _rewards)
             if (GodotObject.IsInstanceValid(reward)) reward.Finish(Context.Player);
         _rewards.Clear();
-        _patch?.SetScriptButtonSensitive(false); _patch = _cart = null;
+        _patch?.SetScriptButtonSensitive(false); _patch = null; CartOwner = null;
         if (_broken is not null && GodotObject.IsInstanceValid(_broken)) _broken.SetActive(false);
         if (_fixed is not null && GodotObject.IsInstanceValid(_fixed)) _fixed.SetActive(false);
         _broken = _fixed = null; _beetles.Clear(); _runner.Clear();
@@ -433,12 +433,11 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     }
     public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "Patch";
     public override void ScriptEnded() { } // carry is consumed by the native state handler above.
-    public override void InitializeActorCollisionRadii(string actor) => _patch!.InitializeCollisionRadii();
+    public override void InitializeActorCollisionRadii(string actor) => _patch!.InitializeCollisionRadii(OracleGame.Ages);
     public override void SetActorButtonSensitive(string actor) { _buttonSensitive = true; _patch!.SetScriptButtonSensitive(true); }
     public override bool TryConsumeActorButton(CutsceneActorId actor)
     {
         bool value = _buttonPressed; _buttonPressed = false;
-        if (value) Context.Player.ApplyObjectInteractionGrace();
         return value;
     }
     public override void SetActorAnimation(string actor, int animation, string encodedAnimation) => _patch!.SetScriptAnimation(encodedAnimation);
@@ -485,7 +484,10 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
             case "patch_restoreControlAndStairs": _stairsClosed = false; SetInputEnabled(true); SetTile(0x49, 0x44); SpawnPuff(new Vector2(0x98, 0x48)); break;
             case "patch_moveLinkPositionAtMinigameEnd":
                 Context.Entities.ClearPhysicalPlayerItems(); Context.Player.PutOnGroundForScript();
-                Context.Player.ClearInteractionKnockback(clearInvincibility: true);
+                // scriptHelper.s queues state08 after grounding Link; the
+                // next Link visit owns its initialization and standing pose.
+                Context.Player.RequestNativeState08Control(this);
+                Context.Player.ResetLinkInvincibility();
                 // scriptHelper.s writes w1Link.yh/xh, preserving the low bytes.
                 // Update Link's gameplay coordinates before releasing DISABLE_LINK.
                 Context.Player.SetScriptedCoordinateHigh(horizontal: false, 0x48);

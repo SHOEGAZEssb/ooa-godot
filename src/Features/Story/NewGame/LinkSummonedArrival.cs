@@ -32,6 +32,7 @@ internal sealed class LinkSummonedArrival
         sound.PlaySound(SoundId.SndWarpStart);
         fade.Color = Colors.White;
         view.SetHorizontalWave(0xff, 0);
+        link.StageCheckpointLinkAllocation();
         link.Hide();
         link.SetPhysicsProcess(false);
         link.SetProcess(false);
@@ -68,9 +69,16 @@ internal sealed class LinkSummonedArrival
         int wave = Tick - fadeTicks;
         _view.SetHorizontalWave(Math.Max(0, 0xff - wave * 2), Tick);
         if (wave == _waveLength / 2)
-            _link.BeginNewGameSlowFall(Player.NewGameSlowFallInitialZ(_screenY()));
+        {
+            _link.AllocateNativeCutsceneLink();
+            _link.BeginNewGameSlowFall(Player.NewGameSlowFallInitialZ(_screenY()), nativeSummon: true);
+        }
         else if (_link.IsNewGameSlowFalling && _link.AdvanceNewGameSlowFall())
             _land();
+        // The native cutscene's updateAllObjects still runs its graphics
+        // tail after Ages' landing selects WALK, including the masked wait.
+        if (_link.NativeSummonedWarpRegistersRetained && !_link.IsNewGameSlowFalling)
+            _link.PublishNativeWalkAnimation();
         if (wave == _waveLength)
         {
             _view.ClearHorizontalWave();

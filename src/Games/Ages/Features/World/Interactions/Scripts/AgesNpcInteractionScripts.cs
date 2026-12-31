@@ -144,7 +144,7 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
             _shared.Clear();
             foreach (var host in _blockers) host.Cancel();
             _blockers.Clear();
-            foreach (var host in _patrollers) host.Cancel();
+            // Patrol actors own their scripts until physical retirement, including the outgoing scroll.
             _patrollers.Clear();
             foreach (var slot in entities.EntityAdapters<BlackTowerBlockingVillagerRoomEntity>())
             {
@@ -237,7 +237,7 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
         _shared.Clear();
         foreach (var host in _blockers) host.Cancel();
         _blockers.Clear();
-        foreach (var host in _patrollers) host.Cancel();
+        // Stop offering outgoing patrols as talk targets, without clearing their live native wait.
         _patrollers.Clear();
         _frameAccumulator = 0.0;
     }

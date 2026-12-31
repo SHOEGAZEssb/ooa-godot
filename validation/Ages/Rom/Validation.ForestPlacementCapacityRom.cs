@@ -26,6 +26,9 @@ public sealed partial class ValidationRoot
             foreach (var hint in hints)
             {
                 int slot = _entities.InteractionSlots.RequireIndex(hint), address = 0xd040 + slot * 256;
+                var capture = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                FailIf(Convert.ToInt32(capture.fields["enabled"]) != native[address],
+                    "Placed hint allocation must publish the actual native admission byte.");
                 FailIf(native[address] != 1 || native[address + 1] != 0x49 || native[address + 2] != hint.Npc.Record.SubId ||
                     (hint.PendingGraphicsHeader is not null) != wanted,
                     "Placed hint identity or pre-dispatch graphics predicate differs from its source.");
@@ -38,6 +41,10 @@ public sealed partial class ValidationRoot
                 foreach (var hint in hints)
                 {
                     int address = 0xd040 + _entities.InteractionSlots.RequireIndex(hint) * 256;
+                    var capture = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][_entities.InteractionSlots.RequireIndex(hint)];
+                    foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("state",4),("oam_flags",0x1c),("var32",0x32),("var33",0x33),("anim_counter",0x20),("anim_parameter",0x21),("visible_flags",0x1a) })
+                        FailIf(!capture.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[address+offset],
+                            $"Forest hint actual {field} differs.");
                     FailIf(native[address + 0x1a] != 0xc1 || hint.Npc.NativeDrawFlags != native[address + 0x1a],
                         "Forest hint state zero must publish objectSetVisiblec1, including terrain and priority bits.");
                 }

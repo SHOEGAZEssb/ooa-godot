@@ -65,12 +65,12 @@ internal sealed class KnowItAllBirdScriptHost : CutsceneCommandHost
         RequireBird(actor);
         _bird.SetScriptButtonSensitive(true);
     }
+    protected override Player NativeButtonProtectionPlayer => _player!;
     public override bool TryConsumeActorButton(CutsceneActorId actor)
     {
         RequireBird(actor.Value);
         bool pressed = _pressed;
         _pressed = false;
-        if (pressed) _player!.ApplyObjectInteractionGrace();
         return pressed;
     }
     public override void SetDisabledObjects(int value)

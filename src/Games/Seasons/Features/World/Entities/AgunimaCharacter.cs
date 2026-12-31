@@ -47,7 +47,7 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
 
     internal static MultipartBossSpawner Spawner(SeasonsGameplaySession session, RoomEntityManager world,
         DancingDragonData data, Func<LightableTorchState> torches, EnemyCombatSourceDescriptor source) =>
-        new(world, source, 4, () =>
+        new(world, source, 4, unusedParentEnabled =>
         {
             var controller = new AgunimaCharacter(session, world, data, torches);
             world.TryAllocateEnemy(_ => new AgunimaRoomEntity(controller, source with { SubId = 1 }, world));
@@ -86,8 +86,7 @@ internal sealed partial class AgunimaCharacter : EnemyCharacter
         switch (_phase)
         {
             case Phase.Entry:
-                if (_world.BossEntrySignal != 0 || !TrySpawnNativePart(new BossShadowSpawn(
-                        () => Position, () => _z, () => !IsDead, 1, 12), spawns)) return;
+                if (_world.BossEntrySignal != 0 || !TrySpawnNativePart(new BossShadowSpawn(this, () => _z, () => !IsDead, 1, 12), spawns)) return;
                 _session.ShowText(0x2f02, _data.Introduction);
                 _phase = Phase.Speech;
                 break;

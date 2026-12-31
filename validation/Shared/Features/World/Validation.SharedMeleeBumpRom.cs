@@ -45,6 +45,10 @@ public sealed partial class ValidationRoot
                     native.AdvanceParts();
                     using (var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, player))
                         while (pass.MoveNext()) { }
+                    var physical = TasObjectSlots.Capture(session, player, true).Slots["part"][0];
+                    FailIf(!physical.fields.TryGetValue("var3e", out var reactionMask) ||
+                        Convert.ToInt32(reactionMask) != native[part + 0x3e],
+                        $"{game}: original shared projectile reaction mask differs.");
                     var center = actor.Position;
                     FailIf(center != new Vector2(native.Word(part + 12), native.Word(part + 10)) / 256,
                         $"{game}: projectile allocation/initialization differs.");
@@ -76,6 +80,10 @@ public sealed partial class ValidationRoot
                         motion.Counter != native[part + 6] || motion.Angle != native[part + 9] ||
                         actor.Position != new Vector2(native.Word(part + 12), native.Word(part + 10)) / 256,
                         $"{game}: projectile must begin its native bounce on the next PART visit.");
+                    var bouncePhysical = TasObjectSlots.Capture(session,player,true).Slots["part"][0];
+                    foreach(var (field,offset) in new (string,int)[] {("visible_flags",0x1a),("oam_flags",0x1c)})
+                        FailIf(!bouncePhysical.fields.TryGetValue(field,out var render)||Convert.ToInt32(render)!=native[part+offset],
+                            $"{game}: actual projectile {field} differs on bounce entry.");
                     for (int visit = 1; visit <= 0x20; visit++)
                     {
                         native.AdvanceParts();

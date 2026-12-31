@@ -210,7 +210,13 @@ public sealed partial class ValidationRoot
                 "Patch failure did not finish its white fade on update 125.");
             FailIf(_player.PrecisePosition != crashPosition,
                 "Patch moved Link before patch_linkFailedMinigameScript began in state $06.");
+            _player.SetNativeContactRecoilCounters(0, angle: 12);
             Step();
+            FailIf(_player.NativeKnockbackAngle != 0 || _runtimeState.ReadField("wLinkForceState") != 8,
+                "patch_moveLinkPositionAtMinigameEnd resets recoil and requests state08 for the next Link visit.");
+            Step();
+            FailIf(_player.NativeDispatchState != 8,
+                "Patch failure return must consume the native state08 request on Link's next visit.");
             // scriptHelper.s writes yh=$48 and xh=$78, retaining both low bytes,
             // before TX_580c. Releasing DISABLE_LINK must retain those coordinates.
             void CheckReturnPosition(string phase)
@@ -225,8 +231,10 @@ public sealed partial class ValidationRoot
             CheckReturnPosition("TX_580c");
             FailIf(_inventory.TuniNutState != 0 || _entities.Entities<HardhatBeetleCharacter>().Any(), "Patch failure did not restore the broken nut and delete beetles.");
             Close(); Until(() => patch.State == 1, 30, "retry initialization");
-            FailIf(_player.CutsceneControlled || _currentRoom.GetMetatile(new Vector2(0x98, 0x48)) != 0x44,
-                "Patch retry did not restore input and stairs.");
+            Step();
+            FailIf(_player.CutsceneControlled || _player.NativeDispatchState != 1 ||
+                _currentRoom.GetMetatile(new Vector2(0x98, 0x48)) != 0x44,
+                "Patch retry did not restore normal state, input and stairs on the next Link visit.");
             CheckReturnPosition("control release");
             Step(7); CheckReturnPosition("resumed gameplay");
             // reach Patch from the script's destination through real NPC collision,

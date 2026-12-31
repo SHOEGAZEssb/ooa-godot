@@ -186,7 +186,7 @@ public sealed partial class ValidationRoot
         // only on its first admitted object visit, not during room parsing.
         _player.WarpTo(scrubPosition + Vector2.Right * database.ProximityRadius, recordSafe: false);
         manager.AdvanceEntityFrames(frame, _player);
-        Sprite2D bush = scrub.GetNode<Sprite2D>("BusinessScrubBush");
+        var bush = manager.EntityAdapters<BusinessScrubRoomEntity>().Single().BushSlot!.Bush;
         FailIf(
             scrub.BaseRecord is not
             {
@@ -215,7 +215,7 @@ public sealed partial class ValidationRoot
                 room181.BuildMimickedMetatileTexture(scrubPosition)) !=
                 underlyingTileHash ||
             bush.Texture is null ||
-            bush.ShowBehindParent ||
+            (bush.GetIndex() >= scrub.GetIndex()) ||
             PixelHash(bush.Texture) != expectedBushHash ||
             underlyingTileHash == expectedBushHash ||
             originalTile == database.FloorTile ||
@@ -230,7 +230,7 @@ public sealed partial class ValidationRoot
             $"collision=${room181.GetTerrainInfo(scrubPosition).Collision:x2}, " +
             $"solid={room181.IsSolid(scrubPosition)}, " +
             $"bush={PixelHash(bush.Texture!)}/{expectedBushHash}, " +
-            $"showBehindParent={bush.ShowBehindParent}, " +
+            $"showBehindParent={(bush.GetIndex() >= scrub.GetIndex())}, " +
             $"random={manager.RandomCalls}).");
 
         _player.WarpTo(
@@ -252,7 +252,7 @@ public sealed partial class ValidationRoot
             scrub.CurrentAnimationOpaquePixels != 149 ||
             database.SourceGrayscaleInverted ||
             scrub.CurrentAnimationPixelHash != 0x7f12d6b653255044UL ||
-            bush.Position.Y != database.BushOffsetForParameter(1),
+            bush.Position.Y - scrub.Position.Y != database.BushOffsetForParameter(1),
             "Business Scrub did not emerge with spr_hostilescrub's imported " +
             "white-background interpretation behind its mimicked bush, or did " +
             "not lift that bush eight pixels inside the strict distance-$20 " +
@@ -260,7 +260,7 @@ public sealed partial class ValidationRoot
             $"(hash=${scrub.CurrentAnimationPixelHash:x16}, " +
             $"pixels={scrub.CurrentAnimationOpaquePixels}, " +
             $"inverted={database.SourceGrayscaleInverted}, " +
-            $"showBehindParent={bush.ShowBehindParent}).");
+            $"showBehindParent={(bush.GetIndex() >= scrub.GetIndex())}).");
 
         _player.WarpTo(
             scrubPosition + Vector2.Down * 12.0f,
@@ -286,7 +286,7 @@ public sealed partial class ValidationRoot
             $"pixels={scrub.CurrentAnimationOpaquePixels}).");
         manager.AdvanceEntityFrames(frame, _player);
         FailIf(
-            bush.Position.Y != database.BushOffsetForParameter(2),
+            bush.Position.Y - scrub.Position.Y != database.BushOffsetForParameter(2),
             "Business Scrub talk animation did not lift the mimicked bush " +
             "eleven pixels while gameplay text was active.");
 
@@ -359,12 +359,12 @@ public sealed partial class ValidationRoot
         manager.AdvanceEntityFrames(frame, _player);
         FailIf(
             scrub.CurrentScriptAnimationSource != database.Animation(3) ||
-            bush.Position.Y != database.BushOffsetForParameter(1) ||
+            bush.Position.Y - scrub.Position.Y != database.BushOffsetForParameter(1) ||
             manager.FindTalkTarget(_player) is not null,
             "Leaving the Business Scrub's proximity did not begin animation " +
             "$03 and remove it from the A-button target list.");
 
-        float outgoingBushY = bush.Position.Y;
+        float outgoingBushY = bush.Position.Y - scrub.Position.Y;
         OracleRoomData transitionRoom181 = _world.LoadRoom(1, 0x81);
         Vector2 incomingOffset = Vector2.Right * transitionRoom181.Width;
         manager.BeginScreenTransition(1, transitionRoom181, incomingOffset, _player);
@@ -373,17 +373,16 @@ public sealed partial class ValidationRoot
         manager.DispatchScrollingObjects(_player);
         NpcCharacter incomingScrub =
             manager.Entities<NpcCharacter>().Single();
-        Sprite2D incomingBush =
-            incomingScrub.GetNode<Sprite2D>("BusinessScrubBush");
+        var incomingBush =
+            manager.EntityAdapters<BusinessScrubRoomEntity>().Single().BushSlot!.Bush;
         NpcCharacter outgoingScrub =
             manager.OutgoingEntities<NpcCharacter>().Single();
-        Sprite2D outgoingBush =
-            outgoingScrub.GetNode<Sprite2D>("BusinessScrubBush");
+        var outgoingBush = bush;
         FailIf(
             incomingScrub.TransitionDrawOffset != incomingOffset ||
-            incomingBush.Position != incomingOffset ||
+            incomingBush.Position != incomingScrub.Position || incomingBush.TransitionDrawOffset != incomingOffset ||
             outgoingScrub.TransitionDrawOffset != Vector2.Zero ||
-            outgoingBush.Position != new Vector2(0, outgoingBushY),
+            outgoingBush.Position != outgoingScrub.Position + new Vector2(0, outgoingBushY) || outgoingBush.TransitionDrawOffset != Vector2.Zero,
             "Business Scrub bush did not remain aligned with its incoming " +
             "and outgoing room presentation at transition preload.");
 
@@ -392,16 +391,16 @@ public sealed partial class ValidationRoot
         manager.SetScreenTransitionOffsets(outgoingOffset, incomingOffset);
         FailIf(
             incomingScrub.TransitionDrawOffset != incomingOffset ||
-            incomingBush.Position != incomingOffset ||
+            incomingBush.Position != incomingScrub.Position || incomingBush.TransitionDrawOffset != incomingOffset ||
             outgoingScrub.TransitionDrawOffset != outgoingOffset ||
-            outgoingBush.Position !=
-                outgoingOffset + new Vector2(0, outgoingBushY),
+            outgoingBush.Position != outgoingScrub.Position + new Vector2(0, outgoingBushY) ||
+            outgoingBush.TransitionDrawOffset != outgoingOffset,
             "Business Scrub bush drifted relative to the tilemap during a " +
             "screen-transition offset update.");
         manager.FinishScreenTransition();
         FailIf(
             incomingScrub.TransitionDrawOffset != Vector2.Zero ||
-            incomingBush.Position != Vector2.Zero,
+            incomingBush.TransitionDrawOffset != Vector2.Zero,
             "Business Scrub bush retained a transition offset after scrolling.");
 
         manager.Clear();
@@ -411,7 +410,7 @@ public sealed partial class ValidationRoot
             "Validated rooms 1:71 and 1:81: ordered drop producers/Arrow " +
             "Moblins, Business Scrub fixed-$c5 mimic, preserved ground " +
             "rendering with logical $00/$0f solidity, transition-aligned " +
-            "bush, bush-over-scrub OAM priority, white-background source " +
+            "bush, source physical-slot OAM priority, white-background source " +
             "interpretation, strict $20 emergence, $06 A-button radius, " +
             "animations $00-$04, shield pricing, decline/insufficient/" +
             "already-owned/" +

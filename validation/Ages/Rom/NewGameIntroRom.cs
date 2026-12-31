@@ -6,8 +6,9 @@ namespace Oracles;
 // interrupt timing is projected onto the port's fixed 60-update clock.
 internal sealed class NewGameIntroRom
 {
-    private readonly FrontendRom _rom = new();
-    private readonly ReadOnlyMemory<byte> _data = ValidationRom.LoadCleanUs();
+    private readonly FrontendRom _rom;
+    private readonly ReadOnlyMemory<byte> _data;
+    private readonly OracleGame _game;
     private bool _textInitialized;
     internal byte this[int address] => _rom[address];
     internal int Word(int address) => _rom.Word(address);
@@ -50,6 +51,9 @@ internal sealed class NewGameIntroRom
 
     internal NewGameIntroRom(OracleSaveData save, OracleRandomState random)
     {
+        _game = save.Game;
+        _rom = new(_game);
+        _data = ValidationRom.LoadCleanUs(_game);
         for (int address = 0xc5b0; address < 0xcb00; address++)
             _rom[address] = save.ReadWramByte(address);
         _rom[0xff94] = random.Rng1;
@@ -67,15 +71,15 @@ internal sealed class NewGameIntroRom
         _rom[0xc482] = (byte)pressed;
         _rom[0xc481] = (byte)held;
         _rom[0xff70] = 0;
-        _rom.Call(0x596a, 1); // bank1.runGameLogic, including updateAllObjects.
+        _rom.Call(_game == OracleGame.Ages ? 0x596a : 0x57b1, 1); // bank1.runGameLogic, including updateAllObjects.
         if (_rom[0xcba0] != 0)
         {
             if (!_textInitialized)
             {
-                _rom.Call(0x4af7, 0x3f); // initTextbox.
+                _rom.Call(_game == OracleGame.Ages ? 0x4af7 : 0x4b26, 0x3f); // initTextbox.
                 _textInitialized = true;
             }
-            _rom.Call(0x4b1f, 0x3f); // updateTextbox, after the main/object pass.
+            _rom.Call(_game == OracleGame.Ages ? 0x4b1f : 0x4b4e, 0x3f); // updateTextbox, after the main/object pass.
         }
         else _textInitialized = false;
         _rom.AdvancePalette();

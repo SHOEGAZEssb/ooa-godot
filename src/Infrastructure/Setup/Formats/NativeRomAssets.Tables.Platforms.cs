@@ -52,7 +52,7 @@ internal sealed partial class NativeRomAssets
         }
         Table("objects/minecart_tracks", rows.ToString());
 
-        rows.Clear().Append("# dungeon\tscript\tcommands\tsource\n");
+        rows.Clear().Append("# dungeon\tscript\tcommands\tsource\tstart-address\n");
         const string directory = "movingPlatform_scriptTable";
         void ReadPrograms(int dungeon, int programs, int count, string label)
         {
@@ -79,7 +79,7 @@ internal sealed partial class NativeRomAssets
                     rows.Append($"{op:x2}:{arg:x2}");
                     if (op == 4) break;
                 }
-                rows.Append($"\t{source}\n");
+                rows.Append($"\t{source}\t{Word(programs + index * 2):x4}\n");
             }
         }
         for (int dungeon = _ages ? 0 : 2; dungeon <= 4; dungeon++)

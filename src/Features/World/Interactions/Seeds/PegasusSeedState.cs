@@ -67,7 +67,7 @@ public sealed class PegasusSeedState
 }
 
 internal sealed record PegasusSeedRecord(int Counter, int NormalSpeed, int GrassSpeed,
-    int StairsSpeed, int DustTile, int DustFlags, int StepSound, string[] Animations)
+    int StairsSpeed, int DustTile, int DustFlags, int StepSound, string[] Animations, int[][] AnimationCursors)
 {
     internal static PegasusSeedRecord Load(string assetRoot)
     {
@@ -79,8 +79,25 @@ internal sealed record PegasusSeedRecord(int Counter, int NormalSpeed, int Grass
         if (table.Rows.Count != 1 || table.Rows[0].HexByte(0) != 0x22)
             throw new InvalidOperationException("Expected one Pegasus Satchel ITEM $22 record.");
         var row = table.Rows[0];
+        string[] animations = [row.RequiredString(8), row.RequiredString(9), row.RequiredString(10), row.RequiredString(11)];
+        var cursors = new int[animations.Length][];
+        var cursorTable = GeneratedTable.Load(assetRoot + "metadata/pegasus_dust_animation_cursors.tsv",
+            new GeneratedTableSchema("Pegasus dust native animation cursors", GeneratedTableKeySemantics.Unique,
+                ["animation", "frame", "cursor"], ["animation", "frame"], headerRequired: true));
+        for (int animation = 0; animation < animations.Length; animation++)
+        {
+            int frameCount = OracleGraphicsCache.GetAnimationDefinition(animations[animation]).Frames.Length;
+            var rows = cursorTable.Rows.Where(entry => entry.UnsignedDecimal(0) == animation)
+                .OrderBy(entry => entry.UnsignedDecimal(1)).ToArray();
+            if (rows.Length != frameCount)
+                throw new InvalidOperationException($"{cursorTable.Path}: missing source cursor rows for animation {animation}.");
+            cursors[animation] = rows.Select((entry, frame) => entry.UnsignedDecimal(1) == frame &&
+                entry.HexWord(2) is >= 0x4000 and <= 0x7fff ? entry.HexWord(2) :
+                throw entry.Invalid(2, "ordered native animation cursor")).ToArray();
+        }
+        if (cursorTable.Rows.Count != cursors.Sum(animation => animation.Length))
+            throw new InvalidOperationException($"{cursorTable.Path}: unexpected cursor rows.");
         return new(row.HexWord(1), row.HexByte(2), row.HexByte(3), row.HexByte(4),
-            row.HexByte(5), row.HexByte(6), row.HexByte(7),
-            [row.RequiredString(8), row.RequiredString(9), row.RequiredString(10), row.RequiredString(11)]);
+            row.HexByte(5), row.HexByte(6), row.HexByte(7), animations, cursors);
     }
 }

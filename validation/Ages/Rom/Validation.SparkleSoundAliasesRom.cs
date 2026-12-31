@@ -133,6 +133,14 @@ public sealed partial class ValidationRoot
             }
             if (!queenCase)
             {
+                foreach (var sparkle in _entities.Entities<InteractionSparkleEffect>())
+                {
+                    int at = NativeAdmissionChildren(native, 0x84, 0).Single(address =>
+                        native[address + 0x0b] == (int)sparkle.Position.Y && native[address + 0x0d] == (int)sparkle.Position.X);
+                    FailIf(native[at + 0x03] != sparkle.NativeVar03 || native[at + 0x09] != sparkle.SourceAngle ||
+                        sparkle.NativeState != 0 && native[at + 0x1a] != sparkle.NativeVisibleFlags,
+                        "Tingle writes the angle register, not var03; the original selects behind-Link draw priority.");
+                }
                 Application.StepLogicalUpdates(35, Vector2.Zero, batched: batched, afterUpdate: SourceChildren);
                 FailIf(_entities.Entities<InteractionSparkleEffect>().Count != free || NativeAdmissionChildren(native, 0x84, 0).Length != free,
                     "Admitted Kooloo children must retain their terminal animation through update 36.");

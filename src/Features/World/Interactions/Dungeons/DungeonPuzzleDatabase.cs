@@ -8,6 +8,53 @@ internal class DungeonPuzzleDatabase
     private IReadOnlyList<CutsceneCommand>? _enemyClearChestCommands;
     internal IReadOnlyList<CutsceneCommand> EnemyClearChestCommands => _enemyClearChestCommands ??=
         CutsceneCommandCatalog.Load(_root+"cutscenes/enemy_clear_chest_commands.tsv");
+    private IReadOnlyList<CutsceneCommand>? _shutterCommands;
+    internal IReadOnlyList<CutsceneCommand> ShutterCommands => _shutterCommands ??=
+        CutsceneCommandCatalog.Load(_root + "cutscenes/enemy_shutter_commands.tsv");
+    private int[]? _shutterCursors;
+
+    internal int ShutterEntry(int subId)
+    {
+        if (subId is not (>= 4 and <= 11 or >= 0x10 and <= 0x13)) throw new ArgumentOutOfRangeException(nameof(subId));
+        string direction = (subId & 3) switch
+        {
+            0 => "up", 1 => "right", 2 => "down", _ => "left"
+        };
+        string entry = (subId < 8 ? "doorController_controlledByTriggers_" :
+            subId < 0x10 ? "doorController_shutUntilEnemiesDead_" :
+            "doorController_closeAfterLinkEnters_") + direction;
+        return ShutterCommands.Single(command => command.Source.Script == entry &&
+            command is CutsceneSetCollisionRadiiCommand).Source.CommandIndex;
+    }
+
+    internal int MinecartShutterEntry(int subId)
+    {
+        string name = subId switch
+        {
+            0 => "doorOpenerScript",
+            0x0c => "doorController_minecartDoor_up",
+            0x0d => "doorController_minecartDoor_right",
+            0x0e => "doorController_minecartDoor_down",
+            0x0f => "doorController_minecartDoor_left",
+            _ => throw new ArgumentOutOfRangeException(nameof(subId))
+        };
+        return ShutterCommands.First(command => command.Source.Script == name).Source.CommandIndex;
+    }
+
+    internal int ShutterCursor(int instruction) =>
+        (_shutterCursors ??= LoadShutterCursors())[instruction];
+
+    private int[] LoadShutterCursors()
+    {
+        var table = GeneratedTable.Load(_root + "cutscenes/enemy_shutter_script_cursors.tsv",
+            new("Door shutter native script continuations", GeneratedTableKeySemantics.Ordered,
+                ["index", "cursor"], headerRequired: true));
+        if (table.Rows.Count != ShutterCommands.Count)
+            throw new InvalidOperationException("Door shutter command and native cursor counts differ.");
+        return table.Rows.Select((row, i) => row.UnsignedDecimal(0) == i && row.HexWord(1) is >= 0x4000 and <= 0x7fff
+            ? row.HexWord(1) : throw row.Invalid(1, "ordered door shutter native cursor")).ToArray();
+    }
+
     private readonly Dictionary<string,int> _puzzleConstants = new(StringComparer.Ordinal);
     internal int PushableBlock => PuzzleConstant("pushable-block");
     internal int PushDelay => PuzzleConstant("push-delay");

@@ -14,7 +14,24 @@ internal sealed partial class KingMoblinBomb : EnemyCharacter, ITerrainShadowSou
     internal int Fuse { get; private set; }
     internal int Flashes { get; private set; }
     internal int ZFixed => _motion.ZFixed;
+    internal int NativePartId => Small ? PartId.Bomb : PartId.KingMoblinBomb;
+    internal int NativeAngle => _angle;
+    internal int NativeSpeed => _speed;
+    internal int SpeedZ => _motion.SpeedZ;
+    internal int FlashLimit => _flashLimit;
+    internal bool DamagedLink => _damagedLink;
+    internal int NativeContactDamage => unchecked((byte)(-2 * Boss.Data.Actor(NativePartId).DamageQuarters));
+    // Both handlers select one fixed priority bucket and explicitly control
+    // terrain effect bit6. The common outgoing draw rejection clears all bits.
+    internal int NativeVisibleFlags => Visible
+        ? 0x80 | (_terrainEffects ? 0x40 : 0) | ObjectDrawPriority.ToVisibleBucket(ZIndex)
+        : 0;
+    internal int NativePartOamFlags =>
+        (State == (Small ? 3 : 5) ? 8 : 0) | Animation.BasePalette;
     internal int Radius { get; private set; }
+    // partLoadGraphicsAndProperties installs the descriptor; partCode47 sets bit7 on landing.
+    internal int NativeSmallBombCollisionType => Boss.Data.SmallBombCollisionType | (State==3 ? 0x80 : 0);
+    internal int NativeSmallBombCollisionMode => Boss.Data.SmallBombCollisionMode;
     internal bool Held => !Small && State==2 && !_released;
     internal bool ReservedBraceletChildActive => _braceletThrow?.Active == true;
     internal NativeBraceletThrow? ReservedThrow => _braceletThrow;
@@ -34,7 +51,8 @@ internal sealed partial class KingMoblinBomb : EnemyCharacter, ITerrainShadowSou
         if(minion is null) boss.Bomb=this; else minion.Bomb=this;
         // ecom_spawnProjectile copies high XYZ into a freshly cleared PART.
         InitializeEnemy((minion?.Position ?? boss.Position).Floor(),
-            EnemyCharacterConfiguration.FromImported(boss.Data.Actor(minion is null?0x3f:0x47)),positionedOam:true);
+            EnemyCharacterConfiguration.FromImported(boss.Data.Actor(NativePartId)),positionedOam:true,
+            animationNativeCursors:boss.Data.BombCursors(Small));
         CopyPositionHigh(minion?.Position??boss.Position,minion?.ZFixed??boss.ZFixed);
         _angle=minion is null?boss.Angle:0;
         Name=minion is null?"KingMoblinBomb":"KingMoblinMinionBomb";
@@ -42,7 +60,8 @@ internal sealed partial class KingMoblinBomb : EnemyCharacter, ITerrainShadowSou
             _braceletThrow = new(boss.World.Room, 0, () => Held, () => !IsDead && State == 2 && _released && !_settled,
                 () => Position, () => ZFixed, (position, zHigh) => CopyPositionHigh(position, zHigh << 8),
                 _ => { _released = true; _holder = null; }, () => _settled = true,
-                ApplyMovementSpeed, BraceletWeightDatabase.For(AssetRoot), boss.World.Throwing);
+                ApplyMovementSpeed, BraceletWeightDatabase.For(AssetRoot), boss.World.Throwing,
+                angle => _angle = angle);
 
     }
     internal void Throw(int angle,int? speedZ,int? speed=null,bool terrainEffects=true)
@@ -169,9 +188,10 @@ internal sealed partial class KingMoblinBomb : EnemyCharacter, ITerrainShadowSou
         // both native handlers write oamFlags=$0a: bit 3 selects the
         // persistent common-sprites bank, not the common-items bomb sheet.
         var explosion=Boss.World.Throwing;
-        var record=Boss.Data.Actor(Small?0x47:0x3f) with {
+        var record=Boss.Data.Actor(NativePartId) with {
             Sprites=[explosion.ExplosionSprite],TileBase=explosion.ExplosionTileBase,Palette=explosion.ExplosionPalette};
-        InitializeEnemy(Position,EnemyCharacterConfiguration.FromImported(record),initialAnimation:1,positionedOam:true);
+        InitializeEnemy(Position,EnemyCharacterConfiguration.FromImported(record),initialAnimation:1,positionedOam:true,
+            animationNativeCursors:Boss.Data.BombCursors(Small));
         ZIndex=Small?ObjectDrawPriority.FixedLowPriorityZIndex:ObjectDrawPriority.BehindLinkZIndex;
         State=Small?3:5; Radius=0; Boss.World.Sound(SoundId.SndExplosion);
     }
@@ -180,14 +200,18 @@ internal sealed partial class KingMoblinBomb : EnemyCharacter, ITerrainShadowSou
     {
         // PART_BOMB $47 uses collisionEffect02 after all objects; $3f
         // explicitly damages Link inside its part handler instead.
-        if(Small && !IsDead && State==3) DamageLink(player);
+        if(!Small || IsDead || State==0 || (NativeSmallBombCollisionType & 0x80)==0) return;
+        var collisions=ObjectCollisionDatabase.For(AssetRoot);
+        if(collisions.PartEnabled(NativeSmallBombCollisionType,ItemCollisionType.Link) &&
+            collisions.Effect(NativeSmallBombCollisionMode,ItemCollisionType.Link)==CollisionEffect.DamageLink)
+            DamageLink(player);
     }
     private void DamageLink(Player player)
     {
         if(!Small && Radius==0 || _damagedLink || !player.NativeObjectVulnerable ||
             Small && !RoomEntityManager.ObjectCollisionZOverlaps(ZFixed>>8,player.EnemyContactZ,7) ||
             !RoomEntityManager.ObjectCollisionXYOverlaps(BlastBounds(),new Rect2(player.EnemyContactPosition-new Vector2(5,5),new Vector2(10,10)))) return;
-        _damagedLink=player.ApplyEnemyContactDamage(Position,Boss.Data.Actor(Small?0x47:0x3f).DamageQuarters,
+        _damagedLink=player.ApplyEnemyContactDamage(Position,Boss.Data.Actor(NativePartId).DamageQuarters,
             RingDamageSource.Generic,Small?0x22:20,Small?0x0f:0x10);
     }
     internal bool TryUseBracelet(Player player,Vector2I direction)

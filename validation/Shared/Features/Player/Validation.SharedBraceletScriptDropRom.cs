@@ -57,16 +57,33 @@ public sealed partial class ValidationRoot
                     player.PatchCollisionsEnabled != ((native[0xd024] & 0x80) != 0),
                     $"{game}: full grounded Link visit must restore both native collision gates despite the lift animation; collision={native[0xd024]:x2}, native={native.LinkVulnerable()}, clone={player.NativeScriptLinkVulnerable}.");
 
+                var collisionSlot = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                FailIf(!player.NativeLinkCollisionTypePublished || collisionSlot.fields["collision_type"] is not int collisionType ||
+                    collisionType != native[0xd024], $"{game}: grounded Link restores the actual collision type register after lift initialization.");
+
                 void CompareChild(string stage)
                 {
-                    var slot = TasObjectSlots.Capture(session, player, true).Slots["item"][6];
+                    var capture = TasObjectSlots.Capture(session, player, true).Slots;
+                    var slot = capture["item"][6];
+                    var link = capture["special"][0];
+                    if (stage is "before drop" or "after recoil")
+                        FailIf(!link.fields.TryGetValue("related_obj2", out var held) || held is not int pointer ||
+                            pointer != native.Word(0xd018), $"{game}: active metatile relation differs at {stage}.");
+                    else
+                        FailIf(link.fields.ContainsKey("related_obj2"),
+                            $"{game}: no longer consume stale metatile pointer after scripted release.");
                     var fields = slot.fields;
                     FailIf(!slot.occupied.GetValueOrDefault() || native[0xdc00] == 0 ||
+                        !fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[0xdc00] ||
                         Convert.ToInt32(fields["state"]) != native[0xdc04] ||
                         Convert.ToInt32(fields["x_fixed"]) != native.Word(0xdc0c) ||
                         Convert.ToInt32(fields["y_fixed"]) != native.Word(0xdc0a) ||
                         Convert.ToInt32(fields["z_fixed"]) != unchecked((short)native.Word(0xdc0e)),
-                        $"{game}: {stage} must preserve the native child state and XYZ, clone={System.Text.Json.JsonSerializer.Serialize(fields)} native={native[0xdc04]}/{native.Word(0xdc0c)}/{native.Word(0xdc0a)}/{unchecked((short)native.Word(0xdc0e))}.");
+                        $"{game}: {stage} must preserve the native child admission, state and XYZ, clone={System.Text.Json.JsonSerializer.Serialize(fields)} native enabled={native[0xdc00]}, state/XYZ={native[0xdc04]}/{native.Word(0xdc0c)}/{native.Word(0xdc0a)}/{unchecked((short)native.Word(0xdc0e))}.");
+                    if (native[0xdc04] == 3)
+                        FailIf(Convert.ToInt32(fields["speed_z"]) != unchecked((short)native.Word(0xdc14)) ||
+                            Convert.ToInt32(fields["var39"]) != native[0xdc39],
+                            $"{game}: {stage} actual vertical velocity or weight gravity differs.");
                 }
 
                 CompareChild("before drop");
@@ -102,7 +119,7 @@ public sealed partial class ValidationRoot
                 if (batched) session.Entities.Clear();
                 else session.Entities.ClearPhysicalPlayerItems();
                 var cleared = TasObjectSlots.Capture(session, player, true).Slots["item"][6];
-                FailIf(native[0xdc00] != 0 || cleared.occupied != false ||
+                FailIf(native[0xdc00] != 0 || memory.ReadWramByte(0xdc00) != 0 || cleared.occupied != false ||
                     bracelet.LiftedObject is not null || bracelet.State != BraceletState.Idle,
                     $"{game}: clearItems must delete the airborne reserved Bracelet child without an impact.");
             });

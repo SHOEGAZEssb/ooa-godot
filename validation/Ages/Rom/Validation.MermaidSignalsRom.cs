@@ -91,6 +91,7 @@ public sealed partial class ValidationRoot
                     _saveData.GetRoomFlags(5,0x38) != rom[0xca38] ||
                     orb.PendingHit != ((rom[o+0x2a]&0x80) != 0) || orb.HitLockout != -unchecked((sbyte)rom[o+0x2b]),
                     context+": script lifecycle/shared writes/orb contact differs.");
+                CompareSignalScriptSlot(script, rom, s, context);
                 var parts=_entities.Entities<BridgeSpawnerRoomEntity>();
                 int[] native=Enumerable.Range(0,16).Select(slot => 0xd0c0+slot*256)
                     .Where(a => rom[a] != 0 && rom[a+1] == 0x0c).ToArray();
@@ -150,6 +151,20 @@ public sealed partial class ValidationRoot
         GD.Print("Validated clean-US Mermaid orb/bridge actual Sword contact, script carry/order, full-pool failure, timed northward half-steps, text pause and flag-backed re-entry in split/batched gameplay.");
     }
 
+    private void CompareSignalScriptSlot(DungeonSignalScriptRoomEntity script, SomariaRom rom, int at, string context)
+    {
+        if (script.Finished || rom[at] == 0) return;
+        var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(at >> 8) & 15];
+        FailIf(slot.occupied != true, context + ": signal script physical owner missing.");
+        foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4) })
+            FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[at + offset],
+                context + $": signal script {field} {value}/{rom[at + offset]}.");
+        if (script.Initialized)
+            FailIf(Convert.ToInt32(slot.fields["counter2"]) != rom[at + 7], context + ": signal counter2 alias differs.");
+        if (script.Initialized || script.UsesWaitCounter)
+            FailIf(Convert.ToInt32(slot.fields["counter1"]) != rom[at + 6], context + ": native conjunction wait differs.");
+    }
+
     [Godot.IgnoreMember]
     private void ValidateMermaidConjunctionRom()
     {
@@ -190,6 +205,7 @@ public sealed partial class ValidationRoot
                     door.Finished != (rom[0xd240] == 0) || !door.Finished &&
                         (SomariaPrivate<int>(door,"_counter") != rom[0xd246] || door.Counter2Alias != rom[0xd247]),
                     $"{context}: script/door clock or shared trigger handoff differs (${_entities.ActiveTriggers:x2}/${rom[0xcca0]:x2}).");
+                CompareSignalScriptSlot(script, rom, 0xd340, context);
                 foreach (var button in buttons)
                 {
                     int a=0xd0c0+slots.RequireIndex(button)*256;
@@ -198,7 +214,13 @@ public sealed partial class ValidationRoot
                 FailIf(RandomDiffers(seed, rom[0xff94], rom[0xff95], rom.RandomCalls) ||
                     !sounds.Requests.Where(cue => cue != SoundId.SndText).SequenceEqual(rom.Sounds),context+": shared RNG/ordered cues differ.");
             });
-            Step(); Step(cane:true); Step(26);
+            Step();
+            // A cross-slot write to $47 must postpone the actual signal program,
+            // and the usual interpreter death/text gate precedes its decrement.
+            _entities.InteractionSlots.WriteCounter2(3, 3); rom[0xd347]=3;
+            _dialogue.ShowGameplayMessage("Signal alias pause",120); rom[0xcba0]=1; Step(2);
+            _dialogue.Close(); rom[0xcba0]=0; Step(4);
+            Step(cane:true); Step(26);
             FailIf(_entities.ActiveTriggers != 0x81 || _currentRoom.GetPackedStorageMetatile(0x07) != 0x78,
                 "The actual Cane must cover only button$45; one input must leave trigger2 and the shutter closed.");
             Step(80,16);

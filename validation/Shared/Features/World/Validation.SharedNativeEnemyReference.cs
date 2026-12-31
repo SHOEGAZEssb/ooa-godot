@@ -19,6 +19,25 @@ public sealed partial class ValidationRoot
         return native;
     }
 
+    // partCode1d's source-linked state and its own recoil bytes survive
+    // independently of the enemy body. Check the actual owner in both ROMs.
+    private static void CompareEnemySwordPayload(BraceletRom native, RoomEntityManager entities, EnemySwordRoomEntity blade, int address, string context)
+    {
+        FailIf(entities.PartSlots.ReadPublishedEnabled(blade) != native[address] ||
+            native[address + 1] != PartId.EnemySword || native[address + 2] != 0 ||
+            blade.NativeState != native[address + 4] || blade.NativeParentId != native[address + 0x30] ||
+            blade.Node.Visible != ((native[address + 0x1a] & 0x80) != 0) ||
+            blade.InvincibilityCounter != unchecked((sbyte)native[address + 0x2b]) ||
+            blade.KnockbackAngle != native[address + 0x2c] || blade.KnockbackCounter != native[address + 0x2d],
+            $"{context}: native sword payload state, owner ID, visibility or recoil differs.");
+        FailIf(blade.NativeParentAddress != native.Word(address + 0x16) ||
+            blade.NativeCollisionRadii is not { } radii ||
+            radii.Y != native[address + 0x26] || radii.X != native[address + 0x27] ||
+            blade.NativeCollisionType != native[address + 0x24] ||
+            blade.NativeCollisionMode != native[address + 0x25] || blade.NativeDamage != native[address + 0x28],
+            $"{context}: native enemy blade parent address or actual collision geometry differs.");
+    }
+
     // fill vacant dynamic pages independently with silent exclamation marks.
     // the default lifetime keeps the pool full at contact and frees it before the swing ends.
     private static void FillClinkSlots(RoomEntityManager entities, Func<int, byte> read,

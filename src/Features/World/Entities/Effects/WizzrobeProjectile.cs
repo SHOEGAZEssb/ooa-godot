@@ -16,7 +16,11 @@ internal sealed partial class WizzrobeProjectile : TransitionOffsetNode2D
     internal bool PendingCollision { get; private set; }
     internal bool Finished { get; private set; }
     internal bool CollisionEnabled { get; private set; } = true;
+    private int _reactionMask;
+    internal int? NativeReactionMask => State != 0 && CollisionEnabled && !Finished ? _reactionMask : null;
     internal int AnimationIndex => _animation.AnimationIndex;
+    internal int NativeRenderOamFlags => _animation.BasePalette; // partData $1f, bank zero
+    internal int NativeRenderVisibleFlags => 0x80 | ObjectDrawPriority.ToVisibleBucket(ZIndex);
     internal Rect2 CollisionBounds => new(Position - Vector2.One * (_data.PartData[2].Value & 15),
         Vector2.One * ((_data.PartData[2].Value & 15) * 2));
     internal WizzrobeProjectile(EnemyProjectileVisualRecord visual, OracleRoomData room, OracleRuntimeState memory,
@@ -38,6 +42,7 @@ internal sealed partial class WizzrobeProjectile : TransitionOffsetNode2D
         if (PendingCollision) { Delete(); return; }
         if (State == 0)
         {
+            _reactionMask = HostileProjectileLifecycle.StandardPartReactionMask;
             State = 1; Visible = true;
             ZIndex = ObjectDrawPriority.FromVisible(_data.PartState[1].Value);
             _animation.SetAnimation(Angle >> 3);

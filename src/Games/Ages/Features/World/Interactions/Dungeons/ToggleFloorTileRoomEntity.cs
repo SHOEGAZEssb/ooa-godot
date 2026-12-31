@@ -16,6 +16,8 @@ internal sealed partial class ToggleFloorTileRoomEntity : Node2D, IRoomEntity, I
 
     public Node2D Node => this;
     public bool Finished { get; private set; }
+    internal int TilePosition => _tilePosition;
+    internal int TakeoffPosition => _takeoffPosition;
 
     internal ToggleFloorTileRoomEntity(byte tilePosition,byte takeoffPosition,int firstTile,
         Func<OracleRoomData> activeRoom,Func<byte,byte,bool> setTile,Action<int> playSound)

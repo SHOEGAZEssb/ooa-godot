@@ -33,6 +33,16 @@ public sealed partial class ValidationRoot
                     if (opened is int textId) nativeText = textId;
                     if (!rom.Active) nativeText = 0;
                     updates++;
+                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][actorSlot];
+                    int originalAddress = 0xd040 + actorSlot * 256;
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2) })
+                        FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[originalAddress + offset],
+                            $"Past Bipin actual physical {field} differs at update {updates}.");
+                    if (rom[originalAddress+4] != 0 && (rom[originalAddress+0x1a]&0x80) != 0)
+                        foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("oam_flags",0x1c) })
+                            FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=rom[originalAddress+offset],
+                                $"Past Bipin actual renderer {field} {value}/{rom[originalAddress+offset]}.");
+
                     bool roomFlag = (rom[0xc8fc] & OracleSaveData.RoomFlagItem) != 0;
                     var gift = _entities.InteractionSlots.At(giftSlot)?.PresentationNode as GroundTreasurePickup;
                     bool nativeGift = rom[giftAddress] != 0;

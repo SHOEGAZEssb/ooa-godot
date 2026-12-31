@@ -5,6 +5,41 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateGibdoPhysicalReplacementRom()
+    {
+        foreach (bool batched in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(4, 0x6e);
+            var owner = _entities.EntityAdapters<GibdoRoomEntity>().First();
+            F1Retain(owner);
+            var actor = (GibdoCharacter)owner.Node;
+            int index = _entities.EnemySlots.IndexOf(owner), at = 0xd080+index*256;
+            var placed = SharedNativeEnemyReference(_rooms, _player, EnemyId.Gibdo);
+            placed[0xcd00] = 0;
+            placed.GeneratePlacementBuffer();
+            var declaration = NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot)
+                .PlacementInstruction(4, 0x6e, null, EnemyId.Gibdo, 0, actor.Position);
+            FailIf(declaration.Opcode != 7, "The original Gibdo room must begin with a fixed source enemy.");
+            placed.ParseObjectStream([0xf7, (byte)declaration.Flags, (byte)declaration.Id,
+                (byte)declaration.SubId, (byte)declaration.Y, (byte)declaration.X, 0xff]);
+            FailIf(index != 0 || placed[at+1] != EnemyId.Gibdo || _entities.EnemySlots.ReadPublishedEnabled(owner) != placed[at],
+                "Independent original Gibdo placement must have the same physical admission.");
+            // Declared terminal burning boundary; the original update owns
+            // the actual enemyReplaceWithID write, not a staged child value.
+            F1Set(actor, "<State>k__BackingField", 10);
+            F1Set(actor, "<Counter>k__BackingField", 1);
+            actor.Health = 1;
+            var native = F1Native(EnemyId.Gibdo, 0, 10, actor.Position);
+            native[at] = placed[at]; native[at+6] = 1; native[at+0x29] = 1;
+            StepGameplayUpdates(1, Vector2.Zero, batched: batched, afterUpdate: () => F1Enemy(native));
+            var replacement = _entities.EnemySlots.Resolve(index);
+            FailIf(replacement?.Node is not StalfosCharacter || native[at+1] != EnemyId.Stalfos || native[at+2] != 2 ||
+                _entities.EnemySlots.ReadPublishedEnabled(replacement) != native[at],
+                "Gibdo replacement must retain the actual original killable index on the same enemy page.");
+        }
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateSkullDungeonGibdos()
     {
         var database = new EnemyDatabase(AgesGameContent.AssetRoot);

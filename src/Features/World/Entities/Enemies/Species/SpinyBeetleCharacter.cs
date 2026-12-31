@@ -16,6 +16,9 @@ internal partial class SpinyBeetleCharacter : CoveredEnemyCharacter
     private int _counter2;
     private int _angle;
     private bool _parentVisible;
+    private bool _parentTerrainEffects;
+    internal int NativeParentVisibleFlags => (_parentVisible ? 0x80 : 0) |
+        (_parentTerrainEffects ? 0x40 : 0) | ObjectDrawPriority.ToVisibleBucket(ZIndex);
     private bool _coverProtects;
     private bool _linkContactPending;
     private Func<SpinyBeetleCharacter, bool> _createCover = null!;
@@ -49,6 +52,8 @@ internal partial class SpinyBeetleCharacter : CoveredEnemyCharacter
         _createCover = createCover;
         _coverProtects = true;
         _parentVisible = false;
+        _parentTerrainEffects = false;
+        ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex; // cleared native draw bucket before first charge
         SetCollisionRadii(
             Behavior.CoveredCollisionRadius,
             Behavior.CoveredCollisionRadius);
@@ -179,6 +184,8 @@ internal partial class SpinyBeetleCharacter : CoveredEnemyCharacter
         _state = SpinyBeetleState.CoveredCharging;
         _counter1 = Behavior.ChargeFrames;
         _parentVisible = true;
+        _parentTerrainEffects = true;
+        ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex; // objectSetVisiblec3
         QueueRedraw();
     }
 
@@ -195,6 +202,8 @@ internal partial class SpinyBeetleCharacter : CoveredEnemyCharacter
         _state = SpinyBeetleState.ExposedWaiting;
         _counter1 = Behavior.RevealFrames;
         _parentVisible = true;
+        _parentTerrainEffects = true;
+        ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex; // objectSetVisiblec3
         SetCollisionRadii(
             Behavior.ExposedCollisionRadius,
             Behavior.ExposedCollisionRadius);

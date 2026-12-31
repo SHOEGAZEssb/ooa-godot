@@ -63,6 +63,13 @@ public sealed partial class ValidationRoot
                     string context = $"Mermaid era wall$5:${room:x2} batch={batch} update{update}";
                     CompareSomariaMotionRom(rom,context);
                     FailIf(mirror.Finished != (rom[p] == 0),context+": mirror lifetime differs.");
+                    if (!mirror.Finished)
+                    {
+                        var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(p-0xd040)/256];
+                        foreach (var (field, offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                            FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[p+offset],
+                                $"{context}: mirror native {field} differs.");
+                    }
                     for (int index = 0; index < 256; index++)
                         FailIf(_saveData.GetRoomFlags(5,index) != rom[0xca00+index],$"{context}: flags$5:${index:x2} differ.");
                     for (int index = 0; index < 0xb0; index++)

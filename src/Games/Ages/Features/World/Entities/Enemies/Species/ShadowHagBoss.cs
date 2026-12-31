@@ -35,6 +35,8 @@ internal sealed partial class ShadowHagBoss : EnemyCharacter
     private bool _initialized;
     private Action _initializeBossRoom = null!;
     private bool _introActive;
+    private NativeScriptInputControl? _introInput;
+    internal void RetireIntroInput() => _introInput?.Cancel();
     private bool _spawnFailed;
     private bool _dying;
     private bool _deathReady;
@@ -136,9 +138,9 @@ internal sealed partial class ShadowHagBoss : EnemyCharacter
                     return;
                 // The native enemy sets wDisabledObjects only after wcc93 reaches zero.
                 _introActive = true;
+                (_introInput ??= new(world.RuntimeState)).SetDisabledObjects(1);
                 _disableLink();
-                if (!TrySpawnNativePart(new BossShadowSpawn(
-                    () => Position,
+                if (!TrySpawnNativePart(new BossShadowSpawn(this,
                     () => _zFixed >> 8,
                     () => !IsDead,
                     Size: 1,
@@ -194,6 +196,9 @@ internal sealed partial class ShadowHagBoss : EnemyCharacter
                 }
                 BeginReturningToGround();
                 _introActive = false;
+                // enemyBoss_beginBoss releases both native gates.
+                (_introInput ??= new(world.RuntimeState)).SetDisabledObjects(0);
+                _introInput.SetMenuDisabled(0);
                 _enableLink();
                 _playSound(SoundId.MusBoss);
                 AdvanceAnimation();

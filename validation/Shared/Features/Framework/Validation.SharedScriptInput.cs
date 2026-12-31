@@ -3,12 +3,78 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private sealed class ScriptButtonProtectionFixture(Player player) : CutsceneCommandHost
+    {
+        internal bool Pressed;
+        protected override Player NativeButtonProtectionPlayer => player;
+        public override bool DialogueOpen => false;
+        public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "Self";
+        public override bool TryConsumeActorButton(CutsceneActorId actor)
+        {
+            bool result = Pressed;
+            Pressed = false;
+            return result;
+        }
+        public override void ScriptEnded() { }
+    }
+
+    private static void CheckNativeScriptButtonProtection(Player player, OracleRuntimeState memory, OracleGame game)
+    {
+        var native = new LinkCollisionRom(game: game);
+        var host = new ScriptButtonProtectionFixture(player);
+        var command = new CutsceneCommandSource("script-button-fixture", "checkabutton", 0, 1, "checkabutton");
+        var runner = new CutsceneCommandRunner(host);
+        byte oldIndex = memory.ReadField("wLinkObjectIndex");
+        try
+        {
+            foreach (byte active in new byte[] { 0xd0, 0xd1 })
+            {
+                memory.SetField("wLinkObjectIndex", active);
+                native[memory.FieldAddress("wLinkObjectIndex")] = active;
+                int address = active << 8;
+                player.ResetLinkInvincibility();
+                native[0xd02b] = 0;
+                native[0xd02d] = 0;
+                memory.SetWramByte(CompanionRuntimeState.InvincibilityCounter, 0);
+                memory.SetWramByte(CompanionRuntimeState.KnockbackCounter, 7);
+                native[0xd12b] = 0;
+                native[0xd12d] = 7;
+                int Protection() => active == 0xd0
+                    ? unchecked((byte)(int)player.InvincibilityFrames)
+                    : memory.ReadWramByte(CompanionRuntimeState.InvincibilityCounter);
+                int Recoil() => active == 0xd0
+                    ? (int)player.KnockbackFrames : memory.ReadWramByte(CompanionRuntimeState.KnockbackCounter);
+                runner.Start([new CutsceneCheckAButtonCommand(command, "Self"),
+                    new CutsceneEndCommand(command with { CommandIndex = 1, Opcode = "scriptend" })]);
+                runner.AdvanceFrame();
+                FailIf(!runner.Active || Protection() != native[address + 0x2b] || Recoil() != native[address + 0x2d],
+                    $"{game}: a blocked checkabutton must not publish protection.");
+                host.Pressed = true;
+                // The original checkabutton calls the shared func_0c_4177
+                // only after it consumes a nonzero pressed-A byte.
+                native.Call(0x4177, bank: game == OracleGame.Ages ? 0x0c : 0x0b);
+                runner.AdvanceFrame();
+                FailIf(runner.Active || Protection() != native[address + 0x2b] || Recoil() != native[address + 0x2d] ||
+                    (active == 0xd1 && player.InvincibilityFrames != 0),
+                    $"{game}: successful checkabutton must protect the active native object {active:x2} only.");
+            }
+        }
+        finally
+        {
+            memory.SetField("wLinkObjectIndex", oldIndex);
+            memory.SetWramByte(CompanionRuntimeState.InvincibilityCounter, 0);
+            memory.SetWramByte(CompanionRuntimeState.KnockbackCounter, 0);
+            player.ResetLinkInvincibility();
+        }
+    }
+
     private static void CheckSharedScriptInput(GameRoot root, bool batched)
     {
         var rooms = root._gameplaySession!.Rooms;
         var memory = rooms.RuntimeState;
         var game = rooms.SaveData.Game;
         var player = root._scene.Player;
+        CheckNativeScriptButtonProtection(player, memory, game);
         var first = new NativeScriptInputControl(memory);
         var second = new NativeScriptInputControl(memory);
         var native = new BraceletRom(rooms.CurrentRoom, player.PrecisePosition, 2, 0xff, game: game);

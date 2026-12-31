@@ -65,7 +65,19 @@ public sealed partial class ValidationRoot
                         (clink && !recoil && player.HealthQuarters != hp) ||
                         player.PrecisePosition != xy,
                         $"{game}: blade trap clink update {update}: HP {player.HealthQuarters}/{native.ReadNativeByte(hpAddress)}, position {player.PrecisePosition}/{xy}.");
-                    var slots = TasObjectSlots.Capture(session, player, true).Slots["enemy"];
+                    var physical = TasObjectSlots.Capture(session, player, true).Slots;
+                    var child = physical["item"][0];
+                    if (child.occupied == true)
+                    {
+                        FailIf(child.fields["knockback_counter"] is not int counter || counter != native[0xd62d],
+                            $"{game}: native sword recoil counter differs on update {update}.");
+                        if (native[0xd62d] != 0)
+                            FailIf(child.fields["knockback_angle"] is not int angle || angle != native[0xd62c],
+                                $"{game}: native sword recoil angle differs during active transfer.");
+                        else
+                            FailIf(child.fields.ContainsKey("knockback_angle"), "Stale sword recoil angle must not be captured.");
+                    }
+                    var slots = physical["enemy"];
                     for (int index = 0; index < traps.Count; index++)
                     {
                         int slot = 0xd080 + index * 0x100;
@@ -74,6 +86,7 @@ public sealed partial class ValidationRoot
                         FailIf(trap.InvincibilityCounter != unchecked((sbyte)native[slot + 0x2b]) ||
                             trap.NativeHitPending != ((native[slot + 0x2a] & 0x80) != 0) ||
                             Convert.ToInt32(captured["invincibility_counter"]) != native[slot + 0x2b] ||
+                            Convert.ToInt32(captured["var3e"]) != native[slot + 0x3e] ||
                             trap.Position != new Vector2(native.Word(slot + 12) / 256f, native.Word(slot + 10) / 256f),
                             $"{game}: blade trap {index} update {update}: invincibility byte, JUST_HIT or movement differs from native.");
                     }
@@ -154,6 +167,13 @@ public sealed partial class ValidationRoot
                             native.Word(slot + 10) / 256f) || player.HealthQuarters != native.ReadNativeByte(hpAddress),
                         $"{game}: trap ${id:x2}:${subid:x2} body contact update {update}: hit {trap.NativeHitPending}/{pending}, " +
                         $"position {trap.Position}/{new Vector2(native.Word(slot + 12) / 256f, native.Word(slot + 10) / 256f)}; HP {player.HealthQuarters}/{native.ReadNativeByte(hpAddress)}.");
+                    if (pending)
+                    {
+                        var link = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                        FailIf(!link.fields.TryGetValue("var2a", out var contact) ||
+                            Convert.ToInt32(contact) != native[0xd02a],
+                            $"{game}: trap actual incoming reaction mask {contact}/{native[0xd02a]}.");
+                    }
                     consumed = hit && !pending;
                     hit |= pending;
                 }

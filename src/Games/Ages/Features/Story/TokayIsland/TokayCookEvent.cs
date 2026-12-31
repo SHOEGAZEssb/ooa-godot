@@ -26,6 +26,7 @@ internal sealed class TokayCookEvent :
     public bool MenusDisabled => BlocksGameplay;
     public override bool BlocksGameplay => _ownsInput;
     internal bool Jumping => _jumping;
+    internal int NativeAwayFromStart => _awayFromStart ? 1 : 0;
 
     public bool Matches(int group, OracleRoomData room) =>
         Context.Entities.Entities<TokayCharacter>().Any(actor =>
@@ -41,6 +42,7 @@ internal sealed class TokayCookEvent :
         StartInfiniteScript(actor, _commands);
         _slot=Context.Entities.EntityAdapters<TokayNpcRoomEntity>().Single(slot=>ReferenceEquals(slot.Npc,actor));
         _slot.NativeUpdate=AdvanceObject;
+        _slot.Cook=this;
     }
 
     public override void UpdateFrame() { } // the physical object slot dispatches this lane.
@@ -57,7 +59,7 @@ internal sealed class TokayCookEvent :
     }
 
     public override void InitializeActorCollisionRadii(string actor) =>
-        RequireScriptActor(actor).InitializeCollisionRadii();
+        RequireScriptActor(actor).InitializeCollisionRadii(OracleGame.Ages);
 
     public override bool RoomFlagSet(int flag) =>
         Context.Rooms.SaveData.HasRoomFlag(
@@ -97,7 +99,7 @@ internal sealed class TokayCookEvent :
 
     protected override void ReleaseScriptActor(TokayCharacter actor)
     {
-        if(_slot is not null)_slot.NativeUpdate=null;
+        if(_slot is not null) { _slot.NativeUpdate=null; _slot.Cook=null; }
         _slot=null;
         actor.ScriptOwnsNativeUpdate = false;
         actor.SetScriptDrawOffset(Vector2.Zero);

@@ -85,6 +85,7 @@ public sealed partial class ValidationRoot
         foreach (bool batched in new[] { false, true }) WithSeasonsVasu(batched, (session, app) =>
         {
             ApproachSeasonsVasu(session, app);
+            session.Save.SetRoomFlag(3, 0x91, OracleSaveData.RoomFlagItem, value: false);
             PressSeasonsVasu(app);
             FailIf(session.Vasu.Stage != EventStage.VasuFirstExplanation || session.Dialogue.SourceTextId != 0x3000 ||
                 session.DisabledObjects != 0x81 || session.Memory.ReadField("wMenuDisabled") != 0x80 ||
@@ -99,16 +100,22 @@ public sealed partial class ValidationRoot
                 "Vasu must initialize a native treasure child before its textbox.");
             app.Step(4, Vector2.Zero, batched: batched);
             FailIf(session.Vasu.Stage != EventStage.VasuRingBoxReward || session.Inventory.RingBoxLevel != 1 ||
-                !session.Link.IsHoldingItemTwoHands || session.Save.HasGlobalFlag(8),
+                !session.Link.IsHoldingItemTwoHands || session.Save.HasGlobalFlag(8) ||
+                session.Save.HasRoomFlag(3, 0x91, OracleSaveData.RoomFlagItem),
                 "Vasu must grant one two-hand Ring Box before committing his tutorial flag.");
             CloseSeasonsVasuText(session, app); app.Step(1, Vector2.Zero);
             FailIf(session.Dialogue.SourceTextId != 0x303f, "Vasu must introduce the Friendship Ring after the box.");
             CloseSeasonsVasuText(session, app);
-            FailIf(session.Dialogue.IsOpen || session.Entities.Entities<GroundTreasurePickup>().Single(treasure => !treasure.Finished).State != PickupState.Spawning,
+            var ringChild = session.Entities.Entities<GroundTreasurePickup>().Single(treasure => !treasure.Finished);
+            FailIf(session.Dialogue.IsOpen || ringChild.State != PickupState.Spawning,
                 "Vasu must initialize a native treasure child before its textbox.");
+            var ringFields = TasObjectSlots.Capture(session.Engine!, session.Link, true).Slots["interaction"][session.Entities.InteractionSlot(ringChild)].fields;
+            FailIf(!ringFields.TryGetValue("var34", out var ringParameter) || Convert.ToInt32(ringParameter) != 0x40,
+                "Vasu's explicit Friendship Ring child must consume the native encoded parameter $40.");
             app.Step(4, Vector2.Zero, batched: batched);
             FailIf(session.Inventory.UnappraisedRingCount != 1 || session.Inventory.UnappraisedRingAt(0) != 0x40 ||
-                !session.Link.IsHoldingItemOneHand, "Vasu must grant unidentified Friendship Ring $00 through its one-hand treasure owner.");
+                !session.Link.IsHoldingItemOneHand || !session.Save.HasRoomFlag(3, 0x91, OracleSaveData.RoomFlagItem),
+                "Vasu must grant unidentified Friendship Ring $00 through its one-hand treasure owner and set ROOMFLAG_ITEM.");
             CloseSeasonsVasuText(session, app); app.Step(1, Vector2.Zero);
             FailIf(session.Dialogue.SourceTextId != 0x3033, "Vasu must hand off to the mandatory appraisal explanation.");
             CloseSeasonsVasuText(session, app);

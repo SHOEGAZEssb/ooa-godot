@@ -6,10 +6,12 @@ namespace Oracles;
 /// source-ordered bridge creation or removal stream at ten-update intervals.
 /// </summary>
 internal sealed partial class ExtendableBridgeRoomEntity :
-    DungeonMechanicRoomEntity, IFixedRoomEntity
+    DungeonMechanicRoomEntity, IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
+    IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
     private readonly DungeonMechanicDatabaseRecord _record;
     private readonly OracleRoomData _room;
+    private readonly Func<OracleRoomData> _activeRoom;
     private readonly DungeonMechanicDatabase _data;
     private readonly OracleRuntimeState _runtime;
     private readonly IReadOnlyList<DungeonTilePatternRecord> _creation;
@@ -30,10 +32,18 @@ internal sealed partial class ExtendableBridgeRoomEntity :
     internal bool BridgePresent => _bridgePresent;
     internal bool UpdatingTiles => _updatingTiles;
     internal int Counter => _counter;
+    internal int NativeSubId => _record.SubId;
+    internal int NativeState => !_initialized ? 0 : _bridgePresent ? 2 : 1;
+    internal int NativeSubstate => _updatingTiles ? 1 : 0;
+    internal byte NativeLastSwitchState => _lastSwitchState;
+    internal int NativePatternTile => (_bridgePresent ? _removal : _creation)[0].Tile;
+    public bool UpdatesDuringDialogue => !_initialized;
+    public bool UpdatesDuringRoomEntityFreeze => !_initialized;
 
     internal ExtendableBridgeRoomEntity(
         DungeonMechanicDatabaseRecord record,
         OracleRoomData room,
+        Func<OracleRoomData> activeRoom,
         DungeonMechanicDatabase data,
         OracleRuntimeState runtime,
         Func<long> animationTick,
@@ -45,6 +55,8 @@ internal sealed partial class ExtendableBridgeRoomEntity :
             throw new ArgumentOutOfRangeException(nameof(record));
         _record = record;
         _room = room;
+        _activeRoom = activeRoom;
+        Visible = false;
         _data = data;
         _runtime = runtime;
         _creation = data.TilePattern(AgesInteractionId.ExtendableBridge, record.Parameter);
@@ -64,15 +76,7 @@ internal sealed partial class ExtendableBridgeRoomEntity :
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns)
     {
-        if (!_initialized)
-        {
-            _initialized = true;
-            int tile = _room.GetMetatile(Position);
-            _bridgePresent = tile >= _data.BridgeFirstTile &&
-                tile < _data.BridgeFirstTile + _data.BridgeTileCount;
-            _lastSwitchState = SwitchState();
-            return;
-        }
+        if (Initialize()) return;
 
         if (!_updatingTiles)
         {
@@ -110,6 +114,27 @@ internal sealed partial class ExtendableBridgeRoomEntity :
         _roomTileChanged();
         _playSound(_data.DoorSound);
     }
+
+    // State zero is admitted during the original restricted interaction pass.
+    // Once initialized, bridge tile streaming waits for ordinary gameplay.
+    private bool Initialize()
+    {
+        if (_initialized) return false;
+        _initialized = true;
+        int tile = _activeRoom().ReadNativeLayoutByte((byte)PackedPosition, _runtime);
+        _bridgePresent = tile >= _data.BridgeFirstTile &&
+            tile < _data.BridgeFirstTile + _data.BridgeTileCount;
+        _lastSwitchState = SwitchState();
+        return true;
+    }
+
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        Initialize();
+        return ScreenTransitionPresentation.Hidden;
+    }
+
+    public void UpdateDuringScreenTransition(RoomEntityFrame frame) => Initialize();
 
     private byte SwitchState() => _runtime.ReadWramByte(
         AgesGameContent.SwitchStateAddress);

@@ -102,6 +102,9 @@ public sealed partial class ValidationRoot
         {
             updates++;
             native.UpdateLinkItems(entities.FrameCounter, 0x80);
+            var fields = TasObjectSlots.Capture(session, player, true).Slots["special"][0].fields;
+            FailIf(!player.NativeWalkVariantPublished || fields["var34"] is not int variant || variant != native[0xd034],
+                $"{game} vine traversal update {updates}: strict TAS WALK graphics variant differs from native $34.");
             byte climbing = native.ReadNativeByte(vineAddress);
             if (climbing == 0xff) climbingUpdates++;
             Vector2 expected = new(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f);
@@ -115,6 +118,26 @@ public sealed partial class ValidationRoot
         FailIf(climbingUpdates == 0 || memory.ReadField("wLinkClimbingVine") != 0 ||
             player.FacingVector != Vector2I.Down,
             $"{game}: vine fixture must climb down facing up and restore ordinary facing on exit.");
+        // The native graphics tail never enters the WALK variant selector
+        // for an alternate special-object ID or a non-WALK animation mode.
+        var graphics = new LinkCollisionRom(game: game);
+        var owner = new object();
+        foreach (var (id, mode) in new[] { (SpecialObjectId.LinkCutscene, 2), (SpecialObjectId.Link, 2),
+                     (SpecialObjectId.LinkCutscene, 0x10) })
+        {
+            player.RequestExternalNativeLinkId(owner, id);
+            player.ConsumeExternalNativeLinkId();
+            memory.SetWramByte(0xd030, (byte)mode); graphics[0xd030] = (byte)mode;
+            graphics[0xd001] = (byte)id;
+            memory.SetWramByte(0xd034, 0x10); graphics[0xd034] = 0x10;
+            graphics.Call(game == OracleGame.Ages ? 0x4553 : 0x4549, bank: 6);
+            player.PublishNativeWalkAnimation();
+            FailIf(player.NativeWalkVariantPublished || memory.ReadWramByte(0xd034) != graphics[0xd034] ||
+                graphics[0xd034] != 0x10,
+                $"{game}: native ID ${id:x2}/mode ${mode:x2} must retain the previous WALK variant.");
+        }
+        player.RequestExternalNativeLinkId(owner, SpecialObjectId.Link);
+        player.ConsumeExternalNativeLinkId();
         GD.Print($"Validated {game} top-down vine entry, downhill facing, half-speed fractions, and exit over {updates} original-ROM updates.");
     }
 }

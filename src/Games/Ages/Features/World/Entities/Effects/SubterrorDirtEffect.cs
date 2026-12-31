@@ -10,6 +10,11 @@ internal sealed partial class SubterrorDirtEffect : FixedEffectNode2D
 
     internal override bool Finished { get; private protected set; }
     internal Texture2D CurrentAnimationTexture => _animation.CurrentTexture;
+    internal int NativeState => _initialized ? 1 : 0;
+    internal int NativeAnimationCounter => _animation.RemainingUpdates;
+    internal int NativeAnimationParameter => _animation.CurrentParameter;
+    internal int NativeRenderOamFlags =>
+        (PartGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x32) & 0xf8) | _animation.BasePalette;
 
     internal void Initialize(
         Vector2 position,

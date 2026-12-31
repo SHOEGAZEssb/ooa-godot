@@ -59,6 +59,9 @@ internal sealed partial class GiantGhiniChild : EnemyCharacter
         _index=index;
         _intro=owner.State==GiantGhiniBossBossState.IntroWait;
         _state=ChildState.Waiting;
+        // Intro state8 copies the parent's visible byte and adds bit6.
+        // Charging or later re-spawn explicitly sets visiblec1.
+        ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex;
         Visible=false;
     }
 
@@ -79,6 +82,7 @@ internal sealed partial class GiantGhiniChild : EnemyCharacter
         {
             _state=ChildState.SpawnDelay;
             _counter=30;
+            ZIndex=ObjectDrawPriority.InFrontOfLinkZIndex;
             Visible=true;
             spawns.Add(new PuzzlePuffSpawn(Position.Floor(),SoundId.SndPoof,ZHigh:_zHigh));
         }
@@ -90,7 +94,7 @@ internal sealed partial class GiantGhiniChild : EnemyCharacter
         if (IsDead) { ReportFinished(); return true; }
         Finish();
         ReportFinished();
-        spawns.Add(new EnemyDeathPuffSpawn(Position,EnemyId:Record.Id,DecrementsRoomCount:true,ZHigh:_zHigh));
+        spawns.Add(new EnemyDeathPuffSpawn(Position,EnemyId:Record.Id,DecrementsRoomCount:true,ZHigh:_zHigh,SourceEnemy:this));
         return true;
     }
 
@@ -135,6 +139,7 @@ internal sealed partial class GiantGhiniChild : EnemyCharacter
                     _counter = 5;
                     _angle = OracleObjectMovement.Shared.RelativeAngle(
                         Position, player.Position);
+                    ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
                     Visible = true;
                 }
                 else Visible = _owner.NativeBodyVisible;

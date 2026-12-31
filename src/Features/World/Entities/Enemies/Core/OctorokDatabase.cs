@@ -8,6 +8,8 @@ internal sealed class OctorokDatabase
     internal static OctorokDatabase For(string root) => Packs.GetOrAdd(root,
         static key => new Lazy<OctorokDatabase>(() => new(key))).Value;
     private readonly Dictionary<int, OctorokRecord> _definitions = new();
+    private readonly Dictionary<int, int[][]> _animationCursors;
+    internal IReadOnlyList<int[]> AnimationCursors(int subId) => _animationCursors[subId];
     internal OctorokProjectileRecord Projectile { get; }
     internal IReadOnlyList<EnemyBehaviorValue> CounterValues { get; }
     internal IReadOnlyList<EnemyBehaviorValue> WalkCounterValues { get; }
@@ -32,6 +34,10 @@ internal sealed class OctorokDatabase
         }
         int expected = root == OracleAssetPack.ForGame(OracleGame.Seasons) ? 4 : 3;
         if (_definitions.Count != expected) throw new InvalidOperationException($"{table.Path}: requires all {expected} supported Octorok definitions.");
+        _animationCursors = EnemyAnimationPlayer.LoadNativeCursors(root, "octorok",
+            _definitions.Values.ToDictionary(definition => definition.SubId,
+                definition => new[] { definition.UpAnimation, definition.RightAnimation,
+                    definition.DownAnimation, definition.LeftAnimation }));
         table = GeneratedTable.Load(root + "effects/octorok_projectile.tsv",
             new("Octorok projectile", GeneratedTableKeySemantics.Ordered,
                 ["sprite", "tile-base", "palette", "radius-y", "radius-x", "damage-quarters",

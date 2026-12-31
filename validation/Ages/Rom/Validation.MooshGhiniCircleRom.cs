@@ -18,6 +18,19 @@ public sealed partial class ValidationRoot
             _saveData.WriteWramByte(0xc6bf, 2); _saveData.SetRoomFlag(1, 0x79, 0x40, true);
             _saveData.WriteWramByte(0xc648, 0); _inventory.LoseTreasure(0x52);
             LoadValidationRoom(0, 0x6c);
+            var original=new BraceletRom(_currentRoom,_player.PrecisePosition,ObjectDirection.Up,0xff,game:OracleGame.Ages);
+            original.LoadSave(_saveData);
+            original[0xcc05]=2; original[0xcd00]=0;
+            original.GeneratePlacementBuffer();
+            original.ParseObjectAddress(NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot).Root(0,0x6c));
+            foreach(var placed in _entities.EntityAdapters<IRoomEntity>().Where(a=>a is MooshRescueGhiniRoomEntity or MooshRescueControllerRoomEntity))
+            {
+                int index=_entities.InteractionSlots.RequireIndex(placed),address=0xd040+index*256;
+                var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][index].fields;
+                foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
+                    FailIf(!fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=original[address+offset],
+                        $"Placed Moosh rescue controller/Ghini {field} differs from actual parser.");
+            }
             StepGameplayUpdates(1, Vector2.Zero, batched: batched); // complete each placed source state0 before selecting a script cursor.
             var owner = _roomEvents.Get<MooshRescueEvent>();
             string name = $"Ghini{subId}";
@@ -44,6 +57,9 @@ public sealed partial class ValidationRoot
             native[at] = 1; native[at + 1] = 0x73; native[at + 2] = (byte)subId;
             native.AdvanceInteractions();
             FailIf(native[at + 4] != 1, "Native Ghini source initializer did not admit the declared actor.");
+            var admitted=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][(at-0xd040)/256].fields;
+            FailIf(!admitted.TryGetValue("enabled",out var enabled)||Convert.ToInt32(enabled)!=native[at],
+                "Actual Ghini graphics/always-update admission differs from original.");
             native.Word(at + 10, 0x3080); native.Word(at + 12, 0x5840); native.Word(at + 0x18, entry);
             int visits = 0, moves = 0; byte[] expected = new byte[4];
             void Seed() { for (int i = 0; i < 4; i++) { byte value = (byte)(0xa5 + i); native[0xcec0 + i] = value; _runtimeState.SetWramByte(0xcec0 + i, value); } }

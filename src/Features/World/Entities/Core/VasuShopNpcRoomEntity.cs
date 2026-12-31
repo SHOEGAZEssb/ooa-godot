@@ -8,7 +8,7 @@ namespace Oracles;
 internal sealed class VasuShopNpcRoomEntity
     : NpcCharacterRoomEntityAdapter, IVariableRoomEntity, IFixedRoomEntity,
         IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity, IPlayerRestriction,
-        IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
+        IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization, INativeInteractionRoomEntity
 {
     private readonly VasuShopDatabase _database;
     private readonly VasuShopEvent _script;
@@ -16,6 +16,37 @@ internal sealed class VasuShopNpcRoomEntity
     private readonly bool _snake;
     private readonly string _idleAnimation;
     private bool _initialized;
+    private NativeInteractionState? _allocation;
+    public bool NativeInitializationPending => !_initialized;
+    internal int? NativeEnabled => _allocation?[0x40];
+
+    public void BindNativeInteractionSlot(int slot)
+    {
+        _allocation = new(_script.RuntimeState, slot);
+        _allocation[0x40] = 1;
+        _allocation[0x41] = Entity.Record.Id;
+        _allocation[0x42] = Entity.Record.SubId;
+    }
+
+    public void ReleaseNativeInteractionSlot()
+    {
+        _allocation?.Clear();
+        _allocation = null;
+    }
+
+    private void InitializeNativeAllocation()
+    {
+        if (_initialized) return;
+        _initialized = true;
+        // vasu.s and ringHelpBook.s state zero publish the native always-update bit.
+        // The shared restricted-pass dispatcher reads this byte directly.
+        if (_allocation is { } allocation) allocation[0x40] |= 0x80;
+        if (Entity.Record is { Id: InteractionId.RingHelpBook, SubId: 1 })
+            Entity.SetSourceOamFlags(InteractionGraphicsHeaders.For(AssetRoot)
+                .GetInitialOamFlags(InteractionId.RingHelpBook, 1) + 1);
+        // Both handlers return through the terrain-effect priority routine.
+        Entity.SetTerrainEffectsEnabled(true);
+    }
 
     public VasuShopNpcRoomEntity(
         NpcCharacter npc,
@@ -62,7 +93,7 @@ internal sealed class VasuShopNpcRoomEntity
 
     public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
-        _initialized = true;
+        InitializeNativeAllocation();
         return base.PrepareForScreenTransition(spawns);
     }
     public bool DisablesSword => false;
@@ -76,15 +107,16 @@ internal sealed class VasuShopNpcRoomEntity
         RoomEntityFrame frame,
         ICollection<RoomEntitySpawn> spawns)
     {
-        _initialized = true;
+        InitializeNativeAllocation();
         _script.UpdateActor(Entity);
         if (_vasu)
         {
             Entity.PreventPlayerPassing(frame.Player);
-            Entity.UpdateDrawPriority(frame.Player);
+            Entity.UpdateDrawPriority(frame.Player, withTerrainEffects: true);
             return;
         }
 
+        Entity.UpdateDrawPriority(frame.Player, withTerrainEffects: true);
         if (!_snake || Entity.CurrentScriptAnimationSource != _idleAnimation)
             return;
         Vector2 delta = frame.Player.Position - Entity.Position;

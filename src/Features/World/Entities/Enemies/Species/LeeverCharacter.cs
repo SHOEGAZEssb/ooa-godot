@@ -16,8 +16,10 @@ internal partial class LeeverCharacter : EnemyCharacter
     internal ImportedEnemyDefinition Record { get; private set; }
     internal LeeverState State => _state;
     internal int Counter => _counter;
-    internal override bool CollisionEnabled =>
-        _collisionEnabled && base.CollisionEnabled;
+    // The actual source set/res of collisionType bit7 follows emergence
+    // and sinking, not whether the sprite happens to be visible.
+    internal override bool NativeCollisionEnabled =>
+        _collisionEnabled && base.NativeCollisionEnabled;
 
     internal void Initialize(
         ImportedEnemyDefinition record,

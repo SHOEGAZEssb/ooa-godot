@@ -61,6 +61,14 @@ public sealed partial class ValidationRoot
                     FailIf((world.EnemySlots.At(0)?.Node != moblin) != retired,
                         $"{game} update {update}: sword death must retire on the native slot visit.");
                     if (retired) return;
+                    var actual = TasObjectSlots.Capture(session, player, true).Slots["enemy"][0];
+                    foreach (var (field, offset) in new (string, int)[]
+                    {
+                        ("state",4), ("counter1",6), ("angle",9), ("speed",0x10)
+                    })
+                        FailIf(!actual.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[slot + offset],
+                            $"{game} update {update}: actual Moblin {field} differs.");
+
                     bool justHit = (native[slot + 0x2a] & 0x80) != 0;
                     int recoil = native[slot + 0x2d];
                     hit |= justHit;

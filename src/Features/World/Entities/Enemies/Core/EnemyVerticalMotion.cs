@@ -23,8 +23,8 @@ internal sealed class EnemyVerticalMotion(Node2D entity, int gravity)
     {
         bool landed = OracleObjectMath.UpdateSpeedZ(
             ref _zFixed, ref _speedZ, gravity);
-        if (landed)
-            SpeedZ = 0;
+        // objectUpdateSpeedZ_paramC clamps Z, but retains the actual
+        // impact velocity until the next handler replaces it.
         entity.QueueRedraw();
         return landed;
     }

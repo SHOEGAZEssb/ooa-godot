@@ -10,7 +10,12 @@ internal sealed class MapleDroppedItemRoomEntity(MapleDroppedItem item, RoomEnti
 {
     public void BindPartSlot(int slot) => Entity.SetPartSlot(slot);
     public int CollisionZ => Entity.ZFixed >> 8;
-    public void AttachToItem(Func<ItemDropCarrier?> carrier) => Entity.AttachToItem(carrier);
+    internal int? RelatedItemAddress { get; private set; }
+    public void AttachToItem(Func<ItemDropCarrier?> carrier, int? nativePage = null)
+    {
+        RelatedItemAddress = nativePage << 8;
+        Entity.AttachToItem(carrier);
+    }
     public BoomerangCollisionResponse ApplyBoomerangCollision(BoomerangItem item, ICollection<RoomEntitySpawn> spawns)
     {
         var data = ObjectCollisionDatabase.For(AssetRoot);

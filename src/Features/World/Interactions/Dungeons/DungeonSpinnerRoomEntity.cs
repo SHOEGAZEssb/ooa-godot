@@ -18,7 +18,8 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
             (_owner.RuntimeState.ReadField("wSpinnerState") & _stateMask) != 0 ? 1 : 0) : null;
     private const int InitialWait = 30;
     private const int ExitUpdates = 0x10;
-    private const int CollisionRadius = 9 + 6;
+    private const int SpinnerCollisionRadius = 9;
+    private const int CollisionRadius = SpinnerCollisionRadius + 6;
 
     private static readonly Vector2[] LinkRelativePositions =
     [
@@ -41,6 +42,8 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
     ];
 
     private readonly int _stateMask;
+    private readonly int _packedPosition;
+    private int _nativeSubid;
     private readonly string _source;
     private readonly RoomEntityManager _owner;
     private readonly EnemyAnimationPlayer _spinnerAnimation;
@@ -75,6 +78,23 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
     internal int ExitCounter => _exitCounter;
     internal int ExitDirection => _exitDirection;
     internal DungeonSpinnerArrowRoomEntity? Arrow { get; private set; }
+    internal int NativeSubid => _nativeSubid;
+    internal int NativeState => _initializing ? 0 : _phase switch
+    {
+        SpinnerPhase.Waiting => 1,
+        SpinnerPhase.Touched => _touchScriptPending ? 1 : 2,
+        SpinnerPhase.Turning => 3,
+        SpinnerPhase.Exiting => 4,
+        _ => throw new InvalidOperationException("Unsupported native spinner state.")
+    };
+    internal int NativeCounter1 => _phase == SpinnerPhase.Exiting ? _exitCounter : _waitCounter;
+    internal int NativeAngle => _red ? 8 : 0;
+    internal int? NativeCollisionRadius => _collisionRadiiPending ? null : SpinnerCollisionRadius;
+    internal int NativeAnimationCounter => _initializing ? 0 : _spinnerAnimation.RemainingUpdates;
+    internal int NativeAnimationParameter => _initializing ? 0 : _spinnerAnimation.CurrentParameter;
+    internal Vector2 NativePosition => _initializing ? new(_stateMask, _packedPosition) : Position;
+    internal byte NativeVisibleFlags { get; private set; }
+    internal int NativeRenderOamFlags => _red ? 5 : 4;
 
     internal DungeonSpinnerRoomEntity(
         DungeonSpinnerPlacement placement,
@@ -88,6 +108,7 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
         : this(record.Group,record.Room,record.Y,record.X,record.Source,owner,visual)
     {
         AssetRoot = visual.AssetRoot;
+        _nativeSubid = record.SubId;
         if (record.Kind != DungeonObjectKind.Spinner || record.Id != 0x7d || record.SubId is not (0 or 1))
             throw new InvalidOperationException($"{record.Source}: unsupported direct spinner INTERAC${record.Id:x2}:${record.SubId:x2}.");
     }
@@ -96,7 +117,9 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
         RoomEntityManager owner,DungeonInteractionVisual visual)
     {
         AssetRoot = visual.AssetRoot;
-        _stateMask = stateMask; _source = source;
+        _stateMask = stateMask; _packedPosition = packedPosition; _source = source;
+        // Ages roomSpecificCode1/2 writes $7d only, retaining the cleared subid.
+        _nativeSubid = 0;
         _owner = owner;
         _visual = visual;
         Position = new Vector2(
@@ -118,7 +141,9 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
         if (!_initializing) return;
         _initializing = false;
         _red = (_owner.RuntimeState.ReadField("wSpinnerState")&_stateMask) != 0;
+        _nativeSubid = _red ? 1 : 0;
         _spinnerAnimation.SetAnimation(_red ? 1 : 0);
+        NativeVisibleFlags = 0x82;
         Visible = true;
         if (_owner.InteractionSlotAvailable)
             Arrow = (DungeonSpinnerArrowRoomEntity)_owner.AddEntity(new DungeonSpinnerArrowRoomEntity(this, _visual));
@@ -193,6 +218,9 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
         if (player.TopDownAirborne || player.IsDying || !TouchesLink(player))
             return;
 
+        // spinnerScript_waitForLink uses the native successful collision
+        // script gate, which protects the active Link object on this visit.
+        player.ApplyNativeScriptProtection();
         _linkOffset = player.PrecisePosition - Position;
         _exitDirection = DirectionFromSpinner(player.PrecisePosition);
         _spinnerAnimation.SetAnimation(_red ? 1 : 0);
@@ -318,6 +346,12 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
         return animation;
     }
 
+    internal override void ClearNativeScrollVisibility()
+    {
+        NativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
+    }
+
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) =>
         SetTransitionDrawOffset(offset);
 
@@ -325,7 +359,7 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
     {
         if (!Visible)
             return;
-        int palette = _red ? 5 : 4;
+        int palette = NativeRenderOamFlags;
         DrawTexture(
             _spinnerAnimation.CurrentTextureForPalette(palette),
             _spinnerAnimation.CurrentOffset + SourceOamDrawOffset);

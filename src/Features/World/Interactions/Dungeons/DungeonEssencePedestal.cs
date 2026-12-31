@@ -10,6 +10,11 @@ internal sealed partial class DungeonEssencePedestal : DungeonInteractionVisualE
     private readonly OracleRoomData _room;
     private readonly Func<long> _animationTick;
     internal bool Initialized { get; private set; }
+    internal const int CollisionRadiusY = 6;
+    internal const int CollisionRadiusX = 10;
+    internal byte NativeVisibleFlags { get; private set; }
+    internal int NativeAnimationCounter => Initialized ? AnimationCounter : 0;
+    internal int NativeAnimationParameter => Initialized ? AnimationParameter : 0;
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => !Initialized
         ? InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.Essence, 1) : null;
@@ -34,6 +39,7 @@ internal sealed partial class DungeonEssencePedestal : DungeonInteractionVisualE
         Initialized = true;
         _room.SetPositionTileAndCollision(Position, _room.GetMetatile(Position), 0x0f,
             _animationTick(), preserveRenderedTile: true);
+        NativeVisibleFlags = 0x83;
         Visible = true;
     }
     // The native pedestal clamps Link in its object visit, after movement.
@@ -41,16 +47,22 @@ internal sealed partial class DungeonEssencePedestal : DungeonInteractionVisualE
     public bool BlocksLink(Vector2 linkCenter)
     {
         Vector2 delta = OracleObjectMath.ToPixelPosition(linkCenter) - OracleObjectMath.ToPixelPosition(Position);
-        return Initialized && OracleObjectMath.ObjectAxisOverlaps((int)delta.X, 10, 6) &&
-            OracleObjectMath.ObjectAxisOverlaps((int)delta.Y, 6, 6);
+        return Initialized && OracleObjectMath.ObjectAxisOverlaps((int)delta.X, CollisionRadiusX, 6) &&
+            OracleObjectMath.ObjectAxisOverlaps((int)delta.Y, CollisionRadiusY, 6);
     }
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         if (frame.Player.IsDying) return;
         if (!Initialized) { InitializeState(); return; }
         // State1 calls objectPreventLinkFromPassing with native radii $06/$0a.
-        LinkObjectBlocking.PreventPassing(frame.Player, Position, 6, 10);
+        LinkObjectBlocking.PreventPassing(frame.Player, Position, CollisionRadiusY, CollisionRadiusX);
     }
+    internal override void ClearNativeScrollVisibility()
+    {
+        NativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
+    }
+
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     { InitializeState(); return ScreenTransitionPresentation.Visible; }
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) => SetTransitionDrawOffset(offset);

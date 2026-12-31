@@ -9,6 +9,11 @@ public partial class ClinkEffect : Node2D, INativeInteractionTiming
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Texture2D> Textures = new(System.StringComparer.Ordinal);
     static ClinkEffect() => OracleGraphicsCache.RegisterApplicationCache(Textures.Clear);
     private Texture2D _texture = null!;
+    private string _assetRoot = null!;
+    internal int NativeSubId { get; private set; }
+    internal int NativeVisibleFlags => Visible ? 0x80 : 0;
+    internal int NativeRenderOamFlags =>
+        (InteractionGraphicsHeaders.For(_assetRoot).GetInitialOamFlags(7,NativeSubId) & 0xf8) | 1; // actual RecolorPalette1.
     private int _frames;
     private Func<int>? _nativeFrame;
     private int _nativeSlot;
@@ -30,8 +35,10 @@ public partial class ClinkEffect : Node2D, INativeInteractionTiming
         Visible = false;
     }
 
-    internal void Initialize(string assetRoot, Vector2 position, bool flickers, int zHigh = 0)
+    internal void Initialize(string assetRoot, Vector2 position, bool flickers, int zHigh = 0, int nativeSubId = -1)
     {
+        _assetRoot = assetRoot;
+        NativeSubId = nativeSubId < 0 ? (flickers ? 1 : 0) : nativeSubId;
         Position = position;
         Flickers = flickers;
         ZHigh = unchecked((sbyte)(byte)zHigh);

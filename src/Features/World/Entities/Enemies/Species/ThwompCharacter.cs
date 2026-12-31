@@ -32,7 +32,7 @@ internal sealed partial class ThwompCharacter : EnemyCharacter
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), initialAnimation: Small ? 0 : 4,
             deferNativeInitialization: true);
         Visible = false;
-        ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex;
+        ZIndex = ObjectDrawPriority.BehindLinkZIndex; // thwomp visible82; thwimp visiblec2.
         Name = Small ? "Thwimp" : "Thwomp";
     }
 

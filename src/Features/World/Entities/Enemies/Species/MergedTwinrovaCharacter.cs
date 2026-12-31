@@ -98,7 +98,7 @@ internal sealed partial class MergedTwinrovaCharacter : EnemyCharacter
             {
                 case 0:
                     World.Entities.RuntimeState.SetField("wEnemyIDToLoadExtraGfx", 1);
-                    if (!World.Entities.TryCreatePart(new BossShadowSpawn(() => Position, () => ZFixed >> 8, () => !IsDead, 0, 0x12))) return;
+                    if (!World.Entities.TryCreatePart(new BossShadowSpawn(this, () => ZFixed >> 8, () => !IsDead, 0, 0x12))) return;
                     State = 8; Speed = 0x3c; Counter = 8; SwapCounter = 210; BossHealth = 5;
                     ZFixed = (ZFixed & 255) | -256;
                     Visible = true; ZIndex = ObjectDrawPriority.FromVisible(0x83);

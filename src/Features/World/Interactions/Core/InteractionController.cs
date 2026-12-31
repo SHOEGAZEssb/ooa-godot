@@ -388,7 +388,7 @@ public sealed class InteractionController : IDisposable
             _treasures.GetObjectVisual(chest.Graphic));
         _entities.ClearInteractionPage(0);
         _chestTreasure = new(effect, chest, runtime, _textActive, GrantChestTreasure,
-            reward => { if (ReferenceEquals(_chestTreasure, reward)) _chestTreasure = null; });
+            reward => { if (ReferenceEquals(_chestTreasure, reward)) _chestTreasure = null; }, _playSound);
         _entities.InteractionSlots.Bind(_chestTreasure, 0);
         _entities.AddEntity(_chestTreasure);
         return true;

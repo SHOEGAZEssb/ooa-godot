@@ -72,7 +72,6 @@ internal sealed class CarpenterScriptHost(CarpenterEvent owner, CarpenterRoomEnt
     {
         bool pressed = ButtonPressed;
         ButtonPressed = false;
-        if (pressed) Context.Player.ApplyObjectInteractionGrace();
         return pressed;
     }
     public override void SetActorAnimation(string actor, int animation, string encodedAnimation) =>

@@ -23,7 +23,7 @@ public partial class ValidationRoot
             Step(attack: true);
             FailIf(!_player.IsAttacking, "Grab cancellation fixture requires a live sword parent.");
             int health = _inventory.HealthQuarters;
-            FailIf(!_player.RequestLikeLikeGrab() || !_player.EnemyGrabPending ||
+            FailIf(!_player.RequestLikeLikeGrab(_player.Position - Vector2.Right * 8) || !_player.EnemyGrabPending ||
                 _player.EnemyGrabActive || !_player.IsAttacking || Warps() != 0 ||
                 _player.InvincibilityFrames != -12 || _inventory.HealthQuarters != health,
                 "LINKDMG_2c must defer grab initialization, preserve health/items, and write $f4.");
@@ -47,7 +47,7 @@ public partial class ValidationRoot
                 "objectCopyPosition must retain fractional bytes and disable Link collision.");
             Step(20, Vector2.Right, attack: true);
             FailIf(_player.Position != held || _player.IsAttacking || _player.InvincibilityFrames != 0 ||
-                _inventory.HealthQuarters != health || Warps() != 1 || _player.RequestLikeLikeGrab(),
+                _inventory.HealthQuarters != health || Warps() != 1 || _player.RequestLikeLikeGrab(_player.Position - Vector2.Right * 8),
                 "Held Link must remain stationary, reject new items/grabs, and advance signed invincibility.");
             _player.ReleaseLikeLikeGrab();
             FailIf(!_player.PatchCollisionsEnabled || _player.EnemyGrabSubstate != 4 ||
@@ -59,20 +59,20 @@ public partial class ValidationRoot
                 "Release update must write $94 then increment to $95, without moving or starting an item.");
             Step(107);
             FailIf(_player.InvincibilityFrames != 0 || _player.RejectsOrdinaryScreenTransition ||
-                !_player.RequestLikeLikeGrab(), "Released Link must accept another grab after the exact grace boundary.");
+                !_player.RequestLikeLikeGrab(_player.Position - Vector2.Right * 8), "Released Link must accept another grab after the exact grace boundary.");
             frozen.Frozen = false;
             Step();
             _player.CopyLikeLikePosition(held);
             _player.WarpTo(before);
             FailIf(_player.EnemyGrabActive || _player.EnemyGrabPending || Warps() != 0 ||
                 !_player.PatchCollisionsEnabled, "Room placement must cancel capture and release its native warp lock.");
-            FailIf(!_player.RequestLikeLikeGrab(), "Capture must work after cancellation.");
+            FailIf(!_player.RequestLikeLikeGrab(_player.Position - Vector2.Right * 8), "Capture must work after cancellation.");
             _player.WarpTo(before);
             Step();
             FailIf(_player.EnemyGrabActive || _player.EnemyGrabPending || Warps() != 0,
                 "A cancelled pending grab must not initialize on the following update.");
             _entities.RuntimeState.SetWramByte(AgesWramAddress.wWarpsDisabled, 0x80);
-            FailIf(_player.RequestLikeLikeGrab(), "collisionEffect3d must reject any nonzero wWarpsDisabled.");
+            FailIf(_player.RequestLikeLikeGrab(_player.Position - Vector2.Right * 8), "collisionEffect3d must reject any nonzero wWarpsDisabled.");
             _player.WarpTo(before);
             FailIf(Warps() != 0x80, "Cancelling an idle capture must not clear another feature's warp lock.");
             _entities.RuntimeState.SetWramByte(AgesWramAddress.wWarpsDisabled, 0);

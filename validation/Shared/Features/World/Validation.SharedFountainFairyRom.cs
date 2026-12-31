@@ -113,6 +113,13 @@ public sealed partial class ValidationRoot
                 memory.ReadField("wMenuDisabled") != rom[0xcc02] || memory.ReadField("wDisabledObjects") != rom[0xcc8a] ||
                 link.CutsceneControlled != (rom[0xcc02] != 0),
                 $"{at}: TX_{dialogue.SourceTextId:x4}/TX_{text:x4}, Link/menu gates differ at {link.Position} vs {rom[0xd00d]},{rom[0xd00b]}.");
+            if (link.CutsceneControlled)
+            {
+                var physical = TasObjectSlots.Capture(root._gameplaySession!, link, true).Slots["special"][0];
+                foreach (var (field, offset) in new (string, int)[] { ("id", 1), ("subid", 2), ("state", 4), ("substate", 5) })
+                    FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[0xd000+offset],
+                        $"{at}: frozen normal Link {field} differs.");
+            }
             int nativeMaturity = rom.ReadNativeByte(maturity) | rom.ReadNativeByte(maturity+1) << 8;
             FailIf(inventory.HealthQuarters != rom.ReadNativeByte(health) || entities.ReadDisplayedHealth() != rom[0xcbe4] ||
                 save.GashaMaturity != nativeMaturity || inventory.HasTreasure(TreasureId.HeartRefill) != ((rom.ReadNativeByte(obtained) & 2) != 0),

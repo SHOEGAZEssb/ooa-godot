@@ -4,10 +4,13 @@ namespace Oracles;
 internal sealed class SomariaBlockVisual
 {
     private readonly EnemyAnimationPlayer[] _animations = new EnemyAnimationPlayer[3];
+    private readonly int[] _nativeGraphicBanks = new int[3];
     internal int Pose { get; private set; }
     private EnemyAnimationPlayer Current => _animations[Pose];
     internal int Parameter => Current.CurrentParameter;
+    internal int NativeCounter => Current.RemainingUpdates;
     internal int Frame => Current.FrameIndex;
+    internal int NativeRenderOamFlags => _nativeGraphicBanks[Pose] | Current.BasePalette;
     internal Texture2D Texture => Current.CurrentTexture;
     internal Vector2 Offset => Current.CurrentOffset;
 
@@ -16,6 +19,7 @@ internal sealed class SomariaBlockVisual
         for (int pose = 0; pose < _animations.Length; pose++)
         {
             SomariaGraphic graphic = data.Block(pose);
+            _nativeGraphicBanks[pose] = graphic.OamFlags & 8;
             var animation = new EnemyAnimationPlayer(owner, 1);
             animation.Load(OracleGraphicsCache.LoadImage(AgesGameContent.AssetRoot + $"gfx/{graphic.Sprite}.png"),
                 [graphic.Animation], graphic.TileBase, graphic.OamFlags & 7, positionedOam: true);

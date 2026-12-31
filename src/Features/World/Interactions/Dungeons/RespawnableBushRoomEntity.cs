@@ -30,12 +30,15 @@ internal sealed partial class RespawnableBushRoomEntity : Node2D,
     public bool Finished => false;
     public int CollisionZ => 0;
     public bool MeleeReportsContact => true;
+    public SwordContactFlags MeleeContactFlags => SwordContactFlags.Part;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     internal int PackedPosition => _packedPosition;
     internal int DropSubId => _dropSubId;
     internal RespawnableBushState State => _state;
     internal int Counter => _counter;
+    internal int NativeState => _initialized ? (int)_state + 1 : 0;
+    internal bool NativeHitPending => _hitPending;
     internal bool CollisionEnabled => _initialized &&
         _state == RespawnableBushState.Ready;
     internal Rect2 CollisionBounds => new(
@@ -94,7 +97,7 @@ internal sealed partial class RespawnableBushRoomEntity : Node2D,
             _counter = _data.RespawningBushDelay;
             SetTile(_data.RespawningBushCutTile);
             if ((_random.Next().Value & 0x01) != 0)
-                spawns.Add(new ItemDropSpawn(_dropSubId, Position));
+                spawns.Add(new ItemDropSpawn(_dropSubId, Position, AllocatedByGetFreePartSlot: true));
             spawns.Add(new GrassDebrisSpawn(Position));
         }
 

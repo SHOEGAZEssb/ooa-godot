@@ -54,10 +54,11 @@ internal sealed class WildTokayManagerScriptHost : CutsceneCommandHost
     public override bool HasActorBinding(CutsceneActorId actor)=>actor.Value=="Tokay";
     public override bool IsLinkedGame=>Context.Rooms.SaveData.IsLinkedGame;
     public override int FrameCounter=>Context.Entities.FrameCounter;
-    public override void InitializeActorCollisionRadii(string actor)=>Npc.InitializeCollisionRadii();
+    public override void InitializeActorCollisionRadii(string actor)=>Npc.InitializeCollisionRadii(OracleGame.Ages);
     public override void SetActorButtonSensitive(string actor)=>Npc.SetScriptButtonSensitive(true);
+    protected override Player NativeButtonProtectionPlayer => Context.Player;
     public override bool TryConsumeActorButton(CutsceneActorId actor)
-    {if(!_button)return false;_button=false;Context.Player.ApplyInteractionInvincibility(0x80);return true;}
+    {if(!_button)return false;_button=false;return true;}
     public override void SetActorTextId(string actor,int id,string message)=>Npc.SetDialogue(id,message,false);
     public override void ShowLoadedText()=>ShowText(Npc.TextId,Npc.Message);
     public override void ShowText(int id,string message)=>ShowText(id,message,null);

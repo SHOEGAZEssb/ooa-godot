@@ -80,7 +80,7 @@ public sealed partial class ValidationRoot
             rom[0xd009] = 0; // fresh room-load object memory; direction is a separate byte.
             rom.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter);
             var sounds = _sound.AttachPlayRequestAudit();
-            int update = 0, previousDirections = 0, wallStops = 0;
+            int update = 0, previousDirections = 0, wallStops = 0, comparedConvergence = 0, comparedImpulse = 0;
             int Field(string name) => (int)typeof(Player).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_player)!;
             void Step(int count = 1, int angle = 0xff, bool punch = false)
             {
@@ -108,6 +108,20 @@ public sealed partial class ValidationRoot
                         context + ": retained wall publication differs across terrain/input movement phases.");
                     FailIf(rom[0xd036] != 0x98 || rom[0xd013] != 5 || rom[0xd011] != (ring == 0x15 ? 0x37 : 0x2d),
                         context + ": source-derived Mermaid velocity row differs.");
+                    var linkSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                    if (linkSlot.fields.TryGetValue("var3e", out var value))
+                    {
+                        comparedImpulse++;
+                        FailIf(value is not int impulse || impulse != rom[0xd03e],
+                            context + ": actual native Mermaid impulse publication differs.");
+                    }
+                    if (_player.NativeGroundConvergence is { } convergence)
+                    {
+                        comparedConvergence++;
+                        FailIf(_player.NativeGroundTargetSpeed != rom[0xd011] || _player.NativeGroundTerrainMode != rom[0xd036] ||
+                            convergence.Phase != rom[0xd012] || convergence.Interval != rom[0xd013],
+                            context + ": published underwater velocity registers differ from native.");
+                    }
                     bool nativePunch = rom[0xd200] != 0 && rom[0xd201] == ItemId.Punch;
                     // The native parent owns the selected body while punching;
                     // the earlier comparisons still check the underlying WALK cursor.
@@ -136,6 +150,8 @@ public sealed partial class ValidationRoot
             // native room initialization starts with angle $00. Let the
             // zero-speed convergence reach the stopped angle before input.
             Step(6);
+            FailIf(comparedImpulse == 0, "Underwater fixture did not compare the actual published Mermaid impulse.");
+            FailIf(comparedConvergence == 0, "Underwater fixture did not compare the actual published convergence registers.");
             if (punching)
             {
                 // The existing impulse survives the punch parent's normal
@@ -153,6 +169,19 @@ public sealed partial class ValidationRoot
                 FailIf(Field("_topDownMermaidImpulseCounter") != 4 || Field("_topDownMovementVelocityCounter") != 0x14 ||
                     Field("_topDownMovementSpeedRaw") != 0,
                     "The initial underwater edge must load $04/$14 while a stopped angle adopts input before acceleration.");
+                if (repeat == 0)
+                {
+                    // Original linkState01 returns on the restricted scroll
+                    // byte before it can consume the actual $04 impulse.
+                    _runtimeState.SetField("wScrollMode",8); rom[0xcd00] = 8;
+                    _player.AdvanceApplicationUpdate();
+                    rom.UpdateGameplay(0,0,0xff,_entities.FrameCounter);
+                    var paused = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                    FailIf(!paused.TryGetValue("var3e",out var impulse) || Convert.ToInt32(impulse) != rom[0xd03e] ||
+                        Field("_topDownMermaidImpulseCounter") != rom[0xd03e],
+                        "Restricted original Mermaid scroll must retain the actual previously published impulse.");
+                    _runtimeState.SetField("wScrollMode",1); rom[0xcd00] = 1;
+                }
                 _dialogue.ShowMessage("Underwater impulse pause.", _player.Position.Y); rom[0xcba0] = 1;
                 Step(6, direction);
                 _dialogue.Close(); rom[0xcba0] = 0;

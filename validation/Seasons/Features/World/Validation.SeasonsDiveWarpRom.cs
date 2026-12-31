@@ -172,6 +172,11 @@ public sealed partial class ValidationRoot
             arrival++;
             rom.AdvancePaletteThread();
             rom.UpdateLinkItems(++update, 0x20, interactions: true);
+            if (s.Link.IsRoomWarpFalling)
+                FailIf(s.Link.NativeDispatchSubstate(Player.WarpingState) != rom[0xd005] ||
+                    rom[0xd005] == 1 && s.Link.NativeDispatchSpeedZ(Player.WarpingState) != unchecked((short)rom.Word(0xd014)) ||
+                    s.Link.RoomWarpFallCollapsed && s.Link.NativeDispatchCounter1(Player.WarpingState) != rom[0xd006],
+                    "Seasons dive: authoritative warp arrival substate, speed or countdown differs.");
             FailIf(s.Link.Position != new Vector2(rom[0xd00d], rom[0xd00b]) ||
                 s.Link.RoomWarpFallZ != (sbyte)rom[0xd00f] ||
                 s.Link.RoomWarpFallCollapsed != (rom[0xd005] == 2) ||

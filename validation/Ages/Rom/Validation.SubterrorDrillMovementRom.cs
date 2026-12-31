@@ -271,6 +271,17 @@ public sealed partial class ValidationRoot
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(24, 112)); _player.BeginCutsceneControl();
             var owner = _entities.EntityAdapters<IRoomEntity>().Single(actor => actor.PresentationNode is SubterrorBoss); F1Retain(owner);
             var boss = (SubterrorBoss)owner.Node;
+            var placed = SharedNativeEnemyReference(_rooms, _player, 0x72);
+            placed[0xcd00] = 0;
+            placed.GeneratePlacementBuffer();
+            var declaration = NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot)
+                .PlacementInstruction(4, 0x4d, null, 0x72, 0, boss.Position);
+            FailIf(declaration.Opcode != 7, "Subterror must be admitted by the original fixed enemy opcode.");
+            placed.ParseObjectStream([0xf7, (byte)declaration.Flags, (byte)declaration.Id,
+                (byte)declaration.SubId, (byte)declaration.Y, (byte)declaration.X, 0xff]);
+            int address = 0xd080 + _entities.EnemySlots.IndexOf(owner) * 256;
+            FailIf(placed[address + 1] != 0x72 || _entities.EnemySlots.ReadPublishedEnabled(owner) != placed[address],
+                "Subterror actual placed enabled byte differs from clean ROM.");
             F1Set(boss, "_initialized", true); F1Set(boss, "_introActive", intro);
             F1Set(boss, "_shuttersClosed", (System.Func<bool>)(() => true));
             F1Set(boss, "_state", intro ? SubterrorState.WaitingForDoors : SubterrorState.AboveGround);
@@ -278,6 +289,7 @@ public sealed partial class ValidationRoot
             F1Set(boss, "_dirtEnabled", false); F1Set(boss, "_speed", intro ? 0x3c : 0x14); F1Set(boss, "_angle", intro ? 0x10 : 0x18);
             boss.Position = new(x, 64.5f); boss.Health = 12;
             var native = F1Native(0x72, 0, intro ? 8 : 12, boss.Position);
+            native[0xd080] = placed[address];
             native[0xd085] = intro ? (byte)0 : (byte)2; native[0xd086] = 3; native[0xd087] = intro ? (byte)1 : (byte)0;
             native[0xd089] = intro ? (byte)0x10 : (byte)0x18; native[0xd090] = intro ? (byte)0x3c : (byte)0x14;
             native[0xd0a9] = 12; native[0xcc93] = 0;
@@ -292,7 +304,8 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(3, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 F1Enemy(native); update++;
-                FailIf(boss.Position != new Vector2(native.Word(0xd08c) / 256f, native.Word(0xd08a) / 256f) ||
+                FailIf(_entities.EnemySlots.ReadPublishedEnabled(owner) != native[0xd080] ||
+                    boss.Position != new Vector2(native.Word(0xd08c) / 256f, native.Word(0xd08a) / 256f) ||
                     (int)boss.State != native[0xd084] || boss.Substate != native[0xd085] || boss.Counter1 != native[0xd086] ||
                     Enumerable.Range(0, 4).Any(i => scratch[i] != native[0xcec0 + i]),
                     $"Subterror intro={intro} x={x}, visit={update}: port={boss.Position}/${(int)boss.State:x2}.{boss.Substate}/counter{boss.Counter1}/scratch{string.Join(',', scratch)}; source=({native.Word(0xd08c):x4},{native.Word(0xd08a):x4})/${native[0xd084]:x2}.{native[0xd085]}/counter{native[0xd086]}/scratch{string.Join(',', Enumerable.Range(0,4).Select(i => native[0xcec0+i]))}.");

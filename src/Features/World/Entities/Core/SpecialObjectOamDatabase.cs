@@ -26,16 +26,24 @@ internal sealed class SpecialObjectOamDatabase
         }
     }
 
-    internal void InitializeCompanion(OracleRuntimeState memory)
+    internal void InitializeCompanion(OracleRuntimeState memory) =>
+        Initialize(memory, 0xd100, memory.ReadWramByte(0xd101));
+
+    internal void InitializeLink(OracleRuntimeState memory) =>
+        Initialize(memory, 0xd000, SpecialObjectId.Link);
+
+    internal void InitializeLinkCutscene(OracleRuntimeState memory) =>
+        Initialize(memory, 0xd000, SpecialObjectId.LinkCutscene);
+
+    private void Initialize(OracleRuntimeState memory, int address, int id)
     {
         if (memory.Game != _game) throw new ArgumentException("Native OAM initialization requires the selected game's pack.", nameof(memory));
-        int id = memory.ReadWramByte(0xd101);
         if ((uint)id >= _attributes.Length)
             throw new NotSupportedException($"commonCode.s:specialObjectSetOamVariables: SPECIALOBJECT ${id:x2} has no native attribute row.");
         var attributes = _attributes[id];
-        memory.SetWramByte(0xd132, 0xff);
-        memory.SetWramByte(0xd11d, attributes.TileBase);
-        memory.SetWramByte(0xd11c, attributes.Flags);
-        memory.SetWramByte(0xd11b, attributes.Flags);
+        memory.SetWramByte(address + 0x32, 0xff);
+        memory.SetWramByte(address + 0x1d, attributes.TileBase);
+        memory.SetWramByte(address + 0x1c, attributes.Flags);
+        memory.SetWramByte(address + 0x1b, attributes.Flags);
     }
 }

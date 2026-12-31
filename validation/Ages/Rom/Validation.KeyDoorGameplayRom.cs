@@ -83,6 +83,13 @@ public partial class ValidationRoot
         FailIf(_keyDoors.Opening != (rom[0xd040] != 0 && rom[0xd041] == 0x1e) ||
             _keyDoors.OpeningCounter != rom[0xd046] ||
             _keyDoors.Opening && _keyDoors.NativeAngle != rom[0xd049],context + ": reserved opener allocation/clock/angle differs.");
+        if (_keyDoors.Opening && rom[0xd044] != 0)
+        {
+            var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][0];
+            FailIf(!physical.fields.TryGetValue("var3e",out var tile)||Convert.ToInt32(tile)!=rom[0xd07e] ||
+                !physical.fields.TryGetValue("related_obj2",out var cursor)||Convert.ToInt32(cursor)!=rom.Word(0xd058),
+                $"{context}: reserved key door actual packed tile/script continuation differs.");
+        }
         var keys = _entities.Entities<DungeonKeyUseEffect>().OrderBy(_entities.InteractionSlot).ToArray();
         int[] native = Enumerable.Range(0xd2,14).Select(page => (page << 8) | 0x40)
             .Where(slot => rom[slot] != 0 && rom[slot + 1] == 0x17).ToArray();

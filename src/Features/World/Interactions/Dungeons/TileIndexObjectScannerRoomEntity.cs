@@ -7,6 +7,7 @@ internal abstract partial class TileIndexObjectScannerRoomEntity :
 {
     private readonly OracleRoomData _room;
     private readonly int _tileIndex;
+    internal int NativeSubId => _tileIndex;
     protected int MatchCount { get; private set; }
 
     public bool Finished { get; private set; }

@@ -38,6 +38,14 @@ public sealed partial class ValidationRoot
                     $"Credits Ralph update{update}: port{ralph.State}:{ralph.Substate}/{ralph.PrecisePosition}/anim{ralph.Actor.CurrentAnimationCounter},{ralph.Actor.CurrentAnimationParameter}; ROM{rom[at+4]}:{rom[at+5]}/{rom.Word(at+12)/256f},{rom.Word(at+10)/256f}/anim{rom[at+0x20]},{rom[at+0x21]}.");
                 var sword=_entities.EntityAdapters<LinkedSwordRoomEntity>().Single();var actor=(NpcCharacter)sword.Node;
                 int swordAt=0xd040+_entities.InteractionSlot(sword.Node)*256;
+                var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][_entities.InteractionSlot(sword.Node)];
+                foreach (var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("state",4) })
+                    FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[swordAt+offset],
+                        $"Credits linked sword {field} differs update {update}.");
+                if (rom[swordAt+4] != 0)
+                    FailIf(!physical.fields.TryGetValue("var37",out var selector) || Convert.ToInt32(selector) != rom[swordAt+0x37],
+                        $"Credits linked sword actual animation selector differs update {update}.");
+
                 FailIf(swordAt!=0xd440||rom[swordAt+1]!=0x5e||actor.Visible!=((rom[swordAt+0x1a]&128)!=0)||
                     actor.Visible&&(actor.Position!=new Vector2(rom[swordAt+13],rom[swordAt+11])||actor.ZIndex!=ObjectDrawPriority.FromVisible(rom[swordAt+0x1a])),
                     $"Credits linked sword update{update}: slot${swordAt:x4}, visible{actor.Visible}/{rom[swordAt+0x1a]:x2}.");

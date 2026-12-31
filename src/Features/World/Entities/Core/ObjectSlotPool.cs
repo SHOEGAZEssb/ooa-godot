@@ -38,7 +38,7 @@ internal abstract class ObjectSlotPool(string sourcePool, int firstDynamicSlot)
         _slots[index] = entity;
     }
 
-    internal int Release(IRoomEntity entity)
+    internal virtual int Release(IRoomEntity entity)
     {
         int index = IndexOf(entity);
         if (index >= 0) _slots[index] = null;

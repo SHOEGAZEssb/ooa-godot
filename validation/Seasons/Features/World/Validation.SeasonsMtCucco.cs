@@ -187,9 +187,9 @@ public sealed partial class ValidationRoot
                 CompareEntry();
                 if (slots.Resolve(4) is MtCuccoBusinessScrub merchant && slots.Resolve(7) is BusinessScrubBushRoomEntity)
                 {
-                    var bush = merchant.Npc.GetNode<Sprite2D>("BusinessScrubBush");
+                    var bush = merchant.BushSlot!.Bush;
                     Vector2 nativeRelativePosition = new(rom[0xd74d] - rom[0xd44d], rom[0xd74b] - rom[0xd44b]);
-                    FailIf(bush.Position != merchant.Npc.TransitionDrawOffset + nativeRelativePosition,
+                    FailIf(bush.Position != merchant.Npc.Position + nativeRelativePosition || bush.TransitionDrawOffset != merchant.Npc.TransitionDrawOffset,
                         "The native bush state0 must start aligned with its related merchant during scroll initialization.");
                 }
                 for (int i = 0; i < 160 && s.Scrolling; i++) app.Step(1, Vector2.Zero);

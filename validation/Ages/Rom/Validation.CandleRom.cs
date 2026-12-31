@@ -86,8 +86,25 @@ public sealed partial class ValidationRoot
                 foreach (var pair in parts.OccupiedSlots().Where(pair => pair.Entity.Node is CandleFlame))
                 {
                     var flame = (CandleFlame)pair.Entity.Node; int address = 0xd0c0 + pair.Index * 256;
-                    var animation = (EnemyAnimationPlayer)typeof(CandleFlame).GetField("_animation", flags)!.GetValue(flame)!;
-                    int timer = (int)typeof(EnemyAnimationPlayer).GetField("_frameCounter", flags)!.GetValue(animation)!;
+                    int timer = flame.AnimationCounter;
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][pair.Index];
+                    foreach (var (field, expected) in new (string, int)[]
+                    {
+                        ("enabled", rom[address]), ("id", rom[address + 1]), ("subid", rom[address + 2]),
+                        ("state", rom[address + 4])
+                    })
+                        FailIf(!captured.fields.TryGetValue(field, out object? observed) || observed is null ||
+                            Convert.ToInt32(observed) != expected, $"Candle flame native allocation {field} differs.");
+                    if (flame.State != 0)
+                        foreach (var (field, expected) in new (string, int)[]
+                        {
+                            ("x_fixed", rom.Word(address + 12)), ("y_fixed", rom.Word(address + 10)),
+                            ("z_fixed", unchecked((short)rom.Word(address + 14))),
+                            ("visible_flags", rom[address + 0x1a]), ("anim_counter", rom[address + 0x20]),
+                            ("anim_parameter", rom[address + 0x21])
+                        })
+                            FailIf(!captured.fields.TryGetValue(field, out object? observed) || observed is null ||
+                                Convert.ToInt32(observed) != expected, $"Candle flame live publication {field} differs.");
                     FailIf(rom[address + 1] != 0x36 || flame.State != rom[address + 4] ||
                         flame.Position != new Vector2(rom[address + 13], rom[address + 11]) ||
                         flame.ZHigh != unchecked((sbyte)rom[address + 15]) || timer != rom[address + 0x20] ||
@@ -163,6 +180,9 @@ public sealed partial class ValidationRoot
             }
             Step(1); FailIf(target.State != 14 || target.Visible || !target.CollisionEnabled,
                 "Candle must retain collision while its allocated INTERAC$56 supplies the visible explosion.");
+            var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][0];
+            FailIf(physical.fields["related_obj1"] is not int pointer || pointer != rom.Word(0xd096),
+                "Candle TAS must retain the actual explosion interaction reference.");
             FailIf(rom.Word(0xd096) != 0xd040 + target.ExplosionSlot * 256,
                 $"Candle explosion relatedObj1 must retain the original live interaction page: runtime={target.ExplosionSlot}, native=${rom.Word(0xd096):x4}, reservations={string.Join(',', interactions.OccupiedSlots().Select(slot => slot.Index))}.");
             Step(40);

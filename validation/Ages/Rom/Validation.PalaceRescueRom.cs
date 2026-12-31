@@ -34,9 +34,11 @@ public sealed partial class ValidationRoot
                 var slots=_entities.InteractionSlots;
                 var actors=_entities.EntityAdapters<PalacePossessionRoomEntity>().ToArray();
                 maxGuards=System.Math.Max(maxGuards,actors.Count(actor=>actor.SubId==4));
+                var capturedSlots = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"];
                 foreach(var actor in actors)
                 {
                     int address=0xd040+slots.RequireIndex(actor)*256;
+                    ComparePalaceCapturedSlot(capturedSlots[(address >> 8) & 15], actor, rom, address, update);
                     FailIf(rom[address]==0 || rom[address+1]!=0x6e || actor.SubId!=rom[address+2] || actor.State!=rom[address+4] ||
                         actor.PrecisePosition!=new Vector2(rom.Word(address+12)/256f,rom.Word(address+10)/256f) || actor.ZFixed!=unchecked((short)rom.Word(address+14)),
                         $"Palace rescue INTERAC$6e:${actor.SubId:x2} slot${slots.RequireIndex(actor):x2} differs update={update}: port={actor.State}/{actor.PrecisePosition}/{actor.ZFixed}, speed/angle={SomariaPrivate<int>(actor,"_speed"):x2}/{SomariaPrivate<int>(actor,"_angle"):x2}; ROM={rom[address+4]}/{rom.Word(address+12)/256f},{rom.Word(address+10)/256f}/{unchecked((short)rom.Word(address+14))}, speed/angle/index={rom[address+0x10]:x2}/{rom[address+9]:x2}/{rom[address+3]:x2}.");
@@ -61,5 +63,54 @@ public sealed partial class ValidationRoot
             FailIf(!_roomEvents.Get<NayruRescueWarpEvent>().HasState || _rooms.ActiveGroup!=0 || _rooms.CurrentRoom.Id!=0x38,
                 "Palace rescue must transfer to CUTSCENE$0c and its Maku room on the following gameplay update.");
         }
+    }
+
+    private void ComparePalaceCapturedSlot(TasObjectSlot captured, PalacePossessionRoomEntity actor, SomariaRom rom, int address, int update)
+    {
+        var fields = new List<(string Field, int Expected)> {
+            ("id", rom[address + 1]), ("subid", rom[address + 2]), ("state", rom[address + 4]),
+            ("x_fixed", rom.Word(address + 12)), ("y_fixed", rom.Word(address + 10)),
+            ("z_fixed", unchecked((short)rom.Word(address + 14))) };
+        fields.Add(("enabled", rom[address]));
+        if (actor.Id == 0x6d)
+        {
+            if (actor.SubId == 0) fields.Add(("var37", rom[address + 0x37]));
+            else if (actor.NativeParent is not null) fields.Add(("related_obj1", rom.Word(address + 0x16)));
+            if (actor.SubId == 2 && actor.State == 2)
+            {
+                fields.Add(("speed", rom[address + 0x10])); fields.Add(("angle", rom[address + 9]));
+                fields.Add(("counter1", rom[address + 6])); fields.Add(("counter2", rom[address + 7]));
+            }
+        }
+        if (actor.Id == 0x6e)
+        {
+            if (actor.State != 0)
+            {
+                fields.Add(("visible_flags", rom[address + 0x1a]));
+                if ((rom[address + 0x1a] & 0x80) != 0) fields.Add(("oam_flags", rom[address + 0x1c]));
+                FailIf(!captured.fields.TryGetValue("visible", out var visible) ||
+                    Convert.ToBoolean(visible) != ((rom[address + 0x1a] & 0x80) != 0),
+                    $"Palace rescue slot {address:x4} visit {update}: actual visibility differs.");
+            }
+            if (actor.UsesRescueScriptMotion)
+            {
+                fields.Add(("speed", rom[address + 0x10]));
+                fields.Add(("angle", rom[address + 9]));
+                fields.Add(("counter2", rom[address + 7]));
+                if (actor.SubId is 0 or 3 or 4)
+                    fields.Add(("counter1", rom[address + 6]));
+            }
+            if (actor.SubId is 1 or 2) fields.Add(("counter1", rom[address + 6]));
+            if (actor.SubId == 1 && actor.State >= 2) fields.Add(("direction", rom[address + 8]));
+            if (actor.SubId == 2)
+            {
+                fields.Add(("speed", rom[address + 0x10]));
+                fields.Add(("angle", rom[address + 9]));
+            }
+            if (actor.SubId == 4) fields.Add(("var03", rom[address + 3]));
+        }
+        foreach (var (field, expected) in fields)
+            FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != expected,
+                $"Palace INTERAC${actor.Id:x2}:${actor.SubId:x2} slot${address:x4} visit {update}: {field}={value}/{expected}.");
     }
 }

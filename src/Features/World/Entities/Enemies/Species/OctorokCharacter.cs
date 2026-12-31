@@ -2,7 +2,7 @@
 namespace Oracles;
 
 /// <summary>The first admitted visit initializes movement. Walking and scent response start on later visits.</summary>
-public partial class OctorokCharacter : EnemyCharacter
+public partial class OctorokCharacter : EnemyCharacter, ITerrainShadowSource
 {
     internal override bool InitializationPending => _state == OctorokState.Uninitialized;
     private OctorokDatabase? _behaviorSourceCache;
@@ -24,7 +24,9 @@ public partial class OctorokCharacter : EnemyCharacter
     internal int Counter1 => _counter1;
     internal int WalkCounter => _walkCounter;
     internal int Angle => _angle;
+    internal int NativeSpeedRaw => InitializationPending ? 0 : Record.SpeedRaw;
     internal int StunCounter => _stunCounter;
+    int? ITerrainShadowSource.TerrainShadowZHigh => !InitializationPending ? _stunZFixed >> 8 : null;
     internal int CurrentAnimationFrame => AnimationFrame;
     internal int ScentAttractionCounter => _scentAttraction.Counter;
 
@@ -55,7 +57,8 @@ public partial class OctorokCharacter : EnemyCharacter
                 record.SpriteName,
                 encodedAnimations,
                 record.TileBase,
-                record.Palette), deferNativeInitialization: true);
+                record.Palette), deferNativeInitialization: true,
+            animationNativeCursors: _behavior.AnimationCursors(record.SubId));
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.Terrain,
@@ -130,7 +133,7 @@ public partial class OctorokCharacter : EnemyCharacter
                 Position, scentPosition, _angle, cardinal: true);
             SetAnimationFromAngle();
             _movement.MoveAtAngle(
-                _angle, Record.SpeedRaw, allowHoles: false);
+                _angle, NativeSpeedRaw, allowHoles: false);
             AdvanceAnimation();
             return false;
         }
@@ -243,7 +246,7 @@ public partial class OctorokCharacter : EnemyCharacter
 
         if (!_movement.MoveUsingAdjacentWalls(
             _angle,
-            Record.SpeedRaw,
+            NativeSpeedRaw,
             allowHoles: false,
             topDown: true))
         {
@@ -271,7 +274,9 @@ public partial class OctorokCharacter : EnemyCharacter
 
     private void SetAnimationFromAngle()
     {
-        RestartAnimation((_angle & ObjectAngle.CardinalMask) >> 3);
+        // ecom_updateAnimationFromAngle compares the current direction;
+        // choosing that same cardinal direction retains the animation clock.
+        SetNativeAngleAnimation(_angle);
     }
 }
 

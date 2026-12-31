@@ -84,8 +84,20 @@ public sealed partial class ValidationRoot
                     $"{at} parent admission, talk target or solid floor changed.");
                 void CheckChild()
                 {
-                    var bush = scrub.Npc.GetNodeOrNull<Sprite2D>("BusinessScrubBush");
+                    var physical = TasObjectSlots.Capture(root._gameplaySession!, root._scene.Player, true).Slots["interaction"];
+                    foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                        FailIf(!physical[parent].fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[page+0x40+offset],
+                            $"{at} merchant physical {field} differs.");
+                    var bush = scrub.BushSlot?.Bush;
                     bool native = rom[0xdf40] != 0 && rom[0xdf41] == 0xce && rom[0xdf42] == 0x80;
+                    if (native)
+                        foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("var18",0x18) })
+                            FailIf(!physical[15].fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[0xdf40+offset],
+                                $"{at} bush physical {field} differs.");
+                    if (native && rom[0xdf44] != 0 && (rom[0xdf5a]&0x80) != 0)
+                        foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a), ("oam_flags",0x1c) })
+                            FailIf(!physical[15].fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[0xdf40+offset],
+                                $"{at} bush rendered {field} differs.");
                     FailIf(native == full || (scrub.BushSlot != null) != native || (bush != null) != native ||
                         native && (entities.InteractionSlots.Resolve(15) != scrub.BushSlot || !bush!.Visible) ||
                         entities.EntityAdapters<BusinessScrubBushRoomEntity>().Count() != (native ? 1 : 0) ||
@@ -107,6 +119,32 @@ public sealed partial class ValidationRoot
                 }
                 root._scene.Dialogue.Close();
                 app.Step(1, Vector2.Zero);
+                if (!full && scrub.BushSlot is { } bushOwner)
+                {
+                    rom[0xcba0]=0;
+                    rom.UpdateLinkItems(5,0,interactions:true);
+                    const int childAddress=0xdf40;
+                    var session=root._gameplaySession!;
+                    var rooms=session.Rooms;
+                    var child=bushOwner.Bush;
+                    var initialFlags=rom[childAddress+0x1a];
+                    FailIf(child.NativeDrawFlags!=initialFlags,at+": source bush must retain actual draw flags before scrolling.");
+                    var destination=rooms.Load(rooms.ActiveGroup,rooms.CurrentRoom.Id);
+                    entities.BeginScreenTransition(rooms.ActiveGroup,destination,Vector2.Right*destination.Width,root._scene.Player);
+                    try
+                    {
+                        entities.SetScreenTransitionOffsets(new(-512,0),Vector2.Zero);
+                        var expected=NativeScrollDrawFlags(game,0x82,initialFlags,
+                            new Vector2(rom[childAddress+0x0d],rom[childAddress+0x0b]),
+                            -entities.ToScreen(child.TransitionDrawOffset),childAddress);
+                        entities.ApplyNativeScrollDrawBoundary();
+                        var physical=TasObjectSlots.Capture(session,root._scene.Player,true).Slots["interaction"][15];
+                        FailIf(expected!=0 || child.Visible || child.NativeDrawFlags!=expected ||
+                            !physical.fields.TryGetValue("visible_flags",out var flags) || Convert.ToInt32(flags)!=expected,
+                            at+": outgoing bush must clear its own native visible byte without retiring physical allocation.");
+                    }
+                    finally { entities.FinishScreenTransition(); }
+                }
             }
             finally { entities.NativeSoundAllocationAliasWritten -= Observe; }
         }

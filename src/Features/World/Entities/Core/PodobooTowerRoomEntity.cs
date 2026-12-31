@@ -33,7 +33,7 @@ internal sealed class PodobooTowerRoomEntity(PodobooTowerCharacter enemy,
         {
             Entity.KillWithMysterySeed();
             spawns.Add(new EnemyDeathPuffSpawn(Entity.Position, EnemyId: EnemyId.PodobooTower,
-                DecrementsRoomCount: false, DropsItem: false));
+                DecrementsRoomCount: false, DropsItem: false, SourceEnemy: Entity));
             return SeedHitResult.Activate;
         }
         if (seed is not (0x20 or 0x21)) return SeedHitResult.None;

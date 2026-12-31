@@ -80,7 +80,7 @@ public sealed partial class ValidationRoot
                         FailIf(memory.ReadField(field)!=native.ReadNativeByte(memory.FieldAddress(field)),context+$": {field} differs: ${memory.ReadField(field):x2}/${native.ReadNativeByte(memory.FieldAddress(field)):x2}.");
                     for(int id=0;id<256;id++)
                         FailIf(save.GetRoomFlags(group,id)!=native[(group==4?0xc900:0xca00)+id],context+": both dungeon-layout door flags must follow native adjacency.");
-                    CompareSharedKeySprites(entities,native,context);
+                    CompareSharedKeySprites(engine,player,entities,native,context);
                     var rng=entities.Random.CaptureState();
                     FailIf(rng.Rng1!=native[0xff94] || rng.Rng2!=native[0xff95] || rng.Calls-seed.Calls!=native.RandomCalls ||
                         !sounds.Requests.Where(cue=>cue!=SoundId.SndText).SequenceEqual(native.Sounds),
@@ -117,7 +117,7 @@ public sealed partial class ValidationRoot
         }
     }
 
-    private static void CompareSharedKeySprites(RoomEntityManager entities,BraceletRom native,string context)
+    private static void CompareSharedKeySprites(GameplaySession engine, Player player, RoomEntityManager entities,BraceletRom native,string context)
     {
         var effects=entities.Entities<DungeonKeyUseEffect>().OrderBy(entities.InteractionSlot).ToArray();
         int[] slots=Enumerable.Range(0xd2,14).Select(page=>(page<<8)|0x40).Where(slot=>native[slot]!=0 && native[slot+1]==0x17).ToArray();
@@ -125,6 +125,23 @@ public sealed partial class ValidationRoot
         for(int index=0;index<effects.Length;index++)
         {
             var key=effects[index];int slot=slots[index];
+            var captured = TasObjectSlots.Capture(engine,player,player.NativeObjectSlotAllocated).Slots["interaction"][(slot>>8)&15];
+            var expected = new System.Collections.Generic.Dictionary<string,int>
+            {
+                ["enabled"]=native[slot], ["id"]=native[slot+1], ["subid"]=native[slot+2],
+                ["state"]=native[slot+4], ["x_fixed"]=native.Word(slot+12), ["y_fixed"]=native.Word(slot+10),
+                ["visible"]=(native[slot+0x1a]&0x80)!=0?1:0
+            };
+            if (key.Initialized)
+            {
+                expected["counter1"]=native[slot+6]; expected["z_fixed"]=unchecked((short)native.Word(slot+14));
+                expected["visible_flags"]=native[slot+0x1a];
+                expected["oam_flags"]=native[slot+0x1c];
+                expected["anim_parameter"]=native[slot+0x21];
+            }
+            foreach (var (field,value) in expected)
+                FailIf(!captured.fields.TryGetValue(field,out var actual)||Convert.ToInt32(actual)!=value,
+                    context+$": key sprite actual {field} differs.");
             FailIf(entities.InteractionSlot(key)!=((slot>>8)&15) ||
                 (key.Initialized?key.Phase+1:0)!=native[slot+4] ||
                 key.Initialized && (key.Counter!=native[slot+6] || key.Z!=unchecked((sbyte)native[slot+0xf]) ||

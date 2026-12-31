@@ -58,6 +58,17 @@ public sealed partial class ValidationRoot
                 for(int i=0;i<children.Length;i++)
                 {
                     var debris=(ShootingGalleryTargetDebris)children[i].Node;int child=0xd040+slots[i]*256;
+                    var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slots[i]].fields;
+                    foreach(var (field,offset) in new (string,int)[]{("enabled",0),("id",1),("subid",2),("state",4),("counter1",6),("angle",9),("visible_flags",0x1a)})
+                        FailIf(!fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=native[child+offset],
+                            $"Gallery fragment source {field} differs update{updates}.");
+                    if(debris.State!=0)
+                    {
+                        FailIf(!fields.TryGetValue("speed",out var velocity)||Convert.ToInt32(velocity)!=native[child+0x10],
+                            "Gallery fragment actual source motion speed differs.");
+                        FailIf(!fields.TryGetValue("oam_flags",out var palette)||Convert.ToInt32(palette)!=native[child+0x1c],
+                            $"Gallery fragment actual palette {palette}/{native[child+0x1c]} differs.");
+                    }
                     FailIf(_entities.InteractionSlot(debris)!=slots[i]||
                         SomariaPrivate<Vector2>(debris,"_precisePosition")!=new Vector2(native.Word(child+12)/256f,native.Word(child+10)/256f)||
                         SomariaPrivate<int>(debris,"_angle")!=native[child+9]||debris.Counter!=native[child+6]||

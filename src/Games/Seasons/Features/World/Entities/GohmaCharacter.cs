@@ -67,7 +67,7 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
     internal override bool TakeBurnHit(int damage) => false;
 
     internal static MultipartBossSpawner Spawner(Vector2 position, RoomEntityManager world, OracleRoomData room,
-        DancingDragonData data, EnemyCombatSourceDescriptor source) => new(world, source, 3, () =>
+        DancingDragonData data, EnemyCombatSourceDescriptor source) => new(world, source, 3, unusedParentEnabled =>
     {
         var eye = new GohmaCharacter(position, world, room, data);
         world.TryAllocateEnemy(_ => new GohmaRoomEntity(eye, source with { SubId = Eye }, world));
@@ -113,7 +113,7 @@ internal sealed partial class GohmaCharacter : EnemyCharacter
         switch (_phase)
         {
             case Phase.Shadow:
-                if (!TrySpawnNativePart(new BossShadowSpawn(() => Position, () => ZHigh, () => !IsDead, 2, 8), spawns)) return;
+                if (!TrySpawnNativePart(new BossShadowSpawn(this, () => ZHigh, () => !IsDead, 2, 8), spawns)) return;
                 _phase = Phase.Track;
                 _wait = CheckFrames;
                 AboveScreen();

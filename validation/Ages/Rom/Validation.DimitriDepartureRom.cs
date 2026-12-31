@@ -203,6 +203,13 @@ public sealed partial class ValidationRoot
                         _player.LocalRespawnFacingVector!=(Vector2I)OracleObjectMath.StrictCardinalVector(native[0xcc23]*8),
                         context+": native dismount local-respawn publication differs.");
                 FailIf(_runtimeState.ReadWramByte(lane)!=(native[lane]),context+": script lifetime differs.");
+                if (native[lane] != 0)
+                {
+                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                        FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[lane + offset],
+                            $"{context}: actual departure controller {field} differs.");
+                }
                 if(_dialogue.IsOpen)
                 {
                     textSeen=true;

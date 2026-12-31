@@ -4,6 +4,47 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateFallingBoulderPublicationRom()
+    {
+        foreach (int subid in new[] { 0,1,2,3 })
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(1,0x33); _entities.Clear();
+            _player.WarpTo(new(120,72));
+            var data = new FallingBoulderDatabase(AgesGameContent.AssetRoot);
+            Vector2 start = new(0x48,8);
+            var boulder = new FallingBoulder(_runtimeState,subid,start,data,_random,_sound.PlaySound,_currentRoom,_entities.ToScreen);
+            _entities.AddEntity(new FallingBoulderRoomEntity(boulder));
+            var seed = _random.CaptureState();
+            var native = new SomariaRom(_saveData,seed,_currentRoom,0,120,72);
+            int address = 0xd0c0 + boulder.PartSlot*0x100;
+            native[address] = 1; native[address+1] = 0x45; native[address+2] = (byte)subid;
+            native[address+0xb] = (byte)start.Y; native[address+0xd] = (byte)start.X;
+            // Visit only through first bounce. Source animation initialization and
+            // subsequent drawing have separate coverage; no fake cursor is seeded.
+            for (int tick = 0; tick <= data.Delays[subid]; tick++)
+            {
+                boulder.UpdateFrame(tick);
+                native.AdvanceParts(tick);
+                var captured = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["part"][boulder.PartSlot];
+                var fields = new List<(string Field,int Expected)> { ("enabled",native[address]),("id",native[address+1]),
+                    ("subid",native[address+2]),("state",native[address+4]),("x_fixed",native.Word(address+0xc)),
+                    ("y_fixed",native.Word(address+0xa)),("speed",native[address+0x10]),
+                    ("var30",native[address+0x30]),("var31",native[address+0x31]),("z_fixed",unchecked((short)native.Word(address+0xe))) };
+                fields.Add(("visible_flags",native[address+0x1a]));
+                if (boulder.Visible) fields.Add(("oam_flags",native[address+0x1c]));
+                if (boulder.State == 1) fields.Add(("counter1",native[address+6]));
+                if (boulder.State == 2) { fields.Add(("angle",native[address+9])); fields.Add(("speed_z",unchecked((short)native.Word(address+0x14)))); }
+                foreach (var (field,expected) in fields)
+                    FailIf(captured.occupied != true || !captured.fields.ContainsKey(field) ||
+                        Convert.ToInt32(captured.fields[field]) != expected,
+                        $"Boulder {subid:x2} visit{tick} field {field} differs.");
+                FailIf(boulder.Visible != ((native[address+0x1a]&0x80) != 0) || RandomDiffers(seed,native[0xff94],native[0xff95],native.RandomCalls),
+                    $"Boulder {subid:x2} visit{tick} visibility/RNG differs.");
+            }
+        }
+    }
+
+    [Godot.IgnoreMember]
     private void ValidatePartInitializationGatesRom()
     {
         foreach (bool batched in new[] { false, true })

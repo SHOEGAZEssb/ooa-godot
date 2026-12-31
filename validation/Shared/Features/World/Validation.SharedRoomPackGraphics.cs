@@ -110,6 +110,13 @@ public sealed partial class ValidationRoot
                 FailIf(native[0xd200] != 0xe1 || native[0xd600] != 3,
                     $"{game}: native source transition {kind} must retain the parent and blade.");
 
+                // Execute original initiateWarp and linkSetState (which
+                // dispatches warpTransition2/4 immediately). The direct
+                // object fade is a different native owner.
+                var nativeLink = new LinkCollisionRom(game:game);
+                nativeLink[0xd000]=3; nativeLink[0xd004]=1;
+                nativeLink[ages ? 0xcc49 : 0xcc65]=(byte)kind;
+                nativeLink.Call(ages ? 0x6163 : 0x5ffe,bank:1);
                 int packed = room.GetPackedPosition(position);
                 int visits = 0;
                 bool destinationLoading = false;
@@ -135,6 +142,15 @@ public sealed partial class ValidationRoot
                     while (session.Transitions.IsTransitioning && !destinationLoading && visits < 50)
                     {
                         RequireSourceSlots();
+                        if (!direct)
+                        {
+                            if (visits==1)
+                                nativeLink.Call(ages ? 0x54c9 : 0x5471,bank:5,accumulator:Player.WarpingState);
+                            var fields=TasObjectSlots.Capture(session,player,true).Slots["special"][0].fields;
+                            foreach (var (field,offset) in new (string,int)[] { ("state",4),("substate",5) })
+                                FailIf(!fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=nativeLink[0xd000+offset],
+                                    $"{game}: source warp {kind} visit {visits} actual {field} {value}/{nativeLink[0xd000+offset]:x2}.");
+                        }
                         app.StepHostUpdates(1, Vector2.Zero, batched: batched);
                         visits++;
                     }
@@ -296,6 +312,28 @@ public sealed partial class ValidationRoot
         int[] animationFields = [0xd020, 0xd021, 0xd022, 0xd023, 0xd030, 0xd031];
         rooms.RuntimeState.SetWramByte(0xd020, 5);
         var animation = animationFields.Select(rooms.RuntimeState.ReadWramByte).ToArray();
+        // state04 completes by writing state01 without clearing substate $01.
+        // Stage that retained register on both live slots and execute the ROM's
+        // actual cutscene05 screen-reload clear routine (both US builds).
+        var native = new LinkCollisionRom(game: save.Game);
+        native[0xd000] = 1; native[0xd004] = 1; native[0xd005] = 1;
+        native[ages ? 0xcc2c : 0xcc48] = 0xd0;
+        rooms.RuntimeState.SetWramByte(0xd005, native[0xd005]);
+        // The preceding genuine boundary movement supplies these values;
+        // the independent native screen-reload routine must retain them.
+        var retainedSpeed = root._scene.Player.NativePlanarSpeed;
+        native[0xd009] = (byte)root._scene.Player.NativePlanarAngle;
+        native[0xd010] = (byte)retainedSpeed;
+        // The ordinary edge approach already supplied actual physical
+        // draw/collision/wall registers, not a synthetic target pose.
+        var link = root._scene.Player;
+        var retainedRegisterSlots = new[] { (Address: 0xd01a, Known: link.NativeLinkVisibilityPublished),
+            (Address: 0xd024, Known: link.NativeLinkCollisionTypePublished),
+            (Address: 0xd033, Known: link.NativeWallProbeComparable) };
+        foreach (var register in retainedRegisterSlots)
+            native[register.Address] = rooms.RuntimeState.ReadWramByte(register.Address);
+        native.Call(ages ? 0x49af : 0x493c, bank: 1);
+        FailIf(native[0xd005] != 1, $"{save.Game}: ROM screen reload cleared Link's retained substate.");
         var retainedAngle = root._scene.Player.CaptureNativeItemChildPose().Angle;
         FailIf(retainedAngle != (ages ? ObjectAngle.Right : ObjectAngle.Down),
             $"{save.Game}: ordinary boundary movement must publish the physical angle before reload.");
@@ -303,14 +341,34 @@ public sealed partial class ValidationRoot
         {
             FailIf(!animation.SequenceEqual(animationFields.Select(rooms.RuntimeState.ReadWramByte)),
                 $"{save.Game}: room-pack graphics reload or fade reset Link's retained animation.");
-            FailIf(root._scene.Player.CaptureNativeItemChildPose().Angle != retainedAngle,
-                $"{save.Game}: cutscene05 must retain the native physical angle for the next child item.");
+            FailIf(rooms.RuntimeState.ReadWramByte(0xd005) != native[0xd005],
+                $"{save.Game}: cutscene05 reload must retain normal Link's physical substate.");
+            FailIf(root._scene.Player.CaptureNativeItemChildPose().Angle != retainedAngle ||
+                root._scene.Player.NativePlanarSpeed != native[0xd010] || retainedAngle != native[0xd009],
+                $"{save.Game}: cutscene05 must retain the native physical angle and speed for the next movement or child visit.");
+            // The source-specific room-pack scheduler retains the live D0
+            // field ownership as well as the physical register value.
+            var fields = TasObjectSlots.Capture(session,link,true).Slots["special"][0].fields;
+            foreach (var (field,offset) in new (string,int)[] { ("angle",9),("speed",0x10) })
+                FailIf(!fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[0xd000+offset],
+                    $"{save.Game}: source room-pack fade retained {field} {value}/{native[0xd000+offset]:x2}.");
+            foreach (var (field,address) in new (string,int)[] { ("visible_flags",0xd01a),("collision_type",0xd024),("var33",0xd033) })
+                if (retainedRegisterSlots.Single(register=>register.Address==address).Known)
+                    FailIf(!fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[address],
+                        $"{save.Game}: source room-pack fade lost known {field} {value}/{native[address]:x2}.");
         }
         for (int i = 0; i < 40 && rooms.CurrentRoom.Id != destination; i++)
             fixture.StepHostUpdates(1, input, batched: batched);
         FailIf(rooms.CurrentRoom.Id != destination || session.ObjectPassSuspended,
             $"{save.Game}: destination interactions ran before the loader returned.");
         CheckRetainedAnimation();
+        foreach (var register in retainedRegisterSlots)
+            FailIf(rooms.RuntimeState.ReadWramByte(register.Address) != native[register.Address],
+                $"{save.Game}: cutscene05 must retain physical {register.Address:x4} at reload.");
+        FailIf(retainedRegisterSlots[0].Known && !link.NativeLinkVisibilityPublished ||
+            retainedRegisterSlots[1].Known && !link.NativeLinkCollisionTypePublished ||
+            retainedRegisterSlots[2].Known && !link.NativeWallProbeComparable,
+            $"{save.Game}: room-pack reload lost a known retained normal Link register.");
         FailIf(!ages && rooms.RuntimeState.ReadField("wRoomStateModifier") != 2,
             "The staged Horon approach must select the ROM's autumn actor set.");
         fixture.StepHostUpdates(1, input, batched: batched);
@@ -344,6 +402,8 @@ public sealed partial class ValidationRoot
         }
         FailIf(session.Transitions.RoomPackTransitionActive,
             $"{save.Game}: room-pack fade did not release on native main update {firstMainPassWithClearedPalette}.");
+        FailIf(rooms.RuntimeState.ReadWramByte(0xd005) != native[0xd005],
+            $"{save.Game}: fade completion must not reset the retained Link substate.");
     }
 
     [Godot.IgnoreMember]
@@ -480,8 +540,9 @@ public sealed partial class ValidationRoot
                     F1Set(zol, "_counter2", 1);
                     var source = new EnemyCombatSourceDescriptor(room.AssetRoot, EnemyId.Zol, 1,
                         ObjectCollisionDatabase.For(room.AssetRoot).EnemyMode(EnemyId.Zol), 0, 1, "Native Zol split fixture");
-                    var adapter = new ZolRoomEntity(zol, source, world.OnSoundRequested);
+                    var adapter = new ZolRoomEntity(zol, source, world.OnSoundRequested, world);
                     world.EnemySlots.Bind(adapter, 15);
+                    world.EnemySlots.PublishPlacedEnabled(15, 1);
                     world.AddEntity(adapter);
                     var native = SharedNativeEnemyReference(session.Rooms, player, EnemyId.Zol);
                     const int parent = 0xdf80;
@@ -497,7 +558,8 @@ public sealed partial class ValidationRoot
                     native[0xcd00] = 1;
                     new ApplicationValidationFixture(root).Step(1, Vector2.Zero, batched: batched,
                         afterUpdate: () => native.AdvanceEnemies(world.FrameCounter));
-                    FailIf(native[parent] != 0 || world.EnemySlots.Resolve(15) is ZolRoomEntity,
+                    FailIf(native[parent] != 0 || world.EnemySlots.Resolve(15) is ZolRoomEntity ||
+                        world.EnemySlots.NativeEnabledKnown(15) || session.Rooms.RuntimeState.ReadWramByte(parent) != native[parent],
                         $"{game}: native split must retire the original parent.");
                     for (int slot = 0; slot < 2; slot++)
                     {
@@ -506,6 +568,9 @@ public sealed partial class ValidationRoot
                         var expected = new Vector2(native.Word(address + 0x0c), native.Word(address + 0x0a)) / 256;
                         FailIf(native[address + 1] != EnemyId.Gel || gel is null || gel.Position != expected,
                             $"{game}: split from {position}, slot {slot} high-byte copy differs, native {expected}, clone {gel?.Position}.");
+                        FailIf(!world.EnemySlots.NativeEnabledKnown(slot) ||
+                            session.Rooms.RuntimeState.ReadWramByte(address) != native[address] || native[address] != 0x11,
+                            $"{game}: child Gel must inherit the parent's actual enabled byte.");
                     }
                 }
             });
@@ -599,7 +664,7 @@ public sealed partial class ValidationRoot
                 var zol=new ZolCharacter();
                 zol.Initialize(EnemyDefinitionDatabase.For(rooms.AssetRoot).Get(EnemyId.Zol,1),room,at,world.Random,session.Sound.PlaySound);
                 var source=new EnemyHandlerRegistry(rooms.AssetRoot).ResolveHandler(EnemyId.Zol,1,"zol.s").CombatSource(0,0,"zol.s");
-                var adapter=new ZolRoomEntity(zol,source,session.Sound.PlaySound);
+                var adapter=new ZolRoomEntity(zol,source,session.Sound.PlaySound,world);
                 world.EnemySlots.Bind(adapter,0); world.AddEntity(adapter);
                 const int slot=0xd080;
                 native[slot]=1;native[slot+1]=EnemyId.Zol;native[slot+2]=1;
@@ -875,6 +940,20 @@ public sealed partial class ValidationRoot
                 FailIf(session.ObjectPassSuspended || !first.Visible || memory.ReadWramByte(headers + 1) != 1 ||
                     rooms.SaveData.ReadField("wPlaytimeCounter") != playtime,
                     $"{game}: resume must complete the original object pass without new input.");
+                if (game == OracleGame.Ages && record.SparkleSubId == 0)
+                {
+                    var captured = TasObjectSlots.Capture(session, player, true).Slots["interaction"][session.Entities.InteractionSlot(first)];
+                    foreach (var (field, offset) in new (string, int)[]
+                    {
+                        ("enabled",0), ("id",1), ("subid",2), ("state",4), ("var03",3),
+                        ("visible_flags",0x1a), ("anim_counter",0x20), ("anim_parameter",0x21), ("oam_flags",0x1c)
+                    })
+                        FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[slot + offset],
+                            $"Ages owl sparkle actual {field} {value}/{native[slot + offset]} differs.");
+                    FailIf(!captured.fields.TryGetValue("sprite_tile_offset", out var tile) ||
+                        Convert.ToInt32(tile) != (native[slot + 0x1d] & 31),
+                        "Ages owl sparkle real relative sprite tile selection differs.");
+                }
                 var second = Spawn();
                 fixture.StepHostUpdates(1, Vector2.Zero, batched: batched);
                 FailIf(session.ObjectPassSuspended || !second.Visible || memory.ReadWramByte(headers) != expected,

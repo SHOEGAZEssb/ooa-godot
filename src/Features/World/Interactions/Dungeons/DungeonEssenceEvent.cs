@@ -15,12 +15,12 @@ internal sealed class DungeonEssenceEvent(
     private DungeonEssence? _essence;
     private DungeonEssenceEventPhase _phase;
     private int _counter;
-    private int _fadeStep;
+    private CutsceneCommandRunner? _script;
     private OracleRoomData? _darkenedRoom;
 
     public bool HasState => _phase != DungeonEssenceEventPhase.Inactive;
     public bool BlocksGameplay => HasState && _input.LinkDisabled;
-    internal int Counter => _counter;
+    internal int Counter => _phase == DungeonEssenceEventPhase.Script ? _script!.NativeCounter1 : _counter;
     internal bool TracksEssence => _essence is not null;
 
     internal void Begin(DungeonEssence essence, Player triggeringPlayer)
@@ -29,6 +29,7 @@ internal sealed class DungeonEssenceEvent(
             return;
         _essence = essence;
         _phase = DungeonEssenceEventPhase.AwaitingHeldPose;
+        essence.BindNativeScriptState(() => ReadNativeScriptState(essence));
         // essence.s state1 keeps ordinary Link behind the shared masks.
         player.ClearNativeItemParents();
         _input.SetDisabledObjects(0x81);_input.SetLinkCollisionsAndMenuDisabled(0x81);
@@ -37,6 +38,20 @@ internal sealed class DungeonEssenceEvent(
         transitions.BeginNativeRoomDarkening(-16); // darkenRoom: target $f0.
         sound.PlaySound(SoundId.SndDropEssence);
         sound.PlaySound(SoundId.SndCtrlSlowFadeOut);
+    }
+
+    // The motion owner ends at state 5. The shared interpreter owns
+    // state6's actual 8-bit wait counter and this event owns state7.
+    private (int? State, int? Counter) ReadNativeScriptState(DungeonEssence essence)
+    {
+        if (!ReferenceEquals(_essence, essence)) return (null, null);
+        return _phase switch
+        {
+            DungeonEssenceEventPhase.AwaitingHeldPose or DungeonEssenceEventPhase.Dialogue => (5, null),
+            DungeonEssenceEventPhase.Script => (6, _script!.NativeCounter1),
+            DungeonEssenceEventPhase.WarpDelay => (7, _counter),
+            _ => (null, null)
+        };
     }
 
     public void UpdateFrame()
@@ -73,52 +88,16 @@ internal sealed class DungeonEssenceEvent(
                 // native state5 only installs the script and clears its
                 // counters. State6 starts executing it on the next update.
                 _counter = 0;
-                _phase = DungeonEssenceEventPhase.StartingScript;
+                _script = new(new EssenceScriptHost(_essence!, sound));
+                _script.Start(CutsceneCommandCatalog.Load(rooms.AssetRoot + "cutscenes/essence_get_commands.tsv"));
+                _phase = DungeonEssenceEventPhase.Script;
                 return;
 
-            case DungeonEssenceEventPhase.StartingScript:
-                sound.PlaySound(SoundId.MusEssence);
-                // scriptCmd_playSound returns playSound's cleared carry.
-                // The following asm/wait starts on the next script dispatch.
-                _phase = DungeonEssenceEventPhase.StartingSwirl;
-                return;
-
-            case DungeonEssenceEventPhase.StartingSwirl:
-                _essence?.StartEnergySwirl();
-                _counter = 360;
-                _phase = DungeonEssenceEventPhase.Swirl;
-                return;
-
-            case DungeonEssenceEventPhase.Swirl:
-                if (--_counter != 0)
-                    return;
-                sound.PlaySound(SoundId.SndFadeOut);
-                _counter = 0;
-                _fadeStep = 0;
-                _phase = DungeonEssenceEventPhase.StartingFadeWait;
-                return;
-
-            case DungeonEssenceEventPhase.StartingFadeWait:
-                _counter = _fadeStep == 2 ? 40 : 20;
-                _phase = DungeonEssenceEventPhase.FadeCadence;
-                return;
-
-            case DungeonEssenceEventPhase.FadeCadence:
-                if (--_counter != 0)
-                    return;
-                _fadeStep++;
-                sound.PlaySound(SoundId.SndFadeOut);
-                if (_fadeStep < 3)
-                {
-                    _phase = DungeonEssenceEventPhase.StartingFadeWait;
-                    return;
-                }
-                _phase = DungeonEssenceEventPhase.StoppingSwirl;
-                return;
-
-            case DungeonEssenceEventPhase.StoppingSwirl:
-                _essence?.StopEnergySwirl();
-                // state6 falls through state7 after scriptend:30 ->29 now.
+            case DungeonEssenceEventPhase.Script:
+                _script!.AdvanceFrame();
+                if (_script.Active) return;
+                // state6's scriptend falls through state7 on this visit,
+                // immediately decrementing the freshly installed 30 to 29.
                 _counter = 29;
                 _phase = DungeonEssenceEventPhase.WarpDelay;
                 return;
@@ -128,6 +107,22 @@ internal sealed class DungeonEssenceEvent(
                     return;
                 Finish();
                 return;
+        }
+    }
+
+    private sealed class EssenceScriptHost(DungeonEssence essence, OracleSoundEngine sound) : CutsceneCommandHost
+    {
+        public override bool ScriptExecutionBlocked => false;
+        public override void PlaySound(int cue) => sound.PlaySound(cue);
+        public override void ScriptEnded() { }
+        public override void RunNativeHandler(string handler)
+        {
+            switch (handler)
+            {
+                case "StartSwirl": essence.StartEnergySwirl(); break;
+                case "StopSwirl": essence.StopEnergySwirl(); break;
+                default: throw UnsupportedCommand(handler);
+            }
         }
     }
 
@@ -145,6 +140,8 @@ internal sealed class DungeonEssenceEvent(
             _essence.ReleasePlayerPose();
         }
         _essence = null;
+        _script?.Clear();
+        _script = null;
         _phase = DungeonEssenceEventPhase.Inactive;
         _counter = 0;
         if(_darkenedRoom is not null)
@@ -167,6 +164,14 @@ internal sealed class DungeonEssenceEvent(
             // returns while it is zero until the destination script resumes music.
             suppressDestinationMusic: true);
         StaticObjectState.Clear(rooms.RuntimeState); // essence.s state7, after warp/music publication.
+        // state7's last decrement is zero. applyWarpTransition2 selects
+        // cutscene03, which does not visit objects while the palette fades.
+        // Leave the actual terminal state/counter on the still-allocated
+        // source object until the room loader retires that object.
+        int terminalCounter = _counter;
+        _essence!.BindNativeScriptState(() => (7, terminalCounter));
+        _script?.Clear();
+        _script = null;
         // the two-hand pose survives the source-room fade and Player.WarpTo
         // clears it when the destination loads. The source interaction itself
         // is freed there, so retaining it would leave CancelAll holding a
@@ -182,11 +187,6 @@ internal enum DungeonEssenceEventPhase
     Inactive,
     AwaitingHeldPose,
     Dialogue,
-    StartingScript,
-    StartingSwirl,
-    Swirl,
-    StartingFadeWait,
-    FadeCadence,
-    StoppingSwirl,
+    Script,
     WarpDelay
 }

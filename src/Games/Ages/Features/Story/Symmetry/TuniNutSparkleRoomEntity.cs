@@ -9,6 +9,15 @@ internal sealed partial class TuniNutSparkleRoomEntity : TransitionOffsetNode2D,
     private readonly RoomEventContext _context;
     private readonly TuniNutRoomEntity _parent;
     private readonly EnemyAnimationPlayer _animation;
+    private int _nativeVisibleFlags;
+    internal int NativeVisibleFlags => _nativeVisibleFlags;
+    internal int NativeRenderOamFlags =>
+        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x84,7) & 0xf8) | _animation.BasePalette;
+    internal override void ClearNativeScrollVisibility()
+    {
+        _nativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
+    }
     internal int State { get; private set; }
     public bool Finished { get; private set; }
     public bool UpdatesDuringDialogue => true;
@@ -30,11 +39,13 @@ internal sealed partial class TuniNutSparkleRoomEntity : TransitionOffsetNode2D,
     public void UpdateDuringScreenTransition(RoomEntityFrame frame) => Advance(frame.Counter);
     private void Advance(int counter)
     {
-        if (State == 0) { State = 1; Visible = true; return; }
+        if (State == 0) { State = 1; Visible = true; _nativeVisibleFlags = 0x82; return; }
         Position = _parent.Position;
         if ((_context.Entities.RuntimeState.ReadWramByte(AgesWramAddress.wTmpcfc0) & 1) != 0)
         { Finished = true; Visible = false; return; }
-        _animation.Advance(); Visible = (counter & 1) == 0; QueueRedraw();
+        _animation.Advance(); Visible = (counter & 1) == 0;
+        _nativeVisibleFlags = Visible ? _nativeVisibleFlags | 0x80 : _nativeVisibleFlags & 0x7f;
+        QueueRedraw();
     }
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) => SetTransitionDrawOffset(offset);
     public override void _Draw()

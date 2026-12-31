@@ -81,12 +81,36 @@ public sealed partial class ValidationRoot
                     2 => BombParentState.Lifting, 3 => BombParentState.Holding, 4 => BombParentState.Throwing,
                     _ => throw new InvalidOperationException($"Native Bomb parent ${native[0xd204]:x2} is not represented.")
                 };
+                var parentSlot = TasObjectSlots.Capture(session, player, true).Slots["special"][2];
+                FailIf(parentSlot.occupied != (native[0xd200] != 0),
+                    $"{rooms.SaveData.Game}: Bomb parent allocation differs on update {updates}.");
+                if (parentSlot.occupied == true)
+                    foreach (var (field, offset) in new (string,int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4) })
+                        FailIf(!parentSlot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd200+offset],
+                            $"{rooms.SaveData.Game}: Bomb parent {field}={value}/{native[0xd200+offset]} at update {updates}.");
                 FailIf(controller.State != parent || inventory.Bombs != native[0xc6b0] || actors.Length != slots.Length ||
                     player.IsCarryingObject != (native[0xcc5a] == 0x83),
                     $"{rooms.SaveData.Game}: shared Bomb parent/ammo/allocation/carry ownership differs on update {updates}.");
                 for (int index = 0; index < slots.Length; index++)
                 {
                     var actor = actors[index]; int slot = slots[index];
+                    FailIf(entities.InspectDynamicItemSlot(slot >> 8)?.Owner is not BombRoomEntity owned ||
+                        !entities.NativeDynamicItemEnabledKnown(slot >> 8, owned) || memory.ReadWramByte(slot) != native[slot] ||
+                        owned.Bomb != actor || actor.NativeSubId != native[slot + 2] ||
+                        actor.NativeState != native[slot + 4] || actor.NativeAnimationCounter != native[slot + 0x20] ||
+                        actor.NativeAnimationParameter != native[slot + 0x21] ||
+                        actor.Visible != ((native[slot + 0x1a] & 0x80) != 0),
+                        $"{rooms.SaveData.Game}: Bomb physical slot {slot:x4} at update {updates}: " +
+                        $"state {actor.NativeState}/{native[slot+4]}, animation {actor.NativeAnimationCounter}/{native[slot+0x20]}, " +
+                        $"parameter {actor.NativeAnimationParameter}/{native[slot+0x21]}, subid {actor.NativeSubId}/{native[slot+2]}.");
+
+                    if ((native[slot + 0x1a] & 0x80) != 0)
+                    {
+                        var physical = TasObjectSlots.Capture(session, player, true).Slots["item"].Single(row => row.address == slot);
+                        foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a), ("oam_flags",0x1c) })
+                            FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[slot+offset],
+                                $"{rooms.SaveData.Game}: Bomb {field} differs at update {updates}: {value}/{native[slot+offset]}.");
+                    }
                     BombState state = native[slot + 4] switch
                     {
                         0 or 2 => native[slot + 5] < 2 ? BombState.Held : BombState.Thrown,
@@ -97,13 +121,33 @@ public sealed partial class ValidationRoot
                     FailIf(actor.AssetRoot != rooms.AssetRoot || actor.State != state || actor.PrecisePosition != position ||
                         actor.ZFixed != unchecked((short)native.Word(slot + 0x0e)) || actor.AnimationCounter != native[slot + 0x20],
                         $"{rooms.SaveData.Game}: shared Bomb child differs on update {updates}: state={actor.State}/{state}, position={actor.PrecisePosition}/{position}, Z={actor.ZFixed}/{unchecked((short)native.Word(slot + 0x0e))}, animation={actor.AnimationCounter}/{native[slot + 0x20]}.");
+                    var item = TasObjectSlots.Capture(session, player, true).Slots["item"][(slot >> 8) - 0xd6];
+                    void Field(string name, int offset)
+                    {
+                        FailIf(!item.fields.TryGetValue(name, out var actual) || Convert.ToInt32(actual) != native[slot + offset],
+                            $"{rooms.SaveData.Game}: native Bomb {name} {actual}/{native[slot+offset]} differs on update {updates}.");
+                    }
                     if (state == BombState.Thrown)
+                    {
                         FailIf(actor.SpeedZ != unchecked((short)native.Word(slot + 0x14)) || actor.SpeedRaw != native[slot + 0x10],
                             $"{rooms.SaveData.Game}: native Bomb throw motion differs on update {updates}.");
+                        Field("angle", 9);
+                    }
+                    if (state is BombState.Thrown or BombState.Grounded or BombState.Exploding)
+                    {
+                        Field("collision_radius_y", 0x26); Field("collision_radius_x", 0x27);
+                    }
                     if (state == BombState.Exploding)
-                        FailIf(actor.ExplosionRadius != native[slot + 0x26] || actor.ExplosionCollisionEnabled != ((native[slot + 0x24] & 0x80) != 0),
+                    {
+                        FailIf(actor.ExplosionRadius != native[slot + 0x26] || actor.ExplosionCollisionEnabled != ((native[slot + 0x24] & 0x80) != 0) ||
+                            actor.BreakProbe != unchecked((sbyte)native[slot + 6]),
                             $"{rooms.SaveData.Game}: native Bomb explosion collision extent differs on update {updates}.");
+                        Field("collision_type", 0x24); Field("damage", 0x28);
+                    }
                 }
+                foreach (int page in Enumerable.Range(0xd7, 5))
+                    FailIf(!slots.Contains(page << 8) && memory.ReadWramByte(page << 8) != 0,
+                        $"{rooms.SaveData.Game}: retired Bomb must clear its physical enabled byte.");
                 var after = entities.Random.CaptureState();
                 FailIf(after.Rng1 != native[0xff94] || after.Rng2 != native[0xff95],$"{rooms.SaveData.Game}: Bomb processing consumed a different native random stream.");
             }
@@ -165,7 +209,7 @@ public sealed partial class ValidationRoot
                 foreach (int height in new[] { -30, -15, -14, -10, -6, -5, 0, 5, 6, 10, 14, 15, 30 })
                 {
                     player.WarpTo(origin);
-                    player.ClearInteractionKnockback(clearInvincibility: true);
+                    player.ResetLinkInvincibility();
                     inventory.SetScriptedHealth(inventory.MaxHealthQuarters);
                     inventory.SetScriptedActiveRing(0xff);
                     var native = new BombRom(game: game);
@@ -196,8 +240,11 @@ public sealed partial class ValidationRoot
                         {
                             bomb.UpdateFrame(player, spawns); native.Call(7, 0x4872);
                             FailIf(player.HealthQuarters != native[0xc6aa] || player.InvincibilityFrames != native[0xd02b] ||
-                                player.KnockbackFrames != native[0xd02d],
-                                $"{game}: own-bomb at Link.zh={height}, explosion visit {visit}: health {player.HealthQuarters}/{native[0xc6aa]}, counters {player.InvincibilityFrames}/{native[0xd02b]}, {player.KnockbackFrames}/{native[0xd02d]}.");
+                                player.KnockbackFrames != native[0xd02d] ||
+                                player.NativeContactSignal != (native[0xd02a] != 0) ||
+                                native[0xd02a] != 0 && player.NativeContactMask != native[0xd02a] ||
+                                player.NativeKnockbackAngle != native[0xd02c],
+                                $"{game}: own-bomb at Link.zh={height}, explosion visit {visit}: health {player.HealthQuarters}/{native[0xc6aa]}, counters {player.InvincibilityFrames}/{native[0xd02b]}, {player.KnockbackFrames}/{native[0xd02d]}, contact {player.NativeContactSignal}/{native[0xd02a]:x2}, angle {player.NativeKnockbackAngle}/{native[0xd02c]}.");
                         }
                     }
                     finally { bomb.Free(); player.SetScriptedZHigh(0); }

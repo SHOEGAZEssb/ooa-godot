@@ -19,6 +19,7 @@ internal sealed partial class RetractableTriggerChestRoomEntity : DungeonMechani
     public bool UpdatesDuringDialogue => !Finished;
     public bool UpdatesDuringRoomEntityFreeze => !Finished;
     internal int PackedPosition => _record.PackedPosition;
+    internal int NativeTriggerMask => _record.Parameter;
 
     internal RetractableTriggerChestRoomEntity(DungeonMechanicDatabaseRecord record,OracleRoomData room,
         DungeonMechanicDatabase data,Func<int> triggers,Func<bool> itemFlag,Func<IRoomEntity,bool> outgoing,

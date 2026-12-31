@@ -95,6 +95,14 @@ public class RoomTransitionController : IDisposable
 	private int _warpFadeOutRate = 1;
 	private bool _roomReloadPaletteScheduled;
 	private bool _nativeFadeWaitsForPalettePoll;
+	private bool _nativeLinkFadeSourceSelected;
+    private bool _nativeWalkingFadeSourceSelected;
+    private byte? _nativeSourceFadeVisibleFlags;
+    private byte? _nativeSourceFadeCollisionType;
+    private byte? _nativeDestinationWalkVisibleFlags;
+    private bool _nativeState08FadeSourceSelected;
+    private bool _nativeUnderwaterSourceSelected;
+    private bool _nativeCutsceneNormalSourceSelected;
 	private bool _directObjectFade;
 	private bool _roomLoadColumnReveal;
 	private bool _roomLoadPaletteStarted;
@@ -478,6 +486,29 @@ public class RoomTransitionController : IDisposable
 	private protected virtual bool IsFallingArrival(WarpTransitionHandler handler) => handler == WarpTransitionHandler.Fall;
 	private protected virtual bool RetainsDestinationLinkPosition => _roomPackArrival is not null || _pendingWarp.MountedArrival;
 	internal string PhaseName => _warpPhase.ToString();
+    // Diagnostics only: distinguish the actual controller phase from the
+    // presentation's transitioning flag at a physical-object handoff.
+    internal object CaptureTasTransitionContext() => new
+    {
+        warp_active = _warpActive,
+        phase = _warpPhase.ToString(),
+        warp_frame = _warpFrame,
+        destination_walk_frame = _destinationWalkFrame,
+        extended = ExtendedSequenceActive,
+        scroll_active = _scroll.Active,
+        view_transition = _roomView.IsTransitioning,
+        standing_pending = _standingArrivalPending,
+        destination_walk = _destinationWalk,
+        destination_fall = _destinationFall,
+        arrival_graphics = _roomArrivalGraphicsInitialization,
+        cutscene_normal_source = _nativeCutsceneNormalSourceSelected,
+        cutscene_source_transition = NativeCutsceneNormalSourceTransition,
+        ordinary_arrival_pass = NativeOrdinaryArrivalPass,
+        direct_object_fade = _directObjectFade,
+        pending_normal_source = NativePendingOrdinaryLinkWarp,
+        room_load_pending = NativeRoomLoadPending,
+        requested_warp = _nativeWarpRequested,
+    };
 	private protected virtual void UpdateContinuingEffects() { }
 	private protected virtual void OnOrdinaryWarpStarting() { }
 	private protected virtual void BeforeDestinationLoad() { }
@@ -552,6 +583,12 @@ public class RoomTransitionController : IDisposable
 		if (request == 0) return;
 		// cutscene01 consumes Link's request after this update's object pass.
 		_entities.RuntimeState.SetField("wWarpTransition2", 0);
+        // warpTransition3's counter-zero visit requests the load, but
+        // does not change Link's state0a or initialized warpVar1. A
+        // large-room edge selects cutscene03 just like warpTransition2.
+        _nativeWalkingFadeSourceSelected = _warpPhase == WarpPhase.LeaveScreen;
+        _nativeLinkFadeSourceSelected = _nativeWalkingFadeSourceSelected ||
+            _warpPhase is WarpPhase.FadeSource or WarpPhase.InstantSource;
 		_nativeFadeWaitsForPalettePoll = _warpPhase == WarpPhase.FadeSource;
 		_warpPhase = request == 1 ? WarpPhase.LoadRoom : WarpPhase.FadeOut;
 		_warpFrame = 0;
@@ -598,7 +635,9 @@ public class RoomTransitionController : IDisposable
 		_entities.LoadRoom(_rooms.ActiveGroup, _rooms.CurrentRoom,
 			EnemyPlacementContext.FromRuntime(memory));
 		CheckDisplayEraInfoAfterFullRoomLoad();
-		_player.ClearAnimationForRoomLoad();
+		_player.ClearNativeLinkRegistersForRoomLoad();
+		// initializeGame writes load protection after clearing the object bank.
+		GameplayInitialization.RestorePlayer(_rooms.SaveData, _player);
 		_player.RequestNativeLinkInitialization();
 		_hud.ShowStatusBar(); // func_593a loads common graphics and register state $02.
 		_roomLoadColumnReveal = true;
@@ -742,7 +781,12 @@ public class RoomTransitionController : IDisposable
 			_entities.RuntimeState.SetField("wLinkForceState", 0);
 			if (_destinationWalk)
 			{
+				_player.InitializeNativeLinkCollisionProperties();
 				InitializeWarpWalk(_warpWalkStart, (Vector2I)(_warpWalkEnd - _warpWalkStart).Sign(), WarpEnterFrames);
+				// linkState00 writes visiblec1 before consuming the force
+				// request. warpTransition3 retains that same physical byte.
+                _player.PublishNativeLinkVisibility(0xc1);
+                _nativeDestinationWalkVisibleFlags = _entities.RuntimeState.ReadWramByte(0xd01a);
 				// screenTransitionState1 resets the camera after warpTransition3 places Link, before revealing columns.
 				ResetCamera();
 				_entities.RuntimeState.SetField("wMenuDisabled", 1);
@@ -751,18 +795,26 @@ public class RoomTransitionController : IDisposable
 		// A non-column walking arrival has already prepared its position.
 		// Its first real Link visit, not the room loader, publishes visibility.
 		if (_warpPhase == WarpPhase.FadeIn && _destinationWalk && _destinationWalkFrame == 0 && !ExtendedSequenceActive)
-			_player.Visible = true;
+		{
+            _player.InitializeNativeLinkCollisionProperties();
+            _player.PublishNativeLinkVisibility(0xc1);
+            _nativeDestinationWalkVisibleFlags = _entities.RuntimeState.ReadWramByte(0xd01a);
+		}
 		if (!_standingArrivalPending) return;
 		_standingArrivalPending = false;
 		_player.InitializeStandingWarpAnimation();
 		WarpTransitionHandler handler = _warps.HandlerFor(_pendingWarp.DestinationTransition);
-		// the first destination Link visit sets w1Link.visible bit 7 in
-		// initLinkStateAndAnimateStanding, except warpTransitionF.
-		_player.Visible = handler != WarpTransitionHandler.Invisible;
+		// A full destination's state00 first writes c1. The ordinary
+		// standing handler sets bit7; invisible arrival instead clears it.
+		// Keep the low priority/terrain flags owned by the original.
+		if (handler != WarpTransitionHandler.Invisible)
+			_player.PublishNativeLinkVisibility(0xc1);
+		else
+			_player.Visible = false;
 		if (handler == WarpTransitionHandler.Shifted)
 			_player.SetScriptedPosition(_player.PrecisePosition - new Vector2(8,0));
 		if (handler == WarpTransitionHandler.Walk)
-			_player.Face((_pendingWarp.DestinationParameter & 4) != 0 ? Vector2I.Down : Vector2I.Up);
+			_player.InitializePackedWalkingWarpMotion((_pendingWarp.DestinationParameter & 4) != 0 ? Vector2I.Down : Vector2I.Up);
 		else if (handler == WarpTransitionHandler.ParameterFacing)
 			_player.Face((Vector2I)OracleObjectMath.StrictCardinalVector((_entities.RuntimeState.ReadField("wcc50") & 3) * 8));
 		else if (handler is not (WarpTransitionHandler.KeepFacing or WarpTransitionHandler.Invisible))
@@ -1337,10 +1389,13 @@ public class RoomTransitionController : IDisposable
 	{
 		if (!_nativeWarpRequested) return false;
 		bool linkHandlerRequest = _nativeWarpRequestedByLinkHandler;
+        bool underwaterNormalSource = linkHandlerRequest && _pendingWarp.DirectFadeOut &&
+            player.NativeDispatchId == SpecialObjectId.Link && player.NativeDispatchState == 1;
 		CancelRequestedNativeWarp();
 		BeginWarp(player, _pendingWarp, delayedFadeOut: _pendingWarp.NativeFadeDelay == 4, forceFadeOut: true);
 		if (linkHandlerRequest && _warpActive && _warpPhase == WarpPhase.FadeOut)
 		{
+            _nativeUnderwaterSourceSelected = underwaterNormalSource;
 			// Link's wWarpTransition2=$03 is consumed after the object pass,
 			// with the first palette visit before the next main update. The
 			// terminal whiteout returns; cutscene03 loads on its next visit.
@@ -1361,10 +1416,10 @@ public class RoomTransitionController : IDisposable
 	/// byte is $00. Some scripted interactions install the warp and select
 	/// the cutscene independently instead of encoding a fade in that byte.
 	/// </summary>
-	public void ApplyWarpWithFadeOut(Player player, Warp warp)
-	{
-		BeginWarp(player, warp, false, forceFadeOut: true);
-	}
+    public void ApplyWarpWithFadeOut(Player player, Warp warp, bool preserveActiveState08 = false)
+    {
+        BeginWarp(player, warp, false, forceFadeOut: true,preserveActiveState08: preserveActiveState08);
+    }
 
 	// a native cutscene can select CUTSCENE_03 after its own palette has
 	// already reached white. Keep that palette; load on the next update.
@@ -1408,6 +1463,8 @@ public class RoomTransitionController : IDisposable
 		if (_warpActive) return;
 		if (warp.NativeFadeDelay is not (1 or 4))
 			throw new InvalidOperationException($"Unsupported native warp fade delay {warp.NativeFadeDelay}.");
+        // A cutscene can install hardcoded wWarpTransition2 directly.
+        // Unlike initiateWarp, it need not select Link state0a first.
 		BeginWarp(player, warp, delayedFadeOut: warp.NativeFadeDelay == 4, forceFadeOut: true);
 		if (_warpActive && _warpPhase == WarpPhase.FadeOut)
 			_nativeFadeWaitsForPalettePoll = true;
@@ -1461,7 +1518,8 @@ public class RoomTransitionController : IDisposable
 		bool forceFadeOut = false,
 		bool suppressDestinationMusic = false,
 		bool directObjectFade = false,
-		bool preserveItemParentsUntilReload = false)
+		bool preserveItemParentsUntilReload = false,
+        bool preserveActiveState08 = false)
 	{
 		RequireActive();
 		if (_warpActive) return;
@@ -1471,6 +1529,27 @@ public class RoomTransitionController : IDisposable
 			throw new NotSupportedException($"bank4.applyWarpDest_b04: {AssetRoot} warp from ${warp.SourceGroup:x1}:${warp.SourceRoom:x2} " +
 				$"to ${warp.DestinationGroup:x1}:${warp.DestinationRoom:x2} {(warp.DestinationIsIndex ? "(native index)" : "room")} has no imported room content.");
 		RequireOrdinaryHandlers(warp,delayedFadeOut || forceFadeOut || warp.DirectFadeOut || warp.DirectRoomLoad);
+        // Direct cutscene03 requests skip the source Link warp handler.
+        // Capture the actual admitted normal owner before marking the
+        // presentation transitional. Palette-only visits do not change D0.
+        // Retain already-published source Link appearance at the warp
+        // request. The palette-only host skips Link's ordinary object visit.
+        bool ordinarySourceWarp = !delayedFadeOut && !forceFadeOut && !warp.DirectFadeOut && !warp.DirectRoomLoad &&
+            _warps.HandlerFor(warp.SourceTransition) is WarpTransitionHandler.FadeOut or WarpTransitionHandler.Instant or WarpTransitionHandler.Walk &&
+            player.NativeDispatchId == SpecialObjectId.Link && !player.CompanionRideActive &&
+            !player.MinecartRideActive && !player.RaftRideActive;
+        _nativeSourceFadeVisibleFlags = ordinarySourceWarp && player.NativeLinkVisibilityPublished
+            ? _entities.RuntimeState.ReadWramByte(0xd01a) : null;
+        _nativeSourceFadeCollisionType = ordinarySourceWarp && player.NativeLinkCollisionTypePublished
+            ? _entities.RuntimeState.ReadWramByte(0xd024) : null;
+        _nativeDestinationWalkVisibleFlags = null;
+        // A direct cutscene03 warp requested by an already-admitted state08
+        // script leaves that physical handler live until loadingRoom.
+        _nativeState08FadeSourceSelected = preserveActiveState08 &&
+            player.NativeDispatchId == SpecialObjectId.Link && player.NativeDispatchState == 8;
+        bool directNormalSource = (delayedFadeOut || forceFadeOut || warp.DirectFadeOut || warp.DirectRoomLoad) &&
+            player.NativeDispatchId == SpecialObjectId.Link && player.NativeDispatchState == 1 &&
+            !player.CompanionRideActive && !player.MinecartRideActive && !player.RaftRideActive;
 		_dialogue.Close();
 		_pendingWarp = warp;
 		_roomPackArrival = null;
@@ -1483,6 +1562,9 @@ public class RoomTransitionController : IDisposable
 		_roomReloadPaletteScheduled = false;
 		_directObjectFade = directObjectFade;
 		_nativeFadeWaitsForPalettePoll = false;
+        _nativeLinkFadeSourceSelected = _nativeWalkingFadeSourceSelected = false;
+        _nativeUnderwaterSourceSelected = false;
+        _nativeCutsceneNormalSourceSelected = directNormalSource;
 		_warpTickAccumulator = 0;
 		ClearRoomLoadColumnReveal();
 		_destinationWalk = false;
@@ -1528,7 +1610,9 @@ public class RoomTransitionController : IDisposable
 			// Sources which explicitly clear items (chimney, hole) already do so
 			// before entering this common fade lifecycle.
 			bool retainSourceItems = sourceHandler is WarpTransitionHandler.FadeOut or WarpTransitionHandler.Instant;
-			player.BeginRoomWarpTransition(preserveItemParentsUntilReload || retainSourceItems);
+			player.BeginRoomWarpTransition(preserveItemParentsUntilReload || retainSourceItems,
+                preserveState08UntilReload: _nativeState08FadeSourceSelected ||
+                    directObjectFade && player.NativeDispatchId == SpecialObjectId.Link && player.NativeDispatchState == 8);
 		}
 		if (delayedFadeOut || forceFadeOut || warp.DirectFadeOut)
 		{
@@ -1752,10 +1836,63 @@ public class RoomTransitionController : IDisposable
 	// and the destination column reveal/entrance walk. Only the destination
 	// counter-zero visit restores LINK_STATE_NORMAL; a queued source request
 	// alone must not change the state seen by later objects.
+    // The Link source handler has actually consumed force-state $0a.
+    // A queued request remains normal Link; direct object fades do not
+    // enter warpTransition2/4 just because they use the same presentation.
+    internal bool NativeLinkFadeSourceWarp => _warpActive &&
+        (_nativeLinkFadeSourceSelected && _warpPhase is WarpPhase.FadeOut or WarpPhase.LoadFadedRoom or WarpPhase.LoadRoom ||
+         _warpPhase is WarpPhase.FadeSource or WarpPhase.InstantSource &&
+         _entities.RuntimeState.ReadField("wLinkForceState")==0 &&
+         _entities.RuntimeState.ReadField("wWarpTransition2") is 1 or 3);
+    internal bool NativeWalkingFadeSourceSelected => NativeLinkFadeSourceWarp && _nativeWalkingFadeSourceSelected;
+    internal bool NativeSourceFadeVisibilityRetained => NativeLinkFadeSourceWarp &&
+        _nativeSourceFadeVisibleFlags is byte flags && _entities.RuntimeState.ReadWramByte(0xd01a) == flags;
+    internal bool NativeSourceFadeCollisionRetained => NativeLinkFadeSourceWarp &&
+        _nativeSourceFadeCollisionType is byte type && _entities.RuntimeState.ReadWramByte(0xd024) == type;
+    // warpTransition3 has no writes to the live draw register. Capture
+    // the admitted source publication or the destination state00 write
+    // independently of the movement counter and retain while unchanged.
+    internal bool NativeWalkingVisibilityRetained => NativeLinkWalkingWarp && !ExtendedSequenceActive &&
+        (_warpPhase == WarpPhase.LeaveScreen ? _nativeSourceFadeVisibleFlags : _nativeDestinationWalkVisibleFlags) is byte flags &&
+        _entities.RuntimeState.ReadWramByte(0xd01a) == flags;
+    // checkForUnderwaterTransition / overworldSwimmingState3 request a
+    // direct fade from the normal Link handler, not LINK_STATE_WARPING.
+    internal bool NativeUnderwaterSourceFade =>
+        _nativeWarpRequested && _nativeWarpRequestedByLinkHandler && _pendingWarp.DirectFadeOut ||
+        _warpActive && _nativeUnderwaterSourceSelected && _warpPhase is WarpPhase.FadeOut or WarpPhase.LoadFadedRoom;
+    internal bool NativeDirectObjectFadeSource => _warpActive && (_directObjectFade || _nativeState08FadeSourceSelected) &&
+        _warpPhase is WarpPhase.FadeOut or WarpPhase.LoadFadedRoom;
+    // An object-issued $01 request selects loadingRoom without changing
+    // the admitted D0 handler. Its page remains live until the next load.
+    internal bool NativeCutsceneNormalSourceTransition => _warpActive && _nativeCutsceneNormalSourceSelected &&
+        (_warpPhase is WarpPhase.FadeOut or WarpPhase.LoadFadedRoom ||
+         _warpPhase == WarpPhase.LoadRoom && _pendingWarp.DirectRoomLoad);
+    internal bool NativePendingOrdinaryLinkWarp => _warpActive &&
+        _warpPhase is WarpPhase.FadeSource or WarpPhase.InstantSource or WarpPhase.WalkSource &&
+        _entities.RuntimeState.ReadField("wLinkForceState")==Player.WarpingState;
+
 	internal bool NativeLinkWalkingWarp =>
 		_warpActive && (_warpPhase == WarpPhase.LeaveScreen ||
 			_destinationWalk && _destinationWalkFrame < WarpEnterFrames &&
 			_warpPhase is WarpPhase.RoomLoadColumnReveal or WarpPhase.FadeIn or WarpPhase.EnterScreen);
+
+	// The source walk starts with $10; the counter-zero visit requests
+	// the room load without moving. Expose that actual lifecycle clock.
+	internal int? NativeSourceWalkingWarpCounter => _warpActive && _warpPhase == WarpPhase.LeaveScreen
+		? Math.Max(0, (int)WarpLeaveFrames - (int)_warpFrame) : null;
+	// During a column-reveal destination, the first Link visit consumes
+	// the actual force request and initializes the entrance movement.
+	// Subsequent reveal visits leave $1c untouched; EnterScreen consumes
+	// it through the real entrance movement clock. Do not infer the
+	// pre-initialization value or a different fade-owned arrival.
+	internal int? NativeDestinationWalkingWarpCounter =>
+		_warpActive && _destinationWalk && !ExtendedSequenceActive &&
+		_warpPhase is WarpPhase.RoomLoadColumnReveal or WarpPhase.EnterScreen &&
+		_entities.RuntimeState.ReadField("wLinkForceState") == 0 &&
+		_destinationWalkFrame < WarpEnterFrames
+			? (int)WarpEnterFrames - _destinationWalkFrame : null;
+	internal int? NativeWalkingWarpCounter => NativeSourceWalkingWarpCounter ?? NativeDestinationWalkingWarpCounter;
+
 
 	private void AdvanceEntranceWalk()
 	{
@@ -1798,6 +1935,9 @@ public class RoomTransitionController : IDisposable
 		// interactions such as INTERAC_SPLASH follow that same full-load
 		// boundary instead of surviving under the destination tilemap.
 		WarpDestinationLoading?.Invoke();
+        _nativeLinkFadeSourceSelected = _nativeWalkingFadeSourceSelected = false;
+        _nativeUnderwaterSourceSelected = false;
+        _nativeCutsceneNormalSourceSelected = false;
 		_player.ResetDeathAnimationForRoomLoad();
 		// loadingRoom and cutscene03 clear w1Link before applyWarpDest.
 		// cutscene05 retains the object across room-pack changes.
@@ -1879,7 +2019,7 @@ public class RoomTransitionController : IDisposable
             // Mounted func_4493 adjusts only wLinkObjectIndex (the animal); the
             // next updateAllObjects rider copy publishes Link's wrapped position.
 			if (!mountedPackArrival)
-                _player.WarpTo(arrival, preserveNativeAnimation: true, preserveNativeAngle: true);
+                _player.WarpTo(arrival, preserveNativeAnimation: true, preserveNativeAngle: true, preserveNativeContact: true, preserveNativeSubstate: true);
 			// cutscene05 publishes the retained Link position through both
 			// native packed warp bytes before initializeRoom and later parses.
 			byte packed = (byte)room.GetPackedPosition(_player.PrecisePosition);
@@ -1980,7 +2120,7 @@ public class RoomTransitionController : IDisposable
 			// bank1.func_593a saves the packed arrival and the cleared Link
 			// direction before the destination state's first special-object visit.
 			_player.SetLocalRespawnPosition(PackedPositionCenter(warp.DestinationPosition), Vector2I.Up);
-			_player.ClearAnimationForRoomLoad();
+			_player.ClearNativeLinkRegistersForRoomLoad();
 		}
 		// a full warp has allocated a new Link object but its cleared visible
 		// byte remains zero until the first standing or walking-state visit.
@@ -2032,6 +2172,14 @@ public class RoomTransitionController : IDisposable
 
 	// once the destination's first object pass has initialized Link, cutscene01
 	// can replace the arrival palette with a menu or interaction palette.
+	// The admitted ordinary destination completed its state00/warp handler
+	// on the first Link visit. Subsequent palette visits retain state01.
+	// Invisible, extended, mounted and actual walking handlers own other states.
+	internal bool NativeStationaryArrivalNormalLink => _warpActive && (_warpPhase is WarpPhase.FadeIn or WarpPhase.RoomLoadColumnReveal) &&
+		!_standingArrivalPending && !_destinationWalk && !_destinationFall && !ExtendedSequenceActive &&
+		_roomPackArrival is null && !_pendingWarp.MountedArrival &&
+		_warps.HandlerFor(_pendingWarp.DestinationTransition) != WarpTransitionHandler.Invisible;
+
 	private bool StationaryArrivalFadeCanHandoff =>
 		_warpActive && _warpPhase == WarpPhase.FadeIn && _warpFrame > 0 &&
 		!_standingArrivalPending && !_roomArrivalGraphicsInitialization &&
@@ -2082,7 +2230,15 @@ public class RoomTransitionController : IDisposable
 			_player.FinishRoomWarpTransition(_destinationWalk ? _warpWalkEnd :
 				_roomPackArrival is not null ? _player.PrecisePosition : _player.Position,
 				arrivalMovementAngle: arrivalAngle, preserveNativeAnimation: _roomPackArrival is not null,
-				preserveNativeAngle: _roomPackArrival is not null, recordSafe: recordLocalRespawn);
+				preserveNativeAngle: _roomPackArrival is not null, recordSafe: recordLocalRespawn,
+				preserveNativeSubstate: _roomPackArrival is not null,
+				preserveNativeVisibility: !ExtendedSequenceActive && !_pendingWarp.MountedArrival &&
+					_warps.HandlerFor(_pendingWarp.DestinationTransition) != WarpTransitionHandler.Invisible,
+				retainWalkingMotion: _destinationWalk && !ExtendedSequenceActive &&
+					_destinationWalkFrame >= WarpEnterFrames && _roomPackArrival is null && !_pendingWarp.MountedArrival,
+                retainFallingMotion: _destinationFall && !ExtendedSequenceActive &&
+                    _roomPackArrival is null && !_pendingWarp.MountedArrival &&
+                    _warps.HandlerFor(_pendingWarp.DestinationTransition) == WarpTransitionHandler.Fall);
 		}
 		if (_warps.HandlerFor(_pendingWarp.DestinationTransition) is not (WarpTransitionHandler.SetRespawn or WarpTransitionHandler.Shifted))
 			_deathRespawnPoints.RecordWarpDestination(_pendingWarp.DestinationTransition);

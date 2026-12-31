@@ -26,6 +26,11 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(2, Vector2.Zero, batched: batched, afterUpdate: () =>
                 {
                     native.AdvanceParts(_entities.FrameCounter); native.AdvanceInteractions(_entities.FrameCounter);
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                        .Slots["interaction"][_entities.InteractionSlot(parent)];
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                        FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd240 + offset],
+                            $"Moonlit actual event {field} differs under {gate}.");
                     FailIf(!parent.Initialized || parent.Finished || native[0xd244] != 1 ||
                         _runtimeState.ReadWramByte(AgesGameContent.ToggleBlocksStateAddress) != 0 || native[0xcdd2] != 0 ||
                         _entities.Entities<DungeonOrbRoomEntity>().Count != 1,
@@ -35,6 +40,19 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(1, Vector2.Zero, batched: batched); native.AdvanceParts(_entities.FrameCounter); native.AdvanceInteractions(_entities.FrameCounter);
                 FailIf(!parent.Initialized || parent.Finished || !_entities.Entities<DungeonOrbRoomEntity>().Single().Visible,
                     "Releasing the gate must retain the original initialization instead of replaying its orb allocation.");
+                var orb = _entities.EntityAdapters<DungeonOrbRoomEntity>().Single();
+                int index = _entities.PartSlots.RequireIndex(orb), at = 0xd0c0 + index * 256;
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][index];
+                foreach (var (field, expected) in new (string, int)[]
+                {
+                    ("enabled", native[at]), ("id", native[at + 1]), ("subid", native[at + 2]),
+                    ("state", native[at + 4]), ("var03", native[at + 3]),
+                    ("x_fixed", native.Word(at + 12)), ("y_fixed", native.Word(at + 10)),
+                    ("visible_flags", native[at + 0x1a]), ("oam_flags_backup", native[at + 0x1b]),
+                    ("oam_flags", native[at + 0x1c])
+                })
+                    FailIf(!captured.fields.TryGetValue(field, out object? observed) || observed is null ||
+                        Convert.ToInt32(observed) != expected, $"Actual Moonlit source orb {field} differs.");
             }
             finally { _entities.TextActiveSource = priorText; _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 0); }
 

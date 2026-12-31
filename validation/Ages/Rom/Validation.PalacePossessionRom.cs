@@ -20,19 +20,45 @@ public sealed partial class ValidationRoot
                 {CompanionDispatchEnabled=true,HostileEnemiesEnabled=true,HostilePartsEnabled=true};
             rom.InitializeLinkGameplay();
             const int main=0xd240;
+            var placement = new BraceletRom(_currentRoom, _player.PrecisePosition, ObjectDirection.Up, 0xff, game: OracleGame.Ages);
+            placement.LoadSave(_saveData);
+            placement[0xcc05] = 2; placement[0xcd00] = 0;
+            placement.GeneratePlacementBuffer();
+            placement.ParseObjectAddress(0x751e); // group5MapceObjectData
+            var allocated = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2];
+            FailIf(!allocated.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != placement[main] ||
+                placement[main+1] != 0x6d, "Possessed Nayru must reserve the original placed physical allocation.");
             rom[main]=1; rom[main+1]=0x6d; rom[main+11]=(byte)source.Node.Position.Y; rom[main+13]=(byte)source.Node.Position.X;
+            // group5MapceObjectData allocates the friendly soldier before
+            // the controller's state-zero ghost spawn. Its own story gate
+            // deletes it later in the same visit, so the ghost takes D4.
+            rom[0xd340]=1; rom[0xd341]=0x40; rom[0xd342]=0x0d; rom[0xd343]=0x0e;
+            rom[0xd34b]=0x58; rom[0xd34d]=0x78;
             rom[0xcc08]=0xd0; rom[0xcc0a]=0;
-            int update=0, generation=0, texts=0,hold=0, projectileUpdates=0;
+            int update=0, generation=0, texts=0,hold=0, projectileUpdates=0, shadowUpdates=0;
             void Compare()
             {
                 rom.AdvanceWarpPalette(); rom.UpdateGameplay(0,0,0xff,++update);
                 FailIf(RandomDiffers(random, rom[0xff94], rom[0xff95], rom.RandomCalls),
                     $"Possession shared RNG differs update={update}.");
+                TasObjectSlots? capturedState = null;
                 foreach (var actor in _entities.EntityAdapters<PalacePossessionRoomEntity>())
                 {
-                    int address=Enumerable.Range(2,14).Select(slot=>0xd040+slot*256).FirstOrDefault(slot=>rom[slot]!=0&&rom[slot+1]==actor.Id&&rom[slot+2]==actor.SubId);
-                    FailIf(address==0 || actor.State!=rom[address+4] || actor.PrecisePosition!=new Vector2(rom.Word(address+12)/256f,rom.Word(address+10)/256f),
-                        $"Possession intro INTERAC${actor.Id:x2}:${actor.SubId:x2} differs update={update}: port={actor.State}/{actor.PrecisePosition}, ROM={rom[address+4]}/{rom.Word(address+12)/256f},{rom.Word(address+10)/256f}.");
+                    int address=0xd040+_entities.InteractionSlots.RequireIndex(actor)*256;
+                    FailIf(rom[address]==0 || rom[address+1]!=actor.Id || rom[address+2]!=actor.SubId ||
+                        actor.State!=rom[address+4] || actor.PrecisePosition!=new Vector2(rom.Word(address+12)/256f,rom.Word(address+10)/256f),
+                        $"Possession intro INTERAC${actor.Id:x2}:${actor.SubId:x2} slot${address:x4} differs update={update}: port={actor.State}/{actor.PrecisePosition}, ROM={rom[address+4]}/{rom.Word(address+12)/256f},{rom.Word(address+10)/256f}.");
+                    capturedState ??= TasObjectSlots.Capture(_gameplaySession!, _player, true);
+                    ComparePalaceCapturedSlot(capturedState.Slots["interaction"][(address >> 8) & 15], actor, rom, address, update);
+                    if (actor.Id == 0x6d && actor.State != 0)
+                    {
+                        var fields = capturedState.Slots["interaction"][(address >> 8)&15].fields;
+                        FailIf(!fields.TryGetValue("visible_flags",out var flags) || Convert.ToInt32(flags)!=rom[address+0x1a],
+                            $"Possession intro actual visible flags {flags}/{rom[address+0x1a]}.");
+                        if (actor.Node.Visible)
+                            FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=rom[address+0x1c],
+                                $"Possession intro actual palette {palette}/{rom[address+0x1c]}.");
+                    }
                 }
                 foreach (var enemy in _entities.EntityAdapters<PossessedNayruRoomEntity>())
                 {
@@ -40,11 +66,44 @@ public sealed partial class ValidationRoot
                     FailIf(rom[address]==0 || actor.State!=rom[address+4] || actor.Counter!=rom[address+6] || actor.Counter2!=rom[address+7] || (actor.State!=0 && actor.Health!=rom[address+0x29]) ||
                         actor.Position!=new Vector2(rom.Word(address+12)/256f,rom.Word(address+10)/256f),
                         $"ENEMY$61:${actor.SubId:x2} differs update={update}: port={actor.State:x2}/{actor.Counter}/{actor.Counter2}/{actor.Position}, angle/speed={actor.Angle:x2}/{actor.Speed:x2}, target={actor.Target}; ROM={rom[address+4]:x2}/{rom[address+6]}/{rom[address+7]}/{rom.Word(address+12)/256f},{rom.Word(address+10)/256f}, angle/speed={rom[address+9]:x2}/{rom[address+16]:x2}, target={rom[address+0x32]},{rom[address+0x31]}.");
+                    capturedState ??= TasObjectSlots.Capture(_gameplaySession!, _player, true);
+                    var captured = capturedState.Slots["enemy"][enemy.Slot];
+                    void Field(string field, int expected)
+                    {
+                        FailIf(!captured.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=expected,
+                            $"Possession ENEMY$61:{actor.SubId:x2} actual {field} differs update={update}: {value}/{expected}.");
+                    }
+                    Field("enabled",rom[address]);
+                    if (actor.SubId == 2 || actor.SubId <= 1 && actor.State >= 9) Field("var33",rom[address+0x33]);
+                    if (actor.SubId == 2) Field("related_obj1",rom.Word(address+0x16));
+                    if (actor.State != 0)
+                    {
+                        foreach (var (field,offset) in new[] { ("oam_flags_backup",0x1b), ("collision_type",0x24), ("collision_mode",0x25), ("anim_counter",0x20), ("anim_parameter",0x21) })
+                            Field(field,rom[address+offset]);
+                        if (actor.SubId <= 1 && actor.State >= 9) Field("var34",rom[address+0x34]);
+                        if (actor.SubId <= 1 && actor.State == 10 || actor.SubId == 2 && actor.State == 13)
+                        { Field("var31",rom[address+0x31]); Field("var32",rom[address+0x32]); }
+                    }
                 }
                 var projectiles=_entities.EntityAdapters<VeranProjectileRoomEntity>().ToArray();
                 int nativeProjectiles=Enumerable.Range(0,16).Count(slot=>rom[0xd0c0+slot*256]!=0&&rom[0xd0c1+slot*256]==0x37);
                 FailIf(projectiles.Length!=nativeProjectiles,$"Veran PART$37 allocation differs update={update}: port={projectiles.Length}, ROM={nativeProjectiles}.");
                 var slots=_entities.PartSlots;
+                foreach (var shadow in _entities.EntityAdapters<BossShadowRoomEntity>())
+                {
+                    int slot = slots.RequireIndex(shadow), address = 0xd0c0 + slot * 256;
+                    FailIf(rom[address] == 0 || rom[address+1] != PartId.Shadow,
+                        $"Possession shadow physical allocation differs update={update}.");
+                    if (rom[address+4] != 0)
+                    {
+                        shadowUpdates++;
+                        capturedState ??= TasObjectSlots.Capture(_gameplaySession!, _player, true);
+                        var shadowSlot = capturedState.Slots["part"][slot];
+                        FailIf(!shadowSlot.fields.TryGetValue("var30", out var parentId) ||
+                            Convert.ToInt32(parentId) != rom[address+0x30],
+                            $"Possession shadow actual source parent identity differs update={update}.");
+                    }
+                }
                 foreach (var part in projectiles)
                 {
                     int address=0xd0c0+slots.RequireIndex(part)*256; projectileUpdates++;
@@ -64,7 +123,7 @@ public sealed partial class ValidationRoot
                 if (hold>0 && --hold==0) { _dialogue.Close();rom[0xcba0]=0; }
             }
             StepGameplayUpdates(620,Vector2.Zero,batched:batch,afterUpdate:Compare);
-            FailIf(texts!=3 || projectileUpdates==0 || !_saveData.HasGlobalFlag(0x18) || _entities.RuntimeState.ReadWramByte(AgesWramAddress.wMenuDisabled)!=0,
+            FailIf(texts!=3 || projectileUpdates==0 || shadowUpdates==0 || !_saveData.HasGlobalFlag(0x18) || _entities.RuntimeState.ReadWramByte(AgesWramAddress.wMenuDisabled)!=0,
                 "Possession introduction must show all three source texts and hand off to the counted boss with controls released.");
             var boss=_entities.EntityAdapters<PossessedNayruRoomEntity>().Single();
             for(int wait=0;wait<240&&!boss.Actor.CollisionEnabled;wait++) StepGameplayUpdates(1,Vector2.Zero,afterUpdate:Compare);

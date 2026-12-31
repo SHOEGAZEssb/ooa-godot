@@ -116,7 +116,7 @@ internal sealed partial class HeadThwompBoss : EnemyCharacter
             Visible = !Visible;
             if (--_deathCounter == 0)
             {
-                if (!TrySpawnNativePart(new BossDeathExplosionSpawn(Position, Record.Id), spawns))
+                if (!TrySpawnNativePart(new BossDeathExplosionSpawn(Position, Record.Id, NativeSubid: Record.Id, AllocatedByGetFreePartSlot: true), spawns))
                 { _deathCounter = 1; return; }
                 Finish();
                 _restoreRoomMusic();

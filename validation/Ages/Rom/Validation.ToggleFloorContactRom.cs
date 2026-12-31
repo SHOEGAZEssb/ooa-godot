@@ -50,6 +50,16 @@ public partial class ValidationRoot
                     CompareSomariaMotionRom(rom,$"Crown orb/toggle update{++update}, full={fullPool}, batch={batch}");
                     // selection has not installed counter6 yet. On a repeat,
                     // native$cbb4 still holds the preceding terminal$1e.
+                    FailIf(_runtimeState.ReadField("wDisabledObjects") != rom[0xcc8a] ||
+                        _runtimeState.ReadField("wDisableLinkCollisionsAndMenu") != rom[0xcbca],
+                        $"Crown toggle update{update}: actual source object/collision freeze masks differ.");
+                    if (toggle.Frozen)
+                    {
+                        var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+                        foreach (var (name, offset) in new[] { ("angle",9), ("speed",0x10), ("var33",0x33), ("visible_flags",0x1a), ("collision_type",0x24) })
+                            FailIf(!fields.TryGetValue(name, out var observed) || Convert.ToInt32(observed) != rom[0xd000+offset],
+                                $"Crown toggle source retains actual Link {name}: {observed}/{rom[0xd000+offset]:x2}.");
+                    }
                     FailIf(toggle.Active != (rom[0xc2ef] == 2) || toggle.Active &&
                         (toggle.State != rom[0xcc03] || toggle.State > 0 && toggle.Counter != rom[0xcbb4]) ||
                         _runtimeState.ReadWramByte(AgesWramAddress.wLastToggleBlocksState) != rom[0xcd2c] ||

@@ -21,6 +21,8 @@ internal sealed partial class ToggleFloorRoomEntity : Node2D, IRoomEntity, IFixe
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     internal int PendingCount => _pendingCount();
+    internal bool Initialized => _initialized;
+    internal int LastTilePosition => _lastTilePosition;
 
     internal ToggleFloorRoomEntity(OracleRoomData room, DungeonInteractionDatabase data,
         Func<byte> activeTile, Func<byte, byte, bool> createChild, Func<int> pendingCount,

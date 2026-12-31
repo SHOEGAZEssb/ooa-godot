@@ -5,8 +5,10 @@ namespace Oracles;
 /// ENEMY_ARM_MIMIC $4e:$00. Its movement angle and animation direction are
 /// the exact opposites of Link's live wLinkAngle and w1Link.direction.
 /// </summary>
-internal partial class ArmMimicCharacter : EnemyCharacter
+internal partial class ArmMimicCharacter : EnemyCharacter, ITerrainShadowSource
 {
+    // Native visible bit 6 enables the existing terrain-effect renderer.
+    int? ITerrainShadowSource.TerrainShadowZHigh => _initialized && Record.Id == 0x4e ? 0 : null;
     internal override bool InitializationPending => !_initialized;
     private ArmMimicBehaviorProfile? _behaviorSourceCache;
     private ArmMimicBehaviorProfile _behavior => _behaviorSourceCache ??= CommonEnemyMotion.Shared.ArmMimic;

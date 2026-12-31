@@ -20,6 +20,7 @@ internal sealed class GaleSeedEnemyMotion(EnemyCharacter entity)
     internal bool Active { get; private set; }
     internal int Counter => _counter;
     internal int ZFixed => _z;
+    internal int SpeedZ => _speedZ;
     internal int Angle => _angle;
     internal Vector2 PrecisePosition => _position;
 
@@ -37,7 +38,9 @@ internal sealed class GaleSeedEnemyMotion(EnemyCharacter entity)
         entity.Position = OracleObjectMath.ToPixelPosition(_position);
         entity.GaleDrawZ = _z >> 8;
         entity.GaleCollisionDisabled = true;
-        entity.ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
+        // collisionEffect29 replaces the low priority bucket with $02,
+        // retaining the native draw and terrain bits.
+        entity.ZIndex = ObjectDrawPriority.BehindLinkZIndex;
         entity.QueueRedraw();
     }
 

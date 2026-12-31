@@ -5,6 +5,35 @@ namespace Oracles;
 public partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateCrownPatternHintPublicationRom()
+    {
+        ReinitializeGameplayForValidation();
+        LoadValidationRoom(4,0xa5);
+        _player.WarpTo(new(184,120));
+        var hint = _entities.Entities<DungeonPatternHintRoomEntity>().Single();
+        int slot = _entities.InteractionSlot(hint);
+        int address = 0xd040 + slot * 0x100;
+        var native = new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,184,120);
+        native[address] = 1; native[address+1] = 0x21; native[address+2] = 0x16;
+        int tick = _entities.FrameCounter;
+        foreach (byte trigger in new byte[] { 0,1,1,0,0,8,8,0 })
+        {
+            _entities.WriteActiveTriggers(trigger);
+            native[0xcca0] = trigger;
+            _entities.UpdateNativeInteractionPass(_player,++tick);
+            native.AdvanceInteractions(tick);
+            var captured = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot];
+            foreach (var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
+                FailIf(captured.occupied != true || !captured.fields.ContainsKey(field) ||
+                    Convert.ToInt32(captured.fields[field]) != native[address+offset],
+                    $"Crown hint trigger{trigger:x2} native field {field} differs.");
+            foreach (var tile in new CrownDungeonDatabase().PatternHint)
+                FailIf(_currentRoom.Layout[tile.Position] != native[0xcf00+tile.Position],
+                    $"Crown hint trigger{trigger:x2} native tile{tile.Position:x2} differs.");
+        }
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateCrownPatternHint()
     {
         var setTrigger = (Action<int, bool>)_entities.SetTrigger;

@@ -10,6 +10,9 @@ internal partial class NativeStaticAccessoryRoomEntity : TransitionOffsetNode2D,
     private readonly NpcCharacter _parent;
     private readonly Func<bool> _retained;
     private readonly int _subid, _animationCounter, _animationParameter;
+    private readonly int _renderPalette;
+    internal int NativeRenderOamFlags =>
+        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(AgesInteractionId.Accessory,_subid) & 0xf8) | _renderPalette;
     private readonly Texture2D _texture;
     private readonly Vector2 _frameOffset;
     private NativeInteractionState? _slot;
@@ -27,6 +30,7 @@ internal partial class NativeStaticAccessoryRoomEntity : TransitionOffsetNode2D,
         string sprite, int tileBase, int palette, string animation, Func<bool> retained, string name)
     {
         _owner = owner; _parent = parent; _retained = retained; _subid = subid;
+        _renderPalette = palette;
         AssetRoot = AgesGameContent.AssetRoot; Name = name; Visible = false;
         var frame = OracleGraphicsCache.GetAnimationDefinition(animation).Frames[0];
         (_texture, _frameOffset) = OracleOamCompositor.BuildPositionedOamTexture(

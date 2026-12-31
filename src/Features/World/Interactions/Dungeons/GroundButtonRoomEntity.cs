@@ -16,12 +16,15 @@ internal sealed partial class GroundButtonRoomEntity : DungeonMechanicRoomEntity
     private readonly Action<byte,byte> _setTile;
     private readonly Action<int> _playSound;
     private bool _initialized;
+    private int _nativeTriggerBit;
     private bool _pressed;
     private int _releaseCounter;
 
     internal int SubId => _record.SubId;
     internal int PackedPosition => _record.PackedPosition;
     internal int TriggerBit => _record.SubId & 0x07;
+    internal int NativeState => _initialized ? 1 : 0;
+    internal int? NativeTriggerBit => _initialized ? _nativeTriggerBit : null;
     internal bool Reusable => (_record.SubId & 0x80) != 0;
     internal bool Pressed => _pressed;
     internal int ReleaseCounter => _releaseCounter;
@@ -64,7 +67,11 @@ internal sealed partial class GroundButtonRoomEntity : DungeonMechanicRoomEntity
     {
         if (Finished) return;
         // partCode09 calls state0, then falls through into state1 in the same dispatch.
-        _initialized = true;
+        if (!_initialized)
+        {
+            _initialized = true;
+            _nativeTriggerBit = TriggerBit;
+        }
 
         byte tile = _room.GetMetatile(Position);
         if (TouchesLink(frame.Player))
@@ -105,7 +112,7 @@ internal sealed partial class GroundButtonRoomEntity : DungeonMechanicRoomEntity
         if (!_pressed)
             return;
         SetButtonTile((byte)_data.ButtonTile);
-        _setTrigger(TriggerBit, false);
+        _setTrigger(_nativeTriggerBit, false);
         _pressed = false;
         _playSound(_data.ButtonSound);
     }
@@ -126,7 +133,7 @@ internal sealed partial class GroundButtonRoomEntity : DungeonMechanicRoomEntity
 
     private void Press()
     {
-        _setTrigger(TriggerBit, true);
+        _setTrigger(_nativeTriggerBit, true);
         _pressed = true;
         _playSound(_data.ButtonSound);
     }

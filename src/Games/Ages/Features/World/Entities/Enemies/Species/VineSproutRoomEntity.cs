@@ -10,7 +10,7 @@ internal sealed partial class VineSproutRoomEntity : TransitionOffsetNode2D,
     IFixedRoomEntity,
     IRoomEntityLifetime,
     IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-    ISwitchHookEnemy, ISwitchHookHittableRoomEntity
+    ISwitchHookEnemy, ISwitchHookHittableRoomEntity, ITerrainShadowSource
 {
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
@@ -35,6 +35,14 @@ internal sealed partial class VineSproutRoomEntity : TransitionOffsetNode2D,
     private int _hookSubstate, _hookZFixed, _hookSpeedZ;
 
     internal int NativeState => !_initialized ? 0 : _hookActive ? 3 : _moving ? 4 : 1;
+    int? ITerrainShadowSource.TerrainShadowZHigh => _initialized ? _hookZFixed >> 8 : null;
+    internal int? NativeRenderOamFlags => EnemyDefinitionDatabase.For(AssetRoot)
+        .NativeOamFlags(AgesEnemyId.VineSprout, _record.SubId) is byte flags ?
+            (flags & 0xf8) | _animation.BasePalette : null;
+    // The native scroll renderer clears the entire visibility register.
+    // The state-zero owner is the only explicit show operation.
+    internal int NativeRenderVisibleFlags => Visible
+        ? 0xc0 | ObjectDrawPriority.ToVisibleBucket(ZIndex) : 0;
     internal int NativeSubstate => _hookSubstate;
     internal int NativeZFixed => _hookZFixed;
     internal int NativeSubId => _record.SubId;

@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-internal sealed partial class PossessedNayruCharacter : EnemyCharacter, ISwitchHookEnemy
+internal sealed partial class PossessedNayruCharacter : EnemyCharacter, ISwitchHookEnemy, ITerrainShadowSource
 {
     private RoomEntityManager _owner=null!;
     private PalacePossessionDatabase _data=null!;
@@ -20,6 +20,20 @@ internal sealed partial class PossessedNayruCharacter : EnemyCharacter, ISwitchH
     internal int CollisionMode { get; private set; }=0x43;
     internal int ZFixed => _z;
     internal Vector2I Target => _target;
+    internal int NativePillar => _pillar;
+    internal int NativePaletteBackup => _palette;
+    private bool _terrainEffects;
+    int? ITerrainShadowSource.TerrainShadowZHigh => _terrainEffects ? _z >> 8 : null;
+    internal int NativePossessionOamFlags => DrawsDamagePalette ? Animation.DamagePalette : _palette;
+    internal int NativePossessionVisibleFlags => (Visible ? 0x80 : 0) |
+        (_terrainEffects ? 0x40 : 0) | ObjectDrawPriority.ToVisibleBucket(ZIndex);
+    private void SetSourceVisibility(int flags)
+    {
+        ZIndex = ObjectDrawPriority.FromVisible(flags);
+        _terrainEffects = (flags & 0x40) != 0;
+        Visible = (flags & 0x80) != 0;
+    }
+    internal PossessedNayruCharacter? NativeParent => _parent;
     internal bool JustHit => _justHit;
     internal override bool NativeHitPending => _justHit;
     internal PalacePossessionDatabase Data => _data;
@@ -52,7 +66,7 @@ internal sealed partial class PossessedNayruCharacter : EnemyCharacter, ISwitchH
         // state$08's shadow, movement and music wait for normal dispatch.
         _owner.Random.Next();
         if (SubId < 2) _owner.RuntimeState.SetField("wEnemyIDToLoadExtraGfx", 0x61);
-        State=8; Speed=0x50; SetAnimation(SubId*3); Visible=true;
+        State=8; Speed=0x50; SetAnimation(SubId*3); SetSourceVisibility(0x82);
         if (SubId>=2) { Counter=12; Speed=0x14; _palette=1; }
     }
     internal void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
@@ -95,7 +109,7 @@ internal sealed partial class PossessedNayruCharacter : EnemyCharacter, ISwitchH
         {
             case 8:
                 if (!_owner.PartSlotAvailable) return;
-                spawns.Add(new BossShadowSpawn(()=>Position,()=>_z>>8,()=>GodotObject.IsInstanceValid(this)&&!IsDead,0,6));
+                spawns.Add(new BossShadowSpawn(this,()=>_z>>8,()=>GodotObject.IsInstanceValid(this)&&!IsDead,0,6));
                 BeginMoving(); RemainingHits=3; _pillar=0xff; _owner.RuntimeState.SetWramByte(0xcfd0,0);
                 _owner.SetNativeActiveMusic(SoundId.MusBoss); RequestSound(SoundId.MusBoss); break;
             case 9:
@@ -108,7 +122,7 @@ internal sealed partial class PossessedNayruCharacter : EnemyCharacter, ISwitchH
                 if (--Counter!=0) { Visible=!Visible; break; }
                 int random=_owner.Random.Next().Value&15;
                 if (random>=_data.Table("attack-probabilities")[SubId*5+RemainingHits-1]) { BeginMoving(); Counter=30; Visible=!Visible; }
-                else { State=12; Counter=30; _collision=true; SetAnimation(SubId*3+1); Visible=true; }
+                else { State=12; Counter=30; _collision=true; SetAnimation(SubId*3+1); SetSourceVisibility(0xc2); }
                 break;
             case 12:
                 if (--Counter==0)
@@ -126,9 +140,9 @@ internal sealed partial class PossessedNayruCharacter : EnemyCharacter, ISwitchH
                 Counter2=(Counter2-1)&255;
                 if (Counter2!=0) break;
                 if (_owner.TryCreatePalacePossessionEnemy(Position.Floor()+new Vector2(4,-4),2,this) is null) break;
-                State=15; _collision=false; _palette=1; Visible=true; break;
+                State=15; _collision=false; _palette=1; SetSourceVisibility(0x83); break;
             case 15: break;
-            case 16: State=17; _palette=6; Counter=15; Visible=true; break;
+            case 16: State=17; _palette=6; Counter=15; SetSourceVisibility(0x82); break;
             case 17: if (--Counter==0) { SetAnimation(SubId*3); BeginMoving(); } break;
             case 18:
                 if (_owner.IsScriptTextActive()) break;
@@ -184,7 +198,7 @@ internal sealed partial class PossessedNayruCharacter : EnemyCharacter, ISwitchH
                 SetAnimation(terminal || (Counter&1)!=0?9:6); return;
             case 12:
                 if (--Counter==0)
-                { State=13; _collision=false; Speed=0x64; _speedZ=-0x280; _target=(Vector2I)_parent!.Position.Floor(); }
+                { State=13; _collision=false; Speed=0x64; _speedZ=-0x280; _target=(Vector2I)_parent!.Position.Floor(); SetSourceVisibility(0xc1); }
                 break;
             case 13:
                 OracleObjectMath.UpdateSpeedZ(ref _z,ref _speedZ,0x20);

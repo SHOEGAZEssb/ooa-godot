@@ -230,7 +230,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     private MinecartShutterRoomEntity CreateMinecartShutter(int packed,int tile,bool opener,OracleRoomData room)=>
         new(packed,tile,opener,room,Puzzles,owner.ToScreen,owner.AnimationTick,owner.OnSoundRequested,
             (position,replacement)=>SetPuzzleTile(room,position,replacement),owner.UpdateBossShutterSignal,
-            ()=>owner.DoorPaletteFadeActive,owner.IsScriptTextActive);
+            ()=>owner.DoorPaletteFadeActive,owner.IsScriptTextActive,owner.RuntimeState);
 
     private EnemySmallKeyRoomEntity CreateEnemySmallKey(NativeObjectInstruction source,OracleRoomData room)
     {
@@ -286,7 +286,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         ?CreateOwlStatue(source, room):source.Id==PartId.Orb
         ?new DungeonOrbRoomEntity(source.Group,source.Room,source.PackedPosition,
             1 << (source.SubId & PartOrbDatabase.For(AssetRoot).SubidMask),SoundId.SndSwitch,
-            PartOrbDatabase.For(AssetRoot).Visual,room,owner.RuntimeState,()=>owner.FrameCounter,owner.OnSoundRequested)
+            PartOrbDatabase.For(AssetRoot).Visual,room,owner.RuntimeState,()=>owner.FrameCounter,owner.OnSoundRequested, nativeSubId: source.SubId)
         :source.Id==PartId.Switch
         ?CreateDungeonSwitch(new(source.Group,source.Room,source.Order,source.Id,source.SubId,source.PackedPosition,
             0,TriggerPredicate.None,true),room):source.Id==PartId.Button
@@ -343,7 +343,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         BridgeSpawnerSpawn bridge => new BridgeSpawnerRoomEntity(bridge, room, Puzzles,
             owner.OnRoomTileChanged, owner.OnSoundRequested, (position, tile) => RequireActiveRoom(room).TrySetTile(position, tile)),
         OwlStatueSparkleSpawn sparkle => CreateInteractionSparkle(sparkle.Position, 0, sparkle.Visual, sparkle.SubId),
-        InteractionSparkleSpawn sparkle => CreateInteractionSparkle(sparkle.Position, sparkle.SourceAngle, sparkle.Visual, sparkle.Subid, sparkle.ZHigh),
+        InteractionSparkleSpawn sparkle => CreateInteractionSparkle(sparkle.Position, sparkle.SourceAngle, sparkle.Visual, sparkle.Subid, sparkle.ZHigh, sparkle.SpeedX, sparkle.SpeedY),
         MovingPlatformSpawn platform => CreateMovingPlatform(platform.Position, platform.SubId, RequireActiveRoom(room).CurrentDungeonIndex),
         MapleDroppedItemSpawn item => CreateMapleDroppedItem(item, room),
         MapleTouchingBookSpawn book => CreateMapleTouchingBook(book, room),
@@ -356,7 +356,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             DungeonEntranceInteractionDatabaseObjectKind.MinibossPortal,0x7e,0,0,0,RequireActiveRoom(room).CurrentDungeonIndex,
             "dungeonScript_minibossDeath:spawninteraction INTERAC_MINIBOSS_PORTAL,$00,$00,$00")),
         MoblinBoomerangSpawn boomerang=>new MoblinBoomerangRoomEntity(new MoblinBoomerangProjectile(
-            boomerang.Owner,room,boomerang.Position,boomerang.Angle,BoomerangMoblinDatabase.For(AssetRoot).Visual,owner.RuntimeState)
+            boomerang.Owner,room,boomerang.Position,boomerang.Angle,BoomerangMoblinDatabase.For(AssetRoot).Visual,owner.RuntimeState,NativeEnemyAddress(boomerang.Owner))
             {Name="MoblinBoomerang",ZIndex=ObjectDrawPriority.InFrontOfLinkZIndex}),
         MinecartBodySpawn=>CreateMinecartBody(room),
         DungeonSwitchSpawn button=>CreateDungeonSwitch(button.Record,room),
@@ -372,7 +372,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         EraOrSeasonInfoSpawn => CreateRoomInfo(),
         DungeonKeyUseSpawn key => CreateDungeonKeyUse(key),
         OverworldKeyUseSpawn key => CreateOverworldKeyUse(key),
-        EnemySwordSpawn sword => new EnemySwordRoomEntity(sword.Parent, sword.SoundRequested, sword.ParentCollisionAllowed),
+        EnemySwordSpawn sword => new EnemySwordRoomEntity(sword.Parent, sword.SoundRequested, sword.ParentCollisionAllowed, NativeEnemyAddress(sword.Parent)),
         WizzrobeProjectileSpawn shot => new WizzrobeProjectileRoomEntity(
             new WizzrobeProjectile(EnemyWeaponTables.For(AssetRoot).WizzrobeProjectile, room, owner.RuntimeState,
                 shot.Position, shot.Angle, shot.ZHigh), () => -owner.ToScreen(Vector2.Zero), owner.OnSoundRequested),
@@ -399,8 +399,8 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         RockDebrisSpawn rock => CreateRock(rock),
         EnemySplashSpawn splash => CreateSplash(splash),
         SwordBeamSpawn beam => CreateBeam(beam,room),
-        SwordBeamClinkSpawn clink => CreateClink(clink.Position,true,0,"SwordBeamClink",false),
-        SwordWallClinkSpawn clink => CreateClink(clink.Position,clink.Flickers,clink.ZHigh,"SwordWallClink",clink.PlaySound),
+        SwordBeamClinkSpawn clink => CreateClink(clink.Position,true,0,"SwordBeamClink",false,0x81),
+        SwordWallClinkSpawn clink => CreateClink(clink.Position,clink.Flickers,clink.ZHigh,"SwordWallClink",clink.PlaySound,(clink.Flickers?1:0)|(clink.PlaySound?0:0x80)),
         MoldormChildSpawn child => child.Spawner.CreateChild(child.SubId),
         EnemyClinkSpawn clink => CreateEnemyClink(clink),
         ArmosSpawn armos => CreateArmos(armos, room),
@@ -441,7 +441,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     {
         var eye = new StatueEyeball();
         eye.Initialize(position,DungeonEntrances);
-        return new StatueEyeballRoomEntity(eye);
+        return new StatueEyeballRoomEntity(eye, owner);
     }
 
     private static IRoomEntity CreateOverworldKeyUse(OverworldKeyUseSpawn spawn)
@@ -535,7 +535,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex // dungeonKeySprite.s: visible80.
         };
         effect.Initialize(spawn.Position, spawn.Visual,
-            () => owner.OnSoundRequested(SoundId.SndGetSeed));
+            () => owner.OnSoundRequested(SoundId.SndGetSeed), spawn.SourceTile);
         return new DungeonKeyUseRoomEntity(effect);
     }
 
@@ -543,14 +543,37 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
     {
         var effect=new BossDeathExplosionEffect{Name="BossDeathExplosion",ZIndex=ObjectDrawPriority.FixedHighPriorityZIndex};
         effect.Initialize(AssetRoot,spawn.Position,spawn.BossId,owner.OnSoundRequested,spawn.ZHigh,spawn.NativeSubid);
-        return new BossDeathExplosionRoomEntity(effect,owner.ItemDrops,owner.Random,owner.Inventory,owner.SaveData,()=>owner.RoomEnemyCount);
+        return new BossDeathExplosionRoomEntity(effect,owner.ItemDrops,owner.Random,owner.Inventory,owner.SaveData,()=>owner.RoomEnemyCount,spawn.AllocatedByGetFreePartSlot);
     }
 
     private IRoomEntity CreateBossShadow(BossShadowSpawn spawn)
     {
         var shadow=new BossShadowEffect{Name="BossShadow",ZIndex=ObjectDrawPriority.FixedLowPriorityZIndex};
-        shadow.Initialize(AssetRoot,spawn.ParentPosition,spawn.ParentZ,spawn.ParentExists,spawn.Size,spawn.YOffset);
+        // A live bound parent supplies the actual identity consumed by
+        // partCode07's lifetime guard. Never follow a replacement actor.
+        int? parentAddress = NativeEnemyAddress(spawn.Parent);
+        Func<int?>? parentIdentity = null;
+        if (parentAddress is int address)
+        {
+            int index = (address - 0xd080) / 0x100;
+            if (owner.EnemySlots.At(index) is ITasEnemySlotIdentity { NativeObjectId: not null })
+                parentIdentity = () => owner.EnemySlots.At(index) is ITasEnemySlotIdentity current &&
+                    ReferenceEquals(((IRoomEntity)current).PresentationNode, spawn.Parent) ? current.NativeObjectId : null;
+        }
+        shadow.Initialize(AssetRoot,spawn.ParentPosition,spawn.ParentZ,spawn.ParentExists,spawn.Size,spawn.YOffset,
+            spawn.Parent,parentAddress,parentIdentity);
         return new BossShadowRoomEntity(shadow);
+    }
+
+    // Resolve only the actual bound actor at child allocation, never the
+    // current occupant of a previously used physical page.
+    private int? NativeEnemyAddress(Node2D? parent)
+    {
+        if (parent is null) return null;
+        foreach (var binding in owner.EnemySlots.OccupiedSlots())
+            if (ReferenceEquals(binding.Entity?.PresentationNode, parent))
+                return 0xd080 + binding.Index * 0x100;
+        return null;
     }
 
     internal IRoomEntity? TryCreateEnemy(EnemyHandlerDescriptor handler, RoomObjectRecord source,
@@ -611,7 +634,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                     };
                     moldorm.Initialize(record, room, position, owner.Random, combatSource,
                         owner.CanAllocateEnemies, OnMoldormDeath, owner.OnSoundRequested);
-                    return new MoldormSpawnerRoomEntity(moldorm);
+                    return new MoldormSpawnerRoomEntity(moldorm, owner);
                 case EnemyHandlerKind.Peahat:
                     var peahat = new PeahatCharacter
                     {
@@ -697,7 +720,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             FloormasterRoomEntity? adapter=null;
             var floor=new FloormasterCharacter{Name=$"Floormaster_{source.Order}_{instance}"};
             floor.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id,source.SubId),room,position,owner.Random,
-                spawn:()=>owner.TryAllocateEnemy(_=>CreateFloormasterChild(adapter!,room)) is not null);
+                spawn:()=>owner.TryAllocateEnemy(_=>CreateFloormasterChild(adapter!,room), nativeEnabled: 1) is not null);
             adapter=new(floor,handler.CombatSource(source,killableEnemyIndex),owner.OnSoundRequested,
                 ()=>owner.Random.Next().Value,()=>owner.PartSlotAvailable);
             return adapter;
@@ -793,22 +816,22 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             ZIndex = ObjectDrawPriority.BehindLinkZIndex
         };
         character.Initialize(keeseRecord,room,position,owner.Random);
-        return new KeeseRoomEntity(character,handler.CombatSource(source,killableEnemyIndex),owner.OnSoundRequested);
+        return new KeeseRoomEntity(character,handler.CombatSource(source,killableEnemyIndex),owner,owner.OnSoundRequested);
     }
 
     internal static IRoomEntity CreateInteractionSparkle(Vector2 position, int angle, InteractionSparkleVisual visual,
-        int subId = 0, int zHigh = 0)
+        int subId = 0, int zHigh = 0, int speedX = 0, int speedY = 0, int? nativeVar03 = null)
     {
         var effect = new InteractionSparkleEffect
         {
             Name = $"InteractionSparkle_84_{subId:x2}",
             // Seasons $84:$01 always selects visible81. In Ages the
-            // common handler uses var03 (the caller's source angle).
-            ZIndex = subId == 1 && OracleAssetPack.GameFor(visual.AssetRoot) == OracleGame.Seasons ||
-                subId == 5 || subId != 2 && angle != 0
+            // common handler uses var03, separately from Interaction.angle.
+            ZIndex = subId is 1 or 2 && OracleAssetPack.GameFor(visual.AssetRoot) == OracleGame.Seasons ||
+                subId == 5 || subId != 2 && (nativeVar03 ?? angle) != 0
                 ? ObjectDrawPriority.InFrontOfLinkZIndex : ObjectDrawPriority.BehindLinkZIndex
         };
-        effect.Initialize(position, angle, visual, subId, zHigh: zHigh);
+        effect.Initialize(position, angle, visual, subId, speedY: speedY, zHigh: zHigh, speedX: speedX, nativeVar03: nativeVar03);
         return new InteractionSparkleRoomEntity(effect);
     }
 
@@ -881,7 +904,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
                     throw new InvalidOperationException($"{source.Source}: ENEMY_ZOL requires one graphic and six native animations.");
                 var zol=new ZolCharacter {Name=name,ZIndex=ObjectDrawPriority.BehindLinkZIndex};
                 zol.Initialize(record,room,position,owner.Random,owner.OnSoundRequested);
-                return new ZolRoomEntity(zol,source,owner.OnSoundRequested);
+                return new ZolRoomEntity(zol,source,owner.OnSoundRequested,owner);
             case EnemyId.Ghini:
                 if(source.SubId==2)
                 {
@@ -1012,8 +1035,12 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         var puff = new EnemyDeathPuffEffect { Name = "EnemyDeathPuff", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
         puff.Initialize(AssetRoot,spawn.Position,spawn.HighKnockback,spawn.EnemyId,spawn.ZHigh);
         owner.OnSoundRequested(SoundId.SndKillEnemy);
+        // enemyCreateDeathPuff copies the source ENEMY enabled low bits
+        // before enemyDelete. Debug or untracked sources remain unknown.
+        byte? enabled = spawn.SourceEnemy is { } source && owner.EnemySlots.ReadPublishedEnabled(source) is byte parentEnabled
+            ? (byte)(parentEnabled & 3) : null;
         return new DeathPuffRoomEntity(puff,owner.ItemDrops,owner.Random,owner.Inventory,owner.SaveData,
-            spawn.DecrementsRoomCount,spawn.DropsItem);
+            spawn.DecrementsRoomCount,spawn.DropsItem,enabled);
     }
 
     private IRoomEntity CreateGrass(GrassDebrisSpawn spawn)
@@ -1084,7 +1111,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             ZIndex = (spawn.Var03 & 1) != 0
                 ? ObjectDrawPriority.InFrontOfLinkZIndex : ObjectDrawPriority.BehindLinkZIndex
         };
-        explosion.Initialize(spawn.Position, spawn.ZOffset, spawn.Visual, owner.OnSoundRequested);
+        explosion.Initialize(spawn.Position, spawn.ZOffset, spawn.Visual, owner.OnSoundRequested, spawn.Var03);
         return new FixedEffectRoomEntityAdapter<InteractionExplosionEffect>(explosion, NativeObjectPool.Interaction);
     }
 
@@ -1113,7 +1140,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         owner.TryAllocateEnemy(_ => new SpinyBeetleCoverRoomEntity(
             new SpinyBeetleCoverCharacter(parent, parent.CoverData, owner.Random, room, (_bracelet ??= new(AssetRoot)).Data,
                 (_bomb ??= new(AssetRoot)).Data, owner.ApplyThrownObjectHit),
-            owner.OnSoundRequested, () => owner.PartSlotAvailable))?.PresentationNode as SpinyBeetleCoverCharacter;
+            owner.OnSoundRequested, () => owner.PartSlotAvailable, owner.EnemySlots), nativeEnabled: 1)?.PresentationNode as SpinyBeetleCoverCharacter;
 
     private IRoomEntity CreateBomb(BombSpawn spawn, OracleRoomData room)
     {
@@ -1191,17 +1218,17 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         return new SwordBeamRoomEntity(effect);
     }
 
-    private IRoomEntity CreateClink(Vector2 position, bool flickers, int z, string name, bool playOnUpdate)
+    private IRoomEntity CreateClink(Vector2 position, bool flickers, int z, string name, bool playOnUpdate, int nativeSubId)
     {
         var effect = new ClinkEffect { Name = name, ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex };
-        effect.Initialize(AssetRoot,position,flickers,z);
+        effect.Initialize(AssetRoot,position,flickers,z,nativeSubId);
         effect.SetPhysicsProcess(false);
         return new SwordBeamClinkRoomEntity(effect,playOnUpdate ? () => owner.OnSoundRequested(SoundId.SndClink) : null);
     }
 
     private IRoomEntity CreateEnemyClink(EnemyClinkSpawn spawn)
     {
-        var entity = CreateClink(spawn.Position,false,spawn.ZHigh,"EnemyClink",spawn.InitializeOnUpdate);
+        var entity = CreateClink(spawn.Position,false,spawn.ZHigh,"EnemyClink",spawn.InitializeOnUpdate,0);
         if (!spawn.InitializeOnUpdate) owner.OnSoundRequested(SoundId.SndClink);
         else entity.Node.Visible = false;
         return entity;
@@ -1238,7 +1265,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         drop.InvincibilityCounter = spawn.InvincibilityCounter;
         drop.OreFiftyCollected = () => (owner.SaveData ?? throw new InvalidOperationException("PART_ITEM_DROP:$0e requires its save owner."))
             .SetRoomFlag(room.Group,room.Id,0x20);
-        return new ItemDropRoomEntity(drop,owner.OnItemDropEnteredHazard);
+        return new ItemDropRoomEntity(drop,owner.OnItemDropEnteredHazard,spawn.AllocatedByGetFreePartSlot);
     }
 
     private IRoomEntity CreateHole(FallingDownHoleSpawn spawn)

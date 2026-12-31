@@ -46,6 +46,12 @@ public sealed partial class ValidationRoot
                         !barrier.Finished && barrier.State != rom[0xd344] ||
                         tutorial.Finished != (rom[0xd240] == 0) || !tutorial.Finished && tutorial.State != rom[0xd244],
                         $"Barrier$71:$02/tutorial$d0:$00 state0 text dispatch, gate={gate}, batch={batch}: runtime={barrier.State}/{barrier.Finished}, native=${rom[0xd344]:x2}/${rom[0xd340]:x2}.");
+                    if (!tutorial.Finished)
+                    {
+                        var actual = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2];
+                        FailIf(!actual.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[0xd240],
+                            "The actual Ages tutorial must retain its native physical enable byte.");
+                    }
                     if (gate is 3 or 4)
                     {
                         FailIf(_player.IsDying != (rom[0xcdd5] != 0) || _player.HealthQuarters != rom[0xc6aa] ||

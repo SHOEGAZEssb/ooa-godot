@@ -11,6 +11,7 @@ internal sealed partial class ComedianCharacter : NpcCharacter
     private bool _mustacheEnabled;
 
     internal bool MustacheEnabled => _mustacheEnabled;
+    internal bool NativePresentationInitialized { get; private set; }
 
     internal void InitializeComedian(
         NpcRecord npcRecord,
@@ -19,6 +20,8 @@ internal sealed partial class ComedianCharacter : NpcCharacter
         AssetRoot = AgesGameContent.AssetRoot;
         Initialize(npcRecord, AgesGameContent.AssetRoot);
         _comedian = comedian;
+        NativePresentationInitialized = false;
+        ClearNativeVisibility();
         SetAnimationRate(0.0f);
     }
 
@@ -29,7 +32,15 @@ internal sealed partial class ComedianCharacter : NpcCharacter
     {
         AdvanceAnimationUpdates(1);
         PreventPlayerPassing(player);
-        UpdateDrawPriority(player);
+        UpdateDrawPriority(player, withTerrainEffects: true);
+    }
+
+    internal void AdmitNativePresentation(Player? player)
+    {
+        if (NativePresentationInitialized) return;
+        NativePresentationInitialized = true;
+        ShowInitializedPresentation();
+        if (player is not null) UpdateDrawPriority(player, withTerrainEffects: true);
     }
 
     internal void UpdateComedian(Player player)
@@ -44,6 +55,24 @@ internal sealed partial class ComedianCharacter : NpcCharacter
 
         AdvanceAnimationUpdates(1);
         PreventPlayerPassing(player);
-        UpdateDrawPriority(player);
+        UpdateDrawPriority(player, withTerrainEffects: true);
+    }
+}
+
+// The room event retains script timing; the physical INTERACTION visit owns
+// the source state-zero draw admission, including restricted scroll visits.
+internal sealed class ComedianRoomEntity(ComedianCharacter comedian)
+    : NpcTalkRoomEntity(comedian, scriptSensitive: true), IFixedRoomEntity,
+        INativeInteractionRoomEntity, IScreenTransitionPreloadRoomEntity
+{
+    public bool NativeInitializationPending => !comedian.NativePresentationInitialized;
+    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+        => comedian.AdmitNativePresentation(frame.Player);
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+        => PrepareForScreenTransition(null, spawns);
+    public ScreenTransitionPresentation PrepareForScreenTransition(Player? player, ICollection<RoomEntitySpawn> spawns)
+    {
+        comedian.AdmitNativePresentation(player);
+        return comedian.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
     }
 }

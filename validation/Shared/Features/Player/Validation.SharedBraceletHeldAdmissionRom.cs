@@ -14,6 +14,19 @@ public sealed partial class ValidationRoot
                 var memory = rooms.RuntimeState;
                 var fixture = new ApplicationValidationFixture(root);
                 var bracelet = ((PlayerWorld)player.World).Bracelet;
+                void CompareParent(BraceletRom native)
+                {
+                    var slot = TasObjectSlots.Capture(session, player, true).Slots["special"][2];
+                    bool allocated = native[0xd200] != 0;
+                    FailIf(slot.occupied != allocated, $"{game}: Bracelet parent physical allocation differs.");
+                    if (!allocated) return;
+                    foreach (var (field, offset) in new (string, int)[] {
+                        ("enabled", 0), ("id", 1), ("subid", 2), ("var03", 3), ("state", 4) })
+                        FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd200 + offset],
+                            $"{game}: Bracelet parent {field}={value}/{native[0xd200 + offset]}.");
+                    if (native[0xd204] == 1)
+                        CheckNativeLiftAnimation(slot, native, game, (int)session.Entities.FrameCounter);
+                }
                 session.Entities.Clear();
                 // stage a reachable quiet floor location in each real room.
                 Vector2[] candidates = Enumerable.Range(2, 6).SelectMany(y => Enumerable.Range(2, 6)
@@ -35,11 +48,13 @@ public sealed partial class ValidationRoot
                     native[0xcba0] = 1;
                     fixture.Step(1, Vector2.Zero, held: [button], pressed: [button], batched: batched);
                     native.Update(held: true, pressed: true, primary: primary);
+                    CompareParent(native);
                     FailIf(bracelet.State != BraceletState.Idle || native[0xd200] != 0,
                         $"{game}: blocked input must not allocate a Bracelet parent.");
                     root._scene.Dialogue.Close(); native[0xcba0] = 0;
                     fixture.Step(1, Vector2.Zero, held: [button], batched: batched);
                     native.Update(held: true, pressed: false, primary: primary);
+                    CompareParent(native);
                     int grabbing = memory.FieldAddress("wBraceletGrabbingNothing");
                     FailIf(memory.ReadWramByte(0xd201) != ItemId.Bracelet || native[0xd201] != ItemId.Bracelet ||
                         bracelet.State != BraceletState.SeekingWall || native[0xd204] != 0 ||
@@ -47,6 +62,7 @@ public sealed partial class ValidationRoot
                         $"{game}: held Bracelet without a new edge must admit original state zero and publish its direction.");
                     fixture.Step(1, Vector2.Zero, batched: batched);
                     native.Update(held: false, primary: primary);
+                    CompareParent(native);
                     FailIf(bracelet.State != BraceletState.Idle || native[0xd200] != 0,
                         $"{game}: releasing the hold must retire both parent slots.");
 
@@ -71,19 +87,26 @@ public sealed partial class ValidationRoot
                     memory.SetWramByte(0xd033,0);wallNative[0xd033]=0;
                     fixture.Step(1,Vector2.Zero,held:[button],pressed:[button],batched:batched);
                     wallNative.Update(held:true,pressed:true,primary:primary);
+                    CompareParent(wallNative);
                     FailIf(bracelet.State != BraceletState.SeekingWall || wallNative[0xd204] != 0,
                         $"{game}: state zero must wait for the next published wall probe.");
                     wallNative.Probe();
+                    var linkSlot = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    FailIf(!linkSlot.fields.TryGetValue("var33", out var wallField) || wallField is not int wallBits ||
+                        wallBits != wallNative[0xd033],
+                        $"{game}: TAS must compare the actual preceding wall-probe byte.");
                     FailIf(!RoomCollision.HasFullWall(wallNative[0xd033],Vector2I.Up) ||
                         memory.ReadWramByte(0xd033)!=wallNative[0xd033],
                         $"{game}: the next wall publication must come from the original collision probes.");
                     fixture.Step(1,Vector2.Zero,held:[button],batched:batched);
                     wallNative.Update(held:true,primary:primary);
+                    CompareParent(wallNative);
                     FailIf(bracelet.State != BraceletState.GrabbingWall || wallNative[0xd204] != 1,
                         $"{game}: held input must grab on the following visit when the wall bits are published: A={primary}, clone={bracelet.State}, ROM={wallNative[0xd204]}, walls={memory.ReadWramByte(0xd033):x2}/{wallNative[0xd033]:x2}, parent={memory.ReadWramByte(0xd201):x2}/{wallNative[0xd201]:x2}, Link={player.Position}/{wallNative[0xd00d]},{wallNative[0xd00b]}, terrain={player.World.GetActiveTerrain(player.Position).Terrain.Type}, facing={player.FacingVector}, nativeDir={wallNative[0xd008]}, input={memory.ReadField("wGameKeysPressed"):x2}, turning={memory.ReadField("wLinkTurningDisabled"):x2}, disabled={memory.ReadField("wDisabledObjects"):x2}, immobilized={memory.ReadField("wLinkImmobilized"):x2}, grab={memory.ReadField("wBraceletGrabbingNothing"):x2}, text={root._scene.Dialogue.IsOpen}.");
                     bool seenHeld = false, seenThrown = false;
                     void CompareChild()
                     {
+                        CompareParent(wallNative);
                         var slot = TasObjectSlots.Capture(session, player, true).Slots["item"][6];
                         FailIf(slot.address != 0xdc00 || slot.occupied != wallNative.ChildActive,
                             $"{game}: reserved Bracelet slot allocation differs.");
@@ -110,6 +133,10 @@ public sealed partial class ValidationRoot
                         CompareChild();
                     }
                     CompareChild();
+                    for (int visit = 0; visit < 6; visit++) StepChild(16, held: true);
+                    StepChild(held: true); // no opposite direction reloads mode $14.
+                    FailIf(wallNative[0xd220] != 1 || bracelet.NativeWallPullTerminal,
+                        $"{game}: original wall pull must restart on the non-opposite visit.");
                     for (int visit = 0; visit < 11; visit++) StepChild(16, held: true);
                     for (int visit = 0; visit < 13; visit++) StepChild();
                     FailIf(!bracelet.HoldingTile || !seenHeld, $"{game}: original Bracelet must allocate and hold the metatile.");
@@ -162,6 +189,9 @@ public sealed partial class ValidationRoot
                             $"{game}: native WALK fixture must start with the same counter.");
                         player.BeginCompanionMount(player.PrecisePosition);
                         wallNative.BeginCompanionMountAir();
+                        FailIf(player.NativeDispatchAngle(1) != wallNative[0xd009] ||
+                            player.NativeDispatchSpeed(1) != wallNative[0xd010],
+                            $"{game}: setLinkMountingSpeed must publish the physical mount angle/speed.");
                         var parents = new ParentItemSlotState[4];
                         for (int visit = 0; visit < 60; visit++)
                         {
@@ -171,6 +201,9 @@ public sealed partial class ValidationRoot
                             if (visit < 8)
                             {
                                 player.CollectLiveParentSlots(parents);
+                                FailIf(player.NativeDispatchAngle(1) != wallNative[0xd009] ||
+                                    player.NativeDispatchSpeed(1) != wallNative[0xd010],
+                                    $"{game}: mount arc movement angle/speed differs at visit {visit}.");
                                 FailIf(memory.ReadWramByte(0xd030) != wallNative[0xd030] ||
                                     memory.ReadWramByte(0xd020) != wallNative[0xd020] ||
                                     (parents[0].Enabled != 0) != (wallNative[0xd200] != 0),

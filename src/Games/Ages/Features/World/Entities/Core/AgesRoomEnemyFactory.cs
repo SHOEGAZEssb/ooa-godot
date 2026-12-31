@@ -138,7 +138,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
             case EnemyHandlerKind.Bari:
                 var bari = new BariCharacter { Name = $"Bari_{source.Order}_{instance}" };
                 bari.Initialize(enemies.ImportedEnemy(AgesEnemyId.Bari, source.SubId), room, position, _random);
-                return new BariRoomEntity(bari, combatSource, owner.OnSoundRequested, () => _random.Next().Value);
+                return new BariRoomEntity(bari, combatSource, owner.OnSoundRequested, () => _random.Next().Value, owner.EnemySlots);
             case EnemyHandlerKind.KingMoblin:
                 var king = new KingMoblinBoss();
                 king.Initialize(new KingMoblinEnvironment(resources.KingMoblin,room,_random,_saveData,
@@ -245,7 +245,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                         return new WallmasterRoomEntity(hand, owner.OnSoundRequested, owner.OnRoomWarpRequested,
                             source.Group, source.Room, destinationGroup, destinationRoom,
                             combatSource with { SubId = 1, ObjectFlags = EnemyCombatSourceDescriptor.Uncounted, KillableEnemyIndex = 0 });
-                    });
+                    }, nativeEnabled: 1); // wallmaster_state1 -> ecom_spawnUncountedEnemyWithSubid01
                     return allocated?.Node as WallmasterCharacter;
                 }
                 wallmaster.Initialize(wallmasterRecord, room, position, source.Y, owner.Random, spawnChild: SpawnHand);
@@ -350,7 +350,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
         var source = enemies.EnemyHandlers.ResolveHandler(AgesEnemyId.Bari, 1, "ENEMY_BARI split")
             .CombatSource(spawn.ObjectFlags, spawn.KillableEnemyIndex,
                 "object_code/ages/enemies/bari.s:@spawnSmallBari/ecom_spawnEnemyWithSubid01");
-        return new BariRoomEntity(child, source, owner.OnSoundRequested, () => _random.Next().Value);
+        return new BariRoomEntity(child, source, owner.OnSoundRequested, () => _random.Next().Value, owner.EnemySlots);
     }
 
     private IronMaskRoomEntity CreateIronMask(ImportedEnemyDefinition record,OracleRoomData room,Vector2 position,
@@ -359,7 +359,8 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
         var actor=new IronMaskCharacter {Name=$"IronMask_1c_{record.SubId:x2}"};
         actor.Initialize(record,room,position,_random,owner.OnSoundRequested,parent=>
             owner.TryAllocateEnemy(_=>CreateIronMask(enemies.ImportedEnemy(0x1c,1),room,parent.Position.Floor(),
-                source with {SubId=1,CollisionMode=0xd3,Source=source.Source+" via ironMask_state_switchHook"},parent.KnockbackAngle)) is not null,knockbackAngle);
+                source with {SubId=1,CollisionMode=0xd3,Source=source.Source+" via ironMask_state_switchHook"},parent.KnockbackAngle),
+                owner.EnemySlots.ReadPublishedEnabled(parent)) is not null,knockbackAngle);
         return new(actor,source,owner.OnSoundRequested) {RandomSource=()=>_random.Next().Value,PartSlotAvailable=()=>owner.PartSlotAvailable};
     }
 

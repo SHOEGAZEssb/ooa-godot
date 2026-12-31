@@ -163,7 +163,7 @@ internal sealed partial class BariCharacter : EnemyCharacter, ITerrainShadowSour
             SetRandomAngleAndCounter2();
         else RestartAnimation(2);
         Visible = true;
-        ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
+        ZIndex = ObjectDrawPriority.BehindLinkZIndex; // ecom_setSpeedAndState8AndVisible: visiblec2.
     }
 
     private void SetRandomAngleAndCounter2()

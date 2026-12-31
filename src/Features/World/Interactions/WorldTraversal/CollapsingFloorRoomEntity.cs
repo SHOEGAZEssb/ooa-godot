@@ -3,12 +3,13 @@ namespace Oracles;
 
 /// <summary>INTERAC_MISCELLANEOUS_2 $dc:$0b; native four-state floor mini-script.</summary>
 internal sealed class CollapsingFloorRoomEntity : RoomEntityAdapter<Node2D>, IFixedRoomEntity,
-    IRoomEntityLifetime, IPlayerRestriction, IScreenTransitionPreloadRoomEntity
+    IRoomEntity, IRoomEntityLifetime, IPlayerRestriction, IScreenTransitionPreloadRoomEntity
 {
     private readonly CollapsingFloorRecord _record;
     private readonly Action<int> _sound;
     private readonly Action<byte,byte> _breakFloor;
     private readonly Func<bool> _freeSlot;
+    private readonly NativeScriptInputControl _input;
     internal int State { get; private set; }
     internal int Counter { get; private set; }
     internal int ScriptIndex { get; private set; }
@@ -19,11 +20,13 @@ internal sealed class CollapsingFloorRoomEntity : RoomEntityAdapter<Node2D>, IFi
     public bool DisablesMovement => FreezesPlayerUpdates;
 
     internal CollapsingFloorRoomEntity(CollapsingFloorRecord record,
-        Action<int> sound, Action<byte,byte> breakFloor, Func<bool> freeSlot)
+        Action<int> sound, Action<byte,byte> breakFloor, Func<bool> freeSlot, OracleRuntimeState memory)
         : base(new Node2D { Name = "CollapsingFloor_dc_0b", Position = new(record.X, record.Y), Visible = false }, static _ => { }, NativeObjectPool.Interaction)
     {
         _record = record; _sound = sound; _breakFloor = breakFloor; _freeSlot = freeSlot;
+        _input = new(memory);
     }
+    public void OnRetired() => _input.Cancel();
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         State = 1;
@@ -41,6 +44,7 @@ internal sealed class CollapsingFloorRoomEntity : RoomEntityAdapter<Node2D>, IFi
             if (!frame.Player.NativeInteractionCollisionsEnabled || !Player.EnemyCollisionOverlaps(
                     frame.Player.Position, new Rect2(Entity.Position - radius, radius * 2))) return;
             State = 2;
+            _input.SetDisabledObjects(1); // interactiondc_subid0B state1, DISABLE_LINK.
             _sound(_record.Clink);
             Entity.Position = frame.Player.Position;
             Counter = _record.Wait;
@@ -52,7 +56,7 @@ internal sealed class CollapsingFloorRoomEntity : RoomEntityAdapter<Node2D>, IFi
             return;
         }
         if (--Counter != 0) return;
-        if (State == 2) { Counter = _record.Wait; State = 3; return; }
+        if (State == 2) { Counter = _record.Wait; _input.SetDisabledObjects(0); State = 3; return; }
         Counter = _record.Interval;
         int packed = _record.Tiles[ScriptIndex++];
         if (packed == 0) { Finished = true; return; }

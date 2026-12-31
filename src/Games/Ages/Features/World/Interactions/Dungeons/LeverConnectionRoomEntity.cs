@@ -17,6 +17,8 @@ internal sealed partial class LeverConnectionRoomEntity : NpcCharacter,
 
     public Node2D Node => this;
     internal int Phase => _phase;
+    internal bool NativeInitialized => _initialized;
+    internal LeverRoomEntity NativeParent => _lever;
     public byte? PendingGraphicsHeader => !_initialized
         ? InteractionGraphicsHeaders.For(AssetRoot).Get(Record.Id, Record.SubId) : null;
     public bool GraphicsOnlyOnRoomArrival => false;

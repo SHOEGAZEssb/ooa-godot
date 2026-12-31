@@ -104,6 +104,7 @@ internal sealed class CarryableBossRoomEntity(CarryableBossCharacter actor, Enem
         _throw.Update(world.OnSoundRequested, frozen);
     }
     public bool ReservedBraceletChildActive => _throw.Active;
+    public NativeBraceletThrow NativeThrow => _throw;
     public void WriteReservedBraceletAngle(int angle) => _throw.SetAngle(angle);
     public bool TryGetReservedBraceletCollision(out ReservedBraceletCollision collision)
     {

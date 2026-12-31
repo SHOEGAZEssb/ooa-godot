@@ -2,8 +2,9 @@
 namespace Oracles;
 
 /// <summary>ENEMY_BLADE_TRAP $0e:$00-$03/$05: red, center-limited blue/gold, clockwise and unlimited green.</summary>
-internal partial class BladeTrapCharacter : EnemyCharacter
+internal partial class BladeTrapCharacter : EnemyCharacter, ITerrainShadowSource
 {
+    int? ITerrainShadowSource.TerrainShadowZHigh => !InitializationPending ? 0 : null;
     internal override bool InitializationPending => State == BladeTrapState.Uninitialized;
     private System.Collections.Generic.IReadOnlyList<EnemyBehaviorValue>? _behaviorSourceCache;
     private System.Collections.Generic.IReadOnlyList<EnemyBehaviorValue> _behavior => _behaviorSourceCache ??= BladeTrapDatabase.For(AssetRoot).Blue;
@@ -29,6 +30,7 @@ internal partial class BladeTrapCharacter : EnemyCharacter
         _sound = sound;
         _movement = new EnemyTerrainMovement(this, room);
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
+        ZIndex = ObjectDrawPriority.BehindLinkZIndex; // ecom_setSpeedAndState8AndVisible.
         Visible = false;
     }
 

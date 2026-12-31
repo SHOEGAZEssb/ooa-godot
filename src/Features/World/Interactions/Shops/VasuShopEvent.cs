@@ -12,7 +12,7 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
     private string AssetRoot => rooms.AssetRoot;
     private readonly NativeScriptInputControl _input = new(entities.RuntimeState);
     private readonly VasuShopDatabase _database = VasuShopDatabase.For(rooms.AssetRoot);
-    private NpcCharacter? _npc;
+    private NpcCharacter? _npc, _pendingVasu;
     private GroundTreasurePickup? _reward;
     private EventStage _stage;
     private int _counter;
@@ -35,6 +35,13 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
 
     internal void UpdateActor(NpcCharacter npc)
     {
+        if (ReferenceEquals(_pendingVasu, npc))
+        {
+            _pendingVasu = null;
+            // vasu.s state 4 runs checkabutton/disableinput after Link's visit.
+            BeginVasu(npc);
+            return;
+        }
         if (!ReferenceEquals(_npc, npc)) return;
         // The tutorial's wait 1; setdisabledobjectsto11 precedes checktext.
         if (_reward is not null && _counter > 0 && --_counter == 0)
@@ -42,11 +49,12 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
         if (DialogueClosed()) UpdateScript();
     }
 
-    public bool HasState => _stage != EventStage.Inactive;
-    public bool BlocksGameplay => HasState && _stage != EventStage.SnakeRetreat;
+    public bool HasState => _pendingVasu is not null || _stage != EventStage.Inactive;
+    public bool BlocksGameplay => _stage is not (EventStage.Inactive or EventStage.SnakeRetreat);
     internal EventStage Stage => _stage;
     internal int Counter => _counter;
     internal VasuShopDatabase Database => _database;
+    internal OracleRuntimeState RuntimeState => entities.RuntimeState;
 
     internal void BindRingMenu(RingMenuController menu) => _ringMenu = menu;
 
@@ -64,7 +72,7 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
         }
 
         if (npc.Record is { Id: InteractionId.Vasu, SubId: 0x00 })
-            BeginVasu(npc);
+            _pendingVasu = npc;
         else if (npc.Record is { Id: InteractionId.Vasu, SubId: 0x01 })
             BeginBlueSnake(npc);
         else if (npc.Record is { Id: InteractionId.Vasu, SubId: 0x06 })
@@ -421,7 +429,7 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
                 _npc.SetScriptAnimation(_database.Animation(InteractionId.Vasu, _npc.Record.SubId));
             _npc.SetScriptButtonSensitive(true);
         }
-        _npc = null;
+        _npc = _pendingVasu = null;
         _stage = EventStage.Inactive;
         _counter = 0;
         _pendingRing = -1;
@@ -736,7 +744,10 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
             GrabMode = grabMode,
             InventoryWrite = inventoryWrite,
             InventoryParameter = inventoryParameter,
-            RoomFlagTiming = GroundTreasureRoomFlagTiming.Never,
+            // The ring object's imported $09 flags set ROOMFLAG_ITEM at
+            // grant; the Ring Box object's $02 flags deliberately do not.
+            RoomFlagTiming = (treasure.NativeFlags & 8) != 0
+                ? GroundTreasureRoomFlagTiming.OnActivation : GroundTreasureRoomFlagTiming.Never,
             TextboxPosition = _database.TextboxPosition,
             ExpectedTreasureId = treasure.TreasureId,
             ExpectedSubId = treasure.SubId,

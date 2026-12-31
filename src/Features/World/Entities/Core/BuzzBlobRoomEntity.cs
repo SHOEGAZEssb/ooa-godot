@@ -37,7 +37,7 @@ internal sealed class BuzzBlobRoomEntity : CombatEnemyRoomEntityAdapter<BuzzBlob
         if (_shockLink)
         {
             _shockLink = false;
-            frame.Player.ApplyElectricShock(Entity.Position);
+            frame.Player.ApplyElectricShock(Entity.Position, NativeItemReactionFlags);
         }
         Entity.UpdateFrame(frame.ScentSeedTarget, frame.Counter);
     }

@@ -1,12 +1,32 @@
 
 namespace Oracles;
 
-internal sealed class GoronCaveRoomEntity(NpcCharacter actor, bool interactive = true)
+internal sealed class GoronCaveRoomEntity(NpcCharacter actor, OracleRuntimeState memory, bool interactive = true)
     : RoomEntityAdapter<NpcCharacter>(actor, actor.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity, IRoomEntityLifetime,
         IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization, IFixedRoomEntity, INativeInteractionRoomEntity
 {
     internal GoronCaveScriptHost? Host { get; set; }
+    private NativeInteractionState? _allocation;
+    internal int NativeEnabled => _allocation?[0x40] ?? 0;
+    internal bool NativeEnabledKnown => _allocation is not null &&
+        Entity.Record.Id is (AgesInteractionId.Goron or AgesInteractionId.GoronElder or
+            AgesInteractionId.ShootingGallery or AgesInteractionId.Troy);
+    public void BindNativeInteractionSlot(int slot)
+    {
+        _allocation = new(memory, slot);
+        // getFreeInteractionSlot publishes enabled=$01. In particular,
+        // restricted scrolling must not inherit bit7 from a prior owner.
+        _allocation[0x40] = 1;
+        _allocation[0x41] = Entity.Record.Id;
+        _allocation[0x42] = Entity.Record.SubId;
+        _allocation[0x43] = Entity.Record.Var03;
+    }
+    public void ReleaseNativeInteractionSlot()
+    {
+        _allocation?.Clear(); // interactionDelete clears this physical page.
+        _allocation = null;
+    }
     // $8b:$02 checks FINISHEDGAME in its own visit before graphics.
     // Generic visibility can hide it earlier, but may not retire that slot.
     private bool IsPostgameElder => Entity.Record is { Id: AgesInteractionId.GoronElder, SubId: 2 };

@@ -25,10 +25,25 @@ public sealed partial class ValidationRoot
                 _entities.Entities<MoonlitGrottoFallingKeyRoomEntity>().Count : _entities.Entities<DungeonPatternKeyRoomEntity>().Count;
             FailIf(CountNative() != 1 || CountSource() != 1,
                 $"Original collected key$4:${test.Room:x2}/$21:${test.Sub:x2} must still allocate before its first dispatch.");
+            if (!blockPatterns)
+            {
+                var controller = _entities.Entities<DungeonPatternKeyRoomEntity>().Single();
+                int index = _entities.InteractionSlot(controller);
+                int address = 0xd040 + index * 256;
+                var actual = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][index];
+                foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                    FailIf(!actual.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[address + offset],
+                        $"Original pattern controller $21:{test.Sub:x2} {field} differs.");
+            }
             if (test.Room == 0x64)
             {
                 var controller = _entities.Entities<DungeonTilePatternFallingKeyRoomEntity>().Single();
-                int address = (0xd0+_entities.InteractionSlot(controller))*256+0x40;
+                int index = _entities.InteractionSlot(controller);
+                int address = 0xd040 + index * 256;
+                var actual = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][index];
+                foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                    FailIf(!actual.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[address + offset],
+                        $"Original block pattern controller $21:$09 {field} differs.");
                 FailIf(rom[address] != 1 || rom[address+1] != 0x21 || rom[address+2] != 9 ||
                     rom[address+0xb] != 0x68 || rom[address+0xd] != 0xb8,
                     "Original room$04:$64 must preserve its single controller's physical slot and exact placement.");

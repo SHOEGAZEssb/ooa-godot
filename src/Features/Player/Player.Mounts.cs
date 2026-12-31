@@ -4,6 +4,16 @@ public partial class Player
 {
 	internal NativeLinkObjectPose? PreRiderCopyLinkPose { get; private set; }
 
+	// Minecart/raft dispatch and func_410d operate on D1 and copy Link's
+	// coordinates/visibility, never D0's initialized OAM or radii. Do not
+	// claim the unrelated transformed/animal Link or a cleared room slot.
+	internal bool NativeMountedLinkRetainsNormalObject =>
+		NativeDispatchId == SpecialObjectId.Link && NativeLinkOamPublished && NativeLinkCollisionRadiiPublished &&
+		_inventory.RuntimeState.ReadField("wLinkObjectIndex") == 0xd1 &&
+		(_minecartRideControlled && _inventory.RuntimeState.ReadWramByte(0xd101) == SpecialObjectId.Minecart ||
+		 _raftRideControlled && _inventory.RuntimeState.ReadWramByte(0xd101) == SpecialObjectId.Raft);
+
+
 	internal void BeginNativeLinkPoseObservation() => PreRiderCopyLinkPose =
 		_companionRideControlled || _raftRideControlled || _minecartRideControlled
 			? NativeLinkObjectPose.Capture(this) : null;
@@ -40,6 +50,10 @@ public partial class Player
 		if (angle is < 0 or >= OracleObjectSpeedTable.AngleCount)
 			throw new ArgumentOutOfRangeException(nameof(angle));
 
+		// ClearTopDownAirState drops the ride owner; remember the actual
+		// minecartStopped branch before that transition.
+		bool dismount = _minecartRideControlled;
+		bool knownVisibility = NativeLinkMountedVisibilityPublished || NativeLinkVisibilityPublished;
 		// preserve live parents while the interaction forces the airborne arc.
 		InterruptCarriedItems(discard: true, preserveSeedShooter: true, preserveBoomerang: true);
 		CancelShovelAction();
@@ -59,10 +73,22 @@ public partial class Player
 		_topDownAirborne = true;
 		_topDownJumpSoundPending = true;
 		_inventory.RuntimeState.SetField("wLinkInAir", 0x81);
-		_minecartJumpAngle = angle;
 		// INTERAC $16 and the cart dismount write the physical Link angle/speed.
 		_topDownMovementAngle = angle;
 		_topDownMovementSpeedRaw = 0x14;
+		_nativePlanarMotionPublished = true;
+		_nativeSideScrollMotionPublished = _nativeSwimmingMotionPublished = false;
+		// minecartStopped reenables Link's terrain-effect bit before
+		// returning the camera and active object to $d0. Boarding from an
+		// interaction has no corresponding visibility write.
+		if (dismount)
+        {
+            byte flags = (byte)(_inventory.RuntimeState.ReadWramByte(0xd01a) | 0x40);
+            if (knownVisibility)
+                PublishNativeLinkVisibility(flags);
+            else
+                _inventory.RuntimeState.SetWramByte(0xd01a, flags);
+        }
 		_minecartJumpControlled = true;
 		_minecartRideControlled = false;
 
@@ -96,7 +122,7 @@ public partial class Player
 		BeginCompanionJump(
 			position,
 			initialZ: 0,
-			angle: 0xff,
+			angle: TopDownAirDatabase.For(AssetRoot).Parameters.CompanionMountAngle,
 			dismount: false);
 	}
 
@@ -134,6 +160,7 @@ public partial class Player
 		// animation cursor. SPECIALOBJECT_LINK_RIDING_ANIMAL state0 copies
 		// the companion's current parameter independently of that cursor.
 		ClearTopDownAirState(resetAnimation: false);
+		ClearNativeDispatchPayload(); // companionFinalizeMounting -> setLinkID
 		_inventory.RuntimeState.SetWramByte(0xd031, checked((byte)(riderGraphic & 0x3f)));
 		_companionRideZFixed = retainedZLow;
 		SetCompanionRidePosition(
@@ -184,6 +211,7 @@ public partial class Player
 		_lastSafePosition = OracleObjectMath.ToPixelPosition(companionPosition);
 		_localRespawnFacing = _facing;
 		_companionRideControlled = false;
+		ClearNativeDispatchPayload(); // companionDismount -> setLinkID
 		_inventory.RuntimeState.SetField("wLinkObjectIndex", 0xd0);
 		BeginCompanionJump(
 			// companionDismount's objectCopyPosition also retains Link's low XY.
@@ -212,8 +240,8 @@ public partial class Player
 		int angle,
 		bool dismount)
 	{
-		if (angle != 0xff &&
-			angle is < 0 or >= OracleObjectSpeedTable.AngleCount)
+		if (angle is < 0 or > 0xff ||
+			angle is >= OracleObjectSpeedTable.AngleCount and < 0x80)
 		{
 			throw new ArgumentOutOfRangeException(nameof(angle));
 		}
@@ -251,8 +279,12 @@ public partial class Player
 		// and bit 0 requests SND_JUMP on the first in-air update.
 		_inventory.RuntimeState.SetField("wLinkInAir", TerrainAirStarting);
 		_topDownJumpSoundPending = true;
-		_companionJumpAngle = angle;
-		_companionJumpSpeed = parameters.CompanionJumpSpeedRaw;
+		// setLinkMountingSpeed writes the actual high-bit angle and speed;
+		// companionDismount replaces the angle with $ff.
+		_topDownMovementAngle = angle;
+		_topDownMovementSpeedRaw = parameters.CompanionJumpSpeedRaw;
+		_nativePlanarMotionPublished = true;
+		_nativeSideScrollMotionPublished = _nativeSwimmingMotionPublished = false;
 		_companionJumpControlled = true;
 		_companionDismountJump = dismount;
 		_companionJumpAnimationDeferred = dismount;
@@ -261,12 +293,12 @@ public partial class Player
 		QueueRedraw();
 	}
 
-	private int _companionJumpSpeed;
-
 	internal void SetCompanionJumpMovement(int angle, int speed)
 	{
-		_companionJumpAngle = angle;
-		_companionJumpSpeed = speed;
+		_topDownMovementAngle = angle;
+		_topDownMovementSpeedRaw = speed;
+		_nativePlanarMotionPublished = true;
+		_nativeSideScrollMotionPublished = _nativeSwimmingMotionPublished = false;
 		_inventory.RuntimeState.SetField("wLinkAngle", (byte)angle);
 		_inventory.RuntimeState.SetWramByte(0xd009, (byte)angle);
 		_inventory.RuntimeState.SetWramByte(0xd010, (byte)speed);
@@ -278,12 +310,17 @@ public partial class Player
 		if (_companionJumpAnimationDeferred)
 		{
 			_companionJumpAnimationDeferred = false;
+			_nativePlanarMotionPublished = true; // state 0 retains the dismount velocity
 			// the companion ran first and reset Link to state 0. This
 			// same-pass initialization does not integrate the dismount arc.
 			// linkState00 first loads WALK, then animateLinkStanding advances
 			// that freshly loaded frame if the retained Pegasus timer is active.
 			LinkNativeAnimationDatabase.For(AssetRoot).Set(_inventory.RuntimeState, 0x10);
 			ResetLinkWalkAnimation();
+            // The same-pass normal Link state00 owns the active collision
+            // and c1 OAM visibility (not the previous rider sprite's 81).
+            InitializeNativeLinkCollisionProperties();
+            PublishNativeLinkVisibility(0xc1);
 			return false;
 		}
 		if (_companionDismountJump)
@@ -296,6 +333,10 @@ public partial class Player
 			InitializeNativeJumpAnimation();
 		}
 
+        // linkUpdateInAir's high-bit mount/cart arc explicitly clears
+        // adjacentWallsBitset before its gravity update.
+        NativeAdjacentWalls = 0;
+        NativeWallProbePublished = _nativeWallProbeRetained = true;
 		bool landed = OracleObjectMath.UpdateSpeedZ(
 			ref _topDownAirZFixed,
 			ref _topDownAirSpeedZ,
@@ -315,8 +356,11 @@ public partial class Player
 		}
 		// linkUpdateInAir resolves landing before movement. A script may
 		// replace the dismount's $ff angle while Link is still airborne.
-		if (_companionJumpAngle != 0xff)
-			_precisePosition = _world.ApplyNativeUnblockedMovement(_precisePosition, _companionJumpSpeed, _companionJumpAngle);
+		// specialObjectUpdatePositionGivenVelocity tests bit 7, not equality
+		// with $ff: both $81 (mount) and $ff (dismount) inhibit XY motion.
+		_nativePlanarMotionPublished = true;
+		if (_topDownMovementAngle < 0x80)
+			_precisePosition = _world.ApplyNativeUnblockedMovement(_precisePosition, _topDownMovementSpeedRaw, _topDownMovementAngle);
 		if (_topDownAirSpeedZ > parameters.MaximumFallSpeed)
 			_topDownAirSpeedZ = parameters.MaximumFallSpeed;
 		AdvanceNativeLinkAnimation();
@@ -439,6 +483,10 @@ public partial class Player
 			InitializeNativeJumpAnimation();
 		}
 
+        // linkUpdateInAir's high-bit mount/cart arc explicitly clears
+        // adjacentWallsBitset before its gravity update.
+        NativeAdjacentWalls = 0;
+        NativeWallProbePublished = _nativeWallProbeRetained = true;
 		bool landed = OracleObjectMath.UpdateSpeedZ(
 			ref _topDownAirZFixed,
 			ref _topDownAirSpeedZ,
@@ -459,7 +507,8 @@ public partial class Player
 			// wLinkInAir bit7 clears adjacent walls, so this locked valid
 			// angle moves unblocked, but still publishes the native velocity
 			// before later ITEM/ENEMY/PART consumers and wraps both words.
-			_precisePosition = _world.ApplyNativeUnblockedMovement(_precisePosition, 0x14, _minecartJumpAngle);
+			_nativePlanarMotionPublished = true; // the locked airborne path consumes these live registers
+			_precisePosition = _world.ApplyNativeUnblockedMovement(_precisePosition, _topDownMovementSpeedRaw, _topDownMovementAngle);
 			if (_topDownAirSpeedZ > parameters.MaximumFallSpeed)
 				_topDownAirSpeedZ = parameters.MaximumFallSpeed;
 			AdvanceNativeLinkAnimation();

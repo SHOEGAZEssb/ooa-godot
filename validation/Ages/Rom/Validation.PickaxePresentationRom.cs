@@ -67,7 +67,7 @@ public sealed partial class ValidationRoot
                 {
                     int slot = source[i]; var chip = chips[i];
                     int expectedZ = above ? 12 : 11;
-                    FailIf(native[slot + 3] != 3 || native[slot + 0x1c] != 0x0b ||
+                    FailIf(native[slot + 3] != 3 || native[slot + 0x1c] != chip.NativeRenderOamFlags ||
                         (native[slot + 0x1a] & 3) != (above ? 0 : 1) || chip.Palette != 3 || chip.ZIndex != expectedZ,
                         $"{context}: palette/priority={chip.Palette}/{chip.ZIndex}, original flags=${native[slot + 0x1c]:x2}, visible=${native[slot + 0x1a]:x2}; expected palette3/Z{expectedZ}.");
                     FailIf(chip.PrecisePosition != new Vector2(native.Word(slot + 12)/256f, native.Word(slot + 10)/256f) ||

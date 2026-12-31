@@ -48,6 +48,27 @@ public sealed partial class ValidationRoot
             _runtimeState.ReadWramByte(0xd031) != request[0xd031] ||
             _runtimeState.ReadWramByte(0xd020) != request[0xd020] || request[0xcc50] != 8,
             "The original dancer A request must leave the active animation bytes unchanged.");
+        // The other consumer of the same original helper is the ordinary
+        // Ages gallery. Its placed attendant must publish the same request
+        // and preserve fractional coordinates, not only move the sprite.
+        ReinitializeGameplayForValidation(); LoadValidationRoom(2, 0xe9);
+        var gallery = (ICutsceneCommandHost)_roomEvents.Get<ShootingGalleryEvent>();
+        foreach (var (name, entry) in new (string, int)[]
+            { ("InitLinkForGame", 0x515c), ("InitLinkAfterGame", 0x5163) })
+        {
+            var start = new Vector2(0x58 + 193 / 256f, 0x54 + 71 / 256f);
+            _player.WarpTo(start);
+            var native = new LinkCollisionRom(bankedStack: true, game: OracleGame.Ages);
+            native.Word(0xd00c, (int)MathF.Round(start.X * 256));
+            native.Word(0xd00a, (int)MathF.Round(start.Y * 256));
+            native.Call(entry, bank: 0x15, restoresBank: false);
+            gallery.RunNativeHandler(name);
+            var expected = new Vector2(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f);
+            FailIf(_player.PrecisePosition != expected ||
+                CarriedObjectMotion.DirectionIndex(_player.FacingVector) != native[0xd008] ||
+                _runtimeState.ReadField("wLinkForceState") != native[0xcc4f],
+                $"Ordinary gallery {name}: original pending Link state08 request differs.");
+        }
         ReinitializeGameplayForValidation();
     }
 
@@ -179,6 +200,23 @@ public sealed partial class ValidationRoot
             FailIf(wram.ReadWramByte(0xcfdb)!=failure,"Dance failure counted before update 30.");
             StepGameplayUpdates(1,Vector2.Zero);
             FailIf(wram.ReadWramByte(0xcfdb)!=failure+1,"Dance failure did not count on update 30.");
+            // The original failedRound script uses wait 30 after its
+            // failure text. interactionSetScript resets counter1 and the
+            // interpreter, not the expired dance countdown, owns that byte.
+            for (int visit = 0; visit < 20 && host.NativeScriptCounter1 != 30; visit++)
+            {
+                if (_dialogue.IsOpen) _dialogue.Close();
+                StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            }
+            int instructorSlot = _entities.InteractionSlot(host.Actor);
+            var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][instructorSlot];
+            FailIf(host.Dance.Substate != 4 || host.NativeScriptCounter1 != 30 ||
+                physical.fields["counter1"] is not int counter || counter != 30,
+                "The source failure script wait must take over the physical instructor countdown.");
+            if (_dialogue.IsOpen) _dialogue.Close();
+            StepGameplayUpdates(1, Vector2.Zero, batched: batched);
+            FailIf(host.Dance.NativeCounter1 != 29,
+                "The source script countdown must decrement on its next admitted visit.");
         }
         AdvanceGoronDialogue(220,1);
         FailIf(host.Dance.State!=1||_player.CutsceneControlled||wram.ReadWramByte(0xcfdb)!=0,

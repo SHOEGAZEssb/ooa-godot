@@ -76,6 +76,7 @@ internal sealed partial class SeasonsOpeningEvent
 
     private int _counter, _index, _scrollRemaining, _animationTicks, _shakeFrames, _shakePhase;
     private int _templeCounter, _templeScene, _windowY, _sinkTicks, _paletteCycle, _paletteTicks;
+    private SeasonsOpeningScreen.DisplayRegisters? _templeDisplayRegisters;
     private Color[,]? _paletteFrom, _paletteTo;
     private Color[,]? _basePalette;
     private int _paletteFrame;
@@ -125,8 +126,8 @@ internal sealed partial class SeasonsOpeningEvent
         // interactions on the next cutscene00 visit (including Impa's DMA).
         session.Transitions.CheckDisplayEraInfoAfterFullRoomLoad();
         session.Transitions.RequestRoomArrivalGraphicsInitialization();
+        session.Link.ClearNativeLinkRegistersForRoomLoad();
         GameplayInitialization.RestorePlayer(session.Save, session.Link);
-        session.Link.ClearAnimationForRoomLoad();
         session.Link.RequestNativeLinkInitialization();
         session.Signal(0, 0);
         session.Hud.Show(); session.RoomView.Show();
@@ -145,7 +146,7 @@ internal sealed partial class SeasonsOpeningEvent
         var effect = new LightningEffect(node, () => session.Random.Next().Value, session.Sound.PlaySound,
             Shake, debris => session.Entities.TryCreateInteraction(new KillEnemyPuffSpawn(debris)),
             SeasonsGameContent.AssetRoot, () => session.Signal(2, session.Signal(2) | bits));
-        session.Entities.AddEntity(new LightningRoomEntity(node, effect, subId: 1, var03: bits));
+        session.Entities.AddEntity(new LightningRoomEntity(node, effect, subId: 1, var03: bits, allocatedByGetFreePartSlot: true));
     }
 
     private void Shake(int frames) => _shakeFrames = frames;
@@ -214,6 +215,9 @@ internal sealed partial class SeasonsOpeningEvent
         {
             case 0:
                 session.Sound.PlaySound(SoundId.SndCloseMenu); session.Signal(0, 1);
+                // cutscene06Func1 explicitly clears D01a bit7 before
+                // the fullscreen picture takes over and skips all objects.
+                session.Link.SetNativeLinkVisibilityBit(false);
                 Screen.ShowDance(); SetFullScreen(true); Fade(false, fast: true);
                 _counter = 600; _scrollRemaining = 40; State = 2; break;
             case 2:
@@ -223,6 +227,9 @@ internal sealed partial class SeasonsOpeningEvent
                 session.Sound.PlaySound(SoundId.SndCloseMenu); Fade(true, fast: true); State = 3; break;
             case 3:
                 if (session.Fading) return;
+                // cutscene06Func3 restores only bit7 before the first
+                // special-object dispatch consumes the pending Link ID.
+                session.Link.SetNativeLinkVisibilityBit(true);
                 Screen.Hide(); SetFullScreen(false); session.Signal(0, 0); Fade(false); State = 4; break;
             case 4:
                 if (session.Signal(0) != 2) return;
@@ -363,6 +370,9 @@ internal sealed partial class SeasonsOpeningEvent
             case 2:
                 if (Tick())
                 {
+                    // seasonsFunc_03_7a01 saves the live shaken/sunken
+                    // display registers before replacing the temple scene.
+                    _templeDisplayRegisters = Screen.CaptureRegisters();
                     _templeScene = 0; SetTempleScene(); session.Signal(3, 0x81); State = 3; return;
                 }
                 Sink(); Earthquake(); break;
@@ -370,7 +380,12 @@ internal sealed partial class SeasonsOpeningEvent
                 Earthquake();
                 if (!Tick()) return;
                 if (++_templeScene != 3) { session.Signal(3, session.Signal(3) + 1); SetTempleScene(); return; }
-                Screen.Load("GFXH_TEMPLEFALL_SCENE1", "PALH_SEASONS_98", 0x0e);
+                Screen.Load("GFXH_TEMPLEFALL_SCENE1", "PALH_SEASONS_98", 0x0e, preserveCamera: true);
+                // seasonsFunc_03_7a17 restores the saved hardware registers
+                // instead of reinitializing the scroll/window to defaults.
+                Screen.RestoreRegisters(_templeDisplayRegisters ??
+                    throw new InvalidOperationException("Temple display register snapshot is missing."));
+                _templeDisplayRegisters = null;
                 _counter = 120; _sinkTicks = 0; _templeScene = 0;
                 session.Signal(3, (session.Signal(3) + 1) & 0x7f); State = 4; break;
             case 4:

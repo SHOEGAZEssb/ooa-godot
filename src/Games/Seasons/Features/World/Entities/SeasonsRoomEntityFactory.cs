@@ -242,7 +242,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     private static IRoomEntity CreateLeafSparkle(SeasonsMakuLeafSparkleSpawn spawn)
     {
         var effect=new InteractionSparkleEffect {ZIndex=ObjectDrawPriority.InFrontOfLinkZIndex};
-        effect.Initialize(spawn.Position,0,spawn.Visual,subid:2,speedY:-0x80);
+        effect.Initialize(spawn.Position,0,spawn.Visual,subid:2);
         return new InteractionSparkleRoomEntity(effect);
     }
 

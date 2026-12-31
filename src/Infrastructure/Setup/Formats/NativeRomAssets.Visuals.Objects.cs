@@ -8,7 +8,7 @@ namespace Oracles.Importer;
 
 internal sealed partial class NativeRomAssets
 {
-    private string ObjectPose(string actor, int index, bool parameters = true, bool explicitParameters = false, int? length = null, bool includeTerminalLoop = false)
+    private string ObjectPose(string actor, int index, bool parameters = true, bool explicitParameters = false, int? length = null, bool includeTerminalLoop = false, ICollection<int>? cursors = null)
     {
         int start = Pointer(_symbols[actor + "Animations"], index), pointers = _symbols[actor + "OamDataPointers"];
         int bank = (_ages ? 0x14 : 0x13) - (actor.StartsWith("enemy", StringComparison.Ordinal) || actor.StartsWith("item", StringComparison.Ordinal) ? 1 : 0);
@@ -30,13 +30,32 @@ internal sealed partial class NativeRomAssets
             loop = target != start;
             break;
         }
-        return new NativeAnimation(start, pointers, (byte)bank, (byte)count, parameters, loop, explicitParameters).Decode(_rom);
+        return new NativeAnimation(start, pointers, (byte)bank, (byte)count, parameters, loop, explicitParameters).Decode(_rom, cursors);
     }
 
     private void ReadObjectVisuals()
     {
         ReadMapleItems();
         ReadOwlStatues();
+        // Terminal sparkle animations consume the native three-byte stream.
+        // Resolve its initial animation from the actual interaction subid.
+        var sparkleCursors = new StringBuilder("# subid\tanimation\tcursors\n");
+        foreach (byte subid in new byte[] { 1, 2 })
+        {
+            var properties = new VisualActor(VisualDomain.Interaction, 0x84, subid).Resolve(_rom, _symbols);
+            var cursors = new List<int>();
+            string animation = ObjectPose("interaction84", properties.Default, includeTerminalLoop: true, cursors: cursors);
+            sparkleCursors.Append($"{subid:x2}\t{animation}\t{string.Join(',', cursors.Select(cursor => cursor.ToString("x4")))}\n");
+        }
+        Table("objects/terminal_sparkle_animation_cursors", sparkleCursors.ToString());
+        var beadCursors = new StringBuilder("# index\tanimation\tcursors\n");
+        for (int index = 0; index < 16; index++)
+        {
+            var cursors = new List<int>();
+            string animation = ObjectPose("part53", index, cursors: cursors);
+            beadCursors.Append($"{index}\t{animation}\t{string.Join(',', cursors.Select(cursor => cursor.ToString("x4")))}\n");
+        }
+        Table("objects/blue_energy_bead_animation_cursors", beadCursors.ToString());
         var platforms = new StringBuilder("# size\tradius-x\tradius-y\tspeed\tsprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\n");
         int speed = _rom[_symbols["interactionCode79@state0"] + 25];
         for (byte size = 0; size < 6; size++)

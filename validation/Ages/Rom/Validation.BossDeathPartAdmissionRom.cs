@@ -71,6 +71,24 @@ public sealed partial class ValidationRoot
                 if (native[0xd080] != 0) SomariaPrivate<FrontendRom>(native, "_rom").Call(0xc100, 0x0f);
                 FailIf(Dead() != (native[0xd080] == 0) || _entities.EntityAdapters<BossDeathExplosionRoomEntity>().Count() != F1Count(native, 4),
                     $"ENEMY${test.Id:x2} boss-death admission must retain the parent until PART$04 succeeds, free={free}, update={updates}.");
+                if (Dead())
+                {
+                    F1Birth(native);
+                    var explosion = _entities.EntityAdapters<BossDeathExplosionRoomEntity>().Single();
+                    int slot = _entities.PartSlots.RequireIndex(explosion), at = 0xd0c0+slot*256;
+                    var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["part"][slot];
+                    if (test.Id == 0x78)
+                        foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2) })
+                            FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=native[at+offset],
+                                $"Pumpkin ghost boss death original PART {field} differs.");
+                    var effect=(BossDeathExplosionEffect)explosion.Node;
+                    FailIf(effect.Visible!=((native[at+0x1a]&0x80)!=0),
+                        $"Enemy {test.Id:x2} actual PART explosion admission visibility differs.");
+                    if (effect.Visible)
+                        foreach(var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("oam_flags",0x1c) })
+                            FailIf(!physical.fields.TryGetValue(field,out var draw)||Convert.ToInt32(draw)!=native[at+offset],
+                                $"Enemy {test.Id:x2} actual PART explosion {field} {draw}/{native[at+offset]}.");
+                }
                 if (!Dead())
                 {
                     int timer = boss is PumpkinHeadBoss ? SomariaPrivate<int>(boss, "_ghostDeathCounter") : SomariaPrivate<int>(boss, "_deathCounter");

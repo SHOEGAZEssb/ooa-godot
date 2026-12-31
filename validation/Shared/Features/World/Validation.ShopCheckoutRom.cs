@@ -42,6 +42,10 @@ public sealed partial class ValidationRoot
                     int headers = memory.FieldAddress("wLoadedObjectGfx");
                     memory.SetWramByte(headers - 2, 0);
                     var native = new DialogueRom(save);
+                    // Relative NPC draw priority reads real Link coordinates.
+                    // Give the bounded object pass the same starting pose.
+                    native[0xd00b] = (byte)root._scene.Player.NativeObjectPriorityY;
+                    native[0xd00d] = (byte)root._scene.Player.Position.X;
                     native[memory.FieldAddress("wActiveGroup")] = (byte)group;
                     native[memory.FieldAddress("wActiveRoom")] = (byte)room;
                     native[memory.FieldAddress("wInShop")] = 2;
@@ -84,10 +88,37 @@ public sealed partial class ValidationRoot
                         {
                             int address = 0xd140 + i * 0x100;
                             bool occupied = native[address] != 0;
+                            if (occupied && live.Contains(stock[i]))
+                            {
+                                int index = world.InteractionSlots.RequireIndex(stock[i]);
+                                var physical = TasObjectSlots.Capture(session, root._scene.Player, true).Slots["interaction"][index];
+                                foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2) })
+                                    FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[address+offset],
+                                        $"{game}/{variant}/{visit}: actual shop stock {field} differs.");
+                                if (game == OracleGame.Ages && native[address+4] != 0)
+                                    foreach(var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("oam_flags",0x1c) })
+                                        FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[address+offset],
+                                            $"{game}/{variant}/{visit}: actual shop stock {field} differs.");
+                            }
                             FailIf(live.Contains(stock[i]) != occupied ||
                                 occupied && ((ShopItem)stock[i].PresentationNode!).Initialized != (native[address + 4] != 0),
                                 $"{game}/{variant}/{visit}: native shop slot {i} must retire or initialize on the same visit.");
                         }
+                        int keeperAt = 0xd040+(placements.Length+1)*256;
+                        var actualKeeper = TasObjectSlots.Capture(session, root._scene.Player, true).Slots["interaction"][world.InteractionSlots.RequireIndex(keeper)];
+                        foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1) })
+                            FailIf(!actualKeeper.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[keeperAt+offset],
+                                $"{game}/{variant}/{visit}: actual shopkeeper {field} differs.");
+                        if (game == OracleGame.Ages && keeperNpc.Record.SubId is 0 or 2)
+                        {
+                            FailIf(!actualKeeper.fields.TryGetValue("subid", out var subtype) || Convert.ToInt32(subtype) != native[keeperAt+2],
+                                $"Ages shopkeeper original subtype {subtype}/{native[keeperAt+2]}.");
+                            if (native[keeperAt+4] != 0 && (native[keeperAt+0x1a] & 0x80) != 0)
+                                foreach(var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("oam_flags",0x1c) })
+                                    FailIf(!actualKeeper.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[keeperAt+offset],
+                                        $"Ages shopkeeper {field} differs: {value}/{native[keeperAt+offset]}.");
+                        }
+
                     }
                     var expected = Enumerable.Range(1, placements.Length)
                         .Select(i => 0xd040 + i * 0x100).Where(address => native[address] != 0)
@@ -155,6 +186,8 @@ public sealed partial class ValidationRoot
                     $"{game} {button}: native pickup did not claim the staged shop slot at Link {link.Position}, stock {item.ShelfPosition}; grab ${rom[memory.FieldAddress("wLinkGrabState")]:x2}, state ${rom[0xd244]:x2}.");
                 rom.Call(ages ? 0x5ad0 : 0x59bf, angle: 0, speed: 0); // linkUpdateMovement, c=0 (standing)
                 app.Step(1, Vector2.Zero, [button], [button]);
+                FailIf(item.NativeGrabReservation != ((rom[0xd240] & 2) != 0),
+                    $"{game} {button}: shop pickup reservation differs from original.");
                 FailIf(!item.Held || !link.GrabStateActive,
                     $"{game} {button}: clone did not claim stock.");
                 foreach (int address in new[] { 0xd020, 0xd021, 0xd030, 0xd031 })
@@ -289,6 +322,7 @@ public sealed partial class ValidationRoot
                 rom.AddNpc(5, 0x46, 0, ages ? 136 : 40, y);
                 rom.InitializeNpcInteractions();
                 rom[0xd244] = 2;
+                rom[0xd240] |= 2; // real checkShopInput reservation, verified by pickup fixture
                 rom[0xd24d] = (byte)x;
                 rom[0xd24b] = (byte)y;
                 rom[0xd018] = 0x40;
@@ -329,6 +363,9 @@ public sealed partial class ValidationRoot
                     int expectedText = itemText ? 0x004c : refusal ? (expectContinuation ? 0x0e05 : 0x0e06) : 0x0e02;
                     bool carried = rom[grab] != 0;
                     bool onShelf = rom[0xd244] == 1;
+                    if (rom[0xd240] != 0)
+                        FailIf(item.NativeGrabReservation != ((rom[0xd240] & 2) != 0),
+                            $"{at}: stock reservation differs from original.");
                     if (purchase)
                     {
                         int health = rom[AgesWramAddress.wLinkHealth];

@@ -61,7 +61,15 @@ public sealed partial class ValidationRoot
                     $"{context}: TAS Cane identity, state or visibility differs.");
             if (cane.Weapon is { } weapon)
             {
+                if (weapon.State != 0 && weapon.Visible)
+                    foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("oam_flags",0x1c) })
+                        FailIf(!sampled.fields.TryGetValue(field,out var draw) || Convert.ToInt32(draw)!=rom[0xd600+offset],
+                            $"{context}: Cane actual {field} {draw}/{rom[0xd600+offset]}.");
                 Vector2 expected = new(rom[0xd60d], rom[0xd60b]);
+                foreach (var (field,offset) in new (string,int)[] { ("enabled",0),("collision_type",0x24),("var30",0x30),("collision_radius_y",0x26),("collision_radius_x",0x27) })
+                    FailIf(!sampled.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[0xd600+offset],
+                        $"{context}: native Cane child {field} {value}/{rom[0xd600+offset]:x2}.");
+
                 FailIf(weapon.State != rom[0xd604] || weapon.Position != expected ||
                     weapon.ZHigh != unchecked((sbyte)rom[0xd60f]) ||
                     weapon.Radius != new Vector2I(rom[0xd627], rom[0xd626]) || weapon.Collision != rom[0xd624],

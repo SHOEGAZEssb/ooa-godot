@@ -23,7 +23,7 @@ internal sealed partial class NativeRomAssets
                 return $"{_rom[cell]},{_rom[cell + 1]},{_rom[cell + 2]},{_rom[cell + 3]}";
             }));
         }
-        string Frames(int id, int animation = 0, int count = 0)
+        string Frames(int id, int animation = 0, int count = 0, System.Collections.Generic.ICollection<int>? cursors = null)
         {
             int p = Pointer(_symbols[$"item{id:x2}Animations"], animation);
             var sequence = new StringBuilder();
@@ -37,6 +37,8 @@ internal sealed partial class NativeRomAssets
                 }
                 if (i > 0) sequence.Append('|');
                 sequence.Append($"{duration},{flags}@{Oam(id, pose / 2)}");
+                // itemNextAnimationFrame publishes HL after the three source bytes.
+                cursors?.Add((p & BankMask) + 0x4000 + 3);
                 if (i + 1 == count || id == 0x1a && (flags & 128) != 0) return sequence.ToString();
                 if (id is 0x21 or 0x22 or 0x24 && flags == 255)
                     return id == 0x21 ? sequence.ToString() : sequence.Append($"~{i}").ToString();
@@ -148,6 +150,17 @@ internal sealed partial class NativeRomAssets
         Table("metadata/pegasus_seed", "# item`tcounter`tnormal-speed`tgrass-speed`tstairs-speed`tdust-tile`tdust-flags`tstep-sound`tinitial-animation`tcloud1`tcloud2`tcloud3`tsource\n" +
             $"22\t{_rom[pegasus + 8]:x2}{_rom[pegasus + 11]:x2}\t{_rom[speeds + 7]:x2}\t{_rom[speeds + 5]:x2}\t{_rom[speeds + 6]:x2}\t{Display(0x1a, 1):x2}\t{Display(0x1a, 2):x2}\t{step:x2}\t" +
             string.Join('\t', Enumerable.Range(0, 4).Select(i => Frames(0x1a, i))) + "\t" + "object_code/common/itemParents/seedsParent.s;code/bank0.s:decPegasusSeedCounter;object_code/common/specialObjects/link.s:updateLinkSpeed_withParam;object_code/common/items/dust.s;data/itemAnimations.s:item1aAnimations" + "\n");
+
+        var dustCursors = new StringBuilder("# animation\tframe\tcursor\n");
+        for (int animation = 0; animation < 4; animation++)
+        {
+            var cursors = new System.Collections.Generic.List<int>();
+            _ = Frames(0x1a, animation, cursors: cursors);
+            for (int frame = 0; frame < cursors.Count; frame++)
+                dustCursors.Append(animation).Append('\t').Append(frame).Append('\t')
+                    .Append(cursors[frame].ToString("x4")).Append('\n');
+        }
+        Table("metadata/pegasus_dust_animation_cursors", dustCursors.ToString());
 
         int[] Starts(int mode, int phases)
         {

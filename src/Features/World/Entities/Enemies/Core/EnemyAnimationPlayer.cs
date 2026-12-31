@@ -11,6 +11,53 @@ internal sealed class EnemyAnimationPlayer
     private readonly Node2D _entity;
     private readonly List<EnemyAnimationPlayerAnimationFrame>[] _animations;
     private readonly int[] _loopStarts;
+    private IReadOnlyList<int[]>? _nativeCursors;
+    // Cursor tables use the same source animation order as the resolved
+    // visual definitions. Do not recover addresses from rendered frame data.
+    internal static Dictionary<int, int[][]> LoadNativeCursors(
+        string assetRoot, string tableName, IReadOnlyDictionary<int, string[]> definitions)
+    {
+        var table = GeneratedTable.Load(assetRoot + $"objects/{tableName}_animation_cursors.tsv",
+            new("Native enemy animation cursors", GeneratedTableKeySemantics.Unique,
+                ["subid", "animation", "frame", "cursor"], ["subid", "animation", "frame"], headerRequired: true));
+        var result = new Dictionary<int, int[][]>();
+        foreach (var (subId, animations) in definitions)
+        {
+            var cursors = new int[animations.Length][];
+            for (int animation = 0; animation < animations.Length; animation++)
+            {
+                int count = OracleGraphicsCache.GetAnimationDefinition(animations[animation]).Frames.Length;
+                var rows = table.Rows.Where(row => row.HexByte(0) == subId &&
+                    row.UnsignedDecimal(1) == animation).OrderBy(row => row.UnsignedDecimal(2)).ToArray();
+                if (rows.Length != count)
+                    throw new InvalidOperationException($"{table.Path}: missing source cursor rows for {subId:x2}:{animation:x2}.");
+                cursors[animation] = rows.Select((row, frame) => row.UnsignedDecimal(2) == frame &&
+                    row.HexWord(3) is >= 0x4000 and <= 0x7fff ? row.HexWord(3) :
+                    throw row.Invalid(3, "ordered native animation cursor")).ToArray();
+            }
+            result.Add(subId, cursors);
+        }
+        if (table.Rows.Count != result.Values.Sum(animations => animations.Sum(frames => frames.Length)))
+            throw new InvalidOperationException($"{table.Path}: unexpected cursor rows.");
+        return result;
+    }
+
+    // Terminal animations retire or restart on $ff before an animation loop.
+    // Validate the consumed OAM, duration and parameter records, rather than
+    // deriving the source cursor from a frame number or unreachable loop.
+    internal static int[] LoadTerminalNativeCursors(GeneratedTableRow row, string encodedAnimation)
+    {
+        var source = OracleGraphicsCache.GetAnimationDefinition(row.RequiredString(1));
+        var selected = OracleGraphicsCache.GetAnimationDefinition(encodedAnimation);
+        if (!source.Frames.SequenceEqual(selected.Frames))
+            throw row.Invalid(1, "the terminal animation's actual imported frame stream");
+        var cursors = row.SplitRequired(2, ',').Select(value => Convert.ToInt32(value, 16)).ToArray();
+        if (cursors.Length != source.Frames.Length || cursors.Any(cursor => cursor is < 0x4000 or > 0x7fff))
+            throw row.Invalid(2, "one native CPU cursor per consumed animation frame");
+        return cursors;
+    }
+
+    internal int? NativeAnimationPointer => _nativeCursors?[_animationIndex][_frameIndex];
     private int _basePalette;
     private int _animationIndex;
     private int _frameIndex;
@@ -35,6 +82,8 @@ internal sealed class EnemyAnimationPlayer
     public int AnimationIndex => _animationIndex;
     public int FrameIndex => _frameIndex;
     internal int RemainingUpdates => _frameCounter;
+    internal int BasePalette => _basePalette;
+    internal int DamagePalette => _damagePalette;
     public int CurrentParameter => _parameterOverride ?? (_parameterConsumed ? 0 : CurrentFrame.Parameter);
     internal void SetParameter(int value) => _parameterOverride = value & 255;
     internal int ConsumeParameter()
@@ -83,7 +132,8 @@ internal sealed class EnemyAnimationPlayer
         bool sourceGrayscaleInverted = true,
         bool positionedOam = false,
         IReadOnlyList<int>? paletteVariants = null,
-        IReadOnlyList<int[]>? animationSourceOffsets = null)
+        IReadOnlyList<int[]>? animationSourceOffsets = null,
+        IReadOnlyList<int[]>? animationNativeCursors = null)
     {
         if (encodedAnimations.Count != _animations.Length)
         {
@@ -97,6 +147,9 @@ internal sealed class EnemyAnimationPlayer
                 $"Expected {encodedAnimations.Count} animation source-offset " +
                 $"rows, got {animationSourceOffsets.Count}.");
         }
+        if (animationNativeCursors is not null && animationNativeCursors.Count != encodedAnimations.Count)
+            throw new InvalidOperationException("Native animation cursor rows must match animation count.");
+        _nativeCursors = animationNativeCursors;
         _basePalette = palette;
         _damagePalette = damagePalette ?? palette;
         for (int index = 0; index < encodedAnimations.Count; index++)
@@ -104,6 +157,8 @@ internal sealed class EnemyAnimationPlayer
             AnimationDefinition definition =
                 OracleGraphicsCache.GetAnimationDefinition(encodedAnimations[index]);
             int[]? frameSourceOffsets = animationSourceOffsets?[index];
+            if (animationNativeCursors is not null && animationNativeCursors[index].Length != definition.Frames.Length)
+                throw new InvalidOperationException($"Animation {index} cursor count must match the imported source frames.");
             if (frameSourceOffsets is not null &&
                 frameSourceOffsets.Length != definition.Frames.Length)
             {

@@ -103,7 +103,7 @@ internal readonly record struct GroundTreasureGrantRequest(
         if (InventoryWrite == GroundTreasureInventoryWrite.UnappraisedRing)
         {
             if (treasure.TreasureId != TreasureId.Ring ||
-                InventoryParameter is < 0 or > 0xff)
+                InventoryParameter is < 0 or >= 0x40)
             {
                 throw new InvalidOperationException(
                     $"Ground treasure from {Source} has an invalid " +

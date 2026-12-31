@@ -86,6 +86,19 @@ public sealed partial class ValidationRoot
             }
             Step();
             // The full-pull case is independent from the blocked-wall case.
+            // Release selects state3 even at zero extension; its next visit
+            // can publish a one-pixel pull byte before capping the fractional
+            // position. Re-enter the actual room on both sides rather than
+            // compare a retained live release against a fresh native lever.
+            LoadValidationRoom(4, c.Room);
+            foreach (var actor in _entities.EntityAdapters<IRoomEntity>()
+                .Where(entity => entity.NativePool is NativeObjectPool.Enemy or NativeObjectPool.Part).ToArray())
+                _entities.RetireEntity(actor);
+            Step();
+            lever = _entities.Entities<LeverRoomEntity>().Single();
+            lava = _entities.Entities<LeverLavaFillerRoomEntity>().Single();
+            FailIf(lever.NativeLeverState != 1 || lever.PullDistance != 0,
+                $"Room $4:${c.Room:x2}: independent full-pull fixture must start with a fresh lever.");
             // Compare its real input schedule with the original lever handler.
             var approach = new Vector2(c.X, c.Y + 32 * c.Sign);
             _player.WarpTo(approach);

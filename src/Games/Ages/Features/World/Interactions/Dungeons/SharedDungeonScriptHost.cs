@@ -12,5 +12,6 @@ internal sealed class SharedDungeonScriptHost(SharedDungeonScriptRoomEntity owne
         : throw UnsupportedCommand($"read shared dungeon memory '{binding}'");
     public override void PlaySound(int sound) => owner.Sound(sound);
     public override void RunNativeHandler(string handler) => owner.NativeHandler(handler);
+    public override void MoveActorAtSpeed(string actor, int speed, int angle) => owner.ApplyCounter2Motion(speed, angle);
     public override void ScriptEnded() => owner.EndScript();
 }

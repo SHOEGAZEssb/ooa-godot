@@ -49,6 +49,13 @@ public sealed partial class ValidationRoot
                 native[part]=1;native[part+1]=PartId.MoblinBoomerang;native[part+9]=ObjectAngle.Up;
                 native.Word(part+0x16,ownerAt);native.Word(part+10,72*256);native.Word(part+12,80*256);
                 actor.UpdateFrame(player,1);native[0xcc00]=1;native.AdvanceParts();
+                var captured = TasObjectSlots.Capture(session,player,true).Slots["part"][0];
+                foreach(var (field,offset) in new (string,int)[]
+                {
+                    ("collision_radius_y",0x26),("collision_radius_x",0x27),("damage",0x28),("var3e",0x3e)
+                })
+                    FailIf(!captured.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[part+offset],
+                        $"{game}: actual boomerang {field} differs.");
                 var collision=ObjectCollisionDatabase.For(rooms.AssetRoot);
                 FailIf(!collision.PartEnabled(PartId.MoblinBoomerang,0)||!collision.PartEnabled(PartId.MoblinBoomerang,1)||
                     collision.PartEnabled(PartId.MoblinBoomerang,ItemCollisionType.L1Sword)||collision.Effect(6,0)!=2||collision.Effect(6,1)!=0x1f,
@@ -61,12 +68,16 @@ public sealed partial class ValidationRoot
                 }
                 else adapter.HandleLinkContact(player);
                 native.CheckEnemyAndPartCollisions();
+                if (body)
+                    FailIf(player.NativeContactMask != native[0xd02a],
+                        $"{game}: shared boomerang actual source mask {player.NativeContactMask}/{native[0xd02a]}.");
                 FailIf(actor.NativeHitPending!=((native[part+0x2a]&0x80)!=0)||
                     actor.NativeHitPending!=(body||shield)||actor.Returning||native[part+4]!=1||
                     unchecked((byte)actor.NativeInvincibility)!=native[part+0x2b],
                     $"{game} contact {contact}: native PART$21 must publish pending hit without premature return.");
                 actor.UpdateFrame(player,2);native[0xcc00]=2;native.AdvanceParts();
-                FailIf(actor.Returning!=shield||actor.NativeState!=native[part+4]||
+                FailIf(world.PartSlots.ReadPublishedEnabled(adapter) != native[part] ||
+                    actor.Returning!=shield||actor.NativeState!=native[part+4]||
                     actor.Counter!=native[part+6]||actor.SpeedRaw!=native[part+0x10]||
                     actor.Position!=new Vector2(native.Word(part+12)/256f,native.Word(part+10)/256f)||
                     unchecked((byte)actor.NativeInvincibility)!=native[part+0x2b]||

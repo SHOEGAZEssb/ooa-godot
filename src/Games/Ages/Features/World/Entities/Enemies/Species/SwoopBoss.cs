@@ -33,7 +33,6 @@ internal sealed partial class SwoopBoss : EnemyCharacter
     private int _zFixed;
     private int _speedZ;
     private Vector2 _stompTarget;
-    private bool _introStarted;
     private bool _introActive = true;
     private bool _deathReady;
     private bool _dying;
@@ -121,7 +120,7 @@ internal sealed partial class SwoopBoss : EnemyCharacter
         ConsumeNativeStandardInit(_random);
         _initialized = true;
         _world.InitializeBossRoomWithExtraGraphics((byte)Record.Id);
-        TrySpawnNativePart(new BossShadowSpawn(() => Position, () => _zFixed >> 8,
+        TrySpawnNativePart(new BossShadowSpawn(this, () => _zFixed >> 8,
             () => !IsDead, Size: 1, YOffset: 8), spawns);
     }
 
@@ -141,15 +140,10 @@ internal sealed partial class SwoopBoss : EnemyCharacter
             return;
         }
 
-        if (!_introStarted)
-        {
-            _introStarted = true;
-            _disableLink();
-        }
-
         switch (_state)
         {
             case SwoopState.WaitingForDoors:
+                _disableLink();
                 if (_shuttersClosed())
                     BeginIntroFall();
                 break;

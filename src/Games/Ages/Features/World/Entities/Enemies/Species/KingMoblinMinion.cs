@@ -5,20 +5,33 @@ internal sealed partial class KingMoblinMinion : EnemyCharacter, ITerrainShadowS
 {
     internal override bool InitializationPending => State == 0;
     int? ITerrainShadowSource.TerrainShadowZHigh => State==0 ? null : ZFixed >> 8; // visiblec2.
+    // Actual rendering state: state0 sets visiblec2, and the later
+    // actor handlers retain body visibility, terrain shadow and bucket.
+    internal int NativeVisibleFlags => (Visible ? 0x80 : 0) |
+        (((ITerrainShadowSource)this).TerrainShadowZHigh.HasValue ? 0x40 : 0) |
+        ObjectDrawPriority.ToVisibleBucket(ZIndex);
 
     internal KingMoblinBoss Boss { get; private set; } = null!;
     internal KingMoblinBomb? Bomb { get; set; }
     internal int State { get; private set; }
     internal int SubId { get; private set; }
     internal int ZFixed => _z;
-    private int _counter, _counter2, _z, _speedZ, _direction;
+    private int _counter, _counter2, _z, _speedZ, _direction, _speed, _angle;
+    internal int Counter => _counter;
+    internal int Counter2 => _counter2;
+    internal int Direction => _direction;
+    internal int SpeedZ => _speedZ;
+    internal int EscapeSpeed => _speed;
+    internal int EscapeAngle => _angle;
+
     internal override bool CollisionEnabled => false;
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset+new Vector2(0,_z>>8);
     internal void Initialize(KingMoblinBoss boss,int subid)
     {
         AssetRoot = AgesGameContent.AssetRoot;
         Boss=boss; SubId=subid; boss.Minions[subid]=this;
-        InitializeEnemy(Vector2.Zero,EnemyCharacterConfiguration.FromImported(boss.Data.Actor(0x56,subid)),positionedOam:true);
+        InitializeEnemy(Vector2.Zero,EnemyCharacterConfiguration.FromImported(boss.Data.Actor(0x56,subid)),positionedOam:true,
+            animationNativeCursors:boss.Data.MinionCursors(subid));
         Visible=false;
     }
     internal void StartFight() => State=2;
@@ -31,6 +44,7 @@ internal sealed partial class KingMoblinMinion : EnemyCharacter, ITerrainShadowS
                 Boss.World.Random.Next();
                 var data=Boss.Data.Bytes("minions"); int offset=SubId*4;
                 _counter=data[offset]; _direction=data[offset+1]; Position=new(data[offset+3],data[offset+2]);
+                _speed=ObjectSpeed.Speed200; _angle=ObjectAngle.Up;
                 ZIndex=ObjectDrawPriority.BehindLinkZIndex; // kingMoblinMinion_state0: visiblec2.
                 State=1; Visible=true; RestartAnimation(2); break;
             case 1: AdvanceAnimation(); break;
@@ -75,7 +89,8 @@ internal sealed partial class KingMoblinMinion : EnemyCharacter, ITerrainShadowS
                 if(_counter2==0)
                 {
                     if(--_counter==0) {Boss.EscapeSignal=true; Finish(); break;}
-                    Position+=new Vector2(0,-2);
+                    Position=NativeObjectMovement.ApplySpeed(Boss.World.RuntimeState,
+                        OracleObjectPosition.FromPixels(Position),_speed,_angle).PrecisePosition;
                 }
                 AdvanceAnimation(); break;
         }

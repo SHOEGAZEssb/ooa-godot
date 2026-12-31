@@ -68,7 +68,7 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
         return npc;
     }
 
-    internal IRoomEntity CreateIntroPlacement(NativeObjectInstruction instruction, Action<string, NpcCharacter> initialize, Action<string, NpcCharacter> update, Func<string, NpcCharacter, OracleObjectPosition> logicalPosition, Func<string, bool> alwaysUpdates, Func<string, NpcCharacter, TasNpcSlotSnapshot?> diagnostics)
+    internal IRoomEntity CreateIntroPlacement(NativeObjectInstruction instruction, Action<string, NpcCharacter> initialize, Action<string, NpcCharacter> update, Func<string, NpcCharacter, OracleObjectPosition> logicalPosition, Func<string, NpcCharacter, TasNpcSlotSnapshot?> diagnostics)
     {
         ActorRecord actor = _database.IntroPlacement(instruction);
         string name = actor.Name;
@@ -81,14 +81,14 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
         ApplyExtraGraphics(npc, actor);
         Register(name, npc);
         byte header = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(instruction.Id, instruction.SubId);
-        return new DeferredCutsceneNpcRoomEntity(npc, textId != 0, name is "Nayru" or "Ralph", header,
+        return new DeferredCutsceneNpcRoomEntity(npc, _entities.RuntimeState, textId != 0, name is "Nayru" or "Ralph", header,
             actor.Animation(actor.InitialAnimation), initialized => initialize(name, initialized),
             updated => update(name, updated),
             // Ralph subid $00 retains objectSetVisiblec2 from state zero;
             // its script/body tail never recalculates relative priority.
             fixedVisibleFlags: name == "Ralph" ? 0xc2 : null, initialVisibleFlags: 0xc2,
             logicalPosition: actor => logicalPosition(name, actor),
-            alwaysUpdates: _ => alwaysUpdates(name), diagnostics: actor => diagnostics(name, actor));
+            diagnostics: actor => diagnostics(name, actor), updateAtNativeVisit: name == "Ralph");
     }
 
     internal IRoomEntity CreateVignettePlacement(NativeObjectInstruction instruction, string name,
@@ -105,7 +105,7 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
         ApplyExtraGraphics(npc, actor);
         Register(name, npc);
         var header = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(instruction.Id, instruction.SubId);
-        return new DeferredCutsceneNpcRoomEntity(npc, false, false, header,
+        return new DeferredCutsceneNpcRoomEntity(npc, _entities.RuntimeState, false, false, header,
             actor.Animation(actor.InitialAnimation), initialize, update,
             fixedVisibleFlags: hidden ? 0x82 : 0xc2, diagnostics: diagnostics,
             initiallyHidden: hidden, initialAnimationUpdates: initialAnimationUpdates);

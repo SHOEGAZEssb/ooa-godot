@@ -354,3 +354,23 @@ coverage before the media window. Verify it before rendering:
 ```sh
 python3 tools/tas_replay/verify_media.py STRICT_CAPTURE MEDIA_CAPTURE --slot-start-update=U
 ```
+
+### Applicability audit (diagnostic only)
+
+`coverage_audit.py` adds a native-source applicability view to the existing gap
+report. It counts every occupied native payload observation, including groups
+whose strict comparison is complete. It never removes strict coverage bits,
+changes a regression cutoff, or makes an unknown field match.
+
+Rules are scoped to the original game, native identity and, where established,
+the native state/substate or mode. An absent rule is **unclassified**, not unused.
+`percent_among_classified_applicable` divides verified applicable observations
+by all classified applicable observations, including applicable fields blocked
+by unconfirmed identity. It is not a whole-game coverage percentage. The
+report separately includes inapplicable observations, unclassified observations
+with and without identity blocking, and total identity-blocked observations.
+Empty slots are not payload observations; occupancy remains the separate strict
+gate. Source references accompany the initial rules. Extend them only using
+original-ROM/source evidence of actual use or irrelevance, independent of the
+clone's current implementation. A fixture without a replay occurrence adds no
+TAS observations.

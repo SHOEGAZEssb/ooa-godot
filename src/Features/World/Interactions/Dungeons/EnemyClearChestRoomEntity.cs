@@ -12,6 +12,9 @@ internal sealed partial class EnemyClearChestRoomEntity : Node2D,
     private readonly RoomSession _rooms;
     private readonly CutsceneCommandRunner _script;
     private int _state, _radiusY, _radiusX;
+    private bool _radiiSet;
+    internal int NativeState => _state;
+    internal (int Y, int X)? NativeRadii => _radiiSet ? (_radiusY, _radiusX) : null;
     public Node2D Node=>this;
     public bool Finished {get;private set;}
     public bool UpdatesDuringDialogue=>_state==0;
@@ -56,7 +59,7 @@ internal sealed partial class EnemyClearChestRoomEntity : Node2D,
         _script.AdvanceFrame();
     }
     internal bool RoomFlagSet(int flag)=>_rooms.SaveData.HasRoomFlag(_rooms.ActiveGroup,_rooms.CurrentRoom.Id,checked((byte)flag));
-    internal void SetRadii(int y,int x){_radiusY=y;_radiusX=x;}
+    internal void SetRadii(int y,int x){_radiusY=y;_radiusX=x;_radiiSet=true;}
     internal void Sound(int sound)=>_owner.OnSoundRequested(sound);
     internal void EndScript()=>Finished=true;
     internal void NativeHandler(string handler)

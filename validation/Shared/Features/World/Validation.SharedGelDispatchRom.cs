@@ -33,7 +33,10 @@ public sealed partial class ValidationRoot
                     int properties = ages ? 0xfdd4b : 0xfdd71;
                     rom[graphics] = ValidationRom.LoadCleanUs(game).Span[properties + EnemyId.Gel * 4];
                     rom[graphics + 1] = 1;
-                    rom[enemy] = 1;
+                    rom[enemy] = 0x31;
+                    // The declared parent physical allocation carries the same
+                    // killable index on both sides; enemyDie copies only bits0-1.
+                    entities.EnemySlots.PublishNativeEnabled(entities.EnemySlots.IndexOf(owner), 0x31);
                     rom[enemy + 1] = EnemyId.Gel;
                     rom[enemy + 11] = 56;
                     rom[enemy + 13] = 80;
@@ -73,6 +76,12 @@ public sealed partial class ValidationRoot
                         bool hasPuff = entities.EntityAdapters<DeathPuffRoomEntity>().Any();
                         FailIf(hasPuff != (rom[puff] != 0),
                             $"{game}: Gel puff allocation differs after {tick} enemy visits.");
+                        if (hasPuff)
+                        {
+                            var physical = TasObjectSlots.Capture(session, link, true).Slots["part"][0];
+                            FailIf(!physical.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[puff],
+                                $"{game}: Gel death must transfer the actual parent allocation's low bits.");
+                        }
                         if (alive)
                         {
                             FailIf(gel.Health != rom[enemy + 0x29] ||
@@ -155,6 +164,7 @@ public sealed partial class ValidationRoot
                             FailIf((int)gel.State != native[slot + 4] || gel.Health != native[slot + 0x29] ||
                                 gel.NativeStandardRandom != native[slot + 0x3d] || gel.Counter1 != native[slot + 6] ||
                                 gel.Angle != native[slot + 9] || !gel.Visible ||
+                                gel.NativeVisibleFlags != native[slot + 0x1a] ||
                                 gel.CollisionEnabled != ((native[slot + 0x24] & 0x80) != 0),
                                 $"{game}: $43 slot {i} state/counter/angle differs at update {tick}.");
                         }
@@ -197,10 +207,22 @@ public sealed partial class ValidationRoot
                         native.Call(ages ? 0x2ea5 : 0x2e86, bank: 0, restoresBank: false);
                         heldGel.UpdateFrame(new(120, 56), linkAngle, false);
                         var after = random.CaptureState();
-                        FailIf((int)heldGel.State != native[first + 4] || heldGel.Angle != native[first + 9] ||
+                        FailIf((int)heldGel.State != native[first + 4] || heldGel.Angle != native[first + 9] || heldGel.NativeVisibleFlags != native[first + 0x1a] ||
                             after.Rng1 != native[0xff94] || after.Rng2 != native[0xff95],
                             $"{game}: a Gel must hop away from Link's exact movement angle {linkAngle:x2}, or draw RNG when idle.");
                     }
+                    // Execute the actual source hop through the first landing
+                    // visit: stateB restores draw priority c2 on that visit.
+                    int hopUpdates = 0;
+                    while (native[first + 4] == (byte)GelState.Hopping && hopUpdates++ < 60)
+                    {
+                        native.Call(ages ? 0x2ea5 : 0x2e86, bank: 0, restoresBank: false);
+                        heldGel.UpdateFrame(new(120, 56), 0xff, false);
+                        FailIf((int)heldGel.State != native[first + 4] || heldGel.NativeVisibleFlags != native[first + 0x1a],
+                            $"{game}: Gel hop/landing draw flags differ at visit {hopUpdates}: {heldGel.NativeVisibleFlags:x2}/{native[first + 0x1a]:x2}.");
+                    }
+                    FailIf(heldGel.State != GelState.Waiting || native[first+4] != (byte)GelState.Waiting,
+                        $"{game}: Gel must finish the source landing visit.");
                 }
                 finally
                 {

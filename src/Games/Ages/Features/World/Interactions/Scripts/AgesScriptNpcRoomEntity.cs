@@ -29,6 +29,7 @@ internal sealed class AgesScriptNpcRoomEntity : NpcRoomEntity
         if (npc.Record.Id == 0x39) npc.SetScriptAnimation(data.Animation(0x39, 5));
         if (npc.Record.Id == 0x5d) npc.SetDialogue(0x5714, data.Text(0x5714), false);
     }
+    internal bool NativePendingPostgamePlacement => NativeGenericHandlerState == 0 && IsPostgameActor(Entity.Record);
     private static bool IsPostgameActor(NpcRecord record) => record is
         { Id: 0x36, SubId: 0x13 } or { Id: 0x37, SubId: 0x11 } or { Id: 0x3c, SubId: 0x10 } or
         { Id: 0x39, SubId: 7, Var03: 1 } or { Id: 0x5d, SubId: 2, Var03: 1 };

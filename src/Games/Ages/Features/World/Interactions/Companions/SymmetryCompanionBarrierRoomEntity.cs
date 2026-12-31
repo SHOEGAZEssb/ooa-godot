@@ -9,6 +9,7 @@ internal sealed class SymmetryCompanionBarrierRoomEntity(DungeonObjectRecord rec
 {
     private NativeInteractionState? _slot;
     public Node2D? PresentationNode => null;
+    internal DungeonObjectRecord NativePlacement => record;
     public bool NativeInitializationPending => !Finished;
     public void BindNativeInteractionSlot(int slot)
     {

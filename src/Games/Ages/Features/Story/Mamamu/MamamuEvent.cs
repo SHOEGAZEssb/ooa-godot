@@ -34,7 +34,7 @@ internal sealed class MamamuEvent : InteractiveInfiniteScriptHost<NpcCharacter>,
         AdvanceInfiniteScript();
         ScriptActor?.FaceLinkAndAnimateOneUpdate(Context.Player);
     }
-    public override void InitializeActorCollisionRadii(string actor) => RequireScriptActor(actor).InitializeCollisionRadii();
+    public override void InitializeActorCollisionRadii(string actor) => RequireScriptActor(actor).InitializeCollisionRadii(OracleGame.Ages);
     public override void SetActorCoordinates(string actor, int y, int x) => RequireScriptActor(actor).SetStatePosition(new Vector2(x, y));
     public override bool RoomFlagSet(int flag) => Context.Rooms.SaveData.HasRoomFlag(2, 0xe7, (byte)flag);
     public override void OrRoomFlag(int flag) => Context.Rooms.SaveData.SetRoomFlag(2, 0xe7, (byte)flag);

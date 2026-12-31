@@ -97,6 +97,14 @@ public sealed partial class ValidationRoot
                         entities.EntityAdapters<BossDeathExplosionRoomEntity>().Count()!=
                             Enumerable.Range(0,16).Count(slot=>native[0xd0c0+slot*256]!=0&&native[0xd0c1+slot*256]==4),
                         $"Goriya update{update}: counted enemies/explosions differ.");
+                    foreach (var explosion in entities.EntityAdapters<BossDeathExplosionRoomEntity>())
+                    {
+                        int index = entities.PartSlots.RequireIndex(explosion), at = 0xd0c0 + index*256;
+                        var physical = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["part"][index];
+                        foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2) })
+                            FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[at+offset],
+                                $"Brother Goriya common boss death: physical {field} differs at update {update}.");
+                    }
                     sawCatch|=sawPart&&parts.Length==0;sawIntro|=s.Dialogue.SourceTextId==0x2f00;
                     var random=entities.Random.CaptureState();
                     FailIf(random.Rng1!=native[0xff94]||random.Rng2!=native[0xff95]||random.Calls-seed.Calls!=native.RandomCalls,

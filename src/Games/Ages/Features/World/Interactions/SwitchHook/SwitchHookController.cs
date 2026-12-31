@@ -30,6 +30,7 @@ internal sealed class SwitchHookController(Node worldRoot, RoomSession rooms, Ro
         Item = new(_database, player.Inventory.SwitchHookLevel, pose.Position, pose.Direction, sound, this);
         Item.BindMovementMemory(entities.RuntimeState);
         worldRoot.AddChild(Item);
+        entities.BindReservedItemPresentation(Item, 6); // w1WeaponItem / D600
         Active = true;
         player.BeginSwitchHookPose();
         player.NotifyParentItemAnimationStarted(TreasureId.SwitchHook);
@@ -55,7 +56,7 @@ internal sealed class SwitchHookController(Node worldRoot, RoomSession rooms, Ro
     internal void BeginHelper(Vector2 position)
     {
         Helper = new(position);
-        Player.ClearInteractionKnockback(clearInvincibility: true);
+        Player.ResetLinkInvincibility();
     }
     internal void CreateClink(Vector2 point, bool initializeOnUpdate = false) =>
         entities.TryCreateInteractionEntity(new EnemyClinkSpawn(point, initializeOnUpdate));

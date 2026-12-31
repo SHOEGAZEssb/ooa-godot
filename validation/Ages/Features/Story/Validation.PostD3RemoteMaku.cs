@@ -291,6 +291,24 @@ public sealed partial class ValidationRoot
                 "The stage-1 return did not restore room 0:ba, Link at " +
                 "$65,$58 facing down, status bar, physical remote script, past room 1:76 " +
                 "bit $01, and the unlinked flute-purchase flag.");
+            // The source global cutscene state6 clears and reallocates
+            // D0 via disableLcdAndLoadRoom, then the actual shared Link
+            // handler initializes state zero. Verify the retained motion
+            // before the long successor's script allows ordinary movement.
+            if (!_skipRomValidation)
+            {
+                var sourceReturn = new FrontendRom { VramDmaTransfersEnabled = true };
+                for (int address = 0xc5b0; address < 0xcb00; address++)
+                    sourceReturn[address] = _saveData.ReadWramByte(address);
+                sourceReturn[0xd009] = 0xa5;
+                sourceReturn[0xd010] = 0x5a;
+                sourceReturn.Call(0x6689,3); // blackTowerExplanationCutsceneHandler@cbb8_01@state6
+                sourceReturn.Call(0x4000,5); // updateSpecialObjects
+                var returnFields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                foreach (var (name,offset) in new (string,int)[] { ("state",4),("substate",5),("angle",9),("speed",0x10),("var33",0x33),("visible_flags",0x1a),("collision_type",0x24),("collision_radius_y",0x26),("collision_radius_x",0x27) })
+                    FailIf(!returnFields.TryGetValue(name,out var observed) || Convert.ToInt32(observed) != sourceReturn[0xd000+offset],
+                        $"Post-D3 source return Link {name}: {observed}/{sourceReturn[0xd000+offset]:x2}.");
+            }
             StepRoomEventFrames(record.FadeFrames + 1);
             FailIf(
                 postD3.HasState || remote.Stage != RemoteMakuEventStage.Running ||

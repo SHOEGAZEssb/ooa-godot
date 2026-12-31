@@ -45,6 +45,27 @@ public sealed partial class ValidationRoot
                 int[] native = Enumerable.Range(0xd2,14).Select(page => page*256+0x40)
                     .Where(slot => rom[slot] != 0 && rom[slot+1] == 0x22 && rom[slot+2] == 1).ToArray();
                 var workers = _entities.Entities<FloorColorWorkerRoomEntity>();
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"];
+                foreach (var owner in _entities.InteractionSlots.OccupiedSlots()
+                    .Where(pair => pair.Entity is FloorColorChangerRoomEntity or FloorColorWorkerRoomEntity))
+                {
+                    int at = 0xd040 + owner.Index * 256;
+                    var slot = captured[owner.Index];
+                    foreach (var (field, expected) in new (string, int)[]
+                    {
+                        ("enabled", rom[at]), ("id", rom[at + 1]), ("subid", rom[at + 2]),
+                        ("state", rom[at + 4]), ("x_fixed", rom.Word(at + 12)), ("y_fixed", rom.Word(at + 10))
+                    })
+                        FailIf(!slot.fields.TryGetValue(field, out object? observed) || observed is null ||
+                            Convert.ToInt32(observed) != expected, $"Actual floor color owner {field} differs.");
+                    if (owner.Entity is FloorColorWorkerRoomEntity || rom[at + 4] != 0)
+                        FailIf(!slot.fields.TryGetValue("var03", out object? target) || Convert.ToInt32(target) != rom[at + 3],
+                            "Actual floor color target/latch differs.");
+                    if (owner.Entity is FloorColorWorkerRoomEntity { Initialized: true })
+                        FailIf(!slot.fields.TryGetValue("var30", out object? control) || Convert.ToInt32(control) != rom[at + 0x30] ||
+                            !slot.fields.TryGetValue("counter1", out object? count) || Convert.ToInt32(count) != rom[at + 6],
+                            "Actual floor color worker control/countdown differs.");
+                }
                 FailIf(workers.Count != native.Length || parent is not null &&
                     SomariaPrivate<int>(parent,"_lastControlTile") != rom[parentAddress+3],
                     $"Floor$22 update{update}, mode={mode}: physical worker count or parent color latch differs.");

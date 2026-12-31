@@ -7,7 +7,7 @@ internal sealed class BossDeathExplosionRoomEntity(
     OracleRandom random,
     InventoryState? inventory,
     OracleSaveData? saveData,
-    Func<int> roomEnemyCount)
+    Func<int> roomEnemyCount, bool allocatedByGetFreePartSlot = false)
     : RoomEntityAdapter<BossDeathExplosionEffect>(
         explosion, explosion.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity,
@@ -18,6 +18,7 @@ internal sealed class BossDeathExplosionRoomEntity(
     private bool _outcomeTaken;
     private bool _replacementTaken;
 
+    internal bool AllocatedByGetFreePartSlot => allocatedByGetFreePartSlot;
     public bool Finished => Entity.Finished;
     public bool CountsAsEnemy => !Entity.Finished;
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) =>

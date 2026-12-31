@@ -17,6 +17,16 @@ public sealed partial class ValidationRoot
     {
         LoadValidationRoom(3,0x3e);StepGameplayUpdates(4,Vector2.Zero);
         var host=_roomEvents.Get<GoronCaveEvent>().Actors.Single();
+        int slot = _entities.InteractionSlot(host.Actor), physicalAddress = 0xd040 + slot * 256;
+        var flags = new LinkCollisionRom(bankedStack: true, game: OracleGame.Ages);
+        flags[physicalAddress] = 1; flags[physicalAddress + 1] = AgesInteractionId.Goron; flags[physicalAddress + 2] = 0x0b; flags[physicalAddress + 4] = 1;
+        foreach (var (helper, entry) in new[] { ("goron_bigBang_hideSelf", 0x68e3), ("goron_bigBang_unhideSelf", 0x68f0) })
+        {
+            flags.Call(entry, bank: 0x15, objectPage: physicalAddress >> 8, restoresBank: false);
+            host.RunNativeHandler(helper);
+            var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot].fields;
+            FailIf(fields["var3e"] is not int gate || gate != flags[physicalAddress + 0x3e], $"Big Bang {helper} native animation gate differs.");
+        }
         _player.WarpTo(new(80.25f,64.5f));_player.Face(Vector2I.Down);
         _inventory.EquipA(0);_inventory.EquipB(0);
         host.SetInputEnabled(false);
@@ -64,20 +74,50 @@ public sealed partial class ValidationRoot
         var game=host.BigBang!;
         int health=_inventory.HealthQuarters;
         var spawner=game.Parts.Single();
-        var nativeSafeInputs = BigBangWinningInputs(spawner);
+        var nativeSafeInputs = BigBangWinningInputs(spawner, out var nativeWaves, out var nativeFirstBomb);
+        int waveSlot = _entities.PartSlots.RequireIndex(spawner);
+        void CheckWave(int visit)
+        {
+            if (visit >= nativeWaves.Count) return; // the non-ROM validation path has no native evidence.
+            var actual = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][waveSlot];
+            int[] expected = nativeWaves[visit];
+            if (expected[0] == 0)
+            {
+                FailIf(actual.occupied == true && actual.owner == nameof(GoronBombRoomEntity) && !spawner.Finished,
+                    "The actual wave controller outlived its native slot.");
+                return;
+            }
+            var fields = new[] {"enabled","id","subid","state","counter1","var30","var35"};
+            for (int i = 0; i < fields.Length; i++)
+                FailIf(!actual.fields.TryGetValue(fields[i],out var value) || Convert.ToInt32(value) != expected[i],
+                    $"Big Bang wave controller actual {fields[i]} differs on visit {visit+1}.");
+        }
         StepGameplayUpdates(1,Vector2.Zero);
         FailIf(spawner.State!=5||spawner.Counter!=60,"PART $49 spawner did not initialize its 60-update first wave.");
+        CheckWave(0);
         StepGameplayUpdates(59,Vector2.Zero);
+        CheckWave(59);
         FailIf(game.Parts.Count!=1||spawner.Counter!=1,"Big Bang spawned before the first 60-update boundary.");
         StepGameplayUpdates(1,Vector2.Zero);
+        CheckWave(60);
         FailIf(game.Parts.Count!=2||spawner.Wave!=1||game.Parts[1].State!=1,
             "Big Bang wave did not initialize its later PART slot in the same update.");
         var firstBomb=game.Parts[1];
+        if (nativeFirstBomb is not null)
+        {
+            int slot = _entities.PartSlots.RequireIndex(firstBomb);
+            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][slot];
+            FailIf(slot != nativeFirstBomb[0], "First Big Bang child must allocate the original physical part slot.");
+            foreach (var (field, index) in new (string, int)[] { ("enabled",1), ("id",2), ("subid",3), ("visible_flags",4), ("oam_flags",5) })
+                FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != nativeFirstBomb[index],
+                    $"First Big Bang child allocation {field} differs from original.");
+        }
         for(int i=61;i<1861&&game.Playing;i++)
         {
             if (_dialogue.IsOpen)
             { if (_dialogue.ChoiceActive) _dialogue.SubmitChoiceForValidation(1); else _dialogue.Close(); }
             StepGameplayUpdates(1,i<nativeSafeInputs.Count?nativeSafeInputs[i]:Vector2.Zero);
+            CheckWave(i);
             if(firstBomb.Finished&&GodotObject.IsInstanceValid(firstBomb.Node)&&firstBomb.Node.IsQueuedForDeletion())
                 firstBomb.Node.Free();
         }
@@ -107,7 +147,7 @@ public sealed partial class ValidationRoot
         FailIf(game.Playing||cave.BlocksGameplay||_inventory.Rupees!=90,
             "Big Bang loss did not clear its bombs and release Link without another fee.");
     }
-    private IReadOnlyList<Vector2> BigBangWinningInputs(GoronBombRoomEntity spawner)
+    private IReadOnlyList<Vector2> BigBangWinningInputs(GoronBombRoomEntity spawner, out List<int[]> waveSnapshots, out int[]? firstBombSnapshot)
     {
         // deterministic fixture setup, not a change to the game's RNG. The
         // previous idle route depended on unrelated earlier RNG draws. This
@@ -132,6 +172,8 @@ public sealed partial class ValidationRoot
         var inputs = route.Select(c=>directions[".RBDCLFUA".IndexOf(c)]).ToArray();
         var seed = _random.CaptureState() with { Rng1=0x02, Rng2=0x53 };
         _random.RestoreState(seed);
+        waveSnapshots = new();
+        firstBombSnapshot = null;
         if (_skipRomValidation) return inputs;
         int address = 0xd0c0 + _entities.PartSlots.RequireIndex(spawner)*256;
         var start = _player.PrecisePosition;
@@ -150,6 +192,18 @@ public sealed partial class ValidationRoot
             held|=direction.Y>0?0x80:direction.Y<0?0x40:0;
             int angle=held==0?0xff:OracleObjectMovement.Shared.RelativeAngle(Vector2.Zero,direction);
             native.UpdateGameplay(held&~previous,held,angle,frame+visit+1); previous=held;
+            waveSnapshots.Add(new[] { (int)native[address], native[address+1], native[address+2], native[address+4],
+                native[address+6], native[address+0x30], native[address+0x35] });
+            if (visit == 60)
+            {
+                int slot = Enumerable.Range(0, 16).Single(index =>
+                {
+                    int part = 0xd0c0 + index * 256;
+                    return native[part] != 0 && native[part + 1] == 0x49 && native[part + 2] != 0xff;
+                });
+                int part = 0xd0c0 + slot * 256;
+                firstBombSnapshot = [slot, native[part], native[part + 1], native[part + 2], native[part+0x1a], native[part+0x1c]];
+            }
             FailIf(native[0xd02b]!=0,$"Original Big Bang D-pad route hit a bomb on update {visit+1}.");
         }
         FailIf(native[0xcfc0]!=1,"Original Big Bang D-pad route did not finish every wave successfully.");
@@ -631,7 +685,32 @@ public sealed partial class ValidationRoot
             _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
             FailIf(_entities.TrySpawnDebugEnemy(AgesEnemyId.TargetCartCrystal,0,new Vector2(8,8),out _),
                 "Debug spawning must remain disabled during scrolling even though native state-zero spawns are eligible.");
+            var native = new BraceletRom(room, _player.PrecisePosition, ObjectDirection.Up, 0xff, game: OracleGame.Ages);
+            native.LoadSave(_saveData);
+            native[0xcc05] = 2;
+            native.GeneratePlacementBuffer();
+            native.ParseObjectAddress(0x758e); // group5Mapd9ObjectData
+            // This existing fixture scrolls from the same declared crystal
+            // room. The original marks its seven old slots outgoing before
+            // allocating the incoming seven, so neither pool starts empty.
+            SomariaPrivate<LinkCollisionRom>(native, "_rom").Call(0x49d7, bank: 1);
+            // parseObjectData clears wNumEnemies and the $cec0-$cedf
+            // placement scratch before calling parseGivenObjectData.
+            native[0xcdd1] = native[0xcfc0] = 0;
+            for (int at = 0xcec0; at < 0xcee0; at++) native[at] = 0;
+            native.GeneratePlacementBuffer();
+            native[0xcc05] = 2;
+            native.ParseObjectAddress(0x758e);
+            var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"];
             var crystals=_entities.EntityAdapters<TargetCartCrystalRoomEntity>().ToArray();
+            foreach (var crystal in crystals)
+            {
+                int index = _entities.EnemySlots.IndexOf(crystal);
+                int address = 0xd080 + index * 256;
+                FailIf(!physical[index].fields.TryGetValue("enabled", out var enabled) ||
+                    Convert.ToInt32(enabled) != native[address] || native[address + 1] != 0x63 || native[address + 2] != crystal.SubId,
+                    $"Target crystal {crystal.SubId:x2} slot {index}: enabled {enabled}/{native[address]}, native identity {native[address + 1]:x2}:{native[address + 2]:x2}.");
+            }
             FailIf(crystals.Length!=7,"Room $5:d9 did not preload seven ENEMY $63 crystals.");
             void CheckPositions(int updates)
             {

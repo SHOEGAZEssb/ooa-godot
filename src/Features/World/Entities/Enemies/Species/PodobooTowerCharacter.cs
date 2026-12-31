@@ -25,6 +25,7 @@ internal sealed partial class PodobooTowerCharacter : EnemyCharacter
         _baseY = (int)position.Y;
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: true, deferNativeInitialization: true);
         Visible = false;
+        ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex; // cleared byte before the first flicker.
     }
 
     internal void KillWithMysterySeed()
@@ -54,7 +55,7 @@ internal sealed partial class PodobooTowerCharacter : EnemyCharacter
                 return;
             case 8:
                 if (--Counter != 0) Visible = !Visible;
-                else { State = 9; Visible = true; }
+                else { State = 9; Visible = true; ZIndex = ObjectDrawPriority.BehindLinkZIndex; } // objectSetVisible82
                 return;
             case 9:
                 AdvanceAnimation();

@@ -172,7 +172,7 @@ internal sealed class ToiletHandEvent :
     public override void InitializeActorCollisionRadii(string actor)
     {
         var hand = RequireScriptActor(actor);
-        hand.InitializeCollisionRadii();
+        hand.InitializeCollisionRadii(OracleGame.Ages);
         if (hand.NativeState is { } memory && memory[0x66] == 0)
         {
             memory[0x66] = _record.CollisionRadiusY;

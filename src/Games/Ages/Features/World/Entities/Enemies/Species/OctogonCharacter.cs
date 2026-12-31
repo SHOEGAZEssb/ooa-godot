@@ -39,6 +39,8 @@ internal sealed partial class OctogonCharacter : EnemyCharacter
     internal override bool CollisionEnabled => !IsDead && (CollisionType & 0x80) != 0;
     public override Rect2 CollisionBounds => new(Position.Floor()-new Vector2(RadiusX,RadiusY),new(RadiusX*2,RadiusY*2));
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset+Vector2.Down*(ZFixed >> 8);
+    internal int? NativeOctogonOamFlags => NativeRenderOamFlags(Record.Id,Record.SubId) is int flags
+        ? (_underwaterPalette && !DrawsDamagePalette ? (flags & 0xf8) | 6 : flags) : null;
     internal override Texture2D CurrentDrawTexture => _underwaterPalette && !DrawsDamagePalette
         ? Animation.CurrentTextureForPalette(6) : base.CurrentDrawTexture;
 
@@ -55,6 +57,9 @@ internal sealed partial class OctogonCharacter : EnemyCharacter
         // canvas. Retain their full bounds and original draw offsets.
         InitializeEnemy(position.Floor(),EnemyCharacterConfiguration.FromImported(record),
             paletteOverrides:_data.Palettes,positionedOam:true,paletteVariants:[6]);
+        // A newly allocated body/shell page begins with zero HP. Its
+        // repeated state-zero dispatch explicitly loads the native HP row.
+        Health = 0;
         RadiusX = record.RadiusX; RadiusY = record.RadiusY; Visible = false;
     }
     internal void InitializeNative(bool scrolling,Vector2 link,Vector2 target)
@@ -253,7 +258,7 @@ internal sealed partial class OctogonCharacter : EnemyCharacter
             case 8: if (Dec()) { Counter1 = _data.InitialWait; DepthCharge(); } return;
             case 9:
                 if (!Dec()) return; State = 10; Direction = 0x11; SetDirectionAnimation(); _world.Sound(SoundId.SndEnemyJump);
-                _world.Part(new BossShadowSpawn(() => Position,() => ZFixed>>8,() => !IsDead,2,8)); return;
+                _world.Part(new BossShadowSpawn(this,() => ZFixed>>8,() => !IsDead,2,8)); return;
             case 10:
                 ZFixed = unchecked((short)(ZFixed-_data.RiseZStep));
                 int high = (ZFixed>>8)&255;

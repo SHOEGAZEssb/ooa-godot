@@ -220,7 +220,7 @@ internal sealed class RaftonEvent :
     }
 
     public override void InitializeActorCollisionRadii(string actor) =>
-        RequireScriptActor(actor).InitializeCollisionRadii();
+        RequireScriptActor(actor).InitializeCollisionRadii(OracleGame.Ages);
 
     public override void SetActorCollisionRadii(
         string actor,

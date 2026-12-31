@@ -150,6 +150,76 @@ public sealed partial class ValidationRoot
     }
 
     [Godot.IgnoreMember]
+    private void ValidateImpaEncounterLinkMotionRom()
+    {
+        ReinitializeGameplayForValidation();
+        _saveData.SetRoomFlag(0, 0x6a, 0x40, false);
+        LoadValidationRoom(0, 0x6a);
+        var encounter = _entities.EntityAdapters<ImpaEncounterRoomEntity>().Single();
+        int slot = _entities.InteractionSlots.RequireIndex(encounter);
+        int address = 0xd040 + slot * 256;
+        var encounterNative = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0,
+            (int)_player.Position.X, (int)_player.Position.Y);
+        encounterNative.InitializeLinkGameplay();
+        encounterNative[address] = 1; encounterNative[address+1] = 0x31;
+        encounterNative[address+0xb] = (byte)encounter.Node.Position.Y;
+        encounterNative[address+0xd] = (byte)encounter.Node.Position.X;
+        encounterNative.AdvanceInteractions();
+        _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter+1,lcdDisabled:true);
+        var render = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+        foreach (var (field,offset) in new (string,int)[] { ("oam_flags",0x1c),("visible_flags",0x1a) })
+            FailIf(!render.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=encounterNative[address+offset],
+                $"Impa encounter source-zero actual {field} {value}/{encounterNative[address+offset]:x2}.");
+        foreach (Vector2 initial in new[] { new Vector2(68.25f,118.5f), new Vector2(76.25f,118.5f) })
+        {
+            var owner = PrepareImpaMovementRoom();
+            _player.WarpTo(initial); _player.BeginCutsceneControl(owner:owner); _player.Face(Vector2I.Up);
+            F1Set(owner,"_stage",ImpaIntroEventStage.LinkInitialize); F1Set(owner,"_counter",0);
+            _player.RequestExternalNativeLinkId(owner, SpecialObjectId.LinkCutscene, 1);
+            var native = new BraceletRom(_currentRoom,initial,ObjectDirection.Up,0xff);
+            native.LoadSave(_saveData);native.InitializeWalkingAnimation();
+            native[0xd001]=8;native[0xd002]=1;native[0xd004]=0;native[0xd005]=0;native[0xd006]=0;
+            int visit = 0;
+            for (;visit<220 && native[0xd005]!=4;visit++)
+            {
+                native.UpdateLinkItems(visit,0);
+                owner.UpdateSpecialObjectFrame();
+                int? angle = native[0xd005] == 0 ? null : native[0xd009];
+                int? speed = native[0xd005] == 0 ? null : native[0xd010];
+                FailIf(_player.PrecisePosition!=new Vector2(native.Word(0xd00c),native.Word(0xd00a))/256f ||
+                    _player.NativeDispatchId != native[0xd001] || _player.NativeDispatchSubId != native[0xd002] ||
+                    _player.NativeDispatchState != native[0xd004] || _player.NativeDispatchSubstate(1) != native[0xd005] ||
+                    _player.NativeDispatchCounter1(1) != native[0xd006] || !_player.NativeCutsceneAppearancePublished ||
+                    _runtimeState.ReadWramByte(0xd01a) != native[0xd01a] ||
+                    _runtimeState.ReadWramByte(0xd01b) != native[0xd01b] || _runtimeState.ReadWramByte(0xd01c) != native[0xd01c] ||
+                    _player.NativeDispatchAngle(1) != angle || _player.NativeDispatchSpeed(1) != speed,
+                    $"Impa encounter visit {visit}: linkCutscene1 must own its exact active state, countdown, angle, speed and fractional XY.");
+            }
+            FailIf(native[0xd005]!=4,"Native encounter Link must reach final wait.");
+            for (int wait = 0; wait < 3; wait++)
+            {
+                native.UpdateLinkItems(visit++, 0); owner.UpdateSpecialObjectFrame();
+                FailIf(_player.NativeDispatchSubstate(1) != native[0xd005] ||
+                    _player.NativeDispatchCounter1(1) != native[0xd006] ||
+                    _player.NativeDispatchAngle(1) != native[0xd009] || _player.NativeDispatchSpeed(1) != native[0xd010],
+                    "The encounter's final wait retains the physical movement and counter registers.");
+            }
+            _runtimeState.SetField("wDisabledObjects",0);
+            _player.EndCutsceneControl(owner);
+            _player.RequestExternalNativeLinkId(owner,SpecialObjectId.Link);
+            _player.RequestNativeLinkInitialization(retainsPlanarMotion:true);
+            int request=_runtimeState.FieldAddress("wLinkIDOverride");
+            native[request]=0x80; for(int i=2;i<=5;i++)native[0xd000+i]=0;
+            native.UpdateLinkItems(visit,0); _player.AdvanceApplicationUpdate();
+            FailIf(_player.NativeDispatchState!=native[0xd004] ||
+                _player.NativeDispatchAngle(1)!=native[0xd009] ||
+                _player.NativeDispatchSpeed(1)!=native[0xd010],
+                "Normal Link state-zero ID handoff must retain original encounter angle and speed.");
+            owner.Cancel(); _entities.Clear();
+        }
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateImpaLinkPositioningRom()
     {
         foreach (int speed in new[] { 0x14, 0x1e, 0x28 })
@@ -157,13 +227,20 @@ public sealed partial class ValidationRoot
         foreach (bool batched in new[] { false, true })
         {
             var owner = PrepareImpaMovementRoom();
-            // declared linkCutscene2 state1/substate0 after Impa published02;
+            // Start the actual linkCutscene2 state0 after Impa published02;
             // her waiting script is outside this bounded Link comparison.
             F1Set(owner, "_stoneStage", StoneStage.LinkSelect); F1Set(owner, "_stoneSignal", 2); F1Set(owner, "_counter", 0);
-            _player.WarpTo(initial); F1Set(_player, "_topDownMovementSpeedRaw", speed);
+            F1Set(owner, "_stoneLinkInitializationPending", true);
+            _player.WarpTo(initial);
+            // Actual loadingRoom clears the physical D0 wall byte, and
+            // state00 does not write it. Certify the prior source owner.
+            _player.ClearNativeLinkRegistersForRoomLoad();
+            _player.InitializeNativeLinkCollisionProperties();
+            F1Set(_player, "_topDownMovementSpeedRaw", speed);
+            _player.RequestExternalNativeLinkId(owner, SpecialObjectId.LinkCutscene, 2);
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 80, (int)initial.Y) { CompanionDispatchEnabled = true };
             native.InitializeLinkGameplay(); native[0xcc8a] = 1; native[0xcc6e] = 1;
-            native[0xd001] = 8; native[0xd002] = 2; native[0xd004] = 1; native[0xd005] = 0; native[0xd010] = (byte)speed;
+            native[0xd001] = 8; native[0xd002] = 2; native[0xd004] = 0; native[0xd005] = 0; native[0xd010] = (byte)speed;
             native[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(_player.FacingVector);
             native[0xcfd0] = 2; native.Word(0xd00a, (int)(initial.Y * 256)); native.Word(0xd00c, (int)(initial.X * 256));
             byte[] observed = new byte[4], expected = new byte[4]; int probes = 0, updates = 0, motions = 0;
@@ -183,7 +260,15 @@ public sealed partial class ValidationRoot
                     3 or 6 => StoneStage.LinkSecondAxis, 7 => StoneStage.LinkTargetWait, 8 => StoneStage.PrePushScript,
                     _ => throw new System.InvalidOperationException("Unexpected native linkCutscene2 substate.")
                 };
+                int? expectedCounter = native[0xd005] is 2 or 3 or 5 or 6 or 7 or 8 ? native[0xd006] : null;
+                int? expectedSpeed = native[0xd005] != 0 ? native[0xd010] : null;
                 FailIf(_player.PrecisePosition != new Vector2(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f) ||
+                    _player.NativeDispatchId != native[0xd001] || _player.NativeDispatchSubId != native[0xd002] ||
+                    _player.NativeDispatchState != native[0xd004] || _player.NativeDispatchSubstate(1) != native[0xd005] ||
+                    _player.NativeDispatchCounter1(1) != expectedCounter || _player.NativeDispatchAngle(1) != native[0xd009] ||
+                    _player.NativeDispatchSpeed(1) != expectedSpeed || !_player.NativeCutsceneAppearancePublished ||
+                    _runtimeState.ReadWramByte(0xd01a) != native[0xd01a] ||
+                    _runtimeState.ReadWramByte(0xd01b) != native[0xd01b] || _runtimeState.ReadWramByte(0xd01c) != native[0xd01c] ||
                     owner.CurrentStoneStage != stage || owner.Counter != native[0xd006] ||
                     CarriedObjectMotion.DirectionIndex(_player.FacingVector) != native[0xd008] ||
                     _runtimeState.ReadWramByte(0xd030) != native[0xd030] ||
@@ -199,6 +284,21 @@ public sealed partial class ValidationRoot
             Step(2);
             FailIf(motions < 20 || native[0xd005] != 8 || _player.Position != new Vector2(56, 72),
                 "Link's retained native speed must reach both source high-byte targets and publish03 at the60-update wait boundary.");
+            // The original interaction's final response issues
+            // setLinkIDOverride(0), not a new D0 allocation. The next
+            // special-object state00 retains the source angle/speed/walls.
+            _runtimeState.SetField("wDisabledObjects", 0); native[0xcc8a] = 0;
+            _player.EndCutsceneControl(owner);
+            _player.RequestExternalNativeLinkId(owner, SpecialObjectId.Link);
+            _player.RequestNativeLinkInitialization(retainsPlanarMotion:true);
+            int request = _runtimeState.FieldAddress("wLinkIDOverride");
+            native[request] = 0x80; for(int i=2;i<=5;i++)native[0xd000+i]=0;
+            native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter + 1);
+            _player.AdvanceApplicationUpdate();
+            var handoff = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+            foreach(var (field,offset) in new (string,int)[] { ("angle",0x09), ("speed",0x10), ("var33",0x33) })
+                FailIf(!handoff.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[0xd000+offset],
+                    $"Impa positioning terminal state00 must retain {field} {value}/{native[0xd000+offset]:x2}.");
             owner.Cancel(); _entities.Clear();
         }
     }
@@ -211,12 +311,17 @@ public sealed partial class ValidationRoot
         {
             var owner = PrepareImpaMovementRoom(); var stone = owner.StoneActor!; var impa = owner.Actor!;
             F1Set(owner, "_stoneStage", StoneStage.PushStarted); F1Set(owner, "_pushedRight", right);
-            F1Set(owner, "_stoneMoveCounter", 0x40); F1Set(owner, "_stoneSignal", 6);
-            F1Set(owner, "_stonePrecisePosition", new Vector2(56, 38)); stone.SetStatePosition(new(56, 38));
+            F1Set(owner, "_stoneSignal", 6);
+            var placement = owner.StonePlacement!;
+            stone.SetStatePosition(new(56, 38));
+            if (placement.State == 0) placement.UpdateFrame(new RoomEntityFrame(_player, 0, false), []);
+            placement.BeginPush(right ? ObjectAngle.Right : ObjectAngle.Left,
+                owner.Database.StoneRecord.Timing.StoneSpeed, owner.Database.StoneRecord.Timing.StoneMoveFrames);
             F1Set(owner, "_precisePosition", new Vector2(24, 56)); impa.SetStatePosition(new(24, 56));
             Vector2 initial = new(right ? 40.25f : 72.25f, 38.5f);
             _player.WarpTo(initial); _player.BeginCutsceneControl(owner: owner); _player.Face(right ? Vector2I.Right : Vector2I.Left);
             int angle = right ? 8 : 0x18;
+            _player.RequestExternalNativeLinkId(owner, SpecialObjectId.LinkCutscene, 6);
             F1Set(_player, "_topDownMovementSpeedRaw", 0x14); F1Set(_player, "_topDownMovementAngle", angle);
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, right ? 1 : 3, (int)initial.X, 38) { CompanionDispatchEnabled = true };
             native.InitializeLinkGameplay(); native[0xcc8a] = 1; native[0xcc6e] = 1; native[0xcfd0] = 6;
@@ -230,6 +335,7 @@ public sealed partial class ValidationRoot
             native[stoneAt] = 1; native[stoneAt + 1] = 0x34; native[stoneAt + 4] = 1; native[stoneAt + 5] = 1;
             native[stoneAt + 6] = 0x40; native[stoneAt + 9] = (byte)angle; native[stoneAt + 0x10] = 0x0a;
             native[stoneAt + 0x26] = 3; native[stoneAt + 0x27] = 10;
+            native[stoneAt + 0x1a] = 0x83; // source state-zero objectSetVisible83 before the staged push.
             native.Word(stoneAt + 10, 38 * 256); native.Word(stoneAt + 12, 56 * 256);
             native[impaAt] = 1; native[impaAt + 1] = 0x31; native[impaAt + 4] = 1; native[impaAt + 5] = 0x0b;
             native[impaAt + 0x20] = 0x7f; native[impaAt + 0x26] = native[impaAt + 0x27] = 6;
@@ -248,9 +354,33 @@ public sealed partial class ValidationRoot
                     afterLink: () => { for (int i = 0; i < 4; i++) linkExpected[i] = native[0xcec0 + i]; },
                     afterInteractions: () => { for (int i = 0; i < 4; i++) finalExpected[i] = native[0xcec0 + i]; }); updates++;
                 if (native[stoneAt + 6] != 0 && native.Word(stoneAt + 12) != before) stoneMotions++;
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                    .Slots["interaction"][(stoneAt - 0xd040) / 256];
+                foreach (var (field, offset) in new (string, int)[]
+                {
+                    ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("substate", 5), ("visible_flags", 0x1a)
+                })
+                    FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[stoneAt + offset],
+                        $"Stone physical {field} differs at update {updates}.");
+                if (native[stoneAt + 5] == 1)
+                    FailIf(Convert.ToInt32(captured.fields["angle"]) != native[stoneAt+9] ||
+                        Convert.ToInt32(captured.fields["speed"]) != native[stoneAt+0x10] ||
+                        Convert.ToInt32(captured.fields["counter1"]) != native[stoneAt+6] ||
+                        Convert.ToInt32(captured.fields["collision_radius_y"]) != native[stoneAt+0x26] ||
+                        Convert.ToInt32(captured.fields["collision_radius_x"]) != native[stoneAt+0x27],
+                        "Stone physical live movement registers differ.");
+                FailIf(Convert.ToInt32(captured.fields["x_fixed"]) != native.Word(stoneAt+12) ||
+                    Convert.ToInt32(captured.fields["y_fixed"]) != native.Word(stoneAt+10),
+                    "Stone physical fixed position differs.");
                 FailIf(_runtimeState.ReadField("wForceLinkPushAnimation") != native[0xcc66] ||
                     _player.World.TilePushingDirection != native[0xcc65] ||
                     SomariaPrivate<int>(owner, "_stoneLinkSubstate") != native[0xd005] ||
+                    _player.NativeDispatchId != native[0xd001] || _player.NativeDispatchSubId != native[0xd002] ||
+                    _player.NativeDispatchState != native[0xd004] || _player.NativeDispatchSubstate(1) != native[0xd005] ||
+                    _player.NativeDispatchCounter1(1) is not null || !_player.NativeCutsceneAppearancePublished ||
+                    _runtimeState.ReadWramByte(0xd01a) != native[0xd01a] ||
+                    _runtimeState.ReadWramByte(0xd01b) != native[0xd01b] || _runtimeState.ReadWramByte(0xd01c) != native[0xd01c] ||
+                    _player.NativeDispatchAngle(1) != native[0xd009] || _player.NativeDispatchSpeed(1) != native[0xd010] ||
                     _runtimeState.ReadWramByte(0xd020) != native[0xd020] ||
                     _runtimeState.ReadWramByte(0xd030) != native[0xd030] ||
                     _runtimeState.ReadWramByte(0xd031) != native[0xd031],
@@ -283,9 +413,9 @@ public sealed partial class ValidationRoot
                 }
                 FailIf(probes != 1 || !observed.SequenceEqual(linkExpected) ||
                     _player.PrecisePosition != new Vector2(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f) ||
-                    SomariaPrivate<Vector2>(owner, "_stonePrecisePosition") != new Vector2(native.Word(stoneAt + 12) / 256f, native.Word(stoneAt + 10) / 256f) ||
+                    placement.PrecisePosition != new Vector2(native.Word(stoneAt + 12) / 256f, native.Word(stoneAt + 10) / 256f) ||
                     SomariaPrivate<Vector2>(owner, "_precisePosition") != new Vector2(native.Word(impaAt + 12) / 256f, native.Word(impaAt + 10) / 256f) ||
-                    SomariaPrivate<int>(owner, "_stoneMoveCounter") != native[stoneAt + 6] ||
+                    placement.MoveCounter != native[stoneAt + 6] ||
                     (_saveData.GetRoomFlags(0, 0x59) & 0xc0) != (native[0xc759] & 0xc0) ||
                     Enumerable.Range(0, 4).Any(i => _runtimeState.ReadWramByte(0xcec0 + i) != finalExpected[i]),
                     $"Impa/Link/stone push right={right} visit{updates}: native early Link movement, clamp, ordered script/stone publication or completion differs.");

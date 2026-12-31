@@ -65,6 +65,17 @@ public sealed partial class ValidationRoot
                         {for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];});updates++;
                         bool moved=native[at]!=0&&(x!=native.Word(at+12)||y!=native.Word(at+10));if(moved)moves++;
                         int counter1=owner.Substate<8?owner.Counter:runner.NativeCounter1;
+                        if (native[at] != 0)
+                        {
+                            var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(at-0xd040)/256];
+                            foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                                FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[at+offset],
+                                    $"Ralph actual native {field} differs at visit {updates}.");
+                            if (actor.Visible && (native[at+0x1a]&0x80)!=0)
+                                FailIf(!physical.fields.TryGetValue("visible_flags",out var render)||
+                                    Convert.ToInt32(render)!=native[at+0x1a],
+                                    $"Ralph actual draw flags {render}/{native[at+0x1a]:x2} differ at visit {updates}.");
+                        }
                         FailIf(actor.Active!=(native[at]!=0)||owner.HasState!=(native[at]!=0)||actor.Active&&(
                             owner.Substate!=native[at+5]||counter1!=native[at+6]||runner.MovementCounter("Ralph")!=native[at+7]||
                             SomariaPrivate<Vector2>(owner,"_precisePosition")!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||

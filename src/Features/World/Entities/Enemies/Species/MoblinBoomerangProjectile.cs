@@ -14,6 +14,7 @@ internal partial class MoblinBoomerangProjectile : TransitionOffsetNode2D
     private int _speedCounter;
     private int _speed;
     private bool _initialized;
+    private int _reactionMask;
     private bool _returning;
     private HostileProjectileContact _pendingContact;
     private int _invincibilityCounter;
@@ -24,10 +25,11 @@ internal partial class MoblinBoomerangProjectile : TransitionOffsetNode2D
         Vector2 position,
         int angle,
         EnemyProjectileVisualRecord visual,
-        OracleRuntimeState? movementMemory = null)
+        OracleRuntimeState? movementMemory = null, int? nativeParentAddress = null)
     {
         AssetRoot = visual.AssetRoot;
         _owner = owner;
+        NativeParentAddress = nativeParentAddress;
         _room = room;
         _movementMemory = movementMemory;
         Position = position.Floor(); // ecom_spawnProjectile copies high Y/X into a fresh PART.
@@ -45,6 +47,15 @@ internal partial class MoblinBoomerangProjectile : TransitionOffsetNode2D
 
     internal bool Finished { get; private set; }
     internal bool InitializationPending => !_initialized;
+    private int _nativeVisibleFlags;
+    internal int NativeVisibleFlags => _nativeVisibleFlags;
+    internal int NativeRenderOamFlags =>
+        (PartGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x21) & 0xf8) | _animation.BasePalette;
+    internal override void ClearNativeScrollVisibility()
+    {
+        _nativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
+    }
     internal int Counter => _counter;
     internal int SpeedRaw => _speed;
     internal bool Returning => _returning;
@@ -55,6 +66,10 @@ internal partial class MoblinBoomerangProjectile : TransitionOffsetNode2D
     internal int NativeAnimationParameter => _initialized ? _animation.CurrentParameter : 0;
     internal int NativeInvincibility => _invincibilityCounter;
     internal bool NativeHitPending => _pendingContact != HostileProjectileContact.None;
+    internal int? NativeParentAddress { get; }
+    internal int? NativeCollisionRadius => _initialized ? _behavior.CollisionRadius : null;
+    internal int? NativeReactionMask => _initialized && !Finished ? _reactionMask : null;
+    internal int? NativeDamage => _initialized ? unchecked((byte)(-2 * _behavior.DamageQuarters)) : null;
     internal Rect2 CollisionBounds => new(
         Position - Vector2.One * _behavior.CollisionRadius,
         Vector2.One * (_behavior.CollisionRadius * 2));
@@ -72,10 +87,12 @@ internal partial class MoblinBoomerangProjectile : TransitionOffsetNode2D
         {
             // partCode21 state 0 initializes but does not move.
             _initialized = true;
+            _reactionMask = HostileProjectileLifecycle.StandardPartReactionMask;
             _counter = _behavior.OutboundFrames;
             _speedCounter = _behavior.DecelerationInterval;
             _speed = _behavior.InitialSpeedRaw;
             Visible = true;
+            _nativeVisibleFlags = 0x81;
             QueueRedraw();
             return;
         }
@@ -134,7 +151,7 @@ internal partial class MoblinBoomerangProjectile : TransitionOffsetNode2D
     {
         if (Finished || !_initialized || _invincibilityCounter != 0 || NativeHitPending) return;
         _pendingContact = HostileProjectileLifecycle.ResolveLinkContact(player, CollisionBounds,
-            Position, 0, _behavior.DamageQuarters, RingDamageSource.Generic);
+            Position, 0, _behavior.DamageQuarters, RingDamageSource.Generic, _reactionMask);
         if (_pendingContact == HostileProjectileContact.Shield) _invincibilityCounter = -28;
     }
 

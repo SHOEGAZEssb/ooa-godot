@@ -74,6 +74,9 @@ public sealed partial class ValidationRoot
                 {
                     var hand = (FloormasterCharacter)adapter.Node;
                     int address = 0xd080 + slot * 256;
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][slot];
+                    FailIf(!captured.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[address],
+                        $"Floormaster physical allocation differs at slot {slot}, update {update}.");
                     int timer = (int)typeof(EnemyAnimationPlayer).GetField("_frameCounter", flags)!.GetValue(hand.Animation)!;
                     FailIf(rom[address] == 0 || hand.Record.SubId != rom[address + 2] || hand.State != rom[address + 4] ||
                         hand.Counter != rom[address + 6] || hand.Angle != rom[address + 9] || hand.Speed != rom[address + 16] ||
@@ -217,7 +220,9 @@ public sealed partial class ValidationRoot
         enemy.Word(0xd08a, 0x3000); enemy.Word(0xd08c, 0x1000);
         var seed = _random.CaptureState(); enemy[0xff94] = seed.Rng1; enemy[0xff95] = seed.Rng2;
         var link = new SomariaRom(_saveData, seed, _currentRoom, 0, 0x78, 0x78);
-        link.InitializeLinkGameplay(); link.InitializeLinkWalkingAnimation();
+        link.InitializeLinkGameplay(); link.InitializeLinkOamVariables(); link.InitializeLinkWalkingAnimation();
+        _player.InitializeNativeLinkCollisionProperties();
+        _player.PublishNativeLinkVisibility(0xc1);
         link.SeedNativeCamera(-_transitions.WorldToGameplayScreen(Vector2.Zero));
         for (int address = 0xd000; address < 0xd040; address++) enemy[address] = link[address];
         link[0xcc3e] = 0x91;
@@ -248,9 +253,22 @@ public sealed partial class ValidationRoot
                     timer != enemy[address + 0x20],
                     $"Floormaster grab update={update} hand slot${hand.Slot:x2}: runtime state/animation=${actor.State:x2}/{actor.AnimationParameter}/{timer}, native=${enemy[address + 4]:x2}/{enemy[address + 0x21]}/{enemy[address + 0x20]}, text={text}.");
             }
+            if (_player.WallmasterGrabActive)
+            {
+                var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                FailIf(Convert.ToInt32(physical.fields["collision_type"]) != enemy[0xd024],
+                    "Wallmaster grab retains the actual disabled Link collision byte until the warp.");
+                FailIf(!physical.fields.TryGetValue("visible_flags", out var flags) ||
+                    Convert.ToInt32(flags) != enemy[0xd01a],
+                    "Wallmaster retains the previously initialized full visibility byte until the enemy writes its hide.");
+                FailIf(!physical.fields.TryGetValue("oam_flags", out var palette) ||
+                    Convert.ToInt32(palette) != enemy[0xd01c],
+                    "Wallmaster's no-write handler retains the actual source Link palette.");
+            }
             FailIf(_player.WallmasterGrabPending != (enemy[0xcc4f] == 12) ||
                 _player.WallmasterGrabActive != (link[0xd004] == 12) ||
-                _player.WallmasterGrabActive && _player.WallmasterGrabSubstate != enemy[0xd005] ||
+                _player.WallmasterGrabActive && (_player.WallmasterGrabSubstate != enemy[0xd005] ||
+                    _player.NativeDispatchSubstate(0x0c) != enemy[0xd005]) ||
                 _player.PatchCollisionsEnabled != ((link[0xd024] & 0x80) != 0) ||
                 _player.Visible != ((enemy[0xd01a] & 0x80) != 0) ||
                 _runtimeState.ReadWramByte(AgesWramAddress.wWarpsDisabled) != link[0xcc6e] ||

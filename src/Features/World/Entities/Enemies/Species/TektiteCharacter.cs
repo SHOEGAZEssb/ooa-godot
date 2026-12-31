@@ -7,7 +7,24 @@ internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource, 
 {
     internal override bool InitializationPending => State == TektiteState.Uninitialized;
 
-    int? ITerrainShadowSource.TerrainShadowZHigh => ZHigh;
+    // ecom_setSpeedAndState8AndVisible and @gotoState8 use c2;
+    // @stateA uses c1. The actual terrain-effects and draw owners
+    // determine the native visibility byte, including retained low bits.
+    private bool _terrainEffectsEnabled;
+    int? ITerrainShadowSource.TerrainShadowZHigh => _terrainEffectsEnabled ? ZHigh : null;
+    internal int NativeVisibleFlags => !_terrainEffectsEnabled ? 0 :
+        (Visible ? 0x80 : 0) | 0x40 | ObjectDrawPriority.ToVisibleBucket(ZIndex);
+    internal override void ClearNativeScrollVisibility()
+    {
+        _terrainEffectsEnabled = false;
+        base.ClearNativeScrollVisibility();
+    }
+    private void ShowWithTerrainEffects(int priority)
+    {
+        _terrainEffectsEnabled = true;
+        ZIndex = priority;
+        Visible = true;
+    }
     private TektiteBehaviorProfile? _behaviorSourceCache;
     private TektiteBehaviorProfile _behavior => _behaviorSourceCache ??= TektiteBehaviorProfile.For(AssetRoot);
     private OracleRandom _random = null!;
@@ -17,18 +34,23 @@ internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource, 
     private int _minimumWait;
     private int _zFixed;
     private int _speedZ;
+    private int _stunCounter;
+    internal int StunCounter => _stunCounter;
+    internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal TektiteState State { get; private set; }
     internal int Counter1 { get; private set; }
     internal int Counter2 { get; private set; }
     internal int Angle { get; private set; }
+    internal int NativeSpeed => InitializationPending ? 0 : _behavior.SpeedRaw;
     internal int Gravity { get; private set; }
+    internal int NativeMinimumWait => InitializationPending ? 0 : _minimumWait;
     internal int ZFixed => _zFixed;
     internal int ZHigh => _zFixed >> 8;
     internal int SpeedZ => _speedZ;
     internal int SwitchHookSubstate { get; private set; }
-    internal override bool CollisionEnabled => base.CollisionEnabled && State != TektiteState.SwitchHook;
+    internal override bool NativeCollisionEnabled => base.NativeCollisionEnabled && State != TektiteState.SwitchHook;
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + new Vector2(0, ZHigh);
 
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room,
@@ -42,16 +64,23 @@ internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource, 
         _movement = new EnemyTerrainMovement(this, room);
         _minimumWait = (record.SubId & 1) == 0 ? _behavior.EvenSubIdWait : _behavior.OddSubIdWait;
         State = TektiteState.Uninitialized;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true,
+            animationNativeCursors: EnemyDefinitionDatabase.For(record.AssetRoot).AnimationCursors(record.Id, record.SubId));
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain, checksHazards: true,
             nativeSpeed: () => _behavior.SpeedRaw);
         ConfigureHazards(room, zPosition: () => ZHigh);
         Visible = false;
     }
 
-    internal void UpdateFrame(Vector2 target)
+    internal void UpdateFrame(Vector2 target, int frameCounter = 0)
     {
-        if (IsDead || CheckHazards() || BeginFrame()) return;
+        if (IsDead || CheckHazards()) return;
+        bool stunned = !InitializationPending && !NativeHitPending && !HasActiveKnockback && Health > 0 && _stunCounter != 0;
+        if (stunned)
+            Position = EnemyStunMotion.Update(Position, (int)State, frameCounter,
+                ref _stunCounter, ref _zFixed, ref _speedZ);
+        if (BeginFrame()) return;
+        if (stunned) { QueueRedraw(); return; }
         switch (State)
         {
             case TektiteState.SwitchHook:
@@ -85,7 +114,7 @@ internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource, 
                 Gravity = big ? _behavior.BigLeapGravity : _behavior.SmallLeapGravity;
                 Angle = OracleObjectMovement.Shared.RelativeAngle(Position, target);
                 State = TektiteState.Leaping;
-                ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex; // objectSetVisiblec1; ground uses objectSetVisiblec2.
+                ShowWithTerrainEffects(ObjectDrawPriority.InFrontOfLinkZIndex);
                 _soundRequested(_behavior.JumpSound);
                 return;
             case TektiteState.Leaping:
@@ -110,7 +139,7 @@ internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource, 
         Counter1 = (_random.Next().Value & _behavior.WaitMask) + _minimumWait;
         State = TektiteState.Waiting;
         RestartAnimation(0);
-        ZIndex = ObjectDrawPriority.BehindLinkZIndex;
+        ShowWithTerrainEffects(ObjectDrawPriority.BehindLinkZIndex);
     }
 
     public bool SwitchHookHeld => GodotObject.IsInstanceValid(this) && !IsDead &&
@@ -144,8 +173,7 @@ internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource, 
         ConsumeNativeStandardInit(_random);
         Counter1 = (_random.Next().Value & _behavior.WaitMask) + 1;
         State = TektiteState.Waiting;
-        Visible = true;
-        ZIndex = ObjectDrawPriority.BehindLinkZIndex;
+        ShowWithTerrainEffects(ObjectDrawPriority.BehindLinkZIndex);
     }
 
     internal override bool TakeBurnHit(int damage) => base.TakeBurnHit(Health);

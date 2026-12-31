@@ -76,6 +76,13 @@ public sealed partial class ValidationRoot
                     rom.AdvanceScreenShake();
                     string label = $"{context} update {tick} frame {entities.FrameCounter}/{rom[0xcc00]}";
                     bool done = rom[at] == 0;
+                    if (!done)
+                    {
+                        var eruption = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["interaction"][(at >> 8) & 15];
+                        foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("counter1",6) })
+                            FailIf(!eruption.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[at + offset],
+                                $"{label}: actual volcano controller {field} differs.");
+                    }
                     FailIf(done != (tick >= deletion) || done != volcano.Finished ||
                         !done && (volcano.State != rom[at + 4] || volcano.Counter != rom[at + 6]) ||
                         entities.ScreenShakeCounter != rom[0xcd18] || entities.HorizontalScreenShakeCounter != rom[0xcd19],
@@ -91,6 +98,18 @@ public sealed partial class ValidationRoot
                     foreach (var rock in rocks)
                     {
                         int part = 0xd0c0 + rock.PartSlot * 256;
+                        var slot = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["part"][rock.PartSlot];
+                        foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                            FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[part + offset],
+                                $"{label}: actual allocated volcano rock {field} differs.");
+                        if (rock.State != 0)
+                            FailIf(Convert.ToInt32(slot.fields["z_fixed"]) != (short)rom.Word(part + 0x0e) ||
+                                Convert.ToInt32(slot.fields["speed_z"]) != (short)rom.Word(part + 0x14),
+                                $"{label}: actual volcano rock fixed motion differs.");
+                        if (rock.State != 0 && rock.Visible)
+                            foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("oam_flags",0x1c) })
+                                FailIf(!slot.fields.TryGetValue(field,out var draw) || Convert.ToInt32(draw)!=rom[part+offset],
+                                    $"{label}: actual rock {field} {draw}/{rom[part+offset]}.");
                         var xy = new Vector2(rom.Word(part + 12) / 256f, rom.Word(part + 10) / 256f);
                         FailIf(rom[part + 1] != 0x11 || rom[part + 2] != (int)rock.Kind || rock.State != rom[part + 4] ||
                             rock.Position != xy || rock.Angle != rom[part + 9] || rock.Speed != rom[part + 16] ||

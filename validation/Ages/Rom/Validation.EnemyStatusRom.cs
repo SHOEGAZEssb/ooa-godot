@@ -21,6 +21,7 @@ public sealed partial class ValidationRoot
         enemy.Initialize(EnemyDatabase.For(AgesGameContent.AssetRoot).ImportedEnemy(0x0c, 0), _currentRoom, new(120.5f, 88.5f), _random);
         var source = new EnemyCombatSourceDescriptor(AgesGameContent.AssetRoot,0x0c, 0, 0x91, 0, 1, "moblinsAndShroudedStalfos.s:enemyCode0c");
         _entities.AddEntity(new ArrowMoblinRoomEntity(enemy, source, _sound.PlaySound, _entities));
+        _entities.EnemySlots.PublishPlacedEnabled(0, 1);
         rom[0xd080] = 0x11;
         rom[0xd081] = 0x0c;
         rom.Word(0xd08a, (int)(enemy.Position.Y * 256));
@@ -75,7 +76,6 @@ public sealed partial class ValidationRoot
 
     private void CompareEnemyDeathRom(EnemyStatusRom rom)
     {
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var slots = _entities.PartSlots;
         FailIf(_entities.RoomEnemyCount != rom[0xcdd1] || _entities.ActiveRoomDefeatBitset != rom[0xcdc1] ||
             _sound.PlayRequestsFor(SoundId.SndKillEnemy) != rom.Sounds.Count(sound => sound == SoundId.SndKillEnemy),
@@ -97,8 +97,17 @@ public sealed partial class ValidationRoot
         {
             var puff = (EnemyDeathPuffEffect)owner.Node;
             int address = 0xd0c0 + slots.RequireIndex(owner) * 0x100;
-            int counter = (int)typeof(EnemyDeathPuffEffect).GetField("_animationCounter", flags)!.GetValue(puff)!;
-            FailIf(rom[address] == 0 || rom[address + 1] != 2 || rom[address + 2] != 0x0c ||
+            int counter = puff.NativeAnimationCounter;
+            if (puff.NativeState != 0 && puff.Visible)
+            {
+                var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["part"][slots.RequireIndex(owner)];
+                foreach(var (field,offset) in new (string,int)[] {("visible_flags",0x1a),("oam_flags",0x1c)})
+                    FailIf(!physical.fields.TryGetValue(field,out var render)||Convert.ToInt32(render)!=rom[address+offset],
+                        $"Death puff actual {field} differs.");
+            }
+            FailIf(slots.ReadPublishedEnabled(owner) != rom[address] || rom[address] == 0 || rom[address + 1] != PartId.EnemyDestroyed || rom[address + 2] != puff.EnemyId ||
+                puff.NativeState != rom[address + 4] || puff.ZHigh != unchecked((sbyte)rom[address + 0x0f]) ||
+                puff.Visible != ((rom[address + 0x1a] & 0x80) != 0) ||
                 puff.Position != new Vector2(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f) ||
                 puff.HighKnockback != ((rom[address + 0x2d] & 0x80) != 0) ||
                 puff.CurrentPalette != (rom[address + 0x1c] & 7) || counter != rom[address + 0x20],
@@ -108,7 +117,7 @@ public sealed partial class ValidationRoot
         {
             var drop = (ItemDropEffect)owner.Node;
             int address = 0xd0c0 + slots.RequireIndex(owner) * 0x100;
-            FailIf(rom[address] == 0 || rom[address + 1] != 1 || drop.SubId != rom[address + 2] ||
+            FailIf(slots.ReadPublishedEnabled(owner) != rom[address] || rom[address] == 0 || rom[address + 1] != 1 || drop.SubId != rom[address + 2] ||
                 (int)drop.State != rom[address + 4] || drop.Counter != rom[address + 6] ||
                 drop.PrecisePosition != new Vector2(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f) ||
                 drop.ZFixed != unchecked((short)rom.Word(address + 14)) ||

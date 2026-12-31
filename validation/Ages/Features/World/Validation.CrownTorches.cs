@@ -5,6 +5,39 @@ namespace Oracles;
 public partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateCrownTorchTranslatorRom()
+    {
+        ReinitializeGameplayForValidation();
+        LoadValidationRoom(4, 0xa6);
+        var translator = _entities.Entities<TorchTriggerTranslatorRoomEntity>().Single();
+        int slot = _entities.InteractionSlot(translator), at = 0xd040 + slot * 256;
+        var native = new BraceletRom(_currentRoom, _player.PrecisePosition, 0, _inventory.ActiveRing);
+        native.LoadSave(_saveData);
+        // Original group4Mapa6ObjectData begins with this exact record.
+        native.ParseObjectStream([0xf2, 0x24, 2, 4, 1, 0xff]);
+        var state = SomariaPrivate<LightableTorchState>(translator, "_state");
+        const int countAddress = 0xcc8f; // original Ages wNumTorchesLit (semantic room-owned count).
+        int triggerAddress = _runtimeState.FieldAddress("wActiveTriggers");
+        for (int count = 0; count <= 5; count++)
+        {
+            native.SetNativeByte(countAddress, (byte)count);
+            native.SetNativeByte(triggerAddress, 0x20);
+            _entities.SetTrigger(5, true);
+            native.AdvanceInteractions(_entities.FrameCounter);
+            translator.UpdateFrame(new RoomEntityFrame(_player, _entities.FrameCounter, false), []);
+            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+            foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
+                    $"Torch translator actual {field} differs at lit count {count}.");
+            FailIf(Convert.ToInt32(captured.fields["x_fixed"]) != native.Word(at + 12) ||
+                Convert.ToInt32(captured.fields["y_fixed"]) != native.Word(at + 10) ||
+                (_entities.ActiveTriggers & 0x21) != (native.ReadNativeByte(triggerAddress) & 0x21),
+                $"Torch translator's actual trigger mask/count differs at lit count {count}.");
+            state.IncrementLitCount();
+        }
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateCrownTorches()
     {
         var setTrigger = (Action<int, bool>)_entities.SetTrigger;

@@ -21,10 +21,12 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         ? ObjectDrawPriority.BehindLinkZIndex
         : _stompActive && _stompFollowersFalling && !_stompGhostLanded
             ? ObjectDrawPriority.InFrontOfLinkZIndex : ObjectDrawPriority.FixedLowPriorityZIndex;
+    private int _headFollowingPriority = ObjectDrawPriority.BehindLinkZIndex;
+    private float _headPriorityLinkY;
     internal int HeadDrawPriority => _headHeld || _headThrown
         ? ObjectDrawPriority.InFrontOfLinkZIndex
-        : _stompActive && _stompFollowersFalling && !_stompHeadLanded
-            ? ObjectDrawPriority.FixedHighPriorityZIndex : ObjectDrawPriority.BehindLinkZIndex;
+        : _state is BossState.HeadExposed or BossState.Regenerating or BossState.Dying
+            ? ObjectDrawPriority.BehindLinkZIndex : _headFollowingPriority;
     private readonly OracleRoomData _room;
     private readonly OracleRuntimeState _memory;
     private readonly OracleRandom _random;
@@ -55,6 +57,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
     private int _ghostExposedState, _headExposedState, _ghostLandingCounter;
     private int _headGrabSubstate, _headGrabFacing, _headGrabDirection;
     private int _ghostInvincibility;
+    private bool _ghostDamageFlash;
     private int _headZ;
     private int _headSpeedZ;
     private int _ghostZ;
@@ -81,6 +84,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
     private RegenerationPhase _regenerationPhase;
     private bool _headGrabbable;
     private bool _ghostVisible;
+    private bool _ghostTerrainEffects;
     private bool _regeneratingBodyVisible;
     private bool _headAirborne;
     private bool _ghostAirborne;
@@ -214,6 +218,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
             return;
         }
         _frameCounter = frameCounter & 0xff;
+        _headPriorityLinkY = player.NativeObjectPriorityY;
         if (_invincibility > 0)
             _invincibility--;
         if (_ghostInvincibility > 0)
@@ -238,8 +243,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
             case BossState.WaitingForDoors:
                 // The shared spawner has already admitted all three enemies.
                 // A full PART pool delays only the body's state $08 visit.
-                if (!_tryCreatePart(new BossShadowSpawn(
-                    () => Position, () => BodyZ, () => ShadowOwnerExists, Size: 1, YOffset: 6))) break;
+                if (!_tryCreatePart(new BossShadowSpawn(this, () => BodyZ, () => ShadowOwnerExists, Size: 1, YOffset: 6))) break;
                 _bodyIntroStarted = true;
                 _bodyZFixed = OracleObjectMath.ZAboveScreen(Position, _cameraY(), 8);
                 _state = BossState.Falling;
@@ -336,6 +340,9 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
             case BossState.Firing:
                 // source body wait56 and head wait20 expire together at
                 // remaining36; this visit decrements the shared proxy after fire.
+                // head state0c/state0d update priority on non-fire
+                // visits; the fire visit itself retains the previous byte.
+                if (_counter != 37) UpdateHeadRelativePriority();
                 if (!_projectileFired && _counter == 37)
                 {
                     _projectileFired = true;
@@ -395,6 +402,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 z = OracleObjectMath.ZAboveScreen(ghost ? _ghostPosition : _headPosition, _cameraY(), ghost ? 0x20 : 0x30);
                 height = z >> 8;
                 state = 9;
+                if (!ghost) _headFollowingPriority = ObjectDrawPriority.BehindLinkZIndex;
                 break;
             case 9:
                 OracleObjectMath.UpdateSpeedZ(ref z, ref speed, 0x10);
@@ -457,6 +465,72 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         _ => 0
     };
 
+    // Each of the three native slots has a separate sprite presentation.
+    // The body and ghost have explicit source priority writes, while
+    // the following head updates its relative priority in its own handler.
+    internal bool NativeBodyDrawn => IntroActive ? _bodyIntroStarted :
+        _state is BossState.Active or BossState.PreparingStomp or BossState.Stomping or
+            BossState.StompLanded or BossState.Firing || _state == BossState.Regenerating && _regeneratingBodyVisible;
+    internal bool NativeGhostDrawn => IntroActive ? IntroChildVisible(2) :
+        _state is BossState.Active or BossState.PreparingStomp or BossState.Stomping or
+            BossState.StompLanded or BossState.Firing ? _stompGhostVisible :
+        _state is BossState.HeadExposed or BossState.Dying && _ghostVisible;
+    internal bool NativeHeadDrawn => IntroActive ? IntroChildVisible(3) : !_headRetired;
+    internal int? NativeExplicitDrawFlags(int subId)
+    {
+        if (IntroActive)
+        {
+            if (IntroState(subId) < 9) return 0;
+            if (subId == 1) return 0x83;
+            if (subId == 2) return NativeGhostDrawn ? 0x83 : 3;
+            if (subId == 3) return 0x80 | ObjectDrawPriority.ToVisibleBucket(_headFollowingPriority);
+            return null;
+        }
+        if (subId == 1 && NativeBodyDrawn)
+            return 0x80 | ObjectDrawPriority.ToVisibleBucket(BodyDrawPriority);
+        if (subId == 2 && _state is BossState.Active or BossState.PreparingStomp or
+            BossState.Stomping or BossState.StompLanded or BossState.Firing)
+            return NativeGhostDrawn ? 0x80 | ObjectDrawPriority.ToVisibleBucket(GhostDrawPriority) : null;
+        // The airborne head's state10 visit writes c2 and neither
+        // falling state11 nor grounded state12 changes its draw byte.
+        // State02's grab and throw have additional independent writers.
+        if (subId == 3 && _state == BossState.Dying && !_headRetired && _headExposedState == 0x16)
+            // The first ghost death visit starts its flicker but does not
+            // kill the grounded head until the following related-object pass.
+            return 0xc0 | ObjectDrawPriority.ToVisibleBucket(HeadDrawPriority);
+        if (subId == 3 && _state == BossState.HeadExposed &&
+            (_headExposedState is 0x11 or 0x12 or 0x16 && !_headHeld && !_headThrown ||
+             _headExposedState == 2 && _headGrabSubstate >= 1))
+            // @justGrabbed writes c1, @beingHeld/@released retain it,
+            // and @atRest changes state to 16 and writes c2.
+            return 0xc0 | ObjectDrawPriority.ToVisibleBucket(HeadDrawPriority);
+        // The ghost's state13 enables terrain effects; state14's
+        // counter-zero visit explicitly switches to the plain 82 priority.
+        if (subId == 2 && (_state == BossState.HeadExposed && NativeGhostDrawn ||
+            _state == BossState.Dying))
+            // enemyBoss_dead flickers bit7 only; the last source priority
+            // and terrain-effect bits remain live throughout death.
+            return (_ghostVisible ? 0x80 : 0) | (_ghostTerrainEffects ? 0x40 : 0) |
+                ObjectDrawPriority.ToVisibleBucket(GhostDrawPriority);
+        if (subId == 3 && _state is BossState.Active or BossState.PreparingStomp or
+            BossState.Stomping or BossState.StompLanded or BossState.Firing)
+            return 0x80 | ObjectDrawPriority.ToVisibleBucket(_headFollowingPriority);
+        return null;
+    }
+    internal int? NativePartRenderOamFlags(int subId)
+    {
+        // Body/ghost explicitly replace both source flag registers at state08.
+        // Head retains the imported graphics descriptor and actual texture.
+        if (subId == 1 && NativeBodyDrawn)
+            return _invincibility > 0 && (_frameCounter & 4) == 0 ? _body.DamagePalette : _body.BasePalette;
+        if (subId == 2 && NativeGhostDrawn)
+            return _state is BossState.Dying or BossState.HeadExposed && _ghostDamageFlash && _ghostInvincibility > 0 && (_frameCounter & 4) == 0
+                ? _ghost.DamagePalette : _ghost.BasePalette;
+        if (subId == 3 && NativeHeadDrawn && EnemyDefinitionDatabase.For(AssetRoot).NativeOamFlags(0x78,3) is byte flags)
+            return (flags & 0xf8) | _head.BasePalette;
+        return null;
+    }
+
     internal int BodyAnimationCounter => _body.RemainingUpdates;
     internal int BodyAnimationParameter => _body.CurrentParameter;
     internal int FollowerAnimationCounter(int subId) => (subId == 2 ? _ghost : _head).RemainingUpdates;
@@ -491,7 +565,12 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
 
     internal void UpdateFollower(int subId, RoomEntityFrame frame, Action publishGrabbable, ICollection<RoomEntitySpawn> spawns)
     {
-        if (IntroActive) { UpdateFollowerIntro(subId); return; }
+        if (IntroActive)
+        {
+            _headPriorityLinkY = frame.Player.NativeObjectPriorityY;
+            UpdateFollowerIntro(subId);
+            return;
+        }
         if (subId == 2)
         {
             // JUST_HIT has one normal handler visit before NO_HEALTH.
@@ -563,6 +642,8 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                                 _ghostZ = -8;
                                 _exposedGhostZFixed = (_ghostZ << 8) | (_exposedGhostZFixed & 255);
                                 _ghostInvincibility = 12;
+                                // The original writes signed $f4 (protection without palette flashing).
+                                _ghostDamageFlash = false;
                             }
                             _ghostExposedState = 0x13;
                             _exposedPhase = ExposedPhase.GhostFleeInit;
@@ -727,7 +808,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
             if (part == 1 && (_state is BossState.Dying or BossState.HeadExposed) && _ghostVisible)
             {
                 canvas.DrawTexture(
-                    _ghostInvincibility > 0 && (_frameCounter & 4) == 0
+                    _ghostDamageFlash && _ghostInvincibility > 0 && (_frameCounter & 4) == 0
                         ? _ghost.DamageTexture
                         : _ghost.CurrentTexture,
                     _ghostPosition - Position + new Vector2(-16, -16 + _ghostZ) + offset);
@@ -774,6 +855,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         {
             case ExposedPhase.GhostFleeInit:
                 _ghostVisible = true;
+                _ghostTerrainEffects = true; // ghost state13 objectSetVisiblec2.
                 _ghostExposedState = 0x14;
                 _counter = 60;
                 _ghostSpeedZ = 0;
@@ -795,7 +877,12 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 _ghostZ = 0;
                 _counter = (_counter - 1) & 0xff;
                 if (_counter == 0)
+                {
                     _exposedPhase = ExposedPhase.GhostWaitInit;
+                    _ghostTerrainEffects = false; // state14 counter-zero writes visible82.
+                }
+                // A head landing can select state15 before the countdown
+                // reaches zero; that write does not touch the ghost draw byte.
                 // State14 still moves and animates on the expiry visit.
                 MoveGhost(_ghostAngle);
                 return true;
@@ -888,6 +975,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 if (_headZ >= -15)
                     return;
                 _headZ = -16;
+                _headFollowingPriority = ObjectDrawPriority.BehindLinkZIndex; // regenerated head's source visible82.
                 // objectCopyPosition copies the active head's X/Y/Z into the
                 // related body. The following source write resets the body's
                 // Z only, so the regenerated body belongs at the head.
@@ -1015,6 +1103,8 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 return;
             }
             _stompFollowersFalling = true;
+            // pumpkinHead_head_state0e writes visible80 at the apex.
+            _headFollowingPriority = ObjectDrawPriority.FixedHighPriorityZIndex;
             _stompGhostVisible = true;
             _stompGhostSpeedZ = 0;
             _stompHeadSpeedZ = 0;
@@ -1050,6 +1140,8 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
             _headZ = _stompHeadZFixed >> 8;
             if (!_stompHeadLanded)
                 _headPosition = CopyPositionHigh(Position, _headPosition);
+            else
+                _headFollowingPriority = ObjectDrawPriority.BehindLinkZIndex; // state0f -> visible82.
         }
         else
         {
@@ -1098,8 +1190,16 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         return true;
     }
 
+    private void UpdateHeadRelativePriority()
+    {
+        // pumpkinHead_head_state0a calls objectSetPriorityRelativeToLink
+        // before copying its body's position and replacing the zh byte.
+        _headFollowingPriority = ObjectDrawPriority.RelativeToLink(_headPosition.Y,_headPriorityLinkY,_headZ);
+    }
+
     private void UpdateFollowingHead()
     {
+        UpdateHeadRelativePriority();
         FollowBodyHead();
         if (!UpdateHeadAngle()) _head.Advance();
     }
@@ -1141,7 +1241,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
             _disableLinkCollisionsAndMenu, () => _playSound(SoundId.SndBossDead),
             () => _ghostVisible = !_ghostVisible,
             () => _tryCreatePart(new BossDeathExplosionSpawn(_ghostPosition.Floor(), AgesEnemyId.PumpkinHead,
-                _ghostZ, NativeSubid: AgesEnemyId.PumpkinHead)),
+                _ghostZ, NativeSubid: AgesEnemyId.PumpkinHead, AllocatedByGetFreePartSlot: true)),
             () =>
             {
                 Visible = false;
@@ -1161,6 +1261,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
 
         _ghostHealth = Math.Max(0, _ghostHealth - Math.Max(1, damage));
         _ghostInvincibility = 0x20;
+        _ghostDamageFlash = true;
         _playSound(SoundId.SndBossDamage);
         _ghostHit.Publish();
         return true;

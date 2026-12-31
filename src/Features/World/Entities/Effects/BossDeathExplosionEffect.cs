@@ -23,6 +23,9 @@ public partial class BossDeathExplosionEffect : TransitionOffsetNode2D
     internal int AnimationParameter=>_terminalFrameReached?255:_animation[_frame].Parameter;
     internal int ZHigh { get; private set; }
     internal int AnimationDuration { get; private set; }
+    internal int NativeRenderVisibleFlags => (Visible ? 0x80 : 0) | ObjectDrawPriority.ToVisibleBucket(ZIndex);
+    internal int NativeRenderOamFlags => (PartGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x04) & 0xf8) |
+        _animation[_frame].BasePalette;
     internal Vector2 CurrentTextureSize => _animation[_frame].Texture.GetSize();
     internal Vector2 CurrentDrawOffset => _animation[_frame].Offset;
 
@@ -30,6 +33,7 @@ public partial class BossDeathExplosionEffect : TransitionOffsetNode2D
     {
         AssetRoot = assetRoot;
         Position = position;
+        Visible = false;
         ZHigh = (sbyte)(byte)zHigh;
         BossId = bossId;
         NativeSubid=nativeSubid??(bossId==0?0:1);
@@ -48,6 +52,8 @@ public partial class BossDeathExplosionEffect : TransitionOffsetNode2D
         if (!_initialized)
         {
             _initialized = true;
+            ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex;
+            Visible = true; // partCode04 state0: objectSetVisible80.
             if (NativeSubid != 0)
                 _playSound(SoundId.SndBigExplosion);
             return;
@@ -111,7 +117,7 @@ public partial class BossDeathExplosionEffect : TransitionOffsetNode2D
             animation.Add(new BossDeathExplosionEffectFrameRecord(
                 texture,
                 offset,
-                frame.Duration,frame.Parameter));
+                frame.Duration,frame.Parameter,palette));
         }
         if (animation.Count != 13)
         {
@@ -125,4 +131,4 @@ public partial class BossDeathExplosionEffect : TransitionOffsetNode2D
 internal sealed record BossDeathExplosionEffectFrameRecord(
     Texture2D Texture,
     Vector2 Offset,
-    int Duration,int Parameter);
+    int Duration,int Parameter,int BasePalette);

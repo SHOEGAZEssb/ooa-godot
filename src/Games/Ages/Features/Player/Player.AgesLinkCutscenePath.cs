@@ -5,6 +5,12 @@ public partial class Player
     private const byte PathSubId = 5;
     private object? _agesLinkPathOwner;
     internal bool AgesLinkCutscenePathPending => _agesLinkPathOwner is not null;
+    // The path interpreter reads this actual waypoint cursor on every state1 visit.
+    internal int? NativeAgesLinkPathCursor => _agesLinkPathOwner is not null &&
+        NativeDispatchId == CutsceneLinkId && _inventory.RuntimeState.ReadField("wLinkIDOverride") == 0 &&
+        _inventory.RuntimeState.ReadWramByte(LinkSubIdAddress) == PathSubId &&
+        _inventory.RuntimeState.ReadWramByte(LinkStateAddress) == 1
+        ? _inventory.RuntimeState.ReadWramByte(0xd03d) : null;
     internal bool AgesLinkCutscenePathActive(object owner) => ReferenceEquals(_agesLinkPathOwner, owner);
 
     // All moveLinkToPosition script callers select the same special object,
@@ -46,6 +52,9 @@ public partial class Player
                 _agesLinkPathOwner = null;
                 memory.SetWramByte(LinkStateAddress, 1);
                 RestoreNativeLinkAfterCutscene(owner);
+                // linkState00 initializes appearance/collision, but retains
+                // the actual planar $09/$10 from the completed $08:$05 path.
+                PublishNativeNormalMotionAfterCutscene();
                 return true;
             }
         }
@@ -56,8 +65,7 @@ public partial class Player
         if (memory.ReadWramByte(LinkStateAddress) == 0)
         {
             BeginCutsceneControl(owner: owner);
-            Visible = true;
-            memory.SetWramByte(0xd01a, 0xc1);
+            InitializeNativeCutsceneAppearance();
             memory.SetWramByte(LinkStateAddress, 1);
             memory.SetWramByte(0xd010, ObjectSpeed.Speed100);
             SetNativeCutsceneSpeed(ObjectSpeed.Speed100);

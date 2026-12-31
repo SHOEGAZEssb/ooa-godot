@@ -57,6 +57,14 @@ public partial class ValidationRoot
                     _player.HealthQuarters != rom[0xc6aa] ||
                     !sounds.Requests.Where(cue=>cue != SoundId.SndText).SequenceEqual(rom.Sounds),
                     $"{context}: phase={phase}, pointer=${rom.Word(0xd258):x4}/${scriptStart+offset:x4}, counter={SomariaPrivate<int>(spawner,"_counter")}/{rom[0xd246]}, deleted={spawner.Finished}/{rom[0xd240]:x2}, cues=[{string.Join(',',sounds.Requests)}]/[{string.Join(',',rom.Sounds)}].");
+                if (!spawner.Finished)
+                {
+                    var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2];
+                    foreach (var (field, fieldOffset) in new (string, int)[] { ("enabled", 0), ("id", 1),
+                        ("subid", 2), ("state", 4), ("counter1", 6), ("counter2", 7) })
+                        FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[0xd240 + fieldOffset],
+                            $"{context}: real platform script {field} {value}/{rom[0xd240 + fieldOffset]}.");
+                }
                 var puffs = _entities.Entities<StationaryDebrisEffect>();
                 int[] nativePuffs = Enumerable.Range(0xd2,14).Select(page=>page*256+0x40)
                     .Where(address=>rom[address] != 0 && rom[address+1] == 5).ToArray();
@@ -98,6 +106,9 @@ public partial class ValidationRoot
             try { _entities.TextAllowsScriptSource = () => branch == 4; Step(3); }
             finally { _entities.TextAllowsScriptSource = allowsScript; }
             _dialogue.Close(); rom[0xcba0] = 0;
+            spawner.WriteCounter2Alias(2); rom[0xd247] = 2;
+            Step(2);
+            FailIf(spawner.Counter2Alias != 0, "Original interpreter must consume both counter2 alias visits.");
             for (int walk = 0; SomariaPrivate<int>(spawner,"_state") == 0 && walk < 30; walk++) Step(angle:0);
             FailIf(SomariaPrivate<int>(spawner,"_state") != 1 || (_entities.ActiveTriggers&2) == 0,
                 "Actual right button must select the first setcoords yield before either puff is created.");

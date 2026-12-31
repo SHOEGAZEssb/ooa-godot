@@ -23,6 +23,10 @@ public sealed partial class ValidationRoot
             foreach (var (rabbit, index) in rabbits.Select((rabbit, i) => (rabbit, i)))
             {
                 int address = 0xd040 + slots[index] * 256;
+                var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slots[index]].fields;
+                foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
+                    FailIf(!physical.TryGetValue(field,out var value)||Convert.ToInt32(value)!=native[address+offset],
+                        $"Stone rabbit {index}: original pending physical {field} differs.");
                 FailIf(native[address] != 1 || native[address+1] != 0x4b || native[address+2] != 6 || native[address+4] != 0 ||
                     !rabbit.ReservesInitializationSlot || rabbit.Npc.Active != expected || rabbit.PendingGraphicsHeader != 0x0d,
                     $"Stone rabbit {index}: original state-zero allocation and pre-predicate graphics request are required.");

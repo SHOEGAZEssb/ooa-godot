@@ -17,6 +17,13 @@ public sealed partial class ValidationRoot
             rom.EnableVramDma();var menu=rom.CreateMenuView();menu.LoadHudGraphics();menu.LoadRoomGraphics();
             int parent = 0xd040 + 0x100 * _entities.InteractionSlots.RequireIndex(spawner);
             rom[parent] = 1; rom[parent + 1] = 0xe2; rom[parent + 2] = 3;
+            var parentSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                .Slots["interaction"][(parent - 0xd040) / 256];
+            FailIf(Convert.ToInt32(parentSlot.fields["enabled"]) != rom[parent] ||
+                Convert.ToInt32(parentSlot.fields["id"]) != rom[parent + 1] ||
+                Convert.ToInt32(parentSlot.fields["subid"]) != rom[parent + 2] ||
+                Convert.ToInt32(parentSlot.fields["state"]) != rom[parent + 4],
+                "Eye maze pending spawner identity must match original before allocation.");
             rom[0xcc00] = (byte)_entities.FrameCounter;
             int calls = _random.Calls, updates = 0;
             StepGameplayUpdates(66, Vector2.Zero, batched: batched, afterUpdate: () =>
@@ -32,9 +39,19 @@ public sealed partial class ValidationRoot
                     _random.CaptureState().Rng1 != rom[0xff94] || _random.CaptureState().Rng2 != rom[0xff95] ||
                     _random.Calls - calls != rom.RandomCalls,
                     $"Eye maze $5:$f3 update{updates}: allocation, global frame counter, selected direction or RNG differs from native.");
+                var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"];
                 foreach (var eye in eyes)
                 {
                     int slot = 0xd040 + 0x100 * _entities.InteractionSlots.RequireIndex(eye);
+                    var captured = physical[(slot - 0xd040) / 256];
+                    foreach (var (field, offset) in new (string, int)[]
+                        { ("id", 1), ("subid", 2), ("state", 4), ("substate", 5), ("counter1", 6),
+                          ("anim_counter", 0x20), ("anim_parameter", 0x21) })
+                        FailIf(Convert.ToInt32(captured.fields[field]) != rom[slot+offset],
+                            $"Eye maze pupil ${slot:x4} {field} differs from ROM, update{updates}.");
+                    if (rom[slot+4] != 0)
+                        FailIf(Convert.ToInt32(captured.fields["oam_flags"]) != rom[slot+0x1c],
+                            "Eye maze pupil's source palette differs.");
                     FailIf(eye.Node.Position != new Vector2(rom[slot + 13], rom[slot + 11]) ||
                         eye.Node.Visible != ((rom[slot + 0x1a] & 0x80) != 0),
                         $"Eye maze $e2:$04 slot${slot:x4} update{updates}: native position or visibility differs.");

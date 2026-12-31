@@ -46,7 +46,8 @@ public sealed partial class ValidationRoot
                     rom.AdvanceTileGraphics();
                     string context = $"Enemy-shutter cleared={clearedLater}, batch={batch}, update={tick}";
                     FailIf(door.Finished != (rom[0xd240] == 0) ||
-                        SomariaPrivate<int>(door,"_counter") != rom[0xd246] ||
+                        door.NativeCounter != rom[0xd246] ||
+                        !door.Finished && door.NativeScriptCursor != rom.Word(0xd258) ||
                         _entities.BossEntrySignal != rom[0xcc93] ||
                         _rooms.PendingTileGraphics != ((rom[0xcce0]-rom[0xccdf])&31),
                         context+": original script lifetime/wait/interleave/shared shutter signal/queue differs.");

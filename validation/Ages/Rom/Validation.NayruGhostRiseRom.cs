@@ -114,6 +114,16 @@ public sealed partial class ValidationRoot
             int humanSlot=Enumerable.Range(0,16).Select(index=>0xd040+index*256)
                 .Single(address=>native[address]!=0 && native[address+1]==0xbb);
             var human=owner.ActorRegistry["HumanVeran"];
+            int physicalIndex = _entities.InteractionSlot(human);
+            var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][physicalIndex];
+            // This declared native fixture isolates Ghost and Human from
+            // the seven existing gathering actors; the full TAS compares
+            // actual physical pages. Both real births use getFreeInteractionSlot.
+            FailIf(!physical.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[humanSlot],
+                $"Human Veran visit {visits}: actual allocated enabled {enabled}/{native[humanSlot]}.");
+            if (human.Visible)
+                FailIf(!physical.fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=native[humanSlot+0x1c],
+                    $"Human Veran visit {visits}: actual palette {palette}/{native[humanSlot+0x1c]} differs.");
             FailIf(ghost.CurrentAnimationCounter!=native[at+0x20] || ghost.NativeDrawFlags!=native[at+0x1a] ||
                 human.CurrentAnimationCounter!=native[humanSlot+0x20] || human.NativeDrawFlags!=native[humanSlot+0x1a] ||
                 human.Position!=new Vector2(native.Word(humanSlot+12)/256f,native.Word(humanSlot+10)/256f),

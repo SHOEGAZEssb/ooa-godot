@@ -5,6 +5,7 @@ namespace Oracles;
 // layout buffer, which buttons and other native handlers may change in place.
 internal sealed class SomariaBlockPlacement(OracleRoomData room, SomariaPlacementDatabase data)
 {
+    internal void EnterRoom(OracleRoomData destination) => room = destination;
     internal int PackedPosition { get; private set; } = -1;
     private Vector2 TilePosition => new((PackedPosition&15)*16+8,(PackedPosition>>4)*16+8);
     internal bool CanAppear(int group,Vector2 position,int z)

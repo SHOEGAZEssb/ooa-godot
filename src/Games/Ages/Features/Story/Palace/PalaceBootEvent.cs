@@ -41,6 +41,7 @@ internal sealed class PalaceBootEvent(RoomEventContext context) : IRoomEvent
                 var room = context.Rooms.LoadCutsceneBackground(1, 0x46);
                 // clearScreenVariablesAndWramBank1 clears Link's whole page;
                 // state$0f writes the visible throw position two updates later.
+                context.Player.ResetLinkInvincibility();
                 context.Player.WarpTo(Vector2.Zero, recordSafe: false);
                 context.RoomView.SetRoom(room); context.Transitions.ResetCamera();
                 context.Entities.LoadNativeCutsceneRoomObjects(1, room);

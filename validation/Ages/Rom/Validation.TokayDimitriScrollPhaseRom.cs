@@ -47,6 +47,9 @@ public sealed partial class ValidationRoot
                 native.AdvanceInteractions(_entities.FrameCounter);
                 wasScrolling = _transitions.ScrollActive;
                 updates++;
+                for (int i = 0; i < tokays.Length; i++)
+                    FailIf(tokays[i].NativeEnabled != native[addresses[i]],
+                        $"Tokay native scroll visit {updates}: actual enabled byte differs at slot {i}.");
                 int secondAt = addresses[1];
                 int pc = native.Word(secondAt + 0x18);
                 int command = pc switch

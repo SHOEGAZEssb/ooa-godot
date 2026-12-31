@@ -63,6 +63,13 @@ public sealed partial class ValidationRoot
             rooms.RuntimeState.SetField("wScrollMode", 8);
             int slot = world.EnemySlots.IndexOf(adapter);
             int at = 0xd080 + slot * 0x100;
+            var placement = new BraceletRom(room, player.PrecisePosition, ObjectDirection.Up, session.Inventory.ActiveRing);
+            placement.LoadSave(rooms.SaveData);
+            placement[0xcc05] = 2; placement[0xcd00] = 0;
+            placement.GeneratePlacementBuffer();
+            placement.ParseObjectAddress(0x66c6); // original group4Map12ObjectData
+            FailIf(placement[at + 1] != EnemyId.Wallmaster || world.EnemySlots.ReadPublishedEnabled(adapter) != placement[at],
+                "Wallmaster placement must preserve the original checked enabled byte.");
             var seed = world.Random.CaptureState();
             var native = new BraceletRom(room, player.PrecisePosition, ObjectDirection.Up, session.Inventory.ActiveRing);
             native.LoadSave(rooms.SaveData);
@@ -93,7 +100,8 @@ public sealed partial class ValidationRoot
                     FailIf((child is not null) != (native[childAt] != 0),
                         $"Wallmaster visit {visit}: physical child allocation differs in slot {childSlot}.");
                     if (child is null) continue;
-                    FailIf(child.Record.SubId != native[childAt+2] || (int)child.State != native[childAt+4] ||
+                    FailIf(world.EnemySlots.ReadPublishedEnabled(world.EnemySlots.At(childSlot)!) != native[childAt] ||
+                        child.Record.SubId != native[childAt+2] || (int)child.State != native[childAt+4] ||
                         child.Health != native[childAt+0x29] || child.Counter != native[childAt+6] ||
                         child.ZFixed != (short)(native[childAt+14] | native[childAt+15] << 8) ||
                         (int)(child.Position.X * 256) != (native[childAt+12] | native[childAt+13] << 8) ||
@@ -117,6 +125,8 @@ public sealed partial class ValidationRoot
             _entities.TextActiveSource = () => paused;
             void CompareIdentity()
             {
+                if (hand.NativeVisibleFlags is int flags)
+                    FailIf(flags != native[0xd09a],$"Wallmaster actual draw flags {flags}/{native[0xd09a]}.");
                 FailIf(adapter.DimitriCollisionType != (native[0xd0a4] & 0x7f),
                     $"Wallmaster live collision identity: port=${adapter.DimitriCollisionType:x2}, ROM=${native[0xd0a4]:x2}, state={hand.State}, counter={hand.Counter}, batch={batched}, repeat={repeat}.");
             }

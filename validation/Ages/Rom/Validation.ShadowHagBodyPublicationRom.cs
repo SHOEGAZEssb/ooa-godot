@@ -18,7 +18,12 @@ public sealed partial class ValidationRoot
             _player.WarpTo(new(88, 52));
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 2, 88, 52);
             int slot = _entities.EnemySlots.IndexOf(adapter), at = 0xd080 + 256 * slot;
-            native[at] = 1; native[at + 1] = AgesEnemyId.ShadowHag; native[at + 4] = 0x11;
+            var placement = SharedNativeEnemyReference(_gameplaySession!.Rooms, _player, AgesEnemyId.ShadowHag);
+            placement.ParseObjectStream([0xf7, 0, AgesEnemyId.ShadowHag, 0, 0x58, 0xd8, 0xff]);
+            var actualSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][slot];
+            FailIf(slot != 0 || !actualSlot.fields.TryGetValue("enabled", out var enabled) ||
+                Convert.ToInt32(enabled) != placement[0xd080], "Shadow Hag must retain the actual checked placement byte.");
+            native[at] = placement[0xd080]; native[at + 1] = AgesEnemyId.ShadowHag; native[at + 4] = 0x11;
             native[at + 0x24] = 0xfa; native[at + 0x25] = 0x4b; native[at + 0x26] = 12; native[at + 0x27] = 8;
             native[at + 0x29] = (byte)boss.Health; native[at + 0x3e] = 1;
             native[at + 11] = 104; native[at + 13] = 88;
@@ -69,6 +74,8 @@ public sealed partial class ValidationRoot
                 _entities.AdvanceEntityFrames(FixedUpdateClock.UpdateDelta, _player);
                 native.AdvanceEnemies(_entities.FrameCounter);
                 bool locked = native[0xcc8a] != 0;
+                FailIf(_runtimeState.ReadField("wDisabledObjects") != native[0xcc8a],
+                    "Shadow Hag actual door-wait handler must publish the source disabled-object mask.");
                 FailIf(adapter.DisablesMovement != locked || adapter.DisablesItems != locked ||
                     adapter.DisablesMenus != locked || adapter.FreezesPlayerUpdates != locked ||
                     _entities.PlayerUpdatesFrozen != locked || boss.IntroActive != locked ||

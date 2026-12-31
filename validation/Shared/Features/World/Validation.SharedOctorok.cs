@@ -89,6 +89,30 @@ public sealed partial class ValidationRoot
                     native.AdvanceEnemies(entities.FrameCounter); native.AdvanceParts(); updates++;
                     string context=$"{game}: Octorok $09:${sub:x2}/pressure{pressure}/batch{batched}/update{updates}";
                     var rng=entities.Random.CaptureState();
+                    FailIf(actor.NativeSpeedRaw != native[0xd090] ||
+                        !actor.InitializationPending && (actor.NativeCollisionRadiusY != native[0xd0a6] ||
+                        actor.NativeCollisionRadiusX != native[0xd0a7] ||
+                        actor.NativeCollisionEnabled != ((native[0xd0a4] & 0x80) != 0)),
+                        context + ": live Octorok speed/geometry/collision flag differ.");
+                    if (updates == 1)
+                    {
+                        var capture = TasObjectSlots.Capture(root._gameplaySession!,player,true).Slots["enemy"][0];
+                        FailIf(capture.fields["speed"] is not int speed || speed != native[0xd090] ||
+                            capture.fields["collision_type"] is not int type || type != native[0xd0a4] ||
+                            capture.fields["collision_mode"] is not int mode || mode != native[0xd0a5] ||
+                            capture.fields["collision_radius_y"] is not int radiusY || radiusY != native[0xd0a6] ||
+                            capture.fields["collision_radius_x"] is not int radiusX || radiusX != native[0xd0a7] ||
+                            capture.fields["damage"] is not int damage || damage != native[0xd0a8] ||
+                            capture.fields["var32"] is not int mask || mask != native[0xd0b2] ||
+                            capture.fields["var3d"] is not int scentCounter || scentCounter != native[0xd0bd] ||
+                            capture.fields["var3e"] is not int reaction || reaction != native[0xd0be] ||
+                            capture.fields["animation_pointer"] is not int cursor || cursor != native.Word(0xd0a2),
+                            context + ": Octorok TAS live source properties differ.");
+                    }
+                    FailIf(actor.Animation.RemainingUpdates != native[0xd0a0] ||
+                        actor.AnimationParameter != native[0xd0a1] ||
+                        actor.Animation.NativeAnimationPointer != native.Word(0xd0a2),
+                        context+$": native animation {actor.AnimationIndex}:{actor.Animation.RemainingUpdates}/{native[0xd0a0]}, parameter {actor.AnimationParameter}/{native[0xd0a1]}.");
                     FailIf((int)actor.State != native[0xd084] || actor.Health != native[0xd0a9] || actor.Counter1 != native[0xd086] || actor.Angle != native[0xd089] ||
                         SomariaPrivate<int>(actor,"_walkCounter") != native[0xd0b0] || actor.ScentAttractionCounter != native[0xd0bd] ||
                         actor.Position != new Vector2(native.Word(0xd08c)/256f,native.Word(0xd08a)/256f) ||
@@ -108,7 +132,8 @@ public sealed partial class ValidationRoot
                         FailIf(rock.SourceOamWrapOffset != expectedWrap,
                             $"{context}: PART${0xd0+slot:x2} must project native edge bytes through its bound OAM wrap owner.");
                         int state=rock.State switch {HostileProjectileState.Initializing=>0,HostileProjectileState.Flying=>1,HostileProjectileState.CollisionPending=>2,_=>3};
-                        FailIf(rock.AssetRoot != rooms.AssetRoot || native[at+1] != 0x18 || state != native[at+4] ||
+                        FailIf(slots.ReadPublishedEnabled(entity) != native[at] ||
+                            rock.AssetRoot != rooms.AssetRoot || native[at+1] != 0x18 || state != native[at+4] ||
                             rock.Counter != native[at+6] || rock.Angle != native[at+9] ||
                             rock.Position != new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f) ||
                             (ushort)rock.ZFixed != native.Word(at+14) || rock.Visible != ((native[at+0x1a]&128) != 0),
@@ -162,10 +187,26 @@ public sealed partial class ValidationRoot
                             $"{game}: PART18 bounce must retain its source animation-$00 OAM and pixels.");
                     }
                     int state=rock.State switch {HostileProjectileState.Initializing=>0,HostileProjectileState.Flying=>1,HostileProjectileState.CollisionPending=>2,_=>3};
+                    if (!rock.Finished && (updates == 1 || pending == 1 && bouncing == 1))
+                    {
+                        var capture = TasObjectSlots.Capture(root._gameplaySession!,player,true).Slots["part"][0];
+                        FailIf(capture.fields["speed"] is not int speed || speed != native[0xd0d0] ||
+                            capture.fields["speed_z"] is not int speedZ || speedZ != unchecked((short)native.Word(0xd0d4)) ||
+                            capture.fields["collision_type"] is not int type || type != native[0xd0e4],
+                            $"{game}: PART18 live TAS speed/vertical velocity/collision identity differ.");
+                        if ((native[0xd0e4] & 0x80) != 0)
+                            FailIf(!capture.fields.TryGetValue("damage", out var damage) || Convert.ToInt32(damage) != native[0xd0e8] ||
+                                !capture.fields.TryGetValue("collision_radius_y", out var y) || Convert.ToInt32(y) != native[0xd0e6] ||
+                                !capture.fields.TryGetValue("collision_radius_x", out var x) || Convert.ToInt32(x) != native[0xd0e7],
+                                $"{game}: PART18 active damage and collision geometry differ.");
+                    }
                     FailIf(rock.Finished != (native[0xd0c0] == 0) || !rock.Finished &&
                         (state != native[0xd0c4] || rock.Counter != native[0xd0c6] || rock.Angle != native[0xd0c9] ||
                          rock.Position != new Vector2(native.Word(0xd0cc)/256f,native.Word(0xd0ca)/256f) ||
-                         (ushort)rock.ZFixed != native.Word(0xd0ce)),
+                         (ushort)rock.ZFixed != native.Word(0xd0ce) ||
+                         rock.NativeSpeedRaw != native[0xd0d0] ||
+                         rock.NativeSpeedZ != unchecked((short)native.Word(0xd0d4)) ||
+                         rock.NativeCollisionTypeByte != native[0xd0e4]),
                         $"{game}: PART18 actual tile contact angle${angle:x2}/batch{batched}/update{updates}: " +
                         $"port={state}/{rock.Counter}/{rock.Position}, native={native[0xd0c4]}/{native[0xd0c6]}/{native.Word(0xd0cc):x4},{native.Word(0xd0ca):x4}.");
                 });

@@ -45,6 +45,21 @@ public sealed partial class ValidationRoot
                 app.Step(1,Vector2.Zero,batched:batched);
                 var native=new BraceletRom(rooms.CurrentRoom,player.PrecisePosition,2,0xff,game:game);
                 native.LoadSave(rooms.SaveData); native.InitializeWalkingAnimation(); native[0xcc2d]=(byte)rooms.ActiveGroup;
+                // The clone just ran an ordinary ground visit. Execute the
+                // corresponding native visit too: the ROM constructor only
+                // initializes the animation cursor, not the full visibility byte.
+                native.UpdateLinkItems(entities.FrameCounter,0,interactions:true);
+                FailIf(!player.NativeLinkVisibilityPublished || memory.ReadWramByte(0xd01a) != native[0xd01a],
+                    $"{game}: Flute fixture must begin with a real matching visibility publication.");
+                // Establish a real nonzero preceding planar publication in both
+                // games, rather than assuming a stopped Link has speed zero.
+                app.Step(1,Vector2.Right,batched:batched);
+                native.UpdateLinkItems(entities.FrameCounter,0x10,interactions:true);
+                FailIf(!player.NativePlanarMotionPublished || native[0xd010]==0 ||
+                    player.NativePlanarAngle!=native[0xd009] || player.NativePlanarSpeed!=native[0xd010] ||
+                    player.PrecisePosition!=new Vector2(native.Word(0xd00c)/256f,native.Word(0xd00a)/256f),
+                    $"{game}: Flute fixture must begin with the actual preceding moving Link registers.");
+                native.ClearSounds();
                 var seed=entities.Random.CaptureState(); native[0xff94]=seed.Rng1; native[0xff95]=seed.Rng2;
                 var sound=root._sound.AttachPlayRequestAudit();
                 int previous=0,updates=0;
@@ -59,6 +74,23 @@ public sealed partial class ValidationRoot
                             instruments.PlayingInstrument!=native[game==OracleGame.Ages?0xcc8d:0xcca7] ||
                             player.PrecisePosition!=new Vector2(native.Word(0xd00c)/256f,native.Word(0xd00a)/256f),
                             context+": native playback/publication/Link movement differs.");
+                        if (instruments.PlayingInstrument != 0 && native[0xcba0] == 0 &&
+                            native[0xd004] == 1 && player.NativeDispatchState == 1)
+                            FailIf(!player.NativeWallProbeComparable || memory.ReadWramByte(0xd033) != native[0xd033] ||
+                                !player.NativeLinkVisibilityPublished || memory.ReadWramByte(0xd01a) != native[0xd01a],
+                                context + $": instrument return must preserve the preceding wall and visibility registers: " +
+                                $"walls {player.NativeWallProbeComparable}/${memory.ReadWramByte(0xd033):x2}/${native[0xd033]:x2}, " +
+                                $"visible {player.NativeLinkVisibilityPublished}/${memory.ReadWramByte(0xd01a):x2}/${native[0xd01a]:x2}.");
+                        if (instruments.PlayingInstrument != 0 && native[0xd004] == 1 && player.NativeDispatchState == 1)
+                        {
+                            var slot=TasObjectSlots.Capture(root._gameplaySession!,player,true).Slots["special"][0];
+                            FailIf(!slot.fields.TryGetValue("angle",out var a) || Convert.ToInt32(a)!=native[0xd009] ||
+                                !slot.fields.TryGetValue("speed",out var speed) || Convert.ToInt32(speed)!=native[0xd010],
+                                context + $": instrument return must preserve actual angle/speed: clone {player.NativePlanarAngle}/{player.NativePlanarSpeed}, native {native[0xd009]}/{native[0xd010]}.");
+                        }
+                        if (instruments.PlayingInstrument != 0 && native[0xd004] == 1 && player.NativeDispatchState == 1)
+                            FailIf(!player.NativeLinkCollisionTypePublished || memory.ReadWramByte(0xd024) != native[0xd024],
+                                context + $": instrument visit must retain or publish the actual collision byte, known {player.NativeLinkCollisionTypePublished}, clone ${memory.ReadWramByte(0xd024):x2}/native ${native[0xd024]:x2}, text ${native[0xcba0]:x2}.");
                         foreach(int offset in new[]{0,1,3,4,6,0x20,0x21,0x3f})
                             FailIf(memory.ReadWramByte(0xd500+offset)!=native[0xd500+offset],context+$": parent byte${0xd500+offset:x4} differs.");
                         var notes=entities.EntityAdapters<FloatingMusicNoteRoomEntity>().Where(note=>!note.Finished).ToArray();

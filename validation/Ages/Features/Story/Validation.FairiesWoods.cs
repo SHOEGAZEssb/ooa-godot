@@ -452,6 +452,16 @@ public sealed partial class ValidationRoot
             if (_dialogue.IsOpen)
                 _dialogue.Close();
             AdvanceFairiesWoodsFrame();
+            if (fairies.Stage == FairiesWoodsStage.HidingReturnFadeIn &&
+                _player.NativeDispatchState == 1)
+            {
+                // Source @stateA clears bank1, then sets only enable/Y/X/direction;
+                // linkState00 during palette mode retains the cleared bytes.
+                var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                foreach(string field in new[] {"angle","speed","var33"})
+                    FailIf(!physical.TryGetValue(field,out var value) || Convert.ToInt32(value)!=0,
+                        $"Fairy return newly allocated native Link retains cleared {field}, got {value}.");
+            }
             viewedRooms.Add(_currentRoom.Id);
             if (arrivedIndex >= 0)
             {

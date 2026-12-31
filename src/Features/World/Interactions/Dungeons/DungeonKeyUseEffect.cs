@@ -14,6 +14,7 @@ internal partial class DungeonKeyUseEffect : FixedEffectNode2D
     private int _counter;
     private int _z;
     private int _initialAnimationParameter;
+    private int? _sourceTile;
     private System.Action _playSound = null!;
     internal bool Initialized { get; private set; }
 
@@ -22,14 +23,19 @@ internal partial class DungeonKeyUseEffect : FixedEffectNode2D
     internal int Counter => _counter;
     internal int Z => _z;
     internal int Graphic { get; private set; }
+    private int _renderPalette;
+    internal int NativeRenderOamFlags =>
+        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(InteractionId.DungeonKeySprite, Graphic - 0x42) & 0xf8) | _renderPalette;
     // interactionInitGraphics loads the first parameter in state0. States1/2
     // never call interactionAnimate, so that byte stays until deletion.
     internal int AnimationParameter => Initialized ? _initialAnimationParameter : 0;
+    internal int? NativeSubId => Initialized ? Graphic - 0x42 : _sourceTile;
+    internal int NativeState => Initialized ? Phase + 1 : 0;
 
     internal void Initialize(
         Vector2 position,
         TreasureObjectVisualRecord visual,
-        System.Action playSound)
+        System.Action playSound, int? sourceTile = null)
     {
         AssetRoot = visual.AssetRoot;
         _playSound = playSound;
@@ -55,6 +61,8 @@ internal partial class DungeonKeyUseEffect : FixedEffectNode2D
             paletteOverride: null,
             sourceGrayscaleInverted: true);
         Graphic = visual.Graphic;
+        _renderPalette = visual.Palette;
+        _sourceTile = sourceTile;
         _initialAnimationParameter = definition.Frames[0].Parameter;
         _phase = 0;
         _counter = 8;

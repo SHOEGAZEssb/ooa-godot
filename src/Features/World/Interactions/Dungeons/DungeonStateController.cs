@@ -18,6 +18,9 @@ internal sealed partial class DungeonStateController : Node2D,
     private bool _initialized;
 
     public Node2D Node => this;
+    internal DungeonObjectRecord Record => _record;
+    internal int NativeState => _initialized ? 1 : 0;
+    internal int NativeLastTile => _lastTile;
     public ColoredCubePuzzleState ColoredCubePuzzleState => _puzzle;
     public bool UpdatesDuringDialogue => _record.Kind != DungeonObjectKind.CubeColorSource || !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;

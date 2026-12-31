@@ -14,7 +14,7 @@ internal sealed class MovingPlatformDatabase
 
         var table = GeneratedTable.Load(AssetRoot + "objects/moving_platform_scripts.tsv",
             new GeneratedTableSchema("moving platform mini-scripts", GeneratedTableKeySemantics.Unique,
-                ["dungeon", "script", "commands", "source"], ["dungeon", "script"], headerRequired: true));
+                ["dungeon", "script", "commands", "source", "start-address"], ["dungeon", "script"], headerRequired: true));
         foreach (var row in table.Rows)
         {
             var commands = Array.ConvertAll(row.RequiredString(2).Split(','), encoded =>
@@ -30,7 +30,7 @@ internal sealed class MovingPlatformDatabase
             // RoomSession uses -1 for the ROM's non-dungeon selector $ff.
             int dungeon = row.HexByte(0);
             _scripts.Add((dungeon == byte.MaxValue ? -1 : dungeon, row.HexByte(1)),
-                new MovingPlatformScript(commands, row.RequiredString(3)));
+                new MovingPlatformScript(commands, row.RequiredString(3), row.HexWord(4)));
         }
         var sizes = GeneratedTable.Load(AssetRoot + "objects/moving_platform_sizes.tsv",
             new("moving platform sizes", GeneratedTableKeySemantics.Unique,
@@ -58,4 +58,4 @@ internal sealed class MovingPlatformDatabase
 
 internal readonly record struct MovingPlatformSize(Vector2 Radii, int Speed, DungeonInteractionVisual Visual);
 internal readonly record struct MovingPlatformCommand(int Opcode, int Operand);
-internal readonly record struct MovingPlatformScript(IReadOnlyList<MovingPlatformCommand> Commands, string Source);
+internal readonly record struct MovingPlatformScript(IReadOnlyList<MovingPlatformCommand> Commands, string Source, int NativeStartAddress);

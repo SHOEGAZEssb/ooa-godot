@@ -31,7 +31,7 @@ internal sealed class OldZoraEvent : InteractiveInfiniteScriptHost<OldZoraCharac
     public void UpdateDuringDialogueFrame() => ScriptActor?.AdvanceOldZora(Context.Player);
 
     public override void InitializeActorCollisionRadii(string actor) =>
-        RequireScriptActor(actor).InitializeCollisionRadii();
+        RequireScriptActor(actor).InitializeCollisionRadii(OracleGame.Ages);
 
     bool ICutsceneCommandHost.RoomFlagSet(int flag) => flag == 0x20
         ? Context.Rooms.SaveData.HasRoomFlag(2, 0xf5, (byte)flag)

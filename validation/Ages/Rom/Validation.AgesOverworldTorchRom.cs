@@ -2,6 +2,20 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private static void CompareDungeonScriptTasSlot(GameplaySession session, Player player, BraceletRom rom, int at, string context)
+    {
+        var captured = TasObjectSlots.Capture(session, player, true).Slots["interaction"][(at >> 8) & 15];
+        FailIf(captured.occupied != true, context + ": live native dungeon script has no captured owner.");
+        foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2),
+            ("state", 4), ("counter1", 6), ("counter2", 7) })
+            FailIf(!captured.fields.TryGetValue(field, out var value) || value is not int actual || actual != rom[at + offset],
+                context + $": dungeon script {field} differs from native.");
+        FailIf(Convert.ToInt32(captured.fields["x_fixed"]) != rom.Word(at + 12) ||
+            Convert.ToInt32(captured.fields["y_fixed"]) != rom.Word(at + 10) ||
+            captured.fields["visible"] is not bool visible || visible != ((rom[at + 0x1a] & 0x80) != 0),
+            context + ": dungeon script native position/visibility differs.");
+    }
+
     [Godot.IgnoreMember]
     private void ValidateSpiritsGraveTorchScriptRom()
     {
@@ -19,6 +33,7 @@ public sealed partial class ValidationRoot
             int scriptSlot = 0xd040 + _entities.InteractionSlots.RequireIndex(script) * 256;
             FailIf(rom[scriptSlot+1] != 0x20 || rom[scriptSlot+2] != 4, "Source room must place its torch script in the same slot.");
             int update = 0;
+            CompareDungeonScriptTasSlot(_gameplaySession!, _player, rom, scriptSlot, "Spirits Grave initial torch script");
             void Step()
             {
                 StepGameplayUpdates(1, Vector2.Zero, batched: batched);
@@ -26,6 +41,8 @@ public sealed partial class ValidationRoot
                 rom.AdvanceInteractions(_entities.FrameCounter);
                 rom.AdvanceChangedTiles();
                 update++;
+                if (!script.Finished)
+                    CompareDungeonScriptTasSlot(_gameplaySession!, _player, rom, scriptSlot, $"Spirits Grave update {update}");
                 for (int slot = 0; slot < 16; slot++)
                 {
                     int address = 0xd0c0 + slot * 256;

@@ -19,7 +19,7 @@ internal sealed class TargetGhiniRoomEntity : CombatEnemyRoomEntityAdapter<Targe
         Action<int> sound, Func<byte> random, Func<bool> freePart)
         : base(enemy, enemy.SetTransitionDrawOffset,
             EnemyCombatDescriptor.WithContactDamage(source, enemy, enemy.Record.DamageQuarters,
-                enemy.TakeSwordHit, enemy.TakeBurnHit, enemy.ApplySwordKnockback, sound),
+                enemy.TakeSwordHit, enemy.TakeBurnHit, enemy.ApplySwordKnockback, sound, deathPuffZHigh: () => enemy.ZFixed >> 8),
             collisionZ: () => enemy.ZFixed >> 8)
     { _random = random; _freePart = freePart; }
 

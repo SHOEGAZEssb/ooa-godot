@@ -88,10 +88,17 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(40,Vector2.Up,["move_up"],["move_up"],batched);
             Text(0x0e07);
             FailIf(_player.Position.Y != 0x27 || keeper.Position != new Vector2(24,58) ||
-                !_player.CutsceneControlled || !stock[1].Held,
+                _player.CutsceneControlled || !stock[1].Held ||
+                _runtimeState.ReadField("wDisabledObjects") != 0x81 ||
+                _runtimeState.ReadField("wMenuDisabled") != 0 ||
+                _player.NativeDispatchId != SpecialObjectId.Link || _player.NativeDispatchState != 1,
                 "Hidden theft must clamp Y=$27 and move up $0f SPEED_200 updates.");
-            _dialogue.Close(); Step(18);
+            _dialogue.Close(); Step(1);
+            FailIf(_runtimeState.ReadField("wDisabledObjects") != 0x11 ||
+                _runtimeState.ReadField("wLinkGrabState") != 0x83, "Hidden theft must publish the source $11 descent mask while retaining stock.");
+            Step(17);
             FailIf(shop.Stage != LynnaShopEventStage.Holding || _player.CutsceneControlled ||
+                _runtimeState.ReadField("wDisabledObjects") != 0 ||
                 keeper.Position != new Vector2(24,88),
                 "Hidden theft return failed to restore the keeper and held-item control.");
             Walk(new Vector2(24,72)); Shelf(96);

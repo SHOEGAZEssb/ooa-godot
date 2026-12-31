@@ -81,6 +81,17 @@ public partial class ValidationRoot
                     for (int i = 0; i < keySlots.Length; i++)
                     {
                         var key = keys[i]; int slot = keySlots[i];
+                        var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][(slot>>8)-0xd0].fields;
+                        foreach(var (field,offset) in new (string,int)[]{("enabled",0),("visible_flags",0x1a)})
+                            FailIf(!fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=rom[slot+offset],
+                                context + $": original key sprite {field} differs.");
+                        if (key.State!=0)
+                        {
+                            FailIf(!fields.TryGetValue("speed_z",out var velocity)||(Convert.ToInt32(velocity)&0xffff)!=rom.Word(slot+0x14),
+                                context + ": original key sprite vertical velocity differs.");
+                            FailIf(!fields.TryGetValue("oam_flags", out var palette) || Convert.ToInt32(palette)!=rom[slot+0x1c],
+                                context + $": original key sprite palette {palette}/{rom[slot+0x1c]} differs.");
+                        }
                         FailIf(_entities.InteractionSlot(key) != (slot >> 8)-0xd0 ||
                             key.State != rom[slot+4] || key.Counter != rom[slot+6] ||
                             (key.ZFixed & 0xffff) != rom.Word(slot+0xe) || (key.SpeedZ & 0xffff) != rom.Word(slot+0x14) ||

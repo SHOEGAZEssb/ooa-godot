@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 
@@ -78,5 +80,33 @@ internal sealed partial class NativeRomAssets
         Row("bytes", "dialogue-table", string.Join(',', Enumerable.Range(0, 9)
             .Select(i => $"24{_rom[_symbols["goron_showTextForSubid05@text"] + i]:x2}")));
         Table("cutscenes/goron_cave_data", rows.ToString());
+        var cursorRows = new StringBuilder("# animation\tframe\tcursor\n");
+        for (int animation = 0; animation < 9; animation++)
+        {
+            var cursors = new System.Collections.Generic.List<int>();
+            _ = ObjectPose("interaction66", animation, includeTerminalLoop: true, cursors: cursors);
+            for (int frame = 0; frame < cursors.Count; frame++)
+                cursorRows.Append(animation).Append('\t').Append(frame).Append('\t')
+                    .Append(cursors[frame].ToString("x4")).Append('\n');
+        }
+        Table("cutscenes/goron_dance_animation_cursors", cursorRows.ToString());
+        // The native script compiler already resolves each macro through the
+        // assembled ROM. Keep the actual continuation addresses, not an
+        // estimated opcode length or a raw source-line-to-index conversion.
+        var supportScript = _symbols.Scripts.Single(s => s.Path == "cutscenes/goron_cave_commands.tsv");
+        if (!supportScript.GlobalIndex) throw new InvalidDataException("Goron script cursor requires global command indices.");
+        int supportBank = supportScript.Sites.First(s => s.Program == "goron_subid01Script").Offset / BankSize;
+        var supportRows = new StringBuilder("# index\tcursor\n");
+        var supportOffsets = new HashSet<int>();
+        for (int index = 0; index < supportScript.Sites.Count; index++)
+        {
+            var site = supportScript.Sites[index];
+            if (site.Program != "goron_subid01Script") continue;
+            if (site.Offset / BankSize != supportBank || !supportOffsets.Add(site.Offset))
+                throw new InvalidDataException("Goron support script command must represent one distinct native address.");
+            supportRows.Append(index).Append('\t').Append(((site.Offset & BankMask) | 0x4000).ToString("x4")).Append('\n');
+        }
+        if (supportOffsets.Count == 0) throw new InvalidDataException("Missing Goron support script cursor source.");
+        Table("cutscenes/goron_support_script_cursors", supportRows.ToString());
     }
 }

@@ -80,6 +80,14 @@ public sealed partial class ValidationRoot
             FailIf((byte)_player.PendingSwordContact != flags || _player.IsAttacking != (rom[parent] != 0) ||
                 _player.IsAttacking != (rom[weapon] != 0) || _player.IsAttacking && _player.SwordState != SwordActionState.Swing,
                 $"{at} sword {_player.SwordState}/{rom[parent + state]} flags ${(byte)_player.PendingSwordContact:x2}/${flags:x2}.");
+            if (rom[parent] != 0)
+                FailIf(_player.NativeSwordParentEnabled != rom[parent] ||
+                    _runtimeState.ReadWramByte(parent + 0x20) != rom[parent + 0x20] ||
+                    _runtimeState.ReadWramByte(parent + 0x21) != rom[parent + 0x21],
+                    $"{at} Double-Edged native sword parent priority/animation " +
+                    $"{_player.NativeSwordParentEnabled:x2}/{rom[parent]:x2}, " +
+                    $"{_runtimeState.ReadWramByte(parent + 0x20):x2}/{rom[parent + 0x20]:x2}, " +
+                    $"{_runtimeState.ReadWramByte(parent + 0x21):x2}/{rom[parent + 0x21]:x2}.");
             int queued = SomariaPrivate<int>(_player, "_pendingSwordKnockbackFrames");
             FailIf(queued != rom[weapon + recoil] ||
                 queued != 0 && SomariaPrivate<int>(_player, "_pendingSwordKnockbackAngle") != rom[weapon + angle] ||
@@ -97,6 +105,7 @@ public sealed partial class ValidationRoot
                 CompareSwordEnemyDeathSlots(rom, _entities, maskedMoblin, at);
             if (part != null)
             {
+                CompareEnemySwordPayload(rom, _entities, part, blade, at);
                 FailIf(rom[blade + id] != enemySword || part.Node.Position != Position(blade) ||
                     part.CollisionEnabled != ((rom[blade + collision] & activeBit) != 0) ||
                     part.InvincibilityCounter != (sbyte)rom[blade + invincibility] ||
@@ -106,6 +115,7 @@ public sealed partial class ValidationRoot
             }
             if (rom[moblin] != 0)
             {
+                CompareSwordEnemyPhysicalFields(_gameplaySession!, _player, 0, enemy, address => rom[address], moblin);
                 FailIf(enemy.SwordBlocking != (rom[moblin + guard] == 0) || enemy.CollisionMode != rom[moblin + mode] ||
                     enemy.Position != Position(moblin) || enemy.Health != rom[moblin + hp] ||
                     enemy.NativeHitPending != ((rom[moblin + contact] & activeBit) != 0) ||

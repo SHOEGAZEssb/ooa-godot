@@ -88,6 +88,13 @@ public sealed partial class ValidationRoot
         spawner.UpdateFrame(frame, []);
         FailIf(_entities.EnemySlots.IndexOf(spawner) != 0, "Pumpkin fixture must preserve the placed spawner page.");
         var native = F1Native(0x78, 0, 1, spawner.Position);
+        // Original group4Map13 placement precedes the staged spawner visit.
+        var placement = new BraceletRom(_currentRoom, _player.PrecisePosition, ObjectDirection.Up, 0xff, game: OracleGame.Ages);
+        placement.LoadSave(_saveData);
+        placement[0xcc05] = 2; placement.GeneratePlacementBuffer(); placement.ParseObjectAddress(0x66ca);
+        native[0xd080] = placement[0xd080];
+        FailIf(placement[0xd081] != 0x78 || _entities.EnemySlots.ReadPublishedEnabled(spawner) != placement[0xd080],
+            "Pumpkin spawner must retain its actual counted placement byte before the checked child allocation.");
         native[0xcc93] = 0;
         // Keep only two free enemy pages while the original spawner is live.
         for (int index = 3; index < 16; index++)
@@ -111,16 +118,30 @@ public sealed partial class ValidationRoot
             _entities.EnemySlots.IndexOf(followers[0]) != 2 || _entities.EnemySlots.IndexOf(followers[1]) != 3,
             "Pumpkin body, ghost and head must allocate $d180/$d280/$d380 in source order.");
         for (int sub = 1; sub <= 3; sub++)
+        {
             FailIf(native[0xd081 + sub * 256] != 0x78 || native[0xd082 + sub * 256] != sub,
                 $"Pumpkin native child slot {sub} identity differs.");
+            var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][sub];
+            FailIf(!physical.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[0xd080 + sub * 256],
+                $"Pumpkin child {sub}: actual allocated byte differs from the original spawner transfer.");
+        }
         for (int visit = 1; visit <= 2; visit++)
         {
             body.UpdateFrame(frame, []); F1Enemy(native, 1);
             followers[0].UpdateFrame(frame, []); F1Enemy(native, 2);
             followers[1].UpdateFrame(frame, []); F1Enemy(native, 3);
             for (int sub = 1; sub <= 3; sub++)
-                FailIf(boss.IntroState(sub) != native[0xd084 + sub * 256],
-                    $"Pumpkin visit {visit}: component {sub} state {boss.IntroState(sub):x2}/{native[0xd084 + sub * 256]:x2}.");
+            {
+                int address=0xd080+sub*256;
+                FailIf(boss.IntroState(sub) != native[address+4],
+                    $"Pumpkin visit {visit}: component {sub} state {boss.IntroState(sub):x2}/{native[address+4]:x2}.");
+                var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["enemy"][sub].fields;
+                FailIf(!fields.TryGetValue("visible_flags",out var flags) || Convert.ToInt32(flags)!=native[address+0x1a],
+                    $"Pumpkin component {sub} actual initialized visible flags {flags}/{native[address+0x1a]}.");
+                if ((native[address+0x1a]&0x80)!=0 && fields.TryGetValue("oam_flags",out var palette))
+                    FailIf(Convert.ToInt32(palette)!=native[address+0x1c],
+                        $"Pumpkin component {sub} actual renderer palette {palette}/{native[address+0x1c]}.");
+            }
         }
         FailIf(boss.IntroState(1) != 8 || boss.IntroState(2) != 9 || boss.IntroState(3) != 9,
             "A full PART pool may stall body shadow creation, but may not stall ghost or head initialization.");
@@ -182,6 +203,64 @@ public sealed partial class ValidationRoot
                     $"Pumpkin exposed slot {subId} visit {visit}: state {boss.NativeExposedState(subId):x2}/{native[address + 4]:x2}, Z {boss.NativeExposedZFixed(subId)}/{unchecked((short)native.Word(address + 14))}.");
             }
         }
+        FailIf(boss.NativeExposedState(3) != 0x12 || boss.HeadZ != 0,
+            "The original exposed-head fixture must reach its grabbable grounded state.");
+        var headPhysical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["enemy"][headSlot].fields;
+        FailIf(!headPhysical.TryGetValue("visible_flags",out var headDraw) || Convert.ToInt32(headDraw)!=native[h+0x1a],
+            $"Original grabbable head retains the actual state10 draw byte {headDraw}/{native[h+0x1a]}.");
+        _player.WarpTo(boss.HeadPosition + Vector2.Down * 13);
+        _player.Face(Vector2I.Up);
+        // Enter the original admitted collision continuation of
+        // checkGrabbableObjects (bank 0:$1cbb). Its stack contains the saved
+        // reserved ITEM DE and the grabbable-buffer cursor; HL is the
+        // already accepted detached ENEMY object. Clone geometry is tested
+        // independently by TryUseBracelet below.
+        byte[] pickup = [0x16, 0xd2, 0xd5, 0x26, (byte)(h >> 8), 0x2e, 0x80, 0xe5, 0xc3, 0xbb, 0x1c];
+        for (int i = 0; i < pickup.Length; i++) native[0xc100 + i] = pickup[i];
+        SomariaPrivate<FrontendRom>(native, "_rom").Call(0xc100, 0);
+        bool grabbed = followers[1].TryUseBracelet(_player, Vector2I.Zero);
+        byte? enabled = _entities.EnemySlots.ReadPublishedEnabled(followers[1]);
+        FailIf(!grabbed || !boss.HeadHeld || enabled != native[h] || native[h] != 3 || native[h + 4] != 2,
+            $"Detached Pumpkin head must publish original checkGrabbableObjects enabled bit1: accepted {grabbed}, held {boss.HeadHeld}, enabled {enabled:x2}/{native[h]:x2}, native state {native[h + 4]:x2}.");
+        followers[1].UpdateFrame(frame, []); F1Enemy(native, headSlot);
+        FailIf(_entities.EnemySlots.ReadPublishedEnabled(followers[1]) != native[h],
+            "Detached head's admitted grabbed visit must retain its live enabled byte.");
+        FailIf(boss.NativeExplicitDrawFlags(3) != native[h+0x1a] || native[h+0x1a] != 0xc1,
+            "Actual grabbed head writes visiblec1 before the held visit.");
+        body.UpdateFrame(frame, []); F1Enemy(native, ghostSlot);
+        FailIf(native[g+4] != 0x14 || native[g+0x1a] != 0xc2 ||
+            boss.NativeExplicitDrawFlags(2)!=native[g+0x1a],
+            "Ghost state13 must publish the original visiblec2.");
+        // Stage the actual at-rest dispatch while the fleeing countdown
+        // remains nonzero, before the next ghost handler visit.
+        // Release retains the c1 source byte; the native bounce completion
+        // then selects @atRest and writes c2 on its next handler visit.
+        boss.ReleaseNativeHead(ObjectAngle.Right); native[h+5]=2;
+        followers[1].UpdateFrame(frame, []); F1Enemy(native, headSlot);
+        FailIf(boss.NativeExplicitDrawFlags(3) != native[h+0x1a] || native[h+0x1a] != 0xc1,
+            "Actual released head must retain its c1 draw register.");
+        boss.FinishNativeHeadBounce(); native[h+5]=3;
+        followers[1].UpdateFrame(frame, []); F1Enemy(native, headSlot);
+        FailIf(native[g+4]!=0x15 || native[g+0x1a]!=0xc2 ||
+            boss.NativeExplicitDrawFlags(2)!=native[g+0x1a],
+            "Head at-rest writes ghost state15 but must retain its c2 draw register.");
+        FailIf(boss.NativeExplicitDrawFlags(3) != native[h+0x1a] || native[h+0x1a] != 0xc2,
+            "Actual resting head writes c2 before state16." );
+        // Declare the terminal health boundary, then dispatch the real
+        // enemyBoss_dead routine with the live ghost draw byte from above.
+        F1Set(boss,"_ghostHealth",0); native[g+0x29]=0;
+        for (int visit=0; visit<8; visit++)
+        {
+            followers[0].UpdateFrame(frame, []); F1Enemy(native, ghostSlot);
+            if (visit == 0)
+            {
+                followers[1].UpdateFrame(frame, []); F1Enemy(native, headSlot);
+                FailIf(native[h] == 0 || boss.NativeExplicitDrawFlags(3) != native[h+0x1a],
+                    "First ghost death visit retains the live resting head's actual c2 draw register.");
+            }
+            FailIf(boss.NativeExplicitDrawFlags(2) != native[g+0x1a],
+                $"Ghost death flicker visit {visit} must retain the actual priority and terrain flags.");
+        }
     }
 
     [Godot.IgnoreMember]
@@ -198,8 +277,11 @@ public sealed partial class ValidationRoot
         var bodyAnimation = SomariaPrivate<EnemyAnimationPlayer>(boss, "_body");
         var headAnimation = SomariaPrivate<EnemyAnimationPlayer>(boss, "_head");
         foreach (int parameter in new[] { 0, 2, 4 })
+        foreach (int linkY in new[] { 64, 144 })
         {
             F1Set(boss, "_headPosition", initialHead);
+            F1Set(boss, "_headZ", 0);
+            F1Set(boss, "_headPriorityLinkY",(float)linkY);
             F1Set(boss, "_stompHeadZFixed", 0x80);
             bodyAnimation.SetParameter(parameter);
             headAnimation.SetAnimation(4);
@@ -207,6 +289,7 @@ public sealed partial class ValidationRoot
             native.Word(0xd08a, (int)(initialHead.Y * 256));
             native.Word(0xd08c, (int)(initialHead.X * 256));
             native.Word(0xd08e, 0x80); native[0xd089] = ObjectAngle.Down;
+            native[0xd00b]=(byte)linkY; native[0xcc2c]=0xd0;
             native.Word(0xd096, 0xd180); native[0xd180] = 1;
             native[0xd18b] = (byte)bodyPosition.Y; native[0xd18d] = (byte)bodyPosition.X;
             native[0xd189] = ObjectAngle.Down; native[0xd1a1] = (byte)parameter;
@@ -215,7 +298,8 @@ public sealed partial class ValidationRoot
             typeof(PumpkinHeadBoss).GetMethod("UpdateFollowingHead", F1Hidden)!.Invoke(boss, null);
             FailIf((int)(boss.HeadPosition.X * 256) != native.Word(0xd08c) ||
                 (int)(boss.HeadPosition.Y * 256) != native.Word(0xd08a) ||
-                boss.FollowerNormalZFixed(3) != unchecked((short)native.Word(0xd08e)),
+                boss.FollowerNormalZFixed(3) != unchecked((short)native.Word(0xd08e)) ||
+                ObjectDrawPriority.ToVisibleBucket(boss.HeadDrawPriority) != (native[0xd09a]&3),
                 $"Pumpkin raw head-offset parameter {parameter}: runtime {boss.HeadPosition}, Z {boss.FollowerNormalZFixed(3)}, native {native.Word(0xd08c)}/{native.Word(0xd08a)}/{unchecked((short)native.Word(0xd08e))}.");
         }
     }

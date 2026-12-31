@@ -33,6 +33,37 @@ internal abstract class RemoteMakuEvent :
     internal RemoteMakuEventStage Stage => _stage;
     internal int CommandInstruction => _runner.Instruction;
     internal int CommandCounter => _runner.Counter;
+    internal int? NativeWaitCursor
+    {
+        get
+        {
+            if (!_physicalScript || !_runner.Active) return null;
+            // scriptCmd_checkPaletteFadeDone clears carry even at completion,
+            // advancing HL by one and yielding before the next opcode. The
+            // collapsed black-fade branch's first source opcode is the
+            // jumpifobjectbyteeq, not the era-selected spawninteraction.
+            if (_runner.CurrentCommandUpdates == 0 && _runner.Instruction > 0 &&
+                _runner.CurrentCommand is CutsceneNativeYieldCommand { Handler: "SpawnPresentConfetti" or "SpawnPastConfetti" or "ResetMusic" } &&
+                _database.Commands[_runner.Instruction - 1] is CutsceneNativeBlockingCommand { Handler: "FadeOutBlack" or "FadeInWhite" } &&
+                _database.WaitCursor(_runner.Instruction - 1) is int paletteOpcode)
+                return paletteOpcode + 1;
+            if (_database.WaitCursor(_runner.Instruction) is not int cursor) return null;
+            // Each imported wait is a single opcode byte. setmusic and
+            // spawninteraction yield with the pointer at that opcode;
+            // the following interactionRunScript visit enters the delay
+            // and then publishes its continuation.
+            if (_runner.CurrentCommand is CutsceneWaitCommand)
+                return _runner.CurrentCommandUpdates == 0 ? cursor - 1 :
+                    _runner.Counter > 0 ? cursor : null;
+            // The imported resetmusic/orroomflag continuations are
+            // published on the actual yield before the next opcode executes.
+            if (_runner.CurrentCommand is CutsceneOrRoomFlagCommand or CutsceneNativeCommand { Handler: "IncMakuTreeState" })
+                return _runner.CurrentCommandUpdates == 0 ? cursor : null;
+            return _runner.CurrentCommandUpdates > 0 &&
+                _runner.CurrentCommand is CutsceneNativeBlockingCommand { Handler: "FadeOutBlack" or "FadeInWhite" }
+                ? cursor : null;
+        }
+    }
     internal int TextboxFlags => _textboxFlags;
     internal int DontUpdateStatusBar => _dontUpdateStatusBar;
     internal RemoteMakuConfettiEffect? Confetti => _confetti;

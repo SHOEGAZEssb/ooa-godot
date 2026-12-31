@@ -75,7 +75,7 @@ internal readonly partial record struct VisualActor(VisualDomain Domain, byte Id
                 int flags = rom[descriptor + 1];
                 int properties = bindings["extraEnemyData"] + (rom[descriptor] & 127) * 4;
                 return new(rom[row], (flags & 15) * 2, (flags >> 4) & 7, 0, rom[properties],
-                    rom[properties + 1], rom[properties + 2], rom[properties + 3], row);
+                    rom[properties + 1], rom[properties + 2], rom[properties + 3], row, NativeEnemyOamFlags: flags >> 4);
             }
             case VisualDomain.Part:
             case VisualDomain.Projectile:
@@ -91,7 +91,7 @@ internal readonly partial record struct VisualActor(VisualDomain Domain, byte Id
 }
 
 internal readonly record struct VisualProperties(int Graphic, int Tiles, int Palette, int Default, int RadiusY,
-    int RadiusX, int Damage, int Health, int Address, VisualDomain Domain = VisualDomain.None)
+    int RadiusX, int Damage, int Health, int Address, VisualDomain Domain = VisualDomain.None, int NativeEnemyOamFlags = -1)
 {
     internal string Value(VisualField field, byte[] rom, NativeSymbols bindings) => field switch
     {
@@ -114,11 +114,14 @@ internal readonly record struct VisualProperties(int Graphic, int Tiles, int Pal
         VisualField.RadiusX => RadiusX.ToString(),
         VisualField.Damage => (Domain switch
         {
-            VisualDomain.KingMoblinShot => -Damage & 255,
+            // King Moblin's PART $3f and $47 damage bytes are also native
+            // signed Link damage units, not quarter-heart counts.
+            VisualDomain.KingMoblinShot => (-Damage & 255) / 2,
             VisualDomain.Projectile => (256 - Damage) / 2,
             _ => (-Damage & 255) / 2
         }).ToString(),
-        VisualField.NativeFlags => (rom[Address + 2] >> 4).ToString("x2"),
+        VisualField.NativeFlags => (Domain is VisualDomain.Part or VisualDomain.Projectile or VisualDomain.KingMoblinShot
+            ? rom[Address + 6] : rom[Address + 2] >> 4).ToString("x2"),
         VisualField.Health => Health.ToString(),
         VisualField.RawDamage => Damage.ToString("x2"),
         VisualField.PartData => string.Join(',', rom.AsSpan(Address, 8).ToArray()),

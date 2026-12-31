@@ -7,9 +7,12 @@ public sealed partial class ValidationRoot
     private void ValidateNayruLinkMotionRom()
     {
         CheckNayruLinkCoordinateHandoffs();
+        CheckNayruGreetingAppearance();
+        CheckNayruGreetingCountdown();
         CheckNayruLinkMotionCancellation();
         CheckNayruGhostFacing();
         CheckRalphSameFacing();
+        CheckRalphLinkedSwordPhysicalOrder();
         CheckNayruPossessionMotion();
         CheckRalphPossessionMotion();
         CheckNayruPortalMotion();
@@ -34,6 +37,7 @@ public sealed partial class ValidationRoot
             owner.CommandRunner.Start(commands);
             Vector2 initial=wrap ? new(4.25f,250.5f) : new(80.25f,40.5f);
             _player.WarpTo(initial); _player.BeginCutsceneControl(owner:owner);
+            _player.RequestExternalNativeLinkId(owner, SpecialObjectId.LinkCutscene, kind);
             F1Set(_player,"_topDownMovementSpeedRaw",40); _player.SetNativeCutsceneAngle(16);
             _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled,1);
             _runtimeState.SetWramByte(AgesWramAddress.wScrollMode,(byte)(wrap ? 0 : 1));
@@ -48,7 +52,9 @@ public sealed partial class ValidationRoot
             var driver=SomariaPrivate<NayruLinkCutsceneMotion>(owner,"_linkMotion");
             if (kind==4) driver.StartAftermath();
             int updates=0,probeVisits=0,moves=0,runtimeCueStart=0;
+            int? sampledNativeState = null, sampledNativeSubstate = null, sampledNativeCounter = null, sampledNativeAngle = null, sampledNativeSpeed = null;
             Vector2 sampledPosition=default; int sampledSpeed=0,sampledAngle=0,sampledCounter=-1,sampledSubstate=-1,sampledCues=0,sampledDirection=-1,sampledMode=-1;
+            Dictionary<string,object>? sampledNormalFields = null;
             bool sampledControl=false; byte sampledMask=0,sampledMenu=0,sampledPhase=0; byte[] sampledBytes=new byte[4];
             var probe=new PartMovementScratchProbe(()=>
             {
@@ -60,6 +66,15 @@ public sealed partial class ValidationRoot
                 sampledPhase=_runtimeState.ReadWramByte(0xcfd0);
                 sampledCues=_sound.PlayRequestsFor(SoundId.SndUnknown5)-runtimeCueStart;
                 sampledCounter=SomariaPrivate<int>(driver,"_counter"); sampledSubstate=SomariaPrivate<int>(driver,"_substate");
+                sampledNativeState = _player.NativeDispatchState;
+                sampledNativeSubstate = sampledNativeState is int state ? _player.NativeDispatchSubstate(state) : null;
+                sampledNativeCounter = sampledNativeState is int counterState ? _player.NativeDispatchCounter1(counterState) : null;
+                sampledNativeAngle = sampledNativeState is int angleState ? _player.NativeDispatchAngle(angleState) : null;
+                sampledNativeSpeed = sampledNativeState is int speedState ? _player.NativeDispatchSpeed(speedState) : null;
+                sampledNormalFields = kind == 4 && _player.NativeDispatchId == SpecialObjectId.Link && sampledNativeState == 1
+                    ? TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields
+                    : null;
+
                 for(int i=0;i<4;i++) sampledBytes[i]=_runtimeState.ReadWramByte(0xcec0+i);
             });
             _entities.EnemySlots.Bind(probe,15); _entities.AddEntity(probe);
@@ -71,6 +86,27 @@ public sealed partial class ValidationRoot
                 native.UpdateGameplay(0,0,0xff,_entities.FrameCounter,afterLink:()=>
                 {
                     bool cutscene=native[0xd001]==8;
+                    if (kind == 4 && native[0xd001] == 0 && native[0xd004] == 1)
+                    {
+                        FailIf(sampledNormalFields is null, "Nayru native normal Link handoff must publish its actual state.");
+                        foreach(var (field,offset) in new (string,int)[] { ("id",1),("state",4),("angle",9),("speed",16),("visible_flags",0x1a),("collision_type",0x24),("var33",0x33) })
+                            FailIf(!sampledNormalFields!.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[0xd000+offset],
+                                $"Nayru normal Link handoff {field} differs at {updates+1}: {value}/{native[0xd000+offset]}.");
+                    }
+                    bool activeMotion = cutscene && native[0xd004] == 1 &&
+                        (kind == 3 && native[0xd005] is >= 5 and <= 7 || kind == 4 && native[0xd005] is >= 2 and <= 5);
+                    if (kind == 3 && cutscene && native[0xd005] is 8 or 9)
+                        FailIf(sampledNativeState != native[0xd004] || sampledNativeSubstate != native[0xd005],
+                            $"Nayru Link {kind},visit{updates+1}: actual post-reaction facing phase differs.");
+                    if (activeMotion)
+                    {
+                        FailIf(sampledNativeState != native[0xd004] || sampledNativeSubstate != native[0xd005] ||
+                            sampledNativeCounter != native[0xd006] ||
+                            (kind == 3 || native[0xd005] >= 3) &&
+                              (sampledNativeAngle != native[0xd009] || sampledNativeSpeed != native[0xd010]),
+                            $"Nayru Link {kind},visit{updates+1}: published motion state, substate, counter or planar movement differs.");
+                    }
+
                     FailIf(sampledPosition!=new Vector2(native.Word(0xd00c)/256f,native.Word(0xd00a)/256f) || sampledControl!=cutscene || (kind==4 || native[0xd005]<8) && sampledDirection!=native[0xd008] ||
                         !cutscene && sampledMode!=native[0xd030] ||
                         cutscene && (sampledSpeed!=native[0xd010] || sampledAngle!=native[0xd009] ||
@@ -115,6 +151,75 @@ public sealed partial class ValidationRoot
                     _runtimeState.ReadWramByte(AgesWramAddress.wMenuDisabled)!=0 || driver.ReactionStarted || driver.AftermathStarted,
                     "Nayru cancellation must retire native motion and release only its current control/masks.");
             }
+            owner.Cancel(); _entities.Clear();
+        }
+    }
+
+    private void CheckNayruGreetingCountdown()
+    {
+        foreach (bool batched in new[] { false, true })
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetGlobalFlag(GlobalFlag.IntroDone, false);
+            LoadNayruIntroValidationRoom();
+            var owner = _roomEvents.Get<NayruIntroEvent>();
+            var host = (ICutsceneCommandHost)owner;
+            host.RunNativeHandler("SetupNayruPossessionScene");
+            F1Set(owner, "_nayruStage", NayruStage.Script);
+            var source = new NayruIntroEventDatabase().Commands[0].Source;
+            owner.CommandRunner.Start([new CutsceneWaitFramesCommand(source with { Opcode = "waitframes" }, 100),
+                new CutsceneEndCommand(source with { CommandIndex = 1, Opcode = "scriptend" })]);
+            Vector2 origin = new(0x78, 0x30);
+            _player.WarpTo(origin);
+            _player.BeginCutsceneControl(owner: owner);
+            _player.RequestExternalNativeLinkId(owner, SpecialObjectId.LinkCutscene, 3);
+            _player.SetNativeCutsceneAnimation(1);
+            _runtimeState.SetWramByte(AgesWramAddress.wWarpsDisabled, 1);
+            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, (int)origin.X, (int)origin.Y)
+                { CompanionDispatchEnabled = true };
+            native.InitializeLinkGameplay();
+            native[0xcc6e] = 1;
+            native[0xd001] = 8; native[0xd002] = 3; native[0xd004] = 1; native[0xd005] = 1;
+            // Deliver the actual Ralph greeting signal to both source handlers.
+            native[0xcfd0] = 0x0a;
+            host.RunNativeHandler("SignalNayruGreeting");
+            int visits = 0;
+            StepGameplayUpdates(31, Vector2.Zero, batched: batched, afterUpdate: () =>
+            {
+                native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter, afterLink: () =>
+                {
+                    visits++;
+                    var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                    if (native[0xd005] == 2)
+                    {
+                        foreach (var (field, expected) in new (string, int)[]
+                        {
+                            ("state", native[0xd004]), ("substate", native[0xd005]), ("counter1", native[0xd006])
+                        })
+                            FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != expected,
+                                $"Nayru greeting visit {visits}: actual {field}={value}/{expected}.");
+                        FailIf(slot.fields.ContainsKey("angle") || slot.fields.ContainsKey("speed"),
+                            "Greeting countdown must not claim the retained motion registers.");
+                    }
+                    else
+                        FailIf(native[0xd005] != 3 || native[0xd006] != 0 ||
+                            !slot.fields.TryGetValue("state", out var state) || Convert.ToInt32(state) != 1 ||
+                            !slot.fields.TryGetValue("substate", out var substate) || Convert.ToInt32(substate) != 3 ||
+                            slot.fields.ContainsKey("counter1") || _runtimeState.ReadWramByte(0xd030) != native[0xd030],
+                            "The terminal greeting visit must select the next animation without retaining an active countdown.");
+                });
+            });
+            FailIf(visits != 31, "Greeting signal must execute 30 native countdown visits and its zero handoff.");
+            host.RunNativeHandler("SignalImpaReveal");
+            native[0xcfd0] = 0x0e;
+            StepGameplayUpdates(1, Vector2.Zero, batched: batched, afterUpdate: () =>
+                native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter, afterLink: () =>
+                {
+                    FailIf(native[0xd005] != 4 || _player.NativeDispatchState != native[0xd004] ||
+                        _player.NativeDispatchSubstate(1) != native[0xd005] ||
+                        _runtimeState.ReadWramByte(0xd030) != native[0xd030],
+                        "Impa reveal must advance the actual Link phase to the native reaction wait.");
+                }));
             owner.Cancel(); _entities.Clear();
         }
     }
@@ -165,6 +270,57 @@ public sealed partial class ValidationRoot
         owner.Cancel(); _entities.Clear();
     }
 
+
+    private void CheckRalphLinkedSwordPhysicalOrder()
+    {
+        ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false); LoadNayruIntroValidationRoom();
+        var owner=_roomEvents.Get<NayruIntroEvent>();
+        var ralph=owner.ActorRegistry["Ralph"];
+        var adapter=_entities.EntityAdapters<DeferredCutsceneNpcRoomEntity>().Single(entity=>ReferenceEquals(entity.Node,ralph));
+        for(int visit=0;visit<20&&adapter.NativeInitializationPending;visit++) StepGameplayUpdates(1,Vector2.Zero);
+        FailIf(adapter.NativeInitializationPending,"Ralph must own initialized graphics before the linked-sword source test.");
+        var source=new NayruIntroEventDatabase().Commands[0].Source;
+        F1Set(owner,"_nayruStage",NayruStage.Script);
+        owner.CommandRunner.Start([new CutsceneWaitFramesCommand(source,1000),new CutsceneEndCommand(source with {CommandIndex=1,Opcode="scriptend"})]);
+        // The published scene frees audience pages below Ralph before the
+        // source helper allocates its sword; reuse a genuine lower page.
+        int parentIndex=_entities.InteractionSlot(ralph);
+        var lower=_entities.EntityAdapters<DeferredCutsceneNpcRoomEntity>()
+            .First(entity=>!ReferenceEquals(entity.Node,ralph)&&_entities.InteractionSlots.RequireIndex(entity)<parentIndex);
+        _entities.RetireEntity(lower);
+        ((ICutsceneCommandHost)owner).RunNativeHandler("SpawnRalphSword");
+        var sword=_entities.EntityAdapters<LinkedSwordRoomEntity>().Single();
+        int childIndex=_entities.InteractionSlots.RequireIndex(sword);
+        FailIf(childIndex>=parentIndex,"Ralph's linked sword must occupy a real earlier interaction slot.");
+        int parent=0xd040+parentIndex*256, child=0xd040+childIndex*256;
+        var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,(int)_player.Position.X,(int)_player.Position.Y);
+        native.InitializeLinkGameplay();native[parent]=1;native[parent+1]=0x37;
+        native[parent+11]=(byte)ralph.Position.Y;native[parent+13]=(byte)ralph.Position.X;
+        native.AdvanceInteractions();
+        for(int i=0;i<childIndex;i++) native[0xd040+i*256]=1;
+        native.CreateLinkedSwordAt(parent);
+        for(int i=0;i<childIndex;i++) native[0xd040+i*256]=0;
+        FailIf(native[child]!=1||native[child+1]!=0x5e,"Original helper must allocate the matching earlier physical slot.");
+        owner.ActorRegistry.SetAnimation("Ralph",4);
+        native.SetInteractionAnimationAt(parent,4);
+        int changes=0,previous=-1;
+        for(int visit=0;visit<90;visit++)
+        {
+            StepGameplayUpdates(1,Vector2.Zero);
+            native.AdvanceInteractions();
+            var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][childIndex];
+            FailIf(!physical.fields.TryGetValue("var37",out var selector)||Convert.ToInt32(selector)!=native[child+0x37]||
+                ralph.CurrentAnimationParameter!=native[parent+0x21]||ralph.CurrentAnimationCounter!=native[parent+0x20],
+                $"Ralph earlier sword visit {visit}: selector {selector}/{native[child+0x37]}, parent parameter {ralph.CurrentAnimationParameter}/{native[parent+0x21]}, counter {ralph.CurrentAnimationCounter}/{native[parent+0x20]}.");
+            if (sword.Node.Visible)
+                FailIf(!physical.fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=native[child+0x1c],
+                    $"Ralph earlier sword visit {visit}: actual palette {palette}/{native[child+0x1c]}.");
+            if(previous!=native[child+0x37]) changes++;
+            previous=native[child+0x37];
+        }
+        FailIf(changes<2,"The original sword animation must exercise actual selector changes.");
+        owner.Cancel();_entities.Clear();
+    }
 
     private void CheckRalphSameFacing()
     {
@@ -290,6 +446,9 @@ public sealed partial class ValidationRoot
         native.Word(at+0x18,address);
         native[0xcc00]=(byte)_entities.FrameCounter; native.AdvanceInteractions();
         context.UpdateNativeHandler(hold.Handler,null,hold.Frames-1,hold.Frames,hold.Payload);
+        // This fixture enters the recovery script after the earlier ghost
+        // reaction has been consumed in the source physical slot.
+        SomariaPrivate<HashSet<string>>(owner,"_ghostReactionActors").Remove("Ralph");
         var lane=SomariaPrivate<ActorOwnedCutsceneScript>(owner,"_ralphPossessionScript");
         // This fixture isolates the admitted native Ralph handler. The full
         // cold-boot TAS exercises object-pass admission and physical ordering.
@@ -298,7 +457,7 @@ public sealed partial class ValidationRoot
             System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
         for(int visits=1;visits<=300;visits++)
         {
-            adapter.Update(FixedUpdateClock.UpdateDelta,_player);
+            adapter.UpdateFrame(new RoomEntityFrame(_player,_entities.FrameCounter,false), []);
             advance.Invoke(owner,null);
             native[0xcc00]=(byte)(_entities.FrameCounter+visits); native.AdvanceInteractions();
             Vector2 expected=new(native.Word(at+12)/256f,native.Word(at+10)/256f);
@@ -356,6 +515,30 @@ public sealed partial class ValidationRoot
         owner.Cancel();_entities.Clear();
     }
 
+    private void CheckNayruGreetingAppearance()
+    {
+        ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false); LoadNayruIntroValidationRoom();
+        var owner=_roomEvents.Get<NayruIntroEvent>();
+        var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,(int)_player.Position.X,(int)_player.Position.Y)
+            { CompanionDispatchEnabled=true };
+        native.InitializeLinkGameplay(); native[0xcc6e]=1;
+        native[0xd001]=8; native[0xd002]=3; native[0xd004]=0; native[0xd005]=0; native[0xcfd0]=0;
+        // Enter the actual bear-triggered subtype, not a staged state1 pose.
+        typeof(NayruIntroEvent).GetMethod("BeginNayruTrigger",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(owner,null);
+        StepGameplayUpdates(1,Vector2.Zero);
+        native.UpdateGameplay(0,0,0xff,1);
+        CheckNayruAppearanceFields(native,3);
+        owner.Cancel(); _entities.Clear();
+    }
+
+    private void CheckNayruAppearanceFields(SomariaRom native,int kind)
+    {
+        var slot=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0];
+        foreach(var (name,offset) in new (string,int)[] { ("visible_flags",0x1a),("oam_flags_backup",0x1b),("oam_flags",0x1c) })
+            FailIf(!slot.fields.TryGetValue(name,out var value) || Convert.ToInt32(value)!=native[0xd000+offset],
+                $"Nayru Link subtype {kind}: actual source appearance {name} differs.");
+    }
+
     private void CheckNayruLinkCoordinateHandoffs()
     {
         foreach(int kind in new[]{3,4})
@@ -368,12 +551,36 @@ public sealed partial class ValidationRoot
             native[0xd001]=8; native[0xd002]=(byte)kind; native[0xd004]=(byte)(kind==3 ? 1 : 0);
             native[0xd005]=0; native[0xcfd0]=9; native[0xd009]=24; native[0xd010]=0x5a;
             native.Word(0xd00a,(int)(initial.Y*256)); native.Word(0xd00c,(int)(initial.X*256));
+            // The aftermath is allocated after the vignette bank clear,
+            // not by the normal Link state-zero handler.
+            if (kind == 4)
+            {
+                native[0xd029] = 0;
+                _player.ClearNativeLinkRegistersForRoomLoad();
+                // The fixture declares incoming nonzero motion on the fresh
+                // aftermath object, after the original bank-clear boundary.
+                // Stage those same bytes after the real clear in the clone.
+                F1Set(_player,"_topDownMovementSpeedRaw",0x5a);
+                _player.SetNativeCutsceneAngle(24);
+                // The original vignette retains the cutscene control owner
+                // while the fresh Link special object is being allocated.
+                _player.BeginCutsceneControl(owner: owner);
+            }
             native.UpdateGameplay(0,0,0xff,1);
             if (kind==3) ((ICutsceneCommandHost)owner).RunNativeHandler("SetupNayruPossessionScene");
             else owner.BeginNayruAftermath();
             FailIf(_player.PrecisePosition!=new Vector2(native.Word(0xd00c)/256f,native.Word(0xd00a)/256f) ||
                 _player.NativePlanarSpeed!=native[0xd010] || _player.NativePlanarAngle!=native[0xd009],
                 $"linkCutscene{kind} coordinate-high handoff must preserve incoming low bytes and motion registers.");
+            if (kind == 4)
+            {
+                StepGameplayUpdates(1, Vector2.Zero);
+                CheckNayruAppearanceFields(native,4);
+                FailIf(!_player.NativeObjectSlotAllocated || _player.NativeDamageAccumulator != native[0xd029] ||
+                    _player.NativeDispatchId != native[0xd001] || _player.NativeDispatchSubId != native[0xd002] ||
+                    _player.NativeDispatchState != native[0xd004] || _player.NativeDispatchSubstate(1) != native[0xd005],
+                    "Aftermath cutscene state zero must not initialize normal Link's damage fraction.");
+            }
             owner.Cancel(); _entities.Clear();
         }
     }

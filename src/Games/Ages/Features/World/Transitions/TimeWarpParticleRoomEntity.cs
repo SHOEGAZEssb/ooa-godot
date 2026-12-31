@@ -10,6 +10,8 @@ internal sealed partial class TimeWarpParticleRoomEntity : TransitionOffsetNode2
     private readonly Texture2D _texture;
     private readonly Vector2 _textureOffset;
     private readonly int _speedFixed;
+    // partData $2b selects bank zero and the palette of the actual particle texture.
+    internal int NativeRenderOamFlags { get; }
     internal int Subid { get; }
     internal int State { get; private set; }
     internal int Speed => _speedFixed * 5 / 32;
@@ -27,6 +29,7 @@ internal sealed partial class TimeWarpParticleRoomEntity : TransitionOffsetNode2
         _beam = beam;
         _speedFixed = record.SpeedFixed;
         Subid = record.SubId;
+        NativeRenderOamFlags = data.ParticlePalette;
         AssetRoot = AgesGameContent.AssetRoot;
         Name = $"TimeWarpParticle_2b_{Subid:x2}";
         ZIndex = ObjectDrawPriority.FromVisible(data.ParticlePriority);

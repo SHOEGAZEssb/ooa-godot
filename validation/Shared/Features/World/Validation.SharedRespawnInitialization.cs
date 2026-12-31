@@ -28,10 +28,16 @@ public sealed partial class ValidationRoot
                 Vector2 start=new(88.25f,directHole?72.5f:64.5f),respawn=new(40,40);
                 player.WarpTo(start);player.Face(Vector2I.Down);player.SetLocalRespawnPosition(respawn,Vector2I.Down);
                 var native=new BraceletRom(room,start,2,activeRing,game:game);native.LoadSave(rooms.SaveData);native.InitializeWalkingAnimation();
+                native.InitializeLinkOamVariables();
+                player.InitializeNativeLinkCollisionProperties();
                 native[0xd01a]=0xc1; // declared initialized ordinary Link presentation.
+                player.PublishNativeLinkVisibility(0xc1);
                 native[0xcc21]=40;native[0xcc22]=40;native[0xcc23]=2;
                 var seed=entities.Random.CaptureState();native[0xff94]=seed.Rng1;native[0xff95]=seed.Rng2;
                 var sounds=root._sound.AttachPlayRequestAudit();int updates=0;bool checkVar35=false;
+                bool recoveryWallProbe=false;
+                bool requireSpeedOnNextTerminal = false;
+                int priorNativeState=native[0xd004],priorNativeSubstate=native[0xd005];
                 void Step(int count=1)=>app.Step(count,Vector2.Zero,batched:batched,afterUpdate:()=>
                 {
                     native.UpdateLinkItems(entities.FrameCounter,0);
@@ -41,10 +47,52 @@ public sealed partial class ValidationRoot
                         player.NativeNormalStateForInteraction!=(native[0xd004]==1),
                         context+$": XY/visibility/state runtime{player.PrecisePosition}/{player.Visible}/{player.NativeNormalStateForInteraction}, native{expected}/{native[0xd01a]:x2}/{native[0xd004]:x2}:{native[0xd005]:x2}.");
                     FailIf(memory.ReadField("wLinkForceState")!=native[0xcc4f] || memory.ReadField("wLinkStateParameter")!=native[0xcc51] ||
-                        player.HealthQuarters!=native[game==OracleGame.Ages?0xc6aa:0xc6a2],context+": native request, parameter or health differs.");
+                        player.HealthQuarters!=native[game==OracleGame.Ages?0xc6aa:0xc6a2],context+$": native request {memory.ReadField("wLinkForceState"):x2}/{native[0xcc4f]:x2}, parameter {memory.ReadField("wLinkStateParameter"):x2}/{native[0xcc51]:x2}, health {player.HealthQuarters}/{native[game==OracleGame.Ages?0xc6aa:0xc6a2]} differs.");
                     if(native[0xd004]==2)
                         FailIf(memory.ReadWramByte(0xd005)!=native[0xd005] || memory.ReadWramByte(0xd006)!=native[0xd006],
                             context+$": native respawn substate/counter runtime{memory.ReadWramByte(0xd005):x2}/{memory.ReadWramByte(0xd006):x2}, native{native[0xd005]:x2}/{native[0xd006]:x2}.");
+                    bool terminalRespawn = priorNativeState == 2 && priorNativeSubstate == 3 && native[0xd004] == 1;
+                    if (terminalRespawn && recoveryWallProbe)
+                    {
+                        // A separate raw-substate test deliberately jumps
+                        // into recovery without the coordinate-copy owner.
+                        // Only the genuine substate2->3 path certifies angle.
+                        var physical = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                        FailIf(!physical.fields.TryGetValue("angle", out var angle) || Convert.ToInt32(angle) != native[0xd009],
+                            context + ": terminal state02 must retain the actual respawn coordinate-copy angle.");
+                        bool actualSpeed = physical.fields.TryGetValue("speed", out var speed);
+                        FailIf(requireSpeedOnNextTerminal && !actualSpeed || actualSpeed && Convert.ToInt32(speed) != native[0xd010],
+                            context + ": terminal state02 retained source speed differs.");
+                        requireSpeedOnNextTerminal = false;
+                    }
+                    recoveryWallProbe = native[0xd004] == 2 && native[0xd005] == 3 &&
+                        (recoveryWallProbe || priorNativeState == 2 && priorNativeSubstate == 2);
+                    priorNativeState = native[0xd004]; priorNativeSubstate = native[0xd005];
+                    if (native[0xd004] == 2)
+                    {
+                        var physical = TasObjectSlots.Capture(session,player,true).Slots["special"][0];
+                        foreach (var (field,offset) in new (string,int)[] { ("oam_flags",0x1c),("oam_flags_backup",0x1b),("collision_type",0x24),("visible_flags",0x1a) })
+                            FailIf(!physical.fields.TryGetValue(field,out var palette) || Convert.ToInt32(palette)!=native[0xd000+offset],
+                                context + $": retained actual respawn {field} {palette}/{native[0xd000+offset]}.");
+                    }
+                    if (native[0xd004] == 2 && (native[0xd005] == 2 || recoveryWallProbe))
+                    {
+                        var physical = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                        FailIf(!physical.fields.TryGetValue("angle", out var angle) ||
+                            Convert.ToInt32(angle) != native[0xd009],
+                            context + ": actual respawn coordinate copy must reset and retain movement angle.");
+                    }
+                    if (native[0xd004] == 2 && native[0xd005] == 3)
+                    {
+                        var physical = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                        FailIf(!physical.fields.TryGetValue("visible_flags", out var flags) ||
+                            Convert.ToInt32(flags) != native[0xd01a],
+                            context + $": recovery must publish and retain the whole native visible byte: published={player.NativeLinkVisibilityPublished}, runtime=${memory.ReadWramByte(0xd01a):x2}, native=${native[0xd01a]:x2}.");
+                        if (recoveryWallProbe)
+                            FailIf(!physical.fields.TryGetValue("var33", out var walls) ||
+                                Convert.ToInt32(walls) != native[0xd033],
+                                context + ": recovery must publish and retain the source adjacent-wall probe.");
+                    }
                     if(native[0xd004]==2 && native[0xd005] is 1 or 5)
                         foreach(int address in new[]{0xd020,0xd021,0xd022,0xd023,0xd030,0xd031})
                             FailIf(memory.ReadWramByte(address)!=native[address],
@@ -63,6 +111,16 @@ public sealed partial class ValidationRoot
                 }
                 else
                 {
+                    // The preceding case retained its parameter byte. Stage
+                    // identical ordinary source registers before the warmup.
+                    memory.SetField("wLinkForceState", 0); native[0xcc4f] = 0;
+                    memory.SetField("wLinkStateParameter", 0); native[0xcc51] = 0;
+                    // A real normal visit establishes the speed owner before
+                    // the request; neither state02 nor coordinate copy writes it.
+                    Step();
+                    FailIf(!player.NativePlanarMotionPublished || player.NativePlanarSpeed != native[0xd010],
+                        "The respawn fixture must establish the actual preceding ground speed.");
+                    requireSpeedOnNextTerminal = true;
                     player.RequestForcedRespawn();native[0xcc4f]=2;
                     memory.SetField("wLinkStateParameter",(byte)requested);native[0xcc51]=(byte)requested;
                     Step();
@@ -98,6 +156,9 @@ public sealed partial class ValidationRoot
                 bool scrollHeld=false,returned=false,consumed=false;
                 void HoldInvisibleCounter()
                 {
+                    // The recovery source must replace a stale wall byte,
+                    // not publish zeros based on the respawn state alone.
+                    memory.SetWramByte(0xd033,0xa5);native[0xd033]=0xa5;
                     memory.SetField("wScrollMode",0x80);native[0xcd00]=0x80;Step(3);
                     FailIf(native[0xd006]!=4 || player.FloorDoorRespawnCounter!=4,
                         "State02 substate2 must reload its shared counter to$04 while scroll bit7 is held.");
@@ -144,7 +205,12 @@ public sealed partial class ValidationRoot
                     memory.SetWramByte(0xd006,1);native[0xd006]=1;Step();
                     FailIf(native[0xd004]!=1 || !player.NativeNormalStateForInteraction || memory.ReadWramByte(0xd005)!=0,
                         "Recovery must consume the live counter and clear substate at initLinkState.");
-                    player.RequestForcedRespawn();native[0xcc4f]=2;native[0xcc51]=2;Step(2);
+                    player.RequestForcedRespawn();native[0xcc4f]=2;native[0xcc51]=2;Step();
+                    FailIf(!player.NativeLinkVisibilityPublished || memory.ReadWramByte(0xd01a)!=native[0xd01a],
+                        "Incoming state02 selection must retain the previous actually published visibility byte.");
+                    Step();
+                    FailIf(!player.NativeLinkVisibilityPublished || memory.ReadWramByte(0xd01a)!=native[0xd01a],
+                        "Respawn hide must clear only bit7 of the retained visibility byte.");
                     memory.SetWramByte(0xd005,0);native[0xd005]=0;
                     memory.SetField("wLinkStateParameter",1);native[0xcc51]=1;Step();
                     FailIf(player.Visible || native[0xd005]!=1,

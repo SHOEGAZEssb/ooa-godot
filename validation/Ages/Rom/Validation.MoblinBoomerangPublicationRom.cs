@@ -44,9 +44,11 @@ public sealed partial class ValidationRoot
                 byte collision=(byte)(scenario==7?0x11:scenario==8?0x1e:0x1f);
                 _currentRoom.SetPositionTileAndCollision(initial,_currentRoom.GetMetatile(initial),collision,0);
             }
-            var actor=new MoblinBoomerangProjectile(parent,_currentRoom,initial,angle,data.MoblinBoomerang,_runtimeState);
+            FailIf(!_entities.TryCreatePart(new MoblinBoomerangSpawn(parent,initial,angle)),
+                "Native boomerang publication fixture requires a free PART slot.");
+            var adapter=(MoblinBoomerangRoomEntity)F1Parts.Resolve(0)!;
+            var actor=(MoblinBoomerangProjectile)adapter.Node;
             actor.Position=initial; // declared retained words after allocation, separate from fresh birth.
-            var adapter=new MoblinBoomerangRoomEntity(actor);F1Parts.Bind(adapter,0);_entities.AddEntity(adapter);
             var seed=_random.CaptureState();var native=new SomariaRom(_saveData,seed,_currentRoom,0,120,120)
                 {HostileEnemiesEnabled=true,HostilePartsEnabled=true,PostObjectCollisionsEnabled=false};
             native.InitializeLinkGameplay();native[0xcd00]=0;native[0xcc8a]=1;native[AgesWramAddress.wWarpsDisabled]=1;
@@ -78,6 +80,14 @@ public sealed partial class ValidationRoot
                     SomariaPrivate<int>(animation,"_frameCounter")!=native[at+0x20]||animation.CurrentParameter!=native[at+0x21])||
                     probes!=1||enemyProbes!=1||!enemyObserved.SequenceEqual(expectedEnemy)||Enumerable.Range(0,4).Any(i=>observed[i]!=native[0xcec0+i]),
                     $"Moblin PART$21/scenario{scenario}/angle${angle:x2}/fraction{fractional}/update{updates}: done{actor.Finished}/{native[at]==0}, XY{actor.Position}/{native.Word(at+12)/256f},{native.Word(at+10)/256f}, return{actor.Returning}/{native[at+4]}, C{actor.Counter}/{native[at+6]}, speed${actor.SpeedRaw:x2}/${native[at+16]:x2}, clock{SomariaPrivate<int>(animation,"_frameCounter")}/{native[at+0x20]}, scratch[{string.Join(',',observed)}]/[{string.Join(',',Enumerable.Range(0,4).Select(i=>native[0xcec0+i]))}].");
+                if (!actor.Finished)
+                {
+                    FailIf(actor.NativeParentAddress != native.Word(at+0x16),
+                        "Live returning boomerang must retain the actual bound parent relationship.");
+                    if (actor.NativeState != 0)
+                        FailIf(actor.NativeCollisionRadius!=native[at+0x26] || actor.NativeCollisionRadius!=native[at+0x27] ||
+                            actor.NativeDamage!=native[at+0x28],"Actual boomerang collision geometry or damage differs.");
+                }
                 FailIf((int)parent.State!=native[owner+4]||parent.Position!=new Vector2(native.Word(owner+12)/256f,native.Word(owner+10)/256f)||
                     SomariaPrivate<int>(parent,"_counter")!=native[owner+6]||SomariaPrivate<int>(parent,"_angle")!=native[owner+9]||
                     parent.State==BoomerangMoblinCharacterMoblinState.WaitingForBoomerang&&SomariaPrivate<bool>(parent,"_boomerangReturned")!=(native.Word(owner+0x18)==0),

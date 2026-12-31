@@ -78,6 +78,7 @@ internal sealed class TingleEvent : IRoomEvent
             case TingleEventStage.ItemCheck:
                 // checkabutton proceeds to jumpifitemobtained, whose native
                 // handler yields before either chart branch executes.
+                _context.Player.ApplyNativeScriptProtection();
                 _alreadyHasChart = _context.Inventory.HasTreasure(_record.IslandChartTreasure);
                 _stage = TingleEventStage.ItemChecked;
                 break;

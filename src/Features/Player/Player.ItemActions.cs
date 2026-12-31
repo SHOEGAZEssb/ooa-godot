@@ -392,6 +392,8 @@ public partial class Player
 
 	private void AdvanceHarpAction()
 	{
+		// harpFluteParent.s state1 clears bit7 before each note/animation visit.
+		SetNativeLinkCollisionEnabled(false);
 		_harpActionUpdate++;
 		_world.AdvanceHarp(this, _harpActionUpdate);
 		AdvanceHarpPose();
@@ -399,6 +401,7 @@ public partial class Player
 		if (_harpActionUpdate < _harpActionFrames)
 			return;
 
+		SetNativeLinkCollisionEnabled(true); // terminal parent visit restores bit7.
 		int completedSong = _inventory.RuntimeState.ReadWramByte(0xd501)==TreasureId.Flute ? 0xff : _inventory.SelectedHarpSong;
 		if (completedSong==0xff) _world.CompleteHarp(this,completedSong);
 		ClearParentItem5(TreasureId.Harp);
@@ -485,7 +488,9 @@ public partial class Player
     internal void AdvanceShooterWeapon()
     {
         if (!NativeShooterChildActive) return;
-        NativeShooterWeapon.Advance(_inventory.RuntimeState, ObjectCollisionDatabase.For(AssetRoot).ItemAttributes(ItemId.Shooter));
+        NativeShooterWeapon.Advance(_inventory.RuntimeState,
+            ObjectCollisionDatabase.For(AssetRoot).ItemAttributes(ItemId.Shooter),
+            ItemGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(ItemId.Shooter));
     }
 
     internal void UpdateShooterWeaponPost()

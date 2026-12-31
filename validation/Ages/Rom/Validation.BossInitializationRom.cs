@@ -3,6 +3,63 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    // The native miniboss handlers publish both masks, not the
+    // separate boss-death collision/menu gate.
+    [Godot.IgnoreMember]
+    private void ValidateMinibossIntroControlRom()
+    {
+        foreach (var (id, room) in new (int, int)[] { (0x70,0x18), (0x71,0x34), (0x72,0x4d), (0x73,0x80) })
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(4,room);
+            var owner = _entities.EntityAdapters<IRoomEntity>().Single(entity => id switch
+            {
+                0x70 => entity.PresentationNode is GiantGhiniBoss,
+                0x71 => entity.PresentationNode is SwoopBoss,
+                0x72 => entity.PresentationNode is SubterrorBoss,
+                _ => entity.PresentationNode is ArmosWarriorActor
+            });
+            F1Retain(owner);
+            _player.WarpTo(new(80,112));
+            _runtimeState.SetField("wDisabledObjects",0); _runtimeState.SetField("wMenuDisabled",0);
+            _runtimeState.SetField("wScrollMode",1); _runtimeState.SetField("wcc93",1);
+            _entities.EnableLinkCollisionsAndMenu();
+            if (owner.Node is EnemyCharacter boss) boss.Health=8;
+            if (id != 0x73)
+            {
+                F1Set(owner.Node,"_initialized",true);
+                F1Set(owner.Node,"_shuttersClosed",(Func<bool>)(() => false));
+            }
+            var native = F1Native(id,0,id==0x73?0:8,owner.Node.Position);
+            native[0xcc8a]=native[0xcc02]=0; native[0xcd00]=1; native[0xcc93]=1;
+            ((IFixedRoomEntity)owner).UpdateFrame(new(_player,_entities.FrameCounter,false,null),[]);
+            F1Enemy(native);
+            FailIf(native[0xcc8a] != 1 || native[0xcc02] != 1 ||
+                _runtimeState.ReadField("wDisabledObjects") != native[0xcc8a] ||
+                _runtimeState.ReadField("wMenuDisabled") != native[0xcc02] ||
+                _entities.LinkCollisionsAndMenuDisabled,
+                $"ENEMY ${id:x2}: intro must publish original Link and menu mask before other visits.");
+
+            if (id == 0x70)
+            {
+                F1Set(owner.Node,"_state",GiantGhiniBossBossState.IntroFlicker);
+                F1Set(owner.Node,"_counter",1); native[0xd085]=2; native[0xd086]=1;
+            }
+            else if (id == 0x72)
+            {
+                F1Set(owner.Node,"_substate",3); native[0xd085]=3; native[0xcba0]=0;
+            }
+            else { _entities.Clear(); continue; }
+
+            ((IFixedRoomEntity)owner).UpdateFrame(new(_player,_entities.FrameCounter,false,null),[]);
+            F1Enemy(native);
+            FailIf(native[0xcc8a]!=0 || native[0xcc02]!=0 ||
+                _runtimeState.ReadField("wDisabledObjects")!=native[0xcc8a] ||
+                _runtimeState.ReadField("wMenuDisabled")!=native[0xcc02],
+                $"ENEMY ${id:x2}: actual source completion must release both intro masks.");
+            _entities.Clear();
+        }
+    }
+
     [Godot.IgnoreMember]
     private void ValidateBossInitializationRom()
     {

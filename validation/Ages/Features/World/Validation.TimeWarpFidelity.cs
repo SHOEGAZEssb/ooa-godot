@@ -152,11 +152,11 @@ public sealed partial class ValidationRoot
         for (int x = -9; x <= 9; x++)
         {
             var portal = new TimePortal();
-            portal.InitializePlaced(record, _currentRoom, true, _saveData, () => 0, _ => { });
+            portal.InitializePlaced(record, _currentRoom, _saveData, () => 0, _ => { });
             portal.UpdateFrame(0); // state zero performs the original tile/graphics gate.
             portal.UpdateFrame(1);
             bool expected = x >= -8 && x < 8 && y >= -8 && y < 8;
-            bool contact = portal.CheckLinkContact(center + new Vector2(x, y));
+            bool contact = portal.CheckLinkContact(center + new Vector2(x, y), new Vector2(6, 6));
             FailIf(contact != expected, $"$e1 collision at ({x},{y}) must use unsigned summed-radius window [-8,7].");
             portal.Free();
         }
@@ -168,14 +168,14 @@ public sealed partial class ValidationRoot
         temporary.InitializeTemporary(database.TemporaryVisual, _currentRoom, center, _saveData);
         _player.WarpTo(center);
         temporary.UpdateFrame(2, _player);
-        FailIf(temporary.CheckLinkContact(center) || temporary.CurrentPalette != 1,
+        FailIf(temporary.CheckLinkContact(center, _player.NativeLinkCollisionRadii) || temporary.CurrentPalette != 1,
             "$de state 0 accepted arrival contact or advanced its palette before initialization finished.");
         temporary.UpdateFrame(4, _player);
-        FailIf(temporary.CheckLinkContact(center) || temporary.CurrentPalette != 2,
+        FailIf(temporary.CheckLinkContact(center, _player.NativeLinkCollisionRadii) || temporary.CurrentPalette != 2,
             "$de state 1 must cycle its palette while waiting for Link to leave.");
         _player.WarpTo(center + new Vector2(-9, 0));
         temporary.UpdateFrame(5, _player);
-        FailIf(temporary.CheckLinkContact(_player.Position),
+        FailIf(temporary.CheckLinkContact(_player.Position, _player.NativeLinkCollisionRadii),
             "$de negative collision edge -9 must remain inside the summed-radius window.");
         _player.WarpTo(center + new Vector2(9, 0));
         temporary.UpdateFrame(6, _player);
@@ -228,6 +228,29 @@ public sealed partial class ValidationRoot
                 FailIf((portal is not null) != (rom[address] != 0) || portal is not null &&
                     (!portal.Temporary || portal.Position != new Vector2(rom[address + 0x0d], rom[address + 0x0b])),
                     "Temporary portal watchdog must allocate the same first free state-zero slot and position as the ROM.");
+                if (portal is not null)
+                {
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4),
+                        ("anim_counter", 0x20), ("anim_parameter", 0x21), ("visible_flags", 0x1a) })
+                        FailIf(captured.fields[field] is not int value || value != rom[address + offset],
+                            $"Temporary portal TAS {field} differs from ROM.");
+                    FailIf(Convert.ToInt32(captured.fields["x_fixed"]) != rom.Word(address + 12) ||
+                        Convert.ToInt32(captured.fields["y_fixed"]) != rom.Word(address + 10) ||
+                        Convert.ToInt32(captured.fields["z_fixed"]) != unchecked((short)rom.Word(address + 14)) ||
+                        captured.fields["visible"] is not bool visible || visible != ((rom[address + 0x1a] & 0x80) != 0),
+                        "Temporary portal TAS position/visibility differs from ROM.");
+                    if (portal.NativeState != 0)
+                    {
+                        FailIf(captured.fields["var03"] is not int packedValue || packedValue != rom[address + 3],
+                            "Temporary portal TAS captured tile differs from ROM.");
+                        foreach (var (field, offset) in new (string, int)[] { ("collision_radius_y", 0x26), ("collision_radius_x", 0x27) })
+                            FailIf(captured.fields[field] is not int value || value != rom[address + offset],
+                                $"Temporary portal TAS {field} differs from ROM.");
+                    }
+                    else
+                        FailIf(portal.NativeCollisionRadius.HasValue, "Pending temporary portal published its radii before the native visit.");
+                }
             }
         }
 
@@ -253,13 +276,129 @@ public sealed partial class ValidationRoot
         FailIf(rom[first] == 0 || rom[second] != 0 ||
             _entities.InteractionSlots.At(2)?.PresentationNode is not TimePortal { Temporary: true, NativeInitializationPending: false } ||
             _entities.InteractionSlots.At(3) is not null ||
+            _runtimeState.ReadWramByte(first) != rom[first] ||
+            _runtimeState.ReadWramByte(second) != rom[second] ||
             _runtimeState.ReadWramByte(AgesWramAddress.wcddd) != rom[AgesWramAddress.wcddd] || rom[AgesWramAddress.wcddd] != 2,
             "The live portal visit must refresh the watchdog and delete a duplicate only in a later slot.");
         Watchdog();
+
+        // Execute the actual state-two visits in both engines, including a
+        // full palette cycle and animation frame boundary. The native
+        // OAM backup is unchanged by the live palette rotation.
+        for (int frame = 0; frame < 16; frame++)
+        {
+            rom[0xcc00] = (byte)frame; // wFrameCounter
+            _entities.UpdateNativeInteractionPass(_player, frame, lcdDisabled: true);
+            Visit(first);
+            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2];
+            foreach (var (field, offset) in new (string, int)[] { ("oam_flags_backup", 0x1b), ("oam_flags", 0x1c), ("oam_tile_base", 0x1d),
+                        ("anim_counter", 0x20), ("anim_parameter", 0x21), ("visible_flags", 0x1a) })
+                FailIf(captured.fields[field] is not int value || value != rom[first + offset],
+                    $"Temporary portal frame {frame}: {field} differs from native.");
+            FailIf(captured.fields["animation_pointer"] is not int cursor || cursor != rom.Word(first + 0x22),
+                $"Temporary portal frame {frame}: animation cursor differs from native.");
+        }
+
+        // The menu gate clears only the high visibility bit; reopening the
+        // menu resumes the live portal without changing its low flags.
+        foreach (byte menu in new byte[] { 1, 0 })
+        {
+            _runtimeState.SetField("wMenuDisabled", menu);
+            rom[menuAddress] = menu;
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            Visit(first);
+            var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2].fields;
+            FailIf(fields["visible_flags"] is not int flags || flags != rom[first + 0x1a],
+                $"Temporary portal menu={menu}: actual visible byte differs from native.");
+        }
+
+        // A saved portal allocated by room entry receives its state-zero
+        // visit on the first restricted incoming scroll pass, not one update
+        // after the initial scroll presentation.
+        _entities.Clear();
+        for (int offset = 0; offset < 0x40; offset++) rom[first + offset] = 0;
+        rom[AgesWramAddress.wcddd] = 1;
+        native.Call(0x7a3a, 2);
+        _entities.BeginScreenTransition(0, _currentRoom, Vector2.Right * _currentRoom.Width, _player);
+        _runtimeState.SetField("wMenuDisabled", 0);
+        _runtimeState.SetField("wScrollMode", 8);
+        rom[0xcd00] = 8;
+        _entities.DispatchScrollingObjects(_player);
+        Visit(first);
+        var incoming = _entities.Entities<TimePortal>().Single(portal => portal.Temporary);
+        FailIf(incoming.NativeState != rom[first + 4] || incoming.NativeShortPosition != rom[first + 3] ||
+            _runtimeState.ReadWramByte(first) != rom[first] ||
+            incoming.Visible != ((rom[first + 0x1a] & 0x80) != 0) ||
+            incoming.NativeVisibleFlags != rom[first + 0x1a] || incoming.NativeState != 2,
+            "The first restricted incoming portal visit must match the native state, position latch and visibility.");
+
         _saveData.ClearTimePortalLocation();
         LoadValidationRoom(0, 0x13);
         FailIf(_runtimeState.ReadWramByte(AgesWramAddress.wcddd) != 0,
             "Room entry without a saved portal must clear the original watchdog.");
+        // The placed $e1:$01 updates the subtype while the tile is hidden,
+        // but sets enabled bit 7 only once the portal tile is revealed.
+        // Compare the physical slot throughout both states.
+        _saveData.SetGlobalFlag(AgesGlobalFlag.MakuTreeSaved, false);
+        LoadValidationRoom(0, 0x39);
+        var placed = _entities.Entities<TimePortal>().Single();
+        int placedIndex = _entities.InteractionSlot(placed);
+        int page = 0xd040 + placedIndex * 256;
+        _player.WarpTo(new(80, 80));
+        var placedRom = new BraceletRom(_currentRoom, _player.PrecisePosition, 0, 0xff);
+        placedRom.LoadSave(_saveData);
+        _entities.ObjectGraphics.ClearResidentHeaders();
+        int residentHeaders = _runtimeState.FieldAddress("wLoadedObjectGfx");
+        _runtimeState.SetWramByte(residentHeaders - 2, 0);
+        placedRom.SetNativeByte(residentHeaders - 2, 0);
+        for (int i = 0; i < 16; i++) placedRom.SetNativeByte(residentHeaders + i, 0);
+        placedRom[0xcc2d] = 0; placedRom[0xcc30] = 0x39; placedRom[0xcd00] = 1;
+        placedRom[page] = 1; placedRom[page + 1] = 0xe1; placedRom[page + 2] = 1;
+        placedRom.Word(page + 10, (int)placed.Position.Y * 256);
+        placedRom.Word(page + 12, (int)placed.Position.X * 256);
+        void ComparePlaced()
+        {
+            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][placedIndex];
+            foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4),
+                        ("anim_counter", 0x20), ("anim_parameter", 0x21), ("visible_flags", 0x1a) })
+                FailIf(captured.fields[field] is not int value || value != placedRom[page + offset],
+                    $"Placed portal TAS {field} differs from ROM.");
+            if (placed.NativeState != 0)
+            {
+                foreach (var (field, offset) in new (string, int)[] { ("collision_radius_y", 0x26), ("collision_radius_x", 0x27),
+                             ("oam_flags_backup", 0x1b), ("oam_flags", 0x1c) })
+                    FailIf(captured.fields[field] is not int value || value != placedRom[page + offset],
+                        $"Placed portal TAS {field} differs from ROM.");
+                FailIf(captured.fields["sprite_tile_offset"] is not int tileOffset || tileOffset != (placedRom[page + 0x1d] & 31),
+                    "Placed portal source-relative tile selection differs from ROM.");
+                FailIf(captured.fields["animation_pointer"] is not int cursor || cursor != placedRom.Word(page + 0x22),
+                    "Placed portal TAS native animation cursor differs from ROM.");
+            }
+            else
+                FailIf(placed.NativeCollisionRadius.HasValue || placed.NativeOamFlags.HasValue ||
+                    placed.NativeAnimationPointer.HasValue, "Hidden placed portal published graphics or radii before native tile admission.");
+            FailIf(Convert.ToInt32(captured.fields["x_fixed"]) != placedRom.Word(page + 12) ||
+                Convert.ToInt32(captured.fields["y_fixed"]) != placedRom.Word(page + 10) ||
+                captured.fields["visible"] is not bool visible || visible != ((placedRom[page + 0x1a] & 0x80) != 0),
+                "Placed portal TAS position/visibility differs from ROM.");
+        }
+        ComparePlaced();
+        void VisitPlaced()
+        {
+            placedRom.AdvanceInteractions(_entities.FrameCounter);
+            _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
+            ComparePlaced();
+        }
+        VisitPlaced();
+        FailIf(placed.NativeSubId != 0x81 || placed.NativeState != 0,
+            "The $e1:$01 source must publish bit 7 before the tile is revealed.");
+        _currentRoom.ReplaceMetatile(placed.Position, _currentRoom.GetMetatile(placed.Position), 0xd7, 0);
+        placedRom.CopyRoom(_currentRoom);
+        VisitPlaced();
+        FailIf(placed.NativeState != 3, "The revealed active portal must reach source state three.");
+        // Once active, prove the first countdown and subsequent frame changes
+        // through the original handler, not just the state-zero selection.
+        for (int visit = 0; visit < 12; visit++) VisitPlaced();
         GD.Print("Validated native temporary portal allocation, liveness counter and earlier-slot duplicate rejection.");
     }
 

@@ -70,7 +70,8 @@ public sealed partial class ValidationRoot
                         4 => SeedOnTreeState.AwaitingIntroText,
                         _ => SeedOnTreeState.Perched
                     };
-                    FailIf(seed.State != expected || seed.PrecisePosition != new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f) ||
+                    FailIf(!world.PartSlots.NativeEnabledKnown((at - 0xd0c0) / 256) || memory.ReadWramByte(at) != native[at] ||
+                        seed.State != expected || seed.PrecisePosition != new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f) ||
                         seed.ZFixed != unchecked((short)native.Word(at + 14)) || seed.Angle != native[at + 9] ||
                         seed.Visible != ((native[at + 0x1a] & 0x80) != 0),
                         $"{game}: seed flight update {visit}: state {seed.State}/{state}:{substate}, XY {seed.PrecisePosition}/{native.Word(at + 12) / 256f},{native.Word(at + 10) / 256f}, Z {seed.ZFixed}/{unchecked((short)native.Word(at + 14))}, angle {seed.Angle}/{native[at + 9]}.");

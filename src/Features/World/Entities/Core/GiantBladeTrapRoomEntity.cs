@@ -35,7 +35,7 @@ internal sealed class GiantBladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<Gi
                 // Iron/Mirror use effect06/LINKDMG_14. ENEMYDMG_1c only
                 // publishes JUST_HIT, which this trap's handler ignores.
                 bool wooden = player.Inventory.ShieldLevel == 1;
-                player.ApplyShieldCollisionRecoil(Entity.Position, wooden ? 0x16 : 0x0f, wooden ? 0x19 : 0x13);
+                player.ApplyShieldCollisionRecoil(Entity.Position, wooden ? 0x16 : 0x0f, wooden ? 0x19 : 0x13, NativeItemReactionFlags);
                 Entity.DeferNativeHitStatus();
                 _sound(SoundId.SndBombLand);
             }

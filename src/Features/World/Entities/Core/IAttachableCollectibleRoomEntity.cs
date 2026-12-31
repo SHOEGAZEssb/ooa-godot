@@ -5,5 +5,5 @@ namespace Oracles;
 // and PART_SMALL_FAIRY. The manager resolves the live physical ITEM slot.
 internal interface IAttachableCollectibleRoomEntity
 {
-    void AttachToItem(Func<ItemDropCarrier?> carrier);
+    void AttachToItem(Func<ItemDropCarrier?> carrier, int? nativePage = null);
 }

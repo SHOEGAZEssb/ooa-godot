@@ -25,6 +25,7 @@ internal sealed class StatueEyeballSpawnerRoomEntity : RoomEntityAdapter<Node2D>
     }
 
     public bool Finished { get; private set; }
+    internal int NativeSubid => _prepare is null ? 1 : 3;
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {

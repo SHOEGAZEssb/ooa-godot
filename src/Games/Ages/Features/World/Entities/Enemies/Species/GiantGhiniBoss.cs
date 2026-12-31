@@ -118,6 +118,7 @@ internal sealed partial class GiantGhiniBoss : EnemyCharacter
             case GiantGhiniBossBossState.IntroWait:
                 if (!_introDoorsClosed)
                 {
+                    World.LockNativeMinibossIntro();
                     if (!_shuttersClosed())
                         return;
                     _introDoorsClosed = true;
@@ -128,8 +129,7 @@ internal sealed partial class GiantGhiniBoss : EnemyCharacter
                     return;
                 _counter = 60;
                 _state = GiantGhiniBossBossState.IntroFlicker;
-                spawns.Add(new BossShadowSpawn(
-                    () => Position,
+                spawns.Add(new BossShadowSpawn(this,
                     () => Mathf.FloorToInt(_z),
                     () => !IsDead,
                     Size: 1,
@@ -142,6 +142,7 @@ internal sealed partial class GiantGhiniBoss : EnemyCharacter
                     return;
                 Visible = true;
                 _state = GiantGhiniBossBossState.Moving;
+                World.ReleaseNativeMinibossIntro();
                 _playSound(SoundId.MusMiniboss);
                 ChooseTargetAngle(player.Position);
                 _nudgeCounter=2;

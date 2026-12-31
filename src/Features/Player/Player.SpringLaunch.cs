@@ -54,7 +54,7 @@ public partial class Player
 
         EndSpringLaunch();
         NativeLinkSubstate = 0;
-        memory.SetWramByte(0xd035, 0);
+        PublishNativeFlipperStroke(0);
         Visible = true;
         ResetLinkWalkAnimation();
 

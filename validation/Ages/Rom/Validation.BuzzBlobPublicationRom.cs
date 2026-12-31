@@ -35,6 +35,8 @@ public sealed partial class ValidationRoot
                 {for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];});updates++;
                 if(expected[3]!=0xa8)moves++;if(old==8&&native[at+4]==9)choices++;
                 CompareBuzzBlobRoamingUpdate(actor, _random, seed.Calls, read, native.RandomCalls, at, updates, scenario);
+                if (updates <= 4 || old != native[at + 4])
+                    CompareBuzzBlobPhysicalFields(_gameplaySession!, _player, slot, actor, read, at);
                 FailIf(observedCapture.Samples != 1 || !observedCapture.Bytes.SequenceEqual(expected),
                     $"{scenario}, update {updates}: movement scratch differs.");
                 observedCapture.Samples=0;

@@ -139,6 +139,9 @@ public sealed partial class ValidationRoot
                     tektite.NativeStandardRandom != native[slot + 0x3d] ||
                     initializedSeed.Rng1 != native[0xff94] || initializedSeed.Rng2 != native[0xff95],
                     $"{game}: Tektite state zero must load native health and consume the shared scent RNG draw exactly once.");
+                var physical = TasObjectSlots.Capture(session, player, true).Slots["enemy"][0];
+                FailIf(physical.fields["var3e"] is not int reaction || reaction != native[slot + 0x3e],
+                    $"{game}: Tektite native reaction byte differs on its first admitted update.");
                 FailIf((tektite is WaterTektiteCharacter w ? w.State : (int)((TektiteCharacter)tektite).State) != 8 || native[slot + 4] != 8,
                     $"{game}: expected native state eight before the attack.");
                 // one normal sword strike is lethal, so recoil and retirement
@@ -153,6 +156,12 @@ public sealed partial class ValidationRoot
                     FailIf((world.EnemySlots.At(0)?.Node != tektite) != retired,
                         $"{game} update {update}: sword death must retire on the native slot visit.");
                     if (retired) return;
+                    if (water)
+                    {
+                        var fields = TasObjectSlots.Capture(session, player, true).Slots["enemy"][0].fields;
+                        FailIf(fields["stun_counter"] is not int stun || stun != native[slot + 0x2e],
+                            $"{game}: native Water Tektite stun byte differs at update {update}.");
+                    }
                     var rng = world.Random.CaptureState();
                     FailIf(rng.Rng1 != native[0xff94] || rng.Rng2 != native[0xff95],
                         $"{game} update {update}: moving/recoiling Tektite RNG diverged.");

@@ -19,5 +19,5 @@ internal abstract class RemoteMakuEntryEvent<TDatabase>(
 
     public IRoomEntity CreatePlacedActor(OracleRoomData room, NativeObjectInstruction source) =>
         new RemoteMakuPlacedInteraction(Context, room, source, Record,
-            () => Matches(Context.Rooms.ActiveGroup, room), state => Begin(state), AdvancePlacedScript);
+            () => Matches(Context.Rooms.ActiveGroup, room), state => Begin(state), AdvancePlacedScript, () => NativeWaitCursor);
 }

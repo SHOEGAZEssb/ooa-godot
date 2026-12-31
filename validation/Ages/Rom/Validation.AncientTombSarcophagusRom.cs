@@ -45,6 +45,23 @@ public sealed partial class ValidationRoot
                         foreach (var actor in actors)
                         {
                             int slot = slots[actor];
+                            if (!actor.Finished)
+                            {
+                                int index=(slot-0xd040)/256;
+                                var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][index];
+                                foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4),("substate",5) })
+                                    FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=rom[slot+offset],
+                                        $"{context}: native held/released sarcophagus {field} {value}/{rom[slot+offset]:x2}.");
+                                if (actor.State == 3)
+                                {
+                                    FailIf(!physical.fields.TryGetValue("visible",out var visible) || !Equals(visible,(rom[slot+0x1a]&0x80)!=0),
+                                        context+": native breaking sarcophagus visibility differs.");
+                                    if (actor.Visible)
+                                        foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("oam_flags",0x1c) })
+                                            FailIf(!physical.fields.TryGetValue(field,out var draw) || Convert.ToInt32(draw)!=rom[slot+offset],
+                                                $"{context}: native breaking sarcophagus {field} {draw}/{rom[slot+offset]}.");
+                                }
+                            }
                             FailIf(actor.Finished != (rom[slot] == 0) || !actor.Finished &&
                                 (actor.State != rom[slot + 4] || actor.Substate != rom[slot + 5] ||
                                 actor.Position != new Vector2(rom.Word(slot + 12) / 256f, rom.Word(slot + 10) / 256f) ||
@@ -60,10 +77,22 @@ public sealed partial class ValidationRoot
                         var motion = puzzle.ReservedThrow;
                         FailIf(motion.Active != (rom[0xdc00] != 0), $"{context}: reserved ITEM$16 occupancy differs.");
                         if (motion.Active)
+                        {
+                            var child = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["item"].Single(slot => slot.address == 0xdc00);
+                            foreach (var (field, expected) in new (string, int)[]
+                            {
+                                ("id", rom[0xdc01]), ("subid", rom[0xdc02]), ("state", rom[0xdc04]),
+                                ("x_fixed", rom.Word(0xdc0c)), ("y_fixed", rom.Word(0xdc0a)),
+                                ("z_fixed", (short)rom.Word(0xdc0e)), ("angle", rom[0xdc09]),
+                                ("speed", rom[0xdc10]), ("speed_z", (short)rom.Word(0xdc14)), ("var39", rom[0xdc39])
+                            })
+                                FailIf(!child.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != expected,
+                                    $"{context}: reserved ITEM$16 captured {field} differs.");
                             FailIf(motion.Position != new Vector2(rom.Word(0xdc0c) / 256f, rom.Word(0xdc0a) / 256f) ||
                                 unchecked((ushort)motion.ZFixed) != rom.Word(0xdc0e) ||
                                 motion.SpeedZ != unchecked((short)rom.Word(0xdc14)) || motion.Speed != rom[0xdc10] ||
                                 motion.Angle != rom[0xdc09], $"{context}: native weight0 reserved-item motion differs.");
+                        }
                     });
             Step(2); Step(10, angle: 8); Step(1, pressed: true, held: true); Step(12, held: true); Step();
             FailIf(_player.IsCarryingObject || puzzle.State != 1 || _saveData.HasRoomFlag(5, 0x8f, 0x40),

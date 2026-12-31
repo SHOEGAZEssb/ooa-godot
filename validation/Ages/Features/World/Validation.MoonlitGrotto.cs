@@ -103,7 +103,7 @@ public sealed partial class ValidationRoot
         Step();
         FailIf(
             !essence.SwirlActive ||
-            _roomEvents.Get<DungeonEssenceEvent>().Counter != 360 ||
+            _roomEvents.Get<DungeonEssenceEvent>().Counter != 180 ||
             _sound.PlayRequestsFor(SoundId.MusEssence) != 1 ||
             _sound.PlayRequestsFor(SoundId.SndEnergyThing) != 1,
             "Echoing Howl did not begin the common 360-update inward-energy " +
@@ -759,7 +759,9 @@ public sealed partial class ValidationRoot
             boss.State != SubterrorState.WaitingForDoors ||
             boss.Substate != 3 || boss.Position.Y != 0x58 + 0x80 / 256.0f ||
             !_dialogue.IsOpen ||
-            !_entities.LinkCollisionsAndMenuDisabled ||
+            _runtimeState.ReadField("wDisabledObjects") != 1 ||
+            _runtimeState.ReadField("wMenuDisabled") != 1 ||
+            _entities.LinkCollisionsAndMenuDisabled ||
             _sound.PlayRequestsFor(SoundId.SndCtrlStopMusic) != 1 ||
             _sound.PlayRequestsFor(SoundId.SndDig) == 0 ||
             observedDirtHash != expectedDirtHash ||
@@ -964,7 +966,19 @@ public sealed partial class ValidationRoot
             "Room 4:4b did not load its two counted Moldorms, four uncounted " +
             "drop producers, directional blocks, and three placed interactions.");
 
+        var watcher = _entities.EntityAdapters<RoomTileChangeWatcherRoomEntity>().Single();
+        int watcherAt = 0xd040 + _entities.InteractionSlots.RequireIndex(watcher) * 256;
+        var watcherRom = new BraceletRom(room, _player.PrecisePosition, 0, _inventory.ActiveRing);
+        watcherRom.LoadSave(_saveData);
+        watcherRom[0xcc2d] = 4; watcherRom[0xcd00] = 1;
+        watcherRom[watcherAt] = 1; watcherRom[watcherAt + 1] = 0xdc; watcherRom[watcherAt + 2] = 8;
+        watcherRom[watcherAt + 0xb] = (byte)watcherRecord.Position;
+        watcherRom[watcherAt + 0xd] = watcherRecord.RoomFlag;
+        watcherRom.AdvanceInteractions(_entities.FrameCounter);
         Step();
+        FailIf(watcher.NativeInitialTile != watcherRom[watcherAt + 3] ||
+            watcher.Initialized != (watcherRom[watcherAt + 4] != 0),
+            "Native tile watcher initial sampled byte differs.");
         FailIf(
             room.GetMetatile(Point(0x6b)) != data.PushableBlock ||
             !trigger.CountsAsEnemy || _entities.RoomEnemyCount != 7 ||
@@ -1078,7 +1092,12 @@ public sealed partial class ValidationRoot
         FailIf(_saveData.HasRoomFlag(
                 4, 0x4b, OracleSaveData.RoomFlag80),
             "$dc:$08 wrote room 4:4b flag $80 outside its interaction update.");
+        watcherRom[0xcf00 + watcherRecord.Position] = room.GetMetatile(Point(watcherRecord.Position));
+        watcherRom.AdvanceInteractions(_entities.FrameCounter);
         Step();
+        FailIf(!watcher.Finished || watcherRom[watcherAt] != 0 ||
+            (_saveData.GetRoomFlags(4, 0x4b) & watcherRecord.RoomFlag) != (watcherRom[0xc94b] & watcherRecord.RoomFlag),
+            "Native watcher must retire and publish the same actual changed-tile flag.");
         FailIf(
             !_saveData.HasRoomFlag(
                 4, 0x4b, OracleSaveData.RoomFlag80) ||

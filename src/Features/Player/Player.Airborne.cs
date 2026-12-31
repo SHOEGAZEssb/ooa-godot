@@ -41,6 +41,7 @@ public partial class Player
 				(sbyte)(byte)(sourceY - plan.ScreenBoundaryY)) << 8;
 			_ledgeSpeedZ = plan.TransitionSpeedZ;
 			_ledgeSpeedRaw = 0;
+			SetNativeLedgeTerrainEffects(false); // state12 @willTransition clears visible bit6.
 			SetLedgeGroundPosition();
 		}
 
@@ -72,6 +73,7 @@ public partial class Player
 		_ledgeCliffLength = cliffLength;
 		_ledgeCrossedScreen = true;
 		_ledgeJumpState = LedgeJumpState.AirborneAfterScroll;
+		SetNativeLedgeTerrainEffects(true); // state12 substate3 restores the shadow bit.
 		SetLedgeGroundPosition();
 		QueueRedraw();
 	}
@@ -182,11 +184,25 @@ public partial class Player
 
 	internal void AdvanceControlledTopDownAir(object owner)
 	{
-		if (!IsCutsceneControlOwner(owner) || !_topDownAirborne ||
+		if (!IsCutsceneControlOwner(owner) ||
 			_world.NativeTextActive || _world.NativePaletteChanging ||
 			_world.RoomExitPending || _world.PlayerUpdatesFrozen || _world.LinkDisabled)
 			return;
-		AdvanceTopDownAirUpdate();
+        // The source terrain-air path explicitly clears adjacentWalls.
+        if (_topDownAirborne)
+        {
+            bool clearsWalls = _topDownAirIgnoresWalls;
+            AdvanceTopDownAirUpdate();
+            if (clearsWalls && NativeAdjacentWalls == 0)
+                NativeWallProbePublished = _nativeWallProbeRetained = true;
+        }
+        // Tokay's simulated-input handler is ordinary Link once on the
+        // ground. linkUpdateInAir can fall through to normal movement
+        // on the landing visit. Its stationary source input writes the
+        // real wLinkAngle and zero speed rather than retaining angle zero.
+        if (!_topDownAirborne && owner is TokayTheftEvent && NativeDispatchId == SpecialObjectId.Link &&
+            NativeDispatchState == 1)
+            AdvanceTopDownInputMovement(Vector2.Zero, movementAllowed:false);
 		QueueRedraw();
 	}
 
@@ -223,13 +239,15 @@ public partial class Player
 		}
 		else if (!_topDownAirborne)
 		{
-			RestoreNormalGroundFlags();
 			// linkUpdateInAir applies landing terrain before state01 resumes
 			// ground movement. Water enters its state1 handler immediately;
 			// its locked entry angle is the airborne object's last angle.
 			if (TryAdvanceTopDownSwimming(input, landingAngle, movementStart,
 					attackJustPressed: false, diveJustPressed: false,terrainBeforeMotion:landedTerrain))
 				return;
+			// @notInAir reaches objectSetVisiblec1 only if the swimming
+			// branch did not take ownership, even on a landing.
+			RestoreNormalGroundFlags();
 			// a landing calls animateLinkStanding inside linkUpdateInAir, then
 			// resumes the ordinary movement path in the same update. Held
 			// movement therefore performs the first WALK decrement immediately.
@@ -268,8 +286,24 @@ public partial class Player
 		// from the preceding item pass; this update's hook pass will
 		// overwrite the intermediate gravity result later.
 		if (_world.SideScrolling) return;
+        // The native Link handler probes after checkUseItems, including
+        // when the live Hook parent has cleared its own planar velocity.
+        ProbeNativeTopDownAdjacentWalls();
 		if (TopDownAirZ < 0) _topDownAirborne = true;
 		ActiveTerrainInfo? landedTerrain = _topDownAirborne ? AdvanceTopDownAirUpdate() : null;
+        if (landedTerrain.HasValue)
+            ProbeNativeTopDownAdjacentWalls(); // linkUpdateInAir@landed
+        if (_topDownAirborne && !_topDownAirIgnoresWalls && _topDownAirSpeedZ >= 0)
+        {
+            // linkState01 after linkUpdateInAir explicitly runs
+            // linkUpdateVelocity when speedZ is nonnegative. It overwrites
+            // the Hook parent's cleared angle/impulse during descent.
+            // The cleared zero speed cannot displace the held body.
+            if (_world.Underwater)
+                AdvanceTopDownInputMovement(Vector2.Zero, movementAllowed:false);
+            else
+                AdvanceTopDownAirMomentum(Input.GetVector("move_left","move_right","move_up","move_down"));
+        }
 		if (!_topDownAirborne)
 		{
 			// @landed reapplies tile types, then state01 dispatches swimming
@@ -277,7 +311,18 @@ public partial class Player
 			// clear leaves the physical hook for the ordinary/post item passes.
 			if (!TryAdvanceTopDownSwimming(Vector2.Zero, _topDownMovementAngle,
 					_precisePosition, attackJustPressed: false, diveJustPressed: false,terrainBeforeMotion:landedTerrain))
-				ApplyTerrainAtFeet();
+            {
+                ApplyTerrainAtFeet();
+                RestoreNormalGroundFlags();
+                // The Hook parent clears D009/D010/D03e in checkUseItems,
+                // not at the end of linkState01. The grounded handler
+                // subsequently reads wLinkAngle even while immobilized;
+                // underwater it decrements the cleared Mermaid $3e instead.
+                if (_world.Underwater)
+                    AdvanceTopDownInputMovement(Vector2.Zero, movementAllowed:false);
+                else if (!UsesTopDownIcePhysics)
+                    AdvanceTopDownInputMovement(Input.GetVector("move_left","move_right","move_up","move_down"), movementAllowed:false);
+            }
 		}
 	}
 
@@ -337,6 +382,7 @@ public partial class Player
 			_topDownAirIgnoresWalls = false;
 			var active = ApplyTopDownLandingTerrain(parameters);
 			_world.PlaySound(parameters.LandSound);
+			ClearNativeNormalSubstate(); // linkUpdateInAir @landed -> initLinkState
 			return active;
 		}
 
@@ -388,6 +434,9 @@ public partial class Player
 
 	private void AdvanceTopDownAirMomentum(Vector2 input)
 	{
+		// Rising air retains the physical speed/angle; descent and targeted
+		// jumps update these same registers before specialObjectUpdatePosition.
+		_nativePlanarMotionPublished = true;
 		if (_topDownAirIgnoresWalls)
 		{
 			if (_topDownAirLandingTarget is { } target)
@@ -464,9 +513,7 @@ public partial class Player
 		_topDownJumpSoundPending = false;
 		_minecartJumpControlled = false;
 		_minecartRideControlled = false;
-		_minecartJumpAngle = 0xff;
 		_companionJumpControlled = false;
-		_companionJumpAngle = 0xff;
 		_companionDismountJump = false;
 		_companionJumpAnimationDeferred = false;
 		_companionRideControlled = false;
@@ -475,6 +522,14 @@ public partial class Player
 		_damageCompanionRideTexture = null;
 		_companionRideTextureOffset = Vector2.Zero;
 		_companionRideZFixed = 0;
+	}
+
+	private void SetNativeLedgeTerrainEffects(bool enabled)
+	{
+		// Native shadow/terrain-effect bit, independent of body visibility.
+		var memory = _inventory.RuntimeState;
+		byte prior = memory.ReadWramByte(0xd01a);
+		memory.SetWramByte(0xd01a, (byte)(enabled ? prior | 0x40 : prior & 0xbf));
 	}
 
 	private void UpdateLedgeHop(double delta)
@@ -535,17 +590,20 @@ public partial class Player
 		}
 		_world.CompleteLedgeLanding(this);
 		// linkState12 refreshes wall contact before later objects can carry Link.
-		NativeAdjacentWalls = _world.GetAdjacentWallsBitset(_precisePosition);
+		ProbeNativeTopDownAdjacentWalls();
 		int landSound = _ledgeLandSound;
 		// state $12 uses the same object angle/speed as ordinary motion.
 		// Its landing epilogue retains them; underwater/ice convergence resumes
 		// from the cliff speed rather than the blocked approach's speed.
 		_topDownMovementAngle = AngleForVector(_ledgeDirection);
 		_topDownMovementSpeedRaw = _ledgeSpeedRaw;
+		_nativePlanarMotionPublished = true;
 		// State12 landing retains speedZ. Later external Z changes (such as
 		// a Switch Hook lift) resume gravity from that same native byte pair.
 		_topDownAirSpeedZ = _ledgeSpeedZ;
 		ClearLedgeHop();
+		ClearNativeNormalSubstate(); // linkState12@substate1 -> initLinkStateAndAnimateStanding
+		SetNativeLinkVisibilityBit(true);
 		ResetLinkWalkAnimation();
 		_walking = false;
 

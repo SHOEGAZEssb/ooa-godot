@@ -19,6 +19,8 @@ internal sealed partial class FloorColorChangerRoomEntity : Node2D, IRoomEntity,
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     internal int WorkerCount => _workerCount();
+    internal bool Initialized => _initialized;
+    internal int LastControlTile => _lastControlTile;
 
     internal FloorColorChangerRoomEntity(DungeonObjectRecord record, Func<OracleRoomData> activeRoom,
         DungeonInteractionDatabase data, Func<Vector2,byte,bool> createWorker, Func<int> workerCount)

@@ -16,13 +16,14 @@ internal sealed class LibraryReaderScriptHost(NpcCharacter npc, LibraryDatabase 
     public override bool ScriptExecutionBlocked => entities.IsScriptTextActive() || Player.IsDying;
     public override int FrameCounter => entities.FrameCounter;
     public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "Library";
-    public override void InitializeActorCollisionRadii(string actor) => npc.InitializeCollisionRadii();
+    public override void InitializeActorCollisionRadii(string actor) => npc.InitializeCollisionRadii(OracleGame.Ages);
     public override void SetActorButtonSensitive(string actor)
     {
         // objectAddToAButtonSensitiveObjectList clears the pressed-A byte.
         _pressed = false;
         npc.SetScriptButtonSensitive(true);
     }
+    protected override Player NativeButtonProtectionPlayer => Player;
     public override bool TryConsumeActorButton(CutsceneActorId actor)
     {
         bool pressed = _pressed; _pressed = false; return pressed;

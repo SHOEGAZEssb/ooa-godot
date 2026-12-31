@@ -294,7 +294,9 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEvent,
         _scriptEnded = false;
         _active = false;
         _input.Relinquish(); // the native load owns the terminal mask clearing.
-        _context.Transitions.ApplyWarpWithFadeOut(_context.Player, warp);
+        // interactionCode9b's terminal setWarpDestVariables does not
+        // cancel the admitted state08 object before the destination load.
+        _context.Transitions.ApplyWarpWithFadeOut(_context.Player, warp, preserveActiveState08: true);
     }
 
     private const int HelperId = 0x64;
@@ -400,7 +402,7 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEvent,
     {
         if (!_context.Entities.PartSlotAvailable) return false;
         var lightning = new LightningRoomEntity(_context, new(row.X, row.Y),
-            subId: row.EffectSubId, var03: 1, onDebrisCreated: TrackChild);
+            subId: row.EffectSubId, var03: 1, onDebrisCreated: TrackChild, allocatedByGetFreePartSlot: true);
         lightning.Node.Name = $"RaftwreckLightning{_effectSerial++}";
         _context.Entities.AddEntity(lightning);
         TrackChild(lightning);

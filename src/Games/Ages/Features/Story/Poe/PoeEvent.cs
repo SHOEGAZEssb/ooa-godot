@@ -157,7 +157,7 @@ internal sealed class PoeEvent :
     }
 
     public override void InitializeActorCollisionRadii(string actor) =>
-        RequirePoe(actor).InitializeCollisionRadii();
+        RequirePoe(actor).InitializeCollisionRadii(OracleGame.Ages);
 
     void ICutsceneCommandHost.SetActorCollisionRadii(
         string actor,

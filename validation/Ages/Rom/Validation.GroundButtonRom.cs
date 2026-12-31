@@ -49,9 +49,12 @@ public partial class ValidationRoot
                 for (int index = 0; index < incoming.Length; index++)
                 {
                     int slot = 0xd1c0+index*256;
-                    FailIf(incoming[index].Pressed != (rom[slot+0x30] != 0) ||
+                    FailIf(!_entities.PartSlots.NativeEnabledKnown(index + 1) ||
+                        _runtimeState.ReadWramByte(slot) != rom[slot] ||
+                        incoming[index].Pressed != (rom[slot+0x30] != 0) ||
                         incoming[index].ReleaseCounter != rom[slot+6] || incoming[index].UpdatesDuringDialogue ||
-                        incoming[index].Visible || rom[slot+4] != 1,
+                        incoming[index].Visible || incoming[index].NativeState != rom[slot+4] ||
+                        incoming[index].NativeTriggerBit != rom[slot+3] || rom[slot+4] != 1,
                         "Native scrolling state0 must fall through to pressure once, then retain initialized invisible buttons.");
                 }
                 FailIf(_entities.ActiveTriggers != rom[0xcca0] || !sounds.Requests.SequenceEqual(rom.Sounds),
@@ -66,6 +69,9 @@ public partial class ValidationRoot
                 }
             }
             Compare();
+            FailIf(!_entities.PartSlots.NativeEnabledKnown(0) ||
+                _runtimeState.ReadWramByte(0xd0c0) != rom[0xd0c0],
+                "Outgoing button must retain the native physical deletion marker.");
             FailIf(!incoming[0].Pressed,"Incoming state0 must press the overlapping original button during preload.");
             _player.WarpTo(new(24.25f,24.5f)); rom.Word(0xd00c,24*256+64); rom.Word(0xd00a,24*256+128);
             StepGameplayUpdates(8,Vector2.Zero,batched:batch,afterUpdate:() => {
@@ -73,7 +79,9 @@ public partial class ValidationRoot
             });
             FailIf(!incoming[0].Pressed,"Initialized incoming buttons must hold pressure throughout frozen scrolling.");
             _entities.FinishScreenTransition(); rom.ClearOutgoingParts(); rom[0xcd00] = 1;
-            FailIf(rom[0xd0c0] != 0,"Native bulk cleanup must release the old PART slot while retaining incoming buttons.");
+            FailIf(rom[0xd0c0] != 0 || _entities.PartSlots.NativeEnabledKnown(0) ||
+                _runtimeState.ReadWramByte(0xd0c0) != rom[0xd0c0],
+                "Native bulk cleanup must release the old PART slot while retaining incoming buttons.");
             for (int repeat = 0; repeat < 2; repeat++)
             {
                 StepGameplayUpdates(1,Vector2.Zero,batched:batch,afterUpdate:() => {
@@ -117,10 +125,13 @@ public partial class ValidationRoot
                 StepSomariaMotionRom(rom,count,batch,angle,held:pressed,pressed:pressed,afterUpdate:() =>
                 {
                     string context = $"PART$09 reusable={reusable}, object={objectPressure}, batch={batch}, update={++update}";
-                    FailIf((_player.ItemCreationZFixed & 0xffff) != rom.Word(0xd00e) ||
+                    FailIf(_entities.PartSlots.NativeEnabledKnown(0) != !button.Finished ||
+                        _runtimeState.ReadWramByte(0xd0c0) != rom[0xd0c0] ||
+                        (_player.ItemCreationZFixed & 0xffff) != rom.Word(0xd00e) ||
                         _player.TopDownAirborne != ((rom[0xcc5c] & 15) != 0) ||
                         button.Finished != (rom[0xd0c0] == 0) || _entities.ActiveTriggers != rom[0xcca0] ||
-                        !button.Finished && (button.Pressed != (rom[0xd0f0] != 0) || button.ReleaseCounter != rom[0xd0c6]),
+                        !button.Finished && (button.Pressed != (rom[0xd0f0] != 0) || button.ReleaseCounter != rom[0xd0c6] ||
+                        button.NativeState != rom[0xd0c4] || button.NativeTriggerBit != rom[0xd0c3]),
                         context + ": lifetime/trigger/pressure/release counter differs.");
                     FailIf(RandomDiffers(seed, rom[0xff94], rom[0xff95], rom.RandomCalls) ||
                         !sounds.Requests.Where(cue => cue != SoundId.SndText).SequenceEqual(rom.Sounds),

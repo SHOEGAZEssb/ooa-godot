@@ -17,6 +17,20 @@ internal sealed class NayruLinkCutsceneMotion
     internal bool AftermathStarted { get; private set; }
     internal bool AftermathFinished { get; private set; }
 
+    // These are the live motion driver's native substates and countdown.
+    // Once reaction movement finishes, the scene's facing handler owns
+    // substates 8/9 instead of this driver.
+    internal (int Substate, int Counter)? ActiveNativeMotion =>
+        _kind == 3 && !ReactionFinished || _kind == 4 && !AftermathFinished
+            ? (_substate, _counter) : null;
+
+    internal int? ReactionFacingSubstate => _kind == 3 && ReactionFinished ? _substate : null;
+
+    internal void FinishReactionFacing()
+    {
+        if (ReactionFacingSubstate == 8) _substate = 9;
+    }
+
     internal NayruLinkCutsceneMotion(RoomEventContext context, object owner,
         CutsceneNativeBlockingCommand reaction, CutsceneNativeBlockingCommand aftermath)
     {
@@ -49,7 +63,9 @@ internal sealed class NayruLinkCutsceneMotion
         {
             // setLinkIDOverride becomes the normal object on the next
             // special-object dispatch, after the terminal mask/phase writes.
-            _context.Player.RestoreNativeLinkAfterCutscene(_owner); _releasePending=false;
+            _context.Player.RestoreNativeLinkAfterCutscene(_owner);
+            _context.Player.PublishNativeNormalMotionAfterCutscene();
+            _releasePending=false;
         }
         if(_kind==3 && !ReactionFinished) AdvanceReaction();
         else if(_kind==4 && !AftermathFinished) AdvanceAftermath();
@@ -99,6 +115,7 @@ internal sealed class NayruLinkCutsceneMotion
                 // setLinkIDOverride clears state/substate immediately while
                 // the ID replacement waits for the next dispatch.
                 _substate=0;
+                _context.Player.RequestExternalNativeLinkId(_owner, SpecialObjectId.Link);
                 var memory=_context.Entities.RuntimeState;
                 memory.SetWramByte(0xcfd0,(byte)_aftermath.Phase);
                 memory.SetWramByte(AgesWramAddress.wMenuDisabled,(byte)_aftermath.Mask);

@@ -10,6 +10,8 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
 
     private readonly RoomEventContext _context;
     private readonly NativeScriptInputControl _purchaseInput;
+    private readonly NativeScriptInputControl _theftInput;
+    private bool _theftInProgress;
     private RoomEventResources? _resources;
     private RoomEventResources EventResources => _resources ??= new(_context, this);
     private readonly LynnaShopDatabase _normalDatabase = RoomEventSourceData.Shared.LynnaShop;
@@ -32,6 +34,7 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
     {
         _context = context;
         _purchaseInput=new(context.Rooms.RuntimeState);
+        _theftInput=new(context.Rooms.RuntimeState);
         context.RegisterHeartPiecePresentation(
             () => { if (_completesHeartContainer) context.Inventory.ResetCompletedHeartPieceSet(); },
             () =>
@@ -46,14 +49,16 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
     }
 
     public bool HasState => _stage != LynnaShopEventStage.Inactive;
-    public bool BlocksGameplay => _stage switch
+    // shopkeeperState1 and its stopLink scripts own the native mask, not a
+    // special Link cutscene or the legacy room-event freeze.
+    public bool BlocksGameplay => !_theftInProgress && (_stage switch
     {
         LynnaShopEventStage.Inactive or LynnaShopEventStage.Holding or
             LynnaShopEventStage.ChestSelection => false,
         LynnaShopEventStage.ItemText or LynnaShopEventStage.DropRejected or
             LynnaShopEventStage.Restock => _purchaseInput.LinkDisabled,
         _ => true
-    };
+    });
     public bool FreezesNonInteractionObjects => _stage!=LynnaShopEventStage.ItemText && BlocksGameplay;
     public bool MenusDisabled => _stage!=LynnaShopEventStage.ItemText && BlocksGameplay;
     internal LynnaShopEventStage Stage => _stage;
@@ -255,6 +260,8 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
     public void Cancel()
     {
         _purchaseInput.Cancel();
+        _theftInput.Cancel();
+        _theftInProgress = false;
         _advanceTheft?.Cancel();_advanceTheft=null;
         if (_item?.Purchasing == true)
         {
@@ -445,12 +452,13 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
             _database.ShopkeeperRadiusY, _database.ShopkeeperRadiusY);
         _context.Player.SetScriptedCoordinateHigh(
             horizontal: false, coordinate: _database.TheftLinkY);
-        _context.Player.BeginCutsceneControl(owner: this);
+        _theftInProgress = true;
+        _theftInput.SetDisabledObjects(0x81);
         if (_database.Advance)
         {
             _stage=LynnaShopEventStage.TheftDown;
             _advanceTheft=new(_context,_shopkeeper,_advanceTheftCommands,
-                () => { _context.Player.EndCutsceneControl(this);_stage=LynnaShopEventStage.Holding; },
+                () => _theftInput.SetDisabledObjects(0),
                 () => { _advanceTheft=null;FinishTheftPrevention(); });
             return;
         }
@@ -491,7 +499,8 @@ internal sealed partial class LynnaShopEvent : IRoomEntryEvent, IUpdatesDuringDi
         _shopkeeper.SetScriptAnimation(_database.Animation(InteractionId.Shopkeeper, _database.IdleAnimation));
         _shopkeeper.SetScriptButtonSensitive(true);
         _shopkeeper = null;
-        _context.Player.EndCutsceneControl(this);
+        if (!_database.Advance) _theftInput.SetDisabledObjects(0);
+        _theftInProgress = false;
         _stage = LynnaShopEventStage.Holding;
     }
 

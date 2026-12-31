@@ -50,6 +50,13 @@ public sealed partial class ValidationRoot
                 int x=native.Word(at+12),y=native.Word(at+10);native.AdvanceInteractions(_entities.FrameCounter);updates++;
                 bool moved=native[at]!=0&&(x!=native.Word(at+12)||y!=native.Word(at+10));if(moved)movementUpdates++;
                 bool active=GodotObject.IsInstanceValid(actor)&&actor.Active;
+                if (active && (native[at+0x1a]&0x80) != 0)
+                {
+                    var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][(at-0xd040)/256].fields;
+                    FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=native[at+0x1c],
+                        $"Poe actual renderer palette {palette}/{native[at+0x1c]}.");
+                }
+
                 FailIf(active!=(native[at]!=0)||active&&(
                     actor.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
                     actor.CurrentAnimationCounter!=native[at+0x20]||runner.MovementCounter("Poe")!=native[at+7])||
@@ -102,6 +109,10 @@ public sealed partial class ValidationRoot
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,40,24);
             int at=0xd040+_entities.InteractionSlot(actor)*256;
             native[at]=1;native[at+1]=0x69;native[at+11]=64;native[at+13]=80;native.AdvanceInteractions();
+            var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][(at-0xd040)/256].fields;
+            FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette) != native[at+0x1c],
+                $"Rafton actual initialized render palette {palette}/{native[at+0x1c]}.");
+
             FailIf(native[at+0x38]!=4||owner.Behaviour!=4||owner.Database.RightCommands.Any(c=>c is CutsceneMoveCommand or CutsceneApplySpeedCommand),
                 "Rafton's departure belongs only to the Island Chart left-room stream.");
             // native moveright$40 at0c:$7179 and the real flag26/enable/end

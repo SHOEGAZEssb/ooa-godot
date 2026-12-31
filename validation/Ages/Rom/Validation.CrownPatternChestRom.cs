@@ -55,6 +55,17 @@ public sealed partial class ValidationRoot
                 rom.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter); rom.AdvanceTileGraphics();
                 CompareSomariaMotionRom(rom, $"Crown pattern$21:${test.Sub:x2}, mode={mode}, batch={batched}");
                 bool nativeFinished = rom[sourceSlot] == 0 || rom[sourceSlot + 1] != 0x21;
+                if (!chest.Finished)
+                {
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                        .Slots["interaction"][(sourceSlot - 0xd040) / 256];
+                    foreach (var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
+                        FailIf(Convert.ToInt32(captured.fields[name]) != rom[sourceSlot+offset],
+                            $"Crown puzzle chest physical {name} differs.");
+                    FailIf(Convert.ToInt32(captured.fields["x_fixed"]) != rom.Word(sourceSlot+12) ||
+                        Convert.ToInt32(captured.fields["y_fixed"]) != rom.Word(sourceSlot+10),
+                        "Crown puzzle chest actual source tile/puff coordinates differ.");
+                }
                 int nativePuffs = Enumerable.Range(0xd2,14).Count(page => rom[page*256+0x40] != 0 && rom[page*256+0x41] == 5);
                 FailIf(chest.Finished != nativeFinished || _entities.Entities<StationaryDebrisEffect>().Count != nativePuffs ||
                     _currentRoom.GetMetatile(Point(test.Chest)) != rom[0xcf00 + test.Chest] ||

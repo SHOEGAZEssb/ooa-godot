@@ -116,7 +116,7 @@ internal sealed class CompanionRom
         {
             // companionDismount resets Link to state 0. Its same-pass
             // initialization returns before linkUpdateInAir on that update.
-            if (this[0xd004] == 0) this[0xd004] = 1;
+            if (this[0xd004] == 0) _rom.Call(0x49e4, bank: 5); // actual linkState00 writes collision, OAM and c1
             else _rom.Call(0x5af3);
         }
         if (this[0xcc2c] == 0xd1)

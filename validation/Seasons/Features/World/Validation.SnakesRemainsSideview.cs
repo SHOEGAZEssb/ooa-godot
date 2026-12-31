@@ -73,6 +73,54 @@ public sealed partial class ValidationRoot
     }
 
     [Godot.IgnoreMember]
+    private void ValidateSharedPlacedThwompAndPodobooRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                foreach (var (group, room, id) in ages
+                    ? new[] { (4,0x27,EnemyId.Thwomp), (0,0x02,EnemyId.PodobooTower) }
+                    : new[] { (6,0x1d,EnemyId.Thwimp), (6,0x1e,EnemyId.Thwomp), (1,0x68,EnemyId.PodobooTower) })
+                {
+                    if (ages) root.LoadDebugRoom(group,room);
+                    else root._seasonsGameplay!.DebugTravel(group,room);
+                    if (ages && id == EnemyId.PodobooTower)
+                    {
+                        // objectDataOp0 condition $01 selects modifier zero.
+                        // Declare the original source selection in both room
+                        // parsers, rather than assuming a story flag.
+                        rooms.RuntimeState.SetField("wRoomStateModifier",0);
+                    }
+                    var source = rooms.CurrentRoom;
+                    session.Entities.Clear();
+                    var seed = session.Entities.Random.CaptureState();
+                    session.Entities.LoadRoom(group,source);
+                    var native = SharedNativeEnemyReference(rooms,player,id);
+                    if (ages) native[0xcc05] = 2;
+                    native[0xcd00] = 0;
+                    native.SetNativeByte(rooms.RuntimeState.FieldAddress("wRoomStateModifier"), rooms.RuntimeState.ReadField("wRoomStateModifier"));
+                    native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
+                    native.GeneratePlacementBuffer();
+                    native.ParseObjectAddress(NativeObjectStreamDatabase.For(rooms.AssetRoot).Root(group,room));
+                    int matched = 0;
+                    foreach (var entry in session.Entities.EnemySlots.OccupiedSlots())
+                    {
+                        if (entry.Entity is not ITasEnemySlotIdentity { Source: { } identity } || identity.Id != id) continue;
+                        int address = 0xd080+entry.Index*256;
+                        FailIf(native[address+1] != id || session.Entities.EnemySlots.ReadPublishedEnabled(entry.Entity) != native[address],
+                            $"{game} room {group:x}:{room:x2}: original enemy {id:x2} checked enabled differs.");
+                        matched++;
+                    }
+                    FailIf(matched == 0, $"{game}: original placed enemy {id:x2} fixture did not admit its actual owner.");
+                }
+            });
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateSeasonsSnakesRemainsThwompsRom()
     {
         foreach (bool small in new[] { true, false })
@@ -117,6 +165,12 @@ public sealed partial class ValidationRoot
                         var actor = (ThwompCharacter)entity.Node;
                         int at = 0xd080 + 256 * slot;
                         int state = actor.NativeState;
+                        if (actor.Visible)
+                        {
+                            var physical=TasObjectSlots.Capture(root._gameplaySession!,s.Link,true).Slots["enemy"][slot];
+                            FailIf(!physical.fields.TryGetValue("visible_flags",out var draw) || Convert.ToInt32(draw)!=native[at+0x1a],
+                                $"Thwomp actual draw flags {draw}/{native[at+0x1a]}.");
+                        }
                         FailIf(state != native[at + 4] || actor.Position.Y != native.Word(at + 10) / 256f ||
                             actor.Animation.RemainingUpdates != native[at + 0x20] || actor.Health != native[at + 0x29] ||
                             actor.AnimationParameter != native[at + 0x21] || actor.NativeAngle != native[at + 9],

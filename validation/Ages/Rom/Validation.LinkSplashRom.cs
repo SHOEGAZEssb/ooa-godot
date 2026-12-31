@@ -115,6 +115,18 @@ public sealed partial class ValidationRoot
         for (int index = 0; index < effects.Length; index++)
         {
             var effect = effects[index]; int slot = slots[index];
+            var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                .Slots["interaction"][(slot >> 8) - 0xd0];
+            foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2),
+                ("state", 4), ("visible_flags", 0x1a) })
+                FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[slot+offset],
+                    $"{context}: real splash {field} {value}/{rom[slot+offset]}.");
+            if (effect.Initialized && effect.Visible)
+                FailIf(!physical.fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette) != rom[slot+0x1c],
+                    context + ": real splash OAM palette differs.");
+            if (effect.Initialized)
+                FailIf(Convert.ToInt32(physical.fields["anim_counter"]) != rom[slot+0x20] ||
+                    Convert.ToInt32(physical.fields["anim_parameter"]) != rom[slot+0x21], context + ": real splash animation differs.");
             FailIf(_entities.InteractionSlot(effect) != (slot>>8)-0xd0 ||
                 effect.Position != new Vector2(rom[slot+0xd],rom[slot+0xb]) || effect.IsLava != (rom[slot+1] == 4) ||
                 effect.Initialized != (rom[slot+4] != 0) || effect.Visible != ((rom[slot+0x1a]&0x80) != 0) ||

@@ -25,6 +25,7 @@ public partial class EmberSeedEffect
 
     private void BeginGale(bool landed, bool wall = false)
     {
+        _nativeScrollVisibilityCleared = false;
         ZIndex = ObjectDrawPriority.BehindLinkZIndex; // all three native gale impact routes select visible82.
         _state = EmberState.Gale;
         _collisionEnabled = false;
@@ -88,6 +89,7 @@ public partial class EmberSeedEffect
                 _zFixed = player.GaleZFixed;
                 _galeCounter2 = 0x3c;
                 _galeSubstate = 1;
+                _nativeScrollVisibilityCleared = false;
                 ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex; // galeSeedTryToWarpLink: visible80.
                 player.BeginGale();
                 return;
@@ -112,6 +114,7 @@ public partial class EmberSeedEffect
                     FlickerGaleAndCopyLink();
                     return;
                 }
+                GalePlayer?.CompleteGaleCapture();
                 GaleMenuRequested = true;
                 Finish();
                 return;

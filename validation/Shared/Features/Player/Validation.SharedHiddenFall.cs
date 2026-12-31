@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             native[0xcc50] = memory.ReadField("wcc50"); native[0xcc52] = memory.ReadField("wcc52");
             native[0xd01a] = 0xc1; native[0xcc21] = 40; native[0xcc22] = 40; native[0xcc23] = 2;
             var seed = entities.Random.CaptureState(); native[0xff94] = seed.Rng1; native[0xff95] = seed.Rng2;
-            var sounds = root._sound.AttachPlayRequestAudit(); int updates = 0;
+            var sounds = root._sound.AttachPlayRequestAudit(); int updates = 0; bool checkVisibleByte = false;
             void Set(string field, int address, byte value) { memory.SetField(field, value); native[address] = value; }
             void Step(int count = 1) => app.Step(count, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
@@ -45,6 +45,17 @@ public sealed partial class ValidationRoot
                     context + ": hidden falling must preserve the source health/damage boundary.");
                 FailIf(player.PatchCollisionsEnabled != ((native[0xd024] & 0x80) != 0),
                     context + ": native Link collision-flag lifetime differs.");
+                if (native[0xd004] == 2 && native[0xd005] == 4)
+                {
+                    var physical = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    FailIf(!physical.fields.TryGetValue("collision_type", out var collision) ||
+                        Convert.ToInt32(collision) != native[0xd024],
+                        context + ": hidden fall must retain the actual collision byte after initialization.");
+                    if (checkVisibleByte)
+                        FailIf(!physical.fields.TryGetValue("visible_flags", out var flags) ||
+                            Convert.ToInt32(flags) != native[0xd01a],
+                            context + ": hidden fall must retain low visibility flags and clear only bit7.");
+                }
                 var rng = entities.Random.CaptureState();
                 FailIf(rng.Rng1 != native[0xff94] || rng.Rng2 != native[0xff95] || rng.Calls - seed.Calls != native.RandomCalls ||
                     !sounds.Requests.SequenceEqual(native.Sounds), context + ": native RNG/cues differ.");
@@ -52,8 +63,14 @@ public sealed partial class ValidationRoot
             player.RequestForcedRespawn(); native[0xcc4f] = 2;
             Set("wLinkStateParameter", 0xcc51, 0); Step();
             Set("wLinkStateParameter", 0xcc51, 3); Step();
+            FailIf(!player.NativeLinkCollisionTypePublished || memory.ReadWramByte(0xd024) != native[0xd024],
+                $"{game}: hidden fall substate0 must clear the physical collision type bit.");
             FailIf(native[0xd005] != 4 || player.PrecisePosition != new Vector2(88.25f, 64.5f) || !player.Visible || player.PatchCollisionsEnabled,
                 "State02 parameter3 must select substate4, preserve coordinate lows and disable collisions without hiding yet.");
+            // Exercise the real prior visibility byte, including nonzero
+            // low flags, before the state04 hide/retention path.
+            player.PublishNativeLinkVisibility(0xc3); native[0xd01a] = 0xc3;
+            checkVisibleByte = true;
             // the active substate does not re-read the parameter union.
             Set("wLinkStateParameter", 0xcc51, 2); Step(5);
             object owner = new();

@@ -33,6 +33,8 @@ internal sealed partial class RaftInteractionRoomEntity : TransitionOffsetNode2D
     internal Vector2 PrecisePosition => _address == 0 ? _spawn.Position.Floor() :
         new(Read(0x0d) + Read(0x0c) / 256f, Read(0x0b) + Read(0x0a) / 256f);
     internal int AnimationIndex => _animation.AnimationIndex;
+    internal int NativeRenderOamFlags => (InteractionGraphicsHeaders.For(AssetRoot)
+        .GetInitialOamFlags(_behavior.InteractionId,Read(2)) & 0xf8) | _animation.BasePalette;
 
     internal RaftInteractionRoomEntity(RaftInteractionSpawn spawn, OracleRoomData room,
         RaftBehavior behavior, OracleSaveData save, OracleRuntimeState memory, RoomEntityManager owner)

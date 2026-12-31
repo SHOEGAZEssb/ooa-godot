@@ -43,6 +43,7 @@ public sealed partial class ValidationRoot
             rom[0xd01a] = 0xc1; // ordinary Link after linkState0.
             int saveWrites = _saveWriteRequests;
             int update = 0;
+            int previousAir = 0;
             bool finalized = false;
             void Compare(Vector2 movement, byte buttons)
             {
@@ -61,6 +62,15 @@ public sealed partial class ValidationRoot
                 }
                 bool riding = rom[0xcc2c] == 0xd1;
                 finalized |= riding;
+                if (!riding && rom[0xd001]==0 && rom[0xd004]==1 &&
+                    (rom[0xcc5c]==0x81 || finalized && rom[0xcc5c]==0x82 || previousAir != 0 && rom[0xcc5c]==0))
+                {
+                    var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0];
+                    foreach(var (field,offset) in new (string,int)[] { ("var33",0x33),("visible_flags",0x1a),("collision_type",0x24) })
+                        FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[0xd000+offset],
+                            $"Dismounted companion Link's actual retained {field} differs at update {update}: sampled={value ?? "missing"} clone={_runtimeState.ReadWramByte(0xd000+offset):x2} rom={rom[0xd000+offset]:x2} visibilityPublished={_player.NativeLinkVisibilityPublished} id={_player.NativeDispatchId} state={_player.NativeDispatchState}.");
+                }
+                previousAir = rom[0xcc5c];
                 if (finalized)
                     foreach (int address in new[] { 0xd100, 0xd101, 0xd108, 0xd10a, 0xd10b, 0xd10c, 0xd10d })
                         FailIf(_runtimeState.ReadWramByte(address) != rom[address],
@@ -70,6 +80,10 @@ public sealed partial class ValidationRoot
                 FailIf(_player.CompanionRideActive != riding || _player.CompanionJumpActive != (rom[0xcc5c] != 0) ||
                     _player.Position != rom.LinkPixels,
                     $"ROM companion ${id:x2} mount update {update}: native ride={riding}, air=${rom[0xcc5c]:x2}, pos={rom.LinkPixels}; runtime ride={_player.CompanionRideActive}, air={_player.CompanionJumpActive}, pos={_player.Position}.");
+                if (_player.CompanionJumpActive)
+                    FailIf(_player.NativeDispatchAngle(1) != rom[0xd009] ||
+                        _player.NativeDispatchSpeed(1) != rom[0xd010],
+                        $"Companion ${id:x2} locked arc update {update}: physical motion differs from native.");
                 FailIf(_saveData.ReadWramByte(0xc638) != rom[0xc638] ||
                     _saveData.ReadWramByte(0xc639) != rom[0xc639] || _saveWriteRequests != saveWrites,
                     $"Companion ${id:x2} mount update {update}: live save bytes $c638/$c639 must match native mounting without committing a file.");

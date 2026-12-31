@@ -70,7 +70,20 @@ public sealed partial class ValidationRoot
                 FailIf(entities.Entities<BrotherGoriyaCharacter>().Count!=0||entities.RoomEnemyCount!=0||
                     entities.EntityAdapters<MinibossPortalRoomEntity>().Count()!=1,
                     "Completed-room re-entry must skip the pair and retain exactly one placed portal.");
-                for(int tick=0;tick<240&&s.RoomId==0x0b;tick++)app.Step(1,Vector2.Up,batched:batched);
+                bool sawSourceFade=false;
+                for(int tick=0;tick<240&&s.RoomId==0x0b;tick++)
+                {
+                    app.Step(1,Vector2.Up,batched:batched);
+                    if (s.RoomId==0x0b && s.Transitions.IsTransitioning)
+                    {
+                        sawSourceFade=true;
+                        var source=TasObjectSlots.Capture(root._gameplaySession!,s.Link,true).Slots["special"][0].fields;
+                        FailIf(!source.TryGetValue("state",out var state) || Convert.ToInt32(state)!=8 ||
+                            !source.TryGetValue("substate",out var substate) || Convert.ToInt32(substate)!=1,
+                            "Seasons native miniboss portal must retain state08:01 during its direct source fade.");
+                    }
+                }
+                FailIf(!sawSourceFade,"Seasons portal must exercise the live source fade.");
                 FailIf(s.RoomId!=0x15,"The native miniboss portal must return to its original $4:15 entrance pair.");
                 for(int tick=0;tick<240&&s.Transitions.IsTransitioning;tick++)app.Step(1,Vector2.Zero,batched:batched);
                 app.Step(3,Vector2.Zero,batched:batched);

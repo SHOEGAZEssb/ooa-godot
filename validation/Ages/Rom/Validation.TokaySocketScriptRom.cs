@@ -35,6 +35,13 @@ public sealed partial class ValidationRoot
             _runtimeState.SetWramByte(0xcd00, 8); native[0xcd00] = 8;
             VisitTokayEntranceStateZeroForValidation(); native.AdvanceInteractions(_entities.FrameCounter);
             Compare(true);
+            foreach (var eye in _entities.Entities<TokayEntranceEyeRoomEntity>())
+            {
+                int slot = _entities.InteractionSlot(eye), at = 0xd040+slot*256;
+                var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot];
+                FailIf(!physical.fields.TryGetValue("oam_flags",out var draw) || Convert.ToInt32(draw)!=native[at+0x1c],
+                    $"Tokay decoration {eye.Record.SubId:x2}: actual palette {draw}/{native[at+0x1c]}.");
+            }
             FailIf(_entities.Entities<TokayEntranceEyeRoomEntity>().Count != (completed ? 2 : 1) ||
                 _entities.Entities<TokayEyeballSlotRoomEntity>().Count != (completed ? 0 : 1),
                 "The state-zero flag predicates must retire the complementary eye/socket, not change initial allocation.");

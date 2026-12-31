@@ -4,6 +4,31 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateNayruGhostAdmissionRom()
+    {
+        ReinitializeGameplayForValidation(); _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false);
+        LoadNayruIntroValidationRoom();
+        var owner = _roomEvents.Get<NayruIntroEvent>();
+        var context = (ICutsceneCommandHost)owner;
+        context.RunNativeHandler("SetupNayruPossessionScene");
+        context.RunNativeHandler("SpawnGhostVeran");
+        var ghost = owner.ActorRegistry["GhostVeran"];
+        int slot = _entities.InteractionSlot(ghost), address = 0xd040+slot*0x100;
+        var native = new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,120,112);
+        native.InitializeLinkGameplay();
+        native[address] = 1; native[address+1] = 0x3e; native[address+2] = 0;
+        native.Word(address+0xa,(int)(ghost.Position.Y*256));
+        native.Word(address+0xc,(int)(ghost.Position.X*256));
+        native.AdvanceInteractions();
+        var captured = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot];
+        FailIf(native[address] != 0x81 || native[address+4] != 1 ||
+            captured.occupied != true || !captured.fields.ContainsKey("enabled") ||
+            Convert.ToInt32(captured.fields["enabled"]) != native[address],
+            "Ghost Veran actual state-zero admission must publish the native always-update bit.");
+        owner.Cancel(); _entities.Clear();
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateNayruGhostPublicationRom()
     {
         foreach (bool batched in new[] { false, true })

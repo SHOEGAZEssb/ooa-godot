@@ -124,6 +124,9 @@ internal sealed class DialogueRom
         _rom.Call(0x5cc4, 1); // checkPlayRoomMusic
     }
 
+    internal void BeginImpaNativeFollowing(int slot, bool completeAnimation = false) => _rom.BeginImpaNativeFollowing(slot, completeAnimation);
+    internal void AdvanceImpaNativeFollowerAnimation(int slot) => _rom.AdvanceImpaNativeFollowerAnimation(slot);
+
     // Link supplies the inputs to bank1's post-object pass. The ROM owns the
     // entire walk history and the follower in interaction slot 1.
     internal (int Index, Godot.Vector2 Position) UpdateLinkFollower(Player link, Godot.Vector2I scrollDirection = default)

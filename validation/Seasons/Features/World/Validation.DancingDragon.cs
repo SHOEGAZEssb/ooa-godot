@@ -573,6 +573,11 @@ public sealed partial class ValidationRoot
                 if (tick == 1) app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
                 else app.Step(1, Vector2.Zero);
                 var shot = s.Entities.Entities<EmberSeedEffect>().Single();
+                var physicalSeed = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true)
+                    .Slots["item"].Single(sample => sample.address == item);
+                FailIf(s.Entities.DynamicItemPageOfPresentation(shot) != item >> 8 ||
+                    !physicalSeed.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[item],
+                    $"Slingshot tick {tick}: actual dynamic allocation differs.");
                 Vector2 nativePosition = new(native.Word(item + 12) / 256f, native.Word(item + 10) / 256f);
                 FailIf(native[item + 1] != shot.SeedItem || shot.PrecisePosition != nativePosition ||
                     native[item + 9] != shot.NativeAngle || native[item + 15] != (byte)shot.CollisionZ,

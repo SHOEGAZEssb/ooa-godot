@@ -41,8 +41,14 @@ public sealed partial class ValidationRoot
                 {
                     var enemy = (BariCharacter)entity.Node;
                     int address = 0xd080 + slot * 256;
+                    if (enemy.Visible && !enemy.InitializationPending)
+                    {
+                        var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["enemy"][slot];
+                        FailIf(!physical.fields.TryGetValue("visible_flags",out var draw) || Convert.ToInt32(draw)!=rom[address+0x1a],
+                            $"Bari slot {slot} update {update}: actual draw flags {draw}/{rom[address+0x1a]}.");
+                    }
                     int timer = (int)typeof(EnemyAnimationPlayer).GetField("_frameCounter", flags)!.GetValue(enemy.Animation)!;
-                    FailIf(rom[address] != 0x11 || enemy.Record.SubId != rom[address + 2] ||
+                    FailIf(slots.ReadPublishedEnabled(entity) != rom[address] || rom[address] != 0x11 || enemy.Record.SubId != rom[address + 2] ||
                         enemy.State != rom[address + 4] || enemy.Substate != rom[address + 5] ||
                         enemy.Counter1 != rom[address + 6] || enemy.Counter2 != rom[address + 7] ||
                         enemy.Angle != rom[address + 9] || enemy.Speed != rom[address + 0x10] ||
@@ -176,7 +182,7 @@ public sealed partial class ValidationRoot
         Step(16);
         var child = _entities.Entities<BariCharacter>().Single();
         var actual = _random.CaptureState();
-        FailIf(child.Record.SubId != 1 || rom[0xd080] != 0 || rom[0xd180] != 0x11 || rom[0xd182] != 1 ||
+        FailIf(child.Record.SubId != 1 || _entities.EnemySlots.ReadPublishedEnabled(_entities.EntityAdapters<BariRoomEntity>().Single()) != rom[0xd180] || rom[0xd080] != 0 || rom[0xd180] != 0x11 || rom[0xd182] != 1 ||
             child.Angle != rom[0xd189] || child.Position != new Vector2(rom.Word(0xd18c) / 256f, rom.Word(0xd18a) / 256f) ||
             _entities.RoomEnemyCount != 1 || rom[0xcdd1] != 1 || _entities.ActiveRoomDefeatBitset != 0 ||
             actual.Rng1 != rom[0xff94] || actual.Rng2 != rom[0xff95] || actual.Calls - seed.Calls != rom.RandomCalls,
@@ -231,7 +237,8 @@ public sealed partial class ValidationRoot
                 target.CollisionEnabled != ((collision[0xd0a4] & 0x80) != 0) ||
                 _player.PatchCollisionsEnabled != ((collision[0xd024] & 0x80) != 0) ||
                 _player.InvincibilityFrames != unchecked((sbyte)collision[0xd02b]) ||
-                _player.KnockbackFrames != collision[0xd02d] || (_player.PendingContactDamageRaw & 0xff) != collision[0xd025],
+                _player.KnockbackFrames != collision[0xd02d] || (_player.PendingContactDamageRaw & 0xff) != collision[0xd025] ||
+                collision[0xd02a] != 0 && _player.NativeContactMask != collision[0xd02a],
                 $"Bari actual electric approach update={approach}, batch={batched}: runtime hit/collision/Link collision={target.NativeHitPending}/{target.CollisionEnabled}/{_player.PatchCollisionsEnabled}, inv/recoil={_player.InvincibilityFrames}/{_player.KnockbackFrames}, raw=${_player.PendingContactDamageRaw:x2}; native=${collision[0xd0aa]:x2}/${collision[0xd0a4]:x2}/${collision[0xd024]:x2}, inv/recoil=${collision[0xd02b]:x2}/{collision[0xd02d]}, raw=${collision[0xd025]:x2}.");
         }
         FailIf(!target.NativeHitPending || target.CollisionEnabled || target.Health != 4 ||

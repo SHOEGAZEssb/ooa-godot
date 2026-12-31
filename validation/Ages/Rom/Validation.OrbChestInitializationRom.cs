@@ -42,6 +42,17 @@ public partial class ValidationRoot
                     !chest.Finished && _entities.InteractionSlot(chest) != 2 ||
                     !sounds.Requests.Where(cue => cue != SoundId.SndText).SequenceEqual(rom.Sounds),
                     $"Collected orb chest$4:${room:x2}: deleted={chest.Finished}/{rom[0xd240]:x2}, state={rom[0xd244]}, clear={_runtimeState.ReadWramByte(0xcfc1):x2}/{rom[0xcfc1]:x2},{_runtimeState.ReadWramByte(0xcfc2):x2}/{rom[0xcfc2]:x2}.");
+                if (!chest.Finished)
+                {
+                    var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2];
+                    FailIf(slot.occupied != true, "Orb chest physical slot was not captured.");
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("counter1", 6), ("counter2", 7) })
+                        FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[0xd240 + offset],
+                            $"Orb chest {field}: {value}/{rom[0xd240 + offset]}.");
+                    FailIf(Convert.ToInt32(slot.fields["x_fixed"]) != rom.Word(0xd24c) ||
+                        Convert.ToInt32(slot.fields["y_fixed"]) != rom.Word(0xd24a),
+                        "Orb chest actual source position differs.");
+                }
                 FailIf(RandomDiffers(seed, rom[0xff94], rom[0xff95], rom.RandomCalls),
                     "Collected orb script must preserve original RNG order.");
             });
@@ -56,7 +67,15 @@ public partial class ValidationRoot
                 // cannot undo that ended script or re-enter its toggle gate.
                 _saveData.SetRoomFlag(4,room,OracleSaveData.RoomFlagItem,false); rom[0xc900+room] &= 0xdf;
             }
-            _dialogue.Close(); rom[0xcba0] = 0; Step(3);
+            _dialogue.Close(); rom[0xcba0] = 0;
+            // A physical-page alias write can set the script's second
+            // counter independently of its first wait. The native source
+            // retains the controller even on the visit that decrements to 0.
+            _entities.InteractionSlots.WriteCounter2(2, 3); rom[0xd247] = 3;
+            Step(3);
+            FailIf(chest.Finished || chest.Counter2Alias != 0,
+                "Orb script must wait for the real counter2 even when its script already ended.");
+            Step(3);
             FailIf(!chest.Finished || rom.Sounds.Count != 0,"Collected orb script must delete silently on its first eligible state1 pass.");
         }
     }

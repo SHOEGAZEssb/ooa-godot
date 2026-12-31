@@ -51,11 +51,22 @@ public sealed partial class ValidationRoot
                     string context=$"{game}/forced-state case{scenario}/batch{batched}/update{++updates}";
                     Vector2 expected=new(native.Word(0xd00c)/256f,native.Word(0xd00a)/256f);
                     FailIf(player.PrecisePosition!=expected || player.Visible!=((native[0xd01a]&0x80)!=0) ||
-                        player.NativeNormalStateForInteraction!=(native[0xd004]==1) ||
+                        player.NativeNormalStateForInteraction!=(native[0xd004]==1) || player.NativeDispatchState != native[0xd004] ||
                         player.NativeForcedMovementActive!=(native[0xd004]==0x0b),
                         context+$": XY/visibility/selected state runtime{player.PrecisePosition}/{player.Visible}/{player.NativeNormalStateForInteraction}/{player.NativeForcedMovementActive}, native{expected}/{native[0xd01a]:x2}/{native[0xd004]:x2}:{native[0xd005]:x2}.");
                     FailIf(memory.ReadWramByte(0xd005)!=native[0xd005] || memory.ReadWramByte(0xd006)!=native[0xd006],
                         context+": shared native substate/counter differs.");
+                    var slot = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    if (native[0xd004] is 2 or 4 or 6 or 8 or 0x0b or 0x0e)
+                        FailIf(!slot.fields.TryGetValue("substate", out var substate) ||
+                            Convert.ToInt32(substate) != native[0xd005],
+                            context+": active native handler must publish its actual substate.");
+                    if (native[0xd004] == 2 && native[0xd005] is 2 or 3 ||
+                        native[0xd004] == 6 && native[0xd005] is >= 1 and <= 3 ||
+                        native[0xd004] == 0x0b && native[0xd005] == 1)
+                        FailIf(!slot.fields.TryGetValue("counter1", out var counter) ||
+                            Convert.ToInt32(counter) != native[0xd006],
+                            context+": active native handler must publish its actual counter1.");
                     if(native[0xd004]==4 && native[0xd005]==1)
                         FailIf(player.IsHoldingItemOneHand!=(native[0xd030]==0x0e) || player.IsHoldingItemTwoHands!=(native[0xd030]==0x0f),
                             context+": initialized native item-get pose differs.");
@@ -72,10 +83,18 @@ public sealed partial class ValidationRoot
                         FailIf(memory.ReadWramByte(0xd020)!=native[0xd020] ||
                             memory.ReadWramByte(0xd031)!=native[0xd031],
                             context+": forced movement native animation counter/frame differs.");
+                        FailIf(player.NativeDispatchAngle(0x0b)!=native[0xd009] || player.NativeDispatchSpeed(0x0b)!=native[0xd010],
+                            context+": forced movement angle/speed must publish the actual source registers.");
                         FailIf(player.NativePlanarSpeed!=native[0xd010] ||
                             SomariaPrivate<int>(player,"_topDownMovementTargetSpeedRaw")!=native[0xd011] ||
                             SomariaPrivate<int>(player,"_topDownMovementTerrainMode")!=native[0xd036],
                             context+": forced movement must initialize the shared source speed/target/terrain owner.");
+                        foreach (var (field, address) in new (string,int)[]
+                        {
+                            ("var33", 0xd033), ("speed_tmp", 0xd011), ("var36", 0xd036)
+                        })
+                            FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[address],
+                                context+$": actual state0b {field} register differs.");
                     }
                     FailIf(memory.ReadField("wLinkForceState")!=native[0xcc4f] || memory.ReadField("wLinkStateParameter")!=native[0xcc51] ||
                         memory.ReadField("wcc50")!=native[0xcc50] || player.HealthQuarters!=native[game==OracleGame.Ages?0xc6aa:0xc6a2],
@@ -99,6 +118,37 @@ public sealed partial class ValidationRoot
                     State08();Request(0);Step();
                     FailIf(player.CutsceneControlled || player.NativeForcedMovementActive,
                         "Clearing pending native requests must retire their control metadata without resurrecting private requests.");
+                    // Establish a real moving state01 visit before the gated
+                    // request, then exercise the original palette early return.
+                    app.Step(1, Vector2.Right, batched: batched);
+                    native.UpdateLinkItems(entities.FrameCounter, 0x10);
+                    FailIf(!player.NativePlanarMotionPublished || native[0xd010] == 0 ||
+                        player.NativePlanarAngle != native[0xd009] || player.NativePlanarSpeed != native[0xd010],
+                        "Both engines must publish actual moving Link registers before the forced request.");
+                    State08(); Set("wPaletteThread_mode", 0xc4ab, 1); Step();
+                    var retained = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    foreach (var (field, address) in new (string, int)[]
+                    {
+                        ("angle", 0xd009), ("speed", 0xd010), ("var33", 0xd033),
+                        ("visible_flags", 0xd01a), ("collision_type", 0xd024)
+                    })
+                        FailIf(!retained.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[address],
+                            $"{game}: gated state01 pending request must retain actual {field}.");
+                    FailIf(native[0xd004] != 1 || memory.ReadField("wLinkForceState") != 8,
+                        "A palette-blocked request must not be consumed.");
+                    // The same early return also applies after the request
+                    // is cleared; palette admission alone retains the live bytes.
+                    Request(0); Step();
+                    retained = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    foreach (var (field, address) in new (string, int)[]
+                    {
+                        ("angle", 0xd009), ("speed", 0xd010), ("var33", 0xd033),
+                        ("visible_flags", 0xd01a), ("collision_type", 0xd024)
+                    })
+                        FailIf(!retained.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[address],
+                            $"{game}: gated state01 without a pending request must retain actual {field}.");
+                    Set("wPaletteThread_mode", 0xc4ab, 0); Step();
+
                 }
                 else if(scenario==1)
                 {

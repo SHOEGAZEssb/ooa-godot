@@ -16,6 +16,10 @@ public partial class KillEnemyPuffEffect : TransitionOffsetNode2D
     private Action _initializeSound = static () => { };
     internal bool Initialized { get; private set; }
     internal int ZHigh { get; private set; }
+    internal int? NativeAnimationCounter => !Initialized ? 0
+        : _animationFrame < _animation.Count ? _animationCounter : null;
+    internal int NativeVisibleFlags => Visible ? 0x80 : 0;
+
     internal int AnimationFrame => Math.Min(_animationFrame, _animation.Count - 1);
     internal int AnimationParameter => !Initialized ? 0
         : _animationFrame >= _animation.Count ? 0xff : _animation[AnimationFrame].Parameter;
@@ -23,12 +27,15 @@ public partial class KillEnemyPuffEffect : TransitionOffsetNode2D
     public bool Finished { get; private set; }
     internal int ElapsedFrames { get; private set; }
     internal int DurationFrames { get; private set; }
+    internal int NativeRenderOamFlags => _animation[AnimationFrame].NativeOamFlags;
 
     internal void Initialize(string assetRoot, Vector2 position, Action initializeSound, int zHigh = 0)
     {
         AssetRoot = assetRoot;
-        Position = position;
-        ZHigh = zHigh; // objectCreateInteraction copies the source's integer Z.
+        // objectCreateInteraction copies coordinate high bytes, not the
+        // source actor's fixed-point fractions.
+        Position = new Vector2(OracleObjectPosition.HighByte(position.X), OracleObjectPosition.HighByte(position.Y));
+        ZHigh = unchecked((sbyte)zHigh);
         _initializeSound = initializeSound;
         Visible = false;
         _animation = Definitions.GetOrAdd(AssetRoot, LoadDefinition);
@@ -106,7 +113,7 @@ public partial class KillEnemyPuffEffect : TransitionOffsetNode2D
             animation.Add(new KillEnemyPuffEffectFrameRecord(
                 OracleOamCompositor.BuildOamTexture(
                     source, frame.EncodedOam, tileBase, palette),
-                frame.Duration, frame.Parameter));
+                frame.Duration, frame.Parameter, 8 | palette)); // interactionData $08 selects common bank 1.
         }
         if (animation.Count == 0)
             throw new InvalidOperationException("INTERAC_KILLENEMYPUFF has no frames.");
@@ -114,4 +121,4 @@ public partial class KillEnemyPuffEffect : TransitionOffsetNode2D
     }
 }
 
-internal sealed record KillEnemyPuffEffectFrameRecord(Texture2D Texture, int Duration, int Parameter);
+internal sealed record KillEnemyPuffEffectFrameRecord(Texture2D Texture, int Duration, int Parameter, int NativeOamFlags);

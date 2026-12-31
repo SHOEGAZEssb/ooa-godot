@@ -77,6 +77,19 @@ public sealed partial class ValidationRoot
                     $"{game}: shared Bracelet tile/underlying/collision mutation differs on update {updates}.");
                 var child = controller.LiftedObject;
                 FailIf((child is not null) != rom.ChildActive, $"{game}: shared Bracelet reserved $dc occupancy differs on update {updates}.");
+                var slots = TasObjectSlots.Capture(session, player, true).Slots;
+                var parentFields = slots["special"][2].fields;
+                if (controller.NativeHeldTile)
+                    FailIf(!parentFields.TryGetValue("var37", out var tileId) || tileId is not int capturedTile ||
+                        capturedTile != rom[0xd237], $"{game}: Bracelet retained source-tile selector differs at update {updates}.");
+                else
+                    FailIf(parentFields.ContainsKey("var37"), $"{game}: Bracelet must not publish a stale tile selector.");
+                if (controller.NativeChildBreakEffect is not null)
+                {
+                    var childFields = slots["item"][6].fields;
+                    FailIf(!childFields.TryGetValue("var03", out var effect) || effect is not int capturedEffect ||
+                        capturedEffect != rom[0xdc03], $"{game}: Bracelet actual native child debris selector differs at update {updates}.");
+                }
                 if (child is not null)
                 {
                     Vector2 ground = child.Thrown ? child.GroundPosition : player.Position + new Vector2(child.Position.X, 0);

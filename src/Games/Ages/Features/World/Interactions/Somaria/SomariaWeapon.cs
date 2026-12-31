@@ -8,12 +8,16 @@ internal sealed partial class SomariaWeapon : TransitionOffsetNode2D
     private readonly SomariaSwingDatabase _swing;
     private readonly SomariaPlacementDatabase _placement;
     private readonly EnemyAnimationPlayer _visual;
+    private readonly int _sourceOamFlags;
+    internal int NativeRenderOamFlags => (_sourceOamFlags & 0xf8) | _visual.BasePalette;
+    internal int NativeRenderVisibleFlags => 0x80 | ObjectDrawPriority.ToVisibleBucket(ZIndex);
     internal int State { get; private set; }
     internal int ZHigh { get; private set; }
     internal Vector2I Radius { get; private set; }
     internal int Collision { get; }
     internal int BaseDamage { get; }
     internal int Pose => _visual.AnimationIndex;
+    internal int? NativeArcIndex { get; private set; }
     internal bool Finished { get; private set; }
 
     internal SomariaWeapon(SomariaSwingDatabase swing,SomariaPlacementDatabase placement,
@@ -23,6 +27,7 @@ internal sealed partial class SomariaWeapon : TransitionOffsetNode2D
         _swing=swing; _placement=placement;
         Position=position.Floor(); ZHigh=(sbyte)(byte)z;
         var graphic=graphics.Weapon(0);
+        _sourceOamFlags=graphic.OamFlags;
         Radius=graphic.InitialRadius; Collision=graphic.InitialCollision; BaseDamage=graphic.Damage;
         _visual=new(this,8);
         // weapon graphics are loaded at tile$52 in VRAM, the first tile of
@@ -41,6 +46,7 @@ internal sealed partial class SomariaWeapon : TransitionOffsetNode2D
         if(State==0)
         {
             State=1; _visual.SetAnimation(0); sound(SoundId.SndSwordSlash); Visible=true;
+            ZIndex=ObjectDrawPriority.BehindLinkZIndex; // itemCode04: objectSetVisible82.
         }
         else if(State==1 && parentParameter==_placement.CreateParameter)
         {
@@ -55,6 +61,7 @@ internal sealed partial class SomariaWeapon : TransitionOffsetNode2D
         if(Finished) return;
         if(parentId!=0x04) { Finished=true; Visible=false; return; }
         var selection=_swing.Select(parentParameter,direction);
+        NativeArcIndex=selection.Arc;
         _visual.SetAnimation(selection.Animation);
         SwordArc arc=LinkItemDatabase.For(AgesGameContent.AssetRoot).SwordArc(selection.Arc);
         Radius=new(arc.RadiusX,arc.RadiusY);

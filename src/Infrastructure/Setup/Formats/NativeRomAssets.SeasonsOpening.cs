@@ -10,9 +10,9 @@ internal sealed partial class NativeRomAssets
     private void ReadSeasonsOpening()
     {
         const string lightning = "seasonsTable_09_7f33";
-        var rows = new StringBuilder("# duration\tpalette\tsource\n");
+        var rows = new StringBuilder("# duration\tpalette\tnative-address\tsource\n");
         for (int p = _symbols[lightning]; _rom[p] != 0xff; p += 2)
-            rows.Append($"{_rom[p]}\t{_rom[p + 1]}\tobject_code/seasons/interactions/88.s:{lightning}\n");
+            rows.Append($"{_rom[p]}\t{_rom[p + 1]}\t{(p & 0x3fff) + 0x4000:x4}\tobject_code/seasons/interactions/88.s:{lightning}\n");
         Table("opening/castle_lightning", rows.ToString());
         rows.Clear().Append("# index\tregisters\tsource\n");
         for (int i = 0; i < 23; i++)

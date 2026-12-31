@@ -16,6 +16,13 @@ internal sealed partial class DungeonEssenceGlow : TransitionOffsetNode2D,
         ? InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.Essence, 2) : null;
     internal int Z { get; private set; }
     internal int AnimationFrame => _animation.FrameIndex;
+    internal int NativeRenderOamFlags => (InteractionGraphicsHeaders.For(AssetRoot)
+        .GetInitialOamFlags(InteractionId.Essence, 2) & 0xf8) | _animation.BasePalette;
+    internal int NativeEnabled => _state[0x40];
+    internal int NativeParentAddress => _state.Word(0x56);
+    internal int NativeAnimationCounter => Initialized ? _animation.RemainingUpdates : 0;
+    internal int NativeAnimationParameter => Initialized ? _animation.CurrentParameter : 0;
+    internal byte NativeVisibleFlags { get; private set; }
     public Node2D Node => this;
     // the reserved object's enabled=$81 bypasses text/disabled-state filters.
     public bool UpdatesDuringDialogue => true;
@@ -57,10 +64,22 @@ internal sealed partial class DungeonEssenceGlow : TransitionOffsetNode2D,
         _state.Position = Position;
         _state[0x4f] = Z;
         _animation.Advance();
-        if (_animation.ConsumeParameter() != 0) Visible = !Visible;
+        if (_animation.ConsumeParameter() != 0)
+        {
+            NativeVisibleFlags ^= 0x80;
+            Visible = (NativeVisibleFlags & 0x80) != 0;
+        }
         QueueRedraw();
     }
-    private void InitializeState() { _state[0x44] = 1; Initialized = true; Visible = true; }
+    private void InitializeState()
+    {
+        _state[0x44] = 1; Initialized = true; NativeVisibleFlags = 0x82; Visible = true;
+    }
+    internal override void ClearNativeScrollVisibility()
+    {
+        NativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
+    }
     public void ReleaseNativeInteractionSlot() => _state.Clear();
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     { if (!Initialized) InitializeState(); return Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden; }

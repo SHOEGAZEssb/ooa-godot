@@ -219,8 +219,10 @@ public partial class GameRoot
         var random = _random.CurrentBytes;
         bool? linkOccupied = _arrival?.LinkObjectAllocated ?? _seasonsGameplay?.SummonedArrivalLinkAllocated
             ?? (active && !initializingGame ? _scene.Player.NativeObjectSlotAllocated : (bool?)null);
-        var diagnostics = includeObjectSlots && active && _newGameIntro is null
-            ? TasObjectSlots.Capture(_gameplaySession!, _scene.Player, linkOccupied, _tasReplay?.RawSlotCache) : null;
+        var diagnostics = !includeObjectSlots ? null : _newGameIntro is { GraphicsLoadPending: false } intro
+            ? TasObjectSlots.CapturePregame(intro, _selectedGame)
+            : active && _newGameIntro is null
+                ? TasObjectSlots.Capture(_gameplaySession!, _scene.Player, linkOccupied, _tasReplay?.RawSlotCache) : null;
         return new
         {
             frontend = _frontendIntro?.Stage.ToString(),
@@ -248,6 +250,41 @@ public partial class GameRoot
             object_slots = encodeSlotRows ? _tasReplay!.EncodeObjectSlots(diagnostics?.Slots) : diagnostics?.Slots,
             rng = new { h_rng1 = random.Rng1, h_rng2 = random.Rng2, calls = _random.Calls },
             graphics_residency = active && includeGameplay ? _gameplaySession!.Entities.ObjectGraphics.CaptureResidency() : null,
+            link_protection_writer = active && includeObjectSlots ? _scene.Player.CaptureTasProtectionWriter() : null,
+            link_motion = active && includeObjectSlots ? new
+            {
+                normal_owner = _scene.Player.NativePlanarMotionPublished,
+                owner_context = _scene.Player.CaptureTasMotionOwnerContext(),
+                transition_context = _gameplaySession!.Transitions.IsTransitioning
+                    ? _gameplaySession.Transitions.CaptureTasTransitionContext() : null,
+                walls_owner = _scene.Player.NativeWallProbePublished,
+                visibility_owner = _scene.Player.NativeLinkVisibilityPublished,
+                body_visibility = _scene.Player.Visible,
+                visibility_register = _gameplaySession!.Rooms.RuntimeState.ReadWramByte(0xd01a),
+                menu = _gameplaySession!.Menus.Lifecycle.CurrentPhase.ToString(),
+                requested_angle = _gameplaySession.Rooms.RuntimeState.ReadField("wLinkAngle"),
+                disabled = _gameplaySession.Rooms.RuntimeState.ReadField("wDisabledObjects"),
+                scroll = _gameplaySession.Rooms.RuntimeState.ReadField("wScrollMode"),
+                suppression = _gameplaySession.Rooms.RuntimeState.ReadField("wcc95"),
+                forced_state = _gameplaySession.Rooms.RuntimeState.ReadField("wLinkForceState"),
+                immobilized = _gameplaySession.Rooms.RuntimeState.ReadField("wLinkImmobilized"),
+                in_air = _gameplaySession.Rooms.RuntimeState.ReadField("wLinkInAir"),
+                swimming = _gameplaySession.Rooms.RuntimeState.ReadField("wLinkSwimmingState"),
+                text = _scene.Dialogue.NativeTextActive,
+                palette = _gameplaySession.Rooms.RuntimeState.ReadField("wPaletteThread_mode"),
+                instrument = _gameplaySession.Rooms.RuntimeState.ReadField("wLinkPlayingInstrument"),
+                object_index = _gameplaySession.Rooms.RuntimeState.ReadField("wLinkObjectIndex"),
+                menu_disabled = _gameplaySession.Rooms.RuntimeState.ReadField("wMenuDisabled"),
+                grab = _gameplaySession.Rooms.RuntimeState.ReadField("wLinkGrabState"),
+                slippery = _gameplaySession.Rooms.RuntimeState.ReadField("wIsTileSlippery"),
+                turn = _gameplaySession.Rooms.RuntimeState.ReadField("wLinkTurningDisabled"),
+                push = _gameplaySession.Rooms.RuntimeState.ReadField("wForceLinkPushAnimation"),
+                death = _gameplaySession.Rooms.RuntimeState.ReadField("wLinkDeathTrigger"),
+                active_tile_position = _gameplaySession.Rooms.RuntimeState.ReadField("wActiveTilePos"),
+                active_tile_index = _gameplaySession.Rooms.RuntimeState.ReadField("wActiveTileIndex"),
+                active_tile_type = _gameplaySession.Rooms.RuntimeState.ReadField("wActiveTileType"),
+                screen_transition_delay = _gameplaySession.Rooms.RuntimeState.ReadField("wScreenTransitionDelay")
+            } : null,
             palette_timing = active && includeGameplay ? new
             {
                 arrival_offset = _gameplaySession!.Transitions.NativeArrivalPaletteOffset,

@@ -280,6 +280,17 @@ public sealed partial class ValidationRoot
             {
                 var record = SomariaPrivate<FairyHidingControllerRecord>(parent, "_record");
                 id = 0x6c; subid = record.SubId;
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                foreach (var (field,value) in new (string,int)[] { ("id", native[at+1]), ("subid", native[at+2]),
+                    ("enabled",native[at]), ("state",native[at+4]) })
+                    FailIf(!captured.fields.TryGetValue(field,out var actual) || actual is null || Convert.ToInt32(actual)!=value,
+                        $"{context}: $6c captured {field} differs.");
+                if (parent.NativeHiddenFairy is not null)
+                    FailIf(Convert.ToInt32(captured.fields["var03"])!=native[at+3] || Convert.ToInt32(captured.fields["var38"])!=native[at+0x38],
+                        $"{context}: hidden parent tile and spawn preset differ.");
+                if (parent.NativeExitRadii is not null)
+                    FailIf(Convert.ToInt32(captured.fields["collision_radius_y"])!=native[at+0x26] || Convert.ToInt32(captured.fields["collision_radius_x"])!=native[at+0x27],
+                        $"{context}: exit parent collision radii differ.");
                 FailIf(parent.State != native[at + 4] || parent.Counter != native[at + 6] || parent.PressedAButton != ((native[at + 0x31] & 1) != 0),
                     $"{context}: INTERACTION${0xd0 + slot:x2} parent state/counter {parent.State}/${parent.Counter:x2}, native {native[at + 4]}/${native[at + 6]:x2}.");
             }
@@ -287,6 +298,13 @@ public sealed partial class ValidationRoot
             {
                 var record = SomariaPrivate<ForestNativeObjectRecord>(controller, "_record");
                 id = 0x71; subid = record.SubId;
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                foreach (var (field,value) in new (string,int)[] { ("id", native[at+1]), ("subid", native[at+2]),
+                    ("enabled",native[at]), ("state",native[at+4]) })
+                    FailIf(!captured.fields.TryGetValue(field,out var actual) || actual is null || Convert.ToInt32(actual)!=value,
+                        $"{context}: $71 captured {field} differs.");
+                if (controller.NativeFluteCompanionIndex is not null)
+                    FailIf(Convert.ToInt32(captured.fields["var39"])!=native[at+0x39], $"{context}: flute source companion index differs.");
                 FailIf(controller.State != native[at + 4] || controller.Counter != native[at + 6],
                     $"{context}: $71 slot${0xd0 + slot:x2} state/counter {controller.State}/${controller.Counter:x2}, native {native[at + 4]}/${native[at + 6]:x2}.");
             }
@@ -298,6 +316,20 @@ public sealed partial class ValidationRoot
             else if (entity.PresentationNode is InteractionSparkleEffect sparkle) { id = 0x84; subid = sparkle.Subid; }
             else if (entity.PresentationNode is StationaryDebrisEffect puff) { id = puff.InteractionId; subid = 0; }
             else throw new InvalidOperationException($"{context}: undeclared interaction {entity.GetType().Name}.");
+            if (entity is DiscoveredForestFairyRoomEntity foundFairy)
+            {
+                var capture = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                foreach (var (field, value) in new (string, int)[] {
+                    ("enabled",native[at]),("id",native[at+1]),("subid",native[at+2]),("var03",native[at+3]),("state",native[at+4]) })
+                    FailIf(!capture.fields.TryGetValue(field,out var actual) || actual is null || Convert.ToInt32(actual)!=value,
+                        $"{context}: discovered fairy actual {field} {actual}/{value} differs.");
+                if(foundFairy.NativeState!=0)
+                    foreach (var (field, value) in new (string, int)[] {
+                        ("x_fixed",native.Word(at+12)),("y_fixed",native.Word(at+10)),("z_fixed",unchecked((short)native.Word(at+14))),
+                        ("collision_radius_y",native[at+0x26]),("collision_radius_x",native[at+0x27]),("oam_flags",native[at+0x1c]),("visible_flags",native[at+0x1a]) })
+                        FailIf(!capture.fields.TryGetValue(field,out var actual) || actual is null || Convert.ToInt32(actual)!=value,
+                            $"{context}: discovered fairy actual {field} {actual}/{value} differs.");
+            }
             if (entity is DiscoveredForestFairyRoomEntity discovered && discovered.Actor.Visible)
             {
                 bool resident = Enumerable.Range(0, 8).Any(index =>

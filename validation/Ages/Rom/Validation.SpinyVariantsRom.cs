@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
             var actor=new SpinyBeetleCharacter();
             actor.Initialize(data.ImportedEnemy(0x1b,subid),_currentRoom,new(row.X,row.Y),_random,
                 parent=>_entities.TryAllocateEnemy(_=>new SpinyBeetleCoverRoomEntity(new(parent,parent.CoverData,_random,_currentRoom,
-                    new BraceletDatabase(AgesGameContent.AssetRoot).Data,new BombDatabase(AgesGameContent.AssetRoot).Data,_entities.ApplyThrownObjectHit),_sound.PlaySound,()=>_entities.PartSlotAvailable)) is not null);
+                    new BraceletDatabase(AgesGameContent.AssetRoot).Data,new BombDatabase(AgesGameContent.AssetRoot).Data,_entities.ApplyThrownObjectHit),_sound.PlaySound,()=>_entities.PartSlotAvailable,_entities.EnemySlots), nativeEnabled: 1) is not null);
             var adapter=new SpinyBeetleRoomEntity(actor,data.EnemyHandlers.ResolveHandler(row).CombatSource(row,0),_sound.PlaySound);
             _entities.EnemySlots.Bind(adapter,0);_entities.AddEntity(adapter);
             _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(row.X+32,row.Y));_player.BeginCutsceneControl();
@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
         var pending=new SpinyBeetleCharacter();
         pending.Initialize(database.ImportedEnemy(0x1b,0),_currentRoom,new(sourceRow.X,sourceRow.Y),_random,
             parent=>_entities.TryAllocateEnemy(_=>new SpinyBeetleCoverRoomEntity(new(parent,parent.CoverData,_random,_currentRoom,
-                new BraceletDatabase(AgesGameContent.AssetRoot).Data,new BombDatabase(AgesGameContent.AssetRoot).Data,_entities.ApplyThrownObjectHit),_sound.PlaySound,()=>_entities.PartSlotAvailable)) is not null);
+                new BraceletDatabase(AgesGameContent.AssetRoot).Data,new BombDatabase(AgesGameContent.AssetRoot).Data,_entities.ApplyThrownObjectHit),_sound.PlaySound,()=>_entities.PartSlotAvailable,_entities.EnemySlots), nativeEnabled: 1) is not null);
         var pendingAdapter=new SpinyBeetleRoomEntity(pending,database.EnemyHandlers.ResolveHandler(sourceRow).CombatSource(sourceRow,0),_sound.PlaySound);
         _entities.EnemySlots.Bind(pendingAdapter,0);_entities.AddEntity(pendingAdapter);
         EnemyAiSlotReservation? release=null;

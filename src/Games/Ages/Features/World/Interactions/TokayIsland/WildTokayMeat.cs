@@ -18,6 +18,7 @@ internal partial class WildTokayMeat : TransitionOffsetNode2D
     internal int Substate {get;private set;}
     internal int Counter {get;private set;}
     internal bool Lifted=>State==2&&Substate<2;
+    internal bool IsHeldBy(Player player) => !Finished && Lifted && _holder == player;
     internal bool Thrown=>_throw?.Active==true;
     internal bool Finished {get;private set;}
     internal int ZFixed=>_z;

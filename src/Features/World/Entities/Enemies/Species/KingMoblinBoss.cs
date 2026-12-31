@@ -13,19 +13,34 @@ internal sealed partial class KingMoblinBoss : KingMoblinCharacter
     internal int Speed { get; private set; } = 0x1e;
     internal int Angle => _angle;
     internal int ZFixed => _z;
+    internal int SpeedZ => _speedZ;
+    internal int BombTargetX => _targetX;
+    // Source state0 calls objectSetVisible83. The actual body uses the
+    // fixed low draw bucket without the terrain-shadow flag.
+    internal int NativeVisibleFlags => (Visible ? 0x80 : 0) |
+        ObjectDrawPriority.ToVisibleBucket(ZIndex);
     internal bool ControlsDisabled => State is 9 or 10 || _deathSequence;
     internal KingMoblinMinion?[] Minions { get; } = new KingMoblinMinion?[2];
     internal KingMoblinBomb? Bomb { get; set; }
+    // ecom_spawnProjectile writes the allocated PART page once. The
+    // related pointer survives partDelete and is read to detect that loss.
+    internal int? NativeBombAddress { get; private set; }
+    internal void BindNativeBombAddress(int index) => NativeBombAddress = 0xd0c0 + index * 0x100;
     internal bool EscapeSignal { get; set; }
     private int _angle, _targetX, _z, _speedZ;
     private bool _deathSequence;
-    internal override bool CollisionEnabled => !_deathSequence && base.CollisionEnabled;
+    private NativeScriptInputControl _introInput = null!;
+    internal void RetireIntroInput() => _introInput?.Cancel();
+    // The lethal native handler clears collisionType bit7. Preserve its
+    // independent admission state even while the boss remains drawn.
+    internal override bool NativeCollisionEnabled => !_deathSequence && base.NativeCollisionEnabled;
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + new Vector2(0,_z >> 8);
     internal void Initialize(KingMoblinEnvironment world, Vector2 position)
     {
         World=world;
+        _introInput = new(world.RuntimeState);
         InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(Data.Actor(0x7f)),
-            paletteOverrides:Data.Palettes,positionedOam:true);
+            paletteOverrides:Data.Palettes,positionedOam:true,animationNativeCursors:Data.BossCursors);
         Name="KingMoblin"; Visible=false;
     }
     internal void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
@@ -72,6 +87,8 @@ internal sealed partial class KingMoblinBoss : KingMoblinCharacter
                     frame.Player.Face(Vector2I.Up);
                     if(!frame.Player.BombFairyVulnerable) return;
                     frame.Player.ClearNativeItemParents();
+                    _introInput.SetDisabledObjects(1);
+                    _introInput.SetMenuDisabled(1);
                     Tile(new(0x18,0x68),0xa0);
                     if(World.InteractionSlot()) spawns.Add(new PuzzlePuffSpawn(new(0x18,0x68),SoundId.SndPoof));
                     State=9; Counter=0x18;
@@ -88,6 +105,9 @@ internal sealed partial class KingMoblinBoss : KingMoblinCharacter
             case 10:
                 State=11; Counter=30;
                 foreach(var minion in Minions) minion!.StartFight();
+                // enemyBoss_beginBoss releases both native gates before music.
+                _introInput.SetDisabledObjects(0);
+                _introInput.SetMenuDisabled(0);
                 World.EnableLink(); World.Sound(SoundId.MusBoss); RestartAnimation(0); break;
             case 11:
                 if(Counter>0) Counter--;

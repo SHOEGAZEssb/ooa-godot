@@ -9,9 +9,7 @@ internal sealed class TokkeyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     private readonly HarpOfAgesEventRecord _song = RoomEventSourceData.Shared.HarpOfAges.Record;
     private readonly List<FloatingMusicNoteRoomEntity> _notes = new();
     private NpcCharacter? _actor;
-    private NpcCharacter? _exclamation;
-    private bool _exclamationFresh;
-    private int _exclamationCounter;
+    private ExclamationMarkRoomEntity? _exclamation;
     private bool _buttonSensitive;
     private bool _buttonPressed;
     private Vector2 _precisePosition;
@@ -99,14 +97,10 @@ internal sealed class TokkeyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
                     Context.ShowDialogue(Database.WrongPositionText, Database.WrongPositionTextboxPosition);
                     return;
                 }
-                Vector2 position = actor.Position + new Vector2(16, -8);
-                _exclamation = Context.Entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(
-                    Database.Exclamation((int)position.X, (int)position.Y), "TokkeyExclamation"));
-                _exclamation.SetAnimationRate(0);
-                _exclamation.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex);
-                _exclamationCounter = Database.ExclamationFrames;
-                _exclamationFresh = true;
-                Context.Sound.PlaySound(SoundId.SndClink);
+                Vector2 position = actor.Position.Floor() + new Vector2(16, -8);
+                _exclamation = Context.Entities.TryCreateInteractionEntity(new ExclamationMarkSpawn(position,
+                    Duration:Database.ExclamationFrames,Record:Database.Exclamation((int)position.X,(int)position.Y)))
+                    as ExclamationMarkRoomEntity;
                 _runner.Start(Database.Commands, Database.HeardEntry);
                 State = 2;
             }
@@ -140,7 +134,7 @@ internal sealed class TokkeyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     public void UpdateDuringDialogueFrame()
     {
         // $9f/$a0 set Interaction.enabled bit 7; Tokkey and $c5 do not.
-        RoomEventResources.UpdateExclamation(ref _exclamation, ref _exclamationFresh, ref _exclamationCounter);
+        if (_exclamation is { Finished: true }) _exclamation = null;
         _notes.RemoveAll(note => note.Finished);
     }
 
@@ -171,7 +165,8 @@ internal sealed class TokkeyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
             Context.Player.CancelOwnedNativeState08(song);
         }
         _songActor = null;
-        RoomEventResources.RetireExclamation(ref _exclamation, ref _exclamationFresh, ref _exclamationCounter);
+        _exclamation?.Cancel();
+        _exclamation = null;
         foreach (var note in _notes)
         {
             if (note.Finished) continue;
@@ -200,7 +195,7 @@ internal sealed class TokkeyEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         _actor!.SetScriptButtonSensitive(true);
     }
     public override void InitializeActorCollisionRadii(string actor) =>
-        _actor!.InitializeCollisionRadii();
+        _actor!.InitializeCollisionRadii(OracleGame.Ages);
 
     public override void SetActorCollisionRadii(string actor, int radiusY, int radiusX) =>
         _actor!.SetCollisionRadii(radiusY, radiusX);

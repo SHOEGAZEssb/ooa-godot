@@ -4,6 +4,7 @@ namespace Oracles;
 public static class PartId
 {
     public const int ItemDrop = 0x01;
+    public const int EnemyDestroyed = 0x02;
     // constants/common/parts.s: PART_ORB
     public const int Orb = 0x03;
     public const int BossDeathExplosion = 0x04;
@@ -51,6 +52,11 @@ public static class PartId
     public const int Lightning = 0x27;
     // constants/ages/parts.s: PART_ROTATABLE_SEED_THING
     public const int RotatableSeedThing = 0x33;
+    // constants/ages/parts.s: PART_CANDLE_FLAME
+    public const int CandleFlame = 0x36;
+    // constants/ages/parts.s: PART_KING_MOBLIN_BOMB and PART_BOMB
+    public const int KingMoblinBomb = 0x3f;
+    public const int Bomb = 0x47;
     // constants/ages/parts.s: PART_SHADOW_HAG_SHADOW
     public const int ShadowHagShadow = 0x41;
     // constants/ages/parts.s: PART_TINGLE_BALLOON

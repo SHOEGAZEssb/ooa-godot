@@ -64,6 +64,15 @@ public sealed partial class ValidationRoot
             void Step(int count = 1) => StepSomariaMotionRom(rom, count, batched, afterUpdate: () =>
             {
                 CompareMinecartGateStateRom(gate, rom, address, $"room${room:x2}, pause={pause}, update{++update}");
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                    .Slots["interaction"][(address - 0xd040) / 256];
+                foreach (var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4),
+                    ("var03",3),("var30",0x30),("anim_counter",0x20),("anim_parameter",0x21),("visible_flags",0x1a) })
+                    FailIf(!captured.fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != rom[address+offset],
+                        $"Gate actual physical {name} differs in {room:x2} at {update}.");
+                FailIf(Convert.ToInt32(captured.fields["x_fixed"]) != rom.Word(address+12) ||
+                    Convert.ToInt32(captured.fields["y_fixed"]) != rom.Word(address+10),
+                    "Gate actual tile-collision position differs.");
                 FailIf(_runtimeState.ReadWramByte(AgesGameContent.SwitchStateAddress) != rom[0xcdd3] ||
                     puzzle.CubeColor != rom[0xccad] || !sounds.Requests.Where(cue => cue != SoundId.SndText).SequenceEqual(rom.Sounds) ||
                     OracleGraphicsCache.PixelHash(_currentRoom.BuildMimickedMetatileTexture(gatePoint).GetImage()) != background,
@@ -92,6 +101,13 @@ public sealed partial class ValidationRoot
                 Step(); FailIf(!gate.Open || !gate.Animating, "The following pass must begin the deferred opening once.");
                 Step(16); Step(3); Input(true); Step(18);
                 FailIf(gate.Open || gate.Animating, "The repeated signal must complete another physical closing transition.");
+                byte culled = NativeScrollDrawFlags(OracleGame.Ages, 2, rom[address+0x1a],
+                    gate.Position, new Vector2(512, 0), address);
+                gate.ClearNativeScrollVisibility();
+                var outgoing = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                    .Slots["interaction"][(address - 0xd040) / 256];
+                FailIf(culled != 0 || gate.Visible || Convert.ToInt32(outgoing.fields["visible_flags"]) != culled,
+                    "Outgoing gate clipping must clear the full native draw byte, including priority bits.");
             }
             finally { _dialogue.Close(); _entities.InitializedObjectsDisabledSource = disabled; }
         }

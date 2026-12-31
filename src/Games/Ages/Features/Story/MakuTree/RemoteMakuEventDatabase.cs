@@ -15,6 +15,8 @@ internal abstract class RemoteMakuEventDatabase
 
     internal RemoteMakuEventRecord Record { get; }
     internal IReadOnlyList<CutsceneCommand> Commands { get; }
+    private readonly Dictionary<int, int> _waitCursors = new();
+    internal int? WaitCursor(int command) => _waitCursors.TryGetValue(command, out int cursor) ? cursor : null;
 
     protected RemoteMakuEventDatabase(
         string eventFile,
@@ -25,6 +27,18 @@ internal abstract class RemoteMakuEventDatabase
         Record = LoadRecord(eventFile, description);
         LoadVisuals();
         Commands = CutsceneCommandCatalog.Load(Root + commandFile);
+        var cursors = GeneratedTable.Load(Root + commandFile.Replace("_commands.tsv", "_wait_cursors.tsv"),
+            new GeneratedTableSchema("Remote Maku native wait continuations", GeneratedTableKeySemantics.Unique,
+                ["index", "cursor"], ["index"], headerRequired: true));
+        foreach (var row in cursors.Rows)
+        {
+            int index = row.UnsignedDecimal(0);
+            if (index >= Commands.Count || Commands[index] is not (CutsceneWaitCommand or
+                CutsceneNativeBlockingCommand { Handler: "FadeOutBlack" or "FadeInWhite" } or
+                CutsceneOrRoomFlagCommand or CutsceneNativeCommand { Handler: "IncMakuTreeState" }))
+                throw row.Invalid(0, "native script continuation or palette wait");
+            _waitCursors.Add(index, row.HexWord(1));
+        }
         ValidateSharedContract();
     }
 

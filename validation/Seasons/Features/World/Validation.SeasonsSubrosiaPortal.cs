@@ -338,6 +338,17 @@ public sealed partial class ValidationRoot
             foreach(int offset in new[]{4,5,6,8,0x0e,0x0f,0x14,0x15})
                 FailIf(s.Memory.ReadWramByte(0xd000+offset)!=native.ReadNativeByte(0xd000+offset),
                     $"Subrosia ${group:x1}:${room:x2}/tick{ticks}: Link byte${offset:x2} differs: port${s.Memory.ReadWramByte(0xd000+offset):x2}, ROM${native.ReadNativeByte(0xd000+offset):x2}.");
+            if (native[0xd004] == Player.WarpingState)
+            {
+                FailIf(s.Link.NativeDispatchSubstate(Player.WarpingState) != native[0xd005],
+                    $"Subrosia tick{ticks}: authoritative warp substate differs.");
+                if (native[0xd005] is 1 or 3 or 5)
+                    FailIf(s.Link.NativeDispatchCounter1(Player.WarpingState) != native[0xd006],
+                        $"Subrosia tick{ticks}: authoritative warp counter differs.");
+                if (native[0xd005] is 1 or 2 or 5 or 6)
+                    FailIf(s.Link.NativeDispatchSpeedZ(Player.WarpingState) != unchecked((short)native.Word(0xd014)),
+                        $"Subrosia tick{ticks}: authoritative warp vertical speed differs.");
+            }
             foreach(string field in new[]{"wCutsceneState","wGenericCutscene.cbb3","wGenericCutscene.cbbc","wGenericCutscene.cbbd","wDisabledObjects","wMenuDisabled"})
                 FailIf(s.Memory.ReadField(field)!=native.ReadNativeByte(s.Memory.FieldAddress(field)),
                     $"Subrosia tick{ticks}: {field} differs: port${s.Memory.ReadField(field):x2}, ROM${native.ReadNativeByte(s.Memory.FieldAddress(field)):x2}.");

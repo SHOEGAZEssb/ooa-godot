@@ -25,6 +25,13 @@ internal sealed partial class SarcophagusRoomEntity : TransitionOffsetNode2D,
     private readonly BraceletDatabaseRecord _bracelet = new BraceletDatabase(AgesGameContent.AssetRoot).Data;
     private Action<INativeBraceletRoomEntity>? _publish;
     private Player? _holder;
+    private bool _nativeGrabbedEnabled;
+    internal int NativeSubId => _record.SubId;
+    // The break handler writes $0c to both OAM palette bytes and
+    // selects its separately imported breaking animation.
+    internal int NativeBreakOamFlags => (0x0c & 0xf8) | _break.BasePalette;
+    internal int NativeBreakDrawFlags => 0x80 | ObjectDrawPriority.ToVisibleBucket(ZIndex);
+    internal int NativeGrabEnabled => _nativeGrabbedEnabled ? 2 : 0;
     internal int State { get; private set; }
     internal int Substate { get; private set; }
     internal int Counter { get; private set; }
@@ -36,6 +43,7 @@ internal sealed partial class SarcophagusRoomEntity : TransitionOffsetNode2D,
     public bool UpdatesDuringDialogue => State == 0;
     public bool UpdatesDuringRoomEntityFreeze => State == 0;
     public bool ReservedBraceletChildActive => _throw.Active;
+    public NativeBraceletThrow NativeThrow => _throw;
     public void WriteReservedBraceletAngle(int angle) => _throw.SetAngle(angle);
 
     internal SarcophagusRoomEntity(DungeonObjectRecord record, DungeonInteractionVisual idle,
@@ -91,7 +99,7 @@ internal sealed partial class SarcophagusRoomEntity : TransitionOffsetNode2D,
         if (!_grab.Overlaps(new(player.EnemyContactPosition - new Vector2(6,6), new(12,12)),
             player.EnemyContactZ, CarriedObjectMotion.DirectionIndex(player.FacingVector),
             CollisionBounds, ZHigh, false)) return false;
-        State = 2; Substate = 0; _holder = player; player.BeginCarriedObjectPose();
+        State = 2; Substate = 0; _nativeGrabbedEnabled = true; _holder = player; player.BeginCarriedObjectPose();
         return true;
     }
     private void Drop()
@@ -153,7 +161,12 @@ internal sealed partial class SarcophagusRoomEntity : TransitionOffsetNode2D,
                     ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
                     return;
                 case 1: return;
-                case 2: if (ZHigh < 0) return; break;
+                case 2:
+                    // @substate2_justReleased clears enabled bit1 before
+                    // testing height. A forced @break retains the current bit.
+                    _nativeGrabbedEnabled = false;
+                    if (ZHigh < 0) return;
+                    break;
                 case 3: break;
                 default: throw new InvalidOperationException($"INTERAC$82: unsupported held substate${Substate:x2}.");
             }

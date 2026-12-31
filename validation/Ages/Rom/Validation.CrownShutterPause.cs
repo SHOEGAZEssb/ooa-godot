@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
             var sounds = _sound.AttachPlayRequestAudit();
             void Step(int count = 1) => StepSomariaMotionRom(rom,count,batch,afterUpdate:() => {
                 FailIf(door.Finished || rom[0xd240] == 0 || door.Counter2Alias != rom[0xd247] ||
-                    SomariaPrivate<int>(door,"_counter") != rom[0xd246] ||
+                    door.NativeCounter != rom[0xd246] ||
                     _entities.BossEntrySignal != rom[0xcc93] || !sounds.Requests.SequenceEqual(rom.Sounds),
                     "Native shutter state0/initialized text and interaction-mask dispatch differs.");
                 var random = _random.CaptureState();
@@ -44,30 +44,31 @@ public sealed partial class ValidationRoot
                     "Shutter pause gates must preserve native RNG consumption.");
             });
             Step(3);
-            FailIf(SomariaPrivate<DoorState>(door,"_state") != (text ? DoorState.SetRadii : DoorState.SetAngle) ||
+            FailIf(door.NativeState != 1 || door.NativeScriptCursor != rom.Word(0xd258) ||
+                (door.NativeDoorCollisionRadii is null) != text ||
                 door.Counter2Alias != 0 || rom[0xd244] != 1 || rom[0xd266] != (text ? 0 : 10) ||
                 rom[0xd267] != (text ? 0 : 8) || door.UpdatesDuringDialogue || door.UpdatesDuringRoomEntityFreeze,
                 "Native state0 must clear inherited counter2 once; text holds radii, while the disable mask permits that first command.");
             _dialogue.Close(); freeze.FreezesRoomEntities = false; rom[0xcba0] = rom[0xcc8a] = 0;
             Step();
-            FailIf(SomariaPrivate<DoorState>(door,"_state") != (text ? DoorState.SetAngle : DoorState.InitialBranch),
+            FailIf(door.NativeState != 1 || door.NativeScriptCursor != rom.Word(0xd258),
                 "Clearing the mask must resume the saved command without repeating state0.");
             Func<bool> original = _entities.TextActiveSource;
             try
             {
-                var pending = SomariaPrivate<DoorState>(door,"_state"); int script = rom.Word(0xd258);
+                var pending = door.NativeScriptCursor; int script = rom.Word(0xd258);
                 _entities.TextActiveSource = static () => true; rom[0xcba0] = 1; Step(3);
-                FailIf(SomariaPrivate<DoorState>(door,"_state") != pending || rom.Word(0xd258) != script,
+                FailIf(door.NativeScriptCursor != pending || rom.Word(0xd258) != script,
                     "A text provider assigned after factory construction must hold the same native script pointer.");
                 _entities.TextActiveSource = static () => false; rom[0xcba0] = 0; Step();
-                FailIf(SomariaPrivate<DoorState>(door,"_state") == pending || rom.Word(0xd258) == script,
+                FailIf(door.NativeScriptCursor == pending || rom.Word(0xd258) == script,
                     "Replacing the provider must resume the pending command on the next eligible update.");
-                pending = SomariaPrivate<DoorState>(door,"_state"); script = rom.Word(0xd258);
+                pending = door.NativeScriptCursor; script = rom.Word(0xd258);
                 _entities.TextActiveSource = static () => true; rom[0xcba0] = 1; Step(2);
-                FailIf(SomariaPrivate<DoorState>(door,"_state") != pending || rom.Word(0xd258) != script,
+                FailIf(door.NativeScriptCursor != pending || rom.Word(0xd258) != script,
                     "Repeated text must hold the next command without restarting initialization.");
                 _entities.TextActiveSource = original; rom[0xcba0] = 0; Step();
-                FailIf(SomariaPrivate<DoorState>(door,"_state") == pending || rom.Word(0xd258) == script,
+                FailIf(door.NativeScriptCursor == pending || rom.Word(0xd258) == script,
                     "Restoring the gameplay text owner must resume the existing native script.");
             }
             finally { _entities.TextActiveSource = original; }
@@ -104,7 +105,7 @@ public sealed partial class ValidationRoot
                 rom.AdvanceDeathPrelude(); rom.UpdateGameplay(0,0,0xff,_entities.FrameCounter); rom.AdvanceTileGraphics();
                 CompareSomariaMotionRom(rom,"Shutter lethal script gate");
                 var random = _random.CaptureState();
-                FailIf(door.Finished != (rom[0xd240] == 0) || SomariaPrivate<int>(door,"_counter") != rom[0xd246] ||
+                FailIf(door.Finished != (rom[0xd240] == 0) || door.NativeCounter != rom[0xd246] ||
                     door.Counter2Alias != rom[0xd247] || _entities.BossEntrySignal != rom[0xcc93] ||
                     _player.IsDying != (rom[0xcdd5] != 0) || _player.HealthQuarters != rom[0xc6aa] ||
                     _player.DeathAnimationActive != (rom[0xd004] == 3 && rom[0xd005] == 1) ||
@@ -120,15 +121,16 @@ public sealed partial class ValidationRoot
                 for (int wait = 0; rom[0xd244] != 2 && wait < 20; wait++) Step();
                 FailIf(rom[0xd244] != 2 || rom[0xd245] != 0,"The original shutter script must select opening before lethal damage.");
                 Hit(); Step(); Step(5);
-                FailIf(SomariaPrivate<int>(door,"_counter") != 1 || !_currentRoom.IsSolid(door.Position),
+                FailIf(door.NativeCounter != 1 || !_currentRoom.IsSolid(door.Position),
                     "Death must retain all six eligible opening updates and the final collision boundary.");
                 Step();
                 FailIf(_currentRoom.IsSolid(door.Position) || door.Finished ||
-                    SomariaPrivate<DoorState>(door,"_state") != (enemy ? DoorState.ScriptEnd : DoorState.WatchingTrigger),
+                    door.NativeState != 1 || door.NativeScriptCursor != rom.Word(0xd258),
                     "Animation must complete during death while the resumed branch/scriptend stays paused.");
             }
             Step(3);
-            FailIf(beforeInitialization && (SomariaPrivate<DoorState>(door,"_state") != DoorState.SetRadii || rom[0xd266] != 0),
+            FailIf(beforeInitialization && (door.NativeState != 1 || door.NativeDoorCollisionRadii is not null || rom[0xd266] != 0 ||
+                door.NativeScriptCursor != rom.Word(0xd258)),
                 "Death must permit state0 but hold the first script command.");
             Step(32);
             FailIf(door.Finished || sounds.Requests.Count(cue => cue == SoundId.SndDoorClose) != (beforeInitialization ? 0 : 2),

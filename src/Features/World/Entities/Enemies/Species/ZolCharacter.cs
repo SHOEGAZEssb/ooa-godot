@@ -6,7 +6,23 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
 {
     internal override bool InitializationPending => _state == ZolState.Uninitialized;
 
-    int? ITerrainShadowSource.TerrainShadowZHigh => ZFixed >> 8;
+    private bool _terrainEffectsEnabled;
+    int? ITerrainShadowSource.TerrainShadowZHigh => _terrainEffectsEnabled ? ZFixed >> 8 : null;
+    // The green emergence and red initialization set visiblec2. The
+    // red jump uses c1, and objectSetInvisible retains the low bits.
+    internal int NativeVisibleFlags => !_terrainEffectsEnabled ? 0 :
+        (Visible ? 0x80 : 0) | 0x40 | ObjectDrawPriority.ToVisibleBucket(ZIndex);
+    internal override void ClearNativeScrollVisibility()
+    {
+        _terrainEffectsEnabled = false;
+        base.ClearNativeScrollVisibility();
+    }
+    private void ShowWithTerrainEffects(int priority)
+    {
+        _terrainEffectsEnabled = true;
+        ZIndex = priority;
+        Visible = true;
+    }
 
     internal int NativeSpeed { get; private set; }
     private ZolBehaviorProfile? _behaviorSourceCache;
@@ -29,13 +45,23 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal ZolState State => _state;
+    // Both variant jump tables start at native state $08.
+    internal int NativeState => (int)_state >= (int)ZolState.RedWaiting ? (int)_state - 8 : (int)_state;
+    internal int NativeAngle => _angle;
+    internal int NativeEmergenceLatch => _emergeSoundPlayed ? 1 : 0;
     internal int Counter1 => _counter1;
     internal int Counter2 => _counter2;
     internal bool DamageHitPending => _damageHitPending;
     internal override bool NativeHitPending => _damageHitPending || base.NativeHitPending;
+    private protected override void ClearNativeHitStatus()
+    {
+        _damageHitPending = false;
+        base.ClearNativeHitStatus();
+    }
     internal int ZFixed => _verticalMotion.ZFixed;
-    internal override bool CollisionEnabled =>
-        _collisionEnabled && base.CollisionEnabled;
+    internal int SpeedZ => _verticalMotion.SpeedZ;
+    internal override bool NativeCollisionEnabled =>
+        _collisionEnabled && base.NativeCollisionEnabled;
     protected override bool DrawsAnimation => !IsDead && Visible;
     protected override Vector2 AnimationDrawOffset =>
         new(-16, -16 + (_verticalMotion.ZFixed >> 8));
@@ -55,7 +81,8 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
         _movement = new EnemyTerrainMovement(this, room);
         _verticalMotion = new EnemyVerticalMotion(this, _behavior.Gravity);
 
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true,
+            animationNativeCursors: EnemyDefinitionDatabase.For(record.AssetRoot).AnimationCursors(record.Id, record.SubId));
         ConfigureSwordKnockback(
             room,
             EnemyKnockbackMotion.Terrain,
@@ -68,6 +95,7 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
 
         _state = ZolState.Uninitialized;
         _collisionEnabled = false;
+        _terrainEffectsEnabled = false;
         Visible = false;
     }
 
@@ -88,7 +116,7 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
             _state = ZolState.RedWaiting;
             _counter1 = _behavior.RedInitialWaitFrames;
             _collisionEnabled = true;
-            Visible = true;
+            ShowWithTerrainEffects(ObjectDrawPriority.BehindLinkZIndex);
             RestartAnimation(4);
         }
         QueueRedraw();
@@ -103,7 +131,7 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
         }
         if (_damageHitPending)
         {
-            _damageHitPending = false;
+            ConsumeNativeHitStatus();
             AdvanceInvincibilityCounter();
             // zol.s: a weapon's JUST_HIT selects the red split state and returns.
             // A lethal hit dispatches enemyDie before that state can run.
@@ -135,7 +163,7 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
                 _verticalMotion.SpeedZ = _behavior.InitialSpeedZ;
                 _counter2 = _behavior.GreenHopCount;
                 _state = ZolState.GreenEmerging;
-                Visible = true;
+                ShowWithTerrainEffects(ObjectDrawPriority.BehindLinkZIndex);
                 return UpdateEvent.None;
 
             case ZolState.GreenEmerging:
@@ -250,7 +278,7 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
                     return UpdateEvent.None;
                 }
                 _state = ZolState.RedHopping;
-                ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
+                ShowWithTerrainEffects(ObjectDrawPriority.InFrontOfLinkZIndex);
                 NativeSpeed = _behavior.RedHopSpeedRaw;
                 _verticalMotion.SpeedZ = _behavior.InitialSpeedZ;
                 _angle = OracleObjectMovement.Shared.RelativeAngle(
@@ -265,7 +293,7 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
                 if (!_verticalMotion.Update())
                     return UpdateEvent.None;
                 _state = ZolState.RedWaiting;
-                ZIndex = ObjectDrawPriority.BehindLinkZIndex;
+                ShowWithTerrainEffects(ObjectDrawPriority.BehindLinkZIndex);
                 _counter1 = _behavior.RedWaitFrames;
                 RestartAnimation(4);
                 return UpdateEvent.None;
@@ -300,9 +328,16 @@ public partial class ZolCharacter : EnemyCharacter, ITerrainShadowSource
         return true;
     }
 
-    internal override bool TakeSwordHit(Vector2 sourcePosition, int damage)
+    internal override bool TakeSwordHit(Vector2 sourcePosition, int damage) =>
+        TakeDeferredNoKnockbackHit(sourcePosition, damage);
+
+    internal override bool TakeDeferredNoKnockbackHit(Vector2 sourcePosition, int damage)
     {
-        if (!TakeDeferredNoKnockbackHit(sourcePosition, damage)) return false;
+        // collisionEffect0b is shared by sword, bomb, thrown object and
+        // other weapon columns. Every accepted damage hit must select the
+        // same Zol JUST_HIT path, even when the shared effect calls this
+        // primitive directly instead of TakeSwordHit.
+        if (!base.TakeDeferredNoKnockbackHit(sourcePosition, damage)) return false;
         _damageHitPending = true;
         return true;
     }

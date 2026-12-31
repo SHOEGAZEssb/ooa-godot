@@ -183,4 +183,10 @@ internal readonly record struct GroundTreasureDatabaseRecord(
     int BuriedInitialSpeedZ = 0,
     int BuriedMoveSpeed = 0,
     bool SourceGrayscaleInverted = true,
-    int NativeSpawnerId = -1);
+    int NativeSpawnerId = -1)
+{
+    // createRingTreasure sets bit 6 in var38; state zero copies the
+    // explicit value to var34, and @giveTreasure consumes that byte.
+    internal int? NativeRingGrantParameter => InventoryWrite == GroundTreasureInventoryWrite.UnappraisedRing
+        ? InventoryParameter | 0x40 : null;
+}

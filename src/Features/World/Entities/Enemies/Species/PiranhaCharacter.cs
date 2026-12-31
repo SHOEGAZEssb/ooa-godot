@@ -19,6 +19,7 @@ internal sealed partial class PiranhaCharacter : EnemyCharacter, ITerrainShadowS
     internal int ZHigh => _zFixed >> 8;
     internal int AirMode => _behavior.AirMode;
     internal bool Stunned => _stunCounter != 0;
+    internal int StunCounter => _stunCounter;
     internal override bool InitializationPending => State == PiranhaState.Uninitialized;
     internal override bool CollisionEnabled => Health > 0 && base.CollisionEnabled;
     internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;

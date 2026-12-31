@@ -27,6 +27,14 @@ internal sealed class FloatingMusicNoteRoomEntity : INativeInteractionRoomEntity
     public bool UpdatesDuringDialogue => _address != 0 && (Read(0) & 0x80) != 0;
     public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
     internal Vector2 PrecisePosition => _address == 0 ? _spawnPosition : new(Word(0x0c)/256f,Word(0x0a)/256f);
+    // floatingImage.s calls interactionInitGraphics once and never advances
+    // animation. The static presenter owns the selected source frame.
+    internal int NativeAnimationCounter => NativeInitializationPending ? 0 : _actor.CurrentAnimationCounter;
+    internal int NativeAnimationParameter => NativeInitializationPending ? 0 : _actor.CurrentAnimationParameter;
+    // The native graphics loader retains the full flags nibble (VRAM bank and palette).
+    // The presenter uses the corresponding imported source sheet and low three palette bits.
+    private byte _nativeOamFlags;
+    internal int? NativePalette => NativeInitializationPending ? null : _nativeOamFlags;
 
     private FloatingMusicNoteRoomEntity(RoomEntityManager owner, Vector2 position, bool left, string name,int subid,int zHigh)
     {
@@ -81,6 +89,7 @@ internal sealed class FloatingMusicNoteRoomEntity : INativeInteractionRoomEntity
             throw new NotSupportedException($"floatingImage.s: slot${_address:x4} ID${Read(1):x2}:${Read(2):x2} state${Read(4):x2} has no bound floating-image presentation.");
         if (Read(4)==0)
         {
+            _nativeOamFlags = InteractionGraphicsHeaders.For(_actor.AssetRoot).GetInitialOamFlags(0xa0, _subid);
             Write(4,1); Write(0,Read(0)|0x80); Write(9,Read(3)==0?_leftAngle:_rightAngle);
             Write(0x10,_speed); Write(6,_duration); Write(0x1a,0x80);
             _actor.SetFixedDrawPriority(ObjectDrawPriority.FixedHighPriorityZIndex);

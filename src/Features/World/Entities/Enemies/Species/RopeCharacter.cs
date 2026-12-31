@@ -29,17 +29,36 @@ internal partial class RopeCharacter : EnemyCharacter, ITerrainShadowSource
 
     internal ImportedEnemyDefinition Record { get; private set; }
     internal RopeState State => _state;
+    // Source state 8 is the variant's second initialization visit.
+    // The host shares movement states across the native subid jump tables.
+    internal int NativeState => !_initialized ? 0 : _state switch
+    {
+        RopeState.FallSetup or RopeState.SpawnSetup => 8,
+        RopeState.WaitingToFall or RopeState.SpawnCharge or RopeState.SpawnBounce => 9,
+        RopeState.Falling => 10,
+        RopeState.Wandering when Record.SubId == 0 && !_spawnCollision => 8,
+        RopeState.Wandering => Record.SubId == 0 ? 9 : Record.SubId == 1 ? 11 : 10,
+        RopeState.Charging => Record.SubId == 0 ? 10 : Record.SubId == 1 ? 12 : 11,
+        _ => (int)_state
+    };
+    internal int NativeDirection => _initialized ? _direction : 0;
+
     internal int Counter { get => _counter; set => _counter = checked((byte)value); }
     internal int Cooldown => _cooldown;
     internal int Angle => _angle;
     internal int SpeedRaw => _speed;
     internal int ScentAttractionCounter => _scentAttraction.Counter;
+    internal bool NativeScentCounterApplicable => _initialized && _scentEnabled;
+    internal bool NativeVerticalSpeedApplicable => _initialized && (_state is RopeState.Falling or RopeState.SpawnBounce || _stunCounter != 0);
     internal int ZFixed { get => _zFixed; set => _zFixed = value; }
     internal int SpeedZ => _speedZ;
     private int _stunCounter;
     private bool _burnCollisionDisabled;
     internal int StunCounter => _stunCounter;
-    internal override bool CollisionEnabled => base.CollisionEnabled &&
+    // rope_subid00/@state8 and the other native spawn handlers
+    // set the physical collision bit only on their admitted visit.
+    // The existing _spawnCollision owner is independent of visibility.
+    internal override bool NativeCollisionEnabled => base.NativeCollisionEnabled &&
         _spawnCollision && !_burnCollisionDisabled;
     protected override Vector2 AnimationDrawOffset =>
         base.AnimationDrawOffset + new Vector2(0, _zFixed >> 8);
@@ -56,7 +75,8 @@ internal partial class RopeCharacter : EnemyCharacter, ITerrainShadowSource
         Record = record;
         InitializeEnemy(
             position,
-            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
+            EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true,
+            animationNativeCursors: EnemyDefinitionDatabase.For(record.AssetRoot).AnimationCursors(record.Id, record.SubId));
         _random = random;
         _playSound = playSound ?? (static _ => { });
         _cameraY = cameraY ?? (static () => 0);
@@ -319,7 +339,9 @@ internal partial class RopeCharacter : EnemyCharacter, ITerrainShadowSource
         if (_direction == direction)
             return;
         _direction = direction;
-        SetAnimation(direction);
+        // rope_updateAnimationFromAngle compares Enemy.direction (initially
+        // $ff), not the graphics decoder's already loaded animation index.
+        RestartAnimation(direction);
     }
 }
 

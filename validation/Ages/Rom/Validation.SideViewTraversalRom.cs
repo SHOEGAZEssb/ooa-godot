@@ -85,6 +85,9 @@ public sealed partial class ValidationRoot
             if (!platform.UpdatesDuringDialogue)
             {
                 int subid = rom[slot + 0x42];
+                FailIf(platform.Visible != ((rom[slot+0x5a]&0x80)!=0) ||
+                    platform.Visible && (0x80 | ObjectDrawPriority.ToVisibleBucket(platform.ZIndex)) != rom[slot+0x5a],
+                    $"{context}: INTERAC$a1 actual source-render visibility/priority differs.");
                 var record = SideViewInteractionData.SidePlatform(subid);
                 var command = record.Commands[platform.CommandIndex];
                 int state = command.Direction switch { MovingSideScrollPlatformDirection.Up => 8,

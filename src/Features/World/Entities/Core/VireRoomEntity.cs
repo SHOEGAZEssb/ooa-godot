@@ -8,7 +8,7 @@ internal sealed class VireRoomEntity(VireCharacter actor,VireRoomEnvironment wor
         IPostObjectItemCollisionRoomEntity, IObjectCollisionHeightRoomEntity, IPostObjectLinkContactRoomEntity,
         ISeedCollisionTarget, IBoomerangCollisionRoomEntity, ISwitchHookHittableRoomEntity,
         ISomariaBlockCollisionRoomEntity, IExpertPunchHittableRoomEntity, IPlayerRestriction,
-        IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization
+        IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization, IRoomEntity
 {
     private VireBehaviorProfile? _dataSourceCache;
     private VireBehaviorProfile _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Vire;
@@ -22,6 +22,7 @@ internal sealed class VireRoomEntity(VireCharacter actor,VireRoomEnvironment wor
     public bool UpdatesDuringDialogue => Entity.State == 0;
     public bool UpdatesDuringRoomEntityFreeze => Entity.State == 0;
     public bool FreezesPlayerUpdates => Entity.FreezesLink;
+    void IRoomEntity.OnRetired() => Entity.RetireIntroInput();
     public bool DisablesSword => false;
     public int CollisionZ => Entity.ZFixed >> 8;
     public bool MeleeReportsContact { get; private set; }

@@ -66,13 +66,20 @@ public sealed partial class ValidationRoot
                         // outside a dungeon, adding $10 to $f9 would corrupt unrelated room $4:09.
                         FailIf(save.GetRoomFlags(4,9)!=native[0xc909] || engine.Keys.Opening!=(native[0xd040]!=0) ||
                             engine.Keys.OpeningCounter!=native[0xd046],context+": non-dungeon flags or door animation differ.");
+                        if (engine.Keys.Opening && native[0xd044] != 0)
+                        {
+                            var physical=TasObjectSlots.Capture(engine,player,true).Slots["interaction"][0];
+                            FailIf(!physical.fields.TryGetValue("var3e", out var tile)||Convert.ToInt32(tile)!=native[0xd07e] ||
+                                !physical.fields.TryGetValue("related_obj2",out var cursor)||Convert.ToInt32(cursor)!=native.Word(0xd058),
+                                context+": reserved key door packed tile/script continuation differs.");
+                        }
                     }
                     foreach(string field in new[]{"wPushingAgainstTileCounter","wInformativeTextsShown","wDisabledObjects","wDisableLinkCollisionsAndMenu"})
                         FailIf(memory.ReadField(field)!=native.ReadNativeByte(memory.FieldAddress(field)),context+$": {field} differs.");
                     for(int dungeon=0;dungeon<16;dungeon++)
                         FailIf(inventory.GetDungeonSmallKeys(dungeon)!=originalKeys[dungeon] ||
                             native.ReadNativeByte(memory.FieldAddress("wDungeonSmallKeys",dungeon))!=originalKeys[dungeon],context+": Rosa's door must not debit an inventory key.");
-                    CompareSharedKeySprites(entities,native,context);
+                    CompareSharedKeySprites(engine,player,entities,native,context);
                     var rng=entities.Random.CaptureState();
                     FailIf(rng.Rng1!=native[0xff94] || rng.Rng2!=native[0xff95] || rng.Calls-seed.Calls!=native.RandomCalls ||
                         !sounds.Requests.Where(cue=>cue!=SoundId.SndText).SequenceEqual(native.Sounds),context+": native cues/RNG differ.");

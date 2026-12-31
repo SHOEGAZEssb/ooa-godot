@@ -52,6 +52,12 @@ public partial class ValidationRoot
                         chest.Finished != (rom[0xd240] == 0) || !chest.Finished && chest.Counter >= 0 && chest.Counter != rom[0xd246] ||
                         !sounds.Requests.Where(cue => cue != SoundId.SndText).SequenceEqual(rom.Sounds),
                         $"Stationary orb update{update}: palette={orb.Palette}/{rom[0xd0db]}, pending={orb.PendingHit}/{rom[0xd0ea]:x2}, lock={orb.HitLockout}/{rom[0xd0eb]:x2}, toggle={_runtimeState.ReadWramByte(AgesGameContent.ToggleBlocksStateAddress):x2}/{rom[0xcdd2]:x2}, chest={chest.Finished}:{chest.Counter}/{rom[0xd240]:x2}:{rom[0xd246]}.");
+                    if (!chest.Finished && chest.Counter >= 0)
+                    {
+                        var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2];
+                        FailIf(Convert.ToInt32(slot.fields["counter1"]) != rom[0xd246],
+                            "Orb chest actual wait register differs.");
+                    }
                     FailIf(!background.SequenceEqual(new[] { (20,12),(21,12),(20,13),(21,13) }
                         .Select(point => _currentRoom.GetBackgroundSubtileForValidation(point.Item1,point.Item2))),
                         "PART$03 must preserve its floor image while installing logical$0a and collision$0f.");

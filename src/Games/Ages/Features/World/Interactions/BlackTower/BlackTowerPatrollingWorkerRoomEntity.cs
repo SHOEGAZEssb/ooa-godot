@@ -3,7 +3,7 @@ namespace Oracles;
 
 /// <summary>INTERAC_HARDHAT_WORKER $58:$03 patrol script.</summary>
 internal sealed class BlackTowerPatrollingWorkerRoomEntity : BlackTowerNpcRoomEntity,
-    IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
+    IRoomEntity, IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
     private readonly BlackTowerWorkerDatabase _data;
@@ -79,6 +79,14 @@ internal sealed class BlackTowerPatrollingWorkerRoomEntity : BlackTowerNpcRoomEn
         if (!_initialized && player is not null)
             UpdateFrame(new RoomEntityFrame(player, 0, false), spawns);
         return PrepareForScreenTransition(spawns);
+    }
+
+    void IRoomEntity.OnRetired()
+    {
+        // RoomChanged precedes the outgoing scroll mark. Retain the actual
+        // interpreter wait until clearObjectsWithEnabled2 retires this slot.
+        Script?.Cancel();
+        Script = null;
     }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

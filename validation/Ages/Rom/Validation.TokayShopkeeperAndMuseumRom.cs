@@ -38,12 +38,23 @@ public sealed partial class ValidationRoot
             {
                 visits++;
                 native.AdvanceInteractions(_entities.FrameCounter);
+                foreach(var item in _entities.Entities<TokayShopItem>().Where(item=>item.Visible && !item.Removed))
+                {
+                    int slot = _entities.InteractionSlot(item), at = 0xd040+slot*256;
+                    var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot].fields;
+                    FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=native[at+0x1c],
+                        $"Tokay shop actual selected subtype palette {palette}/{native[at+0x1c]}.");
+                }
+
                 FailIf(_runtimeState.ReadWramByte(0xcc8a) != native[0xcc8a] ||
                     _runtimeState.ReadWramByte(0xcc02) != native[0xcc02],
                     source + $": visit {visits} physical slot script masks differ: objects={_runtimeState.ReadWramByte(0xcc8a):x2}/{native[0xcc8a]:x2}; menu={_runtimeState.ReadWramByte(0xcc02):x2}/{native[0xcc02]:x2}; native text generation={native.TextGeneration}.");
                 native[0xcba0] = _dialogue.IsOpen ? (byte)1 : (byte)0;
             });
             Visit(4);
+            FailIf(stock.BlocksBeforeInteractions ||
+                _player.PrecisePosition!=new Vector2(native.Word(0xd00c),native.Word(0xd00a))/256f,
+                source+": native stock contact must resolve on the physical interaction visit, not before Link movement.");
             FailIf(!stock.TryQueueAButton(_player), source + ": native A-button point did not select stock.");
             native[selected+0x31] = 1;
             Visit();

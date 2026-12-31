@@ -24,7 +24,6 @@ public sealed partial class ValidationRoot
             _player.WarpTo(new(210,122));
             _transitions.SetCutsceneCameraOrigin(new(0,cameraY));
             F1Set(boss, "_initialized", true);
-            F1Set(boss, "_introStarted", true);
             F1Set(boss, "_shuttersClosed", (Func<bool>)(() => true));
             int shake = 0, text = 0;
             F1Set(boss, "_screenShake", (Action<int>)(value => shake = value));
@@ -39,6 +38,9 @@ public sealed partial class ValidationRoot
             {
                 boss.UpdateFrame(_player, []);
                 F1Enemy(native);
+                FailIf(_runtimeState.ReadField("wDisabledObjects") != native[0xcc8a] ||
+                    _runtimeState.ReadField("wMenuDisabled") != native[0xcc02],
+                    $"Swoop intro visit {visits}: original object/menu gates differ.");
                 FailIf(boss.ZFixed != unchecked((short)native.Word(0xd08e)) ||
                     (SomariaPrivate<int>(boss,"_speedZ") & 0xffff) != native.Word(0xd094) ||
                     boss.IntroNativeSubstate != native[0xd085] ||
@@ -58,6 +60,8 @@ public sealed partial class ValidationRoot
                     (SomariaPrivate<int>(boss,"_speedZ") & 0xffff) != native.Word(0xd094) ||
                     boss.IntroActive != (native[0xd084] == 8) ||
                     boss.IntroControlsLocked != (native[0xcc8a] != 0 || native[0xcc02] != 0) ||
+                    _runtimeState.ReadField("wDisabledObjects") != native[0xcc8a] ||
+                    _runtimeState.ReadField("wMenuDisabled") != native[0xcc02] ||
                     i < 144 && (boss.IntroNativeSubstate != native[0xd085] ||
                         boss.IntroCounter1 != native[0xd086] || boss.IntroCounter2 != native[0xd087]),
                     $"Swoop camera {cameraY:x2} ascent update {i}: native state {native[0xd084]:x2}:{native[0xd085]}, Z {boss.ZFixed}/{unchecked((short)native.Word(0xd08e))}, speed {SomariaPrivate<int>(boss,"_speedZ")}/{unchecked((short)native.Word(0xd094))}, counters {boss.IntroCounter1}/{native[0xd086]},{boss.IntroCounter2}/{native[0xd087]}.");
@@ -83,7 +87,7 @@ public sealed partial class ValidationRoot
             var position = new Vector2(80,72);
             boss.Position = position;
             boss.Health = 8; boss.Visible = true;
-            F1Set(boss, "_initialized", true); F1Set(boss, "_introStarted", true);
+            F1Set(boss, "_initialized", true);
             F1Set(boss, "_introActive", false);
             F1Set(boss, "_state", SwoopState.Bouncing);
             F1Set(boss, "_zFixed", -0x80); F1Set(boss, "_speedZ", 0x80);
@@ -142,11 +146,22 @@ public sealed partial class ValidationRoot
         var owner = _entities.EntityAdapters<IRoomEntity>().Single(entity => entity.PresentationNode is SwoopBoss);
         F1Retain(owner);
         var boss = (SwoopBoss)owner.Node;
+        // group4Map34BeforeEventObjectData places the boss using op $07.
+        var placement = SharedNativeEnemyReference(_gameplaySession!.Rooms, _player, 0x71);
+        placement.ParseObjectStream([0xf7, 0, 0x71, 0, 0x58, 0x78, 0xff]);
+        int page = _entities.EnemySlots.IndexOf(owner);
+        FailIf(page != 0 || placement[0xd080] != 0x11 ||
+            _entities.EnemySlots.ReadPublishedEnabled(owner) != placement[0xd080],
+            "Swoop must retain the original checked room placement index.");
         var native = F1Native(0x71, 0, 0, boss.Position);
+        native[0xd080] = placement[0xd080];
         native[0xcd00] = 8;
         _runtimeState.SetField("wScrollMode", 8);
         boss.PrepareForScreenTransition([]);
         F1Enemy(native);
+        var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][page];
+        FailIf(!slot.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[0xd080],
+            "Swoop initialization must retain the physical enabled byte for normal native dispatch.");
         int request = _runtimeState.FieldAddress("wEnemyIDToLoadExtraGfx");
         FailIf(native[request] != 0x71 || _runtimeState.ReadWramByte(request) != native[request] ||
             _entities.ObjectGraphics.PendingExtraGraphicsWaits() != 2,
@@ -171,7 +186,7 @@ public sealed partial class ValidationRoot
             Vector2 start = kind == 1 && test == 1 ? new(134.5f, 80) : kind == 0 && test == 3 ? new(17, 24) : new(64.25f, 64.5f);
             if (kind == 0 && test is 0 or 1 or 2) start = new(64, 64);
             boss.Position = start; boss.Health = kind == 2 ? 8 : 12;
-            F1Set(boss, "_initialized", true); F1Set(boss, "_introStarted", true); F1Set(boss, "_introActive", false);
+            F1Set(boss, "_initialized", true); F1Set(boss, "_introActive", false);
             SwoopState initialState = kind == 0 ? SwoopState.Flying : kind == 1 ? test == 0 ? SwoopState.Telegraph : SwoopState.Stomping : SwoopState.Bouncing;
             F1Set(boss, "_state", initialState);
             F1Set(boss, "_counter", kind == 0 ? test == 2 ? 1 : 60 : 11);

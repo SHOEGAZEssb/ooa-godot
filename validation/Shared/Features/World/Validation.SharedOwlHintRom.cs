@@ -54,6 +54,10 @@ public sealed partial class ValidationRoot
                 FailIf(native[slot + hit] != mysteryHit || owl.State != OwlStatueState.Idle,
                     $"{game} owl slot ${slot:x4} must receive a pending Mystery Seed hit on attack, got ${native[slot+hit]:x2}.");
             sparkled |= entities.Entities<InteractionSparkleEffect>().Any();
+            FailIf(!entities.PartSlots.NativeEnabledKnown(entities.PartSlots.RequireIndex(owl)) ||
+                rooms.RuntimeState.ReadWramByte(slot) != native[slot] ||
+                owl.NativeSubId != native[slot + 2] || owl.NativeState != native[slot + state],
+                $"{game}: owl update {tick}: native enabled/identity/state differs.");
             FailIf(inventory.MysterySeeds != native.ReadNativeByte(ammo) ||
                 text.IsOpen != (native[textActive] != 0) || owl.Counter != native[slot + counter],
                 $"{game} owl update {tick}: port {owl.State}/{owl.Counter}, ROM {native[slot + state]}/{native[slot + counter]}, text {text.IsOpen}/{native[textActive]}, seeds {inventory.MysterySeeds}/{native.ReadNativeByte(ammo)}.");

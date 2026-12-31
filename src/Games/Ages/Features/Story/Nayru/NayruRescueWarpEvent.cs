@@ -37,6 +37,10 @@ internal sealed class NayruRescueWarpEvent(RoomEventContext context) : IRoomEven
         // state-zero visit, not the room loader, owns visibility and WALK.
         context.Player.WarpTo(new(0x50,0x68),recordSafe:false,preserveNativeAnimation:true);
         context.Player.Face(Vector2I.Up);
+        // func_6838 allocates the bank-cleared D0 page. WarpTo resets
+        // host velocity, but the original angle/speed start as zero and
+        // state00 and the held state08 dispatcher retain those bytes.
+        context.Player.ClearNativeLinkRegistersForRoomLoad();
         Write(0xd000,3);
     }
     internal void AdvanceBeforeObjects()
@@ -97,7 +101,7 @@ internal sealed class NayruRescueWarpEvent(RoomEventContext context) : IRoomEven
                 if(Decrement(0xcbb3))
                 {
                     if(context.Rooms.SaveData.IsLinkedGame)Write(0xcfd0,8);
-                    else {if(context.Entities.PartSlotAvailable)context.Entities.AddEntity(new LightningRoomEntity(context,new(0x88,0x40)));Actor(0x8d,0,0,0);}
+                    else {if(context.Entities.PartSlotAvailable)context.Entities.AddEntity(new LightningRoomEntity(context,new(0x88,0x40),subId:1,var03:1,allocatedByGetFreePartSlot:true));Actor(0x8d,0,0,0);}
                     State=12;return;
                 }
                 if(Decrement(0xcbb6)) {Write(0xcbb7,Read(0xcbb7)^2);context.Player.RequestNativeScriptFacing(this,Read(0xcbb7));RandomDelay();}
@@ -108,7 +112,10 @@ internal sealed class NayruRescueWarpEvent(RoomEventContext context) : IRoomEven
                     if(context.Rooms.SaveData.IsLinkedGame&&Read(0xcfd0)<9&&(context.Entities.FrameCounter&7)==0)
                     {
                         int direction=((OracleObjectMovement.Shared.RelativeAngle(context.Player.Position,new(Read(0xcfd6),Read(0xcfd5)))+4)&0x18)>>3;
-                        context.Player.RequestNativeScriptFacing(this,direction);
+                        // @stateC compares the converted direction with
+                        // w1Link.direction before selecting state08 again.
+                        if (CarriedObjectMotion.DirectionIndex(context.Player.FacingVector)!=direction)
+                            context.Player.RequestNativeScriptFacing(this,direction);
                     }
                     return;
                 }

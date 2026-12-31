@@ -25,6 +25,7 @@ internal sealed partial class CompanionBarrierRoomEntity : Node2D,
     public Node2D Node => this;
     public bool Finished { get; private set; }
     internal int State => _state;
+    internal int? NativeCompanionIndex => _state == 1 ? _companionId - SpecialObjectId.Ricky : null;
     internal CompanionBarrierRecord Record => _record;
     // ordered leading placements can join the native pool without assuming
     // allocations for earlier source objects whose owners are still logical.

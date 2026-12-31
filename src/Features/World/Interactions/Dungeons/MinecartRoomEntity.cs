@@ -141,6 +141,7 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
                 Write(0x1a, 0xc2); Visible = true;
                 break;
             case RidingState:
+                frame.Player.PublishNativeMinecartRiderCollision();
                 RestoreNativeAnimation();
                 UpdateRide(frame.Player, spawns);
                 break;

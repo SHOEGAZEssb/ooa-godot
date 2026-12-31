@@ -37,6 +37,7 @@ internal sealed class NayruStoneChildVignette : RoomCutsceneCommandHost
     internal void InitializeBoy(NpcCharacter actor)
     {
         actor.SetAnimationRate(0);
+        actor.SetSourceOamFlags(2); // boy.s @setRedPaletteAndLoadScript.
         actor.SetScriptPaletteOverride(_database.BoySpritePalette);
     }
 
@@ -69,6 +70,7 @@ internal sealed class NayruStoneChildVignette : RoomCutsceneCommandHost
                 }
                 else if ((Context.Entities.FrameCounter & 7) == 0)
                     _stonePalette = !_stonePalette;
+                boy.SetSourceOamFlags(_stonePalette ? 6 : 2);
                 boy.SetScriptPaletteOverride(_stonePalette
                     ? _database.StoneSpritePalette : _database.BoySpritePalette);
                 break;

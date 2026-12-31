@@ -95,7 +95,7 @@ internal sealed partial class VeranFinalCharacter : EnemyCharacter
         {
             case 0:
                 World.Entities.SetNativeObjectPalette(Data.Palettes);World.Entities.OnSoundRequested(SoundId.SndCtrlStopMusic);Input(false);
-                if(!World.Entities.TryCreatePart(new BossShadowSpawn(()=>Position,()=>_z>>8,()=>!IsDead,2,8)))return;
+                if(!World.Entities.TryCreatePart(new BossShadowSpawn(this,()=>_z>>8,()=>!IsDead,2,8)))return;
                 State=1;bool linked=World.Entities.SaveData!.IsLinkedGame;
                 if(!linked)Health=20;TurtleHealth=Health;SpiderHealth=linked?12:8;BeeHealth=linked?24:15;
                 Visible=true;ZIndex=ObjectDrawPriority.InFrontOfLinkZIndex;return;

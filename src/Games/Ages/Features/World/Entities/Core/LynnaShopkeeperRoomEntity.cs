@@ -8,9 +8,10 @@ namespace Oracles;
 internal sealed class LynnaShopkeeperRoomEntity
     : NpcCharacterRoomEntityAdapter, IVariableRoomEntity, IFixedRoomEntity,
         IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity, IPlayerRestriction, IUpdatesDuringDialogueRoomEntity,
-        INativeObjectGraphicsInitialization
+        INativeObjectGraphicsInitialization, IScreenTransitionPreloadRoomEntity
 {
     private bool _initialized;
+    internal bool NativeInitialized => _initialized;
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => !_initialized
         ? InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.Shopkeeper, Entity.Record.SubId) : null;
@@ -48,7 +49,19 @@ internal sealed class LynnaShopkeeperRoomEntity
     public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         InitializePresentation();
+        Entity.SetTerrainEffectsEnabled(true);
         return base.PrepareForScreenTransition(spawns);
+    }
+
+    ScreenTransitionPresentation IScreenTransitionPreloadRoomEntity.PrepareForScreenTransition(
+        Player? player, ICollection<RoomEntitySpawn> spawns)
+    {
+        if (!_initialized && player is not null)
+        {
+            InitializePresentation();
+            Entity.PushPlayerAwayAndUpdateDrawPriority(player);
+        }
+        return PrepareForScreenTransition(spawns);
     }
 
     public void Update(double delta, Player player)
@@ -62,7 +75,7 @@ internal sealed class LynnaShopkeeperRoomEntity
     {
         if (InitializePresentation()) Entity.UpdateNpc(FixedUpdateClock.UpdateDelta, frame.Player.Position);
         Entity.PreventPlayerPassing(frame.Player);
-        Entity.UpdateDrawPriority(frame.Player);
+        Entity.UpdateDrawPriority(frame.Player, withTerrainEffects: true);
     }
 
     public bool BlocksLink(Vector2 linkCenter) => Entity.BlocksLinkCenter(linkCenter);

@@ -17,6 +17,7 @@ internal sealed class ShootingGalleryEvent :
     private readonly ShootingGalleryEventDatabase _database = new();
     private readonly ShootingGalleryEventRecord _record;
     private readonly CutsceneCommandRunner _runner;
+    private readonly NativeScriptInputControl _input;
     private ShootingGalleryCharacter? _keeper;
     private OracleRoomData? _room;
     private ShootingGallerySession? _session;
@@ -39,6 +40,7 @@ internal sealed class ShootingGalleryEvent :
         _context = context;
         _record = _database.Record;
         _runner = new CutsceneCommandRunner(this);
+        _input = new(context.Entities.RuntimeState);
     }
 
     public bool HasState => _room is not null;
@@ -172,6 +174,7 @@ internal sealed class ShootingGalleryEvent :
         _retryPending = false;
         _condition = 0;
         _equipsSaved = false;
+        _input.Cancel();
         _context.Player.EndCutsceneControl(this);
     }
 
@@ -249,7 +252,7 @@ internal sealed class ShootingGalleryEvent :
     }
 
     public override void InitializeActorCollisionRadii(string actor) =>
-        RequireKeeper(actor).InitializeCollisionRadii();
+        RequireKeeper(actor).InitializeCollisionRadii(OracleGame.Ages);
 
     void ICutsceneCommandHost.SetActorCollisionRadii(
         string actor,
@@ -311,8 +314,11 @@ internal sealed class ShootingGalleryEvent :
                 EquipSword();
                 break;
             case "ClearItems":
-                // disableinput / BeginCutsceneControl already clears all
-                // active Link parent-item actions at each source call site.
+                // clearAllItemsAndPutLinkOnGround is separate from disableinput.
+                _context.Player.ClearNativeItemParents();
+                _context.Player.DropHeldItemsForScript();
+                _context.Entities.ClearPhysicalPlayerItems();
+                _context.Player.PutOnGroundForScript();
                 break;
             case "InitLinkForGame":
                 SetLink(
@@ -409,8 +415,7 @@ internal sealed class ShootingGalleryEvent :
 
     private void DisableLinkAndMenus()
     {
-        if (!_linkDisabled)
-            _context.Player.BeginCutsceneControl(owner: this);
+        _input.SetEnabled(_context.Player, false);
         _linkDisabled = true;
         _menusDisabled = true;
     }
@@ -418,16 +423,14 @@ internal sealed class ShootingGalleryEvent :
     private void EnableLinkAndMenus()
     {
         _controller?.CancelResult();
-        if (_linkDisabled)
-            _context.Player.EndCutsceneControl(this);
+        _input.SetEnabled(_context.Player, true);
         _linkDisabled = false;
         _menusDisabled = false;
     }
 
     private void EnableLinkKeepMenusDisabled()
     {
-        if (_linkDisabled)
-            _context.Player.EndCutsceneControl(this);
+        _input.SetDisabledObjects(0);
         _linkDisabled = false;
         _menusDisabled = true;
     }
@@ -468,8 +471,13 @@ internal sealed class ShootingGalleryEvent :
 
     private void SetLink(Vector2 position, Vector2I facing)
     {
-        _context.Player.SetScriptedPosition(position);
-        _context.Player.AdvanceCutsceneMovement(Vector2.Zero, facing);
+        // The original helper writes only yh/xh, grounds Link, and
+        // queues state08 for the next physical Link dispatch.
+        _context.Player.SetScriptedCoordinateHigh(horizontal: false, (byte)position.Y);
+        _context.Player.SetScriptedCoordinateHigh(horizontal: true, (byte)position.X);
+        _context.Player.Face(facing);
+        _context.Player.PutOnGroundForScript();
+        _context.Player.RequestNativeState08Control(this);
     }
 
     private void SpawnGame()

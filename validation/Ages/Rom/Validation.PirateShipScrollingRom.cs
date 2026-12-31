@@ -39,6 +39,12 @@ public sealed partial class ValidationRoot
             var actor = (NpcCharacter)ship!.Node;
             void Compare()
             {
+                var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][1].fields;
+                FailIf(!physical.TryGetValue("enabled",out var enabled)||Convert.ToInt32(enabled)!=rom[slot],
+                    "Pirate sailing ship must retain its actual reserved native enabled byte.");
+                if (ship.State != 0 && actor.Visible)
+                    FailIf(!physical.TryGetValue("oam_flags",out var draw) || Convert.ToInt32(draw)!=rom[slot+0x1c],
+                        $"Pirate sailing ship actual palette {draw}/{rom[slot+0x1c]}.");
                 FailIf(ship.State != rom[slot + 4] || actor.Visible != ((rom[slot + 0x1a] & 0x80) != 0) ||
                     actor.ZIndex != ObjectDrawPriority.FromVisible(rom[slot + 0x1a]) ||
                     actor.Position != new Vector2(rom[slot + 13], rom[slot + 11]) ||
@@ -50,6 +56,9 @@ public sealed partial class ValidationRoot
                     "Pirate ship scrolling visibility/state/pose or frozen global course differs from clean-US initialization/interaction dispatch.");
             }
             FailIf(ship.State != rom[slot + 4], "Ship state zero must remain pending at the end of parsing.");
+            var initial=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][1].fields;
+            FailIf(!initial.TryGetValue("enabled",out var allocated)||Convert.ToInt32(allocated)!=rom[slot],
+                "Original reserved sailing ship allocated before state zero differs.");
             StepGameplayUpdates(_transitions.ScrollTotalFrames, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 // destination initialized interactions stay frozen even on

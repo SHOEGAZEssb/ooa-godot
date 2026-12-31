@@ -62,6 +62,10 @@ public sealed partial class ValidationRoot
                 (native[part] != 0 && native[part + 1] == 0x12) != entities.Entities<BurningEnemyPart>().Any(),
                 $"{game} Buzz Blob burn visit {visit}: enemy/flame slot lifetime differs.");
             if (!live) return;
+            CompareBuzzBlobPhysicalFields(session, link, slot, blob, address => native[address], at);
+            var fields = TasObjectSlots.Capture(session, link, true).Slots["enemy"][slot].fields;
+            FailIf(fields["stun_counter"] is not int stun || stun != native[at + 0x2e],
+                $"{game} Buzz Blob burn visit {visit}: strict TAS stun byte differs.");
             FailIf(blob.Health != native[at + 0x29] ||
                 blob.NativeHitPending != ((native[at + 0x2a] & 0x80) != 0) ||
                 unchecked((byte)blob.InvincibilityCounter) != native[at + 0x2b] ||
@@ -165,6 +169,26 @@ public sealed partial class ValidationRoot
                 $"recoil {blob.KnockbackCounter}/{rom[slot + 0x2d]} angle {blob.KnockbackAngle}/{rom[slot + 0x2c]}, " +
                 $"position {blob.Position}/{position}.");
         }
+    }
+
+    private static void CompareBuzzBlobPhysicalFields(GameplaySession session, Player link, int physicalSlot,
+        BuzzBlobCharacter blob, Func<int, byte> read, int address)
+    {
+        var fields = TasObjectSlots.Capture(session, link, true).Slots["enemy"][physicalSlot].fields;
+        FailIf(!fields.TryGetValue("state", out var state) || Convert.ToInt32(state) != read(address + 4),
+            "Buzz Blob physical state must come from the actual roaming/status owner.");
+        if (blob.InitializationPending) return;
+        foreach (var (name, offset) in new (string, int)[] { ("speed", 0x10), ("var30", 0x30) })
+            FailIf(!fields.TryGetValue(name, out var value) || Convert.ToInt32(value) != read(address + offset),
+                $"Buzz Blob physical {name} differs in state {blob.State}.");
+        FailIf(!fields.TryGetValue("z_fixed", out var z) || Convert.ToInt32(z) != unchecked((short)(read(address + 14) | read(address + 15) << 8)),
+            "Buzz Blob physical stun height differs.");
+        if (blob.State is 9 or 0x0a)
+            FailIf(!fields.TryGetValue("counter1", out var counter) || Convert.ToInt32(counter) != read(address + 6),
+                "Buzz Blob physical active countdown differs.");
+        if (blob.State is 4 or 9)
+            FailIf(!fields.TryGetValue("angle", out var angle) || Convert.ToInt32(angle) != read(address + 9),
+                "Buzz Blob physical movement angle differs.");
     }
 
     private static void CompareBuzzBlobRoamingUpdate(BuzzBlobCharacter blob, OracleRandom random,

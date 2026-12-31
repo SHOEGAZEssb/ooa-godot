@@ -42,6 +42,17 @@ public sealed partial class ValidationRoot
                 FailIf(script.Finished != (rom[s] == 0) || !script.Finished &&
                     (script.Initialized != (rom[s+4] != 0) || script.Counter != rom[s+6]),
                     $"D8 script${spec.Subid:x2} update{update}: state/timer/lifetime differs, {script.Step}/{script.Counter} vs native state{rom[s+4]}/timer{rom[s+6]}.");
+                if (!script.Finished)
+                {
+                    var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(s >> 8) & 15];
+                    FailIf(slot.occupied != true, "Tile script actual physical owner missing.");
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("counter1", 6) })
+                        FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[s + offset],
+                            $"Ancient Tomb tile script {field}: {value}/{rom[s + offset]}.");
+                    FailIf(Convert.ToInt32(slot.fields["x_fixed"]) != rom.Word(s + 12) ||
+                        Convert.ToInt32(slot.fields["y_fixed"]) != rom.Word(s + 10),
+                        "Tile script source coordinates differ.");
+                }
                 FailIf(_saveData.GetRoomFlags(5,spec.Room) != rom[0xca00+spec.Room] ||
                     _currentRoom.GetPackedStorageMetatile((byte)packed) != rom[0xcf00+packed] ||
                     !sounds.Requests.SequenceEqual(rom.Sounds), $"D8 script${spec.Subid:x2} update{update}: flags {_saveData.GetRoomFlags(5,spec.Room):x2}/{rom[0xca00+spec.Room]:x2}, tile {_currentRoom.GetPackedStorageMetatile((byte)packed):x2}/{rom[0xcf00+packed]:x2}, sounds {string.Join(',',sounds.Requests)}/{string.Join(',',rom.Sounds)}, step {script.Step}.");

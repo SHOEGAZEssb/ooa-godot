@@ -6,6 +6,24 @@ internal sealed partial class MinibossPortal : TransitionOffsetNode2D
     private EnemyAnimationPlayer _animation = null!;
 
     internal int AnimationFrame => _animation.FrameIndex;
+    internal int AnimationCounter => _animation.RemainingUpdates;
+    internal int AnimationParameter => _animation.CurrentParameter;
+    internal int NativeVisibleFlags { get; private set; }
+    internal int NativeRenderOamFlags => (InteractionGraphicsHeaders.For(AssetRoot)
+        .GetInitialOamFlags(InteractionId.MinibossPortal,0) & 0xf8) | _animation.BasePalette;
+
+    internal void ShowNativePortal()
+    {
+        NativeVisibleFlags = 0x83;
+        ZIndex = ObjectDrawPriority.FromVisible(NativeVisibleFlags);
+        Visible = (NativeVisibleFlags & 0x80) != 0;
+    }
+
+    internal override void ClearNativeScrollVisibility()
+    {
+        NativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
+    }
 
     internal void Initialize(DungeonEntranceInteractionDatabase data)
     {

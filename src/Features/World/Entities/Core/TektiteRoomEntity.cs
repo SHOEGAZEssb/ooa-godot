@@ -2,9 +2,10 @@
 namespace Oracles;
 
 internal sealed class TektiteRoomEntity : CombatEnemyRoomEntityAdapter<TektiteCharacter>,
-    IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, ISeedHeightAwareHittableRoomEntity, IPostObjectMeleeCollisionRoomEntity
+    IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, ISeedHeightAwareHittableRoomEntity, IPostObjectMeleeCollisionRoomEntity, IBoomerangCollisionRoomEntity
 {
     public bool MeleeReportsContact => true;
+    protected override bool Stunned => Entity.StunCounter != 0;
 
     internal TektiteRoomEntity(TektiteCharacter enemy, EnemyCombatSourceDescriptor source,
         Action<int> soundRequested)
@@ -14,7 +15,7 @@ internal sealed class TektiteRoomEntity : CombatEnemyRoomEntityAdapter<TektiteCh
                 soundRequested), collisionZ: () => enemy.ZHigh) { }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) =>
-        Entity.UpdateFrame(frame.Player.EnemyContactPosition);
+        Entity.UpdateFrame(frame.Player.EnemyContactPosition, frame.Counter);
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns) =>
         Entity.PrepareForScreenTransition();

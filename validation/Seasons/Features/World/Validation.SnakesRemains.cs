@@ -481,6 +481,11 @@ public sealed partial class ValidationRoot
             player.BeginCutsceneControl();
             var slots = world.EnemySlots.OccupiedSlots().Where(e => e.Entity.Node is SparkCharacter).ToArray();
             FailIf(slots.Length != 2, "Ages $4:a8 must load both original wall Sparks.");
+            var placement = SharedNativeEnemyReference(session.Rooms, player, EnemyId.Spark);
+            placement[0xcc05] = 2; // Ages checkSkipPointer admits room pointers only on this source boundary.
+            placement[0xcd00] = 0;
+            placement.GeneratePlacementBuffer();
+            placement.ParseObjectAddress(0x6cfb); // Ages group4Mapa8ObjectData
             var native = SharedNativeEnemyReference(session.Rooms, player, EnemyId.Spark);
             foreach (var (entity, index) in slots)
             {
@@ -488,6 +493,8 @@ public sealed partial class ValidationRoot
                 native[at] = 3; native[at + 1] = EnemyId.Spark;
                 native.Word(at + 10, (int)entity.Node.Position.Y << 8);
                 native.Word(at + 12, (int)entity.Node.Position.X << 8);
+                FailIf(placement[at + 1] != EnemyId.Spark || world.EnemySlots.ReadPublishedEnabled(entity) != placement[at],
+                    $"Ages Spark slot ${at:x4} actual={world.EnemySlots.ReadPublishedEnabled(entity)}, native={placement[at]:x2}, id={placement[at+1]:x2}; native slots="+string.Join(",",Enumerable.Range(0,16).Where(i=>placement[0xd080+i*256]!=0).Select(i=>$"{i}:{placement[0xd081+i*256]:x2}/{placement[0xd080+i*256]:x2}")));
                 CompareSparkSlot((SparkCharacter)entity.Node, native, at, "Ages allocation");
             }
             var app = new ApplicationValidationFixture(root);
@@ -508,6 +515,9 @@ public sealed partial class ValidationRoot
 
     private static void CompareSparkSlot(SparkCharacter actor, BraceletRom native, int at, string context)
     {
+        if (actor.Visible && actor.Initialized)
+            FailIf((0x80 | ObjectDrawPriority.ToVisibleBucket(actor.ZIndex)) != native[at+0x1a],
+                $"{context}: Spark drawn priority differs from source {native[at+0x1a]}.");
         FailIf(actor.Health != native[at + 0x29] || actor.NativeState != native[at + 4] || actor.Angle != native[at + 9] ||
             actor.Position != new Vector2(native.Word(at + 12) / 256f, native.Word(at + 10) / 256f) ||
             actor.Visible != ((native[at + 0x1a] & 0x80) != 0) || actor.Animation.RemainingUpdates != native[at + 0x20] ||
@@ -534,6 +544,20 @@ public sealed partial class ValidationRoot
             var native = new BraceletRom(session.Room, session.Link.Position, 0, session.Inventory.ActiveRing, game: OracleGame.Seasons);
             native.LoadSave(session.Save);
             native[0xcc08] = 0x85;
+            if (id == EnemyId.Spark)
+            {
+                var placement = new BraceletRom(session.Room, session.Link.Position, 0, session.Inventory.ActiveRing, game: OracleGame.Seasons);
+                placement.LoadSave(session.Save);
+                placement[0xcd00] = 0;
+                placement.GeneratePlacementBuffer();
+                placement.ParseObjectAddress(0x721a); // Seasons group4Map23ObjectData
+                foreach (var (entity, index) in slots)
+                {
+                    int at = 0xd080 + index * 256;
+                    FailIf(placement[at + 1] != EnemyId.Spark || session.Entities.EnemySlots.ReadPublishedEnabled(entity) != placement[at],
+                        $"Seasons Spark slot ${at:x4} actual={session.Entities.EnemySlots.ReadPublishedEnabled(entity)}, native={placement[at]:x2}, id={placement[at+1]:x2}; native slots="+string.Join(",",Enumerable.Range(0,16).Where(i=>placement[0xd080+i*256]!=0).Select(i=>$"{i}:{placement[0xd081+i*256]:x2}/{placement[0xd080+i*256]:x2}")));
+                }
+            }
             foreach (var (entity, index) in session.Entities.EnemySlots.OccupiedSlots())
             {
                 if (entity.Node is not FireballShooterRoomEntity shooter) continue;
@@ -715,6 +739,20 @@ public sealed partial class ValidationRoot
                 {
                     var actor = (MovingPlatformRoomEntity)slots[i].Entity.PresentationNode!;
                     int address = 0xd040 + slots[i].Index * 256;
+                    var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][slots[i].Index];
+                    foreach (var (field, expected) in new (string, int)[]
+                    {
+                        ("enabled", native[address]), ("id", native[address + 1]), ("subid", native[address + 2]),
+                        ("state", native[address + 4]), ("substate", native[address + 5]), ("counter1", native[address + 6]),
+                        ("speed", native[address + 0x10]), ("var32", native[address + 0x32]),
+                        ("collision_radius_y", native[address + 0x26]), ("collision_radius_x", native[address + 0x27]),
+                        ("visible_flags", native[address + 0x1a]), ("x_fixed", native.Word(address + 12)), ("y_fixed", native.Word(address + 10))
+                    })
+                        FailIf(!captured.fields.TryGetValue(field, out object? observed) || observed is null ||
+                            Convert.ToInt32(observed) != expected, $"Actual Seasons moving platform {field} differs.");
+                    if (actor.Moving)
+                        FailIf(!captured.fields.TryGetValue("angle", out object? angle) ||
+                            Convert.ToInt32(angle) != native[address + 9], "Actual Seasons moving platform angle differs.");
                     var xy = new Vector2(native.Word(address + 12) / 256f, native.Word(address + 10) / 256f);
                     FailIf(actor.PrecisePosition != xy || actor.Counter != native[address + 6] ||
                         actor.Angle != native[address + 9] || actor.Moving != (native[address + 5] != 0),
@@ -723,6 +761,13 @@ public sealed partial class ValidationRoot
                 }
             }
             FailIf(!rode, "Link must ride the $05 platform when its first wait expires.");
+            var outgoing = (MovingPlatformRoomEntity)slots[0].Entity.PresentationNode!;
+            int outgoingAt = 0xd040 + slots[0].Index * 256;
+            byte culled = NativeScrollDrawFlags(OracleGame.Seasons, 2, native[outgoingAt + 0x1a],
+                new Vector2(native[outgoingAt + 0x0d], native[outgoingAt + 0x0b]), new Vector2(512, 0), outgoingAt);
+            outgoing.ClearNativeScrollVisibility();
+            FailIf(culled != 0 || outgoing.NativeVisibleFlags != culled || outgoing.Visible,
+                "Seasons platform must clear the full outgoing draw byte.");
         }
         finally { root.Free(); }
     }

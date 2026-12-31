@@ -62,6 +62,17 @@ public sealed partial class ValidationRoot
                 native.UpdateGameplay(0,0,255,_entities.FrameCounter,beforeInteractions:()=>{for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];},beforeEnemies:()=>
                 {if(late&&updates==0){native[0xd00d]=(byte)lateLink.X;native[0xd00b]=(byte)lateLink.Y;}});
                 native.AdvanceNativePostObjectCamera();updates++;
+                if (native[at] != 0)
+                {
+                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][0];
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("counter1",6), ("visible_flags",0x1a) })
+                        FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
+                            $"Stalfos bone actual {field} differs on {updates}.");
+                    if (native[at+4] != 0 && (native[at+0x1a] & 0x80) != 0)
+                        FailIf(!physical.fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette) != native[at+0x1c],
+                            $"Stalfos bone actual renderer palette {palette}/{native[at+0x1c]} differs on {updates}.");
+
+                }
                 if(alive&&native[at]==0)finishes++;
                 if(alive&&native[at]!=0&&(oldX!=native.Word(at+12)||oldY!=native.Word(at+10)))moves++;
                 if(alive&&oldState==1&&native[at]!=0&&native[at+4]==2)bounces++;
@@ -124,6 +135,17 @@ public sealed partial class ValidationRoot
                 for(int i=0;i<4;i++)native[0xcec0+i]=(byte)(0xa5+i);
                 int oldX=native.Word(at+12),oldY=native.Word(at+10);bool alive=native[at]!=0;byte[] expected=new byte[4];
                 native.UpdateGameplay(0,0,255,_entities.FrameCounter,beforeInteractions:()=>{for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];});updates++;
+                if (native[at] != 0)
+                {
+                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][0];
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("counter1",6), ("visible_flags",0x1a) })
+                        FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
+                            $"Stalfos bone actual {field} differs on {updates}.");
+                    if (native[at+4] != 0 && (native[at+0x1a] & 0x80) != 0)
+                        FailIf(!physical.fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette) != native[at+0x1c],
+                            $"Stalfos bone actual renderer palette {palette}/{native[at+0x1c]} differs on {updates}.");
+
+                }
                 if(alive&&native[at]==0)finishes++;
                 if(alive&&native[at]!=0&&(oldX!=native.Word(at+12)||oldY!=native.Word(at+10)))moves++;
                 int state=actor.State==HostileProjectileState.Bouncing?2:(int)actor.State;

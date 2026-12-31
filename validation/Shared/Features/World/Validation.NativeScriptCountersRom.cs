@@ -35,6 +35,26 @@ public sealed partial class ValidationRoot
         public override void ScriptEnded() { }
     }
 
+    private sealed class CollisionRadiusFixtureHost(NativeNpcRoomEntity owner, FrontendValidationRoot root)
+        : NpcInteractionCommandHost(owner, root._rooms, root._entities, root._dialogue,
+        [
+            new CutsceneInitCollisionsCommand(new("collisionRadiusFixture", "init", 0, 1, "initcollisions"), "Self"),
+            new CutsceneEndCommand(new("collisionRadiusFixture", "done", 1, 2, "scriptend"))
+        ])
+    {
+        public override void ScriptEnded() { }
+    }
+
+    private sealed class TextIdFixtureHost(NativeNpcRoomEntity owner, FrontendValidationRoot root)
+        : NpcInteractionCommandHost(owner, root._rooms, root._entities, root._dialogue,
+        [
+            new CutsceneSetTextIdCommand(new("textIdFixture", "set", 0, 1, "settextid"), "Self", 0x1234, ""),
+            new CutsceneEndCommand(new("textIdFixture", "done", 1, 2, "scriptend"))
+        ])
+    {
+        public override void ScriptEnded() { }
+    }
+
     [Godot.IgnoreMember]
     private void ValidateNativeScriptScrollContactRom()
     {
@@ -159,6 +179,38 @@ public sealed partial class ValidationRoot
                         foreach (int offset in new[] { 0x46, 0x47, 0x4c, 0x4d, 0x50 })
                             FailIf(actor.ReadByte(offset) != rom[0xdf00 + offset],
                                 $"{game} counter fixture visit {visit} $df{offset:x2} {actor.ReadByte(offset)} ROM {rom[0xdf00 + offset]}.");
+                    }
+
+                    // $9c writes both text bytes consumed by $9d. The source
+                    // command, not provisional allocation data, publishes them.
+                    actor.BindNativeInteractionSlot(15);
+                    Stage(0x72, 0xad); Stage(0x73, 0xbe);
+                    FailIf(npc.NativeScriptTextIdPublished, $"{game}: a fresh slot has not published script text.");
+                    rom.Word(0xdf58, 0xc400);
+                    rom[0xc400] = 0x9c; rom.Word(0xc401, 0x1234); rom[0xc403] = 0;
+                    var textHost = new TextIdFixtureHost(actor, root);
+                    rom.Call(ages ? 0x2552 : 0x250c, bank: 1, objectPage: 0xdf);
+                    textHost.AdvanceObjectUpdate(link);
+                    FailIf(!npc.NativeScriptTextIdPublished || npc.TextId != 0x1234 ||
+                        actor.ReadByte(0x72) != rom[0xdf72] || actor.ReadByte(0x73) != rom[0xdf73],
+                        $"{game}: $9c text ID differs from source.");
+                    // $eb has a real, game-specific overwrite gate. A
+                    // fresh slot has not yet published its collision radius.
+                    foreach (var (radiusY, radiusX) in new (byte, byte)[] { (0, 3), (4, 9) })
+                    {
+                        actor.BindNativeInteractionSlot(15);
+                        FailIf(npc.NativeScriptCollisionRadiiPublished || npc.NativeScriptButtonPublished || npc.NativeScriptTextIdPublished,
+                            $"{game}: a fresh physical allocation must not publish the prior script hitbox or button.");
+                        Stage(0x66, radiusY); Stage(0x67, radiusX); Stage(0x71, 0x81);
+                        rom.Word(0xdf58, 0xc400);
+                        rom[0xc400] = 0xeb; rom[0xc401] = 0;
+                        var collisionHost = new CollisionRadiusFixtureHost(actor, root);
+                        rom.Call(ages ? 0x2552 : 0x250c, bank: 1, objectPage: 0xdf);
+                        collisionHost.AdvanceObjectUpdate(link);
+                        FailIf(!npc.NativeScriptCollisionRadiiPublished ||
+                            actor.ReadByte(0x66) != rom[0xdf66] || actor.ReadByte(0x67) != rom[0xdf67] ||
+                            !npc.NativeScriptButtonPublished || actor.ReadByte(0x71) != rom[0xdf71] || rom[0xdf71] != 0,
+                            $"{game}: $eb prior radii {radiusY},{radiusX}: actual source radii or A-button reset differs.");
                     }
                 }
                 finally { npc.Free(); }

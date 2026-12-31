@@ -18,6 +18,12 @@ internal sealed class FairyHidingMinigameRoomEntity : RoomCutsceneCommandHost,
     private int _hiddenCounter;
     private bool _controlTransferred;
     private bool _buttonSensitive;
+    private bool _exitRadiiSet;
+    internal FairyHidingControllerRecord Record => _record;
+    internal int? NativeHiddenFairy => _record.SubId == 1 && State != 0 ? _hidden.FairyIndex : null;
+    internal int? NativeOriginalTile => _record.SubId == 1 && State != 0 ? _originalTile : null;
+    internal (int Y, int X)? NativeExitRadii => _exitRadiiSet ? (_data.Event.ExitRadiusY, _data.Event.ExitRadiusX) : null;
+
     internal bool PressedAButton { get; private set; }
     internal int State { get; private set; }
     internal int Counter => _record.SubId == 1 && State < 3 ? _hiddenCounter : _runner.NativeCounter1;
@@ -171,6 +177,7 @@ internal sealed class FairyHidingMinigameRoomEntity : RoomCutsceneCommandHost,
     {
         if (actor != "FairyExit" || radiusY != _data.Event.ExitRadiusY || radiusX != _data.Event.ExitRadiusX)
             throw UnsupportedCommand($"set collision radii for '{actor}'");
+        _exitRadiiSet = true;
     }
     public override void SetActorButtonSensitive(string actor)
     {

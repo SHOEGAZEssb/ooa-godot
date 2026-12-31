@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
             // Mid-handler fixtures must start from a fully initialized actor.
             if(form!=0)actor.UpdateFrame();
             F1Set(actor,"_state",(PeahatState)state);F1Set(actor,"_counter",counter);F1Set(actor,"_angle",form is 3 or 4?variant:0);
-            F1Set(actor,"_zHigh",z);F1Set(actor,"_speedRaw",speed);
+            F1Set(actor,"_zFixed",z << 8);F1Set(actor,"_speedRaw",speed);
             actor.ZIndex=state is 0 or 8?ObjectDrawPriority.BehindLinkZIndex:ObjectDrawPriority.InFrontOfLinkZIndex;
             var source=data.EnemyHandlers.ResolveHandler(0x3e,0,"peahat.s:terrain/landing").CombatSource(0,0,"peahat.s:terrain/landing");
             var adapter=new PeahatRoomEntity(actor,source,_sound.PlaySound);_entities.EnemySlots.Bind(adapter,1);_entities.AddEntity(adapter);
@@ -84,7 +84,7 @@ public sealed partial class ValidationRoot
                     FailIf(native[at+6]!=new[]{180,180,210,210,240,240,0,0}[variant]||native.RandomCalls!=3,
                         "Peahat flight rows and common/duration/angle RNG draws must match the original source table, including zero counters.");
                 FailIf((int)actor.State!=native[at+4]||actor.Counter!=native[at+6]||actor.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
-                    actor.ZHigh!=unchecked((sbyte)native[at+15])||actor.CollisionMode!=native[at+0x25]||
+                    actor.ZFixed!=unchecked((short)native.Word(at+14))||actor.CollisionMode!=native[at+0x25]||
                     SomariaPrivate<int>(actor,"_angle")!=native[at+9]||SomariaPrivate<int>(actor,"_speedRaw")!=native[at+16]||
                     actor.AnimationParameter!=native[at+0x21]||SomariaPrivate<int>(actor.Animation,"_frameCounter")!=native[at+0x20]||
                     observedCapture.Samples!=1||!observedCapture.Bytes.SequenceEqual(expected),

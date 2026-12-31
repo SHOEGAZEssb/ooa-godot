@@ -35,6 +35,14 @@ public sealed partial class ValidationRoot
             void Step(int n)=>StepGameplayUpdates(n,Vector2.Zero,batched:batched,afterUpdate:()=>
             {
                 native.AdvanceInteractions(_entities.FrameCounter);updates++;
+                if (!controller.Finished)
+                {
+                    int slot = _entities.InteractionSlots.RequireIndex(controller), at = 0xd040 + slot * 256;
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                        FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
+                            $"{source} update {updates}: Dimitri script actual {field} differs.");
+                }
                 foreach(var slot in slots)
                 {
                     int at=0xd040+(slot.Npc.Record.SubId==0x0f?2:3)*256;
@@ -58,6 +66,17 @@ public sealed partial class ValidationRoot
                 foreach(var child in children)
                 {
                     int at=0xd040+_entities.InteractionSlot(child)*256;
+                    var actual = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(at>>8)&15];
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("counter1",6) })
+                        FailIf(!actual.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
+                            $"{source} update{updates}: actual rescue ember {field} differs.");
+                    if (child.Phase != 0)
+                    {
+                        foreach (var (field, offset) in new (string,int)[] { ("visible_flags",0x1a), ("oam_flags",0x1c) })
+                            FailIf(!actual.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[at+offset],
+                                $"{source} update{updates}: actual rescue ember {field} {value}/{native[at+offset]} differs.");
+                        FailIf(child.Visible != ((native[at+0x1a]&0x80)!=0),source+": actual rescue ember visibility differs.");
+                    }
                     FailIf(native[at+1]!=0x8f||native[at+4]!=child.Phase||child.ZFixed!=(short)native.Word(at+14)||child.Counter!=native[at+6],source+$" update{updates}: staggered $8f state, counter or gravity differs.");
                 }
                 native[0xcba0]=_dialogue.IsOpen?(byte)1:(byte)0;

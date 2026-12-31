@@ -64,6 +64,9 @@ internal static partial class NativeIndexCompiler
                 cursor += size;
             }
         }
+        // Preserve the actual common script entry for both game ROMs.
+        bindings.Addresses["genericNpcScript"] = symbols["genericNpcScript"] is int genericEntry
+            ? genericEntry : throw new InvalidDataException($"Missing {game} genericNpcScript.");
         BindSceneTables(game, rules, symbols, bindings, maps, rom);
         if (game == "ages")
         {

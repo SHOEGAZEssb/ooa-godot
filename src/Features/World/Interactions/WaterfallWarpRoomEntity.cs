@@ -3,20 +3,32 @@ namespace Oracles;
 
 internal sealed partial class WaterfallWarpRoomEntity(WaterfallWarpRecord record,
     OracleSaveData save, OracleRuntimeState runtime, Func<bool> riding, Action<Warp> warpRequested)
-    : Node2D, IRoomEntity, IFixedRoomEntity, IPlayerRestriction, IRoomEntityLifetime
+    : Node2D, INativeInteractionRoomEntity, IFixedRoomEntity, IPlayerRestriction, IRoomEntityLifetime,
+        IAlwaysUpdateDuringScreenTransitionRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     public Node2D Node => this;
     public bool Finished { get; private set; }
     internal int State { get; private set; }
+    // updateInteractions' restricted pass still dispatches state zero; the
+    // cave exit then sets enabled bit 7 and remains admitted.
+    public bool NativeInitializationPending => !Finished && State == 0;
+    public bool UpdatesDuringDialogue => !Finished && record.Subid == 2 && State != 0;
+    public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
+    public void UpdateDuringScreenTransition(RoomEntityFrame frame)
+    {
+        if (NativeInitializationPending || UpdatesDuringDialogue) Advance(frame.Player);
+    }
+    internal WaterfallWarpRecord Record => record;
     public bool DisablesSword => false;
     public bool DisablesScreenTransitions => !Finished && record.Subid == 2;
     public bool DisablesWarpTiles => !Finished && record.Subid == 1 && State == 2;
     public void SetTransitionDrawOffset(Vector2 offset) { }
 
-    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+    public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Advance(frame.Player);
+
+    private void Advance(Player player)
     {
         if (Finished) return;
-        Player player = frame.Player;
         bool colliding = record.Subid == 1 && TouchingLink(runtime, player, record.Position, record.Radii);
         if (State == 0)
         {

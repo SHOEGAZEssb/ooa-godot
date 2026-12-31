@@ -25,6 +25,8 @@ public static class EnemyCollisionMode
     public const int GohmaLunge = 0x60;
     // constants/common/enemyCollisionModes.s: ENEMYCOLLISION_BURNABLE_ENEMY
     public const int BurnableEnemy = 0x11;
+    // Seasons ENEMYCOLLISION_BURNABLE_UNDEAD, distinct from Ages DARKNUT $20.
+    public const int SeasonsBurnableUndead = 0x20;
     // constants/common/enemyCollisionModes.s: ENEMYCOLLISION_BLADE_TRAP
     public const int BladeTrap = 0x13;
     // constants/common/enemyCollisionModes.s: ENEMYCOLLISION_SWITCHHOOK_DAMAGE_ENEMY

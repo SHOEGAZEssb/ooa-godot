@@ -69,6 +69,12 @@ public partial class ValidationRoot
                     for (int i = 0; i < keys.Length; i++)
                     {
                         var key = effects[i]; int slot = keys[i];
+                        if (key.State != 0)
+                        {
+                            var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][(slot>>8)-0xd0].fields;
+                            FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=rom[slot+0x1c],
+                                context + $": original key sprite palette {palette}/{rom[slot+0x1c]} differs.");
+                        }
                         FailIf(_entities.InteractionSlot(key) != (slot >> 8)-0xd0 || key.State != rom[slot+4] || key.Counter != rom[slot+6] ||
                             (key.ZFixed & 0xffff) != rom.Word(slot+0xe) || (key.SpeedZ & 0xffff) != rom.Word(slot+0x14) ||
                             key.Position != new Vector2(rom[slot+0xd],rom[slot+0xb]),context + ": key sprite state/clock/XYZ/speed differs.");

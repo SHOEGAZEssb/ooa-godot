@@ -23,19 +23,54 @@ public sealed partial class ValidationRoot
                 native.LoadSave(session.Rooms.SaveData);
                 native.InitializeWalkingAnimation();
                 native[0xcd00] = 1;
+                var app = new ApplicationValidationFixture(root);
+                // Execute real state00 on both sides so the source palette
+                // and visibility being retained are independently known.
+                player.ClearNativeLinkRegistersForRoomLoad();
+                player.RequestNativeLinkInitialization();
+                native[0xd004] = 0;
+                app.StepLogicalUpdates(1, Vector2.Zero, batched:batched,
+                    afterUpdate:() => native.UpdateLinkItems(world.FrameCounter, 0));
+                FailIf(!player.NativeLinkOamPublished || !player.NativeLinkVisibilityPublished ||
+                    memory.ReadWramByte(0xd01a) != native[0xd01a] ||
+                    memory.ReadWramByte(0xd01b) != native[0xd01b] || memory.ReadWramByte(0xd01c) != native[0xd01c],
+                    $"{game}: actual state00 visibility and palette must match before Gale capture.");
+                // Run actual ordinary movement first; the source Gale
+                // initializer must cancel nonzero planar speed and angle.
+                app.StepLogicalUpdates(1, Vector2.Down, batched:batched,
+                    afterUpdate:() => native.UpdateLinkItems(world.FrameCounter, 0x80));
+                FailIf(native[0xd010] == 0 || native[0xd009] != 16 ||
+                    player.NativeDispatchSpeed(1) != native[0xd010] || player.NativeDispatchAngle(1) != native[0xd009],
+                    $"{game}: Gale fixture must begin with actual native down movement.");
                 // The Gale child's capture publication requests state7 for the next Link visit.
                 native[memory.FieldAddress("wLinkForceState")] = 7;
+                memory.SetWramByte(0xd033, 0xa5);
+                native[0xd033] = 0xa5;
                 player.BeginGale();
-                var app = new ApplicationValidationFixture(root);
                 for (int visit = 1; visit <= 70; visit++)
                 {
                     app.StepLogicalUpdates(1, Vector2.Zero, batched:batched, afterUpdate:() => native.UpdateLinkItems(world.FrameCounter, 0));
                     if (visit == 1)
                     {
-                        FailIf(native[0xd004] != 7 || native[0xd005] != 0, $"{game}: native Gale capture must select state7 before its initializer.");
+                        FailIf(native[0xd004] != 7 || native[0xd005] != 0 || player.NativeDispatchState != native[0xd004] || player.NativeDispatchSubstate(7) != native[0xd005], $"{game}: native Gale capture must select state7 before its initializer.");
                         continue;
                     }
-                    FailIf(native[0xd004] != 7 || native[0xd005] != 1 || native[0xd030] != 3 ||
+                    var physical = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    FailIf(!player.NativeGaleRegistersRetained ||
+                        Convert.ToInt32(physical.fields["collision_type"]) != native[0xd024] ||
+                        Convert.ToInt32(physical.fields["var33"]) != native[0xd033] ||
+                        Convert.ToInt32(physical.fields["angle"]) != native[0xd009] ||
+                        Convert.ToInt32(physical.fields["speed"]) != native[0xd010],
+                        $"{game}: Gale state7 actual collision, adjacent walls or movement at visit {visit} differ.");
+                    foreach (var (field,address) in new (string,int)[]
+                    {
+                        ("visible_flags",0xd01a),("oam_flags_backup",0xd01b),("oam_flags",0xd01c)
+                    })
+                        FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[address],
+                            $"{game}: Gale spin must retain actual Link {field}, separately from flickering seed.");
+                    if (visit == 2) FailIf(!player.NativeLinkCollisionTypePublished,
+                        $"{game}: native state7 initialization must publish collisionType.");
+                    FailIf(native[0xd004] != 7 || native[0xd005] != 1 || player.NativeDispatchState != native[0xd004] || player.NativeDispatchSubstate(7) != native[0xd005] || native[0xd030] != 3 ||
                            memory.ReadWramByte(0xd030) != native[0xd030] ||
                            memory.ReadWramByte(0xd031) != native[0xd031] ||
                            player.LinkAnimationCounter != native[0xd020] ||

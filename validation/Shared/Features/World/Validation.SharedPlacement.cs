@@ -45,7 +45,103 @@ public sealed partial class ValidationRoot
                         byte expected = eligible ? tile == 0x7b ? (byte)0xa0 : (byte)0x5d : tile;
                         FailIf(native[0xcf00+packed] != expected || room.GetMetatile(tilePosition) != expected,
                             $"{game} ${group:x1}:{id:x2} dungeon={dungeon}, tile ${tile:x2}: ROM ${native[0xcf00+packed]:x2}, clone ${room.GetMetatile(tilePosition):x2}, expected ${expected:x2}.");
+                        if (eligible && tile == 0x7b)
+                        {
+                            // The tile substitution is separate from the
+                            // placed close-after-entry controller. Isolate
+                            // the same source $1e:$13 adapter in both games.
+                            entities.Clear();
+                            var data=new DungeonPuzzleDatabase(rooms.AssetRoot);
+                            var record=new DungeonMechanicDatabaseRecord(group,id,0,0x1e,0x13,packed,0,TriggerPredicate.None,true);
+                            int entryScratch=rooms.RuntimeState.FieldAddress("wTmpcfc0");
+                            var door=new DungeonDoorRoomEntity(rooms.RuntimeState,record,room,data,()=>0,entities.TriggerIsActive,
+                                entities.ToScreen,entities.AnimationTick,entities.OnSoundRequested,EnemyPlacementContext.Scrolling(Vector2I.Right,packed),
+                                true,rooms.TrySetTile,entities.UpdateBossShutterSignal,entities.IsScriptTextActive,entities.IsOutgoingEntity,
+                                ()=>entities.DoorPaletteFadeActive,flipEntryScratch:()=>rooms.RuntimeState.SetWramByte(entryScratch,
+                                    (byte)(rooms.RuntimeState.ReadWramByte(entryScratch)^data.DoorEntryScratchMask)));
+                            entities.AddEntity(door);
+                            // The shared entry script fixture starts after
+                            // the original tile substitution, on open floor.
+                            room.SetPositionTileAndCollision(tilePosition,0xa0,0,0);
+                            native.CopyRoom(room);
+                            for(int page=0xd0;page<=0xdf;page++)native[page*256+0x40]=0;
+                            native.ParseObjectStream([0xf2,0x1e,0x13,packed,0,0xff]);
+                            int slot=entities.InteractionSlots.RequireIndex(door), at=0xd040+slot*256;
+                            var player=root._scene.Player;
+                            player.WarpTo(new(154,59),recordSafe:false);
+                            rooms.RuntimeState.SetField("wScrollMode",1); native[0xcd00]=1;
+                            rooms.RuntimeState.SetField("wDisabledObjects",0); native[0xcc8a]=0;
+                            int scratch=rooms.RuntimeState.FieldAddress("wTmpcfc0");
+                            rooms.RuntimeState.SetWramByte(scratch,0xa4); native.SetNativeByte(scratch,0xa4);
+                            for(int visit=0;visit<24;visit++)
+                            {
+                                entities.UpdateNativeInteractionPass(player,entities.FrameCounter+visit);
+                                native.AdvanceInteractions(entities.FrameCounter+visit);
+                                FailIf(door.Finished != (native[at]==0),$"{game}: entry shutter script retirement differs at visit {visit}.");
+                                if(door.Finished)break;
+                                var fields=TasObjectSlots.Capture(session,player,true).Slots["interaction"][slot].fields;
+                                foreach(var (name,offset) in new (string,int)[] { ("state",4),("substate",5) })
+                                    FailIf(!fields.TryGetValue(name,out var value)||Convert.ToInt32(value)!=native[at+offset],
+                                        $"{game}: entry shutter {name} {value}/{native[at+offset]} differs at visit {visit}, cursor {door.NativeScriptCursor:x4}/{native.Word(at+0x18):x4}, tile {room.Layout[packed]:x2}/{native[0xcf00+packed]:x2}.");
+                                FailIf(!fields.TryGetValue("related_obj2",out var cursor)||Convert.ToInt32(cursor)!=native.Word(at+0x18),
+                                    $"{game}: actual entry shutter continuation differs at visit {visit}.");
+                            }
+                            FailIf(!door.Finished || rooms.RuntimeState.ReadWramByte(scratch)!=native.ReadNativeByte(scratch),
+                                $"{game}: source entry shutter must flip actual scratch and retire.");
+                        }
                     }
+                }
+            });
+    }
+
+    [Godot.IgnoreMember]
+    private void ValidateSharedDungeonTitleActorRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                // Both original room streams start with
+                // obj_Interaction $12 $00 $88 $78.
+                if (ages) root.LoadDebugRoom(4, 0xbb);
+                else root._seasonsGameplay!.DebugTravel(4, 0x1c);
+                var session = root._gameplaySession!;
+                var rooms = session.Rooms;
+                var world = session.Entities;
+                var memory = rooms.RuntimeState;
+                var player = root._scene.Player;
+                player.WarpTo(new(120, 160));
+                memory.SetField("wScrollMode", 2);
+                world.LoadRoom(4, rooms.CurrentRoom, EnemyPlacementContext.FromWarpDestination(0xff));
+                var entrance = world.EntityAdapters<DungeonEntranceRoomEntity>().Single();
+                foreach (var actor in world.EntityAdapters<IRoomEntity>().Where(entity => entity != entrance).ToArray())
+                    world.RetireEntity(actor);
+                var native = new BraceletRom(rooms.CurrentRoom, player.PrecisePosition, 0, 0xff, game: game);
+                native.LoadSave(rooms.SaveData);
+                native.SetNativeByte(memory.FieldAddress("wDungeonIndex"), (byte)rooms.CurrentDungeonIndex);
+                native.SetNativeByte(memory.FieldAddress("wScrollMode"), 2);
+                native.ParseObjectStream([0xf2, 0x12, 0, 0x88, 0x78, 0xff]);
+                int slot = world.InteractionSlots.RequireIndex(entrance);
+                int at = 0xd040 + slot * 256;
+                for (int visit = 0; visit < 2; visit++)
+                {
+                    var captured = TasObjectSlots.Capture(session, player, true).Slots["interaction"][slot];
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                        FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
+                            $"{game}: dungeon title source {field} differs.");
+                    FailIf(Convert.ToInt32(captured.fields["x_fixed"]) != native.Word(at + 12) ||
+                        Convert.ToInt32(captured.fields["y_fixed"]) != native.Word(at + 10),
+                        $"{game}: dungeon title must retain source collision position.");
+                    if (visit == 1)
+                    {
+                        FailIf(entrance.NativeState != 1 ||
+                            Convert.ToInt32(captured.fields["collision_radius_y"]) != native[at + 0x26] ||
+                            Convert.ToInt32(captured.fields["collision_radius_x"]) != native[at + 0x27],
+                            $"{game}: initialized dungeon title radii differ from ROM.");
+                        break;
+                    }
+                    native.AdvanceInteractions(world.FrameCounter);
+                    world.UpdateNativeInteractionPass(player, world.FrameCounter, lcdDisabled: true);
                 }
             });
     }
@@ -74,7 +170,9 @@ public sealed partial class ValidationRoot
                     FailIf(room.GetMetatile(point) != data.OpenTile || room.IsSolid(point),
                         "Seasons D4's actual source north door is already open and must survive object parsing.");
                 foreach (bool initiallyOpen in new[] { true, false })
+                foreach (int initialEnemyCount in new[] { 0, 1 })
                 {
+                    int enemyCount = initialEnemyCount;
                     world.Clear(); root._scene.Dialogue.Close();
                     player.WarpTo(new(120, 80));
                     byte tile = (byte)(initiallyOpen ? data.OpenTile : data.ClosedTile(subid));
@@ -84,8 +182,8 @@ public sealed partial class ValidationRoot
                     var native = new BraceletRom(room, player.PrecisePosition, 0, 0xff, game: game);
                     native.LoadSave(rooms.SaveData);
                     native[0xcd00] = 1;
-                    native.SetNativeByte(memory.FieldAddress("wNumEnemies"), 0);
-                    var door = new DungeonDoorRoomEntity(memory, record, room, data, () => 0, _ => false,
+                    native.SetNativeByte(memory.FieldAddress("wNumEnemies"), (byte)enemyCount);
+                    var door = new DungeonDoorRoomEntity(memory, record, room, data, () => enemyCount, _ => false,
                         world.ToScreen, world.AnimationTick, world.OnSoundRequested, default, true, rooms.TrySetTile,
                         world.UpdateBossShutterSignal, world.IsScriptTextActive, world.IsOutgoingEntity, () => world.DoorPaletteFadeActive);
                     world.AddEntity(door);
@@ -93,18 +191,188 @@ public sealed partial class ValidationRoot
                     int at = 0xd040 + world.InteractionSlots.RequireIndex(door) * 0x100;
                     native.SetNativeByte(at, 1); native.SetNativeByte(at + 1, InteractionId.DoorController);
                     native.SetNativeByte(at + 2, (byte)subid); native.SetNativeByte(at + 0x0b, (byte)packed);
-                    int finish = 0;
-                    for (int visit = 1; visit <= 12; visit++)
+                    bool visitedCall = false, visitedWait = false;
+                    void CompareCapture()
                     {
+                        var captured = TasObjectSlots.Capture(session, player, true).Slots["interaction"][(at >> 8) & 15];
+                        foreach (var (field, offset) in new (string, int)[] {
+                            ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("substate", 5),
+                            ("counter1", 6), ("counter2", 7), ("angle", 9), ("speed", 0x10) })
+                            FailIf(captured.fields[field] is not int value || value != native.ReadNativeByte(at + offset),
+                                $"{game}: shutter {field} differs from ROM, state {door.NativeState}.");
+                        if (door.NativeState != 0)
+                        {
+                            FailIf(!captured.fields.TryGetValue("related_obj2", out var scriptCursor) ||
+                                Convert.ToInt32(scriptCursor) != native.Word(at + 0x18),
+                                $"{game}: enemy shutter live script continuation {door.NativeScriptCursor:x4}/{native.Word(at + 0x18):x4} differs.");
+                            if (door.NativeScriptReturn is int returnAddress)
+                            {
+                                visitedCall = true;
+                                FailIf(returnAddress != native.Word(at + 0x35) ||
+                                    Convert.ToInt32(captured.fields["var35"]) != native[at + 0x35] ||
+                                    Convert.ToInt32(captured.fields["var36"]) != native[at + 0x36],
+                                    $"{game}: enemy shutter active script return differs.");
+                            }
+                            visitedWait |= door.NativeState == 1 && door.NativeCounter > 0;
+                            FailIf(Convert.ToInt32(captured.fields["var3e"]) != native.ReadNativeByte(at + 0x3e),
+                                $"{game}: shutter packed tile selector differs from ROM.");
+                            FailIf(Convert.ToInt32(captured.fields["collision_radius_y"]) != native.ReadNativeByte(at + 0x26) ||
+                                Convert.ToInt32(captured.fields["collision_radius_x"]) != native.ReadNativeByte(at + 0x27),
+                                $"{game}: shutter script's contact radii differ from ROM.");
+                            FailIf(Convert.ToInt32(captured.fields["x_fixed"]) != native.Word(at + 12) ||
+                                Convert.ToInt32(captured.fields["y_fixed"]) != native.Word(at + 10),
+                                $"{game}: shutter's converted position differs from ROM.");
+                        }
+                    }
+                    CompareCapture();
+                    int finish = 0;
+                    for (int visit = 1; visit <= 48; visit++)
+                    {
+                        if (initialEnemyCount != 0 && visit == 20)
+                        {
+                            enemyCount = 0;
+                            native.SetNativeByte(memory.FieldAddress("wNumEnemies"), 0);
+                        }
                         native.AdvanceInteractions(world.FrameCounter);
                         world.UpdateNativeInteractionPass(player, world.FrameCounter);
                         FailIf(door.Finished != (native.ReadNativeByte(at) == 0) ||
                             room.GetMetatile(point) != native.ReadNativeByte(0xcf00 + packed),
                             $"{game}: source layout {tile:x2}, enemy-shutter visit {visit} differs from native lifetime/tile.");
-                        if (door.Finished) { finish = visit; break; }
+                        if (door.Finished)
+                        {
+                            FailIf(memory.ReadWramByte(at) != 0,
+                                $"{game}: native shutter deletion must clear the physical page.");
+                            finish = visit; break;
+                        }
+                        CompareCapture();
                     }
-                    FailIf(finish != (initiallyOpen ? 5 : 11),
-                        $"{game}: already-open shutter must delete without an invented six-update animation.");
+                    if (initialEnemyCount == 0)
+                        FailIf(finish != (initiallyOpen ? 5 : 11),
+                            $"{game}: already-open shutter must delete without an invented six-update animation.");
+                    else
+                        FailIf(finish <= 20 || !visitedCall || !visitedWait,
+                            $"{game}: enemy shutter must run the shared respawn call, wait for the real count, and execute its solve delay.");
+                }
+                // Shared rail shutters use the same physical dispatcher in
+                // both originals. Stage each layer's real tile input, then
+                // execute opening or closing to retirement.
+                foreach (bool opener in new[] { true, false })
+                foreach (int closedTile in new[] { 0x7c, 0x7d, 0x7e, 0x7f })
+                {
+                    world.Clear(); root._scene.Dialogue.Close();
+                    player.WarpTo(new(120, 80));
+                    int tile = opener ? closedTile : DungeonShutterEntry.MinecartOpenTile(closedTile);
+                    room.SetPositionTileAndCollision(point, (byte)tile, null, 0);
+                    var native = new BraceletRom(room, player.PrecisePosition, 0, 0xff, game: game);
+                    native.LoadSave(rooms.SaveData);
+                    native[0xcd00] = 1;
+                    var door = new MinecartShutterRoomEntity(packed, closedTile, opener, room, data,
+                        world.ToScreen, world.AnimationTick, world.OnSoundRequested, rooms.TrySetTile,
+                        world.UpdateBossShutterSignal, () => world.DoorPaletteFadeActive, world.IsScriptTextActive);
+                    world.AddEntity(door);
+                    int index = world.InteractionSlots.RequireIndex(door), at = 0xd040 + index * 256;
+                    native[at] = 1; native[at+1] = InteractionId.DoorController;
+                    native[at+2] = (byte)(opener ? 0 : closedTile - 0x70);
+                    native[at+0x0b] = (byte)packed;
+                    if (opener) native[at+9] = (byte)((closedTile - 0x70) * 2);
+                    for (int visit = 0; visit < 24; visit++)
+                    {
+                        FailIf(door.Finished != (native[at] == 0),
+                            $"{game}: rail shutter lifetime at visit {visit} differs.");
+                        if (door.Finished) break;
+                        var captured = TasObjectSlots.Capture(session, player, true).Slots["interaction"][index];
+                        foreach (var (field, offset) in new (string, int)[] {
+                            ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("substate", 5),
+                            ("counter1", 6), ("angle", 9), ("collision_radius_y", 0x26),
+                            ("collision_radius_x", 0x27), ("var3e", 0x3e) })
+                            if (captured.fields.TryGetValue(field, out var value))
+                                FailIf(Convert.ToInt32(value) != native[at + offset],
+                                    $"{game}: rail shutter {field} at visit {visit}: {value}/{native[at + offset]}.");
+                        FailIf(captured.occupied != true || !captured.fields.ContainsKey("id") ||
+                            !captured.fields.ContainsKey("state"),
+                            $"{game}: physical rail shutter identity is missing.");
+                        if (door.NativeState != 0)
+                            FailIf(Convert.ToInt32(captured.fields["x_fixed"]) != native.Word(at+12) ||
+                                Convert.ToInt32(captured.fields["y_fixed"]) != native.Word(at+10),
+                                $"{game}: rail shutter actual position differs.");
+                        native.AdvanceInteractions(world.FrameCounter);
+                        world.UpdateNativeInteractionPass(player, world.FrameCounter);
+                        FailIf(room.GetMetatile(point) != native[0xcf00+packed],
+                            $"{game}: rail shutter layout at visit {visit} differs.");
+                    }
+                    FailIf(!door.Finished || native[at] != 0,
+                        $"{game}: rail shutter must finish and release its physical allocation.");
+                }
+                // Trigger-controlled doors consume var3d; enemy-count doors
+                // do not, although the original allocator writes both.
+                foreach (int trigger in new[] { 0, 3, 7 })
+                {
+                    world.Clear(); root._scene.Dialogue.Close();
+                    int triggerSubid = 4;
+                    bool triggerActive = true;
+                    room.SetPositionTileAndCollision(point, (byte)data.ClosedTile(triggerSubid), null, 0);
+                    var record = new DungeonMechanicDatabaseRecord(group, roomId, 0, InteractionId.DoorController,
+                        triggerSubid, packed, trigger, TriggerPredicate.None, true);
+                    var door = new DungeonDoorRoomEntity(memory, record, room, data, () => 1,
+                        bit => triggerActive && bit == trigger, world.ToScreen, world.AnimationTick, world.OnSoundRequested,
+                        default, true, rooms.TrySetTile);
+                    world.AddEntity(door);
+                    int index = world.InteractionSlots.RequireIndex(door), at = 0xd040 + index * 256;
+                    var native = new BraceletRom(room, player.PrecisePosition, 0, 0xff, game: game);
+                    native.LoadSave(rooms.SaveData);
+                    native[0xcd00] = 1;
+                    native[at] = 1; native[at+1] = InteractionId.DoorController;
+                    native[at+2] = (byte)triggerSubid; native[at+0x0b] = (byte)packed;
+                    native[at+0x0d] = (byte)trigger;
+                    native.SetNativeByte(memory.FieldAddress("wActiveTriggers"), (byte)(1 << trigger));
+                    native.SetNativeByte(memory.FieldAddress("wTmpcfc0") + 1, 0);
+                    memory.SetField("wTmpcfc0", 0, 1);
+                    native.AdvanceInteractions(world.FrameCounter);
+                    world.UpdateNativeInteractionPass(player, world.FrameCounter);
+                    var observed = TasObjectSlots.Capture(session, player, true).Slots["interaction"][index];
+                    FailIf(door.NativeState == 0 || observed.fields["var3d"] is not int mask ||
+                        mask != native[at+0x3d] || mask != (1 << trigger),
+                        $"{game}: trigger shutter must use the original state-zero trigger mask.");
+                    FailIf(Convert.ToInt32(observed.fields["var3e"]) != native[at + 0x3e],
+                        $"{game}: trigger shutter must retain the packed tile selector.");
+                    FailIf(Convert.ToInt32(observed.fields["collision_radius_y"]) != native[at + 0x26] ||
+                        Convert.ToInt32(observed.fields["collision_radius_x"]) != native[at + 0x27],
+                        $"{game}: trigger shutter must publish the original contact radii.");
+                    bool sawCall = false, sawOpen = false, sawClose = false;
+                    for (int visit = 0; visit < 48; visit++)
+                    {
+                        var capture = TasObjectSlots.Capture(session, player, true).Slots["interaction"][index];
+                        FailIf(door.Finished || native[at] == 0 || door.NativeState != native[at + 4] ||
+                            door.NativeSubstate != native[at + 5] || door.NativeCounter != native[at + 6] ||
+                            door.NativeScriptCursor != native.Word(at + 0x18) ||
+                            Convert.ToInt32(capture.fields["related_obj2"]) != native.Word(at + 0x18) ||
+                            memory.ReadField("wTmpcfc0", 1) != native.ReadNativeByte(memory.FieldAddress("wTmpcfc0") + 1) ||
+                            room.GetMetatile(point) != native[0xcf00+packed],
+                            $"{game}: trigger shutter {trigger} actual script continuation, decision, or tile differs at visit {visit}.");
+                        if (door.NativeScriptReturn is int returnAddress)
+                        {
+                            sawCall = true;
+                            FailIf(returnAddress != native.Word(at + 0x35) ||
+                                Convert.ToInt32(capture.fields["var35"]) != native[at + 0x35] ||
+                                Convert.ToInt32(capture.fields["var36"]) != native[at + 0x36],
+                                $"{game}: trigger shutter actual return address differs at visit {visit}.");
+                        }
+                        if (!sawOpen && door.NativeState == 1 && !room.IsSolid(point))
+                        {
+                            sawOpen = true;
+                            triggerActive = false;
+                            native.SetNativeByte(memory.FieldAddress("wActiveTriggers"), 0);
+                        }
+                        else if (sawOpen && door.NativeState == 1 && room.IsSolid(point))
+                        {
+                            sawClose = true;
+                            break;
+                        }
+                        native.AdvanceInteractions(world.FrameCounter);
+                        world.UpdateNativeInteractionPass(player, world.FrameCounter);
+                    }
+                    FailIf(!sawCall || !sawOpen || !sawClose,
+                        $"{game}: trigger shutter must call the source respawn helper and open/close via the real interpreter.");
                 }
             });
     }
@@ -211,6 +479,9 @@ public sealed partial class ValidationRoot
                         if (entity is null) continue;
                         var actor=(EnemyCharacter)entity.PresentationNode!;
                         int index=(int)entity.GetType().GetProperty("KillableEnemyIndex",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(entity)!;
+                        if (entity is KeeseRoomEntity or ArrowMoblinRoomEntity)
+                            FailIf(!slots.NativeEnabledKnown(slot) || memory.ReadWramByte(at) != native[at],
+                                source + $": actual ENEMY enabled register at slot {slot} differs.");
                         FailIf(native[at]!=(1|(index<<4)) || actor.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f),
                             source+$": enemy slot${slot:x2} kill index or declared/random XY differs.");
                         if (!initialized) continue;
@@ -240,7 +511,50 @@ public sealed partial class ValidationRoot
                 }
                 Place(Row(RoomObjectKind.RandomEnemy,0x32,1,-1,-1,6));
                 native.ParseObjectStream([0xf6,0x26,0x32,0,0xff]); Compare(false); Scratch();
-                Step(); cases++;
+                Step();
+                // Compare native room deletion mask and final retirement for
+                // the same actually parsed physical slots before reuse.
+                int[] enabledSlots = slots.ReservedSlots().Where(slots.NativeEnabledKnown).ToArray();
+                native.BeginScroll(); NativeObjectEnabledState.MarkRoomObjectsForDeletion(memory);
+                foreach (int slot in enabledSlots)
+                    FailIf(memory.ReadWramByte(0xd080 + slot * 256) != native[0xd080 + slot * 256],
+                        source + $": outgoing enemy enabled at slot {slot} differs.");
+                native.FinishScroll(); entities.Clear();
+                foreach (int slot in enabledSlots)
+                    FailIf(slots.NativeEnabledKnown(slot) || memory.ReadWramByte(0xd080 + slot * 256) != native[0xd080 + slot * 256],
+                        source + $": retired enemy enabled at slot {slot} differs.");
+                cases++;
+            }
+            // Exercise the common fixed-placement producer for each reviewed
+            // handler family, including a nonzero checked index and bypass.
+            foreach (int id in new[] { EnemyId.Tektite, EnemyId.WaterTektite, EnemyId.GopongaFlower,
+                EnemyId.Rope, EnemyId.Octorok, EnemyId.Peahat, EnemyId.Wizzrobe, EnemyId.Whisp,
+                EnemyId.ArmMimic, EnemyId.Zol, EnemyId.Gel, EnemyId.Moldorm, EnemyId.RiverZora,
+                EnemyId.LikeLike, EnemyId.SpinyBeetle, EnemyId.Buzzblob, EnemyId.SwordShroudedStalfos,
+                EnemyId.SwordMaskedMoblin, EnemyId.Leever, EnemyId.Crow, EnemyId.BladeTrap,
+                EnemyId.SpikedBeetle, EnemyId.HardhatBeetle, EnemyId.PolsVoice, EnemyId.BoomerangMoblin, EnemyId.SandCrab }
+                .Concat(game == OracleGame.Ages ? new[] { EnemyId.SwordMoblin, EnemyId.Gibdo, EnemyId.Bubble,
+                    EnemyId.ArrowDarknut, 0x55 /* ENEMY_CANDLE */ } : new[] { EnemyId.BlueCrow }))
+            foreach (int flags in new[] { 0, 1 })
+            {
+                entities.Clear();
+                EnemyPlacementReservations.BeginRoomParse(memory);
+                var native = SharedNativeEnemyReference(rooms, player, id);
+                foreach (int address in Enumerable.Range(0xcec0,0x20)) native[address] = 0;
+                var source = new RoomObjectRecord(rooms.ActiveGroup, room.Id, 0, RoomObjectKind.FixedEnemy,
+                    id, 0, flags, 1, 72, 80, room.GetPackedPosition(new(80,72)), 0xff);
+                foreach (var actor in entities.PlaceEnemies(source, room, EnemyPlacementContext.Unrestricted))
+                    entities.AddEntity(actor);
+                native.ParseObjectStream([0xf7,(byte)flags,(byte)id,0,72,80,0xff]);
+                const int at = 0xd080;
+                FailIf(!slots.NativeEnabledKnown(0) || memory.ReadWramByte(at) != native[at] ||
+                    native[at] != (flags == 0 ? 0x11 : 1),
+                    $"{game}: placed ENEMY {id:x2} flags {flags} actual enabled differs.");
+                native.BeginScroll(); NativeObjectEnabledState.MarkRoomObjectsForDeletion(memory);
+                FailIf(memory.ReadWramByte(at) != native[at], $"{game}: ENEMY {id:x2} outgoing enabled differs.");
+                native.FinishScroll(); entities.Clear();
+                FailIf(slots.NativeEnabledKnown(0) || memory.ReadWramByte(at) != native[at],
+                    $"{game}: ENEMY {id:x2} released enabled differs.");
             }
             GD.Print($"Compared {game} shared enemy placement in {cases} declared native streams, all1536 tile/mode cells with solid rejection, both dispatch schedules and parseGiven scratch reuse.");
             if (game==OracleGame.Ages)

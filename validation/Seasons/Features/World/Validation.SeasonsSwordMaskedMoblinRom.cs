@@ -122,6 +122,8 @@ public sealed partial class ValidationRoot
                             blade.Node.Position != Position(part) || blade.CollisionEnabled != ((rom[part + 0x24] & active) != 0) ||
                             blade.KnockbackCounter != rom[part + recoil],
                             $"{at} PART $1d position {blade?.Node.Position}/{Position(part)} or collision/recoil differs.");
+                        CompareEnemySwordPayload(rom, entities, blade!, part, at);
+                        CompareSwordEnemyPhysicalFields(s.Engine!, s.Link, 0, actor, address => rom[address], body);
                         FailIf((int)actor.State != rom[body + 4] || actor.Counter1 != rom[body + 6] ||
                             actor.Counter2 != rom[body + 7] || actor.Angle != rom[body + 9] ||
                             actor.Position != Position(body) || actor.Health != rom[body + 0x29] ||

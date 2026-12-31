@@ -14,11 +14,17 @@ internal sealed class GoronBombRoomEntity : RoomEntityAdapter<NpcCharacter>,
     internal int State => _state;
     internal int Counter => _counter;
     internal int Wave => _wave;
+    internal int NativeSubId => _subid;
+    internal int NativeRenderOamFlags => (_state == 4 ? 8 : 0) | Entity.Record.Palette;
+    internal int? NativeVisibleFlags => Entity.NativeDrawFlags;
+    internal int NativeWaveCount => _owner.Database.Bytes("bomb-780f")[_wave*2+1];
     internal GoronBombRoomEntity(NpcCharacter actor,GoronBigBangController owner,int subid)
         : base(actor,actor.SetTransitionDrawOffset, NativeObjectPool.Part)
     {
         _owner=owner; _subid=subid; actor.SetAnimationRate(0);
-        actor.SetScriptVisible(subid!=0xff); owner.Parts.Add(this);
+        actor.SetScriptVisible(subid!=0xff);
+        actor.ClearNativeVisibility(); // PART state zero owns first visible write
+        owner.Parts.Add(this);
     }
     public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {
@@ -32,7 +38,9 @@ internal sealed class GoronBombRoomEntity : RoomEntityAdapter<NpcCharacter>,
             _angle=(OracleObjectMovement.Shared.RelativeAngle(_position,frame.Player.Position)+
                 _owner.Database.Bytes("bomb-790b")[context.Entities.NextRandomValue()&15])&ObjectAngle.Mask;
             _speed=_owner.Database.Bytes("bomb-79a2")[_owner.Database.Bytes("bomb-7962")[_subid*4+Quadrant()]];
-            _speedZ=-0x280; _state=1; context.Sound.PlaySound(SoundId.SndPoof);
+            _speedZ=-0x280; _state=1;
+            Entity.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex, withTerrainEffects: true);
+            context.Sound.PlaySound(SoundId.SndPoof);
         }
         switch(_state)
         {
@@ -63,7 +71,7 @@ internal sealed class GoronBombRoomEntity : RoomEntityAdapter<NpcCharacter>,
                 if(--_counter!=0) return;
                 _wave++; if(!SetWave()) return;
                 int used=0, quadrant=Quadrant();
-                for(int i=0;i<_owner.Database.Bytes("bomb-780f")[_wave*2+1];i++)
+                for(int i=0;i<NativeWaveCount;i++)
                 {
                     int candidate;
                     do { candidate=_owner.Database.Bytes("bomb-789d")[quadrant*8+(context.Entities.NextRandomValue()&7)]; }

@@ -84,6 +84,10 @@ internal sealed partial class OwlStatueRoomEntity : TransitionOffsetNode2D,
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) =>
         SetTransitionDrawOffset(offset);
     internal OwlStatueState State { get; private set; }
+    internal int NativeSubId => _record.SubId;
+    internal int NativeState => _nativeInitialized ? 1 + (int)State : 0;
+    internal int NativeRenderOamFlags => _animation.BasePalette; // partData $13, bank zero
+    internal int NativeRenderVisibleFlags => 0x80 | ObjectDrawPriority.ToVisibleBucket(ZIndex);
     internal int Counter => _counter;
     internal int ElapsedUpdates { get; private set; }
     internal int AnimationIndex => _animation.AnimationIndex;

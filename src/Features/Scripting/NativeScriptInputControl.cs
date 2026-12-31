@@ -80,6 +80,6 @@ internal sealed class NativeScriptInputControl(OracleRuntimeState memory)
         if (enabled) return;
         player.ClearNativeItemParents();
         player.DropHeldItemsForScript();
-        player.ApplyInteractionInvincibility(0x80);
+        player.ApplyNativeScriptProtection();
     }
 }

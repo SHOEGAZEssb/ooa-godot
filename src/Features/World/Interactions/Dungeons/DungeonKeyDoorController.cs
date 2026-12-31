@@ -44,6 +44,20 @@ public partial class DungeonKeyDoorController : Node
     };
     internal int NativeSubstate => _openingState == OpeningState.Animate ? 1 : 0;
     internal int NativeAngle => _door.NativeAngle;
+    private DungeonPuzzleDatabase? _nativeDoorScripts;
+    internal int? NativePackedPosition => _openingState == OpeningState.Initialize ? null : _rooms.CurrentRoom.GetPackedPosition(_doorCenter);
+    internal int? NativeScriptCursor
+    {
+        get
+        {
+            if (_openingState == OpeningState.Initialize) return null;
+            // State0 installs doorOpenerScript; incstate yields with its
+            // continuation at scriptend, kept throughout the state2 animation.
+            var scripts = _nativeDoorScripts ??= new(AssetRoot);
+            int entry = scripts.MinecartShutterEntry(0);
+            return scripts.ShutterCursor(entry + (_openingState == OpeningState.Script ? 0 : 1));
+        }
+    }
     internal Vector2 NativePosition => _openingState == OpeningState.Initialize
         ? new Vector2(0, _rooms.CurrentRoom.GetPackedPosition(_doorCenter)) : _doorCenter;
 
@@ -256,7 +270,7 @@ public partial class DungeonKeyDoorController : Node
             return;
         }
 
-        TryCreateKeySprite(center, keyBlock.KeyGraphic);
+        TryCreateKeySprite(center, keyBlock.KeyGraphic, keyBlock.ClosedTile);
         // nextToKeyBlock uses setTile. A full changed-tile queue rejects the
         // live floor write but does not undo the key debit, flag or effects.
         _rooms.TrySetTile((byte)_rooms.CurrentRoom.GetPackedPosition(center),keyBlock.OpenTile);
@@ -308,7 +322,7 @@ public partial class DungeonKeyDoorController : Node
         _rooms.SaveData.SetRoomFlag(group, room, door.RoomFlag);
         if (oppositeRoom is int otherSide)
             _rooms.SaveData.SetRoomFlag(group, otherSide, door.OppositeRoomFlag);
-        TryCreateKeySprite(center, door.KeyGraphic);
+        TryCreateKeySprite(center, door.KeyGraphic, door.ClosedTile);
 
         _doorCenter = center;
         _door = door;
@@ -319,11 +333,11 @@ public partial class DungeonKeyDoorController : Node
         ResetPushCounter();
     }
 
-    private void TryCreateKeySprite(Vector2 center, int graphic)
+    private void TryCreateKeySprite(Vector2 center, int graphic, byte sourceTile)
     {
         // createKeySpriteInteraction returns on getFreeInteractionSlot failure.
         if (_entities.InteractionSlotAvailable)
-            _entities.Spawn<DungeonKeyUseEffect>(new DungeonKeyUseSpawn(center, _treasures.GetObjectVisual(graphic)));
+            _entities.Spawn<DungeonKeyUseEffect>(new DungeonKeyUseSpawn(center, _treasures.GetObjectVisual(graphic), sourceTile));
     }
 
     private void ResetPushCounter()

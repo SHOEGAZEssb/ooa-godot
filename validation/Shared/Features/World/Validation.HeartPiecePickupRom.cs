@@ -50,6 +50,10 @@ public sealed partial class ValidationRoot
             native.ParseObjectAddress(NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot).Root(1, 0x86));
             FailIf(native[parentAt + 1] != 0xdc || native[parentAt + 2] != 7,
                 "Ages Heart Piece source producer slot differs at room publication.");
+            var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][parent].fields;
+            foreach (var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
+                FailIf(!physical.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[parentAt+offset],
+                    $"Actual room-parser producer {field} {value}/{native[parentAt+offset]}.");
             if (full)
                 while (_entities.InteractionSlotAvailable)
                 {

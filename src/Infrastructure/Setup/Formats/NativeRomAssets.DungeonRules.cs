@@ -63,6 +63,9 @@ internal sealed partial class NativeRomAssets
         int ridge = _symbols["interactiondc_subid0D"], tomb = _symbols["interactiondc_subid0E@state1"];
         int seed = _symbols["partCode33@subid0_state0"], child = _symbols["func_65d5"];
         int armos = _symbols["moonlitGrotto_onArmosSwitchPressed"];
+        int orb = _symbols["moonlitGrotto_orb"];
+        if (_rom[orb] != 0xf8 || _rom[orb + 1] != 0x03 || _rom[orb + 4] != 0xff)
+            throw new System.IO.InvalidDataException("Moonlit orb must be a single source obj_Part record.");
         ObjectConstants("dungeon_mechanic",
             ("ridge-bridge-angle-0c", _rom[ridge + 16]), ("ridge-bridge-angle-0d", _rom[ridge + 23]),
             ("ancient-tomb-grave-tile", _rom[tomb + 4]), ("ancient-tomb-solve-wait", _rom[tomb + 21]),
@@ -73,8 +76,8 @@ internal sealed partial class NativeRomAssets
             ("moonlit-all-crystals-mask", 0xf0), ("moonlit-room-flag", 0x40),
             ("moonlit-crystal-background-tile", Operand("partCode24@normalStatus", 30)),
             ("moonlit-crystal-collision", Operand("objectMakeTileSolid", 4)),
-            ("moonlit-crystal-radius-y", 4), ("moonlit-crystal-radius-x", 4), ("moonlit-orb-position", 0x75),
-            ("moonlit-orb-mask", 0x10), ("seed-bouncer-background-tile", _rom[seed + 41]),
+            ("moonlit-crystal-radius-y", 4), ("moonlit-crystal-radius-x", 4), ("moonlit-orb-position", _rom[orb + 3]),
+            ("moonlit-orb-subid", _rom[orb + 2]), ("moonlit-orb-mask", 1 << (_rom[orb + 2] & 7)), ("seed-bouncer-background-tile", _rom[seed + 41]),
             ("seed-bouncer-tile-collision", _rom[_symbols["objectMakeTileSolid"] + 4]),
             ("seed-bouncer-child-y", _rom[child + 7]), ("seed-bouncer-child-x", _rom[child + 6]),
             ("seed-bouncer-child-z", (sbyte)_rom[child + 18]), ("seed-bouncer-period", _rom[seed + 16]),

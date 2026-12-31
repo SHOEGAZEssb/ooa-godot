@@ -106,7 +106,7 @@ internal sealed class GelRoomEntity
                     gel.QueueLinkContact();
             },
             () => gel.IsDead && !gel.DiedInHazard
-                ? new EnemyDeathPuffSpawn(gel.Position, EnemyId: gel.Definition.Id)
+                ? new EnemyDeathPuffSpawn(gel.Position, EnemyId: gel.Definition.Id, SourceEnemy: gel)
                 : null,
             (sourcePosition, strength) =>
             {

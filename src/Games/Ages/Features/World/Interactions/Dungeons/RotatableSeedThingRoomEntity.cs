@@ -31,6 +31,20 @@ internal sealed partial class RotatableSeedThingRoomEntity :
     private readonly Func<RotatableSeedThingRoomEntity,Vector2,int,bool> _createChild;
     internal int Counter { get; private set; }
     internal bool Initialized => _initialized;
+    internal int NativeSubId => _record.SubId;
+    internal bool NativePropertiesLoaded => _loadedProperties;
+    internal int NativePeriod => _period;
+    internal int NativeRotationStep => _rotationStep;
+    internal int NativeMaskedTrigger => _lastMaskedState;
+    private bool UsesActiveTriggers => (_record.SubId & 0x10) != 0;
+    // The source stores the WRAM address selected by this same trigger branch.
+    // Godot reads the real managed trigger owner rather than a synthetic pointer.
+    internal int NativeTriggerSourceAddress => UsesActiveTriggers
+        ? _runtime.FieldAddress("wActiveTriggers")
+        : AgesGameContent.ToggleBlocksStateAddress;
+    internal int NativeRenderOamFlags => _animation.BasePalette; // partData $33, bank zero
+    internal int NativeVisibleFlags => Visible ? 0x80 | ObjectDrawPriority.ToVisibleBucket(ZIndex) : 0;
+
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
 
@@ -73,7 +87,7 @@ internal sealed partial class RotatableSeedThingRoomEntity :
         _childZ = data.SeedBouncerChildZ;
         Position = Point(record.PackedPosition);
         Name = $"RotatableSeedThing_{record.Order}";
-        ZIndex = ObjectDrawPriority.BehindLinkZIndex;
+        ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex; // @func_6515: objectSetVisible83.
         Visible = false;
         _rotationStep = (record.SubId & 0x80) != 0 ? -1 : 1;
         if ((record.SubId & 3) == 2 && (record.SubId & 0x40) != 0)
@@ -196,7 +210,7 @@ internal sealed partial class RotatableSeedThingRoomEntity :
         DrawTexture(CurrentTexture, offset);
     }
 
-    private byte StateSource() => (_record.SubId & 0x10) != 0
+    private byte StateSource() => UsesActiveTriggers
         ? (byte)_activeTriggers()
         : _runtime.ReadWramByte(AgesGameContent.ToggleBlocksStateAddress);
 

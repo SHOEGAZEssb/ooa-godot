@@ -24,11 +24,50 @@ internal sealed partial class MinecartShutterRoomEntity : Node2D,
     private readonly Action<bool>? _shutterSignal;
     private MinecartShutterState _state;
     private int _counter;
+    private CutsceneCommandRunner? _script;
+    private readonly OracleRuntimeState? _scriptMemory;
+    private Player? _scriptPlayer;
+    private int _decision;
+    private bool _angleWritten;
+    private (int Y, int X)? _scriptRadii;
+
 
     public Node2D Node => this;
     public bool Finished { get; private set; }
     internal int PackedPosition { get; }
-    internal MinecartShutterState State => _state;
+    internal MinecartShutterState State => _state != MinecartShutterState.RunOpenerScript ? _state :
+        _script?.CurrentCommand switch
+        {
+            CutsceneSetCollisionRadiiCommand => MinecartShutterState.SetCollisionRadii,
+            CutsceneSetAngleCommand => MinecartShutterState.InitializeAngle,
+            CutsceneBranchCommand or CutsceneBranchYieldCommand => MinecartShutterState.SelectTrack,
+            CutsceneCallCommand => MinecartShutterState.CallClearanceCheck,
+            CutsceneGateCommand => MinecartShutterState.WaitingForCartClear,
+            CutsceneNativeCommand { Handler: "UpdateRespawn" } => MinecartShutterState.UpdateRespawn,
+            CutsceneNativeCommand { Handler: "CheckMinecartCollision" } => MinecartShutterState.WaitingForCartCollision,
+            CutsceneNativeYieldCommand { Handler: "State:03" } => MinecartShutterState.SetCloseState,
+            CutsceneNativeYieldCommand when !_oneShotOpener => MinecartShutterState.PendingOpen,
+            CutsceneEndCommand => MinecartShutterState.ScriptEnd,
+            _ => MinecartShutterState.RunOpenerScript
+        };
+    internal int NativeSubId => _oneShotOpener ? 0 : _closedTile - 0x70;
+    internal int NativeState => _state switch
+    {
+        MinecartShutterState.Initialize => 0,
+        MinecartShutterState.ReadyToOpen or MinecartShutterState.OpeningInterleaved => 2,
+        MinecartShutterState.ReadyToClose or MinecartShutterState.ClosingInterleaved => 3,
+        _ => 1
+    };
+    internal int NativeSubstate => _state is MinecartShutterState.OpeningInterleaved or
+        MinecartShutterState.ClosingInterleaved ? 1 : 0;
+    internal int NativeCounter => _counter;
+    internal int? NativeAngle => _oneShotOpener ? (_closedTile - 0x70) * 2 :
+        _angleWritten ? _script!.ActorAngle("Self") : null;
+    internal (int Y, int X)? NativeRadii => _scriptRadii;
+    internal int? NativeScriptCursor => _script is { Active: true } script ? _data.ShutterCursor(script.Instruction) : null;
+    internal int? NativeScriptReturn => _script?.ActiveSingleReturnInstruction is int instruction ? _data.ShutterCursor(instruction) : null;
+
+
     public bool UpdatesDuringDialogue => _state == MinecartShutterState.Initialize;
     public bool UpdatesDuringRoomEntityFreeze => _state == MinecartShutterState.Initialize;
 
@@ -44,7 +83,7 @@ internal sealed partial class MinecartShutterRoomEntity : Node2D,
         Func<byte,byte,bool> setTile,
         Action<bool>? shutterSignal = null,
         Func<bool>? paletteFadeActive = null,
-        Func<bool>? textActive = null)
+        Func<bool>? textActive = null, OracleRuntimeState? scriptMemory = null)
     {
         if (closedTile is < DungeonShutterEntry.FirstMinecartShutterTile or
             > DungeonShutterEntry.LastMinecartShutterTile)
@@ -64,6 +103,7 @@ internal sealed partial class MinecartShutterRoomEntity : Node2D,
         _paletteFadeActive = paletteFadeActive ?? (() => false);
         _textActive = textActive ?? (() => false);
         _shutterSignal = shutterSignal;
+        _scriptMemory = scriptMemory;
         Position = PointFor(packedPosition);
         Name = oneShotOpener
             ? $"MinecartShutterOpener_{packedPosition:x2}"
@@ -84,7 +124,10 @@ internal sealed partial class MinecartShutterRoomEntity : Node2D,
         {
             if (!_oneShotOpener && _room.GetTerrainInfo(Position).Collision == 0)
                 _shutterSignal?.Invoke(true);
-            _state = _oneShotOpener ? MinecartShutterState.RunOpenerScript : MinecartShutterState.SetCollisionRadii;
+            _state = MinecartShutterState.RunOpenerScript;
+            _script = new(new ScriptHost(this));
+            _script.Start(_data.ShutterCommands, _data.MinecartShutterEntry(NativeSubId));
+            if (_oneShotOpener) _script.SetNativeActorAngle("Self", (_closedTile - 0x70) * 2);
         }
         // interactionRunScript pauses commands under death/text after
         // state0 initialization. Native animation states2/3 remain separate.
@@ -94,55 +137,7 @@ internal sealed partial class MinecartShutterRoomEntity : Node2D,
         switch (_state)
         {
             case MinecartShutterState.RunOpenerScript:
-                _state = MinecartShutterState.ReadyToOpen;
-                return;
-
-            case MinecartShutterState.SetCollisionRadii:
-                _state = MinecartShutterState.InitializeAngle;
-                return;
-
-            case MinecartShutterState.ScriptEnd:
-                Finished = true;
-                return;
-
-            case MinecartShutterState.InitializeAngle:
-                // setcollisionradii and setangle each yield one update.
-                _state = MinecartShutterState.SelectTrack;
-                return;
-
-            case MinecartShutterState.SelectTrack:
-                // the script's jumptable_memoryaddress also yields. It selects
-                // this branch once, not again when another opener changes it.
-                _state = IsOpenTrack() ? MinecartShutterState.CallClearanceCheck : MinecartShutterState.WaitingForCartCollision;
-                return;
-
-            case MinecartShutterState.WaitingForCartCollision:
-                if (OverlapsRidingCart(frame.Player))
-                    _state = MinecartShutterState.PendingOpen;
-                return;
-
-            case MinecartShutterState.PendingOpen:
-                _state = MinecartShutterState.ReadyToOpen;
-                return;
-
-            case MinecartShutterState.CallClearanceCheck:
-                _state = MinecartShutterState.WaitingForCartClear;
-                return;
-
-            case MinecartShutterState.WaitingForCartClear:
-                if (OverlapsRidingCart(frame.Player))
-                    return;
-                _state = MinecartShutterState.UpdateRespawn;
-                return;
-
-            case MinecartShutterState.UpdateRespawn:
-                frame.Player.MoveLocalRespawnOffShutter(
-                    _room, PackedPosition, _closedTile - 0x70);
-                _state = MinecartShutterState.SetCloseState;
-                return;
-
-            case MinecartShutterState.SetCloseState:
-                _state = MinecartShutterState.ReadyToClose;
+                AdvanceScript(frame.Player);
                 return;
 
             case MinecartShutterState.ReadyToOpen:
@@ -215,22 +210,79 @@ internal sealed partial class MinecartShutterRoomEntity : Node2D,
 
     private void CompleteOpeningWithoutAnimation(Player player)
     {
-        if (_oneShotOpener)
-            CompleteScriptEnd(player);
-        else
-            _state = MinecartShutterState.WaitingForCartClear;
+        CompleteScriptEnd(player);
     }
 
     private void CompleteScriptEnd(Player player)
     {
         // @gotoState1 immediately resumes the saved script pointer. Death
         // can hold scriptend after the tile/cue/shutter side effects finish.
-        _state = MinecartShutterState.ScriptEnd;
-        if (!_textActive() && !player.IsDying) Finished = true;
+        _state = MinecartShutterState.RunOpenerScript;
+        if (!_textActive() && !player.IsDying) AdvanceScript(player);
     }
 
-    private bool IsOpenTrack() =>
-        _room.GetMetatile(Position) == _openTile;
+    private void AdvanceScript(Player player)
+    {
+        var script = _script ?? throw new InvalidOperationException("Minecart shutter script not initialized.");
+        bool angle = script.CurrentCommand is CutsceneSetAngleCommand;
+        _scriptPlayer = player;
+        try
+        {
+            script.AdvanceFrame();
+            if (angle) _angleWritten = true;
+        }
+        finally { _scriptPlayer = null; }
+    }
+
+    private void SetDecision(int decision)
+    {
+        _decision = decision;
+        _scriptMemory?.SetField("wTmpcfc0", (byte)decision, 1);
+    }
+
+    private sealed class ScriptHost(MinecartShutterRoomEntity owner) : CutsceneCommandHost
+    {
+        private Player Link => owner._scriptPlayer ?? throw new InvalidOperationException("Minecart shutter needs its current Link owner.");
+        public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "Self";
+        public override bool DialogueOpen => owner._textActive() || Link.IsDying;
+        public override bool GateOpen(string gate) => gate == "ClearIgnoringHeight" ? !owner.OverlapsLink(Link) :
+            throw UnsupportedCommand($"read minecart shutter gate '{gate}'");
+        public override int ReadMemory(string binding) => binding == "DoorDecision"
+            ? owner._scriptMemory?.ReadField("wTmpcfc0", 1) ?? owner._decision
+            : throw UnsupportedCommand($"read minecart shutter binding '{binding}'");
+        public override void SetActorCollisionRadii(string actor,int radiusY,int radiusX)
+        {
+            if (actor != "Self") throw UnsupportedCommand($"set minecart shutter radii for '{actor}'");
+            owner._scriptRadii = (radiusY, radiusX);
+        }
+        public override void RunNativeHandler(string handler)
+        {
+            switch (handler)
+            {
+                case "CheckMinecartTrack": owner.SetDecision(owner.IsOpenTrack() ? 1 : 0); break;
+                case "CheckMinecartCollision": owner.SetDecision(owner.OverlapsRidingCart(Link) ? 1 : 0); break;
+                case "UpdateRespawn": Link.MoveLocalRespawnOffShutter(owner._room, owner.PackedPosition, (owner._script!.ActorAngle("Self") >> 1) & 3); break;
+                case "State:ff": case "State:02": owner._state = MinecartShutterState.ReadyToOpen; break;
+                case "State:03": owner._state = MinecartShutterState.ReadyToClose; break;
+                default: throw UnsupportedCommand($"execute minecart shutter handler '{handler}'");
+            }
+        }
+        public override void ScriptEnded() => owner.Finished = true;
+    }
+
+    private bool IsOpenTrack() => _room.GetMetatile(Position) is 0x5d or 0x5e;
+
+    // checknotcollidedwithlink_ignorez selects the actual Link or mounted
+    // physical object, including the normal Link radius when not mounted.
+    private bool OverlapsLink(Player player)
+    {
+        if (player.MinecartRideActive) return OverlapsRidingCart(player);
+        (int radiusY, int radiusX) = ContactRadii;
+        return RoomEntityManager.ObjectCollisionXYOverlaps(
+            new Rect2(Position-new Vector2(radiusX,radiusY), new Vector2(radiusX*2,radiusY*2)),
+            new Rect2(player.Position-Vector2.One*NpcCharacter.LinkCollisionRadius,
+                Vector2.One*(NpcCharacter.LinkCollisionRadius*2)));
+    }
 
     private bool OverlapsRidingCart(Player player)
     {
@@ -238,21 +290,16 @@ internal sealed partial class MinecartShutterRoomEntity : Node2D,
             return false;
         Vector2 delta = OracleObjectMath.ToPixelPosition(
             player.MinecartMainObjectPosition) - Position;
-        (int radiusY, int radiusX) = (_closedTile -
-            DungeonShutterEntry.FirstMinecartShutterTile) switch
-        {
-            0 => (0x10, 0x08),
-            1 => (0x08, 0x0e),
-            2 => (0x0f, 0x08),
-            3 => (0x08, 0x0f),
-            _ => throw new InvalidOperationException()
-        };
+        (int radiusY, int radiusX) = ContactRadii;
         // w1Companion retains zero collision radii when INTERAC_MINECART
         // writes the special-object slot, so only the controller radii enter
         // objectCheckCollidedWithLink_ignoreZ here.
         return (((int)delta.Y + radiusY) & 0xff) < radiusY * 2 &&
             (((int)delta.X + radiusX) & 0xff) < radiusX * 2;
     }
+
+    private (int Y, int X) ContactRadii => _scriptRadii ??
+        throw new InvalidOperationException("Minecart shutter radii used before their source command.");
 
     private void PlayDoorSoundIfVisible()
     {

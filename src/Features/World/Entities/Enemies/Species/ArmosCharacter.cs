@@ -1,8 +1,9 @@
 
 namespace Oracles;
 
-internal partial class ArmosCharacter : EnemyCharacter
+internal partial class ArmosCharacter : EnemyCharacter, ITerrainShadowSource
 {
+    int? ITerrainShadowSource.TerrainShadowZHigh => _state is ArmosState.ChoosingDirection or ArmosState.Moving ? 0 : null;
     internal override bool InitializationPending => _state == ArmosState.Uninitialized;
     private ArmosBehaviorProfile? _behaviorSourceCache;
     private ArmosBehaviorProfile _behavior => _behaviorSourceCache ??= ArmosBehaviorProfile.For(AssetRoot);
@@ -55,6 +56,7 @@ internal partial class ArmosCharacter : EnemyCharacter
         // armos.s sends non-JUST_HIT recoil to the common terrain/hazard path.
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain,
             checksHazards: true, nativeSpeed: () => _behavior.SpeedRaw);
+        ZIndex = ObjectDrawPriority.BehindLinkZIndex;
         Visible = false;
         _state = ArmosState.Uninitialized;
     }

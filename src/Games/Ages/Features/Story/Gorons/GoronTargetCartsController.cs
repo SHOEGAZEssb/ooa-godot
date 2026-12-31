@@ -13,12 +13,22 @@ internal sealed class GoronTargetCartsController(GoronCaveScriptHost host)
     }
     internal void LoadCrystals(bool reload)
     {
-        if(!reload) Wram.SetWramByte(0xcfd4,(byte)(host.RoomFlagSet(0x20)?1+(Context.Entities.NextRandomValue()&1):0));
+        if (!reload)
+        {
+            Wram.SetWramByte(0xcfd4,(byte)(host.RoomFlagSet(0x20)?1+(Context.Entities.NextRandomValue()&1):0));
+            // goron_targetCarts_loadCrystals calls parseGivenObjectData,
+            // not getFreeEnemySlot directly. The imported fixed-enemy rows
+            // therefore retain the actual live placement index and scratch.
+            Context.Entities.ParseNativeObjectStream("targetCartCrystals");
+            return;
+        }
+        // Reload only unhit targets through the original getFreeEnemySlot.
         for(int i=0;i<5;i++)
-            if(!reload||(Wram.ReadWramByte(0xcfdd)&(1<<i))==0)
+            if((Wram.ReadWramByte(0xcfdd)&(1<<i))==0)
             {
                 if(!Context.Entities.EnemySlotAvailable) return;
-                if(!Context.Entities.TrySpawnEnemy(AgesEnemyId.TargetCartCrystal,i,Vector2.Zero,"scriptHelper.s:goron_targetCarts_loadCrystals",out string error))
+                if(!Context.Entities.TrySpawnEnemy(AgesEnemyId.TargetCartCrystal,i,Vector2.Zero,
+                    "scriptHelper.s:goron_targetCarts_reloadCrystalsInFirstRoom", out string error, nativeEnabled: 1))
                     throw new System.InvalidOperationException(error);
             }
     }

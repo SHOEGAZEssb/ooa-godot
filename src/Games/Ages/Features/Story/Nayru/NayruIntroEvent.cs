@@ -37,10 +37,9 @@ internal sealed class NayruIntroEvent :
     private readonly List<(FloatingMusicNoteRoomEntity Note, Vector2 Origin, bool Left)> _singingNotes = new();
     private readonly CutsceneCommandRunner _commandRunner;
     private readonly CutsceneCommandRunner _bearRunner;
-    private bool _bearTalked;
+    private bool _bearTalked, _bearProtectionPending;
     private readonly CutsceneCommandRunner _birdRunner;
     private bool _birdTalked;
-    private bool _birdAlwaysUpdates;
     private bool _birdHopping;
     private int _birdTalkZ, _birdTalkSpeedZ, _birdTalkDirection;
     private readonly NayruGhostScriptHost _ghostScript;
@@ -64,7 +63,14 @@ internal sealed class NayruIntroEvent :
     private readonly NayruLinkCutsceneMotion _linkMotion;
     private int _ghostRiseCounter = -1;
     private NayruStage _nayruStage;
-    private bool _linkCutsceneInitializationPending;
+    private enum LinkScenePhase
+    {
+        Unbound, InitializeGreeting, AwaitSingingReturn, AwaitGreeting, GreetingCountdown,
+        AwaitReveal, AwaitReaction, Reaction, InitializeAftermath, AwaitAftermathFacing,
+        AftermathFacing, AftermathMotion
+    }
+    private LinkScenePhase _linkScenePhase;
+    internal bool NativeLinkAppearanceInitialized { get; private set; }
     private bool _linkRoomRestorePending;
     private bool _roomRestoreFromSinging;
     private bool _nayruPossessionAnimationPending;
@@ -91,7 +97,7 @@ internal sealed class NayruIntroEvent :
     private bool _nayruGhostRumbling;
     private int _nayruGhostShakeBaseX;
     private bool _aftermathRalphDeparted;
-    private bool _linkAftermathInitializationPending, _linkAftermathFacingAdmitted;
+
     private int _nayruVignetteIndex = -1;
     private int _nayruVignetteElapsed;
     private bool _vignetteLoadedThisUpdate;
@@ -172,6 +178,24 @@ internal sealed class NayruIntroEvent :
         _nayruStage == NayruStage.Script && _portalController != PortalControllerState.AftermathReady;
     internal bool IntroCompleted => _rooms.SaveData.HasGlobalFlag(_nayruRecord.IntroFlag);
     internal int Counter => _counter;
+    internal (int Substate, int Counter)? ActiveNativeLinkMotion =>
+        _linkMotion.ActiveNativeMotion ??
+        (_linkGreetingCounter > 0 ? (2, _linkGreetingCounter) : ((int Substate, int Counter)?)null);
+    // The scene owns the real non-moving source dispatch phases. The
+    // motion driver owns its own countdown/substate lane.
+    internal (int State, int Substate)? NativeLinkSceneDispatch =>
+        _linkScenePhase switch
+        {
+            LinkScenePhase.InitializeGreeting or LinkScenePhase.InitializeAftermath => (0, 0),
+            LinkScenePhase.AwaitSingingReturn or LinkScenePhase.AwaitAftermathFacing => (1, 0),
+            LinkScenePhase.AwaitGreeting or LinkScenePhase.AftermathFacing => (1, 1),
+            LinkScenePhase.GreetingCountdown => (1, 2),
+            LinkScenePhase.AwaitReveal => (1, 3),
+            LinkScenePhase.AwaitReaction => (1, 4),
+            LinkScenePhase.Reaction when _linkMotion.ReactionFacingSubstate is int substate => (1, substate),
+            LinkScenePhase.AftermathMotion when _linkMotion.AftermathFinished => (0, 0),
+            _ => null
+        };
     internal NayruGhostScriptHost GhostScript => _ghostScript;
     internal CutsceneCommandRunner CommandRunner => _commandRunner;
     internal Vector2 GhostRisePosition => _ghostRisePosition.PrecisePosition;
@@ -180,11 +204,13 @@ internal sealed class NayruIntroEvent :
     public void UpdateSpecialObjectFrame()
     {
         if (!_player.NativeObjectSlotAllocated) return;
-        if (_linkCutsceneInitializationPending)
+        if (_linkScenePhase == LinkScenePhase.InitializeGreeting)
         {
             // bear @substate0 sets the ID override; linkCutscene3 state0
-            // sets animation $01 on Link's following special-object visit.
-            _linkCutsceneInitializationPending = false;
+            // initializes its physical appearance and animation $01 on the next visit.
+            _player.InitializeNativeCutsceneAppearance();
+            NativeLinkAppearanceInitialized = true;
+            _linkScenePhase = LinkScenePhase.AwaitSingingReturn;
             _player.SetNativeCutsceneAnimation(1);
             return;
         }
@@ -193,13 +219,16 @@ internal sealed class NayruIntroEvent :
             // linkCutscene3 substate0 observes the native room-return signal
             // before the interaction pass, preserving the incoming direction.
             _linkRoomRestorePending = false;
+            _linkScenePhase = LinkScenePhase.AwaitGreeting;
             _player.SetNativeCutsceneCoordinates(0x30, 0x78);
             _player.SetNativeCutsceneAnimation(1);
             return;
         }
-        if (_linkAftermathInitializationPending)
+        if (_linkScenePhase == LinkScenePhase.InitializeAftermath)
         {
-            _linkAftermathInitializationPending = false;
+            _player.InitializeNativeCutsceneAppearance();
+            NativeLinkAppearanceInitialized = true;
+            _linkScenePhase = LinkScenePhase.AwaitAftermathFacing;
             _player.SetNativeCutsceneCoordinates(0x38, 0x58);
             _player.SetNativeCutsceneAnimation(0);
             return;
@@ -209,10 +238,13 @@ internal sealed class NayruIntroEvent :
         if (_nayruActors.ContainsKey("AftermathRalph") && !_linkMotion.AftermathStarted)
         {
             int signal = _entities.RuntimeState.ReadWramByte(0xcfd0);
-            if (!_linkAftermathFacingAdmitted)
-                _linkAftermathFacingAdmitted = signal == 0x1f;
+            if (_linkScenePhase != LinkScenePhase.AftermathFacing)
+            {
+                if (signal == 0x1f) _linkScenePhase = LinkScenePhase.AftermathFacing;
+            }
             else if (signal == 0x20)
             {
+                _linkScenePhase = LinkScenePhase.AftermathMotion;
                 _linkMotion.StartAftermath();
                 return; // counter $50 is installed without decrementing.
             }
@@ -232,12 +264,17 @@ internal sealed class NayruIntroEvent :
         {
             _linkGreetingSignalPending = false;
             _linkGreetingCounter = 0x1e;
+            _linkScenePhase = LinkScenePhase.GreetingCountdown;
         }
         else if (_linkGreetingCounter > 0 && --_linkGreetingCounter == 0)
+        {
+            _linkScenePhase = LinkScenePhase.AwaitReveal;
             _player.SetNativeCutsceneAnimation(0);
+        }
         if (_linkRevealSignalPending)
         {
             _linkRevealSignalPending = false;
+            _linkScenePhase = LinkScenePhase.AwaitReaction;
             _player.SetNativeCutsceneAnimation(2);
         }
         if (_commandRunner.CurrentCommand is CutsceneNativeBlockingCommand command)
@@ -245,6 +282,7 @@ internal sealed class NayruIntroEvent :
             if (command.Handler == "VeranReaction" && !_linkMotion.ReactionStarted &&
                 _entities.RuntimeState.ReadWramByte(0xcfd0) == 0x11)
             {
+                _linkScenePhase = LinkScenePhase.Reaction;
                 _linkMotion.StartReaction();
                 return; // native setup installs counter$16 without moving.
             }
@@ -256,6 +294,7 @@ internal sealed class NayruIntroEvent :
             // linkCutscene3 substate8 selects animation03 without writing
             // the retained direction byte.
             _player.SetNativeCutsceneAnimation(3);
+            _linkMotion.FinishReactionFacing();
             _nayruTrackLinkVeranFacing = false;
         }
         else if (_nayruTrackLinkVeranFacing && (_entities.FrameCounter & 7) == 0)
@@ -335,9 +374,10 @@ internal sealed class NayruIntroEvent :
         _nayruPortalMotion.Clear();
         _ghostChargeHidden = _ghostEmergencePending = false;
         _bearRunner.Clear();
-        _bearTalked = false;
+        _bearTalked = _bearProtectionPending = false;
         ResetBirdConversation();
-        _linkAftermathInitializationPending = _linkAftermathFacingAdmitted = false;
+        _linkScenePhase = LinkScenePhase.Unbound;
+        NativeLinkAppearanceInitialized = false;
         _nayruVignetteIndex = -1;
         _nayruVignetteElapsed = 0;
         _nayruVignetteExclamationCount = 0;
@@ -352,7 +392,7 @@ internal sealed class NayruIntroEvent :
         foreach (var actor in _entities.CreateNativeObjectStream(room.Group, room,
             program.Entry("nayruAndAnimalsInIntro"), EnemyPlacementContext.FromRuntime(_entities.RuntimeState),
             () => _rooms.SaveData.GetRoomFlags(room.Group, room.Id), typedPlacement: instruction =>
-                new NativePlacementBinding(0, (_, _) => [_nayruActors.CreateIntroPlacement(instruction, InitializeCrowdActor, UpdateCrowdActor, CrowdLogicalPosition, CrowdAlwaysUpdates, CaptureCrowdActorSlot)])))
+                new NativePlacementBinding(0, (_, _) => [_nayruActors.CreateIntroPlacement(instruction, InitializeCrowdActor, UpdateCrowdActor, CrowdLogicalPosition, CaptureCrowdActorSlot)])))
             _entities.AddEntity(actor);
         _entities.RuntimeState.SetField("wInteractionIDToLoadExtraGfx", AgesInteractionId.Nayru);
     }
@@ -376,6 +416,14 @@ internal sealed class NayruIntroEvent :
 
     private void UpdateCrowdActor(string name, NpcCharacter actor)
     {
+        if (name == "Bear" && actor.Active && _bearProtectionPending)
+        {
+            // The first conversation is routed directly before the remainder
+            // of the bear's script. Its native checkabutton admits protection
+            // on this physical interaction visit, after Link's counter tick.
+            _bearProtectionPending = false;
+            _player.ApplyNativeScriptProtection();
+        }
         // Both actor scripts yield when they observe cfd0=$0f, then
         // select animation $02 on their following physical visit.
         if (actor.Active && _ghostReactionActors.Remove(name))
@@ -416,7 +464,16 @@ internal sealed class NayruIntroEvent :
             Substate: _nayruPortalMotion.Substate);
     }
 
-    private bool CrowdAlwaysUpdates(string name) => name == "Bird" && _birdAlwaysUpdates;
+    private void SetBirdNativeAlwaysUpdate(bool enabled, bool requireAllocated = true)
+    {
+        if (_nayruActors.TryGetActive("Bird", out var bird) &&
+            _entities.EntityAdapters<DeferredCutsceneNpcRoomEntity>().FirstOrDefault(actor => ReferenceEquals(actor.Node, bird)) is { HasNativeAllocation: true } owner)
+        {
+            owner.SetNativeAlwaysUpdate(enabled);
+            return;
+        }
+        if (requireAllocated) throw new InvalidOperationException("The native bird script has no allocated interaction.");
+    }
 
     private OracleObjectPosition CrowdLogicalPosition(string name, NpcCharacter actor)
     {
@@ -501,6 +558,7 @@ internal sealed class NayruIntroEvent :
         }
 
         if (name != "Bear") return false;
+        _bearProtectionPending = true;
         MarkAudience(name, bit);
         if (_nayruAudienceMask != 0x1f)
         {
@@ -667,7 +725,8 @@ internal sealed class NayruIntroEvent :
     private void ResetBirdConversation()
     {
         _birdRunner.Clear();
-        _birdTalked = _birdAlwaysUpdates = _birdHopping = false;
+        _birdTalked = _birdHopping = false;
+        SetBirdNativeAlwaysUpdate(false, requireAllocated: false);
         _birdTalkZ = _birdTalkDirection = 0;
         // bird initialization installs its next hop speed even while var37 is clear.
         _birdTalkSpeedZ = -0xc0;
@@ -690,7 +749,10 @@ internal sealed class NayruIntroEvent :
     private void BeginNayruTrigger()
     {
         _player.BeginCutsceneControl(owner: this);
-        _linkCutsceneInitializationPending = true;
+        // bear @substate0 requests ID $08 and installs subtype $03.
+        _player.RequestExternalNativeLinkId(this, SpecialObjectId.LinkCutscene, 3);
+        NativeLinkAppearanceInitialized = false;
+        _linkScenePhase = LinkScenePhase.InitializeGreeting;
         _counter = _nayruRecord.BearDelayFrames;
         _nayruStage = NayruStage.TriggerDelay;
     }
@@ -703,7 +765,8 @@ internal sealed class NayruIntroEvent :
         _nayruInterfaceLayer.AddChild(_nayruSingingScreen);
         EventResources.CaptureFullScreenFade();
         _nayruHud.Visible = false;
-        _player.Visible = false;
+        // nayruSingingCutsceneHandler state1 clears only bit7 of D01A.
+        _player.SetNativeLinkVisibilityBit(false);
         _nayruFade.Color = Colors.White;
         _counter = (int)InventoryMenuController.FastFadeFrames;
         _nayruStage = NayruStage.SingingFadeIn;
@@ -735,7 +798,8 @@ internal sealed class NayruIntroEvent :
         _nayruSingingScreen = null;
         RestoreFadeAfterSinging();
         _nayruHud.Visible = true;
-        _player.Visible = true;
+        // state3 restores bit7 before the ordinary object pass resumes.
+        _player.SetNativeLinkVisibilityBit(true);
         _entities.RuntimeState.SetWramByte(0xcfd0, 0x09);
         _linkRoomRestorePending = _roomRestoreFromSinging = true;
         BuildNayruScript();
@@ -866,6 +930,7 @@ internal sealed class NayruIntroEvent :
         {
             _impa = _nayruActors.Spawn(
                 "AftermathImpa", "Impa", new Vector2(0x38, 0x68));
+            _impa.SetSourceOamFlags(7);
             _impa.SetSpritePalette(_impaDatabase.PossessedPalette);
         }
         else
@@ -1071,6 +1136,7 @@ internal sealed class NayruIntroEvent :
             int sourceOffset = ((impa.SourceGraphicsWidth + 127) / 128) * 0x200;
             impa.AppendScriptGraphics("spr_impafainted");
             impa.SetGraphicsSourceOffset(sourceOffset);
+            impa.SetSourceOamFlags(0x0a); // impaLoadCollapsedGraphic uses bank 1.
             impa.SetAnimationRate(0);
             impa.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(0xc2), withTerrainEffects: true);
             _nayruActors.Register("CollapsedImpa", impa);
@@ -1242,7 +1308,7 @@ internal sealed class NayruIntroEvent :
     private void SpawnNayruLightning(Vector2 position, int? subId = null)
     {
         if (!_entities.PartSlotAvailable) return;
-        var lightning = new LightningRoomEntity(_context, position, subId: subId, var03: 1);
+        var lightning = new LightningRoomEntity(_context, position, subId: subId, var03: 1, allocatedByGetFreePartSlot: true);
         lightning.Node.Name = $"NayruIntroEffect_Lightning{_nayruLightningSpawnCount}";
         _entities.AddEntity(lightning);
         _nayruLightning.Add(lightning);
@@ -1346,6 +1412,7 @@ internal sealed class NayruIntroEvent :
         Vector2 position = OracleObjectMath.ToPixelPosition(_nayruActors["Impa"].Position);
         // Impa $31:$00 enters substate $0f in her normal palette/animation
         // $05. Its next animation-parameter check installs the collapsed GFX.
+        _nayruActors["Impa"].SetSourceOamFlags(2); // @substateE restores normal palette.
         _nayruActors["Impa"].SetScriptPaletteOverride(null);
         _nayruActors.SetAnimation("Impa", 5);
         _impaCollapsePending = true;
@@ -1383,8 +1450,13 @@ internal sealed class NayruIntroEvent :
             : substate == 1 ? _ghostRiseCounter : substate == 6 ? _ghostChargeTail.Counter1
             : substate == 7 ? 0 : null;
         Vector2 position = _ghostScript.Active ? _ghostScript.PrecisePosition : ghost.Position;
+        // SpawnGhostVeran performs the source state-zero initialization.
+        // ghostVeran.s @subid0Init sets bit 7, and UpdateDuringDialogueFrame
+        // admits this same physical owner through text until deletion.
+        var physical = _entities.InteractionSlots.Resolve(_entities.InteractionSlot(ghost))!;
         return new(1, OracleObjectPosition.FromPixels(position), true,
-            Counter1: counter, Substate: substate);
+            Counter1: counter, Substate: substate,
+            Enabled: 0x80 | (_entities.IsOutgoingEntity(physical) ? 2 : 1));
     }
 
     private void BeginGhostRumble()
@@ -1613,6 +1685,7 @@ internal sealed class NayruIntroEvent :
     private void SetNayruPossessionPalette(NpcCharacter nayru, bool possessed)
     {
         ulong previous = nayru.CurrentAnimationPixelHash;
+        nayru.SetSourceOamFlags(possessed ? 6 : 1); // nayru.s @substate1 toggles $01/$06.
         nayru.SetScriptPaletteOverride(
             possessed ? _nayruDatabase.PossessedSpritePalette : null);
         if (previous != nayru.CurrentAnimationPixelHash)
@@ -1636,7 +1709,9 @@ internal sealed class NayruIntroEvent :
         NpcCharacter human = _nayruActors.Spawn(
             "HumanVeran", "HumanVeran", OracleObjectMath.ToPixelPosition(ghost.Position),
             diagnostics: actor => new(1, OracleObjectPosition.FromPixels(actor.Position), true,
-                Counter1: _humanVeranScript.Counter1));
+                // ghostVeran's objectCreateInteraction creates the ordinary
+                // enabled byte; humanVeran.s never sets the always-update bit.
+                Counter1: _humanVeranScript.Counter1, Enabled: 1));
         human.SetScriptAnimation(_nayruDatabase.Actor("HumanVeran").Animation(0));
         // humanVeran.s never calls interactionAnimate; only its own script
         // selects animation frames. Its initial state-zero visit draws $82.
@@ -1741,6 +1816,8 @@ internal sealed class NayruIntroEvent :
         Observe("VignetteVisited", value: 1 << index);
         _player.ClearNativeItemParents();
         _player.ClearLinkObjectForCutscene();
+        _linkScenePhase = LinkScenePhase.Unbound;
+        NativeLinkAppearanceInitialized = false;
         // loadGfxRegisterStateIndex $02 restores the status bar after each
         // cutscene_loadRoomObjectSetAndFadein room load.
         _nayruHud.Visible = true;
@@ -1813,18 +1890,25 @@ internal sealed class NayruIntroEvent :
             UpdateAftermathRalph,
             actor => new(1, OracleObjectPosition.FromPixels(actor.Position), true, 0, _ralphAftermathScript.Counter1, 0)));
         SpawnAftermathImpa();
-        // Source objectData7725 places the time portal after Ralph and Impa.
-        foreach (var portal in _entities.AgesFactory.CreateTimePortals(_nayruRecord.Group, _nayruRoom))
-            _entities.AddEntity(portal);
+        // Source objectData7725 places its own $e1 variant after Ralph
+        // and Impa, rather than reparsing the normal room's portal placement.
+        var objects = NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot);
+        const string aftermath = "objectData7725";
+        for (var entry = objects.At(objects.Entry(aftermath), aftermath);
+             entry.Opcode is not (0xfe or 0xff); entry = objects.At(entry.Next, aftermath))
+            if (entry.IsInteraction && entry.Id == 0xe1)
+                _entities.AddEntity(_entities.AgesFactory.CreateCutsceneTimePortal(entry, _nayruRecord.Group, _nayruRoom));
+
         _entities.RefreshRoomObjectGraphicsOwners();
         // state $0f issues these back-to-back after restoring room 0:39.
         _context.Sound.PlaySound(SoundId.SndCtrlMediumFadeOut);
         _context.Sound.PlaySound(SoundId.MusSadness);
-        _player.RequestNativeLinkInitialization();
+        _player.AllocateNativeCutsceneLink();
+        _player.RequestExternalNativeLinkId(this, SpecialObjectId.LinkCutscene, 4);
         _player.SetNativeCutsceneCoordinates(0x38, 0x58);
         SetLinkCutsceneFacing(Vector2I.Up);
-        _linkAftermathInitializationPending = true;
-        _linkAftermathFacingAdmitted = false;
+        NativeLinkAppearanceInitialized = false;
+        _linkScenePhase = LinkScenePhase.InitializeAftermath;
     }
 
     internal void BeginAftermathPaletteTransition()
@@ -1876,14 +1960,16 @@ internal sealed class NayruIntroEvent :
         _nayruHud.Visible = true;
         _player.Visible = true;
         _linkMotion.Clear();
+        _player.ClearExternalNativeLinkIdentity(this);
         _player.EndCutsceneControl(this);
         _player.Face(Vector2I.Left);
         _nayruTrackLinkVeranFacing = false;
         _nayruTrackRalphVeranFacing = false;
         _nayruUpdateVeranFacingTarget = false;
-        _linkAftermathInitializationPending = _linkAftermathFacingAdmitted = false;
+        _linkScenePhase = LinkScenePhase.Unbound;
+        NativeLinkAppearanceInitialized = false;
         _commandRunner.Clear();
-        _linkCutsceneInitializationPending = _linkGreetingSignalPending = _linkRevealSignalPending = false;
+        _linkGreetingSignalPending = _linkRevealSignalPending = false;
         _linkRoomRestorePending = _roomRestoreFromSinging = _nayruPossessionAnimationPending = false;
         _linkGreetingCounter = -1;
         _nayruStage = NayruStage.None;
@@ -1901,7 +1987,7 @@ internal sealed class NayruIntroEvent :
         _nayruPortalMotion.Clear();
         _ghostChargeHidden = _ghostEmergencePending = false;
         _bearRunner.Clear();
-        _bearTalked = false;
+        _bearTalked = _bearProtectionPending = false;
         ResetBirdConversation();
         _ghostRiseCounter = -1;
     }
@@ -1969,6 +2055,7 @@ internal sealed class NayruIntroEvent :
         if (_player.IsCutsceneControlOwner(this) && !_player.NativeObjectSlotAllocated)
             _player.RequestNativeLinkInitialization();
         _linkMotion.Clear();
+        _player.ClearExternalNativeLinkIdentity(this);
         if (_nayruStage == NayruStage.BearLead && _player.IsCutsceneControlOwner(this) &&
             _entities.RuntimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) == 0x11)
             _entities.RuntimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 0);
@@ -2007,17 +2094,18 @@ internal sealed class NayruIntroEvent :
         _nayruPortalMotion.Clear();
         _ghostChargeHidden = _ghostEmergencePending = false;
         _bearRunner.Clear();
-        _bearTalked = false;
+        _bearTalked = _bearProtectionPending = false;
         ResetBirdConversation();
         _ghostRiseCounter = -1;
         _nayruTrackLinkVeranFacing = false;
         _nayruTrackRalphVeranFacing = false;
         _nayruUpdateVeranFacingTarget = false;
-        _linkAftermathInitializationPending = _linkAftermathFacingAdmitted = false;
+        _linkScenePhase = LinkScenePhase.Unbound;
+        NativeLinkAppearanceInitialized = false;
         _nayruGhostRumbling = false;
         _aftermathRalphDeparted = false;
         _nayruRoom = null;
-        _linkCutsceneInitializationPending = _linkGreetingSignalPending = _linkRevealSignalPending = false;
+        _linkGreetingSignalPending = _linkRevealSignalPending = false;
         _linkRoomRestorePending = _roomRestoreFromSinging = _nayruPossessionAnimationPending = false;
         _linkGreetingCounter = -1;
         _nayruStage = NayruStage.None;
@@ -2101,11 +2189,14 @@ internal sealed class NayruIntroEvent :
             throw UnsupportedCommand($"set disabled objects wDisabledObjects=${value:x2}");
         _entities.RuntimeState.SetWramByte(AgesWramAddress.wDisabledObjects, (byte)value);
         if (value == 0) _player.EndCutsceneControl(this);
-        else _player.BeginCutsceneControl(owner: this);
+        // birdScript_listeningToNayruGameStart and bearSubid00Script_part1
+        // write $11 to wDisabledObjects, not setLinkIDOverride. Normal Link
+        // remains the physical state01 owner during both conversations.
+        else _player.BeginCutsceneControl(owner: this, retainsNativeNormalDispatch: true);
     }
 
     public override void InitializeActorCollisionRadii(string actor) =>
-        _audienceScripts[actor].Binding.Require(actor).InitializeCollisionRadii();
+        _audienceScripts[actor].Binding.Require(actor).InitializeCollisionRadii(OracleGame.Ages);
 
     public override bool TryRegisterActorButton(string actor, bool replace) =>
         _audienceScripts[actor].Binding.TryRegisterButton(actor, replace);
@@ -2123,7 +2214,7 @@ internal sealed class NayruIntroEvent :
                 _birdTalked = false;
                 return bird;
             default:
-                if (_audienceScripts.TryGetValue(actor.Value, out var audience)) return audience.Binding.ConsumeButton(_player);
+                if (_audienceScripts.TryGetValue(actor.Value, out var audience)) return audience.Binding.ConsumeButton();
                 throw UnsupportedCommand($"consume {actor}'s A button");
         }
     }
@@ -2271,7 +2362,7 @@ internal sealed class NayruIntroEvent :
             case "AudienceApplyMonkeyFacing":
                 _nayruActors.SetAnimation("Monkey", _monkeyTalkDirection);
                 break;
-            case "BirdAlwaysUpdate": _birdAlwaysUpdates = true; break;
+            case "BirdAlwaysUpdate": SetBirdNativeAlwaysUpdate(true); break;
             case "BirdStartHop": _birdHopping = true; break;
             case "BirdCompareLinkX":
                 _birdTalkDirection = _player.Position.X > _nayruActors["Bird"].Position.X ? 1 : 0;
@@ -2287,7 +2378,7 @@ internal sealed class NayruIntroEvent :
                 _birdTalkZ &= 0xff;
                 _nayruActors["Bird"].SetScriptDrawOffset(Vector2.Zero);
                 break;
-            case "BirdStopAlwaysUpdate": _birdAlwaysUpdates = false; break;
+            case "BirdStopAlwaysUpdate": SetBirdNativeAlwaysUpdate(false); break;
             case "SetupNayruPossessionScene": SetupNayruPossessionScene(); break;
             case "BeginNayruRoomReturnFade":
                 // reloadGraphicsOnExitMenu fades the presentation while the

@@ -56,6 +56,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(batched ? 5 : 2, Vector2.Zero);
             // Isolate the screen while retaining the actual prelude's Link owner.
             _player.BeginCutsceneControl(owner: intro);
+            _player.InitializeNativeCutsceneAppearance();
             _player.SetNativeCutsceneAnimation(1);
             typeof(NayruIntroEvent).GetMethod("BeginNayruSingingScreen", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(intro, null);
             var frozen = _entities.Entities<NpcCharacter>().Where(actor => actor.Active)
@@ -63,6 +64,8 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(11, Vector2.Zero, batched: batched);
             int randomCalls = _entities.RandomCalls;
             FailIf(intro.CurrentStage != 10, "Nayru singing did not begin after its 11-update fade.");
+            FailIf(_runtimeState.ReadWramByte(0xd01a) != 0x41 || _player.Visible,
+                "Singing state1 must clear only native Link visibility bit7.");
             // the first replay's screen is queued for deletion until this
             // host frame ends; inspect the current event-owned screen.
             NayruSingingScreen singing = (NayruSingingScreen)typeof(NayruIntroEvent)
@@ -83,6 +86,8 @@ public sealed partial class ValidationRoot
             FailIf(frozen.Any(entry => entry.Actor.Position != entry.Position || entry.Actor.CurrentAnimationFrame != entry.Frame) ||
                 _entities.RandomCalls != randomCalls,
                 "Nayru singing updated room actors/effects or consumed world RNG while updateAllObjects was skipped.");
+            FailIf(_runtimeState.ReadWramByte(0xd01a) != 0x41,
+                "Singing state2 must retain the hidden native Link register.");
             StepGameplayUpdates(1, Vector2.Zero, ["attack"], ["attack"]);
             FailIf(intro.CurrentStage != 11, "Nayru singing rejected a new A press below $00f0 remaining.");
             StepGameplayUpdates(10, Vector2.Zero, batched: batched);
@@ -91,6 +96,8 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(1, Vector2.Zero, batched: batched);
             FailIf(intro.CurrentStage != (int)NayruStage.Script || !_hud.Visible,
                 "Skipping Nayru's song failed to restore the scene after its outgoing fade.");
+            FailIf(_runtimeState.ReadWramByte(0xd01a) != 0xc1 || !_player.Visible,
+                "Singing state3 must restore native Link visibility without changing lower flags.");
             // the ROM restores on update 4442 and opens Ralph's first text on 4527.
             StepGameplayUpdates(84, Vector2.Zero, batched: batched);
             FailIf(_dialogue.IsOpen, "Ralph's first post-song textbox opened early.");
@@ -113,6 +120,16 @@ public sealed partial class ValidationRoot
             ICutsceneCommandHost host = intro;
             _player.BeginCutsceneControl(owner: intro);
             intro.BeginNayruAftermath();
+            var aftermathPortal = _entities.Entities<TimePortal>().Single();
+            var source = NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot);
+            int address = source.Entry("objectData7725");
+            var ralphPlacement = source.At(address, "objectData7725");
+            var impaPlacement = source.At(ralphPlacement.Next, "objectData7725");
+            var portalPlacement = source.At(impaPlacement.Next, "objectData7725");
+            FailIf(portalPlacement.Id != 0xe1 || aftermathPortal.NativeSubId != portalPlacement.SubId ||
+                aftermathPortal.Position != new Vector2(portalPlacement.X, portalPlacement.Y) ||
+                aftermathPortal.NativeSubId != 0x40,
+                "Nayru aftermath must allocate the original objectData7725 portal variant before state zero.");
             var database = new NayruIntroEventDatabase();
             FieldInfo stage = typeof(NayruIntroEvent).GetField("_nayruStage", BindingFlags.Instance | BindingFlags.NonPublic)!;
             stage.SetValue(intro, Enum.ToObject(stage.FieldType, 12));

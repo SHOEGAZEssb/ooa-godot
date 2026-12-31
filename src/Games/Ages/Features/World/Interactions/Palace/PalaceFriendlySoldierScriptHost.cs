@@ -22,11 +22,12 @@ internal sealed class PalaceFriendlySoldierScriptHost(NpcCharacter actor, Palace
         "TimeWarp" => runtime.ReadWramByte(AgesWramAddress.wcde0),
         _ => throw UnsupportedCommand($"read soldier byte '{binding}'")
     };
+    protected override Player NativeButtonProtectionPlayer => Player;
     public override bool TryConsumeActorButton(CutsceneActorId binding)
     {
         bool pressed = _pressed; _pressed = false; return pressed;
     }
-    public override void InitializeActorCollisionRadii(string binding) => actor.InitializeCollisionRadii();
+    public override void InitializeActorCollisionRadii(string binding) => actor.InitializeCollisionRadii(OracleGame.Ages);
     public override void SetActorButtonSensitive(string binding) => actor.SetScriptButtonSensitive(true);
     public override void WriteObjectByte(string binding, int address, int value)
     {

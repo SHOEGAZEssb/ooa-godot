@@ -61,7 +61,7 @@ internal sealed class SeaFairyEvent : RoomCutsceneCommandHost, IRoomEntryEvent
     public override bool HasActorBinding(CutsceneActorId actor) => _binding.Matches(actor);
     public override bool TryConsumeActorButton(CutsceneActorId actor) => _binding.ConsumeButton();
     public override void SetActorButtonSensitive(string actor) => _binding.EnableButton();
-    public override void InitializeActorCollisionRadii(string actor) => _actor!.InitializeCollisionRadii();
+    public override void InitializeActorCollisionRadii(string actor) => _actor!.InitializeCollisionRadii(OracleGame.Ages);
     public override bool MemoryEquals(string binding, int value) => value == 1 && binding switch
     {
         "Talked" => Context.Rooms.SaveData.HasGlobalFlag(AgesGlobalFlag.TalkedToOctorokFairy),

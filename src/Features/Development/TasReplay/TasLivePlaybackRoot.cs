@@ -83,7 +83,7 @@ internal partial class TasLivePlaybackRoot : Control
     {
         var window = GetWindow();
         window.Title = "Oracle TAS | ROM vs clone";
-        window.ContentScaleSize = new Vector2I(1600, 880);
+        window.ContentScaleSize = new Vector2I(2624, 880);
         window.ContentScaleAspect = Window.ContentScaleAspectEnum.Expand;
         window.MinSize = new Vector2I(1000, 600);
         Engine.MaxFps = 120;
@@ -127,7 +127,7 @@ internal partial class TasLivePlaybackRoot : Control
         _cloneSlots = AddSlots(games, "GODOT CLONE · 64 SLOTS", mono);
         column.AddChild(new Label
         {
-            Text = "S special   I item   N interaction   E enemy   P part    |    Coordinates: 8.8 hex    |    Gray = unknown",
+            Text = "S special   I item   N interaction   E enemy   P part    |    Coordinates: 8.8 hex    |    RY/RX: radii    CT: type    CM: mode/Link pending damage    DM: damage    R1/R2: related objects    PTR: animation cursor    OF/OB/TB: OAM flags/backup/tile base    |    TM/12/13: target speed/convergence    |    3E: contact flags/packed tile    |    Gray = unknown",
             HorizontalAlignment = HorizontalAlignment.Center
         });
         _clone = new SubViewport
@@ -163,7 +163,7 @@ internal partial class TasLivePlaybackRoot : Control
         var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         columns.AddThemeConstantOverride("separation", 6);
         side.AddChild(columns);
-        var panels = new[] { TextPanel(font, 9, 248), TextPanel(font, 9, 248) };
+        var panels = new[] { TextPanel(font, 9, 488), TextPanel(font, 9, 488) };
         foreach (var panel in panels) columns.AddChild(panel);
         return panels;
     }

@@ -35,7 +35,8 @@ public sealed partial class ValidationRoot
             rom.CopyRoom(_currentRoom);
             rom[0xd240] = 1; rom[0xd241] = 0x1e; rom[0xd242] = 6; rom[0xd24b] = 0xa7;
             if (initialized) StepSomariaMotionRom(rom,1,batch);
-            var oldState = SomariaPrivate<DoorState>(outgoing,"_state"); int counter = SomariaPrivate<int>(outgoing,"_counter");
+            int oldState = outgoing.NativeState, counter = outgoing.NativeCounter;
+            int? oldScriptCursor = outgoing.NativeScriptCursor;
             FailIf(!_rooms.TryGetNeighbor(Vector2I.Right,out int target) || target != 0xa6,
                 "Shutter entrance must use imported dungeon adjacency4:a5 ->4:a6.");
             var graphics = new ScreenTransitionGraphicsDatabase(AgesGameContent.AssetRoot);
@@ -44,7 +45,7 @@ public sealed partial class ValidationRoot
             _transitions.BeginValidationScroll(_player,Vector2I.Right,target);
             var incoming = _entities.Entities<DungeonDoorRoomEntity>().Single();
             FailIf(incoming.SubId != 7 || incoming.PackedPosition != 0x50 || !incoming.EnteredThroughThisDoor ||
-                _entities.InteractionSlot(incoming) != 4 || SomariaPrivate<DoorState>(incoming,"_state") != DoorState.Initialize,
+                _entities.InteractionSlot(incoming) != 4 || incoming.NativeState != 0 || incoming.NativeScriptCursor is not null,
                 "Original incoming order must retain translator$d3, shutter$d4 and scanner$d5 after the held outgoing$d2.");
             int unique = graphics.ForTileset(_currentRoom.TilesetId).Unique |
                 (_currentRoom.LoadsUniqueGraphicsAfterScroll ? 0x80 : 0);
@@ -80,16 +81,24 @@ public sealed partial class ValidationRoot
                 }
                 bool sourceAlive = rom[0xd240] != 0 && rom[0xd241] == 0x1e;
                 FailIf(_transitions.ScrollActive != (scroll[0xcd04] != 2) || scroll[0xcd04] != 2 && outgoing.Finished == sourceAlive ||
-                    sourceAlive && SomariaPrivate<int>(outgoing,"_counter") != rom[0xd246] ||
+                    sourceAlive && outgoing.NativeCounter != rom[0xd246] ||
                     _entities.OutgoingEntities<DungeonDoorRoomEntity>().Count != (sourceAlive ? 1 : 0),
-                    $"Native shutter scroll initialized={initialized}, batch={batch}, frame={_entities.FrameCounter}: scroll={_transitions.ScrollActive}/{scroll[0xcd04]}, outgoing={outgoing.Finished}/${rom[0xd240]:x2}, counter={SomariaPrivate<int>(outgoing,"_counter")}/{rom[0xd246]}, outgoingcount={_entities.OutgoingEntities<DungeonDoorRoomEntity>().Count}.");
+                    $"Native shutter scroll initialized={initialized}, batch={batch}, frame={_entities.FrameCounter}: scroll={_transitions.ScrollActive}/{scroll[0xcd04]}, outgoing={outgoing.Finished}/${rom[0xd240]:x2}, counter={outgoing.NativeCounter}/{rom[0xd246]}, outgoingcount={_entities.OutgoingEntities<DungeonDoorRoomEntity>().Count}.");
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"];
+                if (sourceAlive)
+                    FailIf(captured[2].fields["enabled"] is not int outgoingEnabled || outgoingEnabled != rom[0xd240],
+                        "Outgoing shutter must retain the actual enabled-$02 byte until native deletion.");
+                if (rom[0xd440] != 0 && rom[0xd441] == 0x1e)
+                    FailIf(captured[4].fields["enabled"] is not int incomingEnabled || incomingEnabled != rom[0xd440],
+                        "Incoming shutter must retain its actual allocation enabled byte.");
                 if (frozen)
                 {
                     Vector2 point = new(((int)(_player.PrecisePosition.X*256)&0xffff)/256f,((int)(_player.PrecisePosition.Y*256)&0xffff)/256f);
                     FailIf(point != new Vector2(scroll.Word(0xd00c)/256f,scroll.Word(0xd00a)/256f) ||
-                        SomariaPrivate<DoorState>(incoming,"_state") != DoorState.Initialize || rom[0xd444] != 0 ||
+                        incoming.NativeState != 0 || incoming.NativeScriptCursor is not null || rom[0xd444] != 0 ||
                         _currentRoom.GetMetatile(incoming.Position) != 0xa0 || _currentRoom.IsSolid(incoming.Position) ||
-                        initialized && sourceAlive && SomariaPrivate<DoorState>(outgoing,"_state") != oldState,
+                        initialized && sourceAlive && (outgoing.NativeState != oldState || outgoing.NativeScriptCursor != oldScriptCursor ||
+                            outgoing.NativeScriptCursor != rom.Word(0xd258)),
                         "Incoming shutter must retain its source entry-floor substitution and pending script throughout native scrolling.");
                 }
                 if (puff != null)
@@ -105,7 +114,7 @@ public sealed partial class ValidationRoot
                     "Frozen and newly arriving shutters must not emit delayed opening/closing/solve cues.");
             });
             int total = _transitions.ScrollTotalFrames; Step();
-            FailIf(outgoing.Finished == initialized || initialized && SomariaPrivate<int>(outgoing,"_counter") != counter,
+            FailIf(outgoing.Finished == initialized || initialized && outgoing.NativeCounter != counter,
                 "First native scroll pass must delete outgoing state0 and hold an initialized shutter.");
             puff = _entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new(24,24),SoundId.MusNone));
             puffSlot = 0xd000+_entities.InteractionSlot(puff)*256+0x40;
@@ -121,7 +130,10 @@ public sealed partial class ValidationRoot
             FailIf(_transitions.ScrollActive || _entities.OutgoingEntities<DungeonDoorRoomEntity>().Count != 0 || rom[0xd240] != 0,
                 "Native scroll completion must bulk-clear the initialized outgoing shutter.");
             Step();
-            FailIf(SomariaPrivate<DoorState>(incoming,"_state") != DoorState.SetAngle || rom[0xd444] != 1 ||
+            FailIf(incoming.NativeState != 1 || rom[0xd444] != 1 ||
+                incoming.NativeScriptCursor != rom.Word(0xd458) ||
+                incoming.NativeDoorCollisionRadii is not Vector2I radii ||
+                radii.Y != rom[0xd466] || radii.X != rom[0xd467] ||
                 rom[0xd466] != 8 || rom[0xd467] != 10 || _entities.BossEntrySignal != rom[0xcc93],
                 "First arrival update must initialize the source left shutter and its horizontal radii, without early scroll dispatch.");
             Step(3);

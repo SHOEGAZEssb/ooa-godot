@@ -61,6 +61,13 @@ public sealed partial class ValidationRoot
                     $"{game} Link $0e update {tick}: invincibility {link.InvincibilityFrames}/{unchecked((sbyte)rom[0xd02b])}, " +
                     $"contact {link.NativeContactSignal}/{rom[0xd02a]}, immobilized ${memory.ReadField("wLinkImmobilized"):x2}/${rom.ReadNativeByte(immobilized):x2}, " +
                     $"pending damage ${link.PendingContactDamageRaw & 0xff:x2}/${rom[0xd025]:x2}.");
+                var captured = TasObjectSlots.Capture(session, link, true).Slots["special"][0];
+                if (rom[0xd005] is 1 or 2)
+                    FailIf(captured.fields["var37"] is not int recordedRoom || recordedRoom != rom[0xd037],
+                        $"{game} Link $0e update {tick}: recorded room used by background scroll differs from ROM.");
+                else FailIf(captured.fields.ContainsKey("var37"), "Uninitialized background-scroll room must remain unknown.");
+                FailIf(captured.fields["collision_mode"] is not int pending || pending != rom[0xd025],
+                    $"{game} Link $0e update {tick}: TAS $25 must compare the retained pending-damage byte.");
                 FailIf(!link.BackgroundScrollActive || rom[0xd004] != 0x0e ||
                     memory.ReadField("wLinkForceState") != rom[0xcc4f] ||
                     memory.ReadWramByte(0xd005) != rom[0xd005] ||
@@ -419,6 +426,8 @@ public sealed partial class ValidationRoot
             FailIf(!engine.Menus.Map.IsOpen || !player.GaleActive || !engine.Menus.Pause.IsLeased ||
                 root._scene.MapScreen.CursorRoom != target.Room,
                 $"{game}: physical Gale capture must reach the shared menu and native first visited tree.");
+            FailIf(player.NativeDispatchState != 7 || player.NativeDispatchSubstate(7) != 2,
+                $"{game}: the physical seed item must publish Link substate $02 before the menu opens.");
         }
         void ConfirmGalePrompt(bool cancel)
         {

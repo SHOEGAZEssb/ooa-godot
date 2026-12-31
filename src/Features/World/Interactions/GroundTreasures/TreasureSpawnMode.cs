@@ -13,4 +13,27 @@ public static class TreasureSpawnMode
     // constants/common/treasureSpawnModes.s: TREASURE_SPAWN_MODE_BURIED
     public const int Buried = 0x05;
     public const int FromChestB = 0x06;
+
+    // treasure.s:@m6State0 falls through to the first decrement. Both
+    // reserved chest and dynamic treasure owners use this source clock.
+    internal static void AdvanceDelayedChestWait(OracleRuntimeState memory, ref int substate, ref int counter)
+    {
+        if (substate == 0)
+        {
+            substate = 1;
+            memory.SetField("wDisableLinkCollisionsAndMenu", 1);
+            counter = 15;
+        }
+        if (substate == 1) counter--;
+    }
+
+    // @setLinkAnimationAndDeleteIfTextClosed uses a two-handed pose and
+    // objectTakePositionWithOffset copies high coordinate bytes.
+    internal static Vector2 BeginDelayedChestHold(Player player)
+    {
+        player.RequestGetItemState(0x81);
+        var memory = player.Inventory.RuntimeState;
+        memory.SetField("wDisabledObjects", (byte)(memory.ReadField("wDisabledObjects") | 1));
+        return OracleObjectMath.ToPixelPosition(player.PrecisePosition) + new Vector2(0, -14);
+    }
 }

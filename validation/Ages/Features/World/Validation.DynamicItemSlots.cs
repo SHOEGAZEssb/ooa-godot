@@ -51,6 +51,27 @@ public partial class ValidationRoot
         FailIf(!visited.SequenceEqual(new[]{first,later}) || !pool.LiveOwners().SequenceEqual(new[]{earlier,later}),
             "updateItems must visit a newly allocated later slot now and an already visited replacement on the next pass.");
 
+        // A retired presenter must not clear the successor's actual bytes.
+        var memory = new OracleRuntimeState(OracleGame.Ages);
+        var physical = new DynamicItemSlotPool(memory);
+        bool originalLive = true;
+        object original = new(), successor = new();
+        int slot = physical.TryAllocate(original, ItemId.Bomb, () => originalLive);
+        var oldWrite = physical.BindNativeEnabled(slot, original);
+        oldWrite(0xff, 3);
+        originalLive = false;
+        int next = physical.TryAllocate(successor, ItemId.Bomb, () => true);
+        var newWrite = physical.BindNativeEnabled(next, successor);
+        newWrite(0xff, 3);
+        oldWrite(0xff, 0);
+        FailIf(next != slot || memory.ReadWramByte(slot << 8) != 3 ||
+            !physical.NativeEnabledKnown(next, successor) || physical.NativeEnabledKnown(next, original),
+            "Retired native ITEM owner cannot clear the reused enabled register.");
+        newWrite(2, 0);
+        FailIf(memory.ReadWramByte(next << 8) != 1, "The active owner must clear only its held bit.");
+        physical.Clear();
+        FailIf(memory.ReadWramByte(next << 8) != 0, "Room clear must retire the actual enabled register.");
+
         void Step(string? button=null) =>
             StepGameplayUpdates(1, Vector2.Zero, button is null?[]:[button], button is null?[]:[button], batched: true);
         var bombs=new BombEffect[5]; var record=new BombDatabase(AgesGameContent.AssetRoot).Data;

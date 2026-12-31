@@ -4,9 +4,11 @@ namespace Oracles;
 // miscellaneous1.s: interaction6b_subid13/14. The state-0 WRAM writes
 // change logical layout/collision only; the loaded background stays intact.
 internal sealed class GoronBombStatueRoomEntity
-    : NpcCharacterRoomEntityAdapter, IFixedRoomEntity, IRoomBlocker, INativeObjectGraphicsInitialization
+    : NpcCharacterRoomEntityAdapter, IFixedRoomEntity, IRoomBlocker, INativeObjectGraphicsInitialization, IScreenTransitionPreloadRoomEntity
 {
     private bool _initialized;
+    internal NpcCharacter Npc => Entity;
+    internal int NativeState => _initialized ? 1 : 0;
     public byte? PendingGraphicsHeader => !_initialized
         ? InteractionGraphicsHeaders.For(AssetRoot).Get(Entity.Record.Id, Entity.Record.SubId) : null;
 
@@ -25,7 +27,18 @@ internal sealed class GoronBombStatueRoomEntity
     public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
         _initialized = true;
+        // The native state-zero handler falls through to the relative-priority
+        // helper with terrain effects before the incoming scrolling pass freezes.
+        Entity.SetTerrainEffectsEnabled(true);
         return base.PrepareForScreenTransition(spawns);
+    }
+
+    ScreenTransitionPresentation IScreenTransitionPreloadRoomEntity.PrepareForScreenTransition(
+        Player? player, ICollection<RoomEntitySpawn> spawns)
+    {
+        if (!_initialized && player is not null)
+            Entity.PushPlayerAwayAndUpdateDrawPriority(player);
+        return PrepareForScreenTransition(spawns);
     }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

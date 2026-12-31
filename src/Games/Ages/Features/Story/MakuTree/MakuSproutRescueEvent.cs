@@ -311,7 +311,7 @@ internal sealed class MakuSproutRescueEvent :
         Actor(actor).SetScriptAnimation(encodedAnimation);
 
     public override void InitializeActorCollisionRadii(string actor) =>
-        Actor(actor).InitializeCollisionRadii();
+        Actor(actor).InitializeCollisionRadii(OracleGame.Ages);
 
     void ICutsceneCommandHost.SetActorCollisionRadii(
         string actor, int radiusY, int radiusX)

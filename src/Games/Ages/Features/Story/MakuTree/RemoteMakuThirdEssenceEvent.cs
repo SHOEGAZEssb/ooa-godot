@@ -48,6 +48,6 @@ internal sealed class RemoteMakuThirdEssenceEvent : RemoteMakuEvent
                         save.SetGlobalFlag(standardGlobalFlag);
                     return MatchesEssenceRoom(Context.Rooms.ActiveGroup, room);
                 },
-                state => Begin(state), AdvancePlacedScript)) is not null;
+                state => Begin(state), AdvancePlacedScript, () => NativeWaitCursor)) is not null;
     }
 }

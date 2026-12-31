@@ -10,11 +10,16 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
 {
     // treasure.s uses visiblec2 on the ground, visiblec0 during the drop and visible80 when held.
     int? ITerrainShadowSource.TerrainShadowZHigh =>
-        _state == PickupState.Collected ? null : _zFixed >> 8;
+        Held || Record.SpawnMode == TreasureSpawnMode.FromUnderwater ? null : _zFixed >> 8;
 
     // treasure.s:@state0 sets both interaction collision radii to $06.
     private const int CollisionRadius = 6;
     internal int CurrentCollisionRadius => _state == PickupState.Initializing ? 0 : CollisionRadius;
+    internal int NativeRenderVisibleFlags => 0x80 |
+        (((ITerrainShadowSource)this).TerrainShadowZHigh is not null ? 0x40 : 0) |
+        ObjectDrawPriority.ToVisibleBucket(ZIndex);
+    internal int NativeRenderOamFlags(int graphic) =>
+        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(InteractionId.Treasure, graphic) & 0xf8) | Record.Palette;
     private Texture2D _texture = null!;
     private Vector2 _textureOffset;
     private Action<int> _soundRequested = static _ => { };
@@ -175,17 +180,11 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
                     UpdateFallingSpawn();
                 else if (Record.SpawnMode == TreasureSpawnMode.FromChestB)
                 {
-                    if (_spawnSubstate == 0)
-                    {
-                        _spawnSubstate = 1;
-                        _movementMemory.SetField("wDisableLinkCollisionsAndMenu", 1);
-                        _spawnCounter = 15;
-                    }
                     if (_spawnSubstate == 2)
                     {
                         if (_completionAllowed?.Invoke() == true) Finish(player);
                     }
-                    else _spawnCounter--;
+                    else TreasureSpawnMode.AdvanceDelayedChestWait(_movementMemory, ref _spawnSubstate, ref _spawnCounter);
                 }
                 else
                     UpdateBuriedSpawn(player);
@@ -252,7 +251,14 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
 
     internal void PresentDelayedReward(Player player)
     {
-        BeginHeldPresentation(player);
+        ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex;
+        Held = true;
+        _zFixed = 0;
+        Position = TreasureSpawnMode.BeginDelayedChestHold(player);
+        Visible = true;
+        QueueRedraw();
+        _soundRequested(SoundId.SndGetItem);
+        if (_completionAllowed?.Invoke() == true) Finish(player);
         _soundRequested(SoundId.SndGetItem);
     }
 

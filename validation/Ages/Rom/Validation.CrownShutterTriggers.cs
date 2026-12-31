@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Oracles;
 
 public sealed partial class ValidationRoot
@@ -7,13 +5,10 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateCrownShutterTriggers()
     {
-        var state = typeof(DungeonDoorRoomEntity).GetField("_state",
-            BindingFlags.Instance | BindingFlags.NonPublic)!;
         var data = new DungeonMechanicDatabase();
         LoadValidationRoom(4,0x9d);
         var source = data.GetRoomRecords(4,0x9d).Single(row => row.Id == 0x1e);
         var sounds = new List<int>();
-        var spawns = new List<RoomEntitySpawn>();
         bool active = false;
         // isolate the decision predicate. Actual PART/INTERACTION publication,
         // script yields, completion and repeat are exercised by shutter timing.
@@ -36,7 +31,6 @@ public sealed partial class ValidationRoot
                 foreach (byte collision in new byte[] { 0,1,2,4,8,0x0f,0x10,0xff })
                 {
                     active = triggered;
-                    state.SetValue(door,DoorState.WatchingTrigger);
                     _currentRoom.SetPositionTileAndCollision(door.Position,tile,collision,0);
                     rom[0xcca0] = (byte)(triggered ? 0x81 : 0x80);
                     rom[0xcf00+source.PackedPosition] = tile;
@@ -44,19 +38,17 @@ public sealed partial class ValidationRoot
                     rom[0xcfc1] = 0xff;
                     sounds.Clear();
                     rom.Call(0xc100,0x15);
-                    door.UpdateFrame(new RoomEntityFrame(_player,0,false),spawns);
+                    door.UpdateTriggerDecision();
                     // independently traced directional bytes78..7b, complete
                     // collision-byte zero test, and decision codes0/1/2.
                     int decision = triggered ? tile == 0x78+direction ? 1 : 0 : collision == 0 ? 2 : 0;
-                    DoorState expected = decision == 1 ? DoorState.PlayTriggerSolve :
-                        decision == 2 ? DoorState.SelectClosing : DoorState.WatchingTrigger;
-                    FailIf(rom[0xcfc1] != decision || (DoorState)state.GetValue(door)! != expected ||
-                        sounds.Count != 0 || rom.Sounds.Count != 0 || spawns.Count != 0 ||
+                    FailIf(rom[0xcfc1] != decision || _runtimeState.ReadField("wTmpcfc0", 1) != decision ||
+                        sounds.Count != 0 || rom.Sounds.Count != 0 ||
                         _currentRoom.GetMetatile(door.Position) != tile ||
                         _currentRoom.GetTerrainInfo(door.Position).Collision != collision ||
                         rom[0xcf00+source.PackedPosition] != tile || rom[0xce00+source.PackedPosition] != collision ||
                         rom[0xcca0] != (triggered ? 0x81 : 0x80),
-                        $"Native shutter${4+direction:x2} trigger={triggered}, tile${tile:x2}, collision${collision:x2} must select {expected} without terrain/cue/trigger side effects.");
+                        $"Native shutter${4+direction:x2} trigger={triggered}, tile${tile:x2}, collision${collision:x2} must select {decision} without terrain/cue/trigger side effects.");
                 }
             }
             finally { door.Free(); }

@@ -52,6 +52,8 @@ public partial class PushBlockController : Node2D
     internal int ActiveMoveFrames => _activeMoveFrames;
     internal Vector2 BlockTopLeft => NativeInitialized ? _collisionCenter - new Vector2(8,6) : _sourceTopLeft;
     internal Texture2D? BlockTexture => _blockTexture;
+    internal int NativeRenderOamFlags => 0x0e; // pushblock.s calls objectMimicBgTile (OBJ6).
+    internal int NativeRenderVisibleFlags => (Visible ? 0x80 : 0) | ObjectDrawPriority.ToVisibleBucket(ZIndex);
     internal int BlockZHigh { get; private set; }
     // INTERAC_PUSHBLOCK owns reserved page D140 rather than a dynamic interaction adapter.
     // These are the current controller values, not reconstructed WRAM bytes.

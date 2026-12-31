@@ -24,7 +24,10 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
     internal int ZFixed { get => _zFixed; set => _zFixed = value; }
     internal int StunCounter => _stunCounter;
     internal int SpeedZ => _speedZ;
-    internal override bool CollisionEnabled => base.CollisionEnabled && !_burnCollisionDisabled && _jumpCollision && _state != StalfosState.SwitchHook;
+    // Dodge ascent and the native hook/burn effects clear collisionType
+    // bit7 itself, independently of the object's draw visibility.
+    internal override bool NativeCollisionEnabled => base.NativeCollisionEnabled &&
+        !_burnCollisionDisabled && _jumpCollision && _state != StalfosState.SwitchHook;
     internal int SwitchHookSubstate { get; private set; }
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + new Vector2(0, _zFixed >> 8);
 
@@ -32,7 +35,12 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
     internal StalfosState State => _state;
     internal int Counter1 => _counter1;
     internal int Angle => _angle;
+    internal int NativeSpeed => InitializationPending ? 0 : _nativeSpeedRaw;
     internal int CurrentAnimationFrame => AnimationFrame;
+    // Both ROMs use visiblec2 on initialization/landing and visiblec1
+    // for the jump. The live draw bucket and terrain effect callback
+    // are the actual renderer state; the source has no normal flicker.
+    internal int NativeVisibleFlags => Visible ? 0xc0 | ObjectDrawPriority.ToVisibleBucket(ZIndex) : 0;
 
     internal void Initialize(
         StalfosRecord record,
@@ -64,7 +72,8 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
                 record.SpriteName,
                 new[] { record.WalkAnimation, record.JumpAnimation },
                 record.TileBase,
-                record.Palette), deferNativeInitialization: true);
+                record.Palette), deferNativeInitialization: true,
+            animationNativeCursors: StalfosDatabase.For(record.AssetRoot).AnimationCursors(record.SubId));
         Visible = false;
         ConfigureSwordKnockback(
             room,
@@ -142,6 +151,7 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
                 return false;
             case StalfosState.Uninitialized:
                 _state = StalfosState.Deciding;
+                ZIndex = ObjectDrawPriority.BehindLinkZIndex;
                 Visible = true;
                 return false;
 

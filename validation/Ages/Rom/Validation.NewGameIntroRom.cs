@@ -5,6 +5,64 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateSeasonsPregamePhysicalSlotsRom()
+    {
+        foreach (bool batched in new[] { false, true })
+        {
+            using var root = new FrontendValidationRoot(); AddChild(root);
+            try
+            {
+                var save = OracleSaveData.CreateStandardGame(OracleGame.Seasons);
+                save.SetLinkName("LINK"); save.SetTextSpeed(2);
+                var selector = root.InitializeGameSelect(); root.SeedFileSlot(0,save);
+                selector.RequestPointerSelection(OracleGame.Seasons,true);
+                root.Step(1,batched); root.OpenFileSelectFromBoot(batched);
+                root.Step(1,batched,"attack"); root.Step(1,batched); root.Step(1,batched,"attack");
+                var native = new NewGameIntroRom(save, root._random.CaptureState());
+                root.Step(32,batched);
+                const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+                var intro = (NewGameIntroController?)typeof(GameRoot).GetField("_newGameIntro",fields)!.GetValue(root);
+                var screen = (NewGameIntroScreen?)typeof(GameRoot).GetField("_newGameIntroScreen",fields)!.GetValue(root);
+                FailIf(intro is null || screen is null || !intro.GraphicsLoadPending,
+                    "Seasons must reach the actual pregame resource-suspended allocation.");
+                root.Step(1,batched);
+                int update = 0;
+                void Compare()
+                {
+                    var physical = TasObjectSlots.CapturePregame(intro!, OracleGame.Seasons).Slots;
+                    foreach (var slot in new[] { physical["special"][0], physical["interaction"][2], physical["interaction"][3] })
+                    {
+                        int at = slot.address;
+                        FailIf(slot.occupied != (native[at] != 0), $"Seasons pregame update {update}: allocation ${at:x4} differs.");
+                        if (slot.occupied != true) continue;
+                        foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("substate",5), ("counter1",6), ("counter2",7), ("visible_flags",0x1a) })
+                            if (slot.fields.TryGetValue(field,out var value))
+                                FailIf(Convert.ToInt32(value) != native[at+offset], $"Seasons pregame update {update}: {field} ${at:x4} {value}/{native[at+offset]} differs.");
+                        if (at != 0xd000)
+                            FailIf(Convert.ToInt32(slot.fields["related_obj1"]) != native.Word(at+0x16), $"Seasons pregame update {update}: actual sparkle parent differs.");
+                        if (at != 0xd000 && (native[at+0x1a]&0x80)!=0)
+                            FailIf(!slot.fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=native[at+0x1c],
+                                $"Seasons pregame update {update}: actual sparkle palette differs.");
+                    }
+                }
+                Compare();
+                var app = new ApplicationValidationFixture(root);
+                bool closed = false;
+                while (intro!.CurrentStage != Stage.PostVanish && update < 1000)
+                {
+                    bool close = !closed && screen!.Dialogue.IsOpen && screen.Dialogue.IsPageComplete;
+                    if (close) closed = true;
+                    app.Step(1,Vector2.Zero,close ? ["attack"] : [],close ? ["attack"] : [],batched,() =>
+                    { native.Update(close ? 1 : 0,close ? 1 : 0); update++; Compare(); });
+                }
+                FailIf(!closed || intro.CurrentStage != Stage.PostVanish,
+                    "Seasons original pregame proof must cover the real text and both sparkle lifetimes through Link retirement.");
+            }
+            finally { root.Free(); }
+        }
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateNewGameIntroRom()
     {
         uint[] clocks = [0, 5, 7, 0xff, 0xfffffffe];
@@ -72,6 +130,24 @@ public sealed partial class ValidationRoot
                 FailIf(intro.CurrentStage != expected, $"{context}: stage != {expected}.");
                 if (!handoff)
                 {
+                    if (!intro.GraphicsLoadPending)
+                    {
+                        var physical = TasObjectSlots.CapturePregame(intro, OracleGame.Ages).Slots;
+                        foreach (var slot in new[] { physical["special"][0], physical["interaction"][2], physical["interaction"][3] })
+                        {
+                            int at = slot.address;
+                            FailIf(slot.occupied != (rom[at] != 0), $"{context}: pregame actual physical allocation ${at:x4} differs.");
+                            if (slot.occupied != true) continue;
+                            foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("substate",5), ("counter1",6), ("counter2",7), ("visible_flags",0x1a) })
+                                if (slot.fields.TryGetValue(field,out var value))
+                                    FailIf(Convert.ToInt32(value) != rom[at+offset], $"{context}: pregame {field} ${at:x4} {value}/{rom[at+offset]} differs.");
+                            if (at != 0xd000)
+                                FailIf(Convert.ToInt32(slot.fields["related_obj1"]) != rom.Word(at+0x16), $"{context}: actual pregame sparkle parent differs.");
+                            if (at != 0xd000 && (rom[at+0x1a]&0x80)!=0)
+                                FailIf(!slot.fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=rom[at+0x1c],
+                                    $"{context}: actual pregame sparkle palette differs.");
+                        }
+                    }
                     FailIf(screen.Dialogue.IsOpen != (rom[0xcba0] != 0), $"{context}: text lifetime differs.");
                     if (rom[0xc2ee] == 2 && rom[0xd000] != 0)
                     {
@@ -127,6 +203,9 @@ public sealed partial class ValidationRoot
                         $"{context}: arrival falling/visible runtime={root._player.IsNewGameSlowFalling}/{root._player.Visible}, native=${rom[0xd000]:x2}/${rom[0xd004]:x2}/${rom[0xd005]:x2}/${rom[0xd01a]:x2}.");
                     if (falling)
                     {
+                        foreach (int address in new[] { 0xd020, 0xd021, 0xd022, 0xd023, 0xd030, 0xd031 })
+                            FailIf(root._runtimeState.ReadWramByte(address) != rom[address],
+                                $"{context}: arrival native animation byte ${address:x4} differs.");
                         var frames = (ObjectSpriteFrame[])typeof(Player).GetField("_newGameFallFrames", fields)!.GetValue(root._player)!;
                         ObjectSpriteFrame frame = frames[root._player.NewGameSlowFallFrame];
                         var actualCells = frame.Parts.Select(part => part with { Tile = part.Tile + frame.SourceOffset / 16 });

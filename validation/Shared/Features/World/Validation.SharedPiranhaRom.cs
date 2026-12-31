@@ -105,6 +105,9 @@ public sealed partial class ValidationRoot
             rom.CheckEnemyAndPartCollisions();
             bool stunned = rom[enemy + 0x2e] != 0;
             if (stunned && contact == 0) contact = tick;
+            var fields = TasObjectSlots.Capture(session, link, true).Slots["enemy"][0].fields;
+            FailIf(fields["stun_counter"] is not int stun || stun != rom[enemy + 0x2e],
+                $"{context} update {tick}: strict TAS stun countdown differs.");
             FailIf(fish.Health != rom[enemy + 0x29] || fish.NativeHitPending != ((rom[enemy + 0x2a] & 0x80) != 0) ||
                 fish.InvincibilityCounter != (sbyte)rom[enemy + 0x2b] || fish.Stunned != stunned ||
                 !sounds.Requests.SequenceEqual(rom.Sounds),

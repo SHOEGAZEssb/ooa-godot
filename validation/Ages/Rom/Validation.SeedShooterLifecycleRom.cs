@@ -365,16 +365,40 @@ public sealed partial class ValidationRoot
                     bool nativeWeaponActive = rom[0xd600] != 0 && rom[0xd601] == ItemId.Shooter;
                     FailIf(_player.IsUsingSeedShooter != (parent != 0) || nativeWeaponActive != _player.NativeShooterChildActive,
                         context + ": parent/reserved weapon lifecycle differs.");
+                    if (parent != 0)
+                    {
+                        var parentSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                            .Slots["special"].Single(sample => sample.address == parent);
+                        foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1),
+                            ("subid", 2), ("var03", 3), ("state", 4), ("counter2", 7), ("angle", 9), ("var31", 0x31), ("var3f", 0x3f) })
+                            FailIf(!parentSlot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[parent + offset],
+                                $"{context}: real Shooter parent {field}: {value}/{rom[parent + offset]}.");
+                        FailIf(Convert.ToInt32(parentSlot.fields["related_obj2"]) != rom.Word(parent + 0x18),
+                            $"{context}: Shooter's actual reserved or emitted child page differs.");
+                    }
                     if (nativeWeaponActive)
-                        foreach (int offset in new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x1a, 0x20, 0x21, 0x29, 0x30 })
+                        foreach (int offset in new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x1a, 0x20, 0x21, 0x24, 0x26, 0x27, 0x28, 0x29, 0x30 })
                             FailIf(_runtimeState.ReadWramByte(0xd600 + offset) != rom[0xd600 + offset],
                                 $"{context}: real Shooter weapon byte ${0xd600 + offset:x4} differs: clone=${_runtimeState.ReadWramByte(0xd600 + offset):x2}, native=${rom[0xd600 + offset]:x2}.");
+                    if (nativeWeaponActive && rom[0xd604] != 0)
+                    {
+                        var weapon = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                            .Slots["item"].Single(sample => sample.address == 0xd600);
+                        foreach(var (field,offset) in new (string,int)[] { ("oam_flags",0x1c),("oam_flags_backup",0x1b) })
+                            FailIf(!weapon.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[0xd600+offset],
+                                $"{context}: real Shooter render {field} {value}/{rom[0xd600+offset]}.");
+                    }
                     if (nativeWeaponActive != lastWeaponActive)
                     {
                         var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["item"][0];
                         FailIf(physical.occupied != nativeWeaponActive || nativeWeaponActive &&
                             (Convert.ToInt32(physical.fields["id"]) != ItemId.Shooter ||
                              Convert.ToInt32(physical.fields["state"]) != rom[0xd604] ||
+                             Convert.ToInt32(physical.fields["collision_type"]) != rom[0xd624] ||
+                             Convert.ToInt32(physical.fields["damage"]) != rom[0xd628] ||
+                             Convert.ToInt32(physical.fields["related_obj1"]) != rom.Word(0xd616) ||
+                             Convert.ToInt32(physical.fields["collision_radius_y"]) != rom[0xd626] ||
+                             Convert.ToInt32(physical.fields["collision_radius_x"]) != rom[0xd627] ||
                              Convert.ToInt32(physical.fields["x_fixed"]) != rom.Word(0xd60c) ||
                              Convert.ToInt32(physical.fields["y_fixed"]) != rom.Word(0xd60a)),
                             context + ": physical TAS weapon slot must expose real admission and retirement, not infer from the parent pose.");
@@ -448,6 +472,27 @@ public sealed partial class ValidationRoot
                     for (int index = 0; index < items.Count; index++)
                     {
                         var item = items[index]; int slot = children[index];
+                        var physicalSeed = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                            .Slots["item"].Single(sample => sample.address == slot);
+                        FailIf(_entities.DynamicItemPageOfPresentation(item) != slot >> 8 ||
+                            !physicalSeed.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[slot],
+                            context + ": actual Shooter seed allocation enabled differs.");
+                        FailIf(!physicalSeed.fields.TryGetValue("ages_seed_shooter_origin", out var origin) ||
+                            origin is not bool shotOrigin || shotOrigin != (rom[slot+2] != 0),
+                            context + ": actual native seed launch identity differs.");
+                        if (item.NativeState != 0)
+                            foreach (var (field,offset) in new (string,int)[]
+                                { ("state",4), ("oam_flags",0x1c), ("visible_flags",0x1a) })
+                                FailIf(!physicalSeed.fields.TryGetValue(field,out var render) || Convert.ToInt32(render)!=rom[slot+offset],
+                                    $"{context}: real seed {field} {render}/{rom[slot+offset]:x2}.");
+                        if (item.NativeState == 1)
+                        {
+                            FailIf(!physicalSeed.fields.TryGetValue("var34",out var bounce)||Convert.ToInt32(bounce)!=rom[slot+0x34],
+                                context+" actual active seed bounce count differs.");
+                            if (item.NativePlanarSpeed.HasValue)
+                                FailIf(!physicalSeed.fields.TryGetValue("speed",out var speed)||Convert.ToInt32(speed)!=rom[slot+0x10],
+                                    context+" actual active seed movement speed differs.");
+                        }
                         if (reflectors && (rom[slot + 0x2a] & 0x10) != 0) hits++;
                         int state = item.State == EmberState.Flying ? 1 : item.State == EmberState.Scent ? 2 : 3;
                         FailIf(state != rom[slot + 4] || item.PrecisePosition != new Vector2(rom.Word(slot + 0x0c) / 256.0f, rom.Word(slot + 0x0a) / 256.0f) ||

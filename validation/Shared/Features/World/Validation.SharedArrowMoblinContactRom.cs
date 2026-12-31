@@ -8,6 +8,8 @@ public sealed partial class ValidationRoot
     private void ValidateSharedArrowMoblinContactRom()
     {
         CompareSharedEnemyBodyContactRom(EnemyId.ArrowMoblin);
+        CompareSharedEnemyBodyContactRom(EnemyId.MaskedMoblin);
+        CompareSharedEnemyBodyContactRom(EnemyId.ArrowShroudedStalfos);
         // The shared contact path is exercised by Moblins in both games.
         // Arrow Darknut presently has an imported standalone owner only in Ages.
         CompareSharedEnemyBodyContactRom(EnemyId.ArrowDarknut, OracleGame.Ages);
@@ -73,8 +75,24 @@ public sealed partial class ValidationRoot
                         if (deleted) break;
                         bool nativeHole = (native[slot + 0x3f] & 2) != 0;
                         entered |= nativeHole;
+                        if (nativeHole && actor.Visible)
+                        {
+                            var physical=TasObjectSlots.Capture(session,player,true).Slots["enemy"][0];
+                            FailIf(!physical.fields.TryGetValue("visible_flags",out var draw) || Convert.ToInt32(draw)!=native[slot+0x1a],
+                                label + $": hazard must retain actual draw flags {draw}/{native[slot+0x1a]}.");
+                        }
+                        FailIf(actor.Animation.RemainingUpdates != native[slot + 0x20] ||
+                            actor.AnimationParameter != native[slot + 0x21],
+                            label + $": animation {actor.AnimationIndex}:{actor.Animation.RemainingUpdates}/{native[slot+0x20]}, parameter {actor.AnimationParameter}/{native[slot+0x21]}.");
+                        FailIf(actor.SpeedZ != unchecked((short)native.Word(slot + 0x14)), label + ": signed vertical velocity differs.");
+                        if (tick == 0)
+                        {
+                            var physical = TasObjectSlots.Capture(session, player, true).Slots["enemy"][0];
+                            FailIf(physical.fields["speed_z"] is not int speedZ || speedZ != actor.SpeedZ,
+                                label + ": TAS signed vertical velocity differs.");
+                        }
                         FailIf(actor.Position != new Vector2(native.Word(slot + 12), native.Word(slot + 10)) / 256 ||
-                            (int)actor.State != native[slot + 4] || actor.IsFallingIntoHole != nativeHole ||
+                            (int)actor.State != native[slot + 4] || actor.NativeSpeed != native[slot + 0x10] || actor.IsFallingIntoHole != nativeHole ||
                             (nativeHole ? actor.NativeHoleFallCounter : actor.Counter) != native[slot + 6],
                             label + $": native motion/state/hole timer differs: {actor.Position}/{native.Word(slot + 12)/256f},{native.Word(slot + 10)/256f}, state {actor.State}/{native[slot+4]}, hole {actor.IsFallingIntoHole}/{nativeHole}.");
                     }
@@ -103,6 +121,79 @@ public sealed partial class ValidationRoot
         CompareSharedEnemyBodyContactRom(EnemyId.SwordDarknut, OracleGame.Ages);
         foreach (int id in new[] { EnemyId.SwordShroudedStalfos, EnemyId.SwordMaskedMoblin })
             CompareSharedEnemyBodyContactRom(id);
+        CompareSharedEnemyBladeContactRom();
+    }
+
+    private void CompareSharedEnemyBladeContactRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                bool ages = game == OracleGame.Ages;
+                if (ages) root.LoadDebugRoom(4, 0x70);
+                else root._seasonsGameplay!.DebugTravel(4, 0x38);
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var room = rooms.CurrentRoom;
+                var player = root._scene.Player;
+                world.Clear(); player.ClearNativeItemParents();
+                player.Inventory.SetScriptedEquippedItems(0, 0);
+                player.Inventory.SetScriptedActiveRing(0xff);
+                player.Inventory.SetScriptedHealth(12);
+                for (int y = 2; y <= 6; y++)
+                for (int x = 2; x <= 8; x++)
+                    room.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), 0xa0, 0, 0);
+                Vector2 origin = new(80, 56);
+                player.WarpTo(origin + Vector2.Down * 25); player.Face(Vector2I.Up);
+                const int body = 0xd080, part = 0xd0c0;
+                var native = SharedNativeEnemyReference(rooms, player, EnemyId.SwordMaskedMoblin);
+                native[0xcbca] = 0; native[0xcd00] = native[0xcdd1] = 1;
+                native[0xd008] = ObjectDirection.Up;
+                native.InitializeWalkingAnimation();
+                native[body] = 1; native[body + 1] = EnemyId.SwordMaskedMoblin;
+                native.Word(body + 10, (int)origin.Y * 256); native.Word(body + 12, (int)origin.X * 256);
+                var rng = world.Random.CaptureState() with { Rng1 = 0x34, Rng2 = 0x12 };
+                world.Random.RestoreState(rng); native[0xff94] = rng.Rng1; native[0xff95] = rng.Rng2;
+                FailIf(!world.TrySpawnEnemy(EnemyId.SwordMaskedMoblin, 0, origin, "native sword blade contact fixture", out string error), error);
+                var actor = world.Entities<SwordEnemyCharacter>().Single();
+                var app = new ApplicationValidationFixture(root);
+                void Advance()
+                {
+                    app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                    native.UpdateCombatFrame(world.FrameCounter, 0);
+                }
+                Advance(); Advance();
+                var blade = world.PartSlots.Resolve(0) as EnemySwordRoomEntity
+                    ?? throw new InvalidOperationException("Expected real native sword blade allocation.");
+                CompareEnemySwordPayload(native, world, blade, part, $"{game}: native blade contact setup");
+                FailIf(!blade.CollisionEnabled || (native[part + 0x24] & 0x80) == 0,
+                    $"{game}: the actual sword blade must admit contact before staging Link.");
+                // Stage Link beyond the body, but inside the native blade hitbox.
+                // Use both independently captured rectangles to exclude body collisions.
+                Vector2 nativeBody = new(native[body + 0x0d], native[body + 0x0b]);
+                Vector2 nativeBlade = new(native[part + 0x0d], native[part + 0x0b]);
+                bool NativeOverlap(Vector2 point, Vector2 center, int address, bool includeEdge = false) =>
+                    Math.Abs(point.X - center.X) < native[address + 0x27] + native[0xd027] + (includeEdge ? 1 : 0) &&
+                    Math.Abs(point.Y - center.Y) < native[address + 0x26] + native[0xd026] + (includeEdge ? 1 : 0);
+                Vector2 contact = Enumerable.Range(-14, 29)
+                    .SelectMany(y => Enumerable.Range(-14, 29).Select(x => nativeBlade + new Vector2(x, y)))
+                    .First(point => NativeOverlap(point, nativeBlade, part) && !NativeOverlap(point, nativeBody, body, includeEdge: true) &&
+                        Player.EnemyCollisionOverlaps(point, blade.CollisionBounds) &&
+                        !Player.EnemyCollisionOverlaps(point, actor.CollisionBounds));
+                player.WarpTo(contact); player.Face(Vector2I.Up);
+                native.Word(0xd00a, (int)contact.Y * 256); native.Word(0xd00c, (int)contact.X * 256);
+                blade.HandleLinkContact(player);
+                native.CheckEnemyAndPartCollisions();
+                FailIf(native[0xd025] != native[part + 0x28] || native[0xd025] == 0 ||
+                    unchecked((byte)player.PendingContactDamageRaw) != native[0xd025] ||
+                    player.InvincibilityFrames != unchecked((sbyte)native[0xd02b]) ||
+                    player.KnockbackFrames != native[0xd02d],
+                    $"{game}: isolated native blade contact damage/recoil differs.");
+                FailIf(blade.NativeReactionMask != native[part + 0x3e] || native[part + 0x3e] != 4 ||
+                    player.NativeContactMask != native[0xd02a],
+                    $"{game}: isolated native blade collision reaction mask differs.");
+            });
     }
 
     private void CompareSharedEnemyBodyContactRom(int enemyId, OracleGame? selectedGame = null)
@@ -151,6 +242,43 @@ public sealed partial class ValidationRoot
                 var rng = world.Random.CaptureState();
                 native[0xff94] = rng.Rng1; native[0xff95] = rng.Rng2;
                 var app = new ApplicationValidationFixture(root);
+                void CompareAnimation(string phase)
+                {
+                    FailIf(
+                    actor.Animation.RemainingUpdates != native[slot + 0x20] ||
+                    actor.AnimationParameter != native[slot + 0x21] ||
+                    !actor.InitializationPending && (actor is RopeCharacter ||
+                        actor is ArrowMoblinCharacter && enemyId != EnemyId.ArrowDarknut) &&
+                        actor.Animation.NativeAnimationPointer != native.Word(slot + 0x22),
+                    $"{game} ${enemyId:x2} {phase}: animation {actor.AnimationIndex}:{actor.Animation.RemainingUpdates}/{native[slot+0x20]}, " +
+                    $"parameter {actor.AnimationParameter}/{native[slot+0x21]}.");
+                    if (!actor.InitializationPending && actor.Visible && enemyId is 0x09 or 0x0c or 0x0b or 0x10 or 0x14 or 0x19 or 0x20 or 0x21 or 0x22 or 0x30 or 0x31 or 0x3d or 0x49 or 0x4a or 0x4d or 0x5f)
+                    {
+                        var actualPalette=TasObjectSlots.Capture(session,player,true).Slots["enemy"][0];
+                        FailIf(!actualPalette.fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=native[slot+0x1c],
+                            $"{game} ENEMY${enemyId:x2} {phase}: render palette {palette}/{native[slot+0x1c]:x2}.");
+                        if (actor is (ArrowMoblinCharacter or RopeCharacter or SpikedBeetleCharacter or SwordEnemyCharacter) && !actor.IsFallingIntoHole && !actor.GaleCollisionDisabled)
+                            FailIf(!actualPalette.fields.TryGetValue("visible_flags",out var draw) || Convert.ToInt32(draw)!=native[slot+0x1a],
+                                $"Actual archer source draw flags {draw}/{native[slot+0x1a]:x2}.");
+                    }
+                    if (!actor.InitializationPending && actor is (RopeCharacter or LeeverCharacter or StalfosCharacter or SwordEnemyCharacter))
+                    {
+                        var physical = TasObjectSlots.Capture(session,player,true).Slots["enemy"][0];
+                        foreach(var (field,offset) in new (string,int)[]
+                        {
+                            ("collision_radius_y",0x26),("collision_radius_x",0x27),("damage",0x28),("collision_type",0x24)
+                        })
+                            FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[slot+offset],
+                                $"{game} ENEMY${enemyId:x2} {phase}: actual {field} {value}/{native[slot+offset]} differs.");
+                    }
+                    if (actor is RopeCharacter rope)
+                        FailIf(rope.NativeState != native[slot+4] || rope.Counter != native[slot+6] ||
+                            rope.Cooldown != native[slot+7] || rope.NativeDirection != native[slot+8] ||
+                            rope.Angle != native[slot+9] || rope.SpeedRaw != native[slot+0x10] ||
+                            rope.ZFixed != unchecked((short)native.Word(slot+14)) || rope.StunCounter != native[slot+0x2e],
+                            $"{game} Rope {phase}: state {rope.NativeState}/{native[slot+4]}, direction {rope.NativeDirection}/{native[slot+8]}, speed {rope.SpeedRaw}/{native[slot+0x10]}.");
+                }
+                CompareAnimation("allocation");
                 if (enemyId == EnemyId.Leever)
                 {
                     world.DisableLinkCollisionsAndMenu();
@@ -158,6 +286,7 @@ public sealed partial class ValidationRoot
                 }
                 app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                 native.UpdateCombatFrame(world.FrameCounter, 0);
+                CompareAnimation("state-zero");
                 if (enemyId == EnemyId.Rope)
                 {
                     app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
@@ -169,6 +298,7 @@ public sealed partial class ValidationRoot
                     {
                         app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                         native.UpdateCombatFrame(world.FrameCounter, 0);
+                        CompareAnimation($"emergence {visit}");
                     }
                     FailIf(!actor.CollisionEnabled || native[slot + 4] != 0x0a,
                         $"{game}: native Leever must have surfaced before bodily contact.");
@@ -187,6 +317,7 @@ public sealed partial class ValidationRoot
                 {
                     app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                     native.UpdateCombatFrame(world.FrameCounter, 0);
+                    CompareAnimation($"contact {update}");
                     bool pending = (native[slot+0x2a] & 0x80) != 0;
                     FailIf(actor.NativeHitPending != pending || actor.Health != native[slot+0x29] ||
                         Motion().State != native[slot+4] || Motion().Counter != native[slot+6] ||
@@ -194,6 +325,13 @@ public sealed partial class ValidationRoot
                         player.HealthQuarters != native.ReadNativeByte(hpAddress),
                         $"{game}: enemy ${enemyId:x2} body contact update {update}: hit {actor.NativeHitPending}/{pending}, " +
                         $"counter {Motion().Counter}/{native[slot+6]}, HP {player.HealthQuarters}/{native.ReadNativeByte(hpAddress)}.");
+                    if (native[0xd02a] != 0 && enemyId is (EnemyId.Stalfos or AgesEnemyId.HarmlessHardhatBeetle))
+                    {
+                        var physical = TasObjectSlots.Capture(session,player,true).Slots["special"][0];
+                        FailIf(player.NativeContactMask != native[0xd02a] ||
+                            !physical.fields.TryGetValue("var2a",out var mask) || Convert.ToInt32(mask) != native[0xd02a],
+                            $"{game} ENEMY${enemyId:x2}: actual standard contact reaction flags differ.");
+                    }
                     if (ages && enemyId == AgesEnemyId.HarmlessHardhatBeetle)
                         FailIf(player.InvincibilityFrames != unchecked((sbyte)native[0xd02b]) ||
                             player.KnockbackFrames != native[0xd02d] || actor.InvincibilityCounter != unchecked((sbyte)native[slot+0x2b]) ||

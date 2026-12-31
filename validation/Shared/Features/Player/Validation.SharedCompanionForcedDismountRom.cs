@@ -66,6 +66,10 @@ public sealed partial class ValidationRoot
                 app.Step(1, Vector2.Zero, held:["attack"], pressed:["attack"], batched:batched);
                 native.UpdateLinkItems(world.FrameCounter, 1, interactions:true);
                 ComparePegasus();
+                FailIf(native.ReadNativeByte(linkIndex) != 0xd1 ||
+                    native[0xd01a] != (native[0xd11a] & 0x83) ||
+                    !player.NativeLinkMountedVisibilityPublished || memory.ReadWramByte(0xd01a) != native[0xd01a],
+                    $"{game}: animal ${animal:x2} must copy the actual companion visibility byte in the original post pass.");
                 FailIf(native.ReadNativeByte(pegasusAddress) != initialPegasus,
                     $"{game}: mounted Link must retain its Pegasus timer.");
                 FailIf(memory.ReadWramByte(0xd104) != native[0xd104] || memory.ReadWramByte(0xd105) != native[0xd105] ||
@@ -94,6 +98,9 @@ public sealed partial class ValidationRoot
                 app.Step(1, Vector2.Zero, batched:batched);
                 native.UpdateLinkItems(world.FrameCounter, 0, interactions:true);
                 ComparePegasus();
+                FailIf(player.NativeDispatchAngle(1) != native[0xd009] ||
+                    player.NativeDispatchSpeed(1) != native[0xd010],
+                    $"{game}: animal ${animal:x2} locked dismount angle/speed differs from native.");
                 FailIf(native.ReadNativeByte(pegasusAddress) != initialPegasus - 2,
                     $"{game}: Pegasus must resume on the first ordinary Link update after dismount.");
             });

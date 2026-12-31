@@ -55,6 +55,11 @@ public sealed partial class ValidationRoot
                         actual.Rng1!=native[0xff94] || actual.Rng2!=native[0xff95] ||
                         actual.Calls-seed.Calls!=native.RandomCalls,
                         at+$": first visit health={actor.Health}/{native[slot+0x29]}, visible={actor.Visible}/{(native[slot+0x1a]&128)!=0}, seed={actor.NativeStandardRandom}/{native[slot+0x3d]}, calls={actual.Calls-seed.Calls}/{native.RandomCalls}.");
+                    if (actor is WizzrobeCharacter or BubbleCharacter or CandleCharacter)
+                        FailIf(actor.Animation.RemainingUpdates != native[slot+0x20] ||
+                            actor.AnimationParameter != native[slot+0x21] ||
+                            actor is WizzrobeCharacter && actor.Animation.NativeAnimationPointer != native.Word(slot + 0x22),
+                            at+": first visit must publish the original animation counter and parameter.");
                     ((IScreenTransitionPreloadRoomEntity)adapter).PrepareForScreenTransition(new List<RoomEntitySpawn>());
                     var repeated=world.Random.CaptureState();
                     FailIf(repeated.Rng1!=actual.Rng1 || repeated.Rng2!=actual.Rng2 || repeated.Calls!=actual.Calls ||

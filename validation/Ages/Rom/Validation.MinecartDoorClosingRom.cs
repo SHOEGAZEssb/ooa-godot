@@ -32,6 +32,9 @@ public partial class ValidationRoot
             var previous = _entities.PaletteFadeActiveSource;
             void Step(int count = 1) => StepSomariaMotionRom(rom,count,batch,afterUpdate:() => {
                 rom.AdvanceTileGraphics();
+                if (rom[0xd240] != 0 && rom[0xd244] != 0)
+                    FailIf(door.NativeScriptCursor != rom.Word(0xd258),
+                        $"Minecart closing actual imported script cursor {door.NativeScriptCursor:x4}/{rom.Word(0xd258):x4} differs.");
                 var random = _random.CaptureState();
                 FailIf(door.Finished != (rom[0xd240] == 0) ||
                     SomariaPrivate<int>(door,"_counter") != rom[0xd246] ||

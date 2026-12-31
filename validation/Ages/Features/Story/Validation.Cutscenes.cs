@@ -2098,6 +2098,11 @@ public sealed partial class ValidationRoot
         MakuTreeDisappearanceEvent makuEvent = _roomEvents.Get<MakuTreeDisappearanceEvent>();
         MakuTreeCutsceneDatabase makuDatabase = makuEvent.Database;
         MakuTreeCutsceneRecord makuRecord = makuDatabase.Record;
+        // m_HardcodedWarpA $0c,$45,$83: $0c is the actual arrival
+        // handler; $83 selects a delayed cutscene03 fade, not handler3.
+        FailIf(makuRecord.SourceTransition != WarpSourceTransition.FadeOut ||
+            makuRecord.DestinationTransition != WarpDestinationTransition.UnknownC || makuRecord.DestinationParameter != 0,
+            "The original Maku warp must import parameter-facing $0c independently of the delayed fade.");
         ValidationCutsceneTrace commandTrace = new ValidationCutsceneTrace();
         _roomEvents.CommandTraceSink = commandTrace;
         _sound.ClearPlayRequestAudit();
@@ -2221,7 +2226,15 @@ public sealed partial class ValidationRoot
         FailIf(
             makuTree.CurrentAnimationFrame != 1,
             "INTERAC_MAKU_TREE animation 4 did not use its original four-update first frame.");
-        StepMaku(57);
+        StepMaku(56);
+        var beforeSourceTrigger = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+        StepMaku(1);
+        var afterSourceTrigger = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+        // The script's native cutscene07 trigger does not replace D0 or
+        // choose a Link state. The original handler calls updateAllObjects.
+        foreach (string field in new[] { "state", "substate", "collision_radius_y", "collision_radius_x" })
+            FailIf(!beforeSourceTrigger.TryGetValue(field,out var prior) || !afterSourceTrigger.TryGetValue(field,out var current) || !Equals(prior,current),
+                $"Maku's source cutscene trigger lost physical {field}; owner={System.Text.Json.JsonSerializer.Serialize(_player.CaptureTasMotionOwnerContext())}.");
         FailIf(
             _sound.LastPlayRequestForValidation() !=
                 SoundId.SndMakuDisappear ||
@@ -2265,6 +2278,7 @@ public sealed partial class ValidationRoot
             _saveData.MakuTreeState != 1 ||
             _saveData.HasGlobalFlag(AgesGlobalFlag.MakuTreeDisappeared),
             "The Maku Tree script did not increment wMakuTreeState and defer its native handler by one update.");
+        var preFadeLink = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
         StepMaku(1);
         FailIf(
             !makuEvent.Completed || _roomEvents.Active || !IsTransitioning ||
@@ -2276,6 +2290,16 @@ public sealed partial class ValidationRoot
             _sound.PlayRequestsFor(SoundId.SndFadeOut) != 1,
             "The Maku Tree event did not persist GLOBALFLAG_0c, wMakuTreeState, room bit 0, " +
             "and initiate its hardcoded same-room warp after 150 updates.");
+        // makuTreeDisappearing_body sets DISABLE_LINK and wWarpTransition2
+        // without selecting a new Link state; cutscene03 retains the page.
+        void CompareSourceLink()
+        {
+            var current = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+            foreach (string field in new[] { "state", "substate", "angle", "speed", "var33", "collision_type", "visible_flags", "oam_flags" })
+                FailIf(!preFadeLink.TryGetValue(field,out var prior) || !current.TryGetValue(field,out var value) || !Equals(prior,value),
+                    $"Maku's direct source fade must retain actual physical {field}.");
+        }
+        CompareSourceLink();
         Color fadeStartGate = unswappedRoom.GetRenderedPixelForValidation(gatePixelPosition);
         FailIf(
             _currentRoom.TilesetId != 0x22 || !makuTree.Active || _warpFade.Color.A != 0.0f ||
@@ -2285,6 +2309,7 @@ public sealed partial class ValidationRoot
 
         for (int frame = 0; frame < RoomTransitionController.DelayedWarpFadeFrames - 1; frame++)
             UpdateRoomWarpTransition(1.0 / 60.0);
+        CompareSourceLink();
         Color nearWhiteGate = unswappedRoom.GetRenderedPixelForValidation(gatePixelPosition);
         FailIf(
             _currentRoom.TilesetId != 0x22 || _warpFade.Color.A != 1.0f ||
@@ -2306,6 +2331,10 @@ public sealed partial class ValidationRoot
         StepMaku(1);
         FailIf(_entities.InteractionSlots.At(2) is not null,
             "Maku state01 must delete the allocated tree on the first arrival object pass.");
+        var arrival = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+        FailIf(Convert.ToInt32(arrival.fields["state"]) != 1 || Convert.ToInt32(arrival.fields["angle"]) != 0 ||
+            Convert.ToInt32(arrival.fields["speed"]) != 0 || _player.FacingVector != Vector2I.Up,
+            "Maku parameter-facing arrival must retain the cleared motion bytes while its palette fades.");
 
         for (int visit = 0; visit < 60 && IsTransitioning; visit++) StepMaku(1);
         FailIf(
@@ -3146,6 +3175,155 @@ public sealed partial class ValidationRoot
     }
 
     [Godot.IgnoreMember]
+    private void ValidateOrdinaryPastOldLadyAndIntroMonkeysPlacementRom()
+    {
+        foreach(int room in new[] {0x48,0x55,0x86,0x88})
+        {
+            ReinitializeGameplayForValidation();
+            LoadValidationRoom(0,room);
+            var dog=_entities.EntityAdapters<MamamuRoamingDogRoomEntity>().Single();
+            int slot=_entities.InteractionSlots.RequireIndex(dog),at=0xd040+slot*256;
+            var original=new BraceletRom(_currentRoom,_player.PrecisePosition,ObjectDirection.Up,0xff,game:OracleGame.Ages);
+            original.LoadSave(_saveData);
+            original[0xcc05]=2; original[0xcd00]=0;
+            original.GeneratePlacementBuffer();
+            original.ParseObjectAddress(NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot).Root(0,room));
+            var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot].fields;
+            foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
+                FailIf(!physical.TryGetValue(field,out var value)||Convert.ToInt32(value)!=original[at+offset],
+                    $"Placed roaming dog room0:{room:x2} {field} differs from actual parser.");
+        }
+        foreach (var (group,room,ids) in new (int Group,int Room,(int Id,int Sub)[] Ids)[]
+        {
+            (0,0x58,[(0x41,4)]),(0,0x67,[(0x41,3)]),(1,0x45,[(0x43,1)]),
+            (1,0x58,[(0x4f,2),(0x36,0x0d)]),(1,0x65,[(0x4d,0x0a),(0x37,0x12)]),
+            (1,0x68,[(0x43,2),(0x4e,0),(0x36,0x0c)]),
+            (2,0xfd,[(0x68,1)]),(2,0xff,[(0x4e,2)])
+        })
+        {
+            ReinitializeGameplayForValidation();
+            LoadValidationRoom(group,room);
+            var original=new BraceletRom(_currentRoom,_player.PrecisePosition,ObjectDirection.Up,0xff,game:OracleGame.Ages);
+            original.LoadSave(_saveData);
+            original[0xcc05]=2; original[0xcd00]=0;
+            original.GeneratePlacementBuffer();
+            original.ParseObjectAddress(NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot).Root(group,room));
+            foreach(var identity in ids)
+            {
+                var actors=_entities.EntityAdapters<NpcRoomEntity>().Where(n=>n.Npc.Record.Id==identity.Id&&n.Npc.Record.SubId==identity.Sub).ToArray();
+                FailIf(actors.Length==0,$"Source room {group:x}:{room:x2} must allocate its ordinary NPC {identity.Id:x2}:{identity.Sub:x2}.");
+                foreach(var actor in actors)
+                {
+                    int slot=_entities.InteractionSlots.RequireIndex(actor),at=0xd040+slot*256;
+                    var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot];
+                    foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
+                        FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=original[at+offset],
+                            $"Placed ordinary source NPC {identity.Id:x2}:{identity.Sub:x2} {field} differs.");
+                }
+            }
+        }
+        foreach (var (group,room,root,id,sub) in new[]
+        {
+            (1,0x74,0x60bb,AgesInteractionId.PastOldLady,0),
+            (0,0x5a,0x5bd2,0x39,2),
+            (0,0x5a,0x5bd2,0x39,3)
+        })
+        {
+            ReinitializeGameplayForValidation();
+            if(group==0) _saveData.SetGlobalFlag(GlobalFlag.IntroDone,false);
+            LoadValidationRoom(group,room);
+            var actor=_entities.EntityAdapters<NpcRoomEntity>().Single(n => n.Npc.Record.Id==id&&n.Npc.Record.SubId==sub);
+            int slot=_entities.InteractionSlots.RequireIndex(actor),at=0xd040+slot*256;
+            var original=new BraceletRom(_currentRoom,_player.PrecisePosition,ObjectDirection.Up,0xff,game:OracleGame.Ages);
+            original.LoadSave(_saveData);
+            original[0xcc05]=2;original[0xcd00]=0;
+            original.GeneratePlacementBuffer();
+            original.ParseObjectAddress(root);
+            var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot];
+            foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
+                FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=original[at+offset],
+                    $"Placed old lady/intro monkey {id:x2}:{sub:x2} {field} differs.");
+        }
+    }
+
+    [Godot.IgnoreMember]
+    private void ValidateOrdinarySoldierAndMiscManPlacementRom()
+    {
+        foreach (var (group,room,root,id,sub) in new[]
+        {
+            (1,0x84,0x6128,AgesInteractionId.Soldier,1),
+            (1,0x93,0x6166,AgesInteractionId.Soldier,1),
+            (1,0x83,0x6118,AgesInteractionId.MiscMan,0),
+            (0,0x57,0x5bbc,AgesInteractionId.MiscMan,1)
+        })
+        {
+            ReinitializeGameplayForValidation();
+            if (room == 0x93) _saveData.SetGlobalFlag(0x0b);
+            LoadValidationRoom(group,room);
+            var actor = _entities.EntityAdapters<NpcRoomEntity>().Single(n => n.Npc.Record.Id==id && n.Npc.Record.SubId==sub);
+            int index = _entities.InteractionSlots.RequireIndex(actor), at = 0xd040+index*256;
+            var native = new BraceletRom(_currentRoom,_player.PrecisePosition,ObjectDirection.Up,0xff,game:OracleGame.Ages);
+            native.LoadSave(_saveData);
+            native[0xcc05]=2;native[0xcd00]=0;
+            native.GeneratePlacementBuffer();
+            native.ParseObjectAddress(root);
+            var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][index];
+            foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
+                FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[at+offset],
+                    $"Placed NPC ${id:x2}:{sub:x2} room {group:x}:{room:x2} {field} differs.");
+            if(id==AgesInteractionId.Soldier)
+                FailIf(!physical.fields.TryGetValue("var03",out var selector)||Convert.ToInt32(selector)!=native[at+3],
+                    "Original soldier's actual progress gate selector differs.");
+        }
+    }
+
+    [Godot.IgnoreMember]
+    private void ValidateComedianPlacementRom()
+    {
+        ReinitializeGameplayForValidation(); LoadValidationRoom(0, 0x56);
+        var comedian = _entities.EntityAdapters<NpcTalkRoomEntity>().Single(actor => actor.Npc is ComedianCharacter);
+        int index = _entities.InteractionSlots.RequireIndex(comedian), address = 0xd040 + index * 256;
+        var native = new BraceletRom(_currentRoom, _player.PrecisePosition, ObjectDirection.Up, 0xff, game: OracleGame.Ages);
+        native.LoadSave(_saveData);
+        native[0xcc05] = 2; native.GeneratePlacementBuffer();
+        native.ParseObjectAddress(0x5bb2); // actual group0Map56ObjectData
+        var sample = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][index];
+        foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2) })
+            FailIf(!sample.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[address + offset],
+                $"The actual placed comedian $65:$00 {field} differs.");
+        CheckVillager(4, native);
+        // Original state zero is admitted by the actual physical visit,
+        // not by construction or the earlier room event start.
+        _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter,lcdDisabled:true);
+        if (comedian.Npc is ComedianCharacter { NativePresentationInitialized:true })
+        {
+            native.AdvanceInteractions(_entities.FrameCounter);
+            var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][index].fields;
+            foreach(var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("oam_flags",0x1c) })
+                FailIf(!fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[address+offset],
+                    $"Comedian initialized draw {field} {value}/{native[address+offset]}.");
+        }
+
+        LoadValidationRoom(0, 0x68);
+        var nativeSecond = new BraceletRom(_currentRoom, _player.PrecisePosition, ObjectDirection.Up, 0xff, game: OracleGame.Ages);
+        nativeSecond.LoadSave(_saveData);
+        nativeSecond[0xcc05] = 2; nativeSecond.GeneratePlacementBuffer();
+        nativeSecond.ParseObjectAddress(0x5c2b); // actual group0Map68ObjectData
+        CheckVillager(5, nativeSecond);
+
+        void CheckVillager(int subtype, BraceletRom original)
+        {
+            var villager = _entities.EntityAdapters<NpcRoomEntity>().Single(actor =>
+                actor.Npc.Record.Id == AgesInteractionId.MaleVillager && actor.Npc.Record.SubId == subtype);
+            int slot = _entities.InteractionSlots.RequireIndex(villager), at = 0xd040 + slot * 256;
+            var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+            foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != original[at + offset],
+                    $"Actual placed male villager $3a:${subtype:x2} {field} differs.");
+        }
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateRoom056Comedian()
     {
         const int group = 0;
@@ -3628,6 +3806,21 @@ public sealed partial class ValidationRoot
             $", motion={nayruTrace.OrValues("NoteMotion"):x2}.");
 
         NpcCharacter bird = actors["Bird"];
+        int birdSlot = _entities.InteractionSlot(bird), birdAddress = 0xd040 + birdSlot * 256;
+        var nativeBird = new LinkCollisionRom(bankedStack: true, game: OracleGame.Ages);
+        // Execute the actual allocator once for each physical page through
+        // the Bird page. Its source script later sets and clears bit7 in
+        // this same byte; neither the text gate nor presentation owns it.
+        for (int slot = 2; slot <= birdSlot; slot++)
+            nativeBird.Call(0x3aef, bank: 0);
+        void CompareBirdEnabled(string stage)
+        {
+            var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][birdSlot];
+            FailIf(physical.fields["enabled"] is not int enabled ||
+                enabled != nativeBird[birdAddress] || _runtimeState.ReadWramByte(birdAddress) != nativeBird[birdAddress],
+                $"Bird {stage}: physical enabled byte must match the source allocator and bit writes.");
+        }
+        CompareBirdEnabled("allocated");
         _player.WarpTo(bird.Position + Vector2.Left * 12, recordSafe: false);
         _player.Face(Vector2I.Right);
         FailIf(!TryInteract(_player), "The songbird did not admit its normal A-button script.");
@@ -3644,6 +3837,8 @@ public sealed partial class ValidationRoot
             bird.CurrentScriptAnimationSource != nayruDatabase.Actor("Bird").Animation(2),
             "The intro bird did not route TX_3214 through normal NPC interaction or select " +
             "its cplinkx+$02 left-facing talk animation.");
+        nativeBird.Call(0x2701, bank: 0, objectPage: 0xd0 + birdSlot);
+        CompareBirdEnabled("dialogue");
         int birdTalkAnimationFrame = bird.CurrentAnimationFrame;
         Vector2 birdInitialHopOffset = bird.ScriptDrawOffset;
         Dictionary<string, int> frozenBirdListenerFrames = actors
@@ -3679,6 +3874,8 @@ public sealed partial class ValidationRoot
             bird.CurrentScriptAnimationSource != nayruDatabase.Actor("Bird").Animation(1),
             "The intro bird did not restore animation $01 after its 10-update post-text wait.");
         StepRoomEventFrames(1);
+        nativeBird.Call(0x277b, bank: 0, objectPage: 0xd0 + birdSlot);
+        CompareBirdEnabled("script stop always-update");
 
         NpcCharacter rabbit = actors["Rabbit"];
         _player.WarpTo(rabbit.Position + Vector2.Right * 16, recordSafe: false);

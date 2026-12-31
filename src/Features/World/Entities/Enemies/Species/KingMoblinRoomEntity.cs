@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-internal sealed class KingMoblinRoomEntity : CombatEnemyRoomEntityAdapter<KingMoblinBoss>, IFixedRoomEntity, IPlayerRestriction, ISeedCollisionTarget
+internal sealed class KingMoblinRoomEntity : CombatEnemyRoomEntityAdapter<KingMoblinBoss>, IFixedRoomEntity, IPlayerRestriction, ISeedCollisionTarget, IRoomEntity
 {
     internal KingMoblinRoomEntity(KingMoblinBoss boss, EnemyCombatSourceDescriptor? source = null)
         : base(boss,boss.SetTransitionDrawOffset,EnemyCombatDescriptor.Special(
@@ -14,6 +14,7 @@ internal sealed class KingMoblinRoomEntity : CombatEnemyRoomEntityAdapter<KingMo
     public bool DisablesMenus => DisablesSword;
     public bool DisablesPlayerContact => DisablesSword;
     public bool FreezesPlayerUpdates => DisablesSword;
+    void IRoomEntity.OnRetired() => Entity.RetireIntroInput();
     public override int DimitriCollisionType => 0x7f;
     public override int DimitriCollisionMode => EnemyCollisionMode.KingMoblin;
     public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns) => Entity.UpdateFrame(frame,spawns);

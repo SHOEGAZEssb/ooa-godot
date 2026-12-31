@@ -126,6 +126,23 @@ public sealed partial class ValidationRoot
                     CompareSomariaMotionRom(rom,$"Colored floor$15 actual Feather update{++update}, room=${room:x2}, full={fullPool}, batch={batched}");
                     ComparePhysicalSplashesRom(rom,$"Colored floor$15 wet={wetLanding}, update{update}");
                     int countNative = Enumerable.Range(0xd2,14).Count(page => rom[page*256+0x40] != 0 && rom[page*256+0x41] == 0x15 && rom[page*256+0x42] == 1);
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"];
+                    foreach (var owner in _entities.InteractionSlots.OccupiedSlots()
+                        .Where(pair => pair.Entity is ToggleFloorRoomEntity or ToggleFloorTileRoomEntity))
+                    {
+                        int at = 0xd040 + owner.Index * 256;
+                        var slot = captured[owner.Index];
+                        foreach (var (field, expected) in new (string, int)[]
+                        {
+                            ("enabled", rom[at]), ("id", rom[at + 1]), ("subid", rom[at + 2]),
+                            ("state", rom[at + 4]), ("var30", rom[at + 0x30])
+                        })
+                            FailIf(!slot.fields.TryGetValue(field, out object? observed) || observed is null ||
+                                Convert.ToInt32(observed) != expected, $"Actual floor toggle {field} differs at ${at:x4}.");
+                        if (owner.Entity is ToggleFloorTileRoomEntity)
+                            FailIf(!slot.fields.TryGetValue("var03", out object? tile) || Convert.ToInt32(tile) != rom[at + 3],
+                                "Actual pending floor target tile differs.");
+                    }
                     FailIf(parent.PendingCount != countNative || SomariaPrivate<int>(parent,"_lastTilePosition") != rom[parentAddress+0x30] ||
                         _entities.ActiveTriggers != rom[0xcca0] || _rooms.PendingTileGraphics != ((rom[0xcce0]-rom[0xccdf])&31) ||
                         !sounds.Requests.Where(cue => cue != SoundId.SndText).SequenceEqual(rom.Sounds),

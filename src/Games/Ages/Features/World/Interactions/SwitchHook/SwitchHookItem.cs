@@ -2,7 +2,7 @@
 namespace Oracles;
 
 /// <summary>The $d6 weapon item; its parent and post-object pass run separately.</summary>
-internal partial class SwitchHookItem : TransitionOffsetNode2D
+internal partial class SwitchHookItem : TransitionOffsetNode2D, ITerrainShadowSource
 {
     private readonly SwitchHookDatabase _database;
     private readonly SwitchHookLevel _level;
@@ -11,6 +11,7 @@ internal partial class SwitchHookItem : TransitionOffsetNode2D
     private readonly Action<int> _sound;
     private readonly EnemyAnimationPlayer _animation;
     private readonly EnemyAnimationPlayer _chainAnimation;
+    private readonly Sprite2D _chainSprite;
     private readonly int _direction;
     private readonly SwitchHookController? _controller;
     private BreakableTileBreak _tile;
@@ -21,6 +22,15 @@ internal partial class SwitchHookItem : TransitionOffsetNode2D
     internal int HitDamage => 256 - _database.Graphic(_direction + 2).Damage;
     private bool _hideHookGraphic;
     internal bool NativeVisible => !Finished && Visible && !_hideHookGraphic;
+    internal int NativeRenderOamFlags => _tileTexture is not null ? 0x0f :
+        (_database.Graphic(0).OamFlags & 0x08) | _animation.BasePalette;
+    internal int NativeChainRenderOamFlags =>
+        (_database.Chain.OamFlags & 0x08) | _chainAnimation.BasePalette;
+    int? ITerrainShadowSource.TerrainShadowZHigh => _tileTexture is not null ? ZHigh : null;
+    internal int NativeRenderVisibleFlags => (NativeVisible ? 0x80 : 0) |
+        (_tileTexture is not null ? 0x40 : 0) | ObjectDrawPriority.ToVisibleBucket(ZIndex);
+    internal int NativeChainRenderVisibleFlags => (_chainSprite.Visible ? 0x80 : 0) |
+        ObjectDrawPriority.ToVisibleBucket(_chainSprite.ZIndex);
     internal bool CollisionEnabled => !Finished && State == 1 && !_enemyHitPending;
     internal int ZHigh { get; private set; }
     private Vector2 _precisePosition;
@@ -30,6 +40,7 @@ internal partial class SwitchHookItem : TransitionOffsetNode2D
     private bool _chainCreated;
     internal bool ChainAllocated => _chainCreated;
     private int _chainCounter = 3;
+    internal int ChainCounter => _chainCounter;
     internal int State { get; private set; }
     // Native Item.subid distinguishes a grabbed tile (1) from an object (0).
     internal int NativeSubId { get; private set; }
@@ -64,6 +75,15 @@ internal partial class SwitchHookItem : TransitionOffsetNode2D
         _chainAnimation = new EnemyAnimationPlayer(this, 1);
         _chainAnimation.Load(OracleGraphicsCache.LoadImage(AgesGameContent.AssetRoot + $"gfx/{chain.Sprite}.png"),
             [chain.Animation], chain.TileBase, chain.OamFlags & 7);
+        ZIndex = ObjectDrawPriority.BehindLinkZIndex; // objectSetVisible82
+        _chainSprite = new Sprite2D
+        {
+            Centered = false,
+            ZAsRelative = false,
+            ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex, // objectSetVisible83
+            Visible = false
+        };
+        AddChild(_chainSprite);
         Visible = false;
     }
 
@@ -87,6 +107,7 @@ internal partial class SwitchHookItem : TransitionOffsetNode2D
         Finished = true;
         Visible = false;
         ChainVisible = false;
+        _chainSprite.Visible = false;
         QueueRedraw();
     }
 
@@ -115,7 +136,7 @@ internal partial class SwitchHookItem : TransitionOffsetNode2D
                 _enemyHitPending = false;
                 State = 3;
                 Substate = 0;
-                _controller!.Player.ClearInteractionKnockback(clearInvincibility: true);
+                _controller!.Player.ResetLinkInvincibility();
                 return;
             }
             if (_objectCollisionPending) { Retract(); return; }
@@ -134,12 +155,16 @@ internal partial class SwitchHookItem : TransitionOffsetNode2D
                     NativeSubId = 1;
                     State = 3;
                     Substate = 0;
-                    _controller.Player.ClearInteractionKnockback(clearInvincibility: true);
+                    _controller.Player.ResetLinkInvincibility();
                 }
                 else Retract();
                 return;
             }
-            if (!_chainCreated && chainSlotAvailable()) _chainCreated = true;
+            if (!_chainCreated && chainSlotAvailable())
+            {
+                _chainCreated = true;
+                _chainCounter = 3; // ITEM$0b state zero initializes the draw cycle.
+            }
             PlayFlightSound();
             Move();
         }
@@ -158,6 +183,7 @@ internal partial class SwitchHookItem : TransitionOffsetNode2D
                     Counter = _level.RetractedFrames;
                     Visible = false;
                     ChainVisible = false;
+                    _chainSprite.Visible = false;
                 }
             }
             else
@@ -256,11 +282,15 @@ internal partial class SwitchHookItem : TransitionOffsetNode2D
         if (!parentActive) Delete();
         if (Finished || State == 2 && Substate == 1) _chainCreated = false;
         if (Finished || !_chainCreated || State == 2 && Substate == 1)
-        { ChainVisible = false; return; }
+        { ChainVisible = false; _chainSprite.Visible = false; return; }
         ChainZHigh = ZHigh;
         if (--_chainCounter == 0) _chainCounter = 3;
         ChainPosition = new(ChainComponent(Position.X, linkPosition.X, 0), ChainComponent(Position.Y, linkPosition.Y, 3));
         ChainVisible = true;
+        _chainSprite.Visible = true;
+        _chainSprite.Texture = _chainAnimation.CurrentTexture;
+        _chainSprite.Position = _chainAnimation.CurrentOffset + ChainPosition - Position +
+            Vector2.Down * ChainZHigh + TransitionDrawOffset;
         QueueRedraw();
     }
     private int ChainComponent(float hook, float link, int offset)
@@ -277,8 +307,6 @@ internal partial class SwitchHookItem : TransitionOffsetNode2D
                 DrawTexture(_tileTexture, new Vector2(-8, -8 + ZHigh) + TransitionDrawOffset);
             else DrawTexture(_animation.CurrentTexture, _animation.CurrentOffset + TransitionDrawOffset);
         }
-        if (ChainVisible)
-            DrawTexture(_chainAnimation.CurrentTexture,
-                _chainAnimation.CurrentOffset + ChainPosition - Position + Vector2.Down * ChainZHigh + TransitionDrawOffset);
+
     }
 }

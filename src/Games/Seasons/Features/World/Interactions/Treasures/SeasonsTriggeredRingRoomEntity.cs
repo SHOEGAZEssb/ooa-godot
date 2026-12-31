@@ -5,7 +5,6 @@ internal sealed class SeasonsTriggeredRingRoomEntity : INativeInteractionRoomEnt
     IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity
 {
     internal const int GreenJoy = 0x0d, RandomDig = 0x18;
-    private const int ParameterOverride = 0x78, ExplicitRing = 0x40;
     private readonly RoomEntityManager _world;
     private readonly GroundTreasureGrantRequest _reward;
     private readonly int _ringTier;
@@ -63,9 +62,7 @@ internal sealed class SeasonsTriggeredRingRoomEntity : INativeInteractionRoomEnt
         // randomRingDigSpot rolls before createRingTreasure, even on a failed allocation.
         int parameter = _randomRings?.SelectRing(_ringTier, _world.NextRandomValue()) ?? _reward.InventoryParameter;
         if (!_world.InteractionSlotAvailable) return;
-        var ring = _world.SpawnGroundTreasure(_reward with { InventoryParameter = parameter });
-        var child = new NativeInteractionState(_world.RuntimeState, _world.InteractionSlot(ring));
-        child[ParameterOverride] = ExplicitRing | parameter;
+        _world.SpawnGroundTreasure(_reward with { InventoryParameter = parameter });
         Finished = true;
     }
 }

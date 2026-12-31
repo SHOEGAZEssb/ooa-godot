@@ -30,6 +30,15 @@ public sealed partial class ValidationRoot
             {
                 var old=native.Word(at+12);for(int i=0;i<4;i++)native[0xcec0+i]=(byte)(0xa5+i);
                 native.AdvanceParts(_entities.FrameCounter);updates++;if(native[at]!=0&&old!=native.Word(at+12))moves++;
+                if (native[at] != 0)
+                {
+                    var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["part"][(at-0xd0c0)/256].fields;
+                    FailIf(!fields.TryGetValue("visible_flags",out var flags) || Convert.ToInt32(flags)!=native[at+0x1a],
+                        $"Beam actual visibility flags {flags}/{native[at+0x1a]}.");
+                    if (actor.Visible)
+                        FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=native[at+0x1c],
+                            $"Beam actual renderer palette {palette}/{native[at+0x1c]}.");
+                }
                 var position=SomariaPrivate<OracleObjectPosition>(actor,"_position");
                 var velocity=SomariaPrivate<OracleObjectVelocity>(actor,"_velocity");
                 FailIf(actor.Finished!=(native[at]==0)||!actor.Finished&&(

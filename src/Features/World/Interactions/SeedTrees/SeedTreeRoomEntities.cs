@@ -2,13 +2,15 @@
 namespace Oracles;
 
 internal sealed class SeedTreeControllerRoomEntity(
-    SeedTreeController controller, Action<SeedTreeController, int> initialize)
+    SeedTreeController controller, int subId, Action<SeedTreeController, int> initialize)
     : RoomEntityAdapter<SeedTreeController>(
         controller, controller.SetTransitionDrawOffset, NativeObjectPool.Enemy),
         IFixedRoomEntity, IRoomEntityLifetime, INativeEnemySlotRoomEntity,
         IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     public bool Finished => Entity.Finished;
+    internal int NativeSubId => subId;
+    internal int NativeState => _initialized ? 1 : 0;
     private int _slot = -1;
     private bool _initialized;
     // bank0._updateEnemiesIfStateIsZero admits the tree during the destination fade.

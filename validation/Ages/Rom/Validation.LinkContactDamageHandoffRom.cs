@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Oracles;
 
 public sealed partial class ValidationRoot
@@ -7,7 +5,6 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateLinkContactDamageHandoffRom()
     {
-        FieldInfo fraction = typeof(Player).GetField("_damageAccumulator", BindingFlags.Instance | BindingFlags.NonPublic)!;
         int hostCase = 0;
         foreach (var (ring, gate, outcome, partId) in new[]
         {
@@ -16,13 +13,21 @@ public sealed partial class ValidationRoot
             ((int)RingId.Steadfast, "palette", 0, 0x19), ((int)RingId.PowerL1, "sword", 0, 0x19),
             ((int)RingId.BlueHoly, "normal", 0, 0x19), (0xff, "normal", 1, 0x19), (0xff, "normal", 2, 0x19),
             (0xff, "disabled", 1, 0x19), (0xff, "text", 1, 0x19),
+            (0xff, "underwater", 0, 0x19),
             (0xff, "normal", 0, 0x18), (0xff, "normal", 0, 0x1a)
         })
         foreach (bool batched in RomHostSchedules(hostCase++))
         {
             var save = OracleSaveData.CreateStandardGame(OracleGame.Ages);
             save.WriteWramByte(0xc6aa, (byte)(outcome == 0 ? 0x20 : 1)); save.WriteWramByte(0xc6ab, 0x30);
-            InitializeTransientSession(save); LoadValidationRoom(0, 0x33); _entities.Clear();
+            InitializeTransientSession(save);
+            bool underwater = gate == "underwater";
+            LoadValidationRoom(underwater ? 2 : 0, underwater ? 0x90 : 0x33); _entities.Clear();
+            if (underwater)
+            {
+                _inventory.GiveTreasure(TreasureId.Flippers, 0);
+                _inventory.GiveTreasure(TreasureId.MermaidSuit, 0);
+            }
             _inventory.GiveTreasure(TreasureId.RingBox, 1);
             if (ring != 0xff) _inventory.GrantAppraisedRingForDebug(ring);
             if (outcome == 2) _inventory.GiveTreasure(TreasureId.Potion, 0);
@@ -30,12 +35,13 @@ public sealed partial class ValidationRoot
             _inventory.EquipA(gate == "sword" ? TreasureId.Sword : 0); _inventory.EquipB(0);
             for (int y = 0; y < 8; y++)
             for (int x = 0; x < 10; x++)
-                _currentRoom.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), 0x2c,
+                _currentRoom.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), underwater ? (byte)0xa0 : (byte)0x2c,
                     x is 0 or 9 || y is 0 or 7 ? (byte)0x0f : (byte)0, 0);
             _player.WarpTo(new(80, 64)); _player.Face(Vector2I.Right);
             var seed = _random.CaptureState();
             var rom = new SomariaRom(_saveData, seed, _currentRoom, 1, 80, 64) { HostilePartsEnabled = true };
             rom[0xd009] = 0xff; rom.InitializeLinkGameplay();
+            if (underwater) { rom[0xd004] = 0; rom[0xd009] = 0; }
             var sounds = _sound.AttachPlayRequestAudit();
             bool frozen = false, attack = gate == "sword";
             var restriction = new EnemyGrabValidationRestriction { Frozen = false };
@@ -55,13 +61,26 @@ public sealed partial class ValidationRoot
                     rom.UpdateGameplay(edge, held, 0xff, _entities.FrameCounter); edge = 0;
                     string context = $"Contact PART${partId:x2} queue ring=${ring:x2} gate={gate} outcome={outcome} batch={batched} update={++update}";
                     FailIf(_player.HealthQuarters != rom[0xc6aa] || (_player.PendingContactDamageRaw & 0xff) != rom[0xd025] ||
-                        _player.NativeContactSignal != (rom[0xd02a] != 0) || (int)fraction.GetValue(_player)! != rom[0xd029] ||
+                        _player.NativeContactSignal != (rom[0xd02a] != 0) || _player.NativeDamageAccumulator != rom[0xd029] ||
                         _inventory.HasTreasure(TreasureId.Potion) != ((rom[0xc69f] & 0x80) != 0) || _player.IsDying != (rom[0xcdd5] != 0),
-                        $"{context}: health/pending byte/contact lifetime/fraction/potion/death differs: runtime={_player.HealthQuarters}/${_player.PendingContactDamageRaw & 0xff:x2}/{_player.NativeContactSignal}/${(int)fraction.GetValue(_player)!:x2}, native={rom[0xc6aa]}/${rom[0xd025]:x2}/${rom[0xd02a]:x2}/${rom[0xd029]:x2}.");
+                        $"{context}: health/pending byte/contact lifetime/fraction/potion/death differs: runtime={_player.HealthQuarters}/${_player.PendingContactDamageRaw & 0xff:x2}/{_player.NativeContactSignal}/${_player.NativeDamageAccumulator:x2}, native={rom[0xc6aa]}/${rom[0xd025]:x2}/${rom[0xd02a]:x2}/${rom[0xd029]:x2}.");
                     FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f) ||
                         _player.KnockbackFrames != rom[0xd02d] || _player.InvincibilityFrames != unchecked((sbyte)rom[0xd02b]) ||
                         _player.IsAttacking != Enumerable.Range(0xd2, 3).Any(page => rom[page << 8] != 0 && rom[(page << 8) + 1] == 5),
                         context + ": fixed movement/recoil/invincibility/retained Sword differs.");
+                    if (gate == "normal" && outcome == 0 && rom[0xd02d] != 0 && rom[0xd004] == 1)
+                    {
+                        var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                        foreach(var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("collision_type",0x24) })
+                            FailIf(!physical.TryGetValue(field,out var value) || Convert.ToInt32(value)!=rom[0xd000+offset],
+                                context + $": original recoil retains {field} {value}/{rom[0xd000+offset]}.");
+                    }
+                    if (underwater && rom[0xd02d] > 0 && rom[0xd004] == 1)
+                    {
+                        var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                        FailIf(!physical.TryGetValue("var3e",out var impulse) || Convert.ToInt32(impulse) != rom[0xd03e],
+                            context + ": original grounded recoil retains actual Mermaid impulse before its velocity row.");
+                    }
                     bool finished = ordinaryShot?.Finished ?? zoraShot?.Finished ?? true;
                     if (ordinaryShot is not null || zoraShot is not null)
                         FailIf(finished == (rom[0xd0c0] != 0), context + ": deferred PART deletion differs.");
@@ -100,6 +119,9 @@ public sealed partial class ValidationRoot
                     Step();
                     FailIf(rom[0xd025] == 0 || _player.HealthQuarters != health || !(_player.NativeContactSignal && rom[0xd02a] != 0),
                         $"Actual PART${partId:x2} post-object contact must publish raw damage/counters without changing health or consuming its ring.");
+                    if (ordinaryShot is not null)
+                        FailIf(_player.NativeContactMask != rom[0xd02a],
+                            "The actual ordinary projectile must publish its source reaction mask.");
                     // declared inventory-equipment boundary between publication
                     // and consumption. Source protections were already sampled.
                     if (ring != 0xff)

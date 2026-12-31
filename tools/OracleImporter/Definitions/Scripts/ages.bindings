@@ -216,6 +216,21 @@ use scriptHelper:nayruScript11
   at 4 handler=FaceLinkLeft
   at 10 handler=EndingSignal
 
+table cutscenes/room149_boy_commands global
+use scripts:boySubid0eScript
+  at 0 actor=Actor
+use scripts:boySubid0cScript skip=6
+  at 0 actor=Actor animation=96/5a653
+  at 2 handler=Throw:@dec3
+
+table cutscenes/room149_father_commands global
+use scripts:villagerSubid0cScript
+  at 0 actor=Actor
+use scripts:villagerSubid09Script
+  at 1 actor=Actor animation=96/5a5a6
+use scripts:villagerThrowBallAnimation as=villagerSubid09Script
+  at 0 handler=Throw:@dec3
+
 table cutscenes/black_tower_ending_restored-boy_commands
 use scripts:boySubid0cScript
   at 0,4 actor=Actor
@@ -2844,3 +2859,53 @@ on asm15 handler=@helper
 on jumptable_objectbyte host=JumpTableYield handler=@first group=Count3
 on writememory handler=@first
 use scripts:interaction6b_subid0aScript
+
+
+table cutscenes/enemy_shutter_commands global
+on setangle,setcollisionradii host=Default actor=Self
+on scriptjump host=Default
+on jumpifnoenemies host=BranchYield handler=EnemyCount
+on checknoenemies host=Gate handler=NoEnemies
+on checknotcollidedwithlink_ignorez host=Gate handler=ClearIgnoringHeight
+on asm15 host=Native handler=UpdateRespawn
+on setstate,incstate host=NativeYield handler=State:@hex1
+use commonScripts:doorController_shutUntilEnemiesDead_up
+use commonScripts:doorController_shutUntilEnemiesDead_right
+use commonScripts:doorController_shutUntilEnemiesDead_down
+use commonScripts:doorController_shutUntilEnemiesDead_left
+use commonScripts:doorController_shutUntilEnemiesDead
+use commonScripts:doorController_open
+use commonScripts:doorController_updateRespawnWhenLinkNotTouching
+
+on jumptable_memoryaddress host=JumpTableYield handler=DoorDecision group=Count3
+use commonScripts:doorController_controlledByTriggers_up
+use commonScripts:doorController_controlledByTriggers_right
+use commonScripts:doorController_controlledByTriggers_down
+use commonScripts:doorController_controlledByTriggers_left
+use commonScripts:doorController_controlledByTriggers
+  at 1 handler=DecideTriggerAction
+
+on jumptable_memoryaddress host=JumpTableYield handler=DoorDecision group=Count2
+use commonScripts:doorController_minecartDoor_up
+use commonScripts:doorController_minecartDoor_right
+use commonScripts:doorController_minecartDoor_down
+use commonScripts:doorController_minecartDoor_left
+use commonScripts:doorController_minecart
+  at 0 handler=CheckMinecartTrack
+use commonScripts:doorController_openOnMinecartCollision
+  at 0 handler=CheckMinecartCollision
+use commonScripts:doorController_closeDoorWhenLinkNotTouching
+use commonScripts:doorOpenerScript
+
+on xorcfc0bit host=NativeYield handler=FlipEntryScratch
+use commonScripts:doorController_closeAfterLinkEnters_up
+use commonScripts:doorController_closeAfterLinkEnters_right
+use commonScripts:doorController_closeAfterLinkEnters_down
+use commonScripts:doorController_closeAfterLinkEnters_left
+use commonScripts:doorController_closeDoorWhenLinkNotTouchingAndFlipcfc0
+
+# Shared INTERAC_ESSENCE state6 uses this exact native command stream.
+table cutscenes/essence_get_commands
+use commonScripts:essenceScript_essenceGetCutscene
+  at 1 handler=StartSwirl
+  at 11 handler=StopSwirl

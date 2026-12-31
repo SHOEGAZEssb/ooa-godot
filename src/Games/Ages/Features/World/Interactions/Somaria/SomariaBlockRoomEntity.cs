@@ -2,10 +2,10 @@
 namespace Oracles;
 
 internal sealed class SomariaBlockRoomEntity : IRoomEntity, IFixedRoomEntity,
-    IRoomEntityLifetime, INativeBraceletRoomEntity
+    IRoomEntityLifetime, INativeBraceletRoomEntity, IScrollPersistentRoomEntity
 {
-    private readonly OracleRoomData _room;
-    private readonly int _group;
+    private OracleRoomData _room;
+    private int _group;
     private readonly Func<long> _tick;
     private readonly BraceletGrabGeometry _grab = new(AgesGameContent.AssetRoot);
     private Action<INativeBraceletRoomEntity>? _publish;
@@ -14,6 +14,13 @@ internal sealed class SomariaBlockRoomEntity : IRoomEntity, IFixedRoomEntity,
     internal SomariaBlock Block { get; }
     public Node2D Node => Block;
     public bool Finished => Block.Finished;
+    public bool PersistsAcrossScroll => Block.RetainedAcrossScroll;
+    public void EnterRoom(OracleRoomData room)
+    {
+        Block.EnterRoom(room);
+        _room = room;
+        _group = room.Group;
+    }
 
     internal SomariaBlockRoomEntity(OracleRoomData room, int group, Player player,
         Vector2 position, int z, Func<long> tick, Action<int> sound,

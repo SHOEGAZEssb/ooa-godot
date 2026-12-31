@@ -3,6 +3,40 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateSharedSparkFairyAllocationRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                world.Clear();
+                player.WarpTo(new(120,72));
+                var reference = SharedNativeEnemyReference(rooms, player, EnemyId.Spark);
+                // Declared original terminal transformation boundary, the
+                // source enemy stateA observes related puff parameter $ff
+                // and calls ecom_spawnProjectile/getFreePartSlot.
+                const int enemy = 0xd080, puff = 0xd240, fairy = 0xd0c0;
+                reference[enemy] = 1; reference[enemy+1] = EnemyId.Spark;
+                reference[enemy+4] = 0x0a;
+                reference[enemy+0x0b] = 40; reference[enemy+0x0d] = 72;
+                reference.Word(enemy+0x18,puff);
+                reference[puff] = 1; reference[puff+0x21] = 0xff;
+                reference.AdvanceEnemies(world.FrameCounter);
+                FailIf(reference[enemy] != 0 || reference[fairy] == 0 || reference[fairy+1] != 1,
+                    $"{game}: source Spark stateA must allocate fairy before deletion.");
+                // The live gameplay transformation calls this same checked
+                // allocator (existing full gameplay test covers its timing).
+                world.TryCreateSparkFairy(new Vector2(72,40),0);
+                var actual = TasObjectSlots.Capture(session,player,true).Slots["part"][0];
+                FailIf(!actual.fields.TryGetValue("enabled",out var enabled) || Convert.ToInt32(enabled) != reference[fairy],
+                    $"{game}: source Spark fairy enabled differs.");
+            });
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateSharedArmosInitializationRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -69,6 +103,9 @@ public sealed partial class ValidationRoot
                     $"{game}: spawner state zero must initialize before scanning tiles.");
                 Step();
                 var actor = world.Entities<ArmosCharacter>().Single();
+                var childSlot = TasObjectSlots.Capture(session, link, true).Slots["enemy"][1];
+                FailIf(!childSlot.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[child],
+                    $"Armos actual spawned body enabled differs: {enabled}/{native[child]}.");
                 FailIf(native[spawner] != 0 || native[child + 1] != EnemyId.Armos ||
                     native[child + 2] != 0x80 || native[child + 4] != 8 ||
                     actor.State != ArmosState.Waiting || actor.Health != native[child + 0x29] ||
@@ -100,7 +137,7 @@ public sealed partial class ValidationRoot
                 Step();
                 FailIf(actor.State != ArmosState.Waiting || !actor.NativeHitPending ||
                     native[child + 0x2a] != 0x80 || native[0xd02b] != 0 ||
-                    !link.NativeContactSignal || native[0xd02a] == 0 ||
+                    !link.NativeContactSignal || native[0xd02a] == 0 || link.NativeContactMask != native[0xd02a] ||
                     link.Inventory.HealthQuarters != health,
                     $"{game}: statue contact must latch a harmless Link hit before activation.");
                 for (int visit = 0; visit < 68; visit++)
@@ -127,10 +164,26 @@ public sealed partial class ValidationRoot
                     FailIf((int)actor.State != native[child + 4] || actor.Counter != native[child + 6] ||
                         actor.Position != new Vector2(native.Word(child + 0x0c), native.Word(child + 0x0a)) / 256,
                         $"{game}: shared red Armos visit {visit + 1} state/counter/position differs from the original.");
+                    if (actor.Visible && actor.State is ArmosState.Flickering or ArmosState.ChoosingDirection or ArmosState.Moving)
+                    {
+                        var slot = TasObjectSlots.Capture(session, link, true).Slots["enemy"][1];
+                        foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a), ("oam_flags",0x1c) })
+                            FailIf(!slot.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[child+offset],
+                                $"{game}: shared red Armos actual render {field} differs on visit {visit + 1}.");
+                    }
                 }
                 FailIf(!actor.CollisionEnabled || actor.ActiveCollisionMode != native[child + 0x25] ||
                     room.GetMetatile(center) != floorTile || native[0xcf00 + room.GetPackedPosition(center)] != floorTile,
                     $"{game}: red Armos must activate using its own ROM's collision mode and tile replacement.");
+                // Isolate the source enemyDie boundary after real activation.
+                // The native child's health is exhausted on the next visit.
+                actor.Health = 0; actor.KillFromParent();
+                native[child + 0x29] = 0;
+                Step();
+                var death = TasObjectSlots.Capture(session, link, true).Slots["part"][0];
+                FailIf(native[child] != 0 || native[0xd0c1] != 2 ||
+                    !death.fields.TryGetValue("enabled", out var deathEnabled) || Convert.ToInt32(deathEnabled) != native[0xd0c0],
+                    $"{game}: spawned Armos death must copy the actual source ENEMY enabled byte.");
             });
     }
 }

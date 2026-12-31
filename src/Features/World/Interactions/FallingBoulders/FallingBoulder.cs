@@ -29,6 +29,17 @@ internal sealed partial class FallingBoulder : TransitionOffsetNode2D
     internal OracleObjectPosition FixedPosition => _position;
     internal Texture2D CurrentTexture => _animation.CurrentTexture;
     internal int PartSlot { get; private set; }
+    private int _nativeVisibleFlags;
+    internal int NativeVisibleFlags => _nativeVisibleFlags;
+    internal int NativeRenderOamFlags =>
+        (PartGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x45) & 0xf8) | _animation.BasePalette;
+    internal override void ClearNativeScrollVisibility()
+    {
+        _nativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
+    }
+    internal const int PlanarSpeed = 0x32;
+    internal Vector2 NativeOrigin => _origin;
     internal bool ShadowDrawn => Visible && Z < 0 && ((_frameCounter ^ PartSlot) & 1) != 0 &&
         (_room.TilesetFlags & (int)TilesetFlags.Sidescroll) == 0 && 16 - _worldToScreen(Vector2.Zero).Y < 0x97;
 
@@ -78,7 +89,7 @@ internal sealed partial class FallingBoulder : TransitionOffsetNode2D
                 break;
             case 2:
                 if (OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, 0x20)) Bounce();
-                _position = NativeObjectMovement.ApplySpeed(_movementMemory, _position, 0x32, Angle);
+                _position = NativeObjectMovement.ApplySpeed(_movementMemory, _position, PlanarSpeed, Angle);
                 Position = _position.PixelPosition;
                 if (Position.Y < 0x88) _animation.Advance();
                 else
@@ -88,6 +99,7 @@ internal sealed partial class FallingBoulder : TransitionOffsetNode2D
                     // the source restores only yh/xh. Fractions, Z and animation survive.
                     RestoreHighBytes();
                     Visible = false;
+                    _nativeVisibleFlags &= 0x7f; // objectSetInvisible retains the low bits.
                 }
                 break;
             default:
@@ -112,6 +124,7 @@ internal sealed partial class FallingBoulder : TransitionOffsetNode2D
         do { value = _random.Next().Value & 7; } while (value == 7);
         Angle = value + 0x0d;
         Visible = true;
+        _nativeVisibleFlags = 0xc1; // source bounce enables the terrain-shadow draw flag.
         _sound(SoundId.SndRumble); // SND_RUMBLE, fallingBoulderSpawner.s:@bounceRandomlyDownwards.
     }
 

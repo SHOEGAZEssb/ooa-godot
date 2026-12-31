@@ -68,6 +68,12 @@ public sealed partial class ValidationRoot
                     {
                         int slot = 0xd080 + i * 0x100;
                         var actor = actors[i];
+                        if (actor.Visible)
+                        {
+                            var physical = TasObjectSlots.Capture(session,player,true).Slots["enemy"][i];
+                            FailIf(!physical.fields.TryGetValue("visible_flags",out var draw) || Convert.ToInt32(draw)!=native[slot+0x1a],
+                                $"{game}: Leever slot {i}, logical visit {visits}: actual draw flags {draw}/{native[slot+0x1a]}.");
+                        }
                         FailIf((int)actor.State != native[slot + 4] || actor.Counter != native[slot + 6] || actor.Health != native[slot + 0x29] ||
                             actor.Position != new Vector2(native.Word(slot + 12) / 256f, native.Word(slot + 10) / 256f) ||
                             actor.Visible != ((native[slot + 0x1a] & 0x80) != 0) ||

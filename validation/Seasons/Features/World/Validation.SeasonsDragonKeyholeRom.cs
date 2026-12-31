@@ -133,6 +133,20 @@ public sealed partial class ValidationRoot
                         effect.State != rom[sprite+4] || effect.Counter != rom[sprite+6] ||
                         (effect.ZFixed & 0xffff) != rom.Word(sprite+0x0e) || (effect.SpeedZ & 0xffff) != rom.Word(sprite+0x14)),
                         $"{context}: key sprite state {effect?.State}/{rom[sprite+4]}, counter {effect?.Counter}/{rom[sprite+6]}.");
+                    if (effect is not null)
+                    {
+                        var physical=TasObjectSlots.Capture(root._gameplaySession!,s.Link,true).Slots["interaction"][3].fields;
+                        foreach(var (field,offset) in new (string,int)[]{("enabled",0),("visible_flags",0x1a)})
+                            FailIf(!physical.TryGetValue(field,out var value)||Convert.ToInt32(value)!=rom[sprite+offset],
+                                context + $": source key sprite {field} differs.");
+                        if(effect.State!=0)
+                        {
+                            FailIf(!physical.TryGetValue("speed_z",out var velocity)||(Convert.ToInt32(velocity)&0xffff)!=rom.Word(sprite+0x14),
+                                context + ": source key sprite velocity differs.");
+                            FailIf(!physical.TryGetValue("oam_flags",out var palette)||Convert.ToInt32(palette)!=rom[sprite+0x1c],
+                                context + $": source key sprite palette {palette}/{rom[sprite+0x1c]} differs.");
+                        }
+                    }
                     if (effect is { State: not 0 })
                     {
                         byte header = InteractionGraphicsHeaders.For(s.Rooms.AssetRoot).Get(InteractionId.OverworldKeySprite, effect.SubId);

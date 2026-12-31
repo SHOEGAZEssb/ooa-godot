@@ -48,6 +48,9 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
     public int ZFixed => _zFixed;
     public int CurrentCommandUpdates => _commandUpdates;
     public int Instruction => _instruction;
+    // Expose an outstanding one-level call only; the native interpreter
+    // stores a single return word and leaves stale bytes after returning.
+    internal int? ActiveSingleReturnInstruction => Active && _returns.Count == 1 ? _returns.Peek() : null;
     public CutsceneCommand? CurrentCommand =>
         Active && _instruction < _commands.Count ? _commands[_instruction] : null;
 
@@ -354,6 +357,7 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
 
             case CutsceneEnterGenericNpcCommand transfer:
                 // the shared ROM routine retains the calling interaction in D.
+                host.EnterGenericNpc(transfer.Actor);
                 _genericNpcActor = transfer.ActorId;
                 _commands = CutsceneCommandCatalog.Load(CutsceneCommandCatalog.GenericNpcPath);
                 _nextInstruction = 0;
@@ -503,9 +507,12 @@ internal sealed class CutsceneCommandRunner(ICutsceneCommandHost host, NativeInt
                 return host.TryRegisterActorButton(owner, replace: true) ? CommandResult.Continue : CommandResult.Block;
 
             case CutsceneCheckAButtonCommand button:
-                return host.TryConsumeActorButton(_genericNpcActor ?? button.ActorId)
-                    ? CommandResult.Continue
-                    : CommandResult.Block;
+                if (!host.TryConsumeActorButton(_genericNpcActor ?? button.ActorId))
+                    return CommandResult.Block;
+                // scriptCmd_checkAButton clears the actor latch, writes the
+                // active Link object's protection, then advances the script.
+                host.OnNativeActorButtonConsumed();
+                return CommandResult.Continue;
 
             case CutsceneSetSpeedCommand speed:
                 SetNativeActorSpeed(speed.ActorId, speed.Speed);

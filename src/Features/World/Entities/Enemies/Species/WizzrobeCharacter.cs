@@ -35,7 +35,8 @@ internal sealed partial class WizzrobeCharacter : EnemyCharacter, ISwitchHookEne
     {
         AssetRoot = record.AssetRoot;
         Record = record; _room = room; _random = random; _memory = memory; _camera = camera;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true,
+            animationNativeCursors: EnemyDefinitionDatabase.For(record.AssetRoot).AnimationCursors(record.Id, record.SubId));
         _movement = new(this, room);
         // enemyCode40 uses the ordinary animated hazard handler after recoil,
         // even though its normal hazard check uses the non-animated variant.

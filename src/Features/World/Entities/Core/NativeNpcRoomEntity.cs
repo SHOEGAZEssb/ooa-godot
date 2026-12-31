@@ -8,6 +8,8 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
     private readonly Func<int, string> _animation, _text;
     private readonly Action<NativeNpcRoomEntity, Player>? _initialize;
     private NativeInteractionState _state = null!;
+    private bool _nativeOamFlagsPublished;
+    internal int? WrittenNativeOamFlags => _nativeOamFlagsPublished ? ReadByte(0x5c) : null;
     protected override bool Initialized
     {
         get => _state is not null && _state[0x44] != 0;
@@ -41,6 +43,7 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
         }
         _state = new(_memory, slot);
         _state.Clear();
+        _nativeOamFlagsPublished = false;
         var source = Entity.Record;
         _state[0x40] = 1; _state[0x41] = source.Id; _state[0x42] = source.SubId; _state[0x43] = source.Var03;
         _state.Position = position;
@@ -53,7 +56,11 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
     internal void WriteByte(int offset, int value)
     {
         _state[offset] = value;
-        if (offset == 0x5c) Entity.SetBasePalette(value & 7);
+        if (offset == 0x5c)
+        {
+            _nativeOamFlagsPublished = true;
+            Entity.SetBasePalette(value & 7);
+        }
         ObjectByteWritten(offset, value);
         Entity.ProjectNativePosition();
     }

@@ -29,10 +29,26 @@ public sealed partial class ValidationRoot
                     FailIf(native[at+1]!=0x8c||actor.State!=native[at+4]||actor.Substate!=native[at+5]||actor.Counter!=native[at+6]||actor.Position!=new Vector2(native[at+13],native[at+11])||
                         actor.ZFixed!=(short)native.Word(at+14),source+$" update{update}: native meat state, counter, coordinate or Z differs (slot{at:x4}, state{actor.State}/{native[at+4]}, sub{actor.Substate}/{native[at+5]}, counter{actor.Counter}/{native[at+6]}, position{actor.Position}/{native[at+13]},{native[at+11]}, z{actor.ZFixed}/{(short)native.Word(at+14)}).");
                 }
+                var linkSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                if (_player.IsCarryingObject && meat.Lifted)
+                    FailIf(!linkSlot.fields.TryGetValue("related_obj2", out var held) || held is not int pointer ||
+                        pointer != native.Word(0xd018), source + $" update{update}: carried meat's native relation differs.");
+                else
+                    FailIf(linkSlot.fields.ContainsKey("related_obj2"), source + $" update{update}: released meat retains a live relation.");
                 bool item=native[0xdc00]!=0;FailIf(_entities.ReservedBraceletChildActive!=item,source+$" update{update}: reserved ITEM C lifetime differs.");
                 if(item)
                 {
                     var motion=meat.ReservedThrow!;
+                    var child = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["item"].Single(slot => slot.address == 0xdc00);
+                    foreach (var (field, expected) in new (string, int)[]
+                    {
+                        ("enabled", native[0xdc00]), ("id", native[0xdc01]), ("subid", native[0xdc02]), ("state", native[0xdc04]),
+                        ("x_fixed", native.Word(0xdc0c)), ("y_fixed", native.Word(0xdc0a)),
+                        ("z_fixed", (short)native.Word(0xdc0e)), ("angle", native[0xdc09]),
+                        ("speed", native[0xdc10]), ("speed_z", (short)native.Word(0xdc14)), ("var39", native[0xdc39])
+                    })
+                        FailIf(!child.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != expected,
+                            $"{source} update{update}: reserved ITEM C captured {field} differs.");
                     FailIf(motion.Position!=new Vector2(native.Word(0xdc0c)/256f,native.Word(0xdc0a)/256f)||unchecked((ushort)motion.ZFixed)!=native.Word(0xdc0e)||motion.SpeedZ!=(short)native.Word(0xdc14)||motion.Speed!=native[0xdc10]||motion.Angle!=native[0xdc09],source+$" update{update}: source weight0 reserved throw differs.");
                 }
             });

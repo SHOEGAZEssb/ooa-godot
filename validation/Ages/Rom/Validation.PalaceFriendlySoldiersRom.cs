@@ -12,6 +12,26 @@ public sealed partial class ValidationRoot
         var placements = NpcDatabase.For(AgesGameContent.AssetRoot).AllRecords.Where(npc => npc.Id == 0x40 && npc.SubId == 0x0d).ToArray();
         FailIf(placements.Length != 16, "Palace $40:$0d must retain sixteen source placements.");
         foreach (NpcRecord placement in placements)
+        {
+            ReinitializeGameplayForValidation();
+            _saveData.SetGlobalFlag(AgesGlobalFlag.FinishedGame,false);
+            LoadValidationRoom(placement.Group,placement.Room);
+            var rejected = _entities.EntityAdapters<PalaceFriendlySoldierRoomEntity>().Single(actor=>actor.Npc.Record.Var03==placement.Var03);
+            int index=_entities.InteractionSlots.RequireIndex(rejected), address=0xd040+index*256;
+            var original = new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,
+                (int)_player.Position.X,(int)_player.Position.Y);
+            original[address]=1; original[address+1]=0x40; original[address+2]=0x0d; original[address+3]=(byte)placement.Var03;
+            original[address+0x0b]=(byte)placement.Y; original[address+0x0d]=(byte)placement.X;
+            var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][index].fields;
+            foreach(var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
+                FailIf(!fields.TryGetValue(name,out var value)||Convert.ToInt32(value)!=original[address+offset],
+                    "Pending pregame palace soldier must occupy its actual physical page before the predicate.");
+            _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter,lcdDisabled:true);
+            original.AdvanceInteractions(_entities.FrameCounter);
+            FailIf(original[address]!=0||_entities.InteractionSlots.Resolve(index) is not null,
+                "The original unfinished-game state-zero guard must release the placed soldier.");
+        }
+        foreach (NpcRecord placement in placements)
         foreach (bool batched in RomHostSchedules(placement.Var03))
         {
             ReinitializeGameplayForValidation();

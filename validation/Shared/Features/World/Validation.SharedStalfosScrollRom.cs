@@ -26,6 +26,7 @@ public sealed partial class ValidationRoot
                 foreach (var entity in world.EntityAdapters<IRoomEntity>().ToArray())
                     world.RetireEntity(entity);
                 world.ClearRecentEnemyDefeats();
+                EnemyPlacementReservations.BeginRoomParse(rooms.RuntimeState);
                 rooms.RuntimeState.SetField("wScrollMode", 8);
                 var seed = world.Random.CaptureState() with { Rng1 = 0xce, Rng2 = 1 };
                 world.Random.RestoreState(seed);
@@ -47,10 +48,11 @@ public sealed partial class ValidationRoot
                 native[0xff94] = seed.Rng1;
                 native[0xff95] = seed.Rng2;
                 const int at = 0xd080;
-                native[at] = 1;
-                native[at + 1] = EnemyId.Stalfos;
-                native.Word(at + 0x0a, (int)(position.Y * 256));
-                native.Word(at + 0x0c, (int)(position.X * 256));
+                native.ParseObjectStream([0xf7, 0, EnemyId.Stalfos, 0,
+                    (byte)position.Y, (byte)position.X, 0xff]);
+                FailIf(native[at] != 0x11 || !world.EnemySlots.NativeEnabledKnown(0) ||
+                    rooms.RuntimeState.ReadWramByte(at) != native[at],
+                    $"{game}: actual Stalfos placement must publish the checked enemy index.");
                 byte header = EnemyDefinitionDatabase.For(rooms.AssetRoot).GraphicsHeader(EnemyId.Stalfos);
 
                 for (int visit = 1; visit <= 4; visit++)
@@ -67,6 +69,26 @@ public sealed partial class ValidationRoot
                         while (pass.MoveNext())
                             if (pass.Current == header) transfers++;
                     var random = world.Random.CaptureState();
+                    FailIf(rooms.RuntimeState.ReadWramByte(at) != native[at],
+                        $"{game}: Stalfos enabled byte differs at visit {visit}.");
+                    FailIf(actor.Animation.RemainingUpdates != native[at + 0x20] ||
+                        actor.AnimationParameter != native[at + 0x21] || actor.NativeSpeed != native[at + 0x10] ||
+                        !actor.InitializationPending && actor.Animation.NativeAnimationPointer != native.Word(at + 0x22),
+                        $"{game}: Stalfos scroll visit {visit}: animation {actor.AnimationIndex}:{actor.Animation.RemainingUpdates}/{native[at+0x20]}, parameter {actor.AnimationParameter}/{native[at+0x21]}.");
+                    var speedSlot = TasObjectSlots.Capture(session, player, true).Slots["enemy"][0];
+                    foreach (var (field, offset) in new[] { ("collision_type", 0x24), ("collision_mode", 0x25),
+                        ("collision_radius_y", 0x26), ("collision_radius_x", 0x27), ("var3e", 0x3e), ("visible_flags", 0x1a) })
+                        FailIf(speedSlot.fields[field] is not int value || value != native[at + offset],
+                            $"{game}: Stalfos physical {field} differs at visit {visit}.");
+                    if (!actor.InitializationPending && actor.Visible)
+                        FailIf(!speedSlot.fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=native[at+0x1c],
+                            $"{game}: native Stalfos visible palette {palette}/{native[at+0x1c]:x2}.");
+                    FailIf(!actor.InitializationPending &&
+                        (speedSlot.fields["animation_pointer"] is not int cursor || cursor != native.Word(at + 0x22)),
+                        $"{game}: Stalfos source animation cursor differs at visit {visit}.");
+                    FailIf(actor.SpeedZ != unchecked((short)native.Word(at + 0x14)) ||
+                        speedSlot.fields["speed_z"] is not int speedZ || speedZ != actor.SpeedZ,
+                        $"{game}: Stalfos signed vertical velocity differs at visit {visit}.");
                     FailIf(transfers != (visit == 1 ? 1 : 0) || (int)actor.State != native[at + 4] ||
                         actor.Position != new Vector2(native.Word(at + 0x0c) / 256f, native.Word(at + 0x0a) / 256f) ||
                         random.Rng1 != native[0xff94] || random.Rng2 != native[0xff95] ||
@@ -161,11 +183,19 @@ public sealed partial class ValidationRoot
                     FailIf(nativeAlive != (world.EnemySlots.Resolve(0) is StalfosRoomEntity) ||
                         (native[part] != 0 && native[part + 1] == 0x12) != world.Entities<BurningEnemyPart>().Any(),
                         $"{game}: Stalfos/Ember slot lifetime differs at visit {visit}.");
+                    if (native[part] != 0 && native[part + 4] != 0 && native[part + 1] == 0x12)
+                    {
+                        var physical = TasObjectSlots.Capture(root._gameplaySession!,link,link.NativeObjectSlotAllocated).Slots["part"][(part >> 8) & 15];
+                        foreach(var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("oam_flags",0x1c) })
+                            FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[part+offset],
+                                $"{game}: original burning part {field} differs at visit {visit}.");
+                    }
                     if (!nativeAlive) return;
                     FailIf(actor.Health != native[at + 0x29] || actor.NativeHitPending != ((native[at + 0x2a] & 0x80) != 0) ||
                         unchecked((byte)actor.InvincibilityCounter) != native[at + 0x2b] || actor.StunCounter != native[at + 0x2e] ||
                         actor.CollisionEnabled != ((native[at + 0x24] & 0x80) != 0) ||
                         actor.ZFixed != unchecked((short)native.Word(at + 14)) ||
+                        actor.SpeedZ != unchecked((short)native.Word(at + 0x14)) ||
                         actor.Position != new Vector2(native.Word(at + 12), native.Word(at + 10)) / 256 ||
                         (int)actor.State != native[at + 4] || actor.Counter1 != native[at + 6],
                         $"{game}: Stalfos Ember visit {visit} HP {actor.Health}/{native[at+0x29]}, invincibility {(byte)actor.InvincibilityCounter}/{native[at+0x2b]}, stun {actor.StunCounter}/{native[at+0x2e]}, state {actor.State}/{native[at+4]}.");

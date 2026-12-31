@@ -46,9 +46,24 @@ public partial class ValidationRoot
                         SomariaPrivate<int>(trigger,"_counter") != rom[0xd246] ||
                         SomariaPrivate<byte>(trigger,"_originalTile") != rom[0xd259]) ||
                     _entities.RoomEnemyCount != rom[0xcdd1] || door.Finished != (rom[0xd340] == 0) ||
-                    SomariaPrivate<int>(door,"_counter") != rom[0xd346] ||
+                    door.NativeCounter != rom[0xd346] ||
                     _entities.BossEntrySignal != rom[0xcc93] || !sounds.Requests.SequenceEqual(rom.Sounds),
-                    $"{context}: trigger state/count runtime={SomariaPrivate<int>(trigger,"_state")}/{SomariaPrivate<int>(trigger,"_counter")}/{_entities.RoomEnemyCount}, native={rom[0xd244]}/{rom[0xd246]}/{rom[0xcdd1]}, saved=${SomariaPrivate<byte>(trigger,"_originalTile"):x2}/${rom[0xd259]:x2}; door={SomariaPrivate<DoorState>(door,"_state")}/{door.Finished}/{SomariaPrivate<int>(door,"_counter")}, native=${rom[0xd340]:x2}:${rom[0xd341]:x2}/${rom[0xd344]:x2}:{rom[0xd345]}/{rom[0xd346]}, signal={_entities.BossEntrySignal}/{rom[0xcc93]}, cues=[{string.Join(',',sounds.Requests)}]/[{string.Join(',',rom.Sounds)}].");
+                    $"{context}: trigger state/count runtime={SomariaPrivate<int>(trigger,"_state")}/{SomariaPrivate<int>(trigger,"_counter")}/{_entities.RoomEnemyCount}, native={rom[0xd244]}/{rom[0xd246]}/{rom[0xcdd1]}, saved=${SomariaPrivate<byte>(trigger,"_originalTile"):x2}/${rom[0xd259]:x2}; door={SomariaPrivate<DoorState>(door,"_state")}/{door.Finished}/{door.NativeCounter}, native=${rom[0xd340]:x2}:${rom[0xd341]:x2}/${rom[0xd344]:x2}:{rom[0xd345]}/{rom[0xd346]}, signal={_entities.BossEntrySignal}/{rom[0xcc93]}, cues=[{string.Join(',',sounds.Requests)}]/[{string.Join(',',rom.Sounds)}].");
+                if (!trigger.Finished)
+                {
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2];
+                    var fields = new System.Collections.Generic.Dictionary<string, int>
+                    {
+                        ["enabled"] = rom[0xd240], ["id"] = rom[0xd241], ["subid"] = rom[0xd242], ["state"] = rom[0xd244],
+                        ["x_fixed"] = rom.Word(0xd24c), ["y_fixed"] = rom.Word(0xd24a)
+                    };
+                    if (trigger.NativeState is 1 or 2)
+                    { fields["var18"] = rom[0xd258]; fields["var19"] = rom[0xd259]; }
+                    if (trigger.NativeState == 3) fields["counter1"] = rom[0xd246];
+                    foreach (var (field, value) in fields)
+                        FailIf(!captured.fields.TryGetValue(field, out var actual) || Convert.ToInt32(actual) != value,
+                            $"{context}: actual trigger field {field} differs.");
+                }
                 FailIf(RandomDiffers(seed, rom[0xff94], rom[0xff95], rom.RandomCalls),context+": shared RNG differs.");
             });
             _dialogue.ShowGameplayMessage("Pending push trigger",100); rom[0xcba0] = 1;

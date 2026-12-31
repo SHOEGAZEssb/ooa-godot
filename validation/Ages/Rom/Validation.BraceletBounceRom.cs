@@ -76,6 +76,12 @@ public sealed partial class ValidationRoot
                     if (active)
                     {
                         var actual = adapter.ReservedThrow!;
+                        var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["item"].Single(slot => slot.address == 0xdc00);
+                        FailIf(!captured.fields.TryGetValue("enabled", out var childEnabled) || Convert.ToInt32(childEnabled) != rom[0xdc00],
+                            $"Bracelet non-tile update={update}: actual child enabled differs.");
+                        FailIf(!captured.fields.TryGetValue("speed_z", out var speedZ) || Convert.ToInt32(speedZ) != unchecked((short)rom.Word(0xdc14)) ||
+                            !captured.fields.TryGetValue("var39", out var gravity) || Convert.ToInt32(gravity) != rom[0xdc39],
+                            $"Bracelet non-tile update={update}: actual vertical velocity/weight gravity differs; clone={System.Text.Json.JsonSerializer.Serialize(captured.fields)}, native={unchecked((short)rom.Word(0xdc14))}/{rom[0xdc39]}.");
                         Vector2 position = new(rom.Word(0xdc0c) / 256f, rom.Word(0xdc0a) / 256f);
                         FailIf(actual.Position != position || actual.ZFixed != unchecked((short)rom.Word(0xdc0e)) ||
                             actual.Speed != rom[0xdc10] || actual.SpeedZ != unchecked((short)rom.Word(0xdc14)) ||

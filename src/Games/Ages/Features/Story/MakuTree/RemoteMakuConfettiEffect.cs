@@ -96,6 +96,9 @@ internal sealed partial class RemoteMakuConfettiEffect : Node2D
         private int Subid => Past ? 1 : 0;
         internal int State => _native?[0x44] ?? 0;
         internal EnemyAnimationPlayer? Animation { get; private set; }
+        internal int? NativeRenderOamFlags => State == 2 && Animation is { } visual
+            ? (InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).GetInitialOamFlags(0x62, Subid) & 0xf8) | visual.BasePalette
+            : null;
         public bool Finished { get; private set; }
         public bool NativeInitializationPending => State == 0 && !Finished;
         public bool GraphicsOnlyOnRoomArrival => false;

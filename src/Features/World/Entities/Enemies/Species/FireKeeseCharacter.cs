@@ -5,7 +5,15 @@ internal partial class FireKeeseCharacter : EnemyCharacter, ITerrainShadowSource
 {
     internal override bool InitializationPending => State == 0;
 
-    int? ITerrainShadowSource.TerrainShadowZHigh => Record.SubId == 0 ? ZFixed >> 8 : null;
+    private bool _terrainEffectsEnabled;
+    int? ITerrainShadowSource.TerrainShadowZHigh => _terrainEffectsEnabled ? ZFixed >> 8 : null;
+    internal int NativeVisibleFlags => !_terrainEffectsEnabled ? 0 :
+        (Visible ? 0x80 : 0) | 0x40 | ObjectDrawPriority.ToVisibleBucket(ZIndex);
+    internal override void ClearNativeScrollVisibility()
+    {
+        _terrainEffectsEnabled = false;
+        base.ClearNativeScrollVisibility();
+    }
     private FireKeeseBehaviorProfile? _behaviorSourceCache;
     private FireKeeseBehaviorProfile _behavior => _behaviorSourceCache ??= FireKeeseBehaviorProfile.For(AssetRoot);
     private OracleRoomData _room = null!;
@@ -26,10 +34,19 @@ internal partial class FireKeeseCharacter : EnemyCharacter, ITerrainShadowSource
     internal int ZFixed { get; private set; }
     internal bool Lit { get; private set; } = true;
     internal int ScanPosition => _scanPosition;
+    internal int NativeTurnDirection => _rotation;
     internal Vector2 TorchPosition { get; private set; }
     internal int DamageQuarters => Lit ? _behavior.LitDamage : _behavior.UnlitDamage;
-    internal override Texture2D CurrentDrawTexture => !Lit && !DrawsDamagePalette
-        ? Animation.CurrentTextureForPalette(1) : base.CurrentDrawTexture;
+    // enemyCode39 changes the persistent palette on shedding/relighting.
+    // updateEnemies flashes palette 5 unless that retained palette is 5,
+    // in which case it flashes 2. Unlit Keese must not use the lit damage palette.
+    internal int NativePaletteBackup => Lit ? Record.Palette : 1;
+    internal int NativeFlameOamFlags => Lit
+        ? (DrawsDamagePalette ? Animation.DamagePalette : Animation.BasePalette)
+        : DrawsDamagePalette ? Record.Palette : NativePaletteBackup;
+    internal override Texture2D CurrentDrawTexture => Lit
+        ? base.CurrentDrawTexture
+        : Animation.CurrentTextureForPalette(DrawsDamagePalette ? Record.Palette : NativePaletteBackup);
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + new Vector2(0, ZFixed >> 8);
 
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room, Vector2 position, OracleRandom random)
@@ -41,8 +58,10 @@ internal partial class FireKeeseCharacter : EnemyCharacter, ITerrainShadowSource
         _linkHitPending = false;
         _room = room;
         _random = random;
-        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), paletteVariants: [1], deferNativeInitialization: true);
+        InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), paletteVariants: [1], deferNativeInitialization: true,
+            animationNativeCursors: EnemyDefinitionDatabase.For(AssetRoot).AnimationCursors(record.Id, record.SubId));
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.ScreenBoundary);
+        _terrainEffectsEnabled = false;
         Visible = false;
     }
 
@@ -76,6 +95,7 @@ internal partial class FireKeeseCharacter : EnemyCharacter, ITerrainShadowSource
         {
             case 0:
                 ConsumeNativeStandardInit(_random);
+                _terrainEffectsEnabled = true;
                 Visible = true;
                 var roll = _random.Next();
                 Angle = roll.High & _behavior.AngleMask;

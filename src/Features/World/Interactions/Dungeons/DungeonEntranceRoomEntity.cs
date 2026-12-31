@@ -33,6 +33,8 @@ internal sealed class DungeonEntranceRoomEntity : RoomEntityAdapter<Node2D>,
     }
 
     public bool Finished { get; private set; }
+    internal int NativeState => _initialized ? 1 : 0;
+    internal int EntryRadius => _entryRadius;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
 

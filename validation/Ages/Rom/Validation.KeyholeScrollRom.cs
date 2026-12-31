@@ -27,6 +27,13 @@ public partial class ValidationRoot
                 _entities.UpdateNativeInteractionPass(_player,++tick);
                 rom.AdvanceInteractions(tick);
                 bool alive=rom[address]!=0;
+                if (alive)
+                {
+                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(address-0xd040)/256];
+                    foreach (var (field, offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                        FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[address+offset],
+                            $"Crown keyhole native {field} differs at scroll mode {mode}.");
+                }
                 FailIf((_entities.InteractionSlots.Resolve((address-0xd040)/256)==controller)!=alive ||
                     controller.Finished==alive || alive && controller.Initialized!=(rom[address+4]!=0),
                     $"Crown keyhole $90:$11, opened={opened}, scroll mode {mode}: native initialization/retirement differs.");
@@ -78,6 +85,13 @@ public partial class ValidationRoot
                 rom.AdvanceInteractions(_entities.FrameCounter);
                 if (!_transitions.ScrollActive) rom.ClearOutgoingInteractions();
                 bool alive = rom[0xd240] != 0;
+                if (alive)
+                {
+                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2];
+                    foreach (var (field, offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                        FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[0xd240+offset],
+                            $"Outgoing keyhole native {field} differs at visit {update+1}.");
+                }
                 update++;
                 FailIf(_entities.IsOutgoingEntity(controller) != alive ||
                     _transitions.ScrollActive && (controller.Finished == alive ||

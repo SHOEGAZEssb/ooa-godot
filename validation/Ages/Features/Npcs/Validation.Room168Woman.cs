@@ -4,6 +4,35 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateFemaleVillagerTransferCursorRom()
+    {
+        foreach(var (group,room,subid) in new[]{(0,0x66,1),(0,0x68,2),(1,0x68,3),(1,0x65,4),(1,0x57,5)})
+        foreach(int stage in Enumerable.Range(0,8))
+        {
+            ReinitializeGameplayForValidation();SetNpcProgressStage(true,stage);LoadValidationRoom(group,room);
+            var actor=_entities.EntityAdapters<NpcRoomEntity>().Single(n=>n.Npc.Record is {Id:AgesInteractionId.FemaleVillager}&&n.Npc.Record.SubId==subid);
+            int slot=_entities.InteractionSlots.RequireIndex(actor),at=0xd040+slot*256;
+            var native=new DialogueRom(_saveData);
+            native.InitializeGameplay(_currentRoom,_random.CaptureState(),(int)_player.Position.X,(int)_player.Position.Y);
+            native[_runtimeState.FieldAddress("wIsLinkedGame")]=1;
+            native.AddNpc(slot,actor.Npc.Record.Id,subid,(int)actor.Npc.Position.X,(int)actor.Npc.Position.Y);
+            native[at+3]=(byte)actor.Npc.Record.Var03;
+            native.InitializeNpcInteractions();
+            StepGameplayUpdates(1,Vector2.Zero);
+            FailIf((native[at]!=0)!=ReferenceEquals(_entities.InteractionSlots.At(slot),actor),
+                $"Female villager {group:x}:{room:x2}/{subid} stage{stage} initial admission differs.");
+            if(native[at]==0)continue;
+            var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot].fields;
+            FailIf(!fields.TryGetValue("related_obj2",out var cursor)||Convert.ToInt32(cursor)!=native.Word(at+0x18),
+                $"Female villager {group:x}:{room:x2}/{subid} stage{stage}: actual selected transfer PC {cursor}/{native.Word(at+0x18):x4} differs.");
+            native.InitializeNpcInteractions();StepGameplayUpdates(1,Vector2.Zero);
+            fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot].fields;
+            FailIf(!fields.TryGetValue("related_obj2",out cursor)||Convert.ToInt32(cursor)!=native.Word(at+0x18),
+                $"Female villager {group:x}:{room:x2}/{subid} stage{stage}: generic transfer PC differs.");
+        }
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateRoom168Woman()
     {
         // femaleVillager.s:@initSubid03 selects the eight-entry script table

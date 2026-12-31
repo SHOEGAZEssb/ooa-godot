@@ -237,7 +237,7 @@ internal sealed class MakuTreeDisappearanceEvent : RoomCutsceneCommandHost, IRoo
     }
 
     public override void InitializeActorCollisionRadii(string actor) =>
-        RequireMakuTree(actor).InitializeCollisionRadii();
+        RequireMakuTree(actor).InitializeCollisionRadii(OracleGame.Ages);
 
     void ICutsceneCommandHost.SetActorCollisionRadii(
         string actor,

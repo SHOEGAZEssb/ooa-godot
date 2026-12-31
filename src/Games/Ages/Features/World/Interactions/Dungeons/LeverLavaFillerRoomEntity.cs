@@ -3,7 +3,8 @@ namespace Oracles;
 
 /// <summary>INTERAC_LEVER_LAVA_FILLER $d8: ordered drying/refilling mini-script.</summary>
 internal sealed partial class LeverLavaFillerRoomEntity : Node2D, IRoomEntity, IFixedRoomEntity,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
+    IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly OracleRoomData _room;
@@ -20,6 +21,8 @@ internal sealed partial class LeverLavaFillerRoomEntity : Node2D, IRoomEntity, I
     internal int State { get; private set; }
     internal int Counter { get; private set; }
     internal int Cursor => _cursor;
+    internal int NativeSubId => _script.SubId;
+    internal int NativeInterval => _script.Interval;
 
     internal LeverLavaFillerRoomEntity(OracleRoomData room, LeverLavaScript script, LeverState lever,
         OracleRandom random, Action<int> playSound, Action<byte, byte> setTile)
@@ -31,14 +34,30 @@ internal sealed partial class LeverLavaFillerRoomEntity : Node2D, IRoomEntity, I
         _playSound = playSound;
         _setTile = setTile;
         Name = "LeverLavaFiller";
+        Visible = false;
     }
+
+    // State zero loads the source timing and is admitted during the
+    // restricted interaction pass. The initialized lava stream freezes.
+    private void Initialize()
+    {
+        if (State == 0) State = 1;
+    }
+
+    public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    {
+        Initialize();
+        return ScreenTransitionPresentation.Hidden;
+    }
+
+    public void UpdateDuringScreenTransition(RoomEntityFrame frame) => Initialize();
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         switch (State)
         {
             case 0:
-                State = 1;
+                Initialize();
                 return;
             case 1:
                 if ((_lever.PullDistance & 0x80) == 0) return;

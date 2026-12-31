@@ -56,6 +56,7 @@ public sealed class SeedShooterController
         _shooterPostShotCounter = 0;
         _shooterFired = false;
         player.FaceShooterDirection(DirectionForAngle(_shooterAngle));
+        PublishAimGraphic(player);
         PublishParentState();
         NativeShooterWeapon.Allocate(_inventory.RuntimeState, player.CaptureNativeItemChildPose());
         return true;
@@ -103,7 +104,7 @@ public sealed class SeedShooterController
             player.QueueRedraw();
         // seedsParent @determineBaseAnimation republishes priority4 while
         // aiming; release and the post-shot wait retain a cart-cleared claim.
-        _inventory.RuntimeState.SetWramByte(0xd23f, 4);
+        PublishAimGraphic(player);
         PublishParentState();
         return true;
     }
@@ -129,8 +130,13 @@ public sealed class SeedShooterController
         // unlike Satchel, parentItemCode_shooter does not test the carry flag
         // from itemCreateChildWithID: a full pool still consumes ammo and enters
         // the twelve-update post-shot state, without creating a projectile.
+        // Release switches relatedObj2 away from the reserved weapon to
+        // Link's page, then itemCreateChildWithID installs the admitted seed's
+        // actual dynamic page. Failure retains the Link page.
+        _inventory.RuntimeState.SetWramByte(0xd219, 0xd0);
         if (_entities.DynamicItemSlotAvailable)
-            _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(
+        {
+            var seed = _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(
                 player.PrecisePosition,
                 DirectionForAngle(_shooterAngle),
                 record,
@@ -138,6 +144,9 @@ public sealed class SeedShooterController
                 SeedLaunchKind.Shooter,
                 _shooterAngle,
                 player.ItemCreationZFixed));
+            _inventory.RuntimeState.SetWramByte(0xd218, 0);
+            _inventory.RuntimeState.SetWramByte(0xd219, checked((byte)_entities.DynamicItemPageOfPresentation(seed)));
+        }
         else
             _entities.WriteReservedBraceletAngle(_shooterAngle * 4);
         if (!_inventory.TryConsumeSelectedShooterSeed(out int consumed) ||
@@ -171,6 +180,12 @@ public sealed class SeedShooterController
             return true;
         }
         return false;
+    }
+
+    private void PublishAimGraphic(Player player)
+    {
+        _inventory.RuntimeState.SetWramByte(0xd231, checked((byte)player.ShooterAimGraphic(_shooterAngle)));
+        _inventory.RuntimeState.SetWramByte(0xd23f, 4);
     }
 
     private void PublishParentState()

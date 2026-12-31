@@ -47,6 +47,66 @@ public sealed partial class ValidationRoot
     }
 
     [Godot.IgnoreMember]
+    private void ValidateSharedClinkAllocationRom()
+    {
+        foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                var app = new ApplicationValidationFixture(root);
+                var session = root._gameplaySession!;
+                var entities = session.Entities;
+                var rooms = session.Rooms;
+                var player = root._scene.Player;
+                foreach (int sub in new[] { 0, 1, 0x80, 0x81 })
+                {
+                    entities.Clear();
+                    // Source producers call getFreeInteractionSlot followed by
+                    // the identity/subtype and coordinate writes specific to
+                    // that producer. Let the original allocator select the page.
+                    var native = new BraceletRom(rooms.CurrentRoom, player.PrecisePosition, 0, player.Inventory.ActiveRing, game: game);
+                    native.LoadSave(rooms.SaveData);
+                    native[0xcd00] = 1;
+                    int at = native.AllocateInteraction();
+                    native[at + 1] = 7; native[at + 2] = (byte)sub;
+                    native[at + 11] = native[at + 13] = 64;
+                    var effect = sub switch
+                    {
+                        0 => entities.Spawn<ClinkEffect>(new EnemyClinkSpawn(new(64,64), InitializeOnUpdate: true)),
+                        1 => entities.Spawn<ClinkEffect>(new SwordWallClinkSpawn(new(64,64), Flickers: true, PlaySound: true)),
+                        0x80 => entities.Spawn<ClinkEffect>(new SwordWallClinkSpawn(new(64,64), Flickers: false)),
+                        _ => entities.Spawn<ClinkEffect>(new SwordBeamClinkSpawn(new(64,64)))
+                    };
+                    int slot = entities.InteractionSlot(effect);
+                    FailIf(at != 0xd040 + slot * 256, "Original clink allocator must select the same physical page.");
+                    void Compare()
+                    {
+                        var physical = TasObjectSlots.Capture(session, player, true).Slots["interaction"][slot];
+                        foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("visible_flags",0x1a) })
+                            FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
+                                $"{game} clink subid ${sub:x2} actual {field} differs: {value}/{native[at + offset]}.");
+                        if (native[at+4] != 0 && (native[at+0x1a] & 0x80) != 0)
+                            FailIf(!physical.fields.TryGetValue("oam_flags", out var flags) || Convert.ToInt32(flags) != native[at+0x1c],
+                                $"{game} clink subid ${sub:x2} actual renderer flags {flags}/{native[at+0x1c]}.");
+
+                    }
+                    Compare();
+                    for (int visit = 1; visit <= 12 && !effect.Finished; visit++)
+                    {
+                        byte mask = visit < 5 ? (byte)0x82 : (byte)0;
+                        rooms.RuntimeState.SetField("wDisabledObjects", mask);
+                        native.SetNativeByte(rooms.RuntimeState.FieldAddress("wDisabledObjects"), mask);
+                        app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
+                        native.AdvanceInteractions(entities.FrameCounter);
+                        FailIf(effect.Finished != (native[at] == 0), $"{game}: clink actual deletion boundary differs.");
+                        if (!effect.Finished) Compare();
+                    }
+                    rooms.RuntimeState.SetField("wDisabledObjects", 0);
+                    FailIf(!effect.Finished || native[at] != 0, "Clink must retire at original terminal animation.");
+                }
+            });
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateSharedGrassDebrisFreezeRom()
     {
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
@@ -69,6 +129,13 @@ public sealed partial class ValidationRoot
                     native.LoadSave(rooms.SaveData);
                     native[at] = 1; native[at + 1] = (byte)id; native[at + 2] = (byte)sub;
                     native[at + 0xb] = native[at + 0xd] = 64;
+                    // The host's explicit underwater effect selects the same
+                    // source tileset flag during the actual state-zero visit.
+                    int tileset = rooms.CurrentRoom.TilesetFlags & ~0x40;
+                    if (game == OracleGame.Ages && id == InteractionId.GrassDebris && (sub & 2) != 0)
+                        tileset |= 0x40;
+                    native[0xcc34] = (byte)tileset;
+                    native.SetNativeByte(memory.FieldAddress("wGrassAnimationModifier"), memory.ReadField("wGrassAnimationModifier"));
                     FailIf(grass.Visible || grass.Initialized, "Grass must not draw before state zero.");
                     for (int visit = 1; visit <= 50 && !grass.Finished; visit++)
                     {
@@ -77,6 +144,17 @@ public sealed partial class ValidationRoot
                         native.SetNativeByte(memory.FieldAddress("wDisabledObjects"), mask);
                         app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                         native.AdvanceInteractions(entities.FrameCounter);
+                        if (!grass.Finished)
+                        {
+                            var slot = TasObjectSlots.Capture(session, player, true).Slots["interaction"][(at - 0xd040) / 256];
+                            foreach(var (field,offset) in new (string,int)[]{("enabled",0),("id",1),("subid",2),("state",4),
+                                ("visible_flags",0x1a),("anim_counter",0x20),("anim_parameter",0x21)})
+                                FailIf(!slot.fields.TryGetValue(field,out var value)||value is not int observed||observed!=native[at+offset],
+                                    $"{game} grass ${id:x2}:${sub:x2} {field} {value}/{native[at+offset]}.");
+                            if (grass.Initialized && grass.Visible)
+                                FailIf(!slot.fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette) != native[at+0x1c],
+                                    $"{game} grass ${id:x2}:${sub:x2} actual palette differs.");
+                        }
                         FailIf(grass.Finished != (native[at] == 0) || !grass.Finished &&
                             (grass.Initialized != (native[at + 4] != 0) ||
                                 grass.NativeAnimationCounter != native[at + 0x20] ||
@@ -109,15 +187,39 @@ public sealed partial class ValidationRoot
                     visual = new(rooms.AssetRoot, data.SparkleSprite, data.SparkleTileBase, data.SparklePalette, data.SparkleAnimation);
                 }
                 else visual = new SeasonsTalkNpcDatabase().TerminalSparkleVisual(1);
+                foreach (int subid in new[] { 1, 2 })
                 foreach (int variable in new[] { 0, 1 })
                 {
                     entities.Clear();
-                    var sparkle = entities.Spawn<InteractionSparkleEffect>(new InteractionSparkleSpawn(new(64, 64), variable, visual, Subid: 1, ZHigh: -2));
+                    InteractionSparkleVisual selected = visual;
+                    if (subid == 2)
+                    {
+                        if (game == OracleGame.Ages) selected = new MakuConfettiDatabase().Sparkle;
+                        else
+                        {
+                            var leaf = new SeasonsDungeonEssenceDatabase().Visual("leaf-sparkle");
+                            selected = new(leaf.AssetRoot, leaf.Sprites.Single(), leaf.TileBase, leaf.Palette,
+                                leaf.Animations.Single(), leaf.SourceGrayscaleInverted);
+                        }
+                    }
+                    int speedX = subid == 2 && variable == 1 ? -0x120 : 0;
+                    int speedY = subid == 2 && variable == 1 ? 0x40 : 0;
+                    var sparkle = entities.Spawn<InteractionSparkleEffect>(new InteractionSparkleSpawn(new(64, 64), variable, selected, Subid: subid, ZHigh: -2,
+                        SpeedX: speedX, SpeedY: speedY));
                     int slot = entities.InteractionSlot(sparkle), at = 0xd040 + slot * 256;
                     var native = new BraceletRom(rooms.CurrentRoom, player.PrecisePosition, 0, player.Inventory.ActiveRing, game: game);
                     native.LoadSave(rooms.SaveData);
-                    native[at] = 1; native[at + 1] = InteractionId.Sparkle; native[at + 2] = 1; native[at + 3] = (byte)variable;
+                    // Both source graphics allocators begin this isolated
+                    // terminal effect with an empty residency set.
+                    int headers = memory.FieldAddress("wLoadedObjectGfx");
+                    entities.ObjectGraphics.ClearResidentHeaders();
+                    memory.SetWramByte(headers - 2, 0);
+                    native.SetNativeByte(headers - 2, 0);
+                    for (int i = 0; i < 16; i++) native.SetNativeByte(headers + i, 0);
+                    native[at] = 1; native[at + 1] = InteractionId.Sparkle; native[at + 2] = (byte)subid; native[at + 3] = (byte)variable;
                     native[at + 0xb] = native[at + 0xd] = 64; native[at + 0xf] = 0xfe;
+                    native.Word(at + 0x10, unchecked((ushort)speedY));
+                    native.Word(at + 0x12, unchecked((ushort)speedX));
                     FailIf(sparkle.Visible, "Native terminal sparkle must wait for state zero to draw.");
                     for (int visit = 1; visit <= 50 && !sparkle.Finished; visit++)
                     {
@@ -126,10 +228,23 @@ public sealed partial class ValidationRoot
                         app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                         native.AdvanceInteractions(entities.FrameCounter);
                         var actual = TasObjectSlots.Capture(session, player, true).Slots["interaction"][slot];
-                        FailIf(actual.occupied != (native[at] != 0), $"{game}: sparkle $84:01 native retirement differs at visit {visit}.");
+                        FailIf(actual.occupied != (native[at] != 0), $"{game}: sparkle $84:${subid:x2} native retirement differs at visit {visit}.");
                         if (actual.occupied is not true) continue;
-                        foreach (var (key, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("var03", 3), ("state", 4), ("substate", 5), ("counter1", 6), ("counter2", 7), ("direction", 8), ("angle", 9), ("speed", 0x10), ("anim_counter", 0x20), ("anim_parameter", 0x21), ("visible_flags", 0x1a) })
-                            FailIf(Convert.ToInt32(actual.fields[key]) != native[at + offset], $"{game}: sparkle $84:01 {key} {actual.fields[key]}/{native[at + offset]} at visit {visit}.");
+                        foreach (var (key, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("var03", 3), ("state", 4), ("substate", 5), ("counter1", 6), ("counter2", 7), ("direction", 8), ("angle", 9), ("speed", 0x10), ("anim_counter", 0x20), ("anim_parameter", 0x21), ("visible_flags", 0x1a), ("oam_flags", 0x1c) })
+                            FailIf(Convert.ToInt32(actual.fields[key]) != native[at + offset], $"{game}: sparkle $84:${subid:x2} {key} {actual.fields[key]}/{native[at + offset]} at visit {visit}.");
+                        FailIf(actual.fields["sprite_tile_offset"] is not int tileOffset || tileOffset != (native[at + 0x1d] & 31),
+                            $"{game}: source-relative sparkle tile selection differs at visit {visit}.");
+                        FailIf(!actual.fields.TryGetValue("animation_pointer", out var cursor) ||
+                            cursor is not int pointer || pointer != native.Word(at + 0x22),
+                            $"{game}: sparkle $84:{subid:x2} native animation cursor differs at visit {visit}.");
+                        if (subid == 2)
+                            FailIf(actual.fields["speed_tmp"] is not int speedHigh ||
+                                speedHigh != native[at + 0x11] ||
+                                sparkle.NativeSpeedY != unchecked((short)native.Word(at + 0x10)) ||
+                                Convert.ToInt32(actual.fields["var12"]) != native[at + 0x12] ||
+                                Convert.ToInt32(actual.fields["var13"]) != native[at + 0x13] ||
+                                sparkle.NativeSpeedX != unchecked((short)native.Word(at + 0x12)),
+                                $"{game}: sparkle $84:02 live component speed differs at visit {visit}.");
                         FailIf(Convert.ToInt32(actual.fields["z_fixed"]) != unchecked((short)native.Word(at + 0x0e)) ||
                             Convert.ToInt32(actual.fields["x_fixed"]) != native.Word(at + 0x0c) ||
                             Convert.ToInt32(actual.fields["y_fixed"]) != native.Word(at + 0x0a), "Native high-byte position and Z must remain exact.");

@@ -11,6 +11,7 @@ internal sealed class DimitriRescueScriptRoomEntity(OracleSaveData save)
     private bool _initialized;
     internal DimitriRescueScriptHost Script { get; set; } = null!;
     public bool Finished { get; private set; }
+    internal int NativeState => _initialized ? 1 : 0;
     public bool UpdatesDuringDialogue=>!_initialized;
     public bool UpdatesDuringRoomEntityFreeze=>!_initialized;
     internal void End()=>Finished=true;

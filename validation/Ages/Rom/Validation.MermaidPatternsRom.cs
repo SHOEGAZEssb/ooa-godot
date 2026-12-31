@@ -68,6 +68,18 @@ public sealed partial class ValidationRoot
                 foreach (var pair in nativeSlots)
                     FailIf(((IRoomEntityLifetime)pair.Entity).Finished != (rom[pair.Address] == 0),
                         $"Mermaid pattern room$5:${room:x2}, update{update}: native controller deletion differs.");
+                if (!chest.Finished)
+                {
+                    int address = nativeSlots.Single(pair => ReferenceEquals(pair.Entity, chest)).Address;
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                        .Slots["interaction"][(address - 0xd040) / 256];
+                    foreach (var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
+                        FailIf(Convert.ToInt32(captured.fields[name]) != rom[address+offset],
+                            $"Mermaid puzzle chest physical {name} differs.");
+                    FailIf(Convert.ToInt32(captured.fields["x_fixed"]) != (rom[address+12] | rom[address+13]<<8) ||
+                        Convert.ToInt32(captured.fields["y_fixed"]) != (rom[address+10] | rom[address+11]<<8),
+                        "Mermaid puzzle chest actual source tile/puff coordinates differ.");
+                }
                 for (int y = 0; y < _currentRoom.HeightInTiles; y++)
                 for (int x = 0; x < _currentRoom.WidthInTiles; x++)
                 {

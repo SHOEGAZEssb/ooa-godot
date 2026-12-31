@@ -10,8 +10,8 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
     IPostObjectMeleeCollisionRoomEntity, IPostObjectItemCollisionRoomEntity, ISeedCollisionTarget,
     IObjectCollisionHeightRoomEntity, INativeObjectGraphicsInitialization, IScreenTransitionPreloadRoomEntity
 {
-    private const int NativePartId = 0x24; // constants/ages/parts.s: PART_GROTTO_CRYSTAL
-    private const int NativeCollisionMode = 0x03; // data/ages/partData.s
+    internal const int NativePartId = 0x24; // constants/ages/parts.s: PART_GROTTO_CRYSTAL
+    internal const int NativeCollisionMode = 0x03; // data/ages/partData.s
     private readonly DungeonMechanicDatabaseRecord _record;
     private readonly DungeonMechanicDatabase _data;
     private readonly OracleRuntimeState _runtime;
@@ -29,7 +29,15 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
     public byte? PendingGraphicsHeader => !_nativeInitialized
         ? PartGraphicsHeaders.For(AssetRoot).Get(NativePartId) : null;
 
-    public bool MeleeReportsContact => false;
+    public bool MeleeReportsContact => true;
+    public SwordContactFlags MeleeContactFlags => SwordContactFlags.Part;
+    internal bool NativeInitialized => _nativeInitialized;
+    // The source only publishes $83 at initialization; outgoing scroll culling
+    // clears the entire visible byte via the shared draw boundary.
+    internal int NativeVisibleFlags => Visible ? 0x80 | ObjectDrawPriority.ToVisibleBucket(ZIndex) : 0;
+    internal int NativeRenderOamFlags => _crystal.BasePalette; // partData $24, bank zero
+    internal int NativeCollisionType => NativePartId | (_broken ? 0 : 0x80);
+    internal Vector2I NativeCollisionRadii => new(_data.MoonlitCrystalRadiusX, _data.MoonlitCrystalRadiusY);
     internal bool Broken => _broken;
     internal bool BreakEffectActive => _breakEffect is { Finished: false };
     internal bool BreakPending => _hitPending;
@@ -67,7 +75,7 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
         _createBreakEffect = createBreakEffect;
         Name = $"GrottoCrystal_{record.Room:x2}_{record.SubId:x2}";
         Position = Point(record.PackedPosition);
-        ZIndex = ObjectDrawPriority.BehindLinkZIndex;
+        ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex; // objectSetVisible83
 
         _crystal = Load(crystalVisual);
         _broken = save?.HasRoomFlag(
@@ -115,10 +123,9 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
         EnemyKnockbackStrength knockbackStrength,
         ICollection<RoomEntitySpawn> spawns)
     {
-        TryBreak(hitbox);
-        // COLLISIONEFFECT_26 writes LINKDMG_1c and does not mark ordinary
-        // sword contact, matching PART_SWITCH's non-consuming response.
-        return false;
+        // COLLISIONEFFECT_26 invokes applyDamageToBothObjects. LINKDMG_1c
+        // ORs the part's $08 contact bit into the sword without disabling it.
+        return TryBreak(hitbox);
     }
 
     public bool ApplyItemCollision(

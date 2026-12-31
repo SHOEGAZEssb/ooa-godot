@@ -940,6 +940,16 @@ public sealed partial class ValidationRoot
                 app.Step(1, Vector2.Zero, batched: batched);
                 FailIf(bather.ReadByte(0x66) != 6 || !bather.Npc.ScriptButtonSensitive,
                     "The next $33:$80 update must register the shared $06 A-button hitbox.");
+                var batherFields = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true)
+                    .Slots["interaction"][session.Entities.InteractionSlot(bather.Npc)].fields;
+                FailIf(!bather.Npc.NativeScriptCollisionRadiiPublished ||
+                    batherFields["collision_radius_y"] is not int radiusY || radiusY != bather.ReadByte(0x66) ||
+                    batherFields["collision_radius_x"] is not int radiusX || radiusX != bather.ReadByte(0x67) ||
+                    !bather.Npc.NativeScriptButtonPublished || batherFields["var31"] is not int button || button != bather.ReadByte(0x71) ||
+                    !bather.Npc.NativeScriptTextIdPublished ||
+                    batherFields["var32"] is not int textLow || textLow != bather.ReadByte(0x72) ||
+                    batherFields["var33"] is not int textHigh || textHigh != bather.ReadByte(0x73),
+                    "The actual script hitbox must publish both physical TAS fields.");
                 next.Script!.Cancel();
                 FailIf(bather.ReadByte(0x44) != 1 || bather.ReadByte(0x5c) != 1,
                     "A retired binding must not clear the replacement native allocation.");
@@ -969,10 +979,35 @@ public sealed partial class ValidationRoot
                 EnterSeasonsNpcRoom(session, 4, 0x16); app.Step(5, Vector2.Zero, batched: batched);
                 var elder = session.Entities.EntityAdapters<NativeNpcRoomEntity>().Single(actor => actor.Npc.Record.Id == 0x38);
                 elder.WriteByte(0x49, 0xff); elder.WriteByte(0x6b, 2);
-                app.Step(2, Vector2.Zero, batched: batched);
-                FailIf(elder.ReadByte(0x49) != 0xff || elder.ReadByte(0x6b) != 0,
-                    "npcFaceLinkAndAnimate must consume its live two-update facing lock before changing angle.");
-                app.Step(1, Vector2.Zero, batched: batched);
+                var nativeFacing = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+                const int faceSlot = 0xdf40;
+                nativeFacing[0xffac] = 0x40; nativeFacing[0xffad] = 0xdf;
+                nativeFacing[0xcc48] = 0xd0;
+                nativeFacing[faceSlot] = 1;
+                nativeFacing[faceSlot + 1] = (byte)elder.Npc.Record.Id;
+                nativeFacing[faceSlot + 2] = (byte)elder.Npc.Record.SubId;
+                nativeFacing[faceSlot + 9] = 0xff;
+                nativeFacing[faceSlot + 0x2b] = 2;
+                nativeFacing[faceSlot + 0x20] = 0x7f; // no animation frame boundary during the facing lock
+                nativeFacing[faceSlot + 0x0b] = (byte)elder.Npc.Position.Y;
+                nativeFacing[faceSlot + 0x0d] = (byte)elder.Npc.Position.X;
+                nativeFacing[faceSlot + 0x26] = (byte)elder.ReadByte(0x66);
+                nativeFacing[faceSlot + 0x27] = (byte)elder.ReadByte(0x67);
+                nativeFacing[0xd026] = nativeFacing[0xd027] = 6;
+                for (int visit = 0; visit < 3; visit++)
+                {
+                    nativeFacing[0xd00b] = (byte)session.Link.Position.Y;
+                    nativeFacing[0xd00d] = (byte)session.Link.Position.X;
+                    nativeFacing.Call(0x2646, bank: 0, objectPage: 0xdf, objectOffset: 0x40);
+                    app.Step(1, Vector2.Zero, batched: batched);
+                    var facingFields = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true)
+                        .Slots["interaction"][session.Entities.InteractionSlot(elder.Npc)].fields;
+                    FailIf(!elder.Npc.NativeFacingCooldownPublished ||
+                        facingFields["angle"] is not int facingAngle || facingAngle != nativeFacing[faceSlot + 9] ||
+                        facingFields["invincibility_counter"] is not int facingCooldown ||
+                        facingCooldown != nativeFacing[faceSlot + 0x2b],
+                        $"Seasons elder facing visit {visit}: physical angle/cooldown differs from native.");
+                }
                 FailIf(elder.ReadByte(0x49) == 0xff || elder.ReadByte(0x6b) != 29,
                     "A facing change must publish angle and the source's post-decrement $1d cooldown.");
             }

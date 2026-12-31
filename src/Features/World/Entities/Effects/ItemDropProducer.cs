@@ -14,10 +14,15 @@ public partial class ItemDropProducer : Node2D
     private OracleRandom _random = null!;
     private ItemDropDatabase _drops = null!;
     internal int SubId { get; private set; }
+    // Room placement is grounded. The actual producer height is copied
+    // to the spawned item by the native objectCopyPosition high-byte path.
+    internal int ZFixed { get; set; }
     private byte _initialTile;
     private Func<RoomEntitySpawn, bool> _tryCreatePart = null!;
 
     internal bool Initialized { get; private set; }
+    internal byte? NativeCapturedTile => Initialized ? _initialTile : null;
+    internal byte? NativeStandardRandom { get; private set; }
     internal bool Finished { get; private set; }
     internal bool SpawnedDrop { get; private set; }
     // enemyCode59 never reads or writes counter1 before enemyDelete clears
@@ -35,6 +40,7 @@ public partial class ItemDropProducer : Node2D
         _tryCreatePart = tryCreatePart;
         SubId = subId;
         Position = position;
+        ZFixed = 0;
         _room = room;
         _drops = ItemDropDatabase.For(room.AssetRoot);
         _inventory = inventory;
@@ -57,7 +63,8 @@ public partial class ItemDropProducer : Node2D
 
         if (_drops.ResolveAvailableDrop(SubId, _inventory, _save) is int subId)
         {
-            var spawn = new ItemDropSpawn(subId, Position, UpdateThisFrame: true);
+            var spawn = new ItemDropSpawn(subId, OracleObjectMath.ToPixelPosition(Position),
+                UpdateThisFrame: true, ZHigh: ZFixed >> 8, AllocatedByGetFreePartSlot: true);
             // enemyCode59 retries getFreePartSlot while the tile is changed.
             if (!_tryCreatePart(spawn)) return;
             SpawnedDrop = true;
@@ -76,7 +83,7 @@ public partial class ItemDropProducer : Node2D
     {
         // ENEMY$59 still passes enemyStandardUpdate's state0 initializer,
         // including its shared var3d RNG draw, before capturing the tile.
-        _random.Next();
+        NativeStandardRandom = _random.Next().Value;
         _initialTile = _room.GetMetatile(Position);
         Initialized = true;
     }

@@ -108,6 +108,7 @@ public sealed partial class ValidationRoot
                         MoldormTailCharacter tail => tail.SubId, _ => -1 };
                     Compare($"Moldorm slot {slot}", sub, rom[at + 1] == 0x4f ? rom[at + 2] : -1);
                     if (sub < 0) continue;
+                    Compare("actual Moldorm enabled", (int?)s.Entities.EnemySlots.ReadPublishedEnabled(s.Entities.EnemySlots.At(slot)!) ?? -1, rom[at]);
                     Compare("Moldorm X", (int)actor!.Position.X, rom[at + 13]);
                     Compare("Moldorm Y", (int)actor.Position.Y, rom[at + 11]);
                 }

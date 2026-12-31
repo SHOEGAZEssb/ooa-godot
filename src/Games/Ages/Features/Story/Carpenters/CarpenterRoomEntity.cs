@@ -114,6 +114,10 @@ internal sealed class CarpenterRoomEntity : NpcCharacterRoomEntityAdapter, IRoom
             _slot[0x73] = 0x23;
             _slot[0x70] = 0xa3;
             Npc.BindNativeState(_slot);
+            // carpenter.s subid0 and subid1 write their own palette after
+            // graphics admission even if the script subtype is replaced.
+            int placedSubid = Npc.BaseRecord.SubId & 0x0f;
+            if (placedSubid is 0 or 1) Npc.SetBasePalette(placedSubid == 0 ? 3 : 0);
             if (ScriptSubid == 1) Npc.SetFixedDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
             else Npc.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
         }

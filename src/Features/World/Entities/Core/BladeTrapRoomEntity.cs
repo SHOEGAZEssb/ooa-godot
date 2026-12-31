@@ -46,7 +46,7 @@ internal sealed class BladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<BladeTr
         {
             if (player.CanAcceptShieldCollision)
             {
-                player.ApplyShieldCollisionRecoil(Entity.Position, 0x0f, 0x13);
+                player.ApplyShieldCollisionRecoil(Entity.Position, 0x0f, 0x13, NativeItemReactionFlags);
                 Entity.DeferNativeHitStatus(); // effect $06 uses ENEMYDMG_1c.
                 _sound(SoundId.SndBombLand);
             }

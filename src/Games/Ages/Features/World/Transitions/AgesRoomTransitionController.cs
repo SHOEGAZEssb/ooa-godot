@@ -46,6 +46,11 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
     };
 
     internal bool TimeWarpActive => _timeWarp && _warpActive;
+    // func_03_7244 keeps the source special-object page intact until the
+    // state2/cbb3_02 120-count handoff explicitly deletes $d000.
+    internal bool NativeTimeWarpSourceLink => TimeWarpActive && _timeWarpPhase is
+        TimeWarpPhase.TimeWarpInitialize or TimeWarpPhase.TimeWarpDissolve or
+        TimeWarpPhase.TimeWarpSetup or TimeWarpPhase.TimeWarpSourceEffect;
     private protected override bool ExtendedSequenceActive => _timeWarp;
     private protected override bool RetainsDestinationLinkPosition => base.RetainsDestinationLinkPosition ||
         _timeWarp && _entities.RuntimeState.ReadField("wcddf") != 0;
@@ -65,9 +70,25 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
         TimeWarpPhase.TimeWarpRejectedWait or TimeWarpPhase.TimeWarpReturnFadeOut;
     // After cutscene03's load and the single cutscene00 destination
     // object visit, warpTransition6 runs inside ordinary cutscene01.
+    internal bool NativeTimeWarpArrivalMotionOwner => TimeWarpDestinationActive &&
+        _timeWarpPhase != TimeWarpPhase.TimeWarpReturnFadeOut;
     internal bool NativeOrdinaryTimeWarpArrivalPass => TimeWarpDestinationActive &&
         _timeWarpPhase != TimeWarpPhase.TimeWarpReturnFadeOut &&
         (_timeWarpPhase != TimeWarpPhase.TimeWarpArrivalFadeIn || _timeWarpPhaseFrame != 0);
+    // warpTransition6's actual destination handler owns these clocks.
+    // The full room load itself still leaves state00 until its first visit.
+    internal (int Substate, int Counter)? NativeTimeWarpArrivalRegisters => !NativeOrdinaryTimeWarpArrivalPass
+        ? null : _timeWarpPhase switch
+        {
+            TimeWarpPhase.TimeWarpArrivalFadeIn => (1, TimeWarpArrivalWaitFrames),
+            TimeWarpPhase.TimeWarpArrivalWait => (1, TimeWarpArrivalWaitFrames - _timeWarpPhaseFrame),
+            TimeWarpPhase.TimeWarpArrivalEffect => (_timeWarpArrivalRejected ? 4 : 2, TimeWarpArrivalEffectFrames - _timeWarpPhaseFrame),
+            TimeWarpPhase.TimeWarpArrivalFlicker => (3, TimeWarpArrivalFlickerFrames - _timeWarpPhaseFrame),
+            TimeWarpPhase.TimeWarpRejectedFlicker => (5, 0x78 - _timeWarpPhaseFrame),
+            TimeWarpPhase.TimeWarpRejectedEffect => (6, 0x10 - _timeWarpPhaseFrame),
+            TimeWarpPhase.TimeWarpRejectedWait => (7, 0x14 - _timeWarpPhaseFrame),
+            _ => null
+        };
     internal int TimeWarpPhaseFrame => _timeWarpPhaseFrame;
     internal int TimeWarpDissolveStep => _timeWarpDissolveStep;
     internal int TimeWarpDissolveBufferStep => _timeWarpDissolveBufferStep;
@@ -480,6 +501,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                     // pass after cutscene03 has allocated and cleared Link.
                     _player.Face(Vector2I.Down);
                     _player.InitializeHiddenStandingWarpAnimation();
+                    _entities.RuntimeState.SetField("wMenuDisabled", 0xd0);
                 }
                 int paletteFrame = _timeWarpPhaseFrame + _timeWarpPaletteVBlanks;
                 SetFade(1.0f - Mathf.Min(paletteFrame, WarpFadeFrames) / WarpFadeFrames);
@@ -506,7 +528,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
             case TimeWarpPhase.TimeWarpArrivalEffect:
                 if (_timeWarpPhaseFrame >= TimeWarpArrivalEffectFrames)
                 {
-                    _player.Visible = true;
+                    _player.PublishNativeLinkVisibility(0xc0);
                     _sound.PlaySound(SoundId.SndTimewarpCompleted);
                     SetTimeWarpPhase(_timeWarpArrivalRejected
                         ? TimeWarpPhase.TimeWarpRejectedFlicker : TimeWarpPhase.TimeWarpArrivalFlicker);
@@ -516,13 +538,13 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
             case TimeWarpPhase.TimeWarpArrivalFlicker:
                 // objectFlickerVisibility uses b=$03: only global frames
                 // divisible by four are invisible.
-                _player.Visible = (_timeWarpGlobalFrame & 0x03) != 0;
+                _player.SetNativeLinkVisibilityBit((_timeWarpGlobalFrame & 0x03) != 0);
                 if (_timeWarpPhaseFrame >= TimeWarpArrivalFlickerFrames)
                     FinishWarp();
                 break;
 
             case TimeWarpPhase.TimeWarpRejectedFlicker:
-                _player.Visible = (_timeWarpGlobalFrame & 3) != 0;
+                _player.SetNativeLinkVisibilityBit((_timeWarpGlobalFrame & 3) != 0);
                 if (_timeWarpPhaseFrame >= 0x78)
                 {
                     SpawnTimeWarpEffect(source: false);
@@ -531,10 +553,10 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
                 break;
 
             case TimeWarpPhase.TimeWarpRejectedEffect:
-                _player.Visible = (_timeWarpGlobalFrame & 3) != 0;
+                _player.SetNativeLinkVisibilityBit((_timeWarpGlobalFrame & 3) != 0);
                 if (_timeWarpPhaseFrame >= 0x10)
                 {
-                    _player.Visible = false;
+                    _player.SetNativeLinkVisibilityBit(false);
                     SetTimeWarpPhase(TimeWarpPhase.TimeWarpRejectedWait);
                 }
                 break;
@@ -656,7 +678,7 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
         // destination handler. The first object pass selects DIR_DOWN.
         _destinationWalk = false;
         _player.Face(Vector2I.Up);
-        _player.ClearAnimationForRoomLoad();
+        _player.ClearNativeLinkRegistersForRoomLoad();
         _player.Visible = false;
         _hud.Visible = true;
         SetTimeWarpPhase(TimeWarpPhase.TimeWarpArrivalFadeIn);
@@ -683,6 +705,11 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
             }
             if (_entities.RuntimeState.ReadField("wSentBackByStrangeForce") != 0)
                 _dialogue.ShowMessage(_timeWarpLanding.StrangeForceText, _player.Position.Y);
+            // Release Link's warpTransition6 substate-zero menu lock before
+            // the remaining object visits. A destination script can already
+            // own its independent menu lock (e.g. the first-past villager).
+            if (_entities.RuntimeState.ReadField("wMenuDisabled") == 0xd0)
+                _entities.RuntimeState.SetField("wMenuDisabled", 0);
             _entities.RuntimeState.SetField("wSentBackByStrangeForce", 0);
             _entities.RuntimeState.SetField("wcddf", 0);
             _entities.RuntimeState.SetField("wcde0", 0);
@@ -691,6 +718,8 @@ public sealed class AgesRoomTransitionController : RoomTransitionController
             // This controller finishes the handler after the ordinary Link pass.
             _player.ApplyInteractionInvincibility(0x78);
             _player.AdvanceLinkInvincibilityCounter();
+            // The final source handler sets c2 before restoring state01.
+            _player.PublishNativeLinkVisibility(0xc2);
         }
         _timeWarp = false;
         _timeWarpPhase = TimeWarpPhase.None;

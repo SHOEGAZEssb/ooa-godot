@@ -39,6 +39,21 @@ public sealed partial class ValidationRoot
                     held:attack?["attack"]:[],pressed:attack?["attack"]:[],batched:batched,afterUpdate:()=>
                 {
                     native.UpdateLinkItems(s.Entities.FrameCounter,attack?1:0,interactions:true,parts:true);update++;
+                    var captured = TasObjectSlots.Capture(root._gameplaySession!,s.Link,true).Slots["part"][(partAt-0xd0c0)/256];
+                    var capturedRail = TasObjectSlots.Capture(root._gameplaySession!,s.Link,true).Slots["interaction"][(railAt-0xd040)/256];
+                    FailIf(!capturedRail.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[railAt],
+                        "Seasons native rail physical allocation differs.");
+                    var fields = new System.Collections.Generic.Dictionary<string,int>
+                    {
+                        ["enabled"]=native[partAt], ["id"]=native[partAt+1], ["subid"]=native[partAt+2], ["state"]=native[partAt+4],
+                        ["x_fixed"]=native.Word(partAt+12), ["y_fixed"]=native.Word(partAt+10),
+                        ["z_fixed"]=unchecked((short)native.Word(partAt+14)), ["var30"]=native[partAt+0x30],
+                        ["hit_pending"]=(native[partAt+0x2a]&0x80)!=0?1:0, ["invincibility_counter"]=native[partAt+0x2b],
+                        ["collision_radius_x"]=native[partAt+0x27], ["collision_radius_y"]=native[partAt+0x26]
+                    };
+                    foreach (var (field,value) in fields)
+                        FailIf(!captured.fields.TryGetValue(field,out var actual)||Convert.ToInt32(actual)!=value,
+                            $"Seasons rail update{update}: actual PART switch {field} differs.");
                     FailIf(s.Memory.ReadField("wSwitchState")!=native.ReadNativeByte(s.Memory.FieldAddress("wSwitchState")) ||
                         s.Room.Layout[0x33]!=native[0xcf33] || s.Room.Layout[0x74]!=native[0xcf74] ||
                         part.HitLockout!=Math.Max(0,-unchecked((sbyte)native.ReadNativeByte(partAt+0x2b))) ||

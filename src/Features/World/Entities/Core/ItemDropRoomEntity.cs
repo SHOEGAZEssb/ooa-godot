@@ -3,7 +3,8 @@ namespace Oracles;
 
 internal sealed class ItemDropRoomEntity(
     ItemDropEffect drop,
-    Action<Vector2, HazardType> enteredHazard)
+    Action<Vector2, HazardType> enteredHazard,
+    bool allocatedByGetFreePartSlot = false)
     : RoomEntityAdapter<ItemDropEffect>(drop, drop.SetTransitionDrawOffset, NativeObjectPool.Part),
         IFixedRoomEntity, IRoomEntityLifetime,
         ILinkSwordCollectibleRoomEntity, IPostObjectMeleeCollisionRoomEntity,
@@ -11,6 +12,7 @@ internal sealed class ItemDropRoomEntity(
         IAttachableCollectibleRoomEntity, IUpdatesDuringDialogueRoomEntity,
         IUpdatesDuringRoomEntityFreeze, INativePartSlotRoomEntity, IMinecartCollisionRoomEntity, INativeObjectGraphicsInitialization
 {
+    internal bool AllocatedByGetFreePartSlot => allocatedByGetFreePartSlot;
     public bool GraphicsOnlyOnRoomArrival => false;
     public bool MeleeReportsContact => false; // collisionEffect23 only clears Part.health.
     public byte? PendingGraphicsHeader => Entity.State == DropState.Initializing
@@ -18,7 +20,7 @@ internal sealed class ItemDropRoomEntity(
     public void BindPartSlot(int slot) => Entity.SetPartSlot(slot);
     public bool UpdatesDuringDialogue => Entity.State == DropState.Initializing;
     public bool UpdatesDuringRoomEntityFreeze => Entity.State == DropState.Initializing;
-    public void AttachToItem(Func<ItemDropCarrier?> carrier) => Entity.AttachToItem(carrier);
+    public void AttachToItem(Func<ItemDropCarrier?> carrier, int? nativePage = null) => Entity.AttachToItem(carrier, nativePage);
     public BoomerangCollisionResponse ApplyBoomerangCollision(BoomerangItem item, ICollection<RoomEntitySpawn> spawns)
     {
         var data = ObjectCollisionDatabase.For(AssetRoot);

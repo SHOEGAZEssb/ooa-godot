@@ -12,7 +12,9 @@ internal sealed partial class CandleFlame : TransitionOffsetNode2D
     internal int ZHigh => _data.FlameZ;
     internal int AnimationIndex => _animation.AnimationIndex;
     internal int AnimationParameter => _animation.CurrentParameter;
+    internal int AnimationCounter => _animation.RemainingUpdates;
     internal int AnimationFrame => _animation.FrameIndex;
+    internal int NativeRenderOamFlags => 8 | _animation.BasePalette; // PART$36 source bank 1.
     internal Rect2 CollisionBounds => new(Position - Vector2.One * (_data.FlameData[2].Value & 15),
         Vector2.One * ((_data.FlameData[2].Value & 15) * 2));
     internal CandleFlame(EnemyProjectileVisualRecord visual, Func<CandleCharacter?> parent)

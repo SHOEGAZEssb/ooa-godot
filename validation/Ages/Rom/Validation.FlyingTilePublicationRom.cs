@@ -40,6 +40,9 @@ public sealed partial class ValidationRoot
                 native.Update(_entities.FrameCounter,_player.Position,afterEnemies:()=>
                 {for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];});updates++;moves+=native.MovementCalls-oldMoves;
                 var precise=actor.NativeLogicalPosition;
+                if (!actor.IsDead && actor.Visible && !actor.InitializationPending)
+                    FailIf(actor.NativeRenderOamFlags(0x52,0) != native[at+0x1c],
+                        $"Flying Tile actual base-bank palette differs at visit {updates}.");
                 FailIf(actor.IsDead!=(native[at]==0)||!actor.IsDead&&(
                     NativeState()!=native[at+4]||precise!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
                     actor.Counter!=native[at+6]||actor.Angle!=native[at+9]||actor.ZFixed!=unchecked((short)native.Word(at+14))||

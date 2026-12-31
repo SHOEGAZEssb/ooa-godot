@@ -96,11 +96,16 @@ public sealed partial class ValidationRoot
                     if(oldState==9&&native[at+9]!=oldAngle)turns++;
                     if(oldState!=11&&native[at+4]==11)jumps++;
                     if(oldState==11&&native[at+4]==8)landings++;
+                    FailIf(actor.NativeVisibleFlags != native[at+0x1a],
+                        $"Stalfos form{form}/update{updates}: actual draw priority/terrain flags {actor.NativeVisibleFlags:x2}/{native[at+0x1a]:x2}.");
+                    FailIf(actor.SpeedZ != unchecked((short)native.Word(at+0x14)),
+                        $"Stalfos form{form}/update{updates}: signed vertical speed {actor.SpeedZ}/{(short)native.Word(at+0x14)}.");
                     bool eligible=native[0xcba0]==0&&(native[0xcc8a]&0x84)==0&&native[0xcd00]!=8;
                     if(eligible&&(native[0xcc5f]&0xf0)!=0)starts++;
                     FailIf((int)actor.State!=native[at+4]||actor.Counter1!=native[at+6]||actor.Angle!=native[at+9]||actor.Health!=native[at+0x29]||
                         actor.Position!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||(actor.ZFixed&65535)!=native.Word(at+14)||
                         (actor.SpeedZ&65535)!=native.Word(at+0x14)||actor.CollisionEnabled!=((native[at+0x24]&128)!=0)||
+                        actor.NativeCollisionEnabled!=((native[at+0x24]&128)!=0)||
                         actor.Animation.CurrentParameter!=native[at+0x21]||SomariaPrivate<int>(actor.Animation,"_frameCounter")!=native[at+0x20]||
                         eligible&&_player.StartedItemAnimationThisUpdate!=((native[0xcc5f]&0xf0)!=0)||
                         _player.PrecisePosition!=new Vector2(native.Word(0xd00c)/256f,native.Word(0xd00a)/256f)||observedCapture.Samples!=1||!observedCapture.Bytes.SequenceEqual(expected),

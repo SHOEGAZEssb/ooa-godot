@@ -24,6 +24,7 @@ public sealed partial class ValidationRoot
             rom[address + 7] = (byte)enemy.Counter2;
             rom.Word(address + 10, (int)(enemy.Position.Y * 256));
             rom.Word(address + 12, (int)(enemy.Position.X * 256));
+            rom[address + 0x1a] = 0xc2; // real native tektite state0 draw publication.
             rom[address + 0x24] = 0xb0;
             rom[address + 0x25] = (byte)ObjectCollisionDatabase.For(AgesGameContent.AssetRoot).EnemyMode(EnemyId.Tektite);
             rom[address + 0x26] = (byte)enemy.Record.RadiusY;
@@ -46,6 +47,7 @@ public sealed partial class ValidationRoot
                     (enemy.ZFixed & 0xffff) != rom.Word(address + 14) ||
                     enemy.Position != new Vector2(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f) ||
                     enemy.CollisionEnabled != ((rom[address + 0x24] & 0x80) != 0) ||
+                    enemy.NativeVisibleFlags != rom[address+0x1a] ||
                     current.Calls - seed.Calls != rom.RandomCalls || current.Rng1 != rom[0xff94] || current.Rng2 != rom[0xff95],
                     $"Original Tektite hook state, position, landing counter or RNG differs at update {update}.");
             }

@@ -11,6 +11,8 @@ internal sealed class KeeseDatabase
         static root => new Lazy<KeeseDatabase>(() => new(root))).Value;
     internal string AssetRoot { get; }
     private readonly Dictionary<int,KeeseDefinition> _definitions = new();
+    private readonly Dictionary<int,int[][]> _animationCursors;
+    internal IReadOnlyList<int[]> AnimationCursors(int subId) => _animationCursors[subId];
     internal bool SupportsSubId(int subId) => _definitions.ContainsKey(subId);
     internal IReadOnlyList<EnemyBehaviorValue> KeeseDecelerationSpeeds { get; }
     internal IReadOnlyList<EnemyBehaviorValue> KeeseDecelerationAnimationMasks { get; }
@@ -55,6 +57,9 @@ internal sealed class KeeseDatabase
             throw new InvalidOperationException(
                 $"Expected two Keese definitions, got {_definitions.Count}.");
 
+        _animationCursors = EnemyAnimationPlayer.LoadNativeCursors(AssetRoot, "keese",
+            _definitions.Values.ToDictionary(definition => definition.SubId,
+                definition => new[] { definition.IdleAnimation, definition.FlyAnimation }));
 
         var behavior = GeneratedTable.Load(OracleAssetPack.CommonRoot + "metadata/keese_behavior.tsv",
             new("native Keese behavior",GeneratedTableKeySemantics.Unique,

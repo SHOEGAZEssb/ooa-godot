@@ -44,6 +44,9 @@ public sealed partial class ValidationRoot
                         beforeParts:()=>{for(int i=0;i<4;i++)native[0xcec0+i]=(byte)(0xa5+i);},
                         beforeInteractions:()=>{for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];});edge=0;updates++;
                     contacted|=(native[at+0x2a]&128)!=0;reflected|=native[at+4]==3;
+                    if(native[0xd600]!=0&&_player.IsAttacking)
+                        FailIf((byte)_player.PendingSwordContact!=native[0xd62a],
+                            "Gallery ball reflection must publish the actual PART contact bit until the sword parent consumes it.");
                     int state=native[at+4];
                     bool pending=state<2&&(native[at+0x2a]&128)!=0&&native[at+0x2a]!=0x80;
                     if(pending)state=2;
@@ -70,10 +73,22 @@ public sealed partial class ValidationRoot
             native[at]=1;native[at+1]=0x38;native[at+11]=8;native[at+13]=80;native[0xccd6]=native[0xcfd6]=0;
             updates=0;contacted=reflected=false;
             while(ball.Position.Y<attackY&&!ball.Finished&&updates<120)Step(1);
-            Step(1,attack:true,pressed:true);Step(12,attack:true);
+            Step(1,attack:true,pressed:true);Step(20,attack:true);
+            FailIf(native[0xd200]!=0||native[0xd600]!=0||_player.IsAttacking||_player.NativeSwordChildAllocated,
+                "A real PART contact must cancel the completed swing even while the attack button remains held.");
             while(!ball.Finished&&updates<240)Step(3);
             FailIf(!contacted||!reflected||!ball.Finished,
                 "A completed gallery reflection must permit another genuine swing/contact and flight using the released PART slot.");
+
+            // Same physical floor and weapon, now without a live PART.
+            // A held button after a contact-free swing must instead permit
+            // the real parent to enter state2 and charge.
+            Step(1);
+            Step(1,attack:true,pressed:true);
+            for(int wait=0;native[0xd204]!=2&&wait<24;wait++)Step(1,attack:true);
+            FailIf(native[0xd204]!=2||_player.NativeSwordParentState!=2||
+                !_player.NativeSwordChildAllocated||native[0xd600]==0,
+                "A contact-free swing with the same held button must enter native held-sword state2.");
             _entities.Clear();
         }
     }

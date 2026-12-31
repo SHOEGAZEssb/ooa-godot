@@ -32,7 +32,7 @@ internal sealed class LinkedSwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRo
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     public void SetTransitionDrawOffset(Vector2 offset) => _actor.SetTransitionDrawOffset(offset);
     TasNpcSlotSnapshot? ITasNpcSlotState.CaptureNativeNpcSlot() =>
-        new(_initialized ? 1 : 0, OracleObjectPosition.FromPixels(_actor.Position), _initialized);
+        new(_initialized ? 1 : 0, OracleObjectPosition.FromPixels(_actor.Position), _initialized, Var37: _initialized ? unchecked((byte)_lastAnimation) : null);
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {

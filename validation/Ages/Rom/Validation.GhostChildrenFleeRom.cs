@@ -19,6 +19,8 @@ public sealed partial class ValidationRoot
         int[] slots = entities.Select(entity => _entities.InteractionSlot(entity.Npc)).ToArray();
         int[] addresses = slots.Select(slot => 0xd040 + slot * 256).ToArray();
         _player.WarpTo(new(40, 112));
+        // This fixture isolates interactions after Link has already entered state01.
+        _player.InitializeStandingWarpAnimation();
         var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 40, 112);
         for (int i = 0; i < entities.Length; i++)
         {
@@ -60,6 +62,13 @@ public sealed partial class ValidationRoot
                 _runtimeState.ReadWramByte(AgesWramAddress.wMenuDisabled) != native[0xcc02] ||
                 _entities.RandomCalls-rngBefore != native.RandomCalls,
                 $"Child visit {visit}: shared signal, flags, controls or RNG calls differ.");
+            if (_player.CutsceneControlled)
+            {
+                var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                foreach (var (field, offset) in new (string, int)[] { ("id", 1), ("subid", 2), ("state", 4), ("substate", 5) })
+                    FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd000+offset],
+                        $"Child visit {visit}: frozen normal Link {field} differs.");
+            }
             FailIf(_dialogue.IsOpen != (native[0xcba0]!=0),
                 $"Child visit {visit}: text gate differs.");
             if (_dialogue.IsOpen)

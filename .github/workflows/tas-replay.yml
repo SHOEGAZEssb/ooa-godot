@@ -3,7 +3,7 @@ name: TAS replay
 # Trusted branches only: the compatible BIOS is a repository Actions secret.
 on:
   push:
-    branches: [main, validation/tas-live-viewer, performance/ci-speed]
+    branches: [main, validation/tas-live-viewer, performance/ci-speed, validation/tas-comparison-coverage]
     paths:
       - '.github/workflows/tas-replay.yml'
       - '.github/actions/prepare-rom-tools/**'
@@ -34,7 +34,7 @@ env:
 jobs:
   replay:
     name: TAS replay (${{ matrix.game }})
-    if: github.repository == 'SHOEGAZEssb/ooa-godot' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/validation/tas-live-viewer' || github.ref == 'refs/heads/performance/ci-speed')
+    if: github.repository == 'SHOEGAZEssb/ooa-godot' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/validation/tas-live-viewer' || github.ref == 'refs/heads/performance/ci-speed' || github.ref == 'refs/heads/validation/tas-comparison-coverage')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -230,6 +230,14 @@ jobs:
           if [[ -f "$RUNNER_TEMP/tas-capture/godot.log" ]]; then
             cp "$RUNNER_TEMP/tas-capture/godot.log" "$RUNNER_TEMP/tas-results/godot.log"
           fi
+      - name: Summarize coverage gaps on the active coverage branch
+        if: always() && github.ref == 'refs/heads/validation/tas-comparison-coverage'
+        shell: bash
+        run: |
+          if [[ -f "$RUNNER_TEMP/tas-capture/native/updates.jsonl.gz" && -f "$RUNNER_TEMP/tas-capture/clone/clone-updates.jsonl.gz" ]]; then
+            python3 tools/tas_replay/coverage_audit.py "$RUNNER_TEMP/tas-capture" --out "$RUNNER_TEMP/tas-results/coverage-audit.json"
+          fi
+
       - name: Remove decoded BIOS
         if: always()
         shell: bash

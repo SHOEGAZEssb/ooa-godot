@@ -159,6 +159,13 @@ public sealed partial class ValidationRoot
                     for (int index = 0; index < chips.Count; index++)
                     {
                         var chip = chips[index]; int slot = debris[index];
+                        var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][(slot-0xd040)/256].fields;
+                        FailIf(!fields.TryGetValue("visible_flags",out var flags) || Convert.ToInt32(flags)!=rom[slot+0x1a],
+                            $"{context}: Shovel debris actual visible flags {flags}/{rom[slot+0x1a]}.");
+                        if (chip.Initialized && chip.Visible)
+                            FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=rom[slot+0x1c],
+                                $"{context}: Shovel debris actual palette {palette}/{rom[slot+0x1c]}.");
+
                         FailIf(chip.PrecisePosition != new Vector2(rom.Word(slot + 0x0c) / 256.0f, rom.Word(slot + 0x0a) / 256.0f) ||
                             (chip.ZFixed & 0xffff) != rom.Word(slot + 0x0e) || (chip.SpeedZ & 0xffff) != rom.Word(slot + 0x14),
                             $"{context}: shovel debris fixed XYZ/speedZ differs: runtime={chip.PrecisePosition}/{chip.ZFixed}/{chip.SpeedZ}, native={rom.Word(slot + 0x0c) / 256.0f},{rom.Word(slot + 0x0a) / 256.0f}/{rom.Word(slot + 0x0e)}/{rom.Word(slot + 0x14)}.");

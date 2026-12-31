@@ -23,6 +23,9 @@ internal sealed partial class FloorColorWorkerRoomEntity : Node2D, IRoomEntity, 
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     internal int Index => _index;
+    internal bool Initialized => _initialized;
+    internal int TargetTile => _targetTile;
+    internal int ControlTile => _controlTile;
 
     internal FloorColorWorkerRoomEntity(Vector2 position,byte targetTile,DungeonInteractionDatabase data,
         Func<OracleRoomData> activeRoom,Func<byte,byte,bool> setTile,OracleRandom random,OracleRuntimeState runtime)

@@ -53,7 +53,7 @@ internal partial class SeedTreeController : TransitionOffsetNode2D
         // both games allocate a counted ENEMY $5a and use plain enemyDelete after harvest.
         owner.RetainPlacementCount(0);
         var tree = new SeedTreeController { Name = $"SeedTree_{record.RefillIndex:x2}" };
-        return new SeedTreeControllerRoomEntity(tree, (controller, slot) =>
+        return new SeedTreeControllerRoomEntity(tree, record.SubId, (controller, slot) =>
         {
             // enemyStandardUpdate state zero draws var3d before the species
             // checks whether this tree is refilled or in season. The parent

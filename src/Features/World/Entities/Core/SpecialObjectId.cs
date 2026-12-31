@@ -7,6 +7,8 @@ public static class SpecialObjectId
     public const int Link = 0x00;
     // constants/common/specialObjects.s: SPECIALOBJECT_LINK_CUTSCENE
     public const int LinkCutscene = 0x08;
+    // constants/common/specialObjects.s: SPECIALOBJECT_LINK_RIDING_ANIMAL
+    public const int LinkRidingAnimal = 0x09;
     // constants/common/specialObjects.s: SPECIALOBJECT_MINECART
     public const int Minecart = 0x0a;
     // constants/common/specialObjects.s: SPECIALOBJECT_RICKY

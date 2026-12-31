@@ -202,6 +202,11 @@ public sealed partial class ValidationRoot
                                     CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008],
                                     $"{context}: arrival motion differs at elapsed={elapsed}, runtime={_player.PrecisePosition}/${_player.ObjectZHigh:x2}, native=({rom.Word(0xd00c) / 256f},{rom.Word(0xd00a) / 256f})/${rom[0xd00f]:x2}, Link=${rom[0xd004]:x2}/${rom[0xd005]:x2}/force=${rom[0xcc4f]:x2}.");
                                 if (_player.IsRoomWarpFalling)
+                                    FailIf(_player.NativeDispatchSubstate(Player.WarpingState) != rom[0xd005] ||
+                                        rom[0xd005] == 1 && _player.NativeDispatchSpeedZ(Player.WarpingState) != unchecked((short)rom.Word(0xd014)) ||
+                                        _player.RoomWarpFallCollapsed && _player.NativeDispatchCounter1(Player.WarpingState) != rom[0xd006],
+                                        context + ": authoritative warp arrival substate, speed or countdown differs.");
+                                if (_player.IsRoomWarpFalling)
                                     FailIf(((int)fallZ.GetValue(_player)! & 0xffff) != rom.Word(0xd00e) ||
                                         ((int)fallSpeed.GetValue(_player)! & 0xffff) != rom.Word(0xd014) ||
                                         _player.RoomWarpFallCollapsed != (rom[0xd005] == 2) ||
@@ -216,6 +221,9 @@ public sealed partial class ValidationRoot
                     FailIf(_player.GaleActive != (rom[0xcc4f] == 7 || rom[0xd004] == 7 || returning && rom[0xd004] == 0x0a), $"{context}: capture differs: runtime={_player.GaleActive}, native state={rom[0xd004]:x2}/{rom[0xd005]:x2}, force={rom[0xcc4f]:x2}, locks={rom[0xcc02]:x2}/{rom[0xcc8a]:x2}, collision={rom[0xd024]:x2}, air={rom[0xcc61]:x2}.");
                     FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f) ||
                         _player.ObjectZHigh != rom[0xd00f], $"{context}: Link position/height differs: runtime={_player.PrecisePosition}/${_player.ObjectZHigh:x2}, native=({rom.Word(0xd00c) / 256f},{rom.Word(0xd00a) / 256f})/${rom[0xd00f]:x2}, state={rom[0xd004]:x2}/{rom[0xd005]:x2}, menu={rom[0xcbcb]:x2}/{rom[0xcbcc]:x2}.");
+                    if (rom[0xd004] == 7)
+                        FailIf(_player.NativeDispatchState != 7 || _player.NativeDispatchSubstate(7) != rom[0xd005],
+                            context + ": Gale capture, ascent and menu must publish the original Link substate.");
                     if (rom[0xd004] == 7 && rom[0xd005] == 1)
                     {
                         FailIf(_player.LinkAnimationCounter != rom[0xd020] ||

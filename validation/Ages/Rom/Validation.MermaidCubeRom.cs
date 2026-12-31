@@ -85,6 +85,11 @@ public sealed partial class ValidationRoot
             native[0xd008] = 1;
             native.AdvanceInteractions();
             cube.UpdateFrame(new(_player, _entities.FrameCounter, false, null), spawns);
+            var captured = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][_entities.InteractionSlot(cube)];
+            foreach (var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4),
+                ("direction",8),("counter1",6),("counter2",7),("anim_counter",0x20) })
+                FailIf(!captured.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[slot+offset],
+                    $"Cube endpoint native field {field}={value}/{native[slot+offset]}.");
             FailIf(_player.PrecisePosition != new Vector2(native.Word(0xd00c),native.Word(0xd00a))/256 ||
                 cube.Position != new Vector2(native[slot+13],native[slot+11]) || cube.Moving != (native[slot+4] == 2),
                 $"Cube endpoint native visit differs: Link {_player.PrecisePosition*256}/{native.Word(0xd00c)},{native.Word(0xd00a)}, cube {cube.Position}/{native[slot+13]},{native[slot+11]}, moving {cube.Moving}/{native[slot+4]}.");

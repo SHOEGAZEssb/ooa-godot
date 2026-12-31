@@ -48,13 +48,24 @@ public sealed partial class ValidationRoot
             FailIf(_entities.Entities<SubterrorDirtEffect>().Count != free || F1Count(dirtNative, 0x32) != free ||
                 SomariaPrivate<int>(sub, "_dirtCounter") != dirtNative[0xd0b1] || _currentRoom.GetMetatile(sub.Position) != 0xef || dirtNative[0xcf45] != 0xef,
                 "Subterror dirt rejection must retain var31=$07 and the unconditional source tile$ef write.");
+            foreach (var adapter in _entities.EntityAdapters<DialogueFixedEffectRoomEntityAdapter<SubterrorDirtEffect>>())
+            {
+                int slot = _entities.PartSlots.RequireIndex(adapter), at = 0xd0c0 + slot * 256;
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][slot];
+                foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("anim_counter",0x20), ("anim_parameter",0x21), ("visible_flags",0x1a) })
+                    FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != dirtNative[at + offset],
+                        $"Subterror dirt physical {field} differs from original setup-only/animation visit.");
+                if (adapter.Node.Visible)
+                    FailIf(!captured.fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=dirtNative[at+0x1c],
+                        $"Subterror dirt rendered palette {palette}/{dirtNative[at+0x1c]} differs.");
+            }
             _entities.Clear();
 
             ReinitializeGameplayForValidation(); LoadValidationRoom(0, 0x60); _entities.Clear();
             _inventory.SetScriptedEquippedItems(0, 0); _player.WarpTo(new(24, 24)); _player.BeginCutsceneControl();
             Vector2 point = new(88, 72); byte initial = _currentRoom.GetMetatile(point);
             var producer = new ItemDropProducer(); producer.Initialize(ItemDropDatabase.OneRupee, point, _currentRoom, _inventory, _saveData, _random, _entities.TryCreatePart);
-            var owner = new ItemDropProducerRoomEntity(producer, 0); _entities.EnemySlots.Bind(owner, 0); _entities.AddEntity(owner);
+            var owner = new ItemDropProducerRoomEntity(producer, 0, _runtimeState); _entities.EnemySlots.Bind(owner, 0); _entities.AddEntity(owner);
             var dropNative = F1Native(0x59, ItemDropDatabase.OneRupee, 0, point); F1Fill(free, dropNative);
             void CompareDrop()
             {

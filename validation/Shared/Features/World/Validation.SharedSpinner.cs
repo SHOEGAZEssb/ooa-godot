@@ -99,17 +99,40 @@ public sealed partial class ValidationRoot
                     player.NativeForcedMovementActive != (native[0xd004] == 0x0b) ||
                     player.NativeState08Active != (native[0xd004] == 8),
                     context + $": XY/state runtime{player.PrecisePosition}/{spinner.Phase}/{player.NativeForcedMovementActive}/{player.NativeState08Active}, native{position}/{phase}/${native[0xd004]:x2}.");
+                if (player.NativePlanarMotionPublished && native[0xd004] == 1)
+                    FailIf(player.NativeDispatchAngle(1) != native[0xd009] || player.NativeDispatchSpeed(1) != native[0xd010],
+                        context + ": spinner touch/turn must retain the actual source planar register writes.");
                 foreach (string field in new[] { "wLinkForceState", "wLinkStateParameter", "wcc50", "wDisabledObjects", "wSpinnerState" })
                     FailIf(memory.ReadField(field) != native.ReadNativeByte(memory.FieldAddress(field)),
                         context + $": native {field} differs: ${memory.ReadField(field):x2}/${native.ReadNativeByte(memory.FieldAddress(field)):x2}.");
                 FailIf((memory.ReadField("wcc95") & 0x80) != (native.ReadNativeByte(memory.FieldAddress("wcc95")) & 0x80),
                     context + ": spinner signal lifetime differs.");
                 FailIf(player.HealthQuarters != native[game == OracleGame.Ages ? 0xc6aa : 0xc6a2] ||
-                    (player.PendingContactDamageRaw & 0xff) != native[0xd025],
-                    context + ": movement suppression must preserve the earlier native damage-consumption phase.");
+                    (player.PendingContactDamageRaw & 0xff) != native[0xd025] ||
+                    player.InvincibilityFrames != unchecked((sbyte)native[0xd02b]) ||
+                    player.KnockbackFrames != native[0xd02d],
+                    context + $": native touch protection/damage phase differs: invincibility {player.InvincibilityFrames}/{unchecked((sbyte)native[0xd02b])}, recoil {player.KnockbackFrames}/{native[0xd02d]}.");
                 foreach (int address in new[] { 0xd020, 0xd021, 0xd022, 0xd023, 0xd030, 0xd031 })
                     FailIf(memory.ReadWramByte(address) != native[address],
                         context + $": Link animation${address:x4} differs ${memory.ReadWramByte(address):x2}/${native[address]:x2}.");
+                var bodySlot = TasObjectSlots.Capture(session, player, true).Slots["interaction"][2];
+                foreach (var (field, expected) in new (string, int)[]
+                    { ("enabled", native[0xd240]), ("id", native[0xd241]), ("subid", native[0xd242]),
+                      ("state", native[0xd244]), ("counter1", native[0xd246]), ("angle", native[0xd249]),
+                      ("x_fixed", native.Word(0xd24c)), ("y_fixed", native.Word(0xd24a)),
+                      ("visible_flags", native[0xd25a]), ("anim_counter", native[0xd260]), ("anim_parameter", native[0xd261]) })
+                    FailIf(!bodySlot.fields.TryGetValue(field, out var value) || value is not (int or ushort or short or byte or sbyte) ||
+                        Convert.ToInt32(value) != expected,
+                        context + $": physical spinner parent {field}: {value}/{expected}.");
+                FailIf(!bodySlot.fields.TryGetValue("oam_flags",out var bodyPalette)||Convert.ToInt32(bodyPalette)!=native[0xd25c],
+                    context + ": actual spinner palette differs.");
+                var physicalArrow=TasObjectSlots.Capture(session,player,true).Slots["interaction"][3];
+                FailIf(!physicalArrow.fields.TryGetValue("oam_flags",out var arrowPalette)||Convert.ToInt32(arrowPalette)!=native[0xd35c],
+                    context + ": actual spinner arrow parent palette differs.");
+                if (spinner.NativeCollisionRadius is not null)
+                    FailIf((int)bodySlot.fields["collision_radius_y"]! != native[0xd266] ||
+                        (int)bodySlot.fields["collision_radius_x"]! != native[0xd267],
+                        context + ": spinner script's live collision radii differ.");
                 var body = SomariaPrivate<EnemyAnimationPlayer>(spinner, "_spinnerAnimation");
                 string bodyOam = OracleGraphicsCache.GetAnimationDefinition(visual.Animations[body.AnimationIndex]).Frames[body.FrameIndex].EncodedOam;
                 FailIf(body.CurrentParameter != native[0xd261] || SomariaPrivate<int>(body, "_frameCounter") != native[0xd260] || bodyOam != Oam(0xd240),
@@ -121,6 +144,16 @@ public sealed partial class ValidationRoot
                     context + $": Link must draw above both spinner sprites during {spinner.Phase}. " +
                     $"ROM visible ${native[0xd01a]:x2}/${native[0xd25a]:x2}/${native[0xd35a]:x2}, " +
                     $"scene Z {player.ZIndex}/{spinner.ZIndex}/{spinner.Arrow!.ZIndex}.");
+                var arrow = spinner.Arrow!;
+                FailIf(native[0xd341] != InteractionId.Spinner || native[0xd342] != 2 ||
+                    native[0xd344] != arrow.NativeState || native[0xd349] != arrow.NativeAngle ||
+                    native[0xd35a] != arrow.NativeVisibleFlags ||
+                    arrow.Visible != ((native[0xd35a] & 0x80) != 0) ||
+                    arrow.Position != new Vector2(native.Word(0xd34c) / 256f, native.Word(0xd34a) / 256f) ||
+                    native[0xd360] != arrow.NativeAnimationCounter || native[0xd361] != arrow.NativeAnimationParameter,
+                    context + $": physical arrow slot identity/state/angle/XY/animation differs. " +
+                    $"XY {arrow.Position}/{new Vector2(native.Word(0xd34c) / 256f, native.Word(0xd34a) / 256f)}, " +
+                    $"angle {arrow.NativeAngle}/{native[0xd349]}.");
                 var arrowAnimation = SomariaPrivate<EnemyAnimationPlayer>(spinner.Arrow!, "_animation");
                 string arrowOam = OracleGraphicsCache.GetAnimationDefinition(visual.Animations[arrowAnimation.AnimationIndex]).Frames[arrowAnimation.FrameIndex].EncodedOam;
                 FailIf(arrowAnimation.CurrentParameter != native[0xd361] || SomariaPrivate<int>(arrowAnimation, "_frameCounter") != native[0xd360] || arrowOam != Oam(0xd340),
@@ -155,6 +188,31 @@ public sealed partial class ValidationRoot
                     memory.ReadField("wPegasusSeedCounter") == 0,
                     $"{game}: spinner entry must execute during active Pegasus.");
                 Step(3); // includes state08's first dispatch and animation selection
+
+                // Stage the actual outgoing draw admission with the live
+                // physical arrow still allocated. The reference draw routine
+                // owns the complete visible byte, independently of state1.
+                var outgoingArrow = spinner.Arrow!;
+                int arrowSlot = entities.InteractionSlots.RequireIndex(outgoingArrow);
+                int arrowAddress = 0xd040 + arrowSlot * 0x100;
+                byte previousFlags = native[arrowAddress + 0x1a];
+                var nativeArrowPosition = new Vector2(native[arrowAddress + 0x0d], native[arrowAddress + 0x0b]);
+                // The native transition selects the destination room before
+                // parsing its interaction stream and mutating active tiles.
+                var destination = rooms.Load(4, game == OracleGame.Ages ? 0x61 : 0x27);
+                entities.BeginScreenTransition(4, destination, Vector2.Right * destination.Width, player);
+                try
+                {
+                    entities.SetScreenTransitionOffsets(new(-512, 0), Vector2.Zero);
+                    byte expectedFlags = NativeScrollDrawFlags(game, 2, previousFlags, nativeArrowPosition,
+                        -entities.ToScreen(outgoingArrow.TransitionDrawOffset), arrowAddress);
+                    entities.ApplyNativeScrollDrawBoundary();
+                    FailIf(expectedFlags != 0 || outgoingArrow.NativeVisibleFlags != expectedFlags ||
+                        outgoingArrow.Visible || outgoingArrow.NativeState != 1 ||
+                        !ReferenceEquals(entities.InteractionSlots.Resolve(arrowSlot), outgoingArrow),
+                        $"{game}: outgoing spinner arrow must clear its full native visible byte without retiring the slot.");
+                }
+                finally { entities.FinishScreenTransition(); }
                 return;
             }
             root._scene.Dialogue.ShowMessage("Spinner pause.", 104); native[0xcba0] = 1;

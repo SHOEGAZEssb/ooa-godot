@@ -2,6 +2,15 @@ namespace Oracles;
 
 public partial class Player
 {
+    // linkCutscene_initOam_setVisible_incState performs these real visual
+    // writes at state0. Its caller owns the subsequent handler state.
+    internal void InitializeNativeCutsceneAppearance()
+    {
+        SpecialObjectOamDatabase.For(AssetRoot).InitializeLinkCutscene(_inventory.RuntimeState);
+        NativeLinkOamPublished = true;
+        PublishNativeLinkVisibility(0xc1);
+    }
+
     /// <summary>Selects a native SPECIALOBJECT_LINK_CUTSCENE animation, including its original playback cursor.</summary>
     internal void SetNativeCutsceneAnimation(int mode)
     {

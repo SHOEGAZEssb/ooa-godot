@@ -9,12 +9,25 @@ public interface IPlayerWorld
     bool IsTransitioning { get; }
     /// <summary>Link has consumed the walking warp state, not merely requested a transition.</summary>
     bool NativeLinkWalkingWarp => false;
+    bool NativeLinkFadeSourceWarp => false;
+    bool NativeWalkingFadeSourceSelected => false;
+    bool NativePendingOrdinaryLinkWarp => false;
+    bool NativeUnderwaterSourceFade => false;
+    bool NativeCutsceneNormalSourceTransition => false;
+    bool NativeDirectObjectFadeSource => false;
+    int? NativeWalkingWarpCounter => null;
+    bool NativeTimeWarpSourceLink => false;
+    bool NativeTimeWarpArrivalMotionOwner => false;
+    (int Substate, int Counter)? NativeTimeWarpArrivalRegisters => null;
     bool RequestDeepWaterDive(Player player, int packedPosition) => false;
     bool RequestUnderwaterSurface(Player player, ActiveTerrainInfo terrain) => false;
     bool DeathUpdatesSuspendedByWarp => false;
     bool PassesNpcs => false;
     bool InteractionMenusDisabled => false;
     bool ScreenScrolling { get; }
+    /// <summary>Cutscene05 changes the room pack without replacing Link's object.</summary>
+    bool NativeRoomPackTransition => false;
+    bool NativeStationaryArrivalNormalLink => false;
     bool RoomExitPending => false;
     bool DialogueOpen { get; }
     /// <summary>Includes native text holds that can outlive a visible textbox.</summary>

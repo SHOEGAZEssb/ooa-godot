@@ -40,6 +40,20 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
         throw new InvalidOperationException($"Object graphics header ${header:x2} has not been loaded.");
     }
 
+    // The existing graphics residency model owns actual load/relocation
+    // timing and the original OAM base. A tile offset comes from the same
+    // imported data the Godot renderer consumes, not a byte-only proxy.
+    internal int? ObjectTileIndexBase(IRoomEntity owner, byte header, int tileOffset)
+    {
+        if (header == 0) return tileOffset;
+        if (!_roomOwners.TryGetValue(owner, out byte residentHeader) || residentHeader != header)
+            return null;
+        for (int slot = 0; slot < 8; slot++)
+            if (memory.ReadWramByte(Headers + slot * 2) == header)
+                return (slot * 0x20 + tileOffset) & 0xff;
+        return null;
+    }
+
     internal bool RequireForRoomObject(IRoomEntity owner, byte header)
     {
         bool queued = Require(header);

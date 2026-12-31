@@ -257,7 +257,26 @@ public partial class ValidationRoot
             if (protectLift)
                 typeof(Player).GetField("_enemyInvincibilityFrames", BindingFlags.Instance | BindingFlags.NonPublic)!
                     .SetValue(_player, 34f);
+            // Stage the pre-pickup native buffer and enemy geometry, then
+            // execute the original Link/item parent pickup, not a held pointer
+            // synthesized from the clone or a manually staged release.
+            var pickup = new BraceletRom(_currentRoom, _player.PrecisePosition, 3, 0xff);
+            pickup.LoadSave(_saveData);
+            pickup.InitializeWalkingAnimation();
+            int address = 0xd080 + _entities.EnemySlots.IndexOf(adapter) * 256;
+            pickup.Word(0xcc74, address);
+            pickup[address] = 1; pickup[address + 1] = AgesEnemyId.Smasher;
+            pickup[address + 4] = 9;
+            pickup.Word(address + 0x0a, (int)ball.Position.Y * 256);
+            pickup.Word(address + 0x0c, (int)ball.Position.X * 256);
+            pickup[address + 0x26] = (byte)(ball.CollisionBounds.Size.Y / 2);
+            pickup[address + 0x27] = (byte)(ball.CollisionBounds.Size.X / 2);
+            pickup.UpdateLinkItems(_entities.FrameCounter + 1, 1);
             Step(1, press:true);
+            var heldLink = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+            FailIf(pickup[address + 4] != 2 || pickup.Word(0xd018) != address ||
+                !heldLink.fields.TryGetValue("related_obj2", out var held) || held is not int pointer ||
+                pointer != pickup.Word(0xd018), "$74 pickup must publish the original physical held-enemy relation.");
             FailIf(!_player.IsCarryingObject || ball.State != 2 || ball.GrabSubstate != 1 ||
                 ball.Position != new Vector2(92,88) || ball.ZFixed >> 8 != 0 || !_player.BraceletLiftCollisionsDisabled,
                 $"$74 pickup must consume the previous object buffer, initialize weight$20 and copy the low lift offset after objects (ball={ball.Position}, z={ball.ZFixed}, state={ball.State}:{ball.GrabSubstate}).");
@@ -311,6 +330,8 @@ public partial class ValidationRoot
             FailIf(!_player.IsCarryingObject || _player.BraceletLiftCollisionsDisabled || ball.Position != new Vector2(100,88) ||
                 ball.ZFixed >> 8 != -14, "$74 update13 must finish lifting and carry weight2 at Z-14 facing left.");
             Step(1, directionless ? Vector2.Zero : Vector2.Left, press:true);
+            FailIf(TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields.ContainsKey("related_obj2"),
+                "$74 thrown child no longer owns Link's live held relation.");
             FailIf(_player.IsCarryingObject || !adapter.ReservedBraceletChildActive || ball.GrabSubstate != 2 ||
                 adapter.ReservedThrow!.Speed != (directionless ? 0 : 0x41) || ball.Position != new Vector2(directionless ? 99 : 97,88),
                 "$74 release must create reserved item C, offset X-1, and update its drop/throw motion before the native enemy.");
@@ -331,6 +352,8 @@ public partial class ValidationRoot
             FailIf(!_player.IsCarryingObject || ball.State != 2, "$74 landed ball must support a second pickup.");
             _bracelet.Interrupt(_player,discard:false);
             Step(1);
+            FailIf(TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields.ContainsKey("related_obj2"),
+                "$74 interrupted lift no longer owns Link's live held relation.");
             FailIf(_player.IsCarryingObject || ball.State != 8 || ball.GrabSubstate != 3 || adapter.ReservedBraceletChildActive,
                 "$74 interrupted lift must drop the native object without creating a thrown child.");
             Step(2);

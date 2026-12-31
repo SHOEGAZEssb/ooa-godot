@@ -67,6 +67,36 @@ public sealed partial class ValidationRoot
                             $"{game}: Dimitri lift visit {update}: ${address:x4} is {memory.ReadWramByte(address):x2}/{native[address]:x2}.");
                     FailIf(player.BraceletObjectWeight != native[0xcc5b] >> 4 || player.IsCarryingObject != ((native[0xcc5a] & 0x80) != 0),
                         $"{game}: Dimitri lift ownership/weight differs on visit {update}.");
+                    var capture = TasObjectSlots.Capture(session, player, true);
+                    var slots = capture.Slots["special"];
+                    if (native[0xdc00] != 0)
+                    {
+                        var allocated = capture.Slots["item"].Single(slot => slot.address == 0xdc00);
+                        FailIf(!allocated.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[0xdc00],
+                            $"{game}: Dimitri's actual ITEM C enabled lifecycle differs on visit {update}.");
+                    }
+                    if (native[0xdc00] != 0 && native[0xdc04] == 3)
+                    {
+                        var child = capture.Slots["item"].Single(slot => slot.address == 0xdc00);
+                        foreach (var (field, expected) in new (string, int)[]
+                        {
+                            ("id", native[0xdc01]), ("subid", native[0xdc02]), ("state", native[0xdc04]),
+                            ("x_fixed", native.Word(0xdc0c)), ("y_fixed", native.Word(0xdc0a)),
+                            ("z_fixed", (short)native.Word(0xdc0e)), ("angle", native[0xdc09]),
+                            ("speed", native[0xdc10]), ("speed_z", (short)native.Word(0xdc14)), ("var39", native[0xdc39])
+                        })
+                            FailIf(!child.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != expected,
+                                $"{game}: Dimitri's actual ITEM C {field} differs on visit {update}.");
+                    }
+                    if (native[0xd201] == ItemId.Bracelet && native[0xd204] is 2 or 4)
+                        CheckNativeLiftAnimation(slots[2], native, game, update);
+                    var linkSlot = slots[0];
+                    if (native[0xd104] == 2 && native[0xd105] < 2 && player.IsCarryingObject)
+                        FailIf(!linkSlot.fields.TryGetValue("related_obj2", out var held) || held is not int pointer ||
+                            pointer != native.Word(0xd018), $"{game}: Dimitri's native held relation differs on visit {update}.");
+                    else
+                        FailIf(linkSlot.fields.ContainsKey("related_obj2"),
+                            $"{game}: a released Dimitri does not own Link's live relation.");
                     FailIf(actor.ZFixed != unchecked((short)native.Word(0xd10e)),
                         $"{game}: Dimitri lift visit {update}: held Z differs.");
                 }
@@ -129,6 +159,25 @@ public sealed partial class ValidationRoot
                     actor.ZFixed != unchecked((short)native.Word(0xd10e)),
                     $"{game}: held companion must retain native logical high bytes through scrolling, not the camera-relative pose.");
             });
+    }
+
+    private static void CheckNativeLiftAnimation(TasObjectSlot parent, BraceletRom native, OracleGame game, int update)
+    {
+        foreach (var (field, expected) in new (string, int)[]
+        {
+            ("anim_counter", native[0xd220]), ("anim_parameter", native[0xd221]),
+            ("animation_pointer", native.Word(0xd222)), ("var31", native[0xd231])
+        })
+        {
+            if (native[0xd204] == 4 && (native[0xd221] & 0x80) != 0 && field is ("anim_counter" or "animation_pointer"))
+            {
+                FailIf(parent.fields.ContainsKey(field), $"{game}: terminal throw does not consume {field}.");
+                continue;
+            }
+            FailIf(!parent.fields.TryGetValue(field, out var value) ||
+                value is not (int or ushort or short or byte or sbyte) || Convert.ToInt32(value) != expected,
+                $"{game}: shared carry animation visit {update}: parent {field} differs, {value}/{expected}.");
+        }
     }
 
     [Godot.IgnoreMember]

@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-/// <summary>INTERAC_DUNGEON_EVENTS $21:$11-$15, spawnChestAndDeleteSelf.</summary>
+/// <summary>State-zero dungeon puzzle controllers sharing spawnChestAndDeleteSelf.</summary>
 internal sealed partial class DungeonPuzzleChestRoomEntity : Node2D, IRoomEntity, IFixedRoomEntity,
     IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
@@ -20,6 +20,7 @@ internal sealed partial class DungeonPuzzleChestRoomEntity : Node2D, IRoomEntity
     private readonly Action? _queuedWrite;
 
     public Node2D Node => this;
+    internal DungeonObjectRecord Record => _record;
     public bool Finished { get; private set; }
 
     internal DungeonPuzzleChestRoomEntity(DungeonObjectRecord record, OracleRoomData room,

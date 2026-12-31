@@ -11,6 +11,7 @@ internal sealed partial class IronMaskCharacter : EnemyCharacter, ISwitchHookEne
     private Func<IronMaskCharacter,bool> _createChild = null!;
     private Action<int> _sound = null!;
     private bool _collision = true;
+    private bool _terrainEffectsEnabled;
     private int _speedZ;
     private int _stun;
     internal int StunCounter=>_stun;
@@ -41,7 +42,16 @@ internal sealed partial class IronMaskCharacter : EnemyCharacter, ISwitchHookEne
     internal void ClearSeedStun()=>_stun=0;
     internal override bool InitializationPending => State == 0;
     internal override bool CollisionEnabled => _collision && State != 3 && base.CollisionEnabled;
-    int? ITerrainShadowSource.TerrainShadowZHigh => ZFixed >> 8;
+    int? ITerrainShadowSource.TerrainShadowZHigh => _terrainEffectsEnabled ? ZFixed >> 8 : null;
+    // The source state-zero handler sets $c2. The actual draw bucket,
+    // terrain effect enable and flicker are independent presentation state.
+    internal int NativeVisibleFlags => !_terrainEffectsEnabled ? 0 :
+        (Visible ? 0x80 : 0) | 0x40 | ObjectDrawPriority.ToVisibleBucket(ZIndex);
+    internal override void ClearNativeScrollVisibility()
+    {
+        _terrainEffectsEnabled = false;
+        base.ClearNativeScrollVisibility();
+    }
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + Vector2.Down * (ZFixed >> 8);
 
     internal void Initialize(ImportedEnemyDefinition record,OracleRoomData room,Vector2 position,
@@ -49,18 +59,21 @@ internal sealed partial class IronMaskCharacter : EnemyCharacter, ISwitchHookEne
     {
         AssetRoot = record.AssetRoot;
         Record=record; _random=random; _sound=sound; _createChild=createChild;
-        InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
+        InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true,
+            animationNativeCursors: EnemyDefinitionDatabase.For(AssetRoot).AnimationCursors(record.Id, record.SubId));
         KnockbackAngle=knockbackAngle;
         _movement=new(this,room);
         ConfigureHazards(room,zPosition:()=>ZFixed);
         ConfigureSwordKnockback(room,EnemyKnockbackMotion.Terrain,checksHazards:true,nativeSpeed:()=>Speed);
+        _terrainEffectsEnabled = false;
         Visible=false;
     }
 
     internal void InitializeState()
     {
         if (State != 0) return;
-        ConsumeNativeStandardInit(_random); State=8; Counter1=(Counter1+_data.IronMaskState[1].Value)&255; Visible=true;
+        ConsumeNativeStandardInit(_random); State=8; Counter1=(Counter1+_data.IronMaskState[1].Value)&255;
+        _terrainEffectsEnabled=true; ZIndex=ObjectDrawPriority.BehindLinkZIndex; Visible=true;
         CollisionMode=_data.IronMaskState[2].Value;
         if (Record.SubId == 0) return;
         CollisionMode=_data.IronMaskState[3].Value;

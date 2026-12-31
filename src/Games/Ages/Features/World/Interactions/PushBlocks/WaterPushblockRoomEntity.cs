@@ -18,6 +18,7 @@ internal sealed partial class WaterPushblockRoomEntity : NpcCharacter,
     private Vector2 _precisePosition;
     private bool _objectsDisabled;
     private readonly OracleRuntimeState _movementMemory;
+    private readonly NativeScriptInputControl _input;
 
 
     public Node2D Node => this;
@@ -44,6 +45,7 @@ internal sealed partial class WaterPushblockRoomEntity : NpcCharacter,
         Action tileChanged, Func<long> tick)
     {
         _movementMemory = memory;
+        _input = new(memory);
         AssetRoot = room.AssetRoot;
         _placement = record;
         _data = data;
@@ -63,6 +65,10 @@ internal sealed partial class WaterPushblockRoomEntity : NpcCharacter,
         SetScriptVisible(false);
         _precisePosition = Position;
     }
+
+    // Debug/new-room retirement must release only the mask versions
+    // this physical water-pushblock actually owns, never a later owner.
+    public void OnRetired() => _input.Cancel();
 
     private void InitializeState()
     {
@@ -118,6 +124,10 @@ internal sealed partial class WaterPushblockRoomEntity : NpcCharacter,
                 if (direction != (_placement.SubId == 0 ? 2 : 6)) return;
                 Counter = 0x40;
                 _objectsDisabled = true;
+                // waterPushblock.s sets both native masks on the accepted
+                // thirtieth push, before the next Link dispatch.
+                _input.SetDisabledObjects(0x81);
+                _input.SetMenuDisabled(0x81);
                 _playSound(_data.Sound("SNDCTRL_STOPMUSIC"));
                 _playSound(_data.Sound("SND_MOVEBLOCK"));
                 State = 2;
@@ -193,6 +203,8 @@ internal sealed partial class WaterPushblockRoomEntity : NpcCharacter,
             case 11:
                 _restoreMusic();
                 _objectsDisabled = false;
+                _input.SetDisabledObjects(0);
+                _input.SetMenuDisabled(0);
                 foreach (var flag in _data.RoomFlags)
                     _save.SetRoomFlag(flag.Group, flag.Room, flag.Mask,
                         !_save.HasRoomFlag(flag.Group, flag.Room, flag.Mask));

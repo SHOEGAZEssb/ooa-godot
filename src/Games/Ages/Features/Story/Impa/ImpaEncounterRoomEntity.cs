@@ -13,13 +13,16 @@ internal sealed class ImpaEncounterRoomEntity(NpcCharacter npc, ImpaIntroEvent e
     private bool _initialized;
     private bool _positionInitialized;
     internal int State => _initialized ? 1 : 0;
-    TasNpcSlotSnapshot? ITasNpcSlotState.CaptureNativeNpcSlot() => new(
-        State, !_initialized ? OracleObjectPosition.FromPixels(Entity.Position)
-            : ReferenceEquals(encounter.Actor, Entity)
-                ? OracleObjectPosition.FromPixels(encounter.PreciseActorPosition)
-                : null,
-        _initialized, ZFixed: !_initialized ? 0
-            : ReferenceEquals(encounter.Actor, Entity) ? encounter.NativeActorZFixed : null);
+    TasNpcSlotSnapshot? ITasNpcSlotState.CaptureNativeNpcSlot()
+    {
+        bool ownsActor = ReferenceEquals(encounter.Actor, Entity);
+        var follower = _initialized && ownsActor ? encounter.NativeFollowerAnimationState : null;
+        return new(State, !_initialized ? OracleObjectPosition.FromPixels(Entity.Position)
+                : ownsActor ? OracleObjectPosition.FromPixels(encounter.PreciseActorPosition) : null,
+            _initialized, ZFixed: !_initialized ? 0 : ownsActor ? encounter.NativeActorZFixed : null,
+            Enabled: ownsActor ? encounter.NativeActorEnabled(this) : null,
+            Direction: follower?.Direction, Var37: follower?.Y, Var38: follower?.X, Var39: follower?.AnimationDirection);
+    }
     public bool NativeInitializationPending => !_initialized && !Finished;
     bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;
     byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader =>

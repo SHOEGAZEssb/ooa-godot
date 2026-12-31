@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             var hardhat = _entities.EntityAdapters<BlackTowerShovelWorkerRoomEntity>().Single().Script!;
             // the zero visit of wait 30 dispatches $de in this same call.
             for (int i = 0; i < 30; i++) hardhat.AdvanceObjectUpdate(_player);
-            CompareScriptedReward(OracleGame.Ages, _entities, _player, _inventory, hardhat, worker, 0x65e2, 0x15, full);
+            CompareScriptedReward(OracleGame.Ages, _gameplaySession!, _entities, _player, _inventory, hardhat, worker, 0x65e2, 0x15, full);
 
             var root = StartSeasonsAfterImpa(false);
             try
@@ -35,11 +35,30 @@ public sealed partial class ValidationRoot
                 leader.WriteByte(0x44, 5);
                 leader.WriteByte(0x45, 2);
                 app.Step(1, Vector2.Zero); // first win installs danceLeaderScript_boomerang.
-                CompareScriptedReward(OracleGame.Seasons, s.Entities, s.Link, s.Inventory, leader.Script!, leader.Npc, 0x6645, 0x06, full);
+                CompareScriptedReward(OracleGame.Seasons, root._gameplaySession!, s.Entities, s.Link, s.Inventory, leader.Script!, leader.Npc, 0x6645, 0x06, full);
             }
             finally { root.Free(); }
         }
         CompareDelayedTuneReward();
+        CompareVasuRingFlagSource();
+    }
+
+    private void CompareVasuRingFlagSource()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        {
+            bool ages = game == OracleGame.Ages;
+            var rom = new LinkCollisionRom(bankedStack: true, game: game);
+            rom[0xd000] = 3; rom[0xd004] = 1;
+            rom[0xd00b] = 0x50; rom[0xd00d] = 0x60;
+            rom.Call(ages ? 0x27b4 : 0x26fb, speed: 0, angle: 0, bank: 0); // giveRingToLink(FRIENDSHIP_RING, $00)
+            int at = Enumerable.Range(0, 16).Select(i => 0xd040 + i * 256).Single(a => rom[a + 1] == 0x60);
+            int active = ages ? 0xffaf : 0xffad;
+            rom[active - 1] = 0x40; rom[active] = (byte)(at >> 8);
+            rom.Call(ages ? 0x4973 : 0x4000, bank: 9, objectPage: at >> 8);
+            FailIf(rom[at + 4] != 1 || rom[at + 0x33] != 8 || rom[at + 0x34] != 0x40,
+                $"{game}: native Vasu Friendship Ring must retain the room-item grant bit and encoded ring parameter.");
+        }
     }
 
     private void CompareDelayedTuneReward()
@@ -58,16 +77,25 @@ public sealed partial class ValidationRoot
         rom[at] = 1;
         rom[at + 1] = 0x60;
         rom[at + 2] = TreasureId.TuneOfEchoes;
+        // $de's checked allocator copies Link's high coordinates into a cleared slot.
+        rom[at + 0x0b] = rom[0xd00b] = (byte)Mathf.FloorToInt(_player.Position.Y);
+        rom[at + 0x0d] = rom[0xd00d] = (byte)Mathf.FloorToInt(_player.Position.X);
         int collisions = _runtimeState.FieldAddress("wDisableLinkCollisionsAndMenu");
         int objects = _runtimeState.FieldAddress("wDisabledObjects");
         int forceState = _runtimeState.FieldAddress("wLinkForceState");
         rom[objects] = 0x80;
         _runtimeState.SetField("wDisabledObjects", 0x80);
+        CompareGroundTreasurePhysicalSlot(_gameplaySession!, _player, rom, at);
         // initial state 0, fifteen visits in mode $06, then one visit with text still active.
         for (int visit = 0; visit < 17; visit++)
         {
             rom.Call(0x4973, bank: 9, objectPage: page);
             child.UpdateFrame(new(_player, 0, false, null), Array.Empty<RoomEntitySpawn>());
+            CompareGroundTreasurePhysicalSlot(_gameplaySession!, _player, rom, at);
+            var capture = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+            foreach (var (name, offset) in new (string,int)[] { ("x_fixed",0x0c), ("y_fixed",0x0a) })
+                FailIf(!capture.fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != rom.Word(at+offset),
+                    $"Actual delayed tune {name} differs in substate {rom[at+5]}.");
             bool obtained = (rom[0xc69a + (TreasureId.TuneOfEchoes >> 3)] & 0x20) != 0;
             FailIf((int)treasure.State != rom[at + 4] || treasure.SpawnSubstate != rom[at + 5] ||
                 treasure.SpawnCounter != rom[at + 6] || _inventory.HasTreasure(TreasureId.TuneOfEchoes) != obtained ||
@@ -84,7 +112,37 @@ public sealed partial class ValidationRoot
             _runtimeState.ReadWramByte(objects) != rom[objects], "Mode $06 must delete the reward and clear both masks on text closure.");
     }
 
-    private void CompareScriptedReward(OracleGame game, RoomEntityManager entities, Player link, InventoryState inventory,
+    private void CompareGroundTreasurePhysicalSlot(GameplaySession session, Player link, LinkCollisionRom rom, int at)
+    {
+        if (rom[at] == 0) return; // the direct fixture leaves retirement to the manager.
+        var capture = TasObjectSlots.Capture(session, link, true).Slots["interaction"][(at-0xd040)/256];
+        foreach (var (name, offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
+            FailIf(!capture.fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != rom[at+offset],
+                $"Actual ground treasure physical {name} differs in state {rom[at+4]}.");
+        if (rom[at+4] is 0 or 4) return;
+        foreach (var (name, offset) in new (string,int)[] { ("var30",0x30),("var31",0x31),("var32",0x32),
+            ("collision_radius_y",0x26),("collision_radius_x",0x27) })
+            FailIf(!capture.fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != rom[at+offset],
+                $"Actual ground treasure physical {name} differs in state {rom[at+4]}.");
+        if (rom[at+4] is 1 or 2)
+        {
+            if (rom[at+0x31] != TreasureSpawnMode.FromChestB || rom[at+5] < 2)
+                foreach (var (name, offset) in new (string,int)[] { ("var33",0x33), ("var34",0x34), ("var35",0x35) })
+                    FailIf(!capture.fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != rom[at+offset],
+                        $"Actual ground treasure grant {name} {value}/ROM${rom[at+offset]:x2} differs.");
+            if (rom[at+0x31] == TreasureSpawnMode.FromChestB)
+            {
+                foreach (var (name, offset) in new (string,int)[] { ("substate",5), ("visible_flags",0x1a) })
+                    FailIf(!capture.fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != rom[at+offset],
+                        $"Actual delayed treasure {name} differs in substate {rom[at+5]}.");
+                if (rom[at+5] == 1)
+                    FailIf(!capture.fields.TryGetValue("counter1",out var counter) || Convert.ToInt32(counter) != rom[at+6],
+                        "Actual delayed treasure wait counter differs.");
+            }
+        }
+    }
+
+    private void CompareScriptedReward(OracleGame game, GameplaySession session, RoomEntityManager entities, Player link, InventoryState inventory,
         NpcInteractionCommandHost giver, NpcCharacter actor, int pc, int id, bool full)
     {
         bool ages = game == OracleGame.Ages;
@@ -139,12 +197,14 @@ public sealed partial class ValidationRoot
             FailIf(memory.ReadWramByte(at + offset) != rom[at + offset], $"{game} $de child byte at ${at+offset:x4}.");
         var child = entities.InteractionSlots.Resolve(expectedSlot) as GroundTreasureRoomEntity
             ?? throw new InvalidOperationException($"{game} $de child is absent.");
+        CompareGroundTreasurePhysicalSlot(session, link, rom, at);
         var origin = link.Position;
         void VisitChild()
         {
             rom[active] = (byte)page;
             rom.Call(ages ? 0x4973 : 0x4000, bank: 9, objectPage: page);
             child.UpdateFrame(new(link, 0, false, null), Array.Empty<RoomEntitySpawn>());
+            CompareGroundTreasurePhysicalSlot(session, link, rom, at);
             bool obtained = (rom[(ages ? 0xc69a : 0xc692) + (id >> 3)] & 1 << (id & 7)) != 0;
             FailIf((int)pickup.State != rom[at + 4] || inventory.HasTreasure(id) != obtained,
                 $"{game} $60 state or collection differs at ROM state ${rom[at+4]:x2}.");

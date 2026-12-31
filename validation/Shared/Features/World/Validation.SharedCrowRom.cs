@@ -76,6 +76,19 @@ public sealed partial class ValidationRoot
             bool nativeFlame = native[part] != 0 && native[part + 1] == 0x12;
             FailIf(nativeFlame != entities.Entities<BurningEnemyPart>().Any(),
                 $"{context} visit {visit}: flame slot lifetime differs.");
+            // The death puff uses the ground Y plus its separate signed Z,
+            // not the already-projected Crow sprite coordinates.
+            for (int slot = 0; slot < 16; slot++)
+            {
+                int address = 0xd0c0 + slot * 0x100;
+                bool nativePuff = native[address] != 0 && native[address + 1] == PartId.EnemyDestroyed;
+                var clonePuff = entities.PartSlots.Resolve(slot)?.Node as EnemyDeathPuffEffect;
+                FailIf(nativePuff != (clonePuff is not null), $"{context}: death puff slot {slot} differs.");
+                if (clonePuff is not null)
+                    FailIf(clonePuff.Position != new Vector2(native.Word(address + 12), native.Word(address + 10)) / 256 ||
+                        clonePuff.ZHigh != unchecked((sbyte)native[address + 15]),
+                        $"{context}: death puff must retain native ground XY and separate ZH.");
+            }
             if (!nativeAlive) return;
             FailIf(crow.Health != native[at + 0x29] ||
                 crow.NativeHitPending != ((native[at + 0x2a] & 0x80) != 0) ||
@@ -174,6 +187,12 @@ public sealed partial class ValidationRoot
                         $"{where} state {crow.SourceState}/{rom[at + 4]}, wait {crow.Counter1}/{rom[at + 6]}, XY {crow.PrecisePosition}/{xy}.");
                     FailIf(crow.Health != rom[at + 0x29], $"{where} native Crow health initialization differs.");
                     if (tick == 0) continue;
+                    if (tick == 1)
+                    {
+                        var captured = TasObjectSlots.Capture(session, link, true).Slots["enemy"][slot];
+                        FailIf(captured.fields["collision_mode"] is not int mode || mode != rom[at + 0x25],
+                            $"{where}: TAS collision mode differs.");
+                    }
                     FailIf(adapter.DimitriCollisionMode != rom[at + 0x25] || crow.Health != rom[at + 0x29] ||
                         crow.AnimationIndex != rom[at + 0x31] || crow.Animation.RemainingUpdates != rom[at + 0x20],
                         $"{where} collision mode, HP or animation timing differs.");

@@ -17,6 +17,9 @@ public sealed class AgesPlayerWorld : PlayerWorld, IPlayerWorld
         _transitions.RequestDeepWaterDive(player, packedPosition);
     public bool RequestUnderwaterSurface(Player player, ActiveTerrainInfo terrain) =>
         _transitions.RequestUnderwaterSurface(player, terrain);
+    public bool NativeTimeWarpSourceLink => _transitions.NativeTimeWarpSourceLink;
+    public bool NativeTimeWarpArrivalMotionOwner => _transitions.NativeTimeWarpArrivalMotionOwner;
+    public (int Substate, int Counter)? NativeTimeWarpArrivalRegisters => _transitions.NativeTimeWarpArrivalRegisters;
     public bool PassesNpcs => _transitions.TimeWarpDestinationActive || _entities.PlayerPassesNpcs;
     public bool InteractionMenusDisabled => _entities.PlayerMenusDisabled || _roomEvents.MenusDisabled;
     public bool DialogueOpen => _interactions.DialogueOpen;

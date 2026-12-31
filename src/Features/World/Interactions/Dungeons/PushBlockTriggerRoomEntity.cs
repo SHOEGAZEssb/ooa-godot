@@ -20,7 +20,11 @@ internal sealed partial class PushBlockTriggerRoomEntity : DungeonMechanicRoomEn
     private int _counter;
     private byte _originalTile;
 
-    internal int PackedPosition { get; }
+    internal int PackedPosition { get; private set; }
+    internal int NativeState => _state;
+    internal int NativeCounter => _counter;
+    internal byte OriginalTile => _originalTile;
+    private Vector2 TilePosition => OracleRoomData.MetatileCenter(PackedPosition);
     public bool Finished { get; private set; }
     public bool CountsAsEnemy => _state != 0 && !Finished;
     public bool UpdatesDuringDialogue => _state == 0;
@@ -55,9 +59,10 @@ internal sealed partial class PushBlockTriggerRoomEntity : DungeonMechanicRoomEn
                 _state = 1;
                 // pushblockTrigger.s saves the live CF byte. Both sentinel
                 // writes leave CE, graphics and the underlying buffer intact.
-                _originalTile = _room.GetMetatile(Position);
+                PackedPosition = _room.GetPackedPosition(Position);
+                _originalTile = _room.GetMetatile(TilePosition);
                 _room.SetPositionTileAndCollision(
-                    Position, (byte)_data.PushableBlock, _room.GetTerrainInfo(Position).Collision,
+                    TilePosition, (byte)_data.PushableBlock, _room.GetTerrainInfo(TilePosition).Collision,
                     _animationTick(), preserveRenderedTile: true);
                 return;
 
@@ -68,12 +73,12 @@ internal sealed partial class PushBlockTriggerRoomEntity : DungeonMechanicRoomEn
                     return;
                 _state = 2;
                 _room.SetPositionTileAndCollision(
-                    Position, _originalTile, _room.GetTerrainInfo(Position).Collision,
+                    TilePosition, _originalTile, _room.GetTerrainInfo(TilePosition).Collision,
                     _animationTick(), preserveRenderedTile: true);
                 return;
 
             case 2:
-                if (_room.GetMetatile(Position) == _originalTile)
+                if (_room.GetMetatile(TilePosition) == _originalTile)
                     return;
                 _state = 3;
                 _counter = _data.PushDelay;

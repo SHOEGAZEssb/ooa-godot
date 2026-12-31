@@ -36,7 +36,7 @@ public sealed partial class RoomEntityManager
             var actor=new PossessedNayruCharacter();
             actor.Initialize(this,AgesFactory.Resources.PalacePossession,subid,position,parent);
             return new PossessedNayruRoomEntity(actor);
-        });
+        }, nativeEnabled: 1); // possessedNayru.s and veranPossessionBoss.s allocate unindexed native slots.
     internal void TryCreateVeranProjectile(EnemyCharacter parent,int subid,Vector2 position,int z,int angle)
     {
         if (PartSlotAvailable) AddEntity(new VeranProjectileRoomEntity(this,AgesFactory.Resources.PalacePossession,parent,subid,position.Floor(),(z>>8)<<8,angle));
@@ -138,9 +138,13 @@ public sealed partial class RoomEntityManager
             throw new InvalidOperationException($"{replacement.Source.Source}: enemy replacement has no original slot.");
         int index = _activeEntities.IndexOf(original);
         var next = AgesFactory.EnemyFactory.CreateEnemyReplacement(replacement, _roomForActiveEntities);
+        byte? enabled = EnemySlots.ReadPublishedEnabled(original);
         _activeEntities.RemoveAt(index);
         FreeEntity(original);
         EnemySlots.Bind(next, slot);
+        // Each original replacement routine preserves its own source mask.
+        if (enabled is byte previous && (previous & replacement.NativeEnabledMask) != 0)
+            EnemySlots.PublishNativeEnabled(slot, (byte)(previous & replacement.NativeEnabledMask));
         AddEntity(next);
         _activeEntities.Remove(next);
         _activeEntities.Insert(index, next);

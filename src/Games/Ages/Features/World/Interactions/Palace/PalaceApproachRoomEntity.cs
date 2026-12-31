@@ -21,6 +21,7 @@ internal sealed class PalaceApproachRoomEntity : CutsceneCommandHost, IRoomEntit
     public Node2D Node { get; }
     public bool Finished { get; private set; }
     internal bool IsRalph => _ralph is not null;
+    internal bool NativeInitializationPending => !_initialized && !Finished;
     internal int ZFixed => _z;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;

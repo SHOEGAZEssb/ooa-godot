@@ -26,7 +26,17 @@ public sealed partial class ValidationRoot
             typeof(Player).GetField("_enemyInvincibilityFrames",flags)!.SetValue(_player,100000f);
             var rom = new EnemyStatusRom(_currentRoom,_saveData,_random.Calls);
             rom[0xcc08] = 0x3c; rom[0xcc0a] = 0x8e;
-            rom[0xd080] = 1; rom[0xd081] = 0x75; rom[0xd08b] = 0x58; rom[0xd08d] = 0x78;
+            // group5Map12BeforeEventObjectData uses SpecificEnemyA flags
+            // $00, so the first counted source actor owns killable index 1.
+            // Execute that original record through parseGivenObjectData
+            // before staging the native combat walk (not enabled=$01).
+            var placement = new BraceletRom(_currentRoom, _player.PrecisePosition, 0, _inventory.ActiveRing);
+            placement.LoadSave(_saveData);
+            placement.ParseObjectStream([0xf7, 0, 0x75, 0, 0x58, 0x78, 0xff]);
+            FailIf(placement[0xd080] != 0x11 || placement[0xd081] != 0x75,
+                "The original Vire room declaration must allocate first checked index 1.");
+            rom[0xd080] = placement[0xd080]; rom[0xd081] = placement[0xd081];
+            rom[0xd08b] = placement[0xd08b]; rom[0xd08d] = placement[0xd08d];
             rom[0xd004] = 1; rom[0xd024] = 0x80; rom[0xd029] = 1; // live Link for native fairy collection
             rom[0xd026] = rom[0xd027] = 6;
             rom[0xcc39] = 6;
@@ -70,7 +80,16 @@ public sealed partial class ValidationRoot
                     rom[0xff94] = swordRom[0xff94]; rom[0xff95] = swordRom[0xff95];
                     for (int address = 0xd600; address < 0xd640; address++) rom[address] = swordRom[address];
                 }
+                int previousIntroState=rom[0xd084];
                 rom.Update(_entities.FrameCounter,_player.Position);
+                if (previousIntroState==8 || rom[0xd084]==8)
+                {
+                    int objects=_runtimeState.FieldAddress("wDisabledObjects");
+                    int collisions=_runtimeState.FieldAddress("wDisableLinkCollisionsAndMenu");
+                    FailIf(_runtimeState.ReadWramByte(objects)!=rom[objects] ||
+                        _runtimeState.ReadWramByte(collisions)!=rom[collisions],
+                        $"Vire actual intro masks differ: {_runtimeState.ReadWramByte(objects)}/{rom[objects]}, {_runtimeState.ReadWramByte(collisions)}/{rom[collisions]}.");
+                }
                 if (swordRom is not null)
                 {
                     // Link's body is protected in this combat fixture; the
@@ -101,6 +120,7 @@ public sealed partial class ValidationRoot
                         _player.InvincibilityFrames != 0 || _player.KnockbackFrames != 0,
                         "Vire's hidden main form after one bat death must publish no Link damage, contact, invincibility or recoil in the actual gameplay loop or clean US ROM.");
                 }
+                var capturedEnemies = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"];
                 foreach (var pair in slots.OccupiedSlots().Where(pair => pair.Entity.Node is VireCharacter))
                 {
                     var actor = (VireCharacter)pair.Entity.Node;
@@ -119,15 +139,53 @@ public sealed partial class ValidationRoot
                         actor.Visible != ((rom[p + 26] & 0x80) != 0) || actor.AnimationParameter != rom[p + 33] || timer != rom[p + 32],
                         $"Vire slot${pair.Index:x2} update{update} batch={batched}: runtime state/sub=${actor.State:x2}/${actor.Substate:x2}, c={actor.Counter1}/{actor.Counter2}, XY={actor.Position}, Z={actor.ZFixed}, speed/angle={actor.Speed}/{actor.Angle}, HP={actor.Health}, anim={timer}/{actor.AnimationParameter}, visible={actor.Visible}, collision={actor.CollisionEnabled}; " +
                         $"ROM=${rom[p+4]:x2}/${rom[p+5]:x2}, c={rom[p+6]}/{rom[p+7]}, XY={xy}, Z={rom.Word(p+14)}, speed/angle={rom[p+16]}/{rom[p+9]}, HP={rom[p+41]}, anim={rom[p+32]}/{rom[p+33]}, visible=${rom[p+26]:x2}, collision=${rom[p+36]:x2}, fairy={actor.FairySpawned}/{rom[p+56]}.");
+                    var captured = capturedEnemies[pair.Index];
+                    if (!actor.InitializationPending && actor.Visible)
+                        FailIf(!captured.fields.TryGetValue("visible_flags",out var draw) || Convert.ToInt32(draw) != rom[p+0x1a],
+                            $"Vire actual draw flags {draw}/{rom[p+0x1a]:x2} differ in slot {pair.Index}, update {update}.");
+                    FailIf(!captured.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[p],
+                        $"Vire physical allocation byte differs at slot {pair.Index}, update {update}.");
+                    foreach (var (name, offset) in new (string, int)[]
+                    {
+                        ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("substate", 5),
+                        ("counter1", 6), ("counter2", 7), ("direction", 8), ("angle", 9),
+                        ("speed", 0x10), ("anim_counter", 0x20), ("anim_parameter", 0x21),
+                        ("health", 0x29), ("invincibility_counter", 0x2b), ("knockback_angle", 0x2c),
+                        ("knockback_counter", 0x2d), ("var03", 3), ("var30", 0x30),
+                        ("var32", 0x32), ("var33", 0x33), ("var34", 0x34), ("var35", 0x35),
+                        ("var36", 0x36), ("var37", 0x37), ("var38", 0x38)
+                    })
+                        if (captured.fields.TryGetValue(name, out var value))
+                            FailIf(Convert.ToInt32(value) != rom[p + offset],
+                                $"Vire physical {name} differs in slot {pair.Index}, update {update}.");
+                    foreach (var (name, offset) in new (string, int)[]
+                    {
+                        ("related_obj1", 0x16), ("related_obj2", 0x18),
+                        ("x_fixed", 0x0c), ("y_fixed", 0x0a), ("z_fixed", 0x0e)
+                    })
+                        if (captured.fields.TryGetValue(name, out var value))
+                            FailIf(Convert.ToInt32(value) != (name == "z_fixed" ? unchecked((short)rom.Word(p + offset)) : rom.Word(p + offset)),
+                                $"Vire physical {name} differs in slot {pair.Index}, update {update}.");
                     if (actor.MainForm) states.Add(actor.State);
                 }
                 var rng = _random.CaptureState();
                 int nativeRandomCalls = rom.RandomCalls + (swordRom?.RandomCalls ?? 0);
                 var parts = _entities.PartSlots;
+                foreach (var pair in parts.OccupiedSlots().Where(pair => pair.Entity is BossDeathExplosionRoomEntity))
+                {
+                    int at = 0xd0c0 + pair.Index*256;
+                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][pair.Index];
+                    foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2) })
+                        FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[at+offset],
+                            $"Vire linked={linked}: original boss-death producer {field} differs at update {update}.");
+                }
                 foreach (var pair in parts.OccupiedSlots().Where(pair => pair.Entity.Node is ItemDropEffect))
                 {
                     var drop = (ItemDropEffect)pair.Entity.Node;
                     int p = 0xd0c0+pair.Index*256;
+                    var fairySlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][pair.Index];
+                    FailIf(!fairySlot.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[p],
+                        $"Vire linked={linked} source fairy physical allocation differs at update {update}, slot {pair.Index}, subtype {drop.SubId}, published {enabled}/{parts.ReadPublishedEnabled(pair.Entity)}, ROM {rom[p]}, native id {rom[p+1]:x2}:{rom[p+2]:x2}, producer {(pair.Entity as ItemDropRoomEntity)?.AllocatedByGetFreePartSlot}.");
                     FailIf((int)drop.State != rom[p+4] || drop.ZFixed != unchecked((short)rom.Word(p+14)) ||
                         drop.PrecisePosition != new Vector2(rom.Word(p+12)/256f,rom.Word(p+10)/256f) || drop.FairyMovementCounter != rom[p+7],
                         $"Vire fairy update{update}: runtime={drop.State}/{drop.PrecisePosition}/{drop.ZFixed}/c{drop.FairyMovementCounter}, native={rom[p+4]}/{rom.Word(p+12)/256f},{rom.Word(p+10)/256f}/{unchecked((short)rom.Word(p+14))}/c{rom[p+7]}.");

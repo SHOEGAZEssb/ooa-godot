@@ -282,6 +282,23 @@ public sealed partial class ValidationRoot
                     if (trigger.Finished && released < 0) released = elapsed;
                     FailIf(trigger.Finished != (native[slot] == 0) || session.Entities.RoomEnemyCount != native[0xcdd1],
                         $"Seasons $4:05 update {elapsed}: $13:$01 lifetime or wNumEnemies differs from ROM.");
+                    if (!trigger.Finished)
+                    {
+                        var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true)
+                            .Slots["interaction"][(slot - 0xd040) / 256];
+                        var fields = new System.Collections.Generic.Dictionary<string, int>
+                        {
+                            ["enabled"] = native[slot], ["id"] = native[slot+1], ["subid"] = native[slot+2],
+                            ["state"] = native[slot+4], ["x_fixed"] = native[slot+12] | native[slot+13] << 8,
+                            ["y_fixed"] = native[slot+10] | native[slot+11] << 8
+                        };
+                        if (trigger.NativeState is 1 or 2)
+                        { fields["var18"] = native[slot+0x18]; fields["var19"] = native[slot+0x19]; }
+                        if (trigger.NativeState == 3) fields["counter1"] = native[slot+6];
+                        foreach (var (field, value) in fields)
+                            FailIf(!captured.fields.TryGetValue(field, out var actual) || Convert.ToInt32(actual) != value,
+                                $"Seasons $4:05 update {elapsed}: actual trigger field {field} differs.");
+                    }
                     foreach (byte pos in doors)
                         FailIf(room.Layout[pos] != native[0xcf00 + pos] || room.GetTerrainInfo(new((pos & 15) * 16 + 8, (pos >> 4) * 16 + 8)).Collision != native[0xce00 + pos],
                             $"Seasons $4:05 update {elapsed}: shutter at ${pos:x2} differs from ROM.");
@@ -331,6 +348,7 @@ public sealed partial class ValidationRoot
                 button.UpdateFrame(new(session.Link, tick, false), []);
                 native.AdvanceParts();
                 FailIf(button.Pressed != (native[0xd0f0] != 0) || button.ReleaseCounter != native[0xd0c6] ||
+                    button.NativeState != native[0xd0c4] || button.NativeTriggerBit != native[0xd0c3] ||
                     room.Layout[position] != native[0xcf95] || session.Entities.ActiveTriggers != native.ReadNativeByte(0xccba) ||
                     !cues.Requests.SequenceEqual(native.Sounds), $"Seasons $4:45 button release differs on update {tick}.");
             }

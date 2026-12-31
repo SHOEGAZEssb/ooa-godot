@@ -26,8 +26,8 @@ internal sealed class CrowRoomEntity
                 damage => crow.TakeSwordHit(damage),
                 crow.ApplySwordKnockback,
                 soundRequested,
-                deathPuffPosition: () =>
-                    crow.Position + Vector2.Down * crow.Z,
+                // enemyCreateDeathPuff copies unprojected high XYZ.
+                deathPuffZHigh: () => crow.Z,
                 deathPuffAllowed: () => !crow.DeletedOutOfBounds,
                 completedOutcome: () => crow.DeletedOutOfBounds
                     ? RoomEnemyOutcome.SilentDeletion(

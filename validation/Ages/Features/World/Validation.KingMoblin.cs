@@ -29,8 +29,9 @@ public sealed partial class ValidationRoot
         FailIf(boss.State!=8 || boss.Minions.Any(m=>m is not {State:1}),"King Moblin later minion slots must initialize in their creation update.");
         for(int i=0;boss.State==8 && i<100;i++) Step(Vector2.Right);
         LoadValidationRoom(2,0xaf); _player.WarpTo(new Vector2(24,88)); Step();
-        FailIf(_entities.PlayerMovementDisabled || _dialogue.IsOpen || _saveData.HasGlobalFlag(AgesGlobalFlag.MoblinsKeepDestroyed),
-            "Cancelling King Moblin's intro must release controls without completing the keep.");
+        FailIf(_entities.PlayerMovementDisabled || _entities.PlayerUpdatesFrozen || _runtimeState.ReadField("wMenuDisabled") != 0 ||
+            _dialogue.IsOpen || _saveData.HasGlobalFlag(AgesGlobalFlag.MoblinsKeepDestroyed),
+            $"Cancelling King Moblin intro: raw objects={_runtimeState.ReadField("wDisabledObjects")}, menu={_runtimeState.ReadField("wMenuDisabled")}, frozen={_entities.PlayerUpdatesFrozen}, motion={_entities.PlayerMovementDisabled}, dialogue={_dialogue.IsOpen}.");
         boss=_entities.Entities<KingMoblinBoss>().Single();
         for(int i=0;!_dialogue.IsOpen && i<150;i++) Step(boss.State==8?Vector2.Right:Vector2.Zero);
         FailIf(!_dialogue.IsOpen,"King Moblin intro must repeat after cancellation.");
@@ -76,6 +77,8 @@ public sealed partial class ValidationRoot
         for(int i=0;boss.State==8 && i<100;i++) Step(movement:Vector2.Right);
         FailIf(boss.State!=9 || boss.Counter!=24 || !_entities.PlayerMovementDisabled,
             $"King Moblin reachable intro failed: state=${boss.State:x2}, Link={_player.Position}.");
+        FailIf(_runtimeState.ReadField("wDisabledObjects") != 1 || _runtimeState.ReadField("wMenuDisabled") != 1,
+            "King Moblin state8 must write both source opening masks.");
         Step(23); FailIf(_dialogue.IsOpen || boss.Counter!=1,"King Moblin TX_2f19 opened before update $18.");
         Step(); FailIf(!_dialogue.IsOpen || boss.State!=10,"King Moblin TX_2f19 missing at update $18.");
         FailIf(!_dialogue.CurrentMessage.StartsWith(batch?"Hey! You're that":"Who enters my",StringComparison.Ordinal) ||
@@ -83,6 +86,8 @@ public sealed partial class ValidationRoot
         Step(5); FailIf(boss.State!=10,"King Moblin must freeze during dialogue.");
         _dialogue.Close(); Step();
         FailIf(boss.State!=11 || boss.Counter!=30 || _entities.PlayerMovementDisabled,"King Moblin intro did not release Link and start fight.");
+        FailIf(_runtimeState.ReadField("wDisabledObjects") != 0 || _runtimeState.ReadField("wMenuDisabled") != 0,
+            "King Moblin stateA must release both source opening masks.");
         Step(29); FailIf(boss.Bomb is not null,"King Moblin spawned its bomb before 30 updates.");
         Step();
         FailIf(boss.State!=12 || boss.Counter!=45 || boss.Bomb is not {State:1},"King Moblin first bomb pickup timing mismatch.");

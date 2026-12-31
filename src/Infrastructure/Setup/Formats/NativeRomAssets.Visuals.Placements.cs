@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -78,12 +79,16 @@ internal sealed partial class NativeRomAssets
         }
         Table("objects/water_pushblocks", water.ToString());
 
-        var portals = new StringBuilder("# group\troom\tsubid\ty\tx\tsprite\ttile-base\tpalette\tloop-start\tanimation\n");
+        var portals = new StringBuilder("# group\troom\tsubid\ty\tx\tsprite\ttile-base\tpalette\tloop-start\tanimation\tcollision-radius\toam-flags\tanimation-cursors\n");
         var portal = InteractionGraphics(0xe1, 0);
-        string stream = ObjectPose("interactione1", portal.Default);
+        var portalCursors = new List<int>();
+        string stream = ObjectPose("interactione1", portal.Default, cursors: portalCursors);
+        int flags = _rom[portal.Address + 2] >> 4;
+        string cursorStream = string.Join(',', portalCursors.Select(cursor => cursor.ToString("x4")));
         int loop = int.Parse(stream.Split('~')[1]);
+        int radius = Operand("interactionCodee1@commonInit", 13);
         foreach (var o in _placements.Where(o => o.Id == 0xe1 && o.Op is 2 or 9))
-            portals.Append($"{o.Group}\t{o.Room:x2}\t{o.Sub:x2}\t{o.Y:x2}\t{o.X:x2}\t{SpriteName(portal)}\t{portal.Tiles}\t{portal.Palette}\t{loop}\t{stream}\n");
+            portals.Append($"{o.Group}\t{o.Room:x2}\t{o.Sub:x2}\t{o.Y:x2}\t{o.X:x2}\t{SpriteName(portal)}\t{portal.Tiles}\t{portal.Palette}\t{loop}\t{stream}\t{radius}\t{flags:x2}\t{cursorStream}\n");
         Table("objects/timePortals", portals.ToString());
 
         int glow = _symbols["tingle_createGlowAroundLink"];

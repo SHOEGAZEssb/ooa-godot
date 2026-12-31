@@ -62,13 +62,6 @@ internal sealed class ScriptActorBinding<TActor>(string name) where TActor : Npc
         return pressed;
     }
 
-    public bool ConsumeButton(Player player)
-    {
-        if (!ConsumeButton()) return false;
-        player.ApplyInteractionInvincibility(0x80);
-        return true;
-    }
-
     public void ClearPendingButton() => ButtonByte = 0;
     // some native handlers overwrite pressedAButton before dispatching the
     // script, including before the script installs A-list sensitivity.

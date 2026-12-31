@@ -21,6 +21,9 @@ internal partial class StalfosBoneProjectile(OracleRuntimeState movementMemory) 
     internal int Counter { get; private set; }
     internal int ZFixed => _zFixed;
     internal int AnimationFrame => _animation.FrameIndex;
+    internal int NativeVisibleFlags => Visible ? 0x80 | ObjectDrawPriority.ToVisibleBucket(ZIndex) : 0;
+    internal int NativeRenderOamFlags =>
+        (PartGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x1c) & 0xf8) | _animation.BasePalette;
     internal bool CollisionEnabled => !Finished && !_healthCleared && !_collisionPending && !_deletePending && State != HostileProjectileState.Bouncing;
     internal Rect2 CollisionBounds => CollisionEnabled
         ? new(Position - new Vector2(_record.RadiusX, _record.RadiusY), new Vector2(_record.RadiusX * 2, _record.RadiusY * 2))

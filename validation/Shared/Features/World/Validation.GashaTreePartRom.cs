@@ -65,6 +65,14 @@ public sealed partial class ValidationRoot
                         var tree = world.PartSlots.Resolve(hole) as GashaTreePart;
                         string at = $"{game} $b6:${id:x2} batch={batched} update {tick}";
                         contact |= (rom[0xd62a] & 8) != 0;
+                        if (tree is not null)
+                        {
+                            var child = TasObjectSlots.Capture(root._gameplaySession!, link, true).Slots["part"][hole];
+                            foreach (var (field, offset) in new (string, int)[]
+                            { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("substate", 5) })
+                                FailIf(!child.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[part + offset],
+                                    $"{at}: native Gasha part {field} differs.");
+                        }
                         FailIf((byte)link.PendingSwordContact != rom[0xd62a] ||
                             (tree != null) != (rom[part + 1] == 0x17) ||
                             tree != null && ((int)tree.Variant != rom[part + 2] || rom.Word(part + 0x16) != parent ||
@@ -74,7 +82,16 @@ public sealed partial class ValidationRoot
                                 SomariaPrivate<int>(tree, "_speedZ") != (short)rom.Word(part + 0x14)),
                             $"{at} PART $17 {tree?.State}.{tree?.Substate}/{rom[part + 4]}.{rom[part + 5]}, " +
                             $"sword {(byte)link.PendingSwordContact}/{rom[0xd62a]}, hit ${rom[part + 0x2a]:x2}.");
-                        foreach (int offset in new[] { 1, 2, 3, 4, 9, 10, 11, 12, 13, 14, 15, 0x10, 0x14, 0x15, 0x1a, 0x26, 0x27, 0x2a, 0x37, 0x38 })
+                        if (rom[parent] != 0)
+                        {
+                            var spot = TasObjectSlots.Capture(root._gameplaySession!, link, true).Slots["interaction"][(parent - 0xd040) / 256];
+                            FailIf(!spot.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[parent],
+                                $"{at}: actual Gasha interaction enabled differs.");
+                            if (nut.Visible)
+                                FailIf(!spot.fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=rom[parent+0x1c],
+                                    $"{at}: Gasha rendered palette {palette}/{rom[parent+0x1c]} differs.");
+                        }
+                        foreach (int offset in new[] { 0, 1, 2, 3, 4, 9, 10, 11, 12, 13, 14, 15, 0x10, 0x14, 0x15, 0x1a, 0x26, 0x27, 0x2a, 0x37, 0x38 })
                             FailIf(memory.ReadWramByte(parent + offset) != rom[parent + offset],
                                 $"{at} spot +${offset:x2} = ${memory.ReadWramByte(parent + offset):x2}/${rom[parent + offset]:x2}.");
                         FailIf((int)nut.State != rom[parent + 4] || nut.Visible != ((rom[parent + 0x1a] & 128) != 0) ||

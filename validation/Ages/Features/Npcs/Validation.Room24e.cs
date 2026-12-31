@@ -54,6 +54,18 @@ public sealed partial class ValidationRoot
             _inventory.AddRupees(wallet - _inventory.Rupees);
             _statusBar.SynchronizeRupees();
             NpcCharacter npc = Approach();
+            var owner = _entities.EntityAdapters<OldManRupeesRoomEntity>().Single();
+            int slot = _entities.InteractionSlots.RequireIndex(owner), at = 0xd040+slot*256;
+            var placement = new BraceletRom(_currentRoom,_player.PrecisePosition,ObjectDirection.Up,0xff,game:OracleGame.Ages);
+            placement.LoadSave(_saveData);
+            placement[0xcc05]=2;placement[0xcd00]=0;
+            placement.GeneratePlacementBuffer();
+            placement.ParseObjectAddress(0x626d); // group2Map4eObjectData
+            var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot];
+            foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2) })
+                FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=placement[at+offset],
+                    $"Original placed rupee NPC {field} differs.");
+
             OldManRupeesScriptHost host = _interactions.AgesScripts().OldMan;
             // start the US interaction at the same reachable talk position.
             var rom = new DialogueRom(_saveData);
@@ -62,6 +74,9 @@ public sealed partial class ValidationRoot
             rom[0xd00d] = (byte)_player.Position.X;
             rom.AddNpc(1, 0x2e, 1, 0, 0);
             for (int i = 0; i < 8; i++) rom.InitializeNpcInteractions();
+            foreach (var (field,offset) in new (string,int)[] { ("state",4),("visible_flags",0x1a),("oam_flags",0x1c) })
+                FailIf(!physical.fields.TryGetValue(field,out var draw) || Convert.ToInt32(draw)!=rom[0xd140+offset],
+                    $"Original rupee merchant actual {field} {draw}/{rom[0xd140+offset]}.");
             PressA();
             RequireText(0x3315);
             FailIf(rom.AdvanceTalkInteractions(1, talk: true) != 0x3315,

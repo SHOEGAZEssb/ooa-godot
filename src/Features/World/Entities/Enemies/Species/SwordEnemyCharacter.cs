@@ -29,11 +29,15 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
     internal bool BurnKilled { get; private set; }
     internal bool IsDarknut => Record.Id == EnemyId.SwordDarknut;
     internal int CollisionMode => SwordBlocking ? (IsDarknut ? Tables.BlockedDarknutMode : Tables.BlockedStalfosMode)
-        : IsDarknut ? Tables.DarknutMode : EnemyCollisionMode.BurnableEnemy;
+        : IsDarknut ? Tables.DarknutMode :
+            OracleAssetPack.GameFor(AssetRoot) == OracleGame.Seasons && Record.Id == EnemyId.SwordShroudedStalfos
+                ? EnemyCollisionMode.SeasonsBurnableUndead : EnemyCollisionMode.BurnableEnemy;
     private int ChaseSpeed => IsDarknut ? Tables.SwordDarknutChase[0].Value : _behavior.ChaseSpeedRaw;
     private int TurnIntervalMask => IsDarknut ? Tables.SwordDarknutChase[1].Value : _behavior.TurnIntervalMask;
     internal int SwitchHookSubstate { get; private set; }
-    internal override bool CollisionEnabled => base.CollisionEnabled && !_emberCollisionDisabled && _state != SwordEnemyState.SwitchHook;
+    // Native Ember death and Switch Hook contacts clear collisionType bit 7.
+    internal override bool NativeCollisionEnabled => base.NativeCollisionEnabled &&
+        !_emberCollisionDisabled && _state != SwordEnemyState.SwitchHook;
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + Vector2.Down * (_zFixed >> 8);
 
     internal ImportedEnemyDefinition Record { get; private set; }
@@ -41,6 +45,7 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
     internal int Counter2 => _counter2;
     internal int Counter1 => _counter1;
     internal int Angle => _angle;
+    internal int NativeSpeed => _speedRaw;
     internal int ScentAttractionCounter => _scentAttraction.Counter;
     internal bool SwordBlocking { get; private set; }
     internal Vector2 EnemySwordPosition
@@ -104,8 +109,11 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
         UpdateState(linkPosition, scentSeedTarget, swordSlotAvailable, frameCounter);
         // swordEnemy_updateEnemyCollisionMode runs after the handler and
         // publishes the collision mode consumed by the following item pass.
-        SwordBlocking = !IsDead && _stunCounter == 0 && BlocksSwordFrom(linkPosition);
+        UpdateNativeCollisionMode(linkPosition);
     }
+
+    private void UpdateNativeCollisionMode(Vector2 linkPosition) =>
+        SwordBlocking = !IsDead && _stunCounter == 0 && BlocksSwordFrom(linkPosition);
 
     private void UpdateState(Vector2 linkPosition, Vector2? scentSeedTarget, bool swordSlotAvailable, int frameCounter)
     {
@@ -330,12 +338,15 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
         QueueRedraw();
     }
 
-    internal ScreenTransitionPresentation PrepareForScreenTransition(bool swordSlotAvailable)
+    internal ScreenTransitionPresentation PrepareForScreenTransition(bool swordSlotAvailable, Vector2? linkPosition)
     {
         if (_state == SwordEnemyState.Uninitialized)
         {
             InitializeNativeProperties();
             InitializeState(swordSlotAvailable);
+            // updateEnemies' scrolling pass still runs state zero and the
+            // common tail which publishes the collision row before freezing.
+            if (linkPosition is Vector2 target) UpdateNativeCollisionMode(target);
         }
         return Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
     }

@@ -47,6 +47,34 @@ public sealed partial class ValidationRoot
                     nut.Position != new Vector2(native[0xd24d], native[0xd24b]) || nut.Height != unchecked((short)native.Word(0xd24e)),
                     $"Tuni Nut native update{updates}, pressure={pressure}: state{nut.State}/{native[0xd244]}, sub{nut.Substate}/{native[0xd245]}, counter{nut.Counter}/{native[0xd246]}, XY{nut.Position}/{native[0xd24d]},{native[0xd24b]}, Z{nut.Height}/{unchecked((short)native.Word(0xd24e))}, palette mode{_transitions.NativePaletteThreadMode}/{native[0xc4ab]} differs.");
                 FailIf(_transitions.NativePaletteThreadMode != native[0xc4ab], $"Tuni Nut palette mode differs on update{updates}.");
+                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"];
+                var nutSlot = captured[2];
+                FailIf(!nutSlot.fields.TryGetValue("visible_flags",out var flags) || Convert.ToInt32(flags)!=native[0xd25a],
+                    $"Tuni Nut actual visibility flags {flags}/{native[0xd25a]}.");
+                if (nut.Visible)
+                    FailIf(!nutSlot.fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=native[0xd25c],
+                        $"Tuni Nut actual renderer palette {palette}/{native[0xd25c]}.");
+
+                foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                    FailIf(!nutSlot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd240 + offset],
+                        $"Tuni Nut actual {field} {value}/{native[0xd240 + offset]} differs.");
+                FailIf(Convert.ToInt32(nutSlot.fields["x_fixed"]) != native.Word(0xd24c) ||
+                    Convert.ToInt32(nutSlot.fields["y_fixed"]) != native.Word(0xd24a) ||
+                    Convert.ToInt32(nutSlot.fields["z_fixed"]) != unchecked((short)native.Word(0xd24e)) ||
+                    (bool)nutSlot.fields["visible"] != ((native[0xd25a] & 0x80) != 0),
+                    $"Tuni Nut actual physical position or height differs on update{updates}.");
+                if (nut.State == 3)
+                    FailIf(Convert.ToInt32(nutSlot.fields["substate"]) != native[0xd245], "Tuni Nut substate differs.");
+                if (nut.State == 2 || nut.State == 3 && nut.Substate is 0 or 1 or 4)
+                    FailIf(Convert.ToInt32(nutSlot.fields["counter1"]) != native[0xd246], "Tuni Nut active countdown differs.");
+                if (_entities.EntityAdapters<TuniNutSparkleRoomEntity>().SingleOrDefault() is { } sparkle)
+                {
+                    int slot = _entities.InteractionSlots.RequireIndex(sparkle), at = 0xd040 + slot * 256;
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                        FailIf(!captured[slot].fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
+                            $"Tuni Nut sparkle actual {field} {value}/{native[at + offset]} differs.");
+                    FailIf((bool)captured[slot].fields["visible"] != ((native[at + 0x1a] & 0x80) != 0), "Tuni Nut sparkle flicker differs.");
+                }
                 if (updates == 1)
                 {
                     FailIf(_entities.EntityAdapters<TuniNutSparkleRoomEntity>().Count() != (pressure ? 0 : 1), "Tuni Nut child allocation differs.");

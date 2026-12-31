@@ -60,6 +60,9 @@ public sealed partial class ValidationRoot
                 4 => BraceletState.Throwing,
                 _ => throw new InvalidOperationException($"{context}: parent state ${rom[0xd204]:x2} unsupported.")
             };
+        if (nativeParent && rom[0xd204] == 1)
+            CheckNativeLiftAnimation(TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][2],
+                rom, OracleGame.Ages, (int)_entities.FrameCounter);
         FailIf(_bracelet.State != expected,
             $"{context}: Bracelet runtime={_bracelet.State}, ROM={expected}, grab=${rom[0xcc5a]:x2}, direction={rom[0xd008]}, native child={rom[0xdc0d]},{rom[0xdc0b]}, angle=${rom[0xdc09]:x2}.");
         FailIf(_player.IsCarryingObject != (rom[0xcc5a] == 0x83) ||
@@ -69,6 +72,14 @@ public sealed partial class ValidationRoot
         FailIf((child is not null) != rom.ChildActive,
             $"{context}: reserved ITEM $dc/$16 occupancy differs.");
         if (child is null) return;
+        if (child.Visible)
+        {
+            var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                .Slots["item"][6].fields;
+            foreach (var (name, offset) in new (string, int)[] { ("oam_flags", 0x1c), ("visible_flags", 0x1a) })
+                FailIf(!fields.TryGetValue(name, out var value) || Convert.ToInt32(value) != rom[0xdc00 + offset],
+                    $"{context}: real lifted tile {name} differs: {value}/{rom[0xdc00 + offset]:x2}.");
+        }
         Vector2 ground = child.Thrown ? child.GroundPosition : _player.Position + new Vector2(child.Position.X, 0);
         int z = child.Thrown ? child.ZFixed : (int)child.Position.Y << 8;
         Vector2 nativeGround = new(rom.Word(0xdc0c) / 256f, rom.Word(0xdc0a) / 256f);

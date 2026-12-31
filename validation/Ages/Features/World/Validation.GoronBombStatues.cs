@@ -4,6 +4,33 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateGoronBombStatuePhysicalSlotsRom()
+    {
+        ReinitializeGameplayForValidation();
+        LoadValidationRoom(3, 0x4e);
+        _player.WarpTo(new(120,72));
+        var rom = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0,120,72);
+        rom[0xcc05] = 1; rom.InitializeRoomInteractions(); rom[0xff70] = 0;
+        var statues = _entities.EntityAdapters<GoronBombStatueRoomEntity>().ToArray();
+        FailIf(statues.Length != 2, "Native statue placement must allocate both actual slots.");
+        void Compare()
+        {
+            var slots = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"];
+            foreach (var actor in statues)
+            {
+                int index = _entities.InteractionSlots.RequireIndex(actor), at = 0xd040 + index*256;
+                foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                    FailIf(!slots[index].fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[at+offset],
+                        $"Goron statue physical {field} differs.");
+            }
+        }
+        Compare();
+        _runtimeState.SetField("wScrollMode", 1); rom[0xcd00] = 1;
+        _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter,lcdDisabled:true);
+        rom.AdvanceInteractions(); Compare();
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateGoronBombStatueArrivalGraphics()
     {
         LoadValidationRoom(3, 0x1e);
@@ -106,6 +133,7 @@ public sealed partial class ValidationRoot
             actors=_entities.Entities<NpcCharacter>().ToArray();
             application.Step(24,Vector2.Zero,batched:batch);
             FailIf(actors.Any(actor=>!actor.Visible || actor.CurrentAnimationFrame!=0 ||
+                actor.NativeDrawFlags is not int flags || (flags & 0x40) == 0 ||
                 actor.TransitionDrawOffset!=new Vector2(160,0)),
                 "Scrolling preload lost the Goron statues' fixed visible poses.");
             _entities.FinishScreenTransition();

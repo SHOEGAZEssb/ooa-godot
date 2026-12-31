@@ -10,6 +10,20 @@ public sealed partial class ValidationRoot
         const int group = 2;
         const int roomId = 0xe9;
 
+        void StepGalleryFrames(int frames)
+        {
+            for (int frame = 0; frame < frames; frame++)
+            {
+                // This isolated gallery fixture normally advances its
+                // interaction owner only. Supply the actual Link visit for
+                // the source pending state08 request before interactions.
+                if (!_roomEvents.ObjectUpdateSuspended &&
+                    (_runtimeState.ReadField("wLinkForceState") == 8 || _player.NativeDispatchState == 8))
+                    _player.AdvanceApplicationUpdate();
+                StepRoomEventFrames(1);
+            }
+        }
+
         var database = new ShootingGalleryEventDatabase();
         ShootingGalleryEventRecord record = database.Record;
         FailIf(
@@ -71,7 +85,7 @@ public sealed partial class ValidationRoot
                 "Room 2:e9 did not instantiate its specialized $30:$00 " +
                 "attendant and source-entry script update.");
 
-            StepRoomEventFrames(1);
+            StepGalleryFrames(1);
             // the human attendant is reached from the player side of the
             // counter. The source script's $06,$16 collision radii put Link's
             // center 28 pixels to his left at the exact blocking edge; the
@@ -83,7 +97,7 @@ public sealed partial class ValidationRoot
                 !_interactions.TryInteract(_player),
                 "The room 2:e9 attendant was not reachable across the " +
                 "counter through the script's $06,$16 A-button geometry.");
-            StepRoomEventFrames(1);
+            StepGalleryFrames(1);
             ExpectGalleryDialogue(
                 "Need some target",
                 choice: true,
@@ -91,11 +105,13 @@ public sealed partial class ValidationRoot
             FailIf(
                 !gallery.BlocksGameplay ||
                 !gallery.MenusDisabled ||
-                !_player.CutsceneControlled,
-                "The initial gallery prompt did not disable Link and menus.");
+                _runtimeState.ReadField("wDisabledObjects") != 0x81 ||
+                _runtimeState.ReadField("wMenuDisabled") != 0x80 ||
+                _player.NativeDispatchId != SpecialObjectId.Link,
+                "The initial gallery prompt must disable Link and menus via the original masks, retaining normal Link identity.");
 
             _dialogue.SubmitChoiceForValidation(0);
-            StepRoomEventFrames(31);
+            StepGalleryFrames(31);
             ExpectGalleryDialogue(
                 "Do you need an",
                 choice: true,
@@ -103,7 +119,7 @@ public sealed partial class ValidationRoot
             FailIf(_inventory.Rupees < 0, "Shooting-gallery rupee debit underflowed.");
 
             _dialogue.SubmitChoiceForValidation(0);
-            StepRoomEventFrames(31);
+            StepGalleryFrames(31);
             ExpectGalleryDialogue(
                 "Then let's",
                 choice: false,
@@ -111,7 +127,7 @@ public sealed partial class ValidationRoot
             _dialogue.Close();
 
             for (int frame = 0; frame < 400 && gallery.Session is null; frame++)
-                StepRoomEventFrames(1);
+                StepGalleryFrames(1);
             ShootingGallerySession session = gallery.Session ??
                 throw new InvalidOperationException(
                     "The gallery main script did not spawn $30:$03.");
@@ -121,7 +137,8 @@ public sealed partial class ValidationRoot
             FailIf(
                 gallery.BlocksGameplay ||
                 !gallery.MenusDisabled ||
-                _player.CutsceneControlled ||
+                _runtimeState.ReadField("wDisabledObjects") != 0 ||
+                _runtimeState.ReadField("wMenuDisabled") != 0x80 ||
                 _player.Position != new Vector2(0x50, 0x60) ||
                 _player.FacingVector != Vector2I.Up ||
                 _inventory.EquippedB != TreasureId.Sword ||
@@ -151,7 +168,7 @@ public sealed partial class ValidationRoot
                 "in-game prize sign");
             RoomEntityManagerState initialPauseClock =
                 _entities.CaptureDebugState();
-            StepRoomEventFrames(8);
+            StepGalleryFrames(8);
             FailIf(
                 controller.Counter != pausedInitialCounter ||
                 gallery.CurrentCommandIndex != pausedCommand ||
@@ -208,22 +225,22 @@ public sealed partial class ValidationRoot
             strikeBall.Free();
 
             int randomCallsBeforeLayout = _entities.RandomCalls;
-            StepRoomEventFrames(pausedInitialCounter - 1);
+            StepGalleryFrames(pausedInitialCounter - 1);
             FailIf(
                 controller.State != 1 || controller.Counter != 1,
                 "$30:$03 initial delay did not retain its 120-update boundary.");
-            StepRoomEventFrames(1);
+            StepGalleryFrames(1);
             FailIf(
                 controller.State != 2 ||
                 controller.Counter != record.PitchDelay - 1,
                 "$30:$03 state1 falls through to the first decrement of its 40-update pitch warning.");
-            StepRoomEventFrames(record.PitchDelay - 1);
+            StepGalleryFrames(record.PitchDelay - 1);
             FailIf(
                 controller.State != 3 ||
                 controller.Counter != record.PuffDelay ||
                 _entities.Entities<StationaryDebrisEffect>().Count != 10,
                 "The pitch warning did not spawn all ten source-order puffs.");
-            StepRoomEventFrames(record.PuffDelay);
+            StepGalleryFrames(record.PuffDelay);
             FailIf(
                 controller.State != 4 ||
                 controller.Counter != record.LayoutDelay ||
@@ -231,7 +248,7 @@ public sealed partial class ValidationRoot
                 _entities.RandomCalls != randomCallsBeforeLayout + 1,
                 "The first target layout did not consume one shared RNG " +
                 "call and deplete exactly one of ten layouts.");
-            StepRoomEventFrames(record.LayoutDelay);
+            StepGalleryFrames(record.LayoutDelay);
             ShootingGalleryBall ball =
                 _entities.Entities<ShootingGalleryBall>().Single();
             FailIf(
@@ -242,7 +259,7 @@ public sealed partial class ValidationRoot
                 _entities.RandomCalls != randomCallsBeforeLayout + 1,
                 "PART_BALL $38 born in the interaction pass must wait for its own next PART visit.");
             Vector2 launcherPosition = ball.Position;
-            StepRoomEventFrames(1);
+            StepGalleryFrames(1);
             FailIf(ball.State != ShootingGalleryBallState.Incoming ||
                 ball.Speed is not (0x64 or 0x3c) ||
                 ball.Position != launcherPosition ||
@@ -257,7 +274,7 @@ public sealed partial class ValidationRoot
                 !_rooms.CurrentRoom.IsSolid(launcherPosition),
                 "PART_BALL $38 did not begin in the launcher's source " +
                 "partial-collision $0a quarter.");
-            StepRoomEventFrames(1);
+            StepGalleryFrames(1);
             FailIf(
                 ball.Finished ||
                 session.BallFinished ||
@@ -276,7 +293,7 @@ public sealed partial class ValidationRoot
                 "PART_BALL $38 spawned.");
             RoomEntityManagerState ballPauseClock =
                 _entities.CaptureDebugState();
-            StepRoomEventFrames(8);
+            StepGalleryFrames(8);
             FailIf(
                 ball.Position != pausedBallPosition ||
                 ball.ElapsedUpdates != pausedBallUpdates,
@@ -304,7 +321,7 @@ public sealed partial class ValidationRoot
                 new Rect2(negativePoint - Vector2.One * 4, Vector2.One * 8),
                 deflectionSource),
                 "PART_BALL $38 rejected an overlapping sword deflection.");
-            StepRoomEventFrames(2);
+            StepGalleryFrames(2);
             FailIf(
                 ball.State != ShootingGalleryBallState.Reflected ||
                 ball.Angle != 0x05 ||
@@ -333,7 +350,7 @@ public sealed partial class ValidationRoot
                 !_interactions.TryInteract(_player),
                 "The room 2:e9 prize sign stopped accepting A after a " +
                 "target hit.");
-            StepRoomEventFrames(2);
+            StepGalleryFrames(2);
             FailIf(
                 ball.Position != reflectedPausePosition ||
                 ball.ElapsedUpdates != reflectedPauseUpdates ||
@@ -357,17 +374,17 @@ public sealed partial class ValidationRoot
                         frame++)
                     {
                         CloseGalleryDialogueIfOpen();
-                        StepRoomEventFrames(1);
+                        StepGalleryFrames(1);
                     }
                     ball = _entities.Entities<ShootingGalleryBall>().Single();
                 }
 
                 ball.Position = new Vector2(-8, ball.Position.Y);
-                StepRoomEventFrames(1);
+                StepGalleryFrames(1);
                 for (int frame = 0; frame < 180; frame++)
                 {
                     CloseGalleryDialogueIfOpen();
-                    StepRoomEventFrames(1);
+                    StepGalleryFrames(1);
                     bool roundDone = round < record.Rounds
                         ? controller.State == 1 &&
                             session.Round == round &&
@@ -405,7 +422,7 @@ public sealed partial class ValidationRoot
                 frame++)
             {
                 CloseGalleryDialogueIfOpen();
-                StepRoomEventFrames(1);
+                StepGalleryFrames(1);
             }
             ExpectGalleryDialogue(
                 "Try again",
@@ -426,18 +443,20 @@ public sealed partial class ValidationRoot
                 "and all ten target tiles before retry.");
 
             _dialogue.SubmitChoiceForValidation(1);
-            StepRoomEventFrames(31);
+            StepGalleryFrames(31);
             ExpectGalleryDialogue(
                 "Suit yourself",
                 choice: false,
                 "retry rejection");
             _dialogue.Close();
-            StepRoomEventFrames(31);
-            StepRoomEventFrames(1);
+            StepGalleryFrames(31);
+            StepGalleryFrames(1);
             FailIf(
                 gallery.BlocksGameplay ||
                 gallery.MenusDisabled ||
                 _player.CutsceneControlled ||
+                _runtimeState.ReadField("wDisabledObjects") != 0 ||
+                _runtimeState.ReadField("wMenuDisabled") != 0 ||
                 gallery.CurrentCommandIndex != 2,
                 "Rejecting retry did not restore normal input and the " +
                 "attendant's persistent A-button loop " +

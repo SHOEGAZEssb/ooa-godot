@@ -4,6 +4,37 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateLavaFillerAdmissionRom()
+    {
+        foreach (int room in new[] { 0x83,0x84,0x7f })
+        {
+            ReinitializeGameplayForValidation(); LoadValidationRoom(4,room);
+            var lava = _entities.Entities<LeverLavaFillerRoomEntity>().Single();
+            var active = SomariaPrivate<List<IRoomEntity>>(_entities,"_activeEntities");
+            var free = typeof(RoomEntityManager).GetMethod("FreeEntity",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+            foreach (var actor in active.Where(actor => !ReferenceEquals(actor,lava)).ToArray())
+            { active.Remove(actor); free.Invoke(_entities,[actor]); }
+            int slot = _entities.InteractionSlot(lava), address = 0xd040+slot*0x100;
+            var native = new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,120,72);
+            native[address] = 1; native[address+1] = 0xd8; native[address+2] = (byte)lava.NativeSubId;
+            _runtimeState.SetField("wScrollMode",8); native[0xcd00] = 8;
+            foreach (byte pull in new byte[] { 0,0x80 })
+            {
+                _runtimeState.SetWramByte(0xccab,pull); native[0xccab] = pull;
+                _entities.DispatchScrollingObjects(_player);
+                native.AdvanceInteractions();
+                var capture = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot];
+                FailIf(lava.State != 1 || native[address+4] != 1 ||
+                    capture.occupied != true || !capture.fields.ContainsKey("counter2") ||
+                    Convert.ToInt32(capture.fields["counter2"]) != native[address+7],
+                    $"Lava room{room:x2} restricted state-zero admission or freeze differs.");
+            }
+            _runtimeState.SetWramByte(0xccab,0); _runtimeState.SetField("wScrollMode",1);
+            _entities.Clear();
+        }
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateBraceletLeverRom()
     {
         int fixture = 0;
@@ -55,12 +86,52 @@ public sealed partial class ValidationRoot
                     rom.UpdateGameplay(edge, buttons, angle, _entities.FrameCounter); edge = 0;
                     rom.AdvanceTileGraphics();
                     string context = $"Lever $4:${room:x2} A={primary} batch={batched} update={++update}";
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true);
+                    var leverSlot = captured.Slots["interaction"][_entities.InteractionSlot(lever)];
+                    bool enabledKnown = leverSlot.fields.TryGetValue("enabled", out var enabled);
+                    FailIf(leverSlot.occupied != true || !enabledKnown || Convert.ToInt32(enabled) != rom[slot], context + $": lever enabled={enabled}/{rom[slot]}.");
+                    var parent = captured.Slots["special"][2];
+                    bool allocated = rom[0xd200] != 0;
+                    FailIf(parent.occupied != allocated, context + ": lever parent allocation differs.");
+                    if (allocated)
+                        foreach (var (field, offset) in new (string, int)[] {
+                            ("enabled", 0), ("id", 1), ("subid", 2), ("var03", 3), ("state", 4) })
+                            FailIf(!parent.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[0xd200 + offset],
+                                context + $": lever parent {field}={value}/{rom[0xd200 + offset]}.");
+
+                    if (allocated && rom[0xd201] == ItemId.Bracelet && rom[0xd204] is 2 or 5)
+                        foreach (var (field, expected) in new (string, int)[]
+                        {
+                            ("anim_counter", rom[0xd220]), ("anim_parameter", rom[0xd221]),
+                            ("animation_pointer", rom.Word(0xd222)), ("var31", rom[0xd231])
+                        })
+                            FailIf(!parent.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != expected,
+                                context + $": live lever parent {field}={value}/{expected}.");
+
                     FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f) ||
                         lever.Position != new Vector2(rom[slot + 0x0d], rom[slot + 0x0b]) || lever.PullDistance != rom[0xccab],
                         $"{context}: Link/lever/pull offset differs: runtime={_player.PrecisePosition}/{lever.Position}/${lever.PullDistance:x2}, native={rom.Word(0xd00c) / 256f},{rom.Word(0xd00a) / 256f}/{rom[slot + 0x0d]},{rom[slot + 0x0b]}/${rom[0xccab]:x2}.");
+                    if (rom[slot+4]==2 && rom[slot+5]==1)
+                        FailIf(!leverSlot.fields.TryGetValue("var35",out var retainedLatch) || Convert.ToInt32(retainedLatch)!=rom[slot+0x35],
+                            context + $": source grab initialization/regrabs retain actual latch {retainedLatch}/{rom[slot+0x35]}.");
+                    FailIf(lever.NativeLeverState != rom[slot + 4] ||
+                        lever.NativeLeverSubstate is int substate && substate != rom[slot + 5] ||
+                        lever.NativeLeverAngle is int motionAngle && motionAngle != rom[slot + 9] ||
+                        lever.NativeLeverSpeed is int motionSpeed && motionSpeed != rom[slot + 0x10] ||
+                        lever.NativeLeverPullLatch is int latch && latch != rom[slot + 0x35],
+                        context + $": actual lever state/motion/latch {lever.NativeLeverState}/{lever.NativeLeverSubstate}/{lever.NativeLeverAngle}/{lever.NativeLeverSpeed}/{lever.NativeLeverPullLatch}, " +
+                        $"native {rom[slot + 4]}/{rom[slot + 5]}/{rom[slot + 9]}/{rom[slot + 0x10]}/{rom[slot + 0x35]}.");
                     FailIf(lever.Grabbed != (rom[slot + 4] == 2 && rom[slot + 5] < 2) ||
                         _player.PatchCollisionsEnabled != ((rom[0xd024] & 0x80) != 0),
                         $"{context}: grabbed/collision runtime={lever.Grabbed}/{_player.BraceletLiftCollisionsDisabled}/{_bracelet.State}, native=${rom[slot + 4]:x2}/${rom[slot + 5]:x2}/collision=${rom[0xd024]:x2}/grab=${rom[0xcc5a]:x2}, parent=${rom[0xd201]:x2}/${rom[0xd204]:x2}.");
+                    var lavaCapture = captured.Slots["interaction"][_entities.InteractionSlot(lava)];
+                    var lavaFields = new List<(string Field,int Offset)> { ("enabled",0),("id",1),("subid",2),("state",4) };
+                    if (rom[lavaSlot+4] != 0) lavaFields.Add(("counter2",7));
+                    if (rom[lavaSlot+4] is 2 or 3 or 4) lavaFields.Add(("counter1",6));
+                    foreach (var (field,offset) in lavaFields)
+                        FailIf(lavaCapture.occupied != true || !lavaCapture.fields.ContainsKey(field) ||
+                            Convert.ToInt32(lavaCapture.fields[field]) != rom[lavaSlot+offset],
+                            context + $": lava physical slot field {field} differs.");
                     FailIf(lava.State != rom[lavaSlot + 4] ||
                         lava.State is 2 or 3 or 4 && lava.Counter != rom[lavaSlot + 6],
                         $"{context}: lava state/counter runtime={lava.State}/{lava.Counter}, native={rom[lavaSlot + 4]}/{rom[lavaSlot + 6]}.");
@@ -78,6 +149,15 @@ public sealed partial class ValidationRoot
             }
             Step(); Step(24, angle: direction * 8);
             FailIf(_currentRoom.IsSolid(_player.Position), "Lever approach must stop on the room's actual floor.");
+            // Native state3 runs its first retraction even after no pull
+            // displacement. In the downward case the fractional movement
+            // publishes distance 1 before capping the high byte back to base.
+            Step(1, held: true); Step(1, held: true);
+            FailIf(!lever.Grabbed || lever.PullDistance != 0, "Zero-extension release must start from a real held lever.");
+            Step(); Step();
+            FailIf(lever.NativeLeverState != 1 || rom[slot + 4] != 1 ||
+                lever.PullDistance != rom[0xccab] || lever.PullDistance != (sign == 1 ? 1 : 0),
+                "Zero-extension release must execute native state3 before entering the idle state.");
             for (int repeat = 0; repeat < 2; repeat++)
             {
                 shieldHeld = repeat == 0; Step(2);

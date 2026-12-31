@@ -226,7 +226,10 @@ internal sealed partial class LynnaShopEvent
                 return true;
             case LynnaShopEventStage.HiddenTheftText:
                 if (DialogueClosed())
+                {
+                    _theftInput.SetDisabledObjects(0x11); // shopkeeperSubid1Script_stopLink.
                     MoveHidden(FinishTheftPrevention, (Vector2I.Down, 0x10));
+                }
                 return true;
             case LynnaShopEventStage.ChestPrompt:
                 if (!DialogueClosed()) return true;

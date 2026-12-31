@@ -9,6 +9,7 @@ internal sealed class BraceletRom
     private readonly OracleGame _game;
     internal IReadOnlyList<int> Sounds => _rom.SoundRequests;
     internal void ClearSounds() => _rom.SoundRequests.Clear();
+    internal Action<int, int, int, int>? ObserveNativeWrite { set => _rom.ObserveNativeWrite = value; }
     private int Address(int address) => _game == OracleGame.Ages ? address : address switch
     {
         0xc641 => 0xc63e,
@@ -137,9 +138,23 @@ internal sealed class BraceletRom
         this[0xd004] = 0x0a;
         _rom[_game == OracleGame.Ages ? 0xcc49 : 0xcc65] = (byte)(0x80 | mode);
         _rom[_game == OracleGame.Ages ? 0xcc50 : 0xcc6b] = (byte)parameter;
-        _rom.Call(_game == OracleGame.Ages ? 0x4a26 : 0x49df,bank:5);
+        AdvanceWarpArrival();
     }
+    internal void InitializeWarpDestinationFromStateZero(int mode = WarpDestinationTransition.Fall)
+    {
+        // Full room loading leaves the cleared Link slot and forced $0a.
+        this[0xd004] = 0;
+        this[0xd01a] = this[0xd01b] = this[0xd01c] = this[0xd01d] = 0;
+        this[0xd024] = this[0xd026] = this[0xd027] = 0;
+        _rom[_game == OracleGame.Ages ? 0xcc49 : 0xcc65] = (byte)(0x80 | mode);
+        _rom[_game == OracleGame.Ages ? 0xcc4f : 0xcc6a] = 0x0a;
+        _rom.Call(_game == OracleGame.Ages ? 0x49e4 : 0x499d, bank: 5);
+    }
+    internal void AdvanceWarpArrival() => _rom.Call(_game == OracleGame.Ages ? 0x4a26 : 0x49df, bank: 5);
     internal void InitializeWalkingAnimation() => SetLinkAnimation(0x10);
+    // Source state00 initializes these registers before the walking pose.
+    internal void InitializeLinkOamVariables() =>
+        _rom.Call(_game == OracleGame.Ages ? 0x41f7 : 0x41b5, bank: 5);
     internal void PutLinkOnGround() => _rom.Call(_game == OracleGame.Ages ? 0x2a8c : 0x29d3, bank: 0);
     internal Vector2 RevealCameraOrigin()
     {
@@ -467,12 +482,17 @@ internal sealed class BraceletRom
         if (parts) AdvanceParts();
         beforeInteractions?.Invoke();
         if (interactions) _rom.Call(_game == OracleGame.Ages ? 0x3b36 : 0x3b0a,bank:0,restoresBank:false);
-        if((this[0xcc2c]&1)!=0)_rom.Call(_game==OracleGame.Ages?0x410d:0x40f1,bank:5,objectPage:0xd1);
+        ApplyMountedLinkPost();
         if ((this[0xcc5a] & 0x80) != 0) Call(6,0x54df);
         _rom.Call(_game == OracleGame.Ages ? 0x2b25 : 0x2a6c, bank: 0);
         Call(7, 0x491a);
         if(statusBar)_rom.Call(_game==OracleGame.Ages?0x518d:0x5173,bank:2);
         if(parts)_rom.Call(_game==OracleGame.Ages?0x1de7:0x1da5,bank:0);
+    }
+    internal void ApplyMountedLinkPost()
+    {
+        if ((this[0xcc2c] & 1) != 0)
+            _rom.Call(_game == OracleGame.Ages ? 0x410d : 0x40f1, bank: 5, objectPage: 0xd1);
     }
     internal void Walk(int angle)
     {

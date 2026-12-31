@@ -5,9 +5,21 @@ public partial class Player
 {
     private bool _wallmasterGrabRequested;
     private int _wallmasterGrabSubstate = -1;
+    private bool _wallmasterGrabVisibilityOwned;
     internal bool WallmasterGrabActive => _wallmasterGrabSubstate >= 0;
     internal bool WallmasterGrabPending => _wallmasterGrabRequested;
     internal int WallmasterGrabSubstate => _wallmasterGrabSubstate;
+    internal bool NativeWallmasterCollisionRetained => NativeDispatchState == 0x0c && _wallmasterGrabSubstate >= 1;
+    internal bool NativeWallmasterVisibilityRetained => NativeWallmasterCollisionRetained && (_wallmasterGrabVisibilityOwned || NativeLinkVisibilityPublished);
+
+    internal void HideForWallmasterGrab()
+    {
+        // floormaster_stateC writes the full visible byte when animation
+        // parameter1 takes over Link's presentation.
+        PublishNativeLinkVisibility(0);
+        _wallmasterGrabVisibilityOwned = true;
+    }
+
 
     internal bool RequestWallmasterGrab()
     {
@@ -26,7 +38,7 @@ public partial class Player
     private bool AdvanceWallmasterGrab()
     {
         if (_wallmasterGrabRequested)
-        { _wallmasterGrabRequested = false; _wallmasterGrabSubstate = 0; }
+        { _wallmasterGrabRequested = false; _wallmasterGrabSubstate = 0; _wallmasterGrabVisibilityOwned = false; }
         if (!WallmasterGrabActive) return false;
         _enemyGrabUpdated = true;
         if (_wallmasterGrabSubstate == 0)
@@ -35,6 +47,7 @@ public partial class Player
             _world.SetNativeWarpsDisabled(true);
             _inventory.RuntimeState.SetField("wScrollMode",0);
             _enemyGrabCollisionDisabled = true;
+            PublishNativeLinkCollisionType(0); // linkState0c substate0.
             ClearNativeItemParents();
             ClearShieldParent();
             CancelSwordAttack();
@@ -54,5 +67,6 @@ public partial class Player
         if (WallmasterGrabActive) _world.SetNativeWarpsDisabled(false);
         _wallmasterGrabRequested = false;
         _wallmasterGrabSubstate = -1;
+        _wallmasterGrabVisibilityOwned = false;
     }
 }

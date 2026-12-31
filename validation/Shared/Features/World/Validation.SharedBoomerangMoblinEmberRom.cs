@@ -153,10 +153,23 @@ public sealed partial class ValidationRoot
                         (part.InitializationPending != (native[partSlot + 4] == 0) ||
                          part.Counter != native[partSlot + 6]),
                         $"{game} update {tick}: Ember collision must allocate and time the shared flame PART like the ROM.");
+                    if (part is not null)
+                    {
+                        int index = world.PartSlots.OccupiedSlots().Single(pair => pair.Entity.Node == part).Index;
+                        var flame = TasObjectSlots.Capture(session, player, true).Slots["part"][index];
+                        foreach (var (field, offset) in new (string, int)[]
+                            { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("counter1",6) })
+                            FailIf(!flame.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[partSlot + offset],
+                                $"{game}: actual burn PART {field} differs at update {tick}.");
+                    }
                     retired = native[slot] == 0 || native[slot + 1] != enemy;
                     FailIf((world.EnemySlots.At(0)?.Node != moblin) != retired,
                         $"{game} update {tick}: the enemy must retire on the native post-flame visit.");
                     if (retired) return;
+                    var captured = TasObjectSlots.Capture(session, player, true).Slots["enemy"][0];
+                    FailIf(!captured.fields.TryGetValue("stun_counter", out var countdown) ||
+                        countdown is not int observed || observed != native[slot + 0x2e],
+                        $"{game} update {tick}: native live Moblin stun countdown differs in strict capture.");
                     FailIf(moblin.Health != native[slot + 0x29] ||
                         stun() != native[slot + 0x2e] ||
                         moblin.InvincibilityCounter != (sbyte)native[slot + 0x2b] ||

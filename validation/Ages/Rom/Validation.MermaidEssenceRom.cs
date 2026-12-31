@@ -99,6 +99,11 @@ public sealed partial class ValidationRoot
                         bead.PrecisePosition != new Vector2(rom.Word(part+12)/256f,rom.Word(part+10)/256f),
                         $"{context}: native PART$53 slot${part:x4} motion, visibility or delay differs.");
                 }
+                FailIf(essence.NativeMotionState != rom[s+4],
+                    $"{context}: native essence state {essence.NativeMotionState}/{rom[s+4]}.");
+                if (rom[s+4] is 1 or 4 or 6 or 7)
+                    FailIf(essence.NativeMotionCounter != rom[s+6],
+                        $"{context}: native essence counter {essence.NativeMotionCounter}/{rom[s+6]}.");
                 var precise=SomariaPrivate<Vector2>(essence,"_precisePosition");
                 FailIf(precise != new Vector2(rom.Word(s+12)/256f,rom.Word(s+10)/256f) ||
                     (SomariaPrivate<int>(essence,"_zFixed")&0xffff) != rom.Word(s+14) ||
@@ -120,7 +125,7 @@ public sealed partial class ValidationRoot
             FailIf(essence.SwirlActive || _roomEvents.Get<DungeonEssenceEvent>().Counter != 0,
                 "Native playsound ends the first script dispatch before creating energy or arming its wait.");
             Step();
-            FailIf(!essence.SwirlActive || _roomEvents.Get<DungeonEssenceEvent>().Counter != 360 || rom[s+4] != 6,
+            FailIf(!essence.SwirlActive || _roomEvents.Get<DungeonEssenceEvent>().Counter != 180 || rom[s+4] != 6,
                 "The next eligible native script dispatch must begin the shared two180-update essence waits.");
             Step(360); Step(); Step(20); Step(); Step(20); Step(); Step(40); Step(); Step(28);
             FailIf(IsTransitioning || rom[0xcc4b] != 0,"Essence exit must wait through its last source delay update.");

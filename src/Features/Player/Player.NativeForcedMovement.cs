@@ -5,6 +5,8 @@ public partial class Player
 {
     internal const byte BackgroundScrollState = 0x0e;
     internal bool BackgroundScrollActive { get; private set; }
+    internal int? NativeBackgroundScrollRoom => BackgroundScrollActive && NativeLinkSubstate is 1 or 2
+        ? _inventory.RuntimeState.ReadWramByte(0xd037) : null;
 
     // link.s:linkState0e records the room before the camera leaves Link behind.
     private void AdvanceBackgroundScroll()
@@ -90,6 +92,7 @@ public partial class Player
         if (_forcedRespawnPhase >= 2)
         {
             _forcedRespawnPhase=0;
+            _nativeRespawnAnglePublished=false;
             _fallingInHole=false;_fallInHoleRespawning=false;_fallInHoleWarpPending=false;
             _drowning=false;_topDownDrownPhase=0;_drownRespawning=false;
         }
@@ -132,7 +135,11 @@ public partial class Player
             _inventory.RuntimeState.SetField("wcc50", 0);
             if (parameter == 0)
             {
-                NativeAdjacentWalls=0;CancelNativeItemUsage();
+                NativeAdjacentWalls=0;
+                // The original state08 entry explicitly clears $33 without
+                // running the normal motion owner. This is a comparable write.
+                _nativeWallProbeRetained = NativeWallProbePublished;
+                CancelNativeItemUsage();
                 SetScriptedLinkAnimationMode(0x10);
             }
             return;
@@ -150,7 +157,11 @@ public partial class Player
             AdvanceState08ItemUse();
         if(_world.NativeObjectDisableMask!=0)return;
         RetireState08Control();NativeLinkSubstate=0;
-        _inventory.RuntimeState.SetWramByte(0xd035,0);Visible=true;
+        PublishNativeFlipperStroke(0);
+        // initLinkStateAndAnimateStanding sets only visibility bit7.
+        if (NativeLinkVisibilityPublished)
+            PublishNativeLinkVisibility((byte)(_inventory.RuntimeState.ReadWramByte(0xd01a) | 0x80));
+        else Visible = true;
         SetScriptedLinkAnimationMode(null);ResetLinkWalkAnimation();
     }
 
@@ -164,8 +175,10 @@ public partial class Player
         {
             CancelNativeItemUsage();
             NotifyParentItemAnimationStarted(TreasureId.Sword);
+            ParentItemButtons.Set(_inventory.RuntimeState, 2, 0xff);
             _inventory.RuntimeState.SetField("wcc63", 0x80);
             _forcedSwordParentInitializing = true;
+            InitializeNativeSwordParent(forced: true);
         }
         _swordUpdatedInPhysics = true;
         if (_world.SwordDisabled || _world.SwordJinxed)
@@ -225,14 +238,22 @@ public partial class Player
         if(NativeLinkSubstate!=1)
             throw new System.NotSupportedException($"link.s: state$0b substate${NativeLinkSubstate:x2}.");
         LinkNativeAnimationDatabase.For(AssetRoot).Animate(_inventory.RuntimeState);NativeAdjacentWalls=0;
+        // state0b consumes the actual initialized planar speed on every
+        // admitted visit. It also clears the adjacent-wall byte every time;
+        // its target and terrain mode are retained until normal motion resumes.
+        _nativePlanarMotionPublished = _nativeGroundTargetPublished = true;
         NativeLinkCounter=unchecked((byte)(NativeLinkCounter-1));
         if(NativeLinkCounter==0)
         {
             _nativeForcedMovementSelected=false;
             if(_inventory.RuntimeState.ReadField("wLinkForceState")!=0x0b)_nativeForcedMovementOwner=null;
             _walking=false;
-            NativeLinkSubstate=0;_inventory.RuntimeState.SetWramByte(0xd035,0);
-            Visible=true;ResetLinkWalkAnimation();
+            NativeLinkSubstate=0;PublishNativeFlipperStroke(0);
+            // initLinkStateAndAnimateStanding sets only visibility bit 7.
+            if (NativeLinkVisibilityPublished)
+                PublishNativeLinkVisibility((byte)(_inventory.RuntimeState.ReadWramByte(0xd01a) | 0x80));
+            else Visible=true;
+            ResetLinkWalkAnimation();
         }
         else
         {

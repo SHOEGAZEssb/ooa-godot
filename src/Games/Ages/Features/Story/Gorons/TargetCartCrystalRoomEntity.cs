@@ -16,6 +16,9 @@ internal sealed class TargetCartCrystalRoomEntity(NpcCharacter actor,int subid,
     public byte? PendingGraphicsHeader=>_state==0&&!Finished
         ? EnemyDefinitionDatabase.For(AssetRoot).GraphicsHeader(AgesEnemyId.TargetCartCrystal) : null;
     internal int NativeState=>_state;
+    internal int? NativeRenderOamFlags => EnemyDefinitionDatabase.For(AssetRoot)
+        .NativeOamFlags(AgesEnemyId.TargetCartCrystal, subid) is byte flags ?
+            (flags & 0xf8) | Entity.Record.Palette : null;
     internal int NativeBehaviour=>_behaviour;
     internal int NativeCounter=>_counter;
     internal int NativeAngle=>_angle;

@@ -16,6 +16,8 @@ internal sealed partial class MoonlitGrottoFallingKeyRoomEntity : Node2D,
 
     public Node2D Node => this;
     public bool Finished { get; private set; }
+    // The source copies this actual spawn position into the newly allocated key.
+    internal Vector2 NativeSpawnPosition => new(_request.X, _request.Y);
     internal int GoalPosition => _data.MoonlitKeyGoalPosition;
     internal int GoalTile => _data.MoonlitKeyGoalTile;
 

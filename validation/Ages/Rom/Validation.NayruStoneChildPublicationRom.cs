@@ -62,6 +62,19 @@ public sealed partial class ValidationRoot
                     vignette.Complete!=(native[0xcfdf]==255)||_runtimeState.ReadWramByte(0xcfdf)!=native[0xcfdf]||
                     Enumerable.Range(0,4).Any(i=>_runtimeState.ReadWramByte(0xcec0+i)!=native[0xcec0+i]),
                     $"Stone child update{updates}: native states, signal/completion or movement publication differs.");
+                var physicalBoy = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                    .Slots["interaction"].Single(slot => slot.address == addresses[0]);
+                FailIf(!physicalBoy.fields.TryGetValue("oam_flags", out var renderedPalette) ||
+                    Convert.ToInt32(renderedPalette) != native[addresses[0]+0x1c],
+                    $"Stone child palette selection {renderedPalette}/{native[addresses[0]+0x1c]:x2} differs at {updates}.");
+                if (actors[1].Visible)
+                {
+                    var physicalLady = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                        .Slots["interaction"].Single(slot => slot.address == addresses[1]);
+                    FailIf(!physicalLady.fields.TryGetValue("oam_flags",out var ladyPalette) ||
+                        Convert.ToInt32(ladyPalette)!=native[addresses[1]+0x1c],
+                        $"Stone child old lady palette {ladyPalette}/{native[addresses[1]+0x1c]} differs at {updates}.");
+                }
                 if(boyState>0)
                 {
                     var palette=SomariaPrivate<Color[]>(actors[0],"_paletteOverride");

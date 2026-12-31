@@ -58,6 +58,13 @@ public sealed partial class ValidationRoot
                 {
                     var shooter = (WallArrowShooterRoomEntity)pair.Entity;
                     int p = 0xd0c0 + pair.Index * 256;
+                    var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][pair.Index];
+                    foreach (var (field, offset) in new (string, int)[]
+                    {
+                        ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("counter1", 6), ("angle", 9)
+                    })
+                        FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[p + offset],
+                            $"PART$25 actual {field} differs from native slot {pair.Index}: {value}/{rom[p + offset]}.");
                     FailIf(shooter.State != rom[p + 4] || shooter.Counter != rom[p + 6] || shooter.Angle != rom[p + 9] || shooter.Visible,
                         $"PART$25 $5:${room:x2} update{update}: state/cooldown/angle {shooter.State}/{shooter.Counter}/{shooter.Angle}, ROM {rom[p + 4]}/{rom[p + 6]}/{rom[p + 9]}.");
                 }

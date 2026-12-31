@@ -25,6 +25,13 @@ public sealed partial class ValidationRoot
                 F1Enemy(native);
                 FailIf(_entities.Entities<BossShadowEffect>().Count != F1Count(native, 7),
                     $"ENEMY${id:x2} shadow continuation: free={free}, runtime={_entities.Entities<BossShadowEffect>().Count}, native={F1Count(native, 7)}, state={native[0xd084]}/{native[0xd085]}.");
+                foreach (var adapter in _entities.EntityAdapters<BossShadowRoomEntity>())
+                {
+                    int address = 0xd0c0 + F1Parts.RequireIndex(adapter) * 0x100;
+                    var shadow = (BossShadowEffect)adapter.Node;
+                    FailIf(shadow.NativeParentAddress != native.Word(address + 0x16),
+                        $"ENEMY${id:x2}: allocated shadow must refer to the actual bound parent page.");
+                }
                 bool waiting = boss is PumpkinHeadBoss pumpkin ? pumpkin.State == BossState.WaitingForDoors :
                     boss is ShadowHagBoss hag ? hag.State == ShadowHagState.IntroWaitingForDoors : false;
                 FailIf(id != 0x70 && waiting != (native[0xd084 + (id == 0x7a ? 1 : 0)] == (id == 0x7a ? 0 : 8)),

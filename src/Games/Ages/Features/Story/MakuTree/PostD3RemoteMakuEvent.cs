@@ -477,6 +477,14 @@ internal sealed class PostD3RemoteMakuEvent :
         _context.Transitions.ResetCamera();
         _context.Player.WarpTo(
             new Vector2(record.ReturnX, record.ReturnY), recordSafe: false);
+        // blackTowerExplanationCutsceneHandler state6 calls
+        // disableLcdAndLoadRoom_body, clearing the whole physical bank-one
+        // page before allocating Link at $65,$58. This is a new D0 object,
+        // not an ordinary convenience reposition of the previous body.
+        _context.Player.ClearNativeLinkRegistersForRoomLoad();
+        // State6 restores a normal physical Link while the global fade
+        // still owns control. Do not retain the palace's absent-body owner.
+        _context.Player.BeginCutsceneControl(interruptBracelet:false, owner:this, retainsNativeNormalDispatch:true);
         _context.Player.Face(record.ReturnDirection switch
         {
             0 => Vector2I.Up,

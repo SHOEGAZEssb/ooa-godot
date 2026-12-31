@@ -6,6 +6,13 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateApplicationValidationFixture()
     {
+        // The TAS viewer can capture the frontend Player before a gameplay
+        // session has installed its inventory/world. Diagnostics must not
+        // query a native dispatch on an uninitialized physical body.
+        var uninitialized = new Player();
+        try { FailIf(uninitialized.CaptureTasMotionOwnerContext() is not null,
+            "Uninitialized frontend Link must have no motion owner diagnostic."); }
+        finally { uninitialized.Free(); }
         // validation scenarios are C# delegates, not native Godot callbacks.
         const System.Reflection.BindingFlags methodBindings = System.Reflection.BindingFlags.Public |
             System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly;

@@ -23,8 +23,11 @@ public sealed partial class ValidationRoot
             // Declare the original stationary, lit large bomb before pickup.
             F1Set(actor, "<State>k__BackingField", 4);
             F1Set(actor, "<Fuse>k__BackingField", 120);
+            // A previous boss throw left a nonzero PART angle; only the
+            // reserved ITEM's admitted state-zero visit may overwrite it.
+            F1Set(actor, "_angle", ObjectAngle.Down);
             actor.Position = new(80, 83.625f);
-            FailIf(!actor.TryUseBracelet(_player, Vector2I.Zero), "Grounded King Moblin bomb must be liftable.");
+            FailIf(!_entities.TryUseBracelet(_player, Vector2I.Zero), "Grounded King Moblin bomb must be liftable.");
             // The held PART retains its fractional Y; ITEM C starts cleared.
             F1Set(actor, "_motion", new CarriedObjectMotion(actor.Position) { ZFixed = -14 * 256 });
             Vector2 start = actor.Position;
@@ -33,8 +36,10 @@ public sealed partial class ValidationRoot
             native[0xcd00] = 1;
             const int part = 0xd0c0, child = 0xdc00;
             native[part] = 3; native[part+1] = 0x3f;
+            FailIf(F1Parts.ReadPublishedEnabled(adapter) != native[part],
+                "The actual bracelet grab must publish the original retained PART enabled byte.");
             native[part+4] = 2; native[part+5] = 2;
-            native[part+6] = 120; native[part+0x1a] = 0xc1;
+            native[part+6] = 120; native[part+9] = ObjectAngle.Down; native[part+0x1a] = 0xc1;
             native.Word(part+10,(int)(start.Y*256)); native.Word(part+12,(int)(start.X*256));
             native.Word(part+14,-14*256);
             native.Word(part+0x16,0xd080); native[0xd0a9] = 6;
@@ -47,7 +52,8 @@ public sealed partial class ValidationRoot
             native.Word(child+14,-14*256);
             // itemCreateChildWithID zeroes low coordinate bytes.
             native[child+10]=native[child+12]=0;
-            FailIf(!actor.TryUseBracelet(_player,Vector2I.Up), "Held bomb did not release its real reserved child.");
+            FailIf(!_entities.TryUseBracelet(_player,Vector2I.Up), "Held bomb did not release its real reserved child.");
+            FailIf(actor.NativeAngle != native[part+9], "Release alone must retain the previous PART angle until the ITEM visit.");
             _player.BeginCutsceneControl();
             var motion=actor.ReservedThrow!;
             int visits=0;
@@ -66,6 +72,10 @@ public sealed partial class ValidationRoot
                 {
                     native[0xcc00]=(byte)_entities.FrameCounter;
                     native.Update(updateParts:true);
+                    FailIf(F1Parts.ReadPublishedEnabled(adapter) != native[part],
+                        $"King Moblin release visit {visits}: original PART retention differs.");
+                    FailIf(actor.NativeAngle != native[part+9],
+                        $"King Moblin release visit {visits}: related PART angle {actor.NativeAngle}/{native[part+9]}.");
                     FailIf(motion.Active!=(native[child]!=0) || actor.State!=native[part+4] ||
                         actor.Position!=new Vector2(native.Word(part+12),native.Word(part+10))/256 ||
                         actor.ZFixed!=unchecked((short)native.Word(part+14)),

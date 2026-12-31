@@ -53,6 +53,14 @@ public sealed partial class ValidationRoot
                     FailIf(player.IsUsingShovel != (native[0xd200] != 0 && native[0xd201] == TreasureId.Shovel) ||
                         player.IsAttacking != (native[0xd200] != 0 && native[0xd201] == TreasureId.Sword),
                         $"{game}: ParentItem2 ownership differs after item allocation.");
+                    if (native[0xd200] != 0 && native[0xd201] == TreasureId.Shovel)
+                    {
+                        var captured = TasObjectSlots.Capture(session, player, true).Slots["special"][2];
+                        foreach (var (field, offset) in new (string,int)[] {
+                            ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4) })
+                            FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd200+offset],
+                                $"{game}: shovel parent {field}={value}/{native[0xd200+offset]}.");
+                    }
                     int child = Enumerable.Range(0xd6, 10).Select(page => page << 8)
                         .FirstOrDefault(slot => native[slot] != 0 && native[slot + 1] == TreasureId.Shovel);
                     FailIf(shovel.ChildActive != (child != 0) || child != 0 && shovel.ChildCounter != native[child + 6],

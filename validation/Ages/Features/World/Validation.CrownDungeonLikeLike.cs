@@ -208,7 +208,7 @@ public partial class ValidationRoot
             random = new(); enemy = new(); textRequests = 0;
             enemy.Initialize(record, room, new(64,64), random);
             Tick(); Tick();
-            FailIf(!_player.RequestLikeLikeGrab(), "Like Like state fixture requires vulnerable Link.");
+            FailIf(!_player.RequestLikeLikeGrab(enemy.Position), "Like Like state fixture requires vulnerable Link.");
             _player.AdvanceApplicationUpdate();
             enemy.MarkCapture(); Tick();
             FailIf(enemy.State != 11 || enemy.Counter2 != 90 || enemy.Counter1 != 0 ||

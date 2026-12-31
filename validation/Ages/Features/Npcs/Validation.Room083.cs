@@ -493,10 +493,19 @@ public sealed partial class ValidationRoot
                 _sound.PlayRequestsFor(SoundId.SndCtrlStopMusic) != 1,
                 "The native interaction visit, not the Bracelet callback, must face Link right and begin its 30-update hold.");
             if (native is not null)
+            {
                 FailIf(native[0xd008] != 1 || native[address + 4] != 2 || native[address + 6] != 30 ||
                     _runtimeState.ReadWramByte(address + 4) != native[address + 4] ||
                     _runtimeState.ReadWramByte(address + 6) != native[address + 6],
                     "Clean-ROM $dc:$02 state-one dispatch must preserve the direction and original counter.");
+                var linkSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                foreach (var (field, offset) in new (string, int)[] { ("id", 1), ("state", 4), ("substate", 5), ("collision_type", 0x24) })
+                    FailIf(!linkSlot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd000 + offset],
+                        $"Wing collapse must retain normal Link {field}: {value}/{native[0xd000 + offset]}.");
+                FailIf(_runtimeState.ReadField("wDisabledObjects") != native[0xcc8a] ||
+                    _runtimeState.ReadField("wMenuDisabled") != native.ReadNativeByte(_runtimeState.FieldAddress("wMenuDisabled")),
+                    "Wing collapse uses the source's actual disable and menu masks, not a cutscene identity override.");
+            }
 
             AdvanceRoom083Collapse(collapse, 29);
             if (native is not null)

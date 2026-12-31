@@ -70,8 +70,16 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
     internal bool CanAttachToItem => !Finished && _collisionEnabled && !_healthCleared &&
         !_weaponCollectionPending && !_attachmentPending && InvincibilityCounter == 0;
     internal int InvincibilityCounter { get; set; }
-    internal void AttachToItem(Func<ItemDropCarrier?> carrier)
+    internal int? RelatedItemAddress { get; private set; }
+    internal int? NativeAttachedItemId => _carrierId is >= 0 and <= 0xff ? _carrierId : null;
+    internal void AttachToItem(Func<ItemDropCarrier?> carrier, int? nativePage = null)
     {
+        if (nativePage is int page && page is < 0xd7 or > 0xdb)
+            throw new ArgumentOutOfRangeException(nameof(nativePage));
+        // collisionEffect24 writes the live item's physical page before the
+        // next PART visit consumes JUST_HIT. The pointer remains the same
+        // even if the carrier is deleted or replaced.
+        RelatedItemAddress = nativePage << 8;
         _carrier = carrier;
         _attachmentPending = true;
     }
@@ -83,6 +91,7 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
     private Func<bool>? _maplePresent;
     private Action<int, int, Vector2>? _spawnEnemy;
     private int _var03;
+    private int _renderPalette;
     private ItemDropDatabase _drops = null!;
     internal Action? OreFiftyCollected { get; set; }
 
@@ -91,6 +100,12 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
     public bool Collected { get; private set; }
     internal HazardType FinishedHazard { get; private set; }
     internal DropState State => _state;
+    // itemDrop_initGfx writes the imported subtype's bank-zero palette;
+    // the same fairy horizontal flip used by its actual texture is bit5.
+    internal int NativeRenderOamFlags => _renderPalette | (SubId == ItemDropDatabase.Fairy && _flipX ? 0x20 : 0);
+    internal int NativeRenderVisibleFlags => 0x80 |
+        (((ITerrainShadowSource)this).TerrainShadowZHigh is not null ? 0x40 : 0) |
+        ObjectDrawPriority.ToVisibleBucket(ZIndex);
     internal int ZFixed => _zFixed;
     internal int SpeedZ => _speedZ;
     internal int Counter => _counter;
@@ -142,6 +157,7 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
                 "ITEM_DROP_FAIRY requires its imported velocities and the shared global RNG.");
         }
         SubId = subId;
+        _renderPalette = visual.Palette;
         _precisePosition = position;
         _zFixed = (sbyte)(byte)zHigh * 0x100;
         Position = OracleObjectMath.ToPixelPosition(position);

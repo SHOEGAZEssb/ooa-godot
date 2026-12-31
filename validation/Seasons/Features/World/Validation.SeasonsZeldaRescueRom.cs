@@ -241,6 +241,7 @@ public sealed partial class ValidationRoot
                                     ArrowMoblinCharacter arrow => arrow.Record, _ => throw new InvalidOperationException($"Missing guard {slot}.") };
                                 Compare($"guard {slot}", enemy.Id, rom[page + 1]);
                                 Compare($"guard {slot} subid", enemy.SubId, rom[page + 2]);
+                                Compare($"guard {slot} actual enabled", (int?)s.Entities.EnemySlots.ReadPublishedEnabled(s.Entities.EnemySlots.At(slot)!) ?? -1, rom[page]);
                                 if (rom.ReadNativeByte(disabled) == 0) continue;
                                 Compare($"guard {slot} Y", (int)actor.Position.Y, rom[page + 11]);
                                 Compare($"guard {slot} X", (int)actor.Position.X, rom[page + 13]);

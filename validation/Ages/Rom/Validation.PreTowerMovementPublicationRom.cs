@@ -25,6 +25,18 @@ public sealed partial class ValidationRoot
             foreach (var actor in actors)
             {
                 AssertNativeNpcAdmission(actor.Npc, actor.Slot, actor.Expected);
+                if (actor.Npc.Record is { Id: AgesInteractionId.HardhatWorker, SubId: 1 })
+                {
+                    var placement = new BraceletRom(_currentRoom, _player.PrecisePosition, ObjectDirection.Up, 0xff, game: OracleGame.Ages);
+                    placement.LoadSave(_saveData);
+                    placement[0xcc05] = 2; placement.GeneratePlacementBuffer();
+                    placement.ParseObjectAddress(0x60c1); // group1Map75ObjectData
+                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][actor.Slot];
+                    int address = 0xd040 + actor.Slot * 256;
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                        FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != placement[address + offset],
+                            $"Pre-tower generic worker actual allocation {field} differs.");
+                }
             }
             StepGameplayUpdates(2, Vector2.Zero);
             foreach (var actor in actors)

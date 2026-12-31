@@ -4,6 +4,45 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateBlackTowerSoldierPublicationRom()
+    {
+        ReinitializeGameplayForValidation();
+        var seed = _random.CaptureState();
+        LoadValidationRoom(4, 0xe1);
+        var guard = _entities.EntityAdapters<BlackTowerSoldierRoomEntity>().Single();
+        foreach (var actor in _entities.EntityAdapters<IRoomEntity>().Where(actor => !ReferenceEquals(actor, guard)).ToArray())
+            _entities.RetireEntity(actor);
+        Vector2 start = guard.Npc.Position + Vector2.Right * 24;
+        _player.WarpTo(start);
+        var native = new SomariaRom(_saveData, seed, _currentRoom, 0, (int)start.X, (int)start.Y);
+        native[0xcc05] = 1;
+        native.InitializeRoomInteractions(); native.InitializeLinkGameplay();
+        int slot = _entities.InteractionSlot(guard.Npc), at = 0xd040 + slot * 256;
+        FailIf(native[at+1] != 0x40 || native[at+2] != 0x0c,
+            "Tower soldier fixture must start at the actual placed physical slot.");
+        for (int i = 0; i < 16; i++)
+            if (0xd040 + i * 256 != at) native[0xd040 + i * 256] = 0;
+        for (int visit = 0; visit < 65; visit++)
+        {
+            if (visit == 1 || visit == 33)
+            {
+                Vector2 target = guard.Npc.Position + (visit == 1 ? Vector2.Up * 24 : Vector2.Left * 48);
+                _player.WarpTo(target);
+                native.Word(0xd00a,(int)(target.Y * 256)); native.Word(0xd00c,(int)(target.X * 256));
+            }
+            guard.UpdateFrame(new RoomEntityFrame(_player, 0, false), []);
+            native.AdvanceInteractions();
+            var capture = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+            foreach (var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4),
+                ("angle",9),("invincibility_counter",0x2b),("anim_counter",0x20),("anim_parameter",0x21),
+                ("visible_flags",0x1a),("collision_radius_y",0x26),("collision_radius_x",0x27) })
+                FailIf(!capture.fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != native[at+offset],
+                    $"Tower soldier physical {name} differs at visit {visit}.");
+        }
+        ReinitializeGameplayForValidation();
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateBlackTowerShovelPublicationRom()
     {
         foreach (int room in new[] { 0xe1, 0xe2 })
@@ -111,6 +150,33 @@ public sealed partial class ValidationRoot
                 $"text={worker.Npc.TextId:x4}/{native.Word(at + 0x32):x4}, animation={worker.Npc.CurrentAnimationCounter}/{native[at + 0x20]}.");
         }
         _entities.FinishScreenTransition();
+        _runtimeState.SetField("wScrollMode", 1); native[_runtimeState.FieldAddress("wScrollMode")] = 1;
+        // Exit this actual room during the final four updates of the source wait20.
+        for (int visit = 0; visit < 240 && native[at+6] != 4; visit++)
+        {
+            worker.UpdateFrame(new RoomEntityFrame(_player, 0, false), []);
+            native.AdvanceInteractions();
+        }
+        FailIf(native[at+6] != 4 || worker.Script?.NativeCounter1 != 4,
+            "Patrol must reach the same actual source wait before outgoing scroll.");
+        var destination = _rooms.GetRoom(4, 0xe7);
+        _runtimeState.SetField("wScrollMode", 8); native[_runtimeState.FieldAddress("wScrollMode")] = 8;
+        _rooms.SetLoadedRoom(4, destination, updateMinimap: false);
+        _entities.BeginScreenTransition(4, destination, new Vector2(destination.Width, 0), _player);
+        native[at] = 2;
+        for (int visit = 0; visit < 3; visit++)
+        {
+            _entities.DispatchScrollingObjects(_player);
+            native.AdvanceInteractions();
+            var capture = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                .Slots["interaction"][(at-0xd040)/256];
+            FailIf(!_entities.IsOutgoingEntity(worker) || worker.Script?.HasState != true ||
+                !capture.fields.TryGetValue("counter1",out var counter) || Convert.ToInt32(counter) != native[at+6] || native[at+6] != 4,
+                "Outgoing patrol script must retain its live wait until physical retirement, without advancing during scroll.");
+        }
+        _entities.FinishScreenTransition();
+        FailIf(worker.Script is not null || ReferenceEquals(_entities.InteractionSlots.At((at-0xd040)/256), worker),
+            "The retired patrol must release its interpreter and slot after scroll completion.");
         _runtimeState.SetField("wScrollMode", 1);
     }
 
@@ -228,6 +294,15 @@ public sealed partial class ValidationRoot
                             other.Npc.CurrentAnimationParameter != native[otherAt + 0x21],
                             $"Paired room $4:e7 patroller v${other.Npc.Record.Var03:x2} differs at update{update}/host{batched}.");
                     }
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][_entities.InteractionSlot(npc)];
+                    foreach(var (name,expectedValue) in new (string,int)[] {
+                        ("enabled",native[at]),("id",native[at+1]),("subid",native[at+2]),("var03",native[at+3]),
+                        ("state",native[at+4]),("x_fixed",native.Word(at+12)),("y_fixed",native.Word(at+10)),
+                        ("counter1",native[at+6]),("var3f",native[at+0x3f]),("var3e",native[at+0x3e]),
+                        ("var31",native[at+0x31]),("angle",native[at+9]),("var32",native[at+0x32]),("var33",native[at+0x33]),
+                        ("anim_counter",native[at+0x20]),("anim_parameter",native[at+0x21]),("visible_flags",native[at+0x1a]) })
+                        FailIf(!captured.fields.TryGetValue(name,out var value) || Convert.ToInt32(value)!=expectedValue,
+                            $"Patrol v{placement.Pattern}/update{update}: actual captured {name} differs.");
                     Vector2 precise = worker.PrecisePosition.PrecisePosition;
                     FailIf(worker.Initialized != (native[at + 4] != 0) ||
                         worker.PatrolMode != native[at + 0x3f] || worker.PatrolDirection != native[at + 0x3e] ||

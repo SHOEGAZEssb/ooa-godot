@@ -42,6 +42,19 @@ public sealed partial class ValidationRoot
                     actor.Position!=new Vector2(native[at+13],native[at+11]))||observedCapture.Samples!=1||
                     Enumerable.Range(0,4).Any(i=>observedCapture.Bytes[i]!=native[0xcec0+i]),
                     $"PART$53 index${index:x2}/out{outgoing}/fraction{fractional}/expiry{expiry}/update{updates}: native lifecycle, full XY or phase-local circle/flight scratch differs.");
+                if (!actor.Finished)
+                {
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][(at >> 8) & 15];
+                    foreach (var (field, offset) in new (string, int)[] {
+                        ("id", 1), ("subid", 2), ("var03", 3), ("state", 4), ("substate", 5),
+                        ("counter1", 6), ("counter2", 7), ("angle", 9), ("speed", 0x10), ("var30", 0x30) })
+                        FailIf(!captured.fields.TryGetValue(field, out var value) || value is not int actual || actual != native[at + offset],
+                            $"PART$53 update {updates}: TAS {field} differs from ROM.");
+                    FailIf(Convert.ToInt32(captured.fields["x_fixed"]) != native.Word(at + 12) ||
+                        Convert.ToInt32(captured.fields["y_fixed"]) != native.Word(at + 10) ||
+                        captured.fields["visible"] is not bool visible || visible != ((native[at + 0x1a] & 0x80) != 0),
+                        $"PART$53 update {updates}: TAS position/visibility differs from ROM.");
+                }
                 FailIf(RandomDiffers(seed, native[0xff94], native[0xff95], native.RandomCalls),
                     "PART$53 must retain original RNG calls at initialization and each animation restart.");
                 observedCapture.Samples=0;

@@ -3,6 +3,32 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private static void CompareMinecartCollisionTasSlot(TasObjectSlot slot, Func<int, int> read, string context)
+    {
+        int at = slot.address;
+        bool expected = read(at) != 0 && read(at + 1) == ItemId.MinecartCollision;
+        FailIf(expected != (slot.occupied == true && slot.owner == nameof(MinecartCollisionRoomEntity)),
+            context + $": ITEM $1d physical slot {at:x4} occupancy differs.");
+        if (!expected) return;
+        int Word(int offset) => read(at + offset) | read(at + offset + 1) << 8;
+        var fields = new Dictionary<string, object>
+        {
+            ["enabled"] = read(at), ["id"] = read(at + 1), ["subid"] = read(at + 2),
+            ["state"] = read(at + 4), ["x_fixed"] = Word(12), ["y_fixed"] = Word(10),
+            ["z_fixed"] = (int)unchecked((short)Word(14)),
+            ["visible"] = (read(at + 0x1a) & 0x80) != 0
+        };
+        if (read(at + 4) != 0)
+        {
+            fields["health"] = read(at + 0x29);
+            fields["hit_pending"] = (read(at + 0x2a) & 0x80) != 0;
+        }
+        foreach (var (field, value) in fields)
+            FailIf(!slot.fields.TryGetValue(field, out var actual) ||
+                (value is bool flag ? actual is not bool observed || observed != flag : Convert.ToInt32(actual) != (int)value),
+                context + $": ITEM $1d slot {at:x4} field {field} differs: {actual}/{value}.");
+    }
+
     [Godot.IgnoreMember]
     private void ValidateMinecartCollisionItemRom()
     {
@@ -108,6 +134,9 @@ public sealed partial class ValidationRoot
                 {
                     native.UpdateGameplay(0,0,0xff,_saveData.ReadField("wPlaytimeCounter"));
                     FailIf(memory.ReadWramByte(0xd136)!=native[0xd136],"Native cart child-allocation flag differs.");
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["item"];
+                    for (int page = 0xd7; page <= 0xdb; page++)
+                        CompareMinecartCollisionTasSlot(captured[page - 0xd6], address => native[address], "Ages cart ITEM pool");
                     for (int page=0xd7; page<=0xdb; page++)
                     for (int offset=0; offset<0x40; offset++)
                     {

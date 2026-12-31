@@ -36,6 +36,7 @@ internal static partial class NativeIndexCompiler
             "maple_linkItemDropDistribution", "mapleItemValues", "mapleSpawnItemDrops@itemBitmasks",
             "maple_itemDropDistributionTable@rareItems", "maple_itemDropDistributionTable@standardItems",
             "part14Animations", "part14OamDataPointers", "part13Animations", "part13OamDataPointers",
+            "part53Animations", "part53OamDataPointers",
             "partCode13", "partCode13@state0", "partCode13@state2", "partCode13@state3", "objectMakeTileSolid",
             "partCode13@owlStatueSparkleOffset", "interactionCode79@collisionRadii", "interactionCode79@state0",
             "interactionCodee2@lowPositionValues",

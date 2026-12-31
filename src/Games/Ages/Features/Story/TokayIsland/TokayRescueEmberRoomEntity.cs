@@ -20,6 +20,12 @@ internal sealed partial class TokayRescueEmberRoomEntity : TransitionOffsetNode2
     internal int Phase { get; private set; }
     internal int Counter { get; private set; }
     internal int ZFixed => _zFixed;
+    // State0 selects objectSetVisible80; landing and the flame merely
+    // clear/set bit7. The flame selects its explicit $0a graphics bank.
+    internal int NativeVisibleFlags => Visible ? 0x80 : 0;
+    internal int NativeRenderOamFlags => Phase == 3
+        ? (0x0a & 0xf8) | _flame.BasePalette
+        : (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(AgesInteractionId.TokayCutsceneEmberSeed,0) & 0xf8) | _seed.BasePalette;
     internal Texture2D CurrentTexture => (Phase == 3 ? _flame : _seed).CurrentTexture;
     public Node2D Node => this;
     public bool Finished => Phase == 4;

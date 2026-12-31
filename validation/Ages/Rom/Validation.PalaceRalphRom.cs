@@ -33,7 +33,10 @@ public sealed partial class ValidationRoot
             rom[slot + 0x0b] = (byte)ralph.Position.Y;
             rom[slot + 0x0d] = (byte)ralph.Position.X;
             rom.Update(0, 0, 0);
-            FailIf(rom[slot] == 0 || !ralph.Active || !palace.BlocksGameplay || !palace.MenusDisabled,
+            FailIf(rom[slot] == 0 || !ralph.Active || !palace.BlocksGameplay || !palace.MenusDisabled ||
+                _runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != rom[0xcc8a] ||
+                _runtimeState.ReadWramByte(AgesWramAddress.wMenuDisabled) != rom[0xcc02] ||
+                unchecked((byte)(int)_player.InvincibilityFrames) != rom[0xd02b],
                 $"1:46 Ralph $37:$09 must claim input/menu with essence bit $20 before flag $32: " +
                 $"ROM=${rom[slot]:x2}, port={ralph.Active}, blocks={palace.BlocksGameplay}, menu={palace.MenusDisabled}, " +
                 $"essences=${_inventory.Essences:x2}, completed={_saveData.HasGlobalFlag(0x32)}.");
@@ -43,6 +46,10 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(190, Vector2.Right, ["move_right"], batched: batched, afterUpdate: () =>
             {
                 rom.UpdateGameplay(0, 0x10, 8, ++updates);
+                FailIf(unchecked((byte)(int)_player.InvincibilityFrames) != rom[0xd02b] ||
+                    _runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != rom[0xcc8a] ||
+                    _runtimeState.ReadWramByte(AgesWramAddress.wMenuDisabled) != rom[0xcc02],
+                    $"Ralph state08 masks/protection differ at update {updates}: protection {_player.InvincibilityFrames}/{rom[0xd02b]:x2}.");
                 FailIf(ralph.Active != (rom[slot] != 0) ||
                     ralph.Active && (ralph.Position != new Vector2(rom[slot + 0x0d], rom[slot + 0x0b])),
                     $"1:46 Ralph differs from ROM at update {updates}: port={ralph.Position}/{ralph.Active}, " +
@@ -108,6 +115,11 @@ public sealed partial class ValidationRoot
             $"Room $1:46 initialization must reserve original Ralph/red slots and retain Link's previous facing before the first visit: slots={ralphSlot}/{redSlot}, facing={_player.FacingVector}.");
         StepGameplayUpdates(1,Vector2.Zero);
         native[0xcd00]=8; native.AdvanceInteractions();
+        FailIf(native[0xd02b] != 0 || _player.InvincibilityFrames != 0 ||
+            native[0xcc8a] != 1 || native[0xcc02] != 1 ||
+            _runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects) != native[0xcc8a] ||
+            _runtimeState.ReadWramByte(AgesWramAddress.wMenuDisabled) != native[0xcc02],
+            "Ralph's physical state-zero visit writes native masks $01 without granting script protection.");
         FailIf(native[ralphAddress+4]!=1||native[redAddress+4]!=1||
             ralph.NativeInitializationPending||_entities.InteractionSlot(ralph.Npc)!=ralphSlot||_entities.InteractionSlot(red)!=redSlot||
             _entities.InteractionSlots.Resolve(3) is not null||_entities.InteractionSlots.Resolve(4) is not null||

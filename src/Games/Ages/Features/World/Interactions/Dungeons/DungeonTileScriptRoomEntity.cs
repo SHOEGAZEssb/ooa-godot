@@ -17,6 +17,8 @@ internal sealed partial class DungeonTileScriptRoomEntity : Node2D,
     private readonly Func<Vector2, bool> _puff;
     private bool _stopped;
     internal bool Initialized { get; private set; }
+    internal DungeonObjectRecord Record { get; }
+    internal bool UsesTilePosition => _profile.Kind != DungeonTileScriptKind.WallRetraction;
     internal int Step { get; private set; }
     internal int Counter { get; private set; }
     public bool Finished { get; private set; }
@@ -29,6 +31,7 @@ internal sealed partial class DungeonTileScriptRoomEntity : Node2D,
         Func<bool> completed, Action complete, Func<bool> suspended, Action<byte> tile,
         Action<int> sound, Func<Vector2, bool> puff, Action wall)
     {
+        Record = record;
         _profile = profile; _runtime = runtime; _triggers = triggers; _torches = torches; _enemies = enemies;
         _completed = completed; _complete = complete; _suspended = suspended;
         _tile = tile; _sound = sound; _puff = puff; _wall = wall;

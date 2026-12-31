@@ -14,10 +14,20 @@ internal sealed partial class BeamosBeamPart : TransitionOffsetNode2D
     private OracleObjectVelocity _velocity;
     private bool _shieldCollision;
     private bool _collisionCleared;
+    private int _nativeVisibleFlags;
+    internal int NativeVisibleFlags => _nativeVisibleFlags;
+    internal int NativeRenderOamFlags =>
+        (PartGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x29) & 0xf8) | _animation.BasePalette;
+    internal override void ClearNativeScrollVisibility()
+    {
+        _nativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
+    }
     internal int State { get; private set; }
     internal int Counter { get; private set; }
     internal int Angle { get; }
     internal int SubId { get; }
+    internal Vector2 NativePrecisePosition => _position.PrecisePosition;
     internal bool Finished { get; private set; }
     internal bool CollisionEnabled => State != 0 && !Finished && !_collisionCleared;
     internal Rect2 CollisionBounds => new(Position - new Vector2(_data.RadiusX, _data.RadiusY),
@@ -60,6 +70,8 @@ internal sealed partial class BeamosBeamPart : TransitionOffsetNode2D
         _position = _position.Add(_velocity.YFixed, _velocity.XFixed);
         Position = _position.PixelPosition;
         Visible = (frame & SubId) == 0;
+        // The odd flicker branch clears only bit7, retaining the admitted priority.
+        _nativeVisibleFlags = Visible ? 0x81 : _nativeVisibleFlags & 0x7f;
         ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex; // objectSetVisible81.
         if (State == 2 && (Position.X >= _room.Width || Position.Y >= _room.Height ||
             _room.IsSolidForEnemyMovement(Position, holesAreWalls: false))) Delete();

@@ -135,7 +135,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
             if (debugSavestate is not null) debugSavestate.RestoreRoomParseState(Entities,Memory);
             else if (!direct)
             {
-                GameplayInitialization.RestorePlayer(Save, Link);
+                GameplayInitialization.RestorePlayer(Save, Link, protect: !nativeCheckpoint);
                 Transitions.DeactivateWarpAtPlayerPosition(Link);
                 Checkpoints.RecordRoomInitialization(Link.PrecisePosition, Save.RespawnFacing);
             }
@@ -257,6 +257,10 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         }
         if (Opening?.NativeLink.Active != true) return _arrivalInitializing;
         Opening.NativeLink.AdvanceFrame();
+        // This is a real special-object visit, not a skipped Link update.
+        // updateSpecialObjects advances the signed invincibility byte even
+        // when SPECIALOBJECT_LINK_CUTSCENE owns the animation and movement.
+        Link.AdvanceLinkInvincibilityCounter();
         return true;
     }
     bool IGameplayObjectPhases.AdvanceShockDuringLinkUpdate => !CallsOrdinaryGameplay;

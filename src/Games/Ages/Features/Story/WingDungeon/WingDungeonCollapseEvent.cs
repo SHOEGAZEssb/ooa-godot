@@ -130,8 +130,13 @@ internal sealed class WingDungeonCollapseEvent : IRoomEntryEvent,
         if (!_context.Player.NativeScriptLinkCollisionsEnabled) return;
         _inputControl.SetDisabledObjects(1);
         _inputControl.SetMenuDisabled(1);
-        _context.Player.BeginCutsceneControl(interruptBracelet: false, owner: this);
-        _context.Player.ResetEnemyInvincibility();
+        // INTERAC$dc:02 and CUTSCENE_D2_COLLAPSE only disable the
+        // normal handler; neither replaces the physical Link ID/state.
+        _context.Player.BeginCutsceneControl(interruptBracelet: false, owner: this,
+            retainsNativeNormalDispatch: true);
+        // Original resetLinkInvincibility also clears collisionType and
+        // contact/recoil registers; the mask retains them until Link resumes.
+        _context.Player.ResetLinkInvincibility();
         _context.Sound.PlaySound(SoundId.SndCtrlStopMusic);
         _stage = WingDungeonCollapseStage.PickupWait;
     }

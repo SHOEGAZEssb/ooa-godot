@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
                 var seed=entities.Random.CaptureState();
                 native[0xff94]=seed.Rng1;native[0xff95]=seed.Rng2;
                 var sounds=root._sound.AttachPlayRequestAudit();
-                int updates=0,slidingVisits=0;
+                int updates=0,slidingVisits=0,motionObservations=0;
                 void Step(int count,Vector2 input=default)=>app.Step(count,input,batched:batched,afterUpdate:()=>
                 {
                     native.UpdateLinkItems(entities.FrameCounter,input==Vector2.Up?0x40:input==Vector2.Right?0x10:0,interactions:true);
@@ -58,7 +58,16 @@ public sealed partial class ValidationRoot
                     bool active=native[0xd140]!=0 && native[0xd141]==0x14;
                     FailIf(blocks.Active!=active || player.PrecisePosition!=new Vector2(native.Word(0xd00c)/256f,native.Word(0xd00a)/256f) || player.NativePlanarSpeed!=native[0xd010],
                         context+$": native allocation/Link XY differ: {blocks.Active}/{active}, {player.PrecisePosition}/{native.Word(0xd00c)/256f},{native.Word(0xd00a)/256f}, angle${player.NativePlanarAngle:x2}/${native[0xd009]:x2}, speed${player.NativePlanarSpeed:x2}/${native[0xd010]:x2}.");
-                    var slot = TasObjectSlots.Capture(engine, player, player.NativeObjectSlotAllocated).Slots["interaction"][1];
+                    var slots = TasObjectSlots.Capture(engine, player, player.NativeObjectSlotAllocated).Slots;
+                    if (player.NativePlanarMotionPublished && native[0xd004] == 1 && player.NativeDispatchState == 1)
+                    {
+                        motionObservations++;
+                        var link = slots["special"][0];
+                        FailIf(!Equals(link.fields.GetValueOrDefault("angle"),(int)native[0xd009]) ||
+                            !Equals(link.fields.GetValueOrDefault("speed"),(int)native[0xd010]),
+                            context + ": actual normal movement angle/speed publication differs.");
+                    }
+                    var slot = slots["interaction"][1];
                     FailIf(slot.address != 0xd140 || slot.occupied != active,
                         context + ": replay diagnostics must sample the actual reserved pushblock allocation.");
                     if (active)
@@ -109,6 +118,7 @@ public sealed partial class ValidationRoot
                 FailIf(blocks.BlockTopLeft!=paused,$"{game}: initialized push must freeze under the native interaction mask.");
                 memory.SetField("wDisabledObjects",0);native.SetNativeByte(memory.FieldAddress("wDisabledObjects"),0);
                 Step(96,movement);Step(3);Step(24,movement);
+                FailIf(motionObservations==0,$"{game}: push fixture must exercise the actual normal motion publication.");
                 FailIf(blocks.Active || sounds.Requests.Count(cue=>cue==SoundId.SndMoveBlock)!=1 ||
                     sounds.Requests.Count(cue=>cue==SoundId.SndClink)!=(ice?1:0) || ice && slidingVisits==0,
                     $"{game}: push completion/repeat must preserve native movement state, clink and one allocation.");

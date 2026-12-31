@@ -10,6 +10,9 @@ internal sealed class PossessedNayruRoomEntity : CombatEnemyRoomEntityAdapter<Po
     internal PossessedNayruCharacter Actor => Entity;
     internal int Slot { get; private set; }
     public bool MeleeReportsContact { get; private set; }
+    // Special boss combat has no ordinary combat descriptor. Its actual
+    // collision identity also owns the attached PART_SHADOW lifetime.
+    internal override int? NativeObjectId => DimitriCollisionType;
     public override int DimitriCollisionType => 0x61;
     public override int DimitriCollisionMode => Entity.CollisionMode;
     public override BombchuTarget BombchuTarget => new(0x61,Entity.Visible,Entity.Position,Entity.CollisionBounds,Entity.Health);

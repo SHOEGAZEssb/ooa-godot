@@ -14,6 +14,10 @@ internal sealed class DiscoveredForestFairyRoomEntity : NpcCharacterRoomEntityAd
     private readonly int _index;
     private bool _initialized;
     private bool _pressedA;
+    private const int NativeHeight = -4;
+    internal int NativeState => _initialized ? 1 : 0;
+    internal int NativeIndex => _index;
+    internal int NativeZFixed => NativeHeight * 256;
     internal NpcCharacter Actor => Entity;
     internal bool ButtonSensitive => Actor.ScriptButtonSensitive;
     public bool Finished => !Actor.Active;
@@ -57,8 +61,8 @@ internal sealed class DiscoveredForestFairyRoomEntity : NpcCharacterRoomEntityAd
             var position = _data.DiscoveredFairies[_index];
             Actor.Position = new(position.X, position.Y);
             Actor.SetBasePalette(position.Palette); Actor.SetScriptAnimation(position.Animation);
-            Actor.SetScriptDrawOffset(new(0, -4)); Actor.SetCollisionRadii(4, 4);
-            Actor.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex);
+            Actor.SetScriptDrawOffset(new(0, NativeHeight)); Actor.SetCollisionRadii(4, 4);
+            Actor.SetFixedDrawPriority(ObjectDrawPriority.InFrontOfLinkZIndex, withTerrainEffects: true);
             return;
         }
         if (_context.Entities.RuntimeState.ReadWramByte(_data.Event.ActiveAddress) == 0)

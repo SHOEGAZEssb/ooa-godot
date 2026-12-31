@@ -49,6 +49,21 @@ public sealed partial class ValidationRoot
                         mask.ZFixed!=unchecked((short)rom.Word(address+14)) || mask.CollisionMode!=rom[address+0x25] ||
                         (mask.InvincibilityCounter&255)!=rom[address+0x2b] || mask.KnockbackCounter!=rom[address+0x2d],
                         $"Iron Mask Hook slot${slot:x2} update{update}: runtime subid/state/sub/counter={mask.Record.SubId}/{mask.State}/{mask.Substate}/{mask.Counter1}, XY={mask.Position}, Z={mask.ZFixed}, inv/recoil={mask.InvincibilityCounter}/{mask.KnockbackCounter}; ROM={rom[address+2]}/{rom[address+4]}/{rom[address+5]}/{rom[address+6]}, XY={rom.Word(address+12)/256f},{rom.Word(address+10)/256f}, Z={(short)rom.Word(address+14)}, inv/recoil={(sbyte)rom[address+0x2b]}/{rom[address+0x2d]}; hook runtime={_entities.SwitchHook?.Item?.State}/{_entities.SwitchHook?.Item?.Position}, ROM={rom[0xd604]}/{rom.Word(0xd60c)/256f},{rom.Word(0xd60a)/256f}, collision=${rom[0xd624]:x2}, enemycollision=${rom[address+0x24]:x2}.");
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][slot];
+                    void Field(string name,int expected)
+                    {
+                        FailIf(!captured.fields.TryGetValue(name,out var value) || Convert.ToInt32(value)!=expected,
+                            $"Iron Mask Hook slot {slot}: actual {name} at visit {update}: {value}/{expected}.");
+                    }
+                    Field("enabled",rom[address]);
+                    Field("state",rom[address+4]);
+                    if (!mask.InitializationPending)
+                    {
+                        Field("counter1",rom[address+6]);Field("collision_mode",rom[address+0x25]);
+                        Field("z_fixed",unchecked((short)rom.Word(address+14)));
+                        if(mask.State==3)Field("substate",rom[address+5]);
+                        if(mask.State is 8 or 9 or 10)Field("visible_flags",rom[address+0x1a]);
+                    }
                     sawChild|=mask.Record.SubId==1;sawSwap|=mask.State==3 && mask.Substate==2;
                 }
                 sawExpiry|=original!.MaskExpired;

@@ -49,9 +49,16 @@ public sealed partial class ValidationRoot
         link.BeginCutsceneControl(owner: enemy);
         var rom = SharedNativeEnemyReference(rooms, link, id);
         int at = 0xd080 + 256 * target.Index;
-        rom[at] = 1;
+        // The source placement fixture proves the actual initial byte.
+        // Stage that same prior physical register before the behavior visit.
+        FailIf(!entities.EnemySlots.NativeEnabledKnown(target.Index),
+            "Native placed enemy must have an actual published enabled register.");
+        rom[at] = rooms.RuntimeState.ReadWramByte(at);
         rom[at + 1] = (byte)id;
         rom[at + 2] = (byte)subId;
+        FailIf(enemy.Animation.RemainingUpdates != rom[at + 0x20] ||
+            enemy.AnimationParameter != rom[at + 0x21],
+            "A native placed enemy must defer animation publication until its first object visit.");
         if (enemy is TektiteCharacter)
             FailIf(enemy.Health != rom[at + 0x29], "Tektite must remain at native allocation health before its first object update.");
         rom.Word(at + 10, (int)(enemy.Position.Y * 256));
@@ -69,20 +76,45 @@ public sealed partial class ValidationRoot
             rom.AdvanceEnemies(entities.FrameCounter);
             if (id == EnemyId.GopongaFlower) rom.AdvanceParts();
             var position = new Vector2(rom.Word(at + 12), rom.Word(at + 10)) / 256;
+            FailIf(!entities.EnemySlots.NativeEnabledKnown(target.Index) || rooms.RuntimeState.ReadWramByte(at) != rom[at],
+                $"{where} update {ticks}: retained enabled register differs.");
             FailIf(rom[at] == 0 || enemy.Position != position || enemy.Health != rom[at + 0x29],
                 $"{where} update {ticks}: position {enemy.Position}/{position}, health {enemy.Health}/{rom[at + 0x29]}.");
+            FailIf(enemy.Animation.RemainingUpdates != rom[at + 0x20] ||
+                enemy.AnimationParameter != rom[at + 0x21] ||
+                enemy.Animation.NativeAnimationPointer != rom.Word(at + 0x22),
+                $"{where} update {ticks}: animation {enemy.AnimationIndex}:{enemy.Animation.RemainingUpdates}/{rom[at+0x20]}, " +
+                $"parameter {enemy.AnimationParameter}/{rom[at+0x21]}.");
+            int rawDamage = enemy switch
+            {
+                TektiteCharacter tektite => tektite.Record.RawDamage,
+                WaterTektiteCharacter water => water.Record.RawDamage,
+                GopongaFlowerCharacter flower => flower.Record.RawDamage,
+                _ => throw new InvalidOperationException("Unexpected source actor.")
+            };
+            var source = (IDimitriMouthTarget)target.Entity;
+            var identity = (ITasEnemySlotIdentity)target.Entity;
+            FailIf(enemy.NativeCollisionRadiusY != rom[at + 0x26] ||
+                enemy.NativeCollisionRadiusX != rom[at + 0x27] ||
+                identity.NativeCollisionTypeByte != rom[at + 0x24] ||
+                source.DimitriCollisionMode != rom[at + 0x25] || rawDamage != rom[at + 0x28] ||
+                enemy.NativeStandardRandom != rom[at + 0x3d],
+                $"{where} update {ticks}: live raw collision identity/mode, radii or damage differ.");
             switch (enemy)
             {
                 case TektiteCharacter t:
                     FailIf((int)t.State != rom[at + 4] || t.Counter1 != rom[at + 6] || t.Counter2 != rom[at + 7] ||
-                        t.Angle != rom[at + 9] || t.ZFixed != unchecked((short)rom.Word(at + 14)),
+                        t.Angle != rom[at + 9] || t.NativeSpeed != rom[at + 0x10] || t.ZFixed != unchecked((short)rom.Word(at + 14)) ||
+                        t.SpeedZ != unchecked((short)rom.Word(at + 0x14)) || t.Gravity != rom[at + 0x30] ||
+                        t.NativeMinimumWait != rom[at + 0x31] || t.NativeVisibleFlags != rom[at + 0x1a],
                         $"{where} update {ticks}: leap state {(int)t.State}/{rom[at + 4]}, Z {t.ZFixed}/{unchecked((short)rom.Word(at + 14))}.");
                     leapt |= t.ZFixed < 0;
                     landed |= leapt && t.State == TektiteState.Waiting;
                     break;
                 case WaterTektiteCharacter w:
                     FailIf(w.State != rom[at + 4] || w.Counter != rom[at + 6] || w.Angle != rom[at + 9] ||
-                        w.Speed != rom[at + 0x10], $"{where} update {ticks}: swim state, speed or direction differs.");
+                        w.Speed != rom[at + 0x10] || w.NativeVisibleFlags != rom[at + 0x1a],
+                        $"{where} update {ticks}: swim state, speed, direction or visibility differs.");
                     rested |= w.State == 9;
                     swamAgain |= rested && w.State == 8;
                     break;
@@ -96,6 +128,9 @@ public sealed partial class ValidationRoot
                         var shot = entities.Entities<ZoraFireProjectile>().SingleOrDefault();
                         FailIf((shot is null) != (rom[part] == 0), $"{where} update {ticks}: projectile allocation differs.");
                         if (shot is null) break;
+                        var actualShot = entities.PartSlots.OccupiedSlots().Single(slot => ReferenceEquals(slot.Entity.PresentationNode, shot));
+                        FailIf(entities.PartSlots.ReadPublishedEnabled(actualShot.Entity) != rom[part],
+                            $"{where} update {ticks}: actual fire projectile enable byte differs.");
                         FailIf(shot.PartId != rom[part + 1] || shot.SubId != rom[part + 2] ||
                             shot.State != rom[part + 4] || shot.Angle != rom[part + 9] ||
                             shot.Position != new Vector2(rom[part + 13], rom[part + 11]),
@@ -109,6 +144,34 @@ public sealed partial class ValidationRoot
         });
         FailIf(id == EnemyId.Tektite && !landed || id == EnemyId.WaterTektite && !swamAgain ||
             id == EnemyId.GopongaFlower && !fired, $"{where}: expected a complete leap, swim/rest cycle or aimed shot.");
+        if (enemy is TektiteCharacter land)
+        {
+            var boomerang = new BoomerangItem(rooms.RuntimeState, rooms.CurrentRoom, land.Position,
+                8, land.ZHigh, () => 0, entities.OnSoundRequested, (_, _) => { });
+            try
+            {
+                boomerang.UpdateFrame(link.Position, link.Position, 0);
+                rom.CheckDeclaredItemCollision(boomerang.CollisionType, boomerang.Damage,
+                    boomerang.Position, boomerang.ZHigh, (byte)(boomerang.CollisionBounds.Size.X / 2), ItemId.Boomerang);
+                FailIf(rom[at + 0x2e] != EnemyDamageStatusDatabase.Shared.BoomerangStun.StunCounter,
+                    $"{where}: the original boomerang must admit stun.");
+                var response = ((IBoomerangCollisionRoomEntity)target.Entity)
+                    .ApplyBoomerangCollision(boomerang, new List<RoomEntitySpawn>());
+                FailIf(!response.Contact || !response.Returns || land.StunCounter != rom[at + 0x2e] ||
+                    unchecked((byte)land.InvincibilityCounter) != rom[at + 0x2b],
+                    $"{where}: actual shared boomerang collision must publish stun and return the item.");
+                step(12, () =>
+                {
+                    rom.AdvanceEnemies(entities.FrameCounter);
+                    FailIf(land.StunCounter != rom[at + 0x2e] ||
+                        land.ZFixed != unchecked((short)rom.Word(at + 14)) ||
+                        land.SpeedZ != unchecked((short)rom.Word(at + 0x14)) ||
+                        land.Position != new Vector2(rom.Word(at + 12), rom.Word(at + 10)) / 256,
+                        $"{where}: actual shared stun update differs.");
+                });
+            }
+            finally { boomerang.Free(); }
+        }
         if (enemy is WaterTektiteCharacter)
         {
             // same geometry and collision bytes in both games. Tile $f9 is

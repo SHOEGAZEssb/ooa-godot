@@ -17,6 +17,7 @@ internal sealed partial class MermaidBossKeyRoomEntity : Node2D, IRoomEntity, IF
     private readonly Action _spawnChest;
     private bool _firstFailure;
     internal int State { get; private set; }
+    internal int NativeFirstFailure => _firstFailure ? 1 : 0;
     public Node2D Node => this;
     public bool Finished { get; private set; }
     public bool UpdatesDuringDialogue => State == 0;

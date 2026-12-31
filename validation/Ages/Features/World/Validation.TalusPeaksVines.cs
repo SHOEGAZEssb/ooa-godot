@@ -146,6 +146,12 @@ public sealed partial class ValidationRoot
             var nativePlacement = new BraceletRom(_currentRoom,_player.Position,2,0xff);
             nativePlacement.LoadSave(_saveData);
             nativePlacement.ParseObjectStream([0xf7,0,0x62,1,0,0,0xff]);
+            var vinePlacement = _entities.EntityAdapters<VineSproutRoomEntity>().Single();
+            int vineIndex = _entities.EnemySlots.IndexOf(vinePlacement);
+            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][vineIndex];
+            FailIf(!captured.fields.TryGetValue("enabled", out var enabled) ||
+                Convert.ToInt32(enabled) != nativePlacement[0xd080],
+                "Vine sprout must publish its actual parsed physical enabled byte.");
             FailIf(_entities.Entities<VineSproutRoomEntity>().Single().Position != Vector2.Zero ||
                 _entities.RuntimeState.ReadWramByte(0xcec1) != nativePlacement[0xcec1] ||
                 _entities.RuntimeState.ReadWramByte(0xced0) != nativePlacement[0xced0] ||

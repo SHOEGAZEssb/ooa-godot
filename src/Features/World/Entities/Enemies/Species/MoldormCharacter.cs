@@ -2,9 +2,12 @@
 namespace Oracles;
 
 /// <summary>ENEMY_MOLDORM $4f:$01 head. Its two linked tails have their own ENEMY slots.</summary>
-internal partial class MoldormCharacter : EnemyCharacter
+internal partial class MoldormCharacter : EnemyCharacter, ITerrainShadowSource
 {
     internal override bool InitializationPending => State == 0;
+    // ecom_setSpeedAndState8AndVisible initializes c2. These grounded
+    // head/tail actors retain the actual terrain-effect rendering owner.
+    int? ITerrainShadowSource.TerrainShadowZHigh => !InitializationPending && Visible && !IsFallingIntoHole ? 0 : null;
     private MoldormBehaviorProfile? _behaviorSourceCache;
     private MoldormBehaviorProfile _behavior => _behaviorSourceCache ??= CommonEnemyMotion.Shared.Moldorm;
     private OracleRoomData _room = null!;

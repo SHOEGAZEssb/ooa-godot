@@ -4,20 +4,21 @@ namespace Oracles;
 /// <summary>An active portal can draw during scroll preload before destination updates resume.</summary>
 public partial class TimePortal : TransitionOffsetNode2D
 {
-    internal const float PlacedContactRadius = 8.0f;
-
     private readonly List<TimePortalAnimationFrame> _frames = new();
     private int _frame;
     private int _frameTicks;
     private int _loopStart;
-    private int _palette;
-    private float _contactRadius = PlacedContactRadius;
+    private int _initialOamFlags;
+    private int? _nativeOamFlags;
+    private IReadOnlyList<int> _animationCursors = Array.Empty<int>();
+    private int _temporaryCollisionRadius;
+    private int? _collisionRadius;
     private OracleRoomData _room = null!;
     private OracleSaveData? _save;
     private Func<int> _playingInstrument = static () => 0;
     private Action<int> _playSound = static _ => { };
     private Func<bool> _menuDisabled = static () => false;
-    private bool _startsActive;
+    private byte? _nativeShortPosition;
     private bool _linkWasOutside;
     private TimePortalState _state;
     private bool _ranActiveUpdate;
@@ -29,6 +30,10 @@ public partial class TimePortal : TransitionOffsetNode2D
     public bool Active => !Entered && !Expired && _state == TimePortalState.Active;
     public bool Temporary { get; private set; }
     internal bool TemporaryMenuDisabled => Temporary && _menuDisabled();
+    internal int NativeId => Temporary ? 0xde : 0xe1;
+    internal int NativeSubId { get; private set; }
+    internal int NativeState => Temporary ? _temporaryState : (int)_state;
+    internal byte? NativeShortPosition => _nativeShortPosition;
     internal void ExpireTemporary()
     {
         Expired = true;
@@ -39,13 +44,26 @@ public partial class TimePortal : TransitionOffsetNode2D
     internal byte? PendingGraphicsHeader => !Temporary && NativeInitializationPending &&
         _room.GetMetatile(Position) == 0xd7
         ? InteractionGraphicsHeaders.For(AssetRoot).Get(0xe1, Record.SubId) : null;
+    // The allocator clears the physical visible byte. Presentation may
+    // separately reveal an active portal during scroll preload.
+    internal int NativeVisibleFlags { get; private set; }
+    internal int? NativeCollisionRadius => _collisionRadius;
+    // The placed/temporary allocation clears Z and neither portal handler
+    // moves vertically; both contact and rendering use this ground plane.
+    internal int GroundZFixed { get; private set; }
     internal int CurrentFrame => _frame;
-    internal int CurrentPalette => _palette;
+    internal int CurrentPalette => (_nativeOamFlags ?? _initialOamFlags) & (Temporary ? 3 : 7);
+    internal int? NativeOamFlags => _nativeOamFlags;
+    internal int NativeTileOffset { get; private set; }
+    internal int? NativeOamFlagsBackup => _nativeOamFlags.HasValue ? _initialOamFlags : null;
+    internal int? NativeAnimationPointer => _nativeOamFlags.HasValue ? _animationCursors[_frame] : null;
+    internal int NativeAnimationCounter => NativeInitializationPending ? 0 :
+        (_frames[_frame].Duration - _frameTicks) & 0xff;
+    internal int NativeAnimationParameter => NativeInitializationPending ? 0 : _frames[_frame].Parameter;
 
     internal void InitializePlaced(
         PortalRecord record,
         OracleRoomData room,
-        bool startsActive,
         OracleSaveData? save,
         Func<int> playingInstrument,
         Action<int> playSound)
@@ -53,13 +71,15 @@ public partial class TimePortal : TransitionOffsetNode2D
         AssetRoot = room.AssetRoot;
         Record = record;
         _room = room;
-        _startsActive = startsActive;
+        NativeSubId = record.SubId;
         _save = save;
         _playingInstrument = playingInstrument;
         _playSound = playSound;
         _linkWasOutside = true;
         Position = new Vector2(record.X, record.Y);
-        _palette = record.Palette;
+        GroundZFixed = 0;
+        _initialOamFlags = record.InitialOamFlags;
+        _animationCursors = record.AnimationCursors;
         BuildAnimation(
             record.SpriteName, record.TileBase, record.Palette,
             record.Animation, cyclePalettes: false);
@@ -86,8 +106,10 @@ public partial class TimePortal : TransitionOffsetNode2D
         _save = save;
         _menuDisabled = menuDisabled ?? (static () => false);
         Position = position;
-        _palette = visual.Palette;
-        _contactRadius = visual.ContactRadius;
+        GroundZFixed = 0;
+        _initialOamFlags = visual.InitialOamFlags;
+        _animationCursors = visual.AnimationCursors;
+        _temporaryCollisionRadius = visual.CollisionRadius;
         BuildAnimation(
             visual.SpriteName, visual.TileBase, visual.Palette,
             visual.Animation, cyclePalettes: true);
@@ -106,15 +128,25 @@ public partial class TimePortal : TransitionOffsetNode2D
         if (Entered || Expired) return;
         if (Temporary && _menuDisabled())
         {
+            NativeVisibleFlags &= 0x7f; // objectSetInvisible retains low bits.
             Visible = false;
             return;
         }
         if (Temporary && player is not null)
         {
+            NativeVisibleFlags |= 0x80; // objectSetVisible before state dispatch.
             Visible = true;
-            bool overlaps = player.OverlapsTimePortalHeight && Overlaps(player.EnemyContactPosition);
             if (_temporaryState == 0)
             {
+                _collisionRadius = _temporaryCollisionRadius;
+                _nativeOamFlags = _initialOamFlags;
+                NativeVisibleFlags = 0x83; // state-zero tail calls objectSetVisible83.
+            }
+            bool overlaps = player.OverlapsTimePortalHeightAt(GroundZFixed >> 8) &&
+                Overlaps(player.EnemyContactPosition, player.NativeLinkCollisionRadii);
+            if (_temporaryState == 0)
+            {
+                _nativeShortPosition = (byte)_room.GetPackedPosition(Position);
                 _temporaryState = overlaps ? 1 : 2;
                 _linkWasOutside = !overlaps;
                 return;
@@ -126,7 +158,7 @@ public partial class TimePortal : TransitionOffsetNode2D
                 return;
             }
             if (_temporaryState == 2 && _save is not null &&
-                _save.TimePortalPosition != _room.GetPackedPosition(Position))
+                _save.TimePortalPosition != _nativeShortPosition)
             {
                 Expired = true;
                 Visible = false;
@@ -165,15 +197,16 @@ public partial class TimePortal : TransitionOffsetNode2D
         _ranActiveUpdate = true;
         if (!Temporary)
         {
-            // INTERAC_TIMEPORTAL_SPAWNER uses objectFlickerVisibility with b=$01.
-            Visible = (frameCounter & 1) != 0;
+            // The state-three handler writes $83 then flickers only bit 7.
+            NativeVisibleFlags = (frameCounter & 1) != 0 ? 0x83 : 0x03;
+            Visible = (NativeVisibleFlags & 0x80) != 0;
             MarkSpotDiscovered();
         }
         else
         {
             Visible = true;
-            if ((frameCounter & 1) == 0)
-                _palette = (_palette + 1) & 0x03;
+            if ((frameCounter & 1) == 0 && _nativeOamFlags is int flags)
+                _nativeOamFlags = (flags + 1) & 0x0b;
         }
 
         _frameTicks++;
@@ -188,6 +221,13 @@ public partial class TimePortal : TransitionOffsetNode2D
         if (_frame >= _frames.Count)
             _frame = _loopStart;
         QueueRedraw();
+    }
+
+    internal override void ClearNativeScrollVisibility()
+    {
+        // The rejected outgoing native page clears the entire visible byte.
+        NativeVisibleFlags = 0;
+        base.ClearNativeScrollVisibility();
     }
 
     /// <summary>
@@ -206,11 +246,11 @@ public partial class TimePortal : TransitionOffsetNode2D
         return ScreenTransitionPresentation.Visible;
     }
 
-    internal bool CheckLinkContact(Vector2 linkPosition)
+    internal bool CheckLinkContact(Vector2 linkPosition, Vector2 linkRadii)
     {
         if (!Active || !_ranActiveUpdate || Entered)
             return false;
-        bool overlaps = Overlaps(linkPosition);
+        bool overlaps = Overlaps(linkPosition, linkRadii);
         if (!overlaps)
         {
             _linkWasOutside = true;
@@ -227,11 +267,14 @@ public partial class TimePortal : TransitionOffsetNode2D
         return true;
     }
 
-    private bool Overlaps(Vector2 position)
+    private bool Overlaps(Vector2 position, Vector2 linkRadii)
     {
-        Vector2 delta = position - Position;
-        return ((Mathf.FloorToInt(delta.X) + (int)_contactRadius) & 0xff) < _contactRadius * 2 &&
-            ((Mathf.FloorToInt(delta.Y) + (int)_contactRadius) & 0xff) < _contactRadius * 2;
+        if (_collisionRadius is not int radius)
+            return false;
+        Vector2 radii = Vector2.One * radius;
+        return RoomEntityManager.ObjectCollisionXYOverlaps(
+            new Rect2(Position - radii, radii * 2),
+            new Rect2(position - linkRadii, linkRadii * 2));
     }
 
     public override void _Draw()
@@ -239,22 +282,32 @@ public partial class TimePortal : TransitionOffsetNode2D
         if (_frames.Count == 0)
             return;
         Texture2D[] palettes = _frames[_frame].PaletteTextures;
-        int palette = Temporary ? _palette : 0;
+        int palette = Temporary ? CurrentPalette : 0;
         DrawTexture(
             palettes[Math.Clamp(palette, 0, palettes.Length - 1)],
-            new Vector2(-16, -16) + TransitionDrawOffset);
+            new Vector2(-16, -16 + (GroundZFixed >> 8)) + TransitionDrawOffset);
     }
 
     private void TryInitializePlaced()
     {
+        // timeportalSpawner.s state zero mutates the actual subid for the
+        // Maku/seed-satchel variants before testing the portal tile.
+        int type = NativeSubId & 0x0f;
+        if (type == 1 && _save?.HasGlobalFlag(AgesGlobalFlag.MakuTreeSaved) != true ||
+            type == 2 && _save?.HasTreasure(TreasureId.SeedSatchel) != true)
+            NativeSubId |= 0x80;
         if (_room.GetMetatile(Position) != 0xd7)
         {
             Visible = false;
             return;
         }
-        _state = _startsActive
-            ? TimePortalState.Active
-            : TimePortalState.AwaitEchoes;
+        // The bit-6 room override sets bit 7 only in the local state-zero
+        // decision, not in the live subid byte.
+        bool active = (NativeSubId & 0x80) != 0 ||
+            (NativeSubId & 0x40) != 0 && _save?.HasRoomFlag(Record.Group, Record.Room, 0x02) != true;
+        _collisionRadius = Record.CollisionRadius;
+        _nativeOamFlags = _initialOamFlags;
+        _state = active ? TimePortalState.Active : TimePortalState.AwaitEchoes;
         Visible = false;
     }
 
@@ -275,6 +328,7 @@ public partial class TimePortal : TransitionOffsetNode2D
         string encodedAnimation,
         bool cyclePalettes)
     {
+        NativeTileOffset = tileBase;
         Image source = OracleGraphicsCache.LoadImage(
             AgesGameContent.AssetRoot + $"gfx/{spriteName}.png");
         AnimationDefinition definition =
@@ -288,10 +342,10 @@ public partial class TimePortal : TransitionOffsetNode2D
                 textures[palette] = OracleOamCompositor.BuildOamTexture(
                     source,
                     frame.EncodedOam,
-                    tileBase,
+                    NativeTileOffset,
                     cyclePalettes ? palette : basePalette);
             }
-            _frames.Add(new TimePortalAnimationFrame(textures, frame.Duration));
+            _frames.Add(new TimePortalAnimationFrame(textures, frame.Duration, frame.Parameter));
         }
         if (_frames.Count == 0)
             throw new InvalidOperationException("Time portal has no animation frames.");
@@ -300,7 +354,8 @@ public partial class TimePortal : TransitionOffsetNode2D
 
 internal sealed record TimePortalAnimationFrame(
     Texture2D[] PaletteTextures,
-    int Duration);
+    int Duration,
+    int Parameter);
 
 internal enum TimePortalState
 {

@@ -20,7 +20,30 @@ public sealed partial class ValidationRoot
                 dialogue.MessageSpeed = 4;
                 var actor = session.Entities.EntityAdapters<VasuShopNpcRoomEntity>()
                     .Single(item => item.Npc.Record is { Id: InteractionId.Vasu, SubId: 0 }).Npc;
-                FailIf(!vasu.TryInteractNpc(actor) || dialogue.SourceTextId != 0x3000 ||
+                FailIf(!vasu.TryInteractNpc(actor) || dialogue.IsOpen,
+                    $"{game} Vasu must queue A before his physical visit.");
+                app.Step(1, Vector2.Zero, batched: batched);
+                var allocationRom = new BraceletRom(session.Rooms.CurrentRoom, link.Position, 0, 0, game: game);
+                var shopActors = session.Entities.EntityAdapters<VasuShopNpcRoomEntity>()
+                    .OrderBy(item => session.Entities.InteractionSlot(item.Npc)).ToArray();
+                var stream = new List<byte>();
+                foreach (var shopActor in shopActors)
+                {
+                    var record = shopActor.Npc.Record;
+                    stream.AddRange([0xf2, (byte)record.Id, (byte)record.SubId, (byte)record.Y, (byte)record.X]);
+                }
+                stream.Add(0xff);
+                allocationRom.ParseObjectStream(stream.ToArray());
+                allocationRom.AdvanceInteractions(0);
+                var capturedShop = TasObjectSlots.Capture(session, link, true).Slots["interaction"];
+                foreach (var shopActor in shopActors)
+                {
+                    int slot = session.Entities.InteractionSlot(shopActor.Npc), at = 0xd040 + slot * 256;
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2) })
+                        FailIf(!capturedShop[slot].fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != allocationRom[at + offset],
+                            $"{game} Vasu shop: actual slot {slot} {field} {value}/{allocationRom[at + offset]} differs.");
+                }
+                FailIf(dialogue.SourceTextId != 0x3000 || link.InvincibilityFrames != -128 ||
                     dialogue.TextboxFlagsForValidation != DialogueBox.NonExitableFlag,
                     $"{game} Vasu must request native nonexitable TX_3000.");
                 var native = new DialogueRom(session.Rooms.SaveData);

@@ -123,7 +123,7 @@ internal sealed class MamamuRoamingDogRoomEntity : NpcCharacterRoomEntityAdapter
         _initialized=true;
         if (!new NpcVisibilityRuleDatabase(AgesGameContent.AssetRoot).ShouldShow(_actor.Record,_save,_runtime))
         { _actor.SetActive(false); return; }
-        _actor.InitializeCollisionRadii();
+        _actor.InitializeCollisionRadii(OracleGame.Ages);
         _actor.SetScriptVisible(true);
         _state=1;
         int old=_runtime.ReadWramByte(AgesGameContent.MamamuDogLocationAddress);

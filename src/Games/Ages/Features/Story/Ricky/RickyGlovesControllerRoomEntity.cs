@@ -8,6 +8,8 @@ internal sealed class RickyGlovesControllerRoomEntity(RickyGlovesEvent owner)
 {
     private bool _initialized;
     internal int State => _initialized ? 1 : 0;
+    internal int NativeId => owner.Database.Record.ControllerId;
+    internal int NativeSubId => owner.Database.Record.ControllerSubId;
     public Node2D? PresentationNode => null;
     public bool Finished { get; private set; }
     public bool UpdatesDuringDialogue => !_initialized;

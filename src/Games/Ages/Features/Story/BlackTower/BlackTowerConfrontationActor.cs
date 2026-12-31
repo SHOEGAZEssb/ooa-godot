@@ -68,7 +68,7 @@ internal sealed class BlackTowerConfrontationActor : RoomCutsceneCommandHost, IR
     private void Flags(int value) => Write(0xcddb, value);
     public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "Actor";
     public override void SetInputEnabled(bool enabled) => _owner.Input(enabled);
-    public override void InitializeActorCollisionRadii(string actor) => _actor.InitializeCollisionRadii();
+    public override void InitializeActorCollisionRadii(string actor) => _actor.InitializeCollisionRadii(OracleGame.Ages);
     public override void SetActorButtonSensitive(string actor) => _actor.SetScriptButtonSensitive(true);
     public override bool TryConsumeActorButton(CutsceneActorId actor)
     { _actor.SetScriptButtonSensitive(true); bool pressed = _pressed; _pressed = false; return pressed; }

@@ -17,6 +17,9 @@ internal partial class ShopItem : TransitionOffsetNode2D
     public ItemRecord Record { get; private set; }
     public int Order { get; private set; }
     public bool Held { get; private set; }
+    // checkShopInput reserves bit 1 of Object.enabled. Neither state4
+    // nor dropLinkHeldItem clears it; it survives until slot deletion.
+    internal bool NativeGrabReservation { get; private set; }
     internal bool Purchasing { get; private set; }
     public bool Removed { get; private set; }
     public Vector2 ShelfPosition => _shelfPosition;
@@ -139,6 +142,7 @@ internal partial class ShopItem : TransitionOffsetNode2D
         if (Held || Removed)
             throw new InvalidOperationException("A shop item cannot be lifted twice.");
         Held = true;
+        NativeGrabReservation = true;
         ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex; // shopItemState2: objectSetVisible80
         player.BeginCarriedObjectPose();
         UpdateHeldPosition(player);

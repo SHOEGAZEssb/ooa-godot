@@ -3,10 +3,42 @@ namespace Oracles;
 
 public partial class Player
 {
+    internal bool NativeWallProbePublished { get; private set; }
+    private bool _nativeWallProbeRetained;
+    internal bool NativeWallProbeComparable =>
+        NativeWallProbePublished && (NativeNormalMotionPublished || _nativeWallProbeRetained);
+
+    private void RetainNativeWallProbe(bool known, int previous)
+    {
+        if (!known || NativeDispatchId != SpecialObjectId.Link ||
+            NativeDispatchState is not (1 or 2 or 4 or 8 or 0x0b) || previous != NativeAdjacentWalls) return;
+        // The original handler returned before its wall-probe write.
+        // Motion may have no owner on this visit, but the byte still does.
+        NativeWallProbePublished = _nativeWallProbeRetained = true;
+    }
+
+    // specialObjectUpdateAdjacentWallsBitset always clears Link's byte,
+    // then returns before probing when wLinkObjectIndex selects a ride.
+    private void ProbeNativeTopDownAdjacentWalls()
+    {
+        NativeAdjacentWalls = (_inventory.RuntimeState.ReadField("wLinkObjectIndex") & 1) != 0
+            ? 0 : _world.GetAdjacentWallsBitset(_precisePosition);
+        // The source probe is an independent write before knockback or
+        // motion admission. A motion early-return does not invalidate it.
+        _nativeWallProbeRetained = NativeWallProbePublished;
+    }
+
     private int NativeAdjacentWalls
     {
         get => _inventory.RuntimeState.ReadWramByte(0xd033);
-        set => _inventory.RuntimeState.SetWramByte(0xd033, checked((byte)value));
+        set
+        {
+            _inventory.RuntimeState.SetWramByte(0xd033, checked((byte)value));
+            // Track writes by the active Link handler rather than reading a
+            // possibly cleared page after a room-load/presentation reset.
+            NativeWallProbePublished = _linkPhysicsActive;
+            _nativeWallProbeRetained = false;
+        }
     }
 
     private int _publishedParentPage = 0xd0, _publishedParentId;
@@ -66,8 +98,11 @@ public partial class Player
         }
     }
 
+    internal bool NativeWalkVariantPublished { get; private set; }
+
     internal void PublishNativeWalkAnimation()
     {
+        NativeWalkVariantPublished = false;
         // this is the one loadLinkAndCompanionAnimationFrame tail publication;
         // producers never select a texture or retain their own push lifetime.
         _world.TilePushingDirection = 0xff;
@@ -79,8 +114,19 @@ public partial class Player
         _publishedParentSprite = null;
         PublishedParentBody = _publishedParentPage == 0xd0 ? null : SelectPublishedParentBody();
         QueueRedraw();
-        if (!NativeWalkingAnimationSelected) return;
         var memory = _inventory.RuntimeState;
+        // func_4553 reads the original ID and mode before calling WALK's
+        // variant selector. The non-Link/cutscene branch reads var31 only.
+        // The forced-state08 and forced-air ($81) owners can select a
+        // presentation-specific texture while the live D0 still owns WALK.
+        // The native graphics tail checks the actual draw byte and parent
+        // priorities, not which Godot convenience pose is selected.
+        bool forcedNativeWalk = NativeDispatchId == SpecialObjectId.Link &&
+            (NativeDispatchState == 8 || NativeDispatchState == 1 && memory.ReadField("wLinkInAir") == 0x81) &&
+            NativeLinkVisibilityPublished && (memory.ReadWramByte(0xd01a) & 0x80) != 0 &&
+            ParentItemAnimationState.SelectPage(memory) == 0xd0;
+        if (memory.ReadWramByte(0xd001) != SpecialObjectId.Link || !NativeWalkMode ||
+            !NativeWalkingAnimationSelected && !forcedNativeWalk) return;
         int direction = CarriedObjectMotion.DirectionIndex(FacingVector);
         int walls = direction switch { 0 => 0xc0, 1 => 3, 2 => 0x30, _ => 0x0c };
         int key = direction switch { 0 => 0x40, 1 => 0x10, 2 => 0x80, _ => 0x20 };
@@ -91,7 +137,11 @@ public partial class Player
             memory.ReadField("wLinkTurningDisabled") != 0, memory.ReadField("wForceLinkPushAnimation"),
             SideScrollClimbing, _world.NativeTextActive, wallPush,
             _inventory.EquippedA == TreasureId.Shield || _inventory.EquippedB == TreasureId.Shield, _inventory.ShieldLevel));
-        if (selection.WritesVariant) memory.SetWramByte(0xd034, checked((byte)selection.Offset));
+        if (selection.WritesVariant)
+        {
+            memory.SetWramByte(0xd034, checked((byte)selection.Offset));
+            NativeWalkVariantPublished = true;
+        }
         if (selection.PublishesPush) _world.TilePushingDirection = direction;
         if (selection.FacesUp) Face(Vector2I.Up);
     }

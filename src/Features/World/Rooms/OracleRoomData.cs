@@ -372,9 +372,15 @@ public sealed class OracleRoomData
     internal Texture2D BuildMimickedMetatileTexture(byte metatile) =>
         BuildMimickedMetatileTexture(metatile * 8, mappingOverride: null);
 
+    // Native status flashes use OBJ palette 5 on the same mimicked tile
+    // graphics, rather than the copied background palette in OBJ6.
+    internal Texture2D BuildMimickedMetatileTexture(byte metatile, int spritePalette) =>
+        BuildMimickedMetatileTexture(metatile * 8, mappingOverride: null,
+            paletteOverride: OracleOamCompositor.GetStandardSpritePalette(spritePalette));
+
     private Texture2D BuildMimickedMetatileTexture(
         int mappingOffset,
-        byte[]? mappingOverride)
+        byte[]? mappingOverride, Color[]? paletteOverride = null)
     {
         Image output = Image.CreateEmpty(16, 16, false, Image.Format.Rgba8);
 
@@ -413,7 +419,7 @@ public sealed class OracleRoomData
                 }
                 else
                 {
-                    color = _backgroundPalettes.Resolve(rawPalette, shade);
+                    color = paletteOverride is not null ? paletteOverride[shade] : _backgroundPalettes.Resolve(rawPalette, shade);
                 }
 
                 output.SetPalettePixel(

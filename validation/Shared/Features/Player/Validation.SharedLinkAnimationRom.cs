@@ -42,6 +42,10 @@ public sealed partial class ValidationRoot
                     foreach (int address in new[] { 0xd00e, 0xd00f, 0xd014, 0xd015, 0xd020, 0xd021, 0xd022, 0xd023, 0xd030, 0xd031 })
                         FailIf(memory.ReadWramByte(address) != native[address],
                             $"{game}/Pegasus {pegasus}/mode ${mode:x2}: script grounding ${address:x4} {memory.ReadWramByte(address):x2}/{native[address]:x2}.");
+                    var frame = TasObjectSlots.Capture(session, player, true).Slots["special"][0].fields;
+                    FailIf(frame["var30"] is not int animationMode || animationMode != native[0xd030] ||
+                        frame["var31"] is not int graphic || graphic != native[0xd031],
+                        $"{game}/Pegasus {pegasus}/mode ${mode:x2}: strict TAS animation mode/graphics base differs from native $30/$31.");
                     FailIf(player.ObjectZFixed != 0 || player.NativePlanarAngle != native[0xd009] ||
                         memory.ReadField("wLinkInAir") != native.ReadNativeByte(memory.FieldAddress("wLinkInAir")) ||
                         memory.ReadField("wPegasusSeedCounter") != native.ReadNativeByte(timer) ||
@@ -88,6 +92,145 @@ public sealed partial class ValidationRoot
                 foreach (int address in new[] {0xd020,0xd021,0xd022,0xd023,0xd030,0xd031})
                     FailIf(memory.ReadWramByte(address)!=native[address],
                         $"{game}: physical item clearance must select the original grounded WALK pose.");
+            });
+    }
+
+    [Godot.IgnoreMember]
+    private void ValidateSharedSummonedFallAnimationRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, _) =>
+            {
+                var session = root._gameplaySession!;
+                var player = root._scene.Player;
+                var memory = session.Rooms.RuntimeState;
+                session.Entities.Clear();
+                // Stage the actual warpTransitionB handler with a zero camera,
+                // independently in each original ROM and the shared Player.
+                var point = new Vector2(72, 72);
+                player.WarpTo(point);
+                var native = new BraceletRom(session.Rooms.CurrentRoom, point, ObjectDirection.Down, 0xff, game: game);
+                native.LoadSave(session.Rooms.SaveData);
+                native.SeedNativeCamera(Vector2.Zero);
+                native.SetNativeByte(memory.FieldAddress("wDisabledObjects"), 0x81);
+                // checkLinkForceState runs warpTransitionB immediately
+                // during state00; do not dispatch an extra fall visit.
+                // The actual new-file D0 page is fresh, not a prior walking
+                // body's convenience initialization in this ROM fixture.
+                native[0xd009] = native[0xd010] = native[0xd033] = 0;
+                native.InitializeWarpDestinationFromStateZero(WarpDestinationTransition.SlowFall);
+                player.BeginNewGameSlowFall(Player.NewGameSlowFallInitialZ(72), nativeSummon: true);
+                int visits = 0;
+                while (true)
+                {
+                    FailIf(player.ObjectZFixed != unchecked((short)native.Word(0xd00e)),
+                        $"{game}: summoned fall height differs at visit {visits}.");
+                    foreach (int address in new[] { 0xd020, 0xd021, 0xd022, 0xd023, 0xd030, 0xd031 })
+                        FailIf(memory.ReadWramByte(address) != native[address],
+                            $"{game}: summoned fall animation byte ${address:x4} differs at visit {visits}.");
+                    var fields = TasObjectSlots.Capture(session, player, true).Slots["special"][0].fields;
+                    FailIf(fields["var30"] is not int animationMode || animationMode != native[0xd030] ||
+                        fields["var31"] is not int graphic || graphic != native[0xd031],
+                        $"{game}: summoned fall actual TAS animation mode/graphics base differs at visit {visits}.");
+                    if (player.IsNewGameSlowFalling || game == OracleGame.Ages)
+                    {
+                        foreach (var (field, offset) in new (string, int)[] { ("substate", 5), ("visible_flags", 0x1a),
+                            ("oam_flags_backup", 0x1b), ("oam_flags", 0x1c), ("collision_type", 0x24),
+                            ("collision_radius_y", 0x26), ("collision_radius_x", 0x27) })
+                            FailIf(!fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd000 + offset],
+                                $"{game}: summoned fall source {field} at {visits}: {value}/{native[0xd000 + offset]}.");
+                    }
+                    if (!player.IsNewGameSlowFalling) break;
+                    FailIf(!fields.TryGetValue("speed_z", out var speed) ||
+                        Convert.ToInt32(speed) != unchecked((short)native.Word(0xd014)),
+                        $"{game}: summoned fall actual vertical speed differs at {visits}.");
+                    FailIf(player.NativeDispatchState != native[0xd004],
+                        $"{game}: summoned fall actual warp state differs at visit {visits}.");
+                    FailIf(++visits > 100, $"{game}: summoned fall did not terminate.");
+                    native.AdvanceWarpArrival();
+                    player.AdvanceNewGameSlowFall();
+                }
+                FailIf(visits != 59 || native.Word(0xd00e) != 0,
+                    $"{game}: summoned fall landing timing differs.");
+                if (game == OracleGame.Ages)
+                {
+                    FailIf(player.NativeDispatchState != native[0xd004] || native[0xd004] != 0x0a,
+                        "Ages summoned landing retains state0a until the first admitted room visit.");
+                    native.AdvanceWarpArrival();
+                    native.Call(6,0x4553); player.PublishNativeWalkAnimation();
+                    var masked = TasObjectSlots.Capture(session,player,true).Slots["special"][0].fields;
+                    FailIf(!masked.TryGetValue("var34",out var walk) || Convert.ToInt32(walk)!=native[0xd034],
+                        "Ages summoned masked WALK graphics tail must publish actual var34.");
+                    FailIf(player.NativeDispatchState != native[0xd004],
+                        "Ages summoned warp must retain state0a while the original mask is set.");
+                    native.SetNativeByte(memory.FieldAddress("wDisabledObjects"), 0);
+                    native.AdvanceWarpArrival();
+                    player.CompleteSummonedWarpState();
+                    var completed = TasObjectSlots.Capture(session,player,true).Slots["special"][0].fields;
+                    foreach(var (field,offset) in new (string,int)[] { ("angle",0x09), ("speed",0x10), ("var33",0x33) })
+                        FailIf(!completed.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[0xd000+offset],
+                            $"Ages summoned terminal must retain actual {field} {value}/{native[0xd000+offset]:x2}.");
+                    FailIf(player.NativeDispatchState != native[0xd004] || native[0xd004] != 1 ||
+                        memory.ReadWramByte(0xd01a) != native[0xd01a] ||
+                        player.NativeDispatchSubstate(1) != native[0xd005],
+                        "Ages summoned room dispatch must restore normal state and c2 on mask release.");
+                }
+                // Independent state-zero allocation and its real Link visit.
+                memory.SetField("wDisabledObjects", 0);
+                native.SetNativeByte(memory.FieldAddress("wDisabledObjects"), 0);
+                native.SetNativeByte(memory.FieldAddress("wLinkIDOverride"), 0);
+                // Stage both full-bank cleared payloads at the room allocator,
+                // rather than carrying fields from the preceding synthetic fall.
+                for (int offset = 1; offset <= 5; offset++)
+                {
+                    memory.SetWramByte(0xd000 + offset, 0);
+                    native[0xd000 + offset] = 0;
+                }
+                native[0xd000] = 3;
+                player.ClearNativeLinkRegistersForRoomLoad();
+                player.RequestNativeLinkInitialization();
+                FailIf(player.NativeDispatchState != 0 || native[0xd004] != 0,
+                    $"{game}: full room allocation must expose actual state zero before its first visit.");
+                player.AdvanceApplicationUpdate();
+                native.UpdateLinkItems(session.Entities.FrameCounter, 0);
+                FailIf(player.NativeDispatchState != native[0xd004] || native[0xd004] != 1,
+                    $"{game}: full room allocation must release state zero on its actual normal Link visit.");
+                void CompareRetained(string phase)
+                {
+                    FailIf(player.NativeDispatchState != native[0xd004] ||
+                        player.NativeDispatchSubId != native[0xd002] ||
+                        player.NativeDispatchVar03 != native[0xd003] ||
+                        player.NativeDispatchSubstate(1) != native[0xd005],
+                        $"{game}/{phase}: normal Link state={player.NativeDispatchState}/{native[0xd004]}, " +
+                        $"subid={player.NativeDispatchSubId}/{native[0xd002]}, var03={player.NativeDispatchVar03}/{native[0xd003]}, " +
+                        $"substate={player.NativeDispatchSubstate(1)}/{native[0xd005]}.");
+                }
+                CompareRetained("initial");
+                // This retention check concerns established grounded state01,
+                // not an independently staged landing that calls initLinkState.
+                memory.SetField("wLinkInAir", 0);
+                native.SetNativeByte(memory.FieldAddress("wLinkInAir"), 0);
+                foreach (int address in new[] {0xd00e, 0xd00f, 0xd014, 0xd015})
+                    native[address] = 0;
+                // Deliberately nonzero preceding-owner bytes distinguish a
+                // real retained register from a synthetic state01 zero.
+                foreach (int offset in new[] {2, 3, 5})
+                {
+                    byte value = (byte)(0x40 + offset);
+                    memory.SetWramByte(0xd000 + offset, value);
+                    native[0xd000 + offset] = value;
+                }
+                memory.SetField("wDisabledObjects", 0x81);
+                native.SetNativeByte(memory.FieldAddress("wDisabledObjects"), 0x81);
+                player.AdvanceApplicationUpdate();
+                native.UpdateLinkItems(session.Entities.FrameCounter + 1, 0);
+                CompareRetained("disabled");
+                memory.SetField("wDisabledObjects", 0);
+                native.SetNativeByte(memory.FieldAddress("wDisabledObjects"), 0);
+                player.AdvanceApplicationUpdate();
+                native.UpdateLinkItems(session.Entities.FrameCounter + 2, 0);
+                CompareRetained("normal");
+
             });
     }
 

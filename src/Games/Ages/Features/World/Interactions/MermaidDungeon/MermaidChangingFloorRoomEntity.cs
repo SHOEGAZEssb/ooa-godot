@@ -15,6 +15,9 @@ internal sealed partial class MermaidChangingFloorRoomEntity : Node2D,
     private byte _lastToggle;
     private int _pattern;
     public Node2D Node => this;
+    internal int NativeState => _initialized ? 1 : 0;
+    internal int NativeLastToggle => _lastToggle;
+    internal int NativePattern => _pattern;
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     public bool FreezesRoomEntities => _runtime.ReadWramByte(AgesWramAddress.wDisabledObjects) != 0;

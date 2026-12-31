@@ -15,9 +15,20 @@ public partial class ChestTreasureEffect : TransitionOffsetNode2D
     private Vector2 _start;
     private double _frames;
 
-    public bool Finished => _frames >= RiseFrames;
+    private Vector2? _heldPosition;
+    public bool Finished => _heldPosition.HasValue || _frames >= RiseFrames;
     internal int VisualGraphic { get; private set; }
-    internal Vector2 PrecisePosition => _start - Vector2.Down * (float)(_frames / 4.0);
+    private int _renderPalette;
+    internal int NativeRenderOamFlags =>
+        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(InteractionId.Treasure,VisualGraphic)&0xf8) | _renderPalette;
+    internal Vector2 PrecisePosition => _heldPosition ?? (_start - Vector2.Down * (float)(_frames / 4.0));
+    internal void PresentHeldReward(Vector2 position)
+    {
+        _heldPosition = position;
+        Position = position;
+        Visible = true;
+        QueueRedraw();
+    }
     internal int RemainingUpdates => RiseFrames - (int)_frames;
     internal Texture2D RewardTexture => _texture;
 
@@ -29,6 +40,7 @@ public partial class ChestTreasureEffect : TransitionOffsetNode2D
         _start = position;
         Position = position;
         VisualGraphic = visual.Graphic;
+        _renderPalette = visual.Palette;
 
         Image source = OracleGraphicsCache.LoadImage(
             visual.AssetRoot + $"gfx/{visual.Sprite}.png");

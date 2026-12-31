@@ -134,13 +134,18 @@ public sealed partial class ValidationRoot
             !_transitions.TimeWarpActive || _player.FacingVector != Vector2I.Left ||
             _harp.ActiveMusicNoteCount == 0,
             "Tune of Currents in the past did not trigger CUTSCENE_TIMEWARP.");
+        // Native warpTransition6 substate 0 publishes the menu lock,
+        // then terminal substate 3 clears it before the portal's first visit.
+        AdvanceTimeWarpToPhase("TimeWarpArrivalFlicker");
+        _runtimeState.SetField("wMenuDisabled", 0xd0);
         FinishTimeWarp();
         TimePortal currentsReturn = _entities.Entities<TimePortal>()
             .Single(portal => portal.Temporary);
         FailIf(
             _activeGroup != 0 || _currentRoom.Id != 0x06 ||
             currentsReturn.Position != PackedPoint(currentsPacked) ||
-            !currentsReturn.Active ||
+            !currentsReturn.Active || currentsReturn.NativeInitializationPending ||
+            !currentsReturn.Visible || _runtimeState.ReadField("wMenuDisabled") != 0 ||
             _saveData.TimePortalGroup != 0 ||
             _saveData.TimePortalRoom != 0x06 ||
             _saveData.TimePortalPosition != currentsPacked,

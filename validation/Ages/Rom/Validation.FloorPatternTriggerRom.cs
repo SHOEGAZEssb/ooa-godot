@@ -38,6 +38,11 @@ public sealed partial class ValidationRoot
                 rom[0xcca0] = 0xff;
                 StepSomariaMotionRom(rom,count,batched,afterUpdate:() =>
                 {
+                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                        .Slots["interaction"][(address-0xd040)/256];
+                    foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                        FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[address+offset],
+                            $"Floor pattern $21:0f actual physical {field} differs.");
                     FailIf(trigger.Finished || rom[address] != 1 || rom[address+4] != 0 ||
                         _entities.ActiveTriggers != rom[0xcca0] || _entities.ActiveTriggers != expected ||
                         !sounds.Requests.Where(cue => cue != SoundId.SndText).SequenceEqual(rom.Sounds),
@@ -87,6 +92,10 @@ public sealed partial class ValidationRoot
             rom[address] = 1; rom[address+1] = 0x21; rom[address+2] = 0x0f;
             _transitions.BeginValidationScroll(_player,selected.Direction,selected.Target);
             rom.SetOutgoingInteractions(); rom[0xcd00] = 8;
+            var outgoing = TasObjectSlots.Capture(_gameplaySession!, _player, true)
+                .Slots["interaction"][(address-0xd040)/256];
+            FailIf(!outgoing.fields.TryGetValue("enabled",out var enabled) || Convert.ToInt32(enabled) != rom[address],
+                "Pattern trigger outgoing physical enabled byte differs before source deletion.");
             // incoming parser/Link scroll coordinates are excluded. A shared
             // signal published after activation must survive outgoing deletion.
             _entities.SetTrigger(7,true); rom[0xcca0] = 0x80;

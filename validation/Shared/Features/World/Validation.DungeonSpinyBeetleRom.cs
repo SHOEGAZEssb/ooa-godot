@@ -94,11 +94,17 @@ public sealed partial class ValidationRoot
             {
                 int address = first + stride * slot;
                 if (rom[address] == 0 || rom[address + 1] != 0x58) continue;
+                FailIf(!entities.EnemySlots.NativeEnabledKnown(slot) || rooms.RuntimeState.ReadWramByte(address) != rom[address],
+                    $"{at}: cover slot {slot} enabled byte differs.");
                 covers++;
                 int owner = rom[address + 0x17] - (first >> 8);
                 var cover = entities.EnemySlots.At(slot)?.PresentationNode as SpinyBeetleCoverCharacter;
+                if (cover is { NativeAttached: true, Visible: true } && rom[address + 4] == 8)
+                    FailIf((0x80 | ObjectDrawPriority.ToVisibleBucket(cover.ZIndex)) != rom[address + 0x1a],
+                        $"{at}: attached bush actual priority differs during hit/normal return.");
                 FailIf(cover == null || owner < 0 || owner >= count || cover.Parent != parents[owner] ||
                     rom[address + 2] != 1 || cover.InitializationPending || !cover.Visible ||
+                    cover.NativeCoverOamFlags != rom[address+0x1c] ||
                     rom[address + 0x1d] != mappings[bush * 8] || cover.Parent.CoverTextureHash != pixels ||
                     cover.RockCollision || cover.Settings.Mode != rom[address + 0x25] || cover.Health != rom[address + 0x29] ||
                     cover.NativeHitPending != ((rom[address + 0x2a] & ObjectCollisionFlags.JustHit) != 0) ||
@@ -111,7 +117,7 @@ public sealed partial class ValidationRoot
                     $"XY {cover?.Position}/{rom[address + 13]},{rom[address + 11]}, " +
                     $"Z {cover?.ZHigh}/{unchecked((sbyte)rom[address + 15])}, mode {rom[address + 0x25]:x2}, " +
                     $"hit={cover?.NativeHitPending}/${rom[address + 0x2a]:x2}, angle={cover?.KnockbackAngle}/{rom[address + 0x2c]}, " +
-                    $"recoil={cover?.KnockbackCounter}/{rom[address + 0x2d]}, inv={cover?.InvincibilityCounter}/{(sbyte)rom[address + 0x2b]}.");
+                    $"recoil={cover?.KnockbackCounter}/{rom[address + 0x2d]}, inv={cover?.InvincibilityCounter}/{(sbyte)rom[address + 0x2b]}, OAM={cover?.NativeCoverOamFlags:x2}/{rom[address+0x1c]:x2}.");
             }
             // the declared edge hit follows update 2, then JUST_HIT precedes destruction.
             bool destroyed = cut && tick >= 4;
@@ -137,7 +143,10 @@ public sealed partial class ValidationRoot
                     rom[address + 2] != 1 || parent.Record.SubId != 1 || parent.Position != position ||
                     (int)parent.State != rom[address + 4] || parent.Counter1 != rom[address + 6] ||
                     parent.Health != rom[address + 0x29] && tick > 0 ||
+                    parent.Animation.RemainingUpdates != rom[address + 0x20] ||
+                    parent.AnimationParameter != rom[address + 0x21] ||
                     parent.ParentVisible != ((rom[address + 0x1a] & 128) != 0) ||
+                    tick > 0 && parent.NativeParentVisibleFlags != rom[address + 0x1a] ||
                     tick > 0 && parent.CoverProtects != (rom[address + 0x19] != 0),
                     $"{at} slot {i}: state {parent.State}/{rom[address + 4]}, counter {parent.Counter1}/{rom[address + 6]}, " +
                     $"XY {parent.Position}/{position}, covered {parent.CoverProtects}/{rom[address + 0x19]:x2}.");
@@ -212,5 +221,17 @@ public sealed partial class ValidationRoot
         FailIf(!link.IsCarryingObject || parents[target].State != SpinyBeetleState.ExposedWaiting ||
             entities.Entities<SpinyBeetleCoverCharacter>().Count(c => c.Held) != 1,
             $"{context}: expected one lifted bush and one exposed parent.");
+        var held = entities.Entities<SpinyBeetleCoverCharacter>().Single(c => c.Held);
+        var heldSlot = entities.EnemySlots.OccupiedSlots().Single(slot => ReferenceEquals(slot.Entity.PresentationNode, held));
+        int heldAddress = first + stride * heldSlot.Index;
+        FailIf(rom[heldAddress] != 3 || rooms.RuntimeState.ReadWramByte(heldAddress) != 3,
+            $"{context}: pickup must set retained enabled bit1 in both engines.");
+        app.Step(1, Vector2.Zero, held:["attack"], pressed:["attack"], batched:batched, afterUpdate: () =>
+        {
+            rom.UpdateCombatFrame(entities.FrameCounter, 1);
+            FailIf(rom[heldAddress] != rooms.RuntimeState.ReadWramByte(heldAddress) ||
+                (rom[heldAddress] & 2) != 0 || held.Held,
+                $"{context}: the admitted thrown child visit must clear enabled bit1.");
+        });
     }
 }

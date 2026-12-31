@@ -131,6 +131,10 @@ public sealed partial class ValidationRoot
                         actor.Position!=new Vector2(rom[at+13],rom[at+11])||actor.CurrentAnimationCounter!=rom[at+0x20]||
                         actor.CurrentAnimationParameter!=rom[at+0x21]||actor.Visible!=((rom[at+0x1a]&128)!=0)||actor.ZIndex!=ObjectDrawPriority.FromVisible(rom[at+0x1a]),
                         $"Restored carried ball $63:$3f update{update}: port={actor.Position}/{actor.CurrentAnimationCounter},{actor.CurrentAnimationParameter}/visible{actor.Visible}; ROM={rom[at+13]},{rom[at+11]}/{rom[at+0x20]},{rom[at+0x21]}/visible${rom[at+0x1a]:x2}.");
+                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][_entities.InteractionSlot(accessory.Node)];
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("var03",3), ("state",4) })
+                        FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[at + offset],
+                            $"Restored accessory actual {field} differs at update {update}.");
                     sawAccessory=true;
                 }
                 foreach(var adapter in _entities.EntityAdapters<NativeBallRoomEntity>())
@@ -140,6 +144,14 @@ public sealed partial class ValidationRoot
                         (ball.Stopped?2:ball.Idle?0:1)!=rom[at+5]||ball.Position!=new Vector2(rom[at+13],rom[at+11])||
                         ball.ZFixed!=unchecked((short)rom.Word(at+14))||ball.SpeedZ!=unchecked((short)rom.Word(at+20)),
                         $"Restored thrown ball $95 update{update}: port={ball.SubId}/{ball.Idle}/{ball.Position}/Z{ball.ZFixed},{ball.SpeedZ}; ROM={rom[at+2]}:{rom[at+5]}/{rom[at+13]},{rom[at+11]}/Z{unchecked((short)rom.Word(at+14))},{unchecked((short)rom.Word(at+20))}.");
+                    var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][_entities.InteractionSlot(adapter.Node)];
+                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("substate",5) })
+                        FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[at+offset],
+                            $"Restored ball actual {field} differs at update {update}.");
+                    if (adapter.State != 0)
+                        foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("oam_flags",0x1c) })
+                            FailIf(!slot.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[at+offset],
+                                $"Restored ball actual {field} differs at update {update}.");
                     sawBall=true;
                 }
                 int NativeCount(int id)=>Enumerable.Range(0,16).Count(slot=>rom[0xd040+slot*256]!=0&&rom[0xd041+slot*256]==id);

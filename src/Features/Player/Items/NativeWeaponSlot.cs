@@ -5,6 +5,18 @@ namespace Oracles;
 internal static class NativeWeaponSlot
 {
     internal const int Address = 0xd600;
+    internal const int ParentAddress = 0xd200;
+    // itemCreateChildWithID publishes the actual reciprocal physical links.
+    // These weapon parents occupy $d2 and the reserved weapon child $d6.
+    internal static void PublishParentRelation(OracleRuntimeState memory)
+    {
+        Write(memory, 0x16, ParentAddress & 0xff);
+        Write(memory, 0x17, ParentAddress >> 8);
+        memory.SetWramByte(ParentAddress + 0x18, unchecked((byte)Address));
+        memory.SetWramByte(ParentAddress + 0x19, (byte)(Address >> 8));
+    }
+    internal static int RelatedParent(OracleRuntimeState memory) =>
+        Read(memory, 0x16) | Read(memory, 0x17) << 8;
     internal static bool Active(OracleRuntimeState memory, int id) =>
         Read(memory, 0) != 0 && Read(memory, 1) == id;
 
@@ -16,6 +28,7 @@ internal static class NativeWeaponSlot
         for (int offset = 3; offset <= 7; offset++) Write(memory, offset, 0);
         Write(memory, 0x1a, 0);
         pose.WriteTo(memory, Address);
+        PublishParentRelation(memory);
     }
 
     internal static void Clear(OracleRuntimeState memory, int id)

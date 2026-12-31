@@ -9,8 +9,11 @@ internal sealed class SpinyBeetleCoverRoomEntity : CombatEnemyRoomEntityAdapter<
 {
     private Action<INativeBraceletRoomEntity>? _publishGrabbable;
     private readonly Func<bool> _freePart;
+    private readonly EnemySlotPool _slots;
+    private readonly Action _clearScrollRetention;
     public bool MeleeReportsContact => !Entity.RockCollision;
-    public bool PersistsAcrossScroll => Entity.Held;
+    public bool PersistsAcrossScroll => _slots.ReadPublishedEnabled(this) is byte enabled &&
+        NativeObjectEnabledState.IsRetained(enabled);
     public void EnterRoom(OracleRoomData room) => Entity.EnterRoom(room);
     public override bool FreezesDuringSeedBurn => false;
     public override int DimitriCollisionType => EnemyId.BushOrRock;
@@ -25,7 +28,7 @@ internal sealed class SpinyBeetleCoverRoomEntity : CombatEnemyRoomEntityAdapter<
         return ScreenTransitionPresentation.Visible;
     }
 
-    internal SpinyBeetleCoverRoomEntity(SpinyBeetleCoverCharacter actor, Action<int> sound, Func<bool> freePart)
+    internal SpinyBeetleCoverRoomEntity(SpinyBeetleCoverCharacter actor, Action<int> sound, Func<bool> freePart, EnemySlotPool slots)
         : base(actor, actor.SetTransitionDrawOffset, EnemyCombatDescriptor.Special(
             new EnemyCombatComponent(() => actor.IsDead, () => actor.CollisionBounds,
                 actor.BreakCover, damage => actor.BreakCover(actor.Position, damage), _ => { }, () => null,
@@ -35,16 +38,37 @@ internal sealed class SpinyBeetleCoverRoomEntity : CombatEnemyRoomEntityAdapter<
             source: new EnemyCombatSourceDescriptor(actor.AssetRoot, EnemyId.BushOrRock, actor.Settings.SubId,
                 actor.Settings.Mode, EnemyCombatSourceDescriptor.Uncounted, 0,
                 "object_code/common/enemies/bushOrRock.s:enemyCode58")),
-            collisionZ: () => actor.ZHigh) { _freePart = freePart; }
+            collisionZ: () => actor.ZHigh)
+    {
+        _freePart = freePart;
+        _slots = slots;
+        _clearScrollRetention = () => SetScrollRetention(false);
+    }
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         bool wasGrabbable = Entity.Grabbable;
-        Entity.UpdateFrame(frame.Player, frame.Counter, spawns);
+        Entity.UpdateFrame(frame.Player, frame.Counter, spawns, _clearScrollRetention);
         if (wasGrabbable && Entity.Grabbable) _publishGrabbable?.Invoke(this);
     }
     public void BindGrabbablePublisher(Action<INativeBraceletRoomEntity> publish) => _publishGrabbable = publish;
     public void UpdateHeldPosition(Player player) => Entity.UpdateHeldPosition(player);
-    public bool TryUseBracelet(Player player, Vector2I direction) => Entity.UseBracelet(player, direction);
+    public bool TryUseBracelet(Player player, Vector2I direction)
+    {
+        bool held = Entity.Held;
+        if (!Entity.UseBracelet(player, direction)) return false;
+        // makeLinkPickupObjectH sets enabled bit 1 on the accepted pickup;
+        // release leaves it set until the child's own thrown visit.
+        if (!held && Entity.Held) SetScrollRetention(true);
+        return true;
+    }
+
+    private void SetScrollRetention(bool retained)
+    {
+        if (_slots.ReadPublishedEnabled(this) is not byte enabled)
+            throw new InvalidOperationException("ENEMY $58 must own its native allocation before changing scroll retention.");
+        byte next = (byte)(retained ? enabled | 2 : enabled & ~2);
+        if (next != enabled) _slots.PublishNativeEnabled(_slots.IndexOf(this), next);
+    }
     public override bool ApplySwordHit(Rect2 bounds,Vector2 origin,int damage,EnemyKnockbackStrength strength,ICollection<RoomEntitySpawn> spawns)
     {
         if (Entity.RockCollision) return !GaleCaught && !Entity.NativeHitPending &&

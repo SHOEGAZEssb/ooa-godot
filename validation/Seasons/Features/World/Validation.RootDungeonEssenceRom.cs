@@ -36,6 +36,7 @@ public sealed partial class ValidationRoot
                     updates++;
                     native.Word(0xd00c,(int)(s.Link.PrecisePosition.X*256));native.Word(0xd00a,(int)(s.Link.PrecisePosition.Y*256));
                     native.AdvancePaletteThread();native.AdvanceParts();native.AdvanceInteractions(entities.FrameCounter);
+                    CompareSharedEssenceSlots(root._gameplaySession!, s.Link, at => native.ReadNativeByte(at));
                     if (updates == 1)
                     {
                         var gfx = InteractionGraphicsHeaders.For(s.Rooms.AssetRoot);
@@ -58,6 +59,12 @@ public sealed partial class ValidationRoot
                         FailIf(packed!=(native.FadingBackgroundColor(palette*4+shade)&0x7fff),
                             $"Fertile Soil update{updates}: BG{palette}/shade{shade} must use the native $f0 darkening arithmetic.");
                     }
+                    int nativeState = native.ReadNativeByte(at+4);
+                    FailIf(essence.NativeMotionState != nativeState,
+                        $"Fertile Soil update{updates}: native essence state {essence.NativeMotionState}/{nativeState}.");
+                    if (nativeState is 1 or 4 or 6 or 7)
+                        FailIf(essence.NativeMotionCounter != native.ReadNativeByte(at+6),
+                            $"Fertile Soil update{updates}: native essence counter differs.");
                     var rng=entities.Random.CaptureState();
                     FailIf(SomariaPrivate<Vector2>(essence,"_precisePosition")!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
                         (SomariaPrivate<int>(essence,"_zFixed")&0xffff)!=native.Word(at+14)||essence.Visible!=((native.ReadNativeByte(at+26)&0x80)!=0)||

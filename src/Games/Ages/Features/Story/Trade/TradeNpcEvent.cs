@@ -49,7 +49,7 @@ internal abstract class TradeNpcEvent(RoomEventContext context, string actorName
         RequireScriptActor(actor).SetScriptAnimation(encodedAnimation);
     }
 
-    public override void InitializeActorCollisionRadii(string actor) => RequireScriptActor(actor).InitializeCollisionRadii();
+    public override void InitializeActorCollisionRadii(string actor) => RequireScriptActor(actor).InitializeCollisionRadii(OracleGame.Ages);
 
     public override void SetActorCollisionRadii(string actor, int radiusY, int radiusX)
     {

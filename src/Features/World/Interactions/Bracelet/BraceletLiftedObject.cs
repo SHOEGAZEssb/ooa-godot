@@ -13,6 +13,8 @@ internal partial class BraceletLiftedObject : Node2D
     private ItemTilePassage? _tilePassage;
     private Func<bool> _shadowDrawn = static () => false;
     internal bool TerrainShadowDrawn => _shadowDrawn();
+    // BuildMimickedMetatileTexture reproduces the source OBJ7 tile palette.
+    internal int NativeRenderOamFlags => 0x0f;
 
     internal void BindTerrainShadow(OracleRoomData room, Func<int> counter,
         Func<Vector2, Vector2> worldToScreen)

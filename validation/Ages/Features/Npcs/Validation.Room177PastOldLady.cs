@@ -4,6 +4,23 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateRoom177PastOldLadyPlacementRom()
+    {
+        ReinitializeGameplayForValidation();
+        LoadValidationRoom(1, 0x77);
+        var native = new BraceletRom(_currentRoom, _player.PrecisePosition, ObjectDirection.Up, 0xff, game: OracleGame.Ages);
+        native.LoadSave(_saveData);
+        native.GeneratePlacementBuffer();
+        native.ParseObjectAddress(0x60ea); // group1Map77ObjectData
+        var actor = _entities.EntityAdapters<NpcRoomEntity>().Single(n => n.Npc.Record is { Id: AgesInteractionId.PastOldLady, SubId: 1 });
+        int slot = _entities.InteractionSlots.IndexOf(actor), address = 0xd040 + slot * 256;
+        var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+        foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+            FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[address + offset],
+                $"Past old lady physical allocation {field} differs.");
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateRoom177PastOldLady()
     {
         // pastOldLady.s:@subid1 indexes exactly four scripts with

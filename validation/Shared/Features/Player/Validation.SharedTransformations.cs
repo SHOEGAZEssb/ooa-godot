@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
             var position = new Vector2(native.Word(0xd00c) / 256f,native.Word(0xd00a) / 256f);
             int pending = SomariaPrivate<int>(player,"_ringTransformationRequested");
             int nativePending = native[0xcc57] == 0x80 ? -1 : native[0xcc57] & 0x7f;
-            FailIf(player.PrecisePosition != position || player.ActiveTransformation != native[0xd001] || pending != nativePending ||
+            FailIf(player.PrecisePosition != position || player.ActiveTransformation != native[0xd001] || player.NativeDispatchId != native[0xd001] || pending != nativePending ||
                 (ushort)player.ItemCreationZFixed != native.Word(0xd00e) ||
                 memory.ReadField("wDisableRingTransformations") != native[0xcc56] ||
                 CarriedObjectMotion.DirectionIndex(player.FacingVector) != native[0xd008],
@@ -85,7 +85,8 @@ public sealed partial class ValidationRoot
             }
             if (compareSwimming)
                 FailIf(player.TopDownSwimmingState != (native[0xcc5d] & 15) || player.TopDownDiving != ((native[0xcc5d] & 0x80) != 0) ||
-                    player.TopDownSwimSpeedRaw != native[0xd010] || player.TopDownSwimAngle != native[0xd009],
+                    player.TopDownSwimSpeedRaw != native[0xd010] || player.TopDownSwimAngle != native[0xd009] ||
+                    player.NativeDispatchAngle(1) != native[0xd009] || player.NativeDispatchSpeed(1) != native[0xd010],
                     context + $": native Flippers state/dive/velocity differs on update {update}.");
         }
         void Step(int count = 1, int angle = 0xff, bool sword = false, bool pressed = false, bool divePressed = false)

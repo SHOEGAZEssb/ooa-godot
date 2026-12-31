@@ -10,6 +10,9 @@ internal partial class OverworldKeyUseEffect : FixedEffectNode2D
 {
     private Texture2D _texture = null!;
     private Vector2 _textureOffset;
+    private int _basePalette;
+    internal int NativeRenderOamFlags =>
+        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(InteractionId.OverworldKeySprite,SubId) & 0xf8) | _basePalette;
     private int _initialSpeedZ;
     private int _gravity;
     private int _holdFrames;
@@ -32,6 +35,7 @@ internal partial class OverworldKeyUseEffect : FixedEffectNode2D
     {
         AssetRoot = visual.AssetRoot;
         SubId = visual.SubId;
+        _basePalette = visual.Palette;
         Position = position;
         Image source = OracleGraphicsCache.LoadImage(
             visual.AssetRoot + $"gfx/{visual.Sprite}.png");
@@ -47,7 +51,7 @@ internal partial class OverworldKeyUseEffect : FixedEffectNode2D
             source,
             definition.Frames[0].EncodedOam,
             visual.TileBase,
-            visual.Palette,
+            _basePalette,
             paletteOverride: null,
             sourceGrayscaleInverted: true);
         _initialSpeedZ = constants.InitialSpeedZ;

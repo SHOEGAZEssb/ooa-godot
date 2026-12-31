@@ -5,7 +5,7 @@ namespace Oracles;
 /// PART_SEED_ON_TREE ($10). A sword hit knocks the seed toward Link when the
 /// Seed Satchel is owned; landing or Link contact gives six seeds.
 /// </summary>
-internal partial class SeedOnTree : TransitionOffsetNode2D
+internal partial class SeedOnTree : TransitionOffsetNode2D, ITerrainShadowSource
 {
     private SeedTreeDatabase _database = null!;
     private SeedTreeController _controller = null!;
@@ -32,6 +32,11 @@ internal partial class SeedOnTree : TransitionOffsetNode2D
     internal int Angle => _angle;
     internal bool CollisionEnabled => _collisionEnabled;
     internal bool NativeInitialized { get; private set; }
+    // partCode10 state0 selects the subtype's actual imported OAM palette,
+    // then objectSetVisiblec3 enables terrain effects and priority 3.
+    int? ITerrainShadowSource.TerrainShadowZHigh => NativeInitialized ? _zFixed >> 8 : null;
+    internal int NativeRenderOamFlags => _type.Palette;
+    internal int NativeRenderVisibleFlags => 0xc0 | ObjectDrawPriority.ToVisibleBucket(ZIndex);
     internal Vector2 PrecisePosition => _precisePosition;
     internal int ZFixed => _zFixed;
     internal int CollisionZ => _zFixed >> 8;
@@ -224,6 +229,8 @@ internal partial class SeedOnTree : TransitionOffsetNode2D
             _textureOffset +
                 new Vector2(0, _zFixed >> 8) +
                 TransitionDrawOffset);
+        if (GetGroundTerrainEffect(((ITerrainShadowSource)this).TerrainShadowZHigh) is { } terrain)
+            DrawTexture(terrain.Texture, terrain.Offset + SourceOamDrawOffset);
     }
 }
 

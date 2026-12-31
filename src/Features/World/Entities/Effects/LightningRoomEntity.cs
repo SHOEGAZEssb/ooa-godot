@@ -9,24 +9,28 @@ internal sealed class LightningRoomEntity : IRoomEntity, IFixedRoomEntity, IRoom
     public Node2D Node { get; }
     public bool Finished => _effect.Finished;
     internal int? NativeSubId { get; }
+    internal bool AllocatedByGetFreePartSlot { get; }
     internal int? NativeVar03 { get; }
     internal int State => _effect.State;
     internal int RandomOffset => _effect.RandomOffset;
     internal int AnimationCounter => _effect.AnimationCounter;
     internal int AnimationParameter => _effect.AnimationParameter;
     internal int ZFixed => (int)(((NpcCharacter)Node).ScriptDrawOffset.Y * 256);
+    // partData $27 installs the actual render palette in bank zero.
+    internal int NativeRenderOamFlags => ((NpcCharacter)Node).Record.Palette;
     internal int? VisibleFlags => ((NpcCharacter)Node).NativeDrawFlags;
 
-    internal LightningRoomEntity(NpcCharacter actor, LightningEffect effect, int? subId = null, int? var03 = null)
+    internal LightningRoomEntity(NpcCharacter actor, LightningEffect effect, int? subId = null, int? var03 = null, bool allocatedByGetFreePartSlot = false)
     {
         Node = actor;
         _effect = effect;
+        AllocatedByGetFreePartSlot = allocatedByGetFreePartSlot;
         NativeSubId = subId;
         NativeVar03 = var03;
     }
 
     internal LightningRoomEntity(RoomEventContext context, Vector2 position, bool signalCutscene = true,
-        int? subId = null, int? var03 = null, Action<IRoomEntity>? onDebrisCreated = null)
+        int? subId = null, int? var03 = null, Action<IRoomEntity>? onDebrisCreated = null, bool allocatedByGetFreePartSlot = false)
     {
         var owner = context.Entities;
         var actor = NpcCharacter.CreateFromRecord(
@@ -35,6 +39,7 @@ internal sealed class LightningRoomEntity : IRoomEntity, IFixedRoomEntity, IRoom
         Node = actor;
         NativeSubId = subId;
         NativeVar03 = var03;
+        AllocatedByGetFreePartSlot = allocatedByGetFreePartSlot;
         _effect = new(actor, () => owner.Random.Next().Value, context.Sound.PlaySound, owner.BeginScreenShake,
             point =>
             {

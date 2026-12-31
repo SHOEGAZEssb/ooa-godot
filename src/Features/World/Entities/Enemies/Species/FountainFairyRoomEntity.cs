@@ -95,7 +95,8 @@ internal sealed partial class FountainFairyRoomEntity : TransitionOffsetNode2D,
                     _controlledPlayer = frame.Player;
                     _world.RuntimeState.SetField("wMenuDisabled", DisableMenu);
                     _world.RuntimeState.SetField("wDisabledObjects", DisableLinkAndCompanion);
-                    frame.Player.BeginCutsceneControl(owner: this);
+                    // greatFairy_state3 disables Link and the companion without replacing Link's object.
+                    frame.Player.BeginCutsceneControl(owner: this, retainsNativeNormalDispatch: true);
                     bool full = frame.Player.HealthQuarters == frame.Player.MaxHealthQuarters;
                     State = full ? 8 : 4;
                     if (full) _counter = 30;

@@ -14,7 +14,6 @@ internal partial class GrassDebrisEffect : StationaryDebrisEffect
     private Func<int> _grassModifier = null!;
     private bool _underwater;
     internal int PaletteIndex { get; private set; }
-    internal int NativeSubId => (Flickers ? 1 : 0) | (AlwaysUpdates ? 0 : 2);
 
     internal void Initialize(string assetRoot,
         Vector2 position,
@@ -146,7 +145,7 @@ internal partial class GrassDebrisEffect : StationaryDebrisEffect
                 OracleOamCompositor.BuildOamTexture(
                     source, frame.EncodedOam, tileBase, palette),
                 frame.Duration,
-                frame.Parameter));
+                frame.Parameter, 8 | palette)); // common bank-1 sprite and actual selected terrain palette.
         }
         return animation;
     }

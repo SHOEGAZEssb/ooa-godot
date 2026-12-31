@@ -183,6 +183,20 @@ public sealed partial class ValidationRoot
                             (effect.Position != new Vector2(rom[addr+13], rom[addr+11]) ||
                             effect.AnimationParameter != rom[addr+0x21] || effect.ZIndex != ObjectDrawPriority.BehindLinkZIndex),
                             $"{at}: INTERAC $56 slot {slot} position, priority or parameter differs.");
+                        if (effect is not null)
+                        {
+                            var captured = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["interaction"][slot];
+                            foreach(var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("var03",3),("state",4) })
+                                FailIf(!captured.fields.TryGetValue(name,out var value) || Convert.ToInt32(value)!=rom[addr+offset],
+                                    $"{at}: INTERAC $56 actual capture {name} differs.");
+                            FailIf(Convert.ToInt32(captured.fields["x_fixed"]) != rom.Word(addr+12) ||
+                                Convert.ToInt32(captured.fields["y_fixed"]) != rom.Word(addr+10),
+                                "INTERAC $56 actual capture position differs.");
+                            if (rom[addr+4] == 1)
+                                foreach (var (name,offset) in new (string,int)[] { ("visible_flags",0x1a),("anim_counter",0x20),("anim_parameter",0x21) })
+                                    FailIf(!captured.fields.TryGetValue(name,out var value) || Convert.ToInt32(value)!=rom[addr+offset],
+                                        $"INTERAC $56 actual capture initialized {name} differs.");
+                        }
                     }
                 }
                 else

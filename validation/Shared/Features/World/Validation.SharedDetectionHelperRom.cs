@@ -172,7 +172,7 @@ public sealed partial class ValidationRoot
                         FailIf(actual.occupied != alive, $"{game}: detection part ${at:x4} occupancy differs at visit {visit}.");
                         if (!alive) continue;
                         foreach (var (key, offset) in new (string, int)[]
-                            { ("id", 1), ("subid", 2), ("var03", 3), ("state", 4), ("counter1", 6), ("counter2", 7), ("angle", 9), ("speed", 16), ("visible_flags", 0x1a), ("anim_counter", 0x20), ("health", 0x29) })
+                            { ("enabled", 0), ("id", 1), ("subid", 2), ("var03", 3), ("state", 4), ("counter1", 6), ("counter2", 7), ("angle", 9), ("speed", 16), ("visible_flags", 0x1a), ("anim_counter", 0x20), ("health", 0x29) })
                             FailIf(Convert.ToInt32(actual.fields[key]) != native.ReadNativeByte(at + offset),
                                 $"{game}: detection part ${at:x4} {key} {actual.fields[key]}/{native.ReadNativeByte(at + offset)} at visit {visit}.");
                         FailIf(Convert.ToInt32(actual.fields["x_fixed"]) != native.Word(at + 12) ||

@@ -86,7 +86,8 @@ public sealed partial class ValidationRoot
                         (int)animationCounter.GetValue(part.Animation)! !=rom[at+0x20]||part.AnimationParameter!=rom[at+0x21],
                         $"Ganon attack${attack:x2},update{update},PART${part.Id:x2} slot${slot:x2}: state={part.State}/{rom[at+4]},counter={part.Counter}/{rom[at+6]},angle={part.Angle}/{rom[at+9]},pos={part.Position}/{rom.Word(at+12)/256f},{rom.Word(at+10)/256f},anim={animationCounter.GetValue(part.Animation)}/{rom[at+0x20]}.");
                 }
-                FailIf(_player.CollapsedActive!=(rom[0xd004]==0x14)||_player.CollapsedActive&&(_player.CollapseSubstate!=rom[0xd005]||_player.CollapseSubstate==1&&_player.CollapseCounter!=rom[0xd006]),
+                FailIf(_player.CollapsedActive!=(rom[0xd004]==0x14)||_player.CollapsedActive&&(_player.CollapseSubstate!=rom[0xd005]||_player.NativeDispatchSubstate(0x14)!=rom[0xd005]||
+                    _player.CollapseSubstate==1&&(_player.CollapseCounter!=rom[0xd006]||_player.NativeDispatchCounter1(0x14)!=rom[0xd006])),
                     $"Ganon shockwave update{update}: collapse={_player.CollapsedActive}:{_player.CollapseSubstate}:{_player.CollapseCounter}/{rom[0xd004]:x2}:{rom[0xd005]}:{rom[0xd006]}.");
                 FailIf(RandomDiffers(seed,rom[0xff94],rom[0xff95],rom.RandomCalls)||!sounds.Requests.SequenceEqual(rom.Sounds),
                     $"Ganon attack${attack:x2},update{update}: RNG/audio differs {string.Join(',',sounds.Requests)}/{string.Join(',',rom.Sounds)}.");

@@ -121,6 +121,59 @@ class ObjectSlotGateTests(unittest.TestCase):
         self.assertEqual(missing, [f for f in FIELDS if f != "x_fixed"])
         self.assertEqual(covered, 1)
 
+    def test_ages_seed_origin_adds_only_source_proven_identity(self):
+        left, right = self.occupy("item", 1)
+        left["fields"].update(id=0x20, subid=0x73, ages_seed_shooter_origin=True, x_fixed=90)
+        right["owner"] = "EmberSeedRoomEntity"
+        right["fields"] = {"id": 0x20, "ages_seed_shooter_origin": True, "x_fixed": 90}
+        delta, missing, covered = slot_comparison(left, right)
+        self.assertEqual(delta, {})
+        self.assertEqual(covered, 3)
+        self.assertIn("subid", missing) # raw subtype is still unknown
+        self.assertNotIn("x_fixed", missing)
+        right["fields"]["ages_seed_shooter_origin"] = False
+        delta, missing, covered = slot_comparison(left, right)
+        self.assertEqual(delta, {"ages_seed_shooter_origin": {"native": True, "clone": False}})
+        self.assertIn("x_fixed", missing)
+        right["fields"].update(ages_seed_shooter_origin=True, subid=0x43)
+        delta, missing, _ = slot_comparison(left, right)
+        self.assertEqual(delta, {"subid": {"native": 0x73, "clone": 0x43}})
+        self.assertIn("x_fixed", missing) # never relax exact earlier subtype bits
+        right["fields"].pop("subid")
+        right["owner"] = "UnrelatedRoomEntity"
+        self.assertIn("x_fixed", slot_comparison(left, right)[1])
+        right["owner"] = "EmberSeedRoomEntity"
+        left["fields"]["id"] = right["fields"]["id"] = 0x25
+        self.assertIn("x_fixed", slot_comparison(left, right)[1])
+
+    def test_link_height_and_live_animation_registers_are_strict(self):
+        left, right = self.occupy("special", 0)
+        left["fields"].update(z_fixed=-0x1300, anim_counter=4, anim_parameter=0x24)
+        right["fields"] = {"z_fixed": -0x1200, "anim_counter": 5, "anim_parameter": 0x20}
+        result = self.compare()
+        self.assertEqual(result["differences"][0]["fields"], {
+            name: {"native": left["fields"][name], "clone": right["fields"][name]}
+            for name in ("z_fixed", "anim_counter", "anim_parameter")})
+        self.assertEqual(result["fields_compared"], 3)
+
+    def test_relative_sprite_selection_does_not_change_absolute_oam_gate(self):
+        left, right = self.occupy("enemy", 0)
+        left["fields"].update(oam_tile_base=0xca, sprite_tile_offset=0x0a)
+        right["fields"] = {"enabled": 1, "id": 0, "subid": 0, "sprite_tile_offset": 0x0a}
+        delta, missing, _ = slot_comparison(left, right)
+        self.assertEqual(delta, {})
+        self.assertIn("oam_tile_base", missing)
+        self.assertNotIn("sprite_tile_offset", missing)
+        # Previously scored exact absolute tile bytes remain strict, with
+        # independent relative-field bits. No normalization of old checks.
+        right["fields"]["oam_tile_base"] = 0x2a
+        delta, missing, _ = slot_comparison(left, right)
+        self.assertEqual(delta["oam_tile_base"], {"native": 0xca, "clone": 0x2a})
+        right["fields"].pop("oam_tile_base")
+        right["fields"]["sprite_tile_offset"] = 0x0b
+        delta, _, _ = slot_comparison(left, right)
+        self.assertEqual(delta["sprite_tile_offset"], {"native": 0x0a, "clone": 0x0b})
+
     def test_all_represented_active_fields_can_match(self):
         self.occupy("interaction", 0)
         result = self.compare()

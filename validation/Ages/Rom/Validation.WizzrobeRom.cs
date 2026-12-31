@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
                 {
                     var enemy = (WizzrobeCharacter)pair.Entity.Node;
                     int address = 0xd080 + pair.Index * 256;
-                    int timer = (int)typeof(EnemyAnimationPlayer).GetField("_frameCounter", flags)!.GetValue(enemy.Animation)!;
+                    int timer = enemy.Animation.RemainingUpdates;
                     FailIf(enemy.State != rom[address + 4] || enemy.SwitchHookSubstate != rom[address + 5] ||
                         enemy.Counter1 != rom[address + 6] || enemy.Counter2 != rom[address + 7] ||
                         enemy.Angle != rom[address + 9] || enemy.Speed != rom[address + 0x10] ||
@@ -68,7 +68,8 @@ public sealed partial class ValidationRoot
                         enemy.Health != rom[address + 0x29] || enemy.StunCounter != rom[address + 0x2e] ||
                         (enemy.InvincibilityCounter & 0xff) != rom[address + 0x2b] || enemy.KnockbackCounter != rom[address + 0x2d] ||
                         enemy.Visible != ((rom[address + 0x1a] & 0x80) != 0) ||
-                        enemy.CollisionEnabled != ((rom[address + 0x24] & 0x80) != 0) || timer != rom[address + 0x20],
+                        enemy.CollisionEnabled != ((rom[address + 0x24] & 0x80) != 0) || timer != rom[address + 0x20] ||
+                        enemy.AnimationParameter != rom[address + 0x21],
                         $"Wizzrobe $5:${room:x2} slot${pair.Index:x2} update={update}, batch={batched}: runtime state/counters={enemy.State}/{enemy.Counter1}/{enemy.Counter2}, angle={enemy.Angle}, XY={enemy.Position}, Z={enemy.ZFixed}, visible/collision={enemy.Visible}/{enemy.CollisionEnabled}, reservation=${enemy.Reservation:x2}, animation={enemy.AnimationIndex}/{timer}; " +
                         $"ROM={rom[address + 4]}/{rom[address + 6]}/{rom[address + 7]}, angle={rom[address + 9]}, XY=${rom.Word(address + 12):x4}/${rom.Word(address + 10):x4}, Z=${rom.Word(address + 14):x4}, visible/collision=${rom[address + 0x1a]:x2}/${rom[address + 0x24]:x2}, reservation=${rom[address + 0x30]:x2}, animation={rom[address + 0x20]}.");
                     if (previous[pair.Entity] == 11 && enemy.State == 8) cycles++;
@@ -84,10 +85,13 @@ public sealed partial class ValidationRoot
                 {
                     var projectile = (WizzrobeProjectile)pair.Entity.Node;
                     int address = 0xd0c0 + pair.Index * 256;
-                    FailIf(rom[address + 1] != 0x1f || projectile.State != rom[address + 4] || projectile.Angle != rom[address + 9] ||
+                    FailIf(parts.ReadPublishedEnabled(pair.Entity) != rom[address] ||
+                        rom[address + 1] != 0x1f || projectile.State != rom[address + 4] || projectile.Angle != rom[address + 9] ||
                         projectile.Position != new Vector2(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f) ||
                         projectile.Visible != ((rom[address + 0x1a] & 0x80) != 0) || projectile.ZHigh != unchecked((sbyte)rom[address + 15]),
                         $"PART$1f slot${pair.Index:x2}, update{update}: runtime state/angle/XY={projectile.State}/{projectile.Angle}/{projectile.Position}, native={rom[address + 4]}/{rom[address + 9]}/${rom.Word(address + 12):x4}/${rom.Word(address + 10):x4}, speed=${rom[address + 0x10]:x2}, velocity=${rom.Word(0xcec0):x4}/${rom.Word(0xcec2):x4}.");
+                    if (projectile.State == 1 && (rom[address + 0x24] & 0x80) != 0)
+                        FailIf(projectile.NativeReactionMask != rom[address + 0x3e], $"PART$1f reaction flags differ at update {update}.");
                     if (projectile.State == 1 && rom[address + 0x20] == 127) shots++;
                 }
                 FailIf(_entities.RoomEnemyCount != rom[0xcdd1], "Wizzrobe phase changes must retain their counted enemy ownership.");

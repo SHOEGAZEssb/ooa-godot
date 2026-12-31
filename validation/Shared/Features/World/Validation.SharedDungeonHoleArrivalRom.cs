@@ -55,16 +55,45 @@ public sealed partial class ValidationRoot
                 arrival.SetNativeByte(rooms.RuntimeState.FieldAddress("wActiveGroup"), (byte)rooms.ActiveGroup);
                 int screenY = (int)transitions.WorldToGameplayScreen(Vector2.Zero).Y;
                 arrival.SetNativeByte(seasons ? 0xffa8 : 0xffaa, unchecked((byte)-screenY));
-                arrival.InitializeWarpArrival(5, 0);
+                arrival.InitializeWarpDestinationFromStateZero();
                 app.Step(1, Vector2.Zero, batched: batched);
-                for (int visit = 0; visit < 24; visit++)
+                for (int visit = 0; visit < (seasons ? 24 : 80); visit++)
                 {
                     FailIf(link.PrecisePosition != new Vector2(arrival.Word(0xd00c), arrival.Word(0xd00a)) / 256 ||
                         link.ObjectZFixed != unchecked((short)arrival.Word(0xd00e)) ||
                         link.FacingVector != Vector2I.Down || rooms.RuntimeState.ReadWramByte(0xd030) != arrival[0xd030] ||
                         link.LinkAnimationCounter != arrival[0xd020],
                         $"{game}: warpTransition5 visit {visit + 1} clone {link.PrecisePosition}/{link.ObjectZFixed}, native {arrival.Word(0xd00c):x4}/{arrival.Word(0xd00a):x4}/{arrival.Word(0xd00e):x4}, animation {rooms.RuntimeState.ReadWramByte(0xd030):x2}/{arrival[0xd030]:x2}.");
-                    if (arrival[0xd004] != 0x0a || arrival[0xd005] != 1) break;
+                    if (arrival[0xd004] == Player.WarpingState)
+                    {
+                        var physical = TasObjectSlots.Capture(session, link, true).Slots["special"][0];
+                        foreach (var (field, offset) in new (string, int)[]
+                        {
+                            ("visible_flags", 0x1a), ("oam_flags_backup", 0x1b), ("oam_flags", 0x1c),
+                            ("collision_type", 0x24), ("collision_radius_y", 0x26), ("collision_radius_x", 0x27)
+                        })
+                            FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != arrival[0xd000 + offset],
+                                $"{game}: native arrival retained {field} {value}/{arrival[0xd000 + offset]:x2} differs.");
+                        FailIf(!physical.fields.TryGetValue("substate", out var substate) || Convert.ToInt32(substate) != arrival[0xd005] ||
+                            arrival[0xd005] == 1 && (!physical.fields.TryGetValue("speed_z", out var speed) || Convert.ToInt32(speed) != unchecked((short)arrival.Word(0xd014))),
+                            $"{game}: warpTransition5 visit {visit + 1} live substate/vertical speed differs.");
+                        if (arrival[0xd005] == 2)
+                            FailIf(!physical.fields.TryGetValue("counter1", out var counter) || Convert.ToInt32(counter) != arrival[0xd006],
+                                $"{game}: native arrival collapse countdown differs.");
+                    }
+                    if (!seasons && arrival[0xd004] == 1)
+                    {
+                        var physical = TasObjectSlots.Capture(session, link, true).Slots["special"][0];
+                        foreach (var (field, offset) in new (string, int)[]
+                        {
+                            ("angle", 0x09), ("speed", 0x10), ("var33", 0x33),
+                            ("visible_flags", 0x1a), ("collision_type", 0x24)
+                        })
+                            FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != arrival[0xd000 + offset],
+                                $"{game}: native fall's terminal state01 retained {field} {value}/{arrival[0xd000 + offset]:x2} differs.");
+                        break;
+                    }
+                    if (arrival[0xd004] != Player.WarpingState || seasons && arrival[0xd005] != 1) break;
                     arrival.UpdateLinkItems(session.Entities.FrameCounter, 0);
                     app.Step(1, Vector2.Zero, batched: batched);
                 }

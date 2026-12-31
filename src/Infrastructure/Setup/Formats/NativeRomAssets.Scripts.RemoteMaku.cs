@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text;
 using static Oracles.Importer.NativeSymbols;
 
 namespace Oracles.Importer;
@@ -26,7 +27,36 @@ internal sealed partial class NativeRomAssets
         {
             string table = key[prefix.Length..], room = records[0].Label;
             string commands = "cutscenes/" + table.Replace("_event", "_commands") + ".tsv";
-            var steps = _symbols.Scripts.Single(s => s.Path == commands).Sites;
+            var program = _symbols.Scripts.Single(s => s.Path == commands);
+            var steps = program.Sites;
+            if (!program.GlobalIndex && steps.Select(site => site.Program).Distinct().Count() != 1)
+                throw new InvalidDataException("Remote Maku requires unambiguous command indices.");
+            // Native wait opcodes publish the continuation immediately, while
+            // the managed interpreter holds its actual wait instruction.
+            var waitCursors = new StringBuilder("# index\tcursor\n");
+            for (int index = 0; index < steps.Count; index++)
+            {
+                var site = steps[index];
+                if (site.Program != "remoteMakuCutsceneScript") continue;
+                int next = site.Offset + site.Size;
+                bool wait = site.Size == 1 && _rom[site.Offset] >= 0xf0;
+                // Both collapsed palette handlers own an asm15 followed
+                // immediately by checkpalettefadedone. The latter saves
+                // its own opcode address while wPaletteThread_mode != 0.
+                bool paletteWait = site.Host == Receiver.NativeBlock && _rom[next] == 0xd1;
+                // resetmusic ($e4 $ff) and orroomflag ($b1) both yield
+                // after consuming their operands. The interpreter is then
+                // poised at the actual next command, not the preceding wait.
+                bool postYield = index > 0 && steps[index - 1] is var prior &&
+                    prior.Program == site.Program && prior.Offset + prior.Size == site.Offset &&
+                    (prior.Host == Receiver.NativeYield && prior.Handler == "ResetMusic" &&
+                        _rom[prior.Offset] == 0xe4 && _rom[prior.Offset + 1] == 0xff ||
+                        _rom[prior.Offset] == 0xb1);
+                if (!wait && !paletteWait && !postYield) continue;
+                waitCursors.Append(index).Append('\t')
+                    .Append((((postYield ? site.Offset : next) & BankMask) | 0x4000).ToString("x4")).Append('\n');
+            }
+            Table("cutscenes/" + table.Replace("_event", "_wait_cursors"), waitCursors.ToString());
             int music = _rom[steps[2].Offset + 1], lockByte = _rom[steps[4].Offset + 3], delay = _rom[steps[6].Offset + 3];
             int Wait(int step) => DelayFrames[_rom[steps[step].Offset] - 0xf0];
             var (normal, linked) = RemoteMakuText(steps.Single(x => x.Host == Receiver.RemoteMaku));

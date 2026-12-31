@@ -4,6 +4,25 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateNayruPlacedEventNpcRom()
+    {
+        ReinitializeGameplayForValidation();
+        LoadValidationRoom(1, 0x16);
+        var actor = _entities.EntityAdapters<ConditionalEventOwnedNpcRoomEntity>().Single(n => n.Npc.Record is
+            { Id: AgesInteractionId.Nayru, SubId: 1 });
+        int slot = _entities.InteractionSlots.RequireIndex(actor), at = 0xd040 + slot * 256;
+        var native = new BraceletRom(_currentRoom, _player.PrecisePosition, ObjectDirection.Up, 0xff, game: OracleGame.Ages);
+        native.LoadSave(_saveData);
+        native[0xcc05] = 2; native[0xcd00] = 0;
+        native.GeneratePlacementBuffer();
+        native.ParseObjectAddress(0x5edc); // group1Map16ObjectData
+        var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+        foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+            FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
+                $"Original hidden placed Nayru event NPC {field} differs.");
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateEventNpcArrivalVisibility()
     {
         // visibility precedes script execution. plen.s uses AnimateAsNpc, cheval/rafton/patch/carpenter

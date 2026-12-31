@@ -70,10 +70,32 @@ public sealed partial class ValidationRoot
                 FailIf(IsTransitioning || !_player.CutsceneControlled || _player.PrecisePosition != pinned ||
                     _player.FacingVector != Rotate(facing, ((frame & 3) + 47) / 4),
                     "Portal must hold through counter1 and rotate only on global frame multiples of4.");
+                var beforeFade = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
                 Step();
                 FailIf(!IsTransitioning || _player.FacingVector != facing || _player.ZIndex != 9 ||
                     _sound.PlayRequestsFor(SoundId.SndEnterCave) != 0,
                     "The 48th spin update must request direct fadeout without entering-cave sound.");
+                // Original INTERAC$7e's terminal spin writes only the
+                // warp destination; cutscene03 polls the palette and retains D0.
+                for (int i = 0; i < 10; i++)
+                {
+                    var duringFade = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                    FailIf(!duringFade.TryGetValue("state",out var state) || Convert.ToInt32(state)!=8,
+                        "Portal's direct fade must preserve the admitted physical state08.");
+                    foreach (string field in new[] { "substate","angle","speed","var33","collision_type","visible_flags" })
+                    {
+                        bool knownBefore=beforeFade.TryGetValue(field,out var prior);
+                        bool knownNow=duringFade.TryGetValue(field,out var now);
+                        // Trip zero explicitly stages a death trigger during
+                        // state08, invalidating some physical provenance.
+                        // Retain every known field; both ordinary trips
+                        // must certify all registers without this staging.
+                        if (trip==0 && !knownBefore && field != "substate") continue;
+                        FailIf(!knownBefore || !knownNow || !Equals(prior,now),
+                            $"Portal direct source trip{trip} update{i} must retain {field}: {prior}/{now} known={knownBefore}/{knownNow}.");
+                    }
+                    Step();
+                }
                 for (int i = 0; IsTransitioning && i < 200; i++) Step();
                 room = room == 0x80 ? 0x91 : 0x80;
                 FailIf(IsTransitioning || _activeGroup != 4 || _currentRoom.Id != room ||

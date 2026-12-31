@@ -48,7 +48,7 @@ internal sealed class CuccoRoomEntity(CuccoCharacter cucco, RoomObjectRecord sou
             X = Mathf.FloorToInt(Entity.Position.X) & 0xff,
             Y = Mathf.FloorToInt(Entity.Position.Y) & 0xff,
             SourceOverride = source.Source + " via cucco.s:cucco_stateB/objectReplaceWithID"
-        }, 0, Entity.Z);
+        }, 0, Entity.Z, NativeEnabledMask: 0x03);
         return true;
     }
 

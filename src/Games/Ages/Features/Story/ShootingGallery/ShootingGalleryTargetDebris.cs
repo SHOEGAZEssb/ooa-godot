@@ -14,10 +14,16 @@ internal sealed partial class ShootingGalleryTargetDebris
     private int _speed;
     private int _counter;
     private bool _initialized;
+    private int _initialAngle,_initialSpeed,_lifetime;
     private OracleRuntimeState? _runtime;
 
     internal bool Finished { get; private set; }
     internal int Counter => _counter;
+    internal int SubId { get; private set; }
+    internal int State => _initialized ? 1 : 0;
+    internal int Angle => _angle;
+    internal int Speed => _speed;
+    internal Vector2 PrecisePosition => _precisePosition;
     internal int Palette { get; private set; }
 
     internal void Initialize(
@@ -42,6 +48,7 @@ internal sealed partial class ShootingGalleryTargetDebris
         Palette = spawn.TargetType < 2
             ? record.BluePalette
             : record.RedPalette;
+        SubId = spawn.TargetType < 2 ? 4 : 5;
         Image source = OracleGraphicsCache.LoadImage(
             AgesGameContent.AssetRoot + $"gfx/{record.Sprite}.png");
         _texture = OracleOamCompositor.BuildOamTexture(
@@ -52,9 +59,13 @@ internal sealed partial class ShootingGalleryTargetDebris
         _runtime = runtime;
         _precisePosition = spawn.Position;
         Position = OracleObjectMath.ToPixelPosition(_precisePosition);
-        _angle = record.Angle(spawn.AngleIndex);
-        _speed = record.Speed;
-        _counter = record.Lifetime;
+        // PART_BALL initially writes the index, not its diagonal angle.
+        _angle = spawn.AngleIndex;
+        _initialAngle = record.Angle(spawn.AngleIndex);
+        _initialSpeed = record.Speed;
+        _lifetime = record.Lifetime;
+        _speed = _counter = 0;
+        Visible=false;
         QueueRedraw();
     }
 
@@ -66,6 +77,12 @@ internal sealed partial class ShootingGalleryTargetDebris
         {
             // state 0 initializes graphics/counter/angle and returns.
             _initialized = true;
+            _angle = _initialAngle;
+            _speed = _initialSpeed;
+            _counter = _lifetime;
+            ZIndex = ObjectDrawPriority.FromVisible(0xc1);
+            Visible=true;
+            QueueRedraw();
             return;
         }
 

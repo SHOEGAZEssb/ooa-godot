@@ -134,11 +134,10 @@ internal sealed class ZeldaRescueActor : RoomCutsceneCommandHost, IRoomEntity, I
     public override bool TryConsumeActorButton(CutsceneActorId actor)
     {
         bool pressed = _binding.ConsumeButton();
-        if (pressed) Context.Player.ApplyInteractionInvincibility(0x80);
         return pressed;
     }
     public override void SetActorButtonSensitive(string actor) => _binding.EnableButton();
-    public override void InitializeActorCollisionRadii(string actor) => _actor.InitializeCollisionRadii();
+    public override void InitializeActorCollisionRadii(string actor) => _actor.InitializeCollisionRadii(OracleGame.Ages);
     public override void SetInputEnabled(bool enabled) => _owner.SetInput(enabled);
     public override void ShowText(int id, string message, int? position) => Context.ShowDialogue(message, position, sourceTextId: id);
     public override void SetActorAnimation(string actor, int animation, string encodedAnimation) => _actor.SetScriptAnimation(encodedAnimation);

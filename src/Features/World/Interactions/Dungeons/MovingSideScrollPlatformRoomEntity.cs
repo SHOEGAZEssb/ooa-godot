@@ -26,10 +26,24 @@ internal sealed partial class MovingSideScrollPlatformRoomEntity :
     bool IPlayerRideableRoomEntity.LinkRiding => _linkRiding;
     internal bool LinkRiding => _linkRiding;
     internal int CommandIndex => _commandIndex;
+    internal MovingSideScrollPlatformRecord MovementRecord => _record;
+    internal MovingSideScrollPlatformCommand CurrentCommand => _record.Commands[_commandIndex];
+    internal int NativeState => !_initialized ? 0 : CurrentCommand.Direction switch
+    {
+        MovingSideScrollPlatformDirection.Up => 8,
+        MovingSideScrollPlatformDirection.Right => 9,
+        MovingSideScrollPlatformDirection.Down => 10,
+        MovingSideScrollPlatformDirection.Left => 11,
+        _ => 12
+    };
+    internal int NativeMovementAngle => _angle;
     internal int WaitCounter => _waitCounter;
     internal int CurrentAnimationIndex => AnimationIndex;
     internal Vector2 PrecisePosition => _precisePosition;
     public bool UpdatesDuringDialogue => !_initialized;
+    // $a1 never sets the always-update bit. Only state zero is admitted
+    // when updateInteractions samples wDisabledObjects bit 1.
+    public bool UpdatesDuringRoomEntityFreeze => !_initialized;
 
     internal MovingSideScrollPlatformRoomEntity(
         Vector2 position,
@@ -42,7 +56,7 @@ internal sealed partial class MovingSideScrollPlatformRoomEntity :
         _record = record;
         Name =
             $"MovingSideScrollPlatform_{record.SubId:x2}_{position.X}_{position.Y}";
-        ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex;
+        ZIndex = ObjectDrawPriority.BehindLinkZIndex; // state 0: objectSetVisible82.
         // directions $01-$03 use 48-pixel OAM layouts. The fixed 32x32
         // compositor clips their long axis and makes the source collision
         // radii appear oversized, so preserve the complete positioned frame.

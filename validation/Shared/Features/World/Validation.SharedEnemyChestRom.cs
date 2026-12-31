@@ -81,6 +81,23 @@ public sealed partial class ValidationRoot
                 {
                     native.AdvanceInteractions(entities.FrameCounter);updates++;
                     bool deleted=native.ReadNativeByte(address)==0;
+                    if(!deleted)
+                    {
+                        var gameplay=seasons?session!.Engine!:host._gameplaySession!;
+                        var captured=TasObjectSlots.Capture(gameplay,player,true).Slots["interaction"][entities.InteractionSlots.RequireIndex(chest)];
+                        foreach(var (field,value) in new (string,int)[] {
+                            ("enabled",native.ReadNativeByte(address)), ("id",native.ReadNativeByte(address+1)),
+                            ("subid",native.ReadNativeByte(address+2)), ("state",native.ReadNativeByte(address+4)),
+                            ("counter1",native.ReadNativeByte(address+6)),
+                            ("x_fixed",native.Word(address+0x0c)), ("y_fixed",native.Word(address+0x0a)) })
+                            FailIf(!captured.fields.TryGetValue(field,out object? actual) || actual is null || Convert.ToInt32(actual)!=value,
+                                $"{game}: native enemy chest {field} differs at update {updates}.");
+                        if(chest.NativeRadii is not null)
+                            FailIf(Convert.ToInt32(captured.fields["collision_radius_y"])!=native.ReadNativeByte(address+0x26) ||
+                                Convert.ToInt32(captured.fields["collision_radius_x"])!=native.ReadNativeByte(address+0x27),
+                                $"{game}: actual enemy chest pushout radii differ.");
+                    }
+
                     FailIf(chest.Finished!=deleted || !deleted && chest.Counter!=native.ReadNativeByte(address+6) ||
                         room.Layout[packed]!=native.ReadNativeByte(0xcf00+packed),
                         $"{game}/collected{collected}/batch{batched}/update{updates}: enemy chest counter/deletion/tile differs: counter{chest.Counter}/{native.ReadNativeByte(address+6)}, deleted{chest.Finished}/{deleted}, tile${room.Layout[packed]:x2}/${native.ReadNativeByte(0xcf00+packed):x2}.");
