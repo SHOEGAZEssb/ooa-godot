@@ -255,7 +255,7 @@ jobs:
               for row in islice(read_updates(path,start_index=195375),69):
                   state=row.get("state",row)
                   selected={}
-                  for pool, slots in state.get("object_slots",{}).items():
+                  for pool, slots in (state.get("object_slots") or {}).items():
                       for slot in slots:
                           if not slot.get("occupied"): continue
                           fields=slot.get("fields",{})
@@ -293,7 +293,7 @@ jobs:
                   result.append({"update":row["update"],"group":gameplay.get("group"),"room":gameplay.get("room"),"gfx":gfx,
                       "active": [{ "pool":pool, "address":slot["address"],"id":slot.get("fields",{}).get("id"),
                       "subid":slot.get("fields",{}).get("subid"),"state":slot.get("fields",{}).get("state")}
-                      for pool,slots in state.get("object_slots",{}).items() for slot in slots if slot.get("occupied")]})
+                      for pool,slots in (state.get("object_slots") or {}).items() for slot in slots if slot.get("occupied")]})
               rows[side] = list(result)
           out.write_text(json.dumps(rows, separators=(",",":")))
           PYGFX
