@@ -74,6 +74,21 @@ internal sealed partial class NativeRomAssets
 
         rows.Clear().Append("# label\tvalues\n");
         Range("screenFlashingData@data4", 8);
+        Range("flameOfDestructionCutscene_state1@warpDest", 5);
+        // ld bc,room / ld a,scrollX, ld (hl),n for each ball coordinate, ld bc,yx.
+        Operands("bank3CutsceneLoadRoomOfRites", (1, 0x01), (2, null), (12, 0x3e));
+        Operands("enemyCode7c@state1", (20, 0x36), (24, 0x36), (28, 0x36));
+        Operands("seasonsFunc_0e_5523", (3, 0x01), (4, null));
+        void Operands(string label, params (int Offset, int? Opcode)[] fields)
+        {
+            rows.Append(label).Append('\t');
+            rows.AppendJoin(',', fields.Select(field =>
+            {
+                if (field.Opcode is int op && Operand(label, field.Offset) != op)
+                    throw new System.IO.InvalidDataException($"{label}+${field.Offset:x2} expected opcode ${op:x2}.");
+                return Operand(label, field.Offset + 1);
+            })).Append('\n');
+        }
         Range("interactionCodeb0@positions", 10);
         Range("loadInteracIdb4@subid6", 6);
         Range("twinrovaWitches_getOamFlags@oamFlagsData", 8);

@@ -145,9 +145,7 @@ internal sealed partial class MagnetBall : DungeonInteractionVisualEntity, IRoom
             return;
         }
         if (memory.ReadWramByte(Base + 3) == 0) _collisionEnabled = false;
-        var terrain = _session.Room.GetTerrainInfo(Position).Type;
-        bool hazard = terrain is TerrainType.Hole or TerrainType.Water or TerrainType.Lava;
-        if (!hazard)
+        if (GroundHazard() == HazardType.None)
             StaticObjectState.Write(memory, _source with { X = Math.Clamp((int)Position.X, 24, 216), Y = Math.Clamp((int)Position.Y, 24, 152) });
         var radii = link.NativeLinkCollisionRadii;
         if ((memory.ReadField("wLinkInAir") & 0x80) == 0 && link.NativeDispatchState == 1 &&
@@ -200,10 +198,12 @@ internal sealed partial class MagnetBall : DungeonInteractionVisualEntity, IRoom
         {
             Coast(ref _vertical);
             Coast(ref _horizontal);
-            if (hazard)
+            // itemCode29 saves before movement but tests for a drop after both axes coast.
+            var hazard = GroundHazard();
+            if (hazard != HazardType.None)
             {
                 StaticObjectState.Write(memory, _source);
-                _session.Entities.SpawnItemHazardEffect(Position, terrain == TerrainType.Water ? HazardType.Water : HazardType.Hole);
+                _session.Entities.SpawnItemHazardEffect(Position, hazard == HazardType.Water ? HazardType.Water : HazardType.Hole);
                 Finished = true;
                 Visible = false;
             }
@@ -214,6 +214,10 @@ internal sealed partial class MagnetBall : DungeonInteractionVisualEntity, IRoom
                 enemy.PreventPassingGroundObject(Position, Radius, Radius);
         Publish();
     }
+
+    // objectCheckIsOnHazard samples five pixels below the center, only on the ground.
+    private HazardType GroundHazard() => _z < 0 ? HazardType.None :
+        _session.Room.GetTerrainInfo(Position + Vector2.Down * 5).Hazard;
 
     private void Publish()
     {

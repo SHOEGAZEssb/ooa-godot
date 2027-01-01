@@ -43,8 +43,9 @@ internal sealed partial class DigdoggerCharacter : EnemyCharacter
     internal static MultipartBossSpawner Spawner(Vector2 position, RoomEntityManager world, OracleRoomData room,
         EnemyCombatSourceDescriptor source) => new(world, source, 2, enabled =>
     {
-        var ball = new DigdoggerCharacter(world, room, new(0xd8, 0x28), source with
-            { SubId = Ball, ObjectFlags = EnemyCombatSourceDescriptor.Uncounted }) { _z = -24 << 8 };
+        var spike = UnicornsCaveData.Shared.SpikeBall;
+        var ball = new DigdoggerCharacter(world, room, spike.Position, source with
+            { SubId = Ball, ObjectFlags = EnemyCombatSourceDescriptor.Uncounted }) { _z = spike.ZFixed };
         var eye = new DigdoggerCharacter(world, room, position, source with { SubId = Eye });
         eye._ball = ball;
         ball._eye = eye;

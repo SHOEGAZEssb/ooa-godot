@@ -406,8 +406,8 @@ public sealed partial class RoomEntityManager : IDisposable
 			fire.SetPaletteOverride(_activeObjectPaletteOverride);
 		else if (entity.PresentationNode is RamrockPart part)
 			part.Animation.SetPaletteOverride(_activeObjectPaletteOverride);
-		else if (entity is TwinrovaFlameRoomEntity flame)
-			flame.ApplyNativePalette(_activeObjectPaletteOverride);
+		else if (entity is IRitesPaletteActor actor)
+			actor.ApplyNativePalette(_activeObjectPaletteOverride);
 		else if (entity is CompanionCreditsRoomEntity companion)
 			companion.ApplyNativePalette(_activeObjectPaletteOverride);
 		else if(entity is LinkedLeadInActorRoomEntity or TwinrovaKidnapRoomEntity or RoomOfRitesZeldaActor&&entity.Node is NpcCharacter npc&&_activeObjectPaletteOverride is not null)
@@ -2581,7 +2581,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		rooms.ClearScreenVariables();
 	}
 
-	private void ClearNativeObjectBank(Player player)
+	internal void ClearNativeObjectBank(Player player)
 	{
 		player.ClearNativeItemParents();
 		Clear();

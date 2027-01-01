@@ -52,13 +52,13 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     internal bool MenuOpeningAvailable => Transitions.GameplayMenusAvailable && Opening?.Fading != true && !Dialogue.IsOpen &&
         !Link.GaleActive && !Link.IsDying && Memory.ReadField("wLinkPlayingInstrument") == 0 &&
         Opening?.NativeLink.Active != true && !Entities.PlayerMenusDisabled && !Link.ElectricShockActive;
-    internal bool DebugOpeningAvailable => Opening?.Fading != true &&
+    internal bool DebugOpeningAvailable => _flames == null && Opening?.Fading != true &&
         Opening?.NativeLink.Active != true && Opening?.Screen.Visible != true;
     // shortcut: Opening actor state is not serialized; add an event snapshot before permitting earlier captures.
     internal static bool SupportsDebugCheckpoint(OracleSaveData save, int group, int room) =>
         save.HasGlobalFlag(GlobalFlag.IntroDone) && GameplayInitialization.SelectFileEntry(save) == FileEntryRoute.Checkpoint &&
         !SeasonsRoomContent.RequiresLinkedImpaScene(group, room, save);
-    internal bool CanCaptureDebugState => Phase == SeasonsOpeningPhase.Complete &&
+    internal bool CanCaptureDebugState => _flames == null && Phase == SeasonsOpeningPhase.Complete &&
         SupportsDebugCheckpoint(Save, Rooms.ActiveGroup, RoomId);
     internal int AnimationTicks { get; set; }
     private NewGameIntroScreen? _pregameScreen;
@@ -69,7 +69,8 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     private DungeonEssenceEvent? _essenceEvent;
     private bool _foregroundScroll, _foregroundTransition, _arrivalPaletteAdvanced, _foregroundOrdinaryArrivalPass;
     private bool _foregroundCollisions;
-    internal bool CallsOrdinaryGameplay => Opening?.CallsOrdinaryGameplay ?? true;
+    private FlamesOfDestruction? _flames;
+    internal bool CallsOrdinaryGameplay => _flames == null && (Opening?.CallsOrdinaryGameplay ?? true);
     internal bool ButtonConsumed { get; private set; }
 
     internal void BindControllers(GameplaySession engine)
@@ -179,6 +180,11 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         _foregroundTransition = Transitions.IsTransitioning;
         _foregroundOrdinaryArrivalPass = Transitions.NativeOrdinaryArrivalPass;
         _foregroundCollisions = CallsOrdinaryGameplay && !Transitions.SubrosiaWarpActive;
+        if (_flames is { Returning: false } scene)
+        {
+            scene.Advance();
+            return scene.Returning ? GameplayForegroundMode.Handled : GameplayForegroundMode.ObjectsOnly;
+        }
         Opening?.AdvanceFade();
         _arrivalInitializing = _arrival?.InitializingRoom == true;
         _arrivalVisiting = _arrival?.VisitingRoom == true;
@@ -216,7 +222,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         return GameplayObjectUpdateMode.ForegroundOnly;
     }
 
-    bool IGameplayForegroundPhases.StatusBarUpdatesAllowed => Opening?.Screen.Visible != true;
+    bool IGameplayForegroundPhases.StatusBarUpdatesAllowed => _flames == null && Opening?.Screen.Visible != true;
     // bank1.s:cutscene01 reaches collisions only after getNextActiveRoom returns NC.
     bool IGameplayForegroundPhases.ObjectCollisionsAllowed => _foregroundCollisions && CallsOrdinaryGameplay &&
         !_foregroundScroll && !Transitions.IsTransitioning && !Transitions.RoomExitPending;
@@ -230,7 +236,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
 
     private void UpdateRoomAnimation()
     {
-        if (!_foregroundScroll && Opening?.Screen.Visible != true && Room.UpdateAnimation(++AnimationTicks)) RoomView.SetRoom(Room);
+        if (_flames == null && !_foregroundScroll && Opening?.Screen.Visible != true && Room.UpdateAnimation(++AnimationTicks)) RoomView.SetRoom(Room);
     }
 
     bool IGameplayObjectPhases.PrepareObjectUpdate(double delta)
@@ -246,6 +252,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
 
     bool IGameplayObjectPhases.HandleSpecialLinkUpdate()
     {
+        if (_flames != null && !Link.NativeObjectSlotAllocated) return true;
         // states $06 and $0e still update the fall animation and visibility during a scroll.
         if (Transitions.ScrollActive)
         {
@@ -271,6 +278,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     bool IGameplayObjectPhases.AdvanceWarpEffects => !_arrivalPaletteAdvanced;
     bool IGameplayObjectPhases.UpdateRoomInteractions(double delta, bool resuming)
     {
+        if (_flames != null) return true;
         Interactions.Update(delta, Link);
         _essenceEvent?.UpdateFrame();
         return true;
@@ -290,6 +298,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         !_foregroundScroll && (!_foregroundTransition && !Transitions.IsTransitioning || _foregroundOrdinaryArrivalPass);
     void IGameplayForegroundPhases.AfterCutsceneRequests(double delta)
     {
+        if (_flames != null) return;
         if (_arrivalInitializing || _arrivalVisiting || Transitions.BeginRequestedNativeWarp(Link)) return;
         if (!_foregroundTransition && Transitions.BeginMountedWarp()) return;
         if (!_foregroundScroll && !_foregroundTransition && !Transitions.IsTransitioning)
@@ -304,8 +313,8 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     {
         if (index == FlamesOfDestruction.Cutscene)
         {
-            Entities.InteractionSlots.OccupiedSlots().Select(slot => slot.Entity)
-                .OfType<FlamesOfDestruction>().Single().StartCutscene();
+            _flames = Entities.InteractionSlots.OccupiedSlots().Select(slot => slot.Entity)
+                .OfType<FlamesOfDestructionTrigger>().Single().CreateCutscene();
             return;
         }
         if (index is not (0x06 or 0x0e)) throw new NotSupportedException($"bank1: unbound Seasons cutscene ${index:x2}.");
@@ -375,17 +384,24 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     private void ApplyGameplayPresentation(bool bottom, bool logicalVisitComplete)
     {
         var screen = Opening?.Screen;
-        bool fullScreen = screen?.Visible == true;
+        if (_flames is { Returning: true, InRites: false })
+        {
+            _flames = null;
+            Memory.SetWramByte(NativeCutsceneRequest.IndexAddress, 1);
+            Hud.ShowStatusBar();
+        }
+        bool fullScreen = screen?.Visible == true || _flames?.InRites == true;
         int top = ApplyHudPlacement(bottom, fullScreen);
         Transitions.NativeRoomUsesFullScreen = fullScreen;
-        Transitions.CutsceneCameraFrozen = fullScreen;
+        Transitions.CutsceneCameraFrozen = fullScreen || _flames != null;
         Transitions.SetGameplayScreenTop(top);
-        if (screen is { Visible: true }) Transitions.SetCutsceneCameraOrigin(new(screen.CameraX,screen.CameraY));
+        if (_flames?.InRites == true) Transitions.SetCutsceneCameraOrigin(new(UnicornsCaveData.Shared.Rites.CameraX, 0));
+        else if (screen is { Visible: true }) Transitions.SetCutsceneCameraOrigin(new(screen.CameraX,screen.CameraY));
         else if (logicalVisitComplete) Transitions.UpdateCamera();
     }
     private bool HasNeighbor(Vector2 sample) => RoomExitsEnabled &&
         Transitions.HasNeighborFor(sample);
-    private bool RoomExitsEnabled => Opening is null || Opening.Phase == SeasonsOpeningPhase.Troupe;
+    private bool RoomExitsEnabled => _flames == null && (Opening is null || Opening.Phase == SeasonsOpeningPhase.Troupe);
     internal void CheckRoomExit()
     {
         if (RoomExitsEnabled)

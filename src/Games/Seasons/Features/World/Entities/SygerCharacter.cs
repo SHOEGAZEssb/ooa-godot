@@ -54,6 +54,13 @@ internal sealed partial class SygerCharacter : EnemyCharacter
 
     internal void Update(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
+        int previousHeight = ZHigh;
+        UpdateState(frame, spawns);
+        if (ZHigh != previousHeight) QueueRedraw();
+    }
+
+    private void UpdateState(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+    {
         if (State == 0)
         {
             ConsumeNativeStandardInit(_world.Random);
@@ -153,7 +160,7 @@ internal sealed partial class SygerCharacter : EnemyCharacter
                 return;
             case 10:
                 if (--_wait == 0) { BeginPattern(); return; }
-                if (!OracleObjectMath.UpdateSpeedZ(ref _z, ref _speedZ, 18)) MoveTo(new(120, 56));
+                if (!OracleObjectMath.UpdateSpeedZ(ref _z, ref _speedZ, 18)) MoveTo(_data.SygerJumpTarget);
                 else
                 {
                     _world.OnSoundRequested(SoundId.SndEnemyJump);

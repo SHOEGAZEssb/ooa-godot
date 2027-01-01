@@ -66,8 +66,14 @@ internal sealed class SeasonsOpeningData
     {
         string source = _forestExit.RequiredString(2);
         byte[] bytes = _forestExit.SplitRequired(1, ',').Select(value => Convert.ToByte(value, 16)).ToArray();
-        if (_forestExit.RequiredString(0) != "forest-exit" || bytes is not [0x80, _, WarpDestinationTransition.Basic, _, 0x83])
-            throw new InvalidDataException($"{source}: opening exit must use the direct-room delayed fade and standing arrival.");
+        if (_forestExit.RequiredString(0) != "forest-exit") throw new InvalidDataException($"{source}: expected forest-exit.");
+        return DelayedStandingWarp(group, room, bytes, source);
+    }
+
+    internal static Warp DelayedStandingWarp(int group, int room, byte[] bytes, string source)
+    {
+        if (bytes is not [0x80, _, WarpDestinationTransition.Basic, _, 0x83])
+            throw new InvalidDataException($"{source}: expected a direct-room delayed fade and standing arrival.");
         // m_HardcodedWarpA stores wWarpTransition separately from wWarpTransition2.
         // $83 requests cutscene03 with the delayed fade; it is not the arrival mode.
         const int fadeDelay = 4;

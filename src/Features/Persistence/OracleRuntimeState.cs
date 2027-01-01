@@ -77,10 +77,13 @@ public sealed class OracleRuntimeState
         }
     }
 
+    // disableLcdAndLoadRoom_body clears this range without the normal camera and Link setup.
+    internal void ClearRoomReloadRange() => ClearSourceRange("wLinkInAir", "wcce9");
+
     internal void ClearRoomReloadGlobals()
     {
         // bank1.clearMemoryOnScreenReload: the two builds have different spans.
-        ClearSourceRange("wLinkInAir", "wcce9");
+        ClearRoomReloadRange();
         if (ReadField("wLinkObjectIndex") != 0xd1) SetField("wLinkObjectIndex", 0xd0);
         SetField("wCameraFocusedObject", ReadField("wLinkObjectIndex"));
         SetField("wCameraFocusedObjectType", 0);

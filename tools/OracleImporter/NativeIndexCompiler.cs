@@ -199,6 +199,8 @@ internal static partial class NativeIndexCompiler
                 "table_511a",
                 "table_554f", "partCode26@table_66d2",
                 "screenFlashingData@data4",
+                "bank3CutsceneLoadRoomOfRites", "flameOfDestructionCutscene_state1@warpDest",
+                "enemyCode7c@state1", "seasonsFunc_0e_5523",
                 "interactionCodeb0@positions",
                 "loadInteracIdb4@subid6",
                 "twinrovaWitches_getOamFlags@oamFlagsData",

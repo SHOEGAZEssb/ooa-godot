@@ -1,10 +1,15 @@
 
 namespace Oracles;
 
+internal interface IRitesPaletteActor
+{
+    void ApplyNativePalette(IReadOnlyDictionary<int, Color[]>? palettes);
+}
+
 // common/interactions/twinrovaFlame.s. Enabled bit 7 admits every initialized
 // flame even during text and object masks; state zero returns before animating.
 internal sealed partial class TwinrovaFlameRoomEntity : DungeonInteractionVisualEntity,
-    IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
+    IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity, IRitesPaletteActor,
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
@@ -17,7 +22,7 @@ internal sealed partial class TwinrovaFlameRoomEntity : DungeonInteractionVisual
     public bool Finished { get; private set; }
     public bool UpdatesDuringDialogue => true;
     public bool UpdatesDuringRoomEntityFreeze => true;
-    internal void ApplyNativePalette(IReadOnlyDictionary<int, Color[]>? palettes) => SetNativePalette(palettes);
+    void IRitesPaletteActor.ApplyNativePalette(IReadOnlyDictionary<int, Color[]>? palettes) => SetNativePalette(palettes);
     internal TwinrovaFlameRoomEntity(OracleSaveData save, int group, int room, int subid,
         (Vector2 Position, DungeonInteractionVisual Visual, int SaveRoom, int SaveAdd) data)
     {
@@ -29,6 +34,15 @@ internal sealed partial class TwinrovaFlameRoomEntity : DungeonInteractionVisual
     private void Initialize()
     {
         if (State != 0) return;
+        if (_save.Game == OracleGame.Seasons)
+        {
+            // the linked Room of Rites uses the first two unguarded ritual flames.
+            if (Subid is not (3 or 4)) throw new NotSupportedException($"INTERAC $b0:${Subid:x2}.");
+            State = 1;
+            AddAnimationCounter(Subid * 8);
+            Visible = true;
+            return;
+        }
         State = Subid >= 6 ? 2 : 1;
         if (Subid >= 3)
         {

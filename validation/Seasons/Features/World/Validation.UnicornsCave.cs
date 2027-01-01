@@ -28,25 +28,149 @@ public sealed partial class ValidationRoot
                     s.Dialogue.SourceTextId != advice || !s.Save.HasRoomFlag(0, 0x8a, 0x40),
                     $"Expected $0:8a and TX_{advice:x4}, got {s.Rooms.ActiveGroup}:{s.RoomId:x2} and TX_{s.Dialogue.SourceTextId:x4}.");
                 s.Dialogue.Close();
-                if (linked)
-                {
-                    for (int id = 0x5008; id <= 0x500c; id++)
-                    {
-                        for (int i = 0; i < 250 && !s.Dialogue.IsOpen; i++) app.Step(1, Vector2.Zero);
-                        FailIf(s.Dialogue.SourceTextId != id, $"Expected linked TX_{id:x4}, got {s.Dialogue.SourceTextId:x4}.");
-                        s.Dialogue.Close();
-                    }
-                }
-                app.Step(180, Vector2.Zero);
+                if (linked) CheckFlamesOfDestruction(s, app);
+                for (int i = 0; i < 180 && (s.DisabledObjects != 0 || s.Transitions.IsTransitioning || s.Fading); i++)
+                    app.Step(1, Vector2.Zero);
                 FailIf(linked != s.Save.HasGlobalFlag(SeasonsGlobalFlag.FlamesOfDestructionSeen) || s.RoomId != 0x8a,
                     $"D5 linked scene flag or warp failed at {s.RoomId:x2}.");
-                FailIf(s.DisabledObjects != 0 || s.Hud.StatusBarHidden || s.Fading, "D5 Maku must release controls and HUD.");
+                FailIf(s.DisabledObjects != 0 || s.Hud.StatusBarHidden || !s.Hud.Visible || !s.Link.Visible ||
+                    !s.Link.NativeObjectSlotAllocated || s.Fading || s.Transitions.NativeRoomUsesFullScreen ||
+                    s.Entities.NativeObjectPalettes != null ||
+                    s.Entities.Entities<TwinrovaFlameRoomEntity>().Count != 0 || s.Entities.Entities<RitesWitch>().Count != 0,
+                    "D5 Maku must release controls, HUD and the Room of Rites actors.");
+                var before = s.Link.Position;
+                app.Step(2, Vector2.Down);
+                FailIf(s.Link.Position.Y <= before.Y, "Link must be able to walk away after the D5 return.");
                 s.DebugTravel(4, 0x88);
                 app.Step(4, Vector2.Zero);
                 FailIf(s.Entities.Entities<DungeonEssence>().Any(e => e.Visible), "Nurturing Warmth returned after collection.");
             }
             finally { root.Free(); }
         }
+    }
+
+    private static void CheckFlamesOfDestruction(SeasonsGameplaySession s, ApplicationValidationFixture app)
+    {
+        for (int i = 0; i < 250 && s.Memory.ReadWramByte(0xc2ef) != 0x10; i++) app.Step(1, Vector2.Zero);
+        FailIf(s.Memory.ReadWramByte(0xc2ef) != 0x10 || s.RoomId != 0x8a, "Expected CUTSCENE $10 outside D5.");
+        var rom = new FrontendRom(OracleGame.Seasons) { VramDmaTransfersEnabled = true };
+        rom.LoadHudGraphics(); // common gameplay palettes survive the room load.
+        rom[0xc2ef] = 0x10;
+        rom[0xcc4c] = 0x8a;
+        rom[0xcc48] = rom[0xcd17] = 0xd0;
+        rom[0xc6a2] = rom[0xc6a3] = 12;
+        rom[0xcd00] = rom[0xcd04] = 2; // already standing outside, no pending screen load.
+        rom[0xd000] = 1;
+        int nextText = 0x5008;
+        var displayedSprites = new int[8, 4];
+        for (int tick = 0; tick < 480; tick++)
+        {
+            rom.AdvancePalette();
+            rom.Call(0x5c31, 1); // cutscene10, including graphics, objects and applyWarpTransition2.
+            app.Step(1, Vector2.Zero);
+            int step = rom[0xcbb3];
+            string where = $"Flame of Destruction +{tick} step {s.Memory.ReadField("wGenericCutscene.cbb3")}/{step}, " +
+                $"room {s.Rooms.ActiveGroup}:{s.RoomId:x2}/{rom[0xcc49]}:{rom[0xcc4c]:x2}, palette {s.Transitions.NativePaletteFadeOffset}/{rom[0xc4ab]}:{rom[0xc2ff]:x2}.";
+            if (rom[0xc2ef] == 3)
+            {
+                CheckRitesPixels(s, rom, displayedSprites, where);
+                FailIf(nextText != 0x500d || !s.Save.HasGlobalFlag(SeasonsGlobalFlag.FlamesOfDestructionSeen) ||
+                    !s.Transitions.IsTransitioning || s.Memory.ReadField("wRoomStateModifier") != rom[0xcc4e] ||
+                    s.Transitions.ActiveWarpDestinationPosition != rom[0xcc66] ||
+                    s.Memory.ReadField("wMenuDisabled") != 0 || s.Memory.ReadWramByte(0xc2ef) != rom[0xc2ef], where);
+                // cutscene03 polls the palette before the terminal visit releases the room load.
+                for (int visit = 1; visit <= 140; visit++)
+                {
+                    rom.Call(0x59e7, 1);
+                    rom.AdvancePalette();
+                    app.Step(1, Vector2.Zero);
+                    FailIf(s.Rooms.ActiveGroup != rom[0xcc49] || s.RoomId != rom[0xcc4c] ||
+                        s.Transitions.NativeRoomUsesFullScreen != (rom[0xcc49] == 5),
+                        $"D5 return warp +{visit} room {s.Rooms.ActiveGroup}:{s.RoomId:x2}/{rom[0xcc49]}:{rom[0xcc4c]:x2}.");
+                    if (rom[0xcc49] == 0) return;
+                }
+                throw new InvalidOperationException("CUTSCENE $03 never reloaded the D5 entrance.");
+            }
+            FailIf(s.Memory.ReadField("wCutsceneState") != rom[0xcc03] || s.Memory.ReadField("wGenericCutscene.cbb3") != step ||
+                s.Memory.ReadField("wGenericCutscene.cbb5") != rom[0xcbb5] || s.Memory.ReadField("wMenuDisabled") != rom[0xcc02] ||
+                s.Rooms.ActiveGroup != rom[0xcc49] || s.RoomId != rom[0xcc4c] || s.Link.NativeObjectSlotAllocated ||
+                s.Entities.EntityAdapters<FlamesOfDestructionTrigger>().Any() || s.Save.HasGlobalFlag(SeasonsGlobalFlag.FlamesOfDestructionSeen) ||
+                s.Transitions.NativePaletteFadeActive != (rom[0xc4ab] != 0) ||
+                rom[0xc4ab] != 0 && s.Transitions.NativePaletteFadeOffset != -unchecked((sbyte)rom[0xc2ff]), where);
+            if (step >= 2)
+            {
+                FailIf(!s.Transitions.NativeRoomUsesFullScreen || s.Hud.Visible || s.Link.Visible ||
+                    s.Memory.ReadField("wScrollMode") != rom[0xcd00] ||
+                    s.Transitions.WorldToGameplayScreen(Vector2.Zero) != new Vector2(-rom[0xffaa], 0) ||
+                    s.Entities.Entities<TwinrovaFlameRoomEntity>().Count != (step < 4 ? 1 : 2) ||
+                    s.Entities.Entities<RitesWitch>().Count != (step < 7 ? 0 : 2), where);
+                if (step == 3) CheckSeasonsTilePixels(s.Room, rom, 0x47, 0, useRoomMap: true);
+                CheckRitesPixels(s, rom, displayedSprites, where);
+            }
+            if (rom[0xcba0] != 0)
+            {
+                FailIf(!s.Dialogue.IsOpen || s.Dialogue.SourceTextId != nextText, $"{where} expected TX_{nextText:x4}.");
+                nextText++;
+                s.Dialogue.Close();
+                rom[0xcba0] = 0;
+            }
+            else FailIf(s.Dialogue.IsOpen, $"{where} premature dialogue.");
+        }
+        throw new InvalidOperationException("CUTSCENE $10 did not reach its return warp.");
+    }
+
+    private static void CheckRitesPixels(SeasonsGameplaySession s, FrontendRom rom, int[,] displayedSprites, string where)
+    {
+        int ColorAt(int address) => (rom.BankByte(2, address) | rom.BankByte(2, address + 1) << 8) & 0x7fff;
+        static int Rgb(Color c) => Mathf.RoundToInt(c.R * 31) | Mathf.RoundToInt(c.G * 31) << 5 | Mathf.RoundToInt(c.B * 31) << 10;
+        // latch only dirty palettes. The terminal visit clears source masks without uploading colors.
+        if (rom[0xffa4] != 0)
+        {
+            using var image = s.Room.RenderBackground();
+            for (int y = 0; y < 144; y += 7)
+            for (int x = 40; x < 200; x += 7)
+            {
+                int map = 0xd800 + y / 8 * 32 + x / 8;
+                int flags = rom.BankByte(3, map + 0x400), slot = flags & 7;
+                if ((rom[0xffa4] & (1 << slot)) == 0) continue;
+                int tile = (sbyte)rom.BankByte(3, map);
+                int address = 0x9000 + tile * 16 + ((flags & 0x40) == 0 ? y % 8 : 7 - y % 8) * 2;
+                int bit = (flags & 0x20) == 0 ? 7 - x % 8 : x % 8, bank = (flags >> 3) & 1;
+                int shade = ((rom.VramByte(bank, address) >> bit) & 1) | (((rom.VramByte(bank, address + 1) >> bit) & 1) << 1);
+                int expected = ColorAt(((rom[0xffa6] & (1 << slot)) != 0 ? 0xdf80 : 0xde80) + slot * 8 + shade * 2);
+                int actual = Rgb(image.GetPixel(x, y));
+                FailIf(actual != expected, $"{where} BG {x},{y} slot {slot} shade {shade} RGB5 {actual:x4}/{expected:x4}.");
+            }
+        }
+        for (int slot = 0; slot < 8; slot++)
+        {
+            if ((rom[0xffa5] & (1 << slot)) == 0) continue;
+            int palette = ((rom[0xffa7] & (1 << slot)) != 0 ? 0xdfc0 : 0xdec0) + slot * 8;
+            for (int shade = 1; shade <= 3; shade++) displayedSprites[slot, shade] = ColorAt(palette + shade * 2);
+        }
+        int page = 0xd240;
+        foreach (var actor in s.Entities.Entities<DungeonInteractionVisualEntity>())
+        {
+            int slot = actor.RenderBasePalette;
+            FailIf(!actor.Visible || rom[page + 1] != (actor is RitesWitch ? 0xb4 : 0xb0) ||
+                actor.Position != new Vector2(rom[page + 13], rom[page + 11]) ||
+                actor.AnimationCounter != rom[page + 32],
+                $"{where} actor ${page:x4} at {actor.Position}/{rom[page + 13]},{rom[page + 11]}, " +
+                $"animation {actor.AnimationCounter}/{rom[page + 32]}.");
+            page += 0x100;
+            if ((rom[0xffa5] & (1 << slot)) == 0 && rom[0xc2ef] != 3) continue;
+            using var image = actor.CurrentTexture.GetImage();
+            for (int y = 0; y < image.GetHeight(); y++)
+            for (int x = 0; x < image.GetWidth(); x++)
+            {
+                var pixel = image.GetPixel(x, y);
+                if (pixel.A == 0) continue;
+                int rgb = Rgb(pixel);
+                FailIf(rgb != displayedSprites[slot, 1] && rgb != displayedSprites[slot, 2] && rgb != displayedSprites[slot, 3],
+                    $"{where} OBJ {slot} RGB5 {rgb:x4} outside the displayed palette.");
+            }
+        }
+        rom[0xffa4] = rom[0xffa5] = 0;
     }
 
     [Godot.IgnoreMember]
@@ -86,6 +210,71 @@ public sealed partial class ValidationRoot
     {
         foreach (int lateralOffset in new[] { 0, 12, 13 })
             CheckGloveAlignment(lateralOffset);
+    }
+
+    [Godot.IgnoreMember]
+    private void ValidateSeasonsUnicornsCaveMagnetHazardRom()
+    {
+        foreach (byte tile in new byte[] { 0xf3, 0xfd })
+        foreach (bool leaving in new[] { false, true })
+        {
+            var root = StartSeasonsAfterImpa(false);
+            try
+            {
+                var s = root._seasonsGameplay!;
+                var app = new ApplicationValidationFixture(root);
+                s.Inventory.GiveTreasure(TreasureId.MagnetGloves, 0);
+                s.Inventory.EquipA(TreasureId.MagnetGloves);
+                StaticObjectState.LoadDungeon(s.Memory, 5);
+                s.DebugTravel(4, 0x89);
+                s.Link.WarpTo(new(136, 88));
+                s.Link.Face(Vector2I.Up);
+                app.Step(2, Vector2.Zero);
+                // stage a single hazard at either side of the y=$30 boundary in the ball lane.
+                s.Room.SetPositionTileAndCollision(new(136, leaving ? 40 : 56), tile, 0, s.AnimationTicks);
+                var rom = new BraceletRom(s.Room, new(136, 88), 0, -1, game: OracleGame.Seasons);
+                rom.LoadSave(s.Save);
+                rom.LoadDungeon(5);
+                rom.InitializeWalkingAnimation();
+                rom[0xd009] = 0xff;
+                rom[0xcc49] = 4;
+                rom[0xcc4c] = 0x89;
+                rom[0xcd00] = rom[0xdd00] = 1;
+                rom[0xdd01] = 0x29;
+                rom[0xdd0b] = 40;
+                rom[0xdd0d] = 136;
+                rom.Word(0xdd16, 0xcd98);
+                // the interaction allocates this item from the room's occupied static record.
+                rom[0xcd9c] = 40;
+                rom[0xcd9d] = 136;
+                int start = s.FrameCounter;
+                for (int tick = 0; tick <= 10; tick++)
+                {
+                    // after nine pulls the center is y=$2a.c0. Coasting carries the +5 probe across $30.
+                    bool held = tick < 9;
+                    rom.UpdateLinkItems(start + tick + 1, held ? 1 : 0, interactions: true);
+                    app.Step(1, Vector2.Zero, held ? ["attack"] : [], tick == 0 ? ["attack"] : []);
+                    bool dropped = rom[0xdd00] == 0;
+                    var ball = s.Entities.Entities<MagnetBall>().SingleOrDefault();
+                    string where = $"Magnet coast ${tile:x2}, leaving={leaving} +{tick}, ball {ball?.Position}/{rom.Word(0xdd0a)/256f}, " +
+                        $"slot {s.Memory.ReadWramByte(0xdd00)}/{rom[0xdd00]}, saved {s.Memory.ReadWramByte(0xcd9c)}/{rom[0xcd9c]}.";
+                    FailIf(dropped != (!leaving && tick >= 9) || dropped != (ball == null) ||
+                        dropped == MagnetBall.SlotOccupied(s.Memory) || s.Memory.ReadWramByte(0xcd9c) != rom[0xcd9c] ||
+                        s.Memory.ReadWramByte(0xcd9d) != rom[0xcd9d] || !dropped && ball!.Position.Y != rom[0xdd0b], where);
+                    var effect = tile == 0xfd ? (Node2D?)s.Entities.Entities<SplashEffect>().SingleOrDefault() :
+                        s.Entities.Entities<FallingDownHoleEffect>().SingleOrDefault();
+                    FailIf(dropped != (effect != null) || dropped && (rom[0xd241] != (tile == 0xfd ? 3 : 15) ||
+                        effect!.Position != new Vector2(rom[0xd24d], rom[0xd24b])),
+                        $"{where} effect {effect?.Position} vs ${rom[0xd241]:x2} at {rom[0xd24d]},{rom[0xd24b]}.");
+                }
+                s.DebugTravel(4, 0x8d);
+                s.DebugTravel(4, 0x89);
+                app.Step(3, Vector2.Zero);
+                FailIf(s.Entities.Entities<MagnetBall>().Single().Position != new Vector2(rom[0xcd9d], rom[0xcd9c]),
+                    $"Magnet ball re-entry after ${tile:x2}, leaving={leaving}.");
+            }
+            finally { root.Free(); }
+        }
     }
 
     private void CheckGloveAlignment(int lateralOffset)
@@ -244,7 +433,7 @@ public sealed partial class ValidationRoot
     }
 
     [Godot.IgnoreMember]
-    private void ValidateSeasonsUnicornsCaveSyger()
+    private async System.Threading.Tasks.Task ValidateSeasonsUnicornsCaveSyger()
     {
         var root = StartSeasonsAfterImpa(false);
         try
@@ -259,6 +448,10 @@ public sealed partial class ValidationRoot
             s.Transitions.SetCutsceneCameraOrigin(new(40, cameraY));
             // stage the native body at the spawner's fixed position. Link is at
             // the bottom camera limit during the room's entrance sequence.
+            // seasonsFunc_0e_5523 loads BC with the fixed return target, low byte X.
+            var bytes = ValidationRom.LoadCleanUs(OracleGame.Seasons);
+            FailIf(UnicornsCaveData.Shared.SygerJumpTarget != new Vector2(bytes.Span[0x39527], bytes.Span[0x39528]),
+                "Syger jump target differs from LD BC at $0e:5526.");
             var native = SharedNativeEnemyReference(s.Rooms, s.Link, SeasonsEnemyId.Syger);
             native[0xd080] = 1;
             native[0xd081] = SeasonsEnemyId.Syger;
@@ -272,9 +465,26 @@ public sealed partial class ValidationRoot
                 app.Step(1, Vector2.Zero);
             var body = s.Entities.Entities<SygerCharacter>().Single(e => e.IsBody);
             var tail = s.Entities.Entities<SygerCharacter>().Single(e => !e.IsBody);
+            var graphics = new LinkCollisionRom(game: OracleGame.Seasons);
+            graphics.Call(0x04e7, bank: 0, accumulator: 0x0f);
+            // spr_syger_1..3, normalized to tile zero.
+            foreach (var (page, address) in new[] { (0x80, 0x7810), (0x82, 0x799f), (0x84, 0x7b46) })
+                graphics.Call(0x064e, speed: 31, angle: 0x6a, bank: 0, objectPage: page,
+                    objectOffset: 0, dataAddress: address, restoresBank: false);
+            int drawnZ = int.MaxValue, heldPoseMoves = 0;
+            Texture2D? drawn = null;
+            Vector2 offset = default;
+            body.Draw += () =>
+            {
+                drawnZ = body.ZHigh;
+                drawn = body.CurrentDrawTexture;
+                offset = body.Animation.CurrentOffset;
+            };
             int impacts = 0;
             for (int tick = 0; tick < 160; tick++)
             {
+                var previousTexture = drawn;
+                int previousHeight = drawnZ;
                 if (tick != 0) app.Step(1, Vector2.Zero);
                 native.AdvanceEnemies(tick + 1);
                 int z = unchecked((short)native.Word(0xd08e));
@@ -283,10 +493,16 @@ public sealed partial class ValidationRoot
                     body.Counter1 != native[0xd086] || tail.Visible != (native[0xd085] == 2),
                     $"Syger entry +{tick}: state {body.Substate}/{native[0xd085]}, height {body.ZFixed}/{z}, " +
                     $"speed {body.SpeedZ}/{speed}, wait {body.Counter1}/{native[0xd086]}, tail {tail.Visible}.");
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                FailIf(drawn == null || drawnZ != (z >> 8), $"Syger entry +{tick} drew height {drawnZ}, ROM {z >> 8}.");
+                CompareObjectPixels(OracleGame.Seasons, native, graphics, drawn!, offset, 0xd080, $"Syger entry +{tick}", 0);
+                if (drawn == previousTexture && previousHeight != drawnZ) heldPoseMoves++;
                 if (z == 0 && native[0xd086] != 89) impacts++;
                 if (native[0xd086] == 89) break;
             }
-            FailIf(impacts < 2 || !tail.Visible, "Syger must bounce and expose its tail through the next update.");
+            FailIf(impacts < 2 || !tail.Visible || heldPoseMoves == 0,
+                "Syger must redraw a held pose in flight, bounce and expose its tail through the next update.");
             int swings = 0;
             for (int tick = 0; tick < 2400 && body.Health > 0; tick++)
             {

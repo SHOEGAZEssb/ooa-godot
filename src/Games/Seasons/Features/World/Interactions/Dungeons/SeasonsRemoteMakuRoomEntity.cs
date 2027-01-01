@@ -138,7 +138,7 @@ internal sealed class SeasonsRemoteMakuRoomEntity(SeasonsGameplaySession session
                 return;
             case "scriptHelp.seasonsFunc_15_576c":
                 if (_state[SubId] == 4 && session.Entities.InteractionSlots.FindFree() >= 0)
-                    session.Entities.AddEntity(new FlamesOfDestruction(session, npcs));
+                    session.Entities.AddEntity(new FlamesOfDestructionTrigger(session, npcs));
                 return;
             default:throw UnsupportedCommand(handler);
         }

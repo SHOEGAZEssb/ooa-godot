@@ -634,6 +634,7 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSeasonsUnicornsCaveDragonScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsUnicornsCaveRewardsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsUnicornsCaveGlovesRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsUnicornsCaveMagnetHazardRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsUnicornsCaveChests, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsUnicornsCaveSyger, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsUnicornsCaveBossScrollRom, requiresRom: true, usesAgesFixture: false);
@@ -641,7 +642,7 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSeasonsUnicornsCaveKeys, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsUnicornsCaveMagnetCrossingRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsUnicornsCavePuzzles, usesAgesFixture: false);
-        RunIsolatedValidation(ValidateSeasonsUnicornsCaveReturn, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsUnicornsCaveReturn, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDancingDragonRooms, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDancingDragonSlingshotPixelsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDancingDragonRollingSpikesRom, requiresRom: true, usesAgesFixture: false);
