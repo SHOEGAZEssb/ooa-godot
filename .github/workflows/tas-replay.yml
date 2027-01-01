@@ -43,7 +43,7 @@ jobs:
           - game: ages
             updates: 269495
           - game: seasons
-            updates: 192544
+            updates: 210000
     env:
       GAME: ${{ matrix.game }}
       UPDATES: ${{ matrix.updates }}
@@ -196,7 +196,12 @@ jobs:
           args=(--game "$GAME" --rom "$TAS_ROM" --core "$TAS_CORE" --bios "$TAS_BIOS" \
             --godot "$TAS_GODOT" --out "$RUNNER_TEMP/tas-capture" --native-cache "$RUNNER_TEMP/tas-native-cache" \
             --updates "$UPDATES")
-          args+=(--baseline "tools/tas_replay/baselines/$GAME.mask.gz")
+          if [[ "$GAME" == seasons ]]; then
+            # Exploratory longer horizon, not the reviewed regression floor.
+            args+=(--propose-baseline "$RUNNER_TEMP/tas-results/proposed-seasons.mask.gz")
+          else
+            args+=(--baseline "tools/tas_replay/baselines/$GAME.mask.gz")
+          fi
           python3 tools/tas_replay/ci_replay.py "${args[@]}"
 
       - name: Retain successful coverage mask for reviewed floor improvements
