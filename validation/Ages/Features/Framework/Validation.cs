@@ -529,6 +529,8 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSeasonsTalkNpcPredicates, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsNpcBranchTimingRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMrsRuulRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateFakeResetMenuRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsSignsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTickTockRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMayorsHouseRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsGoronRingBoxRom, requiresRom: true, usesAgesFixture: false);

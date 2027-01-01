@@ -10,5 +10,5 @@ internal sealed class MtCuccoBusinessScrub(NpcCharacter npc, BusinessScrubDataba
         !CompanionRuntimeState.IsActive(session.Memory, SpecialObjectId.Moosh) &&
         (session.Save.ReadField("wEssencesObtained") & FourthEssence) != 0;
 
-    protected override void OnMerchantInitialized() => ShopRules.SetPriceText(session.Memory, Offer.Price);
+    protected override void OnMerchantInitialized() => session.Memory.TextNumber = Offer.Price;
 }

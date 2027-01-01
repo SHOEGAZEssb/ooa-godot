@@ -656,6 +656,8 @@ use scripts:subrosianScript_nearExitToTempleRemainsNorthsPortal node=1726
 use scripts:subrosianScript_screenRightOfBoomerangSubrosian node=1730
 use scripts:subrosianScript_shopkeeper node=1648
 use scripts:script5690 as=subrosianScript_shopkeeper node=1654
+use scripts:subrosianScript_signsGuy node=1749
+  at 3 group=Count6
 use scripts:subrosianScript_smelterByAutumnTemple node=1601
 use commonScripts:stubScript as=subrosianScript_smelterByAutumnTemple node=0
 use scripts:subrosianScript_smelterText1 node=1604

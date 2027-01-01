@@ -14,7 +14,7 @@
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Interaction IDs `$00-$e7` | 87 | 71 | 67 | 7 | 232 |
-| Expanded placed interaction contexts | 599 | 4 | 432 | 0 | 1035 |
+| Expanded placed interaction contexts | 600 | 4 | 431 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -79,7 +79,7 @@
 | `$2d` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80-$86` | — | — | 1 | R | Horon-stage dialogue and visibility |
 | `$2e` | [fickleGirl](../../external/oracles-disasm/object_code/seasons/interactions/fickleGirl.s) | `$00-$04` | — | — | 0 | R | Sunken-stage dialogue, wand `$8e` and bubbles (PART `$32`) |
 | `$2f` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80` | — | — | 0 | M | — |
-| `$30` | [subrosian](../../external/oracles-disasm/object_code/seasons/interactions/subrosian.s) | `$00, $02-$0f, $12-$13, $15-$26` | — | — | 1 | P | Temple assistant `$00`, talk `$02–$0f/$14–$24` and Strange Brothers during the theft and house visit `$10–$13`. Placements `$25–$26` remain missing. |
+| `$30` | [subrosian](../../external/oracles-disasm/object_code/seasons/interactions/subrosian.s) | `$00, $02-$0f, $12-$13, $15-$26` | — | — | 1 | P | Temple assistant `$00`, talk `$02–$0f/$14–$24`, Strange Brothers `$10–$13` and Sign Ring `$26`. Linked placement `$25` remains missing. |
 | `$31` | [datingRosaEvent](../../external/oracles-disasm/object_code/seasons/interactions/datingRosaEvent.s) | `$00, $02` | — | — | 2 | R | Star Ore search, Ribbon trade, following and date endings |
 | `$32` | [subrosianWithBuckets](../../external/oracles-disasm/object_code/seasons/interactions/subrosianWithBuckets.s) | `$00-$05` | — | — | 0 | R | Bucket Subrosian dialogue and room-layout changes |
 | `$33` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80-$85` | — | — | 1 | P | Speaking bathers `$80/$83`; silent variants missing |
@@ -506,7 +506,7 @@
 | `1:a4` | [R] `$2c:$00/v$00` miscNpcs |
 | `1:a6` | [R] `$47:$01/v$00` shopItem<br>[R] `$47:$03/v$00` shopItem<br>[R] `$47:$04/v$00` shopItem<br>[R] `$46:$00/v$00` shopkeeper |
 | `1:a8` | [R] `$e1:$00/v$00` portalSpawner |
-| `1:a9` | [M] `$30:$26/v$00` subrosian |
+| `1:a9` | [R] `$30:$26/v$00` subrosian |
 | `1:aa` | [R] `$95:$00/v$00` kingMoblin |
 | `1:ab` | [R] `$e1:$00/v$00` portalSpawner<br>[R] `$6b:$17/v$00` miscellaneous1 |
 | `1:ac` | [R] `$4c:$0a/v$00` miscStatusObjects<br>[R] `$4c:$0b/v$00` miscStatusObjects<br>[R] `$4c:$0d/v$00` miscStatusObjects<br>[R] `$4c:$0c/v$00` miscStatusObjects<br>[R] `$e6:$00/v$00` getRodOfSeasons |
@@ -838,6 +838,7 @@
 
 | Scope | Verification status |
 | --- | --- |
+| Sign Ring `$30:$26` in `$3:$a9` | `ValidateSeasonsSignsRom` stages sign totals, room entry, textbox dismissal and slot pressure. It compares approach, first and repeat text, the fake reset, reward timing, control and re-entry against Seasons. `ValidateFakeResetMenuRom` checks menu pixels and sound requests against both ROMs with a direct menu fixture for Ages. |
 | Furnace `$53:$01` and `$6b:$22` in `$3:$8e` | `ValidateSeasonsFurnaceRom` stages the temple flag, inventory, starting positions, text choices and dismissal, and full interaction and part pools. Both update schedules compare the approach, refusal, dance, sprite pixels, thrown ores, furnace tiles, explosion, RNG, sound requests, control release and Hard Ore pickup against Seasons. Re-entry includes the northward scroll from `$3:$9e` with both outgoing workers present. |
 | Western Coast `$90:$03` and [buried Moldorm](../../external/oracles-disasm/object_code/seasons/parts/buriedMoldorm.s) `$2b:$00` in `$0:$f4` | `ValidateSeasonsJewelMoldormRom` stages spring, Slingshot shots from `$36` and lethal damage after the head emerges. It compares Ember and Mystery Seed hits, full pools, puff timing, tile pixels, sound requests, music, chest pickup and re-entry against Seasons. `ValidateSharedMoldormRom` checks that dungeon deaths leave `$cfc0` unchanged in both games. |
 | Western Coast `$90:$02` in `$0:$e4` | `ValidateSeasonsJewelBridgeRom` stages spring, a Slingshot and Link at `$57` with enemies held. It compares a full part pool, Ember Seed contact, flag `$40`, flame and bridge pixels, tile timing, sound requests and solved re-entry against Seasons. `ValidateAgesOverworldTorchRom` stages a permanent torch in Ages group zero. `ValidateSharedSandCrabRom` compares the `$1a:$00` pairs in `$0:$e4/$e5` and Ages `$0:$b9`, including RNG, movement, sprite pixels and scroll initialization. |

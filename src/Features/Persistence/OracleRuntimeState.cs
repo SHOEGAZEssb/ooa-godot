@@ -62,6 +62,21 @@ public sealed class OracleRuntimeState
         else if (value != 0) throw new NotSupportedException($"include/wram.s:{symbol} is absent in {Game}.");
     }
 
+    internal int TextNumber
+    {
+        get
+        {
+            static int Decode(byte bcd) => (bcd >> 4) * 10 + (bcd & 0x0f);
+            return Decode(ReadField("wTextNumberSubstitution")) + 100 * Decode(ReadField("wTextNumberSubstitution", 1));
+        }
+        set
+        {
+            static byte Bcd(int number) => (byte)((number / 10 % 10 << 4) | number % 10);
+            SetField("wTextNumberSubstitution", Bcd(value));
+            SetField("wTextNumberSubstitution", Bcd(value / 100), 1);
+        }
+    }
+
     internal void ClearRoomReloadGlobals()
     {
         // bank1.clearMemoryOnScreenReload: the two builds have different spans.

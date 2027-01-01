@@ -116,6 +116,19 @@ internal sealed class MenuRom
             this[address] = save.ReadWramByte(address);
     }
 
+    internal void OpenFakeReset()
+    {
+        if (Seasons)
+        {
+            _rom.Call(0x5963, 0x15); // subrosian_fakeReset
+            return;
+        }
+        // the Ages fixture calls openMenu($09) directly, without placing the Seasons NPC.
+        byte[] caller = [0x3e, 9, 0xc3, 0xb0, 0x1a];
+        for (int offset = 0; offset < caller.Length; offset++) this[0xc100 + offset] = caller[offset];
+        _rom.Call(0xc100, 0);
+    }
+
     internal void OpenRingFromVasu(int mode)
     {
         // scripts/common/scriptHelper.s:vasu_openRingMenu at $15:$426e

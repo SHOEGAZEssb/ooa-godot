@@ -70,8 +70,6 @@ internal partial class FrontendIntroScreen : Node2D
         _fadeMaterial = FrontendPaletteMaterial.Create();
         Material = _fadeMaterial;
 
-        Color[,] capcomPalette = LoadPalette(
-            AssetRoot + "intro/palette_capcom_bg.bin");
         Color[,] closeupPalette = LoadPalette(
             AssetRoot + "intro/palette_closeup_bg.bin");
         Color[,] castlePalette = LoadPalette(
@@ -156,7 +154,7 @@ internal partial class FrontendIntroScreen : Node2D
             _horseFace = BuildHorseFar(facePalette);
             yield return false;
         }
-        _capcom = BuildCapcom(capcomPalette);
+        _capcom = BuildCapcom(AssetRoot, opaqueBorder: false);
         yield return false;
         _horseCloseup = BuildHorseCloseup(closeupPalette);
         yield return false;
@@ -845,17 +843,20 @@ internal partial class FrontendIntroScreen : Node2D
             new Rect2(0, sourceY, 160 - firstWidth, 1));
     }
 
-    private Texture2D BuildCapcom(Color[,] palette)
+    internal static Texture2D BuildCapcom(string assetRoot, bool opaqueBorder)
     {
+        Color[,] palette = LoadPalette(assetRoot + "intro/palette_capcom_bg.bin");
         byte[] map = new byte[MapBytes];
         byte[] flags = new byte[MapBytes];
         Overlay(map, ReadBytes(
-            AssetRoot + "intro/map_capcom_nintendo.bin", 320), 0x80);
+            assetRoot + "intro/map_capcom_nintendo.bin", 320), 0x80);
         Overlay(flags, ReadBytes(
-            AssetRoot + "intro/flags_capcom_nintendo.bin", 320), 0x80);
-        return BuildBackground(
-            map, flags, palette,
-            (AssetRoot + "intro/gfx_capcom_nintendo.png", 0x8800, 0));
+            assetRoot + "intro/flags_capcom_nintendo.bin", 320), 0x80);
+        var tiles = new OracleVramTileMap();
+        tiles.Map(LoadPng(assetRoot + "intro/gfx_capcom_nintendo.png"), 0x8800, 0);
+        // the intro draws its own white backing. Over gameplay, clearVram supplies opaque shade zero.
+        return OracleTileRenderer.BuildTileMapTexture(map, flags, tiles, palette, 32, 32,
+            missingTileShade: opaqueBorder ? static (_, _) => 0 : null);
     }
 
     private Texture2D BuildHorseFar(Color[,] palette)

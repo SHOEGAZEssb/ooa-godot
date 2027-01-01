@@ -98,8 +98,8 @@ internal sealed class LinkCollisionRom
 
     private int Read(int address)
     {
-        // these atomic gameplay calls run at VBlank; LCD-disable waits see LY=$90.
-        if (address == 0xff44) return 0x90;
+        // disableLcd waits for the second VBlank line before clearing LCDC.
+        if (address == 0xff44) return 0x91;
         if (address is >= 0xe000 and < 0xfe00) return Read(address - 0x2000);
         if (address < 0x4000) return _rom.Span[address];
         // full room loading also reads compressed graphics and the selected audio bank.

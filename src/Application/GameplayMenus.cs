@@ -14,6 +14,7 @@ internal sealed class GameplayMenus : IDisposable
     internal OracleMenuLifecycle Lifecycle { get; }
     internal RingMenuController Rings { get; }
     internal KidNameEntryController KidName { get; }
+    internal FakeResetMenuController FakeReset { get; }
     internal DebugCollisionController Collision { get; } = new();
     internal MapMenuController Map { get; }
     internal InventoryMenuController Inventory { get; }
@@ -47,6 +48,7 @@ internal sealed class GameplayMenus : IDisposable
         Rings = new(scene.RingMenuScreen, scene.Dialogue, Lifecycle, inventory, _save, treasures,
             VasuShopDatabase.For(scene.AssetRoot), sound.PlaySound, () => status.LoadCommonGraphics(rooms.CurrentRoom.TilesetFlags));
         KidName = new(scene.InterfaceLayer, Lifecycle, _save, memory, sound.PlaySound, sound.SetMusicVolume);
+        FakeReset = new(scene.InterfaceLayer, scene.AssetRoot, Lifecycle, sound);
         rooms.RoomChanged += RoomChanged;
         Map = new(scene.MapScreen, scene.Dialogue, Lifecycle,
             () => bindings.CanOpen() && Lifecycle.IsIdle,
@@ -80,6 +82,11 @@ internal sealed class GameplayMenus : IDisposable
     internal bool AdvanceNormal(double delta, bool updateInventory, bool updateMap, bool warningEligible)
     {
         if (_disposed) return false;
+        if (FakeReset.IsActive)
+        {
+            FakeReset.Update(delta);
+            return FakeReset.IsActive;
+        }
         if (Rings.IsActive)
         {
             Rings.Update(delta);
@@ -126,7 +133,11 @@ internal sealed class GameplayMenus : IDisposable
         return true;
     }
 
-    private void RoomChanged(int group, OracleRoomData room) => KidName.Cancel();
+    private void RoomChanged(int group, OracleRoomData room)
+    {
+        KidName.Cancel();
+        FakeReset.Cancel();
+    }
 
     public void Dispose()
     {
@@ -135,6 +146,7 @@ internal sealed class GameplayMenus : IDisposable
         _rooms.RoomChanged -= RoomChanged;
         Rings.CancelOwner();
         KidName.Cancel();
+        FakeReset.Cancel();
         Spawner.Dispose();
         Flags.Dispose();
         Lifecycle.Dispose();

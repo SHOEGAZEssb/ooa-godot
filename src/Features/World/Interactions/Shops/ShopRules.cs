@@ -43,15 +43,8 @@ internal static class ShopRules
         byte insufficient = (byte)(inventory.Rupees < item.Price ? 1 : 0);
         memory.SetField("wShopHaveEnoughRupees", insufficient);
         memory.SetField("wcbad", insufficient);
-        SetPriceText(memory, item.Price);
+        memory.TextNumber = item.Price;
         return keeperSubId == 0 && AlreadyOwned(inventory, item.SubId);
-    }
-
-    internal static void SetPriceText(OracleRuntimeState memory, int price)
-    {
-        static byte Bcd(int value) => (byte)((value / 10 % 10 << 4) | value % 10);
-        memory.SetField("wTextNumberSubstitution", Bcd(price));
-        memory.SetField("wTextNumberSubstitution", Bcd(price / 100), 1);
     }
 
     // shopkeeperCheckLinkHasItemAlready only runs for keeper $46:$00.

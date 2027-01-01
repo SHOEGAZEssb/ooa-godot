@@ -7,11 +7,9 @@ internal static class SeasonsRingReward
     {
         if (!session.Entities.InteractionSlotAvailable) return;
         var item = session.Entities.Treasures.GetObject(TreasureId.Ring, 0);
-        session.Entities.SpawnGroundTreasure(new(session.Rooms.ActiveGroup, session.RoomId, 0,
-            (int)session.Link.Position.Y, (int)session.Link.Position.X, item.Name, source)
+        session.Entities.SpawnGroundTreasure(GroundTreasureGrantRequest.FromNativeObject(session.Room, 0,
+            (int)session.Link.Position.Y, (int)session.Link.Position.X, item, source) with
         {
-            GrabMode = item.NativeFlags & 7,
-            RoomFlagTiming = GroundTreasureRoomFlagTiming.Never,
             InventoryWrite = GroundTreasureInventoryWrite.UnappraisedRing,
             InventoryParameter = ring
         });

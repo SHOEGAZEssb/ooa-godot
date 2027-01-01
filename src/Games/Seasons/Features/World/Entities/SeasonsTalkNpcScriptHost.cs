@@ -80,7 +80,9 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
     public override void PlaySound(int sound) => Session.Sound.PlaySound(sound);
     public override void SetActorMovementAnimation(string actor, int angle, string encodedAnimation) =>
         Owner.SetAnimation(angle / (ObjectAngle.FullTurn / 4));
-    protected virtual int? TextNumber => null;
+    protected virtual int? TextNumber => Owner.Npc.Record is
+        { Id: SeasonsInteractionId.Subrosian, SubId: SeasonsTalkNpcDatabase.SignsSubrosian }
+        ? Session.Memory.TextNumber : null;
     private void ShowNativeText(int textId,string message,bool nonExitable)
     {
         if (message.Contains("\\num1", StringComparison.Ordinal) && TextNumber is int value)
@@ -181,6 +183,23 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
                         if (args[0] == "scriptHelp.sunkenCityBullies_lookToLink") Owner.WriteByte(0x49, angle);
                         int direction = Direction(angle);
                         Owner.WriteByte(0x48,direction);Owner.SetAnimation(direction);return;
+                    case "scriptHelp.subrosian_checkSignsDestroyed":
+                        // scriptHelper.s publishes the jump index and packed decimal count before checkabutton.
+                        const int warning = 20, threat = 50, lastChance = 90, signRing = 100;
+                        byte broken = Session.Save.ReadField("wTotalSignsDestroyed");
+                        Session.Memory.SetField("wTmpcfc0", broken switch
+                        {
+                            0 => 0, < warning => 1, < threat => 2, < lastChance => 3, < signRing => 4, _ => 5
+                        });
+                        Session.Memory.TextNumber = broken;
+                        return;
+                    case "scriptHelp.subrosian_fakeReset":
+                        if (Session.Menus?.FakeReset.Open() != true)
+                            throw new InvalidOperationException("$30:$26 could not open MENU_FAKE_RESET ($09).");
+                        return;
+                    case "scriptHelp.subrosian_giveSignRing":
+                        SeasonsRingReward.Spawn(Session, (int)RingId.Sign, handler);
+                        return;
                     case "scriptHelp.subrosianFunc_58ac":
                     case "scriptHelp.subrosianFunc_58b1":
                         int address = args[0].EndsWith("58ac", StringComparison.Ordinal) ? FirstAssistant : SecondAssistant;

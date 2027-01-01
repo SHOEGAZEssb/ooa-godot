@@ -8,6 +8,7 @@ internal sealed class SeasonsTalkNpcDatabase
     private const string Root = SeasonsGameContent.AssetRoot;
     private const int RingBoxGoron = 0x16;
     internal const int SecretGoron = 0x07;
+    internal const int SignsSubrosian = 0x26;
     internal const int TradePage = 0x0b, LinkedSecretPage = 0x4c;
     // goron.s routes graphics and scripts by the low nibble, movement by the high nibble.
     internal static int GoronVariant(int subid) => subid & 0x0f;
@@ -74,7 +75,7 @@ internal sealed class SeasonsTalkNpcDatabase
         SeasonsInteractionId.OldManWithRupees => subid is >= 0 and <= 7,
         0x2d or 0x37 or 0x3c or 0x3d or 0x36 or 0x38 or 0x39 or 0x80 or 0x8a or 0x8b or 0x42 or 0xc2 => true,
         0x33 => (subid & 0x7f) is 0 or 3,
-        SeasonsInteractionId.Subrosian => subid is 0 or >= 2 and <= 0x0f or >= 0x14 and <= 0x24,
+        SeasonsInteractionId.Subrosian => subid is 0 or >= 2 and <= 0x0f or >= 0x14 and <= 0x24 or SignsSubrosian,
         0x3e => (subid >> 4) <= 3,
         0xb1 => subid is >= 0x10 and <= 0x16,
         0x40 => subid is 7 or 9,

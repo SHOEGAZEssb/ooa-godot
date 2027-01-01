@@ -754,6 +754,7 @@ public sealed partial class ValidationRoot
             1:a0 300c
             1:a1 300d
             1:a4 2c00
+            1:a9 3026
             1:af 3786
             1:b3 2900,b800
             1:b6 8b00,8b01,cd00
@@ -813,7 +814,7 @@ public sealed partial class ValidationRoot
             }
             var missing=rows.SelectMany(row=>row[1].Split(',').Select(record=>row[0]+" "+record)).Where(key=>!seen.Contains(key)).ToArray();
             FailIf(missing.Length!=0,$"Seasons talk-only rows never constructed under their story predicates: {string.Join(',',missing)}.");
-            FailIf(seen.Count!=176,$"Expected 176 positioned and state-derived Seasons NPC script records, got {seen.Count}.");
+            FailIf(seen.Count!=177,$"Expected 177 positioned and state-derived Seasons NPC script records, got {seen.Count}.");
         }
         finally{root.Free();}
     }
