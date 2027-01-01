@@ -11,7 +11,6 @@ internal class SeasonsUpgradeSecretScriptHost(NativeNpcRoomEntity owner, Seasons
     public override int ReadMemory(string binding) => binding switch
     {
         "wTextInputResult" or "$cca3" => Session.Memory.ReadField("wTextInputResult"),
-        "Interaction.var38" => Owner.ReadByte(0x78),
         "Interaction.var3f" => Owner.ReadByte(SecretBegun),
         _ => base.ReadMemory(binding)
     };

@@ -217,6 +217,8 @@ internal static partial class NativeIndexCompiler
             AnimationSet(Interaction(0x8c), 2);
             AnimationSet(Interaction(0x8d), 5);
             AnimationSet(Interaction(0x8e), 3);
+            AnimationSet(Interaction(0x8f), 13);
+            AnimationSet(Interaction(0x92), 4);
             AnimationSet(Interaction(0x93), 3);
             AnimationSet(Interaction(0x95), 9);
             AnimationSet(Interaction(0x96), 13);
@@ -328,6 +330,8 @@ internal static partial class NativeIndexCompiler
             ActorSet(0x8c, 1);
             ActorSet(0x8d, 1);
             ActorSet(0x8e, 3);
+            ActorSet(0x8f, 1);
+            ActorSet(0x92, 4);
             ActorSet(0x93, 1);
             for (byte sub = 0; sub <= 2; sub++)
                 Row(new(VisualDomain.UnclampedInteraction, 0x95, sub),

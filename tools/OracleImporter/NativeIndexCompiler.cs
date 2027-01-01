@@ -188,6 +188,8 @@ internal static partial class NativeIndexCompiler
                 "tileReplacement_group0Map61", "tileReplacement_group0Map70", "tileReplacement_group0Map71",
                 "tileReplacement_group0Map81", "tileReplacement_group0Map0d", "tileReplacement_group0Map1d",
                 "tileReplacement_group0Mape4", "tileReplacement_group0Map56", "interactionCode90@scriptTable",
+                "interactionCode90@jewelPositions", "interactionCode90@gateOpenTiles", "interactionCode90@puffPositions",
+                "interactionCode92@state0", "interactionCode92@xPositions", "tileReplacement_group0Map63",
                 "jewelHelperScript_createBridgeToXJewelMoldorm", "jewelHelperScript_XjewelMoldorm",
                 "tileReplacement_group0Mapf4",
                 "horonVillagePortalBridgeSpawner",

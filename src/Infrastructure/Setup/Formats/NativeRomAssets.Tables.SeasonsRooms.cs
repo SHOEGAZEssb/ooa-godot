@@ -59,6 +59,18 @@ internal sealed partial class NativeRomAssets
 
         rows.Clear().Append("# label\tvalues\n");
         void Range(string label, int length) => rows.Append($"{label}\t{string.Join(',', Bytes(label, length))}\n");
+        Range("interactionCode90@jewelPositions", 9);
+        Range("interactionCode90@gateOpenTiles", 16);
+        Range("interactionCode90@puffPositions", 16);
+        Range("interactionCode92@xPositions", 4);
+        // jewel.s state0: ld l,Interaction.yh / ld (hl),$2c.
+        if (Operand("interactionCode92@state0", 14) != 0x2e ||
+            Operand("interactionCode92@state0", 15) != 0x4b ||
+            Operand("interactionCode92@state0", 16) != 0x36)
+            throw new System.IO.InvalidDataException("interactionCode92@state0: expected jewel Y write.");
+        rows.Append($"interactionCode92@state0\t{Operand("interactionCode92@state0", 17)}\n");
+        Table("objects/jewel_gate", rows.ToString());
+        rows.Clear().Append("# label\tvalues\n");
         Range("table_5053", 24);
         Range("table_50cb", 4);
         Range("table_511a", 8);

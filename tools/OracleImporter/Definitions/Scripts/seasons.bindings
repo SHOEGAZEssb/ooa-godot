@@ -27,6 +27,10 @@ on showtextlowindex group=Text
 on showtextnonexitable,showtextnonexitablelowindex host=NativeYield handler=@locked
 on spawninteraction,spawnitem,xorcfc0bit host=NativeYield
 
+table cutscenes/jewel_gate
+use scripts:jewelHelperScript_insertedJewel
+use scripts:jewelHelperScript_insertedAllJewels
+
 table cutscenes/jewel_bridge
 use scripts:jewelHelperScript_createBridgeToXJewelMoldorm
 
@@ -455,6 +459,8 @@ use scripts:oldLadyFarmerScript_text4 node=1106
 use scripts:oldLadyFarmerScript_text5 node=1107
 use scripts:oldLadyFarmerScript_text6 node=1108
 use scripts:oldLadyFarmerScript_text7 node=1109
+use scripts:oldManWithJewelScript
+  at 7 group=Count54
 use scripts:oldManScript_givesRupees node=5021
 use scripts:oldManScript_takesRupees node=5034
 use scripts:panickingBirdScript node=1360

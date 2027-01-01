@@ -73,6 +73,7 @@ internal sealed class SeasonsTalkNpcDatabase
     internal static bool Supports(int id, int subid) => id switch
     {
         SeasonsInteractionId.MayorsHouseNpc => subid is 0 or 3,
+        SeasonsInteractionId.OldManWithJewel => subid == 0,
         SeasonsInteractionId.OldManWithRupees => subid is >= 0 and <= 7,
         0x2d or 0x37 or 0x3c or 0x3d or 0x36 or 0x38 or 0x39 or 0x80 or 0x8a or 0x8b or 0x42 or 0xc2 => true,
         0x33 => (subid & 0x7f) is 0 or 3,
@@ -113,7 +114,8 @@ internal sealed class SeasonsTalkNpcDatabase
             source is { Id: SeasonsInteractionId.Moblin, SubId: 0 or 1 } or { Id: SeasonsInteractionId.LinkedSecretGivers, SubId: 0 } ||
             source is { Id: SeasonsInteractionId.Zelda, SubId: 7 or 9 } or { Id: SeasonsInteractionId.ZeldaVillagerBc, SubId: 4 } ||
             source.Id is SeasonsInteractionId.Mittens or SeasonsInteractionId.HeadSmelter or SeasonsInteractionId.Subrosian or 0x42 or SeasonsInteractionId.Goron or 0x6a or SeasonsInteractionId.DatingRosa or
-                SeasonsInteractionId.Ingo or SeasonsInteractionId.Troy or SeasonsInteractionId.Holly or SeasonsInteractionId.OldManWithRupees or 0x9d or 0xb1 or 0xb8;
+                SeasonsInteractionId.Ingo or SeasonsInteractionId.Troy or SeasonsInteractionId.Holly or
+                SeasonsInteractionId.OldManWithJewel or SeasonsInteractionId.OldManWithRupees or 0x9d or 0xb1 or 0xb8;
         var npc = SeasonsNpcPresentation.CreateActor(_visuals[(source.Id, Math.Min(graphicsSubid, last))], source.Id, source.SubId,
             new(source.X, source.Y), index => Animation(source.Id, index + facingAnimationOffset), palettes, room.Group, room.Id, faces,presenter,
             UsesMiscNpcHandler(source.Id) ? NpcImplementationClassification.OrdinaryGeneric : NpcImplementationClassification.SpecializedNative, source.Var03);
