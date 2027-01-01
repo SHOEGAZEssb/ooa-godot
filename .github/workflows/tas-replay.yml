@@ -252,7 +252,7 @@ jobs:
           for side,path in (("native",base/"native/updates.jsonl"),("clone",base/"clone/clone-updates.jsonl")):
               if not path.exists() and not path.with_suffix(".jsonl.gz").exists(): continue
               result = []
-              for row in islice(read_updates(path,start_index=195185),259):
+              for row in islice(read_updates(path,start_index=195375),69):
                   state=row.get("state",row)
                   selected={}
                   for pool, slots in state.get("object_slots",{}).items():
@@ -260,7 +260,7 @@ jobs:
                           if not slot.get("occupied"): continue
                           fields=slot.get("fields",{})
                           selected[f"{slot['address']:04x}"]={k:fields[k] for k in keys if k in fields}
-                  result.append({"update":row["update"],"held":row["held"],"pressed":row["pressed"],"gameplay":state.get("gameplay"),"link_motion":state.get("link_motion"),"slots":selected})
+                  result.append({"update":row["update"],"held":row["held"],"pressed":row["pressed"],"gameplay":state.get("gameplay"),"link_motion":state.get("link_motion"),"slots":selected,"samples":row.get("samples"),"fade_mode":row.get("fade_mode"),"fade_offset":row.get("fade_offset"),"capture_frame":row.get("capture_frame"),"graphics_residency":state.get("graphics_residency"),"palette_timing":state.get("palette_timing")})
               rows[side]=result
           out.write_text(json.dumps(rows,indent=2))
           PYTRACE
