@@ -51,6 +51,10 @@ public sealed partial class ValidationRoot
             var presentation=((IScreenTransitionPreloadRoomEntity)incoming.Entity).PrepareForScreenTransition([]);
             FailIf(presentation!=ScreenTransitionPresentation.Hidden||incoming.Entity.Node.Visible,
                 "The invisible source spawner must remain hidden during screen arrival.");
+            var adapter=(LikeLikeRoomEntity)incoming.Entity;
+            adapter.SetLinkSwordState(SwordActionState.Swing,1,0x0c);
+            FailIf(adapter.ApplySwordHit(new Rect2(0,0,256,256),s.Link.Position,1,EnemyKnockbackStrength.Low,[]),
+                "A non-colliding source spawner must never evaluate a weapon collision row.");
         });
     }
 }

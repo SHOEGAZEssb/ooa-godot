@@ -61,9 +61,10 @@ internal sealed class LikeLikeRoomEntity : CombatEnemyRoomEntityAdapter<LikeLike
     private bool Hit(int collision, Rect2 bounds, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns)
     {
         var data = Entity.Behavior;
-        if (data.ActiveCollisions[collision].Value == 0) return false;
+        if (!NativeCollisionEligible(collision, bounds, data.ActiveCollisions, Entity.PendingHit)) return false;
         int effect = data.CollisionEffects[collision].Value;
         if (effect == CollisionEffect.None) return false;
+        if (effect == CollisionEffect.Bump) return base.ApplyMeleeItemCollision(collision, bounds, origin, damage, spawns);
         var strength = CollisionKnockback(collision, effect);
         return base.ApplySwordHit(bounds, origin, damage, strength, spawns);
     }
