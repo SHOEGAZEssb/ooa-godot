@@ -4,7 +4,6 @@ internal sealed class SeasonsSmelterScriptHost(NativeNpcRoomEntity owner, Season
     SeasonsTalkNpcDatabase data, string program) : SeasonsTalkNpcScriptHost(owner, session, data, data.Program(program))
 {
     internal bool Fading { get; private set; }
-    private const int FurnaceY = 0x1c, FurnaceX = 0x70;
 
     public override void ScriptEnded()
     {
@@ -32,29 +31,30 @@ internal sealed class SeasonsSmelterScriptHost(NativeNpcRoomEntity owner, Season
                         ThrowOre(SeasonsStaticDecoration.BlueOre);
                         return;
                     case "scriptHelp.headSmelter_setTiles":
-                        SetFurnaceTiles(lit: true);
-                        Session.Sound.PlaySound(SoundId.SndDoorClose);
+                        SetFurnaceTiles(NpcData.Furnace.SetTiles);
+                        Session.Sound.PlaySound(NpcData.Furnace.SetSound);
                         return;
                     case "scriptHelp.headSmelter_resetTiles":
-                        SetFurnaceTiles(lit: false);
+                        SetFurnaceTiles(NpcData.Furnace.ResetTiles);
                         return;
                     case "scriptHelp.headSmelter_loadDanceMovements":
-                        const int audienceY = 0x68;
-                        ScriptPlayer.RequestNativeForcedMovement((audienceY - (int)ScriptPlayer.Position.Y) & 0xff,
-                            ObjectAngle.Down, ObjectDirection.Down);
+                        var furnace = NpcData.Furnace;
+                        ScriptPlayer.RequestNativeForcedMovement((furnace.AudienceY - (int)ScriptPlayer.Position.Y) & 0xff,
+                            furnace.Angle, furnace.Direction);
                         LoadAssistantScript(FirstAssistant, "headSmelterScript_danceMovementText1");
                         LoadAssistantScript(SecondAssistant, "headSmelterScript_danceMovementText2");
                         return;
                     case "scriptHelp.headSmelter_smeltingDone":
-                        Entities.TryCreatePart(new BossDeathExplosionSpawn(new(FurnaceX, FurnaceY), 0,
+                        Entities.TryCreatePart(new BossDeathExplosionSpawn(NpcData.Furnace.Explosion, 0,
                             NativeSubid: 0, AllocatedByGetFreePartSlot: true));
                         return;
                     case "scriptHelp.headSmelter_giveHardOre":
                         // both ores are lost even if the interaction pool is full.
                         Session.Inventory.LoseTreasure(SeasonsTreasureId.RedOre);
                         Session.Inventory.LoseTreasure(SeasonsTreasureId.BlueOre);
+                        var reward = NpcData.Furnace.Reward;
                         Entities.TryCreateGroundTreasure(GroundTreasureGrantRequest.FromNativeObject(Session.Room,
-                            0, FurnaceY, FurnaceX, Entities.Treasures.GetObject(SeasonsTreasureId.HardOre, 0), args[0]));
+                            0, reward.Y, reward.X, Entities.Treasures.GetObject(SeasonsTreasureId.HardOre, 0), args[0]));
                         return;
                     case "scriptHelp.headSmelter_disableScreenTransitions":
                     case "scriptHelp.headSmelter_enableScreenTransitions":
@@ -97,12 +97,9 @@ internal sealed class SeasonsSmelterScriptHost(NativeNpcRoomEntity owner, Season
             subId, (int)ScriptActor.Position.Y, (int)ScriptActor.Position.X, CurrentCommand!.Source));
     }
 
-    private void SetFurnaceTiles(bool lit)
+    private void SetFurnaceTiles(IReadOnlyList<ChangedTileWrite> writes)
     {
-        const int unlitTile = 0xe4, litTile = 0xe8;
-        ReadOnlySpan<byte> positions = [0x06, 0x07, 0x16, 0x17];
-        int tile = lit ? litTile : unlitTile;
-        foreach (byte position in positions)
-            TrySetScriptTile(position, (byte)tile++);
+        foreach (var write in writes)
+            TrySetScriptTile(write.Position, write.Tile);
     }
 }

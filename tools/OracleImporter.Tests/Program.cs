@@ -19,6 +19,7 @@ try
     RunManifestTests(temporaryRoot);
     GeneratedGrayscalePngTests.Run(temporaryRoot);
     RunNativeAnimationCursorTests();
+    RunFurnaceOperandTests();
     RunReferenceTests();
     RuntimeSourceSymbolTests.CheckGameAddresses(temporaryRoot);
     if (args is ["--verify-import-source", string source])
@@ -44,6 +45,29 @@ finally
     if (!resolved.StartsWith(temp, StringComparison.OrdinalIgnoreCase))
         throw new InvalidOperationException($"Refusing to remove non-temporary test path: {resolved}");
     Directory.Delete(resolved, recursive: true);
+}
+
+static void RunFurnaceOperandTests()
+{
+    // synthetic $53:$01 helpers separate the two spawns and revisit a tile out of order.
+    static byte[] Read(string key, string hex) =>
+        NativeRomAssets.FurnaceOperands(key, Convert.FromHexString(hex), setTile: 0x1234, playSound: 0x5678);
+
+    Assert(Read("furnace-audience", "3E0BEA6ACC210BD03E5496EA6CCC2E0836032E093618")
+        is [0x54, 0x03, 0x18], "Lost audience Y, direction or angle.");
+    Assert(Read("furnace-explosion", "CDA73EC036042ECB36212ECD3675C9")
+        is [0x21, 0x75], "Lost explosion Y/X.");
+    Assert(Read("furnace-reward", "3E50CD02173E51CD0217CDC63AC036602C36522E4B36342E4D3656C9")
+        is [0x34, 0x56], "Lost Hard Ore Y/X.");
+    Assert(Read("furnace-set-tiles", "3E990E32CD34123E020E11CD34123E470E32CD34123E060E44CD34123E81C37856")
+        is [0x32, 0x99, 0x11, 0x02, 0x32, 0x47, 0x44, 0x06, 0x81],
+        "Changed the setTile sequence or trailing sound.");
+    Assert(Read("furnace-reset-tiles", "3E100E41CD34123EFF0E22CD34123E670E15CD34123E890E10C33412")
+        is [0x41, 0x10, 0x22, 0xff, 0x15, 0x67, 0x10, 0x89],
+        "Changed the independent reset sequence or lost the final jump.");
+    try { Read("furnace-reset-tiles", "3E100E41C37856"); }
+    catch (InvalidDataException ex) when (ex.Message.Contains("furnace-reset-tiles")) { return; }
+    throw new InvalidDataException("Accepted a jump to playSound as a setTile write.");
 }
 
 static void RunNativeAnimationCursorTests()

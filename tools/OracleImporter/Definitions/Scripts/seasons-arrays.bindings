@@ -5,6 +5,11 @@ npcs/native_tables mr-write-torch 2 miscNpcs.s:mrWrite_spawnLightableTorch
 npcs/native_tables jewel-bridge-torch 2 jewelHelper.s:interactionCode90@subid2Init
 npcs/native_tables jewel-puffs 18 scriptHelper.s:table_61ca
 npcs/native_tables jewel-moldorm 3 scriptHelper.s:jewelHelper_createMoldorm
+npcs/native_tables furnace-audience 3 scriptHelper.s:headSmelter_loadDanceMovements
+npcs/native_tables furnace-explosion 2 scriptHelper.s:headSmelter_smeltingDone
+npcs/native_tables furnace-reward 2 scriptHelper.s:headSmelter_giveHardOre
+npcs/native_tables furnace-set-tiles 9 scriptHelper.s:headSmelter_setTiles
+npcs/native_tables furnace-reset-tiles 8 scriptHelper.s:headSmelter_resetTiles
 npcs/native_tables buried-moldorm 4 buriedMoldorm.s:partCode2b
 npcs/native_tables companion-tutorial-texts 14 companionTutorial.s:interactionCoded0@tutorialTextToShow
 npcs/native_tables companion-tutorial-flags 7 companionTutorial.s:interactionCoded0@flagNumbers

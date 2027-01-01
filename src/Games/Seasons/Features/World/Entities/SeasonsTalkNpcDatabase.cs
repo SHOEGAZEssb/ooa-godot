@@ -158,6 +158,38 @@ internal sealed class SeasonsTalkNpcDatabase
         }
     }
     internal byte[] NativeTable(string name) => NativeTables.Value[name];
+
+    internal sealed record FurnaceOperands(byte AudienceY, byte Direction, byte Angle, Vector2I Explosion,
+        Vector2I Reward, IReadOnlyList<ChangedTileWrite> SetTiles, byte SetSound, IReadOnlyList<ChangedTileWrite> ResetTiles);
+
+    internal FurnaceOperands Furnace => FurnaceData.Value;
+    private static readonly Lazy<FurnaceOperands> FurnaceData = new(() =>
+    {
+        static byte[] Read(string key, int count) =>
+            NativeTables.Value.TryGetValue(key, out var values) && values.Length == count ? values :
+                throw new InvalidOperationException($"Expected {count} bytes for Seasons $53:$01 {key}.");
+
+        static Vector2I Position(string key)
+        {
+            var yx = Read(key, 2);
+            return new(yx[1], yx[0]);
+        }
+
+        static ChangedTileWrite[] Writes(ReadOnlySpan<byte> pairs)
+        {
+            var writes = new ChangedTileWrite[pairs.Length / 2];
+            for (int i = 0; i < writes.Length; i++)
+                writes[i] = new(pairs[i * 2], pairs[i * 2 + 1]);
+            return writes;
+        }
+
+        const int writeBytes = 4 * 2;
+        var audience = Read("furnace-audience", 3);
+        var set = Read("furnace-set-tiles", writeBytes + 1);
+        return new(audience[0], audience[1], audience[2], Position("furnace-explosion"), Position("furnace-reward"),
+            Writes(set.AsSpan(0, writeBytes)), set[^1], Writes(Read("furnace-reset-tiles", writeBytes)));
+    });
+
     internal static ReadOnlySpan<byte> HouseLayout(bool repaired) =>
         NativeTables.Value[repaired ? "house-ruined" : "house-destroyed"];
 

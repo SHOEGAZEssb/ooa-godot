@@ -52,6 +52,8 @@ internal static partial class NativeIndexCompiler
         if (game != "ages")
         {
             const string dispatch = "interactionCode20@scriptTable";
+            bindings.Addresses["setTile"] = At("bank:00:setTile");
+            bindings.Addresses["playSound"] = At("bank:00:playSound");
             bindings.Addresses["moblinKeepRooms"] = At("moblinKeepRooms");
             bindings.Addresses["moblinKeepSeasons"] = At("moblinKeepSeasons");
             bindings.Addresses[dispatch] = At(dispatch);

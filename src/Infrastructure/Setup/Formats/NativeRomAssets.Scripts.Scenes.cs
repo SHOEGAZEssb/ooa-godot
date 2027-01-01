@@ -55,6 +55,13 @@ internal sealed partial class NativeRomAssets
             result.Append(identity[0]).Append('\t');
             switch (identity[0])
             {
+                case "furnace-audience" or "furnace-explosion" or "furnace-reward" or
+                     "furnace-set-tiles" or "furnace-reset-tiles":
+                    var operands = FurnaceOperands(identity[0], _rom.AsSpan(pointer), _symbols["setTile"], _symbols["playSound"]);
+                    if (operands.Length != entry.Lines[1])
+                        throw new InvalidDataException($"Unexpected operand count for $53:$01 {identity[1]}.");
+                    result.AppendJoin(',', operands.Select(value => value.ToString("x2")));
+                    break;
                 case "jewel-bridge-torch":
                     int script = _symbols["jewelHelperScript_createBridgeToXJewelMoldorm"];
                     const int bridgeSubId = 0x02;
@@ -102,6 +109,45 @@ internal sealed partial class NativeRomAssets
             result.Append('\t').Append(identity[1]).Append('\n');
         }
         Table(table, result.ToString());
+    }
+
+    internal static byte[] FurnaceOperands(string key, ReadOnlySpan<byte> code, int setTile, int playSound)
+    {
+        const byte call = 0xcd, jump = 0xc3, retNz = 0xc0, ret = 0xc9;
+        switch (key)
+        {
+            case "furnace-audience" when code is
+                [0x3e, _, 0xea, _, _, 0x21, 0x0b, 0xd0, 0x3e, var targetY, 0x96, 0xea, _, _,
+                 0x2e, 0x08, 0x36, var direction, 0x2e, 0x09, 0x36, var angle, ..]:
+                return [targetY, direction, angle];
+            case "furnace-explosion" when code is
+                [call, _, _, retNz, 0x36, _, 0x2e, 0xcb, 0x36, var partY, 0x2e, 0xcd, 0x36, var partX, ret, ..]:
+                return [partY, partX];
+            case "furnace-reward" when code is
+                [0x3e, _, call, _, _, 0x3e, _, call, _, _, call, _, _, retNz, 0x36, _, 0x2c, 0x36, _,
+                 0x2e, 0x4b, 0x36, var rewardY, 0x2e, 0x4d, 0x36, var rewardX, ret, ..]:
+                return [rewardY, rewardX];
+            case "furnace-set-tiles" or "furnace-reset-tiles":
+                // ld a,tile / ld c,position / call setTile. reset tail-calls setTile, set tail-calls playSound.
+                var writes = new List<byte>();
+                while (code is [0x3e, var tile, 0x0e, var position, call or jump, var low, var high, ..] &&
+                       (low | high << 8) == setTile)
+                {
+                    writes.Add(position);
+                    writes.Add(tile);
+                    if (code[4] == jump)
+                    {
+                        if (key == "furnace-reset-tiles") return writes.ToArray();
+                        break;
+                    }
+                    code = code[7..];
+                }
+                if (key == "furnace-set-tiles" && code is [0x3e, var sound, jump, var lo, var hi, ..] &&
+                    (lo | hi << 8) == playSound)
+                    return [.. writes, sound];
+                break;
+        }
+        throw new InvalidDataException($"Unexpected scriptHelper.s $53:$01 instructions for {key}.");
     }
 
     private void ScenePlacements(string name, List<Block> records)
