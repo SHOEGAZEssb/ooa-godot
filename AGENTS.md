@@ -73,11 +73,11 @@ Apply all rows that match your changes.
 
 | Change | Required checks |
 | --- | --- |
-| Docs only, including `AGENTS.md` | Check links. Skip builds and gameplay tests even with unrelated source edits. |
+| Docs only, including `AGENTS.md` | Check links. Skip builds, gameplay tests and TAS replays even with unrelated source edits. |
 | Import code or inputs | Run `& .\tools\import_oracles.ps1`. |
 | Intentional changes to the imported archive | Verify the differences against both ROMs before updating the pinned SHA-256 and file count in [OfflineCompiler.cs](tools/OracleImporter/OfflineCompiler.cs). |
 | Parser, stage boundaries, schema or determinism | Also run `& .\tools\verify_oracle_import.ps1`. Use `-RequireParallel` to verify parallel vs serial execution. |
-| Game source | Rebuild both assemblies with zero warnings and errors. Run the focused regression and [full suite](docs/validation.md#run-validations) below. |
+| Game source | Rebuild both assemblies with zero warnings and errors. Run the focused regression and [full suite](docs/validation.md#run-validations) below, then run both TAS replays. |
 | Performance | [Measure fresh runs before and after](docs/validation.md#performance-measurements) with unchanged coverage. |
 
 ```powershell
@@ -89,6 +89,14 @@ dotnet build -t:Rebuild -p:Optimize=true
 Reuse the optimized build until source changes. Require all 8 workers and the
 full registered scenario count to pass. Report failures or incomplete runs.
 Change worker count or disable optimization only on explicit request.
+
+After the full suite, run the [headless TAS regression](tools/tas_replay/README.md#github-actions-regression-gate)
+for **both Ages and Seasons** on the same optimized build. Run
+[`ci_replay.py`](tools/tas_replay/ci_replay.py) with the pinned ROMs, full
+`--updates` counts and reviewed `--baseline` masks from the
+[TAS workflow](.github/workflows/tas-replay.yml). Require both games to pass
+with zero compared mismatches and no loss of baseline coverage. Report each
+game's result and update count, including any blocked or incomplete run.
 
 ## Documentation
 
