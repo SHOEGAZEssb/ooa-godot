@@ -122,10 +122,11 @@ internal sealed class SeasonsHouseMoblin : NativeNpcRoomEntity
                 WriteByte(0x71, 0);
                 Script!.ShowText(WorkerText, Text(WorkerText));
             }
-            Npc.AdvanceAnimationUpdates(1);
-            return;
         }
+        // both the king and the carrier separate Link after animating, keeping their fixed draw priority.
         Npc.AdvanceAnimationUpdates(1);
+        Npc.PreventPlayerPassing(frame.Player);
+        if (!King) return;
         bool ready = Npc.CurrentAnimationParameter == 0xff;
         if (ready == (ReadByte(Waiting) != 0)) return;
         WriteByte(Waiting, ready ? 1 : 0);

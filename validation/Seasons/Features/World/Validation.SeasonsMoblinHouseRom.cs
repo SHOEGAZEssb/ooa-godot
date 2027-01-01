@@ -11,6 +11,12 @@ public sealed partial class ValidationRoot
         {
             var s = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
+            s.Save.SetGlobalFlag(SeasonsGlobalFlag.MoblinsKeepDestroyed);
+            CompareHouseBlocking(s, app, batched, new(80, 40), Vector2.Right, 0, 100);
+            foreach (byte flags in new byte[] { 0, 0x40, 0x80, 0xc0 })
+                CompareHouseBlocking(s, app, batched, new(108, 80), Vector2.Up, flags, flags == 0 ? 63 : 57);
+            // below the king's feet, the bomb carrier occupies a separate slot.
+            CompareHouseBlocking(s, app, batched, new(94, 64), Vector2.Right, 0, 114);
             CompareHouse(s, app, batched, false, false, 0, true, 2);
             CompareHouse(s, app, batched, true, false, 0, false, 2);
             CompareHouse(s, app, batched, false, true, 0, false, 2);
@@ -66,18 +72,7 @@ public sealed partial class ValidationRoot
             }
             foreach (byte flags in new byte[] { 0, 0x40, 0x80, 0xc0 })
             {
-                s.Save.SetRoomFlag(3, 0xaa, 0xc0, false);
-                s.Save.SetRoomFlag(3, 0xaa, flags);
-                s.LoadRoom(0xaa, 0, group: 3);
-                s.Link.WarpTo(new(0x78, flags == 0 ? 0x40 : 0x3b));
-                s.Link.Face(Vector2I.Up);
-                var rom = new BraceletRom(s.Room, s.Link.Position, ObjectDirection.Up, 0xff, game: OracleGame.Seasons);
-                rom.LoadSave(s.Save);
-                rom.InitializeWalkingAnimation();
-                rom.SetNativeByte(0xcc49, 3);
-                rom.SetNativeByte(0xcc4c, 0xaa);
-                rom[0xcd00] = 1;
-                rom.ParseObjectAddress(0x6669);
+                var rom = LoadMoblinHouse(s, new(0x78, flags == 0 ? 0x40 : 0x3b), flags);
                 for (int i = 0; i < 12 && !s.Dialogue.IsOpen; i++)
                 {
                     int keys = i == 8 ? 1 : 0;
@@ -90,6 +85,50 @@ public sealed partial class ValidationRoot
                 s.Dialogue.Close();
             }
         });
+    }
+
+    private static BraceletRom LoadMoblinHouse(SeasonsGameplaySession s, Vector2 start, byte damage)
+    {
+        s.Save.SetRoomFlag(3, 0xaa, 0xc0, false);
+        s.Save.SetRoomFlag(3, 0xaa, damage);
+        s.LoadRoom(0xaa, 0, group: 3);
+        s.Link.WarpTo(start);
+        s.Link.Face(Vector2I.Up);
+        var rom = new BraceletRom(s.Room, start, ObjectDirection.Up, 0xff, game: OracleGame.Seasons);
+        rom.LoadSave(s.Save);
+        rom.InitializeWalkingAnimation();
+        rom.SetNativeByte(0xcc49, 3);
+        rom.SetNativeByte(0xcc4c, 0xaa);
+        rom[0xcd00] = 1;
+        rom.ParseObjectAddress(0x6669);
+        return rom;
+    }
+
+    private static void CompareHouseBlocking(SeasonsGameplaySession s, ApplicationValidationFixture app, bool batched,
+        Vector2 start, Vector2 direction, byte damage, int boundary)
+    {
+        var rom = LoadMoblinHouse(s, start, damage);
+        bool horizontal = direction == Vector2.Right;
+        int axis = horizontal ? 0xd00d : 0xd00b;
+        int update = 0, contacts = 0;
+        void Step(int count, Vector2 movement, int buttons) => app.Step(count, movement, batched: batched, afterUpdate: () =>
+        {
+            int before = 0;
+            rom.UpdateLinkItems(++update, buttons, interactions: true, parts: true,
+                beforeInteractions: () => before = rom[axis]);
+            if (before != rom[axis])
+            {
+                contacts++;
+                FailIf(rom[axis] != boundary, $"Seasons 3:aa unexpected ROM contact at {rom[axis]} from {start}.");
+            }
+            var expected = new Vector2(rom.Word(0xd00c), rom.Word(0xd00a)) / 256;
+            FailIf(s.Link.PrecisePosition != expected,
+                $"Seasons 3:aa flags ${damage:x2} from {start} update {update} Link {s.Link.PrecisePosition}/ROM {expected}.");
+        });
+        Step(26, direction, horizontal ? 0x10 : 0x40);
+        FailIf(contacts < 2, $"Seasons 3:aa from {start} missed repeated ROM contact at {boundary}.");
+        Step(1, Vector2.Zero, 0);
+        Step(3, -direction, horizontal ? 0x20 : 0x80);
     }
 
     private async Task CompareRenderedHouseMoblin()
