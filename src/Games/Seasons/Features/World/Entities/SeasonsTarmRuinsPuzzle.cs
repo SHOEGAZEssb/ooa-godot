@@ -111,7 +111,11 @@ internal sealed class SeasonsTarmRuinsPuzzle(SeasonsGameplaySession session, Nat
                 else if (_room.ReadNativeLayoutByte(tile, session.Memory) == ArmosTarget) _slot[State] = 2;
                 return;
             case 2:
-                if (season == Winter || session.Memory.ReadField("wPaletteThread_mode") == 0) return;
+                // cutscene05's room reload publishes the destination fade-in
+                // through the transition owner, rather than a second WRAM
+                // palette clock. Native state2 polls the active fade.
+                if (season == Winter || session.Memory.ReadField("wPaletteThread_mode") == 0 &&
+                    !session.Transitions.NativeArrivalPaletteOffset.HasValue) return;
                 OrRoomFlag(mask);
                 session.Entities.TryWriteQueuedRoomTile(session.Rooms, (byte)(tile - 1), Ground);
                 session.Entities.TryWriteQueuedRoomTile(session.Rooms, tile, OpenPath);
