@@ -10,6 +10,8 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
     private readonly OracleRoomData _room;
     private int _selectedState;
     private const int TalonSleeping = 0x79, TalonLeaving = 0x7a;
+    private bool IsGoldenSubrosian => _source is
+        { Id: SeasonsInteractionId.Subrosian, SubId: SeasonsTalkNpcDatabase.GoldenSubrosian };
     public override bool UpdatesDuringDialogue => _source.Id is 0x2a or 0xe5;
     public override bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
     public void UpdateDuringScreenTransition(RoomEntityFrame frame)
@@ -23,7 +25,9 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         : base(npc, session.Memory, session.Link, index => data.Animation(source.Id, index), data.Text)
     {
         _session = session; _data = data; _source = source; _room = room;
-        if (source.Id is SeasonsInteractionId.MiscBoy or SeasonsInteractionId.Bird or SeasonsInteractionId.FickleOldMan or SeasonsInteractionId.Impa or SeasonsInteractionId.LinkedSecretGivers or 0x2e or 0x8a or 0x8b or 0x8d)
+        if (IsGoldenSubrosian || source.Id is SeasonsInteractionId.MiscBoy or SeasonsInteractionId.Bird
+            or SeasonsInteractionId.FickleOldMan or SeasonsInteractionId.Impa or SeasonsInteractionId.LinkedSecretGivers
+            or 0x2e or 0x8a or 0x8b or 0x8d)
             InitializationGraphics = PendingGraphics;
         if(npc is KnowItAllBirdCharacter bird)
         {
@@ -36,7 +40,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
     }
     private byte? PendingGraphics()
     {
-        // bird.s and fickleOldMan.s load graphics before evaluating visibility.
+        // bird.s, fickleOldMan.s and subrosian.s load graphics before evaluating visibility.
         // impa.s first checks FinishedGame, but evaluates subtype gates after loading.
         if (_source.Id == SeasonsInteractionId.Impa && _session.Save.HasGlobalFlag(SeasonsGlobalFlag.FinishedGame))
             return null;
@@ -102,7 +106,11 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             WriteByte(yHigh, 0x38);
             WriteByte(xHigh, 0x80);
         }
-        if (_source.Id is 0x30 or 0x32 or 0xb1) WriteByte(0x49,0xff);
+        if (_source.Id is SeasonsInteractionId.Subrosian or 0x32 or 0xb1) WriteByte(0x49,0xff);
+        // $30:$25 sets var3e before the ordinary Subrosian's two initialization script calls.
+        if (IsGoldenSubrosian)
+            WriteByte(SeasonsUpgradeSecretScriptHost.SecretIndex,
+                GlobalFlag.BeganPlenSecret - SeasonsGlobalFlag.FirstSeasonsBeganSecret);
         _selectedState = _source.Id == 0x3e ? SeasonsNpcStoryState.HoronStage(_session.Save,_session.Memory) : 0;
         Entity.SetScriptVisible(true);
         Entity.ZIndex=id==0xb8?ObjectDrawPriority.FixedHighPriorityZIndex:ObjectDrawPriority.BehindLinkZIndex;
@@ -111,7 +119,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             Entity.SetExplicitDrawPriority(ObjectDrawPriority.BehindLinkZIndex, withTerrainEffects: true);
         bool linkedNpc = id is SeasonsInteractionId.LinkedFountainLady or SeasonsInteractionId.ZeldaVillagerBc
             or SeasonsInteractionId.LinkedSecretGivers;
-        Script = linkedNpc || secretGoron || _source is { Id: 0x40, SubId: 7 }
+        Script = linkedNpc || IsGoldenSubrosian || secretGoron || _source is { Id: 0x40, SubId: 7 }
             ? new SeasonsUpgradeSecretScriptHost(this, _session, _data, selected.Script)
             : new SeasonsTalkNpcScriptHost(this, _session, _data, selected.Script);
         // zelda.s @subid9 falls through to @faceLinkAndRunScript on the first visit.
@@ -208,7 +216,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         }
         if (_source.Id is 0x80 or 0xc2)
         { Entity.AnimateAsNpcOneUpdate(frame.Player); return false; }
-        if (_source.Id is 0x30 or 0x32 or 0xb1)
+        if (_source.Id is SeasonsInteractionId.Subrosian or 0x32 or 0xb1)
         {
             Script.AdvanceObjectUpdate(frame.Player);
             Script.AdvanceObjectUpdate(frame.Player);
@@ -254,11 +262,11 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             Entity.PreventPlayerPassing(frame.Player);Entity.UpdateDrawPriority(frame.Player,withTerrainEffects:true);
             return true;
         }
-        if (_source.Id is 0x30 or 0x32 or 0xb1)
+        if (_source.Id is SeasonsInteractionId.Subrosian or 0x32 or 0xb1)
         {
             if (_source.Id != 0x32)
                 AdvanceScriptedJump(0x20);
-            if (_source.Id is 0x30 or 0x32 && _room.Group == 1)
+            if (_source.Id is SeasonsInteractionId.Subrosian or 0x32 && _room.Group == 1)
                 _room.SetPackedLayoutWithoutGraphics((byte)_room.GetPackedPosition(Entity.Position), 0);
         }
         if (_source.Id == SeasonsInteractionId.Goron) { UpdateGoron(frame.Player); return true; }

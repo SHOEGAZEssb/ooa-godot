@@ -651,6 +651,15 @@ use scripts:subrosianScript_beachText5 node=1743
 use scripts:subrosianScript_boomerangSubrosianFriend node=1728
 use scripts:subrosianScript_eastVolcanoesText1 node=1721
 use scripts:subrosianScript_eastVolcanoesText2 node=1722
+use scripts:subrosianScript_goldenByBombFlower
+use scripts:linkedGameNpcScript as=subrosianScript_goldenByBombFlower node=1745
+  at 1,18 handler=@helper
+  at 4 handler=linkedNpc_selectOffer
+  at 10 handler=linkedNpc_selectRefusal
+  at 13 handler=linkedNpc_selectExplanation
+  at 15,28 handler=linkedNpc_selectRepeatExplanation
+  at 19 handler=linkedNpc_selectSecret
+  at 23 handler=linkedNpc_selectFinal
 use scripts:subrosianScript_hasLavaPoolInHouse node=1742
 use scripts:subrosianScript_nearExitToTempleRemainsNorthsPortal node=1726
 use scripts:subrosianScript_screenRightOfBoomerangSubrosian node=1730

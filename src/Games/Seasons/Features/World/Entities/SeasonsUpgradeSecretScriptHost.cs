@@ -74,6 +74,9 @@ internal class SeasonsUpgradeSecretScriptHost(NativeNpcRoomEntity owner, Seasons
                 return;
             case var selector when selector.StartsWith("linkedNpc_select", StringComparison.Ordinal):
                 var text = LinkedDialogue.Select(selector);
+                // linkedNpc_initHighTextIndex also sets useTextID before selecting the low byte.
+                if (selector is "linkedNpc_selectOffer" or "linkedNpc_selectRepeatExplanation")
+                    Owner.SetHighTextIndex(text.Id >> 8);
                 Owner.Npc.SetDialogue(text.Id, text.Message, Owner.Npc.Record.CanFace);
                 return;
             case "asm15 scriptHelp.unluckySailor_checkHave777OreChunks":

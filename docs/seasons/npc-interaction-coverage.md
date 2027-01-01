@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 260 | Implemented for this record with a traced production path and named regression. |
+| **I** | 261 | Implemented for this record with a traced production path and named regression. |
 | **P** | 2 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 52 | No production route for this placement. |
+| **M** | 51 | No production route for this placement. |
 | **Total** | **314** | 150 rooms and 273 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 36 | 0 | 36 |
-| Specialized native interaction | 215 | 72 | 287 |
+| Specialized native interaction | 216 | 72 | 288 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 52 | 0 | 52 |
+| No production owner | 51 | 0 | 51 |
 | **Total** | **314** | **72** | **386** |
 
 ## Bipin and Blossom family variants
@@ -103,7 +103,7 @@
 | `1:65` | [I] `$30:$07/v$00` subrosian |
 | `1:66` | [I] `$30:$08/v$00` subrosian |
 | `1:67` | [I] `$30:$24/v$00` subrosian |
-| `1:69` | [M] `$30:$25/v$00` subrosian |
+| `1:69` | [I] `$30:$25/v$00` subrosian (`ValidateSeasonsGoldenSubrosianRom`) |
 | `1:72` | [I] `$40:$09/v$00` piratian |
 | `1:74` | [M] `$41:$0b/v$00` piratian<br>[M] `$40:$0d/v$00` piratian<br>[M] `$40:$0e/v$00` piratian |
 | `1:75` | [I] `$30:$09/v$00` subrosian |

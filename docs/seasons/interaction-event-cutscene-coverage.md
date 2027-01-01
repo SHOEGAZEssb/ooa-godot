@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 87 | 71 | 67 | 7 | 232 |
-| Expanded placed interaction contexts | 600 | 4 | 431 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 88 | 70 | 67 | 7 | 232 |
+| Expanded placed interaction contexts | 601 | 4 | 430 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -79,7 +79,7 @@
 | `$2d` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80-$86` | — | — | 1 | R | Horon-stage dialogue and visibility |
 | `$2e` | [fickleGirl](../../external/oracles-disasm/object_code/seasons/interactions/fickleGirl.s) | `$00-$04` | — | — | 0 | R | Sunken-stage dialogue, wand `$8e` and bubbles (PART `$32`) |
 | `$2f` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80` | — | — | 0 | M | — |
-| `$30` | [subrosian](../../external/oracles-disasm/object_code/seasons/interactions/subrosian.s) | `$00, $02-$0f, $12-$13, $15-$26` | — | — | 1 | P | Temple assistant `$00`, talk `$02–$0f/$14–$24`, Strange Brothers `$10–$13` and Sign Ring `$26`. Linked placement `$25` remains missing. |
+| `$30` | [subrosian](../../external/oracles-disasm/object_code/seasons/interactions/subrosian.s) | `$00, $02-$0f, $12-$13, $15-$26` | — | — | 1 | R | Temple assistant `$00`, talk `$02–$0f/$14–$24`, Strange Brothers `$10–$13`, linked Plen secret `$25` and Sign Ring `$26`. |
 | `$31` | [datingRosaEvent](../../external/oracles-disasm/object_code/seasons/interactions/datingRosaEvent.s) | `$00, $02` | — | — | 2 | R | Star Ore search, Ribbon trade, following and date endings |
 | `$32` | [subrosianWithBuckets](../../external/oracles-disasm/object_code/seasons/interactions/subrosianWithBuckets.s) | `$00-$05` | — | — | 0 | R | Bucket Subrosian dialogue and room-layout changes |
 | `$33` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$80-$85` | — | — | 1 | P | Speaking bathers `$80/$83`; silent variants missing |
@@ -466,7 +466,7 @@
 | `1:65` | [R] `$30:$07/v$00` subrosian |
 | `1:66` | [R] `$30:$08/v$00` subrosian<br>[R] `$31:$02/v$00` datingRosaEvent |
 | `1:67` | [R] `$30:$24/v$00` subrosian |
-| `1:69` | [R] `$6f:$00/v$00` bombFlower<br>[M] `$30:$25/v$00` subrosian |
+| `1:69` | [R] `$6f:$00/v$00` bombFlower<br>[R] `$30:$25/v$00` subrosian |
 | `1:6a` | [R] `$51:$01/v$00` smallVolcano |
 | `1:72` | [R] `$e1:$00/v$00` portalSpawner<br>[R] `$40:$09/v$00` piratian<br>[R] `$dc:$0b/v$00` miscPuzzles |
 | `1:74` | [M] `$41:$0b/v$00` piratian<br>[M] `$40:$0d/v$00` piratian<br>[M] `$40:$0e/v$00` piratian |
@@ -838,6 +838,7 @@
 
 | Scope | Verification status |
 | --- | --- |
+| Golden Subrosian `$30:$25` in `$1:$69` | `ValidateSeasonsGoldenSubrosianRom` stages room entry, linked status, Autumn Temple and Bomb Flower flags, game ID, choices and textbox closure. Both update schedules compare slot deletion, approach, sprite pixels, refusal, repeat prompts, all five Plen secret symbols, flag `$67`, control release and re-entry against Seasons. |
 | Sign Ring `$30:$26` in `$3:$a9` | `ValidateSeasonsSignsRom` stages sign totals, room entry, textbox dismissal and slot pressure. It compares approach, first and repeat text, the fake reset, reward timing, control and re-entry against Seasons. `ValidateFakeResetMenuRom` checks menu pixels and sound requests against both ROMs with a direct menu fixture for Ages. |
 | Furnace `$53:$01` and `$6b:$22` in `$3:$8e` | `ValidateSeasonsFurnaceRom` stages the temple flag, inventory, starting positions, text choices and dismissal, and full interaction and part pools. Both update schedules compare the approach, refusal, dance, sprite pixels, thrown ores, furnace tiles, explosion, RNG, sound requests, control release and Hard Ore pickup against Seasons. Re-entry includes the northward scroll from `$3:$9e` with both outgoing workers present. |
 | Western Coast `$90:$03` and [buried Moldorm](../../external/oracles-disasm/object_code/seasons/parts/buriedMoldorm.s) `$2b:$00` in `$0:$f4` | `ValidateSeasonsJewelMoldormRom` stages spring, Slingshot shots from `$36` and lethal damage after the head emerges. It compares Ember and Mystery Seed hits, full pools, puff timing, tile pixels, sound requests, music, chest pickup and re-entry against Seasons. `ValidateSharedMoldormRom` checks that dungeon deaths leave `$cfc0` unchanged in both games. |

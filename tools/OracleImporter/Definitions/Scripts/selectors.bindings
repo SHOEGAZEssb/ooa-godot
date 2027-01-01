@@ -78,6 +78,7 @@ states 30 subrosian.s:table_607f 21 0 1
 states 30 subrosian.s:table_607f 22 0 1
 states 30 subrosian.s:table_607f 23 0 1
 states 30 subrosian.s:table_607f 24 0 1
+states 30 subrosian.s:table_607f 25 0 1
 states 30 subrosian.s:table_607f 26 0 1
 variants 40 piratian.s:table_6cbf 07 0 1
 variants b1 shipPiratian.s:table_6f4b 10 0 7

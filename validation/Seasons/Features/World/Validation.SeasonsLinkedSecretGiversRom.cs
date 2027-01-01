@@ -68,7 +68,7 @@ public sealed partial class ValidationRoot
                     FailIf((actor is { Finished: false } && actor.Npc.Record.Id == id) != live ||
                         live != (linked && eligible), $"{at} update {update}: native slot admission differs.");
                     if (!live) return;
-                    foreach (int offset in new[] { 0x44, 0x4b, 0x4d, 0x7e })
+                    foreach (int offset in new[] { 0x44, 0x4b, 0x4d, 0x70, 0x72, 0x73, 0x7e })
                         FailIf(actor!.ReadByte(offset) != rom[page + offset],
                             $"{at} update {update}: byte ${offset:x2} {actor.ReadByte(offset):x2}/{rom[page + offset]:x2}.");
                     FailIf(actor!.Npc.NativeDrawFlags != rom[page + 0x5a] || actor.ReadByte(0x7e) != index || !actor.Npc.Visible,
