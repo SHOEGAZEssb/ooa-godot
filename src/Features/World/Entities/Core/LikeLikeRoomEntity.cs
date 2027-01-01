@@ -44,6 +44,13 @@ internal sealed class LikeLikeRoomEntity : CombatEnemyRoomEntityAdapter<LikeLike
         if (player.RequestLikeLikeGrab(Entity.Position, NativeItemReactionFlags)) Entity.MarkCapture();
     }
 
+    public override bool TryTakeEnemyOutcome(out RoomEnemyOutcome outcome)
+    {
+        if(!base.TryTakeEnemyOutcome(out outcome))return false;
+        Entity.NotifyDeletion();
+        return true;
+    }
+
     public void SetLinkSwordState(SwordActionState state, int level,int? itemCollisionType=null) =>
         _swordCollision = itemCollisionType??SwordCollision.Type(state, level);
     public override bool ApplySwordHit(Rect2 hitbox, Vector2 sourcePosition, int damage,

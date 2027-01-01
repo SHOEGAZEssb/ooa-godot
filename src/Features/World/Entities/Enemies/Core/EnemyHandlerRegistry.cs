@@ -305,6 +305,7 @@ internal sealed record EnemyHandlerDescriptor(
         Handler is not (EnemyHandlerKind.Aquamentus or EnemyHandlerKind.Omuai or EnemyHandlerKind.Mothula or
             EnemyHandlerKind.Agunima or EnemyHandlerKind.Gohma or EnemyHandlerKind.RollingSpikeTrap or
             EnemyHandlerKind.Syger or EnemyHandlerKind.Vire or EnemyHandlerKind.Digdogger or EnemyHandlerKind.Manhandla or EnemyHandlerKind.ArmosPuzzle or EnemyHandlerKind.WallFlameShooter) &&
+        (Handler != EnemyHandlerKind.LikeLike || SubId == 0) &&
         (Handler != EnemyHandlerKind.Pincer || SubId == PincerCharacter.Spawner) &&
         (SupportsCombatSource || Handler is EnemyHandlerKind.TargetCartCrystal or EnemyHandlerKind.GreatFairy or
             EnemyHandlerKind.Beamos or EnemyHandlerKind.DekuScrub);

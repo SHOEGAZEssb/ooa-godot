@@ -77,6 +77,11 @@ internal sealed partial class NativeRomAssets
         Range("enemyCode7d@subid2@table_79d9", 4);
         Range("table_7afe", 30);
         Table("objects/manhandla", rows.ToString());
+        rows.Clear().Append("# index\ty\tx\n");
+        byte[] likeLikeSpawns=Bytes("likelike_setChildSpawnPosition@spawnPositions",8);
+        for(int index=0;index<4;index++)
+            rows.Append($"{index}\t{likeLikeSpawns[index*2]}\t{likeLikeSpawns[index*2+1]}\n");
+        Table("objects/like_like_spawn_positions",rows.ToString());
         rows.Clear().Append("# delay\tposition\n");
         byte[] floorTrap = Bytes("partCode0a@subid4@crackedTileTable", 67);
         if (floorTrap[^1] != 0) throw new System.IO.InvalidDataException("Ancient Ruins floor trap missing terminator.");

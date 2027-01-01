@@ -62,7 +62,8 @@ internal static partial class NativeIndexCompiler
         Register(0x1b, "spiny-beetle", 0x00, 0x01, 0x03);
         Register(0x22, "arrow-moblin", 0x00, 0x01);
         Register(0x23, "pols-voice");
-        Register(0x24, "like-like");
+        if(game=="seasons") Register(0x24,"like-like",0,1,2,3);
+        else Register(0x24, "like-like");
         Register(0x25, "goponga-flower");
         Register(0x2c, "cheep-cheep", 0x00, 0x01);
         Register(0x2f, "thwomp");
