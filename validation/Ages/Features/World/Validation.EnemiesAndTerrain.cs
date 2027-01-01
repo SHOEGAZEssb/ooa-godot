@@ -3694,6 +3694,11 @@ public sealed partial class ValidationRoot
                 scent,
                 _activeGroup));
         _entities.AdvanceEntityFrames(update, _player);
+        // Native item collisions run after the item's own visit. The
+        // seed consumes the published hit on its following visit.
+        FailIf(!collided.HasPendingNativeCollision || struck.Health != 1,
+            "The original late Scent collision must publish the hit before the next item visit.");
+        _entities.AdvanceEntityFrames(update, _player);
         FailIf(
             collided.State != EmberState.Dissipating ||
             collided.ScentTarget is not null || struck.Health != 1 ||
