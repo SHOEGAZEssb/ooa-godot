@@ -30,7 +30,7 @@ hash from the reviewed Seasons baseline.
 $tas = 'tools/tas_replay'
 $run = Join-Path ([IO.Path]::GetTempPath()) "oracle-tas-$([guid]::NewGuid())"
 $cache = Join-Path ([IO.Path]::GetTempPath()) 'ooa-tas-native-cache'
-$updates = [ordered]@{ ages = 269495; seasons = 192544 }
+$updates = [ordered]@{ ages = 269495; seasons = 193589 }
 $failed = @()
 
 foreach ($game in $updates.Keys) {
@@ -51,8 +51,8 @@ The cache reuses verified ROM traces. Godot starts fresh on every run.
 compared mismatches and retain every previously compared field at every update.
 The checks cover the supported portions of the movies. Ages stops immediately
 before Veran Warp jumps into memory outside the supported ROM code.
-Seasons ends after the Maku Tree message outside Unicorn’s Cave. The next
-input opens the menu in room `$0:8a` with the fifth Essence collected.
+Seasons ends immediately before the first divergent Buzz Blob collision in
+room `$0:a4`, after collecting the fifth Essence.
 
 ## Reading a failure
 
