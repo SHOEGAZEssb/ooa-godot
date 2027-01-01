@@ -3694,6 +3694,7 @@ public sealed partial class ValidationRoot
                 scent,
                 _activeGroup));
         _entities.AdvanceEntityFrames(update, _player);
+        _entities.ResolvePostObjectCollisions(_player);
         // Native item collisions run after the item's own visit. The
         // seed consumes the published hit on its following visit.
         FailIf(!collided.HasPendingNativeCollision || struck.Health != 1,
@@ -4724,6 +4725,9 @@ public sealed partial class ValidationRoot
             octorokRoom,
             wallBumpStart,
             new OracleRandom());
+        // The native state-zero visit publishes HP before staging the
+        // fractional wall-bump pose used by this component fixture.
+        wallOctorok.UpdateFrame(shieldPlayer.Position);
         wallOctorok.SetStateForValidation(
             OctorokState.Walking,
             walkCounter: 10,
