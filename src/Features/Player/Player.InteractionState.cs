@@ -4,57 +4,57 @@ namespace Oracles;
 
 public partial class Player
 {
-    // A native velocity observation retains actual register provenance, not inferred input.
-    private readonly record struct NativeVelocityObservation(bool Known, int Angle, int Speed)
-    {
-        internal bool SameValues(int angle, int speed) => Angle == angle && Speed == speed;
-        internal bool Matches(int angle, int speed) => Known && SameValues(angle, speed);
-    }
+	// A native velocity observation retains actual register provenance, not inferred input.
+	private readonly record struct NativeVelocityObservation(bool Known, int Angle, int Speed)
+	{
+		internal bool SameValues(int angle, int speed) => Angle == angle && Speed == speed;
+		internal bool Matches(int angle, int speed) => Known && SameValues(angle, speed);
+	}
 
-    private NativeVelocityObservation ObservePlanarVelocity() =>
-        new(_nativePlanarMotionPublished, _topDownMovementAngle, _topDownMovementSpeedRaw);
-    private NativeVelocityObservation ObserveSideVelocity() =>
-        new(_nativeSideScrollMotionPublished, _sideScrollAngle, _sideScrollSpeedRaw);
-    private NativeVelocityObservation ObserveSwimVelocity() =>
-        new(_nativeSwimmingMotionPublished, _topDownMovementAngle, _topDownMovementSpeedRaw);
+	private NativeVelocityObservation ObservePlanarVelocity() =>
+		new(_nativePlanarMotionPublished, _topDownMovementAngle, _topDownMovementSpeedRaw);
+	private NativeVelocityObservation ObserveSideVelocity() =>
+		new(_nativeSideScrollMotionPublished, _sideScrollAngle, _sideScrollSpeedRaw);
+	private NativeVelocityObservation ObserveSwimVelocity() =>
+		new(_nativeSwimmingMotionPublished, _topDownMovementAngle, _topDownMovementSpeedRaw);
 
 	internal bool NativeState08Active => _forcedState08Phase >= 2;
-    // Bounded TAS gap diagnostics: expose the actual owner and stored
-    // motion when no planar publication is available, not inferred bytes.
-    internal object? CaptureTasMotionOwnerContext() =>
-        _inventory is null || _world is null || !NativeObjectSlotAllocated ||
-        _nativePlanarMotionPublished && NativeDispatchState.HasValue && !(_nativeContactSignal && _nativeContactMask is null) ? null : new
-    {
-        control = _scriptControl.ToString(),
-        cutscene = _cutsceneControlled,
-        owner = _cutsceneControlOwner?.GetType().Name,
-        dispatch = NativeDispatchState,
-        allocated = NativeObjectSlotAllocated,
-        planar_angle = _topDownMovementAngle,
-        planar_speed = _topDownMovementSpeedRaw,
-        side_known = _nativeSideScrollMotionPublished,
-        swim_known = _nativeSwimmingMotionPublished,
-        init_pending = _nativeInitializationPending,
-        init_retains = _nativeInitializationRetainsPlanarMotion,
-        roomload_state_zero = _nativeRoomLoadStateZeroPending,
-        forced_pose_phase = _forcedState08Phase,
-        frozen = _world.PlayerUpdatesFrozen,
-        link_disabled = _world.LinkDisabled,
-        transitioning = _world.IsTransitioning,
-        stationary_arrival = _world.NativeStationaryArrivalNormalLink,
-        walking_arrival = _world.NativeLinkWalkingWarp,
-        room_pack = _world.NativeRoomPackTransition,
-        timewarp_source = _world.NativeTimeWarpSourceLink,
-        screen_scroll = _world.ScreenScrolling,
-        cutscene_direct_source = _world.NativeCutsceneNormalSourceTransition,
-        pending_ordinary_warp = _world.NativePendingOrdinaryLinkWarp,
-        non_normal_source = NativeNonNormalInteractionState,
-        unrepresented_source = NativeUnrepresentedInteractionState,
-        death_pending = _deathPending,
-        trampoline = TrampolineActive,
-        contact_mask = NativeContactMask,
-        unknown_contact_writer = _nativeContactSignal && _nativeContactMask is null ? _tasUnknownContactWriter : null
-    };
+	// Bounded TAS gap diagnostics: expose the actual owner and stored
+	// motion when no planar publication is available, not inferred bytes.
+	internal object? CaptureTasMotionOwnerContext() =>
+		_inventory is null || _world is null || !NativeObjectSlotAllocated ||
+		_nativePlanarMotionPublished && NativeDispatchState.HasValue && !(_nativeContactSignal && _nativeContactMask is null) ? null : new
+	{
+		control = _scriptControl.ToString(),
+		cutscene = _cutsceneControlled,
+		owner = _cutsceneControlOwner?.GetType().Name,
+		dispatch = NativeDispatchState,
+		allocated = NativeObjectSlotAllocated,
+		planar_angle = _topDownMovementAngle,
+		planar_speed = _topDownMovementSpeedRaw,
+		side_known = _nativeSideScrollMotionPublished,
+		swim_known = _nativeSwimmingMotionPublished,
+		init_pending = _nativeInitializationPending,
+		init_retains = _nativeInitializationRetainsPlanarMotion,
+		roomload_state_zero = _nativeRoomLoadStateZeroPending,
+		forced_pose_phase = _forcedState08Phase,
+		frozen = _world.PlayerUpdatesFrozen,
+		link_disabled = _world.LinkDisabled,
+		transitioning = _world.IsTransitioning,
+		stationary_arrival = _world.NativeStationaryArrivalNormalLink,
+		walking_arrival = _world.NativeLinkWalkingWarp,
+		room_pack = _world.NativeRoomPackTransition,
+		timewarp_source = _world.NativeTimeWarpSourceLink,
+		screen_scroll = _world.ScreenScrolling,
+		cutscene_direct_source = _world.NativeCutsceneNormalSourceTransition,
+		pending_ordinary_warp = _world.NativePendingOrdinaryLinkWarp,
+		non_normal_source = NativeNonNormalInteractionState,
+		unrepresented_source = NativeUnrepresentedInteractionState,
+		death_pending = _deathPending,
+		trampoline = TrampolineActive,
+		contact_mask = NativeContactMask,
+		unknown_contact_writer = _nativeContactSignal && _nativeContactMask is null ? _tasUnknownContactWriter : null
+	};
 	internal bool FacesTileWallForInteraction
 	{
 		get
@@ -110,7 +110,7 @@ public partial class Player
 		get
 		{
 			int? id = NativeDispatchId;
-            if (NativeExternalIdPending || NativeControlledIdPending) return _inventory.RuntimeState.ReadWramByte(LinkStateAddress);
+			if (NativeExternalIdPending || NativeControlledIdPending) return _inventory.RuntimeState.ReadWramByte(LinkStateAddress);
 			if (id == SpecialObjectId.LinkRidingAnimal) return 1;
 			if (NativeRegisterOwnedSpecialDispatch) return _inventory.RuntimeState.ReadWramByte(LinkStateAddress);
 			if (NativeExternalDispatch is { } dispatch) return dispatch.State;
@@ -178,30 +178,30 @@ public partial class Player
     // setLinkIDOverride clears only D002-D005. The pending Seasons dance
     // request keeps the prior normal Link palette and visibility until the
     // source special-object dispatch admits the replacement.
-    // setLinkIDOverride does not touch the old normal body's appearance.
-    // The old ID and cleared dispatch payload remain live until the next
-    // original special-object visit consumes the request.
-    internal bool NativePendingNormalIdOverride => NativeDispatchId == SpecialObjectId.Link &&
-        (_inventory.RuntimeState.ReadField("wLinkIDOverride") & OverrideBit) != 0 && NativeDispatchState == 0;
-    internal bool NativeSeasonsOpeningHandoffPending => NativeExternalIdPending &&
-        _externalNativeLinkOwner is IExternalNativeLinkHandler handler && NativeDispatchId == SpecialObjectId.Link &&
-        handler.RetainsPendingAppearance(_inventory.RuntimeState.ReadWramByte(LinkSubIdAddress));
-    internal bool NativeSeasonsDanceHandoffPending => NativeSeasonsOpeningHandoffPending &&
-        _inventory.RuntimeState.ReadWramByte(LinkSubIdAddress) == 1;
+	// setLinkIDOverride does not touch the old normal body's appearance.
+	// The old ID and cleared dispatch payload remain live until the next
+	// original special-object visit consumes the request.
+	internal bool NativePendingNormalIdOverride => NativeDispatchId == SpecialObjectId.Link &&
+		(_inventory.RuntimeState.ReadField("wLinkIDOverride") & OverrideBit) != 0 && NativeDispatchState == 0;
+	internal bool NativeSeasonsOpeningHandoffPending => NativeExternalIdPending &&
+		_externalNativeLinkOwner is IExternalNativeLinkHandler handler && NativeDispatchId == SpecialObjectId.Link &&
+		handler.RetainsPendingAppearance(_inventory.RuntimeState.ReadWramByte(LinkSubIdAddress));
+	internal bool NativeSeasonsDanceHandoffPending => NativeSeasonsOpeningHandoffPending &&
+		_inventory.RuntimeState.ReadWramByte(LinkSubIdAddress) == 1;
 
-    // loadingRoom cleared the D0 object; the first standing visit has
-    // not yet installed the normal OAM and visibility registers.
-    internal bool NativeClearedRoomLoadAppearance => _nativeRoomLoadStateZeroPending &&
-        NativeDispatchId == SpecialObjectId.Link && NativeDispatchState == 0;
+	// loadingRoom cleared the D0 object; the first standing visit has
+	// not yet installed the normal OAM and visibility registers.
+	internal bool NativeClearedRoomLoadAppearance => _nativeRoomLoadStateZeroPending &&
+		NativeDispatchId == SpecialObjectId.Link && NativeDispatchState == 0;
 
-    internal int? NativeSeasonsDancePartnerPage => NativeExternalDispatch?.RelatedActorPage;
+	internal int? NativeSeasonsDancePartnerPage => NativeExternalDispatch?.RelatedActorPage;
 
-    internal bool NativeFadeSourceOamRetained => NativeDispatchId == SpecialObjectId.Link &&
-        _world.NativeLinkFadeSourceWarp && NativeLinkOamPublished;
+	internal bool NativeFadeSourceOamRetained => NativeDispatchId == SpecialObjectId.Link &&
+		_world.NativeLinkFadeSourceWarp && NativeLinkOamPublished;
 	internal bool NativeTimeWarpRegistersRetained => NativeDispatchId == SpecialObjectId.Link &&
-        _world.NativeTimeWarpArrivalRegisters.HasValue && NativeLinkOamPublished;
-    private bool NativeNormalLinkRegisters => NativeDispatchId == SpecialObjectId.Link && NativeDispatchState == 1;
-    internal bool NativeClearedRoomLoadWallProbe => _nativeRoomLoadStateZeroPending && NativeDispatchId == SpecialObjectId.Link && NativeWallProbeComparable;
+		_world.NativeTimeWarpArrivalRegisters.HasValue && NativeLinkOamPublished;
+	private bool NativeNormalLinkRegisters => NativeDispatchId == SpecialObjectId.Link && NativeDispatchState == 1;
+	internal bool NativeClearedRoomLoadWallProbe => _nativeRoomLoadStateZeroPending && NativeDispatchId == SpecialObjectId.Link && NativeWallProbeComparable;
 
 	internal int? NativeDispatchSubId => NativePendingNormalIdOverride || NativeExternalIdPending || NativeControlledIdPending || NativeRegisterOwnedSpecialDispatch || NativeNormalLinkRegisters || NativeExternalDispatch.HasValue ||
 		(_externalNativeLinkOwner is IExternalNativeLinkHandler { PublishesSubtypeWithoutDispatch: true } && NativeDispatchId == CutsceneLinkId)
@@ -372,7 +372,7 @@ public partial class Player
 	// grounded and scripted states can retain a previous physical speedZ.
 	internal int? NativeDispatchSpeedZ(int state)
 	{
-        if (NativeExternalDispatch is { } dispatch) return dispatch.VerticalSpeed;
+		if (NativeExternalDispatch is { } dispatch) return dispatch.VerticalSpeed;
 		if (NativeDispatchId != SpecialObjectId.Link) return null;
 		if (state == 0x12 && _ledgeJumpState != LedgeJumpState.None) return _ledgeSpeedZ;
 		if (state == WarpingState)

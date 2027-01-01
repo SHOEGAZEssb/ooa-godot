@@ -404,10 +404,10 @@ public partial class Player : Node2D
 	private bool ForcedRespawnRequested => _inventory.RuntimeState.ReadField("wLinkForceState")==2;
 	private bool _nativeInitializationPending;
 	private bool _nativeInitializationRetainsPlanarMotion;
-    // The full room loader allocates state zero before its separately owned
-    // first Link visit. Summoned warp state survives landing until the room
-    // initialization dispatch or the Seasons ID override.
-    private bool _nativeRoomLoadStateZeroPending, _nativeSummonedWarpState, _nativeSummonedRegistersOwned;
+	// The full room loader allocates state zero before its separately owned
+	// first Link visit. Summoned warp state survives landing until the room
+	// initialization dispatch or the Seasons ID override.
+	private bool _nativeRoomLoadStateZeroPending, _nativeSummonedWarpState, _nativeSummonedRegistersOwned;
 	// a native room load clears w1Link. Re-enabling it dispatches state00
 	// once before state01 movement, even when text/$81 would block state01.
 	internal void StageCheckpointLinkAllocation()
@@ -426,7 +426,7 @@ public partial class Player : Node2D
 		PublishNativeLinkAllocation();
 		_nativeInitializationPending = true;
 		_nativeInitializationRetainsPlanarMotion = retainsPlanarMotion ||
-            _nativeRoomLoadStateZeroPending && _nativePlanarMotionPublished;
+			_nativeRoomLoadStateZeroPending && _nativePlanarMotionPublished;
 	}
 	// A cutscene ID owns its own state-zero handler; allocating it does not
 	// dispatch linkState00 or initialize the normal Link damage fraction.
@@ -1227,7 +1227,7 @@ public partial class Player : Node2D
 			InitializeNativeLinkCollisionProperties();
 			PublishNativeLinkVisibility(0xc1);
 			NativeLinkSubstate = 1;
-            // initializeGame's fresh D0 allocation has cleared movement
+			// initializeGame's fresh D0 allocation has cleared movement
             // and wall bytes. warpTransitionB writes only vertical state.
             _topDownMovementAngle = _topDownMovementSpeedRaw = 0;
             NativeAdjacentWalls = 0;
@@ -1290,8 +1290,8 @@ public partial class Player : Node2D
 			PublishNativeLinkVisibility(0xc2);
 			NativeLinkSubstate = 0;
 			PublishNativeFlipperStroke(0);
-            // warpTransitionB@warpVar2 does not run state01's movement.
-            // Preserve the actual fresh allocation's cleared planar bytes.
+			// warpTransitionB@warpVar2 does not run state01's movement.
+			// Preserve the actual fresh allocation's cleared planar bytes.
             _nativePlanarMotionPublished = true;
             NativeWallProbePublished = _nativeWallProbeRetained = true;
 		}
@@ -1737,11 +1737,11 @@ public partial class Player : Node2D
 		bool walking = retainWalkingMotion && NativeObjectSlotAllocated &&
 			NativeDispatchId == SpecialObjectId.Link && !CompanionRideActive &&
 			!MinecartRideActive && !RaftRideActive;
-        // Ages warpTransition6@substate3 completes the existing D0.
-        // Its final initLinkStateAndAnimateStanding does not write these bytes.
-        bool timeWarpArrival = _world.NativeTimeWarpArrivalMotionOwner && NativeObjectSlotAllocated &&
-            NativeDispatchId == SpecialObjectId.Link && NativeDispatchState == WarpingState;
-        // The fall's terminal handler returns to the live state01 object.
+		// Ages warpTransition6@substate3 completes the existing D0.
+		// Its final initLinkStateAndAnimateStanding does not write these bytes.
+		bool timeWarpArrival = _world.NativeTimeWarpArrivalMotionOwner && NativeObjectSlotAllocated &&
+			NativeDispatchId == SpecialObjectId.Link && NativeDispatchState == WarpingState;
+		// The fall's terminal handler returns to the live state01 object.
         // Its physical registers must survive the host relocation as well.
         bool falling = retainFallingMotion && NativeObjectSlotAllocated &&
             NativeDispatchId == SpecialObjectId.Link && _nativePlanarMotionPublished &&
@@ -1917,18 +1917,18 @@ public partial class Player : Node2D
 		// The Ages source timewarp likewise retains its live D0 until
 		// the cutscene explicitly deletes it at the source trail handoff.
 		bool retainsTransitionNormal = _world.NativeStationaryArrivalNormalLink || _world.NativeTimeWarpSourceLink ||
-            _world.NativeRoomPackTransition;
-        // $08:$07 (washed-up Link) animates/waits and returns to the
-        // normal ID without writing planar motion. Its room owner then
-        // runs the stationary simulated-input/air visits after this pass.
-        bool retainsControlledMotion = _cutsceneControlOwner is IRegisterNativeLinkHandler handler &&
-            handler.RetainsMotion(NativeDispatchId, NativeDispatchSubId, NativeControlledIdPending);
+			_world.NativeRoomPackTransition;
+		// $08:$07 (washed-up Link) animates/waits and returns to the
+		// normal ID without writing planar motion. Its room owner then
+		// runs the stationary simulated-input/air visits after this pass.
+		bool retainsControlledMotion = _cutsceneControlOwner is IRegisterNativeLinkHandler handler &&
+			handler.RetainsMotion(NativeDispatchId, NativeDispatchSubId, NativeControlledIdPending);
 		var arrivalBody = ObserveLinkBody();
-        var arrivalImpulses = (_nativeMermaidImpulsePublished, _nativeSideMermaidImpulsePublished,
-            _topDownMermaidImpulseCounter, _sideScrollMermaidImpulseCounter);
-        void RetainArrivalMermaidImpulse()
-        {
-            // These source returns occur before linkUpdateVelocity's
+		var arrivalImpulses = (_nativeMermaidImpulsePublished, _nativeSideMermaidImpulsePublished,
+			_topDownMermaidImpulseCounter, _sideScrollMermaidImpulseCounter);
+		void RetainArrivalMermaidImpulse()
+		{
+			// These source returns occur before linkUpdateVelocity's
             // Mermaid path. Keep only the previously published live byte;
             // full room-load reset or another physical owner cannot inherit it.
             if (NativeDispatchId != SpecialObjectId.Link || NativeDispatchState != 1)
@@ -2112,9 +2112,9 @@ public partial class Player : Node2D
 			_nativePlanarMotionPublished = retainedPlanar.Matches(_topDownMovementAngle, _topDownMovementSpeedRaw);
 			_nativeSideScrollMotionPublished = retainedSide.Matches(_sideScrollAngle, _sideScrollSpeedRaw);
 			_nativeSwimmingMotionPublished = retainedSwim.Matches(_topDownMovementAngle, _topDownMovementSpeedRaw);
-            // The same early source return precedes linkUpdateVelocity's
-            // Mermaid impulse decrement/write. Preserve a previously
-            // published real counter when the physical owner didn't change.
+			// The same early source return precedes linkUpdateVelocity's
+			// Mermaid impulse decrement/write. Preserve a previously
+			// published real counter when the physical owner didn't change.
             _nativeMermaidImpulsePublished = retainedMermaidImpulse &&
                 retainedImpulse.Item1 == _topDownMermaidImpulseCounter;
             _nativeSideMermaidImpulsePublished = retainedSideMermaidImpulse &&
@@ -2133,7 +2133,7 @@ public partial class Player : Node2D
 			_nativeSideScrollMotionPublished |= retainedSide.Matches(_sideScrollAngle, _sideScrollSpeedRaw);
 			_nativeSwimmingMotionPublished |= retainedSwim.Matches(_topDownMovementAngle, _topDownMovementSpeedRaw);
 			RetainNativeLinkCollisionType(retainedBody.Collision);
-            // The original raftwreck's state08 still dispatches the same
+			// The original raftwreck's state08 still dispatches the same
             // physical D0 Link. Vehicle D1 controls movement and the later
             // rider copy, neither replaces the known D0 collision byte.
             if (NativeMountedLinkRetainsNormalObject && NativeDispatchState == 8 &&
@@ -2486,7 +2486,7 @@ public partial class Player : Node2D
 				retainedPlanar.Speed == _topDownMovementSpeedRaw &&
 				_topDownMovementAngle == (UsesTopDownIcePhysics ? _enemyKnockbackAngle : retainedPlanar.Angle);
 			RetainNativeLinkBody(retainedBody);
-            // func_5631 returns before Link's grounded Mermaid
+			// func_5631 returns before Link's grounded Mermaid
             // velocity row, retaining the already-published live impulse.
             if (_world.Underwater && retainedMermaidImpulse &&
                 retainedImpulse.Item1 == _topDownMermaidImpulseCounter)
@@ -2565,7 +2565,7 @@ public partial class Player : Node2D
 			// dispatched by BeginLinkUpdate. Its palette remains owned by
 			// the transition, so this convenience return has no D0 writes.
 			if (_world.NativeStationaryArrivalNormalLink || _world.NativeTimeWarpSourceLink ||
-                _world.NativeCutsceneNormalSourceTransition ||
+				_world.NativeCutsceneNormalSourceTransition ||
 				(_inventory.RuntimeState.ReadField("wScrollMode") & 0x0e) != 0 ||
 				_inventory.RuntimeState.ReadField("wPaletteThread_mode") != 0)
 				retainKnownMotion();
@@ -2739,14 +2739,14 @@ public partial class Player : Node2D
 		{
 			ProbeNativeTopDownAdjacentWalls();
 			AdvanceKnockbackAfterItemParents(delta, itemImmobilized, movementStart);
-            // Native linkState01 airborne and surviving-recoil tails
-            // return before the ordinary grounded visibility/collision
-            // writes. A genuine grounded publication already takes
-            // precedence; only preserve an unchanged known live byte.
-            if (!_world.SideScrolling && (_topDownAirborne || _enemyKnockbackFrames > 0))
-            {
-                RetainNativeLinkBody(retainedBody);
-            }
+			// Native linkState01 airborne and surviving-recoil tails
+			// return before the ordinary grounded visibility/collision
+			// writes. A genuine grounded publication already takes
+			// precedence; only preserve an unchanged known live byte.
+			if (!_world.SideScrolling && (_topDownAirborne || _enemyKnockbackFrames > 0))
+			{
+				RetainNativeLinkBody(retainedBody);
+			}
 			return;
 		}
 		// Underwater linkState01 always reaches the Mermaid velocity row,
@@ -2872,14 +2872,14 @@ public partial class Player : Node2D
 		if (!_world.SideScrolling && !_topDownAirborne && _world.Underwater &&
 			Input.IsActionJustPressed("item"))
 		{
-            // linkState01@notInAir publishes collision bit7 and c1 before
-            // checkForUnderwaterTransition can return to the foreground.
-            RestoreNormalGroundFlags();
-            if (_world.RequestUnderwaterSurface(this, _world.GetActiveTerrain(Position)))
-            {
-                QueueRedraw();
-                return;
-            }
+			// linkState01@notInAir publishes collision bit7 and c1 before
+			// checkForUnderwaterTransition can return to the foreground.
+			RestoreNormalGroundFlags();
+			if (_world.RequestUnderwaterSurface(this, _world.GetActiveTerrain(Position)))
+			{
+				QueueRedraw();
+				return;
+			}
 		}
 		// checkUseItems may immobilize even a failed Bombchu allocation, but
 		// linkState01 still reaches linkUpdateInAir. Apply that first-update
@@ -2910,9 +2910,9 @@ public partial class Player : Node2D
 					NativeLinkVisibilityPublished = true;
 			}
 			else RetainNativeLinkVisibility(retainedBody.Visibility);
-            // checkLinkJumpingOffCliff selects state12 before the normal
-            // grounded collision-bit writer. The same D0 type survives.
-            RetainNativeLinkCollisionType(retainedBody.Collision);
+			// checkLinkJumpingOffCliff selects state12 before the normal
+			// grounded collision-bit writer. The same D0 type survives.
+			RetainNativeLinkCollisionType(retainedBody.Collision);
 			QueueRedraw();
 			return;
 		}
@@ -3101,9 +3101,9 @@ public partial class Player : Node2D
 
 	internal bool CutsceneControlled => _cutsceneControlled;
 	internal bool NativeCutsceneControlled => _scriptControl is ScriptControl.Cutscene or ScriptControl.NativeNormalFreeze;
-    // Some original scripts only disable input and leave the physical Link
-    // handler unchanged. A genuine ID/state override remains separate.
-    private bool NativeNormalFreezeActive => _scriptControl == ScriptControl.NativeNormalFreeze;
+	// Some original scripts only disable input and leave the physical Link
+	// handler unchanged. A genuine ID/state override remains separate.
+	private bool NativeNormalFreezeActive => _scriptControl == ScriptControl.NativeNormalFreeze;
 	internal void BeginSimulatedInputControl(object owner)
 	{
 		// wUseSimulatedInput changes the game-key source, retaining Link's
@@ -3288,23 +3288,23 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
-    /// <summary>Advance the live normal Link ground handler for a script-owned directional input.</summary>
-    internal void AdvanceNormalGroundSimulatedInput(Vector2I direction)
-    {
-        if (_scriptControl != ScriptControl.SimulatedInput || NativeDispatchId != SpecialObjectId.Link ||
-            NativeDispatchState != 1 || _world.SideScrolling || _topDownAirborne || TopDownSwimming ||
-            CompanionRideActive || MinecartRideActive || RaftRideActive)
-            throw new InvalidOperationException("Simulated ground input requires the admitted normal Link handler.");
+	/// <summary>Advance the live normal Link ground handler for a script-owned directional input.</summary>
+	internal void AdvanceNormalGroundSimulatedInput(Vector2I direction)
+	{
+		if (_scriptControl != ScriptControl.SimulatedInput || NativeDispatchId != SpecialObjectId.Link ||
+			NativeDispatchState != 1 || _world.SideScrolling || _topDownAirborne || TopDownSwimming ||
+			CompanionRideActive || MinecartRideActive || RaftRideActive)
+			throw new InvalidOperationException("Simulated ground input requires the admitted normal Link handler.");
 
-        // updateGameKeysPressed supplies the scripted angle to ordinary
-        // linkState01. This event dispatches the normal visit in its own
-        // object tail; the source has cleared DISABLE_LINK before it runs.
-        int angle = AngleForVector(direction);
-        _inventory.RuntimeState.SetField("wLinkAngle", checked((byte)angle));
-        _lastMovementInput = direction;
-        ApplyTopDownTileTypes();
-        // This is the actual source probe even though the scripted tail
-        // runs outside the host's AdvancePhysics publication scope.
+		// updateGameKeysPressed supplies the scripted angle to ordinary
+		// linkState01. This event dispatches the normal visit in its own
+		// object tail; the source has cleared DISABLE_LINK before it runs.
+		int angle = AngleForVector(direction);
+		_inventory.RuntimeState.SetField("wLinkAngle", checked((byte)angle));
+		_lastMovementInput = direction;
+		ApplyTopDownTileTypes();
+		// This is the actual source probe even though the scripted tail
+		// runs outside the host's AdvancePhysics publication scope.
         ProbeNativeTopDownAdjacentWalls();
         NativeWallProbePublished = _nativeWallProbeRetained = true;
         RestoreNormalGroundFlags();
@@ -3996,10 +3996,10 @@ public partial class Player : Node2D
 		if (NativeDispatchId != SpecialObjectId.Link || NativeDispatchState != 1)
 			throw new InvalidOperationException("The native normal Link must own the handoff.");
 		_nativePlanarMotionPublished = true;
-        // The freshly allocated linkCutscene4 page and linkState00 leave
-        // the adjacent-walls byte untouched. Preserve the actual retained
-        // register across the normal handoff before state01 is admitted.
-        NativeWallProbePublished = _nativeWallProbeRetained = true;
+		// The freshly allocated linkCutscene4 page and linkState00 leave
+		// the adjacent-walls byte untouched. Preserve the actual retained
+		// register across the normal handoff before state01 is admitted.
+		NativeWallProbePublished = _nativeWallProbeRetained = true;
 		PublishNativeLinkVisibility(0xc1);
 	}
 

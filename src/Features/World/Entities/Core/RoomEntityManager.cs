@@ -62,7 +62,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	internal bool ReservedBraceletChildActive => _activeEntities.OfType<IBraceletChildRoomEntity>()
 		.Any(child => child.ReservedBraceletChildActive);
 	internal NativeBraceletChildMotion? ReservedNativeBraceletMotion => _activeEntities.OfType<IBraceletChildRoomEntity>()
-        .SingleOrDefault(child => child.ReservedBraceletChildActive)?.NativeMotion;
+		.SingleOrDefault(child => child.ReservedBraceletChildActive)?.NativeMotion;
 	internal BraceletController? Bracelet { get; set; }
 	internal void WriteReservedBraceletAngle(int angle)
 	{
@@ -245,17 +245,17 @@ public sealed partial class RoomEntityManager : IDisposable
 	}
 
 	private IRoomEntity? TryCreateEnemyEntity(RoomEntitySpawn spawn)
-    {
-        if (spawn is ArmosSpawnerSpawn)
-        {
-            // Moonlit's nested objectDataOp7 has flags $00, not an
-            // ecom_spawnEnemy child. Allocate its real checked index
-            // before testing free capacity, just like parseGivenObjectData.
-            int index=NextKillableEnemyIndex(0);
-            if (WasKilledDuringPlacement(index)) return null;
-            return TryAllocateEnemy(_ => _factory.Create(spawn,_roomForActiveEntities), (byte)(1 | (index << 4)));
-        }
-        return TryAllocateEnemy(_ => _factory.Create(spawn, _roomForActiveEntities),
+	{
+		if (spawn is ArmosSpawnerSpawn)
+		{
+			// Moonlit's nested objectDataOp7 has flags $00, not an
+			// ecom_spawnEnemy child. Allocate its real checked index
+			// before testing free capacity, just like parseGivenObjectData.
+			int index=NextKillableEnemyIndex(0);
+			if (WasKilledDuringPlacement(index)) return null;
+			return TryAllocateEnemy(_ => _factory.Create(spawn,_roomForActiveEntities), (byte)(1 | (index << 4)));
+		}
+		return TryAllocateEnemy(_ => _factory.Create(spawn, _roomForActiveEntities),
 			spawn switch
 			{
 				GelSpawn gel => gel.NativeEnabled,
@@ -267,7 +267,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				EnemySlotSpawn allocated => allocated.NativeAllocationEnabled,
 				_ => null
 			});
-    }
+	}
 	public event Action<int, OracleRoomData>? RoomEntitiesLoaded;
 	internal event Action<int, OracleRoomData>? RoomInitializing;
 	internal event Action<int, OracleRoomData>? RoomInitialized;
@@ -707,13 +707,13 @@ public sealed partial class RoomEntityManager : IDisposable
 	internal void ClearScreenShakeCounters() => SetScreenShake(0, 0, _screenShakeMagnitude);
 	internal void BeginBossEntrySignal() => _bossShutterSignal.BeginBossEntry();
 	internal void InitializeBossRoom() => InitializeBossRoomWithResult();
-    internal void InitializeBossRoomWithExtraGraphics(byte enemyId)
-    {
-        // enemyBoss_initializeRoom publishes this before the room-entry
-        // signal; the common foreground refresh loads the chained headers.
-        _runtimeState.SetField("wEnemyIDToLoadExtraGfx", enemyId);
-        InitializeBossRoom();
-    }
+	internal void InitializeBossRoomWithExtraGraphics(byte enemyId)
+	{
+		// enemyBoss_initializeRoom publishes this before the room-entry
+		// signal; the common foreground refresh loads the chained headers.
+		_runtimeState.SetField("wEnemyIDToLoadExtraGfx", enemyId);
+		InitializeBossRoom();
+	}
 	// Smog consumes commonBossCode's returned A: normal-mode1 or the scrolling angle.
 	internal int InitializeBossRoomWithResult()
 	{
@@ -1347,9 +1347,9 @@ public sealed partial class RoomEntityManager : IDisposable
 				// and $90 object masks; state-zero items remain eligible.
 				bool itemPassFrozen = textActive || _runtimeState.ReadField("wScrollMode")==8 || (NativeObjectMask&0x90) != 0 ||
 					NativeObjectMask == 0 && roomEntityFreezeActive || DoorPaletteFadeActive;
-	            player.AdvanceNativeSwordCollisionType(itemPassFrozen);
-            player.AdvancePunchWeapon(itemPassFrozen);
-            player.AdvanceShooterWeapon();
+				player.AdvanceNativeSwordCollisionType(itemPassFrozen);
+			player.AdvancePunchWeapon(itemPassFrozen);
+			player.AdvanceShooterWeapon();
 				// companionCreateWeaponItem owns $d6, before dynamic $d7-$db.
 				// These children use updateItems' $90/palette/text admission,
 				// independently of their companion and INTERACTION $02 gates.
@@ -2454,14 +2454,14 @@ public sealed partial class RoomEntityManager : IDisposable
 		}
 		else if (hazard == HazardType.Hole)
 		{
-            if (InteractionSlotAvailable)
-                Spawn<FallingDownHoleEffect>(new FallingDownHoleSpawn(position, ObjectKind: objectKind));
+			if (InteractionSlotAvailable)
+				Spawn<FallingDownHoleEffect>(new FallingDownHoleSpawn(position, ObjectKind: objectKind));
 		}
 	}
 
 	internal void ClearPhysicalPlayerItems()
 	{
-        NativeShooterWeapon.Clear(_runtimeState);
+		NativeShooterWeapon.Clear(_runtimeState);
 		// bank0.s:clearAllItemsAndPutLinkOnGround clears the physical Item
 		// slots without collision, explosion, loot, or ordinary finish effects.
 		Shovel?.ClearChild();
@@ -2587,8 +2587,8 @@ public sealed partial class RoomEntityManager : IDisposable
 
 	public void Clear()
 	{
-        NativePunchWeapon.Clear(_runtimeState);
-        NativeShooterWeapon.Clear(_runtimeState);
+		NativePunchWeapon.Clear(_runtimeState);
+		NativeShooterWeapon.Clear(_runtimeState);
 		Shovel?.ClearChild();
 		Bracelet?.ClearPhysicalChild();
 		_platformRiding.BeginUpdate(0);
@@ -3076,12 +3076,12 @@ public sealed partial class RoomEntityManager : IDisposable
 		ApplyNativeDrawOrder(entity);
 	}
 
-    internal void BindReservedItemPresentation(TransitionOffsetNode2D drawable, int physicalIndex)
-    {
-        drawable.SetWorldToScreen(position => WorldToScreen(position), () => _screenTransitionActive);
-        drawable.BindTerrainShadow(_roomForActiveEntities, () => _enemyFrameCounter,
-            () => physicalIndex, () => _screenTransitionActive, RuntimeState);
-    }
+	internal void BindReservedItemPresentation(TransitionOffsetNode2D drawable, int physicalIndex)
+	{
+		drawable.SetWorldToScreen(position => WorldToScreen(position), () => _screenTransitionActive);
+		drawable.BindTerrainShadow(_roomForActiveEntities, () => _enemyFrameCounter,
+			() => physicalIndex, () => _screenTransitionActive, RuntimeState);
+	}
 
 	private void BindNativePresentation(IRoomEntity entity)
 	{
@@ -3599,7 +3599,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				// outgoing. The original slot is the source of eligibility.
 				int interactionSlot = entity is INativeInteractionRoomEntity ? InteractionSlots.IndexOf(entity) : -1;
 				bool nativeAlways = interactionSlot >= 0 &&
-				    (_runtimeState.ReadWramByte(((0xd0 + interactionSlot) << 8) | 0x40) & 0x80) != 0;
+					(_runtimeState.ReadWramByte(((0xd0 + interactionSlot) << 8) | 0x40) & 0x80) != 0;
 				bool admitted = firstIncoming || restrictedPart || nativeAlways || entity is IAlwaysUpdateDuringScreenTransitionRoomEntity or
 					INativeInteractionRoomEntity { NativeInitializationPending: true };
 				if (admitted && entity is INativeObjectGraphicsInitialization graphics &&
@@ -3878,7 +3878,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		// enemy regardless of success and never runs enemyDie/kill counters.
 		if (PartSlots.FindFree() >= 0)
 			AddEntity(_factory.Create(new ItemDropSpawn(ItemDropDatabase.Fairy, position, angle,
-                AllocatedByGetFreePartSlot: true), _roomForActiveEntities));
+				AllocatedByGetFreePartSlot: true), _roomForActiveEntities));
 	}
 
 	internal bool TryCreateKnockbackDust(Vector2 position, int z)
@@ -4344,7 +4344,7 @@ internal readonly record struct RoomEntityFrame(
 	Vector2? LinkTarget = null,
 	NativeLinkObjectPose? LinkObjectPose = null)
 {
-    internal NativeLinkObjectPose NativeLinkPose => LinkObjectPose ?? NativeLinkObjectPose.Capture(Player);
+	internal NativeLinkObjectPose NativeLinkPose => LinkObjectPose ?? NativeLinkObjectPose.Capture(Player);
 }
 
 internal sealed record SwordBeamSpawn(Vector2 LinkPosition, int Direction)
@@ -4363,7 +4363,7 @@ internal sealed record ItemDropSpawn(
 	bool AllocatedByGetFreePartSlot = false) : RoomEntitySpawn(UpdateThisFrame);
 
 internal sealed record FallingDownHoleSpawn(Vector2 Position, bool Silent = false,
-    ObjectFellInHoleKind? ObjectKind = null) : RoomEntitySpawn;
+	ObjectFellInHoleKind? ObjectKind = null) : RoomEntitySpawn;
 
 internal enum ObjectFellInHoleKind
 {

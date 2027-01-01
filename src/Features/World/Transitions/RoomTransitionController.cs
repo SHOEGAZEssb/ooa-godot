@@ -468,28 +468,28 @@ public class RoomTransitionController : IDisposable
 	private protected virtual bool RetainsDestinationLinkPosition => _roomPackArrival is not null || _pendingWarp.MountedArrival;
 	internal string PhaseName => _warpPhase.ToString();
     // Diagnostics only: distinguish the actual controller phase from the
-    // presentation's transitioning flag at a physical-object handoff.
-    internal object CaptureTasTransitionContext() => new
-    {
-        warp_active = _warpActive,
-        phase = _warpPhase.ToString(),
-        warp_frame = _warpFrame,
-        destination_walk_frame = _destinationWalkFrame,
-        extended = ExtendedSequenceActive,
-        scroll_active = _scroll.Active,
-        view_transition = _roomView.IsTransitioning,
-        standing_pending = _standingArrivalPending,
-        destination_walk = _destinationWalk,
-        destination_fall = _destinationFall,
-        arrival_graphics = _roomArrivalGraphicsInitialization,
-        cutscene_normal_source = _nativeCutsceneNormalSourceSelected,
-        cutscene_source_transition = NativeCutsceneNormalSourceTransition,
-        ordinary_arrival_pass = NativeOrdinaryArrivalPass,
-        direct_object_fade = _directObjectFade,
-        pending_normal_source = NativePendingOrdinaryLinkWarp,
-        room_load_pending = NativeRoomLoadPending,
-        requested_warp = _nativeWarpRequested,
-    };
+	// presentation's transitioning flag at a physical-object handoff.
+	internal object CaptureTasTransitionContext() => new
+	{
+		warp_active = _warpActive,
+		phase = _warpPhase.ToString(),
+		warp_frame = _warpFrame,
+		destination_walk_frame = _destinationWalkFrame,
+		extended = ExtendedSequenceActive,
+		scroll_active = _scroll.Active,
+		view_transition = _roomView.IsTransitioning,
+		standing_pending = _standingArrivalPending,
+		destination_walk = _destinationWalk,
+		destination_fall = _destinationFall,
+		arrival_graphics = _roomArrivalGraphicsInitialization,
+		cutscene_normal_source = _nativeCutsceneNormalSourceSelected,
+		cutscene_source_transition = NativeCutsceneNormalSourceTransition,
+		ordinary_arrival_pass = NativeOrdinaryArrivalPass,
+		direct_object_fade = _directObjectFade,
+		pending_normal_source = NativePendingOrdinaryLinkWarp,
+		room_load_pending = NativeRoomLoadPending,
+		requested_warp = _nativeWarpRequested,
+	};
 	private protected virtual void UpdateContinuingEffects() { }
 	private protected virtual void OnOrdinaryWarpStarting() { }
 	private protected virtual void BeforeDestinationLoad() { }
@@ -564,8 +564,8 @@ public class RoomTransitionController : IDisposable
 		if (request == 0) return;
 		// cutscene01 consumes Link's request after this update's object pass.
 		_entities.RuntimeState.SetField("wWarpTransition2", 0);
-        // warpTransition3's counter-zero visit requests the load, but
-        // does not change Link's state0a or initialized warpVar1. A
+		// warpTransition3's counter-zero visit requests the load, but
+		// does not change Link's state0a or initialized warpVar1. A
         // large-room edge selects cutscene03 just like warpTransition2.
         _nativeWalkingFadeSourceSelected = _warpPhase == WarpPhase.LeaveScreen;
         _nativeLinkFadeSourceSelected = _nativeWalkingFadeSourceSelected ||
@@ -1501,7 +1501,7 @@ public class RoomTransitionController : IDisposable
 		bool suppressDestinationMusic = false,
 		bool directObjectFade = false,
 		bool preserveItemParentsUntilReload = false,
-        bool preserveActiveState08 = false)
+		bool preserveActiveState08 = false)
 	{
 		RequireActive();
 		if (_warpActive) return;
@@ -1511,11 +1511,11 @@ public class RoomTransitionController : IDisposable
 			throw new NotSupportedException($"bank4.applyWarpDest_b04: {AssetRoot} warp from ${warp.SourceGroup:x1}:${warp.SourceRoom:x2} " +
 				$"to ${warp.DestinationGroup:x1}:${warp.DestinationRoom:x2} {(warp.DestinationIsIndex ? "(native index)" : "room")} has no imported room content.");
 		RequireOrdinaryHandlers(warp,delayedFadeOut || forceFadeOut || warp.DirectFadeOut || warp.DirectRoomLoad);
-        // Direct cutscene03 requests skip the source Link warp handler.
-        // Capture the actual admitted normal owner before marking the
-        // presentation transitional. Palette-only visits do not change D0.
-        // Retain already-published source Link appearance at the warp
-        // request. The palette-only host skips Link's ordinary object visit.
+		// Direct cutscene03 requests skip the source Link warp handler.
+		// Capture the actual admitted normal owner before marking the
+		// presentation transitional. Palette-only visits do not change D0.
+		// Retain already-published source Link appearance at the warp
+		// request. The palette-only host skips Link's ordinary object visit.
         bool ordinarySourceWarp = !delayedFadeOut && !forceFadeOut && !warp.DirectFadeOut && !warp.DirectRoomLoad &&
             _warps.HandlerFor(warp.SourceTransition) is WarpTransitionHandler.FadeOut or WarpTransitionHandler.Instant or WarpTransitionHandler.Walk &&
             player.NativeDispatchId == SpecialObjectId.Link && !player.CompanionRideActive &&
@@ -1818,40 +1818,40 @@ public class RoomTransitionController : IDisposable
 	// and the destination column reveal/entrance walk. Only the destination
 	// counter-zero visit restores LINK_STATE_NORMAL; a queued source request
 	// alone must not change the state seen by later objects.
-    // The Link source handler has actually consumed force-state $0a.
-    // A queued request remains normal Link; direct object fades do not
-    // enter warpTransition2/4 just because they use the same presentation.
-    internal bool NativeLinkFadeSourceWarp => _warpActive &&
-        (_nativeLinkFadeSourceSelected && _warpPhase is WarpPhase.FadeOut or WarpPhase.LoadFadedRoom or WarpPhase.LoadRoom ||
-         _warpPhase is WarpPhase.FadeSource or WarpPhase.InstantSource &&
-         _entities.RuntimeState.ReadField("wLinkForceState")==0 &&
-         _entities.RuntimeState.ReadField("wWarpTransition2") is 1 or 3);
-    internal bool NativeWalkingFadeSourceSelected => NativeLinkFadeSourceWarp && _nativeWalkingFadeSourceSelected;
-    internal bool NativeSourceFadeVisibilityRetained => NativeLinkFadeSourceWarp &&
-        _nativeSourceFadeVisibleFlags is byte flags && _entities.RuntimeState.ReadWramByte(0xd01a) == flags;
-    internal bool NativeSourceFadeCollisionRetained => NativeLinkFadeSourceWarp &&
-        _nativeSourceFadeCollisionType is byte type && _entities.RuntimeState.ReadWramByte(0xd024) == type;
-    // warpTransition3 has no writes to the live draw register. Capture
-    // the admitted source publication or the destination state00 write
-    // independently of the movement counter and retain while unchanged.
-    internal bool NativeWalkingVisibilityRetained => NativeLinkWalkingWarp && !ExtendedSequenceActive &&
-        (_warpPhase == WarpPhase.LeaveScreen ? _nativeSourceFadeVisibleFlags : _nativeDestinationWalkVisibleFlags) is byte flags &&
-        _entities.RuntimeState.ReadWramByte(0xd01a) == flags;
-    // checkForUnderwaterTransition / overworldSwimmingState3 request a
-    // direct fade from the normal Link handler, not LINK_STATE_WARPING.
-    internal bool NativeUnderwaterSourceFade =>
-        _nativeWarpRequested && _nativeWarpRequestedByLinkHandler && _pendingWarp.DirectFadeOut ||
-        _warpActive && _nativeUnderwaterSourceSelected && _warpPhase is WarpPhase.FadeOut or WarpPhase.LoadFadedRoom;
-    internal bool NativeDirectObjectFadeSource => _warpActive && (_directObjectFade || _nativeState08FadeSourceSelected) &&
-        _warpPhase is WarpPhase.FadeOut or WarpPhase.LoadFadedRoom;
-    // An object-issued $01 request selects loadingRoom without changing
-    // the admitted D0 handler. Its page remains live until the next load.
-    internal bool NativeCutsceneNormalSourceTransition => _warpActive && _nativeCutsceneNormalSourceSelected &&
-        (_warpPhase is WarpPhase.FadeOut or WarpPhase.LoadFadedRoom ||
-         _warpPhase == WarpPhase.LoadRoom && _pendingWarp.DirectRoomLoad);
-    internal bool NativePendingOrdinaryLinkWarp => _warpActive &&
-        _warpPhase is WarpPhase.FadeSource or WarpPhase.InstantSource or WarpPhase.WalkSource &&
-        _entities.RuntimeState.ReadField("wLinkForceState")==Player.WarpingState;
+	// The Link source handler has actually consumed force-state $0a.
+	// A queued request remains normal Link; direct object fades do not
+	// enter warpTransition2/4 just because they use the same presentation.
+	internal bool NativeLinkFadeSourceWarp => _warpActive &&
+		(_nativeLinkFadeSourceSelected && _warpPhase is WarpPhase.FadeOut or WarpPhase.LoadFadedRoom or WarpPhase.LoadRoom ||
+		 _warpPhase is WarpPhase.FadeSource or WarpPhase.InstantSource &&
+		 _entities.RuntimeState.ReadField("wLinkForceState")==0 &&
+		 _entities.RuntimeState.ReadField("wWarpTransition2") is 1 or 3);
+	internal bool NativeWalkingFadeSourceSelected => NativeLinkFadeSourceWarp && _nativeWalkingFadeSourceSelected;
+	internal bool NativeSourceFadeVisibilityRetained => NativeLinkFadeSourceWarp &&
+		_nativeSourceFadeVisibleFlags is byte flags && _entities.RuntimeState.ReadWramByte(0xd01a) == flags;
+	internal bool NativeSourceFadeCollisionRetained => NativeLinkFadeSourceWarp &&
+		_nativeSourceFadeCollisionType is byte type && _entities.RuntimeState.ReadWramByte(0xd024) == type;
+	// warpTransition3 has no writes to the live draw register. Capture
+	// the admitted source publication or the destination state00 write
+	// independently of the movement counter and retain while unchanged.
+	internal bool NativeWalkingVisibilityRetained => NativeLinkWalkingWarp && !ExtendedSequenceActive &&
+		(_warpPhase == WarpPhase.LeaveScreen ? _nativeSourceFadeVisibleFlags : _nativeDestinationWalkVisibleFlags) is byte flags &&
+		_entities.RuntimeState.ReadWramByte(0xd01a) == flags;
+	// checkForUnderwaterTransition / overworldSwimmingState3 request a
+	// direct fade from the normal Link handler, not LINK_STATE_WARPING.
+	internal bool NativeUnderwaterSourceFade =>
+		_nativeWarpRequested && _nativeWarpRequestedByLinkHandler && _pendingWarp.DirectFadeOut ||
+		_warpActive && _nativeUnderwaterSourceSelected && _warpPhase is WarpPhase.FadeOut or WarpPhase.LoadFadedRoom;
+	internal bool NativeDirectObjectFadeSource => _warpActive && (_directObjectFade || _nativeState08FadeSourceSelected) &&
+		_warpPhase is WarpPhase.FadeOut or WarpPhase.LoadFadedRoom;
+	// An object-issued $01 request selects loadingRoom without changing
+	// the admitted D0 handler. Its page remains live until the next load.
+	internal bool NativeCutsceneNormalSourceTransition => _warpActive && _nativeCutsceneNormalSourceSelected &&
+		(_warpPhase is WarpPhase.FadeOut or WarpPhase.LoadFadedRoom ||
+		 _warpPhase == WarpPhase.LoadRoom && _pendingWarp.DirectRoomLoad);
+	internal bool NativePendingOrdinaryLinkWarp => _warpActive &&
+		_warpPhase is WarpPhase.FadeSource or WarpPhase.InstantSource or WarpPhase.WalkSource &&
+		_entities.RuntimeState.ReadField("wLinkForceState")==Player.WarpingState;
 
 	internal bool NativeLinkWalkingWarp =>
 		_warpActive && (_warpPhase == WarpPhase.LeaveScreen ||
@@ -1998,8 +1998,8 @@ public class RoomTransitionController : IDisposable
 		else if (_roomPackArrival is { } arrival)
 		{
 			// cutscene05 calls func_4493 without replacing Link's object or animation.
-            // Mounted func_4493 adjusts only wLinkObjectIndex (the animal); the
-            // next updateAllObjects rider copy publishes Link's wrapped position.
+			// Mounted func_4493 adjusts only wLinkObjectIndex (the animal); the
+			// next updateAllObjects rider copy publishes Link's wrapped position.
 			if (!mountedPackArrival)
                 _player.WarpTo(arrival, preserveNativeAnimation: true, preserveNativeAngle: true, preserveNativeContact: true, preserveNativeSubstate: true);
 			// cutscene05 publishes the retained Link position through both
@@ -2218,9 +2218,9 @@ public class RoomTransitionController : IDisposable
 					_warps.HandlerFor(_pendingWarp.DestinationTransition) != WarpTransitionHandler.Invisible,
 				retainWalkingMotion: _destinationWalk && !ExtendedSequenceActive &&
 					_destinationWalkFrame >= WarpEnterFrames && _roomPackArrival is null && !_pendingWarp.MountedArrival,
-                retainFallingMotion: _destinationFall && !ExtendedSequenceActive &&
-                    _roomPackArrival is null && !_pendingWarp.MountedArrival &&
-                    _warps.HandlerFor(_pendingWarp.DestinationTransition) == WarpTransitionHandler.Fall);
+				retainFallingMotion: _destinationFall && !ExtendedSequenceActive &&
+					_roomPackArrival is null && !_pendingWarp.MountedArrival &&
+					_warps.HandlerFor(_pendingWarp.DestinationTransition) == WarpTransitionHandler.Fall);
 		}
 		if (_warps.HandlerFor(_pendingWarp.DestinationTransition) is not (WarpTransitionHandler.SetRespawn or WarpTransitionHandler.Shifted))
 			_deathRespawnPoints.RecordWarpDestination(_pendingWarp.DestinationTransition);
