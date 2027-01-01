@@ -188,7 +188,7 @@ internal sealed partial class NativeRomAssets
         {
             int flags = actor.Resolve(_rom,_symbols).NativeEnemyOamFlags;
             if ((uint)flags > 15) throw new InvalidDataException("Invalid native enemy OAM flags.");
-            enemyFlags.AppendLine($"{actor.Id:x2}\t{actor.SubId:x2}\t{flags:x2}");
+            enemyFlags.Append($"{actor.Id:x2}\t{actor.SubId:x2}\t{flags:x2}\n");
         }
         Add("metadata/enemy_oam_flags.tsv", Encoding.UTF8.GetBytes(enemyFlags.ToString()));
         // The direct descriptor is independent of subtype. It remains valid

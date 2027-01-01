@@ -175,6 +175,9 @@ public sealed partial class ValidationRoot
                 using var bytes = new MemoryStream();
                 input.CopyTo(bytes);
                 byte[] expected = File.ReadAllBytes(original), actual = bytes.ToArray();
+                if (entry.FullName.EndsWith("/metadata/enemy_oam_flags.tsv", StringComparison.Ordinal) &&
+                    actual.AsSpan().Contains((byte)'\r'))
+                    throw new InvalidDataException($"Expected LF line endings in {entry.FullName}.");
                 if (entry.FullName.EndsWith(".png") || entry.FullName.EndsWith(".png.bin"))
                 {
                     using var referenceImage = new Image();
