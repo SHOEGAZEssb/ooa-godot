@@ -1795,6 +1795,7 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSharedSwordEnemyEmberRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedNativeGaleStateRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStalfosBodyContactRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedOctorokBodyContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedStalfosWallRecoilRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedEnemyStateZeroHealthRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPincerStateZeroHealthRom, requiresRom: true, usesAgesFixture: false);

@@ -25,6 +25,8 @@ internal sealed class OctorokRoomEntity
 
 
     protected override bool Stunned => Entity.StunCounter != 0;
+    // collisionEffect02 applies ENEMYDMG_1c as well as Link damage.
+    public override void HandleLinkContact(Player player) => HandleNativeLinkContact(player, Entity.Record.DamageQuarters);
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns) =>
         Entity.PrepareForScreenTransition();

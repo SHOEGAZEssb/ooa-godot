@@ -3,6 +3,8 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateSharedOctorokBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Octorok);
+    [Godot.IgnoreMember]
     private void ValidateSharedStalfosBodyContactRom() => CompareSharedEnemyBodyContactRom(EnemyId.Stalfos);
     [Godot.IgnoreMember]
     private void ValidateSharedArrowMoblinContactRom()
@@ -292,6 +294,7 @@ public sealed partial class ValidationRoot
                 (int State, int Counter) Motion() => actor switch
                 {
                     ArrowMoblinCharacter moblin => ((int)moblin.State, moblin.Counter),
+                    OctorokCharacter octorok => ((int)octorok.State, octorok.Counter1),
                     StalfosCharacter stalfos => ((int)stalfos.State, stalfos.Counter1),
                     RopeCharacter rope => ((int)rope.State, rope.Counter),
                     LeeverCharacter leever => ((int)leever.State, leever.Counter),
