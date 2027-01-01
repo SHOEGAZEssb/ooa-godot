@@ -31,7 +31,7 @@ internal sealed class LikeLikeRoomEntity : CombatEnemyRoomEntityAdapter<LikeLike
             QueueCountedDeathPuff(spawns);
     }
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
-    { Entity.InitializeState(); return ScreenTransitionPresentation.Visible; }
+    { Entity.InitializeState(); return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden; }
 
     public override void HandleLinkContact(Player player)
     {

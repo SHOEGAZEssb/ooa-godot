@@ -46,6 +46,11 @@ public sealed partial class ValidationRoot
                 FailIf(rng.Rng1!=native[0xff94]||rng.Rng2!=native[0xff95],$"Like-like spawn RNG diverged at {tick}.");
             }
             FailIf(spawner.SpawnedChildren<2,"The original spawner must create multiple walking children.");
+            s.DebugTravel(0,0x40);
+            var incoming=world.EnemySlots.OccupiedSlots().Single(e=>e.Entity.Node is LikeLikeCharacter{IsSpawner:true});
+            var presentation=((IScreenTransitionPreloadRoomEntity)incoming.Entity).PrepareForScreenTransition([]);
+            FailIf(presentation!=ScreenTransitionPresentation.Hidden||incoming.Entity.Node.Visible,
+                "The invisible source spawner must remain hidden during screen arrival.");
         });
     }
 }
