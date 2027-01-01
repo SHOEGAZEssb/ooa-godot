@@ -56,6 +56,7 @@ class PictureUpdateTests(unittest.TestCase):
             self.assertEqual([normal.next(i) for i in range(3)], [fast.next(i) for i in range(3)])
             normal.check_end()
             fast.check_end()
+            self.assertIsNone(next(fast.updates, None))  # release the gzip reader before rewriting on Windows
             rows[3]["update"] = 2
             with gzip.open(directory / "clone-updates.jsonl.gz", "wt") as file:
                 file.writelines(json.dumps(row) + "\n" for row in rows)

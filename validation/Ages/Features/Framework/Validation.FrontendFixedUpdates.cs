@@ -33,6 +33,7 @@ public sealed partial class ValidationRoot
                     root._mainMenuScreen.WhiteFadeOffset != 0 || !root._mainMenuScreen.Visible,
                     "Title handoff did not show file select with its restored palette.");
 
+                root.Step(1, batched); // fileSelectMode0
                 for (int attempt = 0; attempt < 2; attempt++)
                 {
                     root.Step(1, batched, "inventory");

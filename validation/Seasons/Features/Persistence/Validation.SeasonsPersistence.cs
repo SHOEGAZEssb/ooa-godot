@@ -176,7 +176,7 @@ public sealed partial class ValidationRoot
                 }
                 void OpenExistingFile()
                 {
-                    root.Step(1, batched); root.Step(1, batched, "inventory"); root.Step(32, batched);
+                    root.Step(1, batched); root.OpenFileSelectFromTitle(batched);
                     FailIf(root._mainMenu?.CurrentPage != Page.FileSelect, "Seasons title did not reach the shared file selection.");
                     root.Step(1, batched, "attack"); root.Step(1, batched);
                     root.Step(1, batched, "attack"); root.Step(32, batched);

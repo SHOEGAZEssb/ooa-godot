@@ -17,7 +17,7 @@ internal sealed class SeasonsSmelterScriptHost(NativeNpcRoomEntity owner, Season
         var args = fields.Length == 1 ? [] : fields[1].Split(',', StringSplitOptions.TrimEntries);
         switch (fields[0])
         {
-            case "ShakeScreen120": Session.Entities.BeginScreenShake(120); return;
+            case "ShakeScreen120": Session.Entities.BeginHorizontalScreenShake(120); return;
             case "settilehere" when args is [var tile]:
                 TrySetScriptTile((byte)Session.Room.GetPackedPosition(Owner.Npc.Position), Convert.ToByte(tile, 16));
                 return;

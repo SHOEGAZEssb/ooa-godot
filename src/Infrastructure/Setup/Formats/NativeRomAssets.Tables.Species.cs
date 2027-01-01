@@ -92,10 +92,12 @@ internal sealed partial class NativeRomAssets
         void Record(string name, string header, string source, params object[] fields) =>
             Table("metadata/" + name, header + string.Join('\t', fields) + "\t" + source + "\n");
         const string armos = "enemyCode1d";
-        Record("armos", "# palette\tspeed\tactivation-counter\tactivation-y-offset\tactive-collision-mode\tactive-radius\tmovement-counter\tspawn-y-offset\tspawn-x-offset\tsource\n",
-            "object_code/common/enemies/armos.s:subid00-state-operands",
+        Record("armos", "# palette\tspeed\tactivation-counter\tactivation-y-offset\tactive-collision-mode\tactive-radius\tmovement-counter\tspawn-y-offset\tspawn-x-offset\tblue-palette\tblue-speed\tblue-mode\tblue-waits\tsource\n",
+            "object_code/common/enemies/armos.s:subid00-01-state-operands",
             Operand(armos, 0x6b), Operand(armos, 0x6c), Operand(armos, 0xb9), 2,
-            Operand(armos, 0xc8), Operand(armos, 0xd2), Operand(armos, 0xe1), Operand(armos, 0x18c), Operand(armos, 0x185));
+            Operand(armos, 0xc8), Operand(armos, 0xd2), Operand(armos, 0xe1), Operand(armos, 0x18c), Operand(armos, 0x185),
+            Operand(armos, 0x6d), Operand(armos, 0x6e), Operand(armos, 0x134),
+            string.Join(',', Enumerable.Range(0x152, 4).Select(offset => Operand(armos, offset))));
         const string flyingTile = "enemyCode52";
         Record("flying_tile", "# initial-wait\tspawn-wait\trise-delta\trise-threshold\tcharge-wait\tspeed\treplacement-tiles\tsource\n",
             "object_code/common/enemies/flyingTile.s:state-operands",

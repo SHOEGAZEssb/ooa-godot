@@ -12,6 +12,7 @@ internal sealed class PlacedPartDatabase
     internal PlacedPartDatabase(string assetRoot)
     {
         AssetRoot = assetRoot;
+        bool seasons = OracleAssetPack.GameFor(assetRoot) == OracleGame.Seasons;
 
         foreach (var row in GeneratedTable.Load(AssetRoot + "objects/placed_parts.tsv",
             new("placed PART definitions", GeneratedTableKeySemantics.Unique,
@@ -20,9 +21,10 @@ internal sealed class PlacedPartDatabase
                 ["id"], headerRequired: true)).Rows)
         {
             int id = row.HexByte(0);
-            if (id is not (PartId.FallingFire or PartId.SmallFairy)) throw row.Invalid(0, "PART $23/$28");
+            if (id != PartId.FallingFire && (seasons ? id is not (0x24 or 0x26) : id != PartId.SmallFairy))
+                throw row.Invalid(0, "a supported placed PART");
             string[] animations = Encoding.UTF8.GetString(Convert.FromBase64String(row.RequiredString(11))).Split('\n');
-            if (animations.Length != 2) throw row.Invalid(11, "two PART animation entries");
+            if (animations.Length != (seasons ? 1 : 2)) throw row.Invalid(11, "the native PART animation count");
             _definitions.Add(id, new(new(AssetRoot, $"part-{id:x2}", [row.RequiredString(1)], row.Decimal(2), row.Decimal(3),
                 row.Boolean01(4), animations), row.Decimal(5), row.Decimal(6), row.Decimal(7), row.Decimal(8), row.HexByte(9),
                 row.Boolean01(10)));
@@ -31,6 +33,17 @@ internal sealed class PlacedPartDatabase
             new("placed PART tables", GeneratedTableKeySemantics.Unique,
                 ["profile", "values", "source"], ["profile"], headerRequired: true)).Rows)
             _tables.Add(row.RequiredString(0), row.SplitRequired(1, ',').Select(value => Convert.ToByte(value, 16)).ToArray());
+        if (seasons)
+        {
+            foreach (int id in new[] { PartId.FallingFire, 0x24, 0x26 })
+            {
+                Require($"active-{id:x2}", 32);
+                Require($"collision-{_definitions[id].Mode:x2}", 32);
+            }
+            Require("fire-intervals", 4);
+            Require("flame-radii", 3);
+            return;
+        }
         if (_definitions.Count != 2 || _tables.Count != 7)
             throw new InvalidOperationException("PART$23/$28: incomplete imported definitions or tables.");
         foreach (string key in new[] { "active-23", "active-28", "collision-01", "collision-72" }) Require(key, 32);

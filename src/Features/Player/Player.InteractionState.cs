@@ -128,10 +128,10 @@ public partial class Player
 			if (_forcedState08Phase >= 2) return 0x08;
 			if (_ambiState >= 0) return 0x09;
 			if (_trampolinePhase is TrampolinePhase.Initialize or TrampolinePhase.Launch or
-				TrampolinePhase.Ceiling or TrampolinePhase.Stunned or TrampolinePhase.Falling) return 0x09;
+				TrampolinePhase.Ceiling or TrampolinePhase.Stunned or TrampolinePhase.Falling or TrampolinePhase.Rebound) return 0x09;
 			if (_world.NativeLinkWalkingWarp || _world.NativeLinkFadeSourceWarp || (_holeWarpActive || _subrosiaWarpActive) &&
 				_inventory.RuntimeState.ReadField("wLinkForceState") != WarpingState ||
-				_newGameSlowFalling || _roomWarpFallActive && !TrampolineActive) return WarpingState;
+				_newGameSlowFalling || _roomWarpFallActive && !TrampolineActive || _trampolinePhase == TrampolinePhase.Arrival) return WarpingState;
 			if (_nativeForcedMovementSelected) return 0x0b;
 			if (WallmasterGrabActive) return 0x0c;
 			if (EnemyGrabActive) return 0x0d;
@@ -221,12 +221,13 @@ public partial class Player
 		0x02 or 0x04 or SpringLaunchState or 0x08 or 0x0b or BackgroundScrollState => NativeLinkSubstate,
 		0x07 => _galeMenuReady || _galeReturning ? 2 : _galePending == 1 ? 0 : 1,
 		0x09 when _ambiState >= 0 => _ambiState,
+		0x09 when _trampolinePhase == TrampolinePhase.Rebound => NativeLinkSubstate,
 		WarpingState when NativeSummonedWarpRegistersRetained => NativeLinkSubstate,
 		WarpingState when _world.NativeTimeWarpArrivalRegisters is { } timeWarp => timeWarp.Substate,
 		WarpingState when _world.NativeWalkingWarpCounter.HasValue => 1,
         WarpingState when _world.NativeLinkFadeSourceWarp => _world.NativeWalkingFadeSourceSelected ? 1 : 0,
 		WarpingState when _holeWarpActive || _subrosiaWarpActive ||
-			_nativeRoomWarpFallAnimation && _roomWarpFallActive && !TrampolineActive => NativeLinkSubstate,
+			NativeDestinationFallRegistersRetained => NativeLinkSubstate,
 		0x0c when WallmasterGrabActive => _wallmasterGrabSubstate,
 		0x0d when EnemyGrabActive => _enemyGrabSubstate,
 		0x12 => _ledgeJumpState switch
@@ -387,7 +388,9 @@ public partial class Player
 		}
 		if (state != 1 || _companionJumpControlled || _minecartJumpControlled ||
 			_companionRideControlled || _minecartRideControlled || _raftRideControlled) return null;
-		if (_world.SideScrolling) return _sideScrollAirborne ? _sideScrollSpeedZ : null;
+		if (_world.SideScrolling)
+			return _sideScrollAirborne || UsingMagnet && (_inventory.RuntimeState.ReadField("wMagnetGloveState") & MagnetMoving) != 0
+				? _sideScrollSpeedZ : null;
 		return _topDownAirborne ? _topDownAirSpeedZ : null;
 	}
 

@@ -15,6 +15,71 @@ public sealed partial class ValidationRoot
         CompareSharedEnemyBodyContactRom(EnemyId.ArrowDarknut, OracleGame.Ages);
     }
     [Godot.IgnoreMember]
+    private void ValidateSharedDarknutMovementRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        foreach (int id in new[] { EnemyId.ArrowDarknut, EnemyId.SwordDarknut })
+            WithGameplayCheckpoint(game, root =>
+            {
+                bool seasons = game == OracleGame.Seasons;
+                if (seasons) root._seasonsGameplay!.DebugTravel(4, 0x38);
+                else root.LoadDebugRoom(4, 0x70);
+                var world = root._gameplaySession!.Entities;
+                var rooms = root._gameplaySession.Rooms;
+                var player = root._scene.Player;
+                world.Clear();
+                player.WarpTo(new(40, 40));
+                player.Face(Vector2I.Down);
+                if (seasons)
+                {
+                    player.Inventory.GiveTreasure(TreasureId.MagnetGloves, 0);
+                    player.Inventory.EquipA(TreasureId.MagnetGloves);
+                }
+                // stage identical unobstructed approaches in each game's dungeon tileset.
+                var room = rooms.CurrentRoom;
+                byte floor = seasons ? (byte)0x04 : (byte)0xa0;
+                for (int y = 1; y <= 6; y++)
+                for (int x = 1; x <= 8; x++)
+                    room.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8), floor, 0, 0);
+                var native = SharedNativeEnemyReference(rooms, player, id);
+                native.InitializeWalkingAnimation();
+                native.LoadNativeRoomCollisions(room);
+                const int slot = 0xd080;
+                native[0xcd00] = native[0xcdd1] = 1;
+                native[slot] = 1;
+                native[slot + 1] = (byte)id;
+                native[slot + 11] = 72;
+                native[slot + 13] = 104;
+                var rng = world.Random.CaptureState();
+                native[0xff94] = rng.Rng1;
+                native[0xff95] = rng.Rng2;
+                if (seasons && id == EnemyId.SwordDarknut)
+                {
+                    // Seasons has the handler and enemy sheet but no standalone placement binding.
+                    var swordsman = new SwordEnemyCharacter();
+                    swordsman.Initialize(EnemyDefinitionDatabase.For(rooms.AssetRoot).Get(id, 0), room, new(104, 72), world.Random);
+                    var source = new EnemyCombatSourceDescriptor(rooms.AssetRoot, id, 0,
+                        ObjectCollisionDatabase.For(rooms.AssetRoot).EnemyMode(id), 0, 1, "swordEnemies.s:enemyCode48 fixture");
+                    world.TryAllocateEnemy(_ => new SwordEnemyRoomEntity(swordsman, source, world.OnSoundRequested,
+                        () => world.PartSlotAvailable, () => world.Random.Next().Value));
+                }
+                else FailIf(!world.TrySpawnEnemy(id, 0, new(104, 72), "Darknut movement fixture", out var error), error);
+                var actor = world.Entities<EnemyCharacter>().Single();
+                var app = new ApplicationValidationFixture(root);
+                for (int tick = 0; tick < 16; tick++)
+                {
+                    bool held = seasons && tick is >= 2 and < 13;
+                    int frame = world.FrameCounter + 1;
+                    native.UpdateLinkItems(frame, held ? 1 : 0, beforeInteractions: () => native.AdvanceEnemies(frame));
+                    app.Step(1, Vector2.Zero, held ? ["attack"] : [], held && tick == 2 ? ["attack"] : []);
+                    Vector2 expected = new Vector2(native.Word(slot + 12), native.Word(slot + 10)) / 256;
+                    FailIf(actor.Position != expected || seasons && (native[0xcc79] != 0) != held,
+                        $"{game} Darknut ${id:x2} tick {tick}, position {actor.Position}/{expected}, held={held}.");
+                }
+            });
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateSharedArrowMoblinScentHoleRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

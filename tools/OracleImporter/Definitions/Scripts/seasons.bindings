@@ -36,6 +36,11 @@ on settilehere host=Default
 use scripts:jewelHelperScript_XjewelMoldorm
 use scripts2:jewelHelperScript_jewelMoldorm_body as=jewelHelperScript_XjewelMoldorm
 
+table cutscenes/jewel_underwater
+on jumptable_memoryaddress handler=@first group=Count2
+on spawnitem host=Default
+use scripts:jewelHelperScript_underwaterPyramidJewel
+
 table cutscenes/jewel_chests
 on jumptable_memoryaddress handler=@first group=Count2
 use scripts:jewelHelperScript_spoolSwampSquareJewel
@@ -85,6 +90,9 @@ use dungeonScripts:dancingDragonScript_spawnBossKey
 use dungeonScripts:dancingDragonScript_pushingPotsRoom
   at 2 handler=SpawnSmallKey
 use dungeonScripts:dancingDragonScript_bridgeInB2
+use dungeonScripts:unicornsCaveScript_spawnBossKey
+  at 1 handler=SpawnBossKey
+use dungeonScripts:unicornsCaveScript_dropMagnetBallAfterDarknutKill
 
 table cutscenes/enemy_clear_chest_commands
 use commonScripts:createChestWhenNoEnemiesScript
@@ -150,6 +158,9 @@ use scripts:childScript_stage9_arborist
   at 8,9 actor=Family
   at 10 handler=@addText
 use scripts:childScript_stage9_singer
+
+table cutscenes/flame_of_destruction
+use scripts:linkedCutsceneScript_flamesOfDestruction
 
 table cutscenes/root_dungeon_maku_commands
 on asm15 handler=@operands

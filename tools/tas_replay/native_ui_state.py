@@ -20,7 +20,9 @@ def native_hud(read, wram, game, phase):
     shift = int(game == "seasons")
     # Bank four's HUD tile map is authoritative, even before a DMA publishes it.
     tiles = wram[0x4240:0x4280]
-    hidden = read(0xCBE7) == 0xff or not any(tiles)
+    # wDisplayedMoneyAddress shifts wDontUpdateStatusBar past both BCD bytes in Seasons.
+    dont_update = read(0xCBE7 + shift)
+    hidden = dont_update == 0xff or not any(tiles)
     layout_byte = read(0xCBE8 + shift)
     extra = bool(layout_byte & 1)
     big = bool(layout_byte & 0x80)
@@ -35,7 +37,7 @@ def native_hud(read, wram, game, phase):
         item = read(address)
         return 0 if item == 0xff else item
     return dict(mode="hidden" if hidden else "visible",
-                updates_enabled=read(0xCBE7) == 0,
+                updates_enabled=dont_update == 0,
                 displayed_health=read(0xCBE4),
                 displayed_money=(low >> 4) * 10 + (low & 15) + 100 * high,
                 money_selector=read(0xCBE5) if game == "seasons" else None,

@@ -137,8 +137,8 @@ internal sealed class SeasonsRemoteMakuRoomEntity(SeasonsGameplaySession session
                 _state[HasOtherEssence] = (_state[EssenceSnapshot] & FourthEssenceMask) != 0 ? 1 : 0;
                 return;
             case "scriptHelp.seasonsFunc_15_576c":
-                if (_state[SubId] == 4 && session.Memory.ReadField("wIsLinkedGame") != 0)
-                    throw UnsupportedCommand("linked dungeon-5 follow-up");
+                if (_state[SubId] == 4 && session.Entities.InteractionSlots.FindFree() >= 0)
+                    session.Entities.AddEntity(new FlamesOfDestruction(session, npcs));
                 return;
             default:throw UnsupportedCommand(handler);
         }

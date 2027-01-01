@@ -114,8 +114,10 @@ internal sealed partial class NativeRomAssets
         Add("metadata/water_tektite_speeds.bin", Bytes("waterTektike_setSpeedFromCounter1@speedVals", 16));
         const int boomerangSize = 64;
         Add("metadata/boomerang_gfx_0.bin", Bytes("spr_boomerang", boomerangSize));
+        Add("metadata/rooms_in_alt_world.bin", PointerRows("roomsInAltWorldTable", WorldGroups, RoomsPerGroup / 8));
         if (!_ages)
         {
+            Add("metadata/grass_modifiers.bin", Bytes("updateGrassAnimationModifier@grassAnimationValues", 4));
             Add("metadata/boomerang_gfx_1.bin", Bytes("spr_boomerang", boomerangSize, boomerangSize));
             Add("map/jewel_locations.bin", Bytes("mapMenu_drawJewelLocations@jewelLocations", 8));
             Add("effects/moblin_cannon_offsets.bin", Bytes("table_67f0", 8));
@@ -125,7 +127,6 @@ internal sealed partial class NativeRomAssets
             Add("opening/onox-flash.bin", Bytes("screenFlashingData@data1", 8));
             return;
         }
-        Add("metadata/rooms_in_alt_world.bin", PointerRows("roomsInAltWorldTable", WorldGroups, RoomsPerGroup / 8));
         Add("metadata/jabu_flooded_floors.bin", Bytes("checkTilesetOverride@checkJabuFlooded@jabuBitset", 3));
         Add("objects/twinrova_lava_layout.bin", GraphicsCommand(Pointer(graphics, 0xb8)));
         Add("objects/twinrova_normal_layout.bin", GraphicsCommand(Pointer(graphics, 0xb9)));

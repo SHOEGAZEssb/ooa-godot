@@ -335,6 +335,10 @@ public sealed partial class ValidationRoot
                         unchecked((byte)(int)banner.Position.X) != bannerReference[13],
                         $"Subrosia tick{ticks}: destination banner state/counter/position differs.");
             }
+            int respawn = s.Memory.FieldAddress("wDeathRespawnBuffer");
+            foreach (int address in Enumerable.Range(respawn, 6))
+                FailIf(s.Save.ReadWramByte(address) != native.ReadNativeByte(address),
+                    $"Subrosia tick{ticks}: respawn byte ${address:x4} differs, port ${s.Save.ReadWramByte(address):x2}, ROM ${native.ReadNativeByte(address):x2}.");
             foreach(int offset in new[]{4,5,6,8,0x0e,0x0f,0x14,0x15})
                 FailIf(s.Memory.ReadWramByte(0xd000+offset)!=native.ReadNativeByte(0xd000+offset),
                     $"Subrosia ${group:x1}:${room:x2}/tick{ticks}: Link byte${offset:x2} differs: port${s.Memory.ReadWramByte(0xd000+offset):x2}, ROM${native.ReadNativeByte(0xd000+offset):x2}.");

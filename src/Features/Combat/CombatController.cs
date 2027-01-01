@@ -57,6 +57,7 @@ public sealed class CombatController
             itemZ: player.MeleeItemZ,
             deferredContact: player.QueueSwordEnemyContact,
             meleeActive: () => player.IsAttacking || player.NativePunchChildActive,
+            ridingSwordOwner: player.IsAttacking && (player.MinecartRideActive || player.RaftRideActive) ? player : null,
             itemCollisionType: player.NativePunchChildActive
                 ? player.NativePunchChildExpert ? ItemCollisionType.ExpertPunch : ItemCollisionType.FistPunch
                 : null);

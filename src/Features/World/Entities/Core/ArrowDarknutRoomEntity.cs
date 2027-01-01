@@ -5,11 +5,12 @@ internal sealed class ArrowDarknutRoomEntity(ArrowDarknutCharacter enemy,
     EnemyCombatSourceDescriptor source, Action<int> soundRequested)
     : CombatEnemyRoomEntityAdapter<ArrowDarknutCharacter>(enemy, enemy.SetTransitionDrawOffset,
         EnemyCombatDescriptor.WithContactDamage(source, enemy, enemy.Record.DamageQuarters,
-            enemy.TakeSwordHit, enemy.TakeBurnHit, enemy.ApplySwordKnockback,
+            enemy.TakeDeferredSwordHit, enemy.TakeBurnHit, enemy.ApplySwordKnockback,
             soundRequested), collisionZ: () => enemy.ZFixed >> 8),
-        IFixedRoomEntity, ILinkSwordStateAwareRoomEntity, IScreenTransitionPreloadRoomEntity,
+        IFixedRoomEntity, IPostObjectMeleeCollisionRoomEntity, ILinkSwordStateAwareRoomEntity, IScreenTransitionPreloadRoomEntity,
         IItemCollisionHittableRoomEntity, IExpertPunchHittableRoomEntity, ISomariaBlockCollisionRoomEntity, IBoomerangCollisionRoomEntity
 {
+    public bool MeleeReportsContact => true;
     private int _swordCollision = ItemCollisionType.L1Sword;
     public override void HandleLinkContact(Player player) => HandleNativeLinkContact(player, Entity.Record.DamageQuarters);
     public bool ApplySomariaBlockCollision(SomariaBlock block, ICollection<RoomEntitySpawn> spawns) =>
@@ -25,7 +26,7 @@ internal sealed class ArrowDarknutRoomEntity(ArrowDarknutCharacter enemy,
 
     private bool Hit(int collision, Rect2 hitbox, Vector2 origin, int damage, ICollection<RoomEntitySpawn> spawns)
     {
-        int effect = EnemyBehaviorTables.For(AssetRoot).ArrowDarknutCollisionEffects[collision].Value;
+        int effect = EnemyWeaponTables.For(AssetRoot).ArrowDarknutCollisionEffects[collision].Value;
         EnemyKnockbackStrength strength = effect switch
         {
             CollisionEffect.SwordLowKnockback => EnemyKnockbackStrength.Low,
@@ -49,7 +50,7 @@ internal sealed class ArrowDarknutRoomEntity(ArrowDarknutCharacter enemy,
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        int angle = Entity.UpdateFrame(frame.Player.Position, frame.ScentSeedTarget, frame.Counter);
+        int angle = Entity.UpdateFrame(frame.Player.Position, frame.ScentSeedTarget, frame.Counter, magneticTarget: frame.Player);
         if (angle >= 0) spawns.Add(new EnemyArrowSpawn(Entity.Position, angle));
     }
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)

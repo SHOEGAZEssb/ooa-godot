@@ -35,6 +35,8 @@ internal sealed class SeasonsFlyingRooster : NativeNpcRoomEntity, INativeBracele
             index => data.Animation(source.Id, index), data.Text)
     {
         _session = session;
+        InitializationGraphics = () => session.Memory.ReadField("wLinkDeathTrigger") == 0
+            ? InteractionGraphicsHeaders.For(SeasonsGameContent.AssetRoot).Get(source.Id, source.SubId) : null;
         _destinations = data.NativeTable("rooster-destinations");
         _angles = data.NativeTable("rooster-angles");
         if (_destinations.Length != 4 || _angles.Length != 2)
@@ -135,6 +137,7 @@ internal sealed class SeasonsFlyingRooster : NativeNpcRoomEntity, INativeBracele
                     Link.SetScriptedCoordinateHigh(false, VisualY + LiftPixels);
                     SetHeight(-LiftPixels);
                     Link.ScriptedAirShadowEnabled = true;
+                    Link.PublishNativeLinkVisibility((byte)(_session.Memory.ReadWramByte(0xd01a) | TerrainEffects));
                     SetVisibility(Slot[Visible] & ~TerrainEffects);
                 }
                 break;
@@ -196,6 +199,7 @@ internal sealed class SeasonsFlyingRooster : NativeNpcRoomEntity, INativeBracele
                     if (Slot[X] < CliffEdgeX) break;
                     Rebase(CliffGroundY);
                     Link.ScriptedAirShadowEnabled = false;
+                    Link.PublishNativeLinkVisibility((byte)(_session.Memory.ReadWramByte(0xd01a) & ~TerrainEffects));
                     SetVisibility(Slot[Visible] & ~TerrainEffects);
                 }
                 Slot[State] = Flying;

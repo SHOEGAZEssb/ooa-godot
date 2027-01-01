@@ -23,7 +23,7 @@ internal partial class BoomerangMoblinCharacter : EnemyCharacter, ITerrainShadow
     internal int BurnZFixed { get; set; }
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + Vector2.Down * (BurnZFixed >> 8);
     internal int StunCounter => _stunCounter;
-    internal override bool CollisionEnabled => !_burnCollisionDisabled && base.CollisionEnabled;
+    internal override bool NativeCollisionEnabled => !_burnCollisionDisabled && base.NativeCollisionEnabled;
 
     internal void BeginSeedStatus(bool ember, int damage)
     {

@@ -28,7 +28,7 @@ internal sealed class ThwompRoomEntity
                 thwomp.TakeBurnHit,
                 (_, _) => { },
                 soundRequested,
-                acceptedHitSound: 0))
+                acceptedHitSound: 0, acceptedLinkContact: thwomp.DeferNativeHitStatus))
     {
         _soundRequested = soundRequested;
         _riding = riding;

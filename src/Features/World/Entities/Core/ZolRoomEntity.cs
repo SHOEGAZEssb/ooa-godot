@@ -34,6 +34,7 @@ internal sealed class ZolRoomEntity
                             combatSource.CountsAsEnemy)
                         : RoomEnemyOutcome.EnemyDie(
                             combatSource.KillableEnemyIndex),
+                deathPuffZHigh: () => zol.ZFixed >> 8,
                 acceptedLinkContact: zol.DeferNativeHitStatus, nativeContactMask: 1), // common ENEMYDMG_1c body contact
             collisionZ: () => zol.ZFixed >> 8)
     { _owner = owner; }

@@ -1038,7 +1038,10 @@ public sealed partial class RoomEntityManager : IDisposable
 		_incomingTransitionDrawOffset = incomingOffset;
 		_screenTransitionFrameAccumulator = 0.0;
 		_roomForActiveEntities = room;
-		ObjectGraphics.RefreshRoomOwners(NativeGraphicsOwners());
+		// initializeRoom refreshes graphics before parsing incoming objects.
+		// unused extra boss headers stay resident but lose their leases.
+		ObjectGraphics.RefreshRoomOwners(NativeGraphicsOwners(), scanDeclared: true);
+		ObjectGraphics.RefreshNativeUsage();
 		_scrollInitialized.Clear();
 		AddRoomEntities(group, room, placementContext);
 		SetScreenTransitionOffsets(Vector2.Zero, incomingOffset);
@@ -1407,6 +1410,7 @@ public sealed partial class RoomEntityManager : IDisposable
 					// dynamic items, including an unchecked Shooter angle write.
 					Bracelet?.AdvanceProjectile(player);
 				}
+				UpdateMagnetBalls(player, itemPassFrozen);
 				using (var dusts = new RoomEntitySnapshot<PegasusDustRoomEntity>(_activeEntities))
 					foreach (var dust in dusts.Entities)
 						// ITEM_DUST changes substate, never state. updateItems treats
@@ -1845,10 +1849,12 @@ public sealed partial class RoomEntityManager : IDisposable
 		int swordLevel = 1,
 		int itemZ = -2,
 		Action<SwordContactFlags>? deferredContact = null,
-		Func<bool>? meleeActive = null,int? itemCollisionType=null,bool deferAll=false)
+		Func<bool>? meleeActive = null, int? itemCollisionType = null, bool deferAll = false,
+		Player? ridingSwordOwner = null)
 	{
 		bool hit = false;
 		Vector2 source = sourcePosition ?? hitbox.GetCenter();
+		deferAll |= ridingSwordOwner is not null;
 		bool ApplyHit(IRoomEntity entity)
 		{
 			if (collectItemDrops && entity is ILinkSwordCollectibleRoomEntity collectible &&
@@ -1883,8 +1889,17 @@ public sealed partial class RoomEntityManager : IDisposable
 				entity is not ISwordHittableRoomEntity && !(collectItemDrops && entity is ILinkSwordCollectibleRoomEntity)) return null;
 			return () =>
 			{
-				if (entity is IRoomEntityLifetime { Finished: true } ||
-					meleeActive?.Invoke() == false || !ApplyHit(entity)) return false;
+				if (entity is IRoomEntityLifetime { Finished: true } || meleeActive?.Invoke() == false) return false;
+				// updateItemsPost positions the sword after func_410d copies the rider.
+				// collisionEffects also aims weapon recoil from that updated Link position.
+				if (ridingSwordOwner is not null)
+				{
+					source = ridingSwordOwner.Position;
+					hitbox = ridingSwordOwner.GetSwordHitbox();
+					itemZ = ridingSwordOwner.MeleeItemZ;
+					ridingSwordOwner = null;
+				}
+				if (!ApplyHit(entity)) return false;
 				if (entity is IPostObjectMeleeCollisionRoomEntity { MeleeReportsContact: true } target)
 					deferredContact?.Invoke(target.MeleeContactFlags);
 				return true;
@@ -3101,6 +3116,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		// deletion/replacement/reuse and retained scrolling objects agree.
 		int itemSlot = _dynamicItems.SlotOf(entity);
 		if (itemSlot >= 0) return itemSlot - 0xd0;
+		if (entity is MagnetBall) return 0x0d;
 		if (entity is PegasusDustRoomEntity) return 0x0f; // reserved ITEM $df
 		int enemySlot = EnemySlots.IndexOf(entity);
 		if (enemySlot >= 0) return 0x10 + enemySlot;
@@ -3508,6 +3524,15 @@ public sealed partial class RoomEntityManager : IDisposable
 		return true;
 	}
 	internal bool PartSlotAvailable => PartSlots.FindFree() >= 0;
+	private PlacedPartDatabase? _placedFire;
+	internal PlacedPartDatabase FireParts => _placedFire ??= new(AssetRoot);
+	internal bool TryCreateFallingFire(Vector2 position)
+	{
+		if (!PartSlotAvailable) return false;
+		AddEntity(new FallingFireRoomEntity(this, FireParts, 2, position));
+		return true;
+	}
+
 	internal int AdvanceFallingFireCycle(int slot)
 	{
 		if (slot is < 0 or >= 16) throw new ArgumentOutOfRangeException(nameof(slot));
@@ -3572,8 +3597,17 @@ public sealed partial class RoomEntityManager : IDisposable
 		foreach (byte _ in RunScrollingObjectPass(player)) { }
 	}
 
+	private void UpdateMagnetBalls(Player player, bool frozen)
+	{
+		if (_runtimeState.Game != OracleGame.Seasons) return;
+		using var balls = new RoomEntitySnapshot<MagnetBall>(_activeEntities);
+		foreach (var ball in balls.Entities) ball.UpdateItem(player, frozen);
+	}
+
 	private IEnumerable<byte> RunScrollingObjectPass(Player player)
 	{
+		// updateItems precedes the interactions which can allocate the reserved ball.
+		UpdateMagnetBalls(player, frozen: true);
 		var frame = new RoomEntityFrame(player, _enemyFrameCounter, false, null);
 		for (int phase = 0; phase < 3; phase++)
 		{

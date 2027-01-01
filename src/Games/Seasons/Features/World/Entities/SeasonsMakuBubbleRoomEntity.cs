@@ -16,7 +16,7 @@ internal sealed partial class SeasonsMakuBubbleRoomEntity : DungeonInteractionVi
     internal int State=>Read(4);
     public Node2D Node=>this;
     public bool Finished=>Read(0)==0;
-    public bool MeleeReportsContact=>false;
+    public bool MeleeReportsContact => true;
     public int CollisionZ=>-8;
     internal Vector2 DrawOffset=>CurrentDrawOffset+SourceOamDrawOffset+new Vector2(0,-8);
     public bool UpdatesDuringDialogue=>State==0;

@@ -34,8 +34,7 @@ public sealed partial class ValidationRoot
             root.Step(241, batched);
             root.Step(1, batched, "inventory");
             root.Step(1, batched);
-            root.Step(1, batched, "inventory");
-            root.Step(32, batched);
+            root.OpenFileSelectFromTitle(batched);
             var application = new ApplicationValidationFixture(root);
             var menu = root._mainMenu!;
             var screen = root._mainMenuScreen!;

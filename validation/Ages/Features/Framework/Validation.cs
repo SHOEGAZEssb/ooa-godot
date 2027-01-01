@@ -628,6 +628,20 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSeasonsPoisonMothTrampoline, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsTrampolineInitializationRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsPoisonMothReturn, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsUnicornsCaveRooms, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsUnicornsCaveIronMaskRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsUnicornsCaveMagunesuScrollRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsUnicornsCaveDragonScrollRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsUnicornsCaveRewardsRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsUnicornsCaveGlovesRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsUnicornsCaveChests, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsUnicornsCaveSyger, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsUnicornsCaveBossScrollRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsUnicornsCaveBoss, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsUnicornsCaveKeys, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsUnicornsCaveMagnetCrossingRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsUnicornsCavePuzzles, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsUnicornsCaveReturn, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDancingDragonRooms, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDancingDragonSlingshotPixelsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsDancingDragonRollingSpikesRom, requiresRom: true, usesAgesFixture: false);
@@ -1291,6 +1305,7 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateMinecartMountRom, requiresRom: true);
         RunIsolatedValidation(ValidateMinecartCollisionItemRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedMinecartBodyContactRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedMinecartSwordContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedMinecartLethalStatusRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateMinecartTracksRom, requiresRom: true);
         RunIsolatedValidation(ValidateMinecartApproachRom, requiresRom: true);
@@ -1414,6 +1429,7 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateImpaFollowerScroll, requiresRom: true);
         RunIsolatedValidation(ValidateImpaGraphicsContinuation);
         RunIsolatedValidation(ValidateTasCaptureWindow, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedTasGameplayPaintRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateBootLoading);
         RunIsolatedValidation(ValidateGameSelect);
         RunIsolatedValidation(ValidateGameSelectAudio, usesAgesFixture: false);
@@ -1800,6 +1816,7 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSharedMoblinBoomerangContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedArrowMoblinContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedArrowMoblinScentHoleRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedDarknutMovementRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRopeBodyContactRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedRopeSeedStatusRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedLeeverBodyContactRom, requiresRom: true, usesAgesFixture: false);

@@ -4,8 +4,8 @@ namespace Oracles;
 /// <summary>ENEMY_IRON_MASK $1c, including the detached mask and unmasked child.</summary>
 internal sealed partial class IronMaskCharacter : EnemyCharacter, ISwitchHookEnemy, ITerrainShadowSource
 {
-    private EnemyBehaviorTables? _dataSourceCache;
-    private EnemyBehaviorTables _data => _dataSourceCache ??= EnemyBehaviorTables.For(AssetRoot);
+    private EnemyWeaponTables? _dataSourceCache;
+    private EnemyWeaponTables _data => _dataSourceCache ??= EnemyWeaponTables.For(AssetRoot);
     private OracleRandom _random = null!;
     private EnemyTerrainMovement _movement = null!;
     private Func<IronMaskCharacter,bool> _createChild = null!;
@@ -14,6 +14,10 @@ internal sealed partial class IronMaskCharacter : EnemyCharacter, ISwitchHookEne
     private bool _terrainEffectsEnabled;
     private int _speedZ;
     private int _stun;
+    private const int PullUpdates = 60;
+    internal const int DetachedMode = 0x05;
+    private int _pullCounter;
+    private bool _magnetic;
     internal int StunCounter=>_stun;
     internal override void ApplyBoomerangStun(int updates)=>_stun=updates;
     internal void ApplyBump(Vector2 origin,EnemyKnockbackStrength strength)
@@ -28,7 +32,10 @@ internal sealed partial class IronMaskCharacter : EnemyCharacter, ISwitchHookEne
     internal int Substate { get; private set; }
     internal int Counter1 { get; set; }
     internal int Angle { get; private set; }
-    internal int Direction { get; private set; }
+    // ironMask_chooseRandomAngleAndCounter1 caches animation in direction in Ages, var31 in Seasons.
+    private int _animationDirection;
+    internal int Direction => Record.AssetRoot == SeasonsGameContent.AssetRoot ? 0 : _animationDirection;
+    internal int AnimationDirection => _animationDirection;
     internal int Speed => _data.IronMaskState[0].Value;
     internal int CollisionMode { get; private set; }
     internal int ZFixed { get; set; }
@@ -58,6 +65,7 @@ internal sealed partial class IronMaskCharacter : EnemyCharacter, ISwitchHookEne
         OracleRandom random,Action<int> sound,Func<IronMaskCharacter,bool> createChild,int knockbackAngle=0)
     {
         AssetRoot = record.AssetRoot;
+        _magnetic = OracleAssetPack.GameFor(AssetRoot) == OracleGame.Seasons;
         Record=record; _random=random; _sound=sound; _createChild=createChild;
         InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true,
             animationNativeCursors: EnemyDefinitionDatabase.For(AssetRoot).AnimationCursors(record.Id, record.SubId));
@@ -76,13 +84,74 @@ internal sealed partial class IronMaskCharacter : EnemyCharacter, ISwitchHookEne
         _terrainEffectsEnabled=true; ZIndex=ObjectDrawPriority.BehindLinkZIndex; Visible=true;
         CollisionMode=_data.IronMaskState[2].Value;
         if (Record.SubId == 0) return;
+        if (_magnetic)
+        {
+            MaskDetached = true;
+            Visible = false;
+            Counter1 = 0;
+            return;
+        }
         CollisionMode=_data.IronMaskState[3].Value;
         KnockbackCounter=_data.IronMaskState[6].Value;
         InvincibilityCounter=unchecked((sbyte)_data.IronMaskState[7].Value);
         SetAnimation(4);
     }
 
-    internal void UpdateFrame(Vector2 target,int frame)
+    private bool PullMask(Vector2 target, Player player)
+    {
+        Vector2 delta = Position - target;
+        int direction = ((OracleObjectMovement.Shared.RelativeAngle(target, Position) + 4) & ObjectAngle.CardinalMask) >> 3;
+        Vector2I facing = direction switch { 0 => Vector2I.Up, 1 => Vector2I.Right, 2 => Vector2I.Down, _ => Vector2I.Left };
+        if (player.Inventory.RuntimeState.ReadField("wMagnetGloveState") == 0 ||
+            Math.Abs(delta.X) >= 64 || Math.Abs(delta.Y) >= 64 || player.FacingVector != facing)
+        {
+            _pullCounter = PullUpdates;
+            return false;
+        }
+        _pullCounter = (_pullCounter - 1) & 255;
+        if (_pullCounter != 0)
+        {
+            int jitter = Math.Abs((_pullCounter & 3) - 1) - 1;
+            Position += (direction % 2 == 0 ? Vector2.Down : Vector2.Right) * jitter;
+            return true;
+        }
+        State = 10;
+        CollisionMode = _data.IronMaskState[3].Value;
+        SetAnimation(4);
+        _createChild(this);
+        return true;
+    }
+
+    private void UpdateDetachedMask(Vector2 target, Player player)
+    {
+        var memory = player.Inventory.RuntimeState;
+        if (State == 8)
+        {
+            State++;
+            CollisionMode = DetachedMode;
+            SetAnimation(5);
+            Visible = true;
+            // ironMask_subid01 falls through to movement on the first visible visit.
+        }
+        if (State == 9)
+        {
+            if (memory.ReadField("wMagnetGloveState") != 0)
+            {
+                Angle = OracleObjectMovement.Shared.RelativeAngle(Position, target);
+                Position = NativeObjectMovement.ApplySpeed(memory, OracleObjectPosition.FromPixels(Position),
+                    ObjectSpeed.Speed200, Angle).PrecisePosition;
+                return;
+            }
+            State++;
+            Counter1 = 30;
+        }
+        if (DecrementCounter()) ExpireMask();
+        else Visible = !Visible;
+    }
+
+    private void ExpireMask() { MaskExpired = true; Finish(); }
+
+    internal void UpdateFrame(Vector2 target,int frame, Player? player = null)
     {
         try
         {
@@ -91,7 +160,14 @@ internal sealed partial class IronMaskCharacter : EnemyCharacter, ISwitchHookEne
         {
             int z=ZFixed;Position=EnemyStunMotion.Update(Position,State,frame,ref _stun,ref z,ref _speedZ);ZFixed=z;
         }
-        if (CheckHazards() || BeginFrame(advanceInvincibility:false,continueDuringHitAndKnockback:NativeHitPending) || stunned) return;
+        if (CheckHazards()) return;
+        // $05 accepts only Link. enemyCode1c deletes the mask on the next JUST_HIT visit.
+        if (CollisionMode == DetachedMode && ConsumeNativeHitStatus())
+        {
+            ExpireMask();
+            return;
+        }
+        if (BeginFrame(advanceInvincibility:false,continueDuringHitAndKnockback: !_magnetic && NativeHitPending) || stunned) return;
         if (State == 0) { InitializeState(); return; }
         if (State == 3)
         {
@@ -114,7 +190,12 @@ internal sealed partial class IronMaskCharacter : EnemyCharacter, ISwitchHookEne
             }
             return;
         }
-        if (Record.SubId != 0)
+        if (_magnetic && player != null)
+        {
+            if (MaskDetached) { UpdateDetachedMask(target, player); return; }
+            if (State is 8 or 9 && PullMask(target, player)) return;
+        }
+        if (Record.SubId != 0 || _magnetic && State == 10)
         {
             if (DecrementCounter()) ChooseWalk(target);
             _movement.MoveAtAngle(Angle,Speed,false); AdvanceAnimation(); return;
@@ -142,11 +223,11 @@ internal sealed partial class IronMaskCharacter : EnemyCharacter, ISwitchHookEne
     private void ChooseWalk(Vector2 target)
     {
         var roll=_random.Next(); Counter1=_data.IronMaskWalkCounters[roll.High&7].Value;
-        Angle=Record.SubId == 0 && (roll.Low&3)==0
+        Angle=Record.SubId == 0 && State != 10 && (roll.Low&3)==0
             ? (OracleObjectMovement.Shared.RelativeAngle(Position,target)+4)&ObjectAngle.CardinalMask
             : _random.NextCardinalAngle();
-        if (Record.SubId != 0 || Direction == Angle>>3) return;
-        Direction=Angle>>3; SetAnimation(Direction);
+        if (Record.SubId != 0 || State == 10 || _animationDirection == Angle>>3) return;
+        _animationDirection=Angle>>3; SetAnimation(_animationDirection);
     }
     private void UpdateCollisionMode(Vector2 target)
     {

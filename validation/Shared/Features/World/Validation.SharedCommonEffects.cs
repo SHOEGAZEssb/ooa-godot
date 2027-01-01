@@ -120,10 +120,27 @@ public sealed partial class ValidationRoot
                 var rooms = session.Rooms;
                 var player = root._scene.Player;
                 var memory = rooms.RuntimeState;
+                if (game == OracleGame.Seasons) root._seasonsGameplay!.DebugTravel(0, 0xb0);
+                var terrain = new LinkCollisionRom(game: game);
+                int modifier = memory.FieldAddress("wGrassAnimationModifier");
                 foreach (int id in new[] { InteractionId.GrassDebris, InteractionId.RedGrassDebris })
                 foreach (int sub in Enumerable.Range(0, 4))
                 {
                     entities.Clear();
+                    byte pack = id == InteractionId.GrassDebris ? (byte)0 : byte.MaxValue;
+                    memory.SetField("wRoomStateModifier", (byte)sub);
+                    memory.SetField("wLoadingRoomPack", pack);
+                    rooms.FinishRoomVisit();
+                    terrain[modifier] = byte.MaxValue;
+                    if (game == OracleGame.Seasons)
+                    {
+                        terrain[0xcc49] = 0;
+                        terrain[0xcc4e] = (byte)sub;
+                        terrain[0xcc61] = pack;
+                    }
+                    terrain.Call(game == OracleGame.Ages ? 0x5e9e : 0x5cec, bank: 1);
+                    FailIf(memory.ReadField("wGrassAnimationModifier") != terrain[modifier],
+                        $"{game} grass modifier differs for season {sub}, loading pack ${pack:x2}.");
                     var grass = entities.Spawn<GrassDebrisEffect>(new GrassDebrisSpawn(new(64, 64), id,
                         Flickers: (sub & 1) != 0, Underwater: (sub & 2) != 0));
                     int at = 0xd040 + entities.InteractionSlot(grass) * 256;
@@ -137,7 +154,7 @@ public sealed partial class ValidationRoot
                     if (game == OracleGame.Ages && id == InteractionId.GrassDebris && (sub & 2) != 0)
                         tileset |= 0x40;
                     native[0xcc34] = (byte)tileset;
-                    native.SetNativeByte(memory.FieldAddress("wGrassAnimationModifier"), memory.ReadField("wGrassAnimationModifier"));
+                    native.SetNativeByte(modifier, terrain[modifier]);
                     FailIf(grass.Visible || grass.Initialized, "Grass must not draw before state zero.");
                     for (int visit = 1; visit <= 50 && !grass.Finished; visit++)
                     {

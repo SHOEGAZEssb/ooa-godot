@@ -26,7 +26,8 @@ internal sealed class RopeRoomEntity
                 rope.TakeDeferredSwordHit,
                 rope.TakeBurnHit,
                 rope.ApplySwordKnockback,
-                soundRequested),
+                soundRequested,
+                deathPuffZHigh: () => rope.ZFixed >> 8),
             collisionZ: () => rope.ZFixed >> 8)
     { _owner = owner; }
 

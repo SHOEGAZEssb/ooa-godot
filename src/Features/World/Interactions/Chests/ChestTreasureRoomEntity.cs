@@ -4,7 +4,7 @@ namespace Oracles;
 // treasureData and the native graphics header, then spawnMode3 owns the rise.
 internal sealed class ChestTreasureRoomEntity(ChestTreasureEffect effect, ChestRecord chest,
     OracleRuntimeState memory, Func<bool> textActive, Action<ChestRecord, Player> grant,
-    Action<ChestTreasureRoomEntity> retired, Action<int> soundRequested)
+    Action<ChestTreasureRoomEntity> retired, Action<int> soundRequested, bool scripted)
     : RoomEntityAdapter<ChestTreasureEffect>(effect, effect.SetTransitionDrawOffset, NativeObjectPool.Interaction),
         IFixedRoomEntity, INativeInteractionRoomEntity, INativeObjectGraphicsInitialization,
         IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IRoomEntityLifetime
@@ -25,7 +25,8 @@ internal sealed class ChestTreasureRoomEntity(ChestTreasureEffect effect, ChestR
     {
         if (slot != 0) throw new InvalidOperationException("The chest owns reserved INTERAC $d0.");
         _state = new(memory, slot);
-        _state[0x40] = 0x81; // nextToChestTile publishes always-update at allocation.
+        // nextToChestTile sets always-update at allocation. INTERAC $62 waits for spawnMode3.
+        _state[0x40] = scripted ? 1 : 0x81;
         _state[0x41] = InteractionId.Treasure;
         _state[0x42] = chest.TreasureId;
         _state[0x43] = chest.SubId;
@@ -49,6 +50,7 @@ internal sealed class ChestTreasureRoomEntity(ChestTreasureEffect effect, ChestR
             {
                 if (--_setup == 0)
                 {
+                    if (_state is not null) _state[0x40] |= 0x80;
                     if (_spawnMode == TreasureSpawnMode.FromChestB)
                     {
                         AdvanceDelayedReward(frame.Player);

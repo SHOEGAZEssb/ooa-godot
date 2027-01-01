@@ -228,6 +228,8 @@ public sealed class InventoryState
         get => _saveData.ReadField("wObtainedSeasons");
         private set => _saveData.WriteField("wObtainedSeasons", (byte)value);
     }
+    internal void ReverseMagnetPolarity() => MagnetGlovePolarity ^= 1;
+
     public int MagnetGlovePolarity
     {
         get => _saveData.ReadField("wMagnetGlovePolarity");

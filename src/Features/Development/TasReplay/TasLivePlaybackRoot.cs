@@ -383,6 +383,9 @@ internal partial class TasLivePlaybackRoot : Control
 
     internal void Finish(int exitCode, string status)
     {
+        // a terminal update can finish the simulation without another LCD paint.
+        if (_queuedNativeImage is null && _displayedFrame >= 0)
+            _clone.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
         PublishQueuedPicture();
         _exitCode = exitCode;
         _finished = true;

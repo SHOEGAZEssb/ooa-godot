@@ -107,6 +107,8 @@ public partial class Player
 		return started;
 	}
 
+	private bool _normalizeFeatherVelocity;
+
 	private bool TryStartTopDownJump()
 	{
 		// featherParent checks wLinkObjectIndex (mounted companion/cart),
@@ -126,18 +128,10 @@ public partial class Player
 		_topDownAirSpeedZ = parameters.JumpSpeedZ;
 		_topDownReducedGravity = false;
 		_capeJumpEligible = false;
-		// linkUpdateInAir's @startedJump branch normalizes wActiveTileType,
-		// snapshots wLinkAngle and the current normal/Pegasus speed. Rising movement retains it;
-		// the descending branch calls linkUpdateVelocity before movement.
-		if (!UsesTopDownIcePhysics)
-		{
-			_inventory.RuntimeState.SetField("wActiveTileType",0);
-			_topDownMovementAngle = AngleForVector(_lastMovementInput);
-			SetTopDownTerrainSpeed(0, NormalMovementSpeed, writeSpeedDirectly: true);
-		}
 		_airborneLinkAnimationMode = IsAttacking
 			? AirborneLinkAnimationMode.Walk
 			: AirborneLinkAnimationMode.Jump;
+		_normalizeFeatherVelocity = !UsesTopDownIcePhysics;
 		_topDownAirborne = true;
 		_topDownJumpSoundPending = true;
 		_walking = false;
@@ -221,6 +215,7 @@ public partial class Player
 		{
 			_topDownAirUpdateAccumulator -= 1.0;
 			landedTerrain = AdvanceTopDownAirUpdate();
+			if (landedTerrain.HasValue) ProbeNativeTopDownAdjacentWalls();
 			if (_topDownAirborne)
 				AdvanceTopDownAirMomentum(input);
 		}
@@ -341,6 +336,14 @@ public partial class Player
 		{
 			_topDownJumpSoundPending = false;
 			if (_topDownAirIgnoresWalls) _inventory.RuntimeState.SetField("wLinkInAir", TerrainAirActive);
+			// @startedJump runs after all item parents have copied the previous angle.
+			else if (_normalizeFeatherVelocity)
+			{
+				_inventory.RuntimeState.SetField("wActiveTileType", 0);
+				_topDownMovementAngle = AngleForVector(_lastMovementInput);
+				SetTopDownTerrainSpeed(0, NormalMovementSpeed, writeSpeedDirectly: true);
+			}
+			_normalizeFeatherVelocity = false;
 			_world.PlaySound(parameters.JumpSound);
 			InitializeNativeJumpAnimation();
 		}
@@ -503,7 +506,7 @@ public partial class Player
 		_topDownAirborne = false;
 		_airborneLinkAnimationMode = AirborneLinkAnimationMode.None;
 		if (resetAnimation) ResetLinkWalkAnimation();
-		_topDownJumpSoundPending = false;
+		_topDownJumpSoundPending = _normalizeFeatherVelocity = false;
 		_minecartJumpControlled = false;
 		_minecartRideControlled = false;
 		_companionJumpControlled = false;

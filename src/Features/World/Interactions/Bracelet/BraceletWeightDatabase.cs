@@ -9,11 +9,16 @@ internal sealed class BraceletWeightDatabase
     internal static BraceletWeightDatabase For(string assetRoot) => Packs.GetOrAdd(assetRoot,
         static root => new Lazy<BraceletWeightDatabase>(() => new BraceletWeightDatabase(root))).Value;
 
+    private const int ProbesPerDirection = 4, OffsetBytes = 2;
+    private readonly byte[] _heavyProbes;
     private readonly BraceletWeight[] _weights = new BraceletWeight[6];
     private readonly Vector2I[,,] _offsets = new Vector2I[5,4,4];
     internal BraceletWeightDatabase(string assetRoot)
     {
         AssetRoot = assetRoot;
+        _heavyProbes = OracleAssetCache.ReadBytes(assetRoot + "metadata/bracelet_heavy_probes.bin");
+        if (_heavyProbes.Length != 4 * ProbesPerDirection * OffsetBytes)
+            throw new InvalidOperationException($"{assetRoot}: data_649a requires four throw probes per direction.");
 
         var weights = GeneratedTable.Load(AssetRoot + "metadata/bracelet_weights.tsv",
             new GeneratedTableSchema("itemWeights", GeneratedTableKeySemantics.Unique,
@@ -39,6 +44,22 @@ internal sealed class BraceletWeightDatabase
             _ = row.RequiredString(5);
         }
     }
+
+    // itemUpdateThrowingLaterally checks four points without the normal solid-tile exceptions.
+    internal bool UsesHeavyProbes(int weight) =>
+        weight == 3 || weight == 2 && AssetRoot == SeasonsGameContent.AssetRoot;
+
+    internal bool HeavyThrowBlocked(OracleRoomData room, Vector2 position, int angle)
+    {
+        int start = ((angle & ObjectAngle.CardinalMask) >> 3) * ProbesPerDirection * OffsetBytes;
+        for (int i = start; i < start + ProbesPerDirection * OffsetBytes; i += OffsetBytes)
+        {
+            var offset = new Vector2((sbyte)_heavyProbes[i + 1], (sbyte)_heavyProbes[i]);
+            if (room.ThrowProbeHitsWall(position + offset)) return true;
+        }
+        return false;
+    }
+
     internal BraceletWeight Weight(int weight) => weight is >= 0 and < 6 ? _weights[weight]
         : throw new NotSupportedException($"{AssetRoot}: itemWeights index ${weight:x2} is outside the native table.");
     internal Vector2I LiftOffset(int weight, int frame, int direction) =>

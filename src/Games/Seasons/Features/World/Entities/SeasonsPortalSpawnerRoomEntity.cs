@@ -17,6 +17,7 @@ internal sealed class SeasonsPortalSpawnerRoomEntity : NativeNpcRoomEntity, IAlw
         : base(data.Create(source, room, session.World.SpritePalettes), session.Memory, session.Link,
             index => data.Animation(source.Id, index), data.Text)
     {
+        InitializationGraphics = () => InteractionGraphicsHeaders.For(SeasonsGameContent.AssetRoot).Get(source.Id, source.SubId);
         _room = room;
         _save = session.Save;
         Npc.SetBlocksLink(false);

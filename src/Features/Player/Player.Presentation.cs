@@ -110,6 +110,7 @@ public partial class Player
 				case PlayerGroundDrawPass.Body:
 					DrawSetTransform(new Vector2(0, BodyDrawOffsetY));
 					DrawBody();
+					DrawMagnetGloves();
 					DrawSetTransform(Vector2.Zero);
 					break;
 				case PlayerGroundDrawPass.TerrainEffect:
@@ -519,6 +520,13 @@ public partial class Player
 		bool damage = damagePalette ?? DamagePaletteActive;
 		int offset = _inventory.RuntimeState.ReadWramByte(0xd034);
 		Rect2 region = new(frame * 16, (int)_facing * 16, 16, 16);
+		if (offset == 0x24)
+		{
+			// WALK adds the magnet glove variant to the two ordinary walk graphics.
+			int graphic = (frame == 0 ? 0x54 : 0x80) + offset;
+			var body = Sprites.NativeFrame(graphic, (int)_facing, damage);
+			return (body.Texture, new Rect2(Vector2.Zero, body.Texture.GetSize()));
+		}
 		if (offset == 0x28)
 		{
 			// specialObjectAnimationsAndDamage.s:@getLinkWalkingAnimation

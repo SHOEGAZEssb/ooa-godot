@@ -18,4 +18,6 @@ public enum TilesetFlags
     Underwater = 0x40,
     // constants/common/tilesetFlags.s: TILESETFLAG_PAST
     Past = 0x80,
+    /// <summary>Past in Ages and Subrosia in Seasons.</summary>
+    AlternateWorld = Past,
 }

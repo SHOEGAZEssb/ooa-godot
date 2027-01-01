@@ -24,7 +24,16 @@ public sealed partial class ValidationRoot
                 var random = root._random.CaptureState();
                 int writes = root.SaveWriteRequests;
                 string[] chord = ["attack", "item", "map", "inventory"];
-                app.Step(1, Vector2.Zero, held: chord, pressed: chord, batched: batched);
+                if (batched)
+                {
+                    // a brief chord may only be present on an LCD paint between two thread entries.
+                    FailIf(root.AdvanceTasDisplayContinuation(0x1f) || root._gameplaySession != session,
+                        $"{game}: a direction must suppress the reset between updates.");
+                    FailIf(root.AdvanceTasDisplayContinuation(0x0f) || root._gameplaySession != null ||
+                        root._frontendIntro?.State != 0, $"{game}: physical reset must leave the first intro visit pending.");
+                    app.Step(1, Vector2.Zero, batched: true);
+                }
+                else app.Step(1, Vector2.Zero, held: chord, pressed: chord);
                 FailIf(root._gameplaySession is not null || root._frontendIntro?.Stage != FrontendIntroStage.Capcom ||
                     root._frontendIntro.State != 1 || root._frontendIntro.InputsEnabled,
                     $"{game}: physical reset must dispatch the new intro on the same update.");

@@ -68,8 +68,7 @@ public sealed partial class ValidationRoot
             app.Step(31, Vector2.Zero);
             FailIf(root._frontendIntro?.Stage != FrontendIntroStage.Title, "Save and Quit must return to the title.");
             root.Step(1, false);
-            root.Step(1, false, "inventory");
-            root.Step(32, false);
+            root.OpenFileSelectFromTitle(false);
             root.Step(1, false, "attack");
             root.Step(1, false);
             root.Step(1, false, "attack");

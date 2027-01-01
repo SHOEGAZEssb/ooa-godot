@@ -23,6 +23,19 @@ class UIStateTest(unittest.TestCase):
         memory[0xc486] = 0
         self.assertEqual(native_hud(read, ram, "ages", "gameplay"), HUD_ABSENT)
 
+    def test_seasons_status_gate_follows_high_money_byte(self):
+        ram = bytearray(0x8000)
+        ram[0x4240] = 1
+        memory = {0xc486: 0xf0, 0xcbe5: 0xa5, 0xcbe6: 0x42, 0xcbe7: 1}
+        def hud():
+            return native_hud(lambda addr: memory.get(addr, 0), ram, "seasons", "gameplay")
+        self.assertEqual(hud()["displayed_money"], 142)
+        self.assertTrue(hud()["updates_enabled"])
+        memory[0xcbe7] = 0
+        memory[0xcbe8] = 0xff
+        self.assertFalse(hud()["updates_enabled"])
+        self.assertEqual(hud()["mode"], "hidden")
+
     def test_native_text_uses_published_tiles_not_unrevealed_line_buffer(self):
         ram, vram = bytearray(0x8000), bytearray(0x4000)
         ram[0x70d9] = 0x98

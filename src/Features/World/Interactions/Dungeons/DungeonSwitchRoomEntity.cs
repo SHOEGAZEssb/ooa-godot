@@ -30,7 +30,8 @@ internal sealed partial class DungeonSwitchRoomEntity : DungeonMechanicRoomEntit
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     internal bool CollisionEnabled => !Finished && !_healthCleared;
-    public bool MeleeReportsContact => false; // LINKDMG_1c leaves ITEM_SWORD.var2a unchanged.
+    public bool MeleeReportsContact => true;
+    public SwordContactFlags MeleeContactFlags => SwordContactFlags.Part;
     public void ClearHealthAndCollision() => _healthCleared = true;
     private readonly OracleSaveData? _save;
     public bool Finished { get; private set; }
@@ -117,10 +118,8 @@ internal sealed partial class DungeonSwitchRoomEntity : DungeonMechanicRoomEntit
         EnemyKnockbackStrength knockbackStrength,
         ICollection<RoomEntitySpawn> spawns)
     {
-        TryQueueHit(hitbox, ItemCollisionType.L1Sword);
-        // LINKDMG_1c does not mark ordinary enemy contact on ITEM_SWORD, so
-        // this must not trigger Double-Edged Ring recoil or consume the hit.
-        return false;
+        // report the part contact separately from enemy hits and ring recoil.
+        return TryQueueHit(hitbox, ItemCollisionType.L1Sword);
     }
 
     public bool ApplyItemCollision(

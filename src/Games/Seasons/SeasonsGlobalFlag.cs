@@ -20,6 +20,7 @@ internal static class SeasonsGlobalFlag
     internal const int GotMakuSeed = 0x19;
     internal const int ZeldaVillagersSeen = 0x1e;
     internal const int ZeldaKidnappedSeen = 0x1f;
+    internal const int FlamesOfDestructionSeen = 0x20;
     internal const int ImpaAskedToSaveZelda = 0x22;
     internal const int ZeldaSavedFromVire = 0x23;
     internal const int AllHollysSnowShovelled = 0x25;

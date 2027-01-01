@@ -31,6 +31,9 @@ internal sealed partial class SeasonsRoomTransitionController
         if (_player.SubrosiaWarpActive) return;
         _sound.SetNativeActiveMusic(_sound.NativeRoomMusic);
         _sound.PlayNativeSound(_sound.NativeRoomMusic);
+        // warpTransition8 substate7 records both points only after the final spin.
+        _deathRespawnPoints.RecordCurrentPoint();
+        _player.SetLocalRespawnPosition(_player.PrecisePosition);
         FinishWarp();
     }
     // bank1.cutscene15 updates its state before the special-object pass.

@@ -5,6 +5,8 @@ public partial class GameRoot
     private TasReplayCapture? _tasReplay;
     private TasLivePlaybackRoot? _tasLive;
     private bool _tasCapturePending;
+    private bool _tasGameplayPending;
+    private readonly Queue<(byte Held, byte Pressed)> _tasDisplayPolls = new();
     private bool? _tasPreviousRenderLoop;
     private int _tasRowsPerHost = 1;
 
@@ -113,52 +115,88 @@ public partial class GameRoot
 
         try
         {
-            // Host-only scene construction must never consume a movie row.
-            if (_loadingSavedGame)
+            switch (AdvanceTasPlan(_tasReplay!))
             {
-                AdvanceGameplayPreparation();
-                return;
-            }
-            if (!_tasReplay!.TryReadRow(out bool advance, out bool capture))
-            {
-                FinishTasReplay(0, "Movie finished");
-                return;
-            }
-            if (advance)
-            {
-                if (!TryAdmitTasUpdate(_tasReplay))
-                {
+                case TasPlanResult.End:
+                    FinishTasReplay(0, "Movie finished");
+                    return;
+                case TasPlanResult.InputRefused:
                     GD.PushError("TAS replay: a new input row arrived while the previous object pass was suspended.");
                     FinishTasReplay(TasReplayCapture.InputAdmissionMismatchExitCode, "Input admission diverged");
                     return;
-                }
-                AdvanceApplicationUpdate(() =>
-                {
-                    var state = TasState(includeGameplay: true, includeObjectSlots: _tasReplay.CaptureSlotsForNextUpdate,
-                        encodeSlotRows: true);
-                    _tasReplay.RecordUpdate(state);
-                    _tasLive?.ObserveUpdate(_tasReplay.UpdateCount, _tasReplay.Held, _tasReplay.Pressed, state);
-                });
+                case TasPlanResult.Continue:
+                    return;
+                case TasPlanResult.Paint:
+                    break;
+                default:
+                    throw new InvalidOperationException("Unknown TAS plan result.");
             }
-            else
-            {
-                // a foreground graphics refresh has not yet sampled game keys.
-                // its continuation must use the recorded physical poll.
-                if (_gameplaySession?.ForegroundGraphicsWaiting == true)
-                    _tasReplay.ApplyInput(_applicationInput);
-                AdvanceTasDisplayContinuation();
-            }
-            AdvanceGameplayPreparation();
-            _tasCapturePending = _tasReplay.ShouldCaptureImage(capture);
-            if (_tasCapturePending)
-                _tasLive?.Present(_tasReplay.PlannedFrames - 1, _tasReplay.UpdateCount);
-            if (_tasCapturePending && _tasPreviousRenderLoop.HasValue)
+            _tasCapturePending = true;
+            _tasLive?.Present(_tasReplay!.PlannedFrames - 1, _tasReplay.UpdateCount);
+            if (_tasPreviousRenderLoop.HasValue)
                 RenderingServer.RenderLoopEnabled = true;
         }
         catch (Exception exception)
         {
             FailTasReplay(exception);
         }
+    }
+
+    internal enum TasPlanResult { Continue, Paint, End, InputRefused }
+
+    /// <summary>Admits one replay row and keeps the published scene intact until the next gameplay entry.</summary>
+    internal TasPlanResult AdvanceTasPlan(TasReplayCapture replay)
+    {
+        if (_loadingSavedGame)
+        {
+            AdvanceGameplayPreparation();
+            return TasPlanResult.Continue;
+        }
+        bool hasRow = replay.TryReadRow(out bool advance, out bool capture);
+        if (hasRow && !advance)
+        {
+            // without a new thread entry the LCD can repeat the previous OAM
+            // through a graphics wait. Keep every continuation with its poll.
+            if (_tasGameplayPending) _tasDisplayPolls.Enqueue((replay.Held, replay.Pressed));
+            else RunTasDisplayPoll(replay.Held, replay.Pressed);
+            return replay.ShouldCaptureImage(capture) ? TasPlanResult.Paint : TasPlanResult.Continue;
+        }
+        if (_tasGameplayPending)
+        {
+            _tasGameplayPending = false;
+            RunTasUpdate();
+            while (_tasDisplayPolls.TryDequeue(out var poll))
+                RunTasDisplayPoll(poll.Held, poll.Pressed);
+        }
+        if (!hasRow) return TasPlanResult.End;
+        if (!TryAdmitTasUpdate(replay)) return TasPlanResult.InputRefused;
+        TryResetAtPhysicalPoll(replay.Held);
+        var state = TasState(includeGameplay: true, includeObjectSlots: replay.CaptureSlotsForNextUpdate,
+            encoder: replay);
+        replay.RecordUpdate(state);
+        _tasLive?.ObserveUpdate(replay.UpdateCount, replay.Held, replay.Pressed, state);
+
+        // bank0 draws the gameplay thread's sprites into wOam for the next VBlank.
+        // hold this poll until the next entry even when seeking past this picture.
+        if (capture && replay.DisplayFrames && _gameplaySession is { Active: true } && _newGameIntro is null)
+            _tasGameplayPending = true;
+        else RunTasUpdate();
+        return replay.ShouldCaptureImage(capture) ? TasPlanResult.Paint : TasPlanResult.Continue;
+    }
+
+    private void RunTasUpdate()
+    {
+        RunApplicationUpdate(pollReset: false);
+        AdvanceGameplayPreparation();
+    }
+
+    private void RunTasDisplayPoll(byte held, byte pressed)
+    {
+        // a foreground graphics refresh has not yet sampled game keys.
+        if (_gameplaySession?.ForegroundGraphicsWaiting == true)
+            TasReplayCapture.ApplyInput(_applicationInput, held, pressed);
+        AdvanceTasDisplayContinuation(held);
+        AdvanceGameplayPreparation();
     }
 
     internal bool TryAdmitTasUpdate(TasReplayCapture replay)
@@ -174,11 +212,17 @@ public partial class GameRoot
         return true;
     }
 
-    internal bool AdvanceTasDisplayContinuation()
+    internal bool AdvanceTasDisplayContinuation(int physicalKeys = 0)
     {
         // a captured LCD paint can occur while graphics DMA has suspended an
         // object pass. Resume it without recording a second main update.
-        if (_gameplaySession?.ObjectPassSuspended != true) return false;
+        if (_gameplaySession?.ObjectPassSuspended != true)
+        {
+            // a poll between thread entries can reset the system during the save.
+            // the next logical row still owns the first intro update.
+            TryResetAtPhysicalPoll(physicalKeys);
+            return false;
+        }
         AdvanceApplicationUpdate();
         return true;
     }
@@ -202,8 +246,9 @@ public partial class GameRoot
         }
     }
 
-    private object TasState(bool includeGameplay = false, bool includeObjectSlots = false, bool encodeSlotRows = false)
+    private object TasState(bool includeGameplay = false, bool includeObjectSlots = false, TasReplayCapture? encoder = null)
     {
+        var replay = encoder ?? _tasReplay;
         var active = _gameplaySession is { Active: true };
         // A room is already mounted before bank1's linkSummonedCutscene
         // hands off to standardGameState. Only the visit uses standard state.
@@ -221,9 +266,9 @@ public partial class GameRoot
         bool? linkOccupied = _arrival?.LinkObjectAllocated ?? _seasonsGameplay?.SummonedArrivalLinkAllocated
             ?? (active && !initializingGame ? _scene.Player.NativeObjectSlotAllocated : (bool?)null);
         var diagnostics = !includeObjectSlots ? null : _newGameIntro is { GraphicsLoadPending: false } intro
-            ? TasObjectSlots.CapturePregame(intro, _selectedGame, _tasReplay?.IncludeRawSlots ?? true)
+            ? TasObjectSlots.CapturePregame(intro, _selectedGame, replay?.IncludeRawSlots ?? true)
             : active && _newGameIntro is null
-                ? TasObjectSlots.Capture(_gameplaySession!, _scene.Player, linkOccupied, _tasReplay?.RawSlotCache, _tasReplay?.IncludeRawSlots ?? true) : null;
+                ? TasObjectSlots.Capture(_gameplaySession!, _scene.Player, linkOccupied, replay?.RawSlotCache, replay?.IncludeRawSlots ?? true) : null;
         return new
         {
             frontend = _frontendIntro?.Stage.ToString(),
@@ -248,7 +293,7 @@ public partial class GameRoot
             text_content = prologueActive
                 ? _newGameIntroScreen?.Dialogue.CaptureTasTextContent()
                 : active && _newGameIntro is null ? _scene.Dialogue.CaptureTasTextContent() : null,
-            object_slots = encodeSlotRows ? _tasReplay!.EncodeObjectSlots(diagnostics?.Slots) : diagnostics?.Slots,
+            object_slots = encoder is not null ? encoder.EncodeObjectSlots(diagnostics?.Slots) : diagnostics?.Slots,
             rng = new { h_rng1 = random.Rng1, h_rng2 = random.Rng2, calls = _random.Calls },
             graphics_residency = active && includeGameplay ? _gameplaySession!.Entities.ObjectGraphics.CaptureResidency() : null,
             link_protection_writer = active && includeObjectSlots ? _scene.Player.CaptureTasProtectionWriter() : null,
@@ -349,6 +394,8 @@ public partial class GameRoot
             RenderingServer.RenderLoopEnabled = previous;
             _tasPreviousRenderLoop = null;
         }
+        _tasGameplayPending = false;
+        _tasDisplayPolls.Clear();
         _tasReplay.Dispose();
         _tasReplay = null;
     }

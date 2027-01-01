@@ -65,6 +65,9 @@ internal sealed partial class NativeRomAssets
         Table("metadata/bombchu_mechanics", rows.ToString());
 
         rows.Clear().Append("# weight\tgravity\tinitial-speed-z\tspeed-raw\ttoss-speed-raw\tsource\n");
+        const int directions = 4, probesPerDirection = 4, offsetBytes = 2;
+        Add("metadata/bracelet_heavy_probes.bin", _rom.AsSpan(_symbols["data_649a"],
+            directions * probesPerDirection * offsetBytes).ToArray());
         start = _symbols["itemWeights"];
         for (int i = 0; i < 6; i++)
         {

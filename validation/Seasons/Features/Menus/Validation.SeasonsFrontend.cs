@@ -40,6 +40,7 @@ public sealed partial class ValidationRoot
     }
     private void CreateSeasonsFileForValidation(FrontendValidationRoot root, bool batched)
     {
+        root.Step(1, batched); // fileSelectMode0
         root.Step(1, batched, "attack"); root.Step(1, batched);
         root.Step(1, batched, "attack"); root.Step(1, batched);
         FailIf(root._mainMenu!.CurrentPage != Page.NameEntry, "Seasons new-file selection did not reach native name entry.");

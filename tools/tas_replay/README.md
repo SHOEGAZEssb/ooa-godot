@@ -30,7 +30,7 @@ hash from the reviewed Seasons baseline.
 $tas = 'tools/tas_replay'
 $run = Join-Path ([IO.Path]::GetTempPath()) "oracle-tas-$([guid]::NewGuid())"
 $cache = Join-Path ([IO.Path]::GetTempPath()) 'ooa-tas-native-cache'
-$updates = [ordered]@{ ages = 269495; seasons = 7191 }
+$updates = [ordered]@{ ages = 269495; seasons = 192544 }
 $failed = @()
 
 foreach ($game in $updates.Keys) {
@@ -51,6 +51,8 @@ The cache reuses verified ROM traces. Godot starts fresh on every run.
 compared mismatches and retain every previously compared field at every update.
 The checks cover the supported portions of the movies. Ages stops immediately
 before Veran Warp jumps into memory outside the supported ROM code.
+Seasons ends after the Maku Tree message outside Unicorn’s Cave. The next
+input opens the menu in room `$0:8a` with the fifth Essence collected.
 
 ## Reading a failure
 
@@ -91,6 +93,11 @@ py -3 "$tas/run.py" --game ages --rom $rom --core $env:TAS_CORE `
 
 **Space** pauses, **S** steps one picture, **+ / −** changes speed and **Q / Esc**
 closes the window. Use `--play-from-frame N` to fast-forward from boot.
+
+During gameplay the viewer and pixel capture show the scene at entry to
+the last update on each LCD frame. The ROM prepares that update’s sprites
+for the next VBlank. Frames without a new gameplay update retain the previous
+picture while the replay preserves the input polls for graphics waits.
 
 For a pixel capture, replace `--out "$run/view" --frames 5300 --play` with
 `--out "$run/pixels" --frames 5300`. On Linux, add `--xvfb` for a virtual

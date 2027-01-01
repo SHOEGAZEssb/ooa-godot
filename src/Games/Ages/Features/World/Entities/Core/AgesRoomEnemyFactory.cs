@@ -146,14 +146,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                     owner.BeginScreenShake,() => owner.ScreenIsShaking,owner.EnableLinkCollisionsAndMenu,
                     owner.OnRoomEntityDialogueRequested,owner.OnRoomWarpRequested,_animationTick,resources.Bracelet.Data,resources.Bomb.Data,_runtimeState),position);
                 return new KingMoblinRoomEntity(king, combatSource);
-            case EnemyHandlerKind.Gibdo:
-                var gibdo = new GibdoCharacter { Name = $"Gibdo_{source.Order}_{instance}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
-                gibdo.Initialize(enemies.ImportedEnemy(source.Id, source.SubId), room, position, _random);
-                return new GibdoRoomEntity(gibdo, source, combatSource, owner.OnSoundRequested, () => owner.PartSlotAvailable, () => _random.Next().Value);
-
-            case EnemyHandlerKind.IronMask:
-                return CreateIronMask(enemies.ImportedEnemy(source.Id,source.SubId),room,position,combatSource);
-
             case EnemyHandlerKind.BallChainSoldier:
                 var soldier = new BallChainSoldierCharacter { Name = $"BallChain_{source.Order}_{instance}" };
                 soldier.Initialize(enemies.ImportedEnemy(source.Id, source.SubId), room, position, _random);
@@ -179,12 +171,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 return new StalfosRoomEntity(
                     stalfos, combatSource, owner.OnSoundRequested, owner);
 
-            case EnemyHandlerKind.ArrowDarknut:
-                if (!enemies.TryGetImportedEnemyDefinition(source, out ImportedEnemyDefinition darknutRecord))
-                    throw MissingEnemyDefinition(handler, source);
-                var darknut = new ArrowDarknutCharacter { Name = $"ArrowDarknut_{source.Order}_{instance}", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
-                darknut.Initialize(darknutRecord, room, position, _random);
-                return new ArrowDarknutRoomEntity(darknut, combatSource, owner.OnSoundRequested);
 
 
 
@@ -193,12 +179,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
 
 
 
-
-
-            case EnemyHandlerKind.Bubble:
-                var bubble = new BubbleCharacter { Name = $"Bubble_{source.Order}_{instance}" };
-                bubble.Initialize(enemies.ImportedEnemy(source.Id, source.SubId), room, position, _random, owner.RuntimeState);
-                return new BubbleRoomEntity(bubble, combatSource, owner.OnSoundRequested);
 
             case EnemyHandlerKind.ColorChangingGel:
                 if (!enemies.TryGetImportedEnemyDefinition(
@@ -353,16 +333,6 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
         return new BariRoomEntity(child, source, owner.OnSoundRequested, () => _random.Next().Value, owner.EnemySlots);
     }
 
-    private IronMaskRoomEntity CreateIronMask(ImportedEnemyDefinition record,OracleRoomData room,Vector2 position,
-        EnemyCombatSourceDescriptor source,int knockbackAngle=0)
-    {
-        var actor=new IronMaskCharacter {Name=$"IronMask_1c_{record.SubId:x2}"};
-        actor.Initialize(record,room,position,_random,owner.OnSoundRequested,parent=>
-            owner.TryAllocateEnemy(_=>CreateIronMask(enemies.ImportedEnemy(0x1c,1),room,parent.Position.Floor(),
-                source with {SubId=1,CollisionMode=0xd3,Source=source.Source+" via ironMask_state_switchHook"},parent.KnockbackAngle),
-                owner.EnemySlots.ReadPublishedEnabled(parent)) is not null,knockbackAngle);
-        return new(actor,source,owner.OnSoundRequested) {RandomSource=()=>_random.Next().Value,PartSlotAvailable=()=>owner.PartSlotAvailable};
-    }
 
 
 

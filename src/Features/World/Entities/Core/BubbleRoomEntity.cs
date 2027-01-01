@@ -8,7 +8,7 @@ internal sealed class BubbleRoomEntity : CombatEnemyRoomEntityAdapter<BubbleChar
     ISomariaBlockCollisionRoomEntity
 {
     private BubbleBehaviorProfile? _behaviorSourceCache;
-    private BubbleBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Bubble;
+    private BubbleBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyWeaponTables.For(AssetRoot).Bubble;
     public bool MeleeReportsContact => false;
     internal BubbleRoomEntity(BubbleCharacter enemy, EnemyCombatSourceDescriptor source, Action<int> sound)
         : base(enemy, enemy.SetTransitionDrawOffset,

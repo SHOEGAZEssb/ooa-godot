@@ -142,6 +142,7 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
     internal int AnimationFrame => _animation.FrameIndex;
     internal int AnimationParameter => _animation.CurrentParameter;
     internal Texture2D CurrentAnimationTexture => _animation.CurrentTexture;
+    protected Texture2D AnimationTextureForPalette(int palette) => _animation.CurrentTextureForPalette(palette);
     internal virtual Texture2D CurrentDrawTexture =>
         DrawsDamagePalette
             ? _animation.DamageTexture
@@ -604,6 +605,17 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
     protected void AdvanceAnimation(int decrement = 1) =>
         _animation.Advance(decrement);
 
+    // Seasons ecom_seasonsFunc_4446 substitutes magnetic movement for the hazard check.
+    private protected bool ApplyMagneticPull(Player? link)
+    {
+        if (link is null || _hazardRoom is null || link.Inventory.RuntimeState.Game != OracleGame.Seasons ||
+            link.Inventory.RuntimeState.ReadField("wMagnetGloveState") == 0) return false;
+        _hazardActive = false;
+        int angle = OracleObjectMovement.Shared.RelativeAngle(Position, link.PrecisePosition);
+        Position = EnemyTerrainMovement.ApplyGivenVelocity(this, _hazardRoom, Position, angle, ObjectSpeed.Speed80);
+        return true;
+    }
+
     /// <returns>
     /// True when ecom_checkHazards consumed the remainder of this enemy's
     /// handler update.
@@ -807,6 +819,18 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
     // The logical object coordinate is also the knockback origin; sprite
     // presentation may round it to pixels. Diagnostics must read this live value.
     internal virtual Vector2 NativeLogicalPosition => CurrentKnockbackPosition;
+
+    internal void PreventPassingGroundObject(Vector2 obstacle, int radiusY, int radiusX)
+    {
+        if ((_hazardZ?.Invoke() ?? 0) < 0) return;
+        Vector2 position = CurrentKnockbackPosition;
+        if (LinkObjectBlocking.ResolveOverlap(position, _collisionRadiusY, _collisionRadiusX,
+                obstacle, radiusY, radiusX) is not { } hit) return;
+        if (hit.Horizontal) position.X += hit.Coordinate - Mathf.Floor(position.X);
+        else position.Y += hit.Coordinate - Mathf.Floor(position.Y);
+        if (_setKnockbackPosition is not null) _setKnockbackPosition(position);
+        else Position = position;
+    }
 
     private Vector2 CurrentKnockbackPosition =>
         _knockbackPosition?.Invoke() ?? Position;

@@ -267,7 +267,7 @@ internal sealed partial record TasObjectSlots
             }
             if (actor is MovingSideScrollPlatformRoomEntity sidePlatform)
             {
-                slot.SetAllocatedState(ordinaryEnabled, InteractionId.MovingSideScrollPlatform,
+                slot.SetAllocatedState(ordinaryEnabled, sidePlatform.NativeId,
                     sidePlatform.MovementRecord.SubId, sidePlatform.NativeState);
                 SetPosition(slot, sidePlatform.PrecisePosition);
                 slot.fields["var34"] = sidePlatform.LinkRiding ? 1 : 0;

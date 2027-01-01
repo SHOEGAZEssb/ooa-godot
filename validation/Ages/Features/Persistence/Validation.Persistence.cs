@@ -266,8 +266,7 @@ public sealed partial class ValidationRoot
             stopped.Step(241, false);
             stopped.Step(1, false, "inventory");
             stopped.Step(9, false);
-            stopped.Step(1, false, "inventory");
-            stopped.Step(32, false);
+            stopped.OpenFileSelectFromTitle(false);
             stopped.Step(1, false, "inventory");
             stopped.Step(1, false);
             stopped.Step(1, false, "inventory");

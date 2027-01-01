@@ -12,6 +12,9 @@ internal partial class ArmosCharacter : EnemyCharacter, ITerrainShadowSource
     private Action _roomTileChanged = null!;
     private OracleRandom _random = null!;
     private EnemyTerrainMovement _movement = null!;
+    internal const int KillOrder = 0xcfd0;
+    internal bool Blue { get; private set; }
+    private byte _startingTile;
     private int _replacementTile;
     private int _counter;
     private int _angle;
@@ -22,8 +25,8 @@ internal partial class ArmosCharacter : EnemyCharacter, ITerrainShadowSource
     internal ArmosState State => _state;
     internal int Counter => _counter;
     internal int Angle => _angle;
-    internal int SpeedRaw => _behavior.SpeedRaw;
-    internal int ActiveCollisionMode => _behavior.ActiveCollisionMode;
+    internal int SpeedRaw => Blue ? _behavior.BlueSpeed : _behavior.SpeedRaw;
+    internal int ActiveCollisionMode => Blue ? _behavior.BlueMode : _behavior.ActiveCollisionMode;
     internal bool StatueContactEnabled => _state is ArmosState.Waiting or ArmosState.Activating or ArmosState.Flickering;
     internal override bool CollisionEnabled =>
         (_state is ArmosState.ChoosingDirection or ArmosState.Moving) &&
@@ -36,15 +39,16 @@ internal partial class ArmosCharacter : EnemyCharacter, ITerrainShadowSource
         int replacementTile,
         OracleRuntimeState runtime,
         OracleRandom random,
-        Action roomTileChanged)
+        Action roomTileChanged, bool blue = false)
     {
         AssetRoot = record.AssetRoot;
         Record = record;
+        Blue = blue;
         EnemyCharacterConfiguration configuration =
             EnemyCharacterConfiguration.FromImported(record) with
             {
-                Palette = _behavior.OamPalette,
-                DamagePalette = 2
+                Palette = blue ? _behavior.BluePalette : _behavior.OamPalette,
+                DamagePalette = blue ? 5 : 2
             };
         InitializeEnemy(position, configuration, deferNativeInitialization: true);
         _room = room;
@@ -55,13 +59,13 @@ internal partial class ArmosCharacter : EnemyCharacter, ITerrainShadowSource
         _movement = new EnemyTerrainMovement(this, room);
         // armos.s sends non-JUST_HIT recoil to the common terrain/hazard path.
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.Terrain,
-            checksHazards: true, nativeSpeed: () => _behavior.SpeedRaw);
+            checksHazards: true, nativeSpeed: () => SpeedRaw);
         ZIndex = ObjectDrawPriority.BehindLinkZIndex;
         Visible = false;
         _state = ArmosState.Uninitialized;
     }
 
-    internal void UpdateFrame()
+    internal void UpdateFrame(Vector2 target = default)
     {
         if (IsDead)
             return;
@@ -71,7 +75,7 @@ internal partial class ArmosCharacter : EnemyCharacter, ITerrainShadowSource
         _linkContactPending = false;
         if (BeginFrame(continueDuringJustHit: linkHit))
             return;
-        if (linkHit && _state == ArmosState.Waiting)
+        if (!Blue && linkHit && _state == ArmosState.Waiting)
         {
             _state = ArmosState.Activating;
             return;
@@ -83,15 +87,17 @@ internal partial class ArmosCharacter : EnemyCharacter, ITerrainShadowSource
         {
             case ArmosState.Uninitialized:
                 ConsumeNativeStandardInit(_random); // enemyStandardUpdate before armos_uninitialized.
+                if (Blue) Health++;
                 _state = ArmosState.Waiting;
                 return;
 
             case ArmosState.Waiting:
-                if (_runtime.ReadField(
-                        "wcca2") != 0)
+                if (_runtime.ReadField("wcca2") == 0)
                 {
-                    _state = ArmosState.Activating;
+                    if (!Blue || Math.Abs(target.X - Position.X) > 24 || Math.Abs(target.Y - Position.Y) > 24) return;
+                    _startingTile = (byte)_room.GetPackedPosition(Position);
                 }
+                _state = ArmosState.Activating;
                 return;
 
             case ArmosState.Activating:
@@ -125,6 +131,16 @@ internal partial class ArmosCharacter : EnemyCharacter, ITerrainShadowSource
                 return;
 
             case ArmosState.ChoosingDirection:
+                if (Blue)
+                {
+                    var roll = _random.Next();
+                    _counter = _behavior.BlueWaits[roll.High & 3];
+                    _angle = (roll.Low & 3) == 0
+                        ? (OracleObjectMovement.Shared.RelativeAngle(Position, target) + 4) & ObjectAngle.CardinalMask
+                        : _random.NextCardinalAngle();
+                    _state = ArmosState.Moving;
+                    return;
+                }
                 // ecom_setRandomCardinalAngle masks A, the returned RNG byte;
                 // H is only the intermediate 16-bit multiplication high byte.
                 _angle = _random.NextCardinalAngle();
@@ -136,11 +152,23 @@ internal partial class ArmosCharacter : EnemyCharacter, ITerrainShadowSource
                 // armos_subid00_stateC reselects its direction immediately
                 // when the common top-down wall probe returns Z.
                 if (--_counter == 0 || !_movement.MoveUsingAdjacentWalls(
-                        _angle, _behavior.SpeedRaw, allowHoles: false, topDown: true))
+                        _angle, SpeedRaw, allowHoles: false, topDown: !Blue))
+                {
                     _state = ArmosState.ChoosingDirection;
+                    if (Blue) return;
+                }
                 AdvanceAnimation();
                 return;
         }
+    }
+
+    internal void RecordDefeat()
+    {
+        if (!Blue || DiedInHazard) return;
+        int slot = KillOrder;
+        while (slot < KillOrder + 16 && _runtime.ReadWramByte(slot) != 0) slot++;
+        if (slot == KillOrder + 16) throw new InvalidOperationException("ENEMY $1d:$81 kill buffer full.");
+        _runtime.SetWramByte(slot, _startingTile);
     }
 
     internal void MarkNativeLinkContact()

@@ -179,7 +179,7 @@ public sealed partial class ValidationRoot
         {
             root.Initialize(save);
             root.Step(241,batched);root.Step(1,batched,"inventory");root.Step(9,batched);
-            root.Step(1,batched,"inventory");root.Step(32,batched);
+            root.OpenFileSelectFromTitle(batched);
             FailIf(root._mainMenu?.CurrentPage!=Page.FileSelect,"Ending reload did not reach file select.");
             root.Step(1,batched,"inventory");root.Step(1,batched);
             FailIf(root._mainMenu?.CurrentPage!=Page.TextSpeed,"Ending reload did not select its completed file.");

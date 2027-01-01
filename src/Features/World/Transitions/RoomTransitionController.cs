@@ -1265,7 +1265,7 @@ public class RoomTransitionController : IDisposable
 			// no state 5 position adjustment or animal respawn checkpoint.
 			_scrollPlayerOwner = null;
 			_entities.FinishScreenTransition();
-			_rooms.UpdateMinimapLocation();
+			_rooms.FinishRoomVisit();
 			return;
 		}
 		// bank1.checkDarkenRoom starts the palette thread in state 3.
@@ -1330,7 +1330,7 @@ public class RoomTransitionController : IDisposable
 		}
 		ScrollingTransitionFinished?.Invoke(_scrollDirection);
 		_entities.FinishScreenTransition();
-		_rooms.UpdateMinimapLocation();
+		_rooms.FinishRoomVisit();
 		_scrollPlayerOwner = null;
 		ResetCamera();
 	}
@@ -2212,7 +2212,7 @@ public class RoomTransitionController : IDisposable
 			_player.FinishRoomWarpTransition(_destinationWalk ? _warpWalkEnd :
 				_roomPackArrival is not null ? _player.PrecisePosition : _player.Position,
 				arrivalMovementAngle: arrivalAngle, preserveNativeAnimation: _roomPackArrival is not null,
-				preserveNativeAngle: _roomPackArrival is not null, recordSafe: recordLocalRespawn,
+				preserveNativeAngle: _roomPackArrival is not null || ExtendedSequenceActive, recordSafe: recordLocalRespawn,
 				preserveNativeSubstate: _roomPackArrival is not null,
 				preserveNativeVisibility: !ExtendedSequenceActive && !_pendingWarp.MountedArrival &&
 					_warps.HandlerFor(_pendingWarp.DestinationTransition) != WarpTransitionHandler.Invisible,

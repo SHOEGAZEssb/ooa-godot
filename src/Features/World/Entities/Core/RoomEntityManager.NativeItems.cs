@@ -8,6 +8,7 @@ public sealed partial class RoomEntityManager
         player.UpdateSwordItemPost();
         player.UpdatePunchWeaponPost();
         player.UpdateShooterWeaponPost();
+        player.UpdateMagnetWeaponPost();
         Biggoron?.UpdatePost(player);
         RodOfSeasons?.UpdatePost();
         foreach (object owner in _dynamicItems.LiveOwners())

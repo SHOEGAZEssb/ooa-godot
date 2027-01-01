@@ -86,8 +86,14 @@ internal partial class FrontendValidationRoot : ValidationGameRoot
     internal void OpenFileSelectFromBoot(bool batched)
     {
         CompleteBootToTitle(batched);
+        OpenFileSelectFromTitle(batched);
+    }
+
+    internal void OpenFileSelectFromTitle(bool batched)
+    {
         Step(1, batched, "inventory");
-        Step(32, batched);
+        Step(MainMenuController.WhiteFadeFrames, batched);
+        Step(1, batched); // fileSelectMode0
     }
 
     internal void CompleteBootToTitle(bool batched)

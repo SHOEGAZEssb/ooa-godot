@@ -3,6 +3,7 @@ namespace Oracles;
 // bombFlower.s, INTERAC_BOMB_FLOWER $6f:$00. The Bracelet owns the lift animation.
 internal sealed class SeasonsBombFlowerRoomEntity : NativeNpcRoomEntity, INativeBraceletRoomEntity, ISeasonsPaletteUpdate
 {
+    private const int Enabled = 0x40, Angle = 0x49, Held = 2, LinkRelatedObject = 0xd018;
     private readonly SeasonsGameplaySession _session;
     private readonly OracleRoomData _room;
     private readonly SeasonsTalkNpcDatabase _data;
@@ -52,6 +53,9 @@ internal sealed class SeasonsBombFlowerRoomEntity : NativeNpcRoomEntity, INative
                 new(player.EnemyContactPosition - new Vector2(6, 6), new(12, 12)), player.EnemyContactZ,
                 OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector), Npc.ObjectCollisionBounds, 0, false))
             return false;
+        WriteByte(Enabled, ReadByte(Enabled) | Held);
+        _session.Memory.SetWramByte(LinkRelatedObject, Enabled);
+        _session.Memory.SetWramByte(LinkRelatedObject + 1, Npc.NativeState!.Page);
         player.BeginCarriedObjectPose();
         WriteByte(0x44, 2);
         Npc.SetBlocksLink(false);
@@ -62,7 +66,9 @@ internal sealed class SeasonsBombFlowerRoomEntity : NativeNpcRoomEntity, INative
     {
         if (Finished || Npc.Record.SubId != 0 || ReadByte(0x44) != 2 || ReadByte(0x45) != 1 || !player.IsCarryingObject) return;
         Vector2I offset = player.BraceletEntityOffset ?? CarriedObjectMotion.HeldOffset(player);
-        Npc.Position = OracleObjectMath.ToPixelPosition(player.Position) + offset;
+        // updateGrabbedObjectPosition keeps the floor Y and writes the lift to zh.
+        Npc.Position = OracleObjectMath.ToPixelPosition(player.Position) + Vector2.Right * offset.X;
+        SetZHigh(player.EnemyContactZ + offset.Y);
     }
 
     protected override bool UpdateNativeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
@@ -99,7 +105,8 @@ internal sealed class SeasonsBombFlowerRoomEntity : NativeNpcRoomEntity, INative
                 WriteByte(0x45, 2);
                 _session.Memory.SetField("wDisabledObjects", 0x81);
                 _session.Memory.SetField("wMenuDisabled", 0x81);
-                player.DropHeldItemsForScript();
+                // dropLinkHeldItem releases the grip. Link state $04 clears the parent on its own visit.
+                WriteByte(Angle, 0xff);
                 player.EndCarriedObjectPose();
                 _session.Save.SetRoomFlag(_room.Group, _room.Id, 0x20);
                 player.RequestGetItemState(1);

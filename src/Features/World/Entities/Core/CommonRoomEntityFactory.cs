@@ -285,7 +285,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             0,TriggerPredicate.None,true),room):source.Id==PartId.Button
         ?new GroundButtonRoomEntity(new(source.Group,source.Room,source.Order,source.Id,source.SubId,source.PackedPosition,
             0,TriggerPredicate.None,true),room,Puzzles,owner.SetTrigger,
-            (position,tile)=>SetPuzzleTile(room,position,tile),owner.OnSoundRequested)
+            (position,tile)=>SetPuzzleTile(room,position,tile),owner.OnSoundRequested, owner)
         :null;
 
     internal void ValidateDebugMinecarts(OracleRuntimeState memory)
@@ -399,7 +399,7 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         ArmosSpawn armos => CreateArmos(armos, room),
         FlyingTileSpawn tile => CreateFlyingTile(tile, room),
         ArmosSpawnerSpawn spawner => new ArmosSpawnerRoomEntity(room, spawner.SourceTile, spawner.ReplacementTile,
-            owner.Random, owner.CanAllocateEnemies),
+            owner.Random, owner.CanAllocateEnemies, spawner.Blue),
         ItemDropSpawn drop => CreateDrop(drop, room),
         FallingDownHoleSpawn hole => CreateHole(hole),
         EnemyDeathPuffSpawn puff => CreateDeathPuff(puff),
@@ -570,6 +570,22 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         return null;
     }
 
+    private IronMaskRoomEntity CreateIronMask(ImportedEnemyDefinition record,OracleRoomData room,Vector2 position,
+        EnemyCombatSourceDescriptor source,int knockbackAngle=0)
+    {
+        bool magnetic = owner.RuntimeState.Game == OracleGame.Seasons;
+        var actor=new IronMaskCharacter {Name=$"IronMask_1c_{record.SubId:x2}"};
+        actor.Initialize(record,room,position,owner.Random,owner.OnSoundRequested,parent=>
+            owner.TryAllocateEnemy(_=>CreateIronMask(EnemyDefinitionDatabase.For(AssetRoot).Get(0x1c,1),room,parent.Position.Floor(),
+                source with
+                {
+                    SubId = 1, CollisionMode = magnetic ? IronMaskCharacter.DetachedMode : 0xd3,
+                    ObjectFlags = magnetic ? EnemyCombatSourceDescriptor.Uncounted : source.ObjectFlags,
+                    Source = source.Source + (magnetic ? " via ironMask_magnetGloveCheck" : " via ironMask_state_switchHook")
+                },parent.KnockbackAngle),
+                magnetic ? (byte)1 : owner.EnemySlots.ReadPublishedEnabled(parent)) is not null,knockbackAngle);
+        return new(actor,source,owner.OnSoundRequested) {RandomSource=()=>owner.Random.Next().Value,PartSlotAvailable=()=>owner.PartSlotAvailable};
+    }
     internal IRoomEntity? TryCreateEnemy(EnemyHandlerDescriptor handler, RoomObjectRecord source,
         OracleRoomData room, Vector2 position, int instance, int killableEnemyIndex, EnemyPlacementContext placementContext,
         int replacementZHigh = 0)
@@ -590,7 +606,8 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
         if (handler.Handler == EnemyHandlerKind.GreatFairy)
             return new FountainFairyRoomEntity(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId),
                 FountainFairyDatabase.For(AssetRoot), position, owner, source.Flags);
-        if (handler.Handler is EnemyHandlerKind.ArmMimic or EnemyHandlerKind.CheepCheep or
+        if (handler.Handler is EnemyHandlerKind.Gibdo or EnemyHandlerKind.IronMask or EnemyHandlerKind.ArrowDarknut or
+            EnemyHandlerKind.Bubble or EnemyHandlerKind.ArmMimic or EnemyHandlerKind.CheepCheep or
             EnemyHandlerKind.Whisp or EnemyHandlerKind.Peahat or EnemyHandlerKind.Moldorm or EnemyHandlerKind.SandCrab)
         {
             var record = EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id, source.SubId);
@@ -598,6 +615,20 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
             string name = $"{handler.Handler}_{source.Order}_{instance}";
             switch (handler.Handler)
             {
+                case EnemyHandlerKind.Gibdo:
+                    var gibdo = new GibdoCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
+                    gibdo.Initialize(record, room, position, owner.Random);
+                    return new GibdoRoomEntity(gibdo, source, combatSource, owner.OnSoundRequested, () => owner.PartSlotAvailable, () => owner.Random.Next().Value);
+                case EnemyHandlerKind.IronMask:
+                    return CreateIronMask(record, room, position, combatSource);
+                case EnemyHandlerKind.ArrowDarknut:
+                    var darknut = new ArrowDarknutCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
+                    darknut.Initialize(record, room, position, owner.Random);
+                    return new ArrowDarknutRoomEntity(darknut, combatSource, owner.OnSoundRequested);
+                case EnemyHandlerKind.Bubble:
+                    var bubble = new BubbleCharacter { Name = name };
+                    bubble.Initialize(record, room, position, owner.Random, owner.RuntimeState);
+                    return new BubbleRoomEntity(bubble, combatSource, owner.OnSoundRequested);
                 case EnemyHandlerKind.SandCrab:
                     var crab = new SandCrabCharacter { Name = name, ZIndex = ObjectDrawPriority.BehindLinkZIndex };
                     crab.Initialize(record, room, position, owner.Random);
@@ -1228,9 +1259,9 @@ internal sealed class CommonRoomEntityFactory(RoomEntityManager owner, Func<Swor
 
     private IRoomEntity CreateArmos(ArmosSpawn spawn, OracleRoomData room)
     {
-        var actor = new ArmosCharacter { Name = "RedArmos", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
+        var actor = new ArmosCharacter { Name = spawn.Blue ? "BlueArmos" : "RedArmos", ZIndex = ObjectDrawPriority.BehindLinkZIndex };
         actor.Initialize(EnemyDefinitionDatabase.For(AssetRoot).Get(EnemyId.Armos), room, spawn.Position,
-            spawn.ReplacementTile, owner.RuntimeState, owner.Random, owner.OnRoomTileChanged);
+            spawn.ReplacementTile, owner.RuntimeState, owner.Random, owner.OnRoomTileChanged, spawn.Blue);
         return new ArmosRoomEntity(actor, owner.OnSoundRequested);
     }
 

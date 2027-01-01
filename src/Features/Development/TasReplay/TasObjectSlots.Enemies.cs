@@ -19,7 +19,7 @@ internal sealed partial record TasObjectSlots
             if (actor is ArmosSpawnerRoomEntity armosSpawner)
             {
                 slot.fields["id"] = EnemyId.Armos;
-                slot.fields["subid"] = 0; // the Moonlit nested object stream's spawner form.
+                slot.fields["subid"] = armosSpawner.SubId;
                 slot.fields["state"] = armosSpawner.State;
             }
             if (actor is SeedTreeControllerRoomEntity seedTree)
@@ -464,7 +464,11 @@ internal sealed partial record TasObjectSlots
                             slot.fields["speed"] = iron.Speed;
                             slot.fields["angle"] = iron.Angle;
                             if (iron.Record.SubId == 0)
+                            {
                                 slot.fields["direction"] = iron.Direction;
+                                if (iron.Record.AssetRoot == SeasonsGameContent.AssetRoot)
+                                    slot.fields["var31"] = iron.AnimationDirection;
+                            }
                         }
                     }
                 }
@@ -779,6 +783,26 @@ internal sealed partial record TasObjectSlots
                 slot.fields["z_fixed"] = child.ZHigh * 256;
                 slot.SetAnimation(child.InitializationPending ? 0 : child.Animation.RemainingUpdates,
                     child.InitializationPending ? 0 : child.AnimationParameter);
+            }
+            if (enemy is DigdoggerCharacter digdogger)
+            {
+                slot.fields["state"] = digdogger.State;
+                slot.fields["z_fixed"] = digdogger.ZFixed;
+                slot.SetAnimation(digdogger.InitializationPending ? 0 : digdogger.Animation.RemainingUpdates,
+                    digdogger.InitializationPending ? 0 : digdogger.AnimationParameter);
+                if (digdogger.Visible)
+                    slot.fields["visible_flags"] = (digdogger.Kind == 0 ? 0xc0 : 0x80) |
+                        ObjectDrawPriority.ToVisibleBucket(digdogger.ZIndex);
+            }
+            if (enemy is SygerCharacter syger)
+            {
+                slot.fields["state"] = syger.State;
+                slot.fields["substate"] = syger.Substate;
+                slot.fields["counter1"] = syger.Counter1;
+                slot.fields["counter2"] = syger.Counter2;
+                slot.fields["z_fixed"] = syger.ZFixed;
+                slot.fields["speed_z"] = syger.SpeedZ;
+                slot.fields["var35"] = syger.Pattern;
             }
             if (enemy is GohmaCharacter gohma)
             {

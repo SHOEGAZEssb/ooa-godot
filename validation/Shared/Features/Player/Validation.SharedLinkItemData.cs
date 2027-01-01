@@ -116,6 +116,17 @@ public sealed partial class ValidationRoot
             if (!ages)
             {
                 // independent goldens from the original common spr_link PNG,
+                // two magnet WALK phases, decoded from the Seasons $1a spr_link tiles and OAM.
+                ulong[] magnetPixels = [
+                    0x0b5a530460947c77UL, 0xaea4890cfe687d19UL, 0xb42b65f48595c5d7UL, 0x0e75e84beb032231UL,
+                    0xdf0f27dbf55136d1UL, 0xa1855f08269a4c95UL, 0x005ba79c08b3e6a7UL, 0x7d17ff713483e4fdUL
+                ];
+                for (int phase = 0; phase < 2; phase++)
+                for (int direction = 0; direction < 4; direction++)
+                {
+                    var frame = sprites.NativeFrame(phase == 0 ? 0x78 : 0xa4, direction, false);
+                    CheckPixels(frame.Texture, magnetPixels[phase * 4 + direction], $"magnet WALK {phase}/{direction}");
+                }
                 // literal native Cape/standing cells and standard palettes 0/5.
                 ulong[][] goldens =
                 [

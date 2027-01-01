@@ -291,7 +291,7 @@ public sealed partial class RoomSession
             _saveData.WriteField("wDungeonVisitedFloors",
                 (byte)(_saveData.DungeonVisitedFloors(dungeon) | (1 << cell.Floor)), dungeon);
         }
-        if (updateMinimap) UpdateMinimapLocation();
+        if (updateMinimap) FinishRoomVisit();
     }
 
     private void InitializeDungeonReturnState()
@@ -302,6 +302,22 @@ public sealed partial class RoomSession
         if (dungeon < 0) return;
         _runtimeState.SetField("wDungeonWallmasterDestRoom",
             (byte)DungeonMaps.GetDungeon(dungeon).WallmasterDestinationRoom);
+    }
+
+    private byte[]? _grassModifiers;
+
+    internal void FinishRoomVisit()
+    {
+        UpdateMinimapLocation();
+        // cutscene00 ends with updateGrassAnimationModifier after outgoing objects retire.
+        byte modifier = 0;
+        if (_runtimeState.Game == OracleGame.Seasons && ActiveGroup == 0 &&
+            _runtimeState.ReadField("wLoadingRoomPack") != byte.MaxValue)
+        {
+            _grassModifiers ??= OracleGraphicsData.ReadBytes(AssetRoot + "metadata/grass_modifiers.bin", 4);
+            modifier = _grassModifiers[_runtimeState.ReadField("wRoomStateModifier")];
+        }
+        _runtimeState.SetField("wGrassAnimationModifier", modifier);
     }
 
     internal void UpdateMinimapLocation()

@@ -5,7 +5,7 @@ namespace Oracles;
 internal sealed partial class BubbleCharacter : EnemyCharacter
 {
     private BubbleBehaviorProfile? _behaviorSourceCache;
-    private BubbleBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Bubble;
+    private BubbleBehaviorProfile _behavior => _behaviorSourceCache ??= EnemyWeaponTables.For(AssetRoot).Bubble;
     private OracleRandom _random = null!;
     private OracleRuntimeState _runtime = null!;
     private EnemyTerrainMovement _movement = null!;

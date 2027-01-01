@@ -379,17 +379,34 @@ public sealed class InteractionController : IDisposable
         // native NONE contents still open the tile/set ROOMFLAG_ITEM, but do
         // not create an INTERAC_TREASURE or acquire the chest input masks.
         if (chest.TreasureId == TreasureId.None) return true;
-        runtime.SetField("wDisabledObjects", 0x83);
-        runtime.SetField("wDisableLinkCollisionsAndMenu", 0x83);
+        RaiseChestReward(chest, position);
+        return true;
+    }
+
+    internal void RaiseScriptedChestReward(byte position, int treasureId, int subId)
+    {
+        var reward = _treasures.GetObject(treasureId, subId);
+        if ((reward.NativeFlags & 8) != 0)
+            _rooms.SaveData.SetRoomFlag(_rooms.ActiveGroup, _rooms.CurrentRoom.Id, OracleSaveData.RoomFlagItem);
+        RaiseChestReward(new ChestRecord(_rooms.ActiveGroup, _rooms.CurrentRoom.Id, position, reward.Name,
+            treasureId, subId, reward.Parameter, reward.TextId, reward.Graphic,
+            treasureId == TreasureId.Rupees ? _treasures.RupeeValue(reward.Parameter) : 0, reward.Message), position, scripted: true);
+    }
+
+    private void RaiseChestReward(ChestRecord chest, int position, bool scripted = false)
+    {
+        var runtime = _entities.RuntimeState;
+        // interactionCode62 leaves the interaction pass running until the reward takes control.
+        runtime.SetField("wDisabledObjects", scripted ? (byte)0x81 : (byte)0x83);
+        if (!scripted) runtime.SetField("wDisableLinkCollisionsAndMenu", 0x83);
         var effect = new ChestTreasureEffect { Visible = false, ZIndex = ObjectDrawPriority.FixedHighPriorityZIndex };
         effect.Initialize(PointForPackedPosition(position) + new Vector2(0, -8),
             _treasures.GetObjectVisual(chest.Graphic));
         _entities.ClearInteractionPage(0);
         _chestTreasure = new(effect, chest, runtime, _textActive, GrantChestTreasure,
-            reward => { if (ReferenceEquals(_chestTreasure, reward)) _chestTreasure = null; }, _playSound);
+            reward => { if (ReferenceEquals(_chestTreasure, reward)) _chestTreasure = null; }, _playSound, scripted);
         _entities.InteractionSlots.Bind(_chestTreasure, 0);
         _entities.AddEntity(_chestTreasure);
-        return true;
     }
 
     private void OnGroundTreasureCollected(

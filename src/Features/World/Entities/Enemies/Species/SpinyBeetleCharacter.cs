@@ -17,7 +17,14 @@ internal partial class SpinyBeetleCharacter : CoveredEnemyCharacter
     private int _angle;
     private bool _parentVisible;
     private bool _parentTerrainEffects;
-    internal int NativeParentVisibleFlags => (_parentVisible ? 0x80 : 0) |
+    internal override void ClearNativeScrollVisibility()
+    {
+        // the scroll cull tests the parent's native bit 7, independent of the cover.
+        if (!_parentVisible) return;
+        _parentVisible = _parentTerrainEffects = false;
+        base.ClearNativeScrollVisibility();
+    }
+    internal int NativeParentVisibleFlags => !Visible ? 0 : (_parentVisible ? 0x80 : 0) |
         (_parentTerrainEffects ? 0x40 : 0) | ObjectDrawPriority.ToVisibleBucket(ZIndex);
     private bool _coverProtects;
     private bool _linkContactPending;

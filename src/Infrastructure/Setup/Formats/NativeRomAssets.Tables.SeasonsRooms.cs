@@ -72,6 +72,34 @@ internal sealed partial class NativeRomAssets
         Range("seasonsTable_0d_6f95", 16);
         Table("objects/dancing_dragon_bosses", rows.ToString());
 
+        rows.Clear().Append("# label\tvalues\n");
+        Range("screenFlashingData@data4", 8);
+        Range("interactionCodeb0@positions", 10);
+        Range("loadInteracIdb4@subid6", 6);
+        Range("twinrovaWitches_getOamFlags@oamFlagsData", 8);
+        Range("magnetTilesTable", 8);
+        Range("parentItemCode_magnetGloves@offsetsToCheck", 20);
+        Range("interactionCode62@subid1@table_504b", 8);
+        Range("interactionCode7b@table_75c1", 32);
+        Range("interactionCodea2@directions", 16);
+        Range("itemCode29@magnetBallSpeeds", 8);
+        Range("magunesuTable_0d_6cde", 8);
+        Range("magunesuTable_0d_6d14", 4);
+        Range("table_5594", 8);
+        Range("table_559c", 6);
+        Range("table_55a2", 6);
+        Range("table_55a8", 3);
+        Range("table_55ab", 4);
+        Range("table_55af", 16);
+        Range("enemyCode7c@subid2@table_74ed", 6);
+        Range("enemyCode7c@subid2@table_7524", 4);
+        Range("enemyCode7c@subid2@table_75b7", 12);
+        Range("table_7751", 6);
+        Range("enemyCode55@seasonsTable_0d_7462", 2);
+        // table_55bf also names an unrelated bank $0a table. Syger's follows table_55af.
+        rows.Append($"table_55bf\t{string.Join(',', _rom.AsSpan(_symbols["table_55af"] + 16, 20).ToArray())}\n");
+        Table("objects/unicorns_cave", rows.ToString());
+
         rows.Clear().Append("# subid\ttreasure\ttreasure-subid\tcompletion-text-id\tcompletion-message-base64\tsource\n");
         void Treasure(int subid, string label, int completion = 0, int loadBc = 0)
         {

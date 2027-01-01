@@ -7,13 +7,46 @@ internal sealed class SeasonsPlayerWorld(SeasonsGameplaySession session)
         () => session.Menus?.Collision.CollisionsDisabled == true, session.Combat, session), IPlayerWorld
 {
     private SubrosiaKeyDoorController? _subrosiaKeys;
+    private readonly ParentItemUsageDatabase _usage = new(SeasonsGameContent.AssetRoot);
     private GhiniTileSpawner? _ghiniSpawner;
     private RodOfSeasonsController Rod => session.Entities.RodOfSeasons ??= new(session);
     public bool RodOfSeasonsActive => session.Entities.RodOfSeasons?.Active == true;
-    public bool AdmitEquippedItem(Player player, int item) => player.AdmitItemOverRod(this, item);
+    public bool AdmitEquippedItem(Player player, int item)
+    {
+        if (player.UsingMagnet && item is > 0 and < 0x20)
+        {
+            var usage = _usage.Item(item);
+            if (usage.Selector == 4 || usage.Selector == 3 && usage.Enabled < session.Memory.ReadWramByte(0xd200)) return false;
+            if (usage.Selector == 3) player.ClearMagnetGloves();
+        }
+        return player.AdmitItemOverRod(this, item);
+    }
+
+    internal Vector2? MagnetTarget(Vector2 link, int direction)
+    {
+        var data = UnicornsCaveData.Shared;
+        byte tile = data.Values("magnetTilesTable", 8)[session.Rooms.ActiveGroup];
+        if (tile == 0) return null;
+        var offsets = data.Values("parentItemCode_magnetGloves@offsetsToCheck", 20);
+        int start = direction * 5;
+        for (int i = start + 1; i < start + 5; i += 2)
+        {
+            var probe = link + new Vector2((sbyte)offsets[i + 1], (sbyte)offsets[i]);
+            int packed = session.Room.GetPackedPosition(probe);
+            while (packed is >= 0 and < 0xb0)
+            {
+                int value = session.Room.ReadNativeLayoutByte((byte)packed, session.Memory);
+                if (value == 0) break;
+                if (value == tile) return new Vector2((packed & 15) * 16 + 8, (packed & 0xf0) + 8);
+                packed += (sbyte)offsets[start];
+            }
+        }
+        return null;
+    }
     public bool HandleGameItemInput(Player player, int item, Vector2 input, bool primaryButton,
         bool primaryInputSuppressed, bool braceletParentAtInput)
     {
+        if (item == TreasureId.MagnetGloves) player.StartMagnetGloves(input, primaryButton);
         if (item == TreasureId.RodOfSeasons) player.StartRodOfSeasonsAction(this, input, primaryButton);
         if (item == TreasureId.Slingshot) player.StartSlingshotAction(input, session.Entities, session.Rooms, Satchel);
         return false;
@@ -23,6 +56,7 @@ internal sealed class SeasonsPlayerWorld(SeasonsGameplaySession session)
     public void ClearRodOfSeasonsParent() => session.Entities.RodOfSeasons?.ClearParent();
     public override void ClearItemParents(Player player)
     {
+        player.ClearMagnetGloves();
         base.ClearItemParents(player);
         ClearRodOfSeasonsParent();
     }

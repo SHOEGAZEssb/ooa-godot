@@ -102,9 +102,9 @@ internal partial class SwordEnemyCharacter : SwitchHookEnemyCharacter, ITerrainS
         Vector2 linkPosition,
         Vector2? scentSeedTarget = null,
         bool swordSlotAvailable = true,
-        int frameCounter = 0)
+        int frameCounter = 0, Player? magneticTarget = null)
     {
-        UpdateState(linkPosition, scentSeedTarget, swordSlotAvailable, frameCounter);
+        UpdateState(linkPosition, scentSeedTarget, swordSlotAvailable, frameCounter, magneticTarget);
         // swordEnemy_updateEnemyCollisionMode runs after the handler and
         // publishes the collision mode consumed by the following item pass.
         UpdateNativeCollisionMode(linkPosition);
@@ -113,14 +113,14 @@ internal partial class SwordEnemyCharacter : SwitchHookEnemyCharacter, ITerrainS
     private void UpdateNativeCollisionMode(Vector2 linkPosition) =>
         SwordBlocking = !IsDead && _stunCounter == 0 && BlocksSwordFrom(linkPosition);
 
-    private void UpdateState(Vector2 linkPosition, Vector2? scentSeedTarget, bool swordSlotAvailable, int frameCounter)
+    private void UpdateState(Vector2 linkPosition, Vector2? scentSeedTarget, bool swordSlotAvailable, int frameCounter, Player? magneticTarget)
     {
         if (_state == SwordEnemyState.Uninitialized) InitializeNativeProperties();
         bool stunned = !IsDead && (int)_state != 0 && !NativeHitPending && !HasActiveKnockback && Health > 0 && _stunCounter != 0;
         if (stunned)
             Position = EnemyStunMotion.Update(Position, (int)_state, frameCounter,
                 ref _stunCounter, ref _zFixed, ref _speedZ);
-        if (IsDead || CheckHazards() || BeginFrame())
+        if (IsDead || (!(IsDarknut && ApplyMagneticPull(magneticTarget)) && CheckHazards()) || BeginFrame())
             return;
         if (Health == 0) { BurnKilled = true; Finish(); return; }
         if (stunned)

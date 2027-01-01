@@ -6,7 +6,7 @@ internal abstract class SeasonsJewelScript(SeasonsGameplaySession session, Nativ
     IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     protected SeasonsGameplaySession Session => session;
-    protected Vector2 Position => _slot.Position;
+    protected Vector2 Position { get => _slot.Position; set => _slot.Position = value; }
     protected NativeScriptInputControl Input { get; } = new(session.Memory);
     private const int State = 0x44;
     private NativeInteractionState _slot = null!;
@@ -65,5 +65,12 @@ internal abstract class SeasonsJewelScript(SeasonsGameplaySession session, Nativ
     public override void OrRoomFlag(int flag) => session.Save.SetRoomFlag(room.Group, room.Id, checked((byte)flag));
     public override byte ScriptTilePosition => (byte)room.GetPackedPosition(Position);
     public override void PlaySound(int sound) => session.Sound.PlayNativeSound(sound);
+    public override void SpawnItem(CutsceneSpawnItemCommand item)
+    {
+        var treasure = TreasureDatabase.For(room.AssetRoot).GetObject(item.TreasureId, item.Parameter);
+        Session.Entities.TryCreateGroundTreasure(GroundTreasureGrantRequest.FromNativeObject(
+            room, source.Address, (int)Position.Y, (int)Position.X, treasure, source.Source));
+    }
+
     public override void ScriptEnded() => ReleaseNativeInteractionSlot();
 }

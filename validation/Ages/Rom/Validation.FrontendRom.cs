@@ -113,14 +113,10 @@ public sealed partial class ValidationRoot
                 root.Step(241, batched);
                 root.Step(1, batched, "inventory");
                 root.Step(1, batched);
-                root.Step(1, batched, "inventory");
-                root.Step(32, batched);
+                root.OpenFileSelectFromTitle(batched);
                 var application = new ApplicationValidationFixture(root);
                 var rom = new FrontendRom();
                 rom.InitializeMenu();
-                // the fixture's native initialization executes the first file-thread update.
-                // advance the clone too, with no input, before comparing the actor clock.
-                root.Step(1, batched);
                 var sounds = root._sound.AttachPlayRequestAudit();
                 rom.Sounds.Clear();
                 var menu = root._mainMenu!;

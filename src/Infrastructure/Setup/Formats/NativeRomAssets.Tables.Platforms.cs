@@ -96,32 +96,36 @@ internal sealed partial class NativeRomAssets
         }
         Table("objects/moving_platform_scripts", rows.ToString());
 
-        rows.Clear().Append("# subid\tspeed\tdirection\tradius-y\tradius-x\tcommands\n");
-        // both movingSidescrollPlatform.s tables end where the first $a1 script starts.
-        int scripts = _symbols["movingSidescrollPlatformScriptTable"];
-        int scriptCount = _ages ? 15 : 21;
-        if (Pointer(scripts, 0) != scripts + scriptCount * sizeof(ushort))
-            throw new System.IO.InvalidDataException($"Unexpected {_game} INTERAC $a1 script table length.");
-        string[] moves = ["up", "right", "down", "left", "wait"];
-        for (int subid = 0; subid < scriptCount; subid++)
+        ReadSidePlatforms("movingSidescrollPlatformScriptTable", _ages ? 15 : 21, false);
+        if (!_ages) ReadSidePlatforms("movingSidescrollConveyorScriptTable", 5, true);
+
+        void ReadSidePlatforms(string label, int scriptCount, bool conveyor)
         {
-            int p = Pointer(scripts, subid);
-            int radius = _symbols["interactionCodea1@collisionRadii"] + _rom[p + 1] * 2;
-            rows.Append($"{subid:x2}\t{_rom[p]}\t{_rom[p + 1]}\t{_rom[radius]}\t{_rom[radius + 1]}\t");
-            int firstCommand = p + 2;
-            int i = firstCommand;
-            for (; _rom[i] != 0; i += 2)
+            rows.Clear().Append("# subid\tspeed\tdirection\tradius-y\tradius-x\tcommands\n");
+            int scripts = _symbols[label];
+            if (Pointer(scripts, 0) != scripts + scriptCount * sizeof(ushort))
+                throw new System.IO.InvalidDataException($"Unexpected {_game} {label} script table length.");
+            string[] moves = ["up", "right", "down", "left", "wait"];
+            for (int subid = 0; subid < scriptCount; subid++)
             {
-                if ((i / BankSize != p / BankSize) || _rom[i] > moves.Length)
-                    throw new System.IO.InvalidDataException($"Invalid {_game} side-scroll platform ${subid:x2} command at ${i:x}.");
-                if (i > firstCommand) rows.Append(',');
-                rows.Append($"{moves[_rom[i] - 1]}:{_rom[i + 1]:x2}");
+                int p = Pointer(scripts, subid);
+                int radius = _symbols["interactionCodea1@collisionRadii"] + _rom[p + 1] * 2;
+                rows.Append($"{subid:x2}\t{_rom[p]}\t{_rom[p + 1]}\t{(conveyor ? 8 : _rom[radius])}\t{(conveyor ? 12 : _rom[radius + 1])}\t");
+                int firstCommand = p + 2;
+                int i = firstCommand;
+                for (; _rom[i] != 0; i += 2)
+                {
+                    if ((i / BankSize != p / BankSize) || _rom[i] > moves.Length)
+                        throw new System.IO.InvalidDataException($"Invalid {_game} side-scroll platform ${subid:x2} command at ${i:x}.");
+                    if (i > firstCommand) rows.Append(',');
+                    rows.Append($"{moves[_rom[i] - 1]}:{_rom[i + 1]:x2}");
+                }
+                if (i == firstCommand || Pointer(i + 1, 0) != firstCommand)
+                    throw new System.IO.InvalidDataException($"Invalid {_game} {label}:${subid:x2} loop at ${i:x}.");
+                rows.Append('\n');
             }
-            if (i == firstCommand || Pointer(i + 1, 0) != firstCommand)
-                throw new System.IO.InvalidDataException($"Invalid {_game} INTERAC $a1:${subid:x2} loop at ${i:x}.");
-            rows.Append('\n');
+            Table(conveyor ? "objects/moving_side_scroll_conveyors" : "objects/moving_side_scroll_platforms", rows.ToString());
         }
-        Table("objects/moving_side_scroll_platforms", rows.ToString());
 
         if (!_ages)
         {

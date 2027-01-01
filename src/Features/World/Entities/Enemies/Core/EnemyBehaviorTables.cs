@@ -21,7 +21,7 @@ internal sealed class EnemyBehaviorTables
             () => new EnemyBehaviorTables(root), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
     }
     internal EnemyWeaponTables Weapons { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> Gibdo { get; }
+    internal IReadOnlyList<EnemyBehaviorValue> Gibdo => Weapons.Gibdo;
     internal BallChainBehaviorProfile BallChain { get; }
     internal SmasherBehaviorProfile Smasher { get; }
     internal BariBehaviorProfile Bari { get; }
@@ -30,8 +30,8 @@ internal sealed class EnemyBehaviorTables
     internal WallArrowShooterProfile WallArrowShooter { get; }
     internal VireBehaviorProfile Vire { get; }
     internal IReadOnlyList<EnemyBehaviorValue> KeeseFireCollisionEffects { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> GibdoCollisionEffects { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> GibdoActiveCollisions { get; }
+    internal IReadOnlyList<EnemyBehaviorValue> GibdoCollisionEffects => Weapons.GibdoCollisionEffects;
+    internal IReadOnlyList<EnemyBehaviorValue> GibdoActiveCollisions => Weapons.GibdoActiveCollisions;
 
     internal IReadOnlyList<EnemyBehaviorValue> KeeseDecelerationSpeeds => KeeseDatabase.For(_assetRoot).KeeseDecelerationSpeeds;
     internal IReadOnlyList<EnemyBehaviorValue> KeeseDecelerationAnimationMasks => KeeseDatabase.For(_assetRoot).KeeseDecelerationAnimationMasks;
@@ -45,14 +45,14 @@ internal sealed class EnemyBehaviorTables
     internal IReadOnlyList<EnemyBehaviorPair>
         PumpkinHeadProjectileOriginOffsets { get; }
     internal ArmoredSwordAttackerKnockbackProfile
-        ArmoredSwordAttackerKnockback { get; }
+        ArmoredSwordAttackerKnockback => Weapons.ArmoredSwordAttackerKnockback;
     internal IReadOnlyList<EnemyBehaviorPair> EnemySwordDamageProfiles => CommonEnemyBehavior.Shared.EnemySwordDamageProfiles;
     internal EnemyKnockbackBehaviorProfile EnemyKnockback => CommonEnemyBehavior.Shared.EnemyKnockback;
     internal EnemyHazardBehaviorProfile EnemyHazards => CommonEnemyBehavior.Shared.EnemyHazards;
     internal ScentSeedAttractionBehaviorProfile ScentSeedAttraction => CommonEnemyBehavior.Shared.ScentSeedAttraction;
     internal KeeseStateBehaviorProfile KeeseState => KeeseDatabase.For(_assetRoot).KeeseState;
-    internal IReadOnlyList<EnemyBehaviorValue> ArrowDarknutDirectionMask { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> ArrowDarknutCollisionEffects { get; }
+    internal IReadOnlyList<EnemyBehaviorValue> ArrowDarknutDirectionMask => Weapons.ArrowDarknutDirectionMask;
+    internal IReadOnlyList<EnemyBehaviorValue> ArrowDarknutCollisionEffects => Weapons.ArrowDarknutCollisionEffects;
     internal IReadOnlyList<EnemyBehaviorValue> PodobooTower => PodobooTowerDatabase.For(_assetRoot).State;
     internal BabyCuccoBehaviorProfile BabyCucco => CommonEnemyMotion.Shared.BabyCucco;
     internal CuccoBehaviorProfile Cucco { get; }
@@ -69,12 +69,12 @@ internal sealed class EnemyBehaviorTables
     internal RopeBehaviorProfile Rope => RopeDatabase.For(_assetRoot).Behavior;
     internal IReadOnlyList<EnemyBehaviorValue> BladeTrap { get; }
     internal IReadOnlyList<EnemyBehaviorValue> RedBladeTrap { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> IronMaskState { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> IronMaskWalkCounters { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> IronMaskStandCounters { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> IronMaskCollisionMask { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> IronMaskMaskedEffects { get; }
-    internal IReadOnlyList<EnemyBehaviorValue> IronMaskUnmaskedEffects { get; }
+    internal IReadOnlyList<EnemyBehaviorValue> IronMaskState => Weapons.IronMaskState;
+    internal IReadOnlyList<EnemyBehaviorValue> IronMaskWalkCounters => Weapons.IronMaskWalkCounters;
+    internal IReadOnlyList<EnemyBehaviorValue> IronMaskStandCounters => Weapons.IronMaskStandCounters;
+    internal IReadOnlyList<EnemyBehaviorValue> IronMaskCollisionMask => Weapons.IronMaskCollisionMask;
+    internal IReadOnlyList<EnemyBehaviorValue> IronMaskMaskedEffects => Weapons.IronMaskMaskedEffects;
+    internal IReadOnlyList<EnemyBehaviorValue> IronMaskUnmaskedEffects => Weapons.IronMaskUnmaskedEffects;
     internal IReadOnlyList<EnemyBehaviorValue> BladeTrapCollisionEffects { get; }
     internal PolsVoiceBehaviorProfile PolsVoice { get; }
     internal IReadOnlyList<EnemyBehaviorValue> PolsVoiceCollisionEffects { get; }
@@ -96,7 +96,7 @@ internal sealed class EnemyBehaviorTables
     internal ThwompBehaviorProfile Thwomp { get; }
     internal CheepCheepBehaviorProfile CheepCheep { get; }
     internal PeahatBehaviorProfile Peahat { get; }
-    internal BubbleBehaviorProfile Bubble { get; }
+    internal BubbleBehaviorProfile Bubble => Weapons.Bubble;
     internal ColorChangingGelBehaviorProfile ColorChangingGel { get; }
 
     private readonly string _assetRoot;
@@ -120,16 +120,6 @@ internal sealed class EnemyBehaviorTables
             groups, "pumpkin-head", "projectile-angle-offsets", 3);
         PumpkinHeadProjectileOriginOffsets = TakePairs(
             groups, "pumpkin-head", "projectile-origin-offsets", 4);
-        EnemyBehaviorValue[] armoredAttackerKnockbackValues = TakeValues(
-            groups,
-            "common-enemy",
-            "armored-sword-attacker-knockback-frames",
-            3);
-        ArmoredSwordAttackerKnockback = new(
-            armoredAttackerKnockbackValues[0].Value,
-            armoredAttackerKnockbackValues[1].Value,
-            armoredAttackerKnockbackValues[2].Value,
-            armoredAttackerKnockbackValues);
 
         EnemyBehaviorValue[] values = TakeValues(groups, "cucco", "state-profile", 9);
         EnemyBehaviorValue[] cuccoHopZValues = TakeValues(
@@ -180,25 +170,14 @@ internal sealed class EnemyBehaviorTables
 
         GreenBladeTrap = TakeValues(groups, "blade-trap", "green-state-profile", 4);
 
-        ArrowDarknutDirectionMask = TakeValues(groups, "arrow-darknut", "direction-mask", 1);
-        ArrowDarknutCollisionEffects = TakeValues(groups, "arrow-darknut", "collision-effects", 32);
 
         values = TakeValues(groups, "boomerang-moblin", "state-profile", 1);
         BoomerangMoblin = new(values[0].Value, values);
 
         BladeTrap = TakeValues(groups, "blade-trap", "state-profile", 8);
         RedBladeTrap = TakeValues(groups, "blade-trap", "red-state-profile", 3);
-        IronMaskState = TakeValues(groups,"iron-mask","state",9);
-        IronMaskWalkCounters = TakeValues(groups,"iron-mask","walk-counters",8);
-        IronMaskStandCounters = TakeValues(groups,"iron-mask","stand-counters",4);
-        IronMaskCollisionMask = TakeValues(groups,"iron-mask","collision-mask",32);
-        IronMaskMaskedEffects = TakeValues(groups,"iron-mask","effects-1d",32);
-        IronMaskUnmaskedEffects = TakeValues(groups,"iron-mask","effects-53",32);
         Weapons = new(groups, OracleGame.Ages);
-        Gibdo = TakeValues(groups, "gibdo", "state-profile", 7);
         KeeseFireCollisionEffects = TakeValues(groups, "keese-fire", "collision-effects", 32);
-        GibdoCollisionEffects = TakeValues(groups, "gibdo", "collision-effects", 32);
-        GibdoActiveCollisions = TakeValues(groups, "gibdo", "active-collisions", 32);
         BladeTrapCollisionEffects = TakeValues(groups, "blade-trap", "collision-effects", 32);
         values = TakeValues(groups, "pols-voice", "state-profile", 13);
         PolsVoice = new(
@@ -297,9 +276,6 @@ internal sealed class EnemyBehaviorTables
 
         Peahat = motion.Peahat;
 
-        Bubble = new(TakeValues(groups, "bubble", "state-profile", 7),
-            TakeValues(groups, "bubble", "collision-effects", 32),
-            TakeValues(groups, "bubble", "active-collisions", 32));
 
         values = TakeValues(
             groups, "color-changing-gel", "state-profile", 6);

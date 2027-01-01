@@ -103,9 +103,8 @@ public partial class Player
             // falls through to the same steerable motion on its first visit.
             var facing = FacingVector;
             SetScriptedPosition(PrecisePosition + Vector2.Up * 4);
-            BeginRoomWarpFall(0);
+            BeginRoomWarpFall(0, nativeWarpArrival: true, initialSpeedZ: ReboundSpeedZ);
             Face(facing);
-            _roomWarpFallSpeedZ = ReboundSpeedZ;
             _trampolinePhase = TrampolinePhase.Arrival;
             NativeLinkSubstate = 1;
             NativeLinkCounter = 120;

@@ -15,6 +15,7 @@ internal sealed partial class GroundButtonRoomEntity : DungeonMechanicRoomEntity
     private readonly Action<int, bool> _setTrigger;
     private readonly Action<byte,byte> _setTile;
     private readonly Action<int> _playSound;
+    private readonly RoomEntityManager? _owner;
     private bool _initialized;
     private int _nativeTriggerBit;
     private bool _pressed;
@@ -38,13 +39,14 @@ internal sealed partial class GroundButtonRoomEntity : DungeonMechanicRoomEntity
         DungeonPuzzleDatabase data,
         Action<int, bool> setTrigger,
         Action<byte,byte> setTile,
-        Action<int> playSound)
+        Action<int> playSound, RoomEntityManager? owner = null)
         : base(record, $"GroundButton_{record.SubId:x2}_{record.Order}", NativeObjectPool.Part)
     {
         if (record.Id != PartId.Button)
             throw new ArgumentOutOfRangeException(nameof(record));
         _record = record;
         _room = room;
+        _owner = owner;
         _data = data;
         _setTrigger = setTrigger;
         _setTile = setTile;
@@ -74,9 +76,11 @@ internal sealed partial class GroundButtonRoomEntity : DungeonMechanicRoomEntity
         }
 
         byte tile = _room.GetMetatile(Position);
-        if (TouchesLink(frame.Player))
+        bool link = TouchesLink(frame.Player);
+        if (link && frame.Player.ObjectZHigh != 0) return;
+        if (link || _owner?.RuntimeState.Game == OracleGame.Seasons &&
+            _owner.Entities<MagnetBall>().Any(ball => ball.Touches(Position, _data.ButtonRadiusX, _data.ButtonRadiusY)))
         {
-            if (frame.Player.ObjectZHigh != 0) return;
             if (!Reusable)
             {
                 FinishOneShot(tile);

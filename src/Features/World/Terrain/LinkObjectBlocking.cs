@@ -16,24 +16,32 @@ internal static class LinkObjectBlocking
     {
         // The native collision routine uses logical high bytes even when
         // Godot projects Link to a different position during scrolling.
-        Vector2 link = OracleObjectMath.ToPixelPosition(player.PrecisePosition);
+        var correction = ResolveOverlap(player.PrecisePosition, 6, 6, obstacle, (int)collisionRadiusY, (int)collisionRadiusX);
+        if (correction is not { } hit) return false;
+        player.SetScriptedCoordinateHigh(hit.Horizontal, hit.Coordinate);
+        return true;
+    }
+
+    internal static (bool Horizontal, byte Coordinate)? ResolveOverlap(Vector2 position, int movingRadiusY, int movingRadiusX,
+        Vector2 obstacle, int collisionRadiusY, int collisionRadiusX)
+    {
+        Vector2 moving = OracleObjectMath.ToPixelPosition(position);
         obstacle = OracleObjectMath.ToPixelPosition(obstacle);
-        float radiusY = collisionRadiusY + 6;
-        float radiusX = collisionRadiusX + 6;
-        float differenceY = Mathf.Abs(link.Y - obstacle.Y);
-        float differenceX = Mathf.Abs(link.X - obstacle.X);
+        float radiusY = collisionRadiusY + movingRadiusY;
+        float radiusX = collisionRadiusX + movingRadiusX;
+        float differenceY = Mathf.Abs(moving.Y - obstacle.Y);
+        float differenceX = Mathf.Abs(moving.X - obstacle.X);
         // the unsigned comparison includes -radius and excludes +radius.
-        if (!OracleObjectMath.ObjectAxisOverlaps((int)(link.Y - obstacle.Y), (int)collisionRadiusY, 6) ||
-            !OracleObjectMath.ObjectAxisOverlaps((int)(link.X - obstacle.X), (int)collisionRadiusX, 6))
-            return false;
+        if (!OracleObjectMath.ObjectAxisOverlaps((int)(moving.Y - obstacle.Y), collisionRadiusY, movingRadiusY) ||
+            !OracleObjectMath.ObjectAxisOverlaps((int)(moving.X - obstacle.X), collisionRadiusX, movingRadiusX))
+            return null;
         // CP's equal-overlap path resolves horizontally. Only the coordinate
         // high byte is written; a fractional approach retains its low byte.
         bool horizontal = radiusY - differenceY >= radiusX - differenceX;
-        float coordinate = horizontal ? link.X : link.Y;
+        float coordinate = horizontal ? moving.X : moving.Y;
         float origin = horizontal ? obstacle.X : obstacle.Y;
         int side = coordinate > origin ? 1 : -1;
-        player.SetScriptedCoordinateHigh(horizontal, unchecked((byte)(Mathf.FloorToInt(origin) +
+        return (horizontal, unchecked((byte)(Mathf.FloorToInt(origin) +
             side * Mathf.RoundToInt(horizontal ? radiusX : radiusY))));
-        return true;
     }
 }

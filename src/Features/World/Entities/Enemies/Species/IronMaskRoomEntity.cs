@@ -11,9 +11,9 @@ internal sealed class IronMaskRoomEntity : CombatEnemyRoomEntityAdapter<IronMask
     public bool RetainsCounter1AfterDeletion=>false;
     public bool TryGetSwordAttackerKnockback(EnemyKnockbackStrength strength,out SwordAttackerKnockback response)
     {
-        var data=EnemyBehaviorTables.For(AssetRoot).ArmoredSwordAttackerKnockback;
+        var data=EnemyWeaponTables.For(AssetRoot).ArmoredSwordAttackerKnockback;
         int frames= strength==EnemyKnockbackStrength.Low ? data.LowFrames : strength==EnemyKnockbackStrength.High ? data.HighFrames : data.NormalFrames;
-        response=new(Entity.Position,frames); return Entity.CollisionMode==0x1d && MeleeReportsContact;
+        response=new(Entity.Position,frames); return Entity.CollisionMode==EnemyWeaponTables.For(AssetRoot).IronMaskState[2].Value && MeleeReportsContact;
     }
     public bool MeleeReportsContact {get;private set;}
     public override bool CountsAsEnemy => !Entity.MaskDetached && base.CountsAsEnemy;
@@ -29,14 +29,24 @@ internal sealed class IronMaskRoomEntity : CombatEnemyRoomEntityAdapter<IronMask
             completedOutcome:()=>actor.MaskExpired ? RoomEnemyOutcome.SilentDeletion(false) :
                 actor.DiedInHazard ? RoomEnemyOutcome.HazardDeletion(source.CountsAsEnemy) : RoomEnemyOutcome.EnemyDie(source.KillableEnemyIndex)),
             collisionZ:()=>actor.ZFixed>>8) => Source=source;
-    public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)=>Entity.UpdateFrame(frame.Player.EnemyContactPosition,frame.Counter);
+    public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)=>Entity.UpdateFrame(frame.Player.EnemyContactPosition,frame.Counter,frame.Player);
+    public override void HandleLinkContact(Player player)
+    {
+        if (Entity.CollisionMode != IronMaskCharacter.DetachedMode)
+        {
+            base.HandleLinkContact(player);
+            return;
+        }
+        // the release countdown toggles visibility without clearing collisionType.
+        if (Entity.NativeCollisionEnabled && !Stunned) HandleHarmlessLinkContact(player);
+    }
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {Entity.InitializeState();return ScreenTransitionPresentation.Visible;}
     public void SetLinkSwordState(SwordActionState state,int level,int? itemCollisionType=null)=>_sword=itemCollisionType??SwordCollision.Type(state,level);
     private bool Hit(int item,Rect2 bounds,Vector2 origin,int damage,ICollection<RoomEntitySpawn> spawns)
     {
-        var data=EnemyBehaviorTables.For(AssetRoot);
-        if (!Entity.CollisionEnabled || Entity.NativeHitPending || Entity.InvincibilityCounter!=0 || data.IronMaskCollisionMask[item].Value==0 ||
+        var data=EnemyWeaponTables.For(AssetRoot);
+        if (Entity.MaskDetached || !Entity.CollisionEnabled || Entity.NativeHitPending || Entity.InvincibilityCounter!=0 || data.IronMaskCollisionMask[item].Value==0 ||
             !RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds,bounds)) return false;
         int effect=(Entity.CollisionMode==data.IronMaskState[2].Value ? data.IronMaskMaskedEffects : data.IronMaskUnmaskedEffects)[item].Value;
         MeleeReportsContact=effect!=CollisionEffect.None;
@@ -64,8 +74,8 @@ internal sealed class IronMaskRoomEntity : CombatEnemyRoomEntityAdapter<IronMask
     public override SeedHitResult ApplySeedHit(Rect2 bounds,Vector2 origin,int seedItem,ICollection<RoomEntitySpawn> spawns)=>throw new InvalidOperationException("Iron Mask requires the seed's live collision identity.");
     public SeedCollisionResponse ApplySeedCollision(Rect2 bounds,Vector2 origin,SeedRecord seed,int collision,ICollection<RoomEntitySpawn> spawns)
     {
-        var data=EnemyBehaviorTables.For(AssetRoot);
-        if(!Entity.CollisionEnabled || Entity.InvincibilityCounter!=0 || Entity.NativeHitPending || data.IronMaskCollisionMask[collision].Value==0 ||
+        var data=EnemyWeaponTables.For(AssetRoot);
+        if(Entity.MaskDetached || !Entity.CollisionEnabled || Entity.InvincibilityCounter!=0 || Entity.NativeHitPending || data.IronMaskCollisionMask[collision].Value==0 ||
             !RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds,bounds))return default;
         int effect=(Entity.CollisionMode==data.IronMaskState[2].Value ? data.IronMaskMaskedEffects : data.IronMaskUnmaskedEffects)[collision].Value;
         if(effect==CollisionEffect.None)return new(true,SeedHitResult.None,false);

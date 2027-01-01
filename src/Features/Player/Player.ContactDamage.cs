@@ -514,10 +514,11 @@ public partial class Player
 			if (nextCounter >= 0.0f)
 			{
 				_enemyKnockbackFrames = nextCounter;
+				// linkAdjustGivenAngleInSidescrollingArea writes the horizontal angle back.
+				_enemyKnockbackAngle = SideScrollHorizontalAngle(_enemyKnockbackAngle);
 				ApplySideScrollVelocity(
 					_world.SideScrollParameters.KnockbackSpeed,
-					SideScrollHorizontalAngle(
-						_enemyKnockbackAngle),
+					_enemyKnockbackAngle,
 					allowWallSlide: false);
 			}
 			else

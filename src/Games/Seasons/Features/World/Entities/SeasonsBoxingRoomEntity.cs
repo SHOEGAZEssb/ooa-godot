@@ -85,7 +85,7 @@ internal sealed class SeasonsBoxingRoomEntity : NativeNpcRoomEntity, ISeasonsPal
         _session.Memory.SetWramByte(0xcced,3);
         _session.Memory.SetField("wLinkPlayingInstrument",0);
         _session.Memory.SetField("wInBoxingMatch",0);
-        frame.Player.ResetEnemyInvincibility();
+        frame.Player.ResetLinkInvincibility();
         ((SeasonsBoxingScriptHost)Script!).BeginFightResult();
         return false;
     }

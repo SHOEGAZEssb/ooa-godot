@@ -4,13 +4,14 @@ namespace Oracles;
 internal sealed class ArmosRoomEntity
     : CombatEnemyRoomEntityAdapter<ArmosCharacter>, IFixedRoomEntity,
         IItemCollisionHittableRoomEntity, ILinkSwordStateAwareRoomEntity,
-        ISwordAttackerKnockbackRoomEntity, IPostObjectLinkContactRoomEntity
+        ISwordAttackerKnockbackRoomEntity, IPostObjectLinkContactRoomEntity, IPostObjectMeleeCollisionRoomEntity
 {
     private ArmoredSwordAttackerKnockbackProfile? _attackerKnockbackSourceCache;
     private ArmoredSwordAttackerKnockbackProfile _attackerKnockback => _attackerKnockbackSourceCache ??= BladeTrapDatabase.For(AssetRoot).ArmoredKnockback;
     private SwordActionState _swordState;
     private int _swordCollision=ItemCollisionType.L1Sword;
 
+    public bool MeleeReportsContact => true;
     public override int DimitriCollisionMode => Entity.StatueContactEnabled
         ? ObjectCollisionDatabase.For(AssetRoot).EnemyMode(EnemyId.Armos) : Entity.ActiveCollisionMode;
     public override int DimitriCollisionType => Entity.StatueContactEnabled ? EnemyId.Podoboo : EnemyId.Armos;
@@ -37,7 +38,7 @@ internal sealed class ArmosRoomEntity
                 killableEnemyIndex: 0,
                 completedOutcome: RoomEnemyOutcome.EnemyDieUncounted,
                 soundRequested: soundRequested,
-                source: new(armos.AssetRoot, EnemyId.Armos, 0x80,
+                source: new(armos.AssetRoot, EnemyId.Armos, armos.Blue ? 0x81 : 0x80,
                     ObjectCollisionDatabase.For(armos.AssetRoot).EnemyMode(EnemyId.Armos), 0, 0,
                     "object_code/common/enemies/armos.s:armos_spawnArmosAtPosition")))
     {
@@ -45,7 +46,14 @@ internal sealed class ArmosRoomEntity
 
     public void UpdateFrame(
         RoomEntityFrame frame,
-        ICollection<RoomEntitySpawn> spawns) => Entity.UpdateFrame();
+        ICollection<RoomEntitySpawn> spawns) => Entity.UpdateFrame(frame.EnemyTarget ?? frame.Player.EnemyContactPosition);
+
+    public override bool TryTakeEnemyOutcome(out RoomEnemyOutcome outcome)
+    {
+        if (!base.TryTakeEnemyOutcome(out outcome)) return false;
+        Entity.RecordDefeat();
+        return true;
+    }
 
     public override void HandleLinkContact(Player player)
     {
@@ -58,15 +66,7 @@ internal sealed class ArmosRoomEntity
         // armos_uninitialized borrows the Podoboo mask but retains the original
         // Armos mode. Link-only contact publishes JUST_HIT with no damage,
         // even on invisible flicker frames.
-        var collisions = ObjectCollisionDatabase.For(AssetRoot);
-        if (!Entity.NativeHitPending && player.NativeObjectVulnerable &&
-            collisions.EnemyEnabled(DimitriCollisionType, ItemCollisionType.Link) &&
-            collisions.Effect(DimitriCollisionMode, ItemCollisionType.Link) == CollisionEffect.Effect1c &&
-            player.OverlapsEnemyCollision(Entity.CollisionBounds, CollisionZ))
-        {
-            player.PublishNativeHarmlessContact(Entity.Position, NativeItemReactionFlags);
-            Entity.MarkNativeLinkContact();
-        }
+        HandleHarmlessLinkContact(player);
     }
 
     protected override void OnNativeLinkHit() => Entity.MarkNativeLinkContact();
@@ -85,6 +85,8 @@ internal sealed class ArmosRoomEntity
         ICollection<RoomEntitySpawn> spawns)
     {
         int collisionType = _swordCollision;
+        if (Entity.Blue)
+            return ApplyDamage(collisionType, CollisionEffect.SwordNoKnockback, hitbox, sourcePosition, damage, spawns);
         if (collisionType == ItemCollisionType.BiggoronSword)
         {
             RequireCollisionEffect(collisionType, CollisionEffect.SwordLowKnockback);
@@ -124,7 +126,7 @@ internal sealed class ArmosRoomEntity
             _ => 0
         };
         response = new SwordAttackerKnockback(Entity.Position, frames);
-        return frames != 0;
+        return !Entity.Blue && frames != 0;
     }
 
     public bool ApplyItemCollision(
@@ -134,6 +136,13 @@ internal sealed class ArmosRoomEntity
         int damage,
         ICollection<RoomEntitySpawn> spawns)
     {
+        if (Entity.Blue)
+        {
+            int item = ItemColumn(collision);
+            int effect = ObjectCollisionDatabase.For(AssetRoot).Effect(Entity.ActiveCollisionMode, item);
+            if (effect == CollisionEffect.Sword) return base.ApplySwordHit(hitbox, sourcePosition, damage, EnemyKnockbackStrength.Normal, spawns);
+            return effect == CollisionEffect.SwordNoKnockback && ApplyDamage(item, effect, hitbox, sourcePosition, damage, spawns);
+        }
         return collision switch
         {
             RoomEntityItemCollision.Bomb => ApplyDamage(
@@ -162,6 +171,7 @@ internal sealed class ArmosRoomEntity
         switch (seedItem)
         {
             case ItemId.EmberSeed:
+                if (Entity.Blue) return base.ApplySeedHit(hitbox, sourcePosition, seedItem, spawns);
                 RequireCollisionEffect(ItemCollisionType.EmberSeed, CollisionEffect.Effect20);
                 return Entity.InvincibilityCounter == 0
                     ? SeedHitResult.Activate

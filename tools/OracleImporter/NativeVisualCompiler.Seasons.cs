@@ -28,6 +28,12 @@ internal static partial class NativeIndexCompiler
 
         private void SeasonsEffects()
         {
+            Table("objects/placed_parts", "id\tsprite\ttile-base\tpalette\tsource-grayscale-inverted\tradius-y\tradius-x\tdamage-quarters\thealth\tmode\tinitial-collision\tanimations-base64\tsource",
+                F.Selector, F.Sprite, F.Tiles, F.Palette, F.Inverted, F.RadiusY, F.RadiusX,
+                F.Damage, F.Health, F.EffectValue, F.EffectValue, F.EncodedAnimation, F.Source);
+            foreach (int id in new[] { 0x23, 0x24, 0x26 })
+                Row(Part((byte)id), [id.ToString("x2"), null, $"data/seasons/partData.s:part{id:x2};data/seasons/partAnimations.s:part{id:x2}Animations"], [new Pose(0, Format.Full)]);
+
             Table("effects/aquamentus_projectile", "sprites\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64",
                 F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation);
             Row(Part(0x24), [null], [0]);
@@ -381,6 +387,14 @@ internal static partial class NativeIndexCompiler
             EnemySet(0x1a, 1, 0x00);
             EnemySet(0x1b, 1, 0x00, 0x01, 0x03);
             EnemySet(0x1d, 1, 0x00);
+            EnemySet(0x12, 1, 0x00);
+            EnemySet(0x15, 1, 0x00);
+            EnemySet(0x1c, 6, 0x00, 0x01);
+            EnemySet(0x21, 4, 0x00, 0x01);
+            EnemySet(0x3c, 6, 0x00);
+            EnemySet(0x74, [0x00], "spr_syger_1,spr_syger_2,spr_syger_3", Sequence(6));
+            EnemySet(0x7c, [0x00, 0x01, 0x02], "spr_digdogger_1,spr_digdogger_2,spr_digdogger_3", Sequence(10));
+            EnemySet(0x55, 5, 0x00);
             EnemySet(0x52, 2, 0x00, 0x01, 0x02, 0x03);
             EnemySet(0x1e, 7, 0x00);
             EnemySet(0x24, 2, 0x00);
@@ -432,6 +446,26 @@ internal static partial class NativeIndexCompiler
                 F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
             Row(Interaction(0xa1), [null, "data/seasons/interactionAnimations.s:interactiona1Animations"], Sequence(4, encoding: Format.AtLabel));
 
+            Table("objects/dungeon_conveyor_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Interaction(0xa2), [null, "data/seasons/interactionAnimations.s:interactiona2Animations"], Sequence(2));
+
+            Table("objects/dungeon_rites_flame_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Interaction(0xb0, 3), [null, "data/seasons/interactionAnimations.s:interactionb0Animations"], [2]);
+
+            Table("objects/dungeon_rites_witches_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Interaction(0xb4), ["spr_twinrova_4", "data/seasons/interactionAnimations.s:interactionb4Animations"], [5, 6]);
+
+            Table("objects/dungeon_magnet_spinner_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Interaction(0x7b), [null, "data/seasons/interactionAnimations.s:interaction7bAnimations"], [0]);
+
+            Table("objects/dungeon_magnet_ball_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
+                F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
+            Row(Interaction(0x64), [null, "data/seasons/interactionAnimations.s:interaction64Animations"], [0]);
+
             Table("objects/dungeon_trampoline_visual", "sprite\ttile-base\tpalette\tsource-grayscale-inverted\tanimations-base64\tsource",
                 F.Sprite, F.Tiles, F.Palette, F.Inverted, F.EncodedAnimation, F.Source);
             Row(Interaction(0x7c), [null, "data/seasons/interactionAnimations.s:interaction7cAnimations"], [new Pose(0, Format.IgnoreLoop)]);
@@ -460,6 +494,7 @@ internal static partial class NativeIndexCompiler
             Row(Interaction(0x17, 0x1f), ["essence-1", null], [2]);
             Row(Interaction(0x17, 0x20), ["essence-2", null], [3]);
             Row(Interaction(0x17, 0x21), ["essence-3", null], [2]);
+            Row(Interaction(0x17, 0x22), ["essence-4", null], [2]);
             Row(Interaction(0x7f, 0x01), ["pedestal", null], [0]);
             Row(Interaction(0x47, 0x18), ["glow", null], [new Pose(1, Table: "interaction69")]);
             Row(Interaction(0x4f, 0x03), ["energy-bead", null], [6, 7, 8, 9, 6, 7, 8, 9, 17, 18, 19, 20, 17, 18, 19, 20]);
@@ -522,6 +557,9 @@ internal static partial class NativeIndexCompiler
 
         private void SeasonsRod()
         {
+            Table("objects/magnet_gloves", "poses-base64\tsource", F.EncodedAnimation, F.Source);
+            Row(Item(0x08), ["data/itemAnimations.s:ITEM_MAGNET_GLOVES"], Sequence(8, encoding: Format.Full | Format.AtLabel));
+
             Table("rod/weapon_poses", "index\tanimation\tsource",
                 F.Selector, F.Animation, F.Source);
             Row(Item(0x07), ["0", "data/itemAnimations.s:ITEM_ROD_OF_SEASONS/0"], [new Pose(0, Format.Full | Format.AtLabel)]);

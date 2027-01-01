@@ -158,12 +158,14 @@ internal sealed class TasReplayCapture : IDisposable
         return false;
     }
 
-    internal void ApplyInput(ApplicationInputBuffer input)
+    internal void ApplyInput(ApplicationInputBuffer input) => ApplyInput(input, _held, _pressed);
+
+    internal static void ApplyInput(ApplicationInputBuffer input, byte held, byte pressed)
     {
-        var movement = new Vector2(((_held >> 4) & 1) - ((_held >> 5) & 1),
-            ((_held >> 7) & 1) - ((_held >> 6) & 1));
+        var movement = new Vector2(((held >> 4) & 1) - ((held >> 5) & 1),
+            ((held >> 7) & 1) - ((held >> 6) & 1));
         input.Clear();
-        input.CaptureSample(ActionMasks[_held], ActionMasks[_pressed], movement);
+        input.CaptureSample(ActionMasks[held], ActionMasks[pressed], movement);
     }
 
     internal void RecordInputAdmissionMismatch(object state)

@@ -86,11 +86,11 @@ internal sealed class DungeonInteractionDatabase
         }
     }
 
-    internal static Dictionary<int, MovingSideScrollPlatformRecord> LoadPlatforms(string assetRoot)
+    internal static Dictionary<int, MovingSideScrollPlatformRecord> LoadPlatforms(string assetRoot, bool conveyor = false)
     {
         Dictionary<int, MovingSideScrollPlatformRecord> platforms = [];
         GeneratedTable table = GeneratedTable.Load(
-            assetRoot + "objects/moving_side_scroll_platforms.tsv",
+            assetRoot + (conveyor ? "objects/moving_side_scroll_conveyors.tsv" : "objects/moving_side_scroll_platforms.tsv"),
             new GeneratedTableSchema(
                 "moving side-scroll platform scripts",
                 GeneratedTableKeySemantics.Unique,

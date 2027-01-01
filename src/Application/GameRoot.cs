@@ -285,17 +285,14 @@ public partial class GameRoot : Node2D
         AdvanceGameplayPreparation();
     }
 
-    internal void AdvanceApplicationUpdate() => AdvanceApplicationUpdate(null);
+    internal void AdvanceApplicationUpdate() => RunApplicationUpdate(pollReset: true);
 
-    private void AdvanceApplicationUpdate(Action? observeEntry)
+    private void RunApplicationUpdate(bool pollReset)
     {
         Input.BeginOriginalUpdate(_applicationInput.ConsumeOriginalUpdate());
         try
         {
-            TryResetAtPhysicalPoll();
-            // The thread entry follows physical polling and a possible reset,
-            // just as bank0._mainLoop selects the new intro thread.
-            observeEntry?.Invoke();
+            if (pollReset) TryResetAtPhysicalPoll(Input.PhysicalGameKeyMask);
             AdvanceApplicationState();
             _sound.AdvanceApplicationUpdate();
         }

@@ -40,9 +40,9 @@ public partial class GameRoot
 
     // resetGame executes before the cooperative thread dispatcher. A
     // direction held with the four-button chord does not reset the ROM.
-    private void TryResetAtPhysicalPoll()
+    private void TryResetAtPhysicalPoll(int keys)
     {
-        if (Input.PhysicalGameKeyMask != 0x0f || _gameSelect is not null ||
+        if (keys != 0x0f || _gameSelect is not null ||
             _bootLoading is not null || _loadingSavedGame ||
             _gameplaySession?.ObjectPassSuspended == true)
             return;
@@ -92,5 +92,6 @@ public partial class GameRoot
             save: StoreFileSlot,
             erase: EraseFileSlot,
             playSound: _sound.PlaySound);
+        _mainMenu.BeginFileThread();
     }
 }

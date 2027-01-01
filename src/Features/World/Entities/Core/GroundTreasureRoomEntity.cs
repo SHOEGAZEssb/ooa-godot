@@ -95,6 +95,8 @@ internal sealed class GroundTreasureRoomEntity(
         bool touchAllowed = Entity.State == PickupState.Waiting
             ? (memory.ReadField("wScrollMode") & 1) != 0
             : Entity.Record.SpawnMode != TreasureSpawnMode.Buried;
+        if (Entity.Record.SpawnMode == TreasureSpawnMode.FromUnderwater && NativeInitializationPending)
+            touchAllowed = false;
         AdvanceTreasure(frame.Player);
         if (touchAllowed) TryCollect(frame.Player);
     }

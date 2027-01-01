@@ -167,13 +167,29 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
     {
         byte header = PendingExtraGraphicsHeader();
         if (header == 0) yield break;
-        var ends = ExtraGraphicsEnds();
         // the interaction subtype is consumed before loading the base header.
         if (memory.ReadField("wEnemyIDToLoadExtraGfx") == 0)
             memory.SetWramByte(memory.FieldAddress("wInteractionIDToLoadExtraGfx") + 1, 0);
         Require(header);
         yield return header;
         int slot = Enumerable.Range(0, 8).Single(index => memory.ReadWramByte(Headers + index * 2) == header);
+        foreach (byte extra in InsertFollowingHeaders(header, slot)) yield return extra;
+        memory.SetField("wEnemyIDToLoadExtraGfx", 0);
+        memory.SetField("wInteractionIDToLoadExtraGfx", 0);
+        memory.SetField("wLoadedTreeGfxIndex", 0);
+    }
+
+    // loadObjectGfxHeaderToSlot4 runs during tile substitutions, before object parsing.
+    internal void LoadRoomGraphicsAtSlotFour(byte firstHeader)
+    {
+        const int precedingSlot = 3;
+        RefreshNativeUsage();
+        foreach (byte _ in InsertFollowingHeaders(checked((byte)(firstHeader - 1)), precedingSlot)) { }
+    }
+
+    private IEnumerable<byte> InsertFollowingHeaders(byte header, int slot)
+    {
+        var ends = ExtraGraphicsEnds();
         do
         {
             slot = (slot + 1) & 7;
@@ -195,9 +211,6 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
             yield return header;
         } while (ends[header] == 0);
         memory.SetWramByte(Cursor, (byte)((slot + 1) & 7));
-        memory.SetField("wEnemyIDToLoadExtraGfx", 0);
-        memory.SetField("wInteractionIDToLoadExtraGfx", 0);
-        memory.SetField("wLoadedTreeGfxIndex", 0);
     }
 
     // The following native refresh marks only resident live identities. Extra

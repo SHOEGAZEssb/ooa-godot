@@ -7,7 +7,7 @@ internal partial class GibdoCharacter : SwitchHookEnemyCharacter, ITerrainShadow
 
     int? ITerrainShadowSource.TerrainShadowZHigh => ZFixed >> 8;
     private IReadOnlyList<EnemyBehaviorValue>? _behaviorSourceCache;
-    private IReadOnlyList<EnemyBehaviorValue> _behavior => _behaviorSourceCache ??= EnemyBehaviorTables.For(AssetRoot).Gibdo;
+    private IReadOnlyList<EnemyBehaviorValue> _behavior => _behaviorSourceCache ??= EnemyWeaponTables.For(AssetRoot).Gibdo;
     private OracleRandom _random = null!;
     private EnemyTerrainMovement _movement = null!;
     private bool _emberPending;

@@ -147,6 +147,15 @@ internal static partial class NativeIndexCompiler
             Register(0x71, "facade");
             Register(0x72, "omuai");
             Register(0x73, "agunima");
+            Register(0x12, "gibdo");
+            Register(0x15, "bubble");
+            Register(0x1c, "iron-mask", 0x00, 0x01);
+            Register(0x21, "arrow-darknut", 0x00, 0x01);
+            Register(0x1d, "armos-puzzle", 0x01);
+            Register(0x3c, "magunesu");
+            Register(0x5c, "wall-flame-shooter", 0x00, 0x01);
+            Register(0x74, "syger");
+            Register(0x7c, "digdogger");
             Register(0x7b, "gohma");
             Register(0x78, "aquamentus", 0x00, 0x01, 0x02, 0x03);
             Register(0x79, "dodongo");

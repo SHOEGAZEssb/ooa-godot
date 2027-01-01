@@ -3,6 +3,69 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateSharedMinecartSwordContactRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                if (game == OracleGame.Ages) root.LoadDebugRoom(4, 0x81);
+                else root._seasonsGameplay!.DebugTravel(4, 0xa0);
+                var session = root._gameplaySession!;
+                var world = session.Entities;
+                var rooms = session.Rooms;
+                var memory = rooms.RuntimeState;
+                var link = root._scene.Player;
+                world.Clear();
+                root._scene.Dialogue.Close();
+                // stage a mounted cart between track centers, with a resting Keese beside the blade.
+                Vector2 cart = new(120, 119), target = new(126, 93);
+                MinecartValidationView.PrepareMountedBody(memory, cart, 0);
+                world.BindNativeSpecialObjectPresentation(SpecialObjectId.Minecart, new MinecartBodySpawn());
+                link.WarpTo(cart);
+                link.FinishMinecartMount(cart, 0, 0);
+                link.Face(Vector2I.Up);
+                link.Inventory.GiveTreasure(TreasureId.Sword, 1);
+                link.Inventory.EquipB(TreasureId.Sword);
+                FailIf(!world.TrySpawnEnemy(EnemyId.Keese, 0, target, "Mounted sword fixture", out var error), error);
+                var keese = world.Entities<KeeseCharacter>().Single();
+                var native = SharedNativeEnemyReference(rooms, link, EnemyId.Keese);
+                native.InitializeWalkingAnimation();
+                native[0xd008] = native[0xd009] = 0;
+                native[0xcbca] = 0;
+                native[0xcc2c] = 0xd1;
+                native[0xcd00] = 1;
+                native[0xd100] = 3;
+                native[0xd101] = SpecialObjectId.Minecart;
+                native[0xd10b] = (byte)cart.Y;
+                native[0xd10d] = (byte)cart.X;
+                native[0xd080] = 1;
+                native[0xd081] = EnemyId.Keese;
+                native[0xd08b] = (byte)target.Y;
+                native[0xd08d] = (byte)target.X;
+                var rng = world.Random.CaptureState();
+                native[0xff94] = rng.Rng1;
+                native[0xff95] = rng.Rng2;
+                var app = new ApplicationValidationFixture(root);
+                bool hit = false;
+                for (int update = 0; update < 9; update++)
+                {
+                    bool attack = update == 2;
+                    string[] keys = attack ? ["item"] : [];
+                    app.StepLogicalUpdates(1, Vector2.Up, keys, keys, batched);
+                    native.UpdateCombatFrame(world.FrameCounter, attack ? 0x42 : 0x40);
+                    FailIf(link.Position != new Vector2(native[0xd00d], native[0xd00b]) ||
+                        keese.Health != native[0xd0a9] || keese.KnockbackAngle != native[0xd0ac] ||
+                        keese.KnockbackCounter != native[0xd0ad] || (int)link.PendingSwordContact != native[0xd62a],
+                        $"{game} cart sword +{update}: Link {link.Position}/{native[0xd00d]},{native[0xd00b]}, " +
+                        $"Keese HP {keese.Health}/{native[0xd0a9]}, angle {keese.KnockbackAngle}/{native[0xd0ac]}, " +
+                        $"recoil {keese.KnockbackCounter}/{native[0xd0ad]}, contact {(int)link.PendingSwordContact}/{native[0xd62a]}.");
+                    hit |= native[0xd0ad] != 0;
+                }
+                FailIf(!hit, $"{game}: the mounted swing must produce Keese recoil.");
+            });
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateSharedMinecartLethalStatusRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

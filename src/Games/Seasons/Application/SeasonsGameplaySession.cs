@@ -216,7 +216,7 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
         return GameplayObjectUpdateMode.ForegroundOnly;
     }
 
-    bool IGameplayForegroundPhases.StatusBarUpdatesAllowed => !_foregroundScroll && Opening?.Screen.Visible != true;
+    bool IGameplayForegroundPhases.StatusBarUpdatesAllowed => Opening?.Screen.Visible != true;
     // bank1.s:cutscene01 reaches collisions only after getNextActiveRoom returns NC.
     bool IGameplayForegroundPhases.ObjectCollisionsAllowed => _foregroundCollisions && CallsOrdinaryGameplay &&
         !_foregroundScroll && !Transitions.IsTransitioning && !Transitions.RoomExitPending;
@@ -247,7 +247,12 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     bool IGameplayObjectPhases.HandleSpecialLinkUpdate()
     {
         // states $06 and $0e still update the fall animation and visibility during a scroll.
-        if (Transitions.ScrollActive) return !Link.SpringLaunchActive && !Link.BackgroundScrollActive;
+        if (Transitions.ScrollActive)
+        {
+            if (Link.SpringLaunchActive || Link.BackgroundScrollActive) return false;
+            Link.AdvanceLinkInvincibilityCounter();
+            return true;
+        }
         if (Link.TrampolineActive && !Transitions.IsTransitioning)
         {
             Link.AdvanceTrampoline((int)Transitions.WorldToGameplayScreen(Link.Position).Y, Transitions.LaunchToFloorAbove,
@@ -273,7 +278,10 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     bool IGameplayObjectPhases.CanSampleRoomExit => !_foregroundTransition && RoomExitsEnabled;
     // func_1383 starts inside updateInteractions, before bank1.func_4000.
     bool IGameplayObjectPhases.ScrollOwnedUpdate => _foregroundScroll || Link.BackgroundScrollActive && Transitions.ScrollActive;
-    bool IGameplayObjectPhases.FullNativeObjectPass => !Transitions.SubrosiaSpecialObjectPass;
+    // cutsceneTempleSinking updates its presentation without the updateAllObjects
+    // tail. In particular bank1.func_4000 must leave the cleared Link slot alone.
+    bool IGameplayObjectPhases.FullNativeObjectPass => !Transitions.SubrosiaSpecialObjectPass &&
+        Phase != SeasonsOpeningPhase.TempleSinking;
     void IGameplayObjectPhases.AfterObjectTail(double delta)
     {
         if (!_foregroundTransition && !Transitions.ScrollActive) UpdateRoomAnimation();
@@ -294,6 +302,12 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
 
     void IGameplayForegroundPhases.SelectRequestedCutscene(int index)
     {
+        if (index == FlamesOfDestruction.Cutscene)
+        {
+            Entities.InteractionSlots.OccupiedSlots().Select(slot => slot.Entity)
+                .OfType<FlamesOfDestruction>().Single().StartCutscene();
+            return;
+        }
         if (index is not (0x06 or 0x0e)) throw new NotSupportedException($"bank1: unbound Seasons cutscene ${index:x2}.");
         StartOpening(index == 0x06 ? SeasonsOpeningPhase.Troupe : SeasonsOpeningPhase.OnoxTaunt).SelectCutscene(index);
     }

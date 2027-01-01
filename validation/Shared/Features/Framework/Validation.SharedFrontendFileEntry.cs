@@ -70,6 +70,9 @@ public sealed partial class ValidationRoot
                 root.Step(1, false, "inventory");
                 root.Step(32, false);
                 FailIf(root._mainMenu?.CurrentPage != Page.FileSelect, $"{game}: Start did not open file select.");
+                root.Step(1, false, "inventory");
+                FailIf(root._mainMenu?.CurrentPage != Page.FileSelect,
+                    $"{game}: fileSelectMode0 must ignore Start on the initialization poll.");
                 root.Step(1, false, "attack");
                 root.Step(1, false);
                 root.Step(1, false, "attack");

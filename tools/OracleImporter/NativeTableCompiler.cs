@@ -10,7 +10,7 @@ internal static partial class NativeIndexCompiler
             "_checkCollisionWithHAndD", "_getLinkPositionPlusDirectionOffset",
             "_getLinkPositionPlusDirectionOffset@positionOffsets", "applyDamageToEnemyOrPart@damageTypeTable",
             "applyDamageToLink@damageTypeTable", "arrowDarknut_setState8WithRandomAngleAndCounter",
-            "arrowDarknut_state_uninitialized", "biggoronSwordArcData", "bombEdgeOffsets",
+            "arrowDarknut_state_uninitialized", "biggoronSwordArcData", "bombEdgeOffsets", "data_649a",
             "bombUpdateThrowingLaterally", "bombUpdateThrowingVerticallyAndCheckDelete",
             "bombchuGetTileCollisions@offsets", "bombchuSetPositionInFrontOfLink@normalOffsets",
             "bombchuSetPositionInFrontOfLink@sidescrollOffsets", "bombchuTargets",

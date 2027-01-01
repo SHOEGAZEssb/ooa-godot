@@ -39,6 +39,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     private DancingDragonData? _dancingDragon;
     private DancingDragonData DancingDragon => _dancingDragon ??= new(AssetRoot);
     private Dictionary<int, MovingSideScrollPlatformRecord>? _sidePlatforms;
+    private Dictionary<int, MovingSideScrollPlatformRecord>? _conveyors;
+    private DungeonInteractionVisual? _conveyorVisual;
     private DungeonInteractionVisual? _sideVisual, _trampoline;
     private EnemyHandlerRegistry? _enemyCatalog;
     private BusinessScrubDatabase? _businessScrubs;
@@ -138,8 +140,16 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             }).ToHashSet();
 
     public IEnumerable<bool> PrepareResources() => [];
-    public IEnumerable<IRoomEntity> CreateRoomLoadEntities(int group,OracleRoomData room,EnemyPlacementContext placement)=>
-        _common.CreateMinecartShutterControllers(room,placement);
+    public IEnumerable<IRoomEntity> CreateRoomLoadEntities(int group, OracleRoomData room, EnemyPlacementContext placement)
+    {
+        // seasons/tileSubstitutions.s: group 2 has its own chain, other small rooms use the minimap.
+        const int indoorGroup = 2, subrosia = 1, smallGroupCount = 4;
+        const byte indoorGraphics = 0x04, subrosiaGraphics = 0x07;
+        if (group == indoorGroup) owner.ObjectGraphics.LoadRoomGraphicsAtSlotFour(indoorGraphics);
+        else if (group < smallGroupCount && rooms.MinimapGroup == subrosia)
+            owner.ObjectGraphics.LoadRoomGraphicsAtSlotFour(subrosiaGraphics);
+        return _common.CreateMinecartShutterControllers(room, placement);
+    }
     public IEnumerable<IRoomEntity> CreatePrePlacementEntities(int group, OracleRoomData room)
     {
         if (session.Save.HasGlobalFlag(SeasonsGlobalFlag.DatingRosa) &&
@@ -148,7 +158,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     }
     public IEnumerable<IRoomEntity> CreateStaticRoomEntities(int group, OracleRoomData room) =>
         _common.CreateStaticRoomEntities(room);
-    public IRoomEntity CreateStaticObject(StaticObjectRecord source,OracleRoomData room)=>_common.CreateStaticObject(source,room);
+    public IRoomEntity CreateStaticObject(StaticObjectRecord source,OracleRoomData room) =>
+        source is { Type: 3, Id: InteractionId.DungeonStuff, SubId: 5 } or { Type: 3, Id: SeasonsInteractionId.FallingMagnetBall, SubId: 0 }
+            ? new MagnetBallSource(session, source) : _common.CreateStaticObject(source, room);
     public void RefreshState(IEnumerable<IRoomEntity> entities)
     {
         foreach (var entity in entities)
@@ -473,7 +485,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
     // layout-only rooms admit exactly these interactions before allocating a native slot.
     private static NavigationInteraction? BindNavigationInteraction(NativeObjectInstruction source, int group) => source switch
     {
-        { Opcode: 1 or 2, Id: InteractionId.MovingSideScrollPlatform } =>
+        { Opcode: 1 or 2, Id: SeasonsInteractionId.Conveyor or InteractionId.MovingSideScrollPlatform } =>
             static (factory, row, _) => factory.CreateSidePlatform(row),
         { Opcode: 1 or 2, Id: InteractionId.DisappearingPlatform } =>
             static (factory, row, _) => factory._common.CreateDisappearingPlatform(row),
@@ -508,6 +520,9 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsMasterDiverPuzzle.SubId } =>
             static (factory, row, room) => new SeasonsMasterDiverPuzzle(factory.Session, row, room,
                 factory.TalkNpcs.Program(row.Id, row.SubId, 0)),
+        { Id: SeasonsInteractionId.JewelHelper, SubId: SeasonsUnderwaterJewel.SubId } =>
+            static (factory, row, room) => new SeasonsUnderwaterJewel(factory.Session, row, room,
+                CutsceneCommandCatalog.Load(factory.AssetRoot + "cutscenes/jewel_underwater.tsv")),
         { Id: SeasonsInteractionId.JewelHelper, SubId: SeasonsJewelBridge.SubId } =>
             static (factory, row, room) => factory.CreateJewelBridge(row, room),
         { Id: SeasonsInteractionId.JewelHelper, SubId: SeasonsJewelMoldorm.SubId } =>
@@ -648,6 +663,13 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     private MovingSideScrollPlatformRoomEntity CreateSidePlatform(NativeObjectInstruction source)
     {
+        if (source.Id == SeasonsInteractionId.Conveyor)
+        {
+            _conveyors ??= DungeonInteractionDatabase.LoadPlatforms(AssetRoot, conveyor: true);
+            return new(new(source.X, source.Y), _conveyors[source.SubId],
+                _conveyorVisual ??= DungeonInteractionVisual.LoadStandalone(AssetRoot, "conveyor"),
+                session.Memory, owner.PlatformRiding, UnicornsCaveData.Shared.Values("interactionCodea2@directions", 16));
+        }
         _sidePlatforms ??= DungeonInteractionDatabase.LoadPlatforms(AssetRoot);
         if (!_sidePlatforms.TryGetValue(source.SubId, out var script))
             throw new NotSupportedException($"{source.Source}: missing Seasons INTERAC $a1:${source.SubId:x2} movement script.");
@@ -669,13 +691,16 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         if (BindNavigationInteraction(source, room.Group) is { } create) return create(this, source, room);
         return source switch
         {
+            { Id: SeasonsInteractionId.MagnetSpinner, SubId: 0 } => new MagnetSpinner(session, new(source.X, source.Y)),
+            { Id: SeasonsInteractionId.ReverseArmos } => new ReverseArmos(session, (byte)room.GetPackedPosition(new(source.X, source.Y))),
+            { Id: SeasonsInteractionId.FourChests } => new ArmosChests(session, (position, tile) => _common.SetPuzzleTile(room, position, tile)),
             { Id: 0x1d } => new SeasonsRupeeRoomEntity(session,SeasonsRupeeRooms.Shared.Get(room,source.SubId)),
             { Id: 0x50, SubId: >= 0 and <= 3 } => new SeasonsSpiritRoomEntity(session, TalkNpcs, source, room, Rod),
             {Id:0x6c,SubId:0 or 1}=>new SeasonsRosaChaseRoomEntity(session,TalkNpcs,source,room),
             {Id:0x6a,SubId:>=0 and <=3}=>new SeasonsDanceRoomEntity(session,TalkNpcs,source,room),
             { Id: 0x7c, SubId: 0 } => new TrampolineRoomEntity(source, room, session,
                 _trampoline ??= DungeonInteractionVisual.LoadStandalone(AssetRoot, "trampoline")),
-            {Id:InteractionId.Essence,SubId:0} when session.Rooms.CurrentDungeonIndex is 1 or 2 or 3 or 4=>new DungeonEssence(
+            {Id:InteractionId.Essence,SubId:0} when session.Rooms.CurrentDungeonIndex is >= 1 and <= 5 => new DungeonEssence(
                 owner, new(room.Group,room.Id,source.Address,DungeonObjectKind.Essence,source.Id,source.SubId,source.Y,source.X,DungeonObjectCondition.Always,source.Source),
                 Essences.Visual($"essence-{session.Rooms.CurrentDungeonIndex-1}"),Essences.Visual("pedestal"),Essences.Visual("glow"),room,
                 session.Save.HasRoomFlag(room.Group,room.Id,OracleSaveData.RoomFlagItem),owner.AnimationTick,owner.OnDungeonEssenceTriggered,Essences.Essence(session.Rooms.CurrentDungeonIndex-1,room)),
@@ -741,6 +766,13 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     public IRoomEntity CreatePlacedPart(RoomObjectRecord source,OracleRoomData room)
     {
+        if (source.Id is PartId.FallingFire or DungeonFire.DragonHead)
+        {
+            Vector2 origin = new((source.PackedPosition & 15) * 16 + 8, (source.PackedPosition & 0xf0) + 8);
+            return source.Id == PartId.FallingFire
+                ? new FallingFireRoomEntity(owner, owner.FireParts, source.SubId, origin)
+                : new DungeonFire(owner, origin, source.Id, source.SubId);
+        }
         if (source is { Kind: RoomObjectKind.ParameterPart, Id: SeasonsBuriedMoldorm.PartId, SubId: 0 })
             return new SeasonsBuriedMoldorm(session.Memory, source, TalkNpcs.NativeTable("buried-moldorm"));
         if (source is { Id: SeasonsMoblinHouseBomb.PartId, SubId: 0 })
@@ -834,6 +866,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         if (!handler.SupportsOrderedConstruction) return null;
         return handler.Handler switch
         {
+            EnemyHandlerKind.WallFlameShooter => new WallFlameShooter(owner, position, source.SubId),
             EnemyHandlerKind.KingMoblin => new SeasonsKingMoblinRoomEntity(
                 new SeasonsKingMoblin(owner, rooms, TalkNpcs, Cannons, position), handler.CombatSource(source, killableIndex), owner),
             EnemyHandlerKind.Dragonfly => new SeasonsDragonflyRoomEntity(
@@ -848,6 +881,10 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 new(source, owner, room, DancingDragon.Rollers[source.SubId]), source, handler.CombatSource(source, killableIndex), owner),
             EnemyHandlerKind.Agunima => AgunimaCharacter.Spawner(session, owner, DancingDragon, () => _torches,
                 handler.CombatSource(source, killableIndex)),
+            EnemyHandlerKind.ArmosPuzzle => new ArmosSpawnerRoomEntity(room, source.Y, source.X, owner.Random, owner.CanAllocateEnemies, blue: true),
+            EnemyHandlerKind.Magunesu => MagunesuCharacter.Create(owner, room, position, handler.CombatSource(source, killableIndex)),
+            EnemyHandlerKind.Syger => SygerCharacter.Spawner(position, owner, room, handler.CombatSource(source, killableIndex)),
+            EnemyHandlerKind.Digdogger => DigdoggerCharacter.Spawner(position, owner, room, handler.CombatSource(source, killableIndex)),
             EnemyHandlerKind.Gohma => GohmaCharacter.Spawner(position, owner, room, DancingDragon,
                 handler.CombatSource(source, killableIndex)),
             EnemyHandlerKind.Mothula => new MothulaRoomEntity(new(EnemyDefinitionDatabase.For(AssetRoot).Get(source.Id),

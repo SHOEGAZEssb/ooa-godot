@@ -485,7 +485,21 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ, mouthZ, 7) &&
         RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds, hitbox);
     public void QueueSwallow() => Entity.QueueSwallow();
-    protected void HandleNativeLinkContact(Player player, int damageQuarters)
+    // collisionEffect1c signals both objects without damage, recoil or a sound.
+    protected void HandleHarmlessLinkContact(Player player)
+    {
+        var collisions = ObjectCollisionDatabase.For(AssetRoot);
+        if (!Entity.NativeHitPending && player.NativeObjectVulnerable &&
+            collisions.EnemyEnabled(DimitriCollisionType, ItemCollisionType.Link) &&
+            collisions.Effect(DimitriCollisionMode, ItemCollisionType.Link) == CollisionEffect.Effect1c &&
+            player.OverlapsEnemyCollision(Entity.CollisionBounds, CollisionZ))
+        {
+            player.PublishNativeHarmlessContact(Entity.Position, NativeItemReactionFlags);
+            OnNativeLinkHit();
+        }
+    }
+
+    protected void HandleNativeLinkContact(Player player, int damageQuarters, int? contactEffect = null)
     {
         if (GaleCaught || Entity.NativeHitPending || !Entity.CollisionEnabled || !player.EnemyContactHeightOverlaps(CollisionZ)) return;
         if (player.IsUsingShield && RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds, player.ShieldCollisionBounds))
@@ -495,8 +509,10 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
             if (before != Entity.InvincibilityCounter) Entity.DeferNativeHitStatus();
             return;
         }
-        if (!Stunned && player.OverlapsEnemyCollision(Entity.CollisionBounds, CollisionZ))
-            ApplyNativeLinkContactDamage(player, damageQuarters);
+        if (Stunned || !player.OverlapsEnemyCollision(Entity.CollisionBounds, CollisionZ)) return;
+        if (contactEffect is not int effect) ApplyNativeLinkContactDamage(player, damageQuarters);
+        else if (player.ApplyNativeLinkContactEffect(Entity.Position, damageQuarters, effect,
+            nativeContactMask: NativeItemReactionFlags)) OnNativeLinkHit();
     }
 
     protected void ApplyNativeLinkContactDamage(Player player, int damageQuarters,

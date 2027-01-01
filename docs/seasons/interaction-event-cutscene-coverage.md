@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 88 | 70 | 67 | 7 | 232 |
-| Expanded placed interaction contexts | 601 | 4 | 430 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 91 | 73 | 61 | 7 | 232 |
+| Expanded placed interaction contexts | 634 | 4 | 397 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -49,8 +49,8 @@
 | `$0f` | [fallDownHole](../../external/oracles-disasm/object_code/common/interactions/fallDownHole.s) | — | — | — | 6 | P | Falling-hole effect `$00`; dust missing |
 | `$10` | [farore](../../external/oracles-disasm/object_code/common/interactions/farore.s) | `$00` | — | — | 0 | M | — |
 | `$11` | [farore](../../external/oracles-disasm/object_code/common/interactions/farore.s) | — | `$01, $11, $21, $31, $41, $51, $61, $71` | — | 1 | M | — |
-| `$12` | [dungeonStuff](../../external/oracles-disasm/object_code/common/interactions/dungeonStuff.s) | `$00-$02, $04` | — | — | 0 | P | Dungeon entrances `$00`–`$04`, enemy-clear chests in Dungeons 1–4, key drops in Dungeons 1, 2 and 4, and Hero’s Cave stairs |
-| `$13` | [pushblockTrigger](../../external/oracles-disasm/object_code/common/interactions/pushblockTrigger.s) | `$01` | — | — | 0 | P | Push-block triggers in Hero's Cave, Gnarled Root and Snake's Remains |
+| `$12` | [dungeonStuff](../../external/oracles-disasm/object_code/common/interactions/dungeonStuff.s) | `$00-$02, $04` | — | — | 0 | P | Dungeon entrances `$00`–`$05`, enemy-clear chests in Dungeons 1–5, key drops in Dungeons 1, 2 and 4, Hero’s Cave stairs and static magnet balls |
+| `$13` | [pushblockTrigger](../../external/oracles-disasm/object_code/common/interactions/pushblockTrigger.s) | `$01` | — | — | 0 | P | Push-block triggers in Hero's Cave, Gnarled Root, Snake's Remains and Unicorn’s Cave |
 | `$14` | [pushblock](../../external/oracles-disasm/object_code/common/interactions/pushblock.s) | — | — | — | 2 | P | Normal and sliding block tile contacts; scripted sources incomplete |
 | `$15` | [usedRodOfSeasons](../../external/oracles-disasm/object_code/seasons/interactions/usedRodOfSeasons.s) | — | — | — | 1 | R | Rod on stump, season selection and reload |
 | `$16` | [minecart](../../external/oracles-disasm/object_code/common/interactions/minecart.s) | — | — | — | 1 | P | Gnarled Root minecart `$4:15` ↔ `$4:0f` |
@@ -61,11 +61,11 @@
 | `$1b` | `interactionDelete` | — | — | — | 0 | D | — |
 | `$1c` | [faroresMemory](../../external/oracles-disasm/object_code/common/interactions/faroresMemory.s) | `$00` | — | — | 0 | M | — |
 | `$1d` | [rupeeRoomRupees](../../external/oracles-disasm/object_code/seasons/interactions/rupeeRoomRupees.s) | `$00-$01` | — | — | 0 | P | Snake's Remains rupee grid `$00` |
-| `$1e` | [doorController](../../external/oracles-disasm/object_code/common/interactions/doorController.s) | `$04-$0b, $10, $12, $14-$15` | `$14` | `$13` | 5 | P | Dungeon-key doors, shutters in Hero’s Cave and Dungeons 1–4, and Gnarled Root minecart doors |
+| `$1e` | [doorController](../../external/oracles-disasm/object_code/common/interactions/doorController.s) | `$04-$0b, $10, $12, $14-$15` | `$14` | `$13` | 5 | P | Dungeon-key doors, shutters in Hero’s Cave and Dungeons 1–5, and Gnarled Root minecart doors |
 | `$1f` | [specialWarp](../../external/oracles-disasm/object_code/seasons/interactions/specialWarp.s) | `$00, $02-$0d` | — | — | 0 | R | Holly’s chimney `$00`, mounted waterfall entrances and returns `$02–$07`, and dive warps `$08–$0d`. |
-| `$20` | [dungeonScript](../../external/oracles-disasm/object_code/seasons/interactions/dungeonScript.s) | `$00-$0e` | — | — | 0 | P | Hero’s Cave and Gnarled Root key chests, Snake’s Remains timed key chest, Dungeon 1–4 boss and miniboss rewards, Poison Moth’s Lair scripts `$00–$04` and Dancing Dragon Dungeon scripts `$00–$07` |
+| `$20` | [dungeonScript](../../external/oracles-disasm/object_code/seasons/interactions/dungeonScript.s) | `$00-$0e` | — | — | 0 | P | Hero’s Cave and Gnarled Root key chests, Snake’s Remains timed key chest, boss and miniboss rewards in Dungeons 1–5, Poison Moth’s Lair scripts `$00–$04`, Dancing Dragon Dungeon scripts `$00–$07` and Unicorn’s Cave scripts `$00–$03` |
 | `$21` | [gnarledKeyhole](../../external/oracles-disasm/object_code/seasons/interactions/gnarledKeyhole.s) | `$00` | — | — | 0 | R | Gnarled Root entrance and rising stones |
-| `$22` | [makuCutscenes](../../external/oracles-disasm/object_code/seasons/interactions/makuCutscenes.s) | `$00-$08, $0a` | — | — | 1 | P | Sword gate `$0a` and remote Maku outside dungeons 1–4, including both dungeon orders at `$03` |
+| `$22` | [makuCutscenes](../../external/oracles-disasm/object_code/seasons/interactions/makuCutscenes.s) | `$00-$08, $0a` | — | — | 1 | P | Sword gate `$0a` and remote Maku outside dungeons 1–5, including both dungeon orders at `$03` |
 | `$23` | [seasonSpiritsScripts](../../external/oracles-disasm/object_code/seasons/interactions/seasonSpiritsScripts.s) | `$01, $11, $21, $30-$31, $40` | — | — | 0 | R | Temple entry, winter orb bridge, four seasonal rewards and repeat dialogue |
 | `$24` | [miscNpcs](../../external/oracles-disasm/object_code/seasons/interactions/miscNpcs.s) | `$00, $03` | — | — | 1 | R | Mayor’s Gasha Seed and Ruul secret Ring Box upgrade |
 | `$25` | [mittensAndOwner](../../external/oracles-disasm/object_code/seasons/interactions/mittensAndOwner.s) | `$00-$01` | — | — | 0 | R | Dialogue and jump response |
@@ -129,9 +129,9 @@
 | `$5f` | [companionSpawner](../../external/oracles-disasm/object_code/common/interactions/companionSpawner.s) | `$01-$06` | — | — | 1 | P | North Horon Ricky preset `$01`, Sunken City Dimitri preset `$04`, Mt. Cucco Moosh preset `$05`, departure flag `$06`, and flute caller `$80` for all three companions |
 | `$60` | [treasure](../../external/oracles-disasm/object_code/common/interactions/treasure.s) | — | — | — | 17 | P | Dynamically created treasure; placed and other native sources incomplete |
 | `$61` | `interactionDelete` | — | — | — | 0 | D | — |
-| `$62` | [unicornsCave4ChestPuzzle](../../external/oracles-disasm/object_code/seasons/interactions/unicornsCave4ChestPuzzle.s) | `$00` | — | — | 1 | M | — |
-| `$63` | [unicornsCaveReverseMovingArmos](../../external/oracles-disasm/object_code/seasons/interactions/unicornsCaveReverseMovingArmos.s) | `$00` | — | — | 0 | M | — |
-| `$64` | [unicornsCaveFallingMagnetBall](../../external/oracles-disasm/object_code/seasons/interactions/unicornsCaveFallingMagnetBall.s) | — | — | — | 0 | M | — |
+| `$62` | [unicornsCave4ChestPuzzle](../../external/oracles-disasm/object_code/seasons/interactions/unicornsCave4ChestPuzzle.s) | `$00` | — | — | 1 | R | Armos defeat order, four chest rewards and wrong-order Wisp spawns |
+| `$63` | [unicornsCaveReverseMovingArmos](../../external/oracles-disasm/object_code/seasons/interactions/unicornsCaveReverseMovingArmos.s) | `$00` | — | — | 0 | R | Reverse statue movement in `$4:93` |
+| `$64` | [unicornsCaveFallingMagnetBall](../../external/oracles-disasm/object_code/seasons/interactions/unicornsCaveFallingMagnetBall.s) | — | — | — | 0 | R | Falling magnet ball from the static object list in `$4:9a` |
 | `$65` | [65](../../external/oracles-disasm/object_code/seasons/interactions/65.s) | — | — | `$00` | 3 | M | — |
 | `$66` | [explorersCrypt4ArmosButtonPuzzle](../../external/oracles-disasm/object_code/seasons/interactions/explorersCrypt4ArmosButtonPuzzle.s) | `$00` | — | — | 1 | M | — |
 | `$67` | [swordShieldMazeArmosPatternPuzzle](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeArmosPatternPuzzle.s) | `$00` | — | — | 0 | M | — |
@@ -151,14 +151,14 @@
 | `$75` | [75](../../external/oracles-disasm/object_code/seasons/interactions/75.s) | — | — | — | 2 | R | Approaching rider and two castle actors |
 | `$76` | [sunkenCityBullies](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityBullies.s) | `$00-$02` | — | — | 0 | R | Bomb request, patrol and dialogue after Dimitri leaves |
 | `$77` | [77](../../external/oracles-disasm/object_code/seasons/interactions/77.s) | — | — | — | 1 | R | Opening temple-sinking scenery `$00–$01` |
-| `$78` | [switchTileToggler](../../external/oracles-disasm/object_code/common/interactions/switchTileToggler.s) | `$01-$02, $04, $08, $10` | — | — | 0 | P | Gnarled Root `$4:0f` rail switch, replacement row `$13`, and Dancing Dragon Dungeon switch tiles |
+| `$78` | [switchTileToggler](../../external/oracles-disasm/object_code/common/interactions/switchTileToggler.s) | `$01-$02, $04, $08, $10` | — | — | 0 | P | Gnarled Root `$4:0f` rail switch, replacement row `$13`, and switch tiles in Dancing Dragon Dungeon and Unicorn’s Cave |
 | `$79` | [movingPlatform](../../external/oracles-disasm/object_code/common/interactions/movingPlatform.s) | `$00-$01, $05, $08-$09, $10-$11, $13, $15, $18, $1b, $1d, $20, $24-$25, $28, $2b-$2c, $30, $34, $38, $40, $48` | — | — | 0 | P | Non-dungeon cave platforms, Snake’s Remains, Poison Moth’s Lair and Dancing Dragon Dungeon platform scripts |
 | `$7a` | [roller](../../external/oracles-disasm/object_code/common/interactions/roller.s) | `$00-$02` | — | — | 0 | P | Snake’s Remains and Poison Moth’s Lair rollers |
-| `$7b` | [magnetSpinner](../../external/oracles-disasm/object_code/seasons/interactions/magnetSpinner.s) | `$00, $84` | — | — | 0 | M | — |
+| `$7b` | [magnetSpinner](../../external/oracles-disasm/object_code/seasons/interactions/magnetSpinner.s) | `$00, $84` | — | — | 0 | P | Rotating pole `$00` in `$4:9f` |
 | `$7c` | [trampoline](../../external/oracles-disasm/object_code/seasons/interactions/trampoline.s) | `$00-$01` | — | — | 1 | P | Poison Moth’s Lair `$00` push, ceiling masks, floor travel and rebound |
 | `$7d` | [spinner](../../external/oracles-disasm/object_code/common/interactions/spinner.s) | `$00` | — | — | 1 | R | Dungeon spinners at `$4:26`, `$4:b1` and `$5:6f` |
-| `$7e` | [minibossPortal](../../external/oracles-disasm/object_code/common/interactions/minibossPortal.s) | `$00-$02` | — | `$00` | 3 | P | Miniboss portal pairs in Dungeons 1–4 |
-| `$7f` | [essence](../../external/oracles-disasm/object_code/common/interactions/essence.s) | `$00` | — | — | 2 | P | Fertile Soil, Gift of Time, Bright Sun and Soothing Rain acquisition and exit warps |
+| `$7e` | [minibossPortal](../../external/oracles-disasm/object_code/common/interactions/minibossPortal.s) | `$00-$02` | — | `$00` | 3 | P | Miniboss portal pairs in Dungeons 1–5 |
+| `$7f` | [essence](../../external/oracles-disasm/object_code/common/interactions/essence.s) | `$00` | — | — | 2 | P | Fertile Soil, Gift of Time, Bright Sun, Soothing Rain and Nurturing Warmth acquisition and exit warps |
 | `$80` | [fickleOldMan](../../external/oracles-disasm/object_code/seasons/interactions/fickleOldMan.s) | `$00-$03` | — | — | 0 | R | Horon-stage old-man dialogue and visibility |
 | `$81` | [subrosianShop](../../external/oracles-disasm/object_code/seasons/interactions/subrosianShop.s) | `$00, $04, $0a, $0c-$0d` | — | — | 0 | R | Market stock, trades and purchase scripts |
 | `$82` | [horonDog](../../external/oracles-disasm/object_code/seasons/interactions/horonDog.s) | — | — | — | 1 | R | Ball-spawned dog |
@@ -175,7 +175,7 @@
 | `$8d` | [sunkenCityNpcs](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityNpcs.s) | `$00-$03` | — | — | 1 | R | Master Diver plaque exchange and Flippers reward |
 | `$8e` | [8e](../../external/oracles-disasm/object_code/seasons/interactions/8e.s) | — | — | — | 1 | R | Fickle-girl wand |
 | `$8f` | [oldManWithJewel](../../external/oracles-disasm/object_code/seasons/interactions/oldManWithJewel.s) | `$00` | — | — | 0 | M | — |
-| `$90` | [jewelHelper](../../external/oracles-disasm/object_code/seasons/interactions/jewelHelper.s) | `$00-$07` | — | — | 1 | P | X-shaped Jewel torch bridge `$02` and buried Moldorm `$03`, Gasha Seed chest or linked Vire encounter `$06` and Pyramid Jewel pickup `$07` |
+| `$90` | [jewelHelper](../../external/oracles-disasm/object_code/seasons/interactions/jewelHelper.s) | `$00-$07` | — | — | 1 | P | Underwater Pyramid Jewel or linked rupees `$01`, X-shaped Jewel torch bridge `$02` and buried Moldorm `$03`, Gasha Seed chest or linked Vire encounter `$06` and Pyramid Jewel pickup `$07` |
 | `$91` | [bubble](../../external/oracles-disasm/object_code/common/interactions/bubble.s) | — | — | — | 2 | M | — |
 | `$92` | [jewel](../../external/oracles-disasm/object_code/seasons/interactions/jewel.s) | — | — | — | 1 | M | — |
 | `$93` | [makuSeed](../../external/oracles-disasm/object_code/seasons/interactions/makuSeed.s) | `$00` | — | — | 1 | P | Falling seed `$01`; placed `$00` missing |
@@ -193,7 +193,7 @@
 | `$9f` | [exclamationMark](../../external/oracles-disasm/object_code/common/interactions/exclamationMark.s) | — | — | — | 2 | R | Opening, helper and companion-hover exclamation `$00` |
 | `$a0` | [floatingImage](../../external/oracles-disasm/object_code/common/interactions/floatingImage.s) | — | — | — | 1 | P | Music note `$01` and snore `$00` for Sokra and Talon |
 | `$a1` | [movingSidescrollPlatform](../../external/oracles-disasm/object_code/common/interactions/movingSidescrollPlatform.s) | `$00-$09, $0b-$0f, $13-$14` | — | — | 0 | R | All 17 placed side-view platforms |
-| `$a2` | [movingSidescrollConveyor](../../external/oracles-disasm/object_code/common/interactions/movingSidescrollConveyor.s) | `$00-$04` | — | — | 0 | M | — |
+| `$a2` | [movingSidescrollConveyor](../../external/oracles-disasm/object_code/common/interactions/movingSidescrollConveyor.s) | `$00-$04` | — | — | 0 | P | Conveyors `$00–$02` in Unicorn’s Cave |
 | `$a3` | [disappearingSidescrollPlatform](../../external/oracles-disasm/object_code/seasons/interactions/disappearingSidescrollPlatform.s) | `$00-$02` | — | — | 0 | R | Shared actor with three starting phases in `$6:5d` |
 | `$a4` | [subrosianSmithy](../../external/oracles-disasm/object_code/seasons/interactions/subrosianSmithy.s) | `$00` | — | — | 0 | M | — |
 | `$a5` | [din](../../external/oracles-disasm/object_code/seasons/interactions/din.s) | `$08-$09` | `$02-$05, $07` | — | 3 | P | Camp discovery `$09`, finished-game talk `$08` and imprisoned Din `$06` |
@@ -210,7 +210,7 @@
 | `$b0` | [twinrovaFlame](../../external/oracles-disasm/object_code/common/interactions/twinrovaFlame.s) | `$08-$0a` | `$08-$0d` | — | 9 | M | — |
 | `$b1` | [shipPiratian](../../external/oracles-disasm/object_code/seasons/interactions/shipPiratian.s) | `$10-$16, $18-$1a` | `$01, $03, $07-$09, $0d-$0e` | `$02, $0a-$0c` | 4 | P | Docked-ship talk `$10–$16`; boarding, departure and ghost events missing |
 | `$b2` | [shipPiratian](../../external/oracles-disasm/object_code/seasons/interactions/shipPiratian.s) | `$02` | `$00` | `$01, $03` | 2 | M | — |
-| `$b3` | [linkedCutscene](../../external/oracles-disasm/object_code/seasons/interactions/linkedCutscene.s) | `$00, $02` | `$01, $03` | — | 1 | M | — |
+| `$b3` | [linkedCutscene](../../external/oracles-disasm/object_code/seasons/interactions/linkedCutscene.s) | `$00, $02` | `$01, $03` | — | 1 | P | Remote Maku spawns `$04` for the linked Flames of Destruction scene |
 | `$b4` | [b4](../../external/oracles-disasm/object_code/seasons/interactions/b4.s) | — | — | — | 3 | M | — |
 | `$b5` | [finalDungeonEnergy](../../external/oracles-disasm/object_code/common/interactions/finalDungeonEnergy.s) | `$00` | — | — | 0 | M | — |
 | `$b6` | [gashaSpot](../../external/oracles-disasm/object_code/common/interactions/gashaSpot.s) | `$00-$0f` | — | — | 0 | R | Sixteen soft-soil placements, planting, growth and nut rewards |
@@ -257,7 +257,7 @@
 | `$df` | [nayruRalphCredits](../../external/oracles-disasm/object_code/common/interactions/nayruRalphCredits.s) | — | `$00-$01` | — | 0 | M | — |
 | `$e0` | [eraOrSeasonInfo](../../external/oracles-disasm/object_code/common/interactions/eraOrSeasonInfo.s) | — | — | — | 1 | P | Ordinary room-load banner; placed and other event sources incomplete |
 | `$e1` | [portalSpawner](../../external/oracles-disasm/object_code/seasons/interactions/portalSpawner.s) | `$00-$01` | — | — | 1 | P | Overworld, Subrosia and indoor portals `$00` |
-| `$e2` | [statueEyeball](../../external/oracles-disasm/object_code/common/interactions/statueEyeball.s) | `$00-$01, $03` | — | — | 1 | P | Gnarled Root, Poison Moth’s Lair and Dancing Dragon Dungeon entrance scanner `$01` and children `$02` |
+| `$e2` | [statueEyeball](../../external/oracles-disasm/object_code/common/interactions/statueEyeball.s) | `$00-$01, $03` | — | — | 1 | P | Gnarled Root, Poison Moth’s Lair, Dancing Dragon Dungeon and Unicorn’s Cave entrance scanner `$01` and children `$02` |
 | `$e3` | [vire](../../external/oracles-disasm/object_code/seasons/interactions/vire.s) | — | — | — | 0 | R | Linked Pyramid Jewel chest encounter, dialogue and pickup handoff |
 | `$e4` | [linkedHerosCaveOldMan](../../external/oracles-disasm/object_code/seasons/interactions/linkedHerosCaveOldMan.s) | `$00` | — | — | 0 | M | — |
 | `$e5` | [ringHelpBook](../../external/oracles-disasm/object_code/common/interactions/ringHelpBook.s) | `$00-$01` | — | — | 0 | R | Ring help books, choices and repeat dialogue |
@@ -336,7 +336,7 @@
 | `0:83` | [R] `$71:$00/v$00` companionScripts |
 | `0:87` | [M] `$71:$09/v$00` companionScripts<br>[M] `$6b:$13/v$00` miscellaneous1 |
 | `0:89` | [R] `$b6:$08/v$00` gashaSpot |
-| `0:8a` | [M] `$22:$04/v$00` makuCutscenes |
+| `0:8a` | [R] `$22:$04/v$00` makuCutscenes |
 | `0:8d` | [R] `$22:$01/v$00` makuCutscenes |
 | `0:90` | [M] `$5f:$03/v$00` companionSpawner<br>[M] `$71:$01/v$00` companionScripts<br>[M] `$73:$00/v$00` animalMoblinBullies<br>[M] `$73:$01/v$00` animalMoblinBullies<br>[M] `$73:$02/v$00` animalMoblinBullies |
 | `0:92` | [M] `$5f:$02/v$00` companionSpawner<br>[M] `$71:$04/v$00` companionScripts<br>[M] `$73:$00/v$00` animalMoblinBullies<br>[M] `$73:$01/v$00` animalMoblinBullies<br>[M] `$73:$02/v$00` animalMoblinBullies |
@@ -608,23 +608,23 @@
 | `4:81` | [R] `$12:$00/v$00` dungeonStuff<br>[R] `$e2:$01/v$00` statueEyeball<br>[R] `$7e:$00/v$00` minibossPortal |
 | `4:83` | [R] `$13:$01/v$00` pushblockTrigger<br>[R] `$12:$02/v$00` dungeonStuff |
 | `4:84` | [R] `$a1:$0b/v$00` movingSidescrollPlatform<br>[R] `$a1:$0c/v$00` movingSidescrollPlatform |
-| `4:87` | [M] `$a2:$00/v$00` movingSidescrollConveyor |
-| `4:88` | [M] `$7f:$00/v$00` essence |
-| `4:89` | [M] `$1e:$05/v$00` doorController |
-| `4:8b` | [M] `$20:$00/v$00` dungeonScript<br>[M] `$a2:$01/v$00` movingSidescrollConveyor<br>[M] `$a2:$02/v$00` movingSidescrollConveyor |
-| `4:8c` | [M] `$1e:$08/v$00` doorController<br>[M] `$1e:$0a/v$00` doorController<br>[M] `$20:$03/v$00` dungeonScript |
-| `4:8f` | [M] `$12:$02/v$00` dungeonStuff |
-| `4:91` | [M] `$62:$00/v$00` unicornsCave4ChestPuzzle |
-| `4:92` | [M] `$1e:$0b/v$00` doorController |
-| `4:93` | [M] `$1e:$06/v$00` doorController<br>[M] `$63:$00/v$00` unicornsCaveReverseMovingArmos |
-| `4:95` | [M] `$1e:$0b/v$00` doorController<br>[M] `$1e:$09/v$00` doorController |
-| `4:9a` | [M] `$1e:$04/v$00` doorController<br>[M] `$13:$01/v$00` pushblockTrigger<br>[M] `$20:$01/v$00` dungeonScript |
-| `4:9c` | [M] `$1e:$04/v$00` doorController |
-| `4:9e` | [M] `$1e:$0b/v$00` doorController |
-| `4:9f` | [M] `$7b:$00/v$00` magnetSpinner |
-| `4:a0` | [M] `$78:$01/v$00` switchTileToggler<br>[M] `$78:$02/v$00` switchTileToggler |
-| `4:a2` | [M] `$1e:$08/v$00` doorController<br>[M] `$1e:$0b/v$00` doorController<br>[M] `$20:$02/v$00` dungeonScript<br>[M] `$7e:$00/v$00` minibossPortal |
-| `4:a7` | [M] `$12:$00/v$00` dungeonStuff<br>[M] `$e2:$01/v$00` statueEyeball<br>[M] `$7e:$00/v$00` minibossPortal |
+| `4:87` | [R] `$a2:$00/v$00` movingSidescrollConveyor |
+| `4:88` | [R] `$7f:$00/v$00` essence |
+| `4:89` | [R] `$1e:$05/v$00` doorController |
+| `4:8b` | [R] `$20:$00/v$00` dungeonScript<br>[R] `$a2:$01/v$00` movingSidescrollConveyor<br>[R] `$a2:$02/v$00` movingSidescrollConveyor |
+| `4:8c` | [R] `$1e:$08/v$00` doorController<br>[R] `$1e:$0a/v$00` doorController<br>[R] `$20:$03/v$00` dungeonScript |
+| `4:8f` | [R] `$12:$02/v$00` dungeonStuff |
+| `4:91` | [R] `$62:$00/v$00` unicornsCave4ChestPuzzle |
+| `4:92` | [R] `$1e:$0b/v$00` doorController |
+| `4:93` | [R] `$1e:$06/v$00` doorController<br>[R] `$63:$00/v$00` unicornsCaveReverseMovingArmos |
+| `4:95` | [R] `$1e:$0b/v$00` doorController<br>[R] `$1e:$09/v$00` doorController |
+| `4:9a` | [R] `$1e:$04/v$00` doorController<br>[R] `$13:$01/v$00` pushblockTrigger<br>[R] `$20:$01/v$00` dungeonScript |
+| `4:9c` | [R] `$1e:$04/v$00` doorController |
+| `4:9e` | [R] `$1e:$0b/v$00` doorController |
+| `4:9f` | [R] `$7b:$00/v$00` magnetSpinner |
+| `4:a0` | [R] `$78:$01/v$00` switchTileToggler<br>[R] `$78:$02/v$00` switchTileToggler |
+| `4:a2` | [R] `$1e:$08/v$00` doorController<br>[R] `$1e:$0b/v$00` doorController<br>[R] `$20:$02/v$00` dungeonScript<br>[R] `$7e:$00/v$00` minibossPortal |
+| `4:a7` | [R] `$12:$00/v$00` dungeonStuff<br>[R] `$e2:$01/v$00` statueEyeball<br>[R] `$7e:$00/v$00` minibossPortal |
 | `4:a9` | [R] `$a1:$0d/v$00` movingSidescrollPlatform<br>[R] `$a1:$0e/v$00` movingSidescrollPlatform |
 | `4:aa` | [M] `$20:$01/v$00` dungeonScript |
 | `4:ab` | [M] `$20:$00/v$00` dungeonScript |
@@ -792,7 +792,7 @@
 | `5:d4` | [R] `$b1:$12/v$00` shipPiratian<br>[R] `$b1:$13/v$00` shipPiratian<br>[R] `$b1:$14/v$00` shipPiratian<br>[R] `$b1:$15/v$00` shipPiratian<br>[R] `$b1:$16/v$00` shipPiratian |
 | `5:e2` | [R] `$a1:$00/v$00` movingSidescrollPlatform<br>[R] `$a1:$01/v$00` movingSidescrollPlatform |
 | `5:e3` | [R] `$6b:$19/v$00` miscellaneous1<br>[R] `$a1:$02/v$00` movingSidescrollPlatform |
-| `5:e5` | [M] `$90:$01/v$00` jewelHelper |
+| `5:e5` | [R] `$90:$01/v$00` jewelHelper |
 | `5:e8` | [M] `$cd:$01/v$00` linkedMasterDiver |
 | `5:ea` | [M] `$cd:$02/v$00` linkedMasterDiver |
 | `5:f0` | [R] `$23:$30/v$00` seasonSpiritsScripts |
@@ -841,6 +841,7 @@
 | Golden Subrosian `$30:$25` in `$1:$69` | `ValidateSeasonsGoldenSubrosianRom` stages room entry, linked status, Autumn Temple and Bomb Flower flags, game ID, choices and textbox closure. Both update schedules compare slot deletion, approach, sprite pixels, refusal, repeat prompts, all five Plen secret symbols, flag `$67`, control release and re-entry against Seasons. |
 | Sign Ring `$30:$26` in `$3:$a9` | `ValidateSeasonsSignsRom` stages sign totals, room entry, textbox dismissal and slot pressure. It compares approach, first and repeat text, the fake reset, reward timing, control and re-entry against Seasons. `ValidateFakeResetMenuRom` checks menu pixels and sound requests against both ROMs with a direct menu fixture for Ages. |
 | Furnace `$53:$01` and `$6b:$22` in `$3:$8e` | `ValidateSeasonsFurnaceRom` stages the temple flag, inventory, starting positions, text choices and dismissal, and full interaction and part pools. Both update schedules compare the approach, refusal, dance, sprite pixels, thrown ores, furnace tiles, explosion, RNG, sound requests, control release and Hard Ore pickup against Seasons. Re-entry includes the northward scroll from `$3:$9e` with both outgoing workers present. |
+| Underwater `$90:$01` in `$7:e5` (canonical `$5:e5`) | The Seasons TAS covers the unlinked Pyramid Jewel spawn and pickup. The linked 100-rupee reward remains unverified. |
 | Western Coast `$90:$03` and [buried Moldorm](../../external/oracles-disasm/object_code/seasons/parts/buriedMoldorm.s) `$2b:$00` in `$0:$f4` | `ValidateSeasonsJewelMoldormRom` stages spring, Slingshot shots from `$36` and lethal damage after the head emerges. It compares Ember and Mystery Seed hits, full pools, puff timing, tile pixels, sound requests, music, chest pickup and re-entry against Seasons. `ValidateSharedMoldormRom` checks that dungeon deaths leave `$cfc0` unchanged in both games. |
 | Western Coast `$90:$02` in `$0:$e4` | `ValidateSeasonsJewelBridgeRom` stages spring, a Slingshot and Link at `$57` with enemies held. It compares a full part pool, Ember Seed contact, flag `$40`, flame and bridge pixels, tile timing, sound requests and solved re-entry against Seasons. `ValidateAgesOverworldTorchRom` stages a permanent torch in Ages group zero. `ValidateSharedSandCrabRom` compares the `$1a:$00` pairs in `$0:$e4/$e5` and Ages `$0:$b9`, including RNG, movement, sprite pixels and scroll initialization. |
 | Rupee old man `$99` | `ValidateSeasonsOldManPlacementRom` stages entry to `$5:01` and `$1:9a`, an empty wallet and textbox closure. It compares both object streams, the position override, sprite pixels, the 300-rupee gift, HUD, sound requests, flag `$40` and control release against Seasons. `ValidateSeasonsOldManPaymentRom` stages exterior approaches, inventory, winter at `$0:28` and uncovered fee entrances. It burns the gift trees, enters `$5:01`, `$5:02` and `$5:04-$5:08`, compares dialogue and payments across wallet balances, and checks return visits. `ValidateSeasonsOldManCave` covers cancellation and re-entry at `$5:03`. |
@@ -883,6 +884,8 @@
 | Static Gasha Seed `$6b:$19` | `ValidateSeasonsStaticGashaRom` stages entry to `$7:$e3`, walks left from the lower ladder area and stages textbox closure. It compares slot order, seed pixels, collection, the item flag, TX_004b, sound and control release against Seasons. It checks full slots, collected flags, re-entry and placement at the five other room roots. |
 | Small volcano `$51` | `ValidateSeasonsSmallVolcanoRom` stages entry at all eight placements and checks the first launch with the full `$1:$42` room active. It isolates the volcano on re-entry and in `$1:$34` to compare shake timing, rumble, RNG, rock slots, launch pixels, movement, collision sizes, damage and deletion against Seasons. `$1:$30` covers a full part pool. `ValidateVolcanoTokayInteractionAdmissionRom` compares the Ages `$b2` child through falling rock targeting. |
 | Dancing Dragon Dungeon rooms and puzzles | `ValidateSeasonsDancingDragonRooms` stages all 40 rooms and checks four updates. The entrance, keys, pots, hallway and Slingshot scenarios stage prerequisites and Link positions. `ValidateSeasonsDancingDragonStairsRom` compares the hidden stair script after staged enemy clearance. `ValidateSeasonsDancingDragonSlingshotRom` compares the first six updates of an Ember Seed shot. `ValidateSeasonsDancingDragonSlingshotPixelsRom` fires both Slingshot levels in all four directions in `$0:1d` and compares visibility, offsets, transparency and weapon colors against Seasons through removal. `ValidateBusinessScrubSalesRom` checks the 20-rupee Ember Seed sale at `$4:63` and compares shared sales against both ROMs. |
+| Unicorn’s Cave rooms and puzzles | `ValidateSeasonsUnicornsCaveRooms` starts at `$4:a7` and stages four updates in each of 38 rooms. The `Keys`, `Chests` and `Puzzles` scenarios stage the entrance scroll mode, room entries, Link positions and the Darknut clear condition. They check the first scroll, key pickups, chest order, six reverse Armos pushes and magnet ball switch pressure. `GlovesRom` and `MagnetCrossingRom` compare item state, glove animation, Feather input during glove use and release, magnet ball motion and top-down and side-view crossings against Seasons. `IronMaskRom` isolates the first Iron Mask in `$4:9f` and compares glove pulls, early release, contact during flicker, mask pixels and deletion, and damage from the exposed enemy against Seasons. `MagunesuScrollRom` walks from `$4:94` to `$4:95` with four outgoing flame shooters. Two RNG seeds exercise both dodge outcomes. It compares all four Magunesu against Seasons through the scroll and two normal updates, including sprite pixels on the first scroll update. `DragonScrollRom` walks left from `$6:85` into `$6:84` with the outgoing Thwomps present. It compares all four emitters during the scroll and stages RNG for firing and refusal on return to normal updates. The rotating pole check runs in the port. |
+| Unicorn’s Cave battles and return | `ValidateSeasonsUnicornsCaveSyger` and `ValidateSeasonsUnicornsCaveBoss` stage equipment, health and attack positions. `ValidateSeasonsUnicornsCaveBossScrollRom` stages the boss key and walks north from `$4:90` into `$4:8c`. It compares the entrance sprites and slot handoff against Seasons, then stages a fixed target, shutter release and RNG seed for six hops, a dive and recovery. It checks sprite pixels, timing, priority, position and Godot draw callbacks. The glove fight checks spike ball and mini redraws. `ValidateSeasonsUnicornsCaveRewardsRom` compares both reward scripts against Seasons after staged enemy clearance. `ValidateSeasonsUnicornsCaveReturn` starts with four Essences, collects Nurturing Warmth and checks the linked and unlinked exits to `$0:8a`. The [Seasons TAS](../../tools/tas_replay/README.md#github-actions-regression-gate) compares the unlinked route from `$4:a7` through Digdogger, the fifth Essence and the Maku Tree message outside. It checks animation counters and parameters for the eye, spike ball and minis plus priority while visible. Unreported object fields and linked scene timing remain unverified. |
 | Side-view scroll between `$6:5c` and `$6:5d` | `ValidateSeasonsDancingDragonScrollRom` stages two camera heights and walks across both ways. It compares each update with Seasons, checks the ledge pixels at mid-scroll, verifies platform offsets for both rooms and checks Link on the first normal update. `ValidateScrollTimingRom` covers the shared camera reset in all four directions against Ages. |
 | Miniboss room lighting in `$4:6a` | `ValidateSharedDarkRoomScrollRom` stages Agunima’s defeat to open the east shutter and walks in from `$4:6b` and back, including a return with one torch lit by an Ember Seed. It compares scroll phases, palette timing and floor pixels on both sides of the doorway with the Seasons fade sequence. Ages `$5:aa` to `$5:a8` and back covers the same checks and Ghini initialization. |
 | Rolling spikes in `$4:80` | `ValidateSeasonsDancingDragonRollingSpikesRom` stages Link near the exits of `$4:82` and `$4:7c` and walks into `$4:80` with outgoing actors present. It compares all five segments’ visibility, animation IDs and positions against Seasons through the scroll and four normal updates. It also checks the hidden controllers, sprite pixels and incoming draw offsets. `ValidateSharedEnemyScrollOrderRom` covers enemy initialization in both games. |

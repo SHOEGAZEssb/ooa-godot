@@ -86,7 +86,8 @@ public partial class EmberSeedEffect
                 }
                 _precisePosition = player.GalePosition;
                 Position = player.Position;
-                _zFixed = player.GaleZFixed;
+                // objectTakePosition replaces zh and preserves the seed's subpixel.
+                _zFixed = (player.GaleZFixed & ~0xff) | (_zFixed & 0xff);
                 _galeCounter2 = 0x3c;
                 _galeSubstate = 1;
                 _nativeScrollVisibilityCleared = false;
@@ -130,6 +131,7 @@ public partial class EmberSeedEffect
     private void FlickerGaleAndCopyLink()
     {
         Visible = !Visible;
-        GalePlayer?.SetGalePosition(_precisePosition, _zFixed);
+        if (GalePlayer is { } player)
+            player.SetGalePosition(_precisePosition, (_zFixed & ~0xff) | (player.ObjectZFixed & 0xff));
     }
 }

@@ -65,6 +65,17 @@ public sealed partial class ValidationRoot
         });
     });
 
+    private static int NativeSeasonsTilesetFlags(ReadOnlySpan<byte> rom, int header, int group, int room)
+    {
+        // bank $02 updateTilesetFlagsForIndoorRoomInAltWorld runs after loading the header.
+        const int roomTable = 0x8057;
+        int flags = rom[header + 1];
+        if (group == 0) return flags;
+        int pointer = roomTable + 2 * group;
+        int bits = 0x4000 + rom[pointer] + (rom[pointer + 1] << 8);
+        return (rom[bits + room / 8] & (1 << (room % 8))) == 0 ? flags : flags | 0x80;
+    }
+
     [Godot.IgnoreMember]
     private void ValidateSeasonsUnavailableWarps()
     {
@@ -155,7 +166,7 @@ public sealed partial class ValidationRoot
                         FailIf(!world.HasRoom(group, room), context + ": native warp destination has no room binding.");
                         var loaded = world.LoadRoom(room, season, group);
                         FailIf(loaded.Group != group || loaded.Id != room || loaded.TilesetId != tileset ||
-                            loaded.TilesetFlags != Byte(header + 1) || loaded.ActiveCollisions != Byte(header) >> 4 ||
+                            loaded.TilesetFlags != NativeSeasonsTilesetFlags(rom.Span, header, loaded.Group, room) || loaded.ActiveCollisions != Byte(header) >> 4 ||
                             loaded.Width != (group < 4 ? 160 : 240) || loaded.Height != (group < 4 ? 128 : 176),
                             context + $", season ${season:x2}: native geometry, flags or collision binding differs.");
                     }
@@ -225,7 +236,7 @@ public sealed partial class ValidationRoot
             var loaded = world.LoadRoom(room, season, group);
             int dungeon = Byte(header) & 15;
             FailIf(loaded.Group != group || loaded.Id != room || loaded.TilesetId != tileset ||
-                loaded.TilesetFlags != Byte(header + 1) || loaded.ActiveCollisions != Byte(header) >> 4 ||
+                loaded.TilesetFlags != NativeSeasonsTilesetFlags(rom.Span, header, loaded.Group, room) || loaded.ActiveCollisions != Byte(header) >> 4 ||
                 loaded.LoadsUniqueGraphicsAfterScroll != ((assignment & 0x80) != 0) ||
                 world.GetDungeonIndex(group, room) != (dungeon == 15 ? -1 : dungeon) ||
                 loaded.Width != 240 || loaded.Height != 176 || loaded.Texture.GetSize() != new Vector2(240, 176),
@@ -241,7 +252,7 @@ public sealed partial class ValidationRoot
             if (Byte(header) == 0xff) header = 0x10000 + (Word(header + 1) & 0x3fff) + season * 8;
             var loaded = world.LoadRoom(room, season, 1);
             FailIf(!world.HasRoom(1, room) || loaded.Group != 1 || loaded.Id != room || loaded.TilesetId != tileset ||
-                loaded.TilesetFlags != Byte(header + 1) || loaded.ActiveCollisions != Byte(header) >> 4 ||
+                loaded.TilesetFlags != NativeSeasonsTilesetFlags(rom.Span, header, loaded.Group, room) || loaded.ActiveCollisions != Byte(header) >> 4 ||
                 loaded.Width != 160 || loaded.Height != 128 || loaded.Texture.GetSize() != new Vector2(160, 128),
                 $"Seasons Subrosia room $1:{room:x2}, season ${season:x2}: native assignment, flags, graphics or geometry differs.");
         }

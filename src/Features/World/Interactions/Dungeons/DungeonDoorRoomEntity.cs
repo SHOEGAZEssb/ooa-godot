@@ -147,6 +147,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
         if (record.Id != InteractionId.DoorController || record.SubId is not (0 or >= 0x04 and <= 0x0b or >= 0x10 and <= 0x17))
             throw new ArgumentOutOfRangeException(nameof(record));
         _record = record;
+        if (record.SubId == 0) _angle = data.DoorAngle(record.SubId);
         _room = room;
         _data = data;
         _roomEnemyCount = roomEnemyCount;
@@ -190,7 +191,7 @@ internal sealed partial class DungeonDoorRoomEntity : DungeonMechanicRoomEntity,
     {
         // doorController.s runs during the latch ($01), but pauses every
         // state while the Switch Hook lifts, swaps and lowers ($02).
-        if (frame.SwitchHookState == 2) return;
+        if ((_movementMemory.ReadField("wScrollMode") & 1) == 0 || frame.SwitchHookState == 2) return;
         // native state2 checks wPaletteThread_mode before either substate.
         // Closing (state3) and script execution have no palette-thread gate.
         if (_state is DoorState.ReadyToOpen or DoorState.OpeningInterleaved &&

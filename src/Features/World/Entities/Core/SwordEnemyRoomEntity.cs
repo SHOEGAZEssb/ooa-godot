@@ -28,7 +28,7 @@ internal sealed class SwordEnemyRoomEntity : CombatEnemyRoomEntityAdapter<SwordE
     {
         bool initializing = Entity.State == SwordEnemyState.Uninitialized;
         Entity.UpdateFrame(frame.Player.EnemyContactPosition, frame.ScentSeedTarget,
-            swordSlotAvailable: !initializing || _freePartSlot(), frameCounter: frame.Counter);
+            swordSlotAvailable: !initializing || _freePartSlot(), frameCounter: frame.Counter, magneticTarget: frame.Player);
         if (initializing && Entity.State != SwordEnemyState.Uninitialized)
             spawns.Add(new EnemySwordSpawn(Entity, CombatDescriptor.RequestSound, () => !IsSeedBurning));
         if (Entity.BurnKilled)

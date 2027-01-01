@@ -34,9 +34,10 @@ internal sealed class SeasonsDungeonScriptRoomEntity(RoomEntityManager owner, Ro
             case "SpawnSmallKey":
                 Owner.TryCreateGroundTreasure(CommonRoomEntityFactory.FallingSmallKey(Record));
                 break;
+            case "SpawnBossKey":
             case "SpawnSubmergedBossKey":
                 Owner.TryCreateGroundTreasure(GroundTreasureGrantRequest.FromPlacedObject(room, source,
-                    Owner.Treasures.GetObject("TREASURE_OBJECT_BOSS_KEY_02")));
+                    Owner.Treasures.GetObject(handler == "SpawnBossKey" ? "TREASURE_OBJECT_BOSS_KEY_00" : "TREASURE_OBJECT_BOSS_KEY_02")));
                 break;
             case "D4spawnBridgeB2":
                 OrRoomFlag(OracleSaveData.RoomFlag80);

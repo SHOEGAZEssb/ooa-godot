@@ -152,10 +152,18 @@ public partial class Player
 		}
 	}
 
+	private string? _featherAfterMagnet;
+
 	private bool ProcessItemInput(ref Vector2 input, bool checkTileWarps = true)
 	{
 		AdvanceSwordJinxForItemUse();
 		bool immobilized = ProcessItemParents(input, checkTileWarps);
+		if (UsingMagnet) UpdateMagnetGloves(ref input);
+		if (_featherAfterMagnet is { } button)
+		{
+			_featherAfterMagnet = null;
+			TryStartFeatherJump(button);
+		}
 		if (!Started(TreasureId.Boomerang, IsUsingBoomerang) && !_world.ItemUsageDisabled &&
 			!_companionRideControlled && _world.UpdateBoomerangParent(this))
 			input = _lastMovementInput = Vector2.Zero;
@@ -252,6 +260,7 @@ public partial class Player
 	private void CollectFreeItemParents(Span<ParentItemSlotState> slots)
 	{
 		slots.Clear();
+		if (UsingMagnet) slots[0] = new(_inventory.RuntimeState.ReadWramByte(0xd200), ItemId.MagnetGloves);
 		if (IsUsingRodOfSeasons) slots[0] = new(_inventory.RuntimeState.ReadWramByte(0xd200), TreasureId.RodOfSeasons);
 		if (IsUsingSeedShooter)
 			slots[0] = new((byte)_parentItemUsage.Item(TreasureId.Shooter).Enabled, TreasureId.Shooter);
@@ -560,7 +569,10 @@ public partial class Player
 				StartShovelAction();
 				break;
 			case TreasureId.Feather when !_minecartRideControlled && !_raftRideControlled:
-				TryStartFeatherJump(primaryButton ? "attack" : "item");
+				// ParentItem2 releases the gloves before the Feather tests wMagnetGloveState.
+				string button = primaryButton ? "attack" : "item";
+				if (UsingMagnet) _featherAfterMagnet = button;
+				else TryStartFeatherJump(button);
 				break;
 			case TreasureId.SeedSatchel when !_raftRideControlled:
 				ReserveSeedSatchelParent();

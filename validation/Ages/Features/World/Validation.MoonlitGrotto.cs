@@ -1753,13 +1753,18 @@ public sealed partial class ValidationRoot
             $"position={armos.Position}/{expectedArmosMovementPosition}).");
 
         int healthBeforeSword = armos.Health;
-        bool swordAccepted = _entities.ApplySwordHit(
+        bool swordAccepted = false;
+        _entities.ApplySwordHit(
             armos.CollisionBounds,
             armos.Position,
             damage: 2,
             EnemyKnockbackStrength.Low,
             swordState: SwordActionState.Swing,
-            swordLevel: 1);
+            swordLevel: 1,
+            deferredContact: flags => swordAccepted = (flags & SwordContactFlags.Enemy) != 0);
+        FailIf(swordAccepted || armos.InvincibilityCounter != 0,
+            "Armos must wait until the post-object sword collision pass.");
+        _entities.ResolvePostObjectCollisions(_player);
         FailIf(
             !swordAccepted || armos.Health != healthBeforeSword ||
             armos.InvincibilityCounter != -0x1c ||

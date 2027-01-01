@@ -8,12 +8,14 @@ internal sealed partial class MovingSideScrollPlatformRoomEntity :
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization
 {
+    internal int NativeId => _belt is null ? InteractionId.MovingSideScrollPlatform : SeasonsInteractionId.Conveyor;
     bool INativeObjectGraphicsInitialization.GraphicsOnlyOnRoomArrival => false;
     byte? INativeObjectGraphicsInitialization.PendingGraphicsHeader => !_initialized
-        ? InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.MovingSideScrollPlatform, _record.SubId) : null;
+        ? InteractionGraphicsHeaders.For(AssetRoot).Get(NativeId, _record.SubId) : null;
     public NativeObjectPool NativePool => NativeObjectPool.Interaction;
     private readonly MovingSideScrollPlatformRecord _record;
     private Vector2 _precisePosition;
+    private readonly byte[]? _belt;
     private int _commandIndex;
     private int _angle;
     private int _waitCounter;
@@ -48,12 +50,13 @@ internal sealed partial class MovingSideScrollPlatformRoomEntity :
     internal MovingSideScrollPlatformRoomEntity(
         Vector2 position,
         MovingSideScrollPlatformRecord record,
-        DungeonInteractionVisual visual, OracleRuntimeState memory, MovingPlatformRidingState riding)
+        DungeonInteractionVisual visual, OracleRuntimeState memory, MovingPlatformRidingState riding, byte[]? belt = null)
     {
         AssetRoot = visual.AssetRoot;
         _movementMemory = memory;
         _riding = riding;
         _record = record;
+        _belt = belt;
         Name =
             $"MovingSideScrollPlatform_{record.SubId:x2}_{position.X}_{position.Y}";
         ZIndex = ObjectDrawPriority.BehindLinkZIndex; // state 0: objectSetVisible82.
@@ -84,6 +87,7 @@ internal sealed partial class MovingSideScrollPlatformRoomEntity :
 
     private void Advance(Player player)
     {
+        if (_belt != null && _initialized) AdvanceAnimation();
         bool wasLinkRiding = _linkRiding;
         UpdateRiding(player);
         if (_linkRiding && !wasLinkRiding)
@@ -118,7 +122,7 @@ internal sealed partial class MovingSideScrollPlatformRoomEntity :
             // right/down/left. Upward platforms instead push him from
             // sidescrollingPlatformCommon after the platform has moved.
             if (_riding.IsOwner(this) &&
-                command.Direction != MovingSideScrollPlatformDirection.Up)
+                (_belt == null ? command.Direction != MovingSideScrollPlatformDirection.Up : command.Direction == MovingSideScrollPlatformDirection.Down))
             {
                 player.ApplySideScrollMovingPlatformVelocity(
                     _record.Speed,
@@ -128,6 +132,11 @@ internal sealed partial class MovingSideScrollPlatformRoomEntity :
                 _movementMemory, ref _precisePosition,
                 _record.Speed,
                 _angle);
+            if (_belt != null && _riding.IsOwner(this))
+            {
+                int offset = ((_angle >> 2) + _record.Direction) * 2;
+                player.ApplySideScrollMovingPlatformVelocity(_belt[offset + 1], _belt[offset]);
+            }
         }
         else
         {

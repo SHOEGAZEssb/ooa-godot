@@ -88,7 +88,7 @@ public sealed partial class ValidationRoot
             {
                 root.Initialize(persistSaveData: true);
                 root.Step(241, batched); root.Step(1, batched, "inventory");
-                root.Step(1, batched); root.Step(1, batched, "inventory"); root.Step(32, batched);
+                root.Step(1, batched); root.OpenFileSelectFromTitle(batched);
                 var application = new ApplicationValidationFixture(root);
                 var rom = new FrontendRom(); rom.InitializeMenu();
                 var sounds = root._sound.AttachPlayRequestAudit(); rom.Sounds.Clear();

@@ -112,6 +112,10 @@ public sealed class MainMenuController
             // keys to state 1, even if A/Start was released and pressed again.
             switch (initialization)
             {
+                case FileMenuInitialization.ModeZero:
+                    // fileSelectMode0 falls through to mode1 state zero. The title
+                    // handoff has loaded the screen, but this poll cannot select a file.
+                    break;
                 case FileMenuInitialization.NewFileOptions:
                     _screen.ShowNewFileOptions(_screen.SelectedSlot);
                     break;
@@ -282,6 +286,8 @@ public sealed class MainMenuController
             }
         }
     }
+
+    internal void BeginFileThread() => _pendingInitialization = FileMenuInitialization.ModeZero;
 
     internal void OpenFileSelect()
     {
@@ -639,6 +645,7 @@ public sealed class MainMenuController
 
 internal enum FileMenuInitialization
 {
+    ModeZero,
     NewFileOptions,
     NameEntry,
     NameCommit,

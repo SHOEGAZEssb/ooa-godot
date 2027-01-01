@@ -250,8 +250,65 @@ internal sealed partial class NativeRomAssets
         Add("metadata/peahat_entry_speed.bin", [(byte)(_symbols["peahat_state_uninitialized"] & 0xff)]);
         rows.Clear().Append(EnemyHeader);
 
+        void ArrowDarknut()
+        {
+            start = _symbols["enemyCode21"];
+            Profile("arrow-darknut", "direction-mask", EnemySource + "arrowDarknut.s:arrowDarknut_chooseAngle",
+                B(0x6e));
+            Effects("arrow-darknut", "collision-effects", _ages ? 0x20 : 0x1f);
+        }
+
+        void Gibdo()
+        {
+            start = _symbols["enemyCode12"];
+            Profile("gibdo", "state-profile", EnemySource + "gibdo.s:enemyCode12",
+                B(0x3d), B(0x53), B(0x52), B(0x5e), B(0x1c), B(0x76), B(0x75));
+            Effects("gibdo", "collision-effects", _ages ? 0x16 : 0x15);
+            Active("gibdo", "active-collisions", 0x12, ":enemyActiveCollisions+0048");
+        }
+
+        void ArmoredKnockback()
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                int offset = 0x10 + i * 4;
+                Row("common-enemy", "armored-sword-attacker-knockback-frames", i,
+                    Operand("applyDamageToLink@damageTypeTable", offset + 2), 0,
+                    $"{DamageSource}applyDamageToLink@damageTypeTable+{offset:x2}");
+            }
+        }
+
+        void Bubble()
+        {
+            start = _symbols["enemyCode15"];
+            Profile("bubble", "state-profile", EnemySource + "bubble.s:state-entry-operands;code/collisionEffects.s:LINKDMG_00",
+                B(0x37), B(0x32), B(0x50), B(0x64), B(0x14), Operand("applyDamageToLink@damageTypeTable", 1),
+                Operand("applyDamageToLink@damageTypeTable", 2));
+            Effects("bubble", "collision-effects", _ages ? 0x19 : 0x18, _ages ? "ENEMYCOLLISION_BUBBLE/$19" : "ENEMYCOLLISION_BUBBLE/$18");
+            Active("bubble", "active-collisions", 0x15, ":enemyActiveCollisions/$15");
+        }
+
+        void IronMaskCounters()
+        {
+            Stream("iron-mask", "walk-counters", $"object_code/{_game}/enemies/ironMask.s:ironMask_chooseRandomAngleAndCounter1@counter1Vals",
+                "ironMask_chooseRandomAngleAndCounter1@counter1Vals", 8);
+            Stream("iron-mask", "stand-counters", $"object_code/{_game}/enemies/ironMask.s:ironMask_chooseAmountOfTimeToStand@counter1Vals",
+                "ironMask_chooseAmountOfTimeToStand@counter1Vals", 4);
+            Active("iron-mask", "collision-mask", 0x1c, ":enemy$1c");
+        }
+
         if (!_ages)
         {
+            ArrowDarknut();
+            Gibdo();
+            ArmoredKnockback();
+            Bubble();
+            IronMaskCounters();
+            start = _symbols["ironMask_updateCollisionsFromLinkRelativeAngle"];
+            Profile("iron-mask", "state", "object_code/seasons/enemies/ironMask.s:state-operands",
+                Operand("ironMask_state_uninitialized", 6), 1, B(18), B(21));
+            Effects("iron-mask", "effects-1c", 0x1c);
+            Effects("iron-mask", "effects-50", 0x50);
             Sword();
             Wizzrobe();
             Weapons();
@@ -286,10 +343,7 @@ internal sealed partial class NativeRomAssets
         Stream("pumpkin-head", "projectile-origin-offsets", "object_code/ages/parts/pumpkinHeadProjectile.s:@table_7424",
             "partCode42@table_7424", 4, signed: true, pairs: true);
 
-        start = _symbols["enemyCode21"];
-        Profile("arrow-darknut", "direction-mask", EnemySource + "arrowDarknut.s:arrowDarknut_chooseAngle",
-            B(0x6e));
-        Effects("arrow-darknut", "collision-effects", 0x20);
+        ArrowDarknut();
 
         start = _symbols["enemyCode36"];
         Profile("cucco", "state-profile", EnemySource + "cucco.s:state-operands",
@@ -322,11 +376,7 @@ internal sealed partial class NativeRomAssets
 
         Effects("keese-fire", "collision-effects", 0x71);
 
-        start = _symbols["enemyCode12"];
-        Profile("gibdo", "state-profile", EnemySource + "gibdo.s:enemyCode12",
-            B(0x3d), B(0x53), B(0x52), B(0x5e), B(0x1c), B(0x76), B(0x75));
-        Effects("gibdo", "collision-effects", 0x16);
-        Active("gibdo", "active-collisions", 0x12, ":enemyActiveCollisions+0048");
+        Gibdo();
 
         start = _symbols["enemyCode0e"];
         Profile("blade-trap", "state-profile", EnemySource + "bladeAndFlameTrap.s:subid01-state-operands",
@@ -352,13 +402,7 @@ internal sealed partial class NativeRomAssets
         Profile("stalfos", "state-profile", EnemySource + "stalfos.s:stalfos_moveInRandomAngle+subid02",
             B(0xf8), B(0xe7), B(0x52), (short)Word(start + 0x7a), B(0x90), B(0x88), B(0x146));
 
-        for (int i = 0; i < 3; i++)
-        {
-            int offset = 0x10 + i * 4;
-            Row("common-enemy", "armored-sword-attacker-knockback-frames", i,
-                Operand("applyDamageToLink@damageTypeTable", offset + 2), 0,
-                $"{DamageSource}applyDamageToLink@damageTypeTable+{offset:x2}");
-        }
+        ArmoredKnockback();
 
         SpinyBeetle();
 
@@ -432,12 +476,7 @@ internal sealed partial class NativeRomAssets
         Effects("bari", "collision-effects-59", 0x59, "ENEMYCOLLISION_BARI/$59");
         Active("bari", "active-collisions", 0x3c, ":enemyActiveCollisions/$3c");
 
-        start = _symbols["enemyCode15"];
-        Profile("bubble", "state-profile", EnemySource + "bubble.s:state-entry-operands;code/collisionEffects.s:LINKDMG_00",
-            B(0x37), B(0x32), B(0x50), B(0x64), B(0x14), Operand("applyDamageToLink@damageTypeTable", 1),
-            Operand("applyDamageToLink@damageTypeTable", 2));
-        Effects("bubble", "collision-effects", 0x19, "ENEMYCOLLISION_BUBBLE/$19");
-        Active("bubble", "active-collisions", 0x15, ":enemyActiveCollisions/$15");
+        Bubble();
 
         Weapons();
 
@@ -511,11 +550,7 @@ internal sealed partial class NativeRomAssets
         start = _symbols["enemyCode1c"];
         Profile("iron-mask", "state", "object_code/ages/enemies/ironMask.s:state-operands",
             B(0x2e), 1, B(0xf5), B(0xf8), B(0x80), B(0x84), B(0x3f), B(0x43), Operand("ecom_fallToGroundAndSetState", 1));
-        Stream("iron-mask", "walk-counters", "object_code/ages/enemies/ironMask.s:ironMask_chooseRandomAngleAndCounter1@counter1Vals",
-            "ironMask_chooseRandomAngleAndCounter1@counter1Vals", 8);
-        Stream("iron-mask", "stand-counters", "object_code/ages/enemies/ironMask.s:ironMask_chooseAmountOfTimeToStand@counter1Vals",
-            "ironMask_chooseAmountOfTimeToStand@counter1Vals", 4);
-        Active("iron-mask", "collision-mask", 0x1c, ":enemy$1c");
+        IronMaskCounters();
         Effects("iron-mask", "effects-1d", 0x1d, "mode$1d");
         Effects("iron-mask", "effects-53", 0x53, "mode$53");
 

@@ -181,13 +181,6 @@ public sealed partial class RoomEntityManager
         if (!InteractionSlotAvailable) return false;
         AddEntity(AgesFactory.CreateSavedMonkey(record)); return true;
     }
-    internal bool TryCreateFallingFire(Vector2 position)
-    {
-        if (!PartSlotAvailable) return false;
-        AddEntity(new FallingFireRoomEntity(this, AgesFactory.Resources.PlacedParts, 2, position));
-        return true;
-    }
-
     internal bool TryMergeSmogClouds(int phase) => SmogCloudMerge.TryMerge(
         EnemySlots.OccupiedSlots().Select(slot => slot.Entity.PresentationNode).OfType<SmogCharacter>(),
         phase, spawn => SmogEncounterServices.SpawnControllerEnemy(this,spawn,

@@ -4,8 +4,12 @@ namespace Oracles;
 internal sealed class DekuScrubEnemyRoomEntity(DekuScrubEnemy enemy, int flags)
     : RoomEntityAdapter<DekuScrubEnemy>(enemy, enemy.SetTransitionDrawOffset, NativeObjectPool.Enemy),
         IFixedRoomEntity, IScreenTransitionPreloadRoomEntity, IPlayerInteractable, IRoomEnemyCounterEntity,
-        IBombchuTargetRoomEntity, INativeEnemyCounter1RoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
+        IBombchuTargetRoomEntity, INativeEnemyCounter1RoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
+        INativeObjectGraphicsInitialization
 {
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => Entity.InitializationPending
+        ? EnemyDefinitionDatabase.For(AssetRoot).GraphicsHeader(EnemyId.DekuScrub) : null;
     public int Counter1 { get => Entity.Counter; set => Entity.Counter = value; }
     public bool RetainsCounter1AfterDeletion => false;
     public BombchuTarget BombchuTarget => new(Entity.Record.Id, Entity.Visible, Entity.Position, Entity.CollisionBounds, Entity.Health);

@@ -99,7 +99,7 @@ internal partial class ArrowMoblinCharacter : SwitchHookEnemyCharacter, ITerrain
     /// <returns>The cardinal angle of an arrow to create, or -1.</returns>
     internal int UpdateFrame(
         Vector2 linkPosition,
-        Vector2? scentSeedTarget = null, int frameCounter = 0, bool previouslyDefeated = false)
+        Vector2? scentSeedTarget = null, int frameCounter = 0, bool previouslyDefeated = false, Player? magneticTarget = null)
     {
         if (IsDead)
             return -1;
@@ -108,6 +108,7 @@ internal partial class ArrowMoblinCharacter : SwitchHookEnemyCharacter, ITerrain
         if (stunned)
             Position = EnemyStunMotion.Update(Position, (int)_state, frameCounter,
                 ref _stunCounter, ref _zFixed, ref _speedZ);
+        bool pulled = ApplyMagneticPull(magneticTarget);
         if (BeginFrame())
             return -1;
         if (_burnCollisionDisabled && Health == 0)
@@ -117,7 +118,7 @@ internal partial class ArrowMoblinCharacter : SwitchHookEnemyCharacter, ITerrain
             BeginFrame(advanceInvincibility: false);
             return -1;
         }
-        if (CheckHazards())
+        if (!pulled && CheckHazards())
             return -1;
 
         if (stunned)

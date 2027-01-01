@@ -133,7 +133,11 @@ internal sealed partial class NativeRomAssets
         ReadScripts();
         const int linkAddress = 0x68000, linkLength = 0x22e0, rodAddress = 0x6af40, rodLength = 0xa0;
         Add("gfx/spr_link.2bpp", _rom.AsSpan(linkAddress, linkLength).ToArray());
-        if (!_ages) Add("rod/weapon.2bpp", _rom.AsSpan(rodAddress, rodLength).ToArray());
+        if (!_ages)
+        {
+            Add("rod/weapon.2bpp", _rom.AsSpan(rodAddress, rodLength).ToArray());
+            Add("gfx/spr_magnet_gloves.2bpp", _rom.AsSpan(_symbols["spr_magnet_gloves"], 0x80).ToArray());
+        }
         ReadGeneratedSheets();
         foreach (var graphic in index.Graphics)
         {

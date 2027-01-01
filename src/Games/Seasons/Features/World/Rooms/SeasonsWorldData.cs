@@ -21,6 +21,7 @@ internal sealed class SeasonsWorldData
     private readonly Dictionary<(int Group, int Room), GeneratedTableRow> _moblinHouse =
         Table("moblin_house", ["group","room","position","width","pairs","sprite","inverted","source"])
             .Rows.ToDictionary(row => (row.Decimal(0, 0, 7), row.HexByte(1)));
+    private readonly AlternateWorldFlags _alternateWorld = new(Root);
     private readonly byte[] _roomPacks = OracleAssetCache.ReadBytes(Root + "world/room_packs.bin");
     private readonly byte[] _packSeasons = OracleAssetCache.ReadBytes(Root + "world/pack_seasons.bin");
     private readonly ILookup<int, GeneratedTableRow> _sceneryByRoom =
@@ -100,7 +101,8 @@ internal sealed class SeasonsWorldData
         if (!_roomCache.TryGetValue(key, out var result))
         {
             Image graphics = BuildRoomGraphics(row.RequiredString(5), row.RequiredString(4));
-            result = new OracleRoomData(group, room, row.HexByte(2), row.HexByte(7), row.HexByte(8), (byte)row.HexByte(9),
+            result = new OracleRoomData(group, room, row.HexByte(2), row.HexByte(7), row.HexByte(8),
+                _alternateWorld.Apply(group, room, (byte)row.HexByte(9)),
                 OracleGraphicsData.ReadBytes(Root + $"world/rooms/{layout}.bin", group < 4 ? 80 : 176),
                 OracleGraphicsData.ReadBytes(Root + $"world/rooms/collisions-{row.RequiredString(11)}.bin", 256),
                 graphics, OracleGraphicsCache.LoadImage(Root + "gfx/gfx_hud.png"),

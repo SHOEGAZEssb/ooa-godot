@@ -15,6 +15,20 @@ internal sealed class EnemyWeaponTables
     internal static EnemyWeaponTables For(string assetRoot) =>
         OracleAssetPack.GameFor(assetRoot) == OracleGame.Seasons ? Seasons.Value : EnemyBehaviorTables.For(assetRoot).Weapons;
 
+    internal IReadOnlyList<EnemyBehaviorValue> Gibdo { get; }
+    internal IReadOnlyList<EnemyBehaviorValue> GibdoCollisionEffects { get; }
+    internal IReadOnlyList<EnemyBehaviorValue> GibdoActiveCollisions { get; }
+    internal ArmoredSwordAttackerKnockbackProfile
+        ArmoredSwordAttackerKnockback { get; }
+    internal IReadOnlyList<EnemyBehaviorValue> ArrowDarknutDirectionMask { get; }
+    internal IReadOnlyList<EnemyBehaviorValue> ArrowDarknutCollisionEffects { get; }
+    internal IReadOnlyList<EnemyBehaviorValue> IronMaskState { get; }
+    internal IReadOnlyList<EnemyBehaviorValue> IronMaskWalkCounters { get; }
+    internal IReadOnlyList<EnemyBehaviorValue> IronMaskStandCounters { get; }
+    internal IReadOnlyList<EnemyBehaviorValue> IronMaskCollisionMask { get; }
+    internal IReadOnlyList<EnemyBehaviorValue> IronMaskMaskedEffects { get; }
+    internal IReadOnlyList<EnemyBehaviorValue> IronMaskUnmaskedEffects { get; }
+    internal BubbleBehaviorProfile Bubble { get; }
     internal EnemyProjectileVisualRecord WizzrobeProjectile { get; }
     internal EnemyProjectileVisualRecord LynelBeam { get; }
     internal int DarknutMode { get; }
@@ -42,6 +56,30 @@ internal sealed class EnemyWeaponTables
 
     internal EnemyWeaponTables(Dictionary<(string Owner, string Table), List<EnemyBehaviorPair>> groups, OracleGame game)
     {
+        EnemyBehaviorValue[] armoredAttackerKnockbackValues = TakeValues(
+            groups,
+            "common-enemy",
+            "armored-sword-attacker-knockback-frames",
+            3);
+        ArmoredSwordAttackerKnockback = new(
+            armoredAttackerKnockbackValues[0].Value,
+            armoredAttackerKnockbackValues[1].Value,
+            armoredAttackerKnockbackValues[2].Value,
+            armoredAttackerKnockbackValues);
+        ArrowDarknutDirectionMask = TakeValues(groups, "arrow-darknut", "direction-mask", 1);
+        ArrowDarknutCollisionEffects = TakeValues(groups, "arrow-darknut", "collision-effects", 32);
+        IronMaskState = TakeValues(groups,"iron-mask","state",game == OracleGame.Ages ? 9 : 4);
+        IronMaskWalkCounters = TakeValues(groups,"iron-mask","walk-counters",8);
+        IronMaskStandCounters = TakeValues(groups,"iron-mask","stand-counters",4);
+        IronMaskCollisionMask = TakeValues(groups,"iron-mask","collision-mask",32);
+        IronMaskMaskedEffects = TakeValues(groups,"iron-mask",game == OracleGame.Ages ? "effects-1d" : "effects-1c",32);
+        IronMaskUnmaskedEffects = TakeValues(groups,"iron-mask",game == OracleGame.Ages ? "effects-53" : "effects-50",32);
+        Gibdo = TakeValues(groups, "gibdo", "state-profile", 7);
+        GibdoCollisionEffects = TakeValues(groups, "gibdo", "collision-effects", 32);
+        GibdoActiveCollisions = TakeValues(groups, "gibdo", "active-collisions", 32);
+        Bubble = new(TakeValues(groups, "bubble", "state-profile", 7),
+            TakeValues(groups, "bubble", "collision-effects", 32),
+            TakeValues(groups, "bubble", "active-collisions", 32));
         const int seasonsDarknut = 0x1f, seasonsBlockedStalfos = 0x52, seasonsBlockedDarknut = 0x53;
         DarknutMode = game == OracleGame.Seasons ? seasonsDarknut : EnemyCollisionMode.Darknut;
         BlockedStalfosMode = game == OracleGame.Seasons ? seasonsBlockedStalfos : EnemyCollisionMode.StalfosBlockedWithSword;

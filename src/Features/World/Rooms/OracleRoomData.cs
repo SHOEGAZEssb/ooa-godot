@@ -553,8 +553,14 @@ public sealed class OracleRoomData
     // _complexCollision masks off the high nibble, so this is not a wall.
     internal bool NativeThrowTileCollision(Vector2 probe, OracleRuntimeState? memory = null)
     {
+        return OracleObjectPosition.HighByte(probe.Y) < LargeRoomHeightInTiles * MetatileSize &&
+            ThrowProbeHitsWall(probe, memory);
+    }
+
+    // @weight3 calls checkTileCollisionAt_allowHoles without the normal Y limit.
+    internal bool ThrowProbeHitsWall(Vector2 probe, OracleRuntimeState? memory = null)
+    {
         int x = OracleObjectPosition.HighByte(probe.X), y = OracleObjectPosition.HighByte(probe.Y);
-        if (y >= LargeRoomHeightInTiles * MetatileSize) return false;
         byte collision = ReadNativeCollisionByte((byte)((y & 0xf0) | (x >> 4)), memory);
         if (collision >= 0x10) collision = (byte)(0x10 | (collision & 0x0f));
         return IsSolidCollisionByte(new Vector2(x, y), collision, holesAreWalls: false);

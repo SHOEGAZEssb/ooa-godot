@@ -11,6 +11,7 @@ internal sealed class NativeBraceletThrow(OracleRoomData room, int weight,
     Action<int>? publishRelatedAngle = null)
 {
     private readonly BraceletWeight _weight = weights.Weight(weight);
+    private readonly bool _heavy = weights.UsesHeavyProbes(weight);
     private int _z, _speedZ;
     private bool _initialized;
     internal bool Active { get; private set; }
@@ -83,7 +84,8 @@ internal sealed class NativeBraceletThrow(OracleRoomData room, int weight,
         {
             var offset = commonThrow.EdgeOffsets[(Angle & ObjectAngle.CardinalMask) >> 3];
             var probe = new Vector2((byte)((int)Position.X + offset.X), (byte)((int)Position.Y + offset.Y));
-            if (room.NativeThrowTileCollision(probe) && !commonThrow.CanPassSolidTile(room, probe)) Angle = 0xff;
+            if (_heavy ? weights.HeavyThrowBlocked(room, Position, Angle) :
+                room.NativeThrowTileCollision(probe) && !commonThrow.CanPassSolidTile(room, probe)) Angle = 0xff;
             // a newly blocked throw falls through objectApplySpeed with $ff,
             // clearing velocity scratch. Later $ff updates return above.
             Position = move(

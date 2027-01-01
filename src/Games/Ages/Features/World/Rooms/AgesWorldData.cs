@@ -14,7 +14,7 @@ public sealed class AgesWorldData
     private readonly byte[] _tilesetMetadata;
     private readonly byte[] _presentRoomPacks;
     private readonly byte[] _pastRoomPacks;
-    private readonly byte[] _roomsInAltWorld;
+    private readonly AlternateWorldFlags _alternateWorld = new(AgesGameContent.AssetRoot);
     private readonly byte[] _jabuFloodedFloors;
     private readonly Dictionary<int, byte[]> _groupTilesets = new();
     private readonly Dictionary<(int Group, int Room, int DataGroup, int LayoutGroup), OracleRoomData> _rooms = new();
@@ -46,7 +46,6 @@ public sealed class AgesWorldData
         _tilesetMetadata = ReadBytes(AgesGameContent.AssetRoot + "metadata/tilesets.bin", 128 * TilesetRecordSize);
         _presentRoomPacks = ReadBytes(AgesGameContent.AssetRoot + "groups/roomPacksPresent.bin", 256);
         _pastRoomPacks = ReadBytes(AgesGameContent.AssetRoot + "groups/roomPacksPast.bin", 256);
-        _roomsInAltWorld = ReadBytes(AgesGameContent.AssetRoot + "metadata/rooms_in_alt_world.bin", 256);
         _jabuFloodedFloors = ReadBytes(AgesGameContent.AssetRoot + "metadata/jabu_flooded_floors.bin", 3);
         Color[] commonBgPalette0 = LoadFourColorPalette(
             AgesGameContent.AssetRoot + "metadata/commonBgPalette0.bin");
@@ -133,11 +132,7 @@ public sealed class AgesWorldData
 
         int animationGroup = _tilesetMetadata[metadataOffset + 4];
         int activeCollisions = _tilesetMetadata[metadataOffset + 6];
-        byte tilesetFlags = _tilesetMetadata[metadataOffset + 7];
-        // bank2.s:updateTilesetFlagsForIndoorRoomInAltWorld skips group $00,
-        // and only sets (never clears) TILESETFLAG_PAST for flagged rooms.
-        if (group != 0 && (_roomsInAltWorld[group * 32 + room / 8] & (1 << (room & 7))) != 0)
-            tilesetFlags |= 0x80;
+        byte tilesetFlags = _alternateWorld.Apply(group, room, _tilesetMetadata[metadataOffset + 7]);
         string roomPath = GetRoomPath(layoutGroup, room);
 
         if (!_graphics.TryGetValue(tileset, out Image? graphics))

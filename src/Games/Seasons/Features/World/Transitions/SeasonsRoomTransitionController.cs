@@ -37,8 +37,9 @@ internal sealed partial class SeasonsRoomTransitionController : RoomTransitionCo
         const int substate = 0xd005, counter = 0xd006;
         if (initializing)
         {
-            _player.Face(Vector2I.Down);
-            _player.Visible = false;
+            // warpTransition7 moves in the room plane, with no vertical velocity.
+            _player.BeginRoomWarpFall(0, nativeWarpArrival: true, initialSpeedZ: 0);
+            _player.SetNativeLinkVisibilityBit(false);
             memory.SetWramByte(0xd004, Player.WarpingState);
             memory.SetWramByte(0xd009, 0x10);
             memory.SetWramByte(0xd010, ObjectSpeed.Speed100);
@@ -62,7 +63,7 @@ internal sealed partial class SeasonsRoomTransitionController : RoomTransitionCo
         switch (state)
         {
             case 1:
-                _player.Visible = true;
+                _player.SetNativeLinkVisibilityBit(true);
                 memory.SetWramByte(substate, 2);
                 memory.SetWramByte(counter, 0x30);
                 _entities.BeginScreenShake(0x10);
@@ -75,6 +76,8 @@ internal sealed partial class SeasonsRoomTransitionController : RoomTransitionCo
                 _sound.PlaySound(SoundId.SndSplash);
                 return false;
             case 3:
+                _player.EndRoomWarpFall();
+                memory.SetWramByte(substate, 0);
                 memory.SetWramByte(0xd004, 1);
                 memory.SetWramByte(0xd035, 0);
                 _player.SetScriptedLinkAnimationMode(0x10);

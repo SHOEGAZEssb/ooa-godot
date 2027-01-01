@@ -284,8 +284,25 @@ public sealed partial class ValidationRoot
                 native.SetNativeByte(s.Memory.FieldAddress("wActiveGroup"), 4);
                 native.SetNativeByte(s.Memory.FieldAddress("wActiveRoom"), (byte)room);
                 native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"), 1);
-                foreach (int offset in new[] { 0, 1, 2, 11, 13 })
-                    native[at + offset] = s.Memory.ReadWramByte(at + offset);
+                if (dungeon == 5)
+                {
+                    // group4Map8c and group4Mapa2 place the two shutters before INTERAC $20.
+                    // Preserve their physical slots so spawnitem gets the same first update.
+                    native[0xd240] = native[0xd340] = 1;
+                    native[0xd241] = native[0xd341] = 0x1e;
+                    native[0xd242] = 8;
+                    native[0xd24b] = 7;
+                    native[0xd342] = (byte)(room == boss ? 10 : 11);
+                    native[0xd34b] = (byte)(room == boss ? 0xa7 : 0x50);
+                    native[0xd440] = 1;
+                    native[0xd441] = InteractionId.DungeonScript;
+                    native[0xd442] = (byte)(room == boss ? 3 : 2);
+                    native[0xd44b] = 0x58;
+                    native[0xd44d] = 0x78;
+                }
+                else
+                    foreach (int offset in new[] { 0, 1, 2, 11, 13 })
+                        native[at + offset] = s.Memory.ReadWramByte(at + offset);
                 CompareDungeonScriptTasSlot(root._gameplaySession!, s.Link, native, at, "Seasons native dungeon script allocation");
                 bool Spawned(int id) => Enumerable.Range(2, ObjectSlotPool.Capacity - 2)
                     .Any(i => native[0xd040 + i * 256] != 0 && native[0xd041 + i * 256] == id);
@@ -293,7 +310,7 @@ public sealed partial class ValidationRoot
                 for (int tick = 0; tick < 80; tick++)
                 {
                     if (tick == 3) s.Entities.SetNativeRoomEnemyCount(0);
-                    native.SetNativeByte(s.Memory.FieldAddress("wNumEnemies"), dungeon == 4 ? (byte)(tick < 3 ? 1 : 0) : (byte)s.Entities.RoomEnemyCount);
+                    native.SetNativeByte(s.Memory.FieldAddress("wNumEnemies"), dungeon >= 4 ? (byte)(tick < 3 ? 1 : 0) : (byte)s.Entities.RoomEnemyCount);
                     native.AdvanceInteractions(s.FrameCounter);
                     app.Step(1, Vector2.Zero);
                     bool puff = s.Entities.Entities<StationaryDebrisEffect>().Any();
@@ -328,7 +345,7 @@ public sealed partial class ValidationRoot
                     continue;
                 }
                 var heart = s.Entities.Entities<GroundTreasurePickup>().Single();
-                FailIf(heart.Position != new Vector2(0x78, dungeon is 1 or 4 ? 0x58 : 0x88),
+                FailIf(heart.Position != new Vector2(0x78, dungeon is 1 or 4 or 5 ? 0x58 : 0x88),
                     $"Uncollected heart in $4:{room:x2} returned at {heart.Position}.");
                 s.Save.SetRoomFlag(4, room, OracleSaveData.RoomFlagItem);
                 Reload();

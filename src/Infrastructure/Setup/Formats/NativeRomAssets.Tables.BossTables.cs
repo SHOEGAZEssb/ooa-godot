@@ -8,7 +8,6 @@ internal sealed partial class NativeRomAssets
 {
     private void ReadBossTables()
     {
-        if (!_ages) return;
         const string profileHeader = "# profile\tvalues\tsource\n";
         var rows = new StringBuilder();
         void Row(string profile, string source, int[] values) =>
@@ -23,6 +22,22 @@ internal sealed partial class NativeRomAssets
         void Mask(string profile, string source, int id, bool part = false) =>
             Row(profile, source, Enumerable.Range(0, CollisionTypeCount)
                 .Select(i => CollisionBit(part ? "partActiveCollisions" : "enemyActiveCollisions", id, i)).ToArray());
+        if (!_ages)
+        {
+            rows.Append(profileHeader);
+            foreach (int id in new[] { 0x23, 0x24, 0x26 })
+            {
+                Mask($"active-{id:x2}", $"data/seasons/partActiveCollisions.s:part{id:x2}", id, part: true);
+                int mode = Operand("partData", id * 8 + 1) & 0x7f;
+                Values($"collision-{mode:x2}", "data/seasons/objectCollisionTable.s", "objectCollisionTable",
+                    CollisionTypeCount, mode * CollisionTypeCount);
+            }
+            ArrayData("fire-intervals", "object_code/common/parts/fallingFire.s", "table_554f", 4);
+            ArrayData("flame-radii", "object_code/seasons/parts/wallFlameShooterFlames.s", "partCode26@table_66d2", 3);
+            Table("objects/placed_part_tables", rows.ToString());
+            return;
+        }
+
         void Active(int id, bool part = false)
         {
             string type = part ? "part" : "enemy";

@@ -178,6 +178,11 @@ internal sealed class EnemyHandlerRegistry
         "omuai" => EnemyHandlerKind.Omuai,
         "mothula" => EnemyHandlerKind.Mothula,
         "agunima" => EnemyHandlerKind.Agunima,
+        "syger" => EnemyHandlerKind.Syger,
+        "digdogger" => EnemyHandlerKind.Digdogger,
+        "magunesu" => EnemyHandlerKind.Magunesu,
+        "armos-puzzle" => EnemyHandlerKind.ArmosPuzzle,
+        "wall-flame-shooter" => EnemyHandlerKind.WallFlameShooter,
         "gohma" => EnemyHandlerKind.Gohma,
         "rolling-spike-trap" => EnemyHandlerKind.RollingSpikeTrap,
         "leever" => EnemyHandlerKind.Leever,
@@ -296,7 +301,8 @@ internal sealed record EnemyHandlerDescriptor(
         (Handler != EnemyHandlerKind.KingMoblin || OracleAssetPack.GameFor(AssetRoot) == OracleGame.Ages) &&
         // Omuai reserves large-room pool tiles and Mothula owns both dungeon floors' defeat flags.
         Handler is not (EnemyHandlerKind.Aquamentus or EnemyHandlerKind.Omuai or EnemyHandlerKind.Mothula or
-            EnemyHandlerKind.Agunima or EnemyHandlerKind.Gohma or EnemyHandlerKind.RollingSpikeTrap) &&
+            EnemyHandlerKind.Agunima or EnemyHandlerKind.Gohma or EnemyHandlerKind.RollingSpikeTrap or
+            EnemyHandlerKind.Syger or EnemyHandlerKind.Digdogger or EnemyHandlerKind.ArmosPuzzle or EnemyHandlerKind.WallFlameShooter) &&
         (Handler != EnemyHandlerKind.Pincer || SubId == PincerCharacter.Spawner) &&
         (SupportsCombatSource || Handler is EnemyHandlerKind.TargetCartCrystal or EnemyHandlerKind.GreatFairy or
             EnemyHandlerKind.Beamos or EnemyHandlerKind.DekuScrub);
@@ -382,6 +388,11 @@ internal enum EnemyHandlerKind
     Omuai,
     Mothula,
     Agunima,
+    Syger,
+    Digdogger,
+    Magunesu,
+    ArmosPuzzle,
+    WallFlameShooter,
     Gohma,
     RollingSpikeTrap,
     Leever,

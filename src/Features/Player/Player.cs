@@ -585,7 +585,7 @@ public partial class Player : Node2D
 	internal bool IsRoomWarpFalling => _roomWarpFallActive;
 	internal bool RoomWarpFallCollapsed => _roomWarpFallCollapsed;
 	internal bool NativeDestinationFallRegistersRetained => _nativeRoomWarpFallAnimation &&
-		_roomWarpFallActive && !TrampolineActive;
+		_roomWarpFallActive && _trampolinePhase is TrampolinePhase.None or TrampolinePhase.Arrival;
 	internal int RoomWarpFallZ => _roomWarpFallZFixed >> 8;
 	// w1Link.zh is independent of wLinkInAir and collision-enable flags.
 	// Read the existing owner of each native movement state, without creating
@@ -1309,7 +1309,7 @@ public partial class Player : Node2D
 	/// <summary>
 	/// TRANSITION_DEST_FALL ($05) takes control above the field at speedZ=$0020 through landing and collapse.
 	/// </summary>
-	internal void BeginRoomWarpFall(int initialZ, bool nativeWarpArrival = false)
+	internal void BeginRoomWarpFall(int initialZ, bool nativeWarpArrival = false, int initialSpeedZ = RoomWarpFallInitialSpeedZ)
 	{
 		_newGameFallRenderer ??= new CutsceneSpriteRenderer(AssetRoot);
 		_newGameFallFrames ??= _linkItems.FallFrames;
@@ -1321,7 +1321,7 @@ public partial class Player : Node2D
 		_roomWarpFallFrame = 0;
 		_roomWarpFallFrameTicks = _newGameFallFrames[0].Duration;
 		_roomWarpFallZFixed = initialZ << 8;
-		_roomWarpFallSpeedZ = RoomWarpFallInitialSpeedZ;
+		_roomWarpFallSpeedZ = initialSpeedZ;
 		_roomWarpFallCollapsedCounter = 0;
 		_roomWarpFallActive = true;
 		_nativeRoomWarpFallAnimation = nativeWarpArrival;
@@ -2321,6 +2321,8 @@ public partial class Player : Node2D
 		if (_inventory.RuntimeState.ReadField("wLinkForceState")!=0 && !IsDying &&
 			(_raftRideControlled || NativeCutsceneControlled || !_companionRideControlled && NativeNormalStateForInteraction))
 		{
+			// linkState01 disables pushing before checking palette, scroll and force-state gates.
+			SetNativePushAnimationOverride(0x80);
 			bool sourceReturnBeforeRequest = _inventory.RuntimeState.ReadField("wPaletteThread_mode") != 0 ||
 				(_inventory.RuntimeState.ReadField("wScrollMode") & 0x0e) != 0;
 			if (_world.IsTransitioning || _world.NativePaletteChanging || sourceReturnBeforeRequest)
@@ -2816,6 +2818,25 @@ public partial class Player : Node2D
 		if (!retainAdjacentWalls)
 			ProbeNativeTopDownAdjacentWalls();
 
+		// linkState01@notInAir and the side-view path both end at animateLinkStanding
+		// after the magnet parent has supplied this update's displacement.
+		if (UsingMagnet && (_inventory.RuntimeState.ReadField("wMagnetGloveState") & MagnetMoving) != 0 &&
+			(!_topDownAirborne || _world.SideScrolling))
+		{
+			if (_world.SideScrolling)
+			{
+				// linkUpdateInAir_sidescroll starts a new fall on release.
+				_sideScrollAirborne = false;
+				_inventory.RuntimeState.SetField("wLinkInAir", 0);
+			}
+			_walking = false;
+			AdvanceGroundWalkAnimation(Vector2.Zero, movementLocked: true);
+			Position = OracleObjectMath.ToPixelPosition(_precisePosition);
+			if (!_world.CheckTileWarp(this)) _world.CheckRoomExit(this);
+			QueueRedraw();
+			return;
+		}
+
 		if (_minecartRideControlled)
 		{
 			// linkState01@notInAir writes c1 before the mounted direction
@@ -3305,14 +3326,14 @@ public partial class Player : Node2D
 		ApplyTopDownTileTypes();
 		// This is the actual source probe even though the scripted tail
 		// runs outside the host's AdvancePhysics publication scope.
-        ProbeNativeTopDownAdjacentWalls();
-        NativeWallProbePublished = _nativeWallProbeRetained = true;
-        RestoreNormalGroundFlags();
-        _walking = AdvanceTopDownInputMovement(direction, movementAllowed: true, adjacentWalls: NativeAdjacentWalls);
-        AdvanceGroundWalkAnimation(direction, movementLocked: false);
-        Position = OracleObjectMath.ToPixelPosition(_precisePosition);
-        QueueRedraw();
-    }
+		ProbeNativeTopDownAdjacentWalls();
+		NativeWallProbePublished = _nativeWallProbeRetained = true;
+		RestoreNormalGroundFlags();
+		_walking = AdvanceTopDownInputMovement(direction, movementAllowed: true, adjacentWalls: NativeAdjacentWalls);
+		AdvanceGroundWalkAnimation(direction, movementLocked: false);
+		Position = OracleObjectMath.ToPixelPosition(_precisePosition);
+		QueueRedraw();
+	}
 
 	internal void AdvanceCutsceneInput(Vector2I direction)
 	{
@@ -3912,14 +3933,14 @@ public partial class Player : Node2D
 				_drowning=false;_drownRespawning=false;_topDownDrownPhase=0;
 				_airborneLinkAnimationMode=AirborneLinkAnimationMode.None;
 				SetNativeLinkVisibilityBit(true);ResetLinkWalkAnimation(); // initLinkStateAndAnimateStanding sets visible bit7.
-                // The terminal state02 visit selects state01 but does not
-                // run its velocity handler. Keep the actual coordinate-copy
-                // angle and the prior speed only when its owner was known.
-                _nativeRespawnTerminalAngle = _nativeRespawnAnglePublished;
-                if (!_world.SideScrolling && _nativeRespawnAnglePublished &&
-                    _nativeRespawnRetainedSpeed == _topDownMovementSpeedRaw)
-                    _nativePlanarMotionPublished = true;
-                _nativeRespawnRetainedSpeed = null;
+				// The terminal state02 visit selects state01 but does not
+				// run its velocity handler. Keep the actual coordinate-copy
+				// angle and the prior speed only when its owner was known.
+				_nativeRespawnTerminalAngle = _nativeRespawnAnglePublished;
+				if (!_world.SideScrolling && _nativeRespawnAnglePublished &&
+					_nativeRespawnRetainedSpeed == _topDownMovementSpeedRaw)
+					_nativePlanarMotionPublished = true;
+				_nativeRespawnRetainedSpeed = null;
 			}
 			_walking=false;QueueRedraw();
 		}
@@ -4267,6 +4288,7 @@ public partial class Player : Node2D
 
 	private void UpdateFacing(Vector2 input)
 	{
+		if (UsingMagnet) return;
 		_facing = FacingForInput(_facing, input);
 	}
 
@@ -4555,6 +4577,12 @@ public partial class Player : Node2D
 		else if (handler is TerrainType.Hole or TerrainType.WarpHole &&
 			memory.ReadField("wLastActiveTileType") == (byte)type && previousPosition != memory.ReadField("wActiveTilePos"))
 			memory.SetField("wStandingOnTileCounter",0x0e);
+		if (handler == TerrainType.Stump)
+		{
+			// @tileType_stump clears collision until @notInAir restores it.
+			NativeAdjacentWalls = byte.MaxValue;
+			SetNativeLinkCollisionEnabled(false);
+		}
 		if (handler == TerrainType.Vines)
 		{
 			// commonCode.s:linkApplyTileTypes@tileType_vines.
@@ -4877,9 +4905,9 @@ public partial class Player : Node2D
 		// Mounted post handlers have independent visibility/terrain writes.
 		if (!previous.Known || NativeDispatchId != SpecialObjectId.Link ||
 			(NativeDispatchState is not (1 or 2 or 4 or 7 or 8 or 0x0b or 0x12) &&
-            !(NativeDispatchState == 0x0c && WallmasterGrabSubstate >= 1) &&
+			!(NativeDispatchState == 0x0c && WallmasterGrabSubstate >= 1) &&
 			 !(NativeDispatchState == 0x0d && EnemyGrabSubstate == 1) &&
-             !(NativeDispatchState == WarpingState && (_world.NativeWalkingWarpCounter.HasValue || _world.NativeLinkFadeSourceWarp))) || _companionRideControlled ||
+			 !(NativeDispatchState == WarpingState && (_world.NativeWalkingWarpCounter.HasValue || _world.NativeLinkFadeSourceWarp))) || _companionRideControlled ||
 			_inventory.RuntimeState.ReadWramByte(0xd01a) != previous.Value) return;
 		NativeLinkVisibilityPublished = true;
 	}

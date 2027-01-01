@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
         {
             root.Initialize(save);
             root.Step(241,batched); root.Step(1,batched,"inventory"); root.Step(9,batched);
-            root.Step(1,batched,"inventory"); root.Step(32,batched);
+            root.OpenFileSelectFromTitle(batched);
             root.Step(1,batched,"inventory"); root.Step(1,batched);
             root.Step(1,batched,"inventory"); root.Step(32,batched);
             root.CompleteSavedGameLoading(batched);

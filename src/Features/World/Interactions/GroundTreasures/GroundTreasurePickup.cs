@@ -171,7 +171,9 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
                 InitializeGraphicsState();
                 return;
             case PickupState.Spawning:
-                if (Record.SpawnMode is TreasureSpawnMode.Instant or TreasureSpawnMode.FromUnderwater)
+                // @spawnMode4 stays hidden in state 1 until a diving contact grants it.
+                if (Record.SpawnMode == TreasureSpawnMode.FromUnderwater) return;
+                if (Record.SpawnMode == TreasureSpawnMode.Instant)
                     _state = PickupState.Waiting;
                 else if (Record.SpawnMode == TreasureSpawnMode.Puff)
                     UpdatePuffSpawn();
@@ -287,6 +289,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         if (Record.SpawnMode == TreasureSpawnMode.FromUnderwater && !player.TopDownDiving)
             return false;
         bool collectible = _state == PickupState.Waiting ||
+            Record.SpawnMode == TreasureSpawnMode.FromUnderwater && _state == PickupState.Spawning ||
             (Record.SpawnMode == TreasureSpawnMode.FromScreenTop &&
              _state == PickupState.Spawning && _spawnSubstate == 2);
         if (!collectible || Finished || player.CutsceneControlled && !player.NativeState08Active)
