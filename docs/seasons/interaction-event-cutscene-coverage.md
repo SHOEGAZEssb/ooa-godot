@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 91 | 75 | 59 | 7 | 232 |
-| Expanded placed interaction contexts | 634 | 4 | 397 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 93 | 75 | 57 | 7 | 232 |
+| Expanded placed interaction contexts | 636 | 4 | 395 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -174,10 +174,10 @@
 | `$8c` | [flyingRooster](../../external/oracles-disasm/object_code/seasons/interactions/flyingRooster.s) | `$00-$01` | — | — | 1 | R | Bracelet pickup, flight, landing, return and the `$80` fall helper. |
 | `$8d` | [sunkenCityNpcs](../../external/oracles-disasm/object_code/seasons/interactions/sunkenCityNpcs.s) | `$00-$03` | — | — | 1 | R | Master Diver plaque exchange and Flippers reward |
 | `$8e` | [8e](../../external/oracles-disasm/object_code/seasons/interactions/8e.s) | — | — | — | 1 | R | Fickle-girl wand |
-| `$8f` | [oldManWithJewel](../../external/oracles-disasm/object_code/seasons/interactions/oldManWithJewel.s) | `$00` | — | — | 0 | M | — |
-| `$90` | [jewelHelper](../../external/oracles-disasm/object_code/seasons/interactions/jewelHelper.s) | `$00-$07` | — | — | 1 | P | Underwater Pyramid Jewel or linked rupees `$01`, X-shaped Jewel torch bridge `$02` and buried Moldorm `$03`, Gasha Seed chest or linked Vire encounter `$06` and Pyramid Jewel pickup `$07` |
+| `$8f` | [oldManWithJewel](../../external/oracles-disasm/object_code/seasons/interactions/oldManWithJewel.s) | `$00` | — | — | 0 | R | Five-Essence threshold, Round Jewel grant and persistent dialogue |
+| `$90` | [jewelHelper](../../external/oracles-disasm/object_code/seasons/interactions/jewelHelper.s) | `$00-$07` | — | — | 1 | P | Four-jewel Tarm gate `$00`, underwater Pyramid Jewel or linked rupees `$01`, X-shaped Jewel torch bridge `$02` and buried Moldorm `$03`, Gasha Seed chest or linked Vire encounter `$06` and Pyramid Jewel pickup `$07` |
 | `$91` | [bubble](../../external/oracles-disasm/object_code/common/interactions/bubble.s) | — | — | — | 2 | M | — |
-| `$92` | [jewel](../../external/oracles-disasm/object_code/seasons/interactions/jewel.s) | — | — | — | 1 | M | — |
+| `$92` | [jewel](../../external/oracles-disasm/object_code/seasons/interactions/jewel.s) | — | — | — | 1 | R | Four inserted gate graphics `$00-$03` |
 | `$93` | [makuSeed](../../external/oracles-disasm/object_code/seasons/interactions/makuSeed.s) | `$00` | — | — | 1 | P | Falling seed `$01`; placed `$00` missing |
 | `$94` | [ghastlyDoll](../../external/oracles-disasm/object_code/seasons/interactions/ghastlyDoll.s) | — | — | — | 1 | R | Lon Lon Egg to Ghastly Doll trade |
 | `$95` | [kingMoblin](../../external/oracles-disasm/object_code/seasons/interactions/kingMoblin.s) | `$00` | — | — | 4 | R | House `$00-$02`, Keep toll and escape `$03-$04`, rescue `$05` |
@@ -317,7 +317,7 @@
 | `0:5d` | [R] `$71:$02/v$00` companionScripts<br>[R] `$71:$08/v$00` companionScripts<br>[R] `$36:$80/v$00` miscNpcs<br>[R] `$36:$83/v$00` miscNpcs<br>[R] `$8b:$01/v$00` sunkenCityNpcs<br>[R] `$8b:$02/v$00` sunkenCityNpcs<br>[R] `$8b:$03/v$00` sunkenCityNpcs<br>[R] `$8b:$04/v$00` sunkenCityNpcs<br>[R] `$2e:$00/v$00` fickleGirl<br>[R] `$2e:$01/v$00` fickleGirl<br>[R] `$2e:$04/v$00` fickleGirl |
 | `0:5e` | [R] `$3e:$30/v$00` miscBoyNpcs<br>[R] `$3e:$31/v$00` miscBoyNpcs<br>[R] `$3e:$32/v$00` miscBoyNpcs<br>[R] `$3e:$33/v$00` miscBoyNpcs<br>[R] `$3e:$34/v$00` miscBoyNpcs<br>[R] `$8a:$01/v$00` sunkenCityNpcs<br>[R] `$b8:$01/v$00` ambi |
 | `0:60` | [R] `$22:$02/v$00` makuCutscenes |
-| `0:63` | [R] `$98:$00/v$00` woodenTunnel<br>[M] `$90:$00/v$00` jewelHelper |
+| `0:63` | [R] `$98:$00/v$00` woodenTunnel<br>[R] `$90:$00/v$00` jewelHelper |
 | `0:64` | [R] `$5f:$06/v$00` companionSpawner |
 | `0:66` | [R] `$98:$01/v$00` woodenTunnel<br>[M] `$6b:$1a/v$00` miscellaneous1 |
 | `0:6d` | [R] `$2e:$02/v$00` fickleGirl<br>[R] `$2e:$03/v$00` fickleGirl<br>[R] `$5f:$04/v$00` companionSpawner<br>[R] `$71:$05/v$00` companionScripts<br>[R] `$76:$00/v$00` sunkenCityBullies<br>[R] `$76:$01/v$00` sunkenCityBullies<br>[R] `$76:$02/v$00` sunkenCityBullies |
@@ -489,7 +489,7 @@
 | `1:91` | [R] `$89:$00/v$00` vasu<br>[P] `$89:$01/v$00` vasu (no-cable timeout)<br>[R] `$89:$06/v$00` vasu<br>[R] `$e5:$00/v$00` ringHelpBook<br>[R] `$e5:$01/v$00` ringHelpBook |
 | `1:92` | [R] `$ac:$00/v$00` bipinBlossomFamilySpawner |
 | `1:93` | [R] `$4c:$01/v$00` miscStatusObjects<br>[R] `$4c:$01/v$00` miscStatusObjects<br>[R] `$ac:$01/v$00` bipinBlossomFamilySpawner |
-| `1:94` | [M] `$8f:$00/v$00` oldManWithJewel |
+| `1:94` | [R] `$8f:$00/v$00` oldManWithJewel |
 | `1:95` | [R] `$6a:$00/v$00` danceHallMinigame |
 | `1:96` | [R] `$30:$23/v$00` subrosian |
 | `1:97` | [M] `$34:$00/v$00` subrosianSmiths<br>[M] `$34:$01/v$00` subrosianSmiths<br>[M] `$a4:$00/v$00` subrosianSmithy |
@@ -841,6 +841,8 @@
 | Golden Subrosian `$30:$25` in `$1:$69` | `ValidateSeasonsGoldenSubrosianRom` stages room entry, linked status, Autumn Temple and Bomb Flower flags, game ID, choices and textbox closure. Both update schedules compare slot deletion, approach, sprite pixels, refusal, repeat prompts, all five Plen secret symbols, flag `$67`, control release and re-entry against Seasons. |
 | Sign Ring `$30:$26` in `$3:$a9` | `ValidateSeasonsSignsRom` stages sign totals, room entry, textbox dismissal and slot pressure. It compares approach, first and repeat text, the fake reset, reward timing, control and re-entry against Seasons. `ValidateFakeResetMenuRom` checks menu pixels and sound requests against both ROMs with a direct menu fixture for Ages. |
 | Furnace `$53:$01` and `$6b:$22` in `$3:$8e` | `ValidateSeasonsFurnaceRom` stages the temple flag, inventory, starting positions, text choices and dismissal, and full interaction and part pools. Both update schedules compare the approach, refusal, dance, sprite pixels, thrown ores, furnace tiles, explosion, RNG, sound requests, control release and Hard Ore pickup against Seasons. Re-entry includes the northward scroll from `$3:$9e` with both outgoing workers present. |
+| Tarm gate `$90:$00`, jewels `$92:$00-$03` in `$0:63` | `ValidateSeasonsTarmJewelGateRom` compares all four consumed jewels, physical slots, coordinates, control, dialogue, counters, layout and solved re-entry with the native room. |
+| Round Jewel `$8f:$00` in `$1:94` | `ValidateSeasonsRoundJewelRom` checks four and five Essences, state-zero latching, original dialogue and actor pixels, one reward, flags and re-entry. |
 | Underwater `$90:$01` in `$7:e5` (canonical `$5:e5`) | The Seasons TAS covers the unlinked Pyramid Jewel spawn and pickup. The linked 100-rupee reward remains unverified. |
 | Western Coast `$90:$03` and [buried Moldorm](../../external/oracles-disasm/object_code/seasons/parts/buriedMoldorm.s) `$2b:$00` in `$0:$f4` | `ValidateSeasonsJewelMoldormRom` stages spring, Slingshot shots from `$36` and lethal damage after the head emerges. It compares Ember and Mystery Seed hits, full pools, puff timing, tile pixels, sound requests, music, chest pickup and re-entry against Seasons. `ValidateSharedMoldormRom` checks that dungeon deaths leave `$cfc0` unchanged in both games. |
 | Western Coast `$90:$02` in `$0:$e4` | `ValidateSeasonsJewelBridgeRom` stages spring, a Slingshot and Link at `$57` with enemies held. It compares a full part pool, Ember Seed contact, flag `$40`, flame and bridge pixels, tile timing, sound requests and solved re-entry against Seasons. `ValidateAgesOverworldTorchRom` stages a permanent torch in Ages group zero. `ValidateSharedSandCrabRom` compares the `$1a:$00` pairs in `$0:$e4/$e5` and Ages `$0:$b9`, including RNG, movement, sprite pixels and scroll initialization. |
