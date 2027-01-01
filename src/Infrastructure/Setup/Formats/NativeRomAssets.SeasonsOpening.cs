@@ -75,6 +75,13 @@ internal sealed partial class NativeRomAssets
         foreach (int index in new[] { 7, 14 })
         for (int i = 0; i < 2; i++)
             rows.Append($"d9\tgate-tile\t{_rom[gate + index] + i:x3}\t{_rom[gate + (index == 7 ? 10 : 16)] + (index == 7 ? 0 : i):x2}\t00\t{change}d9\n");
+        int tarm = _symbols["tileReplacement_group0Map63"];
+        // tileReplacement_group0Map63 writes the same open metatile in two rows on flag80.
+        if (_rom[tarm + 6] != 0x21 || _rom[tarm + 9] != 0x3e || _rom[tarm + 13] != 0x2e)
+            throw new System.IO.InvalidDataException("tileReplacement_group0Map63: expected gate layout writes.");
+        foreach (int index in new[] { 7, 14 })
+        for (int i = 0; i < 2; i++)
+            rows.Append($"63\tgate-tile\t{_rom[tarm + index] + i:x3}\t{_rom[tarm + 10]:x2}\t00\t{change}63\n");
         int door = _symbols["tileReplacement_group0Map7f"];
         rows.Append($"7f\tseason-tile\t{_rom[door + 7]:x3}\t{_rom[door + 10]:x2}\t{_rom[door + 4]:x2}\t{change}7f\n");
         Table("world/scenery", rows.ToString());

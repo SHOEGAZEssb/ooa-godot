@@ -540,6 +540,8 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSeasonsLinkedSecretGiversRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsMrWriteRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsJewelBridgeRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsRoundJewelRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSeasonsTarmJewelGateRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSeasonsJewelMoldormRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateAgesOverworldTorchRom, requiresRom: true);
         RunIsolatedValidation(ValidateSpiritsGraveTorchScriptRom, requiresRom: true);
@@ -718,6 +720,7 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSeasonsSnakesRemainsPolsVoiceRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedPolsVoiceBombRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedBuzzBlobBeamRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedBuzzBlobSwordEdgeRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBuzzBlobBombRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedBuzzBlobEmberRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedLikeLikeRom, requiresRom: true, usesAgesFixture: false);

@@ -120,6 +120,7 @@ variants 9d impa.s:table_5ec8 02 0 1
 variants bc bc_bd_be.s:bcScripts 01 0 2
 variants bd bc_bd_be.s:bdScripts 01 0 2
 variants be bc_bd_be.s:beScripts 01 0 2
+direct 8f scripts/seasons/scripts.s:oldManWithJewelScript 00 0 oldManWithJewelScript
 variants 99 oldManWithRupees.s:table_587b 00 0 8
 states 6c subrosiansHiding.s:table_6931 01 0 6
 states 6d subrosiansHiding.s:strangeBrothersSubId2@table_6a96 01 0 7

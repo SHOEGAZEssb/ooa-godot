@@ -98,6 +98,14 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             SetHighTextIndex(piratianAndAmbiPage);
         }
         if(id is 0x8a or 0x8b or 0x8d)WriteByte(0x49,4);
+        if (id == SeasonsInteractionId.OldManWithJewel)
+        {
+            // oldManWithJewel.s snapshots the essence count in var38 on initialization.
+            const int jewelTextPage = 0x36, essenceGate = 0x78, requiredEssences = 5, initialAnimation = 2;
+            SetHighTextIndex(jewelTextPage);
+            WriteByte(essenceGate, System.Numerics.BitOperations.PopCount((uint)_session.Inventory.Essences) >= requiredEssences ? 1 : 0);
+            SetAnimation(initialAnimation);
+        }
         if (id == SeasonsInteractionId.OldManWithRupees)
         {
             // oldManWithRupees.s initializes the text page and overrides the placement.
@@ -225,7 +233,8 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
             if (_source.Id == 0x32 && !Finished) Entity.AnimateAsNpcOneUpdate(frame.Player);
         }
         else if (_source.Id != 0x9d) Script.AdvanceObjectUpdate(frame.Player);
-        if (_source.Id == SeasonsInteractionId.OldManWithRupees) Entity.FaceLinkAndAnimateOneUpdate(frame.Player);
+        if (_source.Id is SeasonsInteractionId.OldManWithJewel or SeasonsInteractionId.OldManWithRupees)
+            Entity.FaceLinkAndAnimateOneUpdate(frame.Player);
         if(_source.Id is 0x8a or 0x8b or 0x8d)Entity.AnimateAsNpcOneUpdate(frame.Player);
         return false;
     }

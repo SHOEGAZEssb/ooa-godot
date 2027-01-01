@@ -3,6 +3,68 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateSharedBuzzBlobSwordEdgeRom()
+    {
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+            WithGameplayCheckpoint(game, (root, batched) =>
+            {
+                if (game == OracleGame.Ages) root.LoadDebugRoom(0, 0x43);
+                else root._seasonsGameplay!.LoadRoom(0x58, season: 1);
+                var session = root._gameplaySession!;
+                var entities = session.Entities;
+                var link = root._scene.Player;
+                var adapter = entities.EntityAdapters<BuzzBlobRoomEntity>().Single();
+                var blob = (BuzzBlobCharacter)adapter.Node;
+                foreach (var actor in entities.EntityAdapters<IRoomEntity>().Where(actor => !ReferenceEquals(actor, adapter)).ToArray())
+                    entities.RetireEntity(actor);
+                link.WarpTo(new(32, 32));
+                var native = SharedNativeEnemyReference(session.Rooms, link, EnemyId.Buzzblob);
+                int physicalSlot = entities.EnemySlots.IndexOf(adapter);
+                int at = 0xd080 + physicalSlot * 256;
+                var random = entities.Random.CaptureState();
+                native[0xff94] = random.Rng1;
+                native[0xff95] = random.Rng2;
+                native[0xcd00] = 1;
+                native[at] = 1;
+                native[at + 1] = EnemyId.Buzzblob;
+                native.Word(at + 10, (int)(blob.Position.Y * 256));
+                native.Word(at + 12, (int)(blob.Position.X * 256));
+                var app = new ApplicationValidationFixture(root);
+                app.Step(3, Vector2.Zero, batched: batched,
+                    afterUpdate: () => native.AdvanceEnemies(entities.FrameCounter));
+                FailIf(blob.State != 9 || native[at + 4] != 9,
+                    $"{game}: Buzz Blob must be roaming before the collision test.");
+                var position = blob.Position.Floor() + new Vector2(0.75f, 0);
+                blob.Position = position;
+                native.Word(at + 10, (int)(position.Y * 256));
+                native.Word(at + 12, (int)(position.X * 256));
+                const int itemRadius = 6, electricShock = 0xa0;
+                int sum = itemRadius + blob.NativeCollisionRadiusX;
+                var radius = Vector2.One * itemRadius;
+                var spawns = new List<RoomEntitySpawn>();
+
+                // collisionEffects.s compares position high bytes. A fractional
+                // enemy center cannot admit the excluded positive edge, and
+                // it cannot reject the included negative edge.
+                foreach (bool expected in new[] { false, true })
+                {
+                    Vector2 center = new((int)position.X + (expected ? -sum : sum), position.Y);
+                    native.CheckDeclaredItemCollision(ItemCollisionType.L1Sword, 2, center, -2, itemRadius, ItemId.Sword);
+                    bool accepted = adapter.ApplySwordHit(new(center - radius, radius * 2), link.Position,
+                        2, EnemyKnockbackStrength.Normal, spawns);
+                    bool nativeAccepted = native[at + 0x2a] == electricShock;
+                    FailIf(nativeAccepted != expected || accepted != nativeAccepted,
+                        $"{game}: sword edge {center.X} at {blob.Position.X}, accepted {accepted}/ROM {nativeAccepted}, expected {expected}.");
+                }
+                adapter.UpdateFrame(new RoomEntityFrame(link, entities.FrameCounter, false), spawns);
+                native.AdvanceEnemies(entities.FrameCounter);
+                FailIf(!link.ElectricShockActive || blob.State != 0x0a || blob.State != native[at + 4] ||
+                    blob.Counter != native[at + 6],
+                    $"{game}: accepted edge countdown: Link {link.ElectricShockActive}, state {blob.State}/ROM {native[at + 4]}, counter {blob.Counter}/ROM {native[at + 6]}, status ${native[at + 0x2a]:x2}, position {position}.");
+            });
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateSharedBuzzBlobEmberRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })

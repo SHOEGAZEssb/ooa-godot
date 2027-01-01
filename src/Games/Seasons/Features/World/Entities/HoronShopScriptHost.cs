@@ -10,7 +10,6 @@ internal sealed class HoronShopScriptHost(HoronShopkeeper keeper, SeasonsGamepla
     public override int ReadMemory(string binding) => binding switch
     {
         "Interaction.var37" => Owner.ReadByte(HoronShopkeeper.Product),
-        "Interaction.var38" => Owner.ReadByte(HoronShopkeeper.AlreadyOwned),
         "Interaction.var3e" => Owner.ReadByte(HoronShopkeeper.Member),
         "wShopHaveEnoughRupees" => Session.Memory.ReadField(binding),
         _ => base.ReadMemory(binding)

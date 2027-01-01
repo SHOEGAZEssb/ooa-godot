@@ -42,6 +42,7 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
     {
         if (binding.StartsWith("cfc0bit", StringComparison.Ordinal))
             return (Session.Memory.ReadField("wTmpcfc0") >> int.Parse(binding[7..])) & 1;
+        if (binding == "Interaction.var38") return Owner.ReadByte(0x78);
         if(binding.Length==3 && binding[0]=='$')return Owner.ReadByte(Hex(binding));
         if (binding == "wNumTorchesLit" && _torches != null) return _torches.LitCount;
         if (binding == "wIsLinkedGame") return IsLinkedGame ? 1 : 0;

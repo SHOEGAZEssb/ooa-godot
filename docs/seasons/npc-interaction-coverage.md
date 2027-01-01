@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 261 | Implemented for this record with a traced production path and named regression. |
+| **I** | 262 | Implemented for this record with a traced production path and named regression. |
 | **P** | 2 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 51 | No production route for this placement. |
+| **M** | 50 | No production route for this placement. |
 | **Total** | **314** | 150 rooms and 273 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 36 | 0 | 36 |
-| Specialized native interaction | 216 | 72 | 288 |
+| Specialized native interaction | 217 | 72 | 289 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 51 | 0 | 51 |
+| No production owner | 50 | 0 | 50 |
 | **Total** | **314** | **72** | **386** |
 
 ## Bipin and Blossom family variants
@@ -122,7 +122,7 @@
 | `1:8e` | [I] `$53:$01/v$00` headSmelter (`ValidateSeasonsFurnaceRom`)<br>[I] `$30:$04/v$00` subrosian<br>[I] `$30:$05/v$00` subrosian |
 | `1:8f` | [M] `$5c:$00/v$00` lavaSoupSubrosian |
 | `1:91` | [I] `$89:$00/v$00` vasu<br>[P] `$89:$01/v$00` vasu (no-cable timeout)<br>[I] `$89:$06/v$00` vasu<br>[I] `$e5:$00/v$00` ringHelpBook<br>[I] `$e5:$01/v$00` ringHelpBook |
-| `1:94` | [M] `$8f:$00/v$00` oldManWithJewel |
+| `1:94` | [I] `$8f:$00/v$00` oldManWithJewel |
 | `1:95` | [I] `$6a:$01/v$00` danceHallMinigame<br>[I] `$6a:$02/v$00` danceHallMinigame<br>[I] `$6a:$02/v$00` danceHallMinigame<br>[I] `$6a:$02/v$00` danceHallMinigame<br>[I] `$6a:$02/v$00` danceHallMinigame<br>[I] `$6a:$02/v$00` danceHallMinigame<br>[I] `$6a:$02/v$00` danceHallMinigame<br>[I] `$6a:$02/v$00` danceHallMinigame<br>[I] `$6a:$02/v$00` danceHallMinigame<br>[I] `$6a:$02/v$00` danceHallMinigame |
 | `1:96` | [I] `$30:$23/v$00` subrosian |
 | `1:97` | [M] `$34:$00/v$00` subrosianSmiths<br>[M] `$34:$01/v$00` subrosianSmiths<br>[M] `$a4:$00/v$00` subrosianSmithy |

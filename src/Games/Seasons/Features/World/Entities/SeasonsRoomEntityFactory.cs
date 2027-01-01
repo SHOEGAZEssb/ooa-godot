@@ -520,6 +520,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         { Id: SeasonsInteractionId.Miscellaneous1, SubId: SeasonsMasterDiverPuzzle.SubId } =>
             static (factory, row, room) => new SeasonsMasterDiverPuzzle(factory.Session, row, room,
                 factory.TalkNpcs.Program(row.Id, row.SubId, 0)),
+        { Id: SeasonsInteractionId.JewelHelper, SubId: SeasonsJewelGate.SubId } =>
+            static (factory, row, room) => new SeasonsJewelGate(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.JewelHelper, SubId: SeasonsUnderwaterJewel.SubId } =>
             static (factory, row, room) => new SeasonsUnderwaterJewel(factory.Session, row, room,
                 CutsceneCommandCatalog.Load(factory.AssetRoot + "cutscenes/jewel_underwater.tsv")),

@@ -59,7 +59,7 @@ internal sealed class BuzzBlobRoomEntity : CombatEnemyRoomEntityAdapter<BuzzBlob
     public override bool ApplySwordHit(Rect2 hitbox, Vector2 sourcePosition,
         int damage, EnemyKnockbackStrength knockbackStrength, ICollection<RoomEntitySpawn> spawns)
     {
-        if (SeedBurning || !hitbox.Intersects(Entity.CollisionBounds) || !Entity.BeginShock())
+        if (SeedBurning || !RoomEntityManager.ObjectCollisionXYOverlaps(Entity.CollisionBounds, hitbox) || !Entity.BeginShock())
             return false;
         _shockLink = true;
         return true;
