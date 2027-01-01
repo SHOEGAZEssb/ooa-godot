@@ -27,6 +27,7 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         _session = session; _data = data; _source = source; _room = room;
         if (IsGoldenSubrosian || source.Id is SeasonsInteractionId.MiscBoy or SeasonsInteractionId.Bird
             or SeasonsInteractionId.FickleOldMan or SeasonsInteractionId.Impa or SeasonsInteractionId.LinkedSecretGivers
+            or SeasonsInteractionId.OldManWithJewel or SeasonsInteractionId.Din or 0x4e
             or 0x2e or 0x8a or 0x8b or 0x8d)
             InitializationGraphics = PendingGraphics;
         if(npc is KnowItAllBirdCharacter bird)
@@ -40,6 +41,8 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
     }
     private byte? PendingGraphics()
     {
+        // din.s and dinDancingEvent.s load graphics even for post-story variants
+        // that delete immediately; oldManWithJewel.s loads before script setup.
         // bird.s, fickleOldMan.s and subrosian.s load graphics before evaluating visibility.
         // impa.s first checks FinishedGame, but evaluates subtype gates after loading.
         if (_source.Id == SeasonsInteractionId.Impa && _session.Save.HasGlobalFlag(SeasonsGlobalFlag.FinishedGame))

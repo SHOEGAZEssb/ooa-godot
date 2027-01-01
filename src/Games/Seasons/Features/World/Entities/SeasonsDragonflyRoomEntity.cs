@@ -3,9 +3,13 @@ namespace Oracles;
 internal sealed class SeasonsDragonflyRoomEntity(DragonflyCharacter actor, RoomEntityManager owner, int flags)
     : RoomEntityAdapter<DragonflyCharacter>(actor, actor.SetTransitionDrawOffset, NativeObjectPool.Enemy),
         IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity, IScreenTransitionPreloadRoomEntity,
-        INativeEnemyCounter1RoomEntity
+        INativeEnemyCounter1RoomEntity, INativeObjectGraphicsInitialization
 {
     private const int Autumn = 0x02; // constants/seasons/seasons.s: SEASON_AUTUMN
+    // enemyStandardUpdate loads graphics before dragonfly_state0 tests the season.
+    public bool GraphicsOnlyOnRoomArrival => false;
+    public byte? PendingGraphicsHeader => Entity.InitializationPending
+        ? EnemyDefinitionDatabase.For(owner.AssetRoot).GraphicsHeader(0x53) : null;
     public bool Finished => Entity.IsDead;
     public bool CountsAsEnemy => !Finished && (flags & EnemyCombatSourceDescriptor.Uncounted) == 0;
     public int Counter1 { get => Entity.Counter; set => Entity.Counter = value; }
