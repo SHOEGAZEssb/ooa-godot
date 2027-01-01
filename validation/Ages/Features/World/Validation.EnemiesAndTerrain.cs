@@ -4579,7 +4579,7 @@ public sealed partial class ValidationRoot
             octorok,
             database.EnemyHandlers.ResolveHandler(octorokSource)
                 .CombatSource(octorokSource, killableEnemyIndex: 1),
-            sounds.Add);
+            sounds.Add, _entities);
         int linkHealth = shieldPlayer.HealthQuarters;
         adapter.HandleLinkContact(shieldPlayer);
         adapter.HandleLinkContact(shieldPlayer);
@@ -4856,7 +4856,7 @@ public sealed partial class ValidationRoot
         waterEnemy.SetStateForValidation(
             OctorokState.Standing, counter1: 1000);
         var waterAdapter = new OctorokRoomEntity(
-            waterEnemy, octorokCombat, _sound.PlaySound);
+            waterEnemy, octorokCombat, _sound.PlaySound, _entities);
         waterEnemy.UpdateFrame(_player.Position);
         FailIf(
             !waterEnemy.IsDead || !waterEnemy.DiedInHazard ||
@@ -4901,7 +4901,7 @@ public sealed partial class ValidationRoot
         holeEnemy.SetStateForValidation(
             OctorokState.Standing, counter1: 1000);
         var holeAdapter = new OctorokRoomEntity(
-            holeEnemy, octorokCombat, _sound.PlaySound);
+            holeEnemy, octorokCombat, _sound.PlaySound, _entities);
         int initialAnimationFrame = holeEnemy.CurrentAnimationFrame;
         int fallSounds =
             _sound.PlayRequestsFor(SoundId.SndFallInHole);

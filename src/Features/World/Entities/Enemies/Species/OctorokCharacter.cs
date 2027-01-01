@@ -18,6 +18,15 @@ public partial class OctorokCharacter : EnemyCharacter, ITerrainShadowSource
     private int _stunCounter;
     private int _stunZFixed;
     private int _stunSpeedZ;
+    private bool _burnCollisionDisabled;
+    internal int ZFixed { get => _stunZFixed; set => _stunZFixed = value; }
+    internal override bool NativeCollisionEnabled => !_burnCollisionDisabled && base.NativeCollisionEnabled;
+    internal void BeginSeedStatus(bool ember, int damage)
+    {
+        _stunCounter = ApplySeedDamageStatus(ember, damage);
+        if (ember && Health == 0) _burnCollisionDisabled = true;
+    }
+    internal void EnterGaleState() { _state = OctorokState.Gale; _stunCounter = 0; }
 
     public OctorokRecord Record { get; private set; }
     internal OctorokState State => _state;
@@ -67,6 +76,7 @@ public partial class OctorokCharacter : EnemyCharacter, ITerrainShadowSource
         _state = OctorokState.Uninitialized;
         _counter1 = _walkCounter = _angle = 0;
         _stunCounter = _stunZFixed = _stunSpeedZ = 0;
+        _burnCollisionDisabled = false;
         _scentAttraction.Initialize(0);
         Visible = false;
     }
@@ -119,6 +129,7 @@ public partial class OctorokCharacter : EnemyCharacter, ITerrainShadowSource
             return false;
         if (CheckHazards())
             return false;
+        if (Health == 0) { Finish(); return false; }
 
         if (stunned)
         {
@@ -284,6 +295,7 @@ internal enum OctorokState
 {
     Uninitialized = 0,
     FollowingScentSeed = 4,
+    Gale = 5,
     Deciding = 8,
     Standing = 9,
     Walking = 10,
