@@ -296,7 +296,10 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
         if (_source.Id == 0x3e && _source.SubId >> 4 == 1 && _selectedState >= 2)
         {
             if (ReadByte(0x45) == 0) { WriteByte(0x45,1); SetZFixed(0); SetSpeedZ(-0xc0); }
-            AdvanceScriptedJump(0x20);
+            // bird.s:updateSpeedZ falls through to beginJump on landing.
+            // Rearm this repeating hop on its landing visit, rather than
+            // leaving the child permanently grounded after the first arc.
+            if (AdvanceScriptedJump(0x20)) SetSpeedZ(-0xc0);
         }
         return false;
     }

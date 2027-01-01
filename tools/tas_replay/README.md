@@ -30,7 +30,7 @@ hash from the reviewed Seasons baseline.
 $tas = 'tools/tas_replay'
 $run = Join-Path ([IO.Path]::GetTempPath()) "oracle-tas-$([guid]::NewGuid())"
 $cache = Join-Path ([IO.Path]::GetTempPath()) 'ooa-tas-native-cache'
-$updates = [ordered]@{ ages = 269495; seasons = 195078 }
+$updates = [ordered]@{ ages = 269495; seasons = 195444 }
 $failed = @()
 
 foreach ($game in $updates.Keys) {

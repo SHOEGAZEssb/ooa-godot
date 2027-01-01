@@ -1032,6 +1032,47 @@ public sealed partial class ValidationRoot
         }
     }
 
+    [Godot.IgnoreMember]
+    private void ValidateSeasonsHoronBoyRepeatingHopRom()
+    {
+        WithGameplayCheckpoint(OracleGame.Seasons, (root, batched) =>
+        {
+            var s = root._seasonsGameplay!;
+            var app = new ApplicationValidationFixture(root);
+            for (int i = 0; i < 5; i++) s.Inventory.GiveTreasure(TreasureId.Essence, i);
+            EnterSeasonsNpcRoom(s, 0, 0xd6);
+            s.Memory.SetField("wDisabledObjects", 4);
+            var boy = s.Entities.EntityAdapters<NativeNpcRoomEntity>().Single(actor =>
+                !actor.Finished && actor.Npc.Record.Id == 0x3e && actor.Npc.Record.SubId == 0x11);
+            for (int i = 0; i < 8 && boy.NativeInitializationPending; i++)
+                app.Step(1, Vector2.Zero, batched: batched);
+            FailIf(boy.NativeInitializationPending || boy.ReadByte(0x45) != 0,
+                "The actual fifth-Essence Horon boy must have initialized but not started his repeating jump.");
+            // bird.s beginJump and updateSpeedZ are the exact helper pair
+            // called by miscBoyNpcs.s var03_01 (resolved subid >=2).
+            var native = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
+            const int page = 0xdf, address = 0xdf40;
+            native[0xffac] = 0x40; native[0xffad] = page;
+            native.Word(address + 0x0e, 0);
+            native.Call(0x5dfe, bank: 8, objectPage: page);
+            int takeoffs = 0;
+            for (int tick = 0; tick < 120; tick++)
+            {
+                int previous = unchecked((short)native.Word(address + 0x0e));
+                native.Call(0x5df7, bank: 8, objectPage: page);
+                app.Step(1, Vector2.Zero, batched: batched);
+                int expectedZ = unchecked((short)native.Word(address + 0x0e));
+                int expectedSpeed = unchecked((short)native.Word(address + 0x14));
+                int actualZ = unchecked((short)(boy.ReadByte(0x4e) | boy.ReadByte(0x4f) << 8));
+                int actualSpeed = unchecked((short)(boy.ReadByte(0x54) | boy.ReadByte(0x55) << 8));
+                FailIf(actualZ != expectedZ || actualSpeed != expectedSpeed,
+                    $"Horon boy hop visit {tick}: Z {actualZ}/{expectedZ}, speed {actualSpeed}/{expectedSpeed}.");
+                if (previous == 0 && expectedZ < 0) takeoffs++;
+            }
+            FailIf(takeoffs < 3, "The original boy must repeatedly jump, not merely complete one arc.");
+        });
+    }
+
     private static void EnterSeasonsNpcRoom(SeasonsGameplaySession session,int group,int room)
     {
         session.DebugTravel(group,room);
