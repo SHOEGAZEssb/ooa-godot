@@ -135,7 +135,7 @@ public sealed partial class ValidationRoot
 
         // repeat a reachable pickup after completion, cancel through the room-reset
         // owner, then reuse the same parent for a real thrown-item/target handoff.
-        for (int attempt = 0; attempt < 2; attempt++)
+        for (int attempt = 0; attempt < 4; attempt++)
         {
             entities.Clear();
             player.WarpTo(new(88, 82)); player.Face(Vector2I.Up);
@@ -155,6 +155,31 @@ public sealed partial class ValidationRoot
                 FailIf(controller.State != BraceletState.Idle || controller.LiftedObject is not null ||
                     player.IsCarryingObject || held.GetParent() is not null || !held.IsQueuedForDeletion(),
                     $"{game}: room-reset cancellation must retire the shared Bracelet child and release Link.");
+                continue;
+            }
+            if (attempt >= 2)
+            {
+                bool carried = attempt == 2;
+                if (!carried)
+                    app.Step(1, Vector2.Down, held: ["attack"], pressed: ["attack"], batched: batched);
+                var child = controller.LiftedObject ?? throw new InvalidOperationException("Expected a physical Bracelet child.");
+                int enabled = rooms.RuntimeState.ReadWramByte(0xdc00);
+                FailIf(enabled != (carried ? 3 : 1), $"{game}: unexpected pre-scroll Bracelet enabled {enabled:x2}.");
+                var scroll = new BraceletRom(room, player.Position, 0, 0xff, game: game);
+                scroll[0xdc00] = (byte)enabled;
+                scroll[0xdc01] = 0x16;
+                scroll.BeginScroll();
+                entities.BeginScreenTransition(rooms.ActiveGroup, room, Vector2.Right * room.Width, player);
+                FailIf(rooms.RuntimeState.ReadWramByte(0xdc00) != scroll[0xdc00] ||
+                    controller.LiftedObject != child, $"{game}: scroll must keep the marked child until cleanup.");
+                scroll.FinishScroll();
+                entities.FinishScreenTransition();
+                FailIf(rooms.RuntimeState.ReadWramByte(0xdc00) != scroll[0xdc00] ||
+                    (controller.LiftedObject != null) != scroll.ChildActive ||
+                    (carried ? child.IsQueuedForDeletion() : !child.IsQueuedForDeletion()),
+                    $"{game}: scroll completion must retire only the enabled-2 reserved Bracelet child.");
+                player.WarpTo(new(88,82));
+                entities.Clear();
                 continue;
             }
             FailIf(!entities.TrySpawnDebugEnemy(0x32, 0, new(88, 104), out string error), error);

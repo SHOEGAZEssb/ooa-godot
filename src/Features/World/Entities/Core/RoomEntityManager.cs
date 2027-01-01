@@ -1107,6 +1107,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			AdoptRetainedEntity(entity);
 		}
 		ClearEntities(_outgoingEntities);
+		Bracelet?.FinishScreenTransition();
 		// cutscene00 always marks live identities after clearObjectsWithEnabled2.
 		RefreshRoomObjectGraphicsOwners();
 		CompanionRuntimeState.ClearMarkedForRoomDeletion(_runtimeState);
