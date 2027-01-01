@@ -43,11 +43,11 @@ internal sealed class SeasonsTarmRuinsPuzzle(SeasonsGameplaySession session, Nat
     }
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
-        // The native incoming state-zero visit admits 6b:07 during
-        // scrolling. A non-winter or already solved wall deletes its
-        // physical slot on this same visit, not the following update.
-        if (source.SubId == SeasonalWall && NativeInitializationPending)
-            UpdateSeasonalWall();
+        // Incoming state-zero interactions receive their first native
+        // visit during scrolling, including flags that delete them.
+        // Each subtype still owns its own scroll-mode admission.
+        if (NativeInitializationPending)
+            UpdateFrame(default, spawns);
         return ScreenTransitionPresentation.Hidden;
     }
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
