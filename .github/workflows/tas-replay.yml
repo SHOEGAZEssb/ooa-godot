@@ -265,6 +265,39 @@ jobs:
           out.write_text(json.dumps(rows,indent=2))
           PYTRACE
 
+      - name: Collect source graphics allocation chronology
+        if: always() && matrix.game == 'seasons'
+        shell: bash
+        run: |
+          python3 - <<'PYGFX'
+          import json, os, sys
+          from pathlib import Path
+          from collections import deque
+          sys.path.insert(0, "tools/tas_replay")
+          from timeline import read_updates
+          base = Path(os.environ["RUNNER_TEMP"]) / "tas-capture"
+          out = Path(os.environ["RUNNER_TEMP"]) / "tas-results" / "graphics-chronology.json"
+          rows = {}
+          for side,path in (("native",base/"native/updates.jsonl"),("clone",base/"clone/clone-updates.jsonl")):
+              if not path.exists() and not path.with_suffix(".jsonl.gz").exists(): continue
+              result = deque(maxlen=1500)
+              last = None
+              for row in read_updates(path):
+                  state = row.get("state",row)
+                  gfx = state.get("graphics_residency")
+                  if not gfx: continue
+                  key = (gfx["cursor"], tuple(slot[0] for slot in gfx["slots"]))
+                  if key == last: continue
+                  last = key
+                  gameplay = state.get("gameplay") or {}
+                  result.append({"update":row["update"],"group":gameplay.get("group"),"room":gameplay.get("room"),"gfx":gfx,
+                      "active": [{ "pool":pool, "address":slot["address"],"id":slot.get("fields",{}).get("id"),
+                      "subid":slot.get("fields",{}).get("subid"),"state":slot.get("fields",{}).get("state")}
+                      for pool,slots in state.get("object_slots",{}).items() for slot in slots if slot.get("occupied")]})
+              rows[side] = list(result)
+          out.write_text(json.dumps(rows, separators=(",",":")))
+          PYGFX
+
       - name: Remove decoded BIOS
         if: always()
         shell: bash
