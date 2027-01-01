@@ -110,7 +110,7 @@ internal sealed class SeasonsTalkNpcDatabase
         bool faces = UsesMiscNpcHandler(source.Id) ? (source.SubId & 0x80) == 0 :
             source is { Id: SeasonsInteractionId.Moblin, SubId: 0 or 1 } or { Id: SeasonsInteractionId.LinkedSecretGivers, SubId: 0 } ||
             source is { Id: SeasonsInteractionId.Zelda, SubId: 7 or 9 } or { Id: SeasonsInteractionId.ZeldaVillagerBc, SubId: 4 } ||
-            source.Id is SeasonsInteractionId.Mittens or SeasonsInteractionId.Subrosian or 0x42 or SeasonsInteractionId.Goron or 0x6a or SeasonsInteractionId.DatingRosa or
+            source.Id is SeasonsInteractionId.Mittens or SeasonsInteractionId.HeadSmelter or SeasonsInteractionId.Subrosian or 0x42 or SeasonsInteractionId.Goron or 0x6a or SeasonsInteractionId.DatingRosa or
                 SeasonsInteractionId.Ingo or SeasonsInteractionId.Troy or SeasonsInteractionId.Holly or SeasonsInteractionId.OldManWithRupees or 0x9d or 0xb1 or 0xb8;
         var npc = SeasonsNpcPresentation.CreateActor(_visuals[(source.Id, Math.Min(graphicsSubid, last))], source.Id, source.SubId,
             new(source.X, source.Y), index => Animation(source.Id, index + facingAnimationOffset), palettes, room.Group, room.Id, faces,presenter,

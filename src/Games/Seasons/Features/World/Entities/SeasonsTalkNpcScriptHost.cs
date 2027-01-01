@@ -6,6 +6,8 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
     protected readonly NativeNpcRoomEntity Owner;
     protected readonly SeasonsGameplaySession Session;
     protected readonly SeasonsTalkNpcDatabase NpcData;
+    // subrosianFunc_58ac/58b1 publish a page and script-pointer offset for the Head Smelter.
+    protected const int FirstAssistant = 0xcfde, SecondAssistant = 0xcfdc, ScriptPointer = 0x58, FirstPage = 0xd0;
     private readonly LightableTorchState? _torches;
     internal SeasonsTalkNpcScriptHost(NativeNpcRoomEntity owner, SeasonsGameplaySession session,
         SeasonsTalkNpcDatabase data, IReadOnlyList<CutsceneCommand> commands, LightableTorchState? torches = null)
@@ -181,9 +183,10 @@ internal class SeasonsTalkNpcScriptHost : NpcInteractionCommandHost
                         Owner.WriteByte(0x48,direction);Owner.SetAnimation(direction);return;
                     case "scriptHelp.subrosianFunc_58ac":
                     case "scriptHelp.subrosianFunc_58b1":
-                        int address = args[0].EndsWith("58ac", StringComparison.Ordinal) ? 0xcfde : 0xcfdc;
-                        Session.Memory.SetWramByte(address, (byte)(0xd0 + Session.Entities.InteractionSlots.RequireIndex(Owner)));
-                        Session.Memory.SetWramByte(address + 1, 0x58); return;
+                        int address = args[0].EndsWith("58ac", StringComparison.Ordinal) ? FirstAssistant : SecondAssistant;
+                        Session.Memory.SetWramByte(address, (byte)(FirstPage + Entities.InteractionSlots.RequireIndex(Owner)));
+                        Session.Memory.SetWramByte(address + 1, ScriptPointer);
+                        return;
                     case "scriptHelp.faceOppositeDirectionAsLink":
                         Owner.SetAnimation((ScriptPlayer.FacingVector == Vector2I.Up ? 0 : ScriptPlayer.FacingVector == Vector2I.Right ? 1 : ScriptPlayer.FacingVector == Vector2I.Down ? 2 : 3) ^ 2); return;
                     case "scriptHelp.dungeonWiseOldMan_setLinksInvincibilityCounterTo0":

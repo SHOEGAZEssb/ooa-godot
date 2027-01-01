@@ -244,7 +244,7 @@ internal static partial class NativeIndexCompiler
         [
             "D3StatuePuzzleCheck", "dragonKey", "enemyCode4d@state_uninitialized", "func_6744", "flyingTile_layoutData@subid3",
             "interactionCode1d@state0@rupeeRoomTable", "interactionCode1d@state1@chosenRupeeVal",
-            "interactionCodedc_subid0@state1", "interactionCodedc_subid0@state3", "mtCuccoBananaTree", "oamData48000",
+            "interactionCodedc_subid0@state1", "interactionCodedc_subid0@state3", "hardOre", "mtCuccoBananaTree", "oamData48000",
             "movingPlatform_nonDungeonScriptTable", "greenJoyRing", "createRingTreasure", "interactionCode60@spawnMode2",
             "randomRingDigSpot", "createRingTreasureAtPosition", "getRandomRingOfGivenTier",
             "sidescrollingStaticGashaSeed", "sidescrollingStaticSeedSatchel", "simpleScript_unblockingD3Dam",

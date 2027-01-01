@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
             EnterSeasonsNpcRoom(session, 1, 0x0a);
             var rom = new BraceletRom(session.Room, new(0x50, 0x58), 0, 0xff, game: OracleGame.Seasons);
             app.Step(5, Vector2.Zero);
-            var chief = session.Entities.EntityAdapters<SeasonsTempleSmelterRoomEntity>().Single();
+            var chief = session.Entities.EntityAdapters<SeasonsHeadSmelter>().Single();
             var assistant = session.Entities.EntityAdapters<SeasonsTalkNpcRoomEntity>()
                 .Single(actor => actor.Npc.Record.Id == 0x30 && actor.Npc.Record.SubId == 0);
             void Talk()

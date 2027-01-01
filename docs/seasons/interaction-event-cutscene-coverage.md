@@ -13,8 +13,8 @@
 
 | Inventory | R | P | M | D | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Interaction IDs `$00-$e7` | 86 | 72 | 67 | 7 | 232 |
-| Expanded placed interaction contexts | 597 | 4 | 434 | 0 | 1035 |
+| Interaction IDs `$00-$e7` | 87 | 71 | 67 | 7 | 232 |
+| Expanded placed interaction contexts | 599 | 4 | 432 | 0 | 1035 |
 
 | Source placement inventory | Count |
 | --- | ---: |
@@ -107,14 +107,14 @@
 | `$49` | [syrupCucco](../../external/oracles-disasm/object_code/common/interactions/syrupCucco.s) | `$80` | — | — | 0 | M | — |
 | `$4a` | [introSprites1](../../external/oracles-disasm/object_code/common/interactions/introSprites1.s) | — | — | — | 5 | P | Attract temple Triforce, glow and tree branches |
 | `$4b` | [d1RisingStones](../../external/oracles-disasm/object_code/seasons/interactions/d1RisingStones.s) | — | — | — | 2 | P | Gnarled entrance dust and stones `$00/$01`; `$02` producer missing |
-| `$4c` | [miscStatusObjects](../../external/oracles-disasm/object_code/seasons/interactions/miscStatusObjects.s) | `$00-$03, $07-$0d` | `$07-$08` | `$09` | 2 | P | Windmill `$00`, family house `$01`, fountain layers `$07–$08`, Ingo’s vase `$09` and Rod room statues `$0a–$0d` |
+| `$4c` | [miscStatusObjects](../../external/oracles-disasm/object_code/seasons/interactions/miscStatusObjects.s) | `$00-$03, $07-$0d` | `$07-$08` | `$09` | 2 | P | Windmill `$00`, family house `$01`, thrown ores `$04–$05`, fountain layers `$07–$08`, Ingo’s vase `$09` and Rod room statues `$0a–$0d` |
 | `$4d` | [pirateSkull](../../external/oracles-disasm/object_code/seasons/interactions/pirateSkull.s) | `$00-$01` | — | — | 2 | M | — |
 | `$4e` | [dinDancingEvent](../../external/oracles-disasm/object_code/seasons/interactions/dinDancingEvent.s) | `$0a-$0b` | `$00-$06, $08-$09` | — | 1 | P | Standard opening `$00–$07/$0b` and finished-game dialogue `$0a` |
 | `$4f` | [dinImprisonedEvent](../../external/oracles-disasm/object_code/seasons/interactions/dinImprisonedEvent.s) | — | — | — | 6 | R | Imprisonment `$00–$04` and post-Maku Seed taunt `$05` |
 | `$50` | [seasonsFairy](../../external/oracles-disasm/object_code/common/interactions/seasonsFairy.s) | — | — | — | 1 | R | Four spirit rewards and repeat dialogue |
 | `$51` | [smallVolcano](../../external/oracles-disasm/object_code/seasons/interactions/smallVolcano.s) | `$00-$01` | — | — | 0 | R | Both finite eruption sequences, rumble, screen shake and PART `$11:$00-$01`. |
 | `$52` | [biggoron](../../external/oracles-disasm/object_code/seasons/interactions/biggoron.s) | `$00` | — | — | 0 | R | Lava Soup trade and postgame sword secret |
-| `$53` | [headSmelter](../../external/oracles-disasm/object_code/seasons/interactions/headSmelter.s) | `$00-$01` | — | — | 0 | P | Temple entrance `$00` hint, Bomb Flower and rocks; furnace `$01` missing |
+| `$53` | [headSmelter](../../external/oracles-disasm/object_code/seasons/interactions/headSmelter.s) | `$00-$01` | — | — | 0 | R | Temple entrance `$00` hint, Bomb Flower and rocks, furnace `$01` smelting and Hard Ore |
 | `$54` | [subrosianAtD8Items](../../external/oracles-disasm/object_code/seasons/interactions/subrosianAtD8Items.s) | — | — | — | 1 | M | — |
 | `$55` | [subrosianAtD8](../../external/oracles-disasm/object_code/seasons/interactions/subrosianAtD8.s) | `$00-$01` | — | — | 0 | M | — |
 | `$56` | [explosion](../../external/oracles-disasm/object_code/common/interactions/explosion.s) | — | — | — | 4 | M | — |
@@ -138,7 +138,7 @@
 | `$68` | [swordShieldMazeGrabbableIce](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeGrabbableIce.s) | `$00` | — | — | 0 | M | — |
 | `$69` | [swordShieldMazeFreezingLavaEvent](../../external/oracles-disasm/object_code/seasons/interactions/swordShieldMazeFreezingLavaEvent.s) | `$00` | — | — | 4 | M | — |
 | `$6a` | [danceHallMinigame](../../external/oracles-disasm/object_code/seasons/interactions/danceHallMinigame.s) | `$00` | `$01-$02` | `$03` | 1 | R | Dance spawner, leader, dancers, tutorial and prizes |
-| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | P | Floodgate keeper, drain, keyhole, key and dam `$00/$01/$02/$04/$14`, Dragon Key and waterfall keyhole `$05/$03`, buried ore `$09`, stolen Feather dig lock `$16`, static Piece of Heart `$0a`, permanently removable objects `$0b`, Green Joy Ring `$0d`, Master Diver statue puzzle `$0e`, Natzu bridge switch `$11`, Horon portal bridge `$17`, Tick Tock secret entrance `$1b`, static Gasha Seeds `$19/$1f`, Satchel `$20`, Mt. Cucco Spring Banana tree `$21`, script owner `$26`, and dungeon torch gate `$1d` |
+| `$6b` | [miscellaneous1](../../external/oracles-disasm/object_code/seasons/interactions/miscellaneous1.s) | `$00-$13, $15, $17-$24, $26` | — | `$14, $16` | 3 | P | Floodgate keeper, drain, keyhole, key and dam `$00/$01/$02/$04/$14`, Dragon Key and waterfall keyhole `$05/$03`, buried ore `$09`, stolen Feather dig lock `$16`, static Piece of Heart `$0a`, permanently removable objects `$0b`, Green Joy Ring `$0d`, Master Diver statue puzzle `$0e`, Natzu bridge switch `$11`, Horon portal bridge `$17`, Tick Tock secret entrance `$1b`, static Gasha Seeds `$19/$1f`, Satchel `$20`, Mt. Cucco Spring Banana tree `$21`, uncollected Hard Ore `$22`, script owner `$26`, and dungeon torch gate `$1d` |
 | `$6c` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 1 | R | Overworld chase, both patrol patterns, detection and portal |
 | `$6d` | [subrosiansHiding](../../external/oracles-disasm/object_code/seasons/interactions/subrosiansHiding.s) | `$00` | — | — | 2 | R | Six patrol screens, detection, retry, burial and repeat prizes |
 | `$6e` | [stealingFeather](../../external/oracles-disasm/object_code/seasons/interactions/stealingFeather.s) | `$01-$02` | — | — | 1 | R | Strange Brothers flag reset, encounter trigger and spawned feather `$00` through the Fool’s Ore exchange |
@@ -484,7 +484,7 @@
 | `1:88` | [M] `$cb:$03/v$00` linkedGameGhini |
 | `1:8a` | [M] `$41:$00/v$00` piratian<br>[M] `$40:$01/v$00` piratian<br>[M] `$40:$02/v$00` piratian<br>[M] `$40:$03/v$00` piratian<br>[M] `$40:$04/v$00` piratian<br>[M] `$40:$05/v$00` piratian<br>[M] `$40:$06/v$00` piratian<br>[R] `$42:$01/v$00` pirateHouseSubrosian<br>[R] `$b8:$04/v$00` ambi |
 | `1:8b` | [R] `$40:$07/v$00` piratian<br>[M] `$40:$08/v$00` piratian<br>[R] `$42:$00/v$00` pirateHouseSubrosian |
-| `1:8e` | [M] `$53:$01/v$00` headSmelter<br>[R] `$30:$04/v$00` subrosian<br>[R] `$30:$05/v$00` subrosian<br>[M] `$6b:$22/v$00` miscellaneous1 |
+| `1:8e` | [R] `$53:$01/v$00` headSmelter<br>[R] `$30:$04/v$00` subrosian<br>[R] `$30:$05/v$00` subrosian<br>[R] `$6b:$22/v$00` miscellaneous1 |
 | `1:8f` | [M] `$5c:$00/v$00` lavaSoupSubrosian |
 | `1:91` | [R] `$89:$00/v$00` vasu<br>[P] `$89:$01/v$00` vasu (no-cable timeout)<br>[R] `$89:$06/v$00` vasu<br>[R] `$e5:$00/v$00` ringHelpBook<br>[R] `$e5:$01/v$00` ringHelpBook |
 | `1:92` | [R] `$ac:$00/v$00` bipinBlossomFamilySpawner |
@@ -838,6 +838,7 @@
 
 | Scope | Verification status |
 | --- | --- |
+| Furnace `$53:$01` and `$6b:$22` in `$3:$8e` | `ValidateSeasonsFurnaceRom` stages the temple flag, inventory, starting positions, text choices and dismissal, and full interaction and part pools. Both update schedules compare the approach, refusal, dance, sprite pixels, thrown ores, furnace tiles, explosion, RNG, sound requests, control release and Hard Ore pickup against Seasons. Re-entry includes the northward scroll from `$3:$9e` with both outgoing workers present. |
 | Western Coast `$90:$03` and [buried Moldorm](../../external/oracles-disasm/object_code/seasons/parts/buriedMoldorm.s) `$2b:$00` in `$0:$f4` | `ValidateSeasonsJewelMoldormRom` stages spring, Slingshot shots from `$36` and lethal damage after the head emerges. It compares Ember and Mystery Seed hits, full pools, puff timing, tile pixels, sound requests, music, chest pickup and re-entry against Seasons. `ValidateSharedMoldormRom` checks that dungeon deaths leave `$cfc0` unchanged in both games. |
 | Western Coast `$90:$02` in `$0:$e4` | `ValidateSeasonsJewelBridgeRom` stages spring, a Slingshot and Link at `$57` with enemies held. It compares a full part pool, Ember Seed contact, flag `$40`, flame and bridge pixels, tile timing, sound requests and solved re-entry against Seasons. `ValidateAgesOverworldTorchRom` stages a permanent torch in Ages group zero. `ValidateSharedSandCrabRom` compares the `$1a:$00` pairs in `$0:$e4/$e5` and Ages `$0:$b9`, including RNG, movement, sprite pixels and scroll initialization. |
 | Rupee old man `$99` | `ValidateSeasonsOldManPlacementRom` stages entry to `$5:01` and `$1:9a`, an empty wallet and textbox closure. It compares both object streams, the position override, sprite pixels, the 300-rupee gift, HUD, sound requests, flag `$40` and control release against Seasons. `ValidateSeasonsOldManPaymentRom` stages exterior approaches, inventory, winter at `$0:28` and uncovered fee entrances. It burns the gift trees, enters `$5:01`, `$5:02` and `$5:04-$5:08`, compares dialogue and payments across wallet balances, and checks return visits. `ValidateSeasonsOldManCave` covers cancellation and re-entry at `$5:03`. |

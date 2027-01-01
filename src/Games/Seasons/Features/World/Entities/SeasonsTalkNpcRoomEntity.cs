@@ -223,10 +223,14 @@ internal sealed class SeasonsTalkNpcRoomEntity : NativeNpcRoomEntity,
     }
     protected override bool UpdateNativeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        if (_source is { Id: 0x30, SubId: 0 } && ReadByte(0x44) == 4)
+        if (_source.Id == SeasonsInteractionId.Subrosian &&
+            ReadByte(0x44) is SeasonsHeadSmelter.AssistantMove or SeasonsHeadSmelter.AssistantDance)
         {
+            bool dancing = ReadByte(0x44) == SeasonsHeadSmelter.AssistantDance;
             Npc.SetBlocksLink(false);
+            if (!dancing) AdvanceScriptedJump(0x20);
             Script!.AdvanceObjectUpdate(frame.Player);
+            if (dancing) SeasonsHeadSmelter.AdvanceDance(this, _session.Memory, leader: false);
             return true;
         }
         if (Entity is KnowItAllBirdCharacter bird) { bird.UpdateBird(frame.Player); return true; }

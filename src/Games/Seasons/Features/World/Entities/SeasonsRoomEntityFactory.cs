@@ -228,7 +228,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         {
             (SeasonsInteractionId.Vire, 0) => new SeasonsJewelVire(session, TalkNpcs, room, source, TrySpawnPyramidJewelHelper),
             (SeasonsInteractionId.JewelHelper, SeasonsPyramidJewelHelper.Jewel) => CreateJewelHelper(source, room),
-            (SeasonsInteractionId.MiscStaticObjects, SeasonsStaticDecoration.Vase) => new SeasonsStaticDecoration(session, TalkNpcs, source, room),
+            (SeasonsInteractionId.MiscStaticObjects, SeasonsStaticDecoration.Vase or SeasonsStaticDecoration.RedOre or SeasonsStaticDecoration.BlueOre) =>
+                new SeasonsStaticDecoration(session, TalkNpcs, source, room),
             (SeasonsInteractionId.TradeItem, SeasonsTradeItemRoomEntity.Fish or SeasonsTradeItemRoomEntity.Megaphone or SeasonsTradeItemRoomEntity.Mushroom) =>
                 new SeasonsTradeItemRoomEntity(session, TalkNpcs, source, room),
             (SeasonsInteractionId.BombFlower, 1) => new SeasonsBombFlowerRoomEntity(session, TalkNpcs, source, room),
@@ -540,7 +541,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         { Id: SeasonsInteractionId.Miscellaneous1,
             SubId: SeasonsStaticTreasureRoomEntity.DragonKey or SeasonsStaticTreasureRoomEntity.HeartPiece
                 or SeasonsStaticTreasureRoomEntity.GashaSeed or SeasonsStaticTreasureRoomEntity.UnderwaterGashaSeed
-                or SeasonsStaticTreasureRoomEntity.BananaTree } =>
+                or SeasonsStaticTreasureRoomEntity.BananaTree or SeasonsStaticTreasureRoomEntity.HardOre } =>
             static (factory, row, room) => new SeasonsStaticTreasureRoomEntity(row, room, factory.Session.Entities),
         { Opcode: 2, Id: SeasonsInteractionId.Miscellaneous1, SubId: OverworldSwitchBridge.Natzu } =>
             static (factory, row, room) => factory._common.CreateSwitchBridge(
@@ -598,8 +599,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             static (factory, row, room) => new SeasonsBombFlowerRoomEntity(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.Holly, SubId: 1 } =>
             static (factory, row, room) => new SeasonsHollySnowRoomEntity(factory.Session, room, row),
-        { Id: SeasonsInteractionId.HeadSmelter, SubId: 0 } =>
-            static (factory, row, room) => new SeasonsTempleSmelterRoomEntity(factory.Session, factory.TalkNpcs, row, room),
+        { Id: SeasonsInteractionId.HeadSmelter, SubId: SeasonsHeadSmelter.Temple or SeasonsHeadSmelter.Furnace } =>
+            static (factory, row, room) => new SeasonsHeadSmelter(factory.Session, factory.TalkNpcs, row, room),
         { Id: SeasonsInteractionId.SeasonSpiritsScripts } =>
             static (factory, row, room) => new SeasonsTempleScriptRoomEntity(factory.Session, factory.TalkNpcs, factory.Rod, row, room),
         { Id: SeasonsInteractionId.GetRodOfSeasons, SubId: >= 0 and <= 3 } =>

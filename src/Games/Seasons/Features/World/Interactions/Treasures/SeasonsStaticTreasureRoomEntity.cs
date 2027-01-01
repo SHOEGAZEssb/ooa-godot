@@ -8,16 +8,17 @@ internal sealed partial class SeasonsStaticTreasureRoomEntity : StaticTreasurePr
     internal const byte GashaSeed = 0x19;
     internal const byte UnderwaterGashaSeed = 0x1a;
     internal const byte BananaTree = 0x21;
+    internal const byte HardOre = 0x22;
     private const byte Spring = 0;
 
     private readonly RoomEntityManager _world;
-    private readonly bool _bananaTree;
+    private readonly int _subId;
     private readonly GroundTreasureGrantRequest _request;
     internal SeasonsStaticTreasureRoomEntity(NativeObjectInstruction source,OracleRoomData room,RoomEntityManager world)
         : base(new(source.X, source.Y))
     {
         _world=world;
-        _bananaTree = source.SubId == BananaTree;
+        _subId = source.SubId;
         var table = GeneratedTable.Load(world.AssetRoot+"objects/static_treasures.tsv",
             new("Seasons static treasures",GeneratedTableKeySemantics.Unique,
                 ["subid", "treasure", "treasure-subid", "completion-text-id", "completion-message-base64", "source"],
@@ -37,10 +38,12 @@ internal sealed partial class SeasonsStaticTreasureRoomEntity : StaticTreasurePr
 
     protected override void Produce()
     {
-        if ((!_bananaTree || _world.RuntimeState.ReadField("wRoomStateModifier") == Spring) &&
+        if (_subId == HardOre && _world.SaveData?.HasRoomFlag(_request.Group, _request.Room, OracleSaveData.RoomFlag40) != true)
+            return;
+        if ((_subId != BananaTree || _world.RuntimeState.ReadField("wRoomStateModifier") == Spring) &&
             _world.SaveData?.HasRoomFlag(_request.Group, _request.Room, OracleSaveData.RoomFlagItem) != true)
         {
-            if (_bananaTree) SpawnBanana();
+            if (_subId == BananaTree) SpawnBanana();
             else _world.TryCreateGroundTreasure(_request);
         }
     }

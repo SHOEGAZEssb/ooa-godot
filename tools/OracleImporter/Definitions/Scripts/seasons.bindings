@@ -346,6 +346,11 @@ use scripts:headSmelterAtTempleScript node=2998
 use scripts2:headSmelterScript_blowUpRocks as=headSmelterAtTempleScript node=6902
 use scripts:headSmelterAtTempleScript_hideFromBomb node=3008
   at 1 actor=Self host=State
+use scripts:headSmelterAtFurnaceScript
+use scripts2:script_14_4aea as=headSmelterAtFurnaceScript
+use scripts:script62b1 as=headSmelterAtFurnaceScript
+use scripts:headSmelterScript_danceMovementText1
+use scripts:headSmelterScript_danceMovementText2
 use scripts:hollyScript_enteredFromChimney node=3981
 use scripts:hollyScript_shovelNotYetGiven as=hollyScript_enteredFromChimney node=3988
 use scripts:hollyScript_shovelGiven as=hollyScript_enteredFromChimney node=3993

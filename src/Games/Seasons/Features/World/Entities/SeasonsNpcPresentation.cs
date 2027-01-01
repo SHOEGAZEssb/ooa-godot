@@ -28,6 +28,9 @@ internal static class SeasonsNpcPresentation
             actor.AppendScriptGraphics(fields[0], (fields[1] == "1") != (row.Decimal(9, 0, 1) != 0));
         }
         actor.SetGraphicsSourceOffset(row.HexWord(7));
+        // facing frames were built before chained sheets such as the Head Smelter's helmet were appended.
+        if (record.CanFace && row.String(6).Length != 0)
+            actor.SetDirectionalAnimations(record.UpAnimation, record.RightAnimation, record.DownAnimation, record.LeftAnimation);
         actor.SetScriptAnimation(animation);
         ApplySpritePalettes(actor,palettes);
         actor.ShowInitializedPresentation();

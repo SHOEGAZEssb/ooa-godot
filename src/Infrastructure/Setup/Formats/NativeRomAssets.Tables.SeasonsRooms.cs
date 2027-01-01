@@ -87,6 +87,7 @@ internal sealed partial class NativeRomAssets
         Treasure(0x1f, "sidescrollingStaticGashaSeed");
         Treasure(0x20, "sidescrollingStaticSeedSatchel");
         Treasure(0x21, "mtCuccoBananaTree", loadBc: 0x0f);
+        Treasure(0x22, "hardOre", loadBc: 0x08);
         Table("objects/static_treasures", rows.ToString());
 
         // The two native producers share the ring allocation and explicit var38 override.

@@ -4,10 +4,10 @@
 
 | Status | Records | Meaning |
 | --- | --- | --- |
-| **I** | 258 | Implemented for this record with a traced production path and named regression. |
+| **I** | 259 | Implemented for this record with a traced production path and named regression. |
 | **P** | 2 | Partial; a native branch, dependency or verification is missing. |
 | **D** | 0 | Deliberately suppressed in production. |
-| **M** | 54 | No production route for this placement. |
+| **M** | 53 | No production route for this placement. |
 | **Total** | **314** | 150 rooms and 273 unique ID/subid keys |
 
 ## Implementation classifications
@@ -15,10 +15,10 @@
 | Classification | Positioned/state-derived rows | Family variants | Total |
 | --- | ---: | ---: | ---: |
 | Ordinary NPC adapter | 36 | 0 | 36 |
-| Specialized native interaction | 213 | 72 | 285 |
+| Specialized native interaction | 214 | 72 | 286 |
 | Event-owned actor | 11 | 0 | 11 |
 | Deliberately unsupported | 0 | 0 | 0 |
-| No production owner | 54 | 0 | 54 |
+| No production owner | 53 | 0 | 53 |
 | **Total** | **314** | **72** | **386** |
 
 ## Bipin and Blossom family variants
@@ -119,7 +119,7 @@
 | `1:88` | [M] `$cb:$03/v$00` linkedGameGhini |
 | `1:8a` | [M] `$41:$00/v$00` piratian<br>[M] `$40:$01/v$00` piratian<br>[M] `$40:$02/v$00` piratian<br>[M] `$40:$03/v$00` piratian<br>[M] `$40:$04/v$00` piratian<br>[M] `$40:$05/v$00` piratian<br>[M] `$40:$06/v$00` piratian<br>[I] `$42:$01/v$00` pirateHouseSubrosian<br>[I] `$b8:$04/v$00` ambi |
 | `1:8b` | [I] `$40:$07/v$00` piratian<br>[M] `$40:$08/v$00` piratian<br>[I] `$42:$00/v$00` pirateHouseSubrosian |
-| `1:8e` | [M] `$53:$01/v$00` headSmelter<br>[I] `$30:$04/v$00` subrosian<br>[I] `$30:$05/v$00` subrosian |
+| `1:8e` | [I] `$53:$01/v$00` headSmelter (`ValidateSeasonsFurnaceRom`)<br>[I] `$30:$04/v$00` subrosian<br>[I] `$30:$05/v$00` subrosian |
 | `1:8f` | [M] `$5c:$00/v$00` lavaSoupSubrosian |
 | `1:91` | [I] `$89:$00/v$00` vasu<br>[P] `$89:$01/v$00` vasu (no-cable timeout)<br>[I] `$89:$06/v$00` vasu<br>[I] `$e5:$00/v$00` ringHelpBook<br>[I] `$e5:$01/v$00` ringHelpBook |
 | `1:94` | [M] `$8f:$00/v$00` oldManWithJewel |

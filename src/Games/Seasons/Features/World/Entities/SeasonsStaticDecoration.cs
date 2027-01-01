@@ -3,10 +3,13 @@ namespace Oracles;
 internal sealed class SeasonsStaticDecoration : NativeNpcRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
     internal const int Windmill = 0, FamilyHouse = 1, FountainBase = 7, FountainSpray = 8, Vase = 9;
+    internal const int RedOre = 4, BlueOre = 5;
+    private const int Angle = 0x49, Speed = 0x50, VisibleC0 = 0xc0;
     private const int VisibleByte = 0x5a, Foreground = 0x80;
     private readonly SeasonsGameplaySession _session;
     private bool Fountain => Npc.Record.SubId is FountainBase or FountainSpray;
-    private bool AlwaysUpdate => Fountain || Npc.Record.SubId == Windmill;
+    private bool ThrownOre => Npc.Record.SubId is RedOre or BlueOre;
+    private bool AlwaysUpdate => Fountain || ThrownOre || Npc.Record.SubId == Windmill;
     public override bool UpdatesDuringDialogue => AlwaysUpdate;
     public override bool UpdatesDuringRoomEntityFreeze => AlwaysUpdate;
     public void UpdateDuringScreenTransition(RoomEntityFrame frame)
@@ -40,6 +43,14 @@ internal sealed class SeasonsStaticDecoration : NativeNpcRoomEntity, IAlwaysUpda
             Npc.SetCollisionRadii(0, 0);
         }
         if (AlwaysUpdate) WriteByte(enabled, alwaysUpdate);
+        if (ThrownOre)
+        {
+            const int speedZ = -0x200, throwAngle = 1, throwSpeed = 0x28;
+            SetSpeedZ(speedZ);
+            WriteByte(Angle, throwAngle);
+            WriteByte(Speed, throwSpeed);
+            _session.Sound.PlaySound(SoundId.SndThrow);
+        }
         if (Fountain)
         {
             // Both actors were constructed before $07 loads PALH_SEASONS_9b.
@@ -54,12 +65,13 @@ internal sealed class SeasonsStaticDecoration : NativeNpcRoomEntity, IAlwaysUpda
         }
         int flags = Npc.Record.SubId switch
         {
+            RedOre or BlueOre => VisibleC0,
             FamilyHouse or FountainBase => behindLink,
             Windmill or FountainSpray => Foreground,
             _ => lowPriority
         };
         WriteByte(VisibleByte, flags);
-        Npc.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(flags));
+        Npc.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(flags), ThrownOre);
         Npc.SetScriptVisible(true);
         return Fountain; // Both fountain layers animate on the initialization visit.
     }
@@ -67,6 +79,17 @@ internal sealed class SeasonsStaticDecoration : NativeNpcRoomEntity, IAlwaysUpda
     {
         // subid $09 returns immediately after its first visit, even with a live animation counter.
         if (Npc.Record.SubId == Vase) return true;
+        if (ThrownOre)
+        {
+            const int gravity = 0x20;
+            Move(ReadByte(Speed), ReadByte(Angle));
+            if (AdvanceScriptedJump(gravity))
+            {
+                _session.Sound.PlaySound(SoundId.SndDropEssence);
+                Delete();
+            }
+            return true;
+        }
         // getThisRoomFlags already sees the destination while the outgoing blades still animate.
         const int slowFrame = 0x10, fastFrame = 2;
         if (Npc.Record.SubId == Windmill && Npc.CurrentAnimationCounter == slowFrame &&

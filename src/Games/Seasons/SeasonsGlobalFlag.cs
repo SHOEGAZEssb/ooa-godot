@@ -5,6 +5,7 @@ internal static class SeasonsGlobalFlag
 {
     internal const int DatingRosa = 0x0b;
     internal const int DatedRosa = 0x0c;
+    internal const int UnblockedAutumnTemple = 0x0d;
     internal const int StarOreFound = 0x0e;
     internal const int SawStrangeBrothersInHouse = 0x0f;
     internal const int StrangeBrothersHidingInProgress = 0x10;
