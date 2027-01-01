@@ -8,7 +8,7 @@ internal sealed class MonkeyDatabase
     private readonly Dictionary<(int Id, int Index), string> _animations = new();
     private readonly Dictionary<string, int[]> _tables = new();
     private readonly Dictionary<int, string> _texts = new();
-    private readonly Dictionary<string, IReadOnlyList<CutsceneCommand>> _scripts =
+    private readonly IReadOnlyDictionary<string, IReadOnlyList<CutsceneCommand>> _scripts =
         CutsceneCommandCatalog.LoadPrograms(AgesGameContent.AssetRoot + "cutscenes/monkey_scripts.tsv");
     internal MonkeyDatabase()
     {
@@ -26,9 +26,8 @@ internal sealed class MonkeyDatabase
         foreach (var row in GeneratedTable.Load(Root + "tables.tsv", new("monkey native tables", GeneratedTableKeySemantics.Unique,
             ["name", "values", "source"], ["name"], headerRequired: true)).Rows)
             _tables.Add(row.RequiredString(0), Array.ConvertAll(row.SplitRequired(1, ','), v => Convert.ToInt32(v, 16)));
-        foreach (var row in GeneratedTable.Load(Root + "texts.tsv", new("monkey dialogue", GeneratedTableKeySemantics.Unique,
-            ["id", "message-base64", "source"], ["id"], headerRequired: true)).Rows)
-            _texts.Add(row.HexWord(0), row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(Root + "texts.tsv",
+            "monkey dialogue", _texts, keyColumn: "id", sourceColumn: true);
     }
     internal NpcCharacter CreateActor(DungeonObjectRecord record, bool accessory = false)
     {

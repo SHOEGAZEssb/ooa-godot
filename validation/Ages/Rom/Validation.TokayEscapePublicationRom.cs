@@ -110,7 +110,7 @@ public sealed partial class ValidationRoot
                 {
                     int text=native.Word(0xcba2)-0x400;
                     FailIf(text is not (0x0a0e or 0x0a0f)||
-                        _dialogue.CurrentMessage!=DialogueBox.PlainText(new TokayInteractionDatabase().Text(text)),source+": source text differs.");
+                        _dialogue.CurrentMessage!=DialogueBox.PlainText(TokayInteractionDatabase.Shared.Text(text)),source+": source text differs.");
                 }
                 native[0xcba0]=_dialogue.IsOpen?(byte)1:(byte)0;armed=false;
             }

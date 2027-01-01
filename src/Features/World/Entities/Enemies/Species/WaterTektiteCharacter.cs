@@ -30,7 +30,6 @@ internal sealed partial class WaterTektiteCharacter : EnemyCharacter
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room,
         Vector2 position, OracleRandom random)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         _room = room;
         _random = random;
@@ -86,13 +85,6 @@ internal sealed partial class WaterTektiteCharacter : EnemyCharacter
                 else AdvanceAnimation();
                 return;
         }
-    }
-
-    internal bool TakeSwitchHookHit(Vector2 origin, int damage)
-    {
-        if (!TakeDeferredSwordHit(origin, damage)) return false;
-        ApplySwordKnockback(origin, EnemyKnockbackStrength.Low);
-        return true;
     }
 
     private void ChooseAngle(Vector2? scentTarget)

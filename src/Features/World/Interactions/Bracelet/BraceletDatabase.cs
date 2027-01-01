@@ -7,6 +7,10 @@ namespace Oracles;
 /// </summary>
 internal sealed class BraceletDatabase
 {
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<BraceletDatabase>> Packs = new(StringComparer.Ordinal);
+    internal static BraceletDatabase For(string assetRoot) => Packs.GetOrAdd(assetRoot,
+        static root => new Lazy<BraceletDatabase>(() => new BraceletDatabase(root))).Value;
+
 
     internal BraceletDatabaseRecord Data { get; }
 

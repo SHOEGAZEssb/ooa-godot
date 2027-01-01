@@ -27,7 +27,6 @@ internal partial class LeeverCharacter : EnemyCharacter
         Vector2 position,
         OracleRandom random)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         _room = room;
         _random = random;

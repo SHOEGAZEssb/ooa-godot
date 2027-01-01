@@ -8,8 +8,8 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
     private readonly Func<int, string> _animation, _text;
     private readonly Action<NativeNpcRoomEntity, Player>? _initialize;
     private NativeInteractionState _state = null!;
-    private bool _nativeOamFlagsPublished;
-    internal int? WrittenNativeOamFlags => _nativeOamFlagsPublished ? ReadByte(0x5c) : null;
+    internal int? WrittenNativeOamFlags => _state?.HasPublished(NativeInteractionObservation.OamFlags) == true
+        ? ReadByte(0x5c) : null;
     protected override bool Initialized
     {
         get => _state is not null && _state[0x44] != 0;
@@ -43,9 +43,8 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
         }
         _state = new(_memory, slot);
         _state.Clear();
-        _nativeOamFlagsPublished = false;
         var source = Entity.Record;
-        _state[0x40] = 1; _state[0x41] = source.Id; _state[0x42] = source.SubId; _state[0x43] = source.Var03;
+        _state.InitializeHeader(source.Id, source.SubId); _state[0x43] = source.Var03;
         _state.Position = position;
         _state.SetWord(0x72, InitialNativeTextId);
         _state[0x66] = 6; _state[0x67] = 6;
@@ -58,7 +57,7 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
         _state[offset] = value;
         if (offset == 0x5c)
         {
-            _nativeOamFlagsPublished = true;
+            _state.Publish(NativeInteractionObservation.OamFlags);
             Entity.SetBasePalette(value & 7);
         }
         ObjectByteWritten(offset, value);
@@ -126,10 +125,15 @@ internal class NativeNpcRoomEntity : NpcRoomEntity, INativeInteractionRoomEntity
     }
     protected override bool InitializeNpc(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     { _initialize!(this, frame.Player); return false; }
-    public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
+    public override ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns) =>
+        PrepareNativeScrollInitialization(_player, _memory.FrameCounter, spawns);
+
+    private protected ScreenTransitionPresentation PrepareNativeScrollInitialization(Player? player, int frameCounter,
+        ICollection<RoomEntitySpawn> spawns)
     {
-        if (!Initialized && _player is not null) UpdateFrame(new(_player, _memory.FrameCounter, false, null), spawns);
-        return Entity.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
+        if (NativeInitializationPending && player is not null)
+            UpdateFrame(new(player, frameCounter, false, null), spawns);
+        return Npc.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
     }
     public override bool BlocksLink(Vector2 center) => Initialized && !Finished && base.BlocksLink(center);
     public override NpcCharacter? FindTalkTarget(Player player) => Initialized && !Finished && (ReadByte(0x71) & 1) == 0

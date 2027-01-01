@@ -113,7 +113,7 @@ internal sealed class EnemyAnimationPlayer
         var key = (_animationIndex, _frameIndex, palette);
         if (!_overrideTextures.TryGetValue(key, out Texture2D? texture))
         {
-            texture = CurrentFrame.RenderPalette(palette, _overridePalette!);
+            texture = CurrentFrame.Source.Compose(palette, paletteOverrides: _overridePalette!).Texture;
             _overrideTextures.Add(key, texture);
         }
         return texture;
@@ -173,70 +173,21 @@ internal sealed class EnemyAnimationPlayer
                 frameIndex++)
             {
                 AnimationFrameDefinition frame = definition.Frames[frameIndex];
-                int sourceOffset = frameSourceOffsets?[frameIndex] ?? 0;
-                Texture2D texture;
+                // Fixed enemy frames historically use the base image; only
+                // positioned streams consume imported per-frame source offsets.
+                var frameSource = new OamFrameSource(source, frame.EncodedOam, tileBase,
+                    sourceGrayscaleInverted, positionedOam ? frameSourceOffsets?[frameIndex] ?? 0 : 0,
+                    positionedOam ? CompositionMode.Positioned : CompositionMode.Fixed32);
+                var rendered = frameSource.Compose(palette, paletteOverrides: paletteOverrides);
                 Texture2D? damageTexture = null;
                 Dictionary<int, Texture2D>? variantTextures = null;
-                Vector2 offset;
-                if (positionedOam)
+                if (damagePalette.HasValue)
                 {
-                    (texture, offset) = paletteOverrides is null
-                        ? OracleOamCompositor.BuildPositionedOamTexture(
-                            source,
-                            frame.EncodedOam,
-                            tileBase,
-                            palette,
-                            paletteOverride: null,
-                            sourceGrayscaleInverted,
-                            sourceOffset)
-                        : OracleOamCompositor.BuildPositionedOamTextureWithPaletteOverrides(
-                            source,
-                            frame.EncodedOam,
-                            tileBase,
-                            palette,
-                            paletteOverrides,
-                            sourceGrayscaleInverted,
-                            sourceOffset);
-                    if (damagePalette.HasValue)
-                    {
-                        Vector2 damageOffset;
-                        (damageTexture, damageOffset) =
-                            OracleOamCompositor.BuildPositionedOamTexture(
-                                source,
-                                frame.EncodedOam,
-                                tileBase,
-                                palette,
-                                OracleOamCompositor.GetStandardSpritePalette(
-                                    damagePalette.Value),
-                                sourceGrayscaleInverted,
-                                sourceOffset);
-                        if (damageOffset != offset)
-                        {
-                            throw new InvalidOperationException(
-                                "Positioned damage OAM changed the frame origin.");
-                        }
-                    }
-                }
-                else
-                {
-                    offset = new Vector2(-16, -16);
-                    texture = paletteOverrides is null
-                        ? OracleOamCompositor.BuildOamTexture(
-                            source, frame.EncodedOam, tileBase, palette,
-                            sourceGrayscaleInverted: sourceGrayscaleInverted)
-                        : OracleOamCompositor.BuildOamTextureWithPaletteOverrides(
-                            source, frame.EncodedOam, tileBase, palette,
-                            paletteOverrides, sourceGrayscaleInverted);
-                    damageTexture = damagePalette.HasValue
-                        ? OracleOamCompositor.BuildOamTexture(
-                            source,
-                            frame.EncodedOam,
-                            tileBase,
-                            palette,
-                            OracleOamCompositor.GetStandardSpritePalette(
-                                damagePalette.Value),
-                            sourceGrayscaleInverted)
-                        : null;
+                    var damaged = frameSource.Compose(palette,
+                        OracleOamCompositor.GetStandardSpritePalette(damagePalette.Value));
+                    if (damaged.Offset != rendered.Offset)
+                        throw new InvalidOperationException("Positioned damage OAM changed the frame origin.");
+                    damageTexture = damaged.Texture;
                 }
                 if (paletteVariants is not null)
                 {
@@ -247,68 +198,15 @@ internal sealed class EnemyAnimationPlayer
                         variantTextures ??= new Dictionary<int, Texture2D>();
                         if (variantTextures.ContainsKey(variantPalette))
                             continue;
-
-                        Texture2D variantTexture;
-                        if (positionedOam)
-                        {
-                            Vector2 variantOffset;
-                            (variantTexture, variantOffset) =
-                                paletteOverrides is null
-                                    ? OracleOamCompositor.BuildPositionedOamTexture(
-                                        source,
-                                        frame.EncodedOam,
-                                        tileBase,
-                                        variantPalette,
-                                        paletteOverride: null,
-                                        sourceGrayscaleInverted,
-                                        sourceOffset)
-                                    : OracleOamCompositor.BuildPositionedOamTextureWithPaletteOverrides(
-                                        source,
-                                        frame.EncodedOam,
-                                        tileBase,
-                                        variantPalette,
-                                        paletteOverrides,
-                                        sourceGrayscaleInverted,
-                                        sourceOffset);
-                            if (variantOffset != offset)
-                            {
-                                throw new InvalidOperationException(
-                                    "Changing an enemy frame palette changed its positioned OAM origin.");
-                            }
-                        }
-                        else
-                        {
-                            variantTexture = paletteOverrides is null
-                                ? OracleOamCompositor.BuildOamTexture(
-                                    source,
-                                    frame.EncodedOam,
-                                    tileBase,
-                                    variantPalette,
-                                    sourceGrayscaleInverted:
-                                        sourceGrayscaleInverted)
-                                : OracleOamCompositor.BuildOamTextureWithPaletteOverrides(
-                                    source,
-                                    frame.EncodedOam,
-                                    tileBase,
-                                    variantPalette,
-                                    paletteOverrides,
-                                    sourceGrayscaleInverted);
-                        }
-                        variantTextures.Add(variantPalette, variantTexture);
+                        var variant = frameSource.Compose(variantPalette, paletteOverrides: paletteOverrides);
+                        if (variant.Offset != rendered.Offset)
+                            throw new InvalidOperationException("Changing an enemy frame palette changed its positioned OAM origin.");
+                        variantTextures.Add(variantPalette, variant.Texture);
                     }
                 }
                 _animations[index].Add(new EnemyAnimationPlayerAnimationFrame(
-                    texture,
-                    damageTexture,
-                    variantTextures,
-                    offset,
-                    frame.Duration,
-                    frame.Parameter,
-                    (baseSlot, colors) => positionedOam
-                        ? OracleOamCompositor.BuildPositionedOamTextureWithPaletteOverrides(source, frame.EncodedOam,
-                            tileBase, baseSlot, colors, sourceGrayscaleInverted, sourceOffset).Texture
-                        : OracleOamCompositor.BuildOamTextureWithPaletteOverrides(source, frame.EncodedOam, tileBase,
-                            baseSlot, colors, sourceGrayscaleInverted, sourceOffset)));
+                    rendered.Texture, damageTexture, variantTextures, rendered.Offset,
+                    frame.Duration, frame.Parameter, frameSource));
             }
         }
     }
@@ -403,4 +301,4 @@ internal sealed record EnemyAnimationPlayerAnimationFrame(
     Vector2 Offset,
     int Duration,
     int Parameter,
-    Func<int, IReadOnlyDictionary<int, Color[]>, Texture2D> RenderPalette);
+    OamFrameSource Source);

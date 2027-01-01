@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
                 FailIf(controller.State!=native[parent+4]||controller.Counter!=native[parent+6]||
                     session.Round!=native[parent+0x3f]||rng.Rng1!=native[0xff94]||rng.Rng2!=native[0xff95],
                     $"Gallery controller visit{visit}: first physical state0 and state1→2 fallthrough counters/RNG differ.");
-                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2];
+                var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", 2);
                 FailIf(captured.occupied != true ||
                     !captured.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[parent] ||
                     !captured.fields.TryGetValue("var3f", out var round) || Convert.ToInt32(round) != native[parent+0x3f],
@@ -111,7 +111,7 @@ public sealed partial class ValidationRoot
             {
                 native.AdvanceParts(_entities.FrameCounter);native.AdvanceInteractions(_entities.FrameCounter);visit++;
                 var ball=_entities.Entities<ShootingGalleryBall>().Single();
-                var actual = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][0];
+                var actual = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "part", 0);
                 FailIf(!actual.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[child],
                     $"Gallery birth visit{visit}: actual allocated PART byte differs.");
                 var rng=_random.CaptureState();
@@ -153,7 +153,7 @@ public sealed partial class ValidationRoot
                 if(updates==1)speeds.Add(ball.Speed);
                 if (native[at] != 0)
                 {
-                    var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["part"][(at-0xd0c0)/256].fields;
+                    var fields = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "part", (at-0xd0c0)/256).fields;
                     FailIf(!fields.TryGetValue("visible_flags",out var flags) || Convert.ToInt32(flags)!=native[at+0x1a],
                         $"Gallery ball actual visibility flags {flags}/{native[at+0x1a]}.");
                     if (ball.NativeState != 0)

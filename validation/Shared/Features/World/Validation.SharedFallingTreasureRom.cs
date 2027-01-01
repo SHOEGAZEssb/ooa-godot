@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedTreasureDeferredDeletionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 if (game == OracleGame.Ages) root.LoadDebugRoom(0, 0x33);
                 else root._seasonsGameplay!.DebugTravel(0, 0x97);
@@ -146,8 +146,7 @@ public sealed partial class ValidationRoot
                         rom.UpdateLinkItems(entities.FrameCounter, 0, interactions: true);
                         int afterZ = unchecked((short)rom.Word(address + 0x0e));
                         bool nativeCollected = rom[address + 4] == 3;
-                        var actualSlot = TasObjectSlots.Capture(session, player, true)
-                            .Slots["interaction"][(address - 0xd040) / 256];
+                        var actualSlot = TasObjectSlots.CaptureSlot(session, player, true, "interaction", (address - 0xd040) / 256);
                         FailIf(!actualSlot.fields.TryGetValue("enabled",out var enabled) || Convert.ToInt32(enabled) != rom[address],
                             $"{game}: falling treasure physical dispatch bit differs on visit {visit}.");
                         if ((rom[address+0x1a]&0x80)!=0)

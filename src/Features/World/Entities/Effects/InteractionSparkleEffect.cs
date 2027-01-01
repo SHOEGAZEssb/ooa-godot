@@ -35,8 +35,7 @@ internal sealed partial class InteractionSparkleEffect : FixedEffectNode2D
     internal Vector2 RenderedTextureOrigin =>
         Position + _animation.CurrentOffset;
     internal Vector2 TextureSize => _animation.CurrentTexture.GetSize();
-    internal ulong TexturePixelHash => OracleGraphicsCache.PixelHash(
-        _animation.CurrentTexture.GetImage());
+
 
     internal void Initialize(
         Vector2 position,

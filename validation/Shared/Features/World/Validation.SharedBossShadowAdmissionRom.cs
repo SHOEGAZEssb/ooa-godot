@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedBossShadowAdmissionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-        WithGameplayCheckpoint(game, (root, batched) =>
+        WithGameplayCheckpoint(game, root =>
         {
             var session = root._gameplaySession!;
             var world = session.Entities;
@@ -15,6 +15,8 @@ public sealed partial class ValidationRoot
             // stage the parent reference, then use the real shared part allocator
             // and scrolling update pass, as an incoming boss does.
             var position = new Vector2(120, 40);
+            var unboundParent = new Node2D { Position = position };
+            root.AddChild(unboundParent);
             foreach (int z in new[] { 0, -32 })
             foreach (int restriction in new[] { 0, 1, 2 })
             {
@@ -42,10 +44,11 @@ public sealed partial class ValidationRoot
                 native[parent + 11] = (byte)position.Y;
                 native[parent + 13] = (byte)position.X;
                 native[parent + 15] = unchecked((byte)z);
-                FailIf(!world.TryCreatePart(new BossShadowSpawn(() => position, () => z, () => true, 2, 8)),
+                FailIf(!world.TryCreatePart(new BossShadowSpawn(unboundParent, () => z, () => true, 2, 8)),
                     $"{game}: native shadow allocation failed.");
                 var adapter = world.EntityAdapters<BossShadowRoomEntity>().Single();
                 var shadow = (BossShadowEffect)adapter.Node;
+                FailIf(shadow.NativeParentAddress is not null, $"{game}: unbound presentation parent must not fabricate a native slot.");
                 int at = 0xd0c0 + world.PartSlots.RequireIndex(adapter) * 0x100;
                 native[at] = 1;
                 native[at + 1] = PartId.Shadow;
@@ -62,7 +65,7 @@ public sealed partial class ValidationRoot
                         $"{game} z={z}/restriction={restriction}: shadow state/visible/position {shadow.NativeState}/{shadow.Visible}/{shadow.Position}, ROM {native[at + 4]}/${native[at + 0x1a]:x2}/{xy}.");
                     if (native[at + 4] != 0)
                     {
-                        var shadowCapture = TasObjectSlots.Capture(session, player, true).Slots["part"][world.PartSlots.RequireIndex(adapter)];
+                        var shadowCapture = TasObjectSlots.CaptureSlot(session, player, true, "part", world.PartSlots.RequireIndex(adapter));
                         FailIf(!shadowCapture.fields.TryGetValue("z_fixed", out var groundZ) || Convert.ToInt32(groundZ) != unchecked((short)native.Word(at+14)),
                             $"{game}: shadow actual ground Z differs beneath parent Z={z}.");
                         FailIf(!shadowCapture.fields.TryGetValue("oam_flags", out var flags) ||
@@ -109,7 +112,7 @@ public sealed partial class ValidationRoot
             FailIf(identityShadow.NativeParentId is not null, $"{game}: shadow identity must be initialized by the part visit.");
             identityShadow.UpdateFrame();
             identityNative.AdvanceParts();
-            var captured = TasObjectSlots.Capture(session, player, true).Slots["part"][part];
+            var captured = TasObjectSlots.CaptureSlot(session, player, true, "part", part);
             FailIf(identityShadow.NativeParentId != identityNative[partAt + 0x30] ||
                 !captured.fields.TryGetValue("var30", out var parentId) || Convert.ToInt32(parentId) != identityNative[partAt + 0x30],
                 $"{game}: shadow must retain and publish its actual parent identity.");
@@ -153,7 +156,7 @@ public sealed partial class ValidationRoot
                 armosNative.Word(bodyPartAt + 0x16, bodyAt);
                 bodyShadow.UpdateFrame();
                 armosNative.AdvanceParts();
-                var capture = TasObjectSlots.Capture(session, player, true).Slots["part"][bodyPart];
+                var capture = TasObjectSlots.CaptureSlot(session, player, true, "part", bodyPart);
                 FailIf(bodyShadow.NativeParentAddress != armosNative.Word(bodyPartAt + 0x16) ||
                     bodyShadow.NativeParentId != armosNative[bodyPartAt + 0x30] ||
                     !capture.fields.TryGetValue("var30", out var actualId) ||

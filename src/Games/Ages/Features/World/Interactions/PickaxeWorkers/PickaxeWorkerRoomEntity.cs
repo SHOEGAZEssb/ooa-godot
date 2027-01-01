@@ -76,12 +76,8 @@ internal sealed class PickaxeWorkerRoomEntity : NativeNpcRoomEntity,
     public void UpdateDuringScreenTransition(RoomEntityFrame frame) => UpdateFrame(frame, _scrollSpawns);
 
     ScreenTransitionPresentation IScreenTransitionPreloadRoomEntity.PrepareForScreenTransition(
-        Player? player, ICollection<RoomEntitySpawn> spawns)
-    {
-        if (NativeInitializationPending && player is not null)
-            UpdateFrame(new(player, _entities.FrameCounter, false, null), spawns);
-        return Npc.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
-    }
+        Player? player, ICollection<RoomEntitySpawn> spawns) =>
+        PrepareNativeScrollInitialization(player, _entities.FrameCounter, spawns);
 }
 
 internal sealed record PickaxeDirtChipSpawn(Vector2 Position, int Angle, int ParentVisibleBucket) : RoomEntitySpawn;

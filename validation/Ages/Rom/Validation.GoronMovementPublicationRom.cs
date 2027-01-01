@@ -85,7 +85,7 @@ public sealed partial class ValidationRoot
                 FailIf(!mark.Finished,"The native mark must retire at its actual zero counter.");
                 break;
             }
-            var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][index].fields;
+            var fields=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", index).fields;
             foreach(var (field,offset) in new (string,int)[]{("enabled",0),("id",1),("state",4),("counter1",6),("visible_flags",0x1a),("oam_flags",0x1c),("anim_counter",0x20),("anim_parameter",0x21)})
                 FailIf(!fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=native[at+offset],
                     $"Goron source exclamation visit{visit} {field} differs: {value}/{native[at+offset]}.");
@@ -162,7 +162,7 @@ public sealed partial class ValidationRoot
                 if (native[at] != 0 && (native.Word(at + 10) != beforeY || native.Word(at + 12) != beforeX)) movements++;
                 if (!rock.Finished)
                 {
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
                     FailIf(!captured.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[at],
                         $"Goron debris native enabled byte differs at visit {update}.");
                 }

@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
         // The native updateInteractions scroll pass continues initialized
         // physical slots only if their enabled byte carries bit 7.
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var entities = session.Entities;

@@ -56,8 +56,7 @@ internal sealed partial class LynelBeamRoomEntity : TransitionOffsetNode2D, IRoo
             (((int)Mathf.Floor(screen.X) + 7) & 255) >= 0xaf)
         { Finished = true; Visible = false; return; }
         Vector2 before = Position;
-        var velocity = NativeObjectMovement.Velocity(_owner.RuntimeState, _data.LynelBeamState[0].Value, Angle);
-        Position = OracleObjectPosition.FromPixels(Position).Add(velocity.YFixed, velocity.XFixed).PrecisePosition;
+        Position = NativeObjectMovement.ApplySpeed(_owner.RuntimeState, OracleObjectPosition.FromPixels(Position), _data.LynelBeamState[0].Value, Angle).PrecisePosition;
         CollisionBounds = new(CollisionBounds.Position + Position - before, CollisionBounds.Size);
         if ((frame.Counter & _data.LynelBeamState[1].Value) == 0) Palette ^= _data.LynelBeamState[2].Value;
         QueueRedraw();

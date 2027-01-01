@@ -41,7 +41,7 @@ internal sealed partial class GanonAttackPart : EnemyCharacter,IRoomEntity,IFixe
     }
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset)=>SetTransitionDrawOffset(offset);
     public void ClearHealthAndCollision()=>throw new NotSupportedException($"PART${Id:x2} has no represented health-clear collision.");
-    private void HighPosition(Vector2 position)=>Position=position.Floor()+Position-Position.Floor();
+    private void HighPosition(Vector2 position)=>Position=OracleObjectMath.CopyPositionHighRetainingFraction(position, Position);
     private int Dec(){if(Counter!=0)Counter--;return Counter;}
     private void Move()=>Position=ApplyMovementSpeed(OracleObjectPosition.FromPixels(Position),Speed,Angle).PrecisePosition;
     public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)

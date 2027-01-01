@@ -122,7 +122,7 @@ public sealed partial class ValidationRoot
 
         native.AdvanceInteractions();
         StepRoomEventFrames(1);
-        var link = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+        var link = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
         FailIf(native[0xcc8a] != 1 || native[0xcc02] != 0x80 ||
             _runtimeState.ReadField("wDisabledObjects") != native[0xcc8a] ||
             _runtimeState.ReadField("wMenuDisabled") != native[0xcc02] ||

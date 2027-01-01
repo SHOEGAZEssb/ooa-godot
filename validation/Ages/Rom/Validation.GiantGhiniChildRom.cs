@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
                 {for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];});updates++;
                 if (!child.IsDead && child.Visible)
                 {
-                    var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["enemy"][1];
+                    var physical = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "enemy", 1);
                     FailIf(!physical.fields.TryGetValue("visible_flags", out var draw) || Convert.ToInt32(draw)!=native[at+0x1a],
                         $"Giant Ghini child update {updates}: actual draw flags {draw}/{native[at+0x1a]}.");
                 }

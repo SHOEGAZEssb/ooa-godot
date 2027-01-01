@@ -6,7 +6,7 @@ public partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateSmogFireTimer()
     {
-        var data = new SmogFireTimerDatabase();
+        var data = SmogFireTimerDatabase.Shared;
         // first two rows come from clean-US $0f:$7520/$7643 after the
         // unsigned $fe/$ff table index. Remaining rows are smog.s named data.
         int[][] expected = [

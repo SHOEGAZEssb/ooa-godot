@@ -82,7 +82,7 @@ public sealed partial class ValidationRoot
                         memory.ReadWramByte(0xd031) != rom[0xd031] || player.LinkAnimationCounter != rom[0xd020],
                         $"{game} item ${item:x2}: underlying walk cursor {memory.ReadWramByte(0xd030):x2}/{memory.ReadWramByte(0xd031):x2}/{player.LinkAnimationCounter} vs ROM {rom[0xd030]:x2}/{rom[0xd031]:x2}/{rom[0xd020]}.");
                     FailIf(player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f) ||
-                        CarriedObjectMotion.DirectionIndex(player.FacingVector) != rom[0xd008],
+                        OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector) != rom[0xd008],
                         $"{game} item ${item:x2}: full position or facing differs during the item lock.");
                 }
 

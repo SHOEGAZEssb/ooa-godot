@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
                     $"Credits Ralph update{update}: port{ralph.State}:{ralph.Substate}/{ralph.PrecisePosition}/anim{ralph.Actor.CurrentAnimationCounter},{ralph.Actor.CurrentAnimationParameter}; ROM{rom[at+4]}:{rom[at+5]}/{rom.Word(at+12)/256f},{rom.Word(at+10)/256f}/anim{rom[at+0x20]},{rom[at+0x21]}.");
                 var sword=_entities.EntityAdapters<LinkedSwordRoomEntity>().Single();var actor=(NpcCharacter)sword.Node;
                 int swordAt=0xd040+_entities.InteractionSlot(sword.Node)*256;
-                var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][_entities.InteractionSlot(sword.Node)];
+                var physical = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", _entities.InteractionSlot(sword.Node));
                 foreach (var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("state",4) })
                     FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[swordAt+offset],
                         $"Credits linked sword {field} differs update {update}.");

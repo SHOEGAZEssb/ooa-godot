@@ -85,7 +85,7 @@ public partial class Player
         get
         {
             if (!Visible || _deathAnimationActive || _roomWarpFallActive || _newGameSlowFalling ||
-                _nativeCutsceneAnimationActive || _cutsceneSpriteFrame is not null || _cutsceneIdleFacing is not null || _harpPoseActive && !IsUsingHarp ||
+                _nativeCutsceneAnimationActive || _cutsceneSpriteFrame is not null || _harpPoseActive && !IsUsingHarp ||
                 CollapsedActive && _collapseParameter == 0 || EnemyGrabActive && !NativeWalkMode) return false;
             if (_scriptedLinkAnimationMode is { } mode) return mode == 0x10;
             if (_companionRideControlled || _activeTransformation != 0 || _publishedParentPage != 0xd0) return false;
@@ -107,7 +107,7 @@ public partial class Player
         // producers never select a texture or retain their own push lifetime.
         _world.TilePushingDirection = 0xff;
         bool parentGraphics = Visible && !CollapsedActive && !_deathAnimationActive && !_roomWarpFallActive && !_newGameSlowFalling &&
-            !_nativeCutsceneAnimationActive && _cutsceneSpriteFrame is null && _cutsceneIdleFacing is null && (!_harpPoseActive || IsUsingHarp) &&
+            !_nativeCutsceneAnimationActive && _cutsceneSpriteFrame is null && (!_harpPoseActive || IsUsingHarp) &&
             (!_scriptedLinkAnimationMode.HasValue || _forcedState08Phase >= 2) && !_companionRideControlled && _activeTransformation == 0;
         _publishedParentPage = parentGraphics ? ParentItemAnimationState.SelectPage(_inventory.RuntimeState) : 0xd0;
         _publishedParentId = _inventory.RuntimeState.ReadWramByte((_publishedParentPage << 8) | 1);
@@ -127,7 +127,7 @@ public partial class Player
             ParentItemAnimationState.SelectPage(memory) == 0xd0;
         if (memory.ReadWramByte(0xd001) != SpecialObjectId.Link || !NativeWalkMode ||
             !NativeWalkingAnimationSelected && !forcedNativeWalk) return;
-        int direction = CarriedObjectMotion.DirectionIndex(FacingVector);
+        int direction = OracleObjectMath.StrictCardinalDirectionIndex(FacingVector);
         int walls = direction switch { 0 => 0xc0, 1 => 3, 2 => 0x30, _ => 0x0c };
         int key = direction switch { 0 => 0x40, 1 => 0x10, 2 => 0x80, _ => 0x20 };
         bool wallPush = (NativeAdjacentWalls & walls) == walls && (memory.ReadField("wGameKeysPressed") & key) != 0;

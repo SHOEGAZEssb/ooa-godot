@@ -78,7 +78,7 @@ internal sealed class CutsceneSpriteRenderer
         {
             int sourcePixelX = flipX ? 7 - x : x;
             int sourcePixelY = flipY ? 15 - y : y;
-            Vector2I sourcePixel = SourcePixelForValidation(
+            Vector2I sourcePixel = SourcePixel(
                 frame.SourceOffset, part.Tile, sourcePixelX, sourcePixelY);
             output.SetPalettePixel(
                 x, y, Recolor(_source.GetPixel(sourcePixel.X, sourcePixel.Y), palette));
@@ -88,7 +88,7 @@ internal sealed class CutsceneSpriteRenderer
         return texture;
     }
 
-    internal static Vector2I SourcePixelForValidation(
+    internal static Vector2I SourcePixel(
         int sourceOffset,
         int tileOffset,
         int x,

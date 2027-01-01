@@ -1,18 +1,21 @@
+using System.Collections.Frozen;
 
 namespace Oracles;
 
 internal sealed class OracleWramLayout
 {
     internal static readonly Lazy<OracleWramLayout> Shared = new(() => new());
-    private readonly Dictionary<string, (int? Ages, int? Seasons)> _fields = new(StringComparer.Ordinal);
+    private readonly FrozenDictionary<string, (int? Ages, int? Seasons)> _fields;
 
     private OracleWramLayout()
     {
+        var fields = new Dictionary<string, (int? Ages, int? Seasons)>(StringComparer.Ordinal);
         foreach (var row in GeneratedTable.Load(OracleAssetPack.CommonRoot + "metadata/wram_fields.tsv",
             new("WRAM fields", GeneratedTableKeySemantics.Unique,
                 ["symbol", "ages-address", "seasons-address", "source"], ["symbol"], headerRequired: true)).Rows)
-            _fields.Add(row.RequiredString(0),
+            fields.Add(row.RequiredString(0),
                 (row.String(1) == "-" ? null : row.HexWord(1), row.String(2) == "-" ? null : row.HexWord(2)));
+        _fields = fields.ToFrozenDictionary(StringComparer.Ordinal);
     }
 
     internal int? Resolve(OracleGame game, string symbol, int offset = 0)

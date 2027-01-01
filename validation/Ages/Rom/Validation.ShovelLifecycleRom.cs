@@ -110,7 +110,7 @@ public sealed partial class ValidationRoot
                             $"{context}: shovel child state/counter/full fixed offset differs: runtime={_shovel.ChildCounter}/{_shovel.ChildPosition}, native={rom[child + 4]}/{rom[child + 6]}/{rom.Word(child + 0x0c) / 256f},{rom.Word(child + 0x0a) / 256f}.");
                     }
                     FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256.0f, rom.Word(0xd00a) / 256.0f) ||
-                        CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008],
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008],
                         context + ": movement lock/facing differs.");
                     if (airborne)
                     {
@@ -159,7 +159,7 @@ public sealed partial class ValidationRoot
                     for (int index = 0; index < chips.Count; index++)
                     {
                         var chip = chips[index]; int slot = debris[index];
-                        var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][(slot-0xd040)/256].fields;
+                        var fields = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", (slot-0xd040)/256).fields;
                         FailIf(!fields.TryGetValue("visible_flags",out var flags) || Convert.ToInt32(flags)!=rom[slot+0x1a],
                             $"{context}: Shovel debris actual visible flags {flags}/{rom[slot+0x1a]}.");
                         if (chip.Initialized && chip.Visible)

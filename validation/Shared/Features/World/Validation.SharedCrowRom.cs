@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
             afterUpdate: () => native.AdvanceEnemies(entities.FrameCounter));
         FailIf(crow.SourceState != 10 || native[at + 4] != 10 || !crow.CollisionEnabled,
             $"{context}: the real Crow must launch before the collision.");
-        FailIf(!new SeedSatchelDatabase(session.Rooms.AssetRoot).TryGet(ItemId.EmberSeed, out var ember),
+        FailIf(!SeedSatchelDatabase.For(session.Rooms.AssetRoot).TryGet(ItemId.EmberSeed, out var ember),
             $"{context}: missing source Ember Seed.");
         int collision = ember.Collision & ObjectCollisionFlags.TypeMask;
         int damage = -unchecked((sbyte)ember.Damage);
@@ -189,7 +189,7 @@ public sealed partial class ValidationRoot
                     if (tick == 0) continue;
                     if (tick == 1)
                     {
-                        var captured = TasObjectSlots.Capture(session, link, true).Slots["enemy"][slot];
+                        var captured = TasObjectSlots.CaptureSlot(session, link, true, "enemy", slot);
                         FailIf(captured.fields["collision_mode"] is not int mode || mode != rom[at + 0x25],
                             $"{where}: TAS collision mode differs.");
                     }
@@ -317,6 +317,9 @@ public sealed partial class ValidationRoot
         var crow = entities.Entities<CrowCharacter>().Single();
         FailIf(crow.Record.Id != id || crow.Health != rom[at + 0x29] || crow.Visible,
             $"{context}: native state-zero initialization must begin at allocation.");
+        var allocation = TasObjectSlots.CaptureSlot(session, link, true, "enemy", 0);
+        FailIf(allocation.fields["diagnostic_var3d"] is not byte initialRandom || initialRandom != 0,
+            $"{context}: uninitialized Crow diagnostic must retain its zero byte representation.");
         int tick = 0, startFrame = entities.FrameCounter;
         // initialization, approach, 25 rising updates, then the first charge movement.
         new ApplicationValidationFixture(root).Step(28, Vector2.Zero, batched: batched, afterUpdate: () =>
@@ -330,6 +333,9 @@ public sealed partial class ValidationRoot
                 crow.Health != rom[at + 0x29] || crow.Animation.RemainingUpdates != rom[at + 0x20] ||
                 rng.Calls - seed.Calls != rom.RandomCalls || rng.Rng1 != rom[0xff94] || rng.Rng2 != rom[0xff95],
                 $"{context} update {tick} state {crow.SourceState}/{rom[at + 4]} or charge differs.");
+            var observed = TasObjectSlots.CaptureSlot(session, link, true, "enemy", 0);
+            FailIf(observed.fields["diagnostic_var3d"] is not byte initial || initial != rom[at + 0x3d],
+                $"{context}: update {tick} retained initial native RNG diagnostic differs.");
             CompareObjectPixels(game, rom, graphics, crow.CurrentDrawTexture, crow.Animation.CurrentOffset,
                 at, context, tileBase: crow.Record.TileBase);
         });

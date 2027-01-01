@@ -107,16 +107,7 @@ internal sealed class SeedTreeDatabase
 
     private void LoadConstants()
     {
-        GeneratedTable table = GeneratedTable.Load(
-            OracleAssetPack.CommonRoot + "metadata/seed_tree_constants.tsv",
-            new GeneratedTableSchema(
-                "seed-tree constants",
-                GeneratedTableKeySemantics.Unique,
-                ["key", "value"],
-                ["key"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in table.Rows)
-            _constants.Add(row.RequiredString(0), row.Decimal(1));
+        GeneratedTable.AddDecimalConstants(OracleAssetPack.CommonRoot + "metadata/seed_tree_constants.tsv", "seed-tree constants", _constants);
     }
 
     private void LoadPlacements()

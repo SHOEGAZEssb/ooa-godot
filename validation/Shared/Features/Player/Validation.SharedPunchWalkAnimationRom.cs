@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
                         $"{game} ring ${ring:x2}, held={directionHeld}, visit {update}: reserved punch child allocation differs.");
                     if (nativeChild)
                     {
-                        var physical = TasObjectSlots.Capture(session, player, true).Slots["item"][0];
+                        var physical = TasObjectSlots.CaptureSlot(session, player, true, "item", 0);
                         FailIf(physical.fields["collision_type"] is not int type || type != native[0xd624] ||
                             physical.fields["damage"] is not int damage || damage != native[0xd628] ||
                             physical.fields["related_obj1"] is not int pointer || pointer != native.Word(0xd616) ||
@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
                 for (int visit = 0; visit < 6; visit++) Step(true);
                 Step(directionHeld, press:true);
                 FailIf(!player.IsUsingPunch, $"{game}: the punch parent did not initialize.");
-                var punchSlot = TasObjectSlots.Capture(session, player, true).Slots["special"][2];
+                var punchSlot = TasObjectSlots.CaptureSlot(session, player, true, "special", 2);
                 foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2),
                     ("state", 4), ("var3f", 0x3f) })
                     FailIf(!punchSlot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd200 + offset],

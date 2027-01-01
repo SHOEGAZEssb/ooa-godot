@@ -283,8 +283,7 @@ internal sealed partial class OctogonCharacter : EnemyCharacter
             ((OracleObjectPosition.HighByte(Position.Y)-OracleObjectPosition.HighByte(Target.Y)+1) & 255) < 3)
         { CopyHigh(Target); State++; Counter1 = _data.TargetWait; return; }
         Angle = Aim(Target);
-        var velocity = NativeObjectMovement.Velocity(_memory,Speed,Angle);
-        Position = OracleObjectPosition.FromPixels(Position).Add(velocity.YFixed,velocity.XFixed).PrecisePosition;
+        Position = NativeObjectMovement.ApplySpeed(_memory, OracleObjectPosition.FromPixels(Position), Speed, Angle).PrecisePosition;
     }
     private void PauseTarget()
     { if (!Dec()) return; State--; TargetIndex = (TargetIndex+1)&255; if ((TargetIndex&7) == 0) ChooseTarget(); else LoadTarget(); }
@@ -334,8 +333,7 @@ internal sealed partial class OctogonCharacter : EnemyCharacter
     private int Aim(Vector2 target) => OracleObjectMovement.Shared.RelativeAngle(Position.Floor(),target.Floor());
     private int Read(int offset) => _memory.ReadWramByte(0xcfd0+offset);
     private void Write(int offset,int value) => _memory.SetWramByte(0xcfd0+offset,(byte)value);
-    private void CopyHigh(Vector2 point) => Position = new((byte)OracleObjectPosition.HighByte(point.X)+Position.X-Position.Floor().X,
-        (byte)OracleObjectPosition.HighByte(point.Y)+Position.Y-Position.Floor().Y);
+    private void CopyHigh(Vector2 point) => Position = OracleObjectMath.CopyWrappedPositionHighRetainingFraction(point, Position);
     private void SaveAndOffset()
     {
         Origin = Position.Floor(); int index = ((Direction >= 16 ? 8 : Direction)&12)>>1;

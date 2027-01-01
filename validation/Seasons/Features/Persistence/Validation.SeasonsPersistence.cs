@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
                     app.Step(160, Vector2.Zero, batched: batched);
                     CheckSpawn();
                 }
-                FailIf(root._saveWriteRequests != 0 || !root.FileSlotSnapshot(0, OracleGame.Seasons).SequenceEqual(committed),
+                FailIf(root.SaveWriteRequests != 0 || !root.FileSlotSnapshot(0, OracleGame.Seasons).SequenceEqual(committed),
                     "Loading and revisiting the entrance must leave the committed slot unchanged.");
             }
             finally { root.Free(); }
@@ -104,15 +104,15 @@ public sealed partial class ValidationRoot
                 root.NextSaveFailure = "injected Seasons store failure";
                 Press("attack");
                 FailIf(!Current().SaveQuitScreen.SaveErrorVisible || !Current().Menus!.Pause.IsLeased ||
-                    Current().Menus!.Inventory.LastSaveError != "injected Seasons store failure" || !Disk().SequenceEqual(beforeSave),
+                    root.SaveWriteRequests != 1 || !Disk().SequenceEqual(beforeSave),
                     "A failed Seasons Save and Continue must retain the menu/lease, show the store error and preserve the committed generation.");
                 Press("attack"); // acknowledges the error without another write.
-                FailIf(root._saveWriteRequests != 1 || Current().SaveQuitScreen.SaveErrorVisible,
+                FailIf(root.SaveWriteRequests != 1 || Current().SaveQuitScreen.SaveErrorVisible,
                     "Acknowledging the shared save error must not retry or close the menu.");
                 Press("attack");
                 app.Step(30, Vector2.Zero, batched: batched);
                 CloseFade();
-                FailIf(root._saveWriteRequests != 2 || (Committed().ReadField("wObtainedTreasureFlags") & 0x20) == 0,
+                FailIf(root.SaveWriteRequests != 2 || (Committed().ReadField("wObtainedTreasureFlags") & 0x20) == 0,
                     "Retrying Seasons Save and Continue must commit through the common slot-store boundary.");
 
                 // walk normally after the menu, then die away from the maintained checkpoint.
@@ -137,10 +137,10 @@ public sealed partial class ValidationRoot
                 FailIf(Current() == dying || !dying.IsQueuedForDeletion() || Current().Inventory.HealthQuarters != 0x10 ||
                     Current().Inventory.Rupees != 100 || Current().Link.PrecisePosition != checkpoint ||
                     Current().Link.InvincibilityFrames != -120 || Playtime(Current().Save) != stoppedClock + 1 ||
-                    root._saveWriteRequests != 2 || !Disk().SequenceEqual(priorDeathDisk) || ObservesSave(dying) || !ObservesSave(Current()),
+                    root.SaveWriteRequests != 2 || !Disk().SequenceEqual(priorDeathDisk) || ObservesSave(dying) || !ObservesSave(Current()),
                     $"Continue must reconstruct the live Seasons file at the maintained checkpoint, preserve unsaved inventory, restore native half-health/protection and consume the initialization update without a disk write: " +
                     $"changed={Current() != dying}, retired={dying.IsQueuedForDeletion()}, health={Current().Inventory.HealthQuarters}, rupees={Current().Inventory.Rupees}, " +
-                    $"position={Current().Link.PrecisePosition}, protection={Current().Link.InvincibilityFrames}, clock={Playtime(Current().Save)}/{stoppedClock}, writes={root._saveWriteRequests}.");
+                    $"position={Current().Link.PrecisePosition}, protection={Current().Link.InvincibilityFrames}, clock={Playtime(Current().Save)}/{stoppedClock}, writes={root.SaveWriteRequests}.");
 
                 root.CompleteCheckpointReveal(batched);
                 EnterGameOver(); app.Step(11, Vector2.Zero, batched: batched);
@@ -148,7 +148,7 @@ public sealed partial class ValidationRoot
                 FailIf(Committed().ReadField("wLinkHealth") != 0 || Committed().DeathCount != 2,
                     "Seasons Save and Continue must commit the depleted image before initialization repairs live health.");
                 app.Step(30, Vector2.Zero, batched: batched);
-                FailIf(Current().Inventory.HealthQuarters != 0x10 || Committed().ReadField("wLinkHealth") != 0 || root._saveWriteRequests != 3,
+                FailIf(Current().Inventory.HealthQuarters != 0x10 || Committed().ReadField("wLinkHealth") != 0 || root.SaveWriteRequests != 3,
                     "Seasons health restoration after Save and Continue must not rewrite the committed zero-health image.");
 
                 root.CompleteCheckpointReveal(batched);
@@ -158,7 +158,7 @@ public sealed partial class ValidationRoot
                 FailIf(root._seasonsGameplay is null || root._mainMenu is not null,
                     "Seasons Save and Quit must keep gameplay through update $1d of the selection delay.");
                 app.Step(1, Vector2.Zero);
-                FailIf(root._seasonsGameplay is not null || root._frontendIntro?.Stage != FrontendIntroStage.Title || root._saveWriteRequests != 4 || ObservesSave(quitting),
+                FailIf(root._seasonsGameplay is not null || root._frontendIntro?.Stage != FrontendIntroStage.Title || root.SaveWriteRequests != 4 || ObservesSave(quitting),
                     "Seasons Save and Quit must release the gameplay hierarchy and return to its native title.");
                 OpenExistingFile();
                 FailIf(Current().Inventory.Rupees != 100 || Current().Save.DeathCount != 2 ||

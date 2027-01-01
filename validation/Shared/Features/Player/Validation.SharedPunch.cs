@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                 EnemyCharacter target = enemy == 0x17 ? entities.Entities<TargetGhiniCharacter>().Single() : entities.Entities<GelCharacter>().Single();
                 if (target is TargetGhiniCharacter ghini) ghini.ZFixed = 0;
                 target.Health = 9;
-                var hitbox = Player.GetSwordHitboxForValidation(floor, 24 + CarriedObjectMotion.DirectionIndex(direction), rooms.AssetRoot);
+                var hitbox = Player.GetSwordHitboxForValidation(floor, 24 + OracleObjectMath.StrictCardinalDirectionIndex(direction), rooms.AssetRoot);
                 target.Position = hitbox.GetCenter();
                 bool expert = ring == (int)RingId.Experts;
                 int mode = enemy == 0x17 ? (game == OracleGame.Ages ? 0x1a : 0x19) : (game == OracleGame.Ages ? 0x33 : 0x31);
@@ -66,7 +66,7 @@ public sealed partial class ValidationRoot
                 player.ClearNativeItemParents();
                 player.WarpTo(floor - (Vector2)direction * 20);
                 inventory.SetScriptedActiveRing(ring);
-                var bounds = Player.GetSwordHitboxForValidation(floor, 24 + CarriedObjectMotion.DirectionIndex(direction), rooms.AssetRoot);
+                var bounds = Player.GetSwordHitboxForValidation(floor, 24 + OracleObjectMath.StrictCardinalDirectionIndex(direction), rooms.AssetRoot);
                 var at = bounds.GetCenter() + (Vector2)direction * 3;
                 FailIf(!entities.TrySpawnDebugItemDrop(ItemDropDatabase.OneRupee, at, out string error), error);
                 app.Step(60, Vector2.Zero, batched: batched);

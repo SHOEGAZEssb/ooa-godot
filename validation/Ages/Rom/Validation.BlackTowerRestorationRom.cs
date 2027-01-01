@@ -134,7 +134,7 @@ public sealed partial class ValidationRoot
                     foreach (int offset in new[] { 0, 1, 2, 3, 4, 0x16, 0x17, 0x1a, 0x20, 0x21, 0x3c })
                         FailIf(_runtimeState.ReadWramByte(at + offset) != rom[at + offset],
                             $"Restored accessory physical byte {offset:x2} differs at update {update}.");
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][_entities.InteractionSlot(accessory.Node)];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", _entities.InteractionSlot(accessory.Node));
                     foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("var03",3), ("state",4) })
                         FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[at + offset],
                             $"Restored accessory actual {field} differs at update {update}.");
@@ -147,7 +147,7 @@ public sealed partial class ValidationRoot
                         (ball.Stopped?2:ball.Idle?0:1)!=rom[at+5]||ball.Position!=new Vector2(rom[at+13],rom[at+11])||
                         ball.ZFixed!=unchecked((short)rom.Word(at+14))||ball.SpeedZ!=unchecked((short)rom.Word(at+20)),
                         $"Restored thrown ball $95 update{update}: port={ball.SubId}/{ball.Idle}/{ball.Position}/Z{ball.ZFixed},{ball.SpeedZ}; ROM={rom[at+2]}:{rom[at+5]}/{rom[at+13]},{rom[at+11]}/Z{unchecked((short)rom.Word(at+14))},{unchecked((short)rom.Word(at+20))}.");
-                    var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][_entities.InteractionSlot(adapter.Node)];
+                    var slot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", _entities.InteractionSlot(adapter.Node));
                     foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("substate",5) })
                         FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[at+offset],
                             $"Restored ball actual {field} differs at update {update}.");

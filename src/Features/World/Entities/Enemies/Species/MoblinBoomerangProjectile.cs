@@ -47,15 +47,9 @@ internal partial class MoblinBoomerangProjectile : TransitionOffsetNode2D
 
     internal bool Finished { get; private set; }
     internal bool InitializationPending => !_initialized;
-    private int _nativeVisibleFlags;
-    internal int NativeVisibleFlags => _nativeVisibleFlags;
+    internal int NativeVisibleFlags => _initialized && Visible ? 0x81 : 0;
     internal int NativeRenderOamFlags =>
-        (PartGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x21) & 0xf8) | _animation.BasePalette;
-    internal override void ClearNativeScrollVisibility()
-    {
-        _nativeVisibleFlags = 0;
-        base.ClearNativeScrollVisibility();
-    }
+        PartGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(0x21, _animation.BasePalette);
     internal int Counter => _counter;
     internal int SpeedRaw => _speed;
     internal bool Returning => _returning;
@@ -92,7 +86,6 @@ internal partial class MoblinBoomerangProjectile : TransitionOffsetNode2D
             _speedCounter = _behavior.DecelerationInterval;
             _speed = _behavior.InitialSpeedRaw;
             Visible = true;
-            _nativeVisibleFlags = 0x81;
             QueueRedraw();
             return;
         }

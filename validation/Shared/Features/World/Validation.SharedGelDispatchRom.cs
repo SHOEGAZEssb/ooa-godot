@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
                             $"{game}: Gel puff allocation differs after {tick} enemy visits.");
                         if (hasPuff)
                         {
-                            var physical = TasObjectSlots.Capture(session, link, true).Slots["part"][0];
+                            var physical = TasObjectSlots.CaptureSlot(session, link, true, "part", 0);
                             FailIf(!physical.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[puff],
                                 $"{game}: Gel death must transfer the actual parent allocation's low bits.");
                         }
@@ -105,7 +105,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedGelDispatchRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var room = session.Rooms.CurrentRoom;

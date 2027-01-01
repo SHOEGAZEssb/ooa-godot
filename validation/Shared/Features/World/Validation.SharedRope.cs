@@ -62,14 +62,14 @@ public sealed partial class ValidationRoot
                         };
                         if (!checkedReaction && !rope.InitializationPending)
                         {
-                            var slot = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["enemy"][0];
+                            var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, player, true, "enemy", 0);
                             FailIf(slot.fields["var3e"] is not int reaction || reaction != native[0xd0be],
                                 context + ": Rope's first admitted native combat reaction byte differs.");
                             checkedReaction = true;
                         }
                         if (rope.NativeVerticalSpeedApplicable || rope.NativeScentCounterApplicable)
                         {
-                            var slot = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["enemy"][0];
+                            var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, player, true, "enemy", 0);
                             if (rope.NativeVerticalSpeedApplicable)
                                 FailIf(slot.fields["speed_z"] is not int velocity || velocity != unchecked((short)native.Word(0xd094)), context + ": Rope native vertical velocity differs.");
                             if (rope.NativeScentCounterApplicable)

@@ -85,7 +85,7 @@ public sealed partial class ValidationRoot
                         (native[0xcc5d] & 15) == 2 && !player.SideScrollAirborne &&
                         !(game == OracleGame.Ages && inventory.HasTreasure(TreasureId.MermaidSuit)))
                     {
-                        var swimmingSlot = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["special"][0];
+                        var swimmingSlot = TasObjectSlots.CaptureSlot(root._gameplaySession!, player, true, "special", 0);
                         FailIf(swimmingSlot.fields["var35"] is not int stroke || stroke != native[0xd035] ||
                             memory.ReadWramByte(0xd035) != native[0xd035],
                             context + ": side-view flipper stroke handler must match the native byte.");
@@ -102,7 +102,7 @@ public sealed partial class ValidationRoot
                     }
                     if (player.NativeSideScrollTarget is { } sideTarget)
                     {
-                        var physical = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["special"][0];
+                        var physical = TasObjectSlots.CaptureSlot(root._gameplaySession!, player, true, "special", 0);
                         FailIf(physical.fields["speed_tmp"] is not int target || target != native[0xd011] ||
                             physical.fields["var36"] is not int mode || mode != native[0xd036],
                             context + $": actual side-view target/mode {sideTarget.TargetSpeed}/{native[0xd011]}, {sideTarget.TerrainMode}/{native[0xd036]} differ.");

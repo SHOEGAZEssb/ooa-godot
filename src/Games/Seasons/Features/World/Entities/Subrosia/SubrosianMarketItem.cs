@@ -198,7 +198,7 @@ internal sealed class SubrosianMarketItem : NativeNpcRoomEntity
                     return;
                 }
                 // subrosianShop.s uses the normal bomb's OAM base and flags with the shop's animation.
-                var bomb = new BombDatabase(_session.Rooms.AssetRoot).Data;
+                var bomb = BombDatabase.For(_session.Rooms.AssetRoot).Data;
                 Npc.SetScriptSprite(bomb.ExplosionSprite, bomb.ExplosionTileBase, bomb.ExplosionPalette,
                     _data.Animation(SeasonsInteractionId.SubrosianShop, explosionAnimation));
                 _session.Sound.PlaySound(SoundId.SndBigExplosion2);

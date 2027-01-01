@@ -117,7 +117,7 @@ public sealed partial class ValidationRoot
                             FailIf(ret != rom.Word(at+0x35), $"{context}: actual minecart call return differs.");
                     }
                     if (persistent) FailIf(_player.LocalRespawnPosition != new Vector2(rom[0xcc22], rom[0xcc21]) ||
-                        CarriedObjectMotion.DirectionIndex(_player.LocalRespawnFacingVector) != rom[0xcc23],
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.LocalRespawnFacingVector) != rom[0xcc23],
                         $"{context}: local respawn differs: runtime={_player.LocalRespawnPosition}, native={rom[0xcc22]},{rom[0xcc21]}.");
                     if (cramped) FailIf(_runtimeState.ReadField("wScrollMode") != rom[0xcd00] ||
                         -_transitions.WorldToGameplayScreen(Vector2.Zero) != new Vector2(rom[0xffac], rom[0xffaa]) ||

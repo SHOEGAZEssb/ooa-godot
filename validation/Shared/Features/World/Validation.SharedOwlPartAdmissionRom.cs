@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
                 FailIf(!world.PartSlots.NativeEnabledKnown(slot) || memory.ReadWramByte(at) != native[at] ||
                     owl.NativeSubId != native[at + 2] || owl.NativeState != native[at + 4],
                     $"{game}: owl native enabled/identity/state differs.");
-                var physical = TasObjectSlots.Capture(session, player, true).Slots["part"][slot];
+                var physical = TasObjectSlots.CaptureSlot(session, player, true, "part", slot);
                 foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a), ("oam_flags",0x1c) })
                     FailIf(!physical.fields.TryGetValue(field,out var render)||Convert.ToInt32(render)!=native[at+offset],
                         $"{game}: owl actual {field} differs.");

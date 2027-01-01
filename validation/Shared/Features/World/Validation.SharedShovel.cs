@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedFinalRecoilWallProbeRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 if (game == OracleGame.Ages) root.LoadDebugRoom(0, 0x33);
                 else root._seasonsGameplay!.DebugTravel(4, 0x80);
@@ -84,14 +84,14 @@ public sealed partial class ValidationRoot
                 var app = new ApplicationValidationFixture(root);
                 for (int visit=0; visit<2; visit++)
                 {
-                    app.StepLogicalUpdates(1, Vector2.Right, ["move_right"], visit == 0 ? ["move_right"] : [], batched);
+                    app.StepLogicalUpdates(1, Vector2.Right, ["move_right"], visit == 0 ? ["move_right"] : []);
                     native.UpdateLinkItems(world.FrameCounter,0x10);
                     Vector2 expected = new Vector2(native.Word(0xd00c),native.Word(0xd00a))/256;
                     FailIf(player.KnockbackFrames != native[0xd02d] ||
                         player.PrecisePosition != expected || rooms.RuntimeState.ReadWramByte(0xd033) != native[0xd033],
                         $"{game}: final recoil wall sample visit {visit}: runtime {player.PrecisePosition}/${rooms.RuntimeState.ReadWramByte(0xd033):x2}; " +
                         $"native {expected}/${native[0xd033]:x2}.");
-                    var actual = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    var actual = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                     FailIf(!actual.fields.TryGetValue("var33", out var wall) || Convert.ToInt32(wall) != native[0xd033],
                         $"{game}: source recoil probe must be published independently of normal velocity.");
                     if (visit == 0)
@@ -142,7 +142,7 @@ public sealed partial class ValidationRoot
                     int slot = Enumerable.Range(0xd7,5).Select(page=>page<<8).FirstOrDefault(address=>native[address]!=0 && native[address+1]==ItemId.Shovel);
                     FailIf(player.PrecisePosition != new Vector2(native.Word(0xd00c),native.Word(0xd00a))/256,
                         $"{game}: native recoil position at shovel update {visit} differs.");
-                    var actual = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    var actual = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                     FailIf(!actual.fields.TryGetValue("var33", out var wall) || Convert.ToInt32(wall) != native[0xd033],
                         $"{game}: source shovel recoil visit {visit} must publish the actual wall probe.");
                     var shovel = ((PlayerWorld)player.World).Shovel;
@@ -162,7 +162,7 @@ public sealed partial class ValidationRoot
     private void ValidateBuriedTreasureRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var entities = root._entities;
                 var room = root._rooms.CurrentRoom;
@@ -203,8 +203,7 @@ public sealed partial class ValidationRoot
                     {
                         tick++;
                         native.UpdateLinkItems(entities.FrameCounter, dig ? 2 : 0, interactions: true, parts: true);
-                        var seedCapture = TasObjectSlots.Capture(root._gameplaySession!, player, true)
-                            .Slots["interaction"][seedSlot];
+                        var seedCapture = TasObjectSlots.CaptureSlot(root._gameplaySession!, player, true, "interaction", seedSlot);
                         FailIf(!seedCapture.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[0xd240],
                             $"{game}: buried treasure actual allocation/always-update flag differs at update {tick}.");
                         FailIf(entities.RuntimeState.ReadField("wccaa") != native[0xccaa] ||
@@ -303,12 +302,15 @@ public sealed partial class ValidationRoot
                 {
                     var chip = chips[index]; int slot = slots[index];
                     int physicalIndex = (slot - 0xd040) / 256;
-                    var physical = TasObjectSlots.Capture(root._gameplaySession!,player,true).Slots["interaction"][physicalIndex];
-                    foreach (var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("state",4),("direction",8),("angle",9) })
+                    var physical = TasObjectSlots.CaptureSlot(root._gameplaySession!,player,true, "interaction", physicalIndex);
+                    foreach (var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("state",4),("direction",8),("angle",9),("visible_flags",0x1a) })
                         FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[slot+offset],
                             $"{game}: actual Shovel debris {field} {value}/{native[slot+offset]:x2} at {updates}.");
                     if (chip.Initialized)
                     {
+                        if (chip.Visible)
+                            FailIf(!physical.fields.TryGetValue("oam_flags", out var flags) || Convert.ToInt32(flags) != native[slot + 0x1c],
+                                $"{game}: native Shovel debris actual source palette differs at {updates}.");
                         foreach (var (field,offset) in new (string,int)[] { ("speed",0x10),("anim_parameter",0x21) })
                             FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[slot+offset],
                                 $"{game}: actual initialized Shovel debris {field} {value}/{native[slot+offset]:x2} at {updates}.");
@@ -383,7 +385,7 @@ public sealed partial class ValidationRoot
         native.LoadSave(rooms.SaveData);
         native.InitializeWalkingAnimation();
         native[0xcd00] = 1;
-        var bombs = new BombDatabase(rooms.AssetRoot).Data;
+        var bombs = BombDatabase.For(rooms.AssetRoot).Data;
         for (int i = 0; i < 5; i++)
         {
             entities.Spawn<BombEffect>(new BombSpawn(player, bombs, rooms.ActiveGroup, _ => { }));

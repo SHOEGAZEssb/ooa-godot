@@ -134,14 +134,13 @@ internal sealed class MooshRescueEventDatabase
             Visual is not
             {
                 Sprite: "spr_moosh", TileBase: 0, Palette: 1,
-                Animations.Length: 27, LinkSprite: "spr_link",
-                LinkPalette: 0, LinkFrames.Length: 51,
-                LinkSourceOffsets.Length: 51
+                Animations.Length: 27,
+                Rider: { Sprite: "spr_link", Palette: 0, AnimationFrames.Length: 51, SourceOffsets.Length: 51 }
             } ||
             _body is not { WaterHazard: 1, WaterHoverFrames: 60, WaterExclamationZOffset: -32 } ||
-            Visual.LinkSourceOffsets[0x1b] != 0x20c0 ||
-            Visual.LinkSourceOffsets[0x1d] != 0x2100 ||
-            Visual.LinkSourceOffsets[0x20] != 0x2180 ||
+            Visual.Rider.SourceOffsets[0x1b] != 0x20c0 ||
+            Visual.Rider.SourceOffsets[0x1d] != 0x2100 ||
+            Visual.Rider.SourceOffsets[0x20] != 0x2180 ||
             Companion.Count != 42 ||
             Ghini0[1] is not CutsceneNativeCommand
                 { Handler: "BeginGhini0Circle" } ||

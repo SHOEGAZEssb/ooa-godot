@@ -82,8 +82,7 @@ public sealed partial class ValidationRoot
                 int watcherAt = sourceWatchers.Single(), pointer = native.Word(watcherAt + 0x18);
                 void CompareWatcher()
                 {
-                    var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                        .Slots["interaction"][(watcherAt >> 8) - 0xd0];
+                    var slot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (watcherAt >> 8) - 0xd0);
                     foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4) })
                         FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[watcherAt + offset],
                             $"Small-key watcher physical {field} {value}/{native[watcherAt + offset]}.");
@@ -110,7 +109,7 @@ public sealed partial class ValidationRoot
                 "Nested object opcode7 must skip a full ENEMY pool without initialization RNG, preserving the controller's trigger/deletion continuation.");
             foreach (var allocated in F8Enemies.OccupiedSlots().Where(slot => slot.Entity is ArmosSpawnerRoomEntity))
             {
-                var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["enemy"][allocated.Index].fields;
+                var physical = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "enemy", allocated.Index).fields;
                 int at=0xd080 + 256*allocated.Index;
                 foreach (var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
                     FailIf(!physical.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[at+offset],

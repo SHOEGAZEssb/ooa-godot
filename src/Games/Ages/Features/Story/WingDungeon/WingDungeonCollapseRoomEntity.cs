@@ -18,9 +18,7 @@ internal sealed class WingDungeonCollapseRoomEntity(
     {
         _state = new(owner.RuntimeState, slot);
         _state.Clear();
-        _state[0x40] = 1;
-        _state[0x41] = record.InteractionId;
-        _state[0x42] = record.SubId;
+        _state.InitializeHeader(record.InteractionId, record.SubId);
         _state.Position = new(record.X, record.Y);
     }
 

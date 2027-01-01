@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedMapFirstInputRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool ages = game == OracleGame.Ages;
                 if (ages) root.LoadDebugRoom(0, 0x33);
@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
                 int step = 0;
                 void Step(int key, string? action = null)
                 {
-                    app.StepLogicalUpdates(1, Vector2.Zero, action is null ? [] : [action], action is null ? [] : [action], batched,
+                    app.StepLogicalUpdates(1, Vector2.Zero, action is null ? [] : [action], action is null ? [] : [action], afterUpdate:
                         () => { if (step++ != 0) native.AdvancePalette(); native.Update(key, key, world.FrameCounter); });
                 }
                 Step(4, "map");

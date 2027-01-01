@@ -177,7 +177,6 @@ public partial class Player : Node2D
 	private AirborneLinkAnimationMode _airborneLinkAnimationMode;
 	private double _swordFrameAccumulator;
 	private double _shovelFrameAccumulator;
-	private double _seedSatchelFrameAccumulator;
 	private double _harpFrameAccumulator;
 	private double _punchFrameAccumulator;
 	private bool _fallInHoleInitializePending => _fallingInHole && _forcedRespawnPhase==2;
@@ -199,7 +198,6 @@ public partial class Player : Node2D
 	private int _ledgeSpeedRaw;
 	private int _ledgeGravity;
 	private int _ledgeLandSound;
-	private int _ledgeCliffLength;
 	// LINK_ANIM_MODE_JUMP for the ledge state $12.
 	private const int LedgeJumpAnimation = 0x18;
 	private Vector2I _ledgeDirection;
@@ -331,11 +329,16 @@ public partial class Player : Node2D
 	private int _transformationTicks;
 	private int _shovelFrame;
 	private bool _usingShovel;
-	private int _seedParentId;
+	// active seed parent owns its identity, physical slot and animation clock
+	// together; the provisional satchel reservation is a distinct source phase.
+	private struct ActiveSeedParent
+	{
+		internal int Id, Slot, Frame, ActionFrames;
+		internal double Accumulator;
+	}
+	private ActiveSeedParent _seedParent;
 	private int _harpActionUpdate;
 	private int _harpActionFrames;
-	private int _seedSatchelFrame;
-	private int _seedSatchelActionFrames;
 	private bool _usingPunch;
 	private bool _expertPunch;
 	private int _punchFrame;
@@ -377,7 +380,6 @@ public partial class Player : Node2D
 	private CutsceneSpriteRenderer? _newGameFallRenderer;
 	private CutsceneSpriteRenderer? _cutsceneSpriteRenderer;
 	private ObjectSpriteFrame? _cutsceneSpriteFrame;
-	private Facing? _cutsceneIdleFacing;
 	private bool _nativeCutsceneAnimationActive;
 	private ObjectSpriteFrame[]? _newGameFallFrames;
 	private const int NativeFallAnimationMode = 0x04;
@@ -470,12 +472,11 @@ public partial class Player : Node2D
 	public Vector2I FacingVector => FacingVectorFor(_facing);
 	public bool IsAttacking => _swordState != SwordActionState.None;
 	public bool IsUsingShovel => _usingShovel;
-	public bool IsUsingSeedSatchel => _seedParentId == TreasureId.SeedSatchel;
-	internal bool IsUsingSlingshot => _seedParentId == TreasureId.Slingshot;
+	public bool IsUsingSeedSatchel => _seedParent.Id == TreasureId.SeedSatchel;
+	internal bool IsUsingSlingshot => _seedParent.Id == TreasureId.Slingshot;
 	internal bool IsUsingBiggoron => _world is not null && _world.BiggoronActive;
 	internal bool IsUsingBoomerang => _world is not null && _world.BoomerangParentActive;
 	internal bool IsUsingBombchu => _world is not null && _world.BombchuParentActive;
-	private int _seedSatchelParentSlot = 3;
 	private ParentItemUsageDatabase? _parentItemUsageSourceCache;
 	private ParentItemUsageDatabase _parentItemUsage => _parentItemUsageSourceCache ??= new(AssetRoot);
 	public bool IsUsingSeedShooter =>
@@ -491,7 +492,7 @@ public partial class Player : Node2D
 	internal bool StartedItemAnimationThisUpdate =>
 		Started(TreasureId.Sword, IsAttacking) ||
 		Started(TreasureId.Shovel, IsUsingShovel) ||
-		Started(_seedParentId, _seedParentId != 0) ||
+		Started(_seedParent.Id, _seedParent.Id != 0) ||
 		Started(TreasureId.Shooter, IsUsingSeedShooter) ||
 		Started(TreasureId.SwitchHook, IsUsingSwitchHook) ||
 		Started(TreasureId.CaneOfSomaria, IsUsingSomaria) ||
@@ -505,14 +506,14 @@ public partial class Player : Node2D
 	// including Switch Hook's controller rather than its finished child.
 	internal bool NativeItemUseActive =>
 		Signals(TreasureId.Sword,IsAttacking) || Signals(TreasureId.Shovel,IsUsingShovel) ||
-		Signals(_seedParentId,_seedParentId != 0) || Signals(TreasureId.Shooter,IsUsingSeedShooter) ||
+		Signals(_seedParent.Id,_seedParent.Id != 0) || Signals(TreasureId.Shooter,IsUsingSeedShooter) ||
 		Signals(TreasureId.SwitchHook,IsUsingSwitchHook) || Signals(TreasureId.CaneOfSomaria,IsUsingSomaria) ||
 		Signals(TreasureId.BiggoronSword,IsUsingBiggoron) || Signals(TreasureId.Boomerang,IsUsingBoomerang) ||
 		Signals(TreasureId.RodOfSeasons,IsUsingRodOfSeasons) ||
 		Signals(TreasureId.Punch,IsUsingPunch);
 	private bool IsUsingItem => IsAttacking || OtherItemAnimationActive;
 	private bool OtherItemAnimationActive =>
-		IsUsingShovel || _seedParentId != 0 ||
+		IsUsingShovel || _seedParent.Id != 0 ||
 		IsUsingSeedShooter || IsUsingHarp || IsUsingPunch || IsUsingSwitchHook || IsUsingSomaria || IsUsingBiggoron || IsUsingBoomerang ||
 		IsUsingRodOfSeasons || IsUsingBombchu || Started(TreasureId.Bombchus, true);
 	internal bool IsPushing => _world.TilePushingDirection != 0xff && _inventory.RuntimeState.ReadWramByte(0xd034) == 0x10;
@@ -650,7 +651,6 @@ public partial class Player : Node2D
 		_braceletActionPose is not (BraceletActionPose.Pull or BraceletActionPose.PullStrain or BraceletActionPose.LiftHigh) &&
 		((!_topDownAirborne && _ledgeJumpState == LedgeJumpState.None && ((7 - objectZ) & 0xff) < 14) ||
 			_topDownAirborne && ((TopDownAirZ - objectZ + 7) & 0xff) < 14);
-	internal bool AcceptsTimePortalContact => AcceptsTimePortalContactAt(0);
 	internal bool AcceptsTimePortalContactAt(int objectZ) => AcceptsGroundInteractionContact &&
 		OverlapsTimePortalHeightAt(objectZ) && !_world.RidingObject;
 	internal bool PassesNpcs => _world.PassesNpcs;
@@ -740,7 +740,6 @@ public partial class Player : Node2D
 	internal int LedgeZ => _ledgeZFixed >> 8;
 	internal int LedgeSpeedZ => _ledgeSpeedZ;
 	internal int LedgeSpeedRaw => _ledgeSpeedRaw;
-	internal int LedgeCliffLength => _ledgeCliffLength;
 	internal bool CanStartTerrainJump => !GrabStateActive;
 	internal bool CanTurnForTerrainJump => !IsUsingItem;
 	internal int LedgeAnimationPhase =>
@@ -863,11 +862,7 @@ public partial class Player : Node2D
 			: new Vector2I(
 				_companionRideTexture.GetWidth(),
 				_companionRideTexture.GetHeight());
-	internal ulong CompanionRideTexturePixelHash =>
-		_companionRideTexture is null
-			? 0
-			: OracleGraphicsCache.PixelHash(
-				_companionRideTexture.GetImage());
+	internal Texture2D? CompanionRideTexture => _companionRideTexture;
 	internal bool CompanionJumpReadyToRide =>
 		_companionJumpControlled &&
 		_topDownAirSpeedZ >= 0 &&
@@ -951,7 +946,7 @@ public partial class Player : Node2D
 	// visits. Read the current weight and facing here, not at parent admission.
 	internal Vector2I? BraceletEntityOffset => _braceletEntityLiftFrame is int frame
 		? BraceletWeightDatabase.For(AssetRoot).LiftOffset(
-			BraceletObjectWeight, frame, CarriedObjectMotion.DirectionIndex(FacingVector))
+			BraceletObjectWeight, frame, OracleObjectMath.StrictCardinalDirectionIndex(FacingVector))
 		: null;
 	internal int BraceletObjectWeight
 	{
@@ -1067,15 +1062,11 @@ public partial class Player : Node2D
 			!CompanionRideActive && !MinecartRideActive && !RaftRideActive;
 		bool retainedWallsKnown = retainsPackRegisters && NativeWallProbeComparable;
 		int retainedWalls = NativeAdjacentWalls;
-		var retainedVisibility = (Known: retainsPackRegisters && NativeLinkVisibilityPublished,
-			Value: _inventory.RuntimeState.ReadWramByte(0xd01a));
-		var retainedCollision = (Known: retainsPackRegisters && NativeLinkCollisionTypePublished,
-			Value: _inventory.RuntimeState.ReadWramByte(0xd024));
+		var retainedBody = ObserveLinkBody(retainsPackRegisters);
 		// cutscene05 relocates the existing object rather than publishing a
 		// fresh Link. Its physical angle and speed survive the room/item reload.
-		int retainedTopDownAngle = _topDownMovementAngle, retainedSideScrollAngle = _sideScrollAngle;
-		int retainedTopDownSpeed = _topDownMovementSpeedRaw, retainedSideScrollSpeed = _sideScrollSpeedRaw;
-		bool retainedTopDownMotion = _nativePlanarMotionPublished, retainedSideMotion = _nativeSideScrollMotionPublished;
+		var retainedTopDown = ObservePlanarVelocity();
+		var retainedSide = ObserveSideVelocity();
 		_nativePlanarMotionPublished = false;
 		_nativeGroundTargetPublished = _nativeGroundConvergencePublished = _nativeGroundRetentionRequested = false;
 		_nativeSideScrollMotionPublished = _nativeSwimmingMotionPublished = false;
@@ -1157,7 +1148,6 @@ public partial class Player : Node2D
 		if (!_cutsceneControlled)
 		{
 			_cutsceneSpriteFrame = null;
-			_cutsceneIdleFacing = null;
 			_nativeCutsceneAnimationActive = false;
 		}
 		_carriedObjectPose = false;
@@ -1199,14 +1189,14 @@ public partial class Player : Node2D
 		if (_world.Underwater) _topDownMovementAngle = 0;
 		if (preserveNativeAngle)
 		{
-			_topDownMovementAngle = retainedTopDownAngle;
-			_sideScrollAngle = retainedSideScrollAngle;
-			_topDownMovementSpeedRaw = retainedTopDownSpeed;
-			_sideScrollSpeedRaw = retainedSideScrollSpeed;
+			_topDownMovementAngle = retainedTopDown.Angle;
+			_sideScrollAngle = retainedSide.Angle;
+			_topDownMovementSpeedRaw = retainedTopDown.Speed;
+			_sideScrollSpeedRaw = retainedSide.Speed;
 			// The same physical object remains live through both WarpTo
 			// invocations of the room-pack transition.
-			_nativePlanarMotionPublished = retainedTopDownMotion && !retiredSlot;
-			_nativeSideScrollMotionPublished = retainedSideMotion && !retiredSlot;
+			_nativePlanarMotionPublished = retainedTopDown.Known && !retiredSlot;
+			_nativeSideScrollMotionPublished = retainedSide.Known && !retiredSlot;
 		}
 		if (preserveShield)
 			SuspendShield();
@@ -1222,10 +1212,9 @@ public partial class Player : Node2D
 		if (preserveNativeSubstate && !retiredSlot) NativeLinkSubstate = retainedNativeSubstate;
 		if (retainsPackRegisters && !retiredSlot)
 		{
-			RetainNativeLinkVisibility(retainedVisibility);
-			RetainNativeLinkCollisionType(retainedCollision);
+			RetainNativeLinkBody(retainedBody);
 			if (NativeLinkVisibilityPublished)
-				Visible = (retainedVisibility.Value & 0x80) != 0;
+				Visible = (retainedBody.Visibility.Value & 0x80) != 0;
 		}
 		QueueRedraw();
 	}
@@ -1610,7 +1599,7 @@ public partial class Player : Node2D
 		// warpTransition3 writes direction, angle and standard speed before
 		// the packed-destination branch selects initLinkStateAndAnimateStanding.
 		Face(direction);
-		_topDownMovementAngle = CarriedObjectMotion.DirectionIndex(direction) * 8;
+		_topDownMovementAngle = OracleObjectMath.StrictCardinalDirectionIndex(direction) * 8;
 		SetTopDownTerrainSpeed(0, GetTopDownMovementSpeed(), writeSpeedDirectly: true);
 		_nativePlanarMotionPublished = true;
 	}
@@ -1704,7 +1693,7 @@ public partial class Player : Node2D
 		SetTopDownTerrainSpeed(0, speed, writeSpeedDirectly: true);
 		_walking = true;
 		QueueRedraw();
-		_topDownMovementAngle = CarriedObjectMotion.DirectionIndex(direction) * 8;
+		_topDownMovementAngle = OracleObjectMath.StrictCardinalDirectionIndex(direction) * 8;
 		return OracleObjectMovement.Shared.Delta(_topDownMovementSpeedRaw, _topDownMovementAngle);
 	}
 
@@ -1913,10 +1902,9 @@ public partial class Player : Node2D
 		_lowerParentsUpdatedInPhysics = false;
 		// linkState01@notInAir jumps directly to @updateDirection when
 		// ordinary Link rides a minecart/raft: no D0 planar velocity write.
-		bool knownPlanar = _nativePlanarMotionPublished;
 		bool enteringRespawnFromNormal = NativeDispatchId == SpecialObjectId.Link && NativeDispatchState == 1 &&
 			!_world.SideScrolling && !TopDownSwimming && !CompanionRideActive && !MinecartRideActive && !RaftRideActive;
-		var priorPlanar = (_topDownMovementAngle, _topDownMovementSpeedRaw);
+		var priorPlanar = ObservePlanarVelocity();
 		bool arrivalWallsKnown = NativeWallProbeComparable;
 		int arrivalWalls = NativeAdjacentWalls;
         bool retainedAnimalWall = NativeDispatchId == SpecialObjectId.LinkRidingAnimal && _companionRideControlled;
@@ -1938,8 +1926,7 @@ public partial class Player : Node2D
         // runs the stationary simulated-input/air visits after this pass.
         bool retainsControlledMotion = _cutsceneControlOwner is IRegisterNativeLinkHandler handler &&
             handler.RetainsMotion(NativeDispatchId, NativeDispatchSubId, NativeControlledIdPending);
-		var arrivalVisibility = (NativeLinkVisibilityPublished, _inventory.RuntimeState.ReadWramByte(0xd01a));
-		var arrivalCollision = (NativeLinkCollisionTypePublished, _inventory.RuntimeState.ReadWramByte(0xd024));
+		var arrivalBody = ObserveLinkBody();
         var arrivalImpulses = (_nativeMermaidImpulsePublished, _nativeSideMermaidImpulsePublished,
             _topDownMermaidImpulseCounter, _sideScrollMermaidImpulseCounter);
         void RetainArrivalMermaidImpulse()
@@ -1961,12 +1948,12 @@ public partial class Player : Node2D
             // not assign D0.speed. Capture an admitted prior ground owner
             // on the actual source state change, not the requested angle.
             if (enteringRespawnFromNormal && NativeDispatchId == SpecialObjectId.Link && NativeDispatchState == 2)
-                _nativeRespawnRetainedSpeed = _nativePlanarMotionPublished || knownPlanar && priorPlanar.Item2 == _topDownMovementSpeedRaw
+                _nativeRespawnRetainedSpeed = _nativePlanarMotionPublished || priorPlanar.Known && priorPlanar.Speed == _topDownMovementSpeedRaw
                     ? _topDownMovementSpeedRaw : null;
             // overworldSwimmingState1 writes speed before requesting
             // drowning, but never replaces the preceding object angle.
-            if (_nativeDrowningEntrySpeedPublished && knownPlanar &&
-                priorPlanar.Item1 == _topDownMovementAngle && NativeDispatchState == 1)
+            if (_nativeDrowningEntrySpeedPublished && priorPlanar.Known &&
+                priorPlanar.Angle == _topDownMovementAngle && NativeDispatchState == 1)
                 _nativePlanarMotionPublished = true;
             // linkRidingAnimal state0/1 and companionDismount never write
             // D0.adjacentWallsBitset. Keep only a proven previous physical
@@ -1980,8 +1967,7 @@ public partial class Player : Node2D
 			if (retainsTransitionNormal && (_world.NativeStationaryArrivalNormalLink || _world.NativeTimeWarpSourceLink ||
                 _world.NativeRoomPackTransition))
 			{
-				RetainNativeLinkVisibility(arrivalVisibility);
-				RetainNativeLinkCollisionType(arrivalCollision);
+				RetainNativeLinkBody(arrivalBody);
                 // interactionBeginTimewarp and the Harp source publish a
                 // disabled-object mask, then func_03_7244 retains the old
                 // D0 until its explicit deletion. Like a stationary room
@@ -1990,8 +1976,7 @@ public partial class Player : Node2D
                     _world.NativeTimeWarpSourceLink && (_world.NativeObjectDisableMask & 0x81) != 0) &&
                     NativeDispatchState == 1)
 				{
-					_nativePlanarMotionPublished |= knownPlanar &&
-						priorPlanar == (_topDownMovementAngle, _topDownMovementSpeedRaw);
+					_nativePlanarMotionPublished |= priorPlanar.Matches(_topDownMovementAngle, _topDownMovementSpeedRaw);
 					RetainNativeWallProbe(arrivalWallsKnown, arrivalWalls);
                     RetainArrivalMermaidImpulse();
 				}
@@ -2002,15 +1987,14 @@ public partial class Player : Node2D
             if (_world.NativeLinkFadeSourceWarp && NativeDispatchId == SpecialObjectId.Link &&
                 NativeDispatchState == WarpingState)
             {
-                RetainNativeLinkVisibility(arrivalVisibility);
-                RetainNativeLinkCollisionType(arrivalCollision);
+                RetainNativeLinkBody(arrivalBody);
             }
             // The existing timewarp destination handler reads counters and
             // changes visibility but never writes these cleared room-load bytes.
             if (_world.NativeTimeWarpArrivalMotionOwner && NativeDispatchId == SpecialObjectId.Link &&
                 NativeDispatchState is 0 or WarpingState)
             {
-                _nativePlanarMotionPublished |= knownPlanar && priorPlanar == (_topDownMovementAngle,_topDownMovementSpeedRaw);
+                _nativePlanarMotionPublished |= priorPlanar.Matches(_topDownMovementAngle, _topDownMovementSpeedRaw);
                 if (arrivalWallsKnown && arrivalWalls == NativeAdjacentWalls)
                     NativeWallProbePublished = _nativeWallProbeRetained = true;
             }
@@ -2019,10 +2003,9 @@ public partial class Player : Node2D
             // It returns before the normal velocity/direction tail.
             if ((_world.NativeUnderwaterSourceFade || _world.NativeCutsceneNormalSourceTransition) && NativeDispatchId == SpecialObjectId.Link && NativeDispatchState == 1)
             {
-                _nativePlanarMotionPublished |= knownPlanar && priorPlanar == (_topDownMovementAngle,_topDownMovementSpeedRaw);
+                _nativePlanarMotionPublished |= priorPlanar.Matches(_topDownMovementAngle, _topDownMovementSpeedRaw);
                 RetainNativeWallProbe(arrivalWallsKnown,arrivalWalls);
-                RetainNativeLinkVisibility(arrivalVisibility);
-                RetainNativeLinkCollisionType(arrivalCollision);
+                RetainNativeLinkBody(arrivalBody);
                 RetainArrivalMermaidImpulse();
             }
             // The Hook air handler does not rewrite either body byte
@@ -2030,21 +2013,19 @@ public partial class Player : Node2D
             // handlers still own their own later writes.
             if (IsUsingSwitchHook && _topDownAirborne && NativeDispatchId == SpecialObjectId.Link && NativeDispatchState == 1)
             {
-                RetainNativeLinkVisibility(arrivalVisibility);
-                RetainNativeLinkCollisionType(arrivalCollision);
+                RetainNativeLinkBody(arrivalBody);
             }
             if (retainsControlledMotion && _cutsceneControlOwner is IRegisterNativeLinkHandler &&
-                priorPlanar == (_topDownMovementAngle,_topDownMovementSpeedRaw))
+                priorPlanar.SameValues(_topDownMovementAngle, _topDownMovementSpeedRaw))
             {
-                _nativePlanarMotionPublished |= knownPlanar;
+                _nativePlanarMotionPublished |= priorPlanar.Known;
                 // The known wall byte survives the explicit $08:$07 ID
                 // too; normal-only publication resumes on the handoff.
                 if (arrivalWallsKnown && arrivalWalls == NativeAdjacentWalls)
                     NativeWallProbePublished = _nativeWallProbeRetained = true;
                 if (NativeDispatchId == SpecialObjectId.Link && NativeDispatchState == 1)
                 {
-                    RetainNativeLinkVisibility(arrivalVisibility);
-                    RetainNativeLinkCollisionType(arrivalCollision);
+                    RetainNativeLinkBody(arrivalBody);
                 }
             }
             // Minecart/raft state1 and normal Link return before collision
@@ -2053,16 +2034,16 @@ public partial class Player : Node2D
             if ((_minecartRideControlled || _raftRideControlled) && NativeMountedLinkRetainsNormalObject && NativeDispatchState == 1 &&
                 (_inventory.RuntimeState.ReadField("wScrollMode") & 0x0e) != 0)
             {
-                if (arrivalVisibility.Item1 && arrivalVisibility.Item2 == _inventory.RuntimeState.ReadWramByte(0xd01a))
+                if (arrivalBody.Visibility.Known && arrivalBody.Visibility.Value == _inventory.RuntimeState.ReadWramByte(0xd01a))
                     NativeLinkVisibilityPublished = NativeLinkMountedVisibilityPublished = true;
-                if (arrivalCollision.Item1 && arrivalCollision.Item2 == _inventory.RuntimeState.ReadWramByte(0xd024))
+                if (arrivalBody.Collision.Known && arrivalBody.Collision.Value == _inventory.RuntimeState.ReadWramByte(0xd024))
                     NativeLinkCollisionTypePublished = NativeVehicleCollisionTypePublished = true;
                 RetainNativeWallProbe(arrivalWallsKnown,arrivalWalls);
             }
-			if (knownPlanar && NativeMountedLinkRetainsNormalObject && NativeDispatchState == 1 &&
+			if (priorPlanar.Known && NativeMountedLinkRetainsNormalObject && NativeDispatchState == 1 &&
 				!_topDownAirborne && !TopDownSwimming && !_world.SideScrolling &&
 				_inventory.RuntimeState.ReadField("wLinkInAir") == 0 &&
-				priorPlanar == (_topDownMovementAngle, _topDownMovementSpeedRaw))
+				priorPlanar.SameValues(_topDownMovementAngle, _topDownMovementSpeedRaw))
 				_nativePlanarMotionPublished = true;
 			// updateSpecialObjects clears var2a after every Link dispatch,
 			// including a handler frozen before damage consumption.
@@ -2086,20 +2067,16 @@ public partial class Player : Node2D
         bool retainedSideMermaidImpulse = _nativeSideMermaidImpulsePublished;
         var retainedImpulse = (_topDownMermaidImpulseCounter, _sideScrollMermaidImpulseCounter);
         _nativeMermaidImpulsePublished = _nativeSideMermaidImpulsePublished = false;
-		var retainedVisibility = (Known: NativeLinkVisibilityPublished, Value: _inventory.RuntimeState.ReadWramByte(0xd01a));
+		var retainedBody = ObserveLinkBody();
 		NativeLinkVisibilityPublished = NativeLinkMountedVisibilityPublished = false;
-		var retainedCollision = (Known: NativeLinkCollisionTypePublished, Value: _inventory.RuntimeState.ReadWramByte(0xd024));
 		NativeLinkCollisionTypePublished = NativeVehicleCollisionTypePublished = false;
-		bool retainedPlanarPublication = _nativePlanarMotionPublished;
-		bool retainedSidePublication = _nativeSideScrollMotionPublished;
-		bool retainedSwimPublication = _nativeSwimmingMotionPublished;
 		bool retainedGroundTarget = _nativeGroundTargetPublished;
 		bool retainedGroundConvergence = _nativeGroundConvergencePublished;
 		var retainedGround = (_topDownMovementTargetSpeedRaw, _topDownMovementTerrainMode);
 		var retainedGroundPhase = (_topDownMovementVelocityCounter, _topDownMovementVelocityInterval);
-		var retainedPlanar = (_topDownMovementAngle, _topDownMovementSpeedRaw);
-		var retainedSide = (_sideScrollAngle, _sideScrollSpeedRaw);
-		var retainedSwim = (_topDownSwimAngle, _topDownSwimSpeedRaw);
+		var retainedPlanar = ObservePlanarVelocity();
+		var retainedSide = ObserveSideVelocity();
+		var retainedSwim = ObserveSwimVelocity();
 		_nativePlanarMotionPublished = false;
 		_nativeGroundTargetPublished = _nativeGroundConvergencePublished = _nativeGroundRetentionRequested = false;
 		_nativeSideScrollMotionPublished = _nativeSwimmingMotionPublished = false;
@@ -2109,8 +2086,7 @@ public partial class Player : Node2D
 		if (NativeDispatchId == SpecialObjectId.Link && NativeDispatchState == WarpingState &&
             (_world.NativeWalkingWarpCounter.HasValue || _world.NativeLinkFadeSourceWarp))
         {
-            RetainNativeLinkVisibility(retainedVisibility);
-			RetainNativeLinkCollisionType(retainedCollision);
+            RetainNativeLinkBody(retainedBody);
 			// warpTransition3 moves/animates without probing the adjacent
 			// walls. The cleared destination byte, or a known source-wall
 			// byte, remains live across its restricted visits.
@@ -2134,15 +2110,11 @@ public partial class Player : Node2D
 			// physical register owner, not a velocity inferred from input.
 			if (NativeDispatchId != SpecialObjectId.Link || NativeDispatchState != 1) return;
 			RetainNativeWallProbe(retainedWallProbe, retainedWalls);
-			RetainNativeLinkVisibility(retainedVisibility);
-			RetainNativeLinkCollisionType(retainedCollision);
+			RetainNativeLinkBody(retainedBody);
 			RetainKnownGroundRegisters();
-			_nativePlanarMotionPublished = retainedPlanarPublication &&
-				retainedPlanar == (_topDownMovementAngle, _topDownMovementSpeedRaw);
-			_nativeSideScrollMotionPublished = retainedSidePublication &&
-				retainedSide == (_sideScrollAngle, _sideScrollSpeedRaw);
-			_nativeSwimmingMotionPublished = retainedSwimPublication &&
-				retainedSwim == (_topDownSwimAngle, _topDownSwimSpeedRaw);
+			_nativePlanarMotionPublished = retainedPlanar.Matches(_topDownMovementAngle, _topDownMovementSpeedRaw);
+			_nativeSideScrollMotionPublished = retainedSide.Matches(_sideScrollAngle, _sideScrollSpeedRaw);
+			_nativeSwimmingMotionPublished = retainedSwim.Matches(_topDownSwimAngle, _topDownSwimSpeedRaw);
             // The same early source return precedes linkUpdateVelocity's
             // Mermaid impulse decrement/write. Preserve a previously
             // published real counter when the physical owner didn't change.
@@ -2160,18 +2132,15 @@ public partial class Player : Node2D
 			// An animal rider is a different native special-object handler.
 			if (NativeDispatchId != SpecialObjectId.Link || NativeDispatchState is not (1 or 4 or 8 or 0x0b) ||
 				CompanionRideActive || (MinecartRideActive || RaftRideActive) && !NativeMountedLinkRetainsNormalObject) return;
-			_nativePlanarMotionPublished |= retainedPlanarPublication &&
-				retainedPlanar == (_topDownMovementAngle, _topDownMovementSpeedRaw);
-			_nativeSideScrollMotionPublished |= retainedSidePublication &&
-				retainedSide == (_sideScrollAngle, _sideScrollSpeedRaw);
-			_nativeSwimmingMotionPublished |= retainedSwimPublication &&
-				retainedSwim == (_topDownSwimAngle, _topDownSwimSpeedRaw);
-			RetainNativeLinkCollisionType(retainedCollision);
+			_nativePlanarMotionPublished |= retainedPlanar.Matches(_topDownMovementAngle, _topDownMovementSpeedRaw);
+			_nativeSideScrollMotionPublished |= retainedSide.Matches(_sideScrollAngle, _sideScrollSpeedRaw);
+			_nativeSwimmingMotionPublished |= retainedSwim.Matches(_topDownSwimAngle, _topDownSwimSpeedRaw);
+			RetainNativeLinkCollisionType(retainedBody.Collision);
             // The original raftwreck's state08 still dispatches the same
             // physical D0 Link. Vehicle D1 controls movement and the later
             // rider copy, neither replaces the known D0 collision byte.
             if (NativeMountedLinkRetainsNormalObject && NativeDispatchState == 8 &&
-                retainedCollision.Known && retainedCollision.Value == _inventory.RuntimeState.ReadWramByte(0xd024))
+                retainedBody.Collision.Known && retainedBody.Collision.Value == _inventory.RuntimeState.ReadWramByte(0xd024))
             {
                 NativeLinkCollisionTypePublished = true;
                 NativeVehicleCollisionTypePublished = true;
@@ -2234,21 +2203,20 @@ public partial class Player : Node2D
 		// linkState01 returns on wScrollMode & $0e before damage and item
 		// parents. A selected edge remains $04 while a toggle owns cutscene02.
 		if (_forcedRespawnPhase >= 2)
-			RetainNativeLinkVisibility(retainedVisibility);
+			RetainNativeLinkVisibility(retainedBody.Visibility);
 		if (AdvanceNativeRespawnState())
 		{
 			// State02 only writes collision at fall initialization and
 			// recovery completion. Retain the actual byte on intervening
 			// fall, hidden, scroll-wait, recovery and drowning visits.
-			RetainNativeLinkCollisionType(retainedCollision);
+			RetainNativeLinkCollisionType(retainedBody.Collision);
 			if (!NativeWallProbePublished)
 				RetainNativeWallProbe(retainedWallProbe, retainedWalls);
 			return;
 		}
 		if (_nativeForcedMovementSelected)
 		{
-			RetainNativeLinkVisibility(retainedVisibility);
-			RetainNativeLinkCollisionType(retainedCollision);
+			RetainNativeLinkBody(retainedBody);
 			if (AdvanceNativeForcedMovement()) return;
 		}
 		if (BackgroundScrollActive) { AdvanceBackgroundScroll(); return; }
@@ -2257,7 +2225,7 @@ public partial class Player : Node2D
 		{
 			// linkState08 retains visibility and the previously published wall
 			// register unless its source entry explicitly clears $33.
-			RetainNativeLinkVisibility(retainedVisibility);
+			RetainNativeLinkVisibility(retainedBody.Visibility);
 			RetainNativeWallProbe(retainedWallProbe, retainedWalls);
 			if (!_world.NativeDirectObjectFadeSource) AdvanceState08Control();
 			RetainForcedPoseMotion();
@@ -2313,7 +2281,7 @@ public partial class Player : Node2D
         {
             // linkState0c never writes visibility; the grabbing enemy may
             // independently hide Link after this visit.
-            RetainNativeLinkVisibility(retainedVisibility);
+            RetainNativeLinkVisibility(retainedBody.Visibility);
             return;
         }
         bool passiveGrabVisit = _enemyGrabRequested || EnemyGrabSubstate is 0 or 1 or 4;
@@ -2325,13 +2293,12 @@ public partial class Player : Node2D
             if (passiveGrabVisit && NativeDispatchId == SpecialObjectId.Link &&
                 (NativeDispatchState == 1 || NativeDispatchState == 0x0d && EnemyGrabSubstate == 1))
             {
-                _nativePlanarMotionPublished |= retainedPlanarPublication &&
-                    retainedPlanar == (_topDownMovementAngle, _topDownMovementSpeedRaw);
+                _nativePlanarMotionPublished |= retainedPlanar.Matches(_topDownMovementAngle, _topDownMovementSpeedRaw);
                 if (retainedWallProbe && retainedWalls == NativeAdjacentWalls)
                     NativeWallProbePublished = _nativeWallProbeRetained = true;
-                RetainNativeLinkVisibility(retainedVisibility);
+                RetainNativeLinkVisibility(retainedBody.Visibility);
                 if (NativeDispatchState == 1)
-                    RetainNativeLinkCollisionType(retainedCollision);
+                    RetainNativeLinkCollisionType(retainedBody.Collision);
             }
             return;
         }
@@ -2346,7 +2313,7 @@ public partial class Player : Node2D
 		}
 		if (AdvanceGetItemState())
 		{
-			RetainNativeLinkVisibility(retainedVisibility);
+			RetainNativeLinkVisibility(retainedBody.Visibility);
 			RetainNativeWallProbe(retainedWallProbe, retainedWalls);
 			RetainForcedPoseMotion();
 			return;
@@ -2369,7 +2336,7 @@ public partial class Player : Node2D
 			ConsumeNativeForcedState();
 			if (NativeDispatchState is 4 or 8)
 			{
-				RetainNativeLinkVisibility(retainedVisibility);
+				RetainNativeLinkVisibility(retainedBody.Visibility);
 				RetainNativeWallProbe(retainedWallProbe, retainedWalls);
 				RetainForcedPoseMotion();
 			}
@@ -2378,8 +2345,7 @@ public partial class Player : Node2D
 				// checkLinkForceState only selects state02/substate0.
 				// Neither the previous recovery byte nor its low flags
 				// are rewritten on this incoming visit.
-				RetainNativeLinkVisibility(retainedVisibility);
-                RetainNativeLinkCollisionType(retainedCollision);
+				RetainNativeLinkBody(retainedBody);
 			}
 			else if (NativeDispatchState == 0x0b)
 			{
@@ -2387,7 +2353,7 @@ public partial class Player : Node2D
 				// the next state0b initialization this visit. The original
 				// linkSetState changes only state/substate, retaining the
 				// previous physical angle, speed and adjacent-wall byte.
-				RetainNativeLinkVisibility(retainedVisibility);
+				RetainNativeLinkVisibility(retainedBody.Visibility);
 				RetainNativeWallProbe(retainedWallProbe, retainedWalls);
 				RetainForcedPoseMotion();
 			}
@@ -2399,7 +2365,7 @@ public partial class Player : Node2D
 			// physical angle and speed. Keep an already-known publication.
 			if ((_world.NativeObjectDisableMask & 0x81) != 0)
 			{
-				_nativePlanarMotionPublished = retainedPlanarPublication;
+				_nativePlanarMotionPublished = retainedPlanar.Known;
 				RetainKnownMotion();
 			}
 			QueueRedraw();
@@ -2410,7 +2376,7 @@ public partial class Player : Node2D
 			AdvanceGale();
 			// State07 spin/seed positioning does not rewrite Link's
 			// own visibility; the seed flickers its separate item slot.
-			if (NativeDispatchState == 7) RetainNativeLinkVisibility(retainedVisibility);
+			if (NativeDispatchState == 7) RetainNativeLinkVisibility(retainedBody.Visibility);
 			return;
 		}
 		if (ElectricShockActive && _forcedRespawnPhase != 3)
@@ -2473,12 +2439,12 @@ public partial class Player : Node2D
 
 		if (_ledgeJumpState != LedgeJumpState.None)
 		{
-			RetainNativeLinkVisibility(retainedVisibility);
+			RetainNativeLinkVisibility(retainedBody.Visibility);
 			_ledgeUpdatedInPhysics = true;
 			UpdateLedgeHop(delta);
             // linkState12 does not change collisionType, including the
             // landing epilogue returning to state01 without its movement.
-            RetainNativeLinkCollisionType(retainedCollision);
+            RetainNativeLinkCollisionType(retainedBody.Collision);
 			return;
 		}
 
@@ -2503,15 +2469,14 @@ public partial class Player : Node2D
 		// presentation's early-return gate; clone-only modal overlays
 		// must not certify the physical registers.
 		if (_world.DialogueOpen && _world.NativeTextActive) RetainKnownMotion();
-		AdvanceNormalLinkMovement(delta, retainedWallProbe, retainedWalls, retainedVisibility, retainedCollision, RetainKnownMotion);
+		AdvanceNormalLinkMovement(delta, retainedWallProbe, retainedWalls, retainedBody, RetainKnownMotion);
 		if (_world.SideScrolling && NativeDispatchId == SpecialObjectId.Link && NativeDispatchState == 1)
 		{
 			// linkState01_sidescroll's ordinary air, ladder, knockback and
 			// dry movement paths do not alter collisionType or visibility.
 			// Swimming explicitly publishes its own writes, which supersede
 			// these retained registers. Never infer an uninitialized byte.
-			RetainNativeLinkVisibility(retainedVisibility);
-			RetainNativeLinkCollisionType(retainedCollision);
+			RetainNativeLinkBody(retainedBody);
 		}
 		if (NativeDispatchId == SpecialObjectId.Link && NativeDispatchState == 1 &&
 			!_world.SideScrolling && !_topDownAirborne && !TopDownSwimming &&
@@ -2520,11 +2485,10 @@ public partial class Player : Node2D
 			// func_5631 returns before normal ground movement. Ordinary
 			// recoil uses its own angle/speed arguments, preserving D009/D010
 			// except the source ice angle write handled above.
-			_nativePlanarMotionPublished |= retainedPlanarPublication &&
-				retainedPlanar.Item2 == _topDownMovementSpeedRaw &&
-				_topDownMovementAngle == (UsesTopDownIcePhysics ? _enemyKnockbackAngle : retainedPlanar.Item1);
-			RetainNativeLinkVisibility(retainedVisibility);
-			RetainNativeLinkCollisionType(retainedCollision);
+			_nativePlanarMotionPublished |= retainedPlanar.Known &&
+				retainedPlanar.Speed == _topDownMovementSpeedRaw &&
+				_topDownMovementAngle == (UsesTopDownIcePhysics ? _enemyKnockbackAngle : retainedPlanar.Angle);
+			RetainNativeLinkBody(retainedBody);
             // func_5631 returns before Link's grounded Mermaid
             // velocity row, retaining the already-published live impulse.
             if (_world.Underwater && retainedMermaidImpulse &&
@@ -2535,7 +2499,7 @@ public partial class Player : Node2D
 	}
 
 	private void AdvanceNormalLinkMovement(double delta, bool retainedWallProbe, int retainedWalls,
-		(bool Known, byte Value) retainedVisibility, (bool Known, byte Value) retainedCollision, Action retainKnownMotion)
+		LinkBodyObservation retainedBody, Action retainKnownMotion)
 	{
 		SetNativePushAnimationOverride(0x80);
 		if (_minecartJumpControlled)
@@ -2570,8 +2534,7 @@ public partial class Player : Node2D
             {
                 // In-air state01 returns before the grounded visibility
                 // and collision writes, retaining the actual prior bytes.
-                RetainNativeLinkVisibility(retainedVisibility);
-                RetainNativeLinkCollisionType(retainedCollision);
+                RetainNativeLinkBody(retainedBody);
             }
 			return;
 		}
@@ -2589,8 +2552,7 @@ public partial class Player : Node2D
 			}
 			if (!AdvanceCompanionJumpUpdate())
             {
-                RetainNativeLinkVisibility(retainedVisibility);
-                RetainNativeLinkCollisionType(retainedCollision);
+                RetainNativeLinkBody(retainedBody);
                 // Same-pass state00 on dismount initializes OAM and body
                 // visibility but does not probe walls. The physical D0
                 // byte survives the animal handler and ID change.
@@ -2725,8 +2687,7 @@ public partial class Player : Node2D
             // precedence; only preserve an unchanged known live byte.
             if (!_world.SideScrolling && (_topDownAirborne || _enemyKnockbackFrames > 0))
             {
-                RetainNativeLinkVisibility(retainedVisibility);
-                RetainNativeLinkCollisionType(retainedCollision);
+                RetainNativeLinkBody(retainedBody);
             }
 			return;
 		}
@@ -2745,8 +2706,7 @@ public partial class Player : Node2D
 			// visible. A normal landing may publish a new byte instead.
 			if (_topDownAirborne)
 			{
-				RetainNativeLinkVisibility(retainedVisibility);
-				RetainNativeLinkCollisionType(retainedCollision);
+				RetainNativeLinkBody(retainedBody);
 			}
 			return;
 		}
@@ -2762,7 +2722,7 @@ public partial class Player : Node2D
 			// overworldSwimmingState1 and the locked state2 countdown do
 			// not write visible. State3 publishes its own byte.
 			if (_topDownSwimmingState == 2 && !_drowning || _drowning && _topDownDrownPhase == 1)
-				RetainNativeLinkVisibility(retainedVisibility);
+				RetainNativeLinkVisibility(retainedBody.Visibility);
 			return;
 		}
 
@@ -2788,8 +2748,7 @@ public partial class Player : Node2D
             // precedence; only preserve an unchanged known live byte.
             if (!_world.SideScrolling && (_topDownAirborne || _enemyKnockbackFrames > 0))
             {
-                RetainNativeLinkVisibility(retainedVisibility);
-                RetainNativeLinkCollisionType(retainedCollision);
+                RetainNativeLinkBody(retainedBody);
             }
 			return;
 		}
@@ -2805,7 +2764,7 @@ public partial class Player : Node2D
 			{
 				UpdateSideScrollMovement(delta, input, movementAllowed: false);
 				// Side-view swimming state2 retains the actual byte.
-				RetainNativeLinkVisibility(retainedVisibility);
+				RetainNativeLinkVisibility(retainedBody.Visibility);
 				Position = OracleObjectMath.ToPixelPosition(_precisePosition);
 				QueueRedraw();
 			}
@@ -2838,24 +2797,24 @@ public partial class Player : Node2D
 			return;
 		}
 		AdvanceSwordParentBeforeMovement(input);
-		AdvanceMovementAfterItemParents(delta, input, movementStart, retainedVisibility: retainedVisibility, retainedCollision: retainedCollision);
+		AdvanceMovementAfterItemParents(delta, input, movementStart, retainedBody: retainedBody);
 		// Normal air and side-view movement retain the physical register
 		// unless a source handler (such as side-swimming entry) writes it.
 		if (_topDownAirborne || _world.SideScrolling ||
 			_topDownSwimmingState == 2 && !_drowning)
-			RetainNativeLinkVisibility(retainedVisibility);
+			RetainNativeLinkVisibility(retainedBody.Visibility);
 		// linkState01's top-down airborne tail returns through animation
 		// before @notInAir sets collision bit 7. A previous real write
 		// (including a disabled diving bit) remains the physical register.
 		if (_topDownAirborne && !_world.SideScrolling)
-			RetainNativeLinkCollisionType(retainedCollision);
+			RetainNativeLinkCollisionType(retainedBody.Collision);
 	}
 
 	private bool AdmitsUnderwaterParentMomentum => _world.Underwater && !_world.SideScrolling && !_topDownAirborne;
 
 	private void AdvanceMovementAfterItemParents(
 		double delta, Vector2 input, Vector2 movementStart, bool retainAdjacentWalls = false,
-		(bool Known, byte Value) retainedVisibility = default, (bool Known, byte Value) retainedCollision = default)
+		LinkBodyObservation retainedBody = default)
 	{
 		if (!retainAdjacentWalls)
 			ProbeNativeTopDownAdjacentWalls();
@@ -2950,13 +2909,13 @@ public partial class Player : Node2D
 			// bit6. Preserve known low bits through that actual source write.
 			if (_ledgeJumpState == LedgeJumpState.AirborneBeforeScroll)
 			{
-				if (retainedVisibility.Known && _inventory.RuntimeState.ReadWramByte(0xd01a) == (retainedVisibility.Value & 0xbf))
+				if (retainedBody.Visibility.Known && _inventory.RuntimeState.ReadWramByte(0xd01a) == (retainedBody.Visibility.Value & 0xbf))
 					NativeLinkVisibilityPublished = true;
 			}
-			else RetainNativeLinkVisibility(retainedVisibility);
+			else RetainNativeLinkVisibility(retainedBody.Visibility);
             // checkLinkJumpingOffCliff selects state12 before the normal
             // grounded collision-bit writer. The same D0 type survives.
-            RetainNativeLinkCollisionType(retainedCollision);
+            RetainNativeLinkCollisionType(retainedBody.Collision);
 			QueueRedraw();
 			return;
 		}
@@ -3191,16 +3150,6 @@ public partial class Player : Node2D
 		QueueRedraw();
 	}
 
-	internal void BeginGetItemOneHandPose()
-	{
-		_getItemOneHandPose = true;
-		_walking = false;
-
-		CancelSwordAttack();
-		CancelShovelAction();
-		QueueRedraw();
-	}
-
 	internal void EndGetItemOneHandPose()
 	{
 		if (!_getItemOneHandPose)
@@ -3259,17 +3208,6 @@ public partial class Player : Node2D
 	{
 		if (frame is not null) _cutsceneSpriteRenderer ??= new CutsceneSpriteRenderer(AssetRoot);
 		_cutsceneSpriteFrame = frame;
-		QueueRedraw();
-	}
-
-	internal void SetCutsceneIdleAnimation(int direction)
-	{
-		if (direction is < 0 or > 3)
-			throw new ArgumentOutOfRangeException(nameof(direction));
-		// specialObjectSetAnimation selects a pose without writing direction.
-		_cutsceneIdleFacing = (Facing)direction;
-		_walking = false;
-
 		QueueRedraw();
 	}
 
@@ -3576,15 +3514,6 @@ public partial class Player : Node2D
 		Vector2 movement = _world.ResolveNativeMovement(_precisePosition, speed, angle, allowWallSlide: true,
 			adjacentWalls: NativeAdjacentWalls);
 		SetScriptedPosition(_precisePosition + movement);
-	}
-
-	internal void ApplyMovingPlatformDisplacement(Vector2 displacement)
-	{
-		_precisePosition += displacement;
-		_sideScrollYFixed =
-			Mathf.FloorToInt(_precisePosition.Y * 256.0f);
-		Position = OracleObjectMath.ToPixelPosition(_precisePosition);
-		QueueRedraw();
 	}
 
 	internal void ApplySideScrollMovingPlatformVelocity(
@@ -4054,7 +3983,6 @@ public partial class Player : Node2D
 			return;
 		_scriptControl = ScriptControl.None;
 		_nativeCutsceneAnimationActive = false;
-		_cutsceneIdleFacing = null;
 		_forcedState08LowPriority = false;
 		SetAlternateTextboxPalettePriority(false);
 		_cutsceneControlOwner = null;
@@ -4932,6 +4860,18 @@ public partial class Player : Node2D
 		NativeLinkMountedVisibilityPublished = true;
 	}
 
+	// The body registers are sampled together at native phase boundaries.
+	// Their independent known flags still respect distinct source writers.
+	private readonly record struct LinkBodyObservation((bool Known, byte Value) Visibility, (bool Known, byte Value) Collision);
+	private LinkBodyObservation ObserveLinkBody(bool retain = true) => new(
+		(retain && NativeLinkVisibilityPublished, _inventory.RuntimeState.ReadWramByte(0xd01a)),
+		(retain && NativeLinkCollisionTypePublished, _inventory.RuntimeState.ReadWramByte(0xd024)));
+	private void RetainNativeLinkBody(LinkBodyObservation observation)
+	{
+		RetainNativeLinkVisibility(observation.Visibility);
+		RetainNativeLinkCollisionType(observation.Collision);
+	}
+
 	private void RetainNativeLinkVisibility((bool Known, byte Value) previous)
 	{
 		// Only source-proven no-write returns may keep a known register.
@@ -5053,8 +4993,10 @@ public partial class Player : Node2D
 	// link.s:checkForUnderwaterTransition regardless of its equipped item.
 	// Existing parents still update and read their original button inputs.
 	private bool SecondaryItemAllocationSuppressed => _world.Underwater && !_world.SideScrolling;
+	private bool PrimaryItemAllocationSuppressed => _world.SideScrolling && !_world.Underwater &&
+		(_world.SideScrollActiveTiles.ActiveType & SideScrollTileType.Water) != 0 && !HasMermaidSuit;
 
-	internal int SeedSatchelFrame => _seedSatchelFrame;
+	internal int SeedSatchelFrame => _seedParent.Frame;
 
 	private void UpdateHeartRingCounter(Vector2 movement)
 	{

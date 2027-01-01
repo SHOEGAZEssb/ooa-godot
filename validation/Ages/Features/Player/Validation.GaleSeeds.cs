@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateGaleSeeds()
     {
-        SeedRecord gale = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Gale;
+        SeedRecord gale = SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Gale;
         FailIf(gale.SeedItem != 0x23 || gale.InitialZ != -8 || gale.SpeedRaw != 0 ||
             gale.FlameCounter != 180 || gale.CollisionEffectCounter != 50 ||
             gale.FlameSound != 0x90 || gale.Collision != 0x9e,

@@ -117,7 +117,7 @@ public sealed partial class ValidationRoot
             Approach();Press();
             for(int i=0;i<160;i++){if(_dialogue.IsOpen)_dialogue.Close();Step(1);}
             FailIf(_inventory.ShieldLevel!=2||!_saveData.HasRoomFlag(5,0xe9,0x40)||_runtimeState.ReadWramByte(0xcc8a)!=0,"Actual shield handoff must complete once and release input.");
-            Approach();Press();FailIf(!_dialogue.IsOpen||_dialogue.CurrentMessage!=DialogueBox.PlainText(new TokayInteractionDatabase().Text(0x0a69)),"Repeated shield conversation must use TX_0a69.");
+            Approach();Press();FailIf(!_dialogue.IsOpen||_dialogue.CurrentMessage!=DialogueBox.PlainText(TokayInteractionDatabase.Shared.Text(0x0a69)),"Repeated shield conversation must use TX_0a69.");
             _dialogue.Close();Step(2);LoadValidationRoom(5,0xe9);Step(2);
             FailIf(_entities.Entities<TokayAttachedVisualRoomEntity>().Count!=0||_inventory.ShieldLevel!=2,"Completed shield holder must re-enter without another accessory or upgrade.");
         }

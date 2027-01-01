@@ -20,15 +20,9 @@ internal sealed partial class ZoraFireProjectile : TransitionOffsetNode2D
     internal int Counter { get; private set; }
     internal int Angle { get; private set; }
     internal bool Finished { get; private set; }
-    private int _nativeVisibleFlags;
-    internal int NativeVisibleFlags => _nativeVisibleFlags;
+    internal int NativeVisibleFlags => State != 0 && Visible ? 0x81 : 0;
     internal int NativeRenderOamFlags =>
-        (PartGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(PartId) & 0xf8) | _palette;
-    internal override void ClearNativeScrollVisibility()
-    {
-        _nativeVisibleFlags = 0;
-        base.ClearNativeScrollVisibility();
-    }
+        PartGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(PartId, _palette);
     internal void SetPaletteOverride(IReadOnlyDictionary<int, Color[]>? palette) => _animation.SetPaletteOverride(palette);
     internal Rect2 CollisionBounds => Finished || _healthCleared || _pendingCollision ? new(Position, Vector2.Zero) :
         new(Position - new Vector2(_data.RadiusX, _data.RadiusY), new Vector2(_data.RadiusX * 2, _data.RadiusY * 2));
@@ -67,7 +61,6 @@ internal sealed partial class ZoraFireProjectile : TransitionOffsetNode2D
             State = 1;
             Counter = 8;
             Visible = true;
-            _nativeVisibleFlags = 0x81;
             ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
             return;
         }

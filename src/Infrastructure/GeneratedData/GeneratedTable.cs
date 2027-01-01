@@ -30,6 +30,28 @@ internal sealed class GeneratedTable
             () => LoadUncached(key.Path, key.Schema), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
     }
 
+    // common imported decimal parameter table; each caller retains its own
+    // source name, destination, domain constraints and optional source column.
+    internal static GeneratedTable AddDecimalConstants(string path, string name, Dictionary<string, int> destination,
+        bool sourceColumn = false)
+    {
+        var table = Load(path, new GeneratedTableSchema(name, GeneratedTableKeySemantics.Unique,
+            sourceColumn ? ["key", "value", "source"] : ["key", "value"], ["key"], headerRequired: true));
+        foreach (var row in table.Rows)
+            destination.Add(row.RequiredString(0), row.Decimal(1));
+        return table;
+    }
+
+    internal static GeneratedTable AddTextEntries(string path, string name, Dictionary<int, string> destination,
+        string keyColumn = "text-id", string textColumn = "message-base64", bool sourceColumn = false)
+    {
+        var table = Load(path, new GeneratedTableSchema(name, GeneratedTableKeySemantics.Unique,
+            sourceColumn ? [keyColumn, textColumn, "source"] : [keyColumn, textColumn], [keyColumn], headerRequired: true));
+        foreach (var row in table.Rows)
+            destination.Add(row.HexWord(0), row.Base64Utf8(1));
+        return table;
+    }
+
     private static GeneratedTable LoadUncached(string path, GeneratedTableSchema schema)
     {
         _ = OracleAssetPack.RootFor(path);

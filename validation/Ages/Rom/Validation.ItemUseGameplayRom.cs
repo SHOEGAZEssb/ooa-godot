@@ -20,25 +20,21 @@ public sealed partial class ValidationRoot
             _player.WarpTo(new(72, 80)); _player.Face(Vector2I.Right);
             FillValidationRoom(0xa0, width: 15, height: 11);
         }
-        int hostCase4 = 0;
         foreach (int other in new[] { TreasureId.Shovel, TreasureId.Bombs, TreasureId.CaneOfSomaria, TreasureId.Boomerang })
         foreach (bool swordA in new[] { false, true })
-        foreach (bool batched in RomHostSchedules(hostCase4++))
         {
             int a = swordA ? TreasureId.Sword : other;
             int b = swordA ? other : TreasureId.Sword;
             Room(a, b);
             int bombs = _inventory.Bombs;
             rom.Reset([]); rom.Allocate(a, b, 3, 3);
-            StepGameplayUpdates(1, Vector2.Zero, ["attack", "item"], ["attack", "item"], batched);
+            StepGameplayUpdates(1, Vector2.Zero, ["attack", "item"], ["attack", "item"]);
             FailIf(_player.IsAttacking != (rom[0xd201] == TreasureId.Sword) ||
                 _player.IsUsingShovel || _player.IsUsingSomaria || _playerWorld.BombParentActive ||
                 _player.IsUsingBoomerang != (rom[0xd301] == TreasureId.Boomerang) || _inventory.Bombs != bombs,
-                $"ROM simultaneous A=${a:x2}, B=${b:x2}, batch={batched}: parent2=${rom[0xd201]:x2}, sword={_player.IsAttacking}, shovel={_player.IsUsingShovel}, bomb={_playerWorld.BombParentActive}, ammo={_inventory.Bombs:x2}/{bombs:x2}.");
+                $"ROM simultaneous A=${a:x2}, B=${b:x2}: parent2=${rom[0xd201]:x2}, sword={_player.IsAttacking}, shovel={_player.IsUsingShovel}, bomb={_playerWorld.BombParentActive}, ammo={_inventory.Bombs:x2}/{bombs:x2}.");
         }
-        int hostCase3 = 0;
         foreach (bool bombA in new[] { false, true })
-        foreach (bool batched in RomHostSchedules(hostCase3++))
         {
             int a = bombA ? TreasureId.Bombs : TreasureId.CaneOfSomaria;
             int b = bombA ? TreasureId.CaneOfSomaria : TreasureId.Bombs;
@@ -48,7 +44,7 @@ public sealed partial class ValidationRoot
             rom.Allocate(a, b, 3, 3);
             FailIf(rom[0xd201] != TreasureId.Bombs, "Bombs must reserve parent2 before checking ammo.");
             rom.UpdateParents();
-            StepGameplayUpdates(1, Vector2.Zero, ["attack", "item"], ["attack", "item"], batched);
+            StepGameplayUpdates(1, Vector2.Zero, ["attack", "item"], ["attack", "item"]);
             FailIf(rom[0xd200] != 0 || _playerWorld.BombParentActive || _player.IsUsingSomaria || _inventory.Bombs != rom[0xc6b0],
                 "An empty bomb parent must clear after allocation; a displaced/rejected cane cannot run as fallback.");
         }

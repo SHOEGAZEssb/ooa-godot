@@ -416,10 +416,8 @@ public sealed class RoomEventController
 
     internal IReadOnlyList<NpcInteractionHandler> InteractionHandlers =>
         _interactionHandlers;
-    internal void SetBraceletActions(
-        Action<bool> interrupter,
-        Action advance) =>
-        _context.SetBraceletActions(interrupter, advance);
+    internal void SetBraceletInterruption(Action<bool> interrupter) =>
+        _context.SetBraceletInterruption(interrupter);
     internal void SetFileActions(Func<SaveResult> save,Action reset)
     {_context.SaveFile=save;_context.ResetGame=reset;}
     internal void NotifyBraceletTileLifted(BraceletTileLifted lifted) =>

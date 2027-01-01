@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
                 {
                     int at = 0xd040 + _entities.InteractionSlots.RequireIndex(controller) * 256;
                     var flute = (NpcCharacter)controller.PresentationNode!;
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][_entities.InteractionSlots.RequireIndex(controller)].fields;
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", _entities.InteractionSlots.RequireIndex(controller)).fields;
                     FailIf(Convert.ToInt32(captured["visible_flags"]) != native[at + 0x1a] ||
                         (bool)captured["visible"] != ((native[at + 0x1a] & 0x80) != 0),
                         context + ": captured flute visibility differs.");

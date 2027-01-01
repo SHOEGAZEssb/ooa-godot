@@ -61,7 +61,7 @@ public sealed partial class ValidationRoot
                     FailIf((world.EnemySlots.At(0)?.Node != moblin) != retired,
                         $"{game} update {update}: sword death must retire on the native slot visit.");
                     if (retired) return;
-                    var actual = TasObjectSlots.Capture(session, player, true).Slots["enemy"][0];
+                    var actual = TasObjectSlots.CaptureSlot(session, player, true, "enemy", 0);
                     foreach (var (field, offset) in new (string, int)[]
                     {
                         ("state",4), ("counter1",6), ("angle",9), ("speed",0x10)

@@ -46,12 +46,12 @@ internal sealed class EyePuzzleDatabase
     internal bool TryResolve(OracleRuntimeState state, int group, int room, Vector2I direction, out int target)
     {
         target = room;
-        int native = Direction(direction);
+        int native = OracleObjectMath.StrictCardinalDirectionIndex(direction);
         return Matches(group, room) && Loops(native, NextCount(state, native));
     }
     internal void CommitTransition(OracleRuntimeState state, int group, int room, Vector2I direction)
     {
-        int native = Direction(direction);
+        int native = OracleObjectMath.StrictCardinalDirectionIndex(direction);
         if (Matches(group, room))
         {
             int count = NextCount(state, native);
@@ -65,7 +65,5 @@ internal sealed class EyePuzzleDatabase
         state.SetWramByte(_counter, 0);
         state.SetWramByte(_secondCounter, 0);
     }
-    private static int Direction(Vector2I direction) => direction == Vector2I.Up ? 0 :
-        direction == Vector2I.Right ? 1 : direction == Vector2I.Down ? 2 : direction == Vector2I.Left ? 3 :
-        throw new ArgumentOutOfRangeException(nameof(direction));
+
 }

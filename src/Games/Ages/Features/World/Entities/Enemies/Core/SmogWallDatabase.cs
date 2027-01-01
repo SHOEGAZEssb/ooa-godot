@@ -3,11 +3,16 @@ namespace Oracles;
 
 internal sealed class SmogWallDatabase
 {
-    internal Vector2I[] FrontOffsets { get; } = new Vector2I[4];
-    internal Vector2I[] ProbeOffsets { get; } = new Vector2I[8];
-    internal int[] Speeds { get; } = new int[5];
+    private static readonly Lazy<SmogWallDatabase> LazyShared = new(() => new());
+    internal static SmogWallDatabase Shared => LazyShared.Value;
+    private readonly Vector2I[] _frontOffsets = new Vector2I[4];
+    private readonly Vector2I[] _probeOffsets = new Vector2I[8];
+    private readonly int[] _speeds = new int[5];
+    internal ReadOnlySpan<Vector2I> FrontOffsets => _frontOffsets;
+    internal ReadOnlySpan<Vector2I> ProbeOffsets => _probeOffsets;
+    internal ReadOnlySpan<int> Speeds => _speeds;
 
-    internal SmogWallDatabase()
+    private SmogWallDatabase()
     {
         var table = GeneratedTable.Load(AgesGameContent.AssetRoot + "enemies/smog_wall.tsv",
             new GeneratedTableSchema("ENEMY_SMOG $7c wall movement", GeneratedTableKeySemantics.Unique,
@@ -32,9 +37,9 @@ internal sealed class SmogWallDatabase
             for (int i = 0; i < target.Length; i++)
                 target[i] = new(unchecked((sbyte)bytes[i * 2 + 1]), unchecked((sbyte)bytes[i * 2]));
         }
-        Vectors("front-offsets", FrontOffsets);
-        Vectors("wall-probes", ProbeOffsets);
-        var speeds = Read("speeds", Speeds.Length);
-        for (int i = 0; i < speeds.Length; i++) Speeds[i] = speeds[i];
+        Vectors("front-offsets", _frontOffsets);
+        Vectors("wall-probes", _probeOffsets);
+        var speeds = Read("speeds", _speeds.Length);
+        for (int i = 0; i < speeds.Length; i++) _speeds[i] = speeds[i];
     }
 }

@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                     string where = $"{context} slot {slot} update {tick}";
                     if (entities.EnemySlots.Resolve(slot) is not CheepCheepRoomEntity { Node: CheepCheepCharacter fish } adapter)
                         throw new InvalidOperationException($"{where}: missing Cheep Cheep.");
-                    var physical = TasObjectSlots.Capture(session, link, true).Slots["enemy"][slot];
+                    var physical = TasObjectSlots.CaptureSlot(session, link, true, "enemy", slot);
                     FailIf(!physical.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[at],
                         $"{where}: the actual parameter-enemy allocation byte differs.");
                     var xy = new Vector2(rom.Word(at + 12), rom.Word(at + 10)) / 256;

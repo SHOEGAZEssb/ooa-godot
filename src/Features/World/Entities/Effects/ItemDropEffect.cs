@@ -636,8 +636,7 @@ public partial class ItemDropEffect : TransitionOffsetNode2D, ITerrainShadowSour
 
     private void ApplyFairyVelocity()
     {
-        var velocity = NativeObjectMovement.Velocity(_movementMemory, _speed, _angle);
-        _fairyPosition = _fairyPosition.Add(velocity.YFixed, velocity.XFixed);
+        _fairyPosition = NativeObjectMovement.ApplySpeed(_movementMemory, _fairyPosition, _speed, _angle);
         _precisePosition = _fairyPosition.PrecisePosition;
         Position = _fairyPosition.PixelPosition;
     }

@@ -4,7 +4,7 @@ public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
     private void ValidateSeasonsTempleExplosionRom() =>
-        WithGameplayCheckpoint(OracleGame.Seasons, (root, _) =>
+        WithGameplayCheckpoint(OracleGame.Seasons, root =>
         {
             var s = root._seasonsGameplay!;
             foreach (int initialScene in new[] { 0, 2 })

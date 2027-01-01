@@ -19,8 +19,7 @@ internal sealed partial class TimeWarpInteractionRoomEntity : TransitionOffsetNo
     internal int AnimationParameter => State == 0 ? 0 : _animation.CurrentParameter;
     internal int VisibleFlags { get; private set; }
     internal int NativeRenderOamFlags =>
-        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0xdd, Subid) & 0xf8) |
-        _animation.BasePalette;
+        InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(0xdd, Subid, _animation.BasePalette);
     internal bool Contracting => Subid == 3 && State == 4 || Subid == 4 && State == 3;
     public bool Finished { get; private set; }
     public bool NativeInitializationPending => State == 0;

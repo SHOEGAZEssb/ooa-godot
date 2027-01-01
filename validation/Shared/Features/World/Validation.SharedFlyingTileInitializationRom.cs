@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedFlyingTileInitializationRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var rooms = session.Rooms;
@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
 
                 void CheckSlot(int address, params (string Field, int Expected)[] fields)
                 {
-                    var slot = TasObjectSlots.Capture(session, link, true).Slots["enemy"][(address - 0xd080) / 0x100];
+                    var slot = TasObjectSlots.CaptureSlot(session, link, true, "enemy", (address - 0xd080) / 0x100);
                     FailIf(slot.occupied != true || slot.address != address,
                         $"{game}: flying tile must retain its admitted physical slot ${address:x4}.");
                     foreach (var (field, expected) in fields)

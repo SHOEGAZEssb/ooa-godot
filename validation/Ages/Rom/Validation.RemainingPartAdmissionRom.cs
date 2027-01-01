@@ -141,7 +141,7 @@ public sealed partial class ValidationRoot
         {
             FailIf(native[0xd081 + sub * 256] != 0x78 || native[0xd082 + sub * 256] != sub,
                 $"Pumpkin native child slot {sub} identity differs.");
-            var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][sub];
+            var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", sub);
             FailIf(!physical.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[0xd080 + sub * 256],
                 $"Pumpkin child {sub}: actual allocated byte differs from the original spawner transfer.");
         }
@@ -155,7 +155,7 @@ public sealed partial class ValidationRoot
                 int address=0xd080+sub*256;
                 FailIf(boss.IntroState(sub) != native[address+4],
                     $"Pumpkin visit {visit}: component {sub} state {boss.IntroState(sub):x2}/{native[address+4]:x2}.");
-                var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["enemy"][sub].fields;
+                var fields = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "enemy", sub).fields;
                 FailIf(!fields.TryGetValue("visible_flags",out var flags) || Convert.ToInt32(flags)!=native[address+0x1a],
                     $"Pumpkin component {sub} actual initialized visible flags {flags}/{native[address+0x1a]}.");
                 if ((native[address+0x1a]&0x80)!=0 && fields.TryGetValue("oam_flags",out var palette))
@@ -225,7 +225,7 @@ public sealed partial class ValidationRoot
         }
         FailIf(boss.NativeExposedState(3) != 0x12 || boss.HeadZ != 0,
             "The original exposed-head fixture must reach its grabbable grounded state.");
-        var headPhysical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["enemy"][headSlot].fields;
+        var headPhysical = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "enemy", headSlot).fields;
         FailIf(!headPhysical.TryGetValue("visible_flags",out var headDraw) || Convert.ToInt32(headDraw)!=native[h+0x1a],
             $"Original grabbable head retains the actual state10 draw byte {headDraw}/{native[h+0x1a]}.");
         _player.WarpTo(boss.HeadPosition + Vector2.Down * 13);
@@ -466,7 +466,7 @@ public sealed partial class ValidationRoot
             // the native ENEMY handler precedes PART; the primary and its
             // later siblings therefore initialize in this same gameplay update.
             F1Birth(native);
-            F1Set(boss, "_projectileFired", true); F1Set(boss, "_counter", 10000);
+            F1Set(boss, "_counter", 10000);
             var shots = _entities.Entities<PumpkinHeadProjectile>();
             FailIf(shots.Count != free || F1Count(native, 0x42) != free || shots.Any(shot => shot.Delay != 8),
                 "Pumpkin PART$42 must stop its ordered $02/$01 sibling attempts at the first allocation failure.");
@@ -500,7 +500,7 @@ public sealed partial class ValidationRoot
             // leave a stale state1 and suppress the next primary's setup.
             for (int slot = 0; slot < free; slot++)
                 for (int offset = 0; offset < 0x40; offset++) native[0xd0c0 + slot * 256 + offset] = 0;
-            F1Set(boss, "_projectileFired", false); F1Set(boss, "_counter", 37);
+            F1Set(boss, "_counter", 37);
             F1Set(boss, "_headFireState", 0x0c); F1Set(boss, "_headFireCounter", 1);
             native[0xd084] = 0x0c; native[0xd086] = 1; observed = 0;
             _sound.ClearPlayRequestAudit();

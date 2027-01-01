@@ -31,7 +31,6 @@ public sealed class MainMenuController
     private int _eraseTimer;
     private int _eraseHealth;
     private bool _erasing;
-    private LinkedGameNpcDatabase? _secretCodec;
     private bool _secretError;
     private int _secretErrorDelay;
     private static readonly string[] ButtonActions =
@@ -49,7 +48,6 @@ public sealed class MainMenuController
         _ => _screen.CurrentPage
     };
     internal int Cursor => _screen.Cursor;
-    internal string? LastSaveError { get; private set; }
 
     public MainMenuController(
         MainMenuScreen screen,
@@ -522,8 +520,7 @@ public sealed class MainMenuController
 
     private void SaveEnteredSecret()
     {
-        _secretCodec ??= new LinkedGameNpcDatabase(AssetRoot);
-        if (!_secretCodec.TryCreateGameFromSecret(_screen.EnteredSecret, out var save))
+        if (!LinkedGameNpcDatabase.For(AssetRoot).TryCreateGameFromSecret(_screen.EnteredSecret, out var save))
         {
             _secretError = true;
             _secretErrorDelay = 0x10;
@@ -608,12 +605,7 @@ public sealed class MainMenuController
     private bool TrySave(int slot, OracleSaveData save)
     {
         SaveResult result = _save(slot, save);
-        if (result.Success)
-        {
-            LastSaveError = null;
-            return true;
-        }
-        LastSaveError = result.ErrorMessage;
+        if (result.Success) return true;
         _screen.ShowSaveError();
         return false;
     }

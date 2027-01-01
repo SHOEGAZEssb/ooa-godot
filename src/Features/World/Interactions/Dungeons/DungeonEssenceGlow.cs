@@ -16,8 +16,7 @@ internal sealed partial class DungeonEssenceGlow : TransitionOffsetNode2D,
         ? InteractionGraphicsHeaders.For(AssetRoot).Get(InteractionId.Essence, 2) : null;
     internal int Z { get; private set; }
     internal int AnimationFrame => _animation.FrameIndex;
-    internal int NativeRenderOamFlags => (InteractionGraphicsHeaders.For(AssetRoot)
-        .GetInitialOamFlags(InteractionId.Essence, 2) & 0xf8) | _animation.BasePalette;
+    internal int NativeRenderOamFlags => InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(InteractionId.Essence, 2, _animation.BasePalette);
     internal int NativeEnabled => _state[0x40];
     internal int NativeParentAddress => _state.Word(0x56);
     internal int NativeAnimationCounter => Initialized ? _animation.RemainingUpdates : 0;
@@ -42,10 +41,7 @@ internal sealed partial class DungeonEssenceGlow : TransitionOffsetNode2D,
         Name = "EssenceGlow_7f02";
         ZIndex = ObjectDrawPriority.BehindLinkZIndex; // objectSetVisible82.
         Visible = false;
-        _animation = new EnemyAnimationPlayer(this, visual.Animations.Length);
-        _animation.Load(EnemyVisualSource.LoadComposite(visual.Sprites, visual.AssetRoot), visual.Animations,
-            visual.TileBase, visual.Palette, sourceGrayscaleInverted: visual.SourceGrayscaleInverted);
-        _animation.SetAnimation(0);
+        _animation = visual.CreateAnimationPlayer(this, 0);
     }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

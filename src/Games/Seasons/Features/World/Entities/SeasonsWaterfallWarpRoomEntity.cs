@@ -21,9 +21,7 @@ internal sealed class SeasonsWaterfallWarpRoomEntity(OracleRuntimeState memory,
     {
         _state = new(memory, slot);
         _state.Clear();
-        _state[0x40] = 1;
-        _state[0x41] = source.Id;
-        _state[0x42] = source.SubId;
+        _state.InitializeHeader(source.Id, source.SubId);
         _state.Position = new(source.X, source.Y);
     }
     public void ReleaseNativeInteractionSlot() => _state.Clear();

@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                     FailIf(native[at+1]!=0x8c||actor.State!=native[at+4]||actor.Substate!=native[at+5]||actor.Counter!=native[at+6]||actor.Position!=new Vector2(native[at+13],native[at+11])||
                         actor.ZFixed!=(short)native.Word(at+14),source+$" update{update}: native meat state, counter, coordinate or Z differs (slot{at:x4}, state{actor.State}/{native[at+4]}, sub{actor.Substate}/{native[at+5]}, counter{actor.Counter}/{native[at+6]}, position{actor.Position}/{native[at+13]},{native[at+11]}, z{actor.ZFixed}/{(short)native.Word(at+14)}).");
                 }
-                var linkSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                var linkSlot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
                 if (_player.IsCarryingObject && meat.Lifted)
                     FailIf(!linkSlot.fields.TryGetValue("related_obj2", out var held) || held is not int pointer ||
                         pointer != native.Word(0xd018), source + $" update{update}: carried meat's native relation differs.");

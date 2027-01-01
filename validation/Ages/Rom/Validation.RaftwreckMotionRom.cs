@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
                     $"Raftwreck wind$64:${sub:x2}/speed${speed:x2}/x${x:x2} update{updates}: native preset/move/animation/lifetime/publication differs (active={actor.Active}/{native[at]}, position={actor.Position}/{native.Word(at+12)/256f},{native.Word(at+10)/256f}, angle={effect.ReadByte(0x49)}/{native[at+9]}, counter={effect.ReadByte(0x46)}/{native[at+6]}, animation={actor.CurrentAnimationCounter}/{native[at+0x20]}, priority={actor.ZIndex}/{ObjectDrawPriority.FromVisible(native[at+0x1a])}).");
                 if (actor.Active && native[at+4] != 0 && (native[at+0x1a] & 0x80) != 0)
                 {
-                    var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][(at-0xd040)/256].fields;
+                    var fields = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", (at-0xd040)/256).fields;
                     FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette) != native[at+0x1c],
                         $"Raftwreck wind actual render palette {palette}/{native[at+0x1c]}.");
                 }
@@ -92,7 +92,7 @@ public sealed partial class ValidationRoot
                 .Invoke(owner,[row])!,"Raftwreck actual helper must allocate its lightning part.");
             var effect=_entities.EntityAdapters<LightningRoomEntity>().Single();
             int slot=_entities.PartSlots.RequireIndex(effect),at=0xd0c0+slot*256;
-            var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["part"][slot].fields;
+            var fields=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "part", slot).fields;
             foreach(var (field,offset) in new (string,int)[]{("enabled",0),("id",1),("subid",2),("var03",3),("state",4)})
                 FailIf(!fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=native[at+offset],
                     $"Raftwreck source lightning row{rowIndex} allocation {field} differs.");
@@ -232,7 +232,7 @@ public sealed partial class ValidationRoot
                 {
                     StepGameplayUpdates(1,Vector2.Zero,batched:batched);
                     native.AdvanceWarpPalette();
-                    var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0];
+                    var physical=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0);
                     foreach (var (field,offset) in new (string,int)[] { ("state",4),("substate",5),("visible_flags",0x1a),("oam_flags",0x1c) })
                         FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[0xd000+offset],
                             $"Raftwreck source fade visit {visit}: actual retained Link {field} {value}/{native[0xd000+offset]}.");

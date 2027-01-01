@@ -46,9 +46,7 @@ internal sealed partial class LeverSlidingBlockRoomEntity : NpcCharacter,
         var position = Position;
         _state = new(_memory, slot);
         _state.Clear();
-        _state[0x40] = 1;
-        _state[0x41] = Record.Id;
-        _state[0x42] = Record.SubId;
+        _state.InitializeHeader(Record.Id, Record.SubId);
         _state.Position = position;
         BindNativeState(_state);
     }

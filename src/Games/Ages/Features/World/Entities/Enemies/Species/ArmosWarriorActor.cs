@@ -47,7 +47,6 @@ internal sealed partial class ArmosWarriorActor : EnemyCharacter
 
     internal void Initialize(ImportedEnemyDefinition record, ArmosWarriorEnvironment world, Vector2 position, int z = 0)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         _world = world;
         _movement = new(this, world.Room);

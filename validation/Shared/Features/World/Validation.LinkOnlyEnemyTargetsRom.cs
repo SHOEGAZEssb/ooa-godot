@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateLinkOnlyEnemyTargetsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var s = root._gameplaySession!;
                 var world = s.Entities;
@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
                     FailIf(eye.State != 9, $"{game} Beamos did not enter the native target-dependent charge.");
                 }
             });
-        WithGameplayCheckpoint(OracleGame.Seasons, (root, _) =>
+        WithGameplayCheckpoint(OracleGame.Seasons, root =>
         {
             var s = root._seasonsGameplay!;
             var world = s.Entities;

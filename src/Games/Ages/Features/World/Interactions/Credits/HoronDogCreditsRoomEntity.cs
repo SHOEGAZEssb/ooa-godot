@@ -3,18 +3,10 @@ namespace Oracles;
 
 // common/horonDogCredits.s:$b9. The low wait byte and retained counter2
 // become a word hold for subid0; subid7 reuses counter2 as script movement.
-internal sealed class HoronDogCreditsRoomEntity : RoomCutsceneCommandHost,IRoomEntity,IFixedRoomEntity,
-    IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
+internal sealed class HoronDogCreditsRoomEntity : CreditsScriptActorRoomEntity
 {
-    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
-    public override RoomEventContext Context {get;}
-    private readonly BlackTowerEndingDatabase _data;
-    private readonly NpcCharacter _actor;
-    private readonly CutsceneCommandRunner _runner;
-    private Vector2 _position;
     private int _counter,_counter2,_target,_landed,_angle,_speed;
     internal int Subid {get;}
-    internal int State {get;private set;}
     internal int Substate {get;private set;}
     internal int Counter=>Subid==7&&Substate==2?_runner.NativeCounter1:_counter;
     internal int Counter2=>Subid==7?_runner.MovementCounter(new("Actor")):_counter2;
@@ -23,14 +15,8 @@ internal sealed class HoronDogCreditsRoomEntity : RoomCutsceneCommandHost,IRoomE
     internal int ZFixed {get;private set;}
     internal int SpeedZ {get;private set;}
     internal int Landed=>_landed;
-    internal NpcCharacter Actor=>_actor;
-    internal Vector2 PrecisePosition=>_position;
-    public Node2D Node=>_actor;
-    public bool UpdatesDuringDialogue=>State==0;
-    public bool UpdatesDuringRoomEntityFreeze=>State==0;
     internal HoronDogCreditsRoomEntity(RoomEventContext context,BlackTowerEndingDatabase data,int subid,Vector2 position)
-    {Context=context;_data=data;Subid=subid;_position=position;_actor=data.Actor(0xb9,subid,position);_runner=new(this);}
-    public void SetTransitionDrawOffset(Vector2 offset)=>_actor.SetTransitionDrawOffset(offset);
+        : base(context, data, 0xb9, subid, position) { Subid = subid; }
     private int Word(string table,int index){var bytes=_data.Table(table);return bytes[index*2]|bytes[index*2+1]<<8;}
     private void Jump()=>SpeedZ=unchecked((short)Word("dog-jumps",Subid));
     private bool Decrement(){_counter=(_counter-1)&255;return _counter==0;}
@@ -40,7 +26,7 @@ internal sealed class HoronDogCreditsRoomEntity : RoomCutsceneCommandHost,IRoomE
         ZFixed=z;SpeedZ=speed;
         if(landed){if(repeat)Jump();else _landed++;}
     }
-    public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
+    public override void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {
         if(State==0)
         {
@@ -86,7 +72,6 @@ internal sealed class HoronDogCreditsRoomEntity : RoomCutsceneCommandHost,IRoomE
         }
         _actor.SetScriptDrawOffset(Vector2.Down*(ZFixed>>8));
     }
-    public override bool HasActorBinding(CutsceneActorId actor)=>actor.Value=="Actor";
     public override void MoveActorAtSpeed(string actor,int speed,int angle)
-    {Speed=speed;Angle=angle;_actor.Position=NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState,ref _position,speed,angle);}
+    { Speed = speed; Angle = angle; base.MoveActorAtSpeed(actor, speed, angle); }
 }

@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
             boss.Position != beforeHit || native.Word(0xd08c) != (int)(beforeHit.X * 256) ||
             native.Word(0xd08a) != (int)(beforeHit.Y * 256),
             "The source lethal @speeds[255] read must not drive movement.");
-        var pending = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][0];
+        var pending = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", 0);
         FailIf(pending.fields.ContainsKey("speed"),
             "The unused out-of-bounds byte on lethal hit is not a gameplay speed.");
         // F1Enemy executes the direct dispatch; the actual global
@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
         FailIf(native[menu] != 1 || native[objects] != 1 || boss.State != native[0xd084] ||
             _runtimeState.ReadWramByte(menu) != native[menu] || _runtimeState.ReadWramByte(objects) != native[objects] ||
             boss.Speed != native[0xd090] || boss.Health != 1 ||
-            ((ITasEnemySlotIdentity)owner).NativeCollisionTypeByte != native[0xd0a4] || boss.NativeCollisionEnabled,
+            ((INativeEnemyCombatState)owner).NativeCollisionTypeByte != native[0xd0a4] || boss.NativeCollisionEnabled,
             "King Moblin's lethal native handler must publish both mask bytes before the defeat warp.");
     }
 
@@ -136,7 +136,7 @@ public sealed partial class ValidationRoot
             boss.State != native[at+4], "Actual stateB projectile allocation must write the same physical address.");
         void Compare()
         {
-            var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][bossSlot].fields;
+            var fields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", bossSlot).fields;
             FailIf(!fields.TryGetValue("related_obj2", out var observed) ||
                 Convert.ToInt32(observed) != native.Word(at+0x18),
                 "King Moblin must retain the actual allocated bomb address even after the child deletes itself.");

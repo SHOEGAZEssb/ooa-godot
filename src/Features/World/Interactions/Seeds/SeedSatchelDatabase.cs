@@ -8,6 +8,10 @@ namespace Oracles;
 /// </summary>
 public sealed class SeedSatchelDatabase
 {
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<SeedSatchelDatabase>> Packs = new(StringComparer.Ordinal);
+    internal static SeedSatchelDatabase For(string assetRoot) => Packs.GetOrAdd(assetRoot,
+        static root => new Lazy<SeedSatchelDatabase>(() => new SeedSatchelDatabase(root))).Value;
+
     public string AssetRoot { get; }
     internal bool RejectsUnderwater { get; }
     internal bool RejectsRaft { get; }

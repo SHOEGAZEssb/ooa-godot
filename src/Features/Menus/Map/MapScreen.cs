@@ -83,28 +83,6 @@ public partial class MapScreen : Node2D
     internal int PopupAlternate => _popupAlternate;
     internal int DungeonScrollY => _dungeonScrollY;
     internal bool IsScrolling => _scrollTimer != 0;
-    internal ulong PopupIconPixelHashForValidation(int iconIndex)
-    {
-        if (iconIndex < 0 || iconIndex >= _layouts.MapIcons.Count)
-            throw new ArgumentOutOfRangeException(nameof(iconIndex));
-        Image output = Image.CreateEmpty(32, 32, false, Image.Format.Rgba8);
-        output.Fill(Colors.Transparent);
-        MapIconLayout icon = _layouts.MapIcons[iconIndex];
-        BlitMapIconPart(output, icon.Left);
-        BlitMapIconPart(output, icon.Right);
-        return OracleGraphicsCache.PixelHash(output);
-    }
-    internal ulong BackgroundRegionPixelHashForValidation(Rect2I region)
-    {
-        Image background = _background.GetImage();
-        if (region.Position.X < 0 || region.Position.Y < 0 ||
-            region.End.X > background.GetWidth() ||
-            region.End.Y > background.GetHeight())
-        {
-            throw new ArgumentOutOfRangeException(nameof(region));
-        }
-        return OracleGraphicsCache.PixelHash(background.GetRegion(region));
-    }
     internal Vector2 DungeonLinkIconPosition => new(
         10 * 8 + _dungeonLinkCell.X * 8,
         5 * 8 + _dungeonLinkCell.Y * 8 - 8);
@@ -955,10 +933,6 @@ public partial class MapScreen : Node2D
             (part.Attributes & 0x20) != 0,
             (part.Attributes & 0x40) != 0);
     }
-
-    private void BlitMapIconPart(Image output, MenuOamPart part) =>
-        BlitMapSprite(output, new(part.Tile, part.Attributes & 7,
-            new(part.X + 8, part.Y), (part.Attributes & 0x20) != 0, (part.Attributes & 0x40) != 0), 0xffff);
 
     private void DrawPopupBorder()
     {

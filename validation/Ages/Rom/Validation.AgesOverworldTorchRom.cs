@@ -4,7 +4,7 @@ public sealed partial class ValidationRoot
 {
     private static void CompareDungeonScriptTasSlot(GameplaySession session, Player player, BraceletRom rom, int at, string context)
     {
-        var captured = TasObjectSlots.Capture(session, player, true).Slots["interaction"][(at >> 8) & 15];
+        var captured = TasObjectSlots.CaptureSlot(session, player, true, "interaction", (at >> 8) & 15);
         FailIf(captured.occupied != true, context + ": live native dungeon script has no captured owner.");
         foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2),
             ("state", 4), ("counter1", 6), ("counter2", 7) })

@@ -6,7 +6,7 @@ internal sealed class SecretEntryController(
     Node interfaceLayer, OracleMenuLifecycle lifecycle,
     OracleSaveData save, InventoryState inventory, Action<int> playSound) : IOracleMenuLifecycleClient
 {
-    private readonly LinkedGameNpcDatabase _secrets = new(OracleAssetPack.ForGame(save.Game));
+    private readonly LinkedGameNpcDatabase _secrets = LinkedGameNpcDatabase.For(OracleAssetPack.ForGame(save.Game));
     private MainMenuScreen? _screen;
     private Action<bool>? _completion;
     private Action<int?>? _anyShortSecretCompletion;

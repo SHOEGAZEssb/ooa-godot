@@ -35,9 +35,7 @@ internal sealed partial class ContactWarpRoomEntity : Node2D, INativeInteraction
     {
         _state = new(_owner.RuntimeState, slot);
         _state.Clear();
-        _state[0x40] = 1;
-        _state[0x41] = _id;
-        _state[0x42] = _subId;
+        _state.InitializeHeader(_id, _subId);
         _state.Position = Position;
     }
 

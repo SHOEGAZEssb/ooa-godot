@@ -36,9 +36,8 @@ internal sealed class TwinrovaDatabase
                 "radius-y", "radius-x", "damage-quarters", "health", "animations-base64"], ["id", "subid"], headerRequired: true)).Rows)
             _actors.Add(row.HexByte(0), new(AssetRoot, row.HexByte(0), row.HexByte(1), row.SplitRequired(2, ','), row.Decimal(3), row.Decimal(4), row.Boolean01(5),
                 row.Decimal(6), row.Decimal(7), row.Decimal(8), row.Decimal(9), row.EncodedAnimations(10)));
-        foreach (var row in GeneratedTable.Load(AssetRoot + "cutscenes/twinrova_texts.tsv", new("Twinrova text",
-            GeneratedTableKeySemantics.Unique, ["text-id", "message-base64", "source"], ["text-id"], headerRequired: true)).Rows)
-            _texts.Add(row.HexWord(0), row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(AssetRoot + "cutscenes/twinrova_texts.tsv",
+            "Twinrova text", _texts, sourceColumn: true);
         foreach (var (name, count) in new[] { ("entrance", 8), ("levitation", 4), ("attack-pattern", 1),
             ("collision-0a", 32), ("collision-08", 32), ("collision-09", 32), ("active-enemy-03", 32),
             ("collision-7a", 32), ("part-boundaries", 16),

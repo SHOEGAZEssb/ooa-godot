@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
                 int at = 0xd040 + slot * 256;
                 if (entity is CompanionPresetSpawnerRoomEntity)
                 {
-                    var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot].fields;
+                    var fields=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slot).fields;
                     foreach(var (field,offset) in new (string,int)[]{("enabled",0),("id",1),("subid",2),("state",4)})
                         FailIf(!fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=native[at+offset],
                             $"Ages native placed companion preset {field} differs.");

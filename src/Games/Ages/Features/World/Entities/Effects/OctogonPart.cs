@@ -136,11 +136,9 @@ internal sealed partial class OctogonPart : TransitionOffsetNode2D
     private void Burst() { State = 2; _collision = false; Animation.SetAnimation(1); }
     private void Move()
     {
-        var velocity = NativeObjectMovement.Velocity(_memory,Speed,Angle);
-        Position = OracleObjectPosition.FromPixels(Position).Add(velocity.YFixed,velocity.XFixed).PrecisePosition;
+        Position = NativeObjectMovement.ApplySpeed(_memory, OracleObjectPosition.FromPixels(Position), Speed, Angle).PrecisePosition;
     }
-    private void CopyHigh(Vector2 point) => Position = new((byte)OracleObjectPosition.HighByte(point.X)+Position.X-Position.Floor().X,
-        (byte)OracleObjectPosition.HighByte(point.Y)+Position.Y-Position.Floor().Y);
+    private void CopyHigh(Vector2 point) => Position = OracleObjectMath.CopyWrappedPositionHighRetainingFraction(point, Position);
     private void SetZHigh(int high) => _z = unchecked((short)((high<<8)|(_z&255)));
     private void Show(bool priority2) { Visible = true; ZIndex = ObjectDrawPriority.FromVisible(priority2 ? 2 : 1); }
     private void Delete() { Finished = true; Visible = false; }

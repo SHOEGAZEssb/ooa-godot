@@ -2,7 +2,7 @@
 namespace Oracles;
 
 /// <summary>Common ENEMY_STALFOS $31, including subid $02's dodge and bone attack.</summary>
-public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerrainShadowSource
+public partial class StalfosCharacter : SwitchHookEnemyCharacter, ITerrainShadowSource
 {
     internal override bool InitializationPending => _state == StalfosState.Uninitialized;
 
@@ -28,7 +28,6 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
     // bit7 itself, independently of the object's draw visibility.
     internal override bool NativeCollisionEnabled => base.NativeCollisionEnabled &&
         !_burnCollisionDisabled && _jumpCollision && _state != StalfosState.SwitchHook;
-    internal int SwitchHookSubstate { get; private set; }
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + new Vector2(0, _zFixed >> 8);
 
     public StalfosRecord Record { get; private set; }
@@ -140,9 +139,7 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
         switch (_state)
         {
             case StalfosState.SwitchHook:
-                if (SwitchHookSubstate == 0) SwitchHookSubstate = 1;
-                else if (SwitchHookSubstate == 3 &&
-                    OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, 0x20))
+                if (AdvanceHookLanding(ref _speedZ))
                 {
                     _jumpCollision = true;
                     _state = StalfosState.Deciding;
@@ -227,28 +224,9 @@ public partial class StalfosCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
         return false;
     }
 
-    public bool SwitchHookHeld => GodotObject.IsInstanceValid(this) && !IsDead && !DiedInHazard &&
-        _state == StalfosState.SwitchHook && SwitchHookSubstate < 3;
-    public Vector2 SwitchHookPosition => Position;
-    public void BeginSwitchHook(Vector2 linkPosition)
-    {
-        KnockbackCounter = 0;
-        KnockbackAngle = OracleObjectMovement.Shared.RelativeAngle(Position.Floor(), linkPosition.Floor()) ^ ObjectAngle.HalfTurn;
-        _state = StalfosState.SwitchHook;
-        SwitchHookSubstate = 0;
-    }
-    /// <inheritdoc/>
-    public void CopySwitchHookPosition(Vector2 position, int zHigh)
-    {
-        Position = position.Floor() + Position - Position.Floor();
-        _zFixed = (zHigh << 8) | (_zFixed & 0xff);
-        QueueRedraw();
-    }
-    public void SwapSwitchHook() => SwitchHookSubstate = 2;
-    public void ReleaseSwitchHook()
-    {
-        if (SwitchHookHeld) SwitchHookSubstate = 3;
-    }
+    private protected override bool HookStateActive => _state == StalfosState.SwitchHook;
+    private protected override int HookZFixed { get => _zFixed; set => _zFixed = value; }
+    private protected override void EnterSwitchHookState() => _state = StalfosState.SwitchHook;
 
     internal void BeginSeedStatus(bool ember, int damage)
     {

@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
                 native[at] = 1; native[at + 1] = 0x53; native[at + 3] = (byte)(index % 8);
                 native[at + 6] = 0xff; native[at + 0x30] = 40; native[at + 0x31] = 120;
             }
-            FailIf(!new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(ItemId.EmberSeed, out var seed), "Missing source Ember Seed record.");
+            FailIf(!SeedSatchelDatabase.For(AgesGameContent.AssetRoot).TryGet(ItemId.EmberSeed, out var seed), "Missing source Ember Seed record.");
             var seeds = new List<EmberSeedEffect>();
             for (int index = 0; index < 2; index++)
             {

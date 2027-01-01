@@ -54,7 +54,7 @@ public sealed class BombController
         _entities = entities;
         _rooms = rooms;
         _playSound = playSound;
-        _record = (database ?? new BombDatabase(rooms.AssetRoot)).Data;
+        _record = (database ?? BombDatabase.For(rooms.AssetRoot)).Data;
         if (_record.AssetRoot != rooms.AssetRoot)
             throw new ArgumentException("Bomb data must belong to the selected source pack.", nameof(database));
         _linkItems = LinkItemDatabase.For(rooms.AssetRoot);
@@ -284,7 +284,7 @@ public sealed class BombController
     private Vector2I GetLiftOffset(Player player, int frame) =>
         _linkItems.BraceletLiftOffset(
             frame,
-            CarriedObjectMotion.DirectionIndex(player.FacingVector));
+            OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector));
 
 }
 

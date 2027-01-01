@@ -10,8 +10,9 @@ public sealed partial class ValidationRoot
         try
         {
             EnterGameplayCheckpoint(root, OracleGame.Ages, batched);
-            var engine = root._gameplaySession!;
-            CheckSharedObjectSpawner(root,engine.Rooms,engine.Entities,root._scene.Player,batched);
+            // The foreign-state gate needs a valid live capture, not another
+            // complete F4 gameplay scenario. The Ages ranges test F4 directly.
+            root._gameplaySession!.Entities.Clear();
             var captured = CaptureSharedSavestateCheckpoint(root);
             FailIf(captured.Game != OracleGame.Ages ||
                 !DebugSavestateData.TryDeserialize(captured.Serialize(), OracleGame.Ages, out _),
@@ -94,8 +95,9 @@ public sealed partial class ValidationRoot
                 CheckSharedOctorok(root,batched);
                 CheckSharedArchers(root,batched);
                 CheckSharedPlacement(root,batched);
-                CheckSharedCompanionMechanics(root);
-                CheckSharedCompanionVisuals(root);
+                CheckSharedCompanionMechanics(root, batched);
+                // Detached animation/ROM data checks do not drive the host scheduler.
+                if (!batched) CheckSharedCompanionVisuals(root);
                 CheckSharedCompanionEffects(root,batched);
                 CheckSharedOpeningEffects(root,batched);
                 CheckSharedDimitriBody(root,batched);
@@ -132,7 +134,10 @@ public sealed partial class ValidationRoot
                 CheckSharedLedgeScroll(root,batched);
                 CheckSharedBracelet(root,batched);
                 CheckSharedShovel(root,batched);
-                CheckSharedSeedData(root);
+                // Imported tables, detached seed construction and constructor
+                // ownership rejection never advance the host. Live seed
+                // factory and Satchel routes below still run both schedules.
+                if (!batched) CheckSharedSeedData(root);
                 CheckSharedSeedFactory(root,batched);
                 CheckSharedSatchel(root,batched);
                 CheckSharedBurningEnemy(root,batched);

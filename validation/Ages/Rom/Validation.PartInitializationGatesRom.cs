@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
             {
                 boulder.UpdateFrame(tick);
                 native.AdvanceParts(tick);
-                var captured = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["part"][boulder.PartSlot];
+                var captured = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "part", boulder.PartSlot);
                 var fields = new List<(string Field,int Expected)> { ("enabled",native[address]),("id",native[address+1]),
                     ("subid",native[address+2]),("state",native[address+4]),("x_fixed",native.Word(address+0xc)),
                     ("y_fixed",native.Word(address+0xa)),("speed",native[address+0x10]),
@@ -81,6 +81,7 @@ public sealed partial class ValidationRoot
                     native.AdvanceParts(_entities.FrameCounter);
                     FailIf(fire.State != 1 || beam.State != 1 || bone.State != HostileProjectileState.Flying || boulder.State != 1 ||
                         native[0xd0c4] != 1 || native[0xd1c4] != 1 || native[0xd2c4] != 1 || native[0xd3c4] != 1 ||
+                        fire.NativeVisibleFlags != native[0xd0da] ||
                         fire.Counter != 8 || native[0xd0c6] != 8 || beam.Counter != 2 || native[0xd1c6] != 2 ||
                         boulder.Counter != 0x2d || native[0xd3c6] != 0x2d,
                         $"PART $19/$29/$1c/$45 must initialize once, then freeze state/counters under {gate}.");

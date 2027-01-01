@@ -44,7 +44,6 @@ public partial class DungeonKeyDoorController : Node
     };
     internal int NativeSubstate => _openingState == OpeningState.Animate ? 1 : 0;
     internal int NativeAngle => _door.NativeAngle;
-    private DungeonPuzzleDatabase? _nativeDoorScripts;
     internal int? NativePackedPosition => _openingState == OpeningState.Initialize ? null : _rooms.CurrentRoom.GetPackedPosition(_doorCenter);
     internal int? NativeScriptCursor
     {
@@ -53,7 +52,7 @@ public partial class DungeonKeyDoorController : Node
             if (_openingState == OpeningState.Initialize) return null;
             // State0 installs doorOpenerScript; incstate yields with its
             // continuation at scriptend, kept throughout the state2 animation.
-            var scripts = _nativeDoorScripts ??= new(AssetRoot);
+            var scripts = DungeonPuzzleDatabase.For(AssetRoot);
             int entry = scripts.MinecartShutterEntry(0);
             return scripts.ShutterCursor(entry + (_openingState == OpeningState.Script ? 0 : 1));
         }

@@ -4,7 +4,7 @@ public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
     private void ValidateSeasonsOpeningLightningAllocationRom() =>
-        WithGameplayCheckpoint(OracleGame.Seasons, (root, _) =>
+        WithGameplayCheckpoint(OracleGame.Seasons, root =>
         {
             var s = root._seasonsGameplay!;
             var opening = s.StartOpening(SeasonsOpeningPhase.Imprisonment);
@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
                 int index = s.Entities.PartSlots.RequireIndex(actor), at = 0xd0c0+index*256;
                 for (int visit = 0; visit < 3; visit++)
                 {
-                    var physical = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["part"][index];
+                    var physical = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "part", index);
                     foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("var03",3), ("state",4) })
                         FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native.ReadNativeByte(at+offset),
                             $"Seasons actual opening lightning allocation {field} differs at visit {visit}.");
@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
 
     [Godot.IgnoreMember]
     private void ValidateSeasonsCastleLightningRom() =>
-        WithGameplayCheckpoint(OracleGame.Seasons, (root, _) =>
+        WithGameplayCheckpoint(OracleGame.Seasons, root =>
         {
             var s = root._seasonsGameplay!;
             var opening = s.StartOpening(SeasonsOpeningPhase.Imprisonment);
@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
                     rom.SetNativeByte(0xc4ab, (byte)(opening.Fading ? 1 : 0));
                     actor.AdvanceFrame();
                     rom.AdvanceInteractions(s.FrameCounter);
-                    var slot = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["interaction"][index];
+                    var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "interaction", index);
                     FailIf(slot.occupied != (rom.ReadNativeByte(page) != 0), $"Castle lightning {subid} lifecycle differs at {visit}.");
                     if (slot.occupied == true)
                     {

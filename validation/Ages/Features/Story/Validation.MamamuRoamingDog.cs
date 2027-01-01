@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
             _player.Face(new Vector2I((int)direction.X,(int)direction.Y));
             StepGameplayUpdates(1,Vector2.Zero);
             if(!geometry.Overlaps(new(_player.EnemyContactPosition-new Vector2(6,6),new(12,12)),
-                _player.EnemyContactZ,CarriedObjectMotion.DirectionIndex(_player.FacingVector),
+                _player.EnemyContactZ,OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector),
                 pup.ObjectCollisionBounds,roaming.ZFixed>>8,false)) continue;
             StepGameplayUpdates(1,Vector2.Zero,["attack"],["attack"]);
             if(roaming.State==2) { caught=true; break; }

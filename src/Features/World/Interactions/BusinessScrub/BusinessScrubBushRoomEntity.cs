@@ -29,9 +29,7 @@ internal sealed class BusinessScrubBushRoomEntity
     public void BindNativeInteractionSlot(int slot)
     {
         _slot = new(_parent.NativeMemory, slot);
-        _slot[0x40] = 1;
-        _slot[0x41] = InteractionId.BusinessScrub;
-        _slot[0x42] = 0x80;
+        _slot.InitializeHeader(InteractionId.BusinessScrub, 0x80);
         _slot[0x58] = _parent.NativePage;
         _slot.Position = Bush.Position;
     }

@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
                     string context = $"Conveyor tile=${tile:x2} ring=${ring:x2} direction=${direction:x2}, update={update}, batch={batched}";
                     Vector2 expected = new(rom.Word(0xd00c) / 256.0f, rom.Word(0xd00a) / 256.0f);
                     FailIf(_player.PrecisePosition != expected ||
-                        CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008] ||
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008] ||
                         Field("_topDownMovementAngle") != rom[0xd009] ||
                         Field("_topDownMovementSpeedRaw") != rom[0xd010] ||
                         _player.TopDownSwimming || _player.TopDownAirborne ||

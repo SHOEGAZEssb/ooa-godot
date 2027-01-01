@@ -28,7 +28,7 @@ internal abstract partial class CarryableBossCharacter : EnemyCharacter
     internal void Land() => Substate = 3;
     internal void CopyHeld(Vector2 xy, int z)
     {
-        Position = xy.Floor() + Position - Position.Floor();
+        Position = OracleObjectMath.CopyPositionHighRetainingFraction(xy, Position);
         _z = (z << 8) | (_z & 255);
         QueueRedraw();
     }

@@ -23,9 +23,7 @@ internal sealed class VasuShopNpcRoomEntity
     public void BindNativeInteractionSlot(int slot)
     {
         _allocation = new(_script.RuntimeState, slot);
-        _allocation[0x40] = 1;
-        _allocation[0x41] = Entity.Record.Id;
-        _allocation[0x42] = Entity.Record.SubId;
+        _allocation.InitializeHeader(Entity.Record.Id, Entity.Record.SubId);
     }
 
     public void ReleaseNativeInteractionSlot()

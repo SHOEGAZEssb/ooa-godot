@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
             Close();
 
             var bombs = Lift(4, "item");
-            FailIf(bombs.DigitColorCount < 2 || s.Memory.ReadField("wTmpcec0", 3) != 0x20,
+            FailIf(ShopDigitColorCount(bombs) < 2 || s.Memory.ReadField("wTmpcec0", 3) != 0x20,
                 "The Seasons price palette must be legible and grabbing the bombs must erase the price.");
             Press();
             Step(2);

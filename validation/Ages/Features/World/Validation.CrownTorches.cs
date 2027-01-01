@@ -25,7 +25,7 @@ public partial class ValidationRoot
             _entities.SetTrigger(5, true);
             native.AdvanceInteractions(_entities.FrameCounter);
             translator.UpdateFrame(new RoomEntityFrame(_player, _entities.FrameCounter, false), []);
-            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+            var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
             foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                 FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
                     $"Torch translator actual {field} differs at lit count {count}.");

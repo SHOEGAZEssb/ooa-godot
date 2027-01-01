@@ -42,11 +42,18 @@ internal static class CutsceneCommandCatalog
         return commands.AsReadOnly();
     }
 
-    internal static Dictionary<string, IReadOnlyList<CutsceneCommand>> LoadPrograms(string path) =>
-        Load(path).GroupBy(command => command.Source.Script, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key,
-                group => (IReadOnlyList<CutsceneCommand>)Array.AsReadOnly(group.ToArray()),
-                StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, Lazy<IReadOnlyDictionary<string, IReadOnlyList<CutsceneCommand>>>>
+        ProgramCache = new(StringComparer.Ordinal);
+
+    // Like individual commands, the partition into source scripts is immutable.
+    // Consumers combining distinct catalogs must make their own explicit map.
+    internal static IReadOnlyDictionary<string, IReadOnlyList<CutsceneCommand>> LoadPrograms(string path) =>
+        ProgramCache.GetOrAdd(path, static key => new Lazy<IReadOnlyDictionary<string, IReadOnlyList<CutsceneCommand>>>(() =>
+            new System.Collections.ObjectModel.ReadOnlyDictionary<string, IReadOnlyList<CutsceneCommand>>(
+                Load(key).GroupBy(command => command.Source.Script, StringComparer.Ordinal)
+                    .ToDictionary(group => group.Key,
+                        group => (IReadOnlyList<CutsceneCommand>)Array.AsReadOnly(group.ToArray()),
+                        StringComparer.Ordinal)))).Value;
 
     internal static CutsceneCommand ParseCommand(GeneratedTableRow row)
     {

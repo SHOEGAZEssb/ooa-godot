@@ -4,7 +4,7 @@ public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
     private void ValidateSeasonsOpeningDinRom() =>
-        WithGameplayCheckpoint(OracleGame.Seasons, (root, _) =>
+        WithGameplayCheckpoint(OracleGame.Seasons, root =>
         {
             var s = root._seasonsGameplay!;
             s.LoadRoom(0xa7, 0, spawn: false);
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
                     s.Memory.FrameCounter = unchecked((byte)visit);
                     actor.AdvanceFrame();
                     rom.AdvanceInteractions(s.FrameCounter);
-                    var slot = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["interaction"][index];
+                    var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "interaction", index);
                     FailIf(slot.occupied != (rom.ReadNativeByte(page) != 0), $"Opening Din {subid}/{visit}: lifecycle differs.");
                     if (slot.occupied != true) break;
                     void Check(string field, int offset)

@@ -8,6 +8,10 @@ namespace Oracles;
 /// </summary>
 public sealed class BombDatabase
 {
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<BombDatabase>> Packs = new(StringComparer.Ordinal);
+    internal static BombDatabase For(string assetRoot) => Packs.GetOrAdd(assetRoot,
+        static root => new Lazy<BombDatabase>(() => new BombDatabase(root))).Value;
+
     internal BombRecord Data { get; }
     public string AssetRoot { get; }
 
@@ -64,9 +68,9 @@ public sealed class BombDatabase
             row.UnsignedDecimal(22),
             row.UnsignedDecimal(23),
             row.UnsignedDecimal(24),
-            ParseEdgeOffsets(row.RequiredString(25), row),
-            ParseBounceSpeeds(row.RequiredString(26), row),
-            ParseBreakProbes(row.RequiredString(27), row),
+            Array.AsReadOnly(ParseEdgeOffsets(row.RequiredString(25), row)),
+            new System.Collections.ObjectModel.ReadOnlyDictionary<int, int>(ParseBounceSpeeds(row.RequiredString(26), row)),
+            Array.AsReadOnly(ParseBreakProbes(row.RequiredString(27), row)),
             row.RequiredString(28),
             row.RequiredString(29),
             row.UnsignedDecimal(30),
@@ -176,9 +180,9 @@ public sealed class BombDatabase
             record.CreationLiftLowFrames != 4 || record.LiftLowFrames != 7 ||
             record.LiftMidFrames != 4 ||
             record.LiftHighFrames != 2 || record.ThrowFrames != 8 ||
-            record.EdgeOffsets.Length != 4 ||
+            record.EdgeOffsets.Count != 4 ||
             record.BounceSpeeds.Count != 25 ||
-            record.BreakProbes.Length != 9 ||
+            record.BreakProbes.Count != 9 ||
             fuse.Frames.Length != 11 ||
             fuse.Frames[^1].Parameter != 1 ||
             explosion.Frames.Length != 7 ||
@@ -218,9 +222,9 @@ internal sealed record BombRecord(
     int LiftMidFrames,
     int LiftHighFrames,
     int ThrowFrames,
-    Vector2I[] EdgeOffsets,
+    IReadOnlyList<Vector2I> EdgeOffsets,
     IReadOnlyDictionary<int, int> BounceSpeeds,
-    BombBreakProbe[] BreakProbes,
+    IReadOnlyList<BombBreakProbe> BreakProbes,
     string FuseAnimation,
     string ExplosionAnimation,
     int CreationLiftLowFrames,
@@ -229,11 +233,11 @@ internal sealed record BombRecord(
     int HazardSignal,
     string Source)
 {
-    private ItemCliffDatabase? _passability;
+    private readonly Lazy<ItemCliffDatabase> _passability = new(() => ItemCliffDatabase.For(AssetRoot));
     internal int ExplosionPalette => ExplosionOamFlags & 0x07;
 
     internal Vector2I EdgeOffset(Vector2I direction) =>
-        EdgeOffsets[DirectionIndex(direction)];
+        EdgeOffsets[OracleObjectMath.StrictCardinalDirectionIndex(direction)];
 
     internal int ReducedBounceSpeed(int speed) =>
         BounceSpeeds.TryGetValue(speed, out int reduced)
@@ -243,15 +247,9 @@ internal sealed record BombRecord(
 
     internal bool CanPassSolidTile(OracleRoomData room, Vector2 point)
     {
-        return (_passability ??= new(AssetRoot)).CanPassWithoutElevation(room.ActiveCollisions,room.GetMetatile(point));
+        return _passability.Value.CanPassWithoutElevation(room.ActiveCollisions,room.GetMetatile(point));
     }
 
-    private static int DirectionIndex(Vector2I direction) =>
-        direction == Vector2I.Up ? 0
-        : direction == Vector2I.Right ? 1
-        : direction == Vector2I.Down ? 2
-        : direction == Vector2I.Left ? 3
-        : throw new ArgumentOutOfRangeException(nameof(direction));
 }
 
 internal readonly record struct BombBreakProbe(

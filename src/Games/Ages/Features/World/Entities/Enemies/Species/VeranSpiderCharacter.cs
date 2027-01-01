@@ -23,7 +23,6 @@ internal sealed partial class VeranSpiderCharacter : EnemyCharacter, ISwitchHook
     internal int StunCounter=>_stun;
     internal override void ApplyBoomerangStun(int updates)=>_stun=updates;
     internal bool NativeDeath {get;private set;}
-    internal bool CutsceneDeath {get;private set;}
     internal bool CutsceneTriggered=>_owner.RuntimeState.ReadWramByte(0xcfd0)!=0;
     internal override bool InitializationPending => State == 0;
     internal override bool CollisionEnabled => base.CollisionEnabled && _collision && !_burnCollisionDisabled;
@@ -95,7 +94,7 @@ internal sealed partial class VeranSpiderCharacter : EnemyCharacter, ISwitchHook
     internal bool CheckCutsceneDeath()
     {
         if (!CutsceneTriggered) return false;
-        AdvanceInvincibilityCounter(); CutsceneDeath=true; NativeDeath=true; Finish(); return true;
+        AdvanceInvincibilityCounter(); NativeDeath=true; Finish(); return true;
     }
     internal void BeginEmberHit(int damage)
     {

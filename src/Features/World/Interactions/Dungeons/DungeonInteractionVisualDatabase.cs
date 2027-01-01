@@ -142,6 +142,16 @@ internal readonly record struct DungeonInteractionVisual(
     bool SourceGrayscaleInverted,
     string[] Animations)
 {
+    internal EnemyAnimationPlayer CreateAnimationPlayer(Node2D owner, int? initialAnimation = null,
+        IReadOnlyList<int>? paletteVariants = null)
+    {
+        var player = new EnemyAnimationPlayer(owner, Animations.Length);
+        player.Load(EnemyVisualSource.LoadComposite(Sprites, AssetRoot), Animations, TileBase, Palette,
+            sourceGrayscaleInverted: SourceGrayscaleInverted, paletteVariants: paletteVariants);
+        if (initialAnimation is int animation) player.SetAnimation(animation);
+        return player;
+    }
+
     internal static DungeonInteractionVisual LoadStandalone(string root, string key)
     {
         var table = GeneratedTable.Load(root + $"objects/dungeon_{key}_visual.tsv",

@@ -12,12 +12,13 @@ internal sealed partial class ColoredCubeFlameRoomEntity : DungeonInteractionVis
     private int _nativeVisibleFlags;
     internal bool Initialized => _initialized;
     internal int NativeVisibleFlags => _nativeVisibleFlags;
-    internal int NativeAnimationCounter => _palettes[_palette].RemainingUpdates;
-    internal int NativeAnimationParameter => _palettes[_palette].CurrentParameter;
+    internal int NativeAnimationCounter => AnimationCounter;
+    internal int NativeAnimationParameter => AnimationParameter;
     internal int NativeRenderOamFlags =>
-        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x1a,0) & 0xf8) | _palettes[_palette].BasePalette;
+        InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(0x1a, 0, SourcePalettes[_palette]);
+    internal Texture2D RenderTexture => TextureForPalette(SourcePalettes[_palette]);
     public bool NativeInitializationPending => !_initialized;
-    private readonly EnemyAnimationPlayer[] _palettes = new EnemyAnimationPlayer[3];
+    private static readonly int[] SourcePalettes = [2, 3, 1];
     private int _palette;
     private bool _initialized;
 
@@ -38,15 +39,8 @@ internal sealed partial class ColoredCubeFlameRoomEntity : DungeonInteractionVis
         _puzzle = puzzle;
         _runtime = runtime;
         Name = $"ColoredCubeFlame_{record.Group}_{record.Room:x2}_{record.Order}";
-        Position = record.Position;
-        Image source = EnemyVisualSource.LoadComposite(visual.Sprites, visual.AssetRoot);
-        int[] sourcePalettes = { 2, 3, 1 };
-        for (int index = 0; index < _palettes.Length; index++)
-        {
-            _palettes[index] = new EnemyAnimationPlayer(this, 1);
-            _palettes[index].Load(source, visual.Animations, visual.TileBase, sourcePalettes[index]);
-            _palettes[index].PrepareAnimation(0);
-        }
+        InitializeVisual(visual, record.Position, palette: SourcePalettes[0],
+            deferAnimationInitialization: true, paletteVariants: SourcePalettes);
         Visible = false;
     }
 
@@ -86,7 +80,7 @@ internal sealed partial class ColoredCubeFlameRoomEntity : DungeonInteractionVis
         {
             if (_puzzle.CubePosition == 0) return;
             _palette = _puzzle.CubeColor & 0x7f;
-            foreach (var palette in _palettes) palette.SetAnimation(0);
+            SetAnimation(0);
             _nativeVisibleFlags = 0x82;
             _initialized = true;
         }
@@ -101,9 +95,8 @@ internal sealed partial class ColoredCubeFlameRoomEntity : DungeonInteractionVis
             return;
         _palette = _puzzle.CubeColor & 0x7f;
         if (advanceAnimation)
-            // native color changes replace oamFlags, retaining the single
-            // animation cursor. Keep palette renderings at the same frame.
-            foreach (var palette in _palettes) palette.Advance();
+            // Native color changes replace oamFlags, not the animation cursor.
+            AdvanceAnimation();
         QueueRedraw();
     }
 
@@ -112,8 +105,8 @@ internal sealed partial class ColoredCubeFlameRoomEntity : DungeonInteractionVis
 
     public override void _Draw()
     {
-        if (Visible && _palettes[_palette].HasFrames)
-            DrawTexture(_palettes[_palette].CurrentTexture,
+        if (Visible && HasAnimationFrames)
+            DrawTexture(RenderTexture,
                 new Vector2(-16, -16) + TransitionDrawOffset);
     }
 }

@@ -27,9 +27,7 @@ internal sealed class DungeonSwitchDatabase
     private DungeonSwitchDatabase(string assetRoot)
     {
         AssetRoot = assetRoot;
-        var parameters=GeneratedTable.Load(assetRoot+"objects/part_switch_behavior.tsv",
-            new("PART$05 parameters",GeneratedTableKeySemantics.Unique,["key","value"],["key"],headerRequired:true));
-        foreach(var row in parameters.Rows)_parameters.Add(row.RequiredString(0),row.Decimal(1));
+        var parameters = GeneratedTable.AddDecimalConstants(assetRoot+"objects/part_switch_behavior.tsv", "PART$05 parameters", _parameters);
         if(_parameters.Count!=7)throw new InvalidOperationException($"{parameters.Path}: expected seven PART$05 parameters.");
         var tiles=GeneratedTable.Load(assetRoot+"objects/switch_tile_toggler.tsv",
             new("INTERAC$78 tile replacements",GeneratedTableKeySemantics.Unique,["index","off","on"],["index"],headerRequired:true));

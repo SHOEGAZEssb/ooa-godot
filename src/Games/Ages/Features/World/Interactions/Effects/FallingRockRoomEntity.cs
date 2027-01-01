@@ -30,7 +30,7 @@ internal sealed class FallingRockRoomEntity : IRoomEntity,IFixedRoomEntity,IRoom
         ? InteractionGraphicsHeaders.For(_owner.AssetRoot).Get(0x92,SubId) : null;
     internal bool Visible => _actor?.Visible == true;
     internal int? NativeRenderOamFlags => State == 0 || _actor is null ? null :
-        (InteractionGraphicsHeaders.For(_actor.AssetRoot).GetInitialOamFlags(0x92,SubId) & 0xf8) | _actor.Record.Palette;
+        InteractionGraphicsHeaders.For(_actor.AssetRoot).GetRenderOamFlags(0x92,SubId, _actor.Record.Palette);
     // Newly allocated slots have zero draw flags until their own graphics initialization.
     internal int? VisibleFlags => State == 0 || SubId == 0 ? 0 : _actor?.NativeDrawFlags;
     internal bool AlwaysUpdates=>State!=0&&SubId>=2;

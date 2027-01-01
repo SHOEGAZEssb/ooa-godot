@@ -49,9 +49,8 @@ internal sealed class PalacePossessionDatabase
         foreach (var row in GeneratedTable.Load(AgesGameContent.AssetRoot + "cutscenes/palace_possession_entries.tsv",
             new("palace possession scripts",GeneratedTableKeySemantics.Unique,["script","index","source"],["script"],headerRequired:true)).Rows)
             _entries.Add(row.RequiredString(0),row.Decimal(1));
-        foreach (var row in GeneratedTable.Load(AgesGameContent.AssetRoot + "cutscenes/palace_possession_texts.tsv",
-            new("palace possession dialogue",GeneratedTableKeySemantics.Unique,["text-id","message-base64","source"],["text-id"],headerRequired:true)).Rows)
-            _texts.Add(row.HexWord(0),row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(AgesGameContent.AssetRoot + "cutscenes/palace_possession_texts.tsv",
+            "palace possession dialogue", _texts, sourceColumn: true);
         var palette = OracleGraphicsData.LoadPalette(AgesGameContent.AssetRoot + "objects/palace_possession_palette.bin",1,6);
         Palettes = new Dictionary<int,Color[]> { [6]=[palette[6,0],palette[6,1],palette[6,2],palette[6,3]] };
     }

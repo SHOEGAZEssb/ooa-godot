@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
                 StepSomariaMotionRom(rom,1,batched,afterUpdate:() =>
                 {
                     update++;
-                    var captured = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][_entities.InteractionSlot(actor)];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", _entities.InteractionSlot(actor));
                     var fields = new List<(string Field,int Expected)> { ("enabled",rom[address]),("id",rom[address+1]),
                         ("subid",rom[address+2]),("state",rom[address+4]) };
                     if (test.Sub is 4 or 7 or 8) fields.Add(("x_fixed",rom.Word(address+0xc)));

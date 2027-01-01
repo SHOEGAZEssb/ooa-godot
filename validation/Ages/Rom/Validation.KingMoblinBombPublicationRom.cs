@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
         {
             actor.UpdateFrame(new(_player,frame,false));
             native.AdvanceParts(frame++);
-            var captured=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["part"][0];
+            var captured=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "part", 0);
             FailIf(actor.State!=native[at+4] || actor.Position!=new Vector2(native.Word(at+12),native.Word(at+10))/256,
                 "The source-owned large bomb contact probe must match physical position and state.");
             if (actor.State==5)
@@ -137,7 +137,7 @@ public sealed partial class ValidationRoot
                     $"King bomb${(form==0?0x3f:0x47):x2}/form{form}/angle${angle:x2}/fast{shortFuse}/fraction{fractional}/update{updates}: state{actor.State}/{native[at+4]}, XY{actor.Position}/{native.Word(at+12)/256f},{native.Word(at+10)/256f}, Z{actor.ZFixed}/{unchecked((short)native.Word(at+14))}, fuse{actor.Fuse}/{native[at+6]}, scratch[{string.Join(',',observedCapture.Bytes)}]/[{string.Join(',',Enumerable.Range(0,4).Select(i=>native[0xcec0+i]))}].");
                 if (!actor.IsDead)
                 {
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][0];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "part", 0);
                     FailIf(captured.occupied != true || captured.address != at ||
                         captured.owner != nameof(KingMoblinBombRoomEntity),
                         $"King bomb/form{form}/update{updates}: capture must identify the actual physical PART slot.");

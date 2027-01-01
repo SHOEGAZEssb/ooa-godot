@@ -76,7 +76,6 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
     internal bool Red => _red;
     internal int WaitCounter => _waitCounter;
     internal int ExitCounter => _exitCounter;
-    internal int ExitDirection => _exitDirection;
     internal DungeonSpinnerArrowRoomEntity? Arrow { get; private set; }
     internal int NativeSubid => _nativeSubid;
     internal int NativeState => _initializing ? 0 : _phase switch
@@ -93,7 +92,8 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
     internal int NativeAnimationCounter => _initializing ? 0 : _spinnerAnimation.RemainingUpdates;
     internal int NativeAnimationParameter => _initializing ? 0 : _spinnerAnimation.CurrentParameter;
     internal Vector2 NativePosition => _initializing ? new(_stateMask, _packedPosition) : Position;
-    internal byte NativeVisibleFlags { get; private set; }
+    // fixed source draw bucket; scroll rejection clears the same local visibility.
+    internal byte NativeVisibleFlags => (byte)(!_initializing && Visible ? 0x82 : 0);
     internal int NativeRenderOamFlags => _red ? 5 : 4;
 
     internal DungeonSpinnerRoomEntity(
@@ -143,7 +143,6 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
         _red = (_owner.RuntimeState.ReadField("wSpinnerState")&_stateMask) != 0;
         _nativeSubid = _red ? 1 : 0;
         _spinnerAnimation.SetAnimation(_red ? 1 : 0);
-        NativeVisibleFlags = 0x82;
         Visible = true;
         if (_owner.InteractionSlotAvailable)
             Arrow = (DungeonSpinnerArrowRoomEntity)_owner.AddEntity(new DungeonSpinnerArrowRoomEntity(this, _visual));
@@ -346,11 +345,6 @@ internal sealed partial class DungeonSpinnerRoomEntity : TransitionOffsetNode2D,
         return animation;
     }
 
-    internal override void ClearNativeScrollVisibility()
-    {
-        NativeVisibleFlags = 0;
-        base.ClearNativeScrollVisibility();
-    }
 
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) =>
         SetTransitionDrawOffset(offset);

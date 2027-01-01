@@ -32,13 +32,9 @@ internal sealed partial class MovingPlatformRoomEntity : DungeonInteractionVisua
     internal int NativeSubId => _initialized ? _graphicsSubId : RawSubId;
     internal bool Initialized => _initialized;
     internal int Speed => _speed;
-    internal int NativeVisibleFlags { get; private set; }
+    // fixed source draw bucket; scroll rejection clears the same local visibility.
+    internal int NativeVisibleFlags => _initialized && Visible ? 0x83 : 0;
 
-    internal override void ClearNativeScrollVisibility()
-    {
-        NativeVisibleFlags = 0;
-        base.ClearNativeScrollVisibility();
-    }
     internal bool LinkRiding => _riding.IsOwner(this);
     bool IPlayerRideableRoomEntity.LinkRiding => LinkRiding;
     internal Vector2 CollisionRadii { get; }
@@ -76,9 +72,8 @@ internal sealed partial class MovingPlatformRoomEntity : DungeonInteractionVisua
         {
             _initialized = true;
             RunScript();
-            NativeVisibleFlags = 0x83;
-            ZIndex = ObjectDrawPriority.FromVisible(NativeVisibleFlags);
-            Visible = (NativeVisibleFlags & 0x80) != 0;
+            ZIndex = ObjectDrawPriority.FromVisible(0x83);
+            Visible = true;
         }
         return ScreenTransitionPresentation.Visible;
     }

@@ -19,7 +19,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         (((ITerrainShadowSource)this).TerrainShadowZHigh is not null ? 0x40 : 0) |
         ObjectDrawPriority.ToVisibleBucket(ZIndex);
     internal int NativeRenderOamFlags(int graphic) =>
-        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(InteractionId.Treasure, graphic) & 0xf8) | Record.Palette;
+        InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(InteractionId.Treasure, graphic, Record.Palette);
     private Texture2D _texture = null!;
     private Vector2 _textureOffset;
     private Action<int> _soundRequested = static _ => { };
@@ -52,7 +52,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
     internal bool Held { get; private set; }
     private bool _nativeGrantPending;
     internal bool Finished { get; private set; }
-    internal ulong PixelHash { get; private set; }
+    internal Texture2D CurrentTexture => _texture;
     internal int ZFixed => _zFixed;
     internal int SpeedZ => _speedZ;
     internal int SpawnCounter => _spawnCounter;
@@ -122,7 +122,6 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
             record.Palette,
             paletteOverride: null,
             sourceGrayscaleInverted: record.SourceGrayscaleInverted);
-        PixelHash = HashImage(_texture.GetImage());
         _state = PickupState.Initializing;
         _spawnSubstate = 0;
         _spawnCounter = 0;
@@ -262,16 +261,6 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         _soundRequested(SoundId.SndGetItem);
     }
 
-    internal bool TryCollect(Player player) =>
-        TryCollectCore(player, checkDefaultDistance: true);
-
-    /// <summary>
-    /// Used by source interactions which perform their own collection check
-    /// before entering the shared INTERAC_TREASURE held-item path.
-    /// </summary>
-    internal bool TryCollectAfterSourceCheck(Player player) =>
-        TryCollectCore(player, checkDefaultDistance: false);
-
     internal void QueueNativeGrant() => _nativeGrantPending = true;
 
     internal void SetSpritePaletteOverrides(IReadOnlyDictionary<int, Color[]> palettes)
@@ -281,7 +270,6 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         (_texture, _textureOffset) = OracleOamCompositor.BuildPositionedOamTextureWithPaletteOverrides(
             source, animation.Frames[0].EncodedOam, Record.TileBase, Record.Palette,
             palettes, Record.SourceGrayscaleInverted);
-        PixelHash = HashImage(_texture.GetImage());
         QueueRedraw();
     }
 
@@ -294,37 +282,32 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         return true;
     }
 
-    private bool TryCollectCore(Player player, bool checkDefaultDistance)
+    internal bool TryCollect(Player player)
     {
         if (Record.SpawnMode == TreasureSpawnMode.FromUnderwater && !player.TopDownDiving)
             return false;
         bool collectible = _state == PickupState.Waiting ||
             (Record.SpawnMode == TreasureSpawnMode.FromScreenTop &&
              _state == PickupState.Spawning && _spawnSubstate == 2);
-        if (!collectible || Finished || player.CutsceneControlled && !(checkDefaultDistance && player.NativeState08Active) ||
-            !checkDefaultDistance && (player.IsHoldingItemOneHand || player.IsHoldingItemTwoHands || player.IsCarryingObject))
+        if (!collectible || Finished || player.CutsceneControlled && !player.NativeState08Active)
         {
             return false;
         }
-        if (checkDefaultDistance &&
-            (!RoomEntityManager.ObjectCollisionZOverlaps(unchecked((sbyte)player.ObjectZHigh), _zFixed >> 8, 7) ||
+        if (!RoomEntityManager.ObjectCollisionZOverlaps(unchecked((sbyte)player.ObjectZHigh), _zFixed >> 8, 7) ||
             !Player.EnemyCollisionOverlaps(player.Position,
                 new Rect2(Position - Vector2.One * CollisionRadius,
-                    Vector2.One * (CollisionRadius * 2)))))
+                    Vector2.One * (CollisionRadius * 2))))
         {
             return false;
         }
-        if (checkDefaultDistance)
-        {
-            // treasure.s:@checkLinkTouched runs inside this interaction's slot,
-            // including ordinary Feather air; it does not use the global contact pass.
-            var memory = player.Inventory.RuntimeState;
-            if (memory.ReadField("wLinkForceState") != 0 || memory.ReadField("wLinkPlayingInstrument") != 0 ||
-                (memory.ReadField("wLinkObjectIndex") & 1) != 0 || (memory.ReadField("wLinkGrabState") & 0xbe) != 0 ||
-                memory.ReadField("wLinkDeathTrigger") != 0 ||
-                !(player.NativeState08Active || player.NativeNormalStateForInteraction))
-                return false;
-        }
+        // treasure.s:@checkLinkTouched runs inside this interaction's slot,
+        // including ordinary Feather air; it does not use the global contact pass.
+        var memory = player.Inventory.RuntimeState;
+        if (memory.ReadField("wLinkForceState") != 0 || memory.ReadField("wLinkPlayingInstrument") != 0 ||
+            (memory.ReadField("wLinkObjectIndex") & 1) != 0 || (memory.ReadField("wLinkGrabState") & 0xbe) != 0 ||
+            memory.ReadField("wLinkDeathTrigger") != 0 ||
+            !(player.NativeState08Active || player.NativeNormalStateForInteraction))
+            return false;
         if (Record.SpawnMode == TreasureSpawnMode.FromUnderwater) Visible = true;
         _state = PickupState.Collected;
         _zFixed = 0;
@@ -407,7 +390,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
         if (!Finished)
         {
             DrawTexture(
-                _texture,
+                CurrentTexture,
                 _textureOffset + TransitionDrawOffset +
                 new Vector2(0, _zFixed >> 8));
         }
@@ -546,16 +529,7 @@ public partial class GroundTreasurePickup : TransitionOffsetNode2D, ITerrainShad
             : Math.Max(Record.AboveScreenFallback, candidate);
     }
 
-    private static ulong HashImage(Image image)
-    {
-        ulong hash = 14695981039346656037UL;
-        foreach (byte value in image.GetData())
-        {
-            hash ^= value;
-            hash *= 1099511628211UL;
-        }
-        return hash;
-    }
+
 }
 
 internal enum PickupState

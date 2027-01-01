@@ -9,10 +9,7 @@ internal sealed class CompanionVisualDatabase
     internal int Palette { get; }
     internal string[] Animations { get; }
     internal int[][] SourceOffsets { get; }
-    internal string LinkSprite => "spr_link";
-    internal int LinkPalette => 0;
-    internal string[] LinkFrames { get; }
-    internal int[] LinkSourceOffsets { get; }
+    internal CompanionRiderVisual Rider => CompanionRiderVisual.For(AssetRoot);
     internal string Source { get; }
     private readonly int _id;
     internal NpcRecord CreateNativePresenter(int group,int room,Vector2 position,int animation)=>new(group,room,_id,0,
@@ -32,7 +29,7 @@ internal sealed class CompanionVisualDatabase
         var row=GeneratedTable.Load(AssetRoot+$"metadata/{name}_visual.tsv",
             new($"SPECIALOBJECT ${id:x2} visuals",GeneratedTableKeySemantics.Ordered,
                 ["sprite","palette","animations-base64","animation-source-offsets-base64",
-                 "link-frames-base64","link-source-offsets","source"],headerRequired:true)).SingleRow();
+                 "source"],headerRequired:true)).SingleRow();
         Sprite=row.RequiredString(0);Palette=row.UnsignedDecimal(1);
         if(Sprite!="spr_"+name || Palette!=palette)throw row.Invalid(0,$"native {name} sprite/palette{palette}");
         Animations=row.Base64Utf8(2).Split('\n');
@@ -41,9 +38,47 @@ internal sealed class CompanionVisualDatabase
         for(int index=0;index<count;index++)
             if(OracleGraphicsCache.GetAnimationDefinition(Animations[index]).Frames.Length!=SourceOffsets[index].Length)
                 throw row.Invalid(3,$"animation${index:x2} source offsets for every frame");
-        LinkFrames=row.Base64Utf8(4).Split('\n');
-        LinkSourceOffsets=row.RequiredString(5).Split(',').Select(value=>Convert.ToInt32(value,16)).ToArray();
-        if(LinkFrames.Length!=0x33 || LinkSourceOffsets.Length!=0x33)throw row.Invalid(4,"native riding Link poses$00-$32 and source offsets");
-        Source=row.RequiredString(6);
+        Source=row.RequiredString(4);
+    }
+}
+
+// SPECIALOBJECT_LINK_RIDING_ANIMAL ($09) is one source stream, not three
+// animal-specific sprite packs. Compose its immutable textures once per game.
+internal sealed class CompanionRiderVisual
+{
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, CompanionRiderVisual> Sources = new(StringComparer.Ordinal);
+    static CompanionRiderVisual() => OracleGraphicsCache.RegisterApplicationCache(Sources.Clear);
+    internal static CompanionRiderVisual For(string assetRoot) => Sources.GetOrAdd(assetRoot, static root => new(root));
+
+    internal string AssetRoot { get; }
+    internal string Sprite { get; }
+    internal int Palette { get; }
+    internal string[] AnimationFrames { get; }
+    internal int[] SourceOffsets { get; }
+    private CompanionLinkFrames? _baseFrames;
+    private CompanionLinkFrames? _chargedFrames;
+
+    private CompanionRiderVisual(string assetRoot)
+    {
+        AssetRoot = assetRoot;
+        var row = GeneratedTable.Load(assetRoot + "metadata/companion_rider_visual.tsv",
+            new GeneratedTableSchema("SPECIALOBJECT $09 visuals", GeneratedTableKeySemantics.Ordered,
+                ["sprite", "palette", "frames-base64", "source-offsets", "source"],
+                headerRequired: true)).SingleRow();
+        Sprite = row.RequiredString(0);
+        Palette = row.UnsignedDecimal(1);
+        AnimationFrames = row.Base64Utf8(2).Split('\n');
+        SourceOffsets = row.RequiredString(3).Split(',').Select(value => Convert.ToInt32(value, 16)).ToArray();
+        _ = row.RequiredString(4);
+        if (Sprite != "spr_link" || Palette != 0 || AnimationFrames.Length != 0x33 || SourceOffsets.Length != 0x33)
+            throw row.Invalid(2, "native riding Link poses $00-$32, source offsets and palette 0");
+    }
+
+    internal CompanionLinkFrames Frames(bool includeCharge = true)
+    {
+        _baseFrames ??= CompanionLinkFrames.LoadBase(this);
+        if (!includeCharge) return _baseFrames.Value;
+        _chargedFrames ??= _baseFrames.Value.WithCharge(this);
+        return _chargedFrames.Value;
     }
 }

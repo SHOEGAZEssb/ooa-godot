@@ -34,7 +34,7 @@ internal sealed class BiggoronSwordController(Node world,RoomEntityManager entit
     internal (Texture2D Texture, Vector2 Offset)? LinkBody(Player player,bool damagePalette)
     {
         if(!Active) return null;
-        int direction=CarriedObjectMotion.DirectionIndex(player.FacingVector),palette=damagePalette?5:0;
+        int direction=OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector),palette=damagePalette?5:0;
         var key=(Parent!.Mode,Parent.Frame,direction,palette);
         if(!_linkGraphics.TryGetValue(key,out var graphic))
         {

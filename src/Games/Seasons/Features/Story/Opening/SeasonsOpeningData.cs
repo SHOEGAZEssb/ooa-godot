@@ -11,9 +11,9 @@ internal sealed class SeasonsOpeningData
     internal int OscillatingHeight(int frame) => unchecked((sbyte)_dinHeights[(frame >> 3) & 7]);
     private readonly GeneratedTableRow _forestExit = Table("native_tables", ["profile", "values", "source"]).SingleRow();
     internal NewGameIntroDatabase LinkSprites { get; } = NewGameIntroDatabase.For(Root);
-    internal readonly Dictionary<string, IReadOnlyList<CutsceneCommand>> Scripts =
+    internal readonly IReadOnlyDictionary<string, IReadOnlyList<CutsceneCommand>> Scripts =
         CutsceneCommandCatalog.LoadPrograms(Root + "opening/commands.tsv");
-    private readonly Dictionary<(int, int), GeneratedTableRow> _actors = [];
+    private readonly Dictionary<(int, int), (GeneratedTableRow Row, int OamFlags)> _actors = [];
     private readonly Dictionary<(int, int), string> _actorAnimations = [];
     private readonly Dictionary<(int, int), int[]> _actorAnimationCursors = [];
     private readonly Dictionary<int, string> _texts = [];
@@ -26,7 +26,14 @@ internal sealed class SeasonsOpeningData
         CastleLightning = Table("castle_lightning", ["duration", "palette", "native-address", "source"]).Rows
             .Select(row => (row.Decimal(0, 1, 254), row.Decimal(1, 0, 2), row.HexWord(2))).ToArray();
         foreach (var row in ActorTable().Rows)
-            _actors.Add((row.HexByte(0), row.HexByte(1)), row);
+        {
+            // the source header is immutable for this imported actor identity;
+            // decode it once, not once for every spawned presenter.
+            int flags = row.HexByte(10);
+            if ((flags & 7) != row.UnsignedDecimal(4))
+                throw row.Invalid(10, "native OAM flags consistent with the render palette");
+            _actors.Add((row.HexByte(0), row.HexByte(1)), (row, flags));
+        }
         foreach (var row in Table("animations", ["id", "index", "frames", "source"]).Rows)
             _actorAnimations.Add((row.HexByte(0), row.HexByte(1)), row.RequiredString(2));
         foreach (var group in Table("animation_cursors", ["id", "index", "frame", "cursor"]).Rows
@@ -74,18 +81,19 @@ internal sealed class SeasonsOpeningData
 
     internal int[]? AnimationCursors(int id, int animation) => _actorAnimationCursors.GetValueOrDefault((id, animation));
 
-    internal NpcCharacter CreateActor(int id, int subid, Vector2 position) => CreateActor(id, subid, position, out _);
-
-    internal NpcCharacter CreateActor(int id, int subid, Vector2 position, out int nativeOamFlags)
+    private (GeneratedTableRow Row, int OamFlags) ActorSource(int id, int subid)
     {
+        if (_actors.TryGetValue((id, subid), out var source)) return source;
         // interactionGetData clamps beyond the terminating subid record.
         int last = _actors.Keys.Where(key => key.Item1 == id).Max(key => key.Item2);
-        var row = _actors[(id, Math.Min(subid, last))];
-        // interactionLoadGraphics installs all four attribute bits, while the
-        // decoded sprite uses the low three palette bits and imported graphics.
-        nativeOamFlags = row.HexByte(10);
-        if ((nativeOamFlags & 7) != row.UnsignedDecimal(4))
-            throw row.Invalid(10, "native OAM flags consistent with the render palette");
+        return _actors[(id, Math.Min(subid, last))];
+    }
+
+    internal int NativeOamFlags(int id, int subid) => ActorSource(id, subid).OamFlags;
+
+    internal NpcCharacter CreateActor(int id, int subid, Vector2 position)
+    {
+        var row = ActorSource(id, subid).Row;
         var actor = SeasonsNpcPresentation.CreateActor(row, id, subid, position, index => Animation(id, index), World.SpritePalettes);
         int animation = row.UnsignedDecimal(5);
         if (AnimationCursors(id, animation) is { } cursors)

@@ -10,18 +10,18 @@ internal sealed partial class MinecartInteractionRoomEntity : DungeonInteraction
     private readonly MinecartData _data;
     private readonly OracleRuntimeState _memory;
     private readonly RoomEntityManager _owner;
-    private int _address;
+    private NativeInteractionState? _slot;
     private bool _finished;
     public Node2D Node => this;
     public bool Finished
     {
         get
         {
-            if (!_finished && _address != 0 && Read(0) == 0) _finished = true;
+            if (!_finished && _slot is not null && Read(0) == 0) _finished = true;
             return _finished;
         }
     }
-    public bool NativeInitializationPending => !Finished && (_address == 0 || State == 0);
+    public bool NativeInitializationPending => !Finished && (_slot is null || State == 0);
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => NativeInitializationPending
         ? InteractionGraphicsHeaders.For(_owner.AssetRoot).Get(0x16, _spawn.SubId) : null;
@@ -33,8 +33,8 @@ internal sealed partial class MinecartInteractionRoomEntity : DungeonInteraction
     internal int CurrentAnimationIndex => AnimationIndex;
     internal int CurrentAnimationFrame => AnimationFrame;
     internal bool Mounting => !Finished && State == 2;
-    internal Vector2 PrecisePosition => _address == 0 ? _spawn.Position :
-        new((Read(0x0c) | Read(0x0d) << 8) / 256f, (Read(0x0a) | Read(0x0b) << 8) / 256f);
+    internal Vector2 PrecisePosition => _slot is null ? _spawn.Position :
+        _slot.Position;
 
     internal MinecartInteractionRoomEntity(MinecartInteractionSpawn spawn, OracleRoomData room,
         OracleRuntimeState memory, DungeonInteractionVisual visual,
@@ -49,12 +49,12 @@ internal sealed partial class MinecartInteractionRoomEntity : DungeonInteraction
 
     public void BindNativeInteractionSlot(int slot)
     {
-        if (_address != 0) throw new InvalidOperationException("INTERAC $16 already owns its native slot.");
-        _address = ((0xd0 + slot) << 8) | 0x40;
+        if (_slot is not null) throw new InvalidOperationException("INTERAC $16 already owns its native slot.");
+        _slot = new(_memory, slot);
         if (_spawn.NativeReconstructionSlot is { } restored)
         {
             if (restored != slot || !CanReconstruct(_memory, slot, _data))
-                throw new NotSupportedException($"INTERAC $16 slot${_address:x4}: unsupported debug reconstruction.");
+                throw new NotSupportedException($"INTERAC $16 slot${Bound.SlotAddress:x4}: unsupported debug reconstruction.");
             if (State != 0) SetAnimation(Direction & 1);
             Position = PrecisePosition.Floor();
             Visible = (Read(0x1a) & 0x80) != 0;
@@ -62,32 +62,31 @@ internal sealed partial class MinecartInteractionRoomEntity : DungeonInteraction
             return;
         }
         Write(0, _spawn.Enabled); Write(1, 0x16); Write(2, _spawn.SubId);
-        Write(0x0b, OracleObjectPosition.HighByte(_spawn.Position.Y));
-        Write(0x0d, OracleObjectPosition.HighByte(_spawn.Position.X));
+        Bound.SetPositionHighBytes(_spawn.Position);
         if (_spawn.StaticSlot is { } staticSlot)
         {
             int related = StaticObjectState.Address(_memory, staticSlot);
             Write(0x16, related & 0xff); Write(0x17, related >> 8);
         }
         if (_spawn.CopyPositionFromSpecialObject)
-            for (int offset = 0x0b; offset <= 0x0f; offset += 2) Write(offset, _memory.ReadWramByte(0xd100 + offset));
+            Bound.CopyPositionHighBytesFrom(new NativeObjectSlotBytes(_memory, 0xd100));
     }
 
     public void ReleaseNativeInteractionSlot()
     {
-        if (_address != 0 && !Finished) DeleteForScript();
+        if (_slot is not null && !Finished) DeleteForScript();
     }
 
     internal void DeleteForScript()
     {
-        for (int offset = 0; offset < 0x40; offset++) Write(offset, 0);
+        Bound.Clear();
         _finished = true; Visible = false;
     }
 
     public bool BlocksBeforeInteractions => false;
     public bool BlocksLink(Vector2 linkCenter)
     {
-        if (Finished || _address == 0 || State != 1) return false;
+        if (Finished || _slot is null || State != 1) return false;
         Vector2 delta = linkCenter - Position;
         return Math.Abs(delta.X) < 12 && Math.Abs(delta.Y) < 12;
     }
@@ -135,16 +134,15 @@ internal sealed partial class MinecartInteractionRoomEntity : DungeonInteraction
                 _memory.SetWramByte(0xd100, 3); _memory.SetWramByte(0xd101, SpecialObjectId.Minecart);
                 _memory.SetWramByte(0xd108, (byte)Direction); _memory.SetWramByte(0xd109, (byte)Angle);
                 // objectCopyPosition retains all destination fractional bytes.
-                for (int offset = 0x0b; offset <= 0x0f; offset += 2)
-                    _memory.SetWramByte(0xd100 + offset, (byte)Read(offset));
-                StaticObjectState.DeleteRelated(_memory, _address);
+                new NativeObjectSlotBytes(_memory, 0xd100).CopyPositionHighBytesFrom(new NativeObjectSlotBytes(_memory, Bound.SlotAddress));
+                StaticObjectState.DeleteRelated(_memory, Bound.SlotAddress);
                 _owner.BindNativeSpecialObjectPresentation(SpecialObjectId.Minecart, new MinecartBodySpawn());
                 break;
             case 3:
                 DeleteForScript();
                 return;
             default:
-                throw new NotSupportedException($"INTERAC $16:${Read(2):x2} slot${_address:x4}: unsupported state${State:x2}.");
+                throw new NotSupportedException($"INTERAC $16:${Read(2):x2} slot${Bound.SlotAddress:x4}: unsupported state${State:x2}.");
         }
         Position = PrecisePosition.Floor();
         QueueRedraw();
@@ -169,24 +167,25 @@ internal sealed partial class MinecartInteractionRoomEntity : DungeonInteraction
         Write(0x20, native.Duration); Write(0x21, native.Parameter);
         Write(0x22, native.NextPointer & 0xff); Write(0x23, native.NextPointer >> 8);
         Write(0x1e, native.OamPointer & 0xff); Write(0x1f, native.OamPointer >> 8);
-        StaticObjectState.DeleteRelated(_memory, _address);
-        StaticObjectState.SaveActor(_memory, _address, 3, _owner.ActiveRoom.Id);
+        StaticObjectState.DeleteRelated(_memory, Bound.SlotAddress);
+        StaticObjectState.SaveActor(_memory, Bound.SlotAddress, 3, _owner.ActiveRoom.Id);
     }
 
     internal static bool CanReconstruct(OracleRuntimeState memory, int slot, MinecartData frames)
     {
-        int at = 0xd040 + slot * 0x100;
-        int state = memory.ReadWramByte(at + 4), direction = memory.ReadWramByte(at + 8);
-        if (memory.ReadWramByte(at) == 0 || memory.ReadWramByte(at + 1) != 0x16 || state is not (0 or 1 or 3)) return false;
+        var stateBytes = new NativeInteractionState(memory, slot);
+        int state = stateBytes[0x44], direction = stateBytes[0x48];
+        if (stateBytes[0x40] == 0 || stateBytes[0x41] != 0x16 || state is not (0 or 1 or 3)) return false;
         if (state == 0) return true;
         var native = frames.Waiting[direction & 1][0];
-        return (memory.ReadWramByte(at + 0x22) | memory.ReadWramByte(at + 0x23) << 8) == native.NextPointer &&
-            memory.ReadWramByte(at + 0x20) == native.Duration;
+        return stateBytes.Word(0x62) == native.NextPointer &&
+            stateBytes[0x60] == native.Duration;
     }
 
-    private int Read(int offset) => _address != 0 ? _memory.ReadWramByte(_address + offset) :
+    private NativeInteractionState Bound => _slot ??
         throw new InvalidOperationException("INTERAC $16 requires its bound native slot.");
-    private void Write(int offset, int value) => _memory.SetWramByte(_address + offset, checked((byte)value));
+    private int Read(int offset) => Bound[0x40 + offset];
+    private void Write(int offset, int value) => Bound[0x40 + offset] = checked((byte)value);
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) => SetTransitionDrawOffset(offset);
 }
 

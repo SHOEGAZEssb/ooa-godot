@@ -5,7 +5,7 @@ namespace Oracles;
 /// Archers $0c/$20/$22 alternate SPEED_80 routes with eight idle updates. Every other turn facing Link
 /// fires PART_ENEMY_ARROW $1a.
 /// </summary>
-internal partial class ArrowMoblinCharacter : EnemyCharacter, ISwitchHookEnemy, ITerrainShadowSource
+internal partial class ArrowMoblinCharacter : SwitchHookEnemyCharacter, ITerrainShadowSource
 {
     internal override bool InitializationPending => _state == ArrowMoblinState.Uninitialized;
 
@@ -28,7 +28,6 @@ internal partial class ArrowMoblinCharacter : EnemyCharacter, ISwitchHookEnemy, 
     internal int SpeedZ => _speedZ;
     internal override void ApplyBoomerangStun(int updates) => _stunCounter = updates;
     internal int ZFixed { get => _zFixed; set => _zFixed = value; }
-    internal int SwitchHookSubstate { get; private set; }
     internal override bool NativeCollisionEnabled => !_burnCollisionDisabled && base.NativeCollisionEnabled && _state != ArrowMoblinState.SwitchHook;
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + Vector2.Down * (_zFixed >> 8);
 
@@ -152,9 +151,7 @@ internal partial class ArrowMoblinCharacter : EnemyCharacter, ISwitchHookEnemy, 
         switch (_state)
         {
             case ArrowMoblinState.SwitchHook:
-                if (SwitchHookSubstate == 0) SwitchHookSubstate = 1;
-                else if (SwitchHookSubstate == 3 &&
-                    OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, 0x20))
+                if (AdvanceHookLanding(ref _speedZ))
                     _state = ArrowMoblinState.Moving;
                 QueueRedraw();
                 return -1;
@@ -222,27 +219,9 @@ internal partial class ArrowMoblinCharacter : EnemyCharacter, ISwitchHookEnemy, 
         SetAnimation((_angle & ObjectAngle.CardinalMask) >> 3);
     }
 
-    public bool SwitchHookHeld => GodotObject.IsInstanceValid(this) && !IsDead && !DiedInHazard &&
-        _state == ArrowMoblinState.SwitchHook && SwitchHookSubstate < 3;
-    public Vector2 SwitchHookPosition => Position;
-    public void BeginSwitchHook(Vector2 linkPosition)
-    {
-        KnockbackCounter = 0;
-        KnockbackAngle = OracleObjectMovement.Shared.RelativeAngle(Position.Floor(), linkPosition.Floor()) ^ ObjectAngle.HalfTurn;
-        _state = ArrowMoblinState.SwitchHook;
-        SwitchHookSubstate = 0;
-    }
-    public void CopySwitchHookPosition(Vector2 position, int zHigh)
-    {
-        Position = position.Floor() + Position - Position.Floor();
-        _zFixed = (zHigh << 8) | (_zFixed & 0xff);
-        QueueRedraw();
-    }
-    public void SwapSwitchHook() => SwitchHookSubstate = 2;
-    public void ReleaseSwitchHook()
-    {
-        if (SwitchHookHeld) SwitchHookSubstate = 3;
-    }
+    private protected override bool HookStateActive => _state == ArrowMoblinState.SwitchHook;
+    private protected override int HookZFixed { get => _zFixed; set => _zFixed = value; }
+    private protected override void EnterSwitchHookState() => _state = ArrowMoblinState.SwitchHook;
 }
 
 internal enum ArrowMoblinState

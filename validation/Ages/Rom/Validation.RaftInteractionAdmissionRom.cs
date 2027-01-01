@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
             rom[slot + 0x0b] = 88; rom[slot + 0x0d] = 80;
             void ComparePhysical()
             {
-                var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][2];
+                var physical=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", 2);
                 foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4),("direction",8),("visible_flags",0x1a) })
                     FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=rom[slot+offset],
                         $"Original placed/remembered raft physical {field} {value}/{rom[slot+offset]:x2}.");

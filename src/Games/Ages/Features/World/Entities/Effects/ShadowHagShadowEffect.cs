@@ -47,14 +47,7 @@ internal sealed partial class ShadowHagShadowEffect : TransitionOffsetNode2D
             OracleObjectPosition.HighByte(owner.Position.Y));
         ZIndex = ObjectDrawPriority.BehindLinkZIndex;
         Visible = false;
-        _animation = new EnemyAnimationPlayer(this, visual.Animations.Length);
-        _animation.Load(
-            EnemyVisualSource.LoadComposite(visual.Sprites, visual.AssetRoot),
-            visual.Animations,
-            visual.TileBase,
-            visual.Palette,
-            sourceGrayscaleInverted: visual.SourceGrayscaleInverted);
-        _animation.SetAnimation(1);
+        _animation = visual.CreateAnimationPlayer(this, 1);
         QueueRedraw();
     }
 

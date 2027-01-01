@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
                 _entities.AdvanceEntityFrames(1.0/60, _player);
                 rom.AdvanceInteractions(visit);
                 bool live = rom[at] != 0;
-                var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][index];
+                var slot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", index);
                 FailIf(slot.occupied != live, $"Collapsing floor visit {visit}: original slot lifetime differs.");
                 if (!live) break;
                 foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })

@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
     private void ValidateNativeScriptScrollContactRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var memory = root._entities.RuntimeState;
                 var link = root._scene.Player;
@@ -117,7 +117,7 @@ public sealed partial class ValidationRoot
         }
 
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 // fixture for interactionRunScript after a helper loads counter2 and delay 1
                 // loads counter1 in the same visit. No room placement is required.
@@ -185,21 +185,31 @@ public sealed partial class ValidationRoot
                     // command, not provisional allocation data, publishes them.
                     actor.BindNativeInteractionSlot(15);
                     Stage(0x72, 0xad); Stage(0x73, 0xbe);
-                    FailIf(npc.NativeScriptTextIdPublished, $"{game}: a fresh slot has not published script text.");
+                    FailIf(npc.NativeState?.HasPublished(NativeInteractionObservation.TextId) == true, $"{game}: a fresh slot has not published script text.");
                     rom.Word(0xdf58, 0xc400);
                     rom[0xc400] = 0x9c; rom.Word(0xc401, 0x1234); rom[0xc403] = 0;
                     var textHost = new TextIdFixtureHost(actor, root);
                     rom.Call(ages ? 0x2552 : 0x250c, bank: 1, objectPage: 0xdf);
                     textHost.AdvanceObjectUpdate(link);
-                    FailIf(!npc.NativeScriptTextIdPublished || npc.TextId != 0x1234 ||
+                    FailIf(npc.NativeState?.HasPublished(NativeInteractionObservation.TextId) != true || npc.TextId != 0x1234 ||
                         actor.ReadByte(0x72) != rom[0xdf72] || actor.ReadByte(0x73) != rom[0xdf73],
                         $"{game}: $9c text ID differs from source.");
+                    var originalBinding = npc.NativeState!;
+                    // A zero written through the physical owner is known;
+                    // a newly allocated slot's untouched zero is not.
+                    FailIf(actor.WrittenNativeOamFlags is not null,
+                        $"{game}: a fresh slot has not published OAM flags.");
+                    actor.WriteByte(0x5c, 0);
+                    npc.BindNativeState(originalBinding);
+                    FailIf(!originalBinding.HasPublished(NativeInteractionObservation.TextId | NativeInteractionObservation.OamFlags) ||
+                        actor.WrittenNativeOamFlags != 0,
+                        $"{game}: rebinding the same physical allocation must retain text and OAM publication knowledge.");
                     // $eb has a real, game-specific overwrite gate. A
                     // fresh slot has not yet published its collision radius.
                     foreach (var (radiusY, radiusX) in new (byte, byte)[] { (0, 3), (4, 9) })
                     {
                         actor.BindNativeInteractionSlot(15);
-                        FailIf(npc.NativeScriptCollisionRadiiPublished || npc.NativeScriptButtonPublished || npc.NativeScriptTextIdPublished,
+                        FailIf(npc.NativeState?.PublishedFields != NativeInteractionObservation.None || actor.WrittenNativeOamFlags is not null,
                             $"{game}: a fresh physical allocation must not publish the prior script hitbox or button.");
                         Stage(0x66, radiusY); Stage(0x67, radiusX); Stage(0x71, 0x81);
                         rom.Word(0xdf58, 0xc400);
@@ -207,9 +217,9 @@ public sealed partial class ValidationRoot
                         var collisionHost = new CollisionRadiusFixtureHost(actor, root);
                         rom.Call(ages ? 0x2552 : 0x250c, bank: 1, objectPage: 0xdf);
                         collisionHost.AdvanceObjectUpdate(link);
-                        FailIf(!npc.NativeScriptCollisionRadiiPublished ||
+                        FailIf(npc.NativeState?.HasPublished(NativeInteractionObservation.CollisionRadii | NativeInteractionObservation.Button) != true ||
                             actor.ReadByte(0x66) != rom[0xdf66] || actor.ReadByte(0x67) != rom[0xdf67] ||
-                            !npc.NativeScriptButtonPublished || actor.ReadByte(0x71) != rom[0xdf71] || rom[0xdf71] != 0,
+                            actor.ReadByte(0x71) != rom[0xdf71] || rom[0xdf71] != 0,
                             $"{game}: $eb prior radii {radiusY},{radiusX}: actual source radii or A-button reset differs.");
                     }
                 }

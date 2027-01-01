@@ -32,7 +32,7 @@ internal partial class FallingDownHoleEffect : FixedEffectNode2D
     internal int NativeAnimationParameter => Initialized ? CurrentParameter : 0;
     internal int NativeSpeed => Initialized ? _activeDefinition.SpeedRaw : 0;
     internal int NativeRenderOamFlags =>
-        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x0f,NativeSubId) & 0xf8) | _activeDefinition.Palette;
+        InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(0x0f,NativeSubId, _activeDefinition.Palette);
     internal int NativeVisibilityFlags => Initialized ? (Visible ? 0x80 : 0) | ObjectDrawPriority.ToVisibleBucket(ZIndex) : 0;
     internal Vector2 PrecisePosition => _precisePosition;
 

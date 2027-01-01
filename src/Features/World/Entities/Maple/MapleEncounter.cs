@@ -12,8 +12,6 @@ public partial class MapleEncounter : TransitionOffsetNode2D
     private MapleEncounterState _encounter = null!;
     private Func<MapleDroppedItemSpawn, bool> _tryCreatePart = null!;
     private RoomEntityManager _owner = null!;
-    private MapleTouchingBookRoomEntity? _book;
-    internal MapleTouchingBookRoomEntity? TouchingBook => _book;
     private OracleRoomData _room = null!;
     internal void RebindRoom(OracleRoomData room) => _room = room;
     private OracleRandom _random = null!;
@@ -673,7 +671,6 @@ public partial class MapleEncounter : TransitionOffsetNode2D
             Node2D? trade = _owner.TryCreateInteraction(_save.Game == OracleGame.Ages
                 ? new MapleTouchingBookSpawn(this, _precisePosition, _zFixed, _database.BookVisual)
                 : new MapleLonLonEggSpawn(this, _database.EggVisual));
-            _book = trade as MapleTouchingBookRoomEntity;
             if (trade is not null)
             {
                 _save.SetMapleState(_save.MapleState | 0x10);

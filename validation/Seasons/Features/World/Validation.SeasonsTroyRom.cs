@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
             var s = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
             var entities = s.Entities;
-            var codes = new LinkedGameNpcDatabase(SeasonsGameContent.AssetRoot);
+            var codes = LinkedGameNpcDatabase.For(SeasonsGameContent.AssetRoot);
 
             BraceletRom Enter()
             {

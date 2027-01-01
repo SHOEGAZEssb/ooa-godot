@@ -68,7 +68,6 @@ internal sealed partial class GiantGhiniBoss : EnemyCharacter
         Func<Vector2,Vector2> worldToScreen,
         Action initializeBossRoom)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         InitializeEnemy(
             position,

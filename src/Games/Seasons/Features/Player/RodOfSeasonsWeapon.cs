@@ -6,9 +6,10 @@ internal sealed partial class RodOfSeasonsWeapon : TransitionOffsetNode2D
     private readonly EnemyAnimationPlayer _visual;
     private readonly RodOfSeasonsDatabase _data;
     private OracleRuntimeState Memory => _session.Memory;
+    private NativeObjectSlotBytes Slot => new(Memory, 0xd600);
     internal bool Finished { get; private set; }
-    internal bool Initializing => Memory.ReadWramByte(0xd604) == 0;
-    internal int ZHigh => unchecked((sbyte)Memory.ReadWramByte(0xd60f));
+    internal bool Initializing => Read(4) == 0;
+    internal int ZHigh => unchecked((sbyte)Read(0x0f));
     internal int CollisionType => Read(0x24) & 0x7f;
     internal void RecordContact(SwordContactFlags flags) => Write(0x2a, Read(0x2a) | (byte)flags);
 
@@ -25,7 +26,7 @@ internal sealed partial class RodOfSeasonsWeapon : TransitionOffsetNode2D
     internal RodOfSeasonsWeapon(SeasonsGameplaySession session, RodOfSeasonsDatabase data)
     {
         _session = session; _data = data; AssetRoot = SeasonsGameContent.AssetRoot;
-        for (int offset = 0; offset < 0x40; offset++) Write(offset, 0);
+        Slot.Clear();
         Write(0, 1); Write(1, ItemId.RodOfSeasons); Write(0x17, 0xd2);
         session.Link.CaptureNativeItemChildPose().WriteTo(Memory, 0xd600);
         _visual = new(this, 8);
@@ -59,17 +60,14 @@ internal sealed partial class RodOfSeasonsWeapon : TransitionOffsetNode2D
         {
             Finished = true; Visible = false;
             if (Read(1) == ItemId.RodOfSeasons)
-                for (int offset = 0; offset < 0x40; offset++) Write(offset, 0);
+                Slot.Clear();
             return;
         }
         // postUpdate.s:updateSwingableItemAnimation; Rod never breaks terrain.
         int parameter = Memory.ReadWramByte(0xd221) & 0x1f;
-        int direction = CarriedObjectMotion.DirectionIndex(_session.Link.FacingVector);
-        int index = parameter < 0x10 ? direction * 4 + (parameter >> 1) : parameter;
-        ReadOnlySpan<byte> poses = _data.Table("swing");
-        if ((uint)index >= poses.Length) throw new NotSupportedException($"ITEM$07 unsupported native swing parameter ${parameter:x2}.");
-        int pose = poses[index], arcIndex = (pose >> 4) + (parameter < 0x10 ? 0 : 0x10);
-        _visual.SetAnimation(pose & 7); Write(0x30, arcIndex);
+        int direction = OracleObjectMath.StrictCardinalDirectionIndex(_session.Link.FacingVector);
+        var (pose, arcIndex) = LinkItemDatabase.SwingableItemPose(_data.Table("swing"), parameter, direction, "ITEM$07");
+        _visual.SetAnimation(pose); Write(0x30, arcIndex);
         Write(0x20, _visual.RemainingUpdates);
         Write(0x21, _visual.CurrentParameter);
         SwordArc arc = LinkItemDatabase.For(AssetRoot).SwordArc(arcIndex);
@@ -79,6 +77,6 @@ internal sealed partial class RodOfSeasonsWeapon : TransitionOffsetNode2D
         Position = new(Read(0x0d), Read(0x0b)); QueueRedraw();
     }
     public override void _Draw() => DrawTexture(_visual.CurrentTexture, SourceOamDrawOffset + _visual.CurrentOffset + Vector2.Down * ZHigh);
-    private int Read(int offset) => Memory.ReadWramByte(0xd600 + offset);
-    private void Write(int offset, int value) => Memory.SetWramByte(0xd600 + offset, unchecked((byte)value));
+    private int Read(int offset) => Slot.Read(offset);
+    private void Write(int offset, int value) => Slot.Write(offset, value);
 }

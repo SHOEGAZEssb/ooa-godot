@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
                     rom.UpdateGameplay(edge, held, angle, _entities.FrameCounter); edge = 0;
                     string context = $"Underwater {group:x1}:{sourceRoom:x2} tile=${tile:x2} ring=${ring:x2} direction=${direction:x2} update={++update}";
                     FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f) ||
-                        CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008] ||
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008] ||
                         _player.TopDownSwimming || _player.IsFallingInHole || _player.IsPullingIntoHole ||
                         _transitions.IsTransitioning || _currentRoom.IsSolid(_player.Position),
                         $"{context}: fixed XY/facing/dry underwater state differs: runtime={_player.PrecisePosition}, native={rom.Word(0xd00c):x4},{rom.Word(0xd00a):x4}.");
@@ -108,7 +108,7 @@ public sealed partial class ValidationRoot
                         context + ": retained wall publication differs across terrain/input movement phases.");
                     FailIf(rom[0xd036] != 0x98 || rom[0xd013] != 5 || rom[0xd011] != (ring == 0x15 ? 0x37 : 0x2d),
                         context + ": source-derived Mermaid velocity row differs.");
-                    var linkSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                    var linkSlot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
                     if (linkSlot.fields.TryGetValue("var3e", out var value))
                     {
                         comparedImpulse++;
@@ -176,7 +176,7 @@ public sealed partial class ValidationRoot
                     _runtimeState.SetField("wScrollMode",8); rom[0xcd00] = 8;
                     _player.AdvanceApplicationUpdate();
                     rom.UpdateGameplay(0,0,0xff,_entities.FrameCounter);
-                    var paused = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                    var paused = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0).fields;
                     FailIf(!paused.TryGetValue("var3e",out var impulse) || Convert.ToInt32(impulse) != rom[0xd03e] ||
                         Field("_topDownMermaidImpulseCounter") != rom[0xd03e],
                         "Restricted original Mermaid scroll must retain the actual previously published impulse.");

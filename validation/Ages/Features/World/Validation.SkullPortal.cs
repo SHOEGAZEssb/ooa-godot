@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
                 FailIf(IsTransitioning || !_player.CutsceneControlled || _player.PrecisePosition != pinned ||
                     _player.FacingVector != Rotate(facing, ((frame & 3) + 47) / 4),
                     "Portal must hold through counter1 and rotate only on global frame multiples of4.");
-                var beforeFade = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+                var beforeFade = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0).fields;
                 Step();
                 FailIf(!IsTransitioning || _player.FacingVector != facing || _player.ZIndex != 9 ||
                     _sound.PlayRequestsFor(SoundId.SndEnterCave) != 0,
@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
                 // warp destination; cutscene03 polls the palette and retains D0.
                 for (int i = 0; i < 10; i++)
                 {
-                    var duringFade = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                    var duringFade = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0).fields;
                     FailIf(!duringFade.TryGetValue("state",out var state) || Convert.ToInt32(state)!=8,
                         "Portal's direct fade must preserve the admitted physical state08.");
                     foreach (string field in new[] { "substate","angle","speed","var33","collision_type","visible_flags" })
@@ -125,7 +125,7 @@ public sealed partial class ValidationRoot
                 $"Walking into the portal with a sword parent must retain that parent on activation: controlled={_player.CutsceneControlled}, sword={_player.IsAttacking}, position={_player.Position}.");
             // an existing ITEM child remains eligible while state08 clears
             // parent items. Keep its trajectory on the room's open floor.
-            new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(ItemId.EmberSeed, out var ember);
+            SeedSatchelDatabase.For(AgesGameContent.AssetRoot).TryGet(ItemId.EmberSeed, out var ember);
             var seed = _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(
                 new Vector2(80, 88), Vector2I.Up, ember, 4, SeedLaunchKind.Shooter));
             Vector2 seedStart = seed.PrecisePosition;

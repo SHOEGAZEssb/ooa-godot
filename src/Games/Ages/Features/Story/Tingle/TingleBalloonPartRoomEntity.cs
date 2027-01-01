@@ -25,7 +25,7 @@ internal sealed class TingleBalloonPartRoomEntity(TingleRoomEntity parent,
     internal bool Visible => sprite.Visible;
     internal int VisibleFlags => sprite.NativeDrawFlags ?? 0;
     internal int NativeRenderOamFlags =>
-        (PartGraphicsHeaders.For(sprite.AssetRoot).GetInitialOamFlags(PartId.TingleBalloon) & 0xf8) | sprite.Record.Palette;
+        PartGraphicsHeaders.For(sprite.AssetRoot).GetRenderOamFlags(PartId.TingleBalloon, sprite.Record.Palette);
     public int CollisionZ => ZFixed >> 8;
 
     public void SetTransitionDrawOffset(Vector2 offset) => sprite.SetTransitionDrawOffset(offset);

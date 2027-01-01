@@ -28,10 +28,8 @@ internal sealed class PostD7EventDatabase
             new("post-D7 rabbit tables", GeneratedTableKeySemantics.Unique,
                 ["key", "values", "source"], ["key"], headerRequired: true)).Rows)
             _rabbitTables.Add(row.RequiredString(0), Array.ConvertAll(row.SplitRequired(1, ','), value => Convert.ToInt32(value, 16)));
-        foreach (var row in GeneratedTable.Load(Root + "post_d7_texts.tsv",
-            new("post-D7 native dialogue", GeneratedTableKeySemantics.Unique,
-                ["text-id", "message-base64", "source"], ["text-id"], headerRequired: true)).Rows)
-            _texts.Add(row.HexWord(0), row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(Root + "post_d7_texts.tsv",
+            "post-D7 native dialogue", _texts, sourceColumn: true);
         foreach (var row in GeneratedTable.Load(Root + "post_d7_animations.tsv",
             new("post-D7 animations", GeneratedTableKeySemantics.Unique,
                 ["id", "index", "animation", "source"], ["id", "index"], headerRequired: true)).Rows)

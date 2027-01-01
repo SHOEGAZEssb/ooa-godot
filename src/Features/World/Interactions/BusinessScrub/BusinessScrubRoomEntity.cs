@@ -25,9 +25,7 @@ internal class BusinessScrubRoomEntity
     public void BindNativeInteractionSlot(int slot)
     {
         _slot = new(NativeMemory, slot);
-        _slot[0x40] = 1;
-        _slot[0x41] = InteractionId.BusinessScrub;
-        _slot[0x42] = _npc.Record.SubId;
+        _slot.InitializeHeader(InteractionId.BusinessScrub, _npc.Record.SubId);
     }
     public void ReleaseNativeInteractionSlot()
     {

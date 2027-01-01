@@ -137,8 +137,7 @@ internal sealed partial class VireProjectile : TransitionOffsetNode2D
     }
     private void MoveAndAnimate()
     {
-        var velocity = NativeObjectMovement.Velocity(_memory, Speed, Angle);
-        Position = OracleObjectPosition.FromPixels(Position).Add(velocity.YFixed, velocity.XFixed).PrecisePosition;
+        Position = NativeObjectMovement.ApplySpeed(_memory, OracleObjectPosition.FromPixels(Position), Speed, Angle).PrecisePosition;
         Animation.Advance(); QueueRedraw();
     }
     private void Delete() { Finished = true; Visible = false; }

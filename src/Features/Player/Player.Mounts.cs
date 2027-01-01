@@ -145,29 +145,6 @@ public partial class Player
 		QueueRedraw();
 	}
 
-	internal void FinishCompanionMount(
-		Vector2 companionPosition,
-		Vector2 linkOffset,
-		int direction,
-		int zFixed,
-		Texture2D linkTexture,
-		Texture2D damageLinkTexture,
-		Vector2 textureOffset,
-		int riderGraphic)
-	{
-		int retainedZLow = _topDownAirZFixed & 0xff;
-		// companionFinalizeMounting changes Link's ID, not his underlying
-		// animation cursor. SPECIALOBJECT_LINK_RIDING_ANIMAL state0 copies
-		// the companion's current parameter independently of that cursor.
-		ClearTopDownAirState(resetAnimation: false);
-		ClearNativeDispatchPayload(); // companionFinalizeMounting -> setLinkID
-		_inventory.RuntimeState.SetWramByte(0xd031, checked((byte)(riderGraphic & 0x3f)));
-		_companionRideZFixed = retainedZLow;
-		SetCompanionRidePosition(
-			companionPosition, linkOffset, direction, zFixed, linkTexture,
-			damageLinkTexture, textureOffset, Vector2.Zero);
-	}
-
 	internal void SetCompanionRidePosition(
 		Vector2 companionPosition,
 		Vector2 linkOffset,
@@ -176,8 +153,21 @@ public partial class Player
 		Texture2D linkTexture,
 		Texture2D damageLinkTexture,
 		Vector2 textureOffset,
-		Vector2 screenOffset)
+		Vector2 screenOffset,
+		int? initialRiderGraphic = null)
 	{
+		if (initialRiderGraphic is int riderGraphic)
+		{
+			int retainedZLow = _topDownAirZFixed & 0xff;
+			// companionFinalizeMounting changes Link's ID, not his underlying
+			// animation cursor. SPECIALOBJECT_LINK_RIDING_ANIMAL state0 copies
+			// the companion's current parameter independently of that cursor.
+			ClearTopDownAirState(resetAnimation: false);
+			ClearNativeDispatchPayload(); // companionFinalizeMounting -> setLinkID
+			_inventory.RuntimeState.SetWramByte(0xd031, checked((byte)(riderGraphic & 0x3f)));
+			_companionRideZFixed = retainedZLow;
+			screenOffset = Vector2.Zero;
+		}
 		if (direction is < 0 or > 3)
 			throw new ArgumentOutOfRangeException(nameof(direction));
 		// func_410d@companion uses objectCopyPositionWithOffset: copy high
@@ -446,7 +436,7 @@ public partial class Player
 	{
 		// objectCopyPosition writes only coordinate high bytes, including
 		// the controller's direct-Link path when wLinkObjectIndex=$d0.
-		_precisePosition = position.Floor() + _precisePosition - _precisePosition.Floor();
+		_precisePosition = OracleObjectMath.CopyPositionHighRetainingFraction(position, _precisePosition);
 		_facing = (Facing)direction;
 		_walking = false;
 

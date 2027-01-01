@@ -43,6 +43,20 @@ class ObjectSlotGateTests(unittest.TestCase):
         self.assertEqual(result["slots"], {"match": SLOT_COUNT, "difference": 0, "unknown": 0})
         self.assertEqual(result["fields_compared"], 0)
 
+    def test_projection_only_clone_keeps_exact_strict_field_results_and_masks(self):
+        for pool in self.native:
+            _, right = self.occupy(pool, 0)
+            right["fields"].pop("var3e")
+        self.clone["enemy"][0]["fields"]["x_fixed"] = 27
+        expected = compare_slots(state(self.native), state(self.clone), 42,
+                                 cache=SlotComparisonCache(capture_coverage=True))
+        for slots in self.clone.values():
+            for slot in slots:
+                slot.pop("raw", None)
+        actual = compare_slots(state(self.native), state(self.clone), 42,
+                               cache=SlotComparisonCache(capture_coverage=True))
+        self.assertEqual(expected, actual)
+
     def test_allocation_and_deallocation_are_strict_in_every_pool(self):
         for pool in self.native:
             with self.subTest(pool=pool):

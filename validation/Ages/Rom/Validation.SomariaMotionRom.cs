@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
     private void CompareSomariaMotionRom(SomariaRom rom, string context, bool allowReservedBracelet = false)
     {
         Vector2 link = new(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f);
-        FailIf(_player.PrecisePosition != link || CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008],
+        FailIf(_player.PrecisePosition != link || OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008],
             $"{context}: Link position/facing runtime={_player.PrecisePosition}/{_player.FacingVector}, ROM={link}/{rom[0xd008]}.");
         FailIf(_playerWorld.TilePushingDirection != rom[0xcc65],
             $"{context}: late push signal runtime=${_playerWorld.TilePushingDirection:x2}, ROM=${rom[0xcc65]:x2}, native animation=${rom[0xd01c]:x2}, visible=${rom[0xd01a]:x2}, walls=${rom[0xd033]:x2}.");
@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
             $"{context}: lift/carry ownership runtime={_player.IsCarryingObject}/{_player.BraceletLiftCollisionsDisabled}, ROM grab=${rom[0xcc5a]:x2}.");
         if (rom[0xd200] != 0 && rom[0xd201] == ItemId.CaneOfSomaria)
         {
-            var parentSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][2];
+            var parentSlot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 2);
             foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1),
                 ("subid", 2), ("state", 4), ("var3f", 0x3f) })
                 FailIf(!parentSlot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[0xd200 + offset],

@@ -27,7 +27,6 @@ internal sealed partial class LynelCharacter : EnemyCharacter, ITerrainShadowSou
 
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room, Vector2 position, OracleRandom random)
     {
-        AssetRoot = record.AssetRoot;
         if (record.Id != EnemyId.Lynel || record.SubId is not (0 or 1))
             throw new NotSupportedException($"lynel.s: unsupported ENEMY${record.Id:x2}:${record.SubId:x2}.");
         Record = record; _random = random; _movement = new(this, room);

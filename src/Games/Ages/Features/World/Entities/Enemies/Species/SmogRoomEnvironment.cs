@@ -55,7 +55,7 @@ internal sealed class SmogRoomEnvironment(RoomEntityManager owner, OracleRoomDat
         if (rooms is null || !ReferenceEquals(rooms.CurrentRoom,room))
             throw new NotSupportedException("smog.s setTile requires the active room's native changed-tile queue.");
         // large-cloud initialization ignores setTile's failure result.
-        if (rooms.TrySetTile((byte)packed,(byte)tile)) owner.OnRoomTileChanged();
+        owner.TryWriteQueuedRoomTile(rooms, (byte)packed,(byte)tile);
     }
 
     internal void WriteFailedProjectile(Vector2 position,int subid)

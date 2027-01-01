@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
         {
             var s = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
-            var codes = new LinkedGameNpcDatabase(SeasonsGameContent.AssetRoot);
+            var codes = LinkedGameNpcDatabase.For(SeasonsGameContent.AssetRoot);
             var sounds = s.Sound.AttachPlayRequestAudit();
             var (graphics, tileBase) = LoadSeasonsNpcGraphics(0x52, 0);
             graphics.Call(0x04e7, bank: 0, accumulator: 0x54); // PALH_TILESET_BIGGORON also loads OBJ palette 6.
@@ -268,7 +268,7 @@ public sealed partial class ValidationRoot
                         Compare($"swirl {i}", bead?.Duration ?? -1, rom[at] != 0 && rom[at + 1] == 0x53 ? rom[at + 6] : -1);
                         if (bead != null)
                         {
-                            var captured = TasObjectSlots.Capture(s.Engine!, s.Link, true).Slots["part"][i];
+                            var captured = TasObjectSlots.CaptureSlot(s.Engine!, s.Link, true, "part", i);
                             foreach (var (field, offset) in new (string, int)[] {
                                 ("id", 1), ("subid", 2), ("var03", 3), ("state", 4), ("substate", 5),
                                 ("counter1", 6), ("counter2", 7), ("var30", 0x30) })

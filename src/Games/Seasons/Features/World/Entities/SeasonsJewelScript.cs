@@ -22,9 +22,7 @@ internal abstract class SeasonsJewelScript(SeasonsGameplaySession session, Nativ
     {
         _slot = new(session.Memory, slot);
         _slot.Clear();
-        _slot[0x40] = 1;
-        _slot[0x41] = source.Id;
-        _slot[0x42] = source.SubId;
+        _slot.InitializeHeader(source.Id, source.SubId);
         _slot.Position = new(source.X, source.Y);
         _script = new(this, _slot);
     }

@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
                             if (!actor.Finished)
                             {
                                 int index=(slot-0xd040)/256;
-                                var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][index];
+                                var physical=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", index);
                                 foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4),("substate",5) })
                                     FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=rom[slot+offset],
                                         $"{context}: native held/released sarcophagus {field} {value}/{rom[slot+offset]:x2}.");

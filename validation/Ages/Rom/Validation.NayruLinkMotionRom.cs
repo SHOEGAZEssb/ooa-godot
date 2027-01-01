@@ -77,7 +77,7 @@ public sealed partial class ValidationRoot
                 sampledNativeAngle = sampledNativeState is int angleState ? _player.NativeDispatchAngle(angleState) : null;
                 sampledNativeSpeed = sampledNativeState is int speedState ? _player.NativeDispatchSpeed(speedState) : null;
                 sampledNormalFields = kind == 4 && _player.NativeDispatchId == SpecialObjectId.Link && sampledNativeState == 1
-                    ? TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields
+                    ? TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0).fields
                     : null;
 
                 for(int i=0;i<4;i++) sampledBytes[i]=_runtimeState.ReadWramByte(0xcec0+i);
@@ -194,7 +194,7 @@ public sealed partial class ValidationRoot
                 native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter, afterLink: () =>
                 {
                     visits++;
-                    var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                    var slot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
                     if (native[0xd005] == 2)
                     {
                         foreach (var (field, expected) in new (string, int)[]
@@ -317,7 +317,7 @@ public sealed partial class ValidationRoot
         {
             StepGameplayUpdates(1,Vector2.Zero);
             native.AdvanceInteractions();
-            var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][childIndex];
+            var physical=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", childIndex);
             FailIf(!physical.fields.TryGetValue("var37",out var selector)||Convert.ToInt32(selector)!=native[child+0x37]||
                 ralph.CurrentAnimationParameter!=native[parent+0x21]||ralph.CurrentAnimationCounter!=native[parent+0x20],
                 $"Ralph earlier sword visit {visit}: selector {selector}/{native[child+0x37]}, parent parameter {ralph.CurrentAnimationParameter}/{native[parent+0x21]}, counter {ralph.CurrentAnimationCounter}/{native[parent+0x20]}.");
@@ -550,7 +550,7 @@ public sealed partial class ValidationRoot
 
     private void CheckNayruAppearanceFields(SomariaRom native,int kind)
     {
-        var slot=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0];
+        var slot=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0);
         foreach(var (name,offset) in new (string,int)[] { ("visible_flags",0x1a),("oam_flags_backup",0x1b),("oam_flags",0x1c) })
             FailIf(!slot.fields.TryGetValue(name,out var value) || Convert.ToInt32(value)!=native[0xd000+offset],
                 $"Nayru Link subtype {kind}: actual source appearance {name} differs.");

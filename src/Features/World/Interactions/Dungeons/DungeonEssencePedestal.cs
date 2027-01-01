@@ -12,7 +12,8 @@ internal sealed partial class DungeonEssencePedestal : DungeonInteractionVisualE
     internal bool Initialized { get; private set; }
     internal const int CollisionRadiusY = 6;
     internal const int CollisionRadiusX = 10;
-    internal byte NativeVisibleFlags { get; private set; }
+    // fixed source draw bucket; scroll rejection clears the same local visibility.
+    internal byte NativeVisibleFlags => (byte)(Initialized && Visible ? 0x83 : 0);
     internal int NativeAnimationCounter => Initialized ? AnimationCounter : 0;
     internal int NativeAnimationParameter => Initialized ? AnimationParameter : 0;
     public bool GraphicsOnlyOnRoomArrival => false;
@@ -39,7 +40,6 @@ internal sealed partial class DungeonEssencePedestal : DungeonInteractionVisualE
         Initialized = true;
         _room.SetPositionTileAndCollision(Position, _room.GetMetatile(Position), 0x0f,
             _animationTick(), preserveRenderedTile: true);
-        NativeVisibleFlags = 0x83;
         Visible = true;
     }
     // The native pedestal clamps Link in its object visit, after movement.
@@ -56,11 +56,6 @@ internal sealed partial class DungeonEssencePedestal : DungeonInteractionVisualE
         if (!Initialized) { InitializeState(); return; }
         // State1 calls objectPreventLinkFromPassing with native radii $06/$0a.
         LinkObjectBlocking.PreventPassing(frame.Player, Position, CollisionRadiusY, CollisionRadiusX);
-    }
-    internal override void ClearNativeScrollVisibility()
-    {
-        NativeVisibleFlags = 0;
-        base.ClearNativeScrollVisibility();
     }
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)

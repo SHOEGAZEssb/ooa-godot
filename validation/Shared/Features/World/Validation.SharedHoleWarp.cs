@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
                     $"{game}/hole/batch{batched}/visit{visits}: native request, centered position or state handoff differs.");
                 if(native[0xd004]==Player.WarpingState)
                 {
-                    var physical = TasObjectSlots.Capture(engine, player, true).Slots["special"][0];
+                    var physical = TasObjectSlots.CaptureSlot(engine, player, true, "special", 0);
                     FailIf(!physical.fields.TryGetValue("substate", out var substate) || Convert.ToInt32(substate)!=native[0xd005],
                         $"{game}: native hole warp substate differs on visit {visits}.");
                 }

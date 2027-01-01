@@ -119,7 +119,7 @@ public sealed partial class ValidationRoot
             FailIf(memory.ReadWramByte(0xd034) != style || player.World.TilePushingDirection != pushing ||
                 player.IsPushing != (style == 0x10 && pushing != 0xff),
                 $"{game}, batch={batched}, {boundary}: var34=${memory.ReadWramByte(0xd034):x2}, push=${player.World.TilePushingDirection:x2}, expected ${style:x2}/${pushing:x2}.");
-            var fields = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["special"][0].fields;
+            var fields = TasObjectSlots.CaptureSlot(root._gameplaySession!, player, true, "special", 0).fields;
             FailIf(player.NativeWalkVariantPublished
                 ? !fields.TryGetValue("var34", out var value) || value is not int variant || variant != style
                 : fields.ContainsKey("var34"),
@@ -128,7 +128,7 @@ public sealed partial class ValidationRoot
             Texture2D expected = style == 0x10 ? player.Sprites.PushTexture : style == 0 ? player.Sprites.WalkTexture : player.Sprites.ShieldLinkTexture;
             int column = style is 0x1c or 0x20 ? (style - 0x14) / 4 : 0;
             FailIf(body.Texture != expected || (int)body.Region.Position.X / 32 != column ||
-                (int)body.Region.Position.Y / 16 != CarriedObjectMotion.DirectionIndex(player.FacingVector),
+                (int)body.Region.Position.Y / 16 != OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector),
                 $"{game}: {boundary} did not consume the published native style in the actual body texture/region.");
         }
     }
@@ -322,7 +322,7 @@ public sealed partial class ValidationRoot
                     update++;
                     if (rom[0xd600] != 0 && rom[0xd204] == 5)
                     {
-                        var physical = TasObjectSlots.Capture(root._gameplaySession!, player,true).Slots["item"][0];
+                        var physical = TasObjectSlots.CaptureSlot(root._gameplaySession!, player,true, "item", 0);
                         foreach (var (field,offset) in new (string,int)[] { ("state",4),("var30",0x30),("collision_radius_y",0x26),("collision_radius_x",0x27) })
                             FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[0xd600+offset],
                                 $"{game}: physical sword poke update {update} {field} {value}/{rom[0xd600+offset]:x2}.");

@@ -127,7 +127,7 @@ internal sealed partial class BlackTowerEndingEvent
                                 context.Entities.AddEntity(new MakuStatueConstructionRoomEntity(context,Data,actor.Position,
                                     ()=>Screens.ApplyPalette(0xc8,context.Rooms.BackgroundPalettes,context.Entities),SetCreditsScrollY));break;
                             }
-                            context.Entities.AddEntity(new MakuLinkStatueRoomEntity(Data.Actor(actor.Id,actor.SubId,actor.Position),new MakuSproutRoomDatabase(),
+                            context.Entities.AddEntity(new MakuLinkStatueRoomEntity(Data.Actor(actor.Id,actor.SubId,actor.Position),MakuSproutRoomDatabase.Shared,
                                 context.Rooms.CurrentRoom,context.AnimationTick,()=>
                                 {
                                     Screens.ApplyPalette((context.Rooms.CurrentRoom.TilesetFlags&(int)TilesetFlags.Past)!=0?0xc7:0xc6,context.Rooms.BackgroundPalettes,context.Entities);
@@ -139,7 +139,7 @@ internal sealed partial class BlackTowerEndingEvent
                         case 0x4c:case 0x5d:context.Entities.AddEntity(new ForestAudienceRoomEntity(Data.Actor(actor.Id,actor.SubId,actor.Position),Data.Animation(actor.Id,0)));break;
                         case 0x4d:context.Entities.AddEntity(new BlackTowerEndingActor(context,Data,actor.Id,actor.SubId,actor.Position));break;
                         case 0x57:context.Entities.AddEntity(new PickaxeWorkerCreditsRoomEntity(context,Data,actor.SubId,actor.Position,LoadCreditsMakuPast));break;
-                        case 0x88:context.Entities.AddEntity(new MakuSproutRoomEntity(Data.Actor(actor.Id,actor.SubId,actor.Position),new(),context.Rooms.SaveData,context.Entities.RuntimeState));break;
+                        case 0x88:context.Entities.AddEntity(new MakuSproutRoomEntity(Data.Actor(actor.Id,actor.SubId,actor.Position),MakuSproutRoomDatabase.Shared,context.Rooms.SaveData,context.Entities.RuntimeState));break;
                         default:throw new NotSupportedException($"Normal credits actor ${actor.Id:x2}:${actor.SubId:x2}.");
                     }
                 }

@@ -4,7 +4,7 @@ public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
     private void ValidateSeasonsTempleLayersRom() =>
-        WithGameplayCheckpoint(OracleGame.Seasons, (root, _) =>
+        WithGameplayCheckpoint(OracleGame.Seasons, root =>
         {
             var s = root._seasonsGameplay!;
             s.Entities.Clear();

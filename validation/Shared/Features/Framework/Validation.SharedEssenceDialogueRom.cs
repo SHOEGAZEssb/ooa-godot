@@ -137,7 +137,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedRoomDialoguePlacementRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var player = root._scene.Player;

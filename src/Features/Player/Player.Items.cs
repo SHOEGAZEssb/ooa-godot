@@ -140,13 +140,13 @@ public partial class Player
 			}
 			QueueRedraw();
 		}
-		if (_seedParentId != 0 && !Started(_seedParentId, true))
+		if (_seedParent.Id != 0 && !Started(_seedParent.Id, true))
 		{
-			_seedSatchelFrameAccumulator += delta * FixedUpdateClock.UpdatesPerSecond;
-			while (_seedSatchelFrameAccumulator + 0.000001 >= 1.0 &&
-				_seedParentId != 0)
+			_seedParent.Accumulator += delta * FixedUpdateClock.UpdatesPerSecond;
+			while (_seedParent.Accumulator + 0.000001 >= 1.0 &&
+				_seedParent.Id != 0)
 			{
-				_seedSatchelFrameAccumulator -= 1.0;
+				_seedParent.Accumulator -= 1.0;
 				AdvanceSeedSatchelFrame();
 			}
 			QueueRedraw();
@@ -229,9 +229,7 @@ public partial class Player
 		// checkUseItems samples grab state before allocating A, then B, before any parent updates.
 		_itemAllocationBlockedThisUpdate |= NativeMovementSuppressed || _carriedObjectPose ||
 			_braceletActionPose is BraceletActionPose.Pull or BraceletActionPose.PullStrain or BraceletActionPose.LiftHigh;
-		bool primarySuppressed = _world.SideScrolling && !_world.Underwater &&
-			(_world.SideScrollActiveTiles.ActiveType & SideScrollTileType.Water) != 0 &&
-			!HasMermaidSuit;
+		bool primarySuppressed = PrimaryItemAllocationSuppressed;
 		AdmitParentItem5(primarySuppressed);
 		bool eligible = !_itemAllocationBlockedThisUpdate && !_world.ItemUsageDisabled && _activeTransformation == 0 &&
 			!IsCarryingObject && !IsHoldingItemOneHand && !IsHoldingItemTwoHands && !IsUsingHarp;
@@ -258,7 +256,7 @@ public partial class Player
 		if (IsUsingRodOfSeasons) slots[0] = new(_inventory.RuntimeState.ReadWramByte(0xd200), TreasureId.RodOfSeasons);
 		if (IsUsingSeedShooter)
 			slots[0] = new((byte)_parentItemUsage.Item(TreasureId.Shooter).Enabled, TreasureId.Shooter);
-		if (_seedParentId != 0) slots[_seedSatchelParentSlot - 2] = new((byte)_parentItemUsage.Item(_seedParentId).Enabled, (byte)_seedParentId);
+		if (_seedParent.Id != 0) slots[_seedParent.Slot - 2] = new((byte)_parentItemUsage.Item(_seedParent.Id).Enabled, (byte)_seedParent.Id);
 		if (_pendingSeedSatchelSlot != 0)
 			slots[_pendingSeedSatchelSlot - 2] = new((byte)_parentItemUsage.Item(TreasureId.SeedSatchel).Enabled, TreasureId.SeedSatchel);
 		if (IsUsingBoomerang) slots[_world.BoomerangParentSlot - 2] = new(1, TreasureId.Boomerang);
@@ -346,12 +344,7 @@ public partial class Player
 
 	private bool ProcessOtherItemParents(Vector2 input, bool checkTileWarps)
 	{
-		bool primaryItemInputSuppressed =
-			_world.SideScrolling &&
-			!_world.Underwater &&
-			(_world.SideScrollActiveTiles.ActiveType &
-				SideScrollTileType.Water) != 0 &&
-			!HasMermaidSuit;
+		bool primaryItemInputSuppressed = PrimaryItemAllocationSuppressed;
 		bool primaryPressed =
 			Input.IsActionPressed("attack") &&
 			!primaryItemInputSuppressed;
@@ -497,17 +490,7 @@ public partial class Player
 				if (checkTileWarps) _world.CheckTileWarp(this);
 				return true;
 			}
-			else if (!_minecartRideControlled && !_raftRideControlled &&
-				_inventory.EquippedA == TreasureId.Shovel)
-				StartShovelAction();
-			else if (!_minecartRideControlled && !_raftRideControlled &&
-				_inventory.EquippedA == TreasureId.Feather)
-				TryStartFeatherJump("attack");
-			else if (!_raftRideControlled &&
-				_inventory.EquippedA == TreasureId.SeedSatchel)
-					ReserveSeedSatchelParent();
-			else if (_inventory.EquippedA == TreasureId.Shooter &&
-				_world.TryBeginSeedShooter(this, primaryButton: true, input))
+			else if (DispatchRemainingItemParent(_inventory.EquippedA, input, primaryButton: true))
 			{
 				if (checkTileWarps && !_topDownAirborne) _world.CheckTileWarp(this);
 				return !_topDownAirborne;
@@ -559,29 +542,33 @@ public partial class Player
 			}
 			else if (_inventory.EquippedB == TreasureId.Boomerang)
 				StartBoomerangAction(input, primaryButton: false);
-			else if (!_minecartRideControlled && !_raftRideControlled &&
-				_inventory.EquippedB == TreasureId.Shovel)
-			{
-				StartShovelAction();
-			}
-			else if (!_minecartRideControlled && !_raftRideControlled &&
-				_inventory.EquippedB == TreasureId.Feather)
-			{
-				TryStartFeatherJump("item");
-			}
-			else if (!_raftRideControlled &&
-				_inventory.EquippedB == TreasureId.SeedSatchel)
-			{
-				ReserveSeedSatchelParent();
-			}
-			else if (_inventory.EquippedB == TreasureId.Shooter &&
-				_world.TryBeginSeedShooter(this, primaryButton: false, input))
+			else if (DispatchRemainingItemParent(_inventory.EquippedB, input, primaryButton: false))
 			{
 				if (checkTileWarps && !_topDownAirborne) _world.CheckTileWarp(this);
 				return !_topDownAirborne;
 			}
 		}
 
+		return false;
+	}
+	// these four handlers are shared after the source-specific A/B admission
+	// paths. Only the Shooter's successful state-zero owns this early return.
+	private bool DispatchRemainingItemParent(int item, Vector2 input, bool primaryButton)
+	{
+		switch (item)
+		{
+			case TreasureId.Shovel when !_minecartRideControlled && !_raftRideControlled:
+				StartShovelAction();
+				break;
+			case TreasureId.Feather when !_minecartRideControlled && !_raftRideControlled:
+				TryStartFeatherJump(primaryButton ? "attack" : "item");
+				break;
+			case TreasureId.SeedSatchel when !_raftRideControlled:
+				ReserveSeedSatchelParent();
+				break;
+			case TreasureId.Shooter:
+				return _world.TryBeginSeedShooter(this, primaryButton, input);
+		}
 		return false;
 	}
 }

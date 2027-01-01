@@ -253,14 +253,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
     internal int LinkAnimationParameter => _animation.CurrentParameter & 0x3f;
     internal bool ChargePaletteActive => _chargePaletteActive;
     internal HazardType Hazard => _hazard.Type;
-    internal ulong MooshTexturePixelHash => OracleGraphicsCache.PixelHash(
-        CurrentDrawTexture.GetImage());
-    internal ulong NormalMooshTexturePixelHash => OracleGraphicsCache.PixelHash(
-        _animation.CurrentTexture.GetImage());
-    internal ulong LinkTexturePixelHash => OracleGraphicsCache.PixelHash(
-        CurrentLinkTexture(LinkAnimationParameter).GetImage());
-    internal ulong NormalLinkTexturePixelHash => OracleGraphicsCache.PixelHash(
-        _linkTextures[LinkAnimationParameter].GetImage());
+    internal Texture2D NormalLinkTexture => _linkTextures[LinkAnimationParameter];
     internal Vector2 LinkTextureOffset =>
         _linkTextureOffsets[LinkAnimationParameter];
     private Vector2 RidingLinkOffset => (_direction & 1) == 0
@@ -315,9 +308,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
             paletteVariants: [2], animationSourceOffsets: visual.SourceOffsets);
         (_linkTextures, _chargeLinkTextures, _damageLinkTextures,
             _linkTextureOffsets) =
-            CompanionLinkFrames.Load(AssetRoot,
-                visual.LinkSprite, visual.LinkPalette,
-                visual.LinkFrames, visual.LinkSourceOffsets);
+            visual.Rider.Frames();
         SetAnimation(LinkRiding
                 ? 0x13 + _direction
                 : 0x01 + _direction);
@@ -734,19 +725,8 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
     private bool LinkWithinMountDistance(Player player) =>
         LinkWithinMountDistance(player.PrecisePosition);
 
-    private bool LinkWithinMountDistance(Vector2 linkPosition)
-    {
-        // objectCheckLinkWithinDistance subtracts the absolute Y difference
-        // from c before comparing X, so c=$09 is a strict Manhattan radius
-        // over the objects' high-byte coordinates.
-        int deltaX = Math.Abs(
-            Mathf.FloorToInt(linkPosition.X) -
-            Mathf.FloorToInt(_precisePosition.X));
-        int deltaY = Math.Abs(
-            Mathf.FloorToInt(linkPosition.Y) -
-            Mathf.FloorToInt(_precisePosition.Y));
-        return deltaX + deltaY < 9;
-    }
+    private bool LinkWithinMountDistance(Vector2 linkPosition) =>
+        CompanionMovement.LinkWithinMountDistance(_precisePosition, linkPosition);
 
     private void LandNormally(bool checkHazards = true)
     {
@@ -905,10 +885,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
 
     void ICompanionBarrierTarget.SetBarrierCoordinate(bool horizontal, int coordinate)
     {
-        if (horizontal)
-            _precisePosition.X = coordinate + _precisePosition.X - Mathf.Floor(_precisePosition.X);
-        else
-            _precisePosition.Y = coordinate + _precisePosition.Y - Mathf.Floor(_precisePosition.Y);
+        OracleObjectMath.SetCoordinateHighRetainingFraction(ref _precisePosition, horizontal, coordinate);
         _speed = 0; // companionScript_restrict*: writes yh/xh only, then SPEED_0.
         Position = OracleObjectMath.ToPixelPosition(_precisePosition);
         CompanionRuntimeState.Update(_runtime, SpecialObjectId.Moosh, _precisePosition, _direction);
@@ -963,29 +940,9 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
                 $"unsupported Link graphics parameter ${parameter:x2}.");
         }
         Texture2D linkTexture = CurrentLinkTexture(parameter);
-        if (finishMount)
-        {
-            player.FinishCompanionMount(
-                _precisePosition,
-                RidingLinkOffset,
-                _direction,
-                _zFixed,
-                linkTexture,
-                _damageLinkTextures[parameter],
-                _linkTextureOffsets[parameter], parameter);
-        }
-        else
-        {
-            player.SetCompanionRidePosition(
-                _precisePosition,
-                RidingLinkOffset,
-                _direction,
-                _zFixed,
-                linkTexture,
-                _damageLinkTextures[parameter],
-                _linkTextureOffsets[parameter],
-                screenOffset);
-        }
+        player.SetCompanionRidePosition(_precisePosition, RidingLinkOffset, _direction, _zFixed,
+            linkTexture, _damageLinkTextures[parameter], _linkTextureOffsets[parameter],
+            screenOffset, initialRiderGraphic: finishMount ? parameter : null);
     }
 
     private void SetAnimation(int index)
@@ -1082,7 +1039,7 @@ internal sealed partial class MooshCompanionRoomEntity : TransitionOffsetNode2D,
         ? _animation.CurrentTextureForPalette(2)
         : _animation.CurrentTexture;
 
-    private Texture2D CurrentLinkTexture(int parameter) =>
+    internal Texture2D CurrentLinkTexture(int parameter) =>
         _chargePaletteActive
             ? _chargeLinkTextures[parameter]
             : _linkTextures[parameter];

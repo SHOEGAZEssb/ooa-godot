@@ -38,7 +38,7 @@ internal sealed class SeasonsTickTockEntrance(SeasonsGameplaySession session, Or
 
         byte packed = (byte)room.GetPackedPosition(_position);
         session.Memory.SetField("wEnteredWarpPosition", packed);
-        if (session.Rooms.TrySetTile(packed, Stairs)) session.Entities.OnRoomTileChanged();
+        session.Entities.TryWriteQueuedRoomTile(session.Rooms, packed, Stairs);
         session.Entities.OnSoundRequested(SoundId.SndSolvePuzzle);
         Finished = true;
     }

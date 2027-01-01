@@ -96,8 +96,7 @@ public sealed partial class ValidationRoot
                 drawFlagsChecked++;
                 if (drawFlagsChecked == 1 && npc.NativeState is { } liveState)
                 {
-                    var sample = TasObjectSlots.Capture(root._gameplaySession!, link, link.NativeObjectSlotAllocated)
-                        .Slots["interaction"][liveState.Page - 0xd0];
+                    var sample = TasObjectSlots.CaptureSlot(root._gameplaySession!, link, link.NativeObjectSlotAllocated, "interaction", liveState.Page - 0xd0);
                     FailIf(sample.address != slot || !sample.fields.TryGetValue("visible_flags", out var flags) ||
                         !Equals(flags, (int)rom[slot + 0x1a]) ||
                         !Equals(sample.fields["anim_counter"], (int)rom[slot + counter]) ||

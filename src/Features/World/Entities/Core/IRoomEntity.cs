@@ -15,3 +15,17 @@ internal interface IRoomEntity
     /// <summary>Release entity-owned state even when teardown bypasses normal completion.</summary>
     void OnRetired() { }
 }
+
+// Physical identity is consumed by placement and child lifetime checks, independently of TAS.
+internal interface INativeEnemySlotIdentity : IRoomEntity
+{
+    EnemyCombatSourceDescriptor? Source { get; }
+    int? NativeObjectId => Source?.Id;
+}
+
+// Only combat owners with an established source expose the live collision and item-reaction bytes.
+internal interface INativeEnemyCombatState : INativeEnemySlotIdentity
+{
+    int? NativeCollisionTypeByte { get; }
+    int? NativeItemReactionByte { get; }
+}

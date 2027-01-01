@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
                     s.Link.Face(direction);
                     FailIf(!s.Transitions.TryGetScreenTransitionDestination(direction, out int target) || target != destination,
                         $"Seasons $0:${source:x2} missing tunnel neighbor ${destination:x2}.");
-                    var rom = new BraceletRom(s.Room, start, CarriedObjectMotion.DirectionIndex(direction),
+                    var rom = new BraceletRom(s.Room, start, OracleObjectMath.StrictCardinalDirectionIndex(direction),
                         s.Inventory.ActiveRing, game: OracleGame.Seasons);
                     rom.LoadSave(s.Save);
                     rom.InitializeWalkingAnimation();

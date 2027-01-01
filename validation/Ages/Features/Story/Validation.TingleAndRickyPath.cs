@@ -71,8 +71,7 @@ public sealed partial class ValidationRoot
             "The original Tingle handler must allocate its uninitialized PART.");
         void CheckTingle()
         {
-            var snapshot = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                .Slots["interaction"][(nativeParent - 0xd040) / 256];
+            var snapshot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (nativeParent - 0xd040) / 256);
             foreach (var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4),
                 ("visible_flags",0x1a),("anim_counter",0x20),("anim_parameter",0x21) })
                 FailIf(!snapshot.fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != nativeBalloon[nativeParent+offset],
@@ -189,13 +188,13 @@ public sealed partial class ValidationRoot
             balloonExplosion.ElapsedUpdates != 1 ||
             balloonExplosion.AnimationFrame != 0 ||
             balloonExplosion.TextureSize != new Vector2(32, 32) ||
-            balloonExplosion.TexturePixelHash != 0x510f3c7716debcb4UL ||
+            ComputeTexturePixelHash(balloonExplosion.CurrentTexture) != 0x510f3c7716debcb4UL ||
             _sound.PlayRequestsFor(SoundId.SndExplosion) !=
                 explosionSounds + 1,
             "PART_TINGLE_BALLOON did not allocate visible INTERAC_EXPLOSION " +
             "$56 at offset `$f000, copied Object.z, var03 `$01 priority, " +
             "and source frame " +
-            $"0 (texture={balloonExplosion.TexturePixelHash:x16}).");
+            $"0 (texture={ComputeTexturePixelHash(balloonExplosion.CurrentTexture):x16}).");
 
         FailIf(
             tingleEntity.State != 3 ||
@@ -264,6 +263,7 @@ public sealed partial class ValidationRoot
             tingleRecord.KoolooSparkleOffsets
                 .Select(offset => tingleEntity.Npc.Position + offset)
                 .ToArray();
+        ulong[] sparkleHashes = koolooSparkles.Select(sparkle => ComputeTexturePixelHash(sparkle.CurrentTexture)).ToArray();
         FailIf(
             tingleRecord.KoolooSparkleInteraction != 0x84 ||
             tingleRecord.KoolooSparkleSubId != 0x00 ||
@@ -285,16 +285,15 @@ public sealed partial class ValidationRoot
                 sparkle.AnimationParameter != 0 ||
                 sparkle.RenderedTextureOrigin !=
                     sparkle.Position - new Vector2(16, 16) ||
-                sparkle.TextureSize != new Vector2(32, 32) ||
-                sparkle.TexturePixelHash != 0x9fab991cab9cedd0UL) ||
+                sparkle.TextureSize != new Vector2(32, 32)) ||
+            sparkleHashes.Any(hash => hash != 0x9fab991cab9cedd0UL) ||
             tingleEntity.ZFixed != tingleRecord.KoolooSpeedZ,
             "Tingle's animation-$03 cue did not create the three native " +
             "INTERAC_SPARKLE $84:$00 children at $e800/$f008/$f0f8, " +
             "retain $d2/$d4/$d5 birth timing and angle $10/behind-Link priority, then apply " +
             $"-$0200 Z motion (positions=" +
             $"{string.Join(';', koolooSparkles.Select(s => s.Position))}, " +
-            $"hashes={string.Join(';', koolooSparkles.Select(s =>
-                s.TexturePixelHash.ToString("x16")))}, z={tingleEntity.ZFixed}, " +
+            $"hashes={string.Join(';', sparkleHashes.Select(hash => hash.ToString("x16")))}, z={tingleEntity.ZFixed}, " +
             $"children={string.Join(';', koolooSparkles.Select(s =>
                 $"a{s.SourceAngle:x2}/z{s.ZIndex}/u{s.ElapsedUpdates}/v{s.Visible}/f{s.Finished}/frame{s.AnimationFrame}/param{s.AnimationParameter}/origin{s.RenderedTextureOrigin}/size{s.TextureSize}"))}).");
         int koolooCleanupUpdates = 0;

@@ -30,9 +30,8 @@ internal sealed class GanonDatabase
         foreach(var row in GeneratedTable.Load(root+"ganon_tables.tsv",new("Ganon native tables",GeneratedTableKeySemantics.Unique,
             ["profile","values","source"],["profile"],headerRequired:true)).Rows)
             _tables.Add(row.RequiredString(0),Array.ConvertAll(row.SplitRequired(1,','),s=>Convert.ToByte(s,16)));
-        foreach(var row in GeneratedTable.Load(AssetRoot + "cutscenes/ganon_texts.tsv",new("Ganon text",GeneratedTableKeySemantics.Unique,
-            ["text-id","message-base64","source"],["text-id"],headerRequired:true)).Rows)
-            _texts.Add(row.HexWord(0),row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(AssetRoot + "cutscenes/ganon_texts.tsv",
+            "Ganon text", _texts, sourceColumn: true);
         var sprite=OracleGraphicsData.LoadPaletteColors(root+"ganon_sprite_palette_6.bin",transparentZero:true);
         var background=OracleGraphicsData.LoadPaletteColors(root+"ganon_background_palette_7.bin");
         var reverseBytes=OracleGraphicsData.ReadBytes(root+"ganon_reverse_palettes.bin",96);

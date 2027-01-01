@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedStaticMinecartScrollRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool ages = game == OracleGame.Ages;
                 const int group = 4, dungeon = 4;
@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedMinecartBoardingProtectionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var world = session.Entities;
@@ -138,7 +138,7 @@ public sealed partial class ValidationRoot
 
                 void CheckPhysicalCart(int visit)
                 {
-                    var slot = TasObjectSlots.Capture(session, player, true).Slots["interaction"][(at - 0xd040) / 0x100];
+                    var slot = TasObjectSlots.CaptureSlot(session, player, true, "interaction", (at - 0xd040) / 0x100);
                     FailIf(slot.occupied != true || slot.address != at || slot.owner != nameof(MinecartInteractionRoomEntity),
                         $"{game}: physical minecart slot must retain its live interaction owner at visit {visit}.");
                     foreach (var (name, value) in new (string Name, int Value)[]
@@ -167,7 +167,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedCheckpointDungeonStaticRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool ages = game == OracleGame.Ages;
                 const int group = 4, dungeon = 4;

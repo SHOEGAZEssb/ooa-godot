@@ -47,8 +47,8 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
             entities,
             dialogue,
             scripts.LinkedGameNpc,
-            new LinkedGameNpcDatabase(AssetRoot));
-        var blackTower = new BlackTowerWorkerDatabase();
+            LinkedGameNpcDatabase.For(AssetRoot));
+        var blackTower = BlackTowerWorkerDatabase.Shared;
         _postman = new PostmanScriptHost(
             rooms,
             entities,
@@ -136,7 +136,7 @@ internal sealed class AgesNpcInteractionScripts : INpcInteractionScripts
             foreach (var slot in entities.EntityAdapters<TokayNpcRoomEntity>())
             {
                 if (!TokayNpcScriptHost.Matches(slot.Npc)) continue;
-                var host = new TokayNpcScriptHost(slot, new TokayInteractionDatabase(), rooms, entities, dialogue, inventory);
+                var host = new TokayNpcScriptHost(slot, TokayInteractionDatabase.Shared, rooms, entities, dialogue, inventory);
                 slot.Script = host;
                 _tokays.Add(host);
             }

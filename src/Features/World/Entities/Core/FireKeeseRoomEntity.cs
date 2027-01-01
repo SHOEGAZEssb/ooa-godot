@@ -12,14 +12,8 @@ internal sealed class FireKeeseRoomEntity : CombatEnemyRoomEntityAdapter<FireKee
                 keese.TakeSwordHit, _ => false, keese.ApplySwordKnockback, sound),
             collisionZ: () => keese.ZFixed >> 8)
     { _canSpawnPart = canSpawnPart; _random = random; }
-    protected override bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition)
-    {
-        if (effect != CollisionEffect.SwordLowKnockback || !Entity.TakeSwordHit(linkPosition, hook.HitDamage)) return false;
-        Entity.ApplySwordKnockback(linkPosition, EnemyKnockbackStrength.Low);
-        hook.NotifyObjectCollision();
-        CombatDescriptor.RequestSound(SoundId.SndDamageEnemy);
-        return true;
-    }
+    protected override bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition) =>
+        ApplyLowKnockbackSwitchHookContact(effect, hook, linkPosition, HookHitPublication.ActorOwned);
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         if (Entity.UpdateFrame(frame.Player.Position, frame.Counter) && _canSpawnPart())

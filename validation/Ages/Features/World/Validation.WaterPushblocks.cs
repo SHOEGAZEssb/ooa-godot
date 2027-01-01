@@ -68,7 +68,7 @@ public sealed partial class ValidationRoot
                     $"Water pushblock real source mask visit {visit}, phase {block.State}, reverse {swapped}.");
                 if (block.State is 2 or 3 && entered)
                 {
-                    var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                    var fields=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0).fields;
                     foreach (var (field,offset) in new (string,int)[] { ("angle",9),("speed",0x10),("var33",0x33),("visible_flags",0x1a),("collision_type",0x24) })
                         FailIf(!fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=rom[0xd000+offset],
                             $"Water pushblock retained Link {field}, visit {visit}, reverse {swapped}: {value}/{rom[0xd000+offset]:x2}.");
@@ -141,7 +141,7 @@ public sealed partial class ValidationRoot
                     "$9e started before the 30th consecutive centered push.");
                 var drop = _entities.Spawn<ItemDropEffect>(new ItemDropSpawn(ItemDropDatabase.OneRupee, new Vector2(0x78, 0x38)));
                 var puff = _entities.Spawn<StationaryDebrisEffect>(new PuzzlePuffSpawn(new Vector2(0x78, 0x38), SoundId.MusNone));
-                var bomb = _entities.Spawn<BombEffect>(new BombSpawn(_player, new BombDatabase(AgesGameContent.AssetRoot).Data, 1, _ => { }));
+                var bomb = _entities.Spawn<BombEffect>(new BombSpawn(_player, BombDatabase.For(AgesGameContent.AssetRoot).Data, 1, _ => { }));
                 _sound.ClearPlayRequestAudit();
                 int randomBefore = _entities.RandomCalls;
                 Vector2 initialBlock = block.Position;

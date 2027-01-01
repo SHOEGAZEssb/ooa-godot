@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
                         rom.UpdateGameplay(edge, held, angle, _saveData.ReadField("wPlaytimeCounter")); edge = 0; update++;
                         if (wasLedge || rom[0xd004]==0x12)
                         {
-                            var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                            var physical=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0).fields;
                             FailIf(!physical.TryGetValue("collision_type",out var actualType) || Convert.ToInt32(actualType)!=rom[0xd024],
                                 $"Crown actual ledge entry/visit/landing collision byte {actualType}/{rom[0xd024]:x2} at {update}.");
                         }
@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
                         FailIf(_player.PrecisePosition != expected || _player.LedgeZ != z >> 8 ||
                             _player.NativeNormalStateForInteraction != (rom[0xd004] == 1) ||
                             _player.NativeInAirForInteraction != (rom[0xcc5c] != 0) ||
-                            CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008] ||
+                            OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008] ||
                             _transitions.IsTransitioning,
                             $"{context}: fixed XY/Z/state differs: runtime={_player.PrecisePosition}, native={expected}, Z={_player.LedgeZ}/{z >> 8}, state=${rom[0xd004]:x2}/${rom[0xd005]:x2}.");
                         if (rom[0xd004] == 0x12)

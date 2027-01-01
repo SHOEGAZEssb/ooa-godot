@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedObjectPushRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 if (game == OracleGame.Ages) root.LoadDebugRoom(4, 0x13);
                 else root._seasonsGameplay!.DebugTravel(4, 0x29);

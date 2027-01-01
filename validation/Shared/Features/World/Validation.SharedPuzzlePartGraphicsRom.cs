@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedPuzzlePartGraphicsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var world = session.Entities;
@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
                     FailIf(!orb.Visible || orb.PendingGraphicsHeader != null ||
                         native[at + 4] != 1 || transfers.Count(value => value == header) != (i == 0 ? 1 : 0),
                         $"{game}: orb state-zero dispatch must request only its missing native PART graphics.");
-                    var slot = TasObjectSlots.Capture(session, player, true).Slots["part"][world.PartSlots.RequireIndex(orb)];
+                    var slot = TasObjectSlots.CaptureSlot(session, player, true, "part", world.PartSlots.RequireIndex(orb));
                     foreach (var (field, expected) in new (string, int)[]
                     {
                         ("enabled", native[at]), ("id", native[at + 1]), ("subid", native[at + 2]),
@@ -75,7 +75,7 @@ public sealed partial class ValidationRoot
                         new Vector2(native[outgoingAddress + 0x0d], native[outgoingAddress + 0x0b]),
                         new Vector2(512, 0), outgoingAddress);
                     world.ApplyNativeScrollDrawBoundary();
-                    var slot = TasObjectSlots.Capture(session, player, true).Slots["part"][outgoingIndex];
+                    var slot = TasObjectSlots.CaptureSlot(session, player, true, "part", outgoingIndex);
                     FailIf(expectedFlags != 0 || !ReferenceEquals(world.PartSlots.Resolve(outgoingIndex), outgoingOrb) ||
                         slot.fields["visible_flags"] is not int actual || actual != expectedFlags || outgoingOrb.Visible,
                         $"{game}: outgoing orb must clear the full native draw byte without retiring its physical slot.");
@@ -110,7 +110,7 @@ public sealed partial class ValidationRoot
                         while (pass.MoveNext()) transfers.Add(pass.Current);
                     native.AdvanceParts();
                     byte movingHeader = PartGraphicsHeaders.For(rooms.AssetRoot).Get(PartId.MovingOrb);
-                    var capturedMoving = TasObjectSlots.Capture(session, player, true).Slots["part"][world.PartSlots.RequireIndex(moving)];
+                    var capturedMoving = TasObjectSlots.CaptureSlot(session, player, true, "part", world.PartSlots.RequireIndex(moving));
                     foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("var03",3), ("state",4), ("oam_flags",0x1c), ("visible_flags",0x1a) })
                         FailIf(!capturedMoving.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
                             $"{game}: shared moving orb initialized {field} differs.");
@@ -134,7 +134,7 @@ public sealed partial class ValidationRoot
                                 new Vector2(native[at + 0x0d], native[at + 0x0b]),
                                 new Vector2(512, 0), at);
                             world.ApplyNativeScrollDrawBoundary();
-                            var slot = TasObjectSlots.Capture(session, player, true).Slots["part"][index];
+                            var slot = TasObjectSlots.CaptureSlot(session, player, true, "part", index);
                             FailIf(expectedFlags != 0 || !ReferenceEquals(world.PartSlots.Resolve(index), moving) ||
                                 slot.fields["visible_flags"] is not int flags || flags != expectedFlags || moving.Visible,
                                 $"{game}: moving orb's outgoing draw rejection must clear the actual physical visible byte.");

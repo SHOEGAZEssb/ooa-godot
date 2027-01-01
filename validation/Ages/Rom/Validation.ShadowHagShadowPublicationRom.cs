@@ -67,8 +67,7 @@ public sealed partial class ValidationRoot
                     $"PART$41 index${index:x2}/fraction{fractional}/update{updates}: original nudge/target/motion/return lifetime or scratch differs: angle${actor.Angle:x2}/${native[at+9]:x2}.");
                 if (!actor.Finished)
                 {
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                        .Slots["part"][F1Parts.RequireIndex(adapter)];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "part", F1Parts.RequireIndex(adapter));
                     foreach (var (field, offset) in new (string, int)[]
                     {
                         ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4),

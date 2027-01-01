@@ -19,8 +19,7 @@ internal sealed partial class InteractionExplosionEffect : FixedEffectNode2D
     internal int AnimationCounter => _animation.RemainingUpdates;
     internal bool NativeInitialized => _initialized;
     internal int NativeVar03 { get; private set; }
-    internal int NativeRenderOamFlags => (InteractionGraphicsHeaders.For(AssetRoot)
-        .GetInitialOamFlags(0x56,0) & 0xf8) | _animation.BasePalette;
+    internal int NativeRenderOamFlags => InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(0x56,0, _animation.BasePalette);
     internal int ConsumeParameter() => _animation.ConsumeParameter();
     internal int ZOffset => _zOffset;
     internal Vector2 ObjectScreenPosition =>
@@ -28,8 +27,7 @@ internal sealed partial class InteractionExplosionEffect : FixedEffectNode2D
     internal Vector2 RenderedTextureOrigin =>
         Position + _animation.CurrentOffset + new Vector2(0, _zOffset);
     internal Vector2 TextureSize => _animation.CurrentTexture.GetSize();
-    internal ulong TexturePixelHash => OracleGraphicsCache.PixelHash(
-        _animation.CurrentTexture.GetImage());
+    internal Texture2D CurrentTexture => _animation.CurrentTexture;
 
     internal void Initialize(
         Vector2 position,
@@ -41,6 +39,9 @@ internal sealed partial class InteractionExplosionEffect : FixedEffectNode2D
         AssetRoot = visual.AssetRoot;
         Position = position;
         NativeVar03 = var03;
+        // The allocating subtype selects the actual fixed renderer priority.
+        ZIndex = (NativeVar03 & 1) != 0
+            ? ObjectDrawPriority.InFrontOfLinkZIndex : ObjectDrawPriority.BehindLinkZIndex;
         _zOffset = zOffset;
         _playSound = playSound;
         _animation = new EnemyAnimationPlayer(this, 1);

@@ -31,9 +31,8 @@ internal sealed class NayruRescueWarpDatabase
             "nayru-palace","nayru-palace-farewell","ralph-palace","ralph-palace-farewell",
             "nayru-credits-maku","ralph-credits-maku","ralph-credits-sword","maku-credits","nayru-reunion","maku-reunion"})
             _commands.Add(script,CutsceneCommandCatalog.Load(Root+$"nayru_rescue_{script}_commands.tsv"));
-        foreach(var row in GeneratedTable.Load(Root+"nayru_rescue_texts.tsv",
-            new("Nayru rescue dialogue",GeneratedTableKeySemantics.Unique,["text-id","message-base64","source"],["text-id"],headerRequired:true)).Rows)
-            _texts.Add(row.HexWord(0),row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(Root+"nayru_rescue_texts.tsv",
+            "Nayru rescue dialogue", _texts, sourceColumn: true);
         foreach(var row in GeneratedTable.Load(Root+"nayru_rescue_tables.tsv",
             new("Nayru rescue native tables",GeneratedTableKeySemantics.Unique,["profile","values","source"],["profile"],headerRequired:true)).Rows)
             _tables.Add(row.RequiredString(0),Array.ConvertAll(row.SplitRequired(1,','),value=>Convert.ToInt32(value,16)));

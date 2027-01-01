@@ -37,8 +37,7 @@ internal sealed partial class VolcanoRock : TransitionOffsetNode2D
     internal int NativeRenderVisibleFlags => (Visible ? 0x80 : 0) |
         (Kind == VolcanoRockKind.Falling && State == 3 ? 0x40 : 0) |
         ObjectDrawPriority.ToVisibleBucket(ZIndex);
-    internal int NativeRenderOamFlags => (PartGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x11) & 0xf8) |
-        ActiveAnimation.BasePalette;
+    internal int NativeRenderOamFlags => PartGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(0x11, ActiveAnimation.BasePalette);
     private EnemyAnimationPlayer ActiveAnimation => State == 5 ? _impact : _animation;
     internal Rect2 CollisionBounds => new(Position.Floor() - new Vector2(_radiusX, _radiusY), new(_radiusX * 2, _radiusY * 2));
 

@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
                 var bracelet = ((PlayerWorld)player.World).Bracelet;
                 void CompareParent(BraceletRom native)
                 {
-                    var slot = TasObjectSlots.Capture(session, player, true).Slots["special"][2];
+                    var slot = TasObjectSlots.CaptureSlot(session, player, true, "special", 2);
                     bool allocated = native[0xd200] != 0;
                     FailIf(slot.occupied != allocated, $"{game}: Bracelet parent physical allocation differs.");
                     if (!allocated) return;
@@ -91,7 +91,7 @@ public sealed partial class ValidationRoot
                     FailIf(bracelet.State != BraceletState.SeekingWall || wallNative[0xd204] != 0,
                         $"{game}: state zero must wait for the next published wall probe.");
                     wallNative.Probe();
-                    var linkSlot = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    var linkSlot = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                     FailIf(!linkSlot.fields.TryGetValue("var33", out var wallField) || wallField is not int wallBits ||
                         wallBits != wallNative[0xd033],
                         $"{game}: TAS must compare the actual preceding wall-probe byte.");
@@ -107,7 +107,7 @@ public sealed partial class ValidationRoot
                     void CompareChild()
                     {
                         CompareParent(wallNative);
-                        var slot = TasObjectSlots.Capture(session, player, true).Slots["item"][6];
+                        var slot = TasObjectSlots.CaptureSlot(session, player, true, "item", 6);
                         FailIf(slot.address != 0xdc00 || slot.occupied != wallNative.ChildActive,
                             $"{game}: reserved Bracelet slot allocation differs.");
                         if (!wallNative.ChildActive) return;

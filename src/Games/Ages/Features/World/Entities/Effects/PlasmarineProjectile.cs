@@ -62,8 +62,7 @@ internal sealed partial class PlasmarineProjectile : TransitionOffsetNode2D
                 if(delta!=0)Angle=(Angle+(delta<16?-1:1))&31;
             }
         }
-        var velocity=NativeObjectMovement.Velocity(_memory,Speed,Angle);
-        Position=OracleObjectPosition.FromPixels(Position).Add(velocity.YFixed,velocity.XFixed).PrecisePosition;
+        Position = NativeObjectMovement.ApplySpeed(_memory, OracleObjectPosition.FromPixels(Position), Speed, Angle).PrecisePosition;
         int rounded=(Angle&7)==0?Angle:(Angle&0x18)+4;
         int y=((int)Position.Y+unchecked((sbyte)_data.PartBoundaryOffsets[rounded/2]))&255;
         int x=((int)Position.X+unchecked((sbyte)_data.PartBoundaryOffsets[rounded/2+1]))&255;

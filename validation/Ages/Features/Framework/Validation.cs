@@ -9,7 +9,7 @@ namespace Oracles;
 /// Runs registered scenarios in order. Only scenarios using the inherited Ages fixture receive its reset
 /// and cleanup.
 /// </summary>
-public sealed partial class ValidationRoot : GameRoot
+public sealed partial class ValidationRoot : ValidationGameRoot
 {
     private bool _agesFixtureInitialized;
     private int _neutralInputFrames;
@@ -199,6 +199,9 @@ public sealed partial class ValidationRoot : GameRoot
         FailIf(instanceIds.Any(id => id != 0 && GodotObject.IsInstanceIdValid(id)),
             "The AudioServer retained stopped generator output after its shutdown handoff.");
     }
+
+    private static ulong ComputeTexturePixelHash(Texture2D texture) =>
+        OracleGraphicsCache.PixelHash(texture.GetImage());
 
     private static void FailIf(
         [DoesNotReturnIf(true)] bool condition,
@@ -857,6 +860,7 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateMapleRiseHandoffRom, requiresRom: true);
         RunIsolatedValidation(ValidateWaterTektiteRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedTektitesAndFlowersRom, requiresRom: true);
+        RunIsolatedValidation(ValidateSharedSwitchHookStateRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedFlowerScrollRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedFlowerSwordRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSpikedBeetleRom, requiresRom: true, usesAgesFixture: false);
@@ -1233,7 +1237,6 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateJabuIronMaskRom, requiresRom: true);
         RunIsolatedValidation(ValidateJabuIronMaskHookRom, requiresRom: true);
         RunIsolatedValidation(ValidateJabuPincerRom, requiresRom: true);
-        RunIsolatedValidation(ValidateAnglerFishRom, requiresRom: true);
         RunIsolatedValidation(ValidateAnglerFishPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidatePlasmarineRom, requiresRom: true);
         RunIsolatedValidation(ValidatePlasmarineHookRom, requiresRom: true);
@@ -1321,7 +1324,6 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateGaleSatchelAirborneRom, requiresRom: true);
         RunIsolatedValidation(ValidateGaleCaptureRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedGaleLinkAnimationRom, requiresRom: true, usesAgesFixture: false);
-        RunIsolatedValidation(ValidateGaleMenuAcceptRom, requiresRom: true);
         RunIsolatedValidation(ValidateGaleAcceptedArrivalRom, requiresRom: true);
         RunIsolatedValidation(ValidateGaleAllDestinationsRom, requiresRom: true);
         RunIsolatedValidation(ValidateGaleArrivalMenuGatesRom, requiresRom: true);
@@ -1356,7 +1358,6 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateHudHeartBeepInstrumentRom, requiresRom: true);
         RunIsolatedValidation(ValidatePauseMenuFluteTextCompletionRom, requiresRom: true);
         RunIsolatedValidation(ValidateHudHeartBeepShockRom, requiresRom: true);
-        RunIsolatedValidation(ValidatePauseMenuRom, requiresRom: true);
         RunIsolatedValidation(ValidateSharedInventoryFadeInputRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidatePauseMenuFadeColorsRom, requiresRom: true);
         RunIsolatedValidation(ValidatePauseMenuChordPromotionRom, requiresRom: true);
@@ -1619,7 +1620,6 @@ public sealed partial class ValidationRoot : GameRoot
         RunIsolatedValidation(ValidateWaitingNayruAnimals);
         RunIsolatedValidation(ValidateCheapScrubPurchases);
         RunIsolatedValidation(ValidateAdvanceShopRecord);
-        RunIsolatedValidation(ValidateAdvanceShopMovementPublicationRom, requiresRom: true);
         RunIsolatedValidation(ValidateRalphBeforeCurrentsRecord);
         RunIsolatedValidation(ValidateRoom174PastOldLady);
         RunIsolatedValidation(ValidateRoom177PastOldLady);

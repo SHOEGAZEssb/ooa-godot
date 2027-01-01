@@ -102,7 +102,7 @@ public sealed partial class ValidationRoot
     private void ValidateRoom054SeedCliffsAndBridge()
     {
         var shooter = SeedShooterRecord.Load(AgesGameContent.AssetRoot);
-        var ember = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Ember;
+        var ember = SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Ember;
 
         // an uphill face without an earlier descent must bounce and retain
         // the original byte underflow; the cache must not erase that state.

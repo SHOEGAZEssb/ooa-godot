@@ -15,7 +15,7 @@ internal partial class TokayShopItem : TransitionOffsetNode2D
     internal int CollisionRadius { get; private set; }
     internal bool Removed { get; private set; }
     internal int NativeRenderOamFlags =>
-        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x81,SubId) & 0xf8) | Placement.Palette;
+        InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(0x81,SubId, Placement.Palette);
     internal int NativeInitialAnimationCounter => _frames[0].Duration;
     internal int NativeInitialAnimationParameter => _frames[0].Parameter;
     private bool _initialized;

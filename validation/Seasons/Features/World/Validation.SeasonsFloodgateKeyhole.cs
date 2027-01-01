@@ -63,7 +63,7 @@ public sealed partial class ValidationRoot
                             $"{context}: {field}=${memory.ReadField(field):x2}/${rom.ReadNativeByte(memory.FieldAddress(field)):x2}.");
                     FailIf(s.Save.GetRoomFlags(0, gate) != rom[gateFlags] ||
                         player.PrecisePosition != new Vector2(rom.Word(0xd00c)/256f, rom.Word(0xd00a)/256f) ||
-                        CarriedObjectMotion.DirectionIndex(player.FacingVector) != rom[0xd008],
+                        OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector) != rom[0xd008],
                         $"{context}: Link position, direction or room flag differs.");
                     FailIf(s.Sound.NativeActiveMusic != rom.ReadNativeByte(music) || s.Sound.NativeRoomMusic != rom.ReadNativeByte(roomMusic) ||
                         !sounds.Requests.SequenceEqual(rom.Sounds),

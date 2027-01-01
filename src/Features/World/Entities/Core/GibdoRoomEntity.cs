@@ -18,8 +18,8 @@ internal sealed class GibdoRoomEntity : CombatEnemyRoomEntityAdapter<GibdoCharac
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         _replacementPending = Entity.UpdateFrame(frame.Counter);
-        if (Entity.IsDead && !Entity.DiedInHazard && CombatDescriptor.Combat.CreateDeathPuff() is { } puff)
-            spawns.Add(puff with { DecrementsRoomCount = CombatDescriptor.CountsAsEnemy });
+        if (Entity.IsDead && !Entity.DiedInHazard)
+            QueueCountedDeathPuff(spawns);
     }
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)

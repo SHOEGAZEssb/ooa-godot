@@ -106,7 +106,7 @@ public sealed partial class ValidationRoot
                     FailIf(memory.ReadWramByte(animationMode) != rom[animationMode] ||
                         memory.ReadWramByte(graphic) != rom[graphic] || player.LinkAnimationCounter != rom[counter],
                         $"{game}: sword lock cursor mode/graphic/counter {memory.ReadWramByte(animationMode):x2}/{memory.ReadWramByte(graphic):x2}/{player.LinkAnimationCounter} vs ROM {rom[animationMode]:x2}/{rom[graphic]:x2}/{rom[counter]}.");
-                    var link = TasObjectSlots.Capture(session,player,true).Slots["special"][0];
+                    var link = TasObjectSlots.CaptureSlot(session,player,true, "special", 0);
                     FailIf(link.fields["animation_pointer"] is not int pointer || pointer != rom.Word(0xd022),
                         $"{game}: actual Link animation cursor must match the complete source-bank pointer.");
                 }
@@ -167,7 +167,7 @@ public sealed partial class ValidationRoot
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
         foreach (bool doubleEdged in new[] { false, true })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var player = root._scene.Player;
@@ -196,7 +196,7 @@ public sealed partial class ValidationRoot
                 const int weapon = 0xd600, state = 4, contact = 0x2a, buttonB = 2;
                 void Step(bool held, bool pressed = false)
                 {
-                    app.Step(1, Vector2.Zero, held ? ["item"] : [], pressed ? ["item"] : [], batched);
+                    app.Step(1, Vector2.Zero, held ? ["item"] : [], pressed ? ["item"] : []);
                     rom.UpdateLinkItems(session.Entities.FrameCounter, held ? buttonB : 0);
                     CompareSwordPhysicalSlots(session, player, rom, $"{game}: sword restart/charge");
                     FailIf((byte)player.PendingSwordContact != rom[weapon + contact],

@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
                     placement.LoadSave(_saveData);
                     placement[0xcc05] = 2; placement.GeneratePlacementBuffer();
                     placement.ParseObjectAddress(0x60c1); // group1Map75ObjectData
-                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][actor.Slot];
+                    var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", actor.Slot);
                     int address = 0xd040 + actor.Slot * 256;
                     foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                         FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != placement[address + offset],

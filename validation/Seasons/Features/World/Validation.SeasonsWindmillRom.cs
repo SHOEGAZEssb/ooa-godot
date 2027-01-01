@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
             var s = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
             var slots = s.Entities.InteractionSlots;
-            var symbols = new LinkedGameNpcDatabase(SeasonsGameContent.AssetRoot).SecretSymbols;
+            var symbols = LinkedGameNpcDatabase.For(SeasonsGameContent.AssetRoot).SecretSymbols;
             var blades = LoadSeasonsNpcGraphics(SeasonsInteractionId.MiscStaticObjects);
             var musician = LoadSeasonsNpcGraphics(SeasonsInteractionId.GuruGuru);
             var apprentice = LoadSeasonsNpcGraphics(SeasonsInteractionId.ZeldaVillagerBc);
@@ -185,7 +185,7 @@ public sealed partial class ValidationRoot
 
             void LoadStream(byte linkFlag, byte mode)
             {
-                rom = new BraceletRom(s.Room, s.Link.Position, CarriedObjectMotion.DirectionIndex(s.Link.FacingVector),
+                rom = new BraceletRom(s.Room, s.Link.Position, OracleObjectMath.StrictCardinalDirectionIndex(s.Link.FacingVector),
                     s.Inventory.ActiveRing, game: OracleGame.Seasons);
                 rom.LoadSave(s.Save);
                 rom.InitializeWalkingAnimation();

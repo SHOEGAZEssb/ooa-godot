@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
             foreach (var effect in effects)
             {
                 int slot = slots.Single(page => page == 0xd0 + entities.InteractionSlot(effect)) << 8;
-                var captured = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["interaction"][(slot >> 8) & 15];
+                var captured = TasObjectSlots.CaptureSlot(root._gameplaySession!, player, true, "interaction", (slot >> 8) & 15);
                 foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4),
                     ("speed",0x10), ("visible_flags",0x1a), ("anim_counter",0x20), ("anim_parameter",0x21) })
                     FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[slot + 0x40 + offset],
@@ -120,12 +120,23 @@ public sealed partial class ValidationRoot
             }
             Step(); Step(8);
             Prepare("full changed-tile queue retains native failure side effects",cracked); Step(31);
-            for (int index = 0; index < 31; index++)
+            int notifications = 0;
+            void CountTileNotification() => notifications++;
+            entities.RoomTileChanged += CountTileNotification;
+            try
             {
-                FailIf(!rooms.TrySetTile(0x11,floor),context + ": tile queue fixture must fill all31 entries.");
+                for (int index = 0; index < 31; index++)
+                {
+                    FailIf(!entities.TryWriteQueuedRoomTile(rooms,0x11,floor),context + ": tile queue fixture must fill all31 entries.");
+                    native.SetTile(0x11,floor);
+                }
+                FailIf(entities.TryWriteQueuedRoomTile(rooms,0x11,floor) || notifications != 31,
+                    context + ": shared tile mutation must notify exactly once per accepted write and never on queue rejection.");
                 native.SetTile(0x11,floor);
+                Step();
+                FailIf(notifications != 31,context + ": rejected native floor break must not publish tile-change notification.");
             }
-            Step();
+            finally { entities.RoomTileChanged -= CountTileNotification; }
             FailIf(room.GetMetatile(target) != cracked || sounds.RequestsFor(SoundId.SndRumble) != 1 ||
                 entities.Entities<FallingDownHoleEffect>().Count != 1,context + ": failed setTile must still reset standing, rumble and allocate its silent effect.");
             Step(32);

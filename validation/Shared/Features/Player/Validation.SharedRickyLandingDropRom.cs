@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
                 app.StepHostUpdates(1, Vector2.Zero, batched: batched);
                 FailIf(session.ObjectPassSuspended || rooms.SaveData.ReadField("wPlaytimeCounter") != playtime,
                     $"{game}: graphics continuation must finish the same logical visit.");
-                var slot = TasObjectSlots.Capture(session, player, true).Slots["part"][0];
+                var slot = TasObjectSlots.CaptureSlot(session, player, true, "part", 0);
                 FailIf(native[part] == 0 || native[part + 4] != 1 || slot.occupied != true ||
                     Convert.ToInt32(slot.fields["state"]) != native[part + 4] ||
                     Convert.ToInt32(slot.fields["subid"]) != native[part + 2] ||

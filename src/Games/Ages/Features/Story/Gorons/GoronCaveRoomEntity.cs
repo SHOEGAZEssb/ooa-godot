@@ -17,9 +17,7 @@ internal sealed class GoronCaveRoomEntity(NpcCharacter actor, OracleRuntimeState
         _allocation = new(memory, slot);
         // getFreeInteractionSlot publishes enabled=$01. In particular,
         // restricted scrolling must not inherit bit7 from a prior owner.
-        _allocation[0x40] = 1;
-        _allocation[0x41] = Entity.Record.Id;
-        _allocation[0x42] = Entity.Record.SubId;
+        _allocation.InitializeHeader(Entity.Record.Id, Entity.Record.SubId);
         _allocation[0x43] = Entity.Record.Var03;
     }
     public void ReleaseNativeInteractionSlot()

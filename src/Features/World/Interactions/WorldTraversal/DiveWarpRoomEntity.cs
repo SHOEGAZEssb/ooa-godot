@@ -18,9 +18,7 @@ internal sealed class DiveWarpRoomEntity(OracleRuntimeState memory, int id, int 
     {
         _state = new(memory, slot);
         _state.Clear();
-        _state[0x40] = 1;
-        _state[0x41] = id;
-        _state[0x42] = subId;
+        _state.InitializeHeader(id, subId);
         _state.Position = birthPosition;
     }
 

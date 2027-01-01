@@ -63,7 +63,7 @@ public partial class ValidationRoot
                     sparkles[i].ElapsedUpdates != 1 || !sparkles[i].Visible ||
                     sparkles[i].AnimationFrame != 0 || sparkles[i].SourceAngle != 0x10 ||
                     sparkles[i].RenderedTextureOrigin != sparkles[i].Position - new Vector2(16,16) ||
-                    sparkles[i].TexturePixelHash != 0x9fab991cab9cedd0UL ||
+                    ComputeTexturePixelHash(sparkles[i].CurrentTexture) != 0x9fab991cab9cedd0UL ||
                     _entities.InteractionSlot(sparkles[i]) <= _entities.InteractionSlot(tingle),
                     "Tingle $84:$00 children must initialize in later native slots on the cue update with source OAM.");
 

@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
                 native.AdvanceParts(_entities.FrameCounter);updates++;if(native[at]!=0&&old!=native.Word(at+12))moves++;
                 if (native[at] != 0)
                 {
-                    var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["part"][(at-0xd0c0)/256].fields;
+                    var fields = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "part", (at-0xd0c0)/256).fields;
                     FailIf(!fields.TryGetValue("visible_flags",out var flags) || Convert.ToInt32(flags)!=native[at+0x1a],
                         $"Beam actual visibility flags {flags}/{native[at+0x1a]}.");
                     if (actor.Visible)

@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
         void Await(int id)
         {
             for(int i=0;i<200&&!_dialogue.IsOpen;i++)StepGameplayUpdates(1,Vector2.Zero,batched:batched);
-            FailIf(!_dialogue.IsOpen||_dialogue.CurrentMessage!=DialogueBox.PlainText(new TokayInteractionDatabase().Text(id)),$"Wild Tokay expected TX_${id:x4}: {_dialogue.CurrentMessage}.");
+            FailIf(!_dialogue.IsOpen||_dialogue.CurrentMessage!=DialogueBox.PlainText(TokayInteractionDatabase.Shared.Text(id)),$"Wild Tokay expected TX_${id:x4}: {_dialogue.CurrentMessage}.");
         }
         if(!present)
         {
@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
             _dialogue.Close();StepGameplayUpdates(80,Vector2.Zero,batched:batched);
             var manager=_entities.Entities<TokayCharacter>().Single(a=>a.Record.SubId==0x0d);ApproachHungryTokay(manager,batched);
             StepGameplayUpdates(1,Vector2.Zero,["attack"],["attack"],batched);
-            FailIf(!_dialogue.IsOpen||_dialogue.CurrentMessage!=DialogueBox.PlainText(new TokayInteractionDatabase().Text(0x0a10)),"Returned manager must be reachable and accept a repeat conversation after awarding the prize.");
+            FailIf(!_dialogue.IsOpen||_dialogue.CurrentMessage!=DialogueBox.PlainText(TokayInteractionDatabase.Shared.Text(0x0a10)),"Returned manager must be reachable and accept a repeat conversation after awarding the prize.");
             _dialogue.Close();LoadValidationRoom(4,0xa1);
             FailIf(_runtimeState.ReadWramByte(0xcc8a)!=0||_entities.Entities<WildTokayMeat>().Any(),"Leaving Wild Tokay must release input and all room-owned meat.");
         }
@@ -98,14 +98,14 @@ public sealed partial class ValidationRoot
                 if(_dialogue.IsOpen)
                 {
                     int result=present?0x0a4d:0x0a19;
-                    if(_dialogue.CurrentMessage==DialogueBox.PlainText(new TokayInteractionDatabase().Text(result)))break;
+                    if(_dialogue.CurrentMessage==DialogueBox.PlainText(TokayInteractionDatabase.Shared.Text(result)))break;
                     _dialogue.Close();
                 }
                 StepGameplayUpdates(1,Vector2.Zero,batched:batched);
             }
             FailIf(!_dialogue.ChoiceActive||_inventory.EquippedB!=TreasureId.Bombs||_inventory.EquippedA!=TreasureId.Sword,"The actual loss return must restore equipment and present the retry choice.");
             _dialogue.SubmitChoiceForValidation(1);StepGameplayUpdates(present?21:1,Vector2.Zero,batched:batched);
-            if(present){FailIf(!_dialogue.IsOpen||_dialogue.CurrentMessage!=DialogueBox.PlainText(new TokayInteractionDatabase().Text(0x0a4e)),"Declining the present retry must retain source wait20 and TX_0a4e.");_dialogue.Close();StepGameplayUpdates(1,Vector2.Zero,batched:batched);}
+            if(present){FailIf(!_dialogue.IsOpen||_dialogue.CurrentMessage!=DialogueBox.PlainText(TokayInteractionDatabase.Shared.Text(0x0a4e)),"Declining the present retry must retain source wait20 and TX_0a4e.");_dialogue.Close();StepGameplayUpdates(1,Vector2.Zero,batched:batched);}
             FailIf(_runtimeState.ReadWramByte(0xcc8a)!=0||_runtimeState.ReadWramByte(0xcc02)!=0||_saveData.ReadWramByte(new WildTokayGameDatabase().WildLevelAddress)!=0,"Declining a lost round must release both raw masks without awarding a prize.");
 
             BeginWildTokayRound(batched,present);StepGameplayUpdates(70,Vector2.Zero,batched:batched);

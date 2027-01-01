@@ -59,12 +59,12 @@ public sealed partial class ValidationRoot
                 for (int i = 0; i < 16; i++) native.SetNativeByte(headers + i, 0);
                 byte beforeWall = native[0xd033], beforeVisibility = native[0xd01a];
                 byte beforeAngle = native[0xd009], beforeSpeed = native[0xd010], beforeCollision = native[0xd024];
-                var beforeMotion = TasObjectSlots.Capture(session,player,true).Slots["special"][0];
+                var beforeMotion = TasObjectSlots.CaptureSlot(session,player,true, "special", 0);
                 FailIf(!beforeMotion.fields.TryGetValue("angle",out var a) || Convert.ToInt32(a)!=beforeAngle ||
                     !beforeMotion.fields.TryGetValue("speed",out var speed) || Convert.ToInt32(speed)!=beforeSpeed,
                     $"{game}: chest fixture must begin with a real matching prior motion publication.");
                 Step(1, "attack");
-                var afterMotion = TasObjectSlots.Capture(session,player,true).Slots["special"][0];
+                var afterMotion = TasObjectSlots.CaptureSlot(session,player,true, "special", 0);
                 FailIf(native[0xd009]!=beforeAngle || native[0xd010]!=beforeSpeed || native[0xd024]!=beforeCollision ||
                     !afterMotion.fields.TryGetValue("angle",out var angle) || Convert.ToInt32(angle)!=native[0xd009] ||
                     !afterMotion.fields.TryGetValue("speed",out var speedAfter) || Convert.ToInt32(speedAfter)!=native[0xd010] ||
@@ -95,7 +95,7 @@ public sealed partial class ValidationRoot
                     $"{game}: reserved chest state zero must load the same native treasure graphics header.");
                 void CheckChestSlot()
                 {
-                    var slot = TasObjectSlots.Capture(session, player, true).Slots["interaction"][0];
+                    var slot = TasObjectSlots.CaptureSlot(session, player, true, "interaction", 0);
                     foreach (var (field, offset) in new (string, int)[]
                     {
                         ("enabled",0), ("id",1), ("subid",2), ("state",4),

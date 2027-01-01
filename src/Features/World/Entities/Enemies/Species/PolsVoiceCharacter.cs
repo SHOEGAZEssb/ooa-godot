@@ -42,7 +42,6 @@ internal partial class PolsVoiceCharacter : EnemyCharacter, ITerrainShadowSource
         Vector2 position,
         OracleRandom random)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         _random = random;
         _movement = new EnemyTerrainMovement(this, room);

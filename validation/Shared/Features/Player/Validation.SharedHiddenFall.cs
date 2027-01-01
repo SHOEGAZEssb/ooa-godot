@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
                     context + ": native Link collision-flag lifetime differs.");
                 if (native[0xd004] == 2 && native[0xd005] == 4)
                 {
-                    var physical = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    var physical = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                     FailIf(!physical.fields.TryGetValue("collision_type", out var collision) ||
                         Convert.ToInt32(collision) != native[0xd024],
                         context + ": hidden fall must retain the actual collision byte after initialization.");

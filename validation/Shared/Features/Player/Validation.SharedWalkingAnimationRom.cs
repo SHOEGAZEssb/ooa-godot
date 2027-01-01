@@ -102,7 +102,7 @@ public sealed partial class ValidationRoot
         {
             updates++;
             native.UpdateLinkItems(entities.FrameCounter, 0x80);
-            var fields = TasObjectSlots.Capture(session, player, true).Slots["special"][0].fields;
+            var fields = TasObjectSlots.CaptureSlot(session, player, true, "special", 0).fields;
             FailIf(!player.NativeWalkVariantPublished || fields["var34"] is not int variant || variant != native[0xd034],
                 $"{game} vine traversal update {updates}: strict TAS WALK graphics variant differs from native $34.");
             byte climbing = native.ReadNativeByte(vineAddress);
@@ -110,7 +110,7 @@ public sealed partial class ValidationRoot
             Vector2 expected = new(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f);
             FailIf(memory.ReadField("wLinkClimbingVine") != climbing ||
                 player.PrecisePosition != expected ||
-                CarriedObjectMotion.DirectionIndex(player.FacingVector) != native[0xd008],
+                OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector) != native[0xd008],
                 $"{game} vine traversal update {updates}: XY {player.PrecisePosition}/{expected}, facing " +
                 $"{player.FacingVector}/{native[0xd008]}, climbing " +
                 $"{memory.ReadField("wLinkClimbingVine"):x2}/{climbing:x2}.");

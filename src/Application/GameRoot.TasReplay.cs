@@ -67,7 +67,8 @@ public partial class GameRoot
                 throw new ArgumentException("Supply a nonnegative --tas-slot-start-update=UPDATE.");
             _tasReplay = new(input is null ? "" : input[inputPrefix.Length..], output[outputPrefix.Length..], capturePixels,
                 args.Contains("--tas-object-slots"), firstFrame, firstSlotUpdate, _tasLive is not null,
-                fullSlotRows: args.Contains("--tas-full-slot-rows"), liveInput: liveInput);
+                fullSlotRows: args.Contains("--tas-full-slot-rows"), liveInput: liveInput,
+                projectionOnlySlots: args.Contains("--tas-projection-only-slots"));
             _persistSaveData = false;
             _selectedGame = _launchOptions.DirectGame;
             // Pin the movie's game without inheriting direct room/debug launch
@@ -220,9 +221,9 @@ public partial class GameRoot
         bool? linkOccupied = _arrival?.LinkObjectAllocated ?? _seasonsGameplay?.SummonedArrivalLinkAllocated
             ?? (active && !initializingGame ? _scene.Player.NativeObjectSlotAllocated : (bool?)null);
         var diagnostics = !includeObjectSlots ? null : _newGameIntro is { GraphicsLoadPending: false } intro
-            ? TasObjectSlots.CapturePregame(intro, _selectedGame)
+            ? TasObjectSlots.CapturePregame(intro, _selectedGame, _tasReplay?.IncludeRawSlots ?? true)
             : active && _newGameIntro is null
-                ? TasObjectSlots.Capture(_gameplaySession!, _scene.Player, linkOccupied, _tasReplay?.RawSlotCache) : null;
+                ? TasObjectSlots.Capture(_gameplaySession!, _scene.Player, linkOccupied, _tasReplay?.RawSlotCache, _tasReplay?.IncludeRawSlots ?? true) : null;
         return new
         {
             frontend = _frontendIntro?.Stage.ToString(),

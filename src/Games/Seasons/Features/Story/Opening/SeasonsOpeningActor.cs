@@ -12,8 +12,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
     internal int Subid { get; private set; }
     internal int Variable { get; }
     internal NpcCharacter Node { get; }
-    private readonly int _nativeOamFlags;
-    internal int NativeOamFlags => _nativeOamFlags;
+    internal int NativeOamFlags => Id == 0x85 ? 0 : _session.OpeningData.NativeOamFlags(Id, Subid);
     internal CutsceneCommandRunner Runner { get; }
     internal byte[] Bytes { get; } = new byte[256];
     internal ScriptActorBinding<NpcCharacter> Binding { get; } = new("Self");
@@ -29,9 +28,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
         _openingAllocation = new(_session.Memory, slot);
         // getFreeInteractionSlot / the object parser publish the physical
         // allocation and identity before the first handler visit.
-        _openingAllocation[0x40] = 1;
-        _openingAllocation[0x41] = Id;
-        _openingAllocation[0x42] = Subid;
+        _openingAllocation.InitializeHeader(Id, Subid);
         _openingAllocation[0x43] = Variable;
     }
 
@@ -92,7 +89,7 @@ internal sealed partial class SeasonsOpeningActor : INativeInteractionRoomEntity
     internal SeasonsOpeningActor(SeasonsGameplaySession session, int id, int subid, Vector2 position, int variable)
     {
         _session = session; Id = id; Subid = subid; Variable = variable;
-        Node = id == 0x85 ? new NpcCharacter { AssetRoot = SeasonsGameContent.AssetRoot } : session.OpeningData.CreateActor(id, subid, position, out _nativeOamFlags);
+        Node = id == 0x85 ? new NpcCharacter { AssetRoot = SeasonsGameContent.AssetRoot } : session.OpeningData.CreateActor(id, subid, position);
         Node.ZIndex = id switch {
             0x4e => subid == 7 ? ObjectDrawPriority.FixedHighPriorityZIndex : ObjectDrawPriority.FixedLowPriorityZIndex,
             0x4f => subid switch { 2 => ObjectDrawPriority.InFrontOfLinkZIndex, 3 => ObjectDrawPriority.FixedHighPriorityZIndex,

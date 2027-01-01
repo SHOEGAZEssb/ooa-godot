@@ -101,7 +101,7 @@ public sealed partial class ValidationRoot
                 void Compare()
                 {
                     var rng=entities.Random.CaptureState();
-                    var slot = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["enemy"][0];
+                    var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, player, true, "enemy", 0);
                     FailIf(slot.occupied != (native[0xd080] != 0), $"{source.Source}: TAS slot occupancy differs at update {updates}.");
                     if (slot.occupied == true)
                     {

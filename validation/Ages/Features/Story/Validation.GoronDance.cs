@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
             gallery.RunNativeHandler(name);
             var expected = new Vector2(native.Word(0xd00c) / 256f, native.Word(0xd00a) / 256f);
             FailIf(_player.PrecisePosition != expected ||
-                CarriedObjectMotion.DirectionIndex(_player.FacingVector) != native[0xd008] ||
+                OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != native[0xd008] ||
                 _runtimeState.ReadField("wLinkForceState") != native[0xcc4f],
                 $"Ordinary gallery {name}: original pending Link state08 request differs.");
         }
@@ -209,7 +209,7 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(1, Vector2.Zero, batched: batched);
             }
             int instructorSlot = _entities.InteractionSlot(host.Actor);
-            var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][instructorSlot];
+            var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", instructorSlot);
             FailIf(host.Dance.Substate != 4 || host.NativeScriptCounter1 != 30 ||
                 physical.fields["counter1"] is not int counter || counter != 30,
                 "The source failure script wait must take over the physical instructor countdown.");

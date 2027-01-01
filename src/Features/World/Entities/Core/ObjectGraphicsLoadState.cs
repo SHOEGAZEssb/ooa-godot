@@ -9,7 +9,13 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
     private int Cursor => memory.Game == OracleGame.Ages ? 0xcc06 : 0xcc05;
     private int Headers => Cursor + 2;
     private readonly Dictionary<IRoomEntity,byte> _roomOwners = new(ReferenceEqualityComparer.Instance);
-    private readonly Dictionary<IRoomEntity,byte> _declaredHeaders = new(ReferenceEqualityComparer.Instance);
+
+    // One source declaration contains identity and graphics. The weak view
+    // preserves the declaration when an actor unbinds, while the lease scan
+    // considers only live actors with a nonzero header.
+    private sealed record SourceDeclaration(int Id, int Subid, byte Header);
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IRoomEntity, SourceDeclaration> _declarations = new();
+    private readonly Dictionary<IRoomEntity, SourceDeclaration> _declaredHeaders = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Diagnostic residency bytes in native slot order, independent of gameplay comparison.</summary>
     internal object CaptureResidency() => new
@@ -63,10 +69,15 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
 
     // Activation and residency are different. refreshObjectGfx scans the
     // declared identity even for invisible controllers that never load graphics.
-    internal void DeclareRoomObject(IRoomEntity owner, byte header)
+    internal void DeclareRoomObject(IRoomEntity owner, int id, int subid, byte header)
     {
-        if (header != 0) _declaredHeaders[owner] = header;
+        var declaration = new SourceDeclaration(id, subid, header);
+        _declarations.AddOrUpdate(owner, declaration);
+        if (header != 0) _declaredHeaders[owner] = declaration;
     }
+
+    internal (int Id, int SubId)? DeclaredIdentityOf(IRoomEntity owner) =>
+        _declarations.TryGetValue(owner, out var declaration) ? (declaration.Id, declaration.Subid) : null;
 
     internal void RefreshRoomOwners(IEnumerable<IRoomEntity> liveObjects, bool scanDeclared = false)
     {
@@ -92,9 +103,10 @@ internal sealed class ObjectGraphicsLoadState(OracleRuntimeState memory)
                 memory.SetWramByte(address + 1, 0);
         }
         if (!scanDeclared) return;
-        foreach (var (owner, header) in _declaredHeaders)
+        foreach (var (owner, declaration) in _declaredHeaders)
         {
             if (_roomOwners.ContainsKey(owner)) continue;
+            byte header = declaration.Header;
             for (int slot = 0; slot < 8; slot++)
             {
                 int address = Headers + slot * 2;

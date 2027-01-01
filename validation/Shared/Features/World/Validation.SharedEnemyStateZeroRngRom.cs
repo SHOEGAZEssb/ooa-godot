@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
     private void ValidateIndependentEnemyStateZeroRng()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool ages = game == OracleGame.Ages;
                 var session = root._gameplaySession!;
@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
                     // both independent source parsers ran. Retire only the
                     // unrelated actors; keep selected physical page indices.
                     var slots = world.EnemySlots.OccupiedSlots().Where(entry =>
-                        entry.Entity is ITasEnemySlotIdentity { Source: { } identity } &&
+                        entry.Entity is INativeEnemySlotIdentity { Source: { } identity } &&
                         identity.Id == id).ToArray();
                     FailIf(slots.Length == 0, $"{game} {group:x}:{room:x2}: no ENEMY ${id:x2} state-zero fixture.");
                     foreach (var entity in world.EntityAdapters<IRoomEntity>()

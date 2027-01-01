@@ -3,7 +3,7 @@ namespace Oracles;
 
 // INTERAC_SWORD $5e follows its parent's animParameter and high XYZ bytes.
 internal sealed class LinkedSwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, ITasNpcSlotState
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeNpcObservationSource
 {
     private readonly NpcCharacter _actor;
     private readonly Func<NpcCharacter?> _parent;
@@ -31,7 +31,7 @@ internal sealed class LinkedSwordRoomEntity : IRoomEntity, IFixedRoomEntity, IRo
     public bool UpdatesDuringDialogue => !_initialized;
     public bool UpdatesDuringRoomEntityFreeze => !_initialized;
     public void SetTransitionDrawOffset(Vector2 offset) => _actor.SetTransitionDrawOffset(offset);
-    TasNpcSlotSnapshot? ITasNpcSlotState.CaptureNativeNpcSlot() =>
+    NativeNpcObservation? INativeNpcObservationSource.CaptureNativeNpcSlot() =>
         new(_initialized ? 1 : 0, OracleObjectPosition.FromPixels(_actor.Position), _initialized, Var37: _initialized ? unchecked((byte)_lastAnimation) : null);
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

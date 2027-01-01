@@ -24,8 +24,7 @@ internal sealed partial class RickyTornadoRoomEntity : TransitionOffsetNode2D,
     public int CollisionZ => _zFixed >> 8;
     public bool CollisionEnabled => _initialized && !Finished;
     public int Damage => _behavior.TornadoDamage;
-    internal ulong TexturePixelHash => OracleGraphicsCache.PixelHash(
-        _animation.CurrentTexture.GetImage());
+    internal Texture2D CurrentTexture => _animation.CurrentTexture;
     public Rect2 CollisionBounds => new(
         Position - new Vector2(
             _behavior.TornadoRadiusX,

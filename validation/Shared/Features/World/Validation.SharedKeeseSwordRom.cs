@@ -80,7 +80,7 @@ public sealed partial class ValidationRoot
                     FailIf((world.EnemySlots.At(0)?.Node != keese) != retired,
                         $"{game} update {update}: sword death must retire on the native slot visit.");
                     if (retired) return;
-                    var captured = TasObjectSlots.Capture(session,player,true).Slots["enemy"][0];
+                    var captured = TasObjectSlots.CaptureSlot(session,player,true, "enemy", 0);
                     FailIf(captured.fields["collision_type"] is not int collisionType || collisionType != native[slot+0x24],
                         $"{game} update {update}: full collision identity and lethal bit-clear must match the native byte.");
                     FailIf(!captured.fields.TryGetValue("oam_flags_backup", out var backup) || Convert.ToInt32(backup) != native[slot + 0x1b] ||
@@ -148,7 +148,7 @@ public sealed partial class ValidationRoot
                 FailIf(actor.InitializationPending || actor.Position != new Vector2(native.Word(enemy + 12), native.Word(enemy + 10)) / 256 ||
                     actor.ZFixed != unchecked((short)native.Word(enemy + 14)), $"{game}: Keese must initialize from its source before a seed hit.");
                 int seedId = emberHit ? ItemId.EmberSeed : ItemId.PegasusSeed;
-                FailIf(!new SeedSatchelDatabase(rooms.AssetRoot).TryGet(seedId, out var seed), "Missing native seed.");
+                FailIf(!SeedSatchelDatabase.For(rooms.AssetRoot).TryGet(seedId, out var seed), "Missing native seed.");
                 int collision = seed.Collision & ObjectCollisionFlags.TypeMask;
                 int damage = -unchecked((sbyte)seed.Damage);
                 var radius = new Vector2(seed.CollisionRadiusX, seed.CollisionRadiusY);
@@ -169,7 +169,7 @@ public sealed partial class ValidationRoot
                         (native[flame] != 0 && native[flame + 1] == 0x12) != world.Entities<BurningEnemyPart>().Any(),
                         $"{context}: visit {visit} physical enemy/flame lifetime differs.");
                     if (!alive) return;
-                    var captured = TasObjectSlots.Capture(session, link, true).Slots["enemy"][0];
+                    var captured = TasObjectSlots.CaptureSlot(session, link, true, "enemy", 0);
                     FailIf(!captured.fields.TryGetValue("stun_counter", out var value) || value is not int observed ||
                         observed != native[enemy + 0x2e] || actor.Health != native[enemy + 0x29] ||
                         actor.NativeHitPending != ((native[enemy + 0x2a] & 0x80) != 0) ||

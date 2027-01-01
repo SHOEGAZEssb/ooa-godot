@@ -8,9 +8,8 @@ namespace Oracles;
 internal partial class ShopItem : TransitionOffsetNode2D
 {
 
-    private readonly List<ShopItemFrame> _frames = new();
+    private OamFrame? _frame;
     private Texture2D[] _digitTextures = Array.Empty<Texture2D>();
-    private int _frame;
     private Vector2 _shelfPosition;
     private Vector2 _pricePosition;
 
@@ -23,12 +22,10 @@ internal partial class ShopItem : TransitionOffsetNode2D
     internal bool Purchasing { get; private set; }
     public bool Removed { get; private set; }
     public Vector2 ShelfPosition => _shelfPosition;
-    internal int AnimationFrame => _frame;
+    internal OamFrame? CurrentFrame => _frame;
     internal Vector2 PricePosition => _pricePosition;
-    internal ulong CurrentPixelHash => HashImage(_frames[_frame].Texture.GetImage());
-    internal ulong DigitPixelHash => HashImage(_digitTextures[0].GetImage());
-    internal int DigitColorCount => CountColors(_digitTextures[0].GetImage());
-    internal bool Initialized => _frames.Count != 0;
+    internal IReadOnlyList<Texture2D> PriceDigits => _digitTextures;
+    internal bool Initialized => _frame.HasValue;
 
     internal void Place(StockRecord stock)
     {
@@ -53,20 +50,14 @@ internal partial class ShopItem : TransitionOffsetNode2D
         diagnostics?.Mark("source");
         AnimationDefinition animation =
             OracleGraphicsCache.GetAnimationDefinition(Record.Animation);
-        foreach (AnimationFrameDefinition sourceFrame in
-            animation.Frames)
-        {
-            (Texture2D texture, Vector2 offset) =
-                OracleOamCompositor.BuildPositionedOamTexture(
-                    source, sourceFrame.EncodedOam,
-                    Record.TileBase, Record.Palette,
-                    paletteOverride: null,
-                    sourceGrayscaleInverted: true);
-            _frames.Add(new ShopItemFrame(texture, offset, sourceFrame.Duration));
-        }
-        if (_frames.Count == 0)
+        if (animation.Frames.Length == 0)
             throw new InvalidOperationException(
                 $"{AssetRoot}: shop item $47:${Record.SubId:x2} has no animation frames.");
+        // shopItem.s initializes graphics once; none of states 1–5 animate.
+        var (texture, offset) = OracleOamCompositor.BuildPositionedOamTexture(
+            source, animation.Frames[0].EncodedOam, Record.TileBase, Record.Palette,
+            paletteOverride: null, sourceGrayscaleInverted: true);
+        _frame = new(texture, offset);
         diagnostics?.Mark("frames");
         _digitTextures = digitTextures;
         QueueRedraw();
@@ -185,9 +176,8 @@ internal partial class ShopItem : TransitionOffsetNode2D
 
     public override void _Draw()
     {
-        if (Removed)
+        if (Removed || CurrentFrame is not { } frame)
             return;
-        ShopItemFrame frame = _frames[_frame];
         DrawTexture(frame.Texture, frame.Offset + TransitionDrawOffset);
         if (Held || Purchasing)
             return;
@@ -197,7 +187,7 @@ internal partial class ShopItem : TransitionOffsetNode2D
         for (int index = 0; index < price.Length; index++)
         {
             DrawTexture(
-                _digitTextures[price[index] - '0'],
+                PriceDigits[price[index] - '0'],
                 destination + new Vector2(index * 8, 0));
         }
     }
@@ -216,28 +206,7 @@ internal partial class ShopItem : TransitionOffsetNode2D
             new Vector2(0, zOffset);
     }
 
-    private static ulong HashImage(Image image)
-    {
-        ulong hash = 14695981039346656037UL;
-        foreach (byte value in image.GetData())
-        {
-            hash ^= value;
-            hash *= 1099511628211UL;
-        }
-        return hash;
-    }
-
-    private static int CountColors(Image image)
-    {
-        var colors = new HashSet<uint>();
-        byte[] pixels = image.GetData();
-        for (int offset = 0; offset < pixels.Length; offset += 4)
-            colors.Add(BitConverter.ToUInt32(pixels, offset));
-        return colors.Count;
-    }
 }
-
-internal sealed record ShopItemFrame(Texture2D Texture, Vector2 Offset, int Duration);
 
 internal readonly record struct StockRecord(ItemRecord Item, int Order, int Y, int X);
 

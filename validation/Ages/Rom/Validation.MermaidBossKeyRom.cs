@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
                     string context = $"Mermaid boss-key lever${subid:x2}, opened={opened}, pressure={pressure}, batch={batch}, update{update}";
                     Vector2 link = new(rom.Word(0xd00c)/256f,rom.Word(0xd00a)/256f);
                     FailIf(_player.PrecisePosition != link ||
-                        CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008] ||
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008] ||
                         _player.PatchCollisionsEnabled != ((rom[0xd024]&0x80) != 0),
                         $"{context}: Link motion/facing/collision runtime={_player.PrecisePosition}/{_player.FacingVector}/{_player.PatchCollisionsEnabled}, native={link}/{rom[0xd008]}/${rom[0xd024]:x2}.");
                     FailIf(controller.Finished != (rom[p] == 0) || !controller.Finished && controller.State != rom[p+4] ||

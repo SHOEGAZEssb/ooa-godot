@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
                 {
                     var flame = (CandleFlame)pair.Entity.Node; int address = 0xd0c0 + pair.Index * 256;
                     int timer = flame.AnimationCounter;
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][pair.Index];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "part", pair.Index);
                     foreach (var (field, expected) in new (string, int)[]
                     {
                         ("enabled", rom[address]), ("id", rom[address + 1]), ("subid", rom[address + 2]),
@@ -132,7 +132,7 @@ public sealed partial class ValidationRoot
                 }
             rom[0xd701] = ItemId.EmberSeed;
             rom.HitWithSword(ItemCollisionType.EmberSeed, 1);
-            new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(ItemId.EmberSeed, out var ember);
+            SeedSatchelDatabase.For(AgesGameContent.AssetRoot).TryGet(ItemId.EmberSeed, out var ember);
             FailIf(!adapter.ApplySeedCollision(target.CollisionBounds, target.Position.Floor() - Vector2.Right,
                 ember, ItemCollisionType.EmberSeed, new List<RoomEntitySpawn>()).Contact, "Candle must admit the source Ember collision.");
             FailIf(rom[0xd0aa] != 0x9b || !target.NativeHitPending || target.Health != 8,
@@ -180,7 +180,7 @@ public sealed partial class ValidationRoot
             }
             Step(1); FailIf(target.State != 14 || target.Visible || !target.CollisionEnabled,
                 "Candle must retain collision while its allocated INTERAC$56 supplies the visible explosion.");
-            var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][0];
+            var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", 0);
             FailIf(physical.fields["related_obj1"] is not int pointer || pointer != rom.Word(0xd096),
                 "Candle TAS must retain the actual explosion interaction reference.");
             FailIf(rom.Word(0xd096) != 0xd040 + target.ExplosionSlot * 256,

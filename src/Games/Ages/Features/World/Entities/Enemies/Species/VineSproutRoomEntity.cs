@@ -178,7 +178,7 @@ internal sealed partial class VineSproutRoomEntity : TransitionOffsetNode2D,
     }
     public void CopySwitchHookPosition(Vector2 position, int zHigh)
     {
-        Position = position.Floor() + Position - Position.Floor();
+        Position = OracleObjectMath.CopyPositionHighRetainingFraction(position, Position);
         _hookZFixed = (zHigh << 8) | (_hookZFixed & 0xff);
         QueueRedraw();
     }

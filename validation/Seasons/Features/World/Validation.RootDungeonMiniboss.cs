@@ -77,7 +77,7 @@ public sealed partial class ValidationRoot
                     if (s.RoomId==0x0b && s.Transitions.IsTransitioning)
                     {
                         sawSourceFade=true;
-                        var source=TasObjectSlots.Capture(root._gameplaySession!,s.Link,true).Slots["special"][0].fields;
+                        var source=TasObjectSlots.CaptureSlot(root._gameplaySession!,s.Link,true, "special", 0).fields;
                         FailIf(!source.TryGetValue("state",out var state) || Convert.ToInt32(state)!=8 ||
                             !source.TryGetValue("substate",out var substate) || Convert.ToInt32(substate)!=1,
                             "Seasons native miniboss portal must retain state08:01 during its direct source fade.");

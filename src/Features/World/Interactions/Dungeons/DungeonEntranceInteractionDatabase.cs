@@ -160,16 +160,7 @@ internal sealed class DungeonEntranceInteractionDatabase
             _portalPairs.Add(pair.Dungeon, pair);
         }
 
-        GeneratedTable constants = GeneratedTable.Load(
-            AssetRoot + "objects/dungeon_shared_constants.tsv",
-            new GeneratedTableSchema(
-                "shared dungeon interaction constants",
-                GeneratedTableKeySemantics.Unique,
-                ["key", "value"],
-                ["key"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in constants.Rows)
-            _constants.Add(row.RequiredString(0), row.Decimal(1));
+        GeneratedTable.AddDecimalConstants(AssetRoot + "objects/dungeon_shared_constants.tsv", "shared dungeon interaction constants", _constants);
 
         if (entryCount != 16 || PlacementCount == 0 || eyeVisualCount != 8 ||
             portalVisualCount != 1 || _portalPairs.Count != 9 ||

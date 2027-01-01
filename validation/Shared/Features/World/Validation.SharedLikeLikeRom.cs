@@ -117,7 +117,7 @@ public sealed partial class ValidationRoot
                     if (rom[linkSlot + 4] == grabbed && rom[linkSlot + 5] == 1)
                     {
                         var memory = session.Rooms.RuntimeState;
-                        var physical = TasObjectSlots.Capture(session, link, true).Slots["special"][0];
+                        var physical = TasObjectSlots.CaptureSlot(session, link, true, "special", 0);
                         FailIf(!link.NativeEnemyGrabCollisionRetained ||
                             Convert.ToInt32(physical.fields["collision_type"]) != rom[linkSlot + 0x24],
                             $"{where} held Link's actual collision byte must remain disabled until release.");
@@ -131,7 +131,7 @@ public sealed partial class ValidationRoot
                     }
                     if (rom[linkSlot + 4] == grabbed && rom[linkSlot + 5] == 4 || terminalGrab)
                     {
-                        var physical = TasObjectSlots.Capture(session, link, true).Slots["special"][0];
+                        var physical = TasObjectSlots.CaptureSlot(session, link, true, "special", 0);
                         foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a), ("oam_flags",0x1c), ("collision_type",0x24) })
                             FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[linkSlot+offset],
                                 $"{where} simple release must retain actual {field} {value}/{rom[linkSlot+offset]:x2}.");

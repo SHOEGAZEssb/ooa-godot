@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
                 if (!actor.NativeInitializationPending && actor.Npc.Record.Id == 0x88 &&
                     (rom[address+0x1a] & 0x80) != 0)
                 {
-                    var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot].fields;
+                    var fields = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slot).fields;
                     FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette) != rom[address+0x1c],
                         $"{scenario} {visit}: Maku Sprout actual render palette {palette}/{rom[address+0x1c]}.");
                 }

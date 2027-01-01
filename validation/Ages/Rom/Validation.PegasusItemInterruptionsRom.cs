@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
                     FailIf(_seedSatchel.Pegasus.RawCounter != rom.Word(0xcc6c) || _inventory.PegasusSeeds != rom[0xc6bb],
                         $"{context}: timer/ammo runtime=${_seedSatchel.Pegasus.RawCounter:x4}/${_inventory.PegasusSeeds:x2}, native=${rom.Word(0xcc6c):x4}/${rom[0xc6bb]:x2}, parents=${rom[0xd201]:x2}/${rom[0xd204]:x2},${rom[0xd301]:x2}/${rom[0xd304]:x2}.");
                     FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f) ||
-                        CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008] ||
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008] ||
                         _player.IsUsingShield != (rom[0xcc6f] != 0), context + ": Link movement/facing/Shield differs.");
                     ComparePegasusDustRom(rom, false, context);
                     if (item is TreasureId.Harp or TreasureId.Flute)

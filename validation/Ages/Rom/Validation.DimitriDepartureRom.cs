@@ -205,7 +205,7 @@ public sealed partial class ValidationRoot
                 FailIf(_runtimeState.ReadWramByte(lane)!=(native[lane]),context+": script lifetime differs.");
                 if (native[lane] != 0)
                 {
-                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                    var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
                     foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                         FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[lane + offset],
                             $"{context}: actual departure controller {field} differs.");

@@ -20,13 +20,13 @@ public sealed partial class ValidationRoot
         }
     }
 
-    private async Task CheckShaders(GameRoot root, bool batched)
+    private async Task CheckShaders(ValidationGameRoot root, bool batched)
     {
         var app = new ApplicationValidationFixture(root);
         var screen = root._scene.SaveQuitScreen;
         var game = root._saveData.Game;
         var sounds = root._sound.AttachPlayRequestAudit();
-        int saves = root._saveWriteRequests;
+        int saves = root.SaveWriteRequests;
         string directory = OS.GetEnvironment("OOA_MENU_SCREENSHOT_OUTPUT");
 
         void Press(string action, Vector2 direction = default)
@@ -89,7 +89,7 @@ public sealed partial class ValidationRoot
             Press("item");
             Press("item");
             app.Step(22, Vector2.Zero, batched: batched);
-            FailIf(root._gameplayPause.IsLeased || root._saveWriteRequests != saves ||
+            FailIf(root._gameplayPause.IsLeased || root.SaveWriteRequests != saves ||
                 layer.Visible != (expected != ScreenShader.None),
                 $"{game} leaving Options must retain {expected} without a game save.");
             await Capture("game");

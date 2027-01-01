@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
         var s = root._seasonsGameplay!;
         var app = new ApplicationValidationFixture(root);
         var slots = s.Entities.InteractionSlots;
-        var symbols = new LinkedGameNpcDatabase(SeasonsGameContent.AssetRoot).SecretSymbols;
+        var symbols = LinkedGameNpcDatabase.For(SeasonsGameContent.AssetRoot).SecretSymbols;
         var (graphics, tileBase) = LoadSeasonsNpcGraphics(id, subId);
         s.Inventory.EquipA(0);
         s.Save.WriteField("wGameID", 0x34);

@@ -4,11 +4,11 @@ namespace Oracles;
 
 public sealed partial class LinkedGameNpcDatabase
 {
-    private (int Address, int Bits)[]? _ringFields;
-    private byte[]? _ringSpacing;
+    private readonly Lazy<(int Address, int Bits)[]> _ringFields;
+    private readonly Lazy<byte[]> _ringSpacing;
 
-    private (int Address, int Bits)[] RingFields => _ringFields ??= LoadRingFields();
-    private byte[] RingSpacing => _ringSpacing ??= LoadRingSpacing();
+    private (int Address, int Bits)[] RingFields => _ringFields.Value;
+    private byte[] RingSpacing => _ringSpacing.Value;
 
     private (int Address, int Bits)[] LoadRingFields()
     {

@@ -420,7 +420,7 @@ internal sealed class NayruIntroEvent :
         foreach (var actor in _entities.CreateNativeObjectStream(room.Group, room,
             program.Entry("nayruAndAnimalsInIntro"), EnemyPlacementContext.FromRuntime(_entities.RuntimeState),
             () => _rooms.SaveData.GetRoomFlags(room.Group, room.Id), typedPlacement: instruction =>
-                new NativePlacementBinding(0, (_, _) => [_nayruActors.CreateIntroPlacement(instruction, InitializeCrowdActor, UpdateCrowdActor, CrowdLogicalPosition, CaptureCrowdActorSlot)])))
+                new NativePlacementBinding(0, (_, _) => [_nayruActors.CreateIntroPlacement(instruction, InitializeCrowdActor, UpdateCrowdActor, CaptureCrowdActorSlot)])))
             _entities.AddEntity(actor);
         _entities.RuntimeState.SetField("wInteractionIDToLoadExtraGfx", AgesInteractionId.Nayru);
     }
@@ -485,9 +485,10 @@ internal sealed class NayruIntroEvent :
             script.Runner.AdvanceFrame();
     }
 
-    private TasNpcSlotSnapshot? CaptureCrowdActorSlot(string name, NpcCharacter actor)
+    private NativeNpcObservation? CaptureCrowdActorSlot(string name, NpcCharacter actor)
     {
-        if (name != "Nayru" || !_nayruPortalMotion.Active) return null;
+        if (name != "Nayru" || !_nayruPortalMotion.Active)
+            return new(1, CrowdLogicalPosition(name, actor), true);
         return new(1, OracleObjectPosition.FromPixels(actor.Position), true,
             ZFixed: _nayruPortalMotion.ZFixed,
             Counter1: _nayruPortalMotion.Substate == 8 ? _nayruTravelScript.Counter1 : _nayruPortalMotion.Counter1,
@@ -1321,7 +1322,7 @@ internal sealed class NayruIntroEvent :
         }
     }
 
-    private TasNpcSlotSnapshot CaptureLightningVillager(NpcCharacter actor, LightningVillagerState state, bool girl) =>
+    private NativeNpcObservation CaptureLightningVillager(NpcCharacter actor, LightningVillagerState state, bool girl) =>
         new(1, OracleObjectPosition.FromPixels(actor.Position), true, state.ZFixed,
             state.Substate == 4 && girl ? _vignetteGirlScript.Counter1 : state.Counter1, state.Substate);
 
@@ -1479,7 +1480,7 @@ internal sealed class NayruIntroEvent :
         _ghostReactionActors.Add("Nayru");
         _ghostReactionActors.Add("Ralph");
         NpcCharacter ghost = _nayruActors.Spawn("GhostVeran", "GhostVeran", position,
-            diagnostics: CaptureGhostSlot);
+            observe: actor => CaptureGhostSlot(actor));
         ghost.SetScriptAnimation(_nayruDatabase.Actor("GhostVeran").Animation(0));
         ghost.SetScriptVisible(true);
         ghost.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(0x83));
@@ -1495,7 +1496,7 @@ internal sealed class NayruIntroEvent :
         _context.Sound.PlaySound(SoundId.SndBossDead);
     }
 
-    private TasNpcSlotSnapshot CaptureGhostSlot(NpcCharacter ghost)
+    private NativeNpcObservation CaptureGhostSlot(NpcCharacter ghost)
     {
         // The reveal and rise retain the native counter1 directly. Later
         // flattened script portions do not yet retain the whole native
@@ -1507,13 +1508,8 @@ internal sealed class NayruIntroEvent :
             : substate == 1 ? _ghostRiseCounter : substate == 6 ? _ghostChargeTail.Counter1
             : substate == 7 ? 0 : null;
         Vector2 position = _ghostScript.Active ? _ghostScript.PrecisePosition : ghost.Position;
-        // SpawnGhostVeran performs the source state-zero initialization.
-        // ghostVeran.s @subid0Init sets bit 7, and UpdateDuringDialogueFrame
-        // admits this same physical owner through text until deletion.
-        var physical = _entities.InteractionSlots.Resolve(_entities.InteractionSlot(ghost))!;
-        return new(1, OracleObjectPosition.FromPixels(position), true,
-            Counter1: counter, Substate: substate,
-            Enabled: 0x80 | (_entities.IsOutgoingEntity(physical) ? 2 : 1));
+        return new(null, OracleObjectPosition.FromPixels(position), true,
+            Counter1: counter, Substate: substate);
     }
 
     private void BeginGhostRumble()
@@ -1771,10 +1767,8 @@ internal sealed class NayruIntroEvent :
         NpcCharacter ghost = _nayruActors["GhostVeran"];
         NpcCharacter human = _nayruActors.Spawn(
             "HumanVeran", "HumanVeran", OracleObjectMath.ToPixelPosition(ghost.Position),
-            diagnostics: actor => new(1, OracleObjectPosition.FromPixels(actor.Position), true,
-                // ghostVeran's objectCreateInteraction creates the ordinary
-                // enabled byte; humanVeran.s never sets the always-update bit.
-                Counter1: _humanVeranScript.Counter1, Enabled: 1));
+            observe: actor => new(null, OracleObjectPosition.FromPixels(actor.Position), true,
+                Counter1: _humanVeranScript.Counter1));
         human.SetScriptAnimation(_nayruDatabase.Actor("HumanVeran").Animation(0));
         // humanVeran.s never calls interactionAnimate; only its own script
         // selects animation frames. Its initial state-zero visit draws $82.

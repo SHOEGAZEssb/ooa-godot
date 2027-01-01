@@ -59,8 +59,8 @@ internal sealed class EndingScreenDatabase
         }
         if(_oam["oamData_4e37"].Length!=40||_oam["oamData_4d05"].Length!=38||_oam["oamData_4d9e"].Length!=38)
             throw new InvalidOperationException("endgameCutsceneOamData.s: incomplete fullscreen OAM.");
-        foreach(var row in GeneratedTable.Load(Root+"ending_texts.tsv",new("Fullscreen ending text",GeneratedTableKeySemantics.Unique,
-            ["text-id","message-base64","source"],["text-id"],headerRequired:true)).Rows)_texts.Add(row.HexWord(0),row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(Root+"ending_texts.tsv",
+            "Fullscreen ending text", _texts, sourceColumn: true);
     }
     internal IReadOnlyList<EndingScreenUpload> Uploads(string profile)=>_uploads[profile];
     internal IReadOnlyList<EndingScreenRamUpload> SecretRamUploads=>_secretRam;

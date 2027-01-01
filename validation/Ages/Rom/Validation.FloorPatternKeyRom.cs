@@ -96,8 +96,7 @@ public sealed partial class ValidationRoot
                     $"Pattern key update{update}: parent lifetime/treasure allocation/cues differ.");
                 if (test.Sub == 0x0e && !controller.Finished)
                 {
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                        .Slots["interaction"][(parent - 0xd040) / 256];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (parent - 0xd040) / 256);
                     foreach (var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
                         FailIf(!captured.fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != rom[parent+offset],
                             $"Moonlit falling key parent actual {name} differs.");

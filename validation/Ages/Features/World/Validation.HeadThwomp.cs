@@ -341,7 +341,7 @@ public sealed partial class ValidationRoot
                 BombEffect bomb = _entities.Spawn<BombEffect>(
                     new BombSpawn(
                         _player,
-                        new BombDatabase(AgesGameContent.AssetRoot).Data,
+                        BombDatabase.For(AgesGameContent.AssetRoot).Data,
                         4,
                         static _ => { }));
                 bomb.Throw(

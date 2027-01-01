@@ -27,7 +27,7 @@ public sealed partial class ValidationRoot
                 }
                 FailIf(face.State!=rom[0xd044]||face.Actor.CurrentAnimationCounter!=rom[0xd060]||
                     face.Node.Visible!=((rom[0xd05a]&128)!=0)||_player.PrecisePosition!=new Vector2(rom.Word(0xd00c)/256f,rom.Word(0xd00a)/256f)||
-                    CarriedObjectMotion.DirectionIndex(_player.FacingVector)!=rom[0xd008]||
+                    OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector)!=rom[0xd008]||
                     _runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects)!=rom[AgesWramAddress.wDisabledObjects]||
                     _runtimeState.ReadWramByte(AgesWramAddress.wMenuDisabled)!=rom[AgesWramAddress.wMenuDisabled]||!sounds.Requests.SequenceEqual(rom.Sounds),
                     $"Veran face $2d update {update}, batch={batched}: port state/anim/visible/dir={face.State}/{face.Actor.CurrentAnimationCounter}/{face.Node.Visible}/{_player.FacingVector}, ROM={rom[0xd044]}/{rom[0xd060]}/{rom[0xd05a]:x2}/{rom[0xd008]}, masks={_runtimeState.ReadWramByte(AgesWramAddress.wDisabledObjects):x2}/{rom[AgesWramAddress.wDisabledObjects]:x2}, SFX={string.Join(',',sounds.Requests)}/{string.Join(',',rom.Sounds)}.");

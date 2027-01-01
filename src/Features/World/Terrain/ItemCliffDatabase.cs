@@ -4,6 +4,10 @@ namespace Oracles;
 /// <summary>Native unconditional item passability and directional cliff elevations.</summary>
 internal sealed class ItemCliffDatabase
 {
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<ItemCliffDatabase>> Packs = new(StringComparer.Ordinal);
+    internal static ItemCliffDatabase For(string assetRoot) => Packs.GetOrAdd(assetRoot,
+        static root => new Lazy<ItemCliffDatabase>(() => new ItemCliffDatabase(root))).Value;
+
     public string AssetRoot { get; }
 
     private readonly Dictionary<(int CollisionSet, int Direction, int Tile), byte> _deltas = new();

@@ -115,7 +115,7 @@ public sealed partial class ValidationRoot
                 .Single(address=>native[address]!=0 && native[address+1]==0xbb);
             var human=owner.ActorRegistry["HumanVeran"];
             int physicalIndex = _entities.InteractionSlot(human);
-            var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][physicalIndex];
+            var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", physicalIndex);
             // This declared native fixture isolates Ghost and Human from
             // the seven existing gathering actors; the full TAS compares
             // actual physical pages. Both real births use getFreeInteractionSlot.

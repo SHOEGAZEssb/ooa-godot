@@ -7,13 +7,11 @@ namespace Oracles;
 /// </summary>
 internal partial class ShovelDebrisEffect : FixedEffectNode2D
 {
-    private int _lifetimeFrames;
-    private int _gravity;
-    private int _speed;
-
-    private Texture2D _texture = null!;
+    private sealed record Definition(int Direction, int Lifetime, int Speed, int InitialSpeedZ, int Gravity, int Palette, Texture2D Texture);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Root, int Direction), Definition> Definitions = new();
+    static ShovelDebrisEffect() => OracleGraphicsCache.RegisterApplicationCache(Definitions.Clear);
+    private Definition _definition = null!;
     private Vector2 _precisePosition;
-    private Vector2I _direction;
     private int _zFixed;
     private int _speedZ;
     private int _elapsedFrames;
@@ -24,21 +22,15 @@ internal partial class ShovelDebrisEffect : FixedEffectNode2D
     internal override bool Finished { get; private protected set; }
     internal int ElapsedFrames => _elapsedFrames;
     internal bool Initialized => _initialized;
-    private int _nativeVisibleFlags;
-    private int _basePalette;
-    internal int NativeVisibleFlags => _nativeVisibleFlags;
+    internal int NativeVisibleFlags => _initialized && Visible ? 0x83 : 0;
     internal int NativeRenderOamFlags =>
-        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x0a,0) & 0xf8) | _basePalette;
-    internal override void ClearNativeScrollVisibility()
-    {
-        _nativeVisibleFlags = 0;
-        base.ClearNativeScrollVisibility();
-    }
-    internal int CurrentParameter => _elapsedFrames < _lifetimeFrames ? 0 : 0xff;
+        InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(0x0a,0, _definition.Palette);
+    internal int CurrentParameter => _elapsedFrames < _definition.Lifetime ? 0 : 0xff;
+    internal Texture2D CurrentTexture => _definition.Texture;
     internal int ZFixed => _zFixed;
     internal int SpeedZ => _speedZ;
-    internal int NativeDirection => DirectionIndex(_direction);
-    internal int NativeSpeed => _speed;
+    internal int NativeDirection => _definition.Direction;
+    internal int NativeSpeed => _definition.Speed;
     internal Vector2 PrecisePosition => _precisePosition;
 
     internal void Initialize(OracleRuntimeState memory, string assetRoot, Vector2 position, Vector2I direction)
@@ -46,7 +38,17 @@ internal partial class ShovelDebrisEffect : FixedEffectNode2D
         _movementMemory = memory;
         AssetRoot = assetRoot;
         Visible = false;
-        int index = DirectionIndex(direction);
+        int index = OracleObjectMath.StrictCardinalDirectionIndex(direction);
+        _definition = Definitions.GetOrAdd((assetRoot, index), LoadDefinition);
+        _speedZ = _definition.InitialSpeedZ;
+        _precisePosition = position;
+        Position = OracleObjectMath.ToPixelPosition(position);
+        QueueRedraw();
+    }
+
+    private static Definition LoadDefinition((string Root, int Direction) key)
+    {
+        var (assetRoot, index) = key;
         GeneratedTable table = GeneratedTable.Load(assetRoot + "effects/shovel_debris.tsv",
             new("native Shovel debris", GeneratedTableKeySemantics.Unique,
                 ["direction", "tile-base", "palette", "speed-raw", "initial-speed-z", "gravity", "animation", "source"],
@@ -60,17 +62,11 @@ internal partial class ShovelDebrisEffect : FixedEffectNode2D
         if (frames.Length != 2 || frames[0].Duration != 14 || frames[0].Parameter != 0 || frames[1].Parameter != 0xff ||
             frames[0].EncodedOam != frames[1].EncodedOam)
             throw row.Invalid(6, "one 14-update native debris frame followed by its terminal marker");
-        _lifetimeFrames = frames[0].Duration;
-        _basePalette = row.UnsignedDecimal(2);
-        _speed = row.UnsignedDecimal(3); _speedZ = row.Decimal(4); _gravity = row.UnsignedDecimal(5);
-        Image source = OracleGraphicsCache.LoadImage(
-            assetRoot + "gfx/spr_common_sprites.png");
-        _texture = OracleOamCompositor.BuildOamTexture(
-            source, frames[0].EncodedOam, tileBase: row.UnsignedDecimal(1), basePalette: row.UnsignedDecimal(2));
-        _precisePosition = position;
-        _direction = direction;
-        Position = OracleObjectMath.ToPixelPosition(position);
-        QueueRedraw();
+        int palette = row.UnsignedDecimal(2);
+        Image source = OracleGraphicsCache.LoadImage(assetRoot + "gfx/spr_common_sprites.png");
+        var texture = OracleOamCompositor.BuildOamTexture(source, frames[0].EncodedOam,
+            tileBase: row.UnsignedDecimal(1), basePalette: palette);
+        return new(index, frames[0].Duration, row.UnsignedDecimal(3), row.Decimal(4), row.UnsignedDecimal(5), palette, texture);
     }
 
     internal override void UpdateFrame()
@@ -83,20 +79,19 @@ internal partial class ShovelDebrisEffect : FixedEffectNode2D
         {
             _initialized = true;
             Visible = true;
-            _nativeVisibleFlags = 0x83;
             return;
         }
         _elapsedFrames++;
-        if (_elapsedFrames > _lifetimeFrames)
+        if (_elapsedFrames > _definition.Lifetime)
         {
             Finished = true;
             Visible = false;
             return;
         }
 
-        OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, _gravity);
+        OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, _definition.Gravity);
         Position = NativeObjectMovement.ApplySpeed(
-            _movementMemory, ref _precisePosition, _speed, DirectionIndex(_direction) * 8);
+            _movementMemory, ref _precisePosition, _definition.Speed, _definition.Direction * 8);
         QueueRedraw();
     }
 
@@ -105,16 +100,10 @@ internal partial class ShovelDebrisEffect : FixedEffectNode2D
         if (!Finished)
         {
             DrawTexture(
-                _texture,
+                CurrentTexture,
                 new Vector2(-16, -16 + (_zFixed >> 8)) +
                     TransitionDrawOffset);
         }
     }
 
-    private static int DirectionIndex(Vector2I direction) =>
-        direction == Vector2I.Up ? 0
-        : direction == Vector2I.Right ? 1
-        : direction == Vector2I.Down ? 2
-        : direction == Vector2I.Left ? 3
-        : throw new ArgumentOutOfRangeException(nameof(direction));
 }

@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
                 rom.UpdateGameplay(0,0,0xff,++update);
                 FailIf(_player.PrecisePosition!=new Vector2(rom.Word(0xd00c)/256f,rom.Word(0xd00a)/256f)||
                     (SomariaPrivate<int>(_player,"_topDownAirZFixed")&0xffff)!=rom.Word(0xd00e)||SomariaPrivate<int>(_player,"_topDownAirSpeedZ")!=unchecked((short)rom.Word(0xd014))||
-                    CarriedObjectMotion.DirectionIndex(_player.FacingVector)!=rom[0xd008]||!sounds.Requests.SequenceEqual(rom.Sounds),
+                    OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector)!=rom[0xd008]||!sounds.Requests.SequenceEqual(rom.Sounds),
                     $"LINK_STATE $09 update {update}, batch={batched}: XY={_player.PrecisePosition}/{rom.Word(0xd00c)/256f},{rom.Word(0xd00a)/256f}, " +
                     $"Z={_player.ScriptedZHigh:x2}/{rom[0xd00f]:x2}, speedZ={SomariaPrivate<int>(_player,"_topDownAirSpeedZ")}/{unchecked((short)rom.Word(0xd014))}, " +
                     $"direction={_player.FacingVector}/{rom[0xd008]}, nativeState={rom[0xd004]:x2}:{rom[0xd005]:x2}, sounds={string.Join(',',sounds.Requests)}/{string.Join(',',rom.Sounds)}.");

@@ -72,10 +72,10 @@ internal sealed class CarryableBossRoomEntity(CarryableBossCharacter actor, Enem
     }
     public bool TryUseBracelet(Player player, Vector2I releaseDirection)
     {
-        int facing = CarriedObjectMotion.DirectionIndex(player.FacingVector);
+        int facing = OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector);
         if (_holder == player)
         {
-            _throw.Begin(facing, releaseDirection == Vector2I.Zero ? 0xff : CarriedObjectMotion.DirectionIndex(releaseDirection) * 8,
+            _throw.Begin(facing, releaseDirection == Vector2I.Zero ? 0xff : OracleObjectMath.StrictCardinalDirectionIndex(releaseDirection) * 8,
                 RingEffects.UsesStrongThrow(player.Inventory));
             player.EndCarriedObjectPose();
             _holder = null;
@@ -93,10 +93,9 @@ internal sealed class CarryableBossRoomEntity(CarryableBossCharacter actor, Enem
     {
         if (_holder != player) return;
         if (!player.IsCarryingObject) { Drop(); return; }
-        if (player.BraceletEntityOffset is Vector2I offset)
-            Entity.CopyHeld(new((byte)((int)player.Position.X + offset.X), (byte)(int)player.Position.Y), (sbyte)(player.EnemyContactZ + offset.Y));
-        else _throw.Hold(player.Position, player.EnemyContactZ, player.CarriedObjectAnimationFrame == 0 ? 2 : 3,
-            CarriedObjectMotion.DirectionIndex(player.FacingVector));
+        if (CarriedObjectMotion.ActiveLiftPose(player) is { } held)
+            Entity.CopyHeld(held.Position, held.ZHigh);
+        else _throw.Hold(player);
     }
     public void UpdateBraceletChild(Player player, bool frozen = false)
     {

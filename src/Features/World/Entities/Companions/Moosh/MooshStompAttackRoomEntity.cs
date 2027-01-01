@@ -6,7 +6,7 @@ namespace Oracles;
 /// below Link, alive for $14 original updates and probing its 3x3 tile grid.
 /// </summary>
 internal sealed partial class MooshStompAttackRoomEntity : Node2D,
-    IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IPlayerProjectileRoomEntity, IObjectCollisionHeightRoomEntity
+    ICompanionWeaponRoomEntity, IPlayerProjectileRoomEntity, IObjectCollisionHeightRoomEntity
 {
     private string AssetRoot => _room.AssetRoot;
 
@@ -35,7 +35,7 @@ internal sealed partial class MooshStompAttackRoomEntity : Node2D,
     public bool Finished { get; private set; }
     public int CollisionZ => NativeZFixed >> 8;
     public bool CollisionEnabled => _initialized && !Finished;
-    internal bool InitializationPending => !_initialized;
+    public bool InitializationPending => !_initialized;
     internal int Counter => _counter;
     internal int NativeZFixed { get; private set; }
     public int Damage => CompanionWeaponDatabase.For(AssetRoot).Weapon(0x28).Damage;

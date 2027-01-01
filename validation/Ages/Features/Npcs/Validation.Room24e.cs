@@ -61,7 +61,7 @@ public sealed partial class ValidationRoot
             placement[0xcc05]=2;placement[0xcd00]=0;
             placement.GeneratePlacementBuffer();
             placement.ParseObjectAddress(0x626d); // group2Map4eObjectData
-            var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot];
+            var physical = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slot);
             foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2) })
                 FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=placement[at+offset],
                     $"Original placed rupee NPC {field} differs.");

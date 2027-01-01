@@ -37,7 +37,7 @@ internal sealed class SmasherRoomEntity(SmasherCharacter actor, SmasherRoomEnvir
     private NativeBraceletThrow? _throw;
     private static readonly Lazy<BraceletGrabGeometry> GrabGeometry = new(() => new(AgesGameContent.AssetRoot));
     private static readonly Lazy<BraceletWeightDatabase> Weights = new(() => new(AgesGameContent.AssetRoot));
-    private static readonly Lazy<BraceletDatabaseRecord> Bracelet = new(() => new BraceletDatabase(AgesGameContent.AssetRoot).Data);
+    private static BraceletDatabaseRecord Bracelet => BraceletDatabase.For(AgesGameContent.AssetRoot).Data;
     public bool TryGetReservedBraceletCollision(out ReservedBraceletCollision collision)
     {
         collision = default;
@@ -46,7 +46,7 @@ internal sealed class SmasherRoomEntity(SmasherCharacter actor, SmasherRoomEnvir
         // $16, and keeps the item's own coordinates throughout the throw.
         Vector2 size = Entity.CollisionBounds.Size;
         collision = new(new(_throw.Position.Floor() - size / 2, size),
-            _throw.ZFixed >> 8, Bracelet.Value.CollisionZRadius, Bracelet.Value.Damage);
+            _throw.ZFixed >> 8, Bracelet.CollisionZRadius, Bracelet.Damage);
         return true;
     }
     public bool ReservedBraceletChildActive => _throw?.Active == true;
@@ -70,9 +70,9 @@ internal sealed class SmasherRoomEntity(SmasherCharacter actor, SmasherRoomEnvir
         if (_holder == player)
         {
             if (_throw is null) throw new InvalidOperationException("$74 release precedes the grabbed enemy's weight initialization.");
-            int direction = CarriedObjectMotion.DirectionIndex(player.FacingVector);
+            int direction = OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector);
             _throw.Begin(direction, releaseDirection == Vector2I.Zero ? 0xff :
-                CarriedObjectMotion.DirectionIndex(releaseDirection) * 8, RingEffects.UsesStrongThrow(player.Inventory));
+                OracleObjectMath.StrictCardinalDirectionIndex(releaseDirection) * 8, RingEffects.UsesStrongThrow(player.Inventory));
             player.EndCarriedObjectPose();
             _holder = null;
             return true;
@@ -80,7 +80,7 @@ internal sealed class SmasherRoomEntity(SmasherCharacter actor, SmasherRoomEnvir
         if (!Entity.IsBall || Entity.IsDead || Entity.State is not (9 or 10) ||
             player.IsCarryingObject || !player.IsOnGroundForBracelet) return false;
         if (!GrabGeometry.Value.Overlaps(new(player.EnemyContactPosition - new Vector2(6,6), new(12,12)),
-            player.EnemyContactZ, CarriedObjectMotion.DirectionIndex(player.FacingVector),
+            player.EnemyContactZ, OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector),
             Entity.CollisionBounds, CollisionZ, Entity.PendingCollision)) return false;
         Entity.BeginGrab();
         _holder = player;
@@ -97,12 +97,10 @@ internal sealed class SmasherRoomEntity(SmasherCharacter actor, SmasherRoomEnvir
         if (_holder != player) return;
         if (!player.IsCarryingObject || Entity.IsDead || Entity.State != 2 || Entity.GrabSubstate >= 2)
         { DropHeldObject(); return; }
-        if (player.BraceletEntityOffset is Vector2I offset)
-            Entity.CopyCarriedPosition(new((byte)((int)player.Position.X + offset.X), (byte)(int)player.Position.Y),
-                unchecked((sbyte)(player.EnemyContactZ + offset.Y)));
+        if (CarriedObjectMotion.ActiveLiftPose(player) is { } held)
+            Entity.CopyCarriedPosition(held.Position, held.ZHigh);
         else
-            _throw?.Hold(player.Position, player.EnemyContactZ, player.CarriedObjectAnimationFrame == 0 ? 2 : 3,
-                CarriedObjectMotion.DirectionIndex(player.FacingVector));
+            _throw?.Hold(player);
     }
     private bool _marked;
     private bool _outcomeTaken;
@@ -187,7 +185,7 @@ internal sealed class SmasherRoomEntity(SmasherCharacter actor, SmasherRoomEnvir
     public SeedHitResult ApplySeedHit(Rect2 bounds, Vector2 origin, int seedItem, ICollection<RoomEntitySpawn> spawns)
     {
         if (seedItem == ItemId.MysterySeed) throw new InvalidOperationException("ENEMY_SMASHER $74 requires Mystery's live collision type.");
-        if (!new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(seedItem, out var seed)) return SeedHitResult.None;
+        if (!SeedSatchelDatabase.For(AgesGameContent.AssetRoot).TryGet(seedItem, out var seed)) return SeedHitResult.None;
         return ApplySeedCollision(bounds, origin, seed, seed.Collision & ObjectCollisionFlags.TypeMask, spawns).Effect;
     }
     public SeedCollisionResponse ApplySeedCollision(Rect2 bounds, Vector2 origin, SeedRecord seed, int collision,
@@ -240,7 +238,7 @@ internal sealed class SmasherRoomEntity(SmasherCharacter actor, SmasherRoomEnvir
                     () => !Entity.IsDead && Entity.State == 2 && Entity.GrabSubstate < 3,
                     () => Entity.Position, () => Entity.ZFixed, Entity.CopyCarriedPosition,
                     Entity.ReleaseGrab, Entity.FinishGrabBounce, Entity.ApplyMovementSpeed,
-                    Weights.Value, new BombDatabase(AgesGameContent.AssetRoot).Data);
+                    Weights.Value, BombDatabase.For(AgesGameContent.AssetRoot).Data);
             },
             forceDrop: Drop,
             handleDeath: () => Entity.UpdateDeathFrame(Puff, Explosion, world.DisableLinkCollisionsAndMenu,

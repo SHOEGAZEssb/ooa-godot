@@ -12,7 +12,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedNpcVerticalMotionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var memory = root._gameplaySession!.Rooms.RuntimeState;
                 var npc = new NpcCharacter { Position = new(64, 48) };

@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
                     FailIf(mirror.Finished != (rom[p] == 0),context+": mirror lifetime differs.");
                     if (!mirror.Finished)
                     {
-                        var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(p-0xd040)/256];
+                        var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (p-0xd040)/256);
                         foreach (var (field, offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                             FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[p+offset],
                                 $"{context}: mirror native {field} differs.");

@@ -60,13 +60,8 @@ internal sealed partial class AquamentusCharacter : EnemyCharacter
             OwnsRoomCount=_birthParent.OwnsRoomCount;_birthParent.OwnsRoomCount=false;
         }
     }
-    internal bool Damage(Vector2 origin,int damage)
-    {
-        if(!CollisionEnabled||InvincibilityCounter!=0||NativeHitPending)return false;
-        Health=Math.Max(0,Health-Math.Max(0,damage));
-        if(Health==0)_collision=false;
-        ApplySwordNoKnockback(origin,EnemyKnockbackStrength.Normal);DeferNativeHitStatus();return true;
-    }
+    internal bool Damage(Vector2 origin,int damage) =>
+        TakeSpeciesNoKnockbackHit(origin, damage, ref _collision);
     internal bool ArmorHit(Vector2 origin)
     {
         return AcceptArmoredSwordHit(28);
@@ -202,7 +197,7 @@ internal sealed partial class AquamentusCharacter : EnemyCharacter
     {
         if(State==8){State=9;_collision=false;Visible=true;ZIndex=ObjectDrawPriority.FromVisible(0x81);return;}
         var body=At(RelatedBodySlot);
-        Position=body.Position.Floor()+Position-Position.Floor();ZFixed=unchecked((short)((body.ZFixed&0xff00)|(ZFixed&255)));
+        Position=OracleObjectMath.CopyPositionHighRetainingFraction(body.Position, Position);ZFixed=unchecked((short)((body.ZFixed&0xff00)|(ZFixed&255)));
         if(body.PoseMask!=0)
         {
             int animation=_data.BodyAnimations[HighestBit(body.PoseMask)];

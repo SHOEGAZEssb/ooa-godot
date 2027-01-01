@@ -194,7 +194,7 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
     {
         var npc = RequireActor(actor);
         npc.InitializeCollisionRadii(Entities.RuntimeState.Game);
-        npc.PublishNativeScriptCollisionRadii();
+        npc.NativeState?.Publish(NativeInteractionObservation.CollisionRadii);
     }
 
     public override void SetActorCollisionRadii(
@@ -204,7 +204,7 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
     {
         var npc = RequireActor(actor);
         npc.SetCollisionRadii(radiusY, radiusX);
-        npc.PublishNativeScriptCollisionRadii();
+        npc.NativeState?.Publish(NativeInteractionObservation.CollisionRadii);
     }
 
     public override bool TryRegisterActorButton(string actor, bool replace)
@@ -214,7 +214,7 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
     {
         var npc = RequireActor(actor);
         _binding.EnableButton();
-        npc.PublishNativeScriptButton();
+        npc.NativeState?.Publish(NativeInteractionObservation.Button);
     }
 
     public override void SetInputEnabled(bool enabled)
@@ -272,13 +272,13 @@ internal class NpcInteractionCommandHost : CutsceneCommandHost
     public override void SetActorTextId(string actor, int textId, string message)
     {
         _binding.SetText(actor, textId, message);
-        RequireActor(actor).PublishNativeScriptTextId();
+        RequireActor(actor).NativeState?.Publish(NativeInteractionObservation.TextId);
     }
 
     // $97 transfers to the generic conversation with the retained text ID.
     // The checked value is the actor's authoritative text, used by $9d.
     public override void EnterGenericNpc(string actor) =>
-        RequireActor(actor).PublishNativeScriptTextId();
+        RequireActor(actor).NativeState?.Publish(NativeInteractionObservation.TextId);
 
     protected virtual void BeforeAdvanceFrame()
     {

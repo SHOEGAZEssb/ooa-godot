@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
         link.Inventory.EquipB(0);
         var rom = SharedNativeEnemyReference(session.Rooms, link, EnemyId.Pincer);
         rom[0xcbca] = 0; // enable the ordinary collision scan.
-        rom[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(facing);
+        rom[0xd008] = (byte)OracleObjectMath.StrictCardinalDirectionIndex(facing);
         rom[0xd009] = (byte)(rom[0xd008] * 8);
         rom.InitializeWalkingAnimation();
         rom[0xcd00] = 1;

@@ -12,7 +12,7 @@ internal sealed partial class RaftInteractionRoomEntity : TransitionOffsetNode2D
     private readonly RaftBehavior _behavior;
     private readonly RoomEntityManager _owner;
     private readonly EnemyAnimationPlayer _animation;
-    private int _address;
+    private NativeInteractionState? _slot;
     private bool _finished;
 
     public Node2D Node => this;
@@ -20,21 +20,20 @@ internal sealed partial class RaftInteractionRoomEntity : TransitionOffsetNode2D
     {
         get
         {
-            if (!_finished && _address != 0 && Read(0) == 0) _finished = true;
+            if (!_finished && _slot is not null && Read(0) == 0) _finished = true;
             return _finished;
         }
     }
-    public bool NativeInitializationPending => !Finished && (_address == 0 || State == 0);
+    public bool NativeInitializationPending => !Finished && (_slot is null || State == 0);
     public int? NativeReconstructionSlot => _spawn.NativeReconstructionSlot;
-    public bool LinkRiding => !Finished && _address != 0 &&
-        _memory.ReadField("wLinkRidingObject") == _address >> 8;
+    public bool LinkRiding => !Finished && _slot is not null &&
+        _memory.ReadField("wLinkRidingObject") == Bound.Page;
     internal int State => Read(4);
     internal int Direction => Read(8);
-    internal Vector2 PrecisePosition => _address == 0 ? _spawn.Position.Floor() :
-        new(Read(0x0d) + Read(0x0c) / 256f, Read(0x0b) + Read(0x0a) / 256f);
+    internal Vector2 PrecisePosition => _slot is null ? _spawn.Position.Floor() :
+        _slot.Position;
     internal int AnimationIndex => _animation.AnimationIndex;
-    internal int NativeRenderOamFlags => (InteractionGraphicsHeaders.For(AssetRoot)
-        .GetInitialOamFlags(_behavior.InteractionId,Read(2)) & 0xf8) | _animation.BasePalette;
+    internal int NativeRenderOamFlags => InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(_behavior.InteractionId,Read(2), _animation.BasePalette);
 
     internal RaftInteractionRoomEntity(RaftInteractionSpawn spawn, OracleRoomData room,
         RaftBehavior behavior, OracleSaveData save, OracleRuntimeState memory, RoomEntityManager owner)
@@ -54,12 +53,12 @@ internal sealed partial class RaftInteractionRoomEntity : TransitionOffsetNode2D
 
     public void BindNativeInteractionSlot(int slot)
     {
-        if (_address != 0) throw new InvalidOperationException("INTERAC $e6 already owns a native slot.");
-        _address = ((0xd0 + slot) << 8) | 0x40;
+        if (_slot is not null) throw new InvalidOperationException("INTERAC $e6 already owns a native slot.");
+        _slot = new(_memory, slot);
         if (_spawn.NativeReconstructionSlot is { } restored)
         {
             if (restored != slot || !CanReconstruct(_memory, slot, _behavior))
-                throw new NotSupportedException($"INTERAC $e6 slot${_address:x4}: unsupported native debug binding.");
+                throw new NotSupportedException($"INTERAC $e6 slot${Bound.SlotAddress:x4}: unsupported native debug binding.");
             if (State != 0) RestoreAnimation();
             Position = PrecisePosition.Floor();
             Visible = (Read(0x1a) & 0x80) != 0;
@@ -68,15 +67,14 @@ internal sealed partial class RaftInteractionRoomEntity : TransitionOffsetNode2D
         // getFreeInteractionSlot does not clear retained bytes. Each producer
         // writes only its header, high XYZ and explicit direction copy.
         Write(0, 1); Write(1, _behavior.InteractionId); Write(2, _spawn.SubId);
-        Write(0x0b, OracleObjectPosition.HighByte(_spawn.Position.Y));
-        Write(0x0d, OracleObjectPosition.HighByte(_spawn.Position.X));
+        Bound.SetPositionHighBytes(_spawn.Position);
         Write(0x0f, _spawn.ZHigh);
         if (_spawn.Direction is { } direction) Write(8, direction);
     }
 
     public void ReleaseNativeInteractionSlot()
     {
-        if (_address == 0 || Finished) return;
+        if (_slot is null || Finished) return;
         Delete();
     }
 
@@ -98,7 +96,7 @@ internal sealed partial class RaftInteractionRoomEntity : TransitionOffsetNode2D
                 int dy = Math.Abs(((OracleObjectPosition.HighByte(player.PrecisePosition.Y) + 5) & 0xff) - Read(0x0b));
                 if (dx >= _behavior.MountRadius || dy >= _behavior.MountRadius ||
                     player.TopDownAirborne && ((player.TopDownAirZ & 0xff) < 0xfd || player.TopDownAirSpeedZ < 0)) break;
-                _memory.SetField("wLinkRidingObject", (byte)(_address >> 8));
+                _memory.SetField("wLinkRidingObject", (byte)(Bound.Page));
                 player.DisableInstruments(_behavior.InstrumentLockFrames);
                 Write(0x26, _behavior.InnerMountRadius); Write(0x27, _behavior.InnerMountRadius);
                 if (dx >= _behavior.InnerMountRadius || dy >= _behavior.InnerMountRadius) break;
@@ -115,7 +113,7 @@ internal sealed partial class RaftInteractionRoomEntity : TransitionOffsetNode2D
                 Delete();
                 return;
             default:
-                throw new NotSupportedException($"INTERAC $e6:${Read(2):x2} slot${_address:x4}: unsupported state${State:x2}.");
+                throw new NotSupportedException($"INTERAC $e6:${Read(2):x2} slot${Bound.SlotAddress:x4}: unsupported state${State:x2}.");
         }
         Position = PrecisePosition.Floor();
         PublishAnimation();
@@ -145,12 +143,12 @@ internal sealed partial class RaftInteractionRoomEntity : TransitionOffsetNode2D
 
     internal static bool CanReconstruct(OracleRuntimeState memory, int slot, RaftBehavior behavior)
     {
-        int at = 0xd040 + slot * 0x100;
-        if (memory.ReadWramByte(at) == 0 || memory.ReadWramByte(at + 1) != 0xe6 ||
-            memory.ReadWramByte(at + 2) > 2 || memory.ReadWramByte(at + 4) > 2 || memory.ReadWramByte(at + 8) > 3) return false;
-        if (memory.ReadWramByte(at + 4) == 0) return true;
-        int cursor = memory.ReadWramByte(at + 0x22) | memory.ReadWramByte(at + 0x23) << 8;
-        foreach (var frame in behavior.WaitingNativeFrames[memory.ReadWramByte(at + 8) & 1])
+        var stateBytes = new NativeInteractionState(memory, slot);
+        if (stateBytes[0x40] == 0 || stateBytes[0x41] != 0xe6 ||
+            stateBytes[0x42] > 2 || stateBytes[0x44] > 2 || stateBytes[0x48] > 3) return false;
+        if (stateBytes[0x44] == 0) return true;
+        int cursor = stateBytes.Word(0x62);
+        foreach (var frame in behavior.WaitingNativeFrames[stateBytes[0x48] & 1])
             if (frame.NextPointer == cursor) return true;
         return false;
     }
@@ -167,7 +165,7 @@ internal sealed partial class RaftInteractionRoomEntity : TransitionOffsetNode2D
             _animation.RestoreFrame(frame, Read(0x20));
             return;
         }
-        throw new NotSupportedException($"INTERAC $e6 slot${_address:x4}: unbound animation cursor${cursor:x4}.");
+        throw new NotSupportedException($"INTERAC $e6 slot${Bound.SlotAddress:x4}: unbound animation cursor${cursor:x4}.");
     }
 
     private void PublishAnimation()
@@ -178,12 +176,13 @@ internal sealed partial class RaftInteractionRoomEntity : TransitionOffsetNode2D
         Write(0x1e, frame.OamPointer & 0xff); Write(0x1f, frame.OamPointer >> 8);
     }
 
-    private int Read(int offset) => _address != 0 ? _memory.ReadWramByte(_address + offset) :
+    private NativeInteractionState Bound => _slot ??
         throw new InvalidOperationException("INTERAC $e6 requires its bound native slot.");
-    private void Write(int offset, int value) => _memory.SetWramByte(_address + offset, checked((byte)value));
+    private int Read(int offset) => Bound[0x40 + offset];
+    private void Write(int offset, int value) => Bound[0x40 + offset] = checked((byte)value);
     private void Delete()
     {
-        for (int offset = 0; offset < 0x40; offset++) Write(offset, 0);
+        Bound.Clear();
         _finished = true; Visible = false;
     }
 

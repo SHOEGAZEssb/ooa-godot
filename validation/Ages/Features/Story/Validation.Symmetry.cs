@@ -225,9 +225,9 @@ public sealed partial class ValidationRoot
         FailIf(!_player.TopDownAirborne || !_player.AcceptsGroundInteractionContact,
             "Ground interaction did not accept Link's descending low Feather arc.");
         var seed = _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(new Vector2(32, 96), Vector2I.Up,
-            new SeedSatchelDatabase(AgesGameContent.AssetRoot).Scent, 5));
+            SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Scent, 5));
         var beam = _entities.Spawn<SwordBeamEffect>(new SwordBeamSpawn(new Vector2(32, 96), ObjectDirection.Up));
-        var bomb = _entities.Spawn<BombEffect>(new BombSpawn(_player, new BombDatabase(AgesGameContent.AssetRoot).Data, 5, _ => { }));
+        var bomb = _entities.Spawn<BombEffect>(new BombSpawn(_player, BombDatabase.For(AgesGameContent.AssetRoot).Data, 5, _ => { }));
         StepRoomEventFrames(1);
         FailIf(nut.State != 3 || nut.Counter != 60 || _player.TopDownAirborne ||
             _entities.Entities<EmberSeedEffect>().Contains(seed) || _entities.Entities<SwordBeamEffect>().Contains(beam) ||
@@ -255,7 +255,7 @@ public sealed partial class ValidationRoot
         {
             for (int i = 0; i < 180 && !_dialogue.IsOpen; i++) StepRoomEventFrames(1);
             string message = commands.OfType<CutsceneShowTextCommand>().First(c => c.TextId == text).Message;
-            if (text == 0x2d2b) message = message.Replace("\\secret1", new LinkedGameNpcDatabase(AgesGameContent.AssetRoot).GenerateSecret(0x19, _saveData), StringComparison.Ordinal);
+            if (text == 0x2d2b) message = message.Replace("\\secret1", LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot).GenerateSecret(0x19, _saveData), StringComparison.Ordinal);
             FailIf(!_dialogue.IsOpen || _dialogue.CurrentMessage != DialogueBox.PlainText(message),
                 $"Symmetry secret expected TX_{text:x4}, got '{_dialogue.CurrentMessage}'.");
         }

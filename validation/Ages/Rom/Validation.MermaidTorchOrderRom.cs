@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
             placement[0xcc05] = 2; placement[0xcd00] = 0;
             placement.GeneratePlacementBuffer();
             placement.ParseObjectAddress(0x709b); // group5Map43ObjectData
-            var allocated = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(slot - 0xd040)/256];
+            var allocated = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (slot - 0xd040)/256);
             foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                 FailIf(!allocated.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != placement[slot + offset],
                     $"Original torch order placement {field} differs.");
@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
                         context+": controller state/cache/order/lifetime differs.");
                     if (!controller.Finished)
                     {
-                        var physical= TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(slot - 0xd040)/256];
+                        var physical= TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (slot - 0xd040)/256);
                         foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("substate",5), ("counter1",6) })
                             FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[slot + offset],
                                 $"{context}: native physical controller {field} differs.");

@@ -161,7 +161,7 @@ internal sealed partial class IronMaskCharacter : EnemyCharacter, ISwitchHookEne
         State=3; Substate=0;
     }
     public void CopySwitchHookPosition(Vector2 position,int zHigh)
-    { Position=position.Floor()+Position-Position.Floor(); ZFixed=(zHigh<<8)|(ZFixed&255); QueueRedraw(); }
+    { Position=OracleObjectMath.CopyPositionHighRetainingFraction(position, Position); ZFixed=(zHigh<<8)|(ZFixed&255); QueueRedraw(); }
     public void SwapSwitchHook() => Substate=2;
     public void ReleaseSwitchHook() { if (SwitchHookHeld) Substate=3; }
 }

@@ -110,7 +110,7 @@ internal sealed class RosaDate(SeasonsGameplaySession session, SeasonsTalkNpcDat
     private void SetPathPosition(Vector2 position, Vector2I direction)
     {
         session.Memory.SetField("wLinkPathIndex", (byte)_path.Index);
-        WriteByte(Direction, CarriedObjectMotion.DirectionIndex(direction));
+        WriteByte(Direction, OracleObjectMath.StrictCardinalDirectionIndex(direction));
         // checkUpdateFollowingLinkObject writes direction and high Y/X only.
         WriteByte(0x4b, unchecked((byte)Mathf.FloorToInt(position.Y)));
         WriteByte(0x4d, unchecked((byte)Mathf.FloorToInt(position.X)));

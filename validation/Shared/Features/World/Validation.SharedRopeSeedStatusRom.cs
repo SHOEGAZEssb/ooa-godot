@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
                     native.Word(enemy+14)!=0 || actor.Health!=native[enemy+0x29],
                     $"{game} Rope ${subId:x2}: the original must reach a grounded collidable state.");
                 int seedId = emberHit?ItemId.EmberSeed:ItemId.PegasusSeed;
-                FailIf(!new SeedSatchelDatabase(rooms.AssetRoot).TryGet(seedId,out var seed),
+                FailIf(!SeedSatchelDatabase.For(rooms.AssetRoot).TryGet(seedId,out var seed),
                     "Missing original seed.");
                 int collision = seed.Collision & ObjectCollisionFlags.TypeMask;
                 int damage = -unchecked((sbyte)seed.Damage);
@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
                     if (!alive) return;
                     if (actor.NativeVerticalSpeedApplicable)
                     {
-                        var fields = TasObjectSlots.Capture(session, link, true).Slots["enemy"][0].fields;
+                        var fields = TasObjectSlots.CaptureSlot(session, link, true, "enemy", 0).fields;
                         FailIf(fields["speed_z"] is not int velocity || velocity != unchecked((short)native.Word(enemy+0x14)),
                             $"{context}: visit {visit} actual stun vertical velocity differs.");
                     }

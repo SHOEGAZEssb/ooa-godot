@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
             int counter = puff.NativeAnimationCounter;
             if (puff.NativeState != 0 && puff.Visible)
             {
-                var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["part"][slots.RequireIndex(owner)];
+                var physical=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "part", slots.RequireIndex(owner));
                 foreach(var (field,offset) in new (string,int)[] {("visible_flags",0x1a),("oam_flags",0x1c)})
                     FailIf(!physical.fields.TryGetValue(field,out var render)||Convert.ToInt32(render)!=rom[address+offset],
                         $"Death puff actual {field} differs.");

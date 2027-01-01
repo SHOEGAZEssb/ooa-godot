@@ -60,7 +60,6 @@ internal sealed partial class HeadThwompBoss : EnemyCharacter
         Func<long> animationTick,
         Action initializeBossRoom)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         _room = room;
         _random = random;

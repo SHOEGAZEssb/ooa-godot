@@ -3,19 +3,15 @@ namespace Oracles;
 
 // Seasons dimitriState0/stateA. Common movement and mounting retain the shared D1 owner.
 internal sealed class SeasonsDimitriScriptedCompanionRoomEntity(NpcCharacter npc,OracleRuntimeState memory,
-    OracleSaveData save,Func<OracleRoomData> currentRoom,DimitriVisualDatabase visual,
+    OracleSaveData save,Func<OracleRoomData> currentRoom,CompanionVisualDatabase visual,
     Action<ScriptedCompanionRoomEntity,Player,bool> transfer)
-    :ScriptedCompanionRoomEntity(npc,SpecialObjectId.Dimitri,memory,currentRoom)
+    :ScriptedCompanionRoomEntity(npc,SpecialObjectId.Dimitri,memory,currentRoom,
+        visual.AssetRoot, visual.Animations, visual.SourceOffsets)
 {
-    protected override void UpdateNativeFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
+    protected override void UpdateNativeFrame(RoomEntityFrame frame, bool initializing)
     {
-        Npc.Position=OracleObjectMath.ToPixelPosition(NativeSpecialObjectPosition);
-        if(RoomInitialization is {Pending:true} initialization)
+        if (initializing)
         {
-            Vector2 position=NativeSpecialObjectPosition;
-            if(!initialization.Advance(ref position))return;
-            NativeSpecialObjectPosition=position;Finished=initialization.Rejected;
-            if(Finished)return;
             Memory.SetWramByte(0xd108,2);Memory.SetWramByte(0xd109,2);Npc.SetActive(true);
             if((save.ReadField("wDimitriState") & SeasonsCompanionInteraction.DimitriTutorial)!=0)
             {
@@ -41,15 +37,4 @@ internal sealed class SeasonsDimitriScriptedCompanionRoomEntity(NpcCharacter npc
         }
         PublishAnimation();
     }
-    private void SetAnimation(int animation)
-    {
-        if((uint)animation>=visual.Animations.Length)throw new NotSupportedException($"dimitri.s: Seasons animation${animation:x2} has no imported stream.");
-        Npc.SetScriptAnimation(visual.Animations[animation],visual.SourceOffsets[animation]);
-        Memory.SetWramByte(0xd130,(byte)animation);PublishAnimation();
-    }
-    private void SetVisible(byte visible)
-    {Memory.SetWramByte(0xd11a,visible);Npc.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(visible),withTerrainEffects:(visible&0x40)!=0);}
-    private void PublishAnimation()
-    {CompanionNativeAnimationDatabase.For(visual.AssetRoot).PublishAnimation(Memory,SpecialObjectId.Dimitri,
-        Memory.ReadWramByte(0xd130),Npc.CurrentAnimationFrame,Npc.CurrentAnimationCounter,Npc.CurrentAnimationParameter);}
 }

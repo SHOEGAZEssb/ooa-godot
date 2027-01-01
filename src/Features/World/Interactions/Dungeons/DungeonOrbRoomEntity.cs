@@ -36,15 +36,9 @@ internal sealed partial class DungeonOrbRoomEntity : TransitionOffsetNode2D,
     internal int ToggleMask => _toggleMask;
     internal int? NativeSubId { get; }
     internal bool Initialized => _initialized;
-    internal int NativeVisibleFlags { get; private set; }
+    // fixed source draw bucket; scroll rejection clears the same local visibility.
+    internal int NativeVisibleFlags => _initialized && Visible ? 0x82 : 0;
 
-    // drawAllSprites clears the complete visible byte when the outgoing
-    // part crosses the original scroll draw boundary.
-    internal override void ClearNativeScrollVisibility()
-    {
-        NativeVisibleFlags = 0;
-        base.ClearNativeScrollVisibility();
-    }
     internal int Palette { get; private set; } = 1;
     internal int HitLockout => _hitLockout;
     internal bool PendingHit => _pending;
@@ -116,15 +110,7 @@ internal sealed partial class DungeonOrbRoomEntity : TransitionOffsetNode2D,
         Name = $"DungeonOrb_{group}_{room:x2}_{packedPosition:x2}";
         Position = Point(packedPosition);
         ZIndex = ObjectDrawPriority.BehindLinkZIndex;
-        _animation = new EnemyAnimationPlayer(this, visual.Animations.Length);
-        _animation.Load(
-            EnemyVisualSource.LoadComposite(visual.Sprites, visual.AssetRoot),
-            visual.Animations,
-            visual.TileBase,
-            visual.Palette,
-            sourceGrayscaleInverted: visual.SourceGrayscaleInverted,
-            paletteVariants: [1, 2]);
-        _animation.SetAnimation(0);
+        _animation = visual.CreateAnimationPlayer(this, 0, paletteVariants: [1, 2]);
         Visible = false;
     }
 
@@ -142,9 +128,8 @@ internal sealed partial class DungeonOrbRoomEntity : TransitionOffsetNode2D,
             _room.SetPositionTileAndCollision(Position, _orbData.BackgroundTile,
                 _orbData.TileCollision, _animationTick(), preserveRenderedTile: true);
             Palette = IsOn ? 2 : 1;
-            NativeVisibleFlags = 0x82;
-            ZIndex = ObjectDrawPriority.FromVisible(NativeVisibleFlags);
-            Visible = (NativeVisibleFlags & 0x80) != 0;
+            ZIndex = ObjectDrawPriority.FromVisible(0x82);
+            Visible = true;
         }
         return ScreenTransitionPresentation.Visible;
     }
@@ -192,7 +177,7 @@ internal sealed partial class DungeonOrbRoomEntity : TransitionOffsetNode2D,
         ICollection<RoomEntitySpawn> spawns)
     {
         if (seedItem == ItemId.MysterySeed) throw new InvalidOperationException("PART_ORB $03 requires Mystery's live collision type.");
-        return new SeedSatchelDatabase(AssetRoot).TryGet(seedItem, out var seed)
+        return SeedSatchelDatabase.For(AssetRoot).TryGet(seedItem, out var seed)
             ? ApplySeedCollision(hitbox, sourcePosition, seed, seed.Collision & ObjectCollisionFlags.TypeMask, spawns).Effect : SeedHitResult.None;
     }
 

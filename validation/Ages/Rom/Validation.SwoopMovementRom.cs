@@ -159,7 +159,7 @@ public sealed partial class ValidationRoot
         _runtimeState.SetField("wScrollMode", 8);
         boss.PrepareForScreenTransition([]);
         F1Enemy(native);
-        var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][page];
+        var slot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", page);
         FailIf(!slot.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[0xd080],
             "Swoop initialization must retain the physical enabled byte for normal native dispatch.");
         int request = _runtimeState.FieldAddress("wEnemyIDToLoadExtraGfx");

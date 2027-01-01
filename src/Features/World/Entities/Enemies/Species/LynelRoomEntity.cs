@@ -34,8 +34,8 @@ internal sealed class LynelRoomEntity(LynelCharacter enemy, EnemyCombatSourceDes
     {
         Entity.UpdateFrame(frame.Player.EnemyContactPosition, frame.ScentSeedTarget, frame.Counter,
             () => owner.TryCreatePart(new LynelBeamSpawn(Entity.Position, Entity.Angle, Entity.ZFixed >> 8)));
-        if (Entity.BurnKilled && CombatDescriptor.Combat.CreateDeathPuff() is { } puff)
-            spawns.Add(puff with { DecrementsRoomCount = CombatDescriptor.CountsAsEnemy });
+        if (Entity.BurnKilled)
+            QueueCountedDeathPuff(spawns);
     }
     public void SetLinkSwordState(SwordActionState state, int level, int? itemCollisionType = null) =>
         _swordCollision = itemCollisionType ?? SwordCollision.Type(state, level);

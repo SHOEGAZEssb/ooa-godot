@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedBeamosGraphicsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-        WithGameplayCheckpoint(game, (root, batched) =>
+        WithGameplayCheckpoint(game, root =>
         {
             var session = root._gameplaySession!;
             var world = session.Entities;
@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
             foreach (var pair in placed)
             {
                 int address = 0xd080 + pair.Index*256;
-                var slot = TasObjectSlots.Capture(session, player, true).Slots["enemy"][pair.Index];
+                var slot = TasObjectSlots.CaptureSlot(session, player, true, "enemy", pair.Index);
                 bool known = slot.fields.TryGetValue("enabled", out var enabled);
                 FailIf(original[address+1] != EnemyId.Beamos ||
                     !known || Convert.ToInt32(enabled) != original[address],
@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
                 native.AdvanceEnemies(world.FrameCounter);
                 FailIf(actor.State != native[0xd084] || actor.Health != native[0xd0a9] || world.Random.CurrentBytes != (native[0xff94], native[0xff95]),
                     $"{game}: Beamos initialization must retain the real native state and RNG.");
-                var physical = TasObjectSlots.Capture(session,player,true).Slots["enemy"][0];
+                var physical = TasObjectSlots.CaptureSlot(session,player,true, "enemy", 0);
                 FailIf(!physical.fields.TryGetValue("visible_flags",out var draw) || Convert.ToInt32(draw) != native[0xd09a],
                     $"{game}: Beamos source draw flags {draw}/{native[0xd09a]:x2} differ.");
                 FailIf(memory.ReadWramByte(cursor) != native.ReadNativeByte(cursor) ||

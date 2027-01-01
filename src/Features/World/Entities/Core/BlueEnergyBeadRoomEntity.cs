@@ -13,7 +13,8 @@ internal sealed partial class BlueEnergyBeadRoomEntity : DungeonInteractionVisua
     private readonly Vector2I _center;
     private readonly bool _outgoing;
     private OracleObjectPosition _position;
-    private int _slotAddress, _nativeDirection;
+    private NativeObjectSlotBytes? _slot;
+    private int _nativeDirection;
     internal int Index { get; }
     internal bool Initialized { get; private set; }
     internal bool FlightActive { get; private set; }
@@ -33,7 +34,7 @@ internal sealed partial class BlueEnergyBeadRoomEntity : DungeonInteractionVisua
     internal int NativeAnimationCounter => AnimationCounter;
     internal int NativeAnimationParameter => AnimationParameter;
     internal int? NativeAnimationPointer => Initialized ? AnimationNativeCursor : null;
-    internal int NativeVisibleFlags { get; private set; }
+    internal int NativeVisibleFlags => Initialized && Visible ? 0x80 : 0;
     // partData $53 has only palette bits; partCode53 never changes them.
     internal int NativeRenderOamFlags => AnimationBasePalette;
     public Node2D Node => this;
@@ -64,9 +65,9 @@ internal sealed partial class BlueEnergyBeadRoomEntity : DungeonInteractionVisua
 
     public void BindPartSlot(int slot)
     {
-        _slotAddress = 0xd0c0 + slot * 0x100;
+        _slot = NativeObjectSlotBytes.ForPool(_runtime, NativeObjectPool.Part, slot);
         // getFreePartSlot publishes enabled=$01 before the state-zero visit.
-        _runtime.SetWramByte(_slotAddress, 1);
+        _slot.Value.Write(0, 1);
     }
 
     public void OnRetired() => Retire();
@@ -76,22 +77,9 @@ internal sealed partial class BlueEnergyBeadRoomEntity : DungeonInteractionVisua
         if (Finished) return;
         // partDelete clears the page immediately, before the next slot
         // allocation can reuse it. Late removal must not clear a successor.
-        if (_slotAddress != 0)
-            for (int offset = 0; offset < 0x40; offset++) _runtime.SetWramByte(_slotAddress + offset, 0);
+        _slot?.Clear();
         Finished = true;
-        SetNativeVisibility(false);
-    }
-
-    private void SetNativeVisibility(bool visible)
-    {
-        NativeVisibleFlags = visible ? NativeVisibleFlags | 0x80 : NativeVisibleFlags & 0x7f;
-        Visible = visible;
-    }
-
-    internal override void ClearNativeScrollVisibility()
-    {
-        NativeVisibleFlags = 0;
-        base.ClearNativeScrollVisibility();
+        Visible = false;
     }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
@@ -105,7 +93,7 @@ internal sealed partial class BlueEnergyBeadRoomEntity : DungeonInteractionVisua
             // later selects its direction-specific animation.
             SetAnimation(0);
             Initialized = true;
-            _runtime.SetWramByte(_slotAddress, (byte)(_runtime.ReadWramByte(_slotAddress) | 0x80));
+            _slot!.Value.Write(0, _slot.Value.Read(0) | 0x80);
             _runtime.SetWramByte(data.DeleteAddress, 0);
             ResetDelay();
             return;
@@ -130,13 +118,13 @@ internal sealed partial class BlueEnergyBeadRoomEntity : DungeonInteractionVisua
                 (ushort)((((_center.X + offset.X) & 255) << 8) | (_position.XFixed & 255)));
             Position = _position.PixelPosition;
             FlightActive = true;
-            SetNativeVisibility(true);
+            Visible = true;
             return;
         }
         _position = NativeObjectMovement.ApplySpeed(_runtime, _position, NativeSpeed, NativeAngle);
         Position = _position.PixelPosition;
         AdvanceAnimation();
-        if (AnimationParameter == 0xff) { FlightActive = false; SetNativeVisibility(false); ResetDelay(); }
+        if (AnimationParameter == 0xff) { FlightActive = false; Visible = false; ResetDelay(); }
         QueueRedraw();
     }
 

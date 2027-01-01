@@ -72,6 +72,31 @@ public sealed partial class ValidationRoot
                 cases++;
             }
         }
+        // The shared host high-coordinate copy is deliberately not the wrapping
+        // fresh-slot routine. Existing recipients keep their low coordinates.
+        foreach (int high in new[] { -257, -1, 0, 0x7f, 0x80, 0xff, 0x100 })
+        for (int fraction = 0; fraction < 256; fraction++)
+        {
+            Vector2 source = new(high + 0.75f, -high + 0.25f);
+            Vector2 recipient = new(-64 + fraction / 256f, 64 + (255 - fraction) / 256f);
+            Vector2 expected = new(high + fraction / 256f, -high + (255 - fraction) / 256f);
+            FailIf(OracleObjectMath.CopyPositionHighRetainingFraction(source, recipient) != expected,
+                $"High-coordinate copy lost retained fraction or wrapped host coordinates: {source}, {recipient}.");
+            Vector2 wrapped = new(unchecked((byte)high) + fraction / 256f,
+                unchecked((byte)-high) + (255 - fraction) / 256f);
+            FailIf(OracleObjectMath.CopyWrappedPositionHighRetainingFraction(source, recipient) != wrapped,
+                $"Wrapped native high-coordinate copy lost byte wrap or retained fractions: {source}, {recipient}.");
+            Vector2 xOnly = recipient, yOnly = recipient;
+            OracleObjectMath.SetCoordinateHighRetainingFraction(ref xOnly, true, high);
+            OracleObjectMath.SetCoordinateHighRetainingFraction(ref yOnly, false, -high);
+            FailIf(xOnly != new Vector2(expected.X, recipient.Y) || yOnly != new Vector2(recipient.X, expected.Y),
+                $"Single high-coordinate copy changed the wrong axis or lost fraction: {recipient}.");
+        }
+        // Preserve the exact float operation order at non-native fractions as well.
+        Vector2 fractionalSource = new(-1.12345f, 255.1123f), fractionalRecipient = new(0.11345f, -129.12345f);
+        FailIf(OracleObjectMath.CopyPositionHighRetainingFraction(fractionalSource, fractionalRecipient) !=
+            fractionalSource.Floor() + fractionalRecipient - fractionalRecipient.Floor(),
+            "High-coordinate copy changed host floating-point operation order.");
         GD.Print($"Validated {cases} clean-ROM movement cases: all supported speed/angle/fraction combinations, wrapping, slots and raw speeds.");
     }
 

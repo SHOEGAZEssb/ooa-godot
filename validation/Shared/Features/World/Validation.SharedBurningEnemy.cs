@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedWizzrobeBurnReleaseRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var world = session.Entities;
@@ -135,7 +135,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedWizzrobeHoleRecoilRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!; var world = session.Entities;
                 var player = root._scene.Player;

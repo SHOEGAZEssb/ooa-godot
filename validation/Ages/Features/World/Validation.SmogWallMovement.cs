@@ -6,7 +6,7 @@ public partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateSmogWallMovement()
     {
-        var data = new SmogWallDatabase();
+        var data = SmogWallDatabase.Shared;
         var memory = OracleRuntimeState.CreateInitialized(OracleGame.Ages);
         var velocityOwner = new ValidationMovementCharacter();
         velocityOwner.BindMovementMemory(memory);

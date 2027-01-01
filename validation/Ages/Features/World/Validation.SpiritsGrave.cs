@@ -80,7 +80,7 @@ public sealed partial class ValidationRoot
         Image energyBeadSource = OracleGraphicsCache.LoadImage(
             AgesGameContent.AssetRoot + "gfx/spr_circlebeads.png");
         using Texture2D energyBeadFirstTexture =
-            OracleOamCompositor.BuildOamTextureUncachedForValidation(
+            BuildUncachedOamTexture(
                 energyBeadSource,
                 energyBeadAnimations[0].Frames[0].EncodedOam,
                 energyBead.TileBase,
@@ -216,7 +216,7 @@ public sealed partial class ValidationRoot
         EmberSeedEffect wallSeed = _entities.Spawn<EmberSeedEffect>(
             new EmberSeedSpawn(
                 burnableWallCenter + new Vector2(0, 10),
-                Vector2I.Up, new SeedSatchelDatabase(AgesGameContent.AssetRoot).Ember, 4));
+                Vector2I.Up, SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Ember, 4));
         StepEntities(67);
         FailIf(
             !wallSeed.Finished ||
@@ -1796,12 +1796,6 @@ public sealed partial class ValidationRoot
         PrepareRoom(0x11);
         DungeonEssence essence =
             _entities.Entities<DungeonEssence>().Single();
-        using Image liveEnergyBeadImage = essence.EnergyBeadTexture(0).GetImage();
-        FailIf(
-            !liveEnergyBeadImage.GetData().AsSpan().SequenceEqual(
-            energyBeadFirstImage.GetData()),
-            "The live Eternal Spirit energy-bead compositor ignored " +
-            "spr_circlebeads' white-background source polarity.");
         bool observedHiddenGlow = false;
         bool observedVisibleGlowAfterToggle = false;
         for (int frame = 0; frame < 8; frame++)
@@ -1841,22 +1835,33 @@ public sealed partial class ValidationRoot
         _player.AdvanceApplicationUpdate();
         FailIf(!_player.IsHoldingItemTwoHands, "State04 initialization must select the two-hand pose.");
         _dialogue.Close();
+        bool checkedLiveEnergyBeadTexture = false;
         bool[] observedEnergyBead = new bool[8];
         bool[] observedEnergyBeadRestart = new bool[8];
         for (int frame = 0; frame < 64; frame++)
         {
             StepEntities();
             _roomEvents.Update(update);
+            var beads = _entities.Entities<BlueEnergyBeadRoomEntity>();
+            if (!checkedLiveEnergyBeadTexture && beads.FirstOrDefault(bead =>
+                    bead.Index == 0 && bead.Initialized && !bead.FlightActive) is { } firstBead)
+            {
+                // The live PART's state-zero animation owns this texture before its first flight.
+                using Image liveEnergyBeadImage = firstBead.CurrentTexture.GetImage();
+                FailIf(!liveEnergyBeadImage.GetData().AsSpan().SequenceEqual(energyBeadFirstImage.GetData()),
+                    "The actual Eternal Spirit energy-bead compositor ignored the source polarity.");
+                checkedLiveEnergyBeadTexture = true;
+            }
             for (int index = 0; index < observedEnergyBead.Length; index++)
             {
-                if (essence.EnergyBeadVisible(index))
+                if (beads.Any(bead => bead.Index == index && !bead.Finished && bead.Visible))
                     observedEnergyBead[index] = true;
                 else if (observedEnergyBead[index])
                     observedEnergyBeadRestart[index] = true;
             }
         }
         FailIf(
-            !essence.SwirlActive ||
+            !essence.SwirlActive || !checkedLiveEnergyBeadTexture ||
             observedEnergyBead.Any(observed => !observed) ||
             observedEnergyBeadRestart.Any(observed => !observed),
             "The Eternal Spirit's eight inward energy beads did not consume " +

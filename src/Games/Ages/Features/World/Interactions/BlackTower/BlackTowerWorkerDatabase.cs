@@ -4,6 +4,8 @@ namespace Oracles;
 /// <summary>Native worker metadata and imported script streams shared by Black Tower interactions.</summary>
 internal sealed class BlackTowerWorkerDatabase
 {
+    private static readonly Lazy<BlackTowerWorkerDatabase> LazyShared = new(() => new());
+    internal static BlackTowerWorkerDatabase Shared => LazyShared.Value;
 
     private readonly Dictionary<int, string> _texts = new();
     private readonly Lookup<string, int> _selectors =
@@ -20,20 +22,10 @@ internal sealed class BlackTowerWorkerDatabase
         AgesGameContent.AssetRoot + "cutscenes/black_tower_blocker_move_commands.tsv");
     internal IReadOnlyList<CutsceneCommand> PatrolCommands { get; } = CutsceneCommandCatalog.Load(
         AgesGameContent.AssetRoot + "cutscenes/black_tower_patrol_commands.tsv");
-    public BlackTowerWorkerDatabase()
+    private BlackTowerWorkerDatabase()
     {
-        GeneratedTable texts = GeneratedTable.Load(
-            AgesGameContent.AssetRoot + "objects/black_tower_texts.tsv",
-            new GeneratedTableSchema(
-                "lower Black Tower text",
-                GeneratedTableKeySemantics.Unique,
-                ["text-id", "utf8-base64"],
-                ["text-id"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in texts.Rows)
-        {
-            _texts.Add(row.HexWord(0), row.Base64Utf8(1));
-        }
+        GeneratedTable.AddTextEntries(AgesGameContent.AssetRoot + "objects/black_tower_texts.tsv",
+            "lower Black Tower text", _texts, textColumn: "utf8-base64");
 
         GeneratedTable selectors = GeneratedTable.Load(
             AgesGameContent.AssetRoot + "objects/black_tower_selectors.tsv",
@@ -77,18 +69,7 @@ internal sealed class BlackTowerWorkerDatabase
                 row.UnsignedDecimal(3), row.RequiredString(4)));
         }
 
-        GeneratedTable constants = GeneratedTable.Load(
-            AgesGameContent.AssetRoot + "objects/black_tower_constants.tsv",
-            new GeneratedTableSchema(
-                "lower Black Tower constants",
-                GeneratedTableKeySemantics.Unique,
-                ["key", "value"],
-                ["key"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in constants.Rows)
-        {
-            _constants.Add(row.RequiredString(0), row.Decimal(1));
-        }
+        GeneratedTable.AddDecimalConstants(AgesGameContent.AssetRoot + "objects/black_tower_constants.tsv", "lower Black Tower constants", _constants);
 
         if (_texts.Count != 16 || _selectors.Count != 4 ||
             SelectorCount("pickaxe-animation") != 8 ||

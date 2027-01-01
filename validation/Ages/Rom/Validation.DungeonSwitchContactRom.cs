@@ -72,7 +72,7 @@ public partial class ValidationRoot
                         $"{context}: part lifetime/lockout/shared switch state differs: runtime={part.HitLockout}/${_entities.RuntimeState.ReadWramByte(AgesGameContent.SwitchStateAddress):x2}, native={unchecked((sbyte)rom[0xd0eb])}/${rom[0xcdd3]:x2}, hit=${rom[0xd0ea]:x2}, state=${rom[0xd0c4]:x2}.");
                     if (!part.Finished)
                     {
-                        var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][0];
+                        var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "part", 0);
                         var fields = new System.Collections.Generic.Dictionary<string,int>
                         {
                             ["enabled"]=rom[0xd0c0], ["id"]=rom[0xd0c1], ["subid"]=rom[0xd0c2], ["state"]=rom[0xd0c4],

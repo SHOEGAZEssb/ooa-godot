@@ -216,7 +216,7 @@ internal sealed class TingleEvent : RoomCutsceneCommandHost, IRoomEvent
         if (handler.StartsWith("GenerateSecret:", StringComparison.Ordinal))
         {
             int index = Convert.ToInt32(handler[15..], 16);
-            _returnSecret = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot).GenerateSecret(index, Context.Rooms.SaveData);
+            _returnSecret = LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot).GenerateSecret(index, Context.Rooms.SaveData);
             return;
         }
         throw UnsupportedCommand($"run '{handler}'");

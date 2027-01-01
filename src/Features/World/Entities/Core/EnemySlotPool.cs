@@ -4,12 +4,13 @@ namespace Oracles;
 // Occupancy is independent of wNumEnemies and includes declarations without a presenter.
 internal sealed class EnemySlotPool(OracleRuntimeState? memory = null)
 {
-	internal const int Capacity = 16;
-	private readonly Slot[] _slots = new Slot[Capacity];
+	internal const int Capacity = NativeSlotRegistry.Capacity;
+	private readonly NativeSlotRegistry _owners = new();
+	private readonly Reservation[] _reservations = new Reservation[Capacity];
 
-	internal int ReservedCount => _slots.Count(slot => slot.Reserved);
-	internal bool IsReserved(int index) => index is >= 0 and < Capacity && _slots[index].Reserved;
-	internal bool NativeEnabledKnown(int index) => index is >= 0 and < Capacity && _slots[index].NativeEnabledKnown;
+	internal int ReservedCount => _reservations.Count(slot => slot.Reserved);
+	internal bool IsReserved(int index) => index is >= 0 and < Capacity && _reservations[index].Reserved;
+	internal bool NativeEnabledKnown(int index) => index is >= 0 and < Capacity && _reservations[index].NativeEnabledKnown;
 
 	// objectDataOp6/7 publish the checked placement index after allocation;
 	// op9's getFreeEnemySlot_uncounted leaves the same known index-zero byte.
@@ -26,48 +27,43 @@ internal sealed class EnemySlotPool(OracleRuntimeState? memory = null)
 	{
 		if (!IsReserved(index) || memory is null || enabled == 0)
 			throw new InvalidOperationException("Native enabled requires a live physical allocation.");
-		memory.SetWramByte(0xd080 + index * 0x100, enabled);
-		_slots[index].NativeEnabledKnown = true;
+		EnabledBytes(index).Write(0, enabled);
+		_reservations[index].NativeEnabledKnown = true;
 	}
 
 	internal byte? ReadPublishedEnabled(IRoomEntity entity)
 	{
 		int index = IndexOf(entity);
-		return NativeEnabledKnown(index) ? memory!.ReadWramByte(0xd080 + index * 0x100) : null;
+		return NativeEnabledKnown(index) ? (byte)EnabledBytes(index).Read(0) : null;
 	}
+	private NativeObjectSlotBytes EnabledBytes(int index) => NativeObjectSlotBytes.ForPool(memory!, NativeObjectPool.Enemy, index);
+
 	// Only the still-bound source may transfer its published enabled byte.
 	internal byte? ReadPublishedEnabled(EnemyCharacter source)
 	{
 		for (int index = 0; index < Capacity; index++)
-			if (ReferenceEquals(_slots[index].Entity?.PresentationNode, source))
-				return NativeEnabledKnown(index) ? memory!.ReadWramByte(0xd080 + index * 0x100) : null;
+			if (ReferenceEquals(_owners.At(index)?.PresentationNode, source))
+				return NativeEnabledKnown(index) ? (byte)EnabledBytes(index).Read(0) : null;
 		return null;
 	}
 
-	internal IRoomEntity? At(int index) => index is >= 0 and < Capacity ? _slots[index].Entity : null;
-	internal IRoomEntity? Resolve(int index) => At(index) is { } entity &&
-		entity is not IRoomEntityLifetime { Finished: true } ? entity : null;
-
-	internal int IndexOf(IRoomEntity entity)
-	{
-		for (int index = 0; index < Capacity; index++)
-			if (ReferenceEquals(_slots[index].Entity, entity)) return index;
-		return -1;
-	}
+	internal IRoomEntity? At(int index) => _owners.At(index);
+	internal IRoomEntity? Resolve(int index) => _owners.Resolve(index);
+	internal int IndexOf(IRoomEntity entity) => _owners.IndexOf(entity);
 
 	internal int FindFree(int first = 0)
 	{
 		if (first is < 0 or > Capacity) throw new ArgumentOutOfRangeException(nameof(first));
 		for (int index = first; index < Capacity; index++)
-			if (!_slots[index].Reserved) return index;
+			if (!_reservations[index].Reserved) return index;
 		return -1;
 	}
 
 	internal bool Reserve(int index)
 	{
 		if (index is < 0 or >= Capacity) throw new ArgumentOutOfRangeException(nameof(index));
-		if (_slots[index].Reserved) return false;
-		_slots[index].Reserved = true;
+		if (_reservations[index].Reserved) return false;
+		_reservations[index].Reserved = true;
 		return true;
 	}
 
@@ -77,7 +73,7 @@ internal sealed class EnemySlotPool(OracleRuntimeState? memory = null)
 			throw new InvalidOperationException($"getFreeEnemySlot: duplicate or invalid enemy slot ${index:x2}.");
 		if (entity is not null && IndexOf(entity) >= 0)
 			throw new InvalidOperationException($"getFreeEnemySlot: {entity.GetType().Name} already owns an ENEMY slot.");
-		ref Slot slot = ref _slots[index];
+		ref Reservation slot = ref _reservations[index];
 		if (slot.Counter1 != 0)
 		{
 			if (entity is not INativeEnemyCounter1RoomEntity counter)
@@ -87,7 +83,7 @@ internal sealed class EnemySlotPool(OracleRuntimeState? memory = null)
 			slot.Counter1 = 0;
 		}
 		Reserve(index);
-		slot.Entity = entity;
+		_owners.Set(index, entity);
 		if (entity is INativeEnemySlotRoomEntity native) native.BindEnemySlot(index, Resolve);
 		// kingMoblin_state0 and vire_mainForm_stateF spawn children through getFreeEnemySlot_uncounted.
 		if (memory is not null && (entity is KingMoblinMinionRoomEntity or SeedTreeControllerRoomEntity ||
@@ -107,65 +103,60 @@ internal sealed class EnemySlotPool(OracleRuntimeState? memory = null)
 	internal void Release(int index)
 	{
 		if (index is < 0 or >= Capacity) throw new ArgumentOutOfRangeException(nameof(index));
-		if (_slots[index].NativeEnabledKnown)
+		if (_reservations[index].NativeEnabledKnown)
 		{
 			// enemyDelete clears enabled before a later slot may reuse it.
-			memory!.SetWramByte(0xd080 + index * 0x100, 0);
-			_slots[index].NativeEnabledKnown = false;
+			EnabledBytes(index).Write(0, 0);
+			_reservations[index].NativeEnabledKnown = false;
 		}
-		_slots[index].Entity = null;
-		_slots[index].Reserved = _slots[index].Outgoing = false;
+		_owners.Set(index, null);
+		_reservations[index].Reserved = _reservations[index].Outgoing = false;
 	}
 
 	internal void Retire(IRoomEntity entity)
 	{
 		int index = IndexOf(entity);
 		if (index < 0) return;
-		_slots[index].Entity = null;
+		_owners.Set(index, null);
 		if (entity is INativeEnemySlotRoomEntity native) native.ReleaseEnemySlot();
 		if (entity is INativeEnemyCounter1RoomEntity { RetainsCounter1AfterDeletion: true } counter)
-			_slots[index].Counter1 = checked((byte)counter.Counter1);
+			_reservations[index].Counter1 = checked((byte)counter.Counter1);
 		Release(index);
 	}
 
-	internal void ClearRetainedCounter(int index) => _slots[index].Counter1 = 0;
+	internal void ClearRetainedCounter(int index) => _reservations[index].Counter1 = 0;
 
 	internal void BeginScroll()
 	{
 		ClearOutgoingReservations();
 		for (int index = 0; index < Capacity; index++)
-			_slots[index].Outgoing = _slots[index].Reserved && _slots[index].Entity is null;
+			_reservations[index].Outgoing = _reservations[index].Reserved && _owners.At(index) is null;
 	}
 
 	internal void ClearOutgoingReservations()
 	{
 		for (int index = 0; index < Capacity; index++)
-			if (_slots[index].Outgoing) Release(index);
+			if (_reservations[index].Outgoing) Release(index);
 	}
 
-	internal IEnumerable<ObjectSlot> OccupiedSlots()
-	{
-		// read each physical slot when reached: later births run now, earlier reuse waits.
-		for (int index = 0; index < Capacity; index++)
-			if (_slots[index].Entity is { } entity) yield return new(entity, index);
-	}
+	internal IEnumerable<ObjectSlot> OccupiedSlots() => _owners.OccupiedSlots();
 
 	internal IEnumerable<int> ReservedSlots()
 	{
 		for (int index = 0; index < Capacity; index++)
-			if (_slots[index].Reserved) yield return index;
+			if (_reservations[index].Reserved) yield return index;
 	}
 
 	internal void Clear()
 	{
 		for (int index = 0; index < Capacity; index++)
-			if (_slots[index].NativeEnabledKnown) Release(index);
-		Array.Clear(_slots);
+			if (_reservations[index].NativeEnabledKnown) Release(index);
+		Array.Clear(_reservations);
+		_owners.Clear();
 	}
 
-	private struct Slot
+	private struct Reservation
 	{
-		internal IRoomEntity? Entity;
 		internal bool Reserved, Outgoing, NativeEnabledKnown;
 		internal byte Counter1;
 	}

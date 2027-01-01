@@ -4,8 +4,8 @@ namespace Oracles;
 // parentItemCheckButtonPressed and updateParentItemButtonAssignment_body.
 internal static class ParentItemButtons
 {
-    internal static int Read(OracleRuntimeState memory, int slot) => memory.ReadWramByte(Address(slot));
-    internal static void Set(OracleRuntimeState memory, int slot, int buttons) => memory.SetWramByte(Address(slot), checked((byte)buttons));
+    internal static int Read(OracleRuntimeState memory, int slot) => NativeObjectSlotBytes.ForParentItem(memory, slot).Read(3);
+    internal static void Set(OracleRuntimeState memory, int slot, int buttons) => NativeObjectSlotBytes.ForParentItem(memory, slot).WriteChecked(3, buttons);
     internal static void SetAction(OracleRuntimeState memory, int slot, string? action) => Set(memory, slot, action switch
     {
         null => 0, "attack" => 1, "item" => 2,
@@ -22,6 +22,5 @@ internal static class ParentItemButtons
             Set(memory, index + 2, parent.Enabled == 0 ? 0 : parent.Id == secondary ? 2 : parent.Id == primary ? 1 : 0);
         }
     }
-    private static int Address(int slot) => slot is >= 2 and <= 5 ? ((0xd0 + slot) << 8) | 3 :
-        throw new ArgumentOutOfRangeException(nameof(slot), "Native parent slot must be $02-$05.");
+
 }

@@ -4,6 +4,8 @@ namespace Oracles;
 
 internal sealed class GoronCaveDatabase
 {
+    private static readonly Lazy<GoronCaveDatabase> LazyShared = new(() => new());
+    internal static GoronCaveDatabase Shared => LazyShared.Value;
     internal IReadOnlyList<CutsceneCommand> Commands { get; } =
         CutsceneCommandCatalog.Load(AgesGameContent.AssetRoot + "cutscenes/goron_cave_commands.tsv");
     private readonly Dictionary<string, GeneratedTableRow> _rows = new();
@@ -12,7 +14,7 @@ internal sealed class GoronCaveDatabase
     private readonly int[][] _danceAnimationCursors = new int[9][];
     private readonly Dictionary<int, int> _supportScriptCursors = new();
 
-    internal GoronCaveDatabase()
+    private GoronCaveDatabase()
     {
         var table = GeneratedTable.Load(AgesGameContent.AssetRoot + "cutscenes/goron_cave_data.tsv",
             new GeneratedTableSchema("Goron cave", GeneratedTableKeySemantics.Unique,

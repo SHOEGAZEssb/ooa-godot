@@ -366,7 +366,7 @@ public sealed partial class ValidationRoot
         StepGameplayUpdates(2, Vector2.Zero, afterUpdate: () =>
         {
             girlRom.AdvanceInteractions(_entities.FrameCounter);
-            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][girlIndex];
+            var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", girlIndex);
             foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                 FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != girlRom[girlAddress + offset],
                     $"Past girl actual {field} differs from original.");
@@ -414,7 +414,7 @@ public sealed partial class ValidationRoot
                     original[address + 2] = (byte)record.SubId; original[address + 3] = (byte)record.Var03;
                     original[address + 0x0b] = (byte)animal.Npc.Position.Y; original[address + 0x0d] = (byte)animal.Npc.Position.X;
                     original.AdvanceInteractions(_entities.FrameCounter);
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
                     foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("var03",3), ("state",4) })
                     {
                         if (offset == 3 && record.Id == 0x4b) continue;
@@ -512,12 +512,9 @@ public sealed partial class ValidationRoot
     }
 
     [Godot.IgnoreMember]
-    private void ValidateAdvanceShopRecord() => ValidateAdvanceShopRecordCore(false);
-    [Godot.IgnoreMember]
-    private void ValidateAdvanceShopMovementPublicationRom() => ValidateAdvanceShopRecordCore(true);
-    [Godot.IgnoreMember]
-    private void ValidateAdvanceShopRecordCore(bool nativeMovement)
+    private void ValidateAdvanceShopRecord()
     {
+        bool nativeMovement = !_skipRomValidation;
         if (nativeMovement)
         {
             // Execute each original shopkeeperState1 theft boundary. The

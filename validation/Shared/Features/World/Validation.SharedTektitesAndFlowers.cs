@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
                 _ => throw new InvalidOperationException("Unexpected source actor.")
             };
             var source = (IDimitriMouthTarget)target.Entity;
-            var identity = (ITasEnemySlotIdentity)target.Entity;
+            var identity = (INativeEnemyCombatState)target.Entity;
             FailIf(enemy.NativeCollisionRadiusY != rom[at + 0x26] ||
                 enemy.NativeCollisionRadiusX != rom[at + 0x27] ||
                 identity.NativeCollisionTypeByte != rom[at + 0x24] ||

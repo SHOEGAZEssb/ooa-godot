@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
             var book = (MapleTouchingBookRoomEntity?)_entities.TryCreateInteraction(new MapleTouchingBookSpawn(
                 maple, new(80, 56), 0, new MapleEventDatabase(AgesGameContent.AssetRoot).BookVisual))
                 ?? throw new InvalidOperationException("Book trade fixture could not reserve INTERAC$a5.");
-            F1Set(maple, "_book", book); F1Set(book, "<State>k__BackingField", 2);
+            F1Set(book, "<State>k__BackingField", 2);
             book.PrecisePosition = new(80.75f, 56.5f); book.Position = new(80, 56); book.Visible = true;
             _runtimeState.SetWramByte(AgesWramAddress.wMenuDisabled, 1);
             _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects, 1);
@@ -120,7 +120,7 @@ public sealed partial class ValidationRoot
             var book = (MapleTouchingBookRoomEntity?)_entities.TryCreateInteraction(new MapleTouchingBookSpawn(
                 maple, new(96, 80), 0, new MapleEventDatabase(AgesGameContent.AssetRoot).BookVisual))
                 ?? throw new InvalidOperationException("Book oar fixture could not allocate its parent interaction.");
-            F1Set(maple, "_book", book); F1Set(book, "<State>k__BackingField", 7);
+            F1Set(book, "<State>k__BackingField", 7);
             int at = 0xd040 + _entities.InteractionSlot(book) * 256;
             native[at] = 0x81; native[at + 1] = 0xa5; native[at + 4] = 7;
             FillInteractionAdmissionPool(native, 0);

@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedDynamicPlacementRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var rooms = session.Rooms;

@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                     visual.Sprites[0], visual.TileBase, visual.Palette, 0, false, animation, animation, animation, animation, "",
                     NpcImplementationClassification.EventOwned), AgesGameContent.AssetRoot);
                 actor.SetSourceGrayscaleInverted(visual.SourceGrayscaleInverted);
-                return new TargetCartCrystalRoomEntity(actor, 0, _runtimeState, new GoronCaveDatabase(), _sound.PlaySound, _random, _entities);
+                return new TargetCartCrystalRoomEntity(actor, 0, _runtimeState, GoronCaveDatabase.Shared, _sound.PlaySound, _random, _entities);
             }
             IRoomEntity adapter = id switch
             {

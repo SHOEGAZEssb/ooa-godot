@@ -42,16 +42,7 @@ internal sealed class TopDownAirDatabase
     {
         AssetRoot = assetRoot;
 
-        GeneratedTable table = GeneratedTable.Load(
-            AssetRoot + "metadata/top_down_air_constants.tsv",
-            new GeneratedTableSchema(
-                "top-down Link air constants",
-                GeneratedTableKeySemantics.Unique,
-                ["key", "value", "source"],
-                ["key"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in table.Rows)
-            _constants.Add(row.RequiredString(0), row.Decimal(1));
+        GeneratedTable.AddDecimalConstants(AssetRoot + "metadata/top_down_air_constants.tsv", "top-down Link air constants", _constants, sourceColumn: true);
 
         TopDownAirParameters parameters = Parameters;
         bool seasons = OracleAssetPack.GameFor(assetRoot) == OracleGame.Seasons;

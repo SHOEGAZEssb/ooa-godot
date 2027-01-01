@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
             StepRoomEventFrames(1);
             source.InitializeNpcInteractions(); // run the actual attached sparkle state0.
             int sparkAddress=0xd040+(slot+2)*256;
-            var sparkPhysical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot+2];
+            var sparkPhysical=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slot+2);
             if ((source[sparkAddress+0x1a]&0x80)!=0)
                 FailIf(!sparkPhysical.fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=source[sparkAddress+0x1c],
                     $"Harp attached sparkle actual palette {palette}/{source[sparkAddress+0x1c]}.");
@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
                 harp.Record.SpawnMode != 0 ||
                 harp.Record.GrabMode != 2 ||
                 harp.Position != new Vector2(record.HarpX, record.HarpY) ||
-                harp.PixelHash == 0 ||
+                !GroundTreasureHasPixels(harp) ||
                 sparkle.Record is not
                     { Id: InteractionId.Sparkle, SubId: 0x0c, DefaultAnimation: 0 } ||
                 sparkle.Position != harp.Position ||

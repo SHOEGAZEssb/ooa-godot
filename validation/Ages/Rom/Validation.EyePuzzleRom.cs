@@ -17,8 +17,7 @@ public sealed partial class ValidationRoot
             rom.EnableVramDma();var menu=rom.CreateMenuView();menu.LoadHudGraphics();menu.LoadRoomGraphics();
             int parent = 0xd040 + 0x100 * _entities.InteractionSlots.RequireIndex(spawner);
             rom[parent] = 1; rom[parent + 1] = 0xe2; rom[parent + 2] = 3;
-            var parentSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                .Slots["interaction"][(parent - 0xd040) / 256];
+            var parentSlot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (parent - 0xd040) / 256);
             FailIf(Convert.ToInt32(parentSlot.fields["enabled"]) != rom[parent] ||
                 Convert.ToInt32(parentSlot.fields["id"]) != rom[parent + 1] ||
                 Convert.ToInt32(parentSlot.fields["subid"]) != rom[parent + 2] ||

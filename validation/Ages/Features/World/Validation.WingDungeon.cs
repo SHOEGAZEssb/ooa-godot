@@ -1566,7 +1566,7 @@ public sealed partial class ValidationRoot
             OracleGraphicsCache.GetAnimationDefinition(
                 ridingThwomp.Record.Animations[4]).Frames[0];
         using Texture2D expectedOrdinaryThwomp =
-            OracleOamCompositor.BuildOamTextureUncachedForValidation(
+            BuildUncachedOamTexture(
                 EnemyVisualSource.LoadComposite(ridingThwomp.Record.Sprites, ridingThwomp.Record.AssetRoot),
                 ordinaryThwompFrame.EncodedOam,
                 ridingThwomp.Record.TileBase,
@@ -1831,7 +1831,7 @@ public sealed partial class ValidationRoot
             "the source 30-update collision boundary.");
         impactProjectile.UpdateFrame(_player);
         using Texture2D expectedImpactTexture =
-            OracleOamCompositor.BuildOamTextureUncachedForValidation(
+            BuildUncachedOamTexture(
                 EnemyVisualSource.LoadComposite(
                     fireballImpactVisual.Sprites, fireballImpactVisual.AssetRoot),
                 impactFrame.EncodedOam,
@@ -1840,7 +1840,7 @@ public sealed partial class ValidationRoot
                 sourceGrayscaleInverted:
                     fireballImpactVisual.SourceGrayscaleInverted);
         using Texture2D repeatedHalvesTexture =
-            OracleOamCompositor.BuildOamTextureUncachedForValidation(
+            BuildUncachedOamTexture(
                 EnemyVisualSource.LoadComposite(fireballVisual.Sprites, fireballVisual.AssetRoot),
                 impactFrame.EncodedOam,
                 fireballVisual.TileBase,
@@ -1968,8 +1968,7 @@ public sealed partial class ValidationRoot
             OracleGraphicsCache.GetAnimationDefinition(
                 head.Record.Animations[0]).Frames[0];
         (Texture2D expectedHeadTexture, Vector2 expectedHeadOffset) =
-            OracleOamCompositor
-                .BuildPositionedOamTextureWithPaletteOverridesUncachedForValidation(
+            BuildUncachedPositionedOamTextureWithPalettes(
                     EnemyVisualSource.LoadComposite(head.Record.Sprites, head.Record.AssetRoot),
                     headFrame.EncodedOam,
                     head.Record.TileBase,
@@ -2078,7 +2077,7 @@ public sealed partial class ValidationRoot
         BombEffect mouthBomb = _entities.Spawn<BombEffect>(
             new BombSpawn(
                 _player,
-                new BombDatabase(AgesGameContent.AssetRoot).Data,
+                BombDatabase.For(AgesGameContent.AssetRoot).Data,
                 4,
                 static _ => { }));
         mouthBomb.Throw(

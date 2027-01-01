@@ -95,7 +95,7 @@ internal sealed partial class TokayEyeballSlotRoomEntity : Node2D,
     {
         _native = new(_entities.RuntimeState, slot);
         _native.Clear();
-        _native[0x40] = 1; _native[0x41] = _record.Id; _native[0x42] = _record.SubId;
+        _native.InitializeHeader(_record.Id, _record.SubId);
         _native.Position = Position;
         _runner = new(new TokayEyeballSlotScriptHost(this), _native);
     }

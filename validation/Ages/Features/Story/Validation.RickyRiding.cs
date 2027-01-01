@@ -183,20 +183,21 @@ public sealed partial class ValidationRoot
             bool expected = (_entities.FrameCounter & 0x04) == 0;
             sawChargePalette |= expected;
             sawNormalPalette |= !expected;
+            bool rickyChanged = ComputeTexturePixelHash(companion.CurrentDrawTexture) !=
+                ComputeTexturePixelHash(companion.NativeAnimation.CurrentTexture);
+            bool playerMatch = ReferenceEquals(_player.CompanionRideTexture, companion.CurrentLinkTexture(companion.LinkAnimationParameter));
             FailIf(
                 companion.ChargePaletteActive != expected ||
-                (companion.RickyTexturePixelHash !=
-                    companion.NormalRickyTexturePixelHash) != expected ||
+                rickyChanged != expected ||
                 companion.ChargeLinkTextureSelected != expected ||
-                _player.CompanionRideTexturePixelHash !=
-                    companion.LinkTexturePixelHash,
+                !playerMatch,
                 "Ricky's fully charged palette `$02 did not flash both " +
                 $"mounted sprites in global-frame bit-2 bands (frame=" +
                 $"{_entities.FrameCounter}, expected={expected}, " +
                 $"active={companion.ChargePaletteActive}, " +
-                $"rickyChanged={companion.RickyTexturePixelHash != companion.NormalRickyTexturePixelHash}, " +
+                $"rickyChanged={rickyChanged}, " +
                 $"chargeLink={companion.ChargeLinkTextureSelected}, " +
-                $"playerMatch={_player.CompanionRideTexturePixelHash == companion.LinkTexturePixelHash}).");
+                $"playerMatch={playerMatch}).");
         }
         FailIf(!sawChargePalette || !sawNormalPalette,
             "Ricky's charge sample did not cover both palette bands.");
@@ -206,16 +207,17 @@ public sealed partial class ValidationRoot
         RickyTornadoRoomEntity tornado =
             _entities.Entities<RickyTornadoRoomEntity>().Single();
         Vector2 tornadoStart = tornado.Position;
+        ulong tornadoHash = ComputeTexturePixelHash(tornado.CurrentTexture);
         FailIf(
             companion.Phase != RickyCompanionPhase.Punching ||
             _entities.Entities<RickyPunchAttackRoomEntity>().Count < 1 ||
             tornado.Damage != behavior.TornadoDamage ||
-            tornado.TexturePixelHash != 0xae516fff87db07f9UL ||
+            tornadoHash != 0xae516fff87db07f9UL ||
             _sound.PlayRequestsFor(behavior.SwordSpinSound) != spinSounds + 1,
             "Releasing a fully charged Ricky attack did not create " +
             "visible ITEM_RICKY_TORNADO fixed-common graphics, restart " +
             "ITEM_28, and play SND_SWORDSPIN (texture=" +
-            $"{tornado.TexturePixelHash:x16}).");
+            $"{tornadoHash:x16}).");
         StepRickyApplicationInput(pressed: [], justPressed: []);
         FailIf(
             !Mathf.IsEqualApprox(
@@ -297,7 +299,7 @@ public sealed partial class ValidationRoot
             companion.AnimationFrameIndex == 0,
             "Ricky's ridden movement did not advance from the stationary " +
             "direction pose.");
-        ulong rightFrameHash = companion.RickyTexturePixelHash;
+        ulong rightFrameHash = ComputeTexturePixelHash(companion.CurrentDrawTexture);
         StepRickyApplicationInput(pressed: [], justPressed: []);
         FailIf(
             companion.AnimationFrameIndex != 0 ||
@@ -308,7 +310,7 @@ public sealed partial class ValidationRoot
         StepRickyApplicationInput(pressed: ["move_left"], justPressed: []);
         FailIf(
             rightFrameHash != 5676622319406760977UL ||
-            companion.RickyTexturePixelHash != 8777466194033064437UL ||
+            ComputeTexturePixelHash(companion.CurrentDrawTexture) != 8777466194033064437UL ||
             companion.AnimationIndex != behavior.IdleAnimation + 3 ||
             companion.AnimationFrameIndex != 1,
             "Ricky's right/left ridden frame-1 OAM did not resolve through " +

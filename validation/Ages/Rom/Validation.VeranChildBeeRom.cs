@@ -112,7 +112,7 @@ public sealed partial class ValidationRoot
             else
             {
                 int item=collision switch {0x1a=>ItemId.MysterySeed,0x1b=>ItemId.EmberSeed,0x1c=>ItemId.ScentSeed,0x1d=>ItemId.PegasusSeed,_=>ItemId.GaleSeed};
-                FailIf(!new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(item,out var seed),"Missing child-bee seed fixture.");
+                FailIf(!SeedSatchelDatabase.For(AgesGameContent.AssetRoot).TryGet(item,out var seed),"Missing child-bee seed fixture.");
                 rom.HitEnemyWithItem(0,collision,-(sbyte)seed.Damage,item);
                 FailIf(!bee.ApplySeedCollision(actor.CollisionBounds,actor.Position-Vector2.Right,seed,collision,spawns).Contact,"Child bee rejected an eligible native seed.");
             }

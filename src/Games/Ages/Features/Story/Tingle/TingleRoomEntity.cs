@@ -44,9 +44,7 @@ internal sealed partial class TingleRoomEntity : Node2D,
     public void BindNativeInteractionSlot(int slot)
     {
         _allocation = new(_world.RuntimeState, slot);
-        _allocation[0x40] = 1;
-        _allocation[0x41] = _tingle.Record.Id;
-        _allocation[0x42] = _tingle.Record.SubId;
+        _allocation.InitializeHeader(_tingle.Record.Id, _tingle.Record.SubId);
         _allocation.Position = _tingle.Position;
     }
     public void ReleaseNativeInteractionSlot()

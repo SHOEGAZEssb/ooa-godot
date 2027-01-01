@@ -320,19 +320,6 @@ internal sealed class BlackTowerEntranceEvent :
     private void SetWhiteFade(float alpha) =>
         _context.Fade.Color = new Color(1, 1, 1, Mathf.Clamp(alpha, 0.0f, 1.0f));
 
-    private static Vector2I CardinalDirection(Vector2 origin, Vector2 target)
-    {
-        int angle = (OracleObjectMovement.Shared.RelativeAngle(
-            origin, target) + 4) & ObjectAngle.CardinalMask;
-        return angle switch
-        {
-            ObjectAngle.Up => Vector2I.Up,
-            ObjectAngle.Right => Vector2I.Right,
-            ObjectAngle.Down => Vector2I.Down,
-            _ => Vector2I.Left
-        };
-    }
-
     private static int DirectionIndex(Vector2I direction) =>
         direction == Vector2I.Up ? 0 :
         direction == Vector2I.Right ? 1 :
@@ -384,7 +371,7 @@ internal sealed class BlackTowerEntranceEvent :
         else
         {
             guard.SetDialogue(guard.TextId, guard.Message, canFace: true);
-            guard.SetFacingDirection(CardinalDirection(
+            guard.SetFacingDirection(RoomEventResources.DirectionToward(
                 guard.Position, _context.Player.Position));
         }
     }
@@ -429,11 +416,11 @@ internal sealed class BlackTowerEntranceEvent :
                 _storedDirection = DirectionIndex(_context.Player.FacingVector);
                 break;
             case "TurnToFaceLink":
-                _guard!.SetFacingDirection(CardinalDirection(
+                _guard!.SetFacingDirection(RoomEventResources.DirectionToward(
                     _guard.Position, _context.Player.Position));
                 break;
             case "MoveLinkAway":
-                if (DirectionIndex(CardinalDirection(
+                if (DirectionIndex(RoomEventResources.DirectionToward(
                     _guard!.Position, _context.Player.Position)) == 1)
                 {
                     _simulatedDirectFrames = unchecked((byte)(

@@ -7,13 +7,13 @@ internal sealed class ImpaEncounterRoomEntity(NpcCharacter npc, ImpaIntroEvent e
     : RoomEntityAdapter<NpcCharacter>(npc, npc.SetTransitionDrawOffset, NativeObjectPool.Interaction), INativeInteractionRoomEntity,
       IFixedRoomEntity, IVariableRoomEntity, IRoomEntityLifetime, IRoomBlocker, ITalkTarget,
       IOrdinaryNpcEntity, IScreenTransitionPreloadRoomEntity,
-      IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization, ITasNpcSlotState,
+      IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeObjectGraphicsInitialization, INativeNpcObservationSource,
       INativeLinkFollower, IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
     private bool _initialized;
     private bool _positionInitialized;
     internal int State => _initialized ? 1 : 0;
-    TasNpcSlotSnapshot? ITasNpcSlotState.CaptureNativeNpcSlot()
+    NativeNpcObservation? INativeNpcObservationSource.CaptureNativeNpcSlot()
     {
         bool ownsActor = ReferenceEquals(encounter.Actor, Entity);
         var follower = _initialized && ownsActor ? encounter.NativeFollowerAnimationState : null;

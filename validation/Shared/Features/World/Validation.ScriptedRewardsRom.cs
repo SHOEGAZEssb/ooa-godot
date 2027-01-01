@@ -92,7 +92,7 @@ public sealed partial class ValidationRoot
             rom.Call(0x4973, bank: 9, objectPage: page);
             child.UpdateFrame(new(_player, 0, false, null), Array.Empty<RoomEntitySpawn>());
             CompareGroundTreasurePhysicalSlot(_gameplaySession!, _player, rom, at);
-            var capture = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+            var capture = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
             foreach (var (name, offset) in new (string,int)[] { ("x_fixed",0x0c), ("y_fixed",0x0a) })
                 FailIf(!capture.fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != rom.Word(at+offset),
                     $"Actual delayed tune {name} differs in substate {rom[at+5]}.");
@@ -115,7 +115,7 @@ public sealed partial class ValidationRoot
     private void CompareGroundTreasurePhysicalSlot(GameplaySession session, Player link, LinkCollisionRom rom, int at)
     {
         if (rom[at] == 0) return; // the direct fixture leaves retirement to the manager.
-        var capture = TasObjectSlots.Capture(session, link, true).Slots["interaction"][(at-0xd040)/256];
+        var capture = TasObjectSlots.CaptureSlot(session, link, true, "interaction", (at-0xd040)/256);
         foreach (var (name, offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
             FailIf(!capture.fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != rom[at+offset],
                 $"Actual ground treasure physical {name} differs in state {rom[at+4]}.");

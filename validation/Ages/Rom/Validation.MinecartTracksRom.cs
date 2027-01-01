@@ -97,7 +97,7 @@ public sealed partial class ValidationRoot
                         $"{context}: real minecart post visibility byte differs.");
                     if (rom[0xcba0] == 0)
                     {
-                        var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                        var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
                         FailIf(!_player.NativeVehicleCollisionTypePublished ||
                             Convert.ToInt32(physical.fields["collision_type"]) != rom[0xd024] ||
                             Convert.ToInt32(physical.fields["var33"]) != rom[0xd033] ||

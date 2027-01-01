@@ -124,7 +124,7 @@ public sealed partial class RoomEntityManager
             EnemySlots.Bind(entity,slot);
             // These ordinary native handlers retain the placed enabled byte
             // until the common scroll/deletion lifecycle changes it.
-            if (entity is ITasEnemySlotIdentity { Source: { } identity } && identity.Id == source.Id &&
+            if (entity is INativeEnemySlotIdentity { Source: { } identity } && identity.Id == source.Id &&
                 (source.Id is (EnemyId.Keese or EnemyId.Stalfos or EnemyId.ArrowMoblin or
                     EnemyId.MaskedMoblin or EnemyId.ArrowShroudedStalfos or EnemyId.Tektite or
                     EnemyId.WaterTektite or EnemyId.GopongaFlower or EnemyId.Rope or EnemyId.Octorok or

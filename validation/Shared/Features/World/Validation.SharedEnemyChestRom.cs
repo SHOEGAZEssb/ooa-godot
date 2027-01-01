@@ -84,7 +84,7 @@ public sealed partial class ValidationRoot
                     if(!deleted)
                     {
                         var gameplay=seasons?session!.Engine!:host._gameplaySession!;
-                        var captured=TasObjectSlots.Capture(gameplay,player,true).Slots["interaction"][entities.InteractionSlots.RequireIndex(chest)];
+                        var captured=TasObjectSlots.CaptureSlot(gameplay,player,true, "interaction", entities.InteractionSlots.RequireIndex(chest));
                         foreach(var (field,value) in new (string,int)[] {
                             ("enabled",native.ReadNativeByte(address)), ("id",native.ReadNativeByte(address+1)),
                             ("subid",native.ReadNativeByte(address+2)), ("state",native.ReadNativeByte(address+4)),

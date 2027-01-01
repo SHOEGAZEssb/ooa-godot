@@ -97,7 +97,7 @@ internal sealed partial class RemoteMakuConfettiEffect : Node2D
         internal int State => _native?[0x44] ?? 0;
         internal EnemyAnimationPlayer? Animation { get; private set; }
         internal int? NativeRenderOamFlags => State == 2 && Animation is { } visual
-            ? (InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).GetInitialOamFlags(0x62, Subid) & 0xf8) | visual.BasePalette
+            ? InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).GetRenderOamFlags(0x62, Subid, visual.BasePalette)
             : null;
         public bool Finished { get; private set; }
         public bool NativeInitializationPending => State == 0 && !Finished;
@@ -120,9 +120,7 @@ internal sealed partial class RemoteMakuConfettiEffect : Node2D
         {
             _native = new(owner._world.RuntimeState, slot);
             Native.Clear();
-            Native[0x40] = 1;
-            Native[0x41] = 0x62;
-            Native[0x42] = Subid;
+            Native.InitializeHeader(0x62, Subid);
             Native[0x43] = index;
             if (index != 0 && !Past) Native[0x47] = owner._record.SoundCounter;
         }

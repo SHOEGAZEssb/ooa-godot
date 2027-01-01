@@ -122,14 +122,14 @@ public sealed partial class ValidationRoot
                     actor.InvincibilityCounter = invincibility;
                     int before = actor.Health;
                     var hitbox = new Rect2(actor.CollisionBounds.GetCenter() - Vector2.One * 4, Vector2.One * 8);
-                    var response = receiver.ApplySeedCollision(hitbox, actor.Position, new SeedSatchelDatabase(AgesGameContent.AssetRoot).Pegasus, 0x1d, spawns);
+                    var response = receiver.ApplySeedCollision(hitbox, actor.Position, SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Pegasus, 0x1d, spawns);
                     bool accepts = collisionMode != 0x60 && invincibility == 0;
                     FailIf(response.Contact != (invincibility == 0) || response.Effect != (accepts ? SeedHitResult.Activate : SeedHitResult.None) ||
                         response.DisableCollision != accepts || actor.Health != before ||
                         actor.InvincibilityCounter != invincibility || (bool)justHit.GetValue(actor)! != accepts || spawns.Count != 0,
                         $"Pegasus collision mode${collisionMode:x2}, inv={invincibility} must preserve health/invincibility and write JUST_HIT only on effect20.");
                     if (accepts)
-                        FailIf(receiver.ApplySeedCollision(hitbox, actor.Position, new SeedSatchelDatabase(AgesGameContent.AssetRoot).Pegasus, 0x1d, spawns).Contact,
+                        FailIf(receiver.ApplySeedCollision(hitbox, actor.Position, SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Pegasus, 0x1d, spawns).Contact,
                             "A second item collision must reject the boss's pending JUST_HIT signal.");
                 }
             }

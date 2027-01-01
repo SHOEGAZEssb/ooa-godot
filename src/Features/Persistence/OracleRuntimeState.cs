@@ -5,6 +5,7 @@ namespace Oracles;
 public sealed class OracleRuntimeState
 {
     internal OracleGame Game { get; }
+    private readonly int _frameCounterAddress;
     private readonly int _objectsDisabledAddress;
     private readonly int _menuDisabledAddress;
     private readonly int _screenTransitionsDisabledAddress;
@@ -18,8 +19,8 @@ public sealed class OracleRuntimeState
     // clock ticks do not invalidate NPC story-state bindings.
     internal byte FrameCounter
     {
-        get => _wram[FieldAddress("wFrameCounter") - WramStart];
-        set => _wram[FieldAddress("wFrameCounter") - WramStart] = value;
+        get => _wram[_frameCounterAddress - WramStart];
+        set => _wram[_frameCounterAddress - WramStart] = value;
     }
     internal static OracleRuntimeState CreateInitialized(OracleGame game)
     {
@@ -38,6 +39,7 @@ public sealed class OracleRuntimeState
     {
         _ = OracleAssetPack.ForGame(game);
         Game = game;
+        _frameCounterAddress = FieldAddress("wFrameCounter");
         _objectsDisabledAddress = FieldAddress("wDisabledObjects");
         _menuDisabledAddress = FieldAddress("wMenuDisabled");
         _screenTransitionsDisabledAddress = FieldAddress("wDisableScreenTransitions");

@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
                 player.WarpTo(start); player.Face((Vector2I)movement);
                 player.SetLocalRespawnPosition(start);
                 player.InitializeNativeLinkCollisionProperties();
-                var native = new BraceletRom(room,start,CarriedObjectMotion.DirectionIndex((Vector2I)movement),0xff);
+                var native = new BraceletRom(room,start,OracleObjectMath.StrictCardinalDirectionIndex((Vector2I)movement),0xff);
                 native.LoadSave(session.Rooms.SaveData); native.InitializeLinkOamVariables(); native.InitializeWalkingAnimation();
                 native.SetNativeByte(memory.FieldAddress("wActiveGroup"),(byte)session.Rooms.ActiveGroup);
                 native.SetNativeByte(memory.FieldAddress("wDisabledObjects"),0);
@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
                 }
                 FailIf(!player.IsDrowning || native[0xd004]!=1 || native[0xcc51]!=4,
                     $"{hazard}: original overworldSwimmingState1 must request drowning before state02.");
-                var physical=TasObjectSlots.Capture(session,player,true).Slots["special"][0].fields;
+                var physical=TasObjectSlots.CaptureSlot(session,player,true, "special", 0).fields;
                 foreach(var (field,offset) in new (string,int)[] { ("angle",0x09), ("speed",0x10), ("var33",0x33) })
                     FailIf(!physical.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[0xd000+offset],
                         $"{hazard}: pending drowning must retain actual {field} {value}/{native[0xd000+offset]:x2}.");

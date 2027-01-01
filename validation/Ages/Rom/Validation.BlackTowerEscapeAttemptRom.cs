@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                 FailIf(owner.State!=rom[0xcc03]||_rooms.ActiveGroup!=rom[0xcc2d]||_rooms.CurrentRoom.Id!=rom[0xcc30]||
                     _runtimeState.ReadWramByte(0xcbb4)!=rom[0xcbb4]||_runtimeState.ReadWramByte(0xcbb5)!=rom[0xcbb5]||
                     _player.PrecisePosition!=new Vector2(rom.Word(0xd00c)/256f,rom.Word(0xd00a)/256f)||
-                    CarriedObjectMotion.DirectionIndex(_player.FacingVector)!=rom[0xd008]||_player.Visible!=((rom[0xd01a]&128)!=0),
+                    OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector)!=rom[0xd008]||_player.Visible!=((rom[0xd01a]&128)!=0),
                     $"Black Tower escape $1f update {update}, batch={batched}: port state/room/timer/signal/Link/dir/visible="+
                     $"{owner.State}/{_rooms.ActiveGroup:x}:{_rooms.CurrentRoom.Id:x2}/{_runtimeState.ReadWramByte(0xcbb4)}/{_runtimeState.ReadWramByte(0xcbb5)}/{_player.PrecisePosition}/{_player.FacingVector}/{_player.Visible}; "+
                     $"ROM={rom[0xcc03]}/{rom[0xcc2d]:x}:{rom[0xcc30]:x2}/{rom[0xcbb4]}/{rom[0xcbb5]}/{rom.Word(0xd00c)/256f},{rom.Word(0xd00a)/256f}/{rom[0xd008]}/{rom[0xd01a]:x2}, LinkState={rom[0xd004]}:{rom[0xd005]}.");

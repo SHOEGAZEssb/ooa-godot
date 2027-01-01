@@ -6,7 +6,7 @@ internal sealed class FaroreScriptDatabase
 {
     public string AssetRoot { get; }
 
-    private readonly Dictionary<string, IReadOnlyList<CutsceneCommand>> _scripts = new();
+    private readonly IReadOnlyDictionary<string, IReadOnlyList<CutsceneCommand>> _scripts;
     private readonly Dictionary<int, string> _texts = new();
     private readonly FaroreRewardRecord[] _rewards = new FaroreRewardRecord[10];
 
@@ -14,11 +14,8 @@ internal sealed class FaroreScriptDatabase
     {
         AssetRoot = assetRoot;
 
-        foreach (GeneratedTableRow row in GeneratedTable.Load(
-            AssetRoot + "cutscenes/farore_texts.tsv",
-            new GeneratedTableSchema("Farore text", GeneratedTableKeySemantics.Unique,
-                ["text-id", "utf8-base64"], ["text-id"], headerRequired: true)).Rows)
-            _texts.Add(row.HexWord(0), row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(AssetRoot + "cutscenes/farore_texts.tsv",
+            "Farore text", _texts, textColumn: "utf8-base64");
         if (_texts.Count != 28) throw new InvalidOperationException("Farore TX_5501-$551c import is incomplete.");
 
         _scripts = CutsceneCommandCatalog.LoadPrograms(

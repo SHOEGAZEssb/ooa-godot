@@ -28,12 +28,8 @@ internal sealed partial class MovingOrbRoomEntity : TransitionOffsetNode2D, IRoo
     public bool UpdatesDuringRoomEntityFreeze => State == 0;
     internal int State { get; private set; }
     internal int Palette { get; private set; }
-    internal int NativeVisibleFlags { get; private set; }
-    internal override void ClearNativeScrollVisibility()
-    {
-        NativeVisibleFlags = 0;
-        base.ClearNativeScrollVisibility();
-    }
+    // fixed source draw bucket; scroll rejection clears the same local visibility.
+    internal int NativeVisibleFlags => State != 0 && Visible ? 0x82 : 0;
     internal int NativeToggleMask => _mask;
     internal int HitLockout { get; private set; }
     internal bool PendingHit => _pending;
@@ -46,10 +42,7 @@ internal sealed partial class MovingOrbRoomEntity : TransitionOffsetNode2D, IRoo
             throw new InvalidOperationException($"Unsupported moving orb at {record.Source}.");
         Position = record.Position; _mask = record.Var03; _runtime = runtime; _sound = sound; _switchSound = switchSound;
         Name = "MovingOrb"; ZIndex = ObjectDrawPriority.BehindLinkZIndex;
-        _animation = new EnemyAnimationPlayer(this, visual.Animations.Length);
-        _animation.Load(EnemyVisualSource.LoadComposite(visual.Sprites, visual.AssetRoot), visual.Animations,
-            visual.TileBase, visual.Palette, sourceGrayscaleInverted: visual.SourceGrayscaleInverted, paletteVariants: [1, 2]);
-        _animation.SetAnimation(0); Visible = false;
+        _animation = visual.CreateAnimationPlayer(this, 0, paletteVariants: [1, 2]); Visible = false;
     }
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
@@ -57,8 +50,8 @@ internal sealed partial class MovingOrbRoomEntity : TransitionOffsetNode2D, IRoo
         {
             State = 9;
             Palette = (_runtime.ReadField("wToggleBlocksState") & _mask) == 0 ? 1 : 2;
-            _collisionEnabled = true; _pending = false; NativeVisibleFlags = 0x82;
-            ZIndex = ObjectDrawPriority.FromVisible(NativeVisibleFlags); Visible = true;
+            _collisionEnabled = true; _pending = false;
+            ZIndex = ObjectDrawPriority.FromVisible(0x82); Visible = true;
         }
         return ScreenTransitionPresentation.Visible;
     }
@@ -77,8 +70,7 @@ internal sealed partial class MovingOrbRoomEntity : TransitionOffsetNode2D, IRoo
         int high = OracleObjectPosition.HighByte(Position.X);
         if (State == 9 ? high < target : high > target)
         {
-            var velocity = NativeObjectMovement.Velocity(_runtime, _data.Speed, State == 9 ? ObjectAngle.Right : ObjectAngle.Left);
-            Position = OracleObjectPosition.FromPixels(Position).Add(velocity.YFixed, velocity.XFixed).PrecisePosition;
+            Position = NativeObjectMovement.ApplySpeed(_runtime, OracleObjectPosition.FromPixels(Position), _data.Speed, State == 9 ? ObjectAngle.Right : ObjectAngle.Left).PrecisePosition;
         }
         else
         {
@@ -100,7 +92,7 @@ internal sealed partial class MovingOrbRoomEntity : TransitionOffsetNode2D, IRoo
     public SeedHitResult ApplySeedHit(Rect2 hitbox, Vector2 origin, int seedItem, ICollection<RoomEntitySpawn> spawns)
     {
         if (seedItem == ItemId.MysterySeed) throw new InvalidOperationException("PART_MOVING_ORB $0b requires Mystery's live collision type.");
-        return new SeedSatchelDatabase(AssetRoot).TryGet(seedItem, out var seed)
+        return SeedSatchelDatabase.For(AssetRoot).TryGet(seedItem, out var seed)
             ? ApplySeedCollision(hitbox, origin, seed, seed.Collision & ObjectCollisionFlags.TypeMask, spawns).Effect : SeedHitResult.None;
     }
     public bool ApplySwordHit(Rect2 hitbox, Vector2 origin, int damage, EnemyKnockbackStrength strength,

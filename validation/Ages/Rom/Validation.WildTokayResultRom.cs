@@ -6,7 +6,6 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateWildTokayResultRom()
     {
-        foreach(bool batch in new[]{false,true})
         foreach(bool present in new[]{false,true})
         foreach(bool lost in new[]{false,true})
         foreach(int prize in present?new[]{0}:new[]{0,1,2,3,4,5})
@@ -26,7 +25,7 @@ public sealed partial class ValidationRoot
                 var puff=new StationaryDebrisEffect();puff.Initialize(AgesGameContent.AssetRoot, new(24,24),SoundId.MusNone);_entities.AddEntity(new InteractionSlotValidationEntity(puff,static _=>{}));
                 int p=0xd040+_entities.InteractionSlot(puff)*256;native[p]=1;native[p+1]=0x48;native[p+2]=0x1b;native[p+4]=1;
             }
-            string source=$"Wild result/present{present}/lost{lost}/prize{prize}/free{free}/batch{batch}";int updates=0,held=0;
+            string source=$"Wild result/present{present}/lost{lost}/prize{prize}/free{free}";int updates=0,held=0;
             for(int i=0;i<190;i++)
             {
                 if(_dialogue.IsOpen&&++held>=3)
@@ -34,7 +33,7 @@ public sealed partial class ValidationRoot
                     if(_dialogue.ChoiceActive){_dialogue.SubmitChoiceForValidation(1);native[0xcba5]=1;}else _dialogue.Close();native[0xcba0]=0;held=0;
                 }
                 else if(!_dialogue.IsOpen)held=0;
-                StepGameplayUpdates(1,Vector2.Zero,batched:batch,afterUpdate:()=>
+                StepGameplayUpdates(1,Vector2.Zero,afterUpdate:()=>
                 {
                     native.AdvanceInteractions(_entities.FrameCounter);updates++;
                     FailIf(game.Counter!=native[at+6]||_runtimeState.ReadWramByte(0xcc8a)!=native[0xcc8a]||_runtimeState.ReadWramByte(0xcc02)!=native[0xcc02]||
@@ -51,8 +50,8 @@ public sealed partial class ValidationRoot
                         int id=native.Word(0xcba2)-0x400;
                         if(id>=0x0a00&&id<=0x0a6c)
                         {
-                            string expected=new TokayInteractionDatabase().Text(id);
-                            if(id is 0x0a50 or 0x0a53)expected=expected.Replace("\\secret1",new LinkedGameNpcDatabase(AgesGameContent.AssetRoot).GenerateSecret(0x15,_saveData),StringComparison.Ordinal);
+                            string expected=TokayInteractionDatabase.Shared.Text(id);
+                            if(id is 0x0a50 or 0x0a53)expected=expected.Replace("\\secret1",LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot).GenerateSecret(0x15,_saveData),StringComparison.Ordinal);
                             FailIf(_dialogue.CurrentMessage!=DialogueBox.PlainText(expected),source+$" update{updates}: source reward text TX_${id:x4} differs.");
                         }
                     }

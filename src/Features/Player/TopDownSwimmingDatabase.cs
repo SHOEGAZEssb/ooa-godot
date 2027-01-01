@@ -44,16 +44,7 @@ internal sealed class TopDownSwimmingDatabase
     {
         AssetRoot = assetRoot;
 
-        GeneratedTable constantTable = GeneratedTable.Load(
-            AssetRoot + "metadata/top_down_swim_constants.tsv",
-            new GeneratedTableSchema(
-                "top-down Link swimming constants",
-                GeneratedTableKeySemantics.Unique,
-                ["key", "value", "source"],
-                ["key"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in constantTable.Rows)
-            _constants.Add(row.RequiredString(0), row.Decimal(1));
+        GeneratedTable.AddDecimalConstants(AssetRoot + "metadata/top_down_swim_constants.tsv", "top-down Link swimming constants", _constants, sourceColumn: true);
 
         GeneratedTable frameTable = GeneratedTable.Load(
             AssetRoot + "metadata/top_down_swim_frames.tsv",

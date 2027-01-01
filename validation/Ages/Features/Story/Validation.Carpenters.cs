@@ -309,7 +309,7 @@ public sealed partial class ValidationRoot
         _player.WarpTo(new Vector2(120, 88), recordSafe: false);
         var actorEntity = _entities.EntityAdapters<CarpenterRoomEntity>().Single(e => ReferenceEquals(e.Npc, actor));
         var scentHost = new CarpenterScriptHost(quest, actorEntity);
-        SeedRecord scent = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Scent;
+        SeedRecord scent = SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Scent;
         EmberSeedEffect lure = _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(
             new Vector2(48, 98), Vector2I.Up, scent, _activeGroup));
         StepGameplayUpdates(10, Vector2.Zero);

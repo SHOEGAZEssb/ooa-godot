@@ -45,8 +45,11 @@ public sealed partial class ValidationRoot
                     _inventory.Bombchus != rom[0xc6b3], context + ": competing parent/ammo differs.");
                 if (_player.IsUsingSeedSatchel)
                 {
-                    int slot = SomariaPrivate<int>(_player, "_seedSatchelParentSlot") << 8 | 0xd000;
-                    FailIf(rom[slot] == 0 || rom[slot + 1] != 0x19, context + ": Satchel must use the source-selected lower slot.");
+                    Span<ParentItemSlotState> parents = stackalloc ParentItemSlotState[4];
+                    _player.CollectLiveParentSlots(parents);
+                    int slot = parents[1].Id == ItemId.SeedSatchel ? 0xd300 : 0xd400;
+                    FailIf((parents[1].Id == ItemId.SeedSatchel) == (parents[2].Id == ItemId.SeedSatchel) ||
+                        rom[slot] == 0 || rom[slot + 1] != ItemId.SeedSatchel, context + ": Satchel must use the source-selected lower slot.");
                 }
                 CompareSomariaMotionRom(rom, context);
                 FailIf(RandomDiffers(seed, rom[0xff94], rom[0xff95], rom.RandomCalls) ||

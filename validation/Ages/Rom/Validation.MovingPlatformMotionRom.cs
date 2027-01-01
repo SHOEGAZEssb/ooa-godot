@@ -45,7 +45,7 @@ public partial class ValidationRoot
                     FailIf(!Enumerable.Range(0, 8).Any(slot => _runtimeState.ReadWramByte(graphicsHeaders + slot * 2) == header) ||
                         !Enumerable.Range(0, 8).Any(slot => rom[graphicsHeaders + slot * 2] == header),
                         "Native moving-platform initialization must load its original source header.");
-                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][_entities.InteractionSlots.RequireIndex(platform)];
+                var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", _entities.InteractionSlots.RequireIndex(platform));
                 foreach (var (field, expected) in new (string, int)[]
                 {
                     ("enabled", rom[0xd240]), ("id", rom[0xd241]), ("subid", rom[0xd242]),

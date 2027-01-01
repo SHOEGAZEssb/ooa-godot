@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
                         if (link.IsCarryingObject && rom[page + state] == grabbed &&
                             rom[page + substate] < dropped && (rom[page + 0x40] & 2) != 0)
                         {
-                            var linkSlot = TasObjectSlots.Capture(root._gameplaySession!, link, true).Slots["special"][0];
+                            var linkSlot = TasObjectSlots.CaptureSlot(root._gameplaySession!, link, true, "special", 0);
                             FailIf(!linkSlot.fields.TryGetValue("related_obj2", out var held) || held is not int pointer ||
                                 pointer != rom.Word(0xd018), $"{at}: held rooster's actual native relation differs.");
                         }

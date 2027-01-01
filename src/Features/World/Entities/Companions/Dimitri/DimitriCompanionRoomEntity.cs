@@ -147,11 +147,10 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     private BraceletDatabaseRecord DimitriBracelet()
     {
         var weight = BraceletWeightDatabase.For(AssetRoot).Weight(4);
-        return new BraceletDatabase(AssetRoot).Data with { Gravity = weight.Gravity, InitialSpeedZ = weight.InitialSpeedZ,
+        return BraceletDatabase.For(AssetRoot).Data with { Gravity = weight.Gravity, InitialSpeedZ = weight.InitialSpeedZ,
             SpeedRaw = weight.SpeedRaw, TossSpeedRaw = weight.TossSpeedRaw };
     }
-    private BombRecord? _throwingSourceCache;
-    private BombRecord _throwing => _throwingSourceCache ??= new BombDatabase(AssetRoot).Data;
+    private BombRecord _throwing => BombDatabase.For(AssetRoot).Data;
     private LedgeJumpDatabase? _ledgesSourceCache;
     private LedgeJumpDatabase _ledges => _ledgesSourceCache ??= new(AssetRoot);
     private BraceletGrabGeometry? _grabGeometry;
@@ -661,7 +660,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
             player.IsCarryingObject || player.TopDownAirborne || _carried.ZFixed != 0) return false;
         var radii = CompanionRuntimeState.ReadCollisionRadii(_runtime);
         if (!GrabGeometry.Overlaps(new(player.EnemyContactPosition - Vector2.One * 6, Vector2.One * 12),
-            player.EnemyContactZ, CarriedObjectMotion.DirectionIndex(player.FacingVector),
+            player.EnemyContactZ, OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector),
             new(_precisePosition - radii, radii * 2), _carried.ZFixed >> 8,
             (_runtime.ReadWramByte(0xd12a) & 0x80) != 0)) return false;
         _phase = DimitriPhase.Carried;
@@ -689,7 +688,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
         if (_runtime.ReadField("wLinkClimbingVine") != 0 || initialGrab && collision is 0x0c or 0x0f or 0x11 or 0x19) return false;
         int angle = player.NativePlanarAngle;
         if (!initialGrab && angle == 0xff) return true;
-        int direction = CarriedObjectMotion.DirectionIndex(player.FacingVector);
+        int direction = OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector);
         if (!CarryDirectionAllowed(direction)) return false;
         if (angle != 0xff && (angle & 4) != 0)
         {
@@ -717,7 +716,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
         }
         if (player.NativePlanarAngle != 0xff)
         {
-            _direction = CarriedObjectMotion.DirectionIndex(player.FacingVector);
+            _direction = OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector);
             _angle = player.NativePlanarAngle;
         }
         int walls = AdjacentWalls();
@@ -827,14 +826,15 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     private void SynchronizePlayer(Player player, Vector2 screenOffset = default, bool finishMount = false)
     {
         int parameter = _animation.CurrentParameter & 0x3f;
-        if ((uint)parameter >= _data.Visual.LinkTextures.Length)
+        CompanionLinkFrames frames = _data.RiderFrames;
+        if ((uint)parameter >= frames.Textures.Length)
             throw new InvalidOperationException($"Dimitri animation emitted unsupported Link parameter ${parameter:x2}.");
         // specialObjects.s:func_410d@ridingDimitri, signed BC offsets.
         Vector2 offset = new(_direction == 1 ? -5 : _direction == 3 ? 5 : 0, -10);
-        if (finishMount) player.FinishCompanionMount(_precisePosition, offset, _direction, _carried.ZFixed,
-            _data.Visual.LinkTextures[parameter], _data.Visual.LinkDamageTextures[parameter], _data.Visual.LinkOffsets[parameter], parameter);
-        else player.SetCompanionRidePosition(_precisePosition, offset, _direction, _carried.ZFixed,
-            _data.Visual.LinkTextures[parameter], _data.Visual.LinkDamageTextures[parameter], _data.Visual.LinkOffsets[parameter], screenOffset);
+        player.SetCompanionRidePosition(_precisePosition, offset, _direction, _carried.ZFixed,
+            frames.Textures[parameter], frames.DamageTextures[parameter],
+            frames.Offsets[parameter], screenOffset,
+            initialRiderGraphic: finishMount ? parameter : null);
     }
     internal Texture2D CurrentDrawTexture => LinkRiding && CompanionRuntimeState.DamagePaletteActive(_runtime)
         ? _animation.DamageTexture : _animation.CurrentTexture;
@@ -844,10 +844,7 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) => SetTransitionDrawOffset(offset);
     void ICompanionBarrierTarget.SetBarrierCoordinate(bool horizontal, int coordinate)
     {
-        if (horizontal)
-            _precisePosition.X = coordinate + _precisePosition.X - Mathf.Floor(_precisePosition.X);
-        else
-            _precisePosition.Y = coordinate + _precisePosition.Y - Mathf.Floor(_precisePosition.Y);
+        OracleObjectMath.SetCoordinateHighRetainingFraction(ref _precisePosition, horizontal, coordinate);
         _speed = 0;
         Position = OracleObjectMath.ToPixelPosition(_precisePosition);
         CompanionRuntimeState.Update(_runtime, SpecialObjectId.Dimitri, _precisePosition, _direction);
@@ -865,13 +862,11 @@ internal sealed partial class DimitriCompanionRoomEntity : TransitionOffsetNode2
         if (_phase == DimitriPhase.Carried)
         {
             Vector2 position = player.PrecisePosition;
-            if (horizontal) position.X = coordinate + position.X - Mathf.Floor(position.X);
-            else position.Y = coordinate + position.Y - Mathf.Floor(position.Y);
+            OracleObjectMath.SetCoordinateHighRetainingFraction(ref position, horizontal, coordinate);
             SetCarriedTransitionPosition(position, Vector2.Zero, player);
             return;
         }
-        if (horizontal) _precisePosition.X = coordinate + _precisePosition.X - Mathf.Floor(_precisePosition.X);
-        else _precisePosition.Y = coordinate + _precisePosition.Y - Mathf.Floor(_precisePosition.Y);
+        OracleObjectMath.SetCoordinateHighRetainingFraction(ref _precisePosition, horizontal, coordinate);
         Position = OracleObjectMath.ToPixelPosition(_precisePosition);
         CompanionRuntimeState.Update(_runtime, SpecialObjectId.Dimitri, _precisePosition, _direction);
         SynchronizePlayer(player);

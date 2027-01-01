@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
             var flagNative = new DialogueRom(_saveData);
             flagNative.AddNpc(1, 0x31, 0, (int)followerNpc.Position.X, (int)followerNpc.Position.Y);
             flagNative[0xd144] = 1;
-            flagNative[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(_player.FacingVector);
+            flagNative[0xd008] = (byte)OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector);
             flagNative[0xd00b] = (byte)_player.Position.Y; flagNative[0xd00d] = (byte)_player.Position.X;
             flagNative.BeginImpaNativeFollowing(1, completeAnimation: true);
             FailIf(flagNative[0xd140] != 0x83 || flagNative[0xd145] != 1 ||
@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
             void CompareNativeEnabled()
             {
                 int slot = _entities.InteractionSlot(followerNpc);
-                var actual = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                var actual = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
                 FailIf(!actual.fields.TryGetValue("enabled", out var enabled) ||
                     enabled is not int observed || observed != flagNative[0xd140],
                     "Impa's retained physical enabled byte must agree with the original handoff.");
@@ -72,7 +72,7 @@ public sealed partial class ValidationRoot
                 FailIf(path.Index != expected.Index || pixels != expected.Position,
                     $"Impa {phase}: path {path.Index}/{expected.Index}, position {position}/{expected.Position}, Link {_player.Position}.");
                 int slot = _entities.InteractionSlot(followerNpc);
-                var actual = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                var actual = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
                 foreach (var (field, address) in new[] { ("direction", 0xd148), ("var37", 0xd177), ("var38", 0xd178), ("var39", 0xd179) })
                     FailIf(!actual.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[address],
                         $"Impa {phase}: actual follower {field} {value}/{native[address]}.");

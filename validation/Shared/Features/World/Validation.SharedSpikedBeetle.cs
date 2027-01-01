@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedSpikedBeetleWallRecoilRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 if (game == OracleGame.Ages) root.LoadDebugRoom(4, 0x70);
                 else root._seasonsGameplay!.DebugTravel(4, 0x34);
@@ -163,7 +163,7 @@ public sealed partial class ValidationRoot
             $"{context}: flipped mode ${target.DimitriCollisionMode:x2}/${native[0xd0a5]:x2}, " +
             $"state {(int)beetle.State}/{native[0xd084]}, timer {beetle.Counter1}/{native[0xd086]}, animation {beetle.AnimationIndex}.");
 
-        var physical = TasObjectSlots.Capture(session, link, true).Slots["enemy"][0];
+        var physical = TasObjectSlots.CaptureSlot(session, link, true, "enemy", 0);
         FailIf(physical.fields["collision_mode"] is not int mode || mode != native[0xd0a5],
             $"{context}: TAS flipped collision mode differs.");
 

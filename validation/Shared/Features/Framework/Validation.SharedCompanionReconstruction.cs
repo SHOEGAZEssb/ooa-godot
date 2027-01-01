@@ -92,7 +92,7 @@ public sealed partial class ValidationRoot
                 var captured=root.CaptureDebugSavestate();
                 FailIf(!DebugSavestateData.TryDeserialize(captured.Serialize(),game,out var decoded),context+": valid capture did not roundtrip.");
                 byte[] capturedNative=NativeBytes();ulong capturedPixels=Pixels();int frame=Animation().FrameIndex,counter=Animation().RemainingUpdates;
-                Vector2 position=Body().Node.Position;var seed=root._random.CaptureState();int writes=root._saveWriteRequests;
+                Vector2 position=Body().Node.Position;var seed=root._random.CaptureState();int writes=root.SaveWriteRequests;
 
                 // semantic failures must be rejected before replacing the scene or mutating live owners.
                 foreach(int bad in new[]{0,1,2,3,4,5,6,7,8})
@@ -118,7 +118,7 @@ public sealed partial class ValidationRoot
                     try{root.RestoreDebugSavestate(unsupported);}catch(ArgumentException){rejected=true;}
                     FailIf(!rejected || !ReferenceEquals(root._gameplaySession,engine) || !engine.Active ||
                         !memory.CaptureState().Wram.AsSpan().SequenceEqual(before) || !save.Serialize().AsSpan().SequenceEqual(saved) ||
-                        !RandomMatches(seed) || root._saveWriteRequests!=writes,
+                        !RandomMatches(seed) || root.SaveWriteRequests!=writes,
                         context+$": invalid native reconstruction variant{bad} changed an owner before rejection.");
                     var original=memory.CaptureState();
                     try
@@ -139,7 +139,7 @@ public sealed partial class ValidationRoot
                 var retired=engine;root.RestoreDebugSavestate(decoded!);Bind();
                 FailIf(retired.Active || ReferenceEquals(retired,engine) || !capturedNative.AsSpan().SequenceEqual(NativeBytes()) ||
                     Pixels()!=capturedPixels || Animation().FrameIndex!=frame || Animation().RemainingUpdates!=counter ||
-                    Body().Node.Position!=position || !RandomMatches(seed) || root._saveWriteRequests!=writes,
+                    Body().Node.Position!=position || !RandomMatches(seed) || root.SaveWriteRequests!=writes,
                     context+$": restoration changed native bytes, pose, animation phase, RNG or explicit-save count; "+
                     "native differences "+Differences(capturedNative)+".");
                 cues=root._sound.AttachPlayRequestAudit();int update=0;

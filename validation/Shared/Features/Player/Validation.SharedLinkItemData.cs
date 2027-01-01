@@ -81,12 +81,13 @@ public sealed partial class ValidationRoot
             byte[][] silent = ages
                 ? [[0xfd,0xfe,0xff],[0x0a,0x0b],[0x0a,0x0b],[],[0xfd,0xfe,0xff],[0x0a,0x0b]]
                 : [[0xfd,0xfe,0xff,0xd9,0xda,0x20,0xd7],[0xfd],[],[0x0a,0x0b],[0x0a,0x0b],[]];
+            var clinkRows = LinkItemDatabase.ReadClinkRows(data.AssetRoot);
             for (int collision = 0; collision < 6; collision++)
             {
                 foreach (bool isSilent in new[] { false, true })
                 {
                     byte[] expected = isSilent ? silent[collision] : bombable[collision];
-                    var rows = data.ClinkRows.Where(row => row.CollisionSet == collision && row.Kind == (isSilent ? "silent" : "bombable")).ToArray();
+                    var rows = clinkRows.Where(row => row.CollisionSet == collision && row.Kind == (isSilent ? "silent" : "bombable")).ToArray();
                     FailIf(rows.Length != expected.Length + 1 || !rows[^1].Terminal || rows[^1].Tile != 0 ||
                         rows.Take(expected.Length).Any(row => row.Terminal) ||
                         !rows.Take(expected.Length).Select(row => row.Tile).SequenceEqual(expected),

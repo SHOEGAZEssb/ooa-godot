@@ -203,6 +203,27 @@ public sealed partial class ValidationRoot
             rejectedNonCardinal = true;
         }
 
+        Vector2I[] cardinalDirections = [Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left];
+        for (int direction = 0; direction < cardinalDirections.Length; direction++)
+        {
+            Vector2I vector = cardinalDirections[direction];
+            FailIf(OracleObjectMath.StrictCardinalDirectionIndex(vector) != direction ||
+                OracleObjectMath.StrictCardinalAngle(vector) != direction * 8 ||
+                (Vector2I)OracleObjectMath.StrictCardinalVector(direction * 8) != vector,
+                $"Native cardinal direction/angle did not round-trip: {vector}.");
+        }
+        foreach (Vector2I invalid in new[] { Vector2I.Zero, new Vector2I(1, -1), new Vector2I(2, 0) })
+        {
+            foreach (Func<Vector2I, int> encode in new Func<Vector2I, int>[]
+                { OracleObjectMath.StrictCardinalDirectionIndex, OracleObjectMath.StrictCardinalAngle })
+            {
+                bool rejected = false;
+                try { encode(invalid); }
+                catch (ArgumentOutOfRangeException ex) { rejected = ex.ParamName == "direction"; }
+                FailIf(!rejected, $"Invalid cardinal vector was not rejected: {invalid}.");
+            }
+        }
+
         int airborneZ = 0;
         int airborneSpeedZ = -0x100;
         bool airborneLanded = OracleObjectMath.UpdateSpeedZ(
@@ -387,6 +408,21 @@ public sealed partial class ValidationRoot
                 command.TargetCommands is not IList<int> { IsReadOnly: true }),
             "Decoded command caches must be keyed by path and expose read-only streams and jump targets.");
 
+        foreach (string pack in new[] { AgesGameContent.AssetRoot, SeasonsGameContent.AssetRoot })
+        {
+            string path = pack + "cutscenes/family_npc_scripts.tsv";
+            var programs = CutsceneCommandCatalog.LoadPrograms(path);
+            var sourceGroups = CutsceneCommandCatalog.Load(path).GroupBy(command => command.Source.Script).ToArray();
+            FailIf(!ReferenceEquals(programs, CutsceneCommandCatalog.LoadPrograms(path)) ||
+                programs is not IDictionary<string, IReadOnlyList<CutsceneCommand>> { IsReadOnly: true } ||
+                !programs.Keys.SequenceEqual(sourceGroups.Select(group => group.Key)) ||
+                sourceGroups.Any(group => !programs[group.Key].SequenceEqual(group) ||
+                    programs[group.Key] is not IList<CutsceneCommand> { IsReadOnly: true }),
+                "Source program maps must share immutable grouping, command identity and order.");
+            var family = new FamilyNpcScriptDatabase(pack);
+            FailIf(programs.Count != 34 || programs.ContainsKey("bipinScript3"),
+                "The Ages-specific family merge modified the shared imported program map.");
+        }
         IReadOnlyList<CutsceneCommandSchemaEntry> entries =
             CutsceneCommandSchema.Entries;
         var concreteCommands = typeof(CutsceneCommand).Assembly.GetTypes()
@@ -1202,7 +1238,7 @@ public sealed partial class ValidationRoot
         foreach (string path in pngPaths)
         {
             Image resourceImage = OracleGraphicsCache.LoadImage(path);
-            using Image rawImage = OracleGraphicsCache.LoadRawPngForValidation(path);
+            using Image rawImage = LoadRawValidationPng(path);
             FailIf(
                 resourceImage.GetWidth() != rawImage.GetWidth() ||
                 resourceImage.GetHeight() != rawImage.GetHeight() ||
@@ -1296,7 +1332,7 @@ public sealed partial class ValidationRoot
             buildsAfterFirst - buildsBefore is < 0 or > 1,
             "An identical OAM frame was rebuilt instead of reused.");
 
-        using Texture2D uncached = OracleOamCompositor.BuildOamTextureUncachedForValidation(
+        using Texture2D uncached = BuildUncachedOamTexture(
             source, encodedOam, 0, 1);
         using Image cachedImage = cached.GetImage();
         using Image uncachedImage = uncached.GetImage();
@@ -1316,7 +1352,7 @@ public sealed partial class ValidationRoot
                 !fixedCrop.GetData().AsSpan().SequenceEqual(positionedPixels.GetData()),
                 "OAM cells at (8,0)/(8,8) lost their fixed-canvas crop or positioned origin.");
         (Texture2D uncachedPositioned, Vector2 uncachedPositionedOffset) =
-            OracleOamCompositor.BuildPositionedOamTextureUncachedForValidation(
+            BuildUncachedPositionedOamTexture(
                 source, encodedOam, 0, 1, null, true);
         using (uncachedPositioned)
         using (Image positionedImage = positioned.GetImage())
@@ -1351,6 +1387,52 @@ public sealed partial class ValidationRoot
             ReferenceEquals(cached, sourceOffsetVariant),
             "OAM cache keys collapsed composition, palette, grayscale, " +
             "or object-header source-offset variants.");
+
+        // Enemy animation variants use one actual composition descriptor, while
+        // the cursor, selected palette and dynamic override stay independent.
+        var frameOwner = new Node2D();
+        var initialPalettes = new Dictionary<int, Color[]> { [1] = overridePalette };
+        var runtimePalettes = new Dictionary<int, Color[]> { [6] = overridePalette };
+        try
+        {
+            foreach (bool positionedMode in new[] { false, true })
+            foreach (bool inverted in new[] { false, true })
+            {
+                var player = new EnemyAnimationPlayer(frameOwner, 1);
+                player.Load(composite, [encodedAnimation], 0, 1, damagePalette: 5,
+                    paletteOverrides: initialPalettes, sourceGrayscaleInverted: inverted,
+                    positionedOam: positionedMode, paletteVariants: [1, 6, 6],
+                    animationSourceOffsets: [[0x20, 0]]);
+                player.SetAnimation(0);
+                for (int frameIndex = 0; frameIndex < 2; frameIndex++)
+                {
+                    int offset = positionedMode && frameIndex == 0 ? 0x20 : 0;
+                    Texture2D Expected(int palette, IReadOnlyDictionary<int, Color[]> overrides) => positionedMode
+                        ? OracleOamCompositor.BuildPositionedOamTextureWithPaletteOverrides(
+                            composite, encodedOam, 0, palette, overrides, inverted, offset).Texture
+                        : OracleOamCompositor.BuildOamTextureWithPaletteOverrides(composite, encodedOam, 0, palette, overrides, inverted);
+                    var damageColors = OracleOamCompositor.GetStandardSpritePalette(5);
+                    Texture2D damage = positionedMode
+                        ? OracleOamCompositor.BuildPositionedOamTexture(composite, encodedOam, 0, 1, damageColors, inverted, offset).Texture
+                        : OracleOamCompositor.BuildOamTexture(composite, encodedOam, 0, 1, damageColors, inverted);
+                    FailIf(!ReferenceEquals(player.CurrentTexture, Expected(1, initialPalettes)) ||
+                        !ReferenceEquals(player.DamageTexture, damage) ||
+                        !ReferenceEquals(player.CurrentTextureForPalette(6), Expected(6, initialPalettes)) ||
+                        player.CurrentOffset != (positionedMode ? new Vector2(-8, -8) : new Vector2(-16, -16)),
+                        "Enemy composition lost its initial palette, damage override, mode, polarity or source offset.");
+                    player.SetPaletteOverride(runtimePalettes);
+                    FailIf(!ReferenceEquals(player.CurrentTexture, Expected(1, runtimePalettes)) ||
+                        !ReferenceEquals(player.DamageTexture, Expected(5, runtimePalettes)) ||
+                        !ReferenceEquals(player.CurrentTextureForPalette(6), Expected(6, runtimePalettes)),
+                        "Live palette replacement lost its composition source or selected palette.");
+                    player.SetPaletteOverride(null);
+                    player.Advance(player.RemainingUpdates);
+                }
+                FailIf(player.FrameIndex != 1 || player.RemainingUpdates != 4,
+                    "Composition variants changed the native nonzero animation loop.");
+            }
+        }
+        finally { frameOwner.Free(); }
 
         NpcRecord npcRecord = new NpcDatabase(AgesGameContent.AssetRoot).GetRoomNpcs(0, 0x66).First();
         var firstNpc = new NpcCharacter();

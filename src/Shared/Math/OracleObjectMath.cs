@@ -25,6 +25,23 @@ internal static class OracleObjectMath
         Mathf.Floor(position.X),
         Mathf.Floor(position.Y));
 
+    // Keep host coordinates unwrapped, and preserve the original addition/subtraction order.
+    internal static Vector2 CopyPositionHighRetainingFraction(Vector2 source, Vector2 recipient) =>
+        source.Floor() + recipient - recipient.Floor();
+
+    // The Octogon object family explicitly copies wrapped source high bytes
+    // while retaining the recipient's existing fractional coordinates.
+    internal static Vector2 CopyWrappedPositionHighRetainingFraction(Vector2 source, Vector2 recipient) =>
+        CopyPositionHighRetainingFraction(new(OracleObjectPosition.HighByte(source.X),
+            OracleObjectPosition.HighByte(source.Y)), recipient);
+
+    // companionScript_restrict* writes one high coordinate, keeping its fractional byte.
+    internal static void SetCoordinateHighRetainingFraction(ref Vector2 position, bool horizontal, int coordinate)
+    {
+        if (horizontal) position.X = coordinate + position.X - Mathf.Floor(position.X);
+        else position.Y = coordinate + position.Y - Mathf.Floor(position.Y);
+    }
+
     // bank0.objectCopyPositionWithOffset writes independent wrapping high
     // bytes. A newly cleared destination retains zero coordinate fractions.
     internal static Vector2 CopyPositionWithOffset(Vector2 position, Vector2I offset) => new(
@@ -115,6 +132,28 @@ internal static class OracleObjectMath
         0x10 => Vector2.Down,
         _ => Vector2.Left
     };
+
+    /// <summary>Encodes an exactly cardinal vector as the native Object.direction.</summary>
+    public static int StrictCardinalDirectionIndex(Vector2I direction) =>
+        direction == Vector2I.Up ? 0
+        : direction == Vector2I.Right ? 1
+        : direction == Vector2I.Down ? 2
+        : direction == Vector2I.Left ? 3
+        : throw new ArgumentOutOfRangeException(nameof(direction));
+
+    /// <summary>Decodes a native Object.direction index without accepting non-cardinal values.</summary>
+    internal static Vector2I StrictDirectionVector(int direction) => direction switch
+    {
+        ObjectDirection.Up => Vector2I.Up,
+        ObjectDirection.Right => Vector2I.Right,
+        ObjectDirection.Down => Vector2I.Down,
+        ObjectDirection.Left => Vector2I.Left,
+        _ => throw new ArgumentOutOfRangeException(nameof(direction))
+    };
+
+    /// <summary>Encodes an exactly cardinal vector as the native Object.angle.</summary>
+    public static int StrictCardinalAngle(Vector2I direction) =>
+        StrictCardinalDirectionIndex(direction) * ObjectAngle.Right;
 
     /// <summary>Decodes an imported angle that must already be exactly cardinal.</summary>
     public static Vector2 StrictCardinalVector(int angle) => angle switch

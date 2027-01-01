@@ -185,7 +185,7 @@ public sealed partial class ValidationRoot
                 else if (collision >= 0x1a)
                 {
                     int item = collision switch { 0x1a=>ItemId.MysterySeed,0x1b=>ItemId.EmberSeed,0x1c=>ItemId.ScentSeed,0x1d=>ItemId.PegasusSeed,_=>ItemId.GaleSeed };
-                    FailIf(!new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(item, out var seedRecord), $"Missing seed${item:x2}.");
+                    FailIf(!SeedSatchelDatabase.For(AgesGameContent.AssetRoot).TryGet(item, out var seedRecord), $"Missing seed${item:x2}.");
                     damage = -(sbyte)seedRecord.Damage;
                     adapter.ApplySeedCollision(enemy.CollisionBounds,enemy.Position-Vector2.Right,seedRecord,collision,spawns);
                     if (spawns.OfType<BurningEnemySpawn>().Any())

@@ -29,7 +29,7 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
     internal bool NativeVisible => _actor.Visible;
     internal int? NativeVisibleFlags => State == 0 ? 0 : _actor.NativeDrawFlags;
     internal int NativeRenderOamFlags =>
-        (InteractionGraphicsHeaders.For(_actor.AssetRoot).GetInitialOamFlags(Id,SubId) & 0xf8) | _actor.Record.Palette;
+        InteractionGraphicsHeaders.For(_actor.AssetRoot).GetRenderOamFlags(Id,SubId, _actor.Record.Palette);
     internal bool RescueMonkey => Id == 0x39 && SubId == 4;
     internal int NativeMonkeyIndex => _index;
     internal int NativeMonkeyCounter1 => _counter;
@@ -172,7 +172,7 @@ internal sealed partial class NayruRescueActorRoomEntity : CutsceneCommandHost, 
         int shake=_context.Entities.ScreenShakeCounter;
         if(shake!=0&&shake<0x5a)
         {
-            int direction=(CarriedObjectMotion.DirectionIndex(_context.Player.FacingVector)-(Id==0x36?1:2))&3;
+            int direction=(OracleObjectMath.StrictCardinalDirectionIndex(_context.Player.FacingVector)-(Id==0x36?1:2))&3;
             if(direction!=_presetIndex){_presetIndex=direction;SetAnimation(direction);}
         }
         if(Id==0x36)AnimateMotion();

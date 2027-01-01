@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
             afterUpdate: () => native.AdvanceEnemies(entities.FrameCounter));
         FailIf(blob.State != 9 || native[at + 4] != 9 || blob.Health != native[at + 0x29],
             $"{game}: Buzz Blob must begin its real roam before the seed hits: state {blob.State}/{native[at + 4]}, HP {blob.Health}/{native[at + 0x29]}, slot {native[at]:x2}.");
-        FailIf(!new SeedSatchelDatabase(session.Rooms.AssetRoot).TryGet(ItemId.EmberSeed, out var ember),
+        FailIf(!SeedSatchelDatabase.For(session.Rooms.AssetRoot).TryGet(ItemId.EmberSeed, out var ember),
             $"{game}: missing source Ember Seed.");
         int collision = ember.Collision & ObjectCollisionFlags.TypeMask;
         int damage = -unchecked((sbyte)ember.Damage);
@@ -63,7 +63,7 @@ public sealed partial class ValidationRoot
                 $"{game} Buzz Blob burn visit {visit}: enemy/flame slot lifetime differs.");
             if (!live) return;
             CompareBuzzBlobPhysicalFields(session, link, slot, blob, address => native[address], at);
-            var fields = TasObjectSlots.Capture(session, link, true).Slots["enemy"][slot].fields;
+            var fields = TasObjectSlots.CaptureSlot(session, link, true, "enemy", slot).fields;
             FailIf(fields["stun_counter"] is not int stun || stun != native[at + 0x2e],
                 $"{game} Buzz Blob burn visit {visit}: strict TAS stun byte differs.");
             FailIf(blob.Health != native[at + 0x29] ||
@@ -174,7 +174,7 @@ public sealed partial class ValidationRoot
     private static void CompareBuzzBlobPhysicalFields(GameplaySession session, Player link, int physicalSlot,
         BuzzBlobCharacter blob, Func<int, byte> read, int address)
     {
-        var fields = TasObjectSlots.Capture(session, link, true).Slots["enemy"][physicalSlot].fields;
+        var fields = TasObjectSlots.CaptureSlot(session, link, true, "enemy", physicalSlot).fields;
         FailIf(!fields.TryGetValue("state", out var state) || Convert.ToInt32(state) != read(address + 4),
             "Buzz Blob physical state must come from the actual roaming/status owner.");
         if (blob.InitializationPending) return;

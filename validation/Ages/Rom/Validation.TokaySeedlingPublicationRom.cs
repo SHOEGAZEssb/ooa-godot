@@ -127,11 +127,11 @@ public sealed partial class ValidationRoot
             _dialogue.Close();Step(1);FailIf(_runtimeState.ReadWramByte(0xcc8a)!=0,"Seedling completion must release input.");
             Approach();Press();FailIf(!_dialogue.IsOpen||
                 _entities.Entities<TokaySeedlingDecorationRoomEntity>().Count!=1||
-                _dialogue.CurrentMessage!=DialogueBox.PlainText(new TokayInteractionDatabase().Text(0x0a43)),
+                _dialogue.CurrentMessage!=DialogueBox.PlainText(TokayInteractionDatabase.Shared.Text(0x0a43)),
                 "A repeated reachable conversation must use the planted state and retain exactly one decoration.");
             _dialogue.Close();Step(1);
             _inventory.GiveTreasure(0x21,1);Approach();Press();
-            FailIf(!_dialogue.IsOpen||_dialogue.CurrentMessage!=DialogueBox.PlainText(new TokayInteractionDatabase().Text(0x0a44)),
+            FailIf(!_dialogue.IsOpen||_dialogue.CurrentMessage!=DialogueBox.PlainText(TokayInteractionDatabase.Shared.Text(0x0a44)),
                 "The planted loop must test TREASURE_SCENT_SEEDS$21 before selecting TX_0a44.");
             _dialogue.Close();LoadValidationRoom(1,0xac);actor=_entities.Entities<TokayCharacter>().Single(a=>a.Record.SubId==0x11);
             FailIf(actor.Position!=initial+new Vector2(16,0)||_entities.Entities<TokaySeedlingDecorationRoomEntity>().Count!=1,

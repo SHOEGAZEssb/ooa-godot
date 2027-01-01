@@ -78,18 +78,7 @@ internal sealed class WildTokayGameDatabase
 
     private void LoadConstants()
     {
-        GeneratedTable table = GeneratedTable.Load(
-            AgesGameContent.AssetRoot + "objects/wild_tokay_constants.tsv",
-            new GeneratedTableSchema(
-                "Wild Tokay constants",
-                GeneratedTableKeySemantics.Unique,
-                ["key", "value"],
-                ["key"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in table.Rows)
-        {
-            _constants.Add(row.RequiredString(0), row.Decimal(1));
-        }
+        GeneratedTable.AddDecimalConstants(AgesGameContent.AssetRoot + "objects/wild_tokay_constants.tsv", "Wild Tokay constants", _constants);
     }
 
     private void LoadPrizes()

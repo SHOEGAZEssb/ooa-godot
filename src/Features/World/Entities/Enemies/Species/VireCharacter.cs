@@ -65,20 +65,8 @@ internal sealed partial class VireCharacter : EnemyCharacter, ITerrainShadowSour
         State = 8; Speed = _data.InitialSpeed;
         if (MainForm) { ZFixed = -4 * 256; _world.InitializeBossRoom(scrolling); }
     }
-    internal bool Damage(Vector2 origin,int damage)
-    {
-        if (!CollisionEnabled || InvincibilityCounter != 0 || NativeHitPending) return false;
-        // ENEMYDMG_0c publishes JUST_HIT before NO_HEALTH. The species owns
-        // the zero-HP split; ordinary EnemyCharacter death cannot run here.
-        Health = Math.Max(0,Health - Math.Max(0,damage));
-        // collisionEffects.s:applyDamageToEnemyOrPart clears collisionType
-        // bit7 on lethal damage. Keep it cleared when @subid0Dead restores
-        // HP$01 for the split, hidden wait and farewell.
-        if (Health == 0) _collision = false;
-        ApplySwordNoKnockback(origin,EnemyKnockbackStrength.Normal);
-        DeferNativeHitStatus();
-        return true;
-    }
+    internal bool Damage(Vector2 origin,int damage) =>
+        TakeSpeciesNoKnockbackHit(origin, damage, ref _collision);
     internal void PublishCollision() => DeferNativeHitStatus();
     internal void SeedCollision(Vector2 origin)
     {
@@ -389,8 +377,7 @@ internal sealed partial class VireCharacter : EnemyCharacter, ITerrainShadowSour
     private void Dec() => Counter1 = (Counter1 - 1) & 255;
     private void Move(int speed,int angle)
     {
-        var velocity = NativeObjectMovement.Velocity(_memory,speed,angle);
-        Position = OracleObjectPosition.FromPixels(Position).Add(velocity.YFixed,velocity.XFixed).PrecisePosition;
+        Position = NativeObjectMovement.ApplySpeed(_memory, OracleObjectPosition.FromPixels(Position), speed, angle).PrecisePosition;
     }
     private void MoveAnimate() { Move(Speed,Angle); AdvanceAnimation(); }
     private void CopyHighPosition(Vector2 position,int z)

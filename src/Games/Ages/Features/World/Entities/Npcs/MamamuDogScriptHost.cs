@@ -9,8 +9,7 @@ internal sealed class MamamuDogScriptHost : CutsceneCommandHost
     private readonly Func<byte> _random;
     private readonly Func<bool> _dialogueOpen;
     private readonly CutsceneCommandRunner _runner;
-    private readonly int[] _counters;
-    private readonly string[] _animations;
+    private readonly MamamuDogDatabase _data = MamamuDogDatabase.Shared;
     // scriptHelper.s:mamamuDog_checkReverseDirection / mamamuDog_hop.
     private const int LeftBoundary = 0x18;
     private const int RunWidth = 0x70;
@@ -32,10 +31,7 @@ internal sealed class MamamuDogScriptHost : CutsceneCommandHost
     internal MamamuDogScriptHost(NpcCharacter actor, Func<byte> random, Func<bool> dialogueOpen)
     {
         _actor = actor; _random = random; _dialogueOpen = dialogueOpen;
-        var database = new MamamuDogDatabase();
-        _counters = database.Counters;
-        _animations = database.Animations;
-        actor.SetScriptAnimation(_animations[_animation]);
+        actor.SetScriptAnimation(_data.Animations[_animation]);
         actor.SetAnimationRate(0);
         actor.SetBlocksLink(false); // objectMarkSolidPosition reserves time-warp landing only.
         actor.SetDialogue(0, string.Empty, canFace: false);
@@ -56,7 +52,7 @@ internal sealed class MamamuDogScriptHost : CutsceneCommandHost
     {
         switch (handler)
         {
-            case "setCounterRandomly": _counter = _counters[_random() & 7]; _speedZ = HopSpeedZ; _z = 0; break;
+            case "setCounterRandomly": _counter = _data.Counters[_random() & 7]; _speedZ = HopSpeedZ; _z = 0; break;
             case "decCounter": _counter = (_counter - 1) & 0xff; break;
             case "updateSpeedZ":
                 if (OracleObjectMath.UpdateSpeedZ(ref _z, ref _speedZ, Gravity)) _speedZ = HopSpeedZ;
@@ -77,6 +73,6 @@ internal sealed class MamamuDogScriptHost : CutsceneCommandHost
     private void SetAnimation(int animation)
     {
         _animation = animation;
-        _actor.SetScriptAnimation(_animations[animation]);
+        _actor.SetScriptAnimation(_data.Animations[animation]);
     }
 }

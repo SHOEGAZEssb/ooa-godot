@@ -14,7 +14,7 @@ public sealed partial class ValidationRoot
         native.ParseObjectAddress(0x60ea); // group1Map77ObjectData
         var actor = _entities.EntityAdapters<NpcRoomEntity>().Single(n => n.Npc.Record is { Id: AgesInteractionId.PastOldLady, SubId: 1 });
         int slot = _entities.InteractionSlots.IndexOf(actor), address = 0xd040 + slot * 256;
-        var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+        var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
         foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
             FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[address + offset],
                 $"Past old lady physical allocation {field} differs.");

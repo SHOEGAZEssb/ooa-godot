@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
         FailIf(_entities.EnemySlots.IndexOf(owner) != 0 ||
             _entities.EnemySlots.ReadPublishedEnabled(owner) != placement[0xd080],
             "Armos spawner must retain its actual counted placement byte.");
-        var pendingSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][0];
+        var pendingSlot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", 0);
         if (((ArmosWarriorActor)owner.Node).InitializationPending)
             FailIf(!pendingSlot.fields.TryGetValue("health", out var pendingHealth) ||
                 Convert.ToInt32(pendingHealth) != placement[0xd0a9],
@@ -95,7 +95,7 @@ public sealed partial class ValidationRoot
                 byte[] expected=new byte[4];for(int i=0;i<4;i++)native[0xcec0+i]=(byte)(0xa5+i);
                 native.Update(_entities.FrameCounter,_player.Position,afterEnemies:()=>
                 {for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];});updates++;
-                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][1];
+                var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", 1);
                 var expectedFields = new System.Collections.Generic.Dictionary<string, int>
                 {
                     ["id"] = native[at+1], ["subid"] = native[at+2], ["state"] = native[at+4],
@@ -125,7 +125,7 @@ public sealed partial class ValidationRoot
             _runtimeState.SetWramByte(0xcc8a,4);native[0xcc8a]=4;Step(3);_runtimeState.SetWramByte(0xcc8a,0);native[0xcc8a]=0;
             int first=Math.Min(2,spec.Item6);
             body.MarkContact(); native[at+0x2a] = 0x80;
-            var hit = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][1];
+            var hit = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", 1);
             FailIf(!hit.fields.TryGetValue("hit_pending", out var pending) || !Convert.ToBoolean(pending),
                 "Armos body contact must publish its actual pending hit before the next native dispatch.");
             Step(first);
@@ -165,7 +165,7 @@ public sealed partial class ValidationRoot
                     native[0xd02b]=(byte)protection;
                     native.ResolveLinkCollisions();
                     adapter.HandleLinkContact(_player);
-                    var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][1];
+                    var slot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", 1);
                     bool expected=(native[at+0x2a]&0x80)!=0;
                     FailIf(expected!=(protection==0) || body.NativeHitPending!=expected ||
                         !slot.fields.TryGetValue("hit_pending",out var latch) || Convert.ToBoolean(latch)!=expected,
@@ -192,7 +192,7 @@ public sealed partial class ValidationRoot
                     StepGameplayUpdates(1, Vector2.Zero, batched: false, afterUpdate: () =>
                     {
                         native.Update(_entities.FrameCounter, _player.Position);
-                        var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][1];
+                        var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", 1);
                         FailIf(body.Visible != ((native[at+0x1a] & 0x80) != 0) ||
                             body.Counter != native[at+6] || !captured.fields.TryGetValue("visible", out var visible) ||
                             Convert.ToBoolean(visible) != body.Visible,

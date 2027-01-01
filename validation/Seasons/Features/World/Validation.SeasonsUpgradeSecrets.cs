@@ -13,7 +13,7 @@ public sealed partial class ValidationRoot
                 var s = root._seasonsGameplay!;
                 var app = new ApplicationValidationFixture(root);
                 var inventory = s.Inventory;
-                var codes = new LinkedGameNpcDatabase(SeasonsGameContent.AssetRoot);
+                var codes = LinkedGameNpcDatabase.For(SeasonsGameContent.AssetRoot);
                 int secret = pirate ? 0x25 : 0x27;
                 int group = pirate ? 1 : 5, room = pirate ? 0x8b : 0x0b;
                 int flag = pirate ? 0x5f : 0x61;

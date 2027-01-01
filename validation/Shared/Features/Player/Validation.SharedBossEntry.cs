@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
                     string context = $"{game}/boss-entry/direction${direction:x2}/batch{batched}/update{updates}";
                     FailIf(player.PrecisePosition != new Vector2(native.Word(0xd00c)/256f,native.Word(0xd00a)/256f) ||
                         player.NativeForcedMovementActive != (native[0xd004] == 0x0b) ||
-                        CarriedObjectMotion.DirectionIndex(player.FacingVector) != native[0xd008],
+                        OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector) != native[0xd008],
                         context + $": native XY/state/facing runtime{player.PrecisePosition}/{player.NativeForcedMovementActive}/{player.FacingVector}, native${native.Word(0xd00c):x4},${native.Word(0xd00a):x4}/${native[0xd004]:x2}/${native[0xd008]:x2}.");
                     foreach (int address in new[] { 0xd005,0xd006,0xd008,0xd020,0xd021,0xd022,0xd023,0xd030,0xd031 })
                         FailIf(memory.ReadWramByte(address) != native[address],context+$": byte${address:x4} runtime${memory.ReadWramByte(address):x2}/native${native[address]:x2}.");

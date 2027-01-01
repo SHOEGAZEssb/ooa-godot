@@ -4,6 +4,20 @@ namespace Oracles;
 
 public partial class Player
 {
+    // A native velocity observation retains actual register provenance, not inferred input.
+    private readonly record struct NativeVelocityObservation(bool Known, int Angle, int Speed)
+    {
+        internal bool SameValues(int angle, int speed) => Angle == angle && Speed == speed;
+        internal bool Matches(int angle, int speed) => Known && SameValues(angle, speed);
+    }
+
+    private NativeVelocityObservation ObservePlanarVelocity() =>
+        new(_nativePlanarMotionPublished, _topDownMovementAngle, _topDownMovementSpeedRaw);
+    private NativeVelocityObservation ObserveSideVelocity() =>
+        new(_nativeSideScrollMotionPublished, _sideScrollAngle, _sideScrollSpeedRaw);
+    private NativeVelocityObservation ObserveSwimVelocity() =>
+        new(_nativeSwimmingMotionPublished, _topDownSwimAngle, _topDownSwimSpeedRaw);
+
 	internal bool NativeState08Active => _forcedState08Phase >= 2;
     // Bounded TAS gap diagnostics: expose the actual owner and stored
     // motion when no planar publication is available, not inferred bytes.

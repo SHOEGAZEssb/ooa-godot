@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
                 for(int i=0;i<children.Length;i++)
                 {
                     var debris=(ShootingGalleryTargetDebris)children[i].Node;int child=0xd040+slots[i]*256;
-                    var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slots[i]].fields;
+                    var fields=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slots[i]).fields;
                     foreach(var (field,offset) in new (string,int)[]{("enabled",0),("id",1),("subid",2),("state",4),("counter1",6),("angle",9),("visible_flags",0x1a)})
                         FailIf(!fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=native[child+offset],
                             $"Gallery fragment source {field} differs update{updates}.");

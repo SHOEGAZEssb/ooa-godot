@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
             application.Step(1, Vector2.Zero, batched: batched);
             FailIf(_rooms.ActiveGroup != rom[0xcc2d] || _rooms.CurrentRoom.Id != rom[0xcc30] ||
                 _player.Position != new Vector2(rom[0xd00d], rom[0xd00b]) ||
-                _player.FacingVector != Vector2I.Down || _saveWriteRequests != 0,
+                _player.FacingVector != Vector2I.Down || SaveWriteRequests != 0,
                 "Game Over Continue did not apply the native CGB shop checkpoint repair before loading its room, without committing a save.");
         }
         GD.Print("Validated clean-US shop checkpoint correction across hardware-bit gates, source-room aliases and X=$3f/$40 boundary, exact masked save bytes/preservation, plus split/batched Game Over Continue room initialization.");

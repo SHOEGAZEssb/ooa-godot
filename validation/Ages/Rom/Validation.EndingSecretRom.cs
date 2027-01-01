@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             var owner=_roomEvents.Get<BlackTowerEndingEvent>();owner.Begin();var type=typeof(BlackTowerEndingEvent);
             type.GetField("_initialize",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(owner,false);
             type.GetMethod("BeginScreen",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(owner,null);
-            var screen=_endingScreen;var scene=_scene;int saves=_saveWriteRequests;
+            var screen=_endingScreen;var scene=_scene;int saves=SaveWriteRequests;
             var seed=_random.CaptureState();var rom=new SomariaRom(_saveData,seed,_currentRoom,0,0,0);
             rom.InitializeLinkGameplay();rom.EnableVramDma();rom.EnableResetHandoff();var menu=rom.CreateMenuView();
             menu.LoadHudGraphics();menu.LoadRoomGraphics();rom.LoadCutsceneGraphics(0x98,0xa9);
@@ -73,9 +73,9 @@ public sealed partial class ValidationRoot
                 foreach(int address in new[]{0xc600,0xc601,0xc612,0xc613,0xc614,0xc641,0xc6e6,0xc6e7,0xc62b,0xc62c,0xc62d,0xc62e,0xc62f,0xc630,0xc631})
                     FailIf(_saveData.ReadWramByte(address)!=rom[address],$"Completion update{update}: save byte${address:x4} port${_saveData.ReadWramByte(address):x2}/ROM${rom[address]:x2}.");
                 FailIf(_saveData.HasGlobalFlag(0x14)!=((rom[0xc6d0+0x14/8]&(1<<(0x14&7)))!=0),"Completion global flag $14 differs.");
-                if(_saveWriteRequests!=capturedSaves)
+                if(SaveWriteRequests!=capturedSaves)
                 {
-                    capturedSaves=_saveWriteRequests;byte[] payload=_saveData.Serialize();
+                    capturedSaves=SaveWriteRequests;byte[] payload=_saveData.Serialize();
                     committed=payload;
                     for(int index=0;index<payload.Length;index++)foreach(bool backup in new[]{false,true})
                         FailIf(payload[index]!=menu.SavedByte(0,0xc5b0+index,backup),$"Completion save {(backup?"backup":"primary")} byte${0xc5b0+index:x4} differs.");
@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
                     if(!checkedSecret)
                     {
                         checkedSecret=true;
-                        byte[] text=new LinkedGameNpcDatabase(AgesGameContent.AssetRoot).GenerateGameTransferSecretText(_saveData);
+                        byte[] text=LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot).GenerateGameTransferSecretText(_saveData);
                         FailIf(!text.SequenceEqual(Enumerable.Range(0,24).Select(index=>rom.BankByte(7,0xd460+index)))||text[5]!=0x20||text[11]!=0||text[17]!=0x20||text[23]!=0,
                             "Transfer text must preserve the native 5/5/5/5 groups and four gap bytes.");
                         byte[] font=OracleTileRenderer.CopyTextCharacterGraphics(text,0xff, AgesGameContent.AssetRoot);
@@ -133,7 +133,7 @@ public sealed partial class ValidationRoot
                     }
                     Step(_runtimeState.ReadWramByte(0xcbb3)+2);
                     FailIf(owner.State!=(fixture==4?8:7)||_runtimeState.ReadWramByte(0xcfde)!=(fixture==4?19:0)||
-                        _entities.EntityAdapters<GameCompleteDialogRoomEntity>().Any()||_saveWriteRequests!=saves,"A failed $d1 allocation must advance to state7 and preserve the previous $cfde signal.");
+                        _entities.EntityAdapters<GameCompleteDialogRoomEntity>().Any()||SaveWriteRequests!=saves,"A failed $d1 allocation must advance to state7 and preserve the previous $cfde signal.");
                     owner.Cancel();_entities.Clear();break;
                 }
                 if(fixture==3&&_dialogue.IsOpen)break;
@@ -154,15 +154,15 @@ public sealed partial class ValidationRoot
             if(fixture==3)
             {
                 owner.Cancel();StepGameplayUpdates(2,Vector2.Zero);
-                FailIf(_dialogue.IsOpen||screen.Visible||_saveWriteRequests!=saves||_saveData.IsCompleted||_entities.EntityAdapters<GameCompleteDialogRoomEntity>().Any(),"Cancelling $d1 must release its text/presentation/slot without saving.");
+                FailIf(_dialogue.IsOpen||screen.Visible||SaveWriteRequests!=saves||_saveData.IsCompleted||_entities.EntityAdapters<GameCompleteDialogRoomEntity>().Any(),"Cancelling $d1 must release its text/presentation/slot without saving.");
                 continue;
             }
-            FailIf(!checkedContinued||promptCount!=(fixture==2?3:fixture==1?2:1)||_saveWriteRequests-saves!=(fixture==1?0:1)||_saveData.IsCompleted!=(fixture!=1),"Completion save/decline/retry branch differs.");
+            FailIf(!checkedContinued||promptCount!=(fixture==2?3:fixture==1?2:1)||SaveWriteRequests-saves!=(fixture==1?0:1)||_saveData.IsCompleted!=(fixture!=1),"Completion save/decline/retry branch differs.");
             while(_runtimeState.ReadWramByte(0xcbb3)!=0)Step(Math.Min(4,(int)_runtimeState.ReadWramByte(0xcbb3)),keys:1,batched:fixture==1);
             FailIf(update-continuedHoldAt!=180||owner.State!=10,"TO BE CONTINUED must ignore A through all 180 decrement updates.");
             Step(keys:0x0e);FailIf(owner.State!=10,"Only A can leave TO BE CONTINUED.");Step(keys:1);
             while(update<2200&&!menu.ResetHandoff)Step();
-            FailIf(!menu.ResetHandoff||_saveWriteRequests-saves!=(fixture==1?0:1),"Ending reset must occur once after the white fade without another save.");
+            FailIf(!menu.ResetHandoff||SaveWriteRequests-saves!=(fixture==1?0:1),"Ending reset must occur once after the white fade without another save.");
             if(committed is not null)
             {
                 FailIf(!OracleSaveData.TryDeserialize(committed,OracleGame.Ages, out var restored),"Completion save could not reload.");

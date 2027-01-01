@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
                 _rooms.ActiveGroup != rom[0xcc2d] || _rooms.CurrentRoom.Id != rom[0xcc30] ||
                 _player.Position != new Vector2(rom[0xd00d], rom[0xd00b]) ||
                 _player.FacingVector != Vector2I.Left || !previousScene.IsQueuedForDeletion() ||
-                menu.IsActive || _gameplayPause.IsLeased || _saveWriteRequests != 0,
+                menu.IsActive || _gameplayPause.IsLeased || SaveWriteRequests != 0,
                 $"Game Over Continue max=${maximum:x2} did not restore native health/display/checkpoint and release the previous scene without saving.");
         }
         GD.Print("Validated clean-US initializeGame health for all $100 health bytes at every supported maximum, half-health rounding/minimum, displayed health, and delayed Game Over Continue checkpoint/application handoff in split/batched updates.");

@@ -68,6 +68,7 @@ public sealed partial class ValidationRoot
                     var rng=entities.Random.CaptureState();
                     FailIf(SomariaPrivate<Vector2>(essence,"_precisePosition")!=new Vector2(native.Word(at+12)/256f,native.Word(at+10)/256f)||
                         (SomariaPrivate<int>(essence,"_zFixed")&0xffff)!=native.Word(at+14)||essence.Visible!=((native.ReadNativeByte(at+26)&0x80)!=0)||
+                        essence.NativeVisibleFlags!=native.ReadNativeByte(at+26)||
                         s.Inventory.Essences!=native.ReadNativeByte(s.Memory.FieldAddress("wEssencesObtained"))||
                         s.DisabledObjects!=native.ReadNativeByte(s.Memory.FieldAddress("wDisabledObjects"))||
                         rng.Rng1!=native[0xff94]||rng.Rng2!=native[0xff95]||rng.Calls-seed.Calls!=native.RandomCalls,
@@ -81,7 +82,7 @@ public sealed partial class ValidationRoot
                             FailIf(!Loaded(PartGraphicsHeaders.For(s.Rooms.AssetRoot).Get(PartId.BlueEnergyBead)),
                                 "Native state-zero energy bead must load its source graphics.");
                         FailIf(native.ReadNativeByte(part+1)!=0x53||bead.Delay!=native.ReadNativeByte(part+7)||
-                            bead.Position!=new Vector2(native.Word(part+12)>>8,native.Word(part+10)>>8)||bead.Visible!=((native.ReadNativeByte(part+26)&0x80)!=0),
+                            bead.Position!=new Vector2(native.Word(part+12)>>8,native.Word(part+10)>>8)||bead.Visible!=((native.ReadNativeByte(part+26)&0x80)!=0)||bead.NativeVisibleFlags!=native.ReadNativeByte(part+26),
                             $"Fertile Soil update{updates}/PART${slot:x2}: native energy delay, movement or visibility differs.");
                     }
                 }

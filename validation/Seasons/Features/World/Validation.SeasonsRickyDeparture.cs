@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
             app.Step(3, Vector2.Zero, batched: batched, afterUpdate: () =>
             {
                 rom.AdvanceInteractions(world.FrameCounter);
-                var actual = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["interaction"][(slot >> 8) & 15];
+                var actual = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "interaction", (slot >> 8) & 15);
                 FailIf(!actual.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[slot],
                     "The original Moosh tutorial physical allocation must remain enabled.");
                 FailIf(marker.Finished || rom[slot] == 0 || marker.State != rom[slot + 4] ||

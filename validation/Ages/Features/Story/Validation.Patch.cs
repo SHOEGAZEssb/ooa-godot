@@ -194,14 +194,15 @@ public sealed partial class ValidationRoot
                 new Vector2(crashPosition.X - Mathf.Floor(crashPosition.X), crashPosition.Y - Mathf.Floor(crashPosition.Y));
             FailIf(_player.Position == new Vector2(0x78, 0x48), "Patch failure setup did not distinguish the crash and return positions.");
             var explosion = _entities.Entities<InteractionExplosionEffect>().Single();
+            ulong explosionHash = ComputeTexturePixelHash(explosion.CurrentTexture);
             // INTERAC_EXPLOSION $56 uses fixed common OBJ graphics at $8001,
             // tile base $0c, palette 2, and interaction56 animation 0. This clean-US
             // frame fingerprint also rejects the unrelated graphics-ID-zero logo.
             FailIf(explosion.Position != new Vector2(0x70, 0x18) || explosion.ZOffset != 0 ||
                 explosion.TextureSize != new Vector2(32, 32) || explosion.RenderedTextureOrigin != new Vector2(0x60, 8) ||
-                explosion.TexturePixelHash != 0x510f3c7716debcb4UL || explosion.AnimationFrame != 0 ||
+                explosionHash != 0x510f3c7716debcb4UL || explosion.AnimationFrame != 0 ||
                 explosion.ZIndex != ObjectDrawPriority.InFrontOfLinkZIndex,
-                $"Patch cart-hit explosion $56 has incorrect source graphics, origin or priority (pixels={explosion.TexturePixelHash:x16}).");
+                $"Patch cart-hit explosion $56 has incorrect source graphics, origin or priority (pixels={explosionHash:x16}).");
             Step(124);
             FailIf(!patch.Fading || patch.State != 5 || _inventory.TuniNutState != 1,
                 "Patch delay-$04 white fade completed before original update 125.");

@@ -7,6 +7,10 @@ namespace Oracles;
 /// </summary>
 public sealed partial class LinkedGameNpcDatabase
 {
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<LinkedGameNpcDatabase>> Packs = new(StringComparer.Ordinal);
+    internal static LinkedGameNpcDatabase For(string assetRoot) => Packs.GetOrAdd(assetRoot,
+        static root => new Lazy<LinkedGameNpcDatabase>(() => new LinkedGameNpcDatabase(root))).Value;
+
     public string AssetRoot { get; }
 
     private int GameIdAddress => OracleWramLayout.Shared.Value.Require(OracleAssetPack.GameFor(AssetRoot), "wGameID");
@@ -17,8 +21,8 @@ public sealed partial class LinkedGameNpcDatabase
     private readonly byte[] _xorCipher;
     private readonly string[] _secretSymbols;
 
-    internal IReadOnlyList<byte> XorCipher => _xorCipher;
-    internal IReadOnlyList<string> SecretSymbols => _secretSymbols;
+    internal IReadOnlyList<byte> XorCipher { get; }
+    internal IReadOnlyList<string> SecretSymbols { get; }
 
     public LinkedGameNpcDatabase(string assetRoot)
     {
@@ -63,7 +67,11 @@ public sealed partial class LinkedGameNpcDatabase
         }
         _secretSymbols = symbolValues.ToArray();
 
+        XorCipher = Array.AsReadOnly(_xorCipher);
+        SecretSymbols = Array.AsReadOnly(_secretSymbols);
         _records = new(LoadNpcRecords);
+        _ringFields = new(LoadRingFields);
+        _ringSpacing = new(LoadRingSpacing);
         if (_secretSymbols.Length != 64 || _xorCipher.Length != 48)
         {
             throw new InvalidOperationException(

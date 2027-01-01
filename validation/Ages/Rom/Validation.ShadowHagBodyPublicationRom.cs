@@ -20,14 +20,14 @@ public sealed partial class ValidationRoot
             int slot = _entities.EnemySlots.IndexOf(adapter), at = 0xd080 + 256 * slot;
             var placement = SharedNativeEnemyReference(_gameplaySession!.Rooms, _player, AgesEnemyId.ShadowHag);
             placement.ParseObjectStream([0xf7, 0, AgesEnemyId.ShadowHag, 0, 0x58, 0xd8, 0xff]);
-            var actualSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][slot];
+            var actualSlot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", slot);
             FailIf(slot != 0 || !actualSlot.fields.TryGetValue("enabled", out var enabled) ||
                 Convert.ToInt32(enabled) != placement[0xd080], "Shadow Hag must retain the actual checked placement byte.");
             native[at] = placement[0xd080]; native[at + 1] = AgesEnemyId.ShadowHag; native[at + 4] = 0x11;
             native[at + 0x24] = 0xfa; native[at + 0x25] = 0x4b; native[at + 0x26] = 12; native[at + 0x27] = 8;
             native[at + 0x29] = (byte)boss.Health; native[at + 0x3e] = 1;
             native[at + 11] = 104; native[at + 13] = 88;
-            FailIf(!new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(item, out var seed), "Missing source seed definition.");
+            FailIf(!SeedSatchelDatabase.For(AgesGameContent.AssetRoot).TryGet(item, out var seed), "Missing source seed definition.");
             int collision = seed.Collision & ObjectCollisionFlags.TypeMask;
             Vector2 origin = boss.Position - Vector2.Down * 2;
             native.HitEnemyWithItem(slot, collision, -unchecked((sbyte)seed.Damage), item, origin);

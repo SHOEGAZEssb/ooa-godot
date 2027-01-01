@@ -146,6 +146,8 @@ def main():
     parser.add_argument("--compare", choices=("state", "pixels"), default="state", help="pass/fail criterion")
     parser.add_argument("--state-only", action="store_true", help="run headless without capturing video")
     parser.add_argument("--object-slots", action="store_true", help="also capture object slots for non-state diagnostic runs")
+    parser.add_argument("--projection-only-slots", action="store_true",
+                        help="omit clone raw mirror diagnostics, retaining every projected field in a strict headless capture")
     parser.add_argument("--gameplay-only", action="store_true", help="diagnostic legacy comparison without the object slot gate")
     parser.add_argument("--coverage-mask", action="store_true", help="save a compressed known-field mask for CI regression checks")
     parser.add_argument("--native-cache", type=Path, help="reuse an exact, verified native state reference; always replay the clone")
@@ -171,6 +173,8 @@ def main():
         parser.error("--compare state requires --clock updates; use --compare pixels for display-clock diagnostics")
     if args.state_only and (args.compare != "state" or args.verify_capcom or args.xvfb):
         parser.error("--state-only requires the state criterion without --verify-capcom or --xvfb")
+    if args.projection_only_slots and (not args.state_only or not capture_slots or args.gameplay_only):
+        parser.error("--projection-only-slots requires the strict headless object-state gate")
     if args.coverage_mask and (not args.state_only or not capture_slots or args.gameplay_only or not args.bios):
         parser.error("--coverage-mask requires the full state-only gate and --bios")
     if args.native_cache and (not args.state_only or args.clock != "updates" or args.gameplay_only or not args.bios):
@@ -262,6 +266,8 @@ def main():
             godot.extend((f"--game={args.game}", f"--tas-input={inputs}", f"--tas-output={clone}"))
             if capture_slots:
                 godot.append("--tas-object-slots")
+            if args.projection_only_slots:
+                godot.append("--tas-projection-only-slots")
             if args.state_only:
                 godot[1:1] = ["--headless", "--fixed-fps", "60", "--disable-render-loop"]
                 godot.append("--tas-state-only")

@@ -12,7 +12,7 @@ internal sealed class SeasonsFloodgateKeyholeRoomEntity(SeasonsGameplaySession s
 
     public override void WriteMemory(string binding, int value)
     {
-        if (binding != "$d008" || value != CarriedObjectMotion.DirectionIndex(Vector2I.Right))
+        if (binding != "$d008" || value != OracleObjectMath.StrictCardinalDirectionIndex(Vector2I.Right))
             throw UnsupportedCommand($"write {binding}=${value:x2}");
         Session.Link.Face(Vector2I.Right);
     }

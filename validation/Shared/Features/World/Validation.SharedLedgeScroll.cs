@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
                             $"{game}: ledge {phase} speedZ differs: {player.NativeDispatchSpeedZ(0x12)}/{unchecked((short)native.Word(0xd014))}.");
                     if (native[0xd004] == 0x12)
                     {
-                        var physical = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["special"][0];
+                        var physical = TasObjectSlots.CaptureSlot(root._gameplaySession!, player, true, "special", 0);
                         FailIf(!physical.fields.TryGetValue("visible_flags", out var flags) ||
                             Convert.ToInt32(flags) != native[0xd01a],
                             $"{game}: cliff {phase} must retain body visibility and source shadow bit across scrolling.");
@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
                                 $"{game}: ledge {phase} native animation ${address:x4} differs: runtime {rooms.RuntimeState.ReadWramByte(address):x2}, ROM {native[address]:x2}.");
                     if (priorNativeState == 0x12 && native[0xd004] == 1)
                     {
-                        var physical = TasObjectSlots.Capture(root._gameplaySession!,player,true).Slots["special"][0];
+                        var physical = TasObjectSlots.CaptureSlot(root._gameplaySession!,player,true, "special", 0);
                         foreach (var (field,address) in new (string,int)[] { ("angle",0xd009),("speed",0xd010),("var33",0xd033) })
                             FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[address],
                                 $"{game}: destination cliff landing must retain actual {field} at normal-state handoff.");

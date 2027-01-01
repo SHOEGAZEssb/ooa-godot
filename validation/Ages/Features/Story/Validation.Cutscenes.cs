@@ -62,9 +62,9 @@ public sealed partial class ValidationRoot
                 descendFrames,
                 record.DescendOscillation,
                 record.HoverOscillation) != 77 ||
-            CutsceneSpriteRenderer.SourcePixelForValidation(0x0900, 0x00, 0, 0) !=
+            CutsceneSpriteRenderer.SourcePixel(0x0900, 0x00, 0, 0) !=
                 new Vector2I(64, 64) ||
-            CutsceneSpriteRenderer.SourcePixelForValidation(0x1c00, 0x12, 7, 15) !=
+            CutsceneSpriteRenderer.SourcePixel(0x1c00, 0x12, 7, 15) !=
                 new Vector2I(79, 239) ||
             intro.TotalVanishFrames != 62 ||
             NewGameIntroController.ArrivalFadeWaitFrames != 65 ||
@@ -2248,9 +2248,9 @@ public sealed partial class ValidationRoot
             makuTree.CurrentAnimationFrame != 1,
             "INTERAC_MAKU_TREE animation 4 did not use its original four-update first frame.");
         StepMaku(56);
-        var beforeSourceTrigger = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+        var beforeSourceTrigger = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0).fields;
         StepMaku(1);
-        var afterSourceTrigger = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+        var afterSourceTrigger = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0).fields;
         // The script's native cutscene07 trigger does not replace D0 or
         // choose a Link state. The original handler calls updateAllObjects.
         foreach (string field in new[] { "state", "substate", "collision_radius_y", "collision_radius_x" })
@@ -2299,7 +2299,7 @@ public sealed partial class ValidationRoot
             _saveData.MakuTreeState != 1 ||
             _saveData.HasGlobalFlag(AgesGlobalFlag.MakuTreeDisappeared),
             "The Maku Tree script did not increment wMakuTreeState and defer its native handler by one update.");
-        var preFadeLink = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+        var preFadeLink = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0).fields;
         StepMaku(1);
         FailIf(
             !makuEvent.Completed || _roomEvents.Active || !IsTransitioning ||
@@ -2315,7 +2315,7 @@ public sealed partial class ValidationRoot
         // without selecting a new Link state; cutscene03 retains the page.
         void CompareSourceLink()
         {
-            var current = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+            var current = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0).fields;
             foreach (string field in new[] { "state", "substate", "angle", "speed", "var33", "collision_type", "visible_flags", "oam_flags" })
                 FailIf(!preFadeLink.TryGetValue(field,out var prior) || !current.TryGetValue(field,out var value) || !Equals(prior,value),
                     $"Maku's direct source fade must retain actual physical {field}.");
@@ -2352,7 +2352,7 @@ public sealed partial class ValidationRoot
         StepMaku(1);
         FailIf(_entities.InteractionSlots.At(2) is not null,
             "Maku state01 must delete the allocated tree on the first arrival object pass.");
-        var arrival = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+        var arrival = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
         FailIf(Convert.ToInt32(arrival.fields["state"]) != 1 || Convert.ToInt32(arrival.fields["angle"]) != 0 ||
             Convert.ToInt32(arrival.fields["speed"]) != 0 || _player.FacingVector != Vector2I.Up,
             "Maku parameter-facing arrival must retain the cleared motion bytes while its palette fades.");
@@ -2502,7 +2502,7 @@ public sealed partial class ValidationRoot
                 FailIf(phase.Puffs[i] != new Vector2(gateRom[puffs + 2 + i * 2], gateRom[puffs + 1 + i * 2]),
                     $"Maku gate subtype {subId} phase {state}: source puff order {i}.");
         }
-        var roomDatabase = new MakuSproutRoomDatabase();
+        var roomDatabase = MakuSproutRoomDatabase.Shared;
         MakuSproutRoomRecord roomRecord = roomDatabase.Record;
         int originalState = _saveData.MakuTreeState;
         int originalMapText = _saveData.MakuMapTextPast;
@@ -3237,7 +3237,7 @@ public sealed partial class ValidationRoot
             original[0xcc05]=2; original[0xcd00]=0;
             original.GeneratePlacementBuffer();
             original.ParseObjectAddress(NativeObjectStreamDatabase.For(AgesGameContent.AssetRoot).Root(0,room));
-            var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot].fields;
+            var physical=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slot).fields;
             foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
                 FailIf(!physical.TryGetValue(field,out var value)||Convert.ToInt32(value)!=original[at+offset],
                     $"Placed roaming dog room0:{room:x2} {field} differs from actual parser.");
@@ -3264,7 +3264,7 @@ public sealed partial class ValidationRoot
                 foreach(var actor in actors)
                 {
                     int slot=_entities.InteractionSlots.RequireIndex(actor),at=0xd040+slot*256;
-                    var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot];
+                    var physical=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slot);
                     foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
                         FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=original[at+offset],
                             $"Placed ordinary source NPC {identity.Id:x2}:{identity.Sub:x2} {field} differs.");
@@ -3288,7 +3288,7 @@ public sealed partial class ValidationRoot
             original[0xcc05]=2;original[0xcd00]=0;
             original.GeneratePlacementBuffer();
             original.ParseObjectAddress(root);
-            var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot];
+            var physical=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slot);
             foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
                 FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=original[at+offset],
                     $"Placed old lady/intro monkey {id:x2}:{sub:x2} {field} differs.");
@@ -3316,7 +3316,7 @@ public sealed partial class ValidationRoot
             native[0xcc05]=2;native[0xcd00]=0;
             native.GeneratePlacementBuffer();
             native.ParseObjectAddress(root);
-            var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][index];
+            var physical = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", index);
             foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
                 FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[at+offset],
                     $"Placed NPC ${id:x2}:{sub:x2} room {group:x}:{room:x2} {field} differs.");
@@ -3336,7 +3336,7 @@ public sealed partial class ValidationRoot
         native.LoadSave(_saveData);
         native[0xcc05] = 2; native.GeneratePlacementBuffer();
         native.ParseObjectAddress(0x5bb2); // actual group0Map56ObjectData
-        var sample = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][index];
+        var sample = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", index);
         foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2) })
             FailIf(!sample.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[address + offset],
                 $"The actual placed comedian $65:$00 {field} differs.");
@@ -3347,7 +3347,7 @@ public sealed partial class ValidationRoot
         if (comedian.Npc is ComedianCharacter { NativePresentationInitialized:true })
         {
             native.AdvanceInteractions(_entities.FrameCounter);
-            var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][index].fields;
+            var fields = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", index).fields;
             foreach(var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("oam_flags",0x1c) })
                 FailIf(!fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[address+offset],
                     $"Comedian initialized draw {field} {value}/{native[address+offset]}.");
@@ -3365,7 +3365,7 @@ public sealed partial class ValidationRoot
             var villager = _entities.EntityAdapters<NpcRoomEntity>().Single(actor =>
                 actor.Npc.Record.Id == AgesInteractionId.MaleVillager && actor.Npc.Record.SubId == subtype);
             int slot = _entities.InteractionSlots.RequireIndex(villager), at = 0xd040 + slot * 256;
-            var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+            var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
             foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                 FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != original[at + offset],
                     $"Actual placed male villager $3a:${subtype:x2} {field} differs.");
@@ -3864,7 +3864,7 @@ public sealed partial class ValidationRoot
             nativeBird.Call(0x3aef, bank: 0);
         void CompareBirdEnabled(string stage)
         {
-            var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][birdSlot];
+            var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", birdSlot);
             FailIf(physical.fields["enabled"] is not int enabled ||
                 enabled != nativeBird[birdAddress] || _runtimeState.ReadWramByte(birdAddress) != nativeBird[birdAddress],
                 $"Bird {stage}: physical enabled byte must match the source allocator and bit writes.");

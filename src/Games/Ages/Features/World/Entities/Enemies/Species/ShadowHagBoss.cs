@@ -76,7 +76,6 @@ internal sealed partial class ShadowHagBoss : EnemyCharacter
         string introMessage,
         Action initializeBossRoom)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         _room = room;
         _random = random;

@@ -57,8 +57,7 @@ public sealed partial class ValidationRoot
                 bool nativeFinished = rom[sourceSlot] == 0 || rom[sourceSlot + 1] != 0x21;
                 if (!chest.Finished)
                 {
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                        .Slots["interaction"][(sourceSlot - 0xd040) / 256];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (sourceSlot - 0xd040) / 256);
                     foreach (var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
                         FailIf(Convert.ToInt32(captured.fields[name]) != rom[sourceSlot+offset],
                             $"Crown puzzle chest physical {name} differs.");

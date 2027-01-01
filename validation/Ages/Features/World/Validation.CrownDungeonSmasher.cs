@@ -273,7 +273,7 @@ public partial class ValidationRoot
             pickup[address + 0x27] = (byte)(ball.CollisionBounds.Size.X / 2);
             pickup.UpdateLinkItems(_entities.FrameCounter + 1, 1);
             Step(1, press:true);
-            var heldLink = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+            var heldLink = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
             FailIf(pickup[address + 4] != 2 || pickup.Word(0xd018) != address ||
                 !heldLink.fields.TryGetValue("related_obj2", out var held) || held is not int pointer ||
                 pointer != pickup.Word(0xd018), "$74 pickup must publish the original physical held-enemy relation.");
@@ -330,7 +330,7 @@ public partial class ValidationRoot
             FailIf(!_player.IsCarryingObject || _player.BraceletLiftCollisionsDisabled || ball.Position != new Vector2(100,88) ||
                 ball.ZFixed >> 8 != -14, "$74 update13 must finish lifting and carry weight2 at Z-14 facing left.");
             Step(1, directionless ? Vector2.Zero : Vector2.Left, press:true);
-            FailIf(TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields.ContainsKey("related_obj2"),
+            FailIf(TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0).fields.ContainsKey("related_obj2"),
                 "$74 thrown child no longer owns Link's live held relation.");
             FailIf(_player.IsCarryingObject || !adapter.ReservedBraceletChildActive || ball.GrabSubstate != 2 ||
                 adapter.ReservedThrow!.Speed != (directionless ? 0 : 0x41) || ball.Position != new Vector2(directionless ? 99 : 97,88),
@@ -352,7 +352,7 @@ public partial class ValidationRoot
             FailIf(!_player.IsCarryingObject || ball.State != 2, "$74 landed ball must support a second pickup.");
             _bracelet.Interrupt(_player,discard:false);
             Step(1);
-            FailIf(TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields.ContainsKey("related_obj2"),
+            FailIf(TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0).fields.ContainsKey("related_obj2"),
                 "$74 interrupted lift no longer owns Link's live held relation.");
             FailIf(_player.IsCarryingObject || ball.State != 8 || ball.GrabSubstate != 3 || adapter.ReservedBraceletChildActive,
                 "$74 interrupted lift must drop the native object without creating a thrown child.");
@@ -497,7 +497,7 @@ public partial class ValidationRoot
             Step(actor);
             foreach (int item in new[] { 0x20, 0x21, 0x22, 0x23 })
             {
-                FailIf(!new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(item, out var seed), "Seed fixture missing native item.");
+                FailIf(!SeedSatchelDatabase.For(AgesGameContent.AssetRoot).TryGet(item, out var seed), "Seed fixture missing native item.");
                 var response = adapter.ApplySeedCollision(actor.CollisionBounds, Vector2.Zero, seed, seed.Collision & 0x7f, spawns);
                 FailIf(!response.Contact || response.DisableCollision == actor.IsBall ||
                     response.Effect != (actor.IsBall ? SeedHitResult.None : SeedHitResult.Activate) ||
@@ -800,7 +800,7 @@ public partial class ValidationRoot
                 () => !ball.IsDead && ball.State == 2 && ball.GrabSubstate < 3,
                 () => ball.Position, () => ball.ZFixed, ball.CopyCarriedPosition,
                 ball.ReleaseGrab, ball.FinishGrabBounce, ball.ApplyMovementSpeed,
-                new BraceletWeightDatabase(AgesGameContent.AssetRoot), new BombDatabase(AgesGameContent.AssetRoot).Data);
+                new BraceletWeightDatabase(AgesGameContent.AssetRoot), BombDatabase.For(AgesGameContent.AssetRoot).Data);
             motion.Hold(new(80.75f,64.5f), -4, 2, 1);
             FailIf(ball.Position != new Vector2(80.5f,64.25f) || ball.ZFixed != -18*256 || motion.Active,
                 "$74 held copy must include LinkZ and retain enemy fractions without creating the throw item.");

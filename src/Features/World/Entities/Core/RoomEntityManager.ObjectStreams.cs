@@ -49,22 +49,11 @@ public sealed partial class RoomEntityManager
         }
     }
 
-    private sealed record PlacedInteractionIdentity(int Id, int SubId);
-    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IRoomEntity,PlacedInteractionIdentity>
-        _placedInteractionIdentities = new();
-
-    // The parser declares the identity of the actual allocated owner.
-    // It is available on the initial physical visit even for handlers
-    // whose managed logic never needs a complete WRAM-backed object.
-    internal (int Id,int SubId)? PlacedInteractionIdentityOf(IRoomEntity actor)
-        => InteractionSlots.IndexOf(actor) >= 0 && _placedInteractionIdentities.TryGetValue(actor,out var identity)
-            ? (identity.Id,identity.SubId) : null;
-
     private void DeclareInteractionGraphics(IRoomEntity actor, NativeObjectInstruction instruction)
     {
         if (actor.NativePool != NativeObjectPool.Interaction && InteractionSlots.IndexOf(actor) < 0) return;
-        _placedInteractionIdentities.AddOrUpdate(actor,new(instruction.Id,instruction.SubId));
-        ObjectGraphics.DeclareRoomObject(actor, InteractionGraphicsHeaders.For(AssetRoot).Get(instruction.Id, instruction.SubId));
+        ObjectGraphics.DeclareRoomObject(actor, instruction.Id, instruction.SubId,
+            InteractionGraphicsHeaders.For(AssetRoot).Get(instruction.Id, instruction.SubId));
     }
 
     internal void ParseNativeObjectStream(string label) =>

@@ -111,7 +111,7 @@ public abstract class PlayerWorld
     {
         if (BoomerangBlockedByGame(player) || player.TopDownSwimming || player.SideScrollSwimming) return false;
         int angle = player.LinkMovementAngle;
-        if ((angle & 0x80) != 0) angle = CarriedObjectMotion.DirectionIndex(player.FacingVector) * 8;
+        if ((angle & 0x80) != 0) angle = OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector) * 8;
         var data = BoomerangDatabase.For(_rooms.AssetRoot);
         int subid = data.SupportsLevel2 && player.Inventory.BoomerangLevel == 2 ? 1 : 0;
         var child = _entities.TryCreateBoomerang(player.PrecisePosition, angle, player.ObjectZHigh, subid, parentSlot,
@@ -176,7 +176,7 @@ public abstract class PlayerWorld
         Shovel = new(rooms, breakables, scene.RoomView,
             entities, rooms.SaveData, sound.PlaySound, entities.AnimationTick);
         Satchel = new(entities.Inventory ?? throw new InvalidOperationException("Satchel input requires live inventory."),
-            entities, new SeedSatchelDatabase(rooms.AssetRoot), rooms);
+            entities, SeedSatchelDatabase.For(rooms.AssetRoot), rooms);
     }
 
     public int FrameCounter => _entities.FrameCounter;
@@ -341,7 +341,7 @@ public abstract class PlayerWorld
     public void UpdateSideScrollActiveTile(Vector2 position) => _collision.UpdateSideScrollActiveTile(position);
     public void SetLinkTerrainTile(byte position, byte tile)
     {
-        if (_rooms.TrySetTile(position,tile)) _entities.OnRoomTileChanged();
+        _entities.TryWriteQueuedRoomTile(_rooms, position,tile);
     }
     public void BreakCrackedFloor(byte position, byte tile) => _entities.BreakCrackedFloor(_rooms,position,tile);
     public bool Collides(Vector2 position) => !_collisionsDisabled() && _collision.Collides(position);

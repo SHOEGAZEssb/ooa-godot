@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateExtraGraphicsRefreshRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var world = session.Entities;

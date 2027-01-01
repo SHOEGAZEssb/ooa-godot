@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedTerrainAirBoundaryRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var player = root._scene.Player;
@@ -157,7 +157,7 @@ public sealed partial class ValidationRoot
                 player.NativeNormalStateForInteraction != (native[0xd004] == 1) ||
                 native[0xd004] == 1 && player.NativeDispatchSubstate(1) != native[0xd005] ||
                 player.NativeInAirForInteraction != (native[0xcc5c] != 0) ||
-                CarriedObjectMotion.DirectionIndex(player.FacingVector) != native[0xd008],
+                OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector) != native[0xd008],
                 $"{context}, update {updates}: native XY/Z/state/facing differs: runtime={player.PrecisePosition}/${(ushort)z:x4}/{player.LedgeJumpPhase}, " +
                 $"native={position}/${native.Word(0xd00e):x4}/${native[0xd004]:x2}:${native[0xd005]:x2}; " +
                 $"air={player.NativeInAirForInteraction}/${native[0xcc5c]:x2}, facing={player.FacingVector}/${native[0xd008]:x2}.");
@@ -175,7 +175,7 @@ public sealed partial class ValidationRoot
                     context + ": native ledge planar/vertical speed differs.");
             if (previousNativeLinkState == 0x12 && native[0xd004] == 1)
             {
-                var physical = TasObjectSlots.Capture(root._gameplaySession!,player,true).Slots["special"][0];
+                var physical = TasObjectSlots.CaptureSlot(root._gameplaySession!,player,true, "special", 0);
                 foreach (var (field,address) in new (string,int)[] { ("angle",0xd009),("speed",0xd010),("var33",0xd033) })
                     FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[address],
                         context + $": cliff landing must retain actual {field} at normal-state handoff.");

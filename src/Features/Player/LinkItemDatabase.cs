@@ -25,7 +25,6 @@ internal sealed class LinkItemDatabase
     private readonly int[] _swordSlashSounds = new int[8];
     private readonly byte[][] _bombableClinkTiles = new byte[6][];
     private readonly byte[][] _silentClinkTiles = new byte[6][];
-    private readonly string[] _clinkListIds = new string[6];
     private readonly byte[] _parentAnimationFlags = new byte[32];
 
     internal LinkItemConstants Constants { get; }
@@ -36,7 +35,6 @@ internal sealed class LinkItemDatabase
     internal int FallTrampolineGroupMask { get; }
     internal int FallTrampolineGroupValue { get; }
     internal IReadOnlyList<SwordArc> SwordArcs => _swordArcs;
-    internal IReadOnlyList<ClinkTileRecord> ClinkRows { get; private set; } = [];
 
     private LinkItemDatabase(string assetRoot)
     {
@@ -64,8 +62,8 @@ internal sealed class LinkItemDatabase
         FallReadsLandingTile = landing.Boolean01(0);
         FallTrampolineTile = landing.HexByte(1); FallTrampolineGroupMask = landing.HexByte(2); FallTrampolineGroupValue = landing.HexByte(3);
         LoadSwordPresentation(assetRoot + "metadata/sword_presentation.tsv");
-        LoadClinkTiles(assetRoot + "metadata/sword_clink_tiles.tsv");
-        ValidateCanonicalShape();
+        string[] clinkListIds = LoadClinkTiles();
+        ValidateCanonicalShape(clinkListIds);
     }
 
     internal LinkGraphicRecord Graphic(
@@ -127,6 +125,20 @@ internal sealed class LinkItemDatabase
         if (phase is < 0 or >= 4)
             throw new ArgumentOutOfRangeException(nameof(phase));
         return _swordAnimations[direction, phase];
+    }
+
+    // postUpdate.s:updateSwingableItemAnimation: shared Cane/Rod selector.
+    internal static (int Animation, int Arc) SwingableItemPose(
+        ReadOnlySpan<byte> table, int parameter, int direction, string source)
+    {
+        if (direction is < 0 or > 3) throw new ArgumentOutOfRangeException(nameof(direction));
+        int index = parameter & 0x1f;
+        int arcBase = index < 0x10 ? 0 : 0x10;
+        if (index < 0x10) index = direction * 4 + (index >> 1);
+        if ((uint)index >= (uint)table.Length)
+            throw new NotSupportedException($"{source}: unsupported native swing parameter 0x{parameter:x2}.");
+        int value = table[index];
+        return (value & 7, (value >> 4) + arcBase);
     }
 
     internal SwordArc SwordArc(int index) => index is >= 0 and < 28
@@ -413,10 +425,10 @@ internal sealed class LinkItemDatabase
         }
     }
 
-    private void LoadClinkTiles(string path)
+    internal static IReadOnlyList<ClinkTileRecord> ReadClinkRows(string assetRoot)
     {
         GeneratedTable table = GeneratedTable.Load(
-            path,
+            assetRoot + "metadata/sword_clink_tiles.tsv",
             new GeneratedTableSchema(
                 "sword clink tiles",
                 GeneratedTableKeySemantics.Unique,
@@ -469,6 +481,13 @@ internal sealed class LinkItemDatabase
                 "Sword clink rows did not contain 12 zero-terminated ordered lists.");
         }
 
+        return records;
+    }
+
+    private string[] LoadClinkTiles()
+    {
+        var records = ReadClinkRows(AssetRoot);
+        var clinkListIds = new string[6];
         for (int collisionSet = 0; collisionSet < 6; collisionSet++)
         {
             ClinkTileRecord[] bombable = records.Where(record =>
@@ -477,12 +496,12 @@ internal sealed class LinkItemDatabase
             ClinkTileRecord[] silent = records.Where(record =>
                 record.CollisionSet == collisionSet &&
                 record.Kind == "silent").ToArray();
-            _clinkListIds[collisionSet] = bombable[0].ListId;
-            if (silent[0].ListId != _clinkListIds[collisionSet] ||
+            clinkListIds[collisionSet] = bombable[0].ListId;
+            if (silent[0].ListId != clinkListIds[collisionSet] ||
                 bombable.Any(record =>
-                    record.ListId != _clinkListIds[collisionSet]) ||
+                    record.ListId != clinkListIds[collisionSet]) ||
                 silent.Any(record =>
-                    record.ListId != _clinkListIds[collisionSet]))
+                    record.ListId != clinkListIds[collisionSet]))
             {
                 throw new InvalidOperationException(
                     $"Collision set {collisionSet} changed list alias mid-row.");
@@ -496,10 +515,10 @@ internal sealed class LinkItemDatabase
                 .Select(record => record.Tile)
                 .ToArray();
         }
-        ClinkRows = records.AsReadOnly();
+        return clinkListIds;
     }
 
-    private void ValidateCanonicalShape()
+    private void ValidateCanonicalShape(string[] clinkListIds)
     {
         if (Constants is not
             {
@@ -533,17 +552,22 @@ internal sealed class LinkItemDatabase
         string[] expectedAliases = ages
             ? ["overworld", "indoors", "indoors", "sidescrolling", "overworld", "indoors"]
             : ["overworld", "subrosia", "makutree", "indoors", "indoors", "sidescrolling"];
-        if (!_clinkListIds.SequenceEqual(expectedAliases))
+        if (!clinkListIds.SequenceEqual(expectedAliases))
         {
             throw new InvalidOperationException(
                 $"{AssetRoot}: native collision-mode aliases changed in sword_clink_tiles.tsv.");
         }
         for (int collision = 0; collision < 6; collision++)
         for (int previous = 0; previous < collision; previous++)
-            if (_clinkListIds[collision] == _clinkListIds[previous] &&
-                (!_bombableClinkTiles[collision].SequenceEqual(_bombableClinkTiles[previous]) ||
-                 !_silentClinkTiles[collision].SequenceEqual(_silentClinkTiles[previous])))
-                throw new InvalidOperationException($"{AssetRoot}: aliased clink lists differ at collision set ${collision:x2}.");
+            if (clinkListIds[collision] == clinkListIds[previous])
+            {
+                if (!_bombableClinkTiles[collision].SequenceEqual(_bombableClinkTiles[previous]) ||
+                    !_silentClinkTiles[collision].SequenceEqual(_silentClinkTiles[previous]))
+                    throw new InvalidOperationException($"{AssetRoot}: aliased clink lists differ at collision set ${collision:x2}.");
+                // native table pointers alias identical immutable lists.
+                _bombableClinkTiles[collision] = _bombableClinkTiles[previous];
+                _silentClinkTiles[collision] = _silentClinkTiles[previous];
+            }
     }
 
     private static GeneratedTableRow OrderedRow(

@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
                     native.UpdateGameplay(edge, keys, angle, _entities.FrameCounter);
                     Vector2 expected = new Vector2(native.Word(0xd00c),native.Word(0xd00a))/256;
                     FailIf(_player.PrecisePosition != expected ||
-                        CarriedObjectMotion.DirectionIndex(_player.FacingVector) != native[0xd008] ||
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != native[0xd008] ||
                         _player.IsUsingSeedShooter != (native[0xd200] != 0 && native[0xd201] == ItemId.Shooter) ||
                         _player.IsAttacking != (native[0xd200] != 0 && native[0xd201] == ItemId.Sword),
                         $"Shooter/sword priority fired={fired} update {++update}: native parent ${native[0xd201]:x2}, " +
@@ -156,7 +156,7 @@ public sealed partial class ValidationRoot
                     _player.TopDownAirborne!=(rom[0xcc5c]!=0) ||
                     (_player.ItemCreationZFixed&0xffff)!=rom.Word(0xd00e) ||
                     (_player.TopDownAirSpeedZ&0xffff)!=rom.Word(0xd014) ||
-                    CarriedObjectMotion.DirectionIndex(_player.FacingVector)!=rom[0xd008] ||
+                    OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector)!=rom[0xd008] ||
                     _player.LinkAnimationCounter!=rom[0xd020] ||
                     _runtimeState.ReadWramByte(0xd031)!=rom[0xd031],
                     context+$": Link XY/Z/animation differs; clone Z={_player.ItemCreationZFixed}, ROM Z={unchecked((short)rom.Word(0xd00e))}.");
@@ -362,7 +362,7 @@ public sealed partial class ValidationRoot
             bool lastWeaponActive = false;
             if (capacity)
             {
-                var bombs = new BombDatabase(AgesGameContent.AssetRoot).Data;
+                var bombs = BombDatabase.For(AgesGameContent.AssetRoot).Data;
                 for (int index = 0; index < 5; index++)
                 {
                     _entities.Spawn<BombEffect>(new BombSpawn(_player, bombs, 0, _ => { }));
@@ -413,7 +413,7 @@ public sealed partial class ValidationRoot
                     }
                     if (nativeWeaponActive != lastWeaponActive)
                     {
-                        var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["item"][0];
+                        var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "item", 0);
                         FailIf(physical.occupied != nativeWeaponActive || nativeWeaponActive &&
                             (Convert.ToInt32(physical.fields["id"]) != ItemId.Shooter ||
                              Convert.ToInt32(physical.fields["state"]) != rom[0xd604] ||
@@ -452,7 +452,7 @@ public sealed partial class ValidationRoot
                             (rom[parent + 4] == 1 ? _seedShooter.ShooterAimCounter : _seedShooter.ShooterPostShotCounter) != rom[parent + 7],
                             context + ": eight-way aim counter/angle or post-shot counter differs.");
                     FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256.0f, rom.Word(0xd00a) / 256.0f) ||
-                        CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008],
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008],
                         context + ": Link movement/facing differs.");
                     if (airborne)
                     {

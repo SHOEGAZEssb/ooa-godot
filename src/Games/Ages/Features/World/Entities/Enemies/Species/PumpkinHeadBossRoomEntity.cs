@@ -6,7 +6,7 @@ internal sealed class PumpkinHeadBossRoomEntity : INativeEnemyRoomEntity, IFixed
     IRoomEntityLifetime,
     IObjectCollisionHeightRoomEntity, IUpdatesDuringDialogueRoomEntity,
     IUpdatesDuringRoomEntityFreeze, IScreenTransitionPreloadRoomEntity,
-    INativeObjectGraphicsInitialization, ITasEnemySlotIdentity, IPostObjectMeleeCollisionRoomEntity,
+    INativeObjectGraphicsInitialization, INativeEnemySlotIdentity, IPostObjectMeleeCollisionRoomEntity,
     ILinkSwordStateAwareRoomEntity, IThrownObjectCollisionRoomEntity
 {
     private readonly PumpkinHeadBoss _boss;
@@ -30,7 +30,7 @@ internal sealed class PumpkinHeadBossRoomEntity : INativeEnemyRoomEntity, IFixed
     public bool Finished => _boss.BodyRetired || _boss.IsDead;
     public bool UpdatesDuringDialogue => _boss.InitializationPending;
     public bool UpdatesDuringRoomEntityFreeze => _boss.InitializationPending;
-    EnemyCombatSourceDescriptor? ITasEnemySlotIdentity.Source => _source;
+    EnemyCombatSourceDescriptor? INativeEnemySlotIdentity.Source => _source;
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => _boss.InitializationPending
         ? EnemyDefinitionDatabase.For(_source.AssetRoot).GraphicsHeader(_source.Id) : null;
@@ -104,7 +104,7 @@ internal sealed class PumpkinHeadFollowerRoomEntity(PumpkinHeadBoss boss, EnemyC
     RoomEntityManager world, OracleRoomData room, BossBraceletData data)
     : INativeEnemyRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScreenTransitionPreloadRoomEntity,
       INativeObjectGraphicsInitialization, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-      ITasEnemySlotIdentity, INativeBraceletRoomEntity, ISwordHittableRoomEntity,
+      INativeEnemySlotIdentity, INativeBraceletRoomEntity, ISwordHittableRoomEntity,
       IPostObjectMeleeCollisionRoomEntity, ILinkSwordStateAwareRoomEntity, IObjectCollisionHeightRoomEntity, IBraceletChildRoomEntity,
       IReservedBraceletCollisionRoomEntity, IThrownObjectCollisionRoomEntity,
       IRoomEnemyCounterEntity, IRoomEnemyOutcomeSource
@@ -137,7 +137,7 @@ internal sealed class PumpkinHeadFollowerRoomEntity(PumpkinHeadBoss boss, EnemyC
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => UpdatesDuringDialogue
         ? EnemyDefinitionDatabase.For(source.AssetRoot).GraphicsHeader(source.Id) : null;
-    EnemyCombatSourceDescriptor? ITasEnemySlotIdentity.Source => source;
+    EnemyCombatSourceDescriptor? INativeEnemySlotIdentity.Source => source;
     public void SetTransitionDrawOffset(Vector2 offset) { if (PresentationNode != null) boss.SetTransitionDrawOffset(offset); }
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     {
@@ -171,8 +171,8 @@ internal sealed class PumpkinHeadFollowerRoomEntity(PumpkinHeadBoss boss, EnemyC
         if (_throw is null) return false;
         if (_holder == player)
         {
-            _throw.Begin(CarriedObjectMotion.DirectionIndex(player.FacingVector),
-                releaseDirection == Vector2I.Zero ? 0xff : CarriedObjectMotion.DirectionIndex(releaseDirection) * 8,
+            _throw.Begin(OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector),
+                releaseDirection == Vector2I.Zero ? 0xff : OracleObjectMath.StrictCardinalDirectionIndex(releaseDirection) * 8,
                 RingEffects.UsesStrongThrow(player.Inventory));
             player.EndCarriedObjectPose();
             _holder = null;
@@ -192,10 +192,9 @@ internal sealed class PumpkinHeadFollowerRoomEntity(PumpkinHeadBoss boss, EnemyC
     {
         if (_holder != player || _throw is null) return;
         if (!player.IsCarryingObject) { TryUseBracelet(player, Vector2I.Zero); return; }
-        if (player.BraceletEntityOffset is Vector2I offset)
-            boss.CopyHeadHigh(new((byte)((int)player.Position.X + offset.X), (byte)(int)player.Position.Y), (sbyte)(player.EnemyContactZ + offset.Y));
-        else _throw.Hold(player.Position, player.EnemyContactZ, player.CarriedObjectAnimationFrame == 0 ? 2 : 3,
-            CarriedObjectMotion.DirectionIndex(player.FacingVector));
+        if (CarriedObjectMotion.ActiveLiftPose(player) is { } held)
+            boss.CopyHeadHigh(held.Position, held.ZHigh);
+        else _throw.Hold(player);
     }
     public bool ReservedBraceletChildActive => _throw?.Active == true;
     public NativeBraceletThrow? NativeThrow => _throw;

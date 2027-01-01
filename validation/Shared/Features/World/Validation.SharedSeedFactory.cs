@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         var entities = root._gameplaySession!.Entities;
         var player = root._scene.Player;
         var app = new ApplicationValidationFixture(root);
-        var data = new SeedSatchelDatabase(rooms.AssetRoot);
+        var data = SeedSatchelDatabase.For(rooms.AssetRoot);
         OracleGame game = rooms.SaveData.Game;
         entities.Clear(); player.WarpTo(new(72,80)); player.Face(Vector2I.Up);
         player.Inventory.EquipA(0); player.Inventory.EquipB(0);

@@ -20,10 +20,11 @@ public sealed partial class ValidationRoot
         native.Word(address+0xa,(int)(ghost.Position.Y*256));
         native.Word(address+0xc,(int)(ghost.Position.X*256));
         native.AdvanceInteractions();
-        var captured = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot];
+        var captured = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slot);
         FailIf(native[address] != 0x81 || native[address+4] != 1 ||
             captured.occupied != true || !captured.fields.ContainsKey("enabled") ||
-            Convert.ToInt32(captured.fields["enabled"]) != native[address],
+            Convert.ToInt32(captured.fields["enabled"]) != native[address] ||
+            !captured.fields.TryGetValue("state", out var state) || Convert.ToInt32(state) != native[address+4],
             "Ghost Veran actual state-zero admission must publish the native always-update bit.");
         owner.Cancel(); _entities.Clear();
     }

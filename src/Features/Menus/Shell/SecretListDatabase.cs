@@ -7,8 +7,7 @@ internal sealed class SecretListDatabase
 
     private readonly List<SecretListEntry>[] _entries = [new(), new()];
     private readonly Dictionary<int, string> _names = new();
-    private LinkedGameNpcDatabase? _secretsSourceCache;
-    private LinkedGameNpcDatabase _secrets => _secretsSourceCache ??= new(AssetRoot);
+    private LinkedGameNpcDatabase _secrets => LinkedGameNpcDatabase.For(AssetRoot);
     private byte[]? _glyphsSourceCache;
     private byte[] _glyphs => _glyphsSourceCache ??= new SecretEntryDatabase(AssetRoot).Glyphs;
     internal SecretListDatabase(string assetRoot)

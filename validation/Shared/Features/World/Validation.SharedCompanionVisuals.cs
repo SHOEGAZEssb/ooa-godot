@@ -5,12 +5,14 @@ public sealed partial class ValidationRoot
 {
     private static void CheckSharedCompanionVisuals(FrontendValidationRoot root)
     {
-        CheckSharedCompanionVisual(root,0x0b);
-        CheckSharedCompanionVisual(root,0x0c);
-        CheckSharedCompanionVisual(root,0x0d);
+        var canonicalRider = CheckSharedCompanionVisual(root, 0x0b);
+        CheckSharedCompanionVisual(root, 0x0c, canonicalRider);
+        CheckSharedCompanionVisual(root, 0x0d, canonicalRider);
     }
 
-    private static void CheckSharedCompanionVisual(FrontendValidationRoot root,int id)
+    private static (CompanionVisualDatabase Data, CompanionLinkFrames Frames) CheckSharedCompanionVisual(
+        FrontendValidationRoot root, int id,
+        (CompanionVisualDatabase Data, CompanionLinkFrames Frames)? canonicalRider = null)
     {
         var rooms=root._gameplaySession!.Rooms;
         var game=rooms.RuntimeState.Game;
@@ -152,7 +154,24 @@ public sealed partial class ValidationRoot
             }
         }
         finally { node.Free();restoredNode.Free(); }
-        var (linkTextures,_,linkDamageTextures,linkOffsets)=CompanionLinkFrames.Load(rooms.AssetRoot,data.LinkSprite,data.LinkPalette,data.LinkFrames,data.LinkSourceOffsets);
+        CompanionLinkFrames riderFrames = dimitri
+            ? new DimitriDatabase(rooms.AssetRoot).RiderFrames
+            : data.Rider.Frames();
+        FailIf(riderFrames.ChargeTextures.Length != (dimitri ? 0 : 0x33),
+            $"{game}: rider charge palette should exist only for charging animals.");
+        var (linkTextures, _, linkDamageTextures, linkOffsets) = riderFrames;
+        if (canonicalRider is { } canonical)
+        {
+            // One imported mounted-Link stream and immutable frame arrays
+            // belong to the selected game, independent of the animal.
+            FailIf(!ReferenceEquals(data.Rider, canonical.Data.Rider) ||
+                !ReferenceEquals(linkTextures, canonical.Frames.Textures) ||
+                !ReferenceEquals(linkDamageTextures, canonical.Frames.DamageTextures) ||
+                !ReferenceEquals(linkOffsets, canonical.Frames.Offsets) ||
+                !dimitri && !ReferenceEquals(riderFrames.ChargeTextures, canonical.Frames.ChargeTextures),
+                $"{game}: animal ${id:x2} does not share the verified rider resources.");
+            return (data, riderFrames);
+        }
         for(int parameter=0;parameter<0x33;parameter++)
         {
             var vram=new byte[0x1000];
@@ -164,6 +183,7 @@ public sealed partial class ValidationRoot
             CheckNativeOamTexture(rom,vram,oam,linkDamageTextures[parameter],linkOffsets[parameter],5,true,
                 $"{game} hurt riding Link pose${parameter:x2}");
         }
+        return (data, riderFrames);
     }
 
     private static void CheckNativeOamTexture(ReadOnlyMemory<byte> rom,byte[] vram,int oam,

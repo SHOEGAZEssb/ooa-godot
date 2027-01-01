@@ -25,9 +25,9 @@ internal sealed class SeasonsBoyPlaymateRoomEntity : NpcCharacterRoomEntityAdapt
     { _session=session; _data=data; _room=room; _source=source; _ball=ball; _anchor=npc.Position; }
     public void BindNativeInteractionSlot(int slot)
     {
-        int address = ((0xd0 + slot) << 8) | 0x40;
-        _session.Memory.SetWramByte(address + 1, (byte)_source.Id);
-        _session.Memory.SetWramByte(address + 2, 0);
+        var bytes = NativeObjectSlotBytes.ForPool(_session.Memory, NativeObjectPool.Interaction, slot);
+        bytes.Write(1, _source.Id);
+        bytes.Write(2, 0);
     }
     private void Animate() { Entity.AdvanceAnimationUpdates(1); Entity.UpdateDrawPriority(_session.Link, withTerrainEffects:true); }
     private bool Decrement() { _counter=(_counter-1)&255; return _counter==0; }

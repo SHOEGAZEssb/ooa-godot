@@ -12,10 +12,8 @@ internal sealed class TokayNativeDatabase
 
     internal TokayNativeDatabase()
     {
-        foreach (var row in GeneratedTable.Load(AgesGameContent.AssetRoot + "objects/tokay_native_constants.tsv",
-            new GeneratedTableSchema("Tokay native operands", GeneratedTableKeySemantics.Unique,
-                ["key", "value", "source"], ["key"], headerRequired: true)).Rows)
-            _constants.Add(row.RequiredString(0), row.Decimal(1));
+        GeneratedTable.AddDecimalConstants(AgesGameContent.AssetRoot + "objects/tokay_native_constants.tsv",
+            "Tokay native operands", _constants, sourceColumn: true);
         foreach (var row in GeneratedTable.Load(AgesGameContent.AssetRoot + "objects/tokay_cook_paths.tsv",
             new GeneratedTableSchema("Tokay cook jumps", GeneratedTableKeySemantics.Ordered,
                 ["index", "angle", "speed-z", "gravity", "source"], ["index"], headerRequired: true)).Rows)

@@ -20,7 +20,7 @@ public partial class ChestTreasureEffect : TransitionOffsetNode2D
     internal int VisualGraphic { get; private set; }
     private int _renderPalette;
     internal int NativeRenderOamFlags =>
-        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(InteractionId.Treasure,VisualGraphic)&0xf8) | _renderPalette;
+        InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(InteractionId.Treasure,VisualGraphic, _renderPalette);
     internal Vector2 PrecisePosition => _heldPosition ?? (_start - Vector2.Down * (float)(_frames / 4.0));
     internal void PresentHeldReward(Vector2 position)
     {

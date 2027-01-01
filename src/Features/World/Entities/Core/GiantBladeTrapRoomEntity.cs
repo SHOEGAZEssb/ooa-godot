@@ -87,10 +87,6 @@ internal sealed class GiantBladeTrapRoomEntity : CombatEnemyRoomEntityAdapter<Gi
 
 
     public SeedCollisionResponse ApplySeedCollision(Rect2 bounds, Vector2 origin, SeedRecord seed,
-        int collisionType, ICollection<RoomEntitySpawn> spawns)
-    {
-        if (WeaponCollisionEffect(collisionType, bounds) is not int effect) return default;
-        return effect == 0 ? new(true, SeedHitResult.None, false) :
-            new(true, seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate, true);
-    }
+        int collisionType, ICollection<RoomEntitySpawn> spawns) =>
+        ApplyIneffectiveSeedCollision(bounds, seed, collisionType);
 }

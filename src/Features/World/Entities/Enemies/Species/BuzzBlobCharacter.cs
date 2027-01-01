@@ -31,7 +31,6 @@ internal sealed partial class BuzzBlobCharacter : EnemyCharacter, ITerrainShadow
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room,
         Vector2 position, OracleRandom random)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         _room = room;
         _random = random;

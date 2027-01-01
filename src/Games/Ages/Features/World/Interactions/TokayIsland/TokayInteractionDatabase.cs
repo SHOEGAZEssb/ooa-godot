@@ -7,6 +7,8 @@ namespace Oracles;
 /// </summary>
 internal sealed class TokayInteractionDatabase
 {
+    private static readonly Lazy<TokayInteractionDatabase> LazyShared = new(() => new());
+    internal static TokayInteractionDatabase Shared => LazyShared.Value;
     private readonly Dictionary<string, int> _constants =
         new(StringComparer.Ordinal);
     private readonly Dictionary<int, string> _texts = new();
@@ -19,7 +21,7 @@ internal sealed class TokayInteractionDatabase
     internal int SoundJump => Constant("sound-jump");
     internal int TreasureScentSeedling => Constant("treasure-scent-seedling");
 
-    internal TokayInteractionDatabase()
+    private TokayInteractionDatabase()
     {
         LoadConstants();
         LoadTexts();
@@ -54,30 +56,13 @@ internal sealed class TokayInteractionDatabase
 
     private void LoadConstants()
     {
-        GeneratedTable table = GeneratedTable.Load(
-            AgesGameContent.AssetRoot + "objects/tokay_interaction_constants.tsv",
-            new GeneratedTableSchema(
-                "Tokay interaction constants",
-                GeneratedTableKeySemantics.Unique,
-                ["key", "value"],
-                ["key"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in table.Rows)
-            _constants.Add(row.RequiredString(0), row.Decimal(1));
+        GeneratedTable.AddDecimalConstants(AgesGameContent.AssetRoot + "objects/tokay_interaction_constants.tsv", "Tokay interaction constants", _constants);
     }
 
     private void LoadTexts()
     {
-        GeneratedTable table = GeneratedTable.Load(
-            AgesGameContent.AssetRoot + "objects/tokay_interaction_texts.tsv",
-            new GeneratedTableSchema(
-                "Tokay Island texts",
-                GeneratedTableKeySemantics.Unique,
-                ["text-id", "utf8-base64"],
-                ["text-id"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in table.Rows)
-            _texts.Add(row.HexWord(0), row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(AgesGameContent.AssetRoot + "objects/tokay_interaction_texts.tsv",
+            "Tokay Island texts", _texts, textColumn: "utf8-base64");
     }
 
     private void LoadAnimations()

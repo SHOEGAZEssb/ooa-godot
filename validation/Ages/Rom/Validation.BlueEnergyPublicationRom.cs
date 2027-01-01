@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
                     $"PART$53 index${index:x2}/out{outgoing}/fraction{fractional}/expiry{expiry}/update{updates}: native lifecycle, full XY or phase-local circle/flight scratch differs.");
                 if (!actor.Finished)
                 {
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][(at >> 8) & 15];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "part", (at >> 8) & 15);
                     foreach (var (field, offset) in new (string, int)[] {
                         ("id", 1), ("subid", 2), ("var03", 3), ("state", 4), ("substate", 5),
                         ("counter1", 6), ("counter2", 7), ("angle", 9), ("speed", 0x10), ("var30", 0x30) })

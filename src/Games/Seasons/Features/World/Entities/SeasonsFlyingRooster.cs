@@ -75,7 +75,7 @@ internal sealed class SeasonsFlyingRooster : NativeNpcRoomEntity, INativeBracele
         if (Finished || Slot[State] != Waiting || player.IsCarryingObject || !player.IsOnGroundForBracelet ||
             player.Inventory.BraceletLevel == 0 || !_grab.Overlaps(
                 new(player.EnemyContactPosition - Vector2.One * LinkRadius, Vector2.One * (2 * LinkRadius)),
-                player.EnemyContactZ, CarriedObjectMotion.DirectionIndex(player.FacingVector),
+                player.EnemyContactZ, OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector),
                 Npc.ObjectCollisionBounds, (sbyte)Slot[Z + 1], false)) return false;
         Slot[Enabled] |= HeldFlag;
         Slot[State] = Grabbed;

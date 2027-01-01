@@ -98,16 +98,7 @@ internal sealed class DarkRoomDatabase
         }
         RecordCount = count;
 
-        GeneratedTable constants = GeneratedTable.Load(
-            AssetRoot + "objects/dark_room_constants.tsv",
-            new GeneratedTableSchema(
-                "dark-room constants",
-                GeneratedTableKeySemantics.Unique,
-                ["key", "value"],
-                ["key"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in constants.Rows)
-            _constants.Add(row.RequiredString(0), row.Decimal(1));
+        GeneratedTable.AddDecimalConstants(AssetRoot + "objects/dark_room_constants.tsv", "dark-room constants", _constants);
 
         IReadOnlyList<DarkRoomDatabaseRecord> roomA8 = GetRoomRecords(5, 0xa8);
         IReadOnlyList<DarkRoomDatabaseRecord> roomEd = GetRoomRecords(5, 0xed);

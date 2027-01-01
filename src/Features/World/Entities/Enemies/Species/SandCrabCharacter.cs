@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-internal partial class SandCrabCharacter : EnemyCharacter, ISwitchHookEnemy, ITerrainShadowSource
+internal partial class SandCrabCharacter : SwitchHookEnemyCharacter, ITerrainShadowSource
 {
     internal override bool InitializationPending => _state == SandCrabState.Uninitialized;
     private readonly SandCrabBehaviorProfile _behavior = CommonEnemyBehavior.Shared.SandCrab;
@@ -22,7 +22,6 @@ internal partial class SandCrabCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
     internal int SpeedRaw => _speedRaw;
     internal int ScentAttractionCounter => _scentAttraction.Counter;
     internal int ZFixed => _zFixed;
-    internal int SwitchHookSubstate { get; private set; }
     internal override bool CollisionEnabled => base.CollisionEnabled && _state != SandCrabState.SwitchHook;
     int? ITerrainShadowSource.TerrainShadowZHigh => _zFixed >> 8;
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + new Vector2(0, _zFixed >> 8);
@@ -33,7 +32,6 @@ internal partial class SandCrabCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
         Vector2 position,
         OracleRandom random)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         _random = random;
         _movement = new EnemyTerrainMovement(this, room);
@@ -85,9 +83,7 @@ internal partial class SandCrabCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
             case SandCrabState.SwitchHook:
                 // sandCrab.s:@state_switchHook: $00 increments once, $01/$02
                 // wait; $03 uses commonCode.s:ecom_fallToGroundAndSetState8.
-                if (SwitchHookSubstate == 0) SwitchHookSubstate = 1;
-                else if (SwitchHookSubstate == 3 &&
-                    OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, 0x20))
+                if (AdvanceHookLanding(ref _speedZ))
                     _state = SandCrabState.ChoosingDirection;
                 QueueRedraw();
                 return;
@@ -125,29 +121,10 @@ internal partial class SandCrabCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
         }
     }
 
-    public bool SwitchHookHeld => GodotObject.IsInstanceValid(this) && !IsDead &&
-        _state == SandCrabState.SwitchHook && SwitchHookSubstate < 3;
-    public Vector2 SwitchHookPosition => Position;
-    public void BeginSwitchHook(Vector2 linkPosition)
-    {
-        // collisionEffects.s:collisionEffect2e clears recoil, disables collision,
-        // and selects state $03:$00 without changing health, counters or RNG.
-        KnockbackCounter = 0;
-        KnockbackAngle = OracleObjectMovement.Shared.RelativeAngle(Position.Floor(), linkPosition.Floor()) ^ ObjectAngle.HalfTurn;
-        _state = SandCrabState.SwitchHook;
-        SwitchHookSubstate = 0;
-    }
-    public void CopySwitchHookPosition(Vector2 position, int zHigh)
-    {
-        Position = position.Floor() + Position - Position.Floor();
-        _zFixed = (zHigh << 8) | (_zFixed & 0xff);
-        QueueRedraw();
-    }
-    public void SwapSwitchHook() => SwitchHookSubstate = 2;
-    public void ReleaseSwitchHook()
-    {
-        if (SwitchHookHeld) SwitchHookSubstate = 3;
-    }
+    private protected override bool HookStateActive => _state == SandCrabState.SwitchHook;
+    private protected override int HookZFixed { get => _zFixed; set => _zFixed = value; }
+    private protected override void EnterSwitchHookState() => _state = SandCrabState.SwitchHook;
+    private protected override bool RetainsSwitchHook => true;
 
 }
 

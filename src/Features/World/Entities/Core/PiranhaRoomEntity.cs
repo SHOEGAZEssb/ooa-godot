@@ -32,8 +32,8 @@ internal sealed class PiranhaRoomEntity : CombatEnemyRoomEntityAdapter<PiranhaCh
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         Entity.UpdateFrame(frame.Counter, frame.ScentSeedTarget.HasValue, spawns);
-        if (Entity.IsDead && !Entity.HasCompletedKnockbackDeath && CombatDescriptor.Combat.CreateDeathPuff() is { } puff)
-            spawns.Add(puff with { DecrementsRoomCount = CombatDescriptor.CountsAsEnemy });
+        if (Entity.IsDead && !Entity.HasCompletedKnockbackDeath)
+            QueueCountedDeathPuff(spawns);
     }
 
     public override void HandleLinkContact(Player player) => HandleNativeLinkContact(player, Entity.Record.DamageQuarters);
@@ -58,16 +58,8 @@ internal sealed class PiranhaRoomEntity : CombatEnemyRoomEntityAdapter<PiranhaCh
     public bool ApplySomariaBlockCollision(SomariaBlock block, ICollection<RoomEntitySpawn> spawns) =>
         ApplySomariaBlockCollision(block, Entity.Record.RawDamage, Entity.NativeHitPending, spawns);
 
-    protected override bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition)
-    {
-        if (effect != CollisionEffect.SwordLowKnockback || Entity.NativeHitPending ||
-            !Entity.TakeSwordHit(linkPosition, hook.HitDamage)) return false;
-        Entity.ApplySwordKnockback(linkPosition, EnemyKnockbackStrength.Low);
-        Entity.DeferNativeHitStatus();
-        hook.NotifyObjectCollision();
-        CombatDescriptor.RequestSound(SoundId.SndDamageEnemy);
-        return true;
-    }
+    protected override bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition) =>
+        ApplyLowKnockbackSwitchHookContact(effect, hook, linkPosition, HookHitPublication.AfterRecoil);
 
     public SeedCollisionResponse ApplySeedCollision(Rect2 bounds, Vector2 origin, SeedRecord seed, int collision,
         ICollection<RoomEntitySpawn> spawns)

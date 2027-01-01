@@ -55,9 +55,7 @@ internal sealed class GreatFairyRoomEntity
     {
         _state = new(_memory, slot);
         _state.Clear();
-        _state[0x40] = 1;
-        _state[0x41] = Entity.Record.Id;
-        _state[0x42] = Entity.Record.SubId;
+        _state.InitializeHeader(Entity.Record.Id, Entity.Record.SubId);
         _state.Position = Entity.Position;
     }
 

@@ -210,7 +210,7 @@ internal sealed class LibraryScriptHost : RoomCutsceneCommandHost
                     { if (generation != _generation) return; _secretResult = valid ? 0 : 1; _secretPending = false; }))
                     throw UnsupportedCommand("acquire MENU_SECRET for LIBRARY_SECRET $04");
                 break;
-            case "GenerateSecret": _secret = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot).GenerateSecret(0x14, Context.Rooms.SaveData); break;
+            case "GenerateSecret": _secret = LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot).GenerateSecret(0x14, Context.Rooms.SaveData); break;
             case "oldManGiveShieldUpgradeToLink":
                 if (!Context.Entities.InteractionSlotAvailable) break;
                 int level = Context.Inventory.HasTreasure(TreasureId.Shield) ? Context.Inventory.ShieldLevel : 0;

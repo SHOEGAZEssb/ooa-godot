@@ -63,7 +63,7 @@ public sealed partial class ValidationRoot
                         $"{rom.Word(0xd00c):x4}/{rom.Word(0xd00a):x4} {rom[0xd031]:x2}/{rom[0xd020]}.");
                     if (rom[0xd004] == Player.WarpingState && rom[0xd005] == 1)
                     {
-                        var physical = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                        var physical = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                         foreach (var (field, offset) in new (string, int)[]
                         {
                             ("substate", 5), ("counter1", 6), ("angle", 9), ("speed", 0x10), ("visible_flags", 0x1a)
@@ -158,7 +158,7 @@ public sealed partial class ValidationRoot
             for (int visit=0;visit<8;visit++)
             {
                 app.Step(1,Vector2.Zero,batched:batched);
-                var fields=TasObjectSlots.Capture(session,player,true).Slots["special"][0].fields;
+                var fields=TasObjectSlots.CaptureSlot(session,player,true, "special", 0).fields;
                 foreach (var (field,offset) in new (string,int)[] { ("state",4),("substate",5),("counter1",6),("visible_flags",0x1a),("oam_flags",0x1c) })
                     FailIf(!fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=rom[0xd000+offset],
                         $"Side-view edge fade visit {visit}: actual retained Link {field} {value}/{rom[0xd000+offset]}.");
@@ -166,7 +166,7 @@ public sealed partial class ValidationRoot
         });
 
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool ages = game == OracleGame.Ages;
                 if (ages) root.LoadDebugRoom(4, 0xbb);

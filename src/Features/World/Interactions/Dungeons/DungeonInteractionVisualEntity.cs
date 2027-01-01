@@ -7,6 +7,8 @@ internal abstract partial class DungeonInteractionVisualEntity : TransitionOffse
 
     protected int AnimationIndex => _animation.AnimationIndex;
     protected int AnimationFrame => _animation.FrameIndex;
+    protected bool HasAnimationFrames => _animation.HasFrames;
+    protected Texture2D TextureForPalette(int palette) => _animation.CurrentTextureForPalette(palette);
     protected int AnimationParameter => _animation.CurrentParameter;
     protected int AnimationBasePalette => _animation.BasePalette;
     internal int RenderBasePalette => _animation.BasePalette;
@@ -22,7 +24,8 @@ internal abstract partial class DungeonInteractionVisualEntity : TransitionOffse
         IReadOnlyDictionary<int, Color[]>? paletteOverrides = null,
         bool positionedOam = false,
         bool deferAnimationInitialization = false,
-        IReadOnlyList<int[]>? nativeAnimationCursors = null)
+        IReadOnlyList<int[]>? nativeAnimationCursors = null,
+        IReadOnlyList<int>? paletteVariants = null)
     {
         AssetRoot = visual.AssetRoot;
         Position = position;
@@ -35,6 +38,7 @@ internal abstract partial class DungeonInteractionVisualEntity : TransitionOffse
             paletteOverrides: paletteOverrides,
             sourceGrayscaleInverted: visual.SourceGrayscaleInverted,
             positionedOam: positionedOam,
+            paletteVariants: paletteVariants,
             animationNativeCursors: nativeAnimationCursors);
         if (deferAnimationInitialization) _animation.PrepareAnimation(animation);
         else SetAnimation(animation);

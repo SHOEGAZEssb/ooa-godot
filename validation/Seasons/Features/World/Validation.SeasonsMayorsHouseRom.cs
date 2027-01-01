@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
         {
             var s = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
-            var codes = new LinkedGameNpcDatabase(SeasonsGameContent.AssetRoot);
+            var codes = LinkedGameNpcDatabase.For(SeasonsGameContent.AssetRoot);
             var (graphics, tileBase) = LoadSeasonsNpcGraphics(id);
             int slot = 0, page = 0, room = 0, update = 0;
             BraceletRom rom = null!;

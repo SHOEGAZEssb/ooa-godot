@@ -74,7 +74,6 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
     private int _introGhostSpeedZ;
     private bool _bodyLanded;
     private int _frameCounter;
-    private bool _projectileFired;
     private bool _initialized;
     private int _ghostIntroState, _headIntroState;
     private bool _bodyIntroStarted;
@@ -403,7 +402,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                     if (_headZ != -16) break;
                     state = 11;
                     _introGhostVisible = false;
-                    _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
+                    _ghostPosition = OracleObjectMath.CopyPositionHighRetainingFraction(Position, _ghostPosition);
                     _ghostZ = BodyZ;
                     _introGhostZFixed = (_ghostZ << 8) | (_introGhostZFixed & 0xff);
                 }
@@ -413,7 +412,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 }
                 break;
             case 11 when ghost:
-                _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
+                _ghostPosition = OracleObjectMath.CopyPositionHighRetainingFraction(Position, _ghostPosition);
                 _ghostZ = BodyZ;
                 _introGhostZFixed = (_ghostZ << 8) | (_introGhostZFixed & 0xff);
                 break;
@@ -435,8 +434,6 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         3 => _headIntroState >= 9,
         _ => false
     };
-    internal int IntroBodyCounter => _counter;
-
     internal int IntroZFixed(int subId) => subId switch
     {
         1 => _bodyZFixed,
@@ -629,7 +626,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                     {
                         case 0:
                             _headGrabSubstate = 1;
-                            _headGrabFacing = CarriedObjectMotion.DirectionIndex(frame.Player.FacingVector);
+                            _headGrabFacing = OracleObjectMath.StrictCardinalDirectionIndex(frame.Player.FacingVector);
                             _headGrabDirection = _head.AnimationIndex;
                             if (_ghostExposedState < 0x13)
                             {
@@ -643,7 +640,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                             _exposedPhase = ExposedPhase.GhostFleeInit;
                             break;
                         case 1:
-                            int facing = CarriedObjectMotion.DirectionIndex(frame.Player.FacingVector);
+                            int facing = OracleObjectMath.StrictCardinalDirectionIndex(frame.Player.FacingVector);
                             if (facing != _headGrabFacing)
                             {
                                 _headGrabFacing = facing;
@@ -713,7 +710,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         if (_state != BossState.HeadExposed || !_headGrabbable || _headThrown ||
             player.IsCarryingObject || !player.IsOnGroundForBracelet ||
             !_grab.Overlaps(new(player.EnemyContactPosition - new Vector2(6, 6), new(12, 12)),
-                player.EnemyContactZ, CarriedObjectMotion.DirectionIndex(player.FacingVector), HeadCollisionBounds, _headZ, false))
+                player.EnemyContactZ, OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector), HeadCollisionBounds, _headZ, false))
             return false;
         _headHeld = true;
         _headGrabbable = false;
@@ -727,7 +724,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
 
     internal void CopyHeadHigh(Vector2 position, int z)
     {
-        _headPosition = CopyPositionHigh(position, _headPosition);
+        _headPosition = OracleObjectMath.CopyPositionHighRetainingFraction(position, _headPosition);
         _headZ = z;
         _exposedHeadZFixed = HeadZFixed;
     }
@@ -749,8 +746,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
 
     internal OracleObjectPosition ApplyNativeHeadMovement(OracleObjectPosition position, int speed, int angle)
     {
-        var velocity = NativeObjectMovement.Velocity(_memory, speed, angle);
-        return position.Add(velocity.YFixed, velocity.XFixed);
+        return NativeObjectMovement.ApplySpeed(_memory, position, speed, angle);
     }
 
     public override void _Draw()
@@ -949,7 +945,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
     {
         // the ghost remains in state0b while hidden, and copies the body
         // before the later head slot advances the regeneration sequence.
-        _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
+        _ghostPosition = OracleObjectMath.CopyPositionHighRetainingFraction(Position, _ghostPosition);
         _ghostZ = BodyZ;
         switch (_regenerationPhase)
         {
@@ -1022,7 +1018,6 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         {
             _state = BossState.Firing;
             _counter = 56;
-            _projectileFired = false;
             _body.SetAnimation(0x0b + (_angle >> 3));
             _headFireState = 0x0b;
             return;
@@ -1063,7 +1058,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
 
     private void CopyGhostBody()
     {
-        _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
+        _ghostPosition = OracleObjectMath.CopyPositionHighRetainingFraction(Position, _ghostPosition);
         _ghostZ = BodyZ;
         _stompGhostZFixed = (_ghostZ << 8) | (_stompGhostZFixed & 255);
     }
@@ -1075,7 +1070,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         {
             if (_bodySpeedZ < 0)
             {
-                _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
+                _ghostPosition = OracleObjectMath.CopyPositionHighRetainingFraction(Position, _ghostPosition);
                 _ghostZ = BodyZ - 16;
                 _stompGhostZFixed = (_ghostZ << 8) | (_stompGhostZFixed & 255);
                 return;
@@ -1088,7 +1083,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         {
             _stompGhostLanded = UpdateStompFollower(ref _stompGhostZFixed, ref _stompGhostSpeedZ, 0x28);
             _ghostZ = _stompGhostZFixed >> 8;
-            if (!_stompGhostLanded) _ghostPosition = CopyPositionHigh(Position, _ghostPosition);
+            if (!_stompGhostLanded) _ghostPosition = OracleObjectMath.CopyPositionHighRetainingFraction(Position, _ghostPosition);
         }
         else if (_headZ >= -18)
         {
@@ -1104,7 +1099,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         {
             if (_bodySpeedZ < 0)
             {
-                _headPosition = CopyPositionHigh(Position, _headPosition);
+                _headPosition = OracleObjectMath.CopyPositionHighRetainingFraction(Position, _headPosition);
                 _headZ = BodyZ - 16;
                 _stompHeadZFixed = (_headZ << 8) | (_stompHeadZFixed & 255);
                 UpdateHeadAngle();
@@ -1116,7 +1111,7 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
         }
         _stompHeadLanded = UpdateStompFollower(ref _stompHeadZFixed, ref _stompHeadSpeedZ, 0x20);
         _headZ = _stompHeadZFixed >> 8;
-        if (!_stompHeadLanded) _headPosition = CopyPositionHigh(Position, _headPosition);
+        if (!_stompHeadLanded) _headPosition = OracleObjectMath.CopyPositionHighRetainingFraction(Position, _headPosition);
         else _headFollowingPriority = ObjectDrawPriority.BehindLinkZIndex;
     }
 
@@ -1134,7 +1129,6 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
                 if (--_headFireCounter != 0) { UpdateHeadRelativePriority(); break; }
                 _headFireState = 0x0d;
                 _headFireCounter = 36;
-                _projectileFired = true;
                 _head.SetAnimation((_headAngle >> 2) & 6);
                 if (_tryCreatePart(new PumpkinHeadProjectileSpawn(_headPosition.Floor(), _headAngle, ZHigh: _headZ)))
                     _playSound(SoundId.SndVeranFairyAttack);
@@ -1209,13 +1203,10 @@ internal sealed partial class PumpkinHeadBoss : TransitionOffsetNode2D
             throw new InvalidOperationException($"Pumpkin head animation parameter ${offset:x2} exceeds @headZOffsets.");
         int At(int index) => (index & 1) == 0 ? pairs[index >> 1].First : pairs[index >> 1].Second;
         int x = unchecked((sbyte)At(offset));
-        _headPosition = CopyPositionHigh(OracleObjectMath.CopyPositionWithOffset(Position, new Vector2I(x, 0)), _headPosition);
+        _headPosition = OracleObjectMath.CopyPositionHighRetainingFraction(OracleObjectMath.CopyPositionWithOffset(Position, new Vector2I(x, 0)), _headPosition);
         _headZ = unchecked((sbyte)At(offset + 1));
         _stompHeadZFixed = (_headZ << 8) | (_stompHeadZFixed & 0xff);
     }
-
-    private static Vector2 CopyPositionHigh(Vector2 source, Vector2 recipient) =>
-        source.Floor() + recipient - recipient.Floor();
 
     private int CardinalAngleToward(Vector2 target) =>
         (OracleObjectMovement.Shared.RelativeAngle(Position, target) + 4) & ObjectAngle.CardinalMask;

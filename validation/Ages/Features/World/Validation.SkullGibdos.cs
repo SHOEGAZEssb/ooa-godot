@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
         void Step(int n = 1) =>
             StepGameplayUpdates(n, Vector2.Zero, [], [], batched: true);
         var shooter = SeedShooterRecord.Load(AgesGameContent.AssetRoot);
-        var ember = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Ember;
+        var ember = SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Ember;
         var snapshot = CaptureOracleRandomForValidation();
         (Vector2 Position, int State, int Health, int RoomCount, int Calls) Run(bool batch, bool lethal = false)
         {

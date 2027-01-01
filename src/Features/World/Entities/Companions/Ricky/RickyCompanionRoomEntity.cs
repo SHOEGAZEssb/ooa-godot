@@ -264,12 +264,6 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
     internal int ChargeCounter => _chargeCounter;
     internal bool ChargePaletteActive => _chargePaletteActive;
     internal int LinkAnimationParameter => _animation.CurrentParameter & 0x3f;
-    internal ulong RickyTexturePixelHash => OracleGraphicsCache.PixelHash(
-        CurrentDrawTexture.GetImage());
-    internal ulong NormalRickyTexturePixelHash => OracleGraphicsCache.PixelHash(
-        _animation.CurrentTexture.GetImage());
-    internal ulong LinkTexturePixelHash => OracleGraphicsCache.PixelHash(
-        CurrentLinkTexture(LinkAnimationParameter).GetImage());
     internal bool ChargeLinkTextureSelected =>
         ReferenceEquals(
             CurrentLinkTexture(LinkAnimationParameter),
@@ -319,9 +313,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
             animationSourceOffsets: _visual.SourceOffsets);
         (_linkTextures, _chargeLinkTextures, _damageLinkTextures,
             _linkTextureOffsets) =
-            CompanionLinkFrames.Load(AssetRoot,
-                _visual.LinkSprite, _visual.LinkPalette,
-                _visual.LinkFrames, _visual.LinkSourceOffsets);
+            _visual.Rider.Frames();
 
         int initialAnimation = spawn.ForceMount
             ? 0
@@ -1067,10 +1059,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
 
     void ICompanionBarrierTarget.SetBarrierCoordinate(bool horizontal, int coordinate)
     {
-        if (horizontal)
-            _precisePosition.X = coordinate + _precisePosition.X - Mathf.Floor(_precisePosition.X);
-        else
-            _precisePosition.Y = coordinate + _precisePosition.Y - Mathf.Floor(_precisePosition.Y);
+        OracleObjectMath.SetCoordinateHighRetainingFraction(ref _precisePosition, horizontal, coordinate);
         _speed = 0; // companionScript_restrict*: writes yh/xh only, then SPEED_0.
         Position = OracleObjectMath.ToPixelPosition(_precisePosition);
         CompanionRuntimeState.Update(_runtime, SpecialObjectId.Ricky, _precisePosition, _direction);
@@ -1079,16 +1068,8 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
     void ICompanionBarrierTarget.SynchronizeRiderAfterObjects(Player player) =>
         SynchronizePlayer(player, Vector2.Zero);
 
-    private bool LinkWithinMountDistance(Vector2 linkPosition)
-    {
-        int deltaX = Math.Abs(
-            Mathf.FloorToInt(linkPosition.X) -
-            Mathf.FloorToInt(_precisePosition.X));
-        int deltaY = Math.Abs(
-            Mathf.FloorToInt(linkPosition.Y) -
-            Mathf.FloorToInt(_precisePosition.Y));
-        return deltaX + deltaY < 9;
-    }
+    private bool LinkWithinMountDistance(Vector2 linkPosition) =>
+        CompanionMovement.LinkWithinMountDistance(_precisePosition, linkPosition);
 
     private void SetDirectionAnimation(int animationBase, bool animate)
     {
@@ -1215,29 +1196,9 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
                 $"unsupported Link graphics parameter ${parameter:x2}.");
         }
         Texture2D linkTexture = CurrentLinkTexture(parameter);
-        if (finishMount)
-        {
-            player.FinishCompanionMount(
-                _precisePosition,
-                Vector2.Zero,
-                _direction,
-                _zFixed,
-                linkTexture,
-                _damageLinkTextures[parameter],
-                _linkTextureOffsets[parameter], parameter);
-        }
-        else
-        {
-            player.SetCompanionRidePosition(
-                _precisePosition,
-                Vector2.Zero,
-                _direction,
-                _zFixed,
-                linkTexture,
-                _damageLinkTextures[parameter],
-                _linkTextureOffsets[parameter],
-                screenOffset);
-        }
+        player.SetCompanionRidePosition(_precisePosition, Vector2.Zero, _direction, _zFixed,
+            linkTexture, _damageLinkTextures[parameter], _linkTextureOffsets[parameter],
+            screenOffset, initialRiderGraphic: finishMount ? parameter : null);
     }
 
     // rickySetJumpSpeedForCutscene and rickyWaitUntilJumpDone in both ROMs.
@@ -1378,7 +1339,7 @@ internal sealed partial class RickyCompanionRoomEntity : TransitionOffsetNode2D,
         ? _animation.CurrentTextureForPalette(2)
         : _animation.CurrentTexture;
 
-    private Texture2D CurrentLinkTexture(int parameter) =>
+    internal Texture2D CurrentLinkTexture(int parameter) =>
         _chargePaletteActive
             ? _chargeLinkTextures[parameter]
             : _linkTextures[parameter];

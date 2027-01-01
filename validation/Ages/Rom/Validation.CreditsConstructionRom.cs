@@ -44,11 +44,17 @@ public sealed partial class ValidationRoot
                 foreach(var worker in _entities.EntityAdapters<PickaxeWorkerCreditsRoomEntity>())
                 {
                     int at=0xd040+_entities.InteractionSlot(worker.Node)*256;Actor(worker.Actor,at);
+                    FailIf(worker.UpdatesDuringDialogue != (rom[at+4] == 0) ||
+                        worker.UpdatesDuringRoomEntityFreeze != (rom[at+4] == 0),
+                        "Construction worker initialization admission must follow native state.");
                     FailIf(worker.State!=rom[at+4]||worker.Substate!=rom[at+5]||worker.PrecisePosition!=new Vector2(rom.Word(at+12)/256f,rom.Word(at+10)/256f)||
                         worker.SubId==1&&worker.Substate==2&&worker.Counter!=rom[at+6],
                         $"Construction worker${worker.SubId:x2} update{update}: port{worker.State}:{worker.Substate}/{worker.PrecisePosition}/{worker.Counter}, ROM{rom[at+4]}:{rom[at+5]}/{rom.Word(at+12)/256f},{rom.Word(at+10)/256f}/{rom[at+6]}.");
                 }
                 var statue=_entities.EntityAdapters<MakuStatueConstructionRoomEntity>().Single();Actor(statue.Actor,0xd540);
+                FailIf(statue.UpdatesDuringDialogue != (rom[0xd544] == 0) ||
+                    statue.UpdatesDuringRoomEntityFreeze != (rom[0xd544] == 0),
+                    "Construction statue initialization admission must follow native state.");
                 FailIf(SomariaPrivate<bool>(statue.Actor,"_sourceGrayscaleInverted"),"spr_linkstatue.properties requires invert:false for both unfinished and finished statue frames.");
                 if(!_transitions.NativePaletteFadeActive&&checkedStatueFrames.Add(statue.Actor.CurrentScriptAnimationSource))
                     CompareInteractionSpritePixelsRom(rom,statue.Actor,0xd540,9,"Construction credits Link statue $6b:$10");

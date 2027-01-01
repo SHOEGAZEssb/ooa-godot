@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
             placement[0xcc05] = 2; placement[0xcd00] = 0;
             placement.GeneratePlacementBuffer();
             placement.ParseObjectAddress(0x751e); // group5MapceObjectData
-            var allocated = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2];
+            var allocated = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", 2);
             FailIf(!allocated.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != placement[main] ||
                 placement[main+1] != 0x6d, "Possessed Nayru must reserve the original placed physical allocation.");
             rom[main]=1; rom[main+1]=0x6d; rom[main+11]=(byte)source.Node.Position.Y; rom[main+13]=(byte)source.Node.Position.X;
@@ -167,7 +167,7 @@ public sealed partial class ValidationRoot
                 "Direct attack must cause native retaliation and leave Nayru's three-hit progression unchanged.");
             StepGameplayUpdates(32,Vector2.Zero,batched:batch,afterUpdate:Compare);
             for(int wait=0;wait<240&&!boss.Actor.CollisionEnabled;wait++) StepGameplayUpdates(1,Vector2.Zero,afterUpdate:Compare);
-            FailIf(!new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(ItemId.MysterySeed,out var seed),"Missing Mystery seed record.");
+            FailIf(!SeedSatchelDatabase.For(AgesGameContent.AssetRoot).TryGet(ItemId.MysterySeed,out var seed),"Missing Mystery seed record.");
             HitPossessionWithLiveMystery(rom,boss,seed,spawns);
             StepGameplayUpdates(30,Vector2.Zero,batched:batch,afterUpdate:Compare);
             FailIf(boss.Actor.State!=15 || _entities.EntityAdapters<PossessedNayruRoomEntity>().Count()!=2,

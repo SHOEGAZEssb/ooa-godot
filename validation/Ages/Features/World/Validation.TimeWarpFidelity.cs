@@ -230,7 +230,7 @@ public sealed partial class ValidationRoot
                     "Temporary portal watchdog must allocate the same first free state-zero slot and position as the ROM.");
                 if (portal is not null)
                 {
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
                     foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4),
                         ("anim_counter", 0x20), ("anim_parameter", 0x21), ("visible_flags", 0x1a) })
                         FailIf(captured.fields[field] is not int value || value != rom[address + offset],
@@ -290,7 +290,7 @@ public sealed partial class ValidationRoot
             rom[0xcc00] = (byte)frame; // wFrameCounter
             _entities.UpdateNativeInteractionPass(_player, frame, lcdDisabled: true);
             Visit(first);
-            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2];
+            var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", 2);
             foreach (var (field, offset) in new (string, int)[] { ("oam_flags_backup", 0x1b), ("oam_flags", 0x1c), ("oam_tile_base", 0x1d),
                         ("anim_counter", 0x20), ("anim_parameter", 0x21), ("visible_flags", 0x1a) })
                 FailIf(captured.fields[field] is not int value || value != rom[first + offset],
@@ -307,7 +307,7 @@ public sealed partial class ValidationRoot
             rom[menuAddress] = menu;
             _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter, lcdDisabled: true);
             Visit(first);
-            var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2].fields;
+            var fields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", 2).fields;
             FailIf(fields["visible_flags"] is not int flags || flags != rom[first + 0x1a],
                 $"Temporary portal menu={menu}: actual visible byte differs from native.");
         }
@@ -386,7 +386,7 @@ public sealed partial class ValidationRoot
         placedRom.Word(page + 12, (int)placed.Position.X * 256);
         void ComparePlaced()
         {
-            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][placedIndex];
+            var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", placedIndex);
             foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4),
                         ("anim_counter", 0x20), ("anim_parameter", 0x21), ("visible_flags", 0x1a) })
                 FailIf(captured.fields[field] is not int value || value != placedRom[page + offset],

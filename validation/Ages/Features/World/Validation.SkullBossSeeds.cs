@@ -136,7 +136,7 @@ public sealed partial class ValidationRoot
             // children. Armos mode44 accepts Scent as effect21. Ember, Scent
             // and Mystery carry damage$fe; selected Pegasus/Gale reload
             // damage$ff only after the collision.
-            var data = new SeedSatchelDatabase(AgesGameContent.AssetRoot);
+            var data = SeedSatchelDatabase.For(AgesGameContent.AssetRoot);
             foreach (var actor in actors)
             foreach (int mode in actor is EyesoarActor e ? e.IsChild ? [0x15] : new[] { 0x4c, 0x6d } :
                 ((ArmosWarriorActor)actor).SubId switch { 1 => [0x60, 0x44], 2 => [0x61], _ => [0x62] })

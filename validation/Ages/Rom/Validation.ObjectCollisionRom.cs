@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedInteractionContactRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var memory = session.Rooms.RuntimeState;

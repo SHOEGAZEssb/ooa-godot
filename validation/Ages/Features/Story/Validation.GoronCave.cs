@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
             {
                 int address=0xd040+slot*256;
                 var actor=(GoronCaveRoomEntity)_entities.InteractionSlots.Resolve(slot)!;
-                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
                 foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("var03",3) })
                     FailIf(captured.fields[field] is not int value || value != native[address+offset],
                         $"Goron punch slot {slot:x} {field} differs at visit {visit}.");
@@ -136,7 +136,7 @@ public sealed partial class ValidationRoot
             int slot = _entities.InteractionSlot(actor.Npc), address = 0xd040 + slot * 256;
             if (native[address + 4] == 1)
             {
-                var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot].fields;
+                var fields = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slot).fields;
                 FailIf(!fields.TryGetValue("var31",out var latch) || Convert.ToInt32(latch)!=native[address+0x31],
                     $"Graceful Goron first actual source state1 button latch visit {visit}: {latch}/{native[address+0x31]:x2}.");
             }
@@ -211,7 +211,7 @@ public sealed partial class ValidationRoot
         var dance = host.Dance!;
         int instructorSlot = _entities.InteractionSlot(instructor.Npc);
         int instructorAddress = 0xd040 + instructorSlot * 256;
-        var instructorFields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][instructorSlot].fields;
+        var instructorFields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", instructorSlot).fields;
         FailIf(instructorFields["counter1"] is not int scriptCounter || scriptCounter != native[instructorAddress + 6] ||
             instructorFields["collision_radius_y"] is not int initialY || initialY != native[instructorAddress + 0x26] ||
             instructorFields["collision_radius_x"] is not int initialX || initialX != native[instructorAddress + 0x27] ||
@@ -266,7 +266,7 @@ public sealed partial class ValidationRoot
                 $"Graceful Goron visit {visits}: state {dance.State}/{native[instructorAddress+4]}, substate {dance.Substate}/{native[instructorAddress+5]}, countdown {dance.Counter}/{native[instructorAddress+6]}, Z {dance.ZFixed}/{expectedZ}, speedZ {dance.SpeedZ}/{expectedSpeedZ}.");
             if (dance.State is >= 2 and <= 4)
             {
-                var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][instructorSlot].fields;
+                var fields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", instructorSlot).fields;
                 FailIf(fields["substate"] is not int substate || substate != dance.Substate ||
                     fields["counter1"] is not int counter || counter != dance.Counter ||
                     fields["z_fixed"] is not int z || z != expectedZ ||
@@ -310,7 +310,7 @@ public sealed partial class ValidationRoot
         {
             Visit();
             int pointer = native.Word(at + 0x18);
-            var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot].fields;
+            var fields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot).fields;
             FailIf(fields["related_obj2"] is not int observed || observed != pointer,
                 $"Supporting dancer continuation at visit {i}: {fields["related_obj2"]}/{pointer:x4}.");
             progressed |= pointer != idleAddress;
@@ -344,7 +344,7 @@ public sealed partial class ValidationRoot
         native[at + 0x31] = 1;
         var instructor = _entities.EntityAdapters<GoronCaveRoomEntity>().Single(a => a.Npc.Record.SubId == 0);
         int instructorSlot = _entities.InteractionSlot(instructor.Npc), instructorAt = 0xd040 + instructorSlot * 256;
-        var instructorBefore = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][instructorSlot].fields;
+        var instructorBefore = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", instructorSlot).fields;
         FailIf(!instructorBefore.TryGetValue("var31", out var instructorLatch) ||
             Convert.ToInt32(instructorLatch) != native[instructorAt + 0x31],
             "Graceful Goron must have its actual registered latch before scroll.");
@@ -355,13 +355,13 @@ public sealed partial class ValidationRoot
         {
             _entities.DispatchScrollingObjects(_player);
             native.AdvanceInteractions(_entities.FrameCounter+visit);
-            var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot].fields;
+            var fields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot).fields;
             FailIf(!fields.TryGetValue("var31", out var button) || Convert.ToInt32(button) != native[at+0x31] ||
                 !fields.TryGetValue("related_obj2", out var cursor) || Convert.ToInt32(cursor) != native.Word(at+0x18),
                 "Outgoing supporting dancer must retain its actual script latch and continuation until native deletion.");
             FailIf(!_entities.IsOutgoingEntity(instructor) || native[instructorAt] == 0,
                 "Graceful Goron's physical page must also be retained during scroll.");
-            var instructorFields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][instructorSlot].fields;
+            var instructorFields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", instructorSlot).fields;
             FailIf(!instructorFields.TryGetValue("var31", out instructorLatch) ||
                 Convert.ToInt32(instructorLatch) != native[instructorAt + 0x31],
                 "Outgoing Graceful Goron must retain its actual A-button latch until native deletion.");
@@ -731,7 +731,7 @@ public sealed partial class ValidationRoot
         var flower=_entities.Entities<GroundTreasurePickup>().SingleOrDefault(n=>!n.Finished&&n.Record.TreasureObject=="TREASURE_OBJECT_BOMB_FLOWER_01");
         FailIf(flower is null,"Room $5:c3 never created its INTERAC_TREASURE $60 Bomb Flower display.");
         var flowerVisual=cave.Context.Treasures.GetObjectVisual(0x56); // treasureObjectData49/$01
-        FailIf(!flower!.Visible||!flower.IsVisibleInTree()||flower.PixelHash==0||
+        FailIf(!flower!.Visible||!flower.IsVisibleInTree()||!GroundTreasureHasPixels(flower)||
             flower.Position!=new Vector2(0x38,0x60)||flower.ZIndex!=9||flower.ZFixed!=0||
             flower.Record.Sprite!=flowerVisual.Sprite||flower.Record.Animation!=flowerVisual.Animation||right.Counter!=50,
             "Room $5:c3 Bomb Flower display lost source graphic $56, visiblec2, position ($38,$60), or wait 50.");

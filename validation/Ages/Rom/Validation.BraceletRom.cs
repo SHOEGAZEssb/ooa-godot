@@ -61,7 +61,7 @@ public sealed partial class ValidationRoot
                 _ => throw new InvalidOperationException($"{context}: parent state ${rom[0xd204]:x2} unsupported.")
             };
         if (nativeParent && rom[0xd204] == 1)
-            CheckNativeLiftAnimation(TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][2],
+            CheckNativeLiftAnimation(TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 2),
                 rom, OracleGame.Ages, (int)_entities.FrameCounter);
         FailIf(_bracelet.State != expected,
             $"{context}: Bracelet runtime={_bracelet.State}, ROM={expected}, grab=${rom[0xcc5a]:x2}, direction={rom[0xd008]}, native child={rom[0xdc0d]},{rom[0xdc0b]}, angle=${rom[0xdc09]:x2}.");
@@ -74,8 +74,7 @@ public sealed partial class ValidationRoot
         if (child is null) return;
         if (child.Visible)
         {
-            var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                .Slots["item"][6].fields;
+            var fields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "item", 6).fields;
             foreach (var (name, offset) in new (string, int)[] { ("oam_flags", 0x1c), ("visible_flags", 0x1a) })
                 FailIf(!fields.TryGetValue(name, out var value) || Convert.ToInt32(value) != rom[0xdc00 + offset],
                     $"{context}: real lifted tile {name} differs: {value}/{rom[0xdc00 + offset]:x2}.");

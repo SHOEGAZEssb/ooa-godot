@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
             int tileRefreshes = 0;
             s.Entities.RoomTileChanged += () => tileRefreshes++;
             var (graphics, tileBase) = LoadSeasonsNpcGraphics(diver);
-            var codes = new LinkedGameNpcDatabase(SeasonsGameContent.AssetRoot);
+            var codes = LinkedGameNpcDatabase.For(SeasonsGameContent.AssetRoot);
             // Fix the file ID before generating a secret on a separate save.
             s.Save.WriteField("wGameID", 0x34);
             s.Save.WriteField("wGameID", 0x12, 1);

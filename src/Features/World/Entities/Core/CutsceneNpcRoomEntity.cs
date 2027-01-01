@@ -5,11 +5,11 @@ namespace Oracles;
 // Solidity and talking are opt-in because objectSetVisible82-only actors and
 // followers do neither, while initialized NPC scripts call objectMarkSolidPosition.
 internal class CutsceneNpcRoomEntity(NpcCharacter npc, bool talkable, bool solid,
-    Func<NpcCharacter, TasNpcSlotSnapshot>? diagnostics = null)
+    Func<NpcCharacter, NativeNpcObservation?>? observe = null)
     : NpcCharacterRoomEntityAdapter(npc, npc.SetTransitionDrawOffset),
-        IVariableRoomEntity, IRoomBlocker, ITalkTarget, ITasNpcSlotState
+        IVariableRoomEntity, IRoomBlocker, ITalkTarget, INativeNpcObservationSource
 {
-    TasNpcSlotSnapshot? ITasNpcSlotState.CaptureNativeNpcSlot() => diagnostics?.Invoke(Entity);
+    NativeNpcObservation? INativeNpcObservationSource.CaptureNativeNpcSlot() => observe?.Invoke(Entity);
     public virtual void Update(double delta, Player player) => Entity.UpdateNpc(delta, player.Position);
     public bool BlocksLink(Vector2 linkCenter) => solid && Entity.BlocksLinkCenter(linkCenter);
     public NpcCharacter? FindTalkTarget(Player player) =>
@@ -20,9 +20,9 @@ internal class CutsceneNpcRoomEntity(NpcCharacter npc, bool talkable, bool solid
 // together in the physical category. Ordinary visual-only scene actors keep
 // the existing variable presentation path.
 internal sealed class PhysicalCutsceneNpcRoomEntity(NpcCharacter npc, OracleRuntimeState memory,
-    bool talkable, bool solid, Func<NpcCharacter, TasNpcSlotSnapshot>? diagnostics,
+    bool talkable, bool solid, Func<NpcCharacter, NativeNpcObservation?>? observe,
     Action<NpcCharacter> update, bool alwaysUpdate)
-    : CutsceneNpcRoomEntity(npc, talkable, solid, diagnostics), INativeInteractionRoomEntity,
+    : CutsceneNpcRoomEntity(npc, talkable, solid, observe), INativeInteractionRoomEntity,
       IFixedRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
     private NativeInteractionState? _allocation;

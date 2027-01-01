@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
             FailIf(rom[at+1] != (ages ? 0x80 : 0x74) || rom[at+2] != (ages ? 1 : 0x0c) ||
                 slots.Resolve(slot) is not DecorationRoomEntity { Visible: false },
                 $"{context}: missing uninitialized flag in slot {slot}.");
-            var initial=TasObjectSlots.Capture(session,link,true).Slots["interaction"][slot].fields;
+            var initial=TasObjectSlots.CaptureSlot(session,link,true, "interaction", slot).fields;
             FailIf(!initial.TryGetValue("enabled",out var enabled)||Convert.ToInt32(enabled)!=rom[at],
                 $"{context}: original pending Moblin flag allocation differs.");
 
@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
                 FailIf((actor == null) != (rom[at] == 0) || destroyed != (actor == null),
                     $"{where}: flag deletion differs.");
                 if (actor == null) return;
-                var physical=TasObjectSlots.Capture(session,link,true).Slots["interaction"][slot].fields;
+                var physical=TasObjectSlots.CaptureSlot(session,link,true, "interaction", slot).fields;
                 FailIf(!physical.TryGetValue("enabled",out var enable)||Convert.ToInt32(enable)!=rom[at],
                     $"{where}: Moblin flag retained native allocation differs.");
                 foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("oam_flags",0x1c) })

@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
         for (int visit = 0; visit < 2; visit++)
         {
             _entities.DispatchScrollingObjects(_player); scrollRom.AdvanceInteractions();
-            var capture = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][scrollIndex];
+            var capture = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", scrollIndex);
             FailIf(scrollGuard.NativeInitializationPending || scrollRom[scrollAddress + 4] != 1 ||
                 !capture.fields.TryGetValue("state", out var state) || Convert.ToInt32(state) != scrollRom[scrollAddress + 4],
                 $"Incoming guard native restricted state-zero visit {visit} differs.");
@@ -63,8 +63,7 @@ public sealed partial class ValidationRoot
             FailIf(arrivalGuard.NativeInitializationPending || arrivalRom[arrivalSlot + 4] != 1 ||
                 arrivalRom[0xd02b] != 0x80 || _player.InvincibilityFrames != -128,
                 $"Hardhat worker aftermath state-zero must publish protection on its actual visit: ROM={arrivalRom[0xd02b]:x2}, clone={_player.InvincibilityFrames}.");
-            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                .Slots["interaction"][_entities.InteractionSlots.RequireIndex(arrivalGuard)];
+            var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", _entities.InteractionSlots.RequireIndex(arrivalGuard));
             foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                 FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != arrivalRom[arrivalSlot + offset],
                     $"Hardhat aftermath actual {field} differs on original state-zero visit.");

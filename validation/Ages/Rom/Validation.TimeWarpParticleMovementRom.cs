@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateTimeWarpParticleMovementRom()
     {
-        WithGameplayCheckpoint(OracleGame.Ages, (root, _) =>
+        WithGameplayCheckpoint(OracleGame.Ages, root =>
         {
             root.LoadDebugRoom(0, 0x98);
             var session = root._gameplaySession!;

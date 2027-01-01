@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedScriptGroundingRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var rooms = session.Rooms;
@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
                     foreach (int address in new[] { 0xd00e, 0xd00f, 0xd014, 0xd015, 0xd020, 0xd021, 0xd022, 0xd023, 0xd030, 0xd031 })
                         FailIf(memory.ReadWramByte(address) != native[address],
                             $"{game}/Pegasus {pegasus}/mode ${mode:x2}: script grounding ${address:x4} {memory.ReadWramByte(address):x2}/{native[address]:x2}.");
-                    var frame = TasObjectSlots.Capture(session, player, true).Slots["special"][0].fields;
+                    var frame = TasObjectSlots.CaptureSlot(session, player, true, "special", 0).fields;
                     FailIf(frame["var30"] is not int animationMode || animationMode != native[0xd030] ||
                         frame["var31"] is not int graphic || graphic != native[0xd031],
                         $"{game}/Pegasus {pegasus}/mode ${mode:x2}: strict TAS animation mode/graphics base differs from native $30/$31.");
@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedPhysicalItemClearRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var world = session.Entities;
@@ -99,7 +99,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedSummonedFallAnimationRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var player = root._scene.Player;
@@ -128,7 +128,7 @@ public sealed partial class ValidationRoot
                     foreach (int address in new[] { 0xd020, 0xd021, 0xd022, 0xd023, 0xd030, 0xd031 })
                         FailIf(memory.ReadWramByte(address) != native[address],
                             $"{game}: summoned fall animation byte ${address:x4} differs at visit {visits}.");
-                    var fields = TasObjectSlots.Capture(session, player, true).Slots["special"][0].fields;
+                    var fields = TasObjectSlots.CaptureSlot(session, player, true, "special", 0).fields;
                     FailIf(fields["var30"] is not int animationMode || animationMode != native[0xd030] ||
                         fields["var31"] is not int graphic || graphic != native[0xd031],
                         $"{game}: summoned fall actual TAS animation mode/graphics base differs at visit {visits}.");
@@ -158,7 +158,7 @@ public sealed partial class ValidationRoot
                         "Ages summoned landing retains state0a until the first admitted room visit.");
                     native.AdvanceWarpArrival();
                     native.Call(6,0x4553); player.PublishNativeWalkAnimation();
-                    var masked = TasObjectSlots.Capture(session,player,true).Slots["special"][0].fields;
+                    var masked = TasObjectSlots.CaptureSlot(session,player,true, "special", 0).fields;
                     FailIf(!masked.TryGetValue("var34",out var walk) || Convert.ToInt32(walk)!=native[0xd034],
                         "Ages summoned masked WALK graphics tail must publish actual var34.");
                     FailIf(player.NativeDispatchState != native[0xd004],
@@ -166,7 +166,7 @@ public sealed partial class ValidationRoot
                     native.SetNativeByte(memory.FieldAddress("wDisabledObjects"), 0);
                     native.AdvanceWarpArrival();
                     player.CompleteSummonedWarpState();
-                    var completed = TasObjectSlots.Capture(session,player,true).Slots["special"][0].fields;
+                    var completed = TasObjectSlots.CaptureSlot(session,player,true, "special", 0).fields;
                     foreach(var (field,offset) in new (string,int)[] { ("angle",0x09), ("speed",0x10), ("var33",0x33) })
                         FailIf(!completed.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[0xd000+offset],
                             $"Ages summoned terminal must retain actual {field} {value}/{native[0xd000+offset]:x2}.");
@@ -348,7 +348,7 @@ public sealed partial class ValidationRoot
 
         // Ages-only INTERAC $c5 reuses the already verified special-object
         // animation machinery, including the final retained-tile Harp pose.
-        WithGameplayCheckpoint(OracleGame.Ages, (root, _) =>
+        WithGameplayCheckpoint(OracleGame.Ages, root =>
         {
             var player = root._scene.Player;
             var memory = root._gameplaySession!.Rooms.RuntimeState;

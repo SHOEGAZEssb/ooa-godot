@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
                     player.PatchCollisionsEnabled != ((native[0xd024] & 0x80) != 0),
                     $"{game}: full grounded Link visit must restore both native collision gates despite the lift animation; collision={native[0xd024]:x2}, native={native.LinkVulnerable()}, clone={player.NativeScriptLinkVulnerable}.");
 
-                var collisionSlot = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                var collisionSlot = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                 FailIf(!player.NativeLinkCollisionTypePublished || collisionSlot.fields["collision_type"] is not int collisionType ||
                     collisionType != native[0xd024], $"{game}: grounded Link restores the actual collision type register after lift initialization.");
 
@@ -118,7 +118,7 @@ public sealed partial class ValidationRoot
                 native.ClearPhysicalItemSlots();
                 if (batched) session.Entities.Clear();
                 else session.Entities.ClearPhysicalPlayerItems();
-                var cleared = TasObjectSlots.Capture(session, player, true).Slots["item"][6];
+                var cleared = TasObjectSlots.CaptureSlot(session, player, true, "item", 6);
                 FailIf(native[0xdc00] != 0 || memory.ReadWramByte(0xdc00) != 0 || cleared.occupied != false ||
                     bracelet.LiftedObject is not null || bracelet.State != BraceletState.Idle,
                     $"{game}: clearItems must delete the airborne reserved Bracelet child without an impact.");

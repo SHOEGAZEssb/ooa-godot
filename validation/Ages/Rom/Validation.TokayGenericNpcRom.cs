@@ -38,8 +38,7 @@ public sealed partial class ValidationRoot
                     source+": original facing, retained text or script counter differs.");
                 if (actor.NativeFacingCooldownPublished)
                 {
-                    var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                        .Slots["interaction"][_entities.InteractionSlot(actor)].fields;
+                    var fields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", _entities.InteractionSlot(actor)).fields;
                     FailIf(fields["angle"] is not int angle || angle != native[at + 9] ||
                         fields["invincibility_counter"] is not int cooldown || cooldown != native[at + 0x2b],
                         source + ": physical facing angle/cooldown differs from native.");
@@ -92,7 +91,7 @@ public sealed partial class ValidationRoot
                 Approach();native[at+0x31]=1;
                 StepGameplayUpdates(1,Vector2.Zero,["attack"],["attack"],batched,Compare);
                 FailIf(!_dialogue.IsOpen || native.Word(0xcba2)!=text+0x400 ||
-                    _dialogue.CurrentMessage!=DialogueBox.PlainText(new TokayInteractionDatabase().Text(text)),
+                    _dialogue.CurrentMessage!=DialogueBox.PlainText(TokayInteractionDatabase.Shared.Text(text)),
                     source+": actual A input must present the original text ID.");
                 Step(3);
                 _dialogue.Close();native[0xcba0]=0;Step(3);

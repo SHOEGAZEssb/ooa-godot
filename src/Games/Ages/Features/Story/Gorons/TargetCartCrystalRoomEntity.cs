@@ -76,7 +76,7 @@ internal sealed class TargetCartCrystalRoomEntity(NpcCharacter actor,int subid,
         Entity.Position=_position; Entity.AdvanceAnimationUpdates(1);
     }
     public SeedHitResult ApplySeedHit(Rect2 hitbox,Vector2 source,int seed,ICollection<RoomEntitySpawn> spawns)=>
-        new SeedSatchelDatabase(AssetRoot).TryGet(seed,out var record)
+        SeedSatchelDatabase.For(AssetRoot).TryGet(seed,out var record)
             ? ApplySeedCollision(hitbox,source,record,record.Collision&ObjectCollisionFlags.TypeMask,spawns).Effect
             : SeedHitResult.None;
     public SeedCollisionResponse ApplySeedCollision(Rect2 hitbox,Vector2 source,SeedRecord seed,int collisionType,ICollection<RoomEntitySpawn> spawns)

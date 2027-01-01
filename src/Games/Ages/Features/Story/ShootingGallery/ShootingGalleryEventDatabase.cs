@@ -117,7 +117,7 @@ internal sealed class ShootingGalleryEventDatabase
         if(variant!=0)
         {
             if(variant is not (1 or 2)) throw new ArgumentOutOfRangeException(nameof(variant));
-            var gorons=new GoronCaveDatabase();
+            var gorons=GoronCaveDatabase.Shared;
             string key=variant==1?"goron":"biggoron";
             int[] positions=gorons.Bytes($"gallery-{key}-Positions"), tiles=gorons.Bytes($"gallery-{key}-Tiles");
             if(positions.Length!=10||tiles.Length!=100) throw new InvalidOperationException($"Invalid {key} gallery layout dimensions.");

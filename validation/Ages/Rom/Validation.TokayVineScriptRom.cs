@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
                     FailIf(_entities.InteractionSlot(entity.Node)!=((child>>8)-0xd0)||entity.Node.Position!=new Vector2(native[child+13],native[child+11])||
                         SomariaPrivate<int>(entity,"_counter")!=native[child+6],source+": exclamation slot, offset or counter differs.");
                 }
-                if(_dialogue.IsOpen)FailIf(_dialogue.CurrentMessage!=DialogueBox.PlainText(new TokayInteractionDatabase().Text(native.Word(0xcba2)-0x400)),source+": text differs.");
+                if(_dialogue.IsOpen)FailIf(_dialogue.CurrentMessage!=DialogueBox.PlainText(TokayInteractionDatabase.Shared.Text(native.Word(0xcba2)-0x400)),source+": text differs.");
                 native[0xcba0]=_dialogue.IsOpen?(byte)1:(byte)0;
             }
             void Step(int count)=>StepGameplayUpdates(count,Vector2.Zero,batched:batched,afterUpdate:Compare);

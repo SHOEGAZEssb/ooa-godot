@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
                         var shot = shots[index];
                         if (native[at] != 0)
                         {
-                            var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["part"][index].fields;
+                            var fields = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "part", index).fields;
                             FailIf(!fields.TryGetValue("visible_flags",out var flags) || Convert.ToInt32(flags)!=native[at+0x1a],
                                 $"Fire actual visibility flags {flags}/{native[at+0x1a]}.");
                             if (shot.Visible)

@@ -2,11 +2,28 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private static bool ShopFrameHasPixels(ShopItem item)
+    {
+        if (item.CurrentFrame is not { } frame) return false;
+        using Image image = frame.Texture.GetImage();
+        return image.GetUsedRect().HasArea();
+    }
+
+    private static int ShopDigitColorCount(ShopItem item)
+    {
+        using Image image = item.PriceDigits[0].GetImage();
+        byte[] pixels = image.GetData();
+        var colors = new HashSet<uint>();
+        for (int offset = 0; offset < pixels.Length; offset += 4)
+            colors.Add(BitConverter.ToUInt32(pixels, offset));
+        return colors.Count;
+    }
+
     [Godot.IgnoreMember]
     private void ValidateShopStockGraphicsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var world = session.Entities;
@@ -91,7 +108,7 @@ public sealed partial class ValidationRoot
                             if (occupied && live.Contains(stock[i]))
                             {
                                 int index = world.InteractionSlots.RequireIndex(stock[i]);
-                                var physical = TasObjectSlots.Capture(session, root._scene.Player, true).Slots["interaction"][index];
+                                var physical = TasObjectSlots.CaptureSlot(session, root._scene.Player, true, "interaction", index);
                                 foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2) })
                                     FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[address+offset],
                                         $"{game}/{variant}/{visit}: actual shop stock {field} differs.");
@@ -105,7 +122,7 @@ public sealed partial class ValidationRoot
                                 $"{game}/{variant}/{visit}: native shop slot {i} must retire or initialize on the same visit.");
                         }
                         int keeperAt = 0xd040+(placements.Length+1)*256;
-                        var actualKeeper = TasObjectSlots.Capture(session, root._scene.Player, true).Slots["interaction"][world.InteractionSlots.RequireIndex(keeper)];
+                        var actualKeeper = TasObjectSlots.CaptureSlot(session, root._scene.Player, true, "interaction", world.InteractionSlots.RequireIndex(keeper));
                         foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1) })
                             FailIf(!actualKeeper.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[keeperAt+offset],
                                 $"{game}/{variant}/{visit}: actual shopkeeper {field} differs.");
@@ -123,7 +140,24 @@ public sealed partial class ValidationRoot
                     var expected = Enumerable.Range(1, placements.Length)
                         .Select(i => 0xd040 + i * 0x100).Where(address => native[address] != 0)
                         .Select(address => ((int)native[address + 2], (int)native[address + 0x0d])).ToArray();
-                    var actual = world.Entities<ShopItem>().Select(item => (item.Record.SubId, (int)item.Position.X)).ToArray();
+                    var actualItems = world.Entities<ShopItem>();
+                    foreach (var item in actualItems)
+                    {
+                        FailIf(item.CurrentFrame is null || !ShopFrameHasPixels(item),
+                            $"{game}/{variant}: actual stock has no rendered frame.");
+                        AnimationFrameDefinition sourceFrame = OracleGraphicsCache.GetAnimationDefinition(item.Record.Animation).Frames[0];
+                        var source = OracleGraphicsCache.LoadImage(item.AssetRoot + $"gfx/{item.Record.Sprite}.png");
+                        var expectedFrame = OracleOamCompositor.ComposeUncached(
+                            new(source, sourceFrame.EncodedOam, item.Record.TileBase, true, 0,
+                                CompositionMode.Positioned), item.Record.Palette, null, null);
+                        using Texture2D expectedTexture = expectedFrame.Texture;
+                        using Image expectedPixels = expectedTexture.GetImage();
+                        using Image actualPixels = item.CurrentFrame!.Value.Texture.GetImage();
+                        FailIf(expectedFrame.Offset != item.CurrentFrame.Value.Offset ||
+                            !expectedPixels.GetData().AsSpan().SequenceEqual(actualPixels.GetData()),
+                            $"{game}/{variant}: shop stock does not draw the initial source frame.");
+                    }
+                    var actual = actualItems.Select(item => (item.Record.SubId, (int)item.Position.X)).ToArray();
                     FailIf(!expected.SequenceEqual(actual) || save.ReadField("wBoughtShopItems2") !=
                         native[memory.FieldAddress("wBoughtShopItems2")],
                         $"{game}/{variant}: graphics selection must follow the actual native stock and replacements.");
@@ -169,7 +203,7 @@ public sealed partial class ValidationRoot
                     rom[0xd000 + offset] = memory.ReadWramByte(0xd000 + offset);
                 rom.Word(0xd00a, (int)(link.PrecisePosition.Y * 256));
                 rom.Word(0xd00c, (int)(link.PrecisePosition.X * 256));
-                rom[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(link.FacingVector);
+                rom[0xd008] = (byte)OracleObjectMath.StrictCardinalDirectionIndex(link.FacingVector);
                 rom[0xd026] = rom[0xd027] = 6;
                 int buffer = ages ? 0xcc74 : 0xcc8e; // wGrabbableObjectBuffer
                 rom[buffer] = 0x40;

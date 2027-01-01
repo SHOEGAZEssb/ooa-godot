@@ -137,16 +137,8 @@ internal sealed class RaftonEventDatabase
 
     private void LoadTexts()
     {
-        GeneratedTable table = GeneratedTable.Load(
-            Root + "rafton_text.tsv",
-            new GeneratedTableSchema(
-                "Rafton text",
-                GeneratedTableKeySemantics.Unique,
-                ["id", "text-base64"],
-                ["id"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in table.Rows)
-            _texts.Add(row.HexWord(0), row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(Root + "rafton_text.tsv",
+            "Rafton text", _texts, keyColumn: "id", textColumn: "text-base64");
     }
 
     private void Validate()

@@ -365,7 +365,7 @@ public sealed partial class ValidationRoot
             "Adjacent heart text or the generated \\x20 byte escape was tokenized incorrectly.");
         _dialogue.ShowMessage("One.\\nShe's here.", _player.Position.Y);
         FailIf(_dialogue.GlyphCodeForValidation(0, 1, 0) != 'S' ||
-            DialogueBox.UnresolvedCommandsForValidation("\\num1").Count != 1,
+            DialogueBox.UnresolvedCommands("\\num1").Count != 1,
             "An adjacent newline consumed printable text or hid an unsupported numeric substitution.");
         _dialogue.ShowMessage("\\clubsY", _player.Position.Y);
         FailIf(
@@ -537,7 +537,7 @@ public sealed partial class ValidationRoot
                         "the source-supported leading control position.");
 
                     foreach (string command in
-                             DialogueBox.UnresolvedCommandsForValidation(message))
+                             DialogueBox.UnresolvedCommands(message))
                     {
                         string key = $"{relative}|{command}";
                         actualUnresolved[key] =
@@ -1340,7 +1340,7 @@ public sealed partial class ValidationRoot
             bipinInventory.GashaSeeds != 1 ||
             !bipinSave.HasRoomFlag(
                 3, 0xfc, OracleSaveData.RoomFlagItem) ||
-            heldSeed is null || !heldSeed.Held || heldSeed.PixelHash == 0 ||
+            heldSeed is null || !heldSeed.Held || !GroundTreasureHasPixels(heldSeed) ||
             !bipinManager.Entities<GroundTreasurePickup>().Contains(heldSeed) ||
             heldSeed.Record is not
             {
@@ -1521,7 +1521,7 @@ public sealed partial class ValidationRoot
                 pickaxe.Record.DebrisAnimation).Frames[0];
         Image debrisSource = OracleGraphicsCache.LoadImage(
             AgesGameContent.AssetRoot + $"gfx/{pickaxe.Record.DebrisSpriteName}.png");
-        using Texture2D debrisTexture = OracleOamCompositor.BuildOamTextureUncachedForValidation(
+        using Texture2D debrisTexture = BuildUncachedOamTexture(
             debrisSource,
             debrisFrame.EncodedOam,
             pickaxe.Record.DebrisTileBase,
@@ -2613,7 +2613,7 @@ public sealed partial class ValidationRoot
             native.ApplyRequestedWarp();
             FailIf(native.ReadNativeByte(0xc2ee) /* wGameState */ != 1,
                 "Native applyWarpTransition2 must select loadingRoom.");
-            var pendingSource= TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+            var pendingSource= TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0).fields;
             foreach (var (field,offset) in new (string,int)[] {
                 ("state",4),("substate",5),("angle",9),("speed",0x10),("var33",0x33),
                 ("visible_flags",0x1a),("oam_flags",0x1c),("collision_radius_y",0x26),("collision_radius_x",0x27) })
@@ -2760,11 +2760,8 @@ public sealed partial class ValidationRoot
 
         LynnaShopEvent shop = _roomEvents.Get<LynnaShopEvent>();
         List<ShopItem> products = _entities.Entities<ShopItem>();
-        const System.Reflection.BindingFlags digitFlags =
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        var digitField = typeof(ShopItem).GetField("_digitTextures", digitFlags)!;
         FailIf(products.Count == 0 || products.Any(item =>
-                !ReferenceEquals(digitField.GetValue(products[0]), digitField.GetValue(item))),
+                !ReferenceEquals(products[0].PriceDigits, item.PriceDigits)),
             "Room 2:5e stock did not share one room-entry BG price digit set.");
         NpcCharacter shopkeeper = _entities.Entities<NpcCharacter>().Single(npc =>
             npc.Record is { Id: InteractionId.Shopkeeper, SubId: 0x00 });
@@ -2774,17 +2771,17 @@ public sealed partial class ValidationRoot
             products[0].PricePosition != new Vector2(0x78, 0x18) ||
             products[1].Record.SubId != 0x03 || products[1].Position != new Vector2(0x68, 0x28) ||
             products[1].PricePosition != new Vector2(0x60, 0x18) ||
-            products.Any(item => item.CurrentPixelHash == 0 ||
-                item.DigitPixelHash == 0 || item.DigitColorCount != 2) ||
+            products.Any(item => !ShopFrameHasPixels(item) || ShopDigitColorCount(item) != 2) ||
             shopkeeper.CurrentScriptAnimationSource != database.Animation(InteractionId.Shopkeeper, 3) ||
             shopkeeper.TextId != 0 || !_entities.PlayerItemUsageDisabled ||
             !_entities.PlayerRingTransformationsDisabled ||
             _entities.PlayerSwordDisabled,
             "Room 2:5e did not instantiate its surviving $47 stock, BG prices, " +
             "$46:$00 shopkeeper, or retail shop input restrictions in source order.");
+        var initialFrames = products.Select(item => item.CurrentFrame).ToArray();
         StepRoomEventFrames(130);
         FailIf(
-            products.Any(item => item.AnimationFrame != 0),
+            !initialFrames.SequenceEqual(products.Select(item => item.CurrentFrame)),
             "INTERAC_SHOP_ITEM advanced its initialized graphics even though states 1/2 " +
             "never call interactionAnimate.");
 
@@ -2912,14 +2909,14 @@ public sealed partial class ValidationRoot
             _player.IsCarryingObject || _player.IsHoldingItemTwoHands,
             "Purchased shop stock did not delete after its item textbox closed.");
 
-        object initialDigits = digitField.GetValue(products[0])!;
+        var initialDigits = products[0].PriceDigits;
         LoadValidationRoom(0, 0x68);
         LoadValidationRoom(group, roomId);
         StepGameplayUpdates(1, Vector2.Zero);
         List<ShopItem> returnedProducts = _entities.Entities<ShopItem>();
         FailIf(returnedProducts.Count == 0 || returnedProducts.Any(item =>
-                ReferenceEquals(initialDigits, digitField.GetValue(item)) ||
-                !ReferenceEquals(digitField.GetValue(returnedProducts[0]), digitField.GetValue(item))),
+                ReferenceEquals(initialDigits, item.PriceDigits) ||
+                !ReferenceEquals(returnedProducts[0].PriceDigits, item.PriceDigits)),
             "Shop re-entry reused an old palette snapshot or rebuilt BG prices separately for each item.");
 
         _inventory.AddRupees(rupeesBefore - _inventory.Rupees);
@@ -3170,7 +3167,7 @@ public sealed partial class ValidationRoot
                 .Single(treasure => !treasure.Finished);
         FailIf(vasuRing.State != PickupState.Spawning || _dialogue.IsOpen || _inventory.UnappraisedRingCount != unappraisedBefore,
             "Vasu must allocate the friendship-ring interaction before granting it.");
-        var ringFields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][_entities.InteractionSlot(vasuRing)].fields;
+        var ringFields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", _entities.InteractionSlot(vasuRing)).fields;
         FailIf(!ringFields.TryGetValue("var34", out var ringParameter) || Convert.ToInt32(ringParameter) != 0x40,
             "Vasu's explicit Friendship Ring child must consume the native encoded parameter $40.");
         StepRoomEventFrames(2);
@@ -3210,7 +3207,7 @@ public sealed partial class ValidationRoot
         FailIf(
             !_ringMenuScreen.Visible ||
             _ringMenuScreen.Mode != RingMenuMode.Appraisal ||
-            _ringMenuScreen.BackgroundHashForValidation == 0 ||
+            RingMenuBackgroundHash(_ringMenuScreen) == 0 ||
             !_inventory.TryBeginRingAppraisal(unappraisedBefore, 0, out int friendship) ||
             friendship != database.RingFriendship,
             "The mandatory appraisal menu did not render or begin the free Friendship Ring appraisal.");
@@ -3235,7 +3232,7 @@ public sealed partial class ValidationRoot
         FailIf(
             shop.Stage != EventStage.VasuFirstListMenu ||
             _ringMenuScreen.Mode != RingMenuMode.List ||
-            _ringMenuScreen.BackgroundHashForValidation == 0 ||
+            RingMenuBackgroundHash(_ringMenuScreen) == 0 ||
             !_inventory.SetRingBoxSlotFromList(0, database.RingFriendship),
             "Vasu's mandatory ring list did not render or accept the Friendship Ring into slot 0.");
         _ringMenu.CloseImmediatelyForValidation();
@@ -3456,7 +3453,7 @@ public sealed partial class ValidationRoot
             !isolatedGuard.Active || isolatedGuard.TextId != 0x1003 ||
             isolatedGuard.Position != new Vector2(0x48, 0x38) ||
             isolatedHeart.Position != new Vector2(0x78, 0x28) ||
-            isolatedHeart.PixelHash == 0 ||
+            !GroundTreasureHasPixels(isolatedHeart) ||
             isolatedHeart.State != PickupState.Spawning ||
             !isolatedHeart.Visible ||
             !isolatedHeart.TransitionDrawOffset.IsEqualApprox(
@@ -3730,7 +3727,7 @@ public sealed partial class ValidationRoot
     private void ValidateLowerBlackTowerInteractions()
     {
         const double frame = 1.0 / 60.0;
-        var data = new BlackTowerWorkerDatabase();
+        var data = BlackTowerWorkerDatabase.Shared;
         var dungeonEntries = new DungeonEntranceInteractionDatabase(AgesGameContent.AssetRoot);
         var strike = new PickaxeWorkerDatabase();
         FailIf(
@@ -4067,7 +4064,7 @@ public sealed partial class ValidationRoot
         FailIf(
             !shovelInventory.HasTreasure(TreasureId.Shovel) ||
             !shovelSave.HasRoomFlag(4, 0xe1, OracleSaveData.RoomFlagItem) ||
-            !heldShovel.Held || heldShovel.PixelHash == 0 ||
+            !heldShovel.Held || !GroundTreasureHasPixels(heldShovel) ||
             !shovelManager.Entities<GroundTreasurePickup>().Contains(heldShovel) ||
             heldShovel.Record is not
             {

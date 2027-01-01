@@ -123,12 +123,9 @@ public sealed class TerrainController
             : _ledges.SpeedRaw(landing.CliffLength);
         var plan = new LedgeJumpPlan(
             direction,
-            directionRecord.Angle,
-            landing.CliffLength,
             speedRaw,
             landing.CrossesScreen,
             room.Height - 7,
-            landing.Position,
             _ledges.InitialSpeedZ,
             _ledges.TransitionSpeedZ,
             _ledges.Gravity,
@@ -142,7 +139,7 @@ public sealed class TerrainController
     private bool TryStartStumpJump(Player player, Vector2 from, Vector2I direction, bool leaving)
     {
         if (!leaving && _rooms.ActiveGroup != 0) return false;
-        int index = leaving ? CarriedObjectMotion.DirectionIndex(direction) : CarriedObjectMotion.DirectionIndex(player.FacingVector);
+        int index = leaving ? OracleObjectMath.StrictCardinalDirectionIndex(direction) : OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector);
         var row = Stumps.Direction(leaving,index);
         Vector2 probe = new(unchecked((byte)(Mathf.FloorToInt(from.X) + row.Probe.X)),
             unchecked((byte)(Mathf.FloorToInt(from.Y) + row.Probe.Y)));
@@ -187,9 +184,7 @@ public sealed class TerrainController
                 $"LINK_STATE_JUMPING_DOWN_LEDGE found no destination landing " +
                 $"after scrolling into room {room.Group:x1}:{room.Id:x2}.");
         }
-        player.ResumeLedgeHopAfterScroll(
-            landing.Position,
-            landing.CliffLength);
+        player.ResumeLedgeHopAfterScroll(landing.Position);
     }
 
 
@@ -283,12 +278,9 @@ public readonly record struct ActiveTerrainInfo(
 
 internal readonly record struct LedgeJumpPlan(
     Vector2I Direction,
-    int Angle,
-    int CliffLength,
     int SpeedRaw,
     bool CrossesScreen,
     int ScreenBoundaryY,
-    Vector2 LandingPosition,
     int InitialSpeedZ,
     int TransitionSpeedZ,
     int Gravity,

@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
             FailIf(player.PrecisePosition != position || player.ActiveTransformation != native[0xd001] || player.NativeDispatchId != native[0xd001] || pending != nativePending ||
                 (ushort)player.ItemCreationZFixed != native.Word(0xd00e) ||
                 memory.ReadField("wDisableRingTransformations") != native[0xcc56] ||
-                CarriedObjectMotion.DirectionIndex(player.FacingVector) != native[0xd008],
+                OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector) != native[0xd008],
                 $"{context} update {update}: native transformation XY/Z/ID/pending/counter/facing differs: " +
                 $"runtime={player.PrecisePosition}/${(ushort)player.ItemCreationZFixed:x4}/{player.ActiveTransformation}/{pending}/{memory.ReadField("wDisableRingTransformations")}, " +
                 $"native={position}/${native.Word(0xd00e):x4}/{native[0xd001]}/${native[0xcc57]:x2}/{native[0xcc56]}.");

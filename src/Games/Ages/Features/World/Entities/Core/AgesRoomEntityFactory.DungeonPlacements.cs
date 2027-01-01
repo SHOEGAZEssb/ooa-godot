@@ -7,7 +7,7 @@ internal sealed partial class AgesRoomEntityFactory
             Resources.DungeonVisuals.Visual("grotto-crystal-break"), room, _saveData!, _runtimeState,
             (position, tile) =>
             {
-                if (rooms!.TrySetTile((byte)room.GetPackedPosition(position), tile)) owner.OnRoomTileChanged();
+                owner.TryWriteQueuedRoomTile(rooms!, (byte)room.GetPackedPosition(position), tile);
             }, owner.OnNativeSoundRequested);
 
     private SarcophagusRoomEntity? TryCreateCrystalBreak(OracleRoomData room, Vector2 position)
@@ -117,9 +117,7 @@ internal sealed partial class AgesRoomEntityFactory
                     }),
                 DungeonObjectKind.CavePortal => CreateHerosCavePortal(record),
                 DungeonObjectKind.CavePuzzle => new HerosCavePuzzleRoomEntity(record, Resources.HerosCave,
-                    owner, _saveData!, _runtimeState, skullDungeonPuzzle, (position, tile) => {
-                        if (rooms!.TrySetTile(position, tile)) owner.OnRoomTileChanged();
-                    }, record.SubId == 0x18 ? CreateFallingSmallKeyRequest(record)
+                    owner, _saveData!, _runtimeState, skullDungeonPuzzle, (position, tile) => owner.TryWriteQueuedRoomTile(rooms!, position, tile), record.SubId == 0x18 ? CreateFallingSmallKeyRequest(record)
                         : new GroundTreasureGrantRequest(record.Group, record.Room, record.Order, record.Y, record.X,
                             "TREASURE_OBJECT_RUPEES_16", record.Source) { SpawnMode = TreasureSpawnMode.Instant }),
                 DungeonObjectKind.Zelda => RoomOfRitesZeldaFactory?.Invoke(NpcDatabase.For(AssetRoot).AllRecords.Single(n =>
@@ -143,13 +141,9 @@ internal sealed partial class AgesRoomEntityFactory
                     owner.SetTrigger,owner.OnNativeSoundRequested,owner.NativeActiveMusicSource),
                 DungeonObjectKind.PanelStairs => new PanelStairsRoomEntity(record,_saveData!,
                     () => owner.ActiveTriggers,owner.SetTrigger,() => lightableTorchState?.LitCount ?? 0,
-                    owner.BeginScreenShake,owner.OnNativeSoundRequested,owner.TryCreatePuzzlePuff,(position,tile) => {
-                        if (rooms!.TrySetTile(position,tile)) owner.OnRoomTileChanged();
-                    }),
+                    owner.BeginScreenShake,owner.OnNativeSoundRequested,owner.TryCreatePuzzlePuff,(position,tile) => owner.TryWriteQueuedRoomTile(rooms!, position,tile)),
                 DungeonObjectKind.SlateSlot => new SlateSlotRoomEntity(record,Resources.AncientTomb,
-                    _saveData!,_inventory!,_runtimeState,(position,tile) => {
-                        if (rooms!.TrySetTile(position,tile)) owner.OnRoomTileChanged();
-                    },owner.OnNativeSoundRequested,() => owner.OnRoomEntityDialogueRequested(
+                    _saveData!,_inventory!,_runtimeState,(position,tile) => owner.TryWriteQueuedRoomTile(rooms!, position,tile),owner.OnNativeSoundRequested,() => owner.OnRoomEntityDialogueRequested(
                         0x5111,Resources.AncientTomb.Text(0x5111),record.Position)),
                 DungeonObjectKind.JabuWater => new JabuWaterControllerRoomEntity(
                     _saveData ?? throw new InvalidOperationException($"{record.Source}: Jabu water requires save state."),
@@ -160,9 +154,7 @@ internal sealed partial class AgesRoomEntityFactory
                     () => owner.ActiveRoomHasFlag(_saveData!,0x80),() => {
                         _saveData!.SetRoomFlag(owner.ActiveRoom.Group,owner.ActiveRoom.Id,0x80);
                         _saveData.SetRoomFlag(5,0x4d,0x80);
-                    },() => owner.RoomEnemyCount,(position,tile) => {
-                        if (rooms!.TrySetTile(position,tile)) owner.OnRoomTileChanged();
-                    },owner.TryCreatePuzzlePuff,owner.OnNativeSoundRequested,owner.EnableLinkCollisionsAndMenu),
+                    },() => owner.RoomEnemyCount,(position,tile) => owner.TryWriteQueuedRoomTile(rooms!, position,tile),owner.TryCreatePuzzlePuff,owner.OnNativeSoundRequested,owner.EnableLinkCollisionsAndMenu),
                 DungeonObjectKind.JabuHookKey => new DungeonPatternKeyRoomEntity(record,
                     () => owner.ActiveRoom,0xdb,Resources.JabuDungeon.HookKeyPattern,
                     CreateFallingSmallKeyRequest(record),DungeonChestItemFlagSet,owner.TryCreateGroundTreasure,owner.IsOutgoingEntity),
@@ -195,7 +187,7 @@ internal sealed partial class AgesRoomEntityFactory
                         if (rooms is null || !ReferenceEquals(rooms.CurrentRoom,room))
                             throw new InvalidOperationException($"INTERAC $90:$19 lost its room at {record.Source}.");
                         room.SetUnderlyingStorageMetatile(position,tile);
-                        if (rooms.TrySetTile(position,tile)) owner.OnRoomTileChanged();
+                        owner.TryWriteQueuedRoomTile(rooms, position,tile);
                     },owner.OnSoundRequested,owner.TryCreateRockDebris),
                 DungeonObjectKind.PuzzleTrapReset => new PuzzleTrapResetRoomEntity(
                     Resources.TrapResets.GetRoomRecords(group,room.Id).Single(reset => reset.Order == record.Order),
@@ -205,7 +197,7 @@ internal sealed partial class AgesRoomEntityFactory
                     {
                         if (rooms is null || !ReferenceEquals(rooms.CurrentRoom,room))
                             throw new InvalidOperationException($"INTERAC $21:$16 lost its active room at {record.Source}.");
-                        if (rooms.TrySetTile(position,tile)) owner.OnRoomTileChanged();
+                        owner.TryWriteQueuedRoomTile(rooms, position,tile);
                     },owner.TryCreatePuzzlePuff),
                 DungeonObjectKind.TilePatternChest => new DungeonPuzzleChestRoomEntity(record,room,
                     () => Resources.ChestPatterns.Matches(record.Id,record.SubId,room),DungeonChestItemFlagSet,Resources.DungeonMechanics.ChestTile,
@@ -236,7 +228,7 @@ internal sealed partial class AgesRoomEntityFactory
                     {
                         if (rooms is null || !ReferenceEquals(rooms.CurrentRoom, room))
                             throw new InvalidOperationException($"INTERAC $d8 lost its active room at {record.Source}.");
-                        if (rooms.TrySetTile(position, tile)) owner.OnRoomTileChanged();
+                        owner.TryWriteQueuedRoomTile(rooms, position, tile);
                     }),
                 DungeonObjectKind.FloorPatternTrigger => new DungeonPatternTriggerRoomEntity(
                     room, Resources.DungeonInteractions.Constant("red-toggle-floor"), Resources.SkullDungeon.Pattern(record.SubId), owner.SetTrigger, owner.IsOutgoingEntity),
@@ -249,7 +241,7 @@ internal sealed partial class AgesRoomEntityFactory
                     () => owner.ActiveRoom,RequireColoredCubePuzzle(skullDungeonPuzzle,record),Resources.DungeonInteractions,
                     owner.IsOutgoingEntity,(position,tile) => {
                         if (rooms is null) throw new InvalidOperationException($"{record.Source}: cube floor sensor has no active room session.");
-                        if (rooms.TrySetTile(position,tile)) owner.OnRoomTileChanged();
+                        owner.TryWriteQueuedRoomTile(rooms, position,tile);
                     },owner.OnSoundRequested),
                 DungeonObjectKind.MermaidChangingFloor => new MermaidChangingFloorRoomEntity(
                     Resources.MermaidChangingFloor,_runtimeState,owner.TryCreateMermaidChangingFloorWorker),

@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
         {
             _debugCollision.SetEnabled(false);
             _gameplayPause.SetRoomOverlayEnabled(true);
-            int saves = _saveWriteRequests;
+            int saves = SaveWriteRequests;
             Vector2 position = _player.Position;
             _inventoryMenu.BeginOpening(openSaveMenu: true);
             StepGameplayUpdates(22, Vector2.Zero, batched: batched);
@@ -63,7 +63,7 @@ public sealed partial class ValidationRoot
             ValidateNativeOptionsLettering();
             StepGameplayUpdates(3, Vector2.Zero, held: ["attack"], pressed: ["attack"], batched: batched);
             FailIf(!_saveQuitScreen.OptionsOpen || _debugCollision.CollisionsDisabled ||
-                _saveWriteRequests != saves || _saveQuitScreen.DelayCounter != 0,
+                SaveWriteRequests != saves || _saveQuitScreen.DelayCounter != 0,
                 "Opening Options leaked its A edge into a toggle or a save.");
             ulong disabled = _saveQuitScreen.BackgroundPixelHash;
             using Image beforeToggle = SaveOptionsBackground();
@@ -119,7 +119,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(1, Vector2.Zero, pressed: ["item"]);
             StepGameplayUpdates(22, Vector2.Zero, batched: batched);
             FailIf(_inventoryMenu.IsActive || _roomDebug.Visible ||
-                !_player.IsProcessing() || !_player.IsPhysicsProcessing() || _saveWriteRequests != saves,
+                !_player.IsProcessing() || !_player.IsPhysicsProcessing() || SaveWriteRequests != saves,
                 "Cancel must restore gameplay with the requested overlay state and no save writes.");
             ValidateHudGameplayPlacement(bottom: true);
 
@@ -138,7 +138,7 @@ public sealed partial class ValidationRoot
             StepGameplayUpdates(1, Vector2.Zero, pressed: ["item"]);
             StepGameplayUpdates(1, Vector2.Zero, pressed: ["item"]);
             StepGameplayUpdates(22, Vector2.Zero, batched: batched);
-            FailIf(!_roomDebug.Visible || _saveWriteRequests != saves,
+            FailIf(!_roomDebug.Visible || SaveWriteRequests != saves,
                 "The enabled overlay was not restored after leaving the reopened menu.");
             ValidateHudGameplayPlacement(bottom: false);
         }

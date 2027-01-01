@@ -959,13 +959,11 @@ public sealed partial class ValidationRoot
                 app.Step(1, Vector2.Zero, batched: batched);
                 FailIf(bather.ReadByte(0x66) != 6 || !bather.Npc.ScriptButtonSensitive,
                     "The next $33:$80 update must register the shared $06 A-button hitbox.");
-                var batherFields = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true)
-                    .Slots["interaction"][session.Entities.InteractionSlot(bather.Npc)].fields;
-                FailIf(!bather.Npc.NativeScriptCollisionRadiiPublished ||
+                var batherFields = TasObjectSlots.CaptureSlot(root._gameplaySession!, session.Link, true, "interaction", session.Entities.InteractionSlot(bather.Npc)).fields;
+                FailIf(bather.Npc.NativeState?.HasPublished(NativeInteractionObservation.ScriptFields) != true ||
                     batherFields["collision_radius_y"] is not int radiusY || radiusY != bather.ReadByte(0x66) ||
                     batherFields["collision_radius_x"] is not int radiusX || radiusX != bather.ReadByte(0x67) ||
-                    !bather.Npc.NativeScriptButtonPublished || batherFields["var31"] is not int button || button != bather.ReadByte(0x71) ||
-                    !bather.Npc.NativeScriptTextIdPublished ||
+                    batherFields["var31"] is not int button || button != bather.ReadByte(0x71) ||
                     batherFields["var32"] is not int textLow || textLow != bather.ReadByte(0x72) ||
                     batherFields["var33"] is not int textHigh || textHigh != bather.ReadByte(0x73),
                     "The actual script hitbox must publish both physical TAS fields.");
@@ -1019,8 +1017,7 @@ public sealed partial class ValidationRoot
                     nativeFacing[0xd00d] = (byte)session.Link.Position.X;
                     nativeFacing.Call(0x2646, bank: 0, objectPage: 0xdf, objectOffset: 0x40);
                     app.Step(1, Vector2.Zero, batched: batched);
-                    var facingFields = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true)
-                        .Slots["interaction"][session.Entities.InteractionSlot(elder.Npc)].fields;
+                    var facingFields = TasObjectSlots.CaptureSlot(root._gameplaySession!, session.Link, true, "interaction", session.Entities.InteractionSlot(elder.Npc)).fields;
                     FailIf(!elder.Npc.NativeFacingCooldownPublished ||
                         facingFields["angle"] is not int facingAngle || facingAngle != nativeFacing[faceSlot + 9] ||
                         facingFields["invincibility_counter"] is not int facingCooldown ||

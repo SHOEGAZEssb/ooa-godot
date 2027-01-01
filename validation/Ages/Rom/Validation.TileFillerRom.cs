@@ -62,8 +62,7 @@ public sealed partial class ValidationRoot
             {
                 rom.AdvanceTileGraphics();
                 string context = $"Tile filler$25 room$4:${room:x2}, mode={mode}, batch={batched}, update{++update}";
-                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                    .Slots["interaction"][_entities.InteractionSlot(filler)];
+                var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", _entities.InteractionSlot(filler));
                 foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                     FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[fillerSlot + offset],
                         context + $": actual {field} differs.");

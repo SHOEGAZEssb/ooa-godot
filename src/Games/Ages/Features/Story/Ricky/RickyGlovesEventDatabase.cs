@@ -121,8 +121,7 @@ internal sealed class RickyGlovesEventDatabase
                 Sprite: "spr_ricky", TileBase: 0, Palette: 3,
                 Animations.Length: 37,
                 SourceOffsets.Length: 37,
-                LinkSprite: "spr_link", LinkPalette: 0,
-                LinkFrames.Length: 51, LinkSourceOffsets.Length: 51
+                Rider: { Sprite: "spr_link", Palette: 0, AnimationFrames.Length: 51, SourceOffsets.Length: 51 }
             } ||
             !Visual.SourceOffsets[0].AsSpan().SequenceEqual(
                 [0, 0x0040, 0, 0x0040, 0, 0, 0x00c0, 0, 0, 0x00c0]) ||

@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
             commands[31] is not CutsceneGiveItemCommand { TreasureId: TreasureId.TradeItem, Parameter: 3 } ||
             commands.OfType<CutsceneBranchYieldCommand>().Count() != 6,
             "tokayCookScript lost source waits, $3e/$3f handshake, Tasty Meat or wBigBuffer jump boundaries.");
-        var texts = new TokayInteractionDatabase();
+        var texts = TokayInteractionDatabase.Shared;
         var results = new List<string[]>();
         foreach (bool batched in new[] { false, true })
         {

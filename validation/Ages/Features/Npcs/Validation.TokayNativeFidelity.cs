@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     private void ValidateTokayNativeFidelity()
     {
         var native = new TokayNativeDatabase();
-        var texts = new TokayInteractionDatabase();
+        var texts = TokayInteractionDatabase.Shared;
         FailIf(native.Constant("speed-020") != 0x05 ||
             native.Constant("speed-180") != 0x3c ||
             native.Constant("speed-300") != 0x78 ||

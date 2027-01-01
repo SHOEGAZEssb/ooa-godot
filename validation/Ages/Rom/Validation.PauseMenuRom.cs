@@ -3,10 +3,6 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    [Godot.IgnoreMember]
-    private void ValidatePauseMenuRom() => RunPauseMenuRom(false);
-    [Godot.IgnoreMember]
-    private void ValidatePauseMenuFadeColorsRom() => RunPauseMenuRom(true);
 
     [Godot.IgnoreMember]
     private void ValidateSharedInventoryFadeInputRom()
@@ -55,7 +51,8 @@ public sealed partial class ValidationRoot
             });
     }
 
-    private void RunPauseMenuRom(bool compareFadeColors)
+    [Godot.IgnoreMember]
+    private void ValidatePauseMenuFadeColorsRom()
     {
         int hostCase1 = 0;
         foreach (int menu in new[] { 1, 2, 3 })
@@ -67,15 +64,12 @@ public sealed partial class ValidationRoot
             LoadValidationRoom(0, 0x45);
             _player.WarpTo(new Vector2(80, 88));
             var rom = new MenuRom(_saveData, _currentRoom);
-            if (compareFadeColors)
-            {
-                rom.LoadHudGraphics();
-                rom.SeedRetainedSpritePalette(6, new[] { 0x0000, 0x001f, 0x03e0, 0x7c00 });
-                rom.SeedRetainedSpritePalette(7, new[] { 0x7fff, 0x1d72, 0x5294, 0x475f });
-                FailIf(_scene.MenuFade.Material is not CanvasItemMaterial material ||
-                    material.BlendMode != CanvasItemMaterial.BlendModeEnum.Add,
-                    "Menu fade must use the scene's additive material.");
-            }
+            rom.LoadHudGraphics();
+            rom.SeedRetainedSpritePalette(6, new[] { 0x0000, 0x001f, 0x03e0, 0x7c00 });
+            rom.SeedRetainedSpritePalette(7, new[] { 0x7fff, 0x1d72, 0x5294, 0x475f });
+            FailIf(_scene.MenuFade.Material is not CanvasItemMaterial material ||
+                material.BlendMode != CanvasItemMaterial.BlendModeEnum.Add,
+                "Menu fade must use the scene's additive material.");
             var sounds = _sound.AttachPlayRequestAudit();
             int update = 0;
             bool initialized = false;
@@ -104,7 +98,7 @@ public sealed partial class ValidationRoot
                         $"Pause menu ${menu:x2} update {update}: {_menuLifecycle.CurrentPhase}/lease={_gameplayPause.IsLeased} != ROM {expected} (${rom[0xcbcb]:x2}/${rom[0xcbcc]:x2}, palette=${rom[0xc4ab]:x2}).");
                     FailIf(_player.Position != pausedPosition,
                         "Menu opening/closing input changed Link's world coordinates.");
-                    if (compareFadeColors && _menuLifecycle.FadeUpdate > 0 &&
+                    if (_menuLifecycle.FadeUpdate > 0 &&
                         expected is Phase.OpeningFadeOut or Phase.OpeningFadeIn or Phase.ClosingFadeOut or Phase.ClosingFadeIn)
                     {
                         Color overlay = _scene.MenuFade.Color;
@@ -150,7 +144,6 @@ public sealed partial class ValidationRoot
             Step(22);
         }
         GD.Print("Validated clean-US Start/Select/chord dispatch, eleven-update opening/closing fades, pause release, blocked fade input, sounds and repeated opening through split/batched application updates.");
-        if (compareFadeColors)
-            GD.Print("Compared all 64 published BG/OBJ RGB555 fade colors with the scene's additive material and live overlay on every interior fade update. GPU viewport output and PPU timing remain outside this comparison.");
+        GD.Print("Compared all 64 published BG/OBJ RGB555 fade colors with the scene's additive material and live overlay on every interior fade update. GPU viewport output and PPU timing remain outside this comparison.");
     }
 }

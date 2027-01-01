@@ -71,7 +71,7 @@ public sealed partial class ValidationRoot
                         int counter1=owner.Substate<8?owner.Counter:runner.NativeCounter1;
                         if (native[at] != 0)
                         {
-                            var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(at-0xd040)/256];
+                            var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (at-0xd040)/256);
                             foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                                 FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[at+offset],
                                     $"Ralph actual native {field} differs at visit {updates}.");

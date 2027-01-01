@@ -9,11 +9,72 @@ public sealed partial class ValidationRoot
         var app = new ApplicationValidationFixture(root);
         GameplayMenus menus = root._gameplayMenus!;
         DebugObjectSpawnerScreen screen = root._scene.DebugObjectSpawnerScreen;
-        var catalog = new DebugObjectCatalog(rooms.AssetRoot);
         bool seasons = rooms.SaveData.Game == OracleGame.Seasons;
+        // Detached catalog/preview checks use only the selected source pack.
+        // Actual menu admission and spawning below still use both schedules.
+        if (!batched) CheckSharedDebugObjectCatalog(rooms.AssetRoot, seasons);
+        entities.Clear();
+        int rng = entities.Random.Calls;
+        app.Step(1,Vector2.Zero,held:["debug_object_spawner"],pressed:["debug_object_spawner"],batched:batched);
+        FailIf(!menus.Spawner.IsActive || !screen.Visible || !menus.Pause.IsOwnedBy(menus.Spawner) ||
+            !ReferenceEquals(root._debugObjectSpawner,menus.Spawner),
+            "Both real file entries must dispatch F4 through the shared spawner and pause owner.");
+        Vector2 position = player.PrecisePosition;
+        app.Step(4,Vector2.Right,batched:batched);
+        FailIf(player.PrecisePosition != position || entities.Random.Calls != rng,
+            "Browsing F4 must freeze world motion and preserve gameplay RNG in a host batch.");
+        if (seasons)
+        {
+            while (screen.Selection.Id != 2) screen.MoveObject(1);
+            app.Step(1,Vector2.Zero,held:["attack"],pressed:["attack"],batched:batched);
+            string error = screen.GetNode<Label>("Status").Text;
+            FailIf(!menus.Spawner.IsActive || !error.Contains("$02:$00",StringComparison.Ordinal) ||
+                !error.Contains("ENEMY_GENERAL_ONOX",StringComparison.Ordinal) ||
+                !error.Contains("data/enemyCodeTable.s",StringComparison.Ordinal) || entities.Random.Calls != rng ||
+                entities.Entities<Node2D>().Count != 0,
+                "Unimported Seasons enemies must report native source identity without allocating, consuming RNG or selecting Ages content.");
+        }
+        // type -> drops, then Object -> HEART. Exercise the real input owner.
+        app.Step(1,Vector2.Zero,held:["move_right"],pressed:["move_right"],batched:batched);
+        app.Step(1,Vector2.Zero,held:["move_down"],pressed:["move_down"],batched:batched);
+        app.Step(1,Vector2.Zero,held:["move_right"],pressed:["move_right"],batched:batched);
+        FailIf(!screen.IsDrop || screen.Selection.SubId != 1 || screen.GetNode<TextureRect>("Preview").Texture is null,
+            "The common F4 drop picker must use native PART$01 visuals for both packs.");
+        app.Step(4,Vector2.Zero,held:["attack"],pressed:["attack"],batched:batched);
+        var heart = entities.Entities<ItemDropEffect>().Single();
+        FailIf(heart.SubId != 1 || heart.ElapsedFrames != 0 || entities.Random.Calls != rng,
+            "A batched F4 spawn edge must create one deferred native PART$01 without initialization or RNG.");
+        for (int slot = 1; slot < 16; slot++)
+            app.Step(1,Vector2.Zero,held:["attack"],pressed:["attack"],batched:batched);
+        app.Step(1,Vector2.Zero,held:["attack"],pressed:["attack"],batched:batched);
+        FailIf(entities.Entities<ItemDropEffect>().Count != 16 || entities.Random.Calls != rng ||
+            !screen.GetNode<Label>("Status").Text.Contains("$10 PART slots",StringComparison.Ordinal),
+            "F4 must reject full native PART pools without spilling allocations or RNG.");
+        entities.Clear();
+        app.Step(1,Vector2.Zero,held:["attack"],pressed:["attack"],batched:batched);
+        heart = entities.Entities<ItemDropEffect>().Single();
+        app.Step(1,Vector2.Zero,held:["attack","item"],pressed:["attack","item"],batched:batched);
+        FailIf(menus.Spawner.IsActive || menus.Pause.IsLeased || heart.ElapsedFrames != 0 ||
+            entities.Entities<ItemDropEffect>().Count != 1,
+            "Closing F4 must consume simultaneous A/B without another spawn or object update.");
+        app.Step(1,Vector2.Zero,batched:batched);
+        FailIf(heart.ElapsedFrames != 1,"Native PART initialization must resume on the first eligible update after F4.");
+        entities.Clear();
+        for (int repeat = 0; repeat < 2; repeat++)
+        {
+            app.Step(1,Vector2.Zero,held:["debug_object_spawner"],pressed:["debug_object_spawner"],batched:batched);
+            FailIf(!menus.Spawner.IsActive,"The shared F4 owner must reopen after spawning and closing.");
+            app.Step(1,Vector2.Zero,held:["debug_object_spawner"],pressed:["debug_object_spawner"],batched:batched);
+            FailIf(menus.Spawner.IsActive || menus.Pause.IsLeased,"The shared F4 owner must close repeatedly without leaking its lease.");
+        }
+    }
+
+    private static void CheckSharedDebugObjectCatalog(string assetRoot, bool seasons)
+    {
+        var catalog = new DebugObjectCatalog(assetRoot);
         if (!seasons)
         {
-            var contextual = new EnemyHandlerRegistry(rooms.AssetRoot).Handlers.Where(handler =>
+            var contextual = new EnemyHandlerRegistry(assetRoot).Handlers.Where(handler =>
                 handler.Handler is EnemyHandlerKind.TargetCartCrystal or EnemyHandlerKind.GreatFairy).ToArray();
             FailIf(contextual.Length == 0 || contextual.Any(handler => !handler.SupportsStandaloneConstruction ||
                 catalog.Enemies.Single(entry => entry.Id == handler.Id && entry.SubId == handler.SubId).Supported),
@@ -21,8 +82,8 @@ public sealed partial class ValidationRoot
         }
         if (seasons)
         {
-            var native = new EnemyHandlerRegistry(rooms.AssetRoot).Handlers.ToArray();
-            var preview = new DebugObjectPreview(rooms.AssetRoot);
+            var native = new EnemyHandlerRegistry(assetRoot).Handlers.ToArray();
+            var preview = new DebugObjectPreview(assetRoot);
             foreach (var (id, subId, kind, mode) in new[] {
                 (EnemyId.Leever, 0, EnemyHandlerKind.Leever, 0x10),
                 (EnemyId.Leever, 1, EnemyHandlerKind.Leever, 0x10),
@@ -36,8 +97,6 @@ public sealed partial class ValidationRoot
                 (EnemyId.DekuScrub, 1, EnemyHandlerKind.DekuScrub, 0x80),
                 (EnemyId.Piranha, 0, EnemyHandlerKind.Piranha, 0x84),
                 (EnemyId.LikeLike, 0, EnemyHandlerKind.LikeLike, 0x22),
-                (EnemyId.Leever, 0, EnemyHandlerKind.Leever, 0x10),
-                (EnemyId.Leever, 1, EnemyHandlerKind.Leever, 0x10),
                 (EnemyId.Whisp, 0, EnemyHandlerKind.Whisp, 0x9b),
                 (EnemyId.CheepCheep, 0, EnemyHandlerKind.CheepCheep, 0x8f),
                 (EnemyId.CheepCheep, 1, EnemyHandlerKind.CheepCheep, 0x8f),
@@ -127,59 +186,5 @@ public sealed partial class ValidationRoot
         int[] expectedDrops = seasons ? [0,1,2,3,4,5,6,7,8,9,0x0c,0x0d,0x0e,0x0f] : [0,1,2,3,4,5,6,7,8,9,0x0f];
         FailIf(!catalog.Drops.Select(entry => entry.SubId).SequenceEqual(expectedDrops),
             "Debug drop availability must preserve native unused masks and Seasons' ore rows.");
-        entities.Clear();
-        int rng = entities.Random.Calls;
-        app.Step(1,Vector2.Zero,held:["debug_object_spawner"],pressed:["debug_object_spawner"],batched:batched);
-        FailIf(!menus.Spawner.IsActive || !screen.Visible || !menus.Pause.IsOwnedBy(menus.Spawner) ||
-            !ReferenceEquals(root._debugObjectSpawner,menus.Spawner),
-            "Both real file entries must dispatch F4 through the shared spawner and pause owner.");
-        Vector2 position = player.PrecisePosition;
-        app.Step(4,Vector2.Right,batched:batched);
-        FailIf(player.PrecisePosition != position || entities.Random.Calls != rng,
-            "Browsing F4 must freeze world motion and preserve gameplay RNG in a host batch.");
-        if (seasons)
-        {
-            while (screen.Selection.Id != 2) screen.MoveObject(1);
-            app.Step(1,Vector2.Zero,held:["attack"],pressed:["attack"],batched:batched);
-            string error = screen.GetNode<Label>("Status").Text;
-            FailIf(!menus.Spawner.IsActive || !error.Contains("$02:$00",StringComparison.Ordinal) ||
-                !error.Contains("ENEMY_GENERAL_ONOX",StringComparison.Ordinal) ||
-                !error.Contains("data/enemyCodeTable.s",StringComparison.Ordinal) || entities.Random.Calls != rng ||
-                entities.Entities<Node2D>().Count != 0,
-                "Unimported Seasons enemies must report native source identity without allocating, consuming RNG or selecting Ages content.");
-        }
-        // type -> drops, then Object -> HEART. Exercise the real input owner.
-        app.Step(1,Vector2.Zero,held:["move_right"],pressed:["move_right"],batched:batched);
-        app.Step(1,Vector2.Zero,held:["move_down"],pressed:["move_down"],batched:batched);
-        app.Step(1,Vector2.Zero,held:["move_right"],pressed:["move_right"],batched:batched);
-        FailIf(!screen.IsDrop || screen.Selection.SubId != 1 || screen.GetNode<TextureRect>("Preview").Texture is null,
-            "The common F4 drop picker must use native PART$01 visuals for both packs.");
-        app.Step(4,Vector2.Zero,held:["attack"],pressed:["attack"],batched:batched);
-        var heart = entities.Entities<ItemDropEffect>().Single();
-        FailIf(heart.SubId != 1 || heart.ElapsedFrames != 0 || entities.Random.Calls != rng,
-            "A batched F4 spawn edge must create one deferred native PART$01 without initialization or RNG.");
-        for (int slot = 1; slot < 16; slot++)
-            app.Step(1,Vector2.Zero,held:["attack"],pressed:["attack"],batched:batched);
-        app.Step(1,Vector2.Zero,held:["attack"],pressed:["attack"],batched:batched);
-        FailIf(entities.Entities<ItemDropEffect>().Count != 16 || entities.Random.Calls != rng ||
-            !screen.GetNode<Label>("Status").Text.Contains("$10 PART slots",StringComparison.Ordinal),
-            "F4 must reject full native PART pools without spilling allocations or RNG.");
-        entities.Clear();
-        app.Step(1,Vector2.Zero,held:["attack"],pressed:["attack"],batched:batched);
-        heart = entities.Entities<ItemDropEffect>().Single();
-        app.Step(1,Vector2.Zero,held:["attack","item"],pressed:["attack","item"],batched:batched);
-        FailIf(menus.Spawner.IsActive || menus.Pause.IsLeased || heart.ElapsedFrames != 0 ||
-            entities.Entities<ItemDropEffect>().Count != 1,
-            "Closing F4 must consume simultaneous A/B without another spawn or object update.");
-        app.Step(1,Vector2.Zero,batched:batched);
-        FailIf(heart.ElapsedFrames != 1,"Native PART initialization must resume on the first eligible update after F4.");
-        entities.Clear();
-        for (int repeat = 0; repeat < 2; repeat++)
-        {
-            app.Step(1,Vector2.Zero,held:["debug_object_spawner"],pressed:["debug_object_spawner"],batched:batched);
-            FailIf(!menus.Spawner.IsActive,"The shared F4 owner must reopen after spawning and closing.");
-            app.Step(1,Vector2.Zero,held:["debug_object_spawner"],pressed:["debug_object_spawner"],batched:batched);
-            FailIf(menus.Spawner.IsActive || menus.Pause.IsLeased,"The shared F4 owner must close repeatedly without leaking its lease.");
-        }
     }
 }

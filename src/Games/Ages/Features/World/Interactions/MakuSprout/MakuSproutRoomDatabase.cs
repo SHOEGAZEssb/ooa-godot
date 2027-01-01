@@ -12,9 +12,12 @@ internal sealed class MakuSproutRoomDatabase
     private readonly Dictionary<int, MakuSproutAdviceRecord> _advice = [];
 
     public MakuSproutRoomRecord Record { get; }
-    public Color[] StatuePalette { get; }
+    private static readonly Lazy<MakuSproutRoomDatabase> LazyShared = new(() => new());
+    internal static MakuSproutRoomDatabase Shared => LazyShared.Value;
+    private readonly Color[] _statuePalette;
+    public ReadOnlySpan<Color> StatuePalette => _statuePalette;
 
-    public MakuSproutRoomDatabase()
+    private MakuSproutRoomDatabase()
     {
         GeneratedTableRow row = GeneratedTable.Load(
             Root + "maku_sprout_room.tsv",
@@ -78,7 +81,7 @@ internal sealed class MakuSproutRoomDatabase
 
         Color[,] palette = OracleGraphicsData.LoadPalette(
             Root + "maku_sprout_statue_palette.bin", 1);
-        StatuePalette =
+        _statuePalette =
         [
             palette[0, 0], palette[0, 1], palette[0, 2], palette[0, 3]
         ];

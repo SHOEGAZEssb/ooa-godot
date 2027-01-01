@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
             Vector2 fraction = new(.75f, .25f);
             var actor = (DimitriCompanionRoomEntity)SpawnFidelityCompanion(0x0c, new Vector2(72, 64) + fraction);
             Vector2 link = new Vector2(72, 64) - (Vector2)direction * 15;
-            int facing = CarriedObjectMotion.DirectionIndex(direction);
+            int facing = OracleObjectMath.StrictCardinalDirectionIndex(direction);
             _player.WarpTo(link); _player.Face(direction);
             FailIf(!_bracelet.TryUse(_player, primaryButton: false), "Dimitri ROM throw fixture could not lift him.");
             StepGameplayUpdates(40, Vector2.Zero, ["item"], batched: batched);

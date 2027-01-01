@@ -218,7 +218,7 @@ public sealed partial class ValidationRoot
                     Vector2 expected = new(rom.Word(0xd00c) / 256.0f, rom.Word(0xd00a) / 256.0f);
                     FailIf(_player.PrecisePosition != expected || _player.RaftRideActive != (rom[0xcc2c] == 0xd1) ||
                         _player.HealthQuarters != rom[0xc6aa] || _player.TopDownSwimming || _player.IsDrowning ||
-                        CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008],
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008],
                         $"{context}: Link motion/ride/facing differs: runtime={_player.PrecisePosition}, native={expected}, facing={_player.FacingVector}/${rom[0xd008]:x2}, HP={_player.HealthQuarters}/${rom[0xc6aa]:x2}, swimming={_player.TopDownSwimming}, drowning={_player.IsDrowning}, companion=${rom[0xd100]:x2}:${rom[0xd101]:x2}/${rom[0xd104]:x2}, raftXY={rom.Word(0xd10c) / 256.0f},{rom.Word(0xd10a) / 256.0f}, parameter=${rom[0xd121]:x2}, interactionXY={rom[slot + 0x0d]},{rom[slot + 0x0b]}, rider=${rom[0xcc2c]:x2}.");
                     if (_player.RaftRideActive && rom[0xd001] == SpecialObjectId.Link && !_player.RaftRespawnPreventsSynchronization)
                         CompareNormalVehicleRiderGeometry(_gameplaySession!, _player, address => rom[address], context);
@@ -236,7 +236,7 @@ public sealed partial class ValidationRoot
                                 context + ": Link must clear its own wall probe while the raft owns movement.");
                             if (rom[0xd001] == 0)
                             {
-                                var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                                var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
                                 FailIf(Convert.ToInt32(physical.fields["var33"]) != rom[0xd033],
                                     context + ": actual captured raft rider wall byte differs.");
                                 if (_player.NativeVehicleCollisionTypePublished)
@@ -474,7 +474,7 @@ public sealed partial class ValidationRoot
                 byte previousScroll = rom[0xcd00];
                 _runtimeState.SetField("wScrollMode",8); rom[0xcd00]=8;
                 Step(1);
-                var retained = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                var retained = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0).fields;
                 foreach(var (field,offset) in new (string,int)[] {("visible_flags",0x1a),("collision_type",0x24),("var33",0x33)})
                     FailIf(!retained.TryGetValue(field,out var value)||Convert.ToInt32(value)!=rom[0xd000+offset],
                         $"Actual raft scroll source retains {field}.");
@@ -485,7 +485,7 @@ public sealed partial class ValidationRoot
                 for (int visit = 0; visit < 4; visit++)
                 {
                     Step(1);
-                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                    var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
                     FailIf(rom[0xd004] != 8 || !_player.NativeState08Active ||
                         !physical.fields.TryGetValue("angle", out var angleValue) || Convert.ToInt32(angleValue) != rom[0xd009] ||
                         !physical.fields.TryGetValue("speed", out var speedValue) || Convert.ToInt32(speedValue) != rom[0xd010],

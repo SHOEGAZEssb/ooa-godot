@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
                     rooms.RuntimeState.ReadWramByte(slot + 4);
                 if (ages)
                 {
-                    var physical = TasObjectSlots.Capture(session, link, true).Slots["interaction"][(slot-0xd040)/256];
+                    var physical = TasObjectSlots.CaptureSlot(session, link, true, "interaction", (slot-0xd040)/256);
                     foreach (var (field, offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4),
                         ("collision_radius_y",0x26), ("collision_radius_x",0x27) })
                         FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[slot+offset],
@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
             {
                 session.Entities.DispatchScrollingObjects(link);
                 native.AdvanceInteractions(visit);
-                var captured = TasObjectSlots.Capture(session, link, true).Slots["interaction"][3];
+                var captured = TasObjectSlots.CaptureSlot(session, link, true, "interaction", 3);
                 foreach (var (field, offset) in new (string, int)[] {
                     ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4),
                     ("collision_radius_y", 0x26), ("collision_radius_x", 0x27) })

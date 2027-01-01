@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-internal partial class GibdoCharacter : EnemyCharacter, ISwitchHookEnemy, ITerrainShadowSource
+internal partial class GibdoCharacter : SwitchHookEnemyCharacter, ITerrainShadowSource
 {
     internal override bool InitializationPending => State == 0;
 
@@ -20,7 +20,6 @@ internal partial class GibdoCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
     internal override bool CollisionEnabled => base.CollisionEnabled && _hitCollision && !Replaced && State != 3;
     internal ImportedEnemyDefinition Record { get; private set; }
     internal int State { get; private set; }
-    internal int SwitchHookSubstate { get; private set; }
     private int _speedZ;
     internal int Counter { get; private set; }
     internal int Angle { get; private set; }
@@ -29,7 +28,6 @@ internal partial class GibdoCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + new Vector2(0, ZFixed >> 8);
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room, Vector2 position, OracleRandom random)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         _random = random;
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
@@ -77,15 +75,9 @@ internal partial class GibdoCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
             switch (State)
             {
                 case 3:
-                    if (SwitchHookSubstate == 0) SwitchHookSubstate = 1;
-                    else if (SwitchHookSubstate == 3)
-                    {
-                        // ecom_fallToGroundAndSetState8 adds speedZ before gravity.
-                        ZFixed = (short)(ZFixed + _speedZ);
-                        if (ZFixed >= 0) { ZFixed = 0; State = 8; }
-                        else _speedZ = (short)(_speedZ + 0x20);
-                        QueueRedraw();
-                    }
+                    bool releasing = SwitchHookSubstate == 3;
+                    if (AdvanceHookLanding(ref _speedZ)) State = 8;
+                    if (releasing) QueueRedraw();
                     break;
                 case 8:
                     var roll = _random.Next();
@@ -114,28 +106,11 @@ internal partial class GibdoCharacter : EnemyCharacter, ISwitchHookEnemy, ITerra
         return true;
     }
 
-    public bool SwitchHookHeld => GodotObject.IsInstanceValid(this) && !IsDead && !Replaced &&
-        !DiedInHazard && State == 3 && SwitchHookSubstate < 3;
-    public Vector2 SwitchHookPosition => Position;
-    public void BeginSwitchHook(Vector2 linkPosition)
-    {
-        // collisionEffect2e uses Link's position for the reserved weapon slot.
-        _stunCounter = KnockbackCounter = 0;
-        KnockbackAngle = OracleObjectMovement.Shared.RelativeAngle(Position.Floor(), linkPosition.Floor()) ^ ObjectAngle.HalfTurn;
-        State = 3;
-        SwitchHookSubstate = 0;
-    }
-    public void CopySwitchHookPosition(Vector2 position, int zHigh)
-    {
-        Position = position.Floor() + Position - Position.Floor();
-        ZFixed = (zHigh << 8) | (ZFixed & 0xff);
-        QueueRedraw();
-    }
-    public void SwapSwitchHook() => SwitchHookSubstate = 2;
-    public void ReleaseSwitchHook()
-    {
-        if (SwitchHookHeld) SwitchHookSubstate = 3;
-    }
+    private protected override bool HookStateActive => State == 3;
+    private protected override int HookZFixed { get => ZFixed; set => ZFixed = value; }
+    private protected override void EnterSwitchHookState() => State = 3;
+    private protected override bool RetainsSwitchHook => !Replaced && base.RetainsSwitchHook;
+    private protected override void ClearSwitchHookStun() => _stunCounter = 0;
 
     internal bool BeginEmberHit()
     {

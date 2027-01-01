@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
     {
         NpcRecord record = new NpcDatabase(AgesGameContent.AssetRoot).GetRoomNpcs(1, 0x90).Single(n =>
             n.Id == 0xd6 && n.SubId == 0);
-        var codec = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot);
+        var codec = LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot);
         LinkedGameNpcDatabaseRecord secret = codec.Get(1, 0x90, 0xd6, 0);
         var animations = new DekuScrubDatabase(AgesGameContent.AssetRoot);
         FailIf(record is not { Y: 0x18, X: 0x38, TextId: 0x4d23,

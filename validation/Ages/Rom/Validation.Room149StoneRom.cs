@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             family.AdvanceInteractions(_entities.FrameCounter);
             var owner = _entities.EntityAdapters<Room149BallRoomEntity>().Single();
             int index = _entities.InteractionSlots.RequireIndex(owner), at = 0xd040+index*256;
-            var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][index];
+            var slot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", index);
             foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("substate",5) })
                 FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != family[at+offset],
                     $"Room149 ordinary ball actual source {field} differs on visit {visit+1} ({value}/{family[at+offset]}).");
@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
         foreach (var actor in _entities.EntityAdapters<Room149NpcRoomEntity>())
         {
             int slot = _entities.InteractionSlots.RequireIndex(actor), at = 0xd040 + slot * 256;
-            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+            var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
             foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                 FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[at + offset],
                     $"Room149 actual family {field} differs from original.");

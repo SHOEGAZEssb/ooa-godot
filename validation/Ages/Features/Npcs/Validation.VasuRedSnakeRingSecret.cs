@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateVasuRedSnakeRingSecret()
     {
-        var codec = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot);
+        var codec = LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot);
         OracleSaveData source = OracleSaveData.CreateStandardGame(OracleGame.Ages);
         source.WriteWramByte(AgesWramAddress.wUnappraisedRingsEnd, 0x34);
         source.WriteWramByte(AgesWramAddress.wUnappraisedRingsEnd + 1, 0x12);

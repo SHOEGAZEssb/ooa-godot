@@ -154,7 +154,7 @@ public sealed partial class ValidationRoot
                 var target = rooms.CurrentRoom;
                 FailIf(!transitions.ScrollActive || target.Id != destination ||
                     !session.Entities.OutgoingEntities<Node2D>().Any(), $"{route} failed at {link.Position}.");
-                var rom = new ScrollRom(true, CarriedObjectMotion.DirectionIndex(direction),
+                var rom = new ScrollRom(true, OracleObjectMath.StrictCardinalDirectionIndex(direction),
                     (int)(link.PrecisePosition.X * 256), (int)(link.PrecisePosition.Y * 256),
                     Unique(target), Unique(source), game);
                 rom[ages ? 0xcc2d : 0xcc49] = (byte)group;
@@ -276,7 +276,7 @@ public sealed partial class ValidationRoot
         native[0xcc30] = (byte)destination;
         native[0xcc39] = (byte)rooms.CurrentDungeonIndex;
         if (ages) native[0xcc05] = 2; // Enable ordinary object pointers.
-        native[0xcd02] = native[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(direction);
+        native[0xcd02] = native[0xd008] = (byte)OracleObjectMath.StrictCardinalDirectionIndex(direction);
         native.GeneratePlacementBuffer();
         native.ParseObjectAddress(NativeObjectStreamDatabase.For(rooms.AssetRoot).Root(group, destination));
         int beforePreload = native.RandomCalls;
@@ -541,7 +541,7 @@ public sealed partial class ValidationRoot
             if (id == EnemyId.ArmMimic)
             {
                 native.SetNativeByte(rooms.RuntimeState.FieldAddress("wLinkAngle"), (byte)link.LinkMovementAngle);
-                native[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(link.FacingVector);
+                native[0xd008] = (byte)OracleObjectMath.StrictCardinalDirectionIndex(link.FacingVector);
             }
             native.AdvanceEnemies(entities.FrameCounter);
             CompareSlots();

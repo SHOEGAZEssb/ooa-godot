@@ -50,7 +50,7 @@ internal sealed class SeasonsBombFlowerRoomEntity : NativeNpcRoomEntity, INative
         if (Finished || Npc.Record.SubId != 0 || ReadByte(0x44) != 1 || player.IsCarryingObject || !player.IsOnGroundForBracelet ||
             player.Inventory.BraceletLevel == 0 || !_grab.Overlaps(
                 new(player.EnemyContactPosition - new Vector2(6, 6), new(12, 12)), player.EnemyContactZ,
-                CarriedObjectMotion.DirectionIndex(player.FacingVector), Npc.ObjectCollisionBounds, 0, false))
+                OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector), Npc.ObjectCollisionBounds, 0, false))
             return false;
         player.BeginCarriedObjectPose();
         WriteByte(0x44, 2);

@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedRiderPageAliasRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool seasons = game == OracleGame.Seasons;
                 if (seasons) root._seasonsGameplay!.DebugTravel(6, 0x3c);
@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
                         Vector2 before = player.PrecisePosition;
                         platform.UpdateFrame(frame, []);
                         rom.AdvanceInteractions(visit);
-                        var captured = TasObjectSlots.Capture(session, player, true).Slots["interaction"][platformIndex];
+                        var captured = TasObjectSlots.CaptureSlot(session, player, true, "interaction", platformIndex);
                         foreach (var (field, offset) in new (string, int)[]
                         {
                             ("enabled",0), ("id",1), ("subid",2), ("state",4), ("direction",8),

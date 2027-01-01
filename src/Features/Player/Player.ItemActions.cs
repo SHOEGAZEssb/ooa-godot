@@ -581,12 +581,12 @@ public partial class Player
 
 	private void BeginSeedParent(int item, int slot, int actionFrames)
 	{
-		_seedParentId = item;
-		_seedSatchelParentSlot = slot;
+		_seedParent.Id = item;
+		_seedParent.Slot = slot;
 		NotifyParentItemAnimationStarted(item, slot);
-		_seedSatchelFrame = 0;
-		_seedSatchelActionFrames = actionFrames;
-		_seedSatchelFrameAccumulator = 0.0;
+		_seedParent.Frame = 0;
+		_seedParent.ActionFrames = actionFrames;
+		_seedParent.Accumulator = 0.0;
 		_walking = false;
 
 		QueueRedraw();
@@ -594,22 +594,19 @@ public partial class Player
 
 	private void AdvanceSeedSatchelFrame()
 	{
-		_seedSatchelFrame++;
+		_seedParent.Frame++;
 		// parentItemGenericState1 checks the retained animation terminator
 		// before animating, so deletion follows the final animation update.
-		if (_seedSatchelFrame > _seedSatchelActionFrames)
+		if (_seedParent.Frame > _seedParent.ActionFrames)
 			CancelSeedSatchelAction();
 	}
 
 	private void CancelSeedSatchelAction()
 	{
 		_pendingSeedSatchelSlot = 0;
-		if (_seedParentId != 0) ParentItemAnimationState.Clear(_inventory.RuntimeState, _seedSatchelParentSlot, _seedParentId);
-		bool changed = _seedParentId != 0;
-		_seedParentId = 0;
-		_seedSatchelFrame = 0;
-		_seedSatchelActionFrames = 0;
-		_seedSatchelFrameAccumulator = 0.0;
+		if (_seedParent.Id != 0) ParentItemAnimationState.Clear(_inventory.RuntimeState, _seedParent.Slot, _seedParent.Id);
+		bool changed = _seedParent.Id != 0;
+		_seedParent = default;
 		if (changed)
 			QueueRedraw();
 	}

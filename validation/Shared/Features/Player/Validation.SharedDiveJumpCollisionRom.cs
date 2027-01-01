@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedSwimmingScreenBoundaryRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 if (game == OracleGame.Ages) root.LoadDebugRoom(0, 0x33);
                 else root._seasonsGameplay!.DebugTravel(4, 0x80);
@@ -116,7 +116,7 @@ public sealed partial class ValidationRoot
                             bool enabled = (native[0xd024] & 0x80) != 0;
                             if (player.TopDownSwimming && !player.TopDownAirborne)
                             {
-                                var collisionSlot = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                                var collisionSlot = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                                 FailIf(!player.NativeLinkCollisionTypePublished || collisionSlot.fields["collision_type"] is not int collisionType ||
                                     collisionType != native[0xd024], $"{game}: native surface/diving collision type differs at update {update}.");
                                 if (player.TopDownSwimmingState is 2 or 3)
@@ -147,7 +147,7 @@ public sealed partial class ValidationRoot
                             {
                                 FailIf(player.NativeDispatchSpeedZ(1) != unchecked((short)native.Word(0xd014)),
                                     $"{game}: normal airborne speedZ differs during dive-to-Feather update {update}.");
-                                var capture = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                                var capture = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                                 FailIf(!player.NativeLinkCollisionTypePublished ||
                                     !capture.fields.TryGetValue("collision_type", out var collision) ||
                                     Convert.ToInt32(collision) != native[0xd024],

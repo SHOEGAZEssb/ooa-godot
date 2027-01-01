@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                         $"{context}: XY={_player.PrecisePosition}/{rom.Word(0xd00c)/256f},{rom.Word(0xd00a)/256f}; " +
                         $"text={_dialogue.IsOpen}/{rom.Active}, facing={npc.FacingVector}/${rom[address+9]:x2}, " +
                         $"turn counter={SomariaPrivate<double>(npc, "_faceCooldownFrames")}/{rom[address+0x2b]}.");
-                    var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot].fields;
+                    var fields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot).fields;
                     FailIf(fields["related_obj2"] is not int pointer || pointer != rom.Word(address + 0x18),
                         $"{context}: original generic conversation script continuation differs.");
                     FailIf(npc.ScriptButtonSensitive != (rom[0xccb3] == 0xd0 + slot) ||

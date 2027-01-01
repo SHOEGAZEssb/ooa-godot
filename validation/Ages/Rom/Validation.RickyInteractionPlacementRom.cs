@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
                 if (entity is RickyGlovesControllerRoomEntity)
                 {
                     int address = 0xd040 + slot * 256;
-                    var controller = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                    var controller = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
                     foreach (var (field, expected) in new (string, int)[] { ("id", native[address + 1]),
                         ("subid", native[address + 2]), ("enabled", native[address]), ("state", native[address + 4]) })
                         FailIf(!controller.fields.TryGetValue(field, out var value) || value is not int observed || observed != expected,
@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
                 }
                 if (entity is not RoomTileChangeWatcherRoomEntity watcher) return;
                 int at = 0xd040 + slot * 256;
-                var capture = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                var capture = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
                 foreach (var (field, expected) in new (string, int)[]
                     { ("id", native[at + 1]), ("subid", native[at + 2]), ("enabled", native[at]),
                       ("state", native[at + 4]), ("x_fixed", native.Word(at + 12)), ("y_fixed", native.Word(at + 10)) })

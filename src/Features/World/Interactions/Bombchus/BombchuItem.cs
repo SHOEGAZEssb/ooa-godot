@@ -11,7 +11,7 @@ internal partial class BombchuItem : BombEffect
     {
         AssetRoot = assetRoot;
         _data = new(assetRoot);
-        _common = new BombDatabase(assetRoot).Data;
+        _common = BombDatabase.For(assetRoot).Data;
     }
     private OracleRoomData _room = null!;
     private Player _player = null!;
@@ -97,9 +97,9 @@ internal partial class BombchuItem : BombEffect
             _player.Inventory.TryConsumeBombchu(); // decNumBombchus also permits an externally emptied count.
             _locomotion = 1; _counter1 = _data.Constant("initial-wait"); _counter2 = _data.Constant("initial-fuse");
             _radius = _data.Constant("initial-vision"); _speedTmp = _data.Constant("search-speed"); _scanSlot = 0;
-            _steering = new(_data, CarriedObjectMotion.DirectionIndex(_player.FacingVector), Sideview);
+            _steering = new(_data, OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector), Sideview);
             _walking.SetAnimation(_steering.Animation);
-            Vector2I offset = _data.PlacementOffset(CarriedObjectMotion.DirectionIndex(_player.FacingVector), _group >= 6);
+            Vector2I offset = _data.PlacementOffset(OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector), _group >= 6);
             Vector2 point = new((byte)((int)_player.Position.X + offset.X), (byte)((int)_player.Position.Y + offset.Y));
             if (Collision(point) == 0x0f) point = _player.Position;
             _precisePosition = point + new Vector2(_precisePosition.X - Mathf.Floor(_precisePosition.X),

@@ -49,6 +49,58 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private static void ValidateGeneratedTableReader()
     {
+        foreach (string root in new[] { AgesGameContent.AssetRoot, SeasonsGameContent.AssetRoot })
+        {
+            var parameters = new Dictionary<string, int>(StringComparer.Ordinal);
+            GeneratedTable.AddDecimalConstants(root + "metadata/top_down_air_constants.tsv",
+                "Top-down air parameters", parameters, sourceColumn: true);
+            FailIf(parameters.Count != 22 || parameters["gravity"] != 0x20 ||
+                parameters["jump-speed-z"] != -480, "Shared decimal reader lost imported signed values.");
+            ExpectGeneratedTableFailure(() => GeneratedTable.AddDecimalConstants(root + "metadata/top_down_air_constants.tsv",
+                "Top-down air parameters", new(StringComparer.Ordinal)), "header is", "expected");
+        }
+        var seeds = new Dictionary<string, int>(StringComparer.Ordinal);
+        GeneratedTable.AddDecimalConstants(OracleAssetPack.CommonRoot + "metadata/seed_tree_constants.tsv",
+            "Seed tree parameters", seeds);
+        FailIf(seeds["seed-count"] != 3 || seeds["initial-speed-z"] != -320 || seeds["gravity"] != 0x20,
+            "Shared decimal reader lost two-column seed tree values.");
+        foreach (var (asset, name, key, text, sourceColumn) in new (string, string, string, string, bool)[]
+        {
+            (AgesGameContent.AssetRoot + "metadata/gasha_text.tsv", "Gasha text", "text-id", "message-base64", false),
+            (SeasonsGameContent.AssetRoot + "metadata/gasha_text.tsv", "Gasha text", "text-id", "message-base64", false),
+            (AgesGameContent.AssetRoot + "cutscenes/farore_texts.tsv", "Farore text", "text-id", "utf8-base64", false),
+            (AgesGameContent.AssetRoot + "objects/monkey_texts.tsv", "monkey dialogue", "id", "message-base64", true)
+        })
+        {
+            var entries = new Dictionary<int, string>();
+            var original = GeneratedTable.Load(asset, new GeneratedTableSchema(name, GeneratedTableKeySemantics.Unique,
+                sourceColumn ? [key, text, "source"] : [key, text], [key], headerRequired: true));
+            var loaded = GeneratedTable.AddTextEntries(asset, name, entries, key, text, sourceColumn);
+            FailIf(!ReferenceEquals(loaded, original) || !entries.SequenceEqual(
+                original.Rows.Select(row => new KeyValuePair<int, string>(row.HexWord(0), row.Base64Utf8(1)))),
+                $"{name}: shared text loader changed source schema, decoded entries or insertion order.");
+        }
+        var layout = OracleWramLayout.Shared.Value;
+        var symbols = GeneratedTable.Load(OracleAssetPack.CommonRoot + "metadata/wram_fields.tsv",
+            new GeneratedTableSchema("WRAM fields", GeneratedTableKeySemantics.Unique,
+                ["symbol", "ages-address", "seasons-address", "source"], ["symbol"], headerRequired: true));
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        {
+            int column = game == OracleGame.Ages ? 1 : 2;
+            foreach (var row in symbols.Rows)
+            {
+                int? expectedAddress = row.String(column) == "-" ? null : row.HexWord(column);
+                FailIf(layout.Resolve(game, row.RequiredString(0)) != expectedAddress,
+                    $"{game}: frozen field mapping changed {row.RequiredString(0)}.");
+            }
+            ExpectGeneratedTableFailure(() => layout.Resolve(game, "w__UnimportedTestSymbol"), "unimported symbol");
+            var memory = new OracleRuntimeState(game);
+            int writes = 0;
+            memory.Changed += () => writes++;
+            memory.FrameCounter = 0xff;
+            FailIf(memory.FrameCounter != 0xff || memory.ReadField("wFrameCounter") != 0xff || writes != 0,
+                $"{game}: cached frame-counter address changed its byte or notification behavior.");
+        }
         const string cachedPath = AgesGameContent.AssetRoot + "metadata/maku_tree_layout_override.tsv";
         string[] cachedColumns = ["group", "room", "flag-group", "flag-room", "flag-mask", "layout-group"];
         var cachedSchema = new GeneratedTableSchema("cache contract", GeneratedTableKeySemantics.Ordered,

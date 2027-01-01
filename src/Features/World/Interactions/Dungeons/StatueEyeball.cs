@@ -13,10 +13,11 @@ internal sealed partial class StatueEyeball : TransitionOffsetNode2D
     internal bool Initialized => _initialized;
     internal int NativeAnimationCounter => _initialized ? _animation.RemainingUpdates : 0;
     internal int NativeAnimationParameter => _initialized ? _animation.CurrentParameter : 0;
-    private byte _nativeOamFlags;
-    internal int? NativePalette => _initialized ? _nativeOamFlags : null;
+    internal int? NativePalette => _initialized ? InteractionGraphicsHeaders.For(AssetRoot)
+        .GetInitialOamFlags(InteractionId.StatueEyeball, 0) : null;
     internal int NativeTileOffset => _data.EyeVisuals[0].TileBase;
-    internal byte NativeVisibleFlags { get; private set; }
+    // fixed source draw bucket; scroll rejection clears the same local visibility.
+    internal byte NativeVisibleFlags => (byte)(_initialized && Visible ? 0x83 : 0);
     // Both the ordinary pupil and eye-puzzle pupil use interactionInitGraphics
     // with the same imported $e2 header, also used by ENEMY_SPIKED_BEETLE.
     internal byte? PendingGraphicsHeader => !_initialized
@@ -88,20 +89,11 @@ internal sealed partial class StatueEyeball : TransitionOffsetNode2D
     {
         if (_initialized)
             return;
-        _nativeOamFlags = InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(InteractionId.StatueEyeball, 0);
         _initialized = true;
-        NativeVisibleFlags = 0x83;
         Visible = true;
         QueueRedraw();
     }
 
-    internal override void ClearNativeScrollVisibility()
-    {
-        // The native draw rejection clears the entire visible byte;
-        // subid $02's state one never restores it.
-        NativeVisibleFlags = 0;
-        base.ClearNativeScrollVisibility();
-    }
 
     public override void _Draw()
     {

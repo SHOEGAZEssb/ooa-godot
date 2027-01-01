@@ -38,8 +38,8 @@ internal sealed class BallChainSoldierRoomEntity : CombatEnemyRoomEntityAdapter<
             for (int subid = 1; subid <= 3; subid++)
                 spawns.Add(new SpikedBallSpawn(new(Entity, _weapon, subid, head), CombatDescriptor.RequestSound));
         });
-        if (Entity.IsDead && !Entity.DiedInHazard && CombatDescriptor.Combat.CreateDeathPuff() is { } puff)
-            spawns.Add(puff with { DecrementsRoomCount = CombatDescriptor.CountsAsEnemy });
+        if (Entity.IsDead && !Entity.DiedInHazard)
+            QueueCountedDeathPuff(spawns);
     }
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns) => Advance(frame.Player.EnemyContactPosition, spawns);
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)

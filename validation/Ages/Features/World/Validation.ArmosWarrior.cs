@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateArmosWarriorNativeContactRom()
     {
-        WithGameplayCheckpoint(OracleGame.Ages, (root, _) =>
+        WithGameplayCheckpoint(OracleGame.Ages, root =>
         {
             root.LoadDebugRoom(4, 0x80);
             var session = root._gameplaySession!;
@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
                     "Armos body must enter its actual visible protected handler with the native standard enemy reaction byte.");
                 var adapter = new ArmosWarriorRoomEntity(body);
                 native.CheckEnemyAndPartCollisions(); adapter.HandleLinkContact(player);
-                var physical = TasObjectSlots.Capture(session,player,true).Slots["special"][0];
+                var physical = TasObjectSlots.CaptureSlot(session,player,true, "special", 0);
                 FailIf(native[0xd02a]==0 || player.NativeContactMask!=native[0xd02a] ||
                     !physical.fields.TryGetValue("var2a",out var mask) || Convert.ToInt32(mask)!=native[0xd02a] ||
                     (player.PendingContactDamageRaw&255)!=native[0xd025],
@@ -247,7 +247,7 @@ public sealed partial class ValidationRoot
         Step();
         var explosionOwner=_entities.EntityAdapters<BossDeathExplosionRoomEntity>().Single();
         int explosionSlot=_entities.PartSlots.RequireIndex(explosionOwner),at=0xd0c0+explosionSlot*256;
-        var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["part"][explosionSlot];
+        var physical=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "part", explosionSlot);
         foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2) })
             FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=deathReference[at+offset],
                 $"Armos actual terminal explosion {field} differs.");

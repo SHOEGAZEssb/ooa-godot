@@ -5,7 +5,7 @@ namespace Oracles;
 // item handlers may overwrite only the high bytes.
 internal readonly record struct NativeItemChildPose(Vector2 Position, Vector2I Facing, int Angle, int ZFixed)
 {
-    internal int Direction => CarriedObjectMotion.DirectionIndex(Facing);
+    internal int Direction => OracleObjectMath.StrictCardinalDirectionIndex(Facing);
 
     internal void WriteTo(OracleRuntimeState memory, int address)
     {

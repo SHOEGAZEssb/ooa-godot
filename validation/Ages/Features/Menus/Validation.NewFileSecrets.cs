@@ -6,7 +6,18 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateNewFileSecretCodecRom()
     {
-        var codec = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot);
+        var codec = LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot);
+        FailIf(ReferenceEquals(codec, LinkedGameNpcDatabase.For(SeasonsGameContent.AssetRoot)),
+            "Linked-secret codecs must not share different source packs.");
+        foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        {
+            string pack = OracleAssetPack.ForGame(game);
+            var shared = LinkedGameNpcDatabase.For(pack);
+            var fresh = new LinkedGameNpcDatabase(pack);
+            FailIf(!ReferenceEquals(shared, LinkedGameNpcDatabase.For(pack)) ||
+                !shared.XorCipher.SequenceEqual(fresh.XorCipher) || !shared.SecretSymbols.SequenceEqual(fresh.SecretSymbols),
+                $"{game}: shared secret source differs from freshly decoded immutable data.");
+        }
         byte[] glyphs = new SecretEntryDatabase(AgesGameContent.AssetRoot).Glyphs;
         int cases = 0;
         void Compare(byte[] symbols, string context)
@@ -138,7 +149,7 @@ public sealed partial class ValidationRoot
                 source.WriteWramByte(AgesWramAddress.wWhichGame, 0);
                 source.WriteWramByte(0xc600, 0x34); source.WriteWramByte(0xc601, 0x12);
                 source.WriteWramByte(AgesWramAddress.wChildStatus, 6); source.WriteWramByte(AgesWramAddress.wAnimalCompanion, 0x0c);
-                var codec = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot); byte[] secret = codec.GenerateGameTransferSecretValues(source);
+                var codec = LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot); byte[] secret = codec.GenerateGameTransferSecretValues(source);
                 foreach (byte symbol in secret)
                 {
                     char target = (char)keyboard.Glyphs[symbol];
@@ -198,7 +209,7 @@ public sealed partial class ValidationRoot
             Tick("attack"); Tick(); Tick("move_down"); Tick("attack"); Tick();
             var source = OracleSaveData.CreateStandardGame(OracleGame.Ages); source.SetLinkName("HERO");
             source.WriteWramByte(AgesWramAddress.wWhichGame, 0);
-            byte[] symbols = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot).GenerateGameTransferSecretValues(source);
+            byte[] symbols = LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot).GenerateGameTransferSecretValues(source);
             byte[] glyphs = new SecretEntryDatabase(AgesGameContent.AssetRoot).Glyphs;
             foreach (byte symbol in symbols) screen.AppendNameCharacter((char)glyphs[symbol]);
             Tick("inventory"); Tick("inventory"); Tick();

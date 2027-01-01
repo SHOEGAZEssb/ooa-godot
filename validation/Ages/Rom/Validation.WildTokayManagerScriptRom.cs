@@ -35,8 +35,8 @@ public sealed partial class ValidationRoot
                 if(_dialogue.IsOpen)
                 {
                     int id=native.Word(0xcba2)-0x400;shown.Add(id);
-                    string expected=DialogueBox.PlainText(new TokayInteractionDatabase().Text(id));
-                    if(id==0x0a53)expected=expected.Replace("\\secret1",new LinkedGameNpcDatabase(AgesGameContent.AssetRoot).GenerateSecret(0x15,_saveData),StringComparison.Ordinal);
+                    string expected=DialogueBox.PlainText(TokayInteractionDatabase.Shared.Text(id));
+                    if(id==0x0a53)expected=expected.Replace("\\secret1",LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot).GenerateSecret(0x15,_saveData),StringComparison.Ordinal);
                     FailIf(_dialogue.CurrentMessage!=expected,source+$" update{updates}: original TX_${id:x4} differs.");
                 }
                 native[0xcba0]=_dialogue.IsOpen?(byte)1:(byte)0;

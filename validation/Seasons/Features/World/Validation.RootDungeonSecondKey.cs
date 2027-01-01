@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
                 app.Step(40,Vector2.Zero,batched:batched);
                 FailIf(s.Inventory.GetDungeonSmallKeys(1)!=1 || s.Inventory.GetDungeonSmallKeys(0)!=0 ||
                     !s.Save.HasRoomFlag(4,0x11,0x20) || s.Room.Layout[0x2c]!=0xf0,
-                    $"The source SMALL_KEY_03 chest must grant one dungeon$01 key and ROOMFLAG_ITEM: Link{s.Link.Position}, key1={s.Inventory.GetDungeonSmallKeys(1)}, key0={s.Inventory.GetDungeonSmallKeys(0)}, flag{s.Save.HasRoomFlag(4,0x11,0x20)}, tile${s.Room.Layout[0x2c]:x2}, text${s.LastText:x4}.");
+                    $"The source SMALL_KEY_03 chest must grant one dungeon$01 key and ROOMFLAG_ITEM: Link{s.Link.Position}, key1={s.Inventory.GetDungeonSmallKeys(1)}, key0={s.Inventory.GetDungeonSmallKeys(0)}, flag{s.Save.HasRoomFlag(4,0x11,0x20)}, tile${s.Room.Layout[0x2c]:x2}, text${s.Dialogue.SourceTextId:x4}.");
                 s.Dialogue.Close();app.Step(80,Vector2.Zero,batched:batched);
                 s.DebugTravel(4,0x10);s.DebugTravel(4,0x11);s.Memory.SetField("wDisabledObjects",4);
                 s.Link.WarpTo(new(216,88));app.Step(3,Vector2.Zero,batched:batched);

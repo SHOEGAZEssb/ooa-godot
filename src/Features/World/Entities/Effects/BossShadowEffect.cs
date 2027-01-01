@@ -11,14 +11,13 @@ public partial class BossShadowEffect : TransitionOffsetNode2D
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, BossShadowEffectDefinition> Definitions = new(System.StringComparer.Ordinal);
     static BossShadowEffect() => OracleGraphicsCache.RegisterApplicationCache(Definitions.Clear);
-    private Func<Vector2> _parentPosition = null!;
     private Func<int> _parentZ = null!;
     private Func<bool> _parentExists = null!;
     private BossShadowEffectDefinition _definition = null!;
     private int _size;
     private int _yOffset;
     private bool _initialized;
-    private Node2D? _parent;
+    private Node2D _parent = null!;
     internal int? NativeParentAddress { get; private set; }
     private Func<int?>? _parentIdentity;
     // partCode07 initializes the expected enemy identity on the first
@@ -44,18 +43,17 @@ public partial class BossShadowEffect : TransitionOffsetNode2D
     }
 
     internal void Initialize(string assetRoot,
-        Func<Vector2> parentPosition,
+        Node2D parent,
         Func<int> parentZ,
         Func<bool> parentExists,
         int size,
-        int yOffset, Node2D? parent = null, int? nativeParentAddress = null, Func<int?>? parentIdentity = null)
+        int yOffset, int? nativeParentAddress = null, Func<int?>? parentIdentity = null)
     {
         AssetRoot = assetRoot;
         if (size is < 0 or > 2)
             throw new ArgumentOutOfRangeException(nameof(size));
 
         _definition = Definitions.GetOrAdd(AssetRoot, LoadDefinition);
-        _parentPosition = parentPosition;
         _parent = parent;
         NativeParentAddress = nativeParentAddress;
         _parentIdentity = parentIdentity;
@@ -81,7 +79,7 @@ public partial class BossShadowEffect : TransitionOffsetNode2D
             NativeParentId = _parentIdentity?.Invoke();
             PublishVisibility(0x83);
         }
-        if (_parent is not null && !GodotObject.IsInstanceValid(_parent) || !_parentExists() ||
+        if (!GodotObject.IsInstanceValid(_parent) || !_parentExists() ||
             _parentIdentity is not null && (NativeParentId is null || _parentIdentity() != NativeParentId))
         {
             Finished = true;
@@ -89,7 +87,7 @@ public partial class BossShadowEffect : TransitionOffsetNode2D
             return;
         }
 
-        Vector2 parent = (_parent?.Position ?? _parentPosition()).Floor();
+        Vector2 parent = _parent.Position.Floor();
         Position = new((int)parent.X&255,((int)parent.Y+_yOffset)&255);
         GroundZFixed &= 0xff; // partCode07's explicit zh clear after objectTakePositionWithOffset.
         int z = _parentZ();

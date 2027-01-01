@@ -85,7 +85,7 @@ public partial class ValidationRoot
             _keyDoors.Opening && _keyDoors.NativeAngle != rom[0xd049],context + ": reserved opener allocation/clock/angle differs.");
         if (_keyDoors.Opening && rom[0xd044] != 0)
         {
-            var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][0];
+            var physical = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", 0);
             FailIf(!physical.fields.TryGetValue("var3e",out var tile)||Convert.ToInt32(tile)!=rom[0xd07e] ||
                 !physical.fields.TryGetValue("related_obj2",out var cursor)||Convert.ToInt32(cursor)!=rom.Word(0xd058),
                 $"{context}: reserved key door actual packed tile/script continuation differs.");

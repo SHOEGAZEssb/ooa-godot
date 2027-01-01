@@ -14,7 +14,7 @@ internal partial class Room149Ball : TransitionOffsetNode2D
     private Texture2D _texture = null!;
     private int _renderPalette;
     internal int NativeRenderOamFlags =>
-        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x95,0) & 0xf8) | _renderPalette;
+        InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(0x95,0, _renderPalette);
     private int _direction;
     private float _preciseX;
     private int _zFixed;

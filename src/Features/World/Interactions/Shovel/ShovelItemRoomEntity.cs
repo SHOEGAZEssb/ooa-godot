@@ -7,7 +7,7 @@ internal sealed class ShovelItemRoomEntity(OracleRuntimeState memory, NativeItem
     NativeItemChildPose pose, ShovelController shovel)
     : INativeItemRoomEntity, IFixedRoomEntity, IRoomEntityLifetime
 {
-    private int _address;
+    private NativeObjectSlotBytes? _slot;
     private bool _finished;
     public Node2D? PresentationNode => null;
     public int NativeItemId => ItemId.Shovel;
@@ -15,23 +15,23 @@ internal sealed class ShovelItemRoomEntity(OracleRuntimeState memory, NativeItem
     {
         get
         {
-            if (!_finished && _address != 0 && Read(0) == 0) _finished = true;
+            if (!_finished && _slot.HasValue && Read(0) == 0) _finished = true;
             return _finished;
         }
     }
-    public bool NativeInitializationPending => !Finished && (_address == 0 || Read(4) == 0);
+    public bool NativeInitializationPending => !Finished && (!_slot.HasValue || Read(4) == 0);
     internal int Counter => Finished ? 0 : Read(6);
     internal Vector2 Position => pose.Position;
 
     public void BindNativeItemSlot(int page)
     {
-        if (_address != 0 || page is < 0xd7 or > 0xdb)
+        if (_slot.HasValue || page is < 0xd7 or > 0xdb)
             throw new InvalidOperationException($"ITEM $15 cannot bind page${page:x2}.");
-        _address = page << 8;
-        for (int offset = 0; offset < 0x40; offset++) Write(offset, 0);
+        _slot = new NativeObjectSlotBytes(memory, page << 8);
+        _slot.Value.Clear();
         Write(0, 1);
         Write(1, NativeItemId);
-        pose.WriteTo(memory, _address);
+        pose.WriteTo(memory, _slot.Value.Address);
     }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
@@ -57,13 +57,13 @@ internal sealed class ShovelItemRoomEntity(OracleRuntimeState memory, NativeItem
 
     public void ReleaseNativeItemSlot()
     {
-        if (_address != 0 && !_finished)
-            for (int offset = 0; offset < 0x40; offset++) Write(offset, 0);
+        if (_slot.HasValue && !_finished)
+            _slot.Value.Clear();
         _finished = true;
     }
 
     public void UpdateItemPost() { }
     public void SetTransitionDrawOffset(Vector2 offset) { }
-    private int Read(int offset) => memory.ReadWramByte(_address + offset);
-    private void Write(int offset, int value) => memory.SetWramByte(_address + offset, checked((byte)value));
+    private int Read(int offset) => _slot!.Value.Read(offset);
+    private void Write(int offset, int value) => _slot!.Value.WriteChecked(offset, value);
 }

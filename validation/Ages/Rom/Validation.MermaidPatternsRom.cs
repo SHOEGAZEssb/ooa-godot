@@ -71,8 +71,7 @@ public sealed partial class ValidationRoot
                 if (!chest.Finished)
                 {
                     int address = nativeSlots.Single(pair => ReferenceEquals(pair.Entity, chest)).Address;
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                        .Slots["interaction"][(address - 0xd040) / 256];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (address - 0xd040) / 256);
                     foreach (var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
                         FailIf(Convert.ToInt32(captured.fields[name]) != rom[address+offset],
                             $"Mermaid puzzle chest physical {name} differs.");

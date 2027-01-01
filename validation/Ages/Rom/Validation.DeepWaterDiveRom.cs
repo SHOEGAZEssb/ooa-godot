@@ -104,7 +104,7 @@ public sealed partial class ValidationRoot
                     rom.AdvanceWarpPalette();
                     if (!loaded && rom[0xc2ef]==3)
                     {
-                        var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                        var fields=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0).fields;
                         foreach(var (field,offset) in new (string,int)[] { ("state",4),("substate",5) })
                             FailIf(!fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=rom[0xd000+offset],
                                 $"Source underwater fade {field}: {value}/{rom[0xd000+offset]:x2}.");
@@ -132,7 +132,7 @@ public sealed partial class ValidationRoot
                             System.Math.Min((int)rom[0xc2ff], 31) / 31f), $"{context}: arrival fade offset differs: runtime={_warpFade.Color.A}, native=${rom[0xc2ff]:x2}, mode=${rom[0xc4ab]:x2}, Link=${rom[0xd004]:x2}/${rom[0xd005]:x2}.");
                         if (rom[0xd004] == 1)
                         {
-                            FailIf(CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008] ||
+                            FailIf(OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008] ||
                                 _player.TopDownSwimmingState != (rom[0xcc5d] & 0x0f),
                                 context + ": initialized arrival facing/swimming differs.");
                             if ((rom[0xcc34] & 0x40) != 0)

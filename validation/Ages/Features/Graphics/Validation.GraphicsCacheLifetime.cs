@@ -23,9 +23,10 @@ public sealed partial class ValidationRoot
             (typeof(TerrainShadow), "Definitions"), (typeof(LinkTerrainEffectDatabase), "Packs"),
             (typeof(LinkSquishDatabase), "Packs"), (typeof(GrassDebrisEffect), "Definitions"),
             (typeof(FallingDownHoleEffect), "Definitions"),
-            (typeof(StationaryDebrisEffect), "Definitions"), (typeof(SideScrollBubbleRoomEntity), "Definitions"),
+            (typeof(StationaryDebrisEffect), "Definitions"), (typeof(ShovelDebrisEffect), "Definitions"), (typeof(SideScrollBubbleRoomEntity), "Definitions"),
             (typeof(KillEnemyPuffEffect), "Definitions"), (typeof(BossShadowEffect), "Definitions"),
-            (typeof(BossDeathExplosionEffect), "Definitions"), (typeof(EnemyDeathPuffEffect), "Definitions")
+            (typeof(BossDeathExplosionEffect), "Definitions"), (typeof(EnemyDeathPuffEffect), "Definitions"),
+            (typeof(CompanionRiderVisual), "Sources")
         ];
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons }) WarmFeatureGraphics(game);
         var caches = new List<(string Name, object Cache, int Count)>();
@@ -40,7 +41,7 @@ public sealed partial class ValidationRoot
         Image source = OracleGraphicsCache.LoadImage(path);
         Texture2D font = OracleGraphicsCache.LoadMonochromeFont(path);
         OracleImagePixels pixels = OracleGraphicsCache.GetImagePixels(source);
-        using Image original = OracleGraphicsCache.LoadRawPngForValidation(path);
+        using Image original = LoadRawValidationPng(path);
         ulong expected = OracleGraphicsCache.PixelHash(original);
         for (int repeat = 0; repeat < 8; repeat++)
         {
@@ -73,7 +74,7 @@ public sealed partial class ValidationRoot
             }
             FailIf(!GodotObject.IsInstanceValid(source) || !GodotObject.IsInstanceValid(font),
                 "Cache release must drop its retained references without disposing a reader's still-held resources.");
-            GD.Print("VALIDATION_GRAPHICS_SHUTDOWN cleared=13 feature caches and core graphics; retained readers remain valid.");
+            GD.Print($"VALIDATION_GRAPHICS_SHUTDOWN cleared={featureCaches.Length} feature caches and core graphics; retained readers remain valid.");
         };
         GD.Print("Validated both packs' feature graphics and font retention across eight root exits; final cache release is checked at actual tree shutdown.");
     }
@@ -91,11 +92,24 @@ public sealed partial class ValidationRoot
             foreach (bool _ in menu.PrepareResources()) { }
             _ = TerrainShadow.Load(pack);
             _ = LinkTerrainEffectDatabase.For(pack);
-            Own(new ClinkEffect()).Initialize(pack, Vector2.Zero, false);
+            _ = CompanionRiderVisual.For(pack).Frames();
+            Own(new ClinkEffect()).Initialize(pack, Vector2.Zero, 0);
             Own(new GrassDebrisEffect()).Initialize(pack, Vector2.Zero);
             Own(new RockDebrisEffect()).Initialize(pack, Vector2.Zero);
             Own(new FallingDownHoleEffect()).Initialize(OracleRuntimeState.CreateInitialized(game), pack, Vector2.Zero);
             Own(new StationaryDebrisEffect()).Initialize(pack, Vector2.Zero, 0);
+            foreach (var direction in new[] { Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left })
+            {
+                var chip = Own(new ShovelDebrisEffect());
+                var second = Own(new ShovelDebrisEffect());
+                var memory = OracleRuntimeState.CreateInitialized(game);
+                chip.Initialize(memory, pack, Vector2.Zero, direction);
+                second.Initialize(memory, pack, Vector2.One, direction);
+                FailIf(!ReferenceEquals(chip.CurrentTexture, second.CurrentTexture) ||
+                    chip.NativeDirection != second.NativeDirection || chip.NativeSpeed != second.NativeSpeed ||
+                    chip.NativeRenderOamFlags != second.NativeRenderOamFlags,
+                    "Shovel debris must use the immutable imported definition for its direction and pack.");
+            }
             Own(new EnemyDeathPuffEffect()).Initialize(pack, Vector2.Zero);
             var room = new OracleRoomData(0, 0, 0, 0, 0, 0, new byte[80], new byte[256],
                 OracleGraphicsCache.LoadImage(pack + "gfx/spr_link.png"),
@@ -107,7 +121,7 @@ public sealed partial class ValidationRoot
             {
                 _ = LinkSquishDatabase.For(pack);
                 Own(new KillEnemyPuffEffect()).Initialize(pack, Vector2.Zero, static () => { });
-                Own(new BossShadowEffect()).Initialize(pack, static () => Vector2.Zero, static () => 0, static () => true, 0, 0);
+                Own(new BossShadowEffect()).Initialize(pack, Own(new Node2D()), static () => 0, static () => true, 0, 0);
                 Own(new BossDeathExplosionEffect()).Initialize(pack, Vector2.Zero, 0, static _ => { });
             }
         }

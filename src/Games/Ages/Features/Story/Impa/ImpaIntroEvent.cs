@@ -85,9 +85,9 @@ internal sealed class ImpaIntroEvent :
     // values. Direction advances in the shared path tail, while the
     // retained animation direction and Y/X are sampled by Impa's visitor.
     internal (int Direction, int Y, int X, int AnimationDirection)? NativeFollowerAnimationState =>
-        _followingLinkObjectActive ? (CarriedObjectMotion.DirectionIndex(_followerDirection),
+        _followingLinkObjectActive ? (OracleObjectMath.StrictCardinalDirectionIndex(_followerDirection),
             _followerAnimationPosition.Y, _followerAnimationPosition.X,
-            CarriedObjectMotion.DirectionIndex(_followerAnimationDirection)) : null;
+            OracleObjectMath.StrictCardinalDirectionIndex(_followerAnimationDirection)) : null;
     internal bool CanTransferFollowing =>
         _followingLinkObjectActive &&
         NativeObjectEnabledState.IsRetained(_nativeActorEnabled) &&
@@ -338,8 +338,8 @@ internal sealed class ImpaIntroEvent :
                 record.ToNpcRecord(_record.Group, _record.Room),
                 $"FakeOctorok_{record.Index}", GraphicsHeader: _database.OctorokGraphicsHeader,
                 InitialAnimation: record.InitialAnimation, FixedVisibleFlags: 0x82,
-                LogicalPosition: npc => _fakeOctoroks.Find(state => ReferenceEquals(state.Actor, npc))?.Position
-                    ?? OracleObjectPosition.FromPixels(npc.Position)));
+                Observation: npc => new(1, _fakeOctoroks.Find(state => ReferenceEquals(state.Actor, npc))?.Position
+                    ?? OracleObjectPosition.FromPixels(npc.Position), true)));
             if (child is null) continue;
             var actor = (NpcCharacter)child.Node;
             _fakeOctoroks.Add(new FakeOctorokState(record, actor));
@@ -1590,7 +1590,7 @@ internal sealed class ImpaIntroEvent :
         {
             _followerAnimationDirection = _followerDirection;
             Actor.SetFacingDirection(_followerDirection, restartAnimation: true);
-            c = _database.FollowerInitialOam[CarriedObjectMotion.DirectionIndex(_followerDirection)];
+            c = _database.FollowerInitialOam[OracleObjectMath.StrictCardinalDirectionIndex(_followerDirection)];
         }
 
         var position = OracleObjectPosition.FromPixels(_precisePosition);

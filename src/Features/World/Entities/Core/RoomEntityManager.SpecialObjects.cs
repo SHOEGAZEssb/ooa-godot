@@ -14,10 +14,10 @@ public sealed partial class RoomEntityManager
             return 0xd100;
         for (int slot = 0; slot < ObjectSlotPool.Capacity; slot++)
             if (InteractionSlots.Resolve(slot) is INativeLinkHeldRelation actor && actor.IsHeldBy(player))
-                return 0xd040 + slot * 0x100;
+                return NativeObjectSlotBytes.AddressForPool(NativeObjectPool.Interaction, slot);
         for (int slot = 0; slot < EnemySlotPool.Capacity; slot++)
             if (EnemySlots.At(slot) is INativeLinkHeldRelation enemy && enemy.IsHeldBy(player))
-                return 0xd080 + slot * 0x100;
+                return NativeObjectSlotBytes.AddressForPool(NativeObjectPool.Enemy, slot);
         return null;
     }
 
@@ -79,9 +79,12 @@ public sealed partial class RoomEntityManager
         if (memory.ReadWramByte(0xd140) != 0 && memory.ReadWramByte(0xd141) == 0x14 ||
             memory.ReadWramByte(0xd040) != 0 && memory.ReadWramByte(0xd041) == 0x1e)
             throw new NotSupportedException("INTERAC $14/$1e: reserved tile movement has no transient debug reconstruction.");
-        for(int page=2;page<16;page++)
-            if(memory.ReadWramByte((0xd000+page*0x100)|0x40)!=0 && memory.ReadWramByte((0xd000+page*0x100)|0x41)==0x17)
+        for (int page = 2; page < ObjectSlotPool.Capacity; page++)
+        {
+            var bytes = NativeObjectSlotBytes.ForPool(memory, NativeObjectPool.Interaction, page);
+            if (bytes.Read(0) != 0 && bytes.Read(1) == 0x17)
                 throw new NotSupportedException("dungeonKeySprite.s: INTERAC $17 has no transient debug reconstruction.");
+        }
         _factory.ValidateDebugNativeInteractions(memory);
         ValidateDebugNativeItems(memory);
         if (CompanionRuntimeState.AnyActive(memory) && !_factory.CanReconstructDebugSpecialObject(memory, group, room))

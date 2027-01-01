@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     {
         foreach(var game in new[]{OracleGame.Ages,OracleGame.Seasons})
         foreach(int contact in new[]{0,1,4})
-            WithGameplayCheckpoint(game, (root,_) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session=root._gameplaySession!;
                 var world=session.Entities;
@@ -49,10 +49,10 @@ public sealed partial class ValidationRoot
                 native[part]=1;native[part+1]=PartId.MoblinBoomerang;native[part+9]=ObjectAngle.Up;
                 native.Word(part+0x16,ownerAt);native.Word(part+10,72*256);native.Word(part+12,80*256);
                 actor.UpdateFrame(player,1);native[0xcc00]=1;native.AdvanceParts();
-                var captured = TasObjectSlots.Capture(session,player,true).Slots["part"][0];
+                var captured = TasObjectSlots.CaptureSlot(session,player,true, "part", 0);
                 foreach(var (field,offset) in new (string,int)[]
                 {
-                    ("collision_radius_y",0x26),("collision_radius_x",0x27),("damage",0x28),("var3e",0x3e)
+                    ("collision_radius_y",0x26),("collision_radius_x",0x27),("damage",0x28),("var3e",0x3e),("visible_flags",0x1a)
                 })
                     FailIf(!captured.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[part+offset],
                         $"{game}: actual boomerang {field} differs.");

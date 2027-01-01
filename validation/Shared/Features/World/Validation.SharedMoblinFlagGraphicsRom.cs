@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedMoblinFlagGraphicsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool ages = game == OracleGame.Ages;
                 if (ages) root.LoadDebugRoom(0, 0x09);

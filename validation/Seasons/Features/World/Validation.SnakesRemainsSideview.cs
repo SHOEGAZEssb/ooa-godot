@@ -77,7 +77,7 @@ public sealed partial class ValidationRoot
     {
         ValidateIndependentEnemyStateZeroRng();
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool ages = game == OracleGame.Ages;
                 var session = root._gameplaySession!;
@@ -110,7 +110,7 @@ public sealed partial class ValidationRoot
                     int matched = 0;
                     foreach (var entry in session.Entities.EnemySlots.OccupiedSlots())
                     {
-                        if (entry.Entity is not ITasEnemySlotIdentity { Source: { } identity } || identity.Id != id) continue;
+                        if (entry.Entity is not INativeEnemySlotIdentity { Source: { } identity } || identity.Id != id) continue;
                         int address = 0xd080+entry.Index*256;
                         FailIf(native[address+1] != id || session.Entities.EnemySlots.ReadPublishedEnabled(entry.Entity) != native[address],
                             $"{game} room {group:x}:{room:x2}: original enemy {id:x2} checked enabled differs.");
@@ -168,7 +168,7 @@ public sealed partial class ValidationRoot
                         int state = actor.NativeState;
                         if (actor.Visible)
                         {
-                            var physical=TasObjectSlots.Capture(root._gameplaySession!,s.Link,true).Slots["enemy"][slot];
+                            var physical=TasObjectSlots.CaptureSlot(root._gameplaySession!,s.Link,true, "enemy", slot);
                             FailIf(!physical.fields.TryGetValue("visible_flags",out var draw) || Convert.ToInt32(draw)!=native[at+0x1a],
                                 $"Thwomp actual draw flags {draw}/{native[at+0x1a]}.");
                         }

@@ -30,7 +30,6 @@ internal sealed partial class TargetGhiniCharacter : EnemyCharacter
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room,
         Vector2 position, OracleRandom random, OracleRuntimeState memory, Action? killSpawnedGhinis = null)
     {
-        AssetRoot = record.AssetRoot;
         if (record.SubId != 2) throw new NotSupportedException($"ghini.s: target handler requires ENEMY$17:$02, got ${record.SubId:x2}.");
         Record = record; _room = room; _random = random; _memory = memory;
         _killSpawnedGhinis = killSpawnedGhinis;

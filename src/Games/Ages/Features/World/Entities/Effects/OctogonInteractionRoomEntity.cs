@@ -94,8 +94,7 @@ internal sealed partial class OctogonInteractionRoomEntity : TransitionOffsetNod
             do { direction = _random.Next().Value&7; } while (direction >= 5);
             Angle = (direction-2)&31; Visible = true; ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex; QueueRedraw(); return;
         }
-        var velocity = NativeObjectMovement.Velocity(_memory,NativeBubbleSpeed,Angle);
-        Position = OracleObjectPosition.FromPixels(Position).Add(velocity.YFixed,velocity.XFixed).PrecisePosition;
+        Position = NativeObjectMovement.ApplySpeed(_memory, OracleObjectPosition.FromPixels(Position), NativeBubbleSpeed, Angle).PrecisePosition;
         if ((byte)OracleObjectPosition.HighByte(Position.Y) >= 0xf0) { Delete(); return; }
         Counter1 = (Counter1-1)&255;
         if (Counter1 == 0)
@@ -106,11 +105,9 @@ internal sealed partial class OctogonInteractionRoomEntity : TransitionOffsetNod
         }
         QueueRedraw();
     }
-    internal int NativeRenderOamFlags => (InteractionGraphicsHeaders.For(AssetRoot)
-        .GetInitialOamFlags(_id,NativeSubId) & 0xf8) | _animation.BasePalette;
+    internal int NativeRenderOamFlags => InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(_id,NativeSubId, _animation.BasePalette);
 
-    private void CopyHigh(Vector2 point) => Position = new((byte)OracleObjectPosition.HighByte(point.X)+Position.X-Position.Floor().X,
-        (byte)OracleObjectPosition.HighByte(point.Y)+Position.Y-Position.Floor().Y);
+    private void CopyHigh(Vector2 point) => Position = OracleObjectMath.CopyWrappedPositionHighRetainingFraction(point, Position);
     private void Delete() { Finished = true; Visible = false; }
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) => SetTransitionDrawOffset(offset);
     public override void _Draw()

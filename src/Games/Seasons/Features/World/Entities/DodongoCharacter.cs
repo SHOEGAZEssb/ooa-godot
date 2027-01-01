@@ -25,7 +25,6 @@ internal sealed partial class DodongoCharacter : CarryableBossCharacter
         _world = world;
         _room = room;
         _data = data;
-        AssetRoot = record.AssetRoot;
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), paletteOverrides: data.Palette, positionedOam: true, deferNativeInitialization: true);
         Visible = false;
         Name = "Dodongo";
@@ -207,7 +206,7 @@ internal sealed partial class DodongoCharacter : CarryableBossCharacter
     internal override void Release(int angle) { Angle = angle; base.Release(angle); }
     private void UpdateGrabbed(RoomEntityFrame frame, Action drop)
     {
-        int facing = CarriedObjectMotion.DirectionIndex(frame.Player.FacingVector) * 4;
+        int facing = OracleObjectMath.StrictCardinalDirectionIndex(frame.Player.FacingVector) * 4;
         switch (Substate)
         {
             case 0:

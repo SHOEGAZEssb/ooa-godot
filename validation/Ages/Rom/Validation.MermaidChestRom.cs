@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
                 {
                     int slot = _entities.InteractionSlot(mirror);
                     int at = 0xd040 + slot * 256;
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
                     foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                         FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[at + offset],
                             $"{context}: live boss key mirror {field} differs from original.");

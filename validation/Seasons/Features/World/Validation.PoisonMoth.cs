@@ -81,7 +81,7 @@ public sealed partial class ValidationRoot
                 native.Word(0xd00a, (int)(s.Link.PrecisePosition.Y * 256));
                 native.Word(0xd00c, (int)(s.Link.PrecisePosition.X * 256));
                 native.Word(0xd00e, s.Link.ObjectZFixed);
-                native[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(s.Link.FacingVector);
+                native[0xd008] = (byte)OracleObjectMath.StrictCardinalDirectionIndex(s.Link.FacingVector);
                 foreach (int offset in new[] { 0x20, 0x21, 0x22, 0x23, 0x30, 0x31 })
                     native[0xd000 + offset] = s.Memory.ReadWramByte(0xd000 + offset);
                 native[0xcc6b] = (byte)(blocked ? 1 : 0);
@@ -147,7 +147,7 @@ public sealed partial class ValidationRoot
                         // palette visit (offset 1). The actual native thread
                         // must finish before the following cutscene03 load.
                         var palette = new BraceletRom(s.Room, s.Link.PrecisePosition,
-                            CarriedObjectMotion.DirectionIndex(s.Link.FacingVector), 0xff, game: OracleGame.Seasons);
+                            OracleObjectMath.StrictCardinalDirectionIndex(s.Link.FacingVector), 0xff, game: OracleGame.Seasons);
                         palette.SetNativeByte(0xc4ab, 1); palette.SetNativeByte(0xc4ac, 1);
                         palette.SetNativeByte(0xc2ff, 1);
                         int fade = 0;
@@ -174,7 +174,7 @@ public sealed partial class ValidationRoot
             // handler. Execute the clean ROM's warpTransition6 with the
             // same input and collision map through its steerable arrival.
             var arrival = new BraceletRom(s.Room, s.Link.PrecisePosition,
-                CarriedObjectMotion.DirectionIndex(s.Link.FacingVector), 0xff, game: OracleGame.Seasons);
+                OracleObjectMath.StrictCardinalDirectionIndex(s.Link.FacingVector), 0xff, game: OracleGame.Seasons);
             arrival.LoadSave(s.Save);
             arrival.SetNativeByte(s.Memory.FieldAddress("wLinkAngle"), 8);
             arrival.InitializeWarpArrival(6, 0);
@@ -183,7 +183,7 @@ public sealed partial class ValidationRoot
             {
                 FailIf(s.Link.PrecisePosition != new Vector2(arrival.Word(0xd00c), arrival.Word(0xd00a)) / 256 ||
                     s.Link.ObjectZFixed != unchecked((short)arrival.Word(0xd00e)) ||
-                    CarriedObjectMotion.DirectionIndex(s.Link.FacingVector) != arrival[0xd008] ||
+                    OracleObjectMath.StrictCardinalDirectionIndex(s.Link.FacingVector) != arrival[0xd008] ||
                     s.Memory.ReadWramByte(0xd030) != arrival[0xd030] || s.Link.LinkAnimationCounter != arrival[0xd020],
                     $"warpTransition6 arrival visit{visit}: clone XYZ {s.Link.PrecisePosition}/{s.Link.ObjectZFixed}, " +
                     $"native {arrival.Word(0xd00c):x4}/{arrival.Word(0xd00a):x4}/{arrival.Word(0xd00e):x4}.");

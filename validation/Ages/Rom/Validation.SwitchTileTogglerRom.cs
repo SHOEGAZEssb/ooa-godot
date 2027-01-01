@@ -35,7 +35,7 @@ public partial class ValidationRoot
             }
             void Step(int count = 1) => StepSomariaMotionRom(rom,count,batch,afterUpdate:() => {
                 rom.AdvanceTileGraphics();
-                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][_entities.InteractionSlot(rail)];
+                var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", _entities.InteractionSlot(rail));
                 FailIf(!captured.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[0xd240],
                     "Native rail translator allocation byte differs.");
                 FailIf(SomariaPrivate<bool>(rail,"_initialized") != (rom[0xd244] == 1) ||

@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateTokaySecret()
     {
-        var codec = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot);
+        var codec = LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot);
         var save = OracleSaveData.CreateStandardGame(OracleGame.Ages);
         save.WriteWramByte(AgesWramAddress.wUnappraisedRingsEnd, 0x34);
         save.WriteWramByte(0xc601, 0x12);
@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
         _saveData.WriteWramByte(AgesWramAddress.wUnappraisedRingsEnd, 0x34);
         _saveData.WriteWramByte(0xc601, 0x12);
         var database = new WildTokayGameDatabase();
-        var texts = new TokayInteractionDatabase();
+        var texts = TokayInteractionDatabase.Shared;
         _saveData.SetGlobalFlag(database.FinishedGameFlag);
         _saveData.SetGlobalFlag(database.BeganSecretFlag, value: false);
         _saveData.SetGlobalFlag(database.DoneSecretFlag, value: false);

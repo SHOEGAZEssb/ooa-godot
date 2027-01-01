@@ -3,7 +3,7 @@ namespace Oracles;
 
 /// <summary>ENEMY_TEKTITE $30: tektite.s states $08-$0b, including the
 /// separate crouch, ready and launch updates and signed 8.8 jump integration.</summary>
-internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource, ISwitchHookEnemy
+internal partial class TektiteCharacter : SwitchHookEnemyCharacter, ITerrainShadowSource
 {
     internal override bool InitializationPending => State == TektiteState.Uninitialized;
 
@@ -49,7 +49,6 @@ internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource, 
     internal int ZFixed => _zFixed;
     internal int ZHigh => _zFixed >> 8;
     internal int SpeedZ => _speedZ;
-    internal int SwitchHookSubstate { get; private set; }
     internal override bool NativeCollisionEnabled => base.NativeCollisionEnabled && State != TektiteState.SwitchHook;
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + new Vector2(0, ZHigh);
 
@@ -84,9 +83,7 @@ internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource, 
         switch (State)
         {
             case TektiteState.SwitchHook:
-                if (SwitchHookSubstate == 0) SwitchHookSubstate = 1;
-                else if (SwitchHookSubstate == 3 &&
-                    OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, 0x20))
+                if (AdvanceHookLanding(ref _speedZ))
                     EnterWaitingAfterLanding();
                 QueueRedraw();
                 return;
@@ -142,24 +139,9 @@ internal partial class TektiteCharacter : EnemyCharacter, ITerrainShadowSource, 
         ShowWithTerrainEffects(ObjectDrawPriority.BehindLinkZIndex);
     }
 
-    public bool SwitchHookHeld => GodotObject.IsInstanceValid(this) && !IsDead &&
-        !DiedInHazard && State == TektiteState.SwitchHook && SwitchHookSubstate < 3;
-    public Vector2 SwitchHookPosition => Position;
-    public void BeginSwitchHook(Vector2 linkPosition)
-    {
-        KnockbackCounter = 0;
-        KnockbackAngle = OracleObjectMovement.Shared.RelativeAngle(Position.Floor(), linkPosition.Floor()) ^ ObjectAngle.HalfTurn;
-        State = TektiteState.SwitchHook;
-        SwitchHookSubstate = 0;
-    }
-    public void CopySwitchHookPosition(Vector2 position, int zHigh)
-    {
-        Position = position.Floor() + Position - Position.Floor();
-        _zFixed = (zHigh << 8) | (_zFixed & 0xff);
-        QueueRedraw();
-    }
-    public void SwapSwitchHook() => SwitchHookSubstate = 2;
-    public void ReleaseSwitchHook() { if (SwitchHookHeld) SwitchHookSubstate = 3; }
+    private protected override bool HookStateActive => State == TektiteState.SwitchHook;
+    private protected override int HookZFixed { get => _zFixed; set => _zFixed = value; }
+    private protected override void EnterSwitchHookState() => State = TektiteState.SwitchHook;
 
     internal ScreenTransitionPresentation PrepareForScreenTransition()
     {

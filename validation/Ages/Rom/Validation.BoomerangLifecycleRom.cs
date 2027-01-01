@@ -160,10 +160,10 @@ public sealed partial class ValidationRoot
                             _entities.BoomerangParent.Parameter != rom[parent + 0x21]),
                         context + ": parent throw pose counter/parameter/lifetime differs.");
                     FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256.0f, rom.Word(0xd00a) / 256.0f) ||
-                        CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008] ||
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008] ||
                         !sounds.Requests.Where(id => id is SoundId.SndBoomerang or SoundId.SndClink)
                             .SequenceEqual(rom.Sounds.Where(id => id is SoundId.SndBoomerang or SoundId.SndClink)),
-                        $"{context}: Link movement lock/facing/sound differs: runtime={_player.PrecisePosition}/dir{CarriedObjectMotion.DirectionIndex(_player.FacingVector)}, native={rom.Word(0xd00c) / 256f},{rom.Word(0xd00a) / 256f}/dir{rom[0xd008]}.");
+                        $"{context}: Link movement lock/facing/sound differs: runtime={_player.PrecisePosition}/dir{OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector)}, native={rom.Word(0xd00c) / 256f},{rom.Word(0xd00a) / 256f}/dir{rom[0xd008]}.");
                     if (airborne || raft || minecart)
                     {
                         FailIf(_player.TopDownAirborne != (rom[0xcc5c] != 0) ||
@@ -194,7 +194,7 @@ public sealed partial class ValidationRoot
                 // five ordinary native ITEM_BOMB $03 children fill the actual
                 // dynamic pool. Failed throws must clear both movement bits
                 // and the start signal, then require another button edge.
-                var bombs = new BombDatabase(AgesGameContent.AssetRoot).Data;
+                var bombs = BombDatabase.For(AgesGameContent.AssetRoot).Data;
                 for (int index = 0; index < 5; index++)
                 {
                     _entities.Spawn<BombEffect>(new BombSpawn(_player, bombs, 0, _ => { }));

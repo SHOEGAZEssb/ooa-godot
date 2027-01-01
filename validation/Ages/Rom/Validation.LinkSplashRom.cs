@@ -115,8 +115,7 @@ public sealed partial class ValidationRoot
         for (int index = 0; index < effects.Length; index++)
         {
             var effect = effects[index]; int slot = slots[index];
-            var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                .Slots["interaction"][(slot >> 8) - 0xd0];
+            var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (slot >> 8) - 0xd0);
             foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2),
                 ("state", 4), ("visible_flags", 0x1a) })
                 FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[slot+offset],

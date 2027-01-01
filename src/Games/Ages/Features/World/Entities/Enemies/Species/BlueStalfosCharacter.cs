@@ -33,7 +33,6 @@ internal sealed partial class BlueStalfosCharacter : EnemyCharacter, ITerrainSha
     internal void Initialize(ImportedEnemyDefinition record, Vector2 position, BlueStalfosEnvironment world,
         int parentSlot = -1, int z = 0)
     {
-        AssetRoot = record.AssetRoot;
         if (record.Id != AgesEnemyId.BlueStalfos || record.SubId is < 0 or > 3)
             throw new NotSupportedException($"blueStalfos.s: ENEMY${record.Id:x2}:${record.SubId:x2}.");
         Record = record; _world = world; ParentSlot = parentSlot; ZFixed = z;
@@ -83,7 +82,7 @@ internal sealed partial class BlueStalfosCharacter : EnemyCharacter, ITerrainSha
     }
     private bool DecCounter1() { Counter1 = (Counter1 - 1) & 255; return Counter1 == 0; }
     private void Move() => Position = ApplyMovementSpeed(OracleObjectPosition.FromPixels(Position), Speed, Angle).PrecisePosition;
-    private void CopyHigh(Vector2 position) => Position = position.Floor() + Position - Position.Floor();
+    private void CopyHigh(Vector2 position) => Position = OracleObjectMath.CopyPositionHighRetainingFraction(position, Position);
     private void UpdateMain(Vector2 target)
     {
         var state = _data.State;

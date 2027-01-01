@@ -53,7 +53,7 @@ public sealed partial class ValidationRoot
                 FailIf(cane.Parent!.Parameter != rom[0xd221] || Private<int>(cane.Parent, "_counter") != rom[0xd220],
                     $"{context}: parent parameter/counter runtime=${cane.Parent.Parameter:x2}/{Private<int>(cane.Parent, "_counter")}, ROM=${rom[0xd221]:x2}/{rom[0xd220]}.");
             FailIf((cane.Weapon != null) != (rom[0xd600] != 0), $"{context}: reserved ITEM$04 lifetime differs.");
-            var sampled = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["item"][0];
+            var sampled = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "item", 0);
             FailIf(sampled.occupied != (rom[0xd600] != 0), $"{context}: TAS physical D600 occupancy differs.");
             if (sampled.occupied == true)
                 FailIf(!Equals(sampled.fields["id"], (int)rom[0xd601]) || !Equals(sampled.fields["subid"], (int)rom[0xd602]) ||
@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
                     $"{context}: weapon state/position/Z/radius/collision runtime={weapon.State}/{weapon.Position}/{weapon.ZHigh}/{weapon.Radius}/${weapon.Collision:x2}, ROM={rom[0xd604]}/{expected}/{unchecked((sbyte)rom[0xd60f])}/{rom[0xd627]},{rom[0xd626]}/${rom[0xd624]:x2}.");
             }
             FailIf(_player.Position != new Vector2(rom[0xd00d], rom[0xd00b]) ||
-                CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008],
+                OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008],
                 $"{context}: Link position/facing differs.");
             var blocks = _entities.EntityAdapters<SomariaBlockRoomEntity>()
                 .Where(entity => !entity.Finished).OrderBy(_entities.DynamicItemSlotOf).ToArray();
@@ -187,7 +187,7 @@ public sealed partial class ValidationRoot
         }
         if (scenario == "full-pool")
         {
-            var data = new BombDatabase(AgesGameContent.AssetRoot).Data;
+            var data = BombDatabase.For(AgesGameContent.AssetRoot).Data;
             for (int i = 0; i < 4; i++)
             {
                 _entities.Spawn<BombEffect>(new BombSpawn(_player, data, 0, _ => { }));

@@ -40,16 +40,7 @@ internal sealed class TokayShopDatabase
 
     private void LoadConstants()
     {
-        GeneratedTable table = GeneratedTable.Load(
-            AgesGameContent.AssetRoot + "objects/tokay_shop_constants.tsv",
-            new GeneratedTableSchema(
-                "Tokay shop constants",
-                GeneratedTableKeySemantics.Unique,
-                ["key", "value"],
-                ["key"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in table.Rows)
-            _constants.Add(row.RequiredString(0), row.Decimal(1));
+        GeneratedTable.AddDecimalConstants(AgesGameContent.AssetRoot + "objects/tokay_shop_constants.tsv", "Tokay shop constants", _constants);
     }
 
     private void LoadPlacements()

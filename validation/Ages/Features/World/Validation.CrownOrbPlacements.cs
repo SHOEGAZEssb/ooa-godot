@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
     {
         // PART_ORB $03:$00 source placements. Isolate their projectile
         // consumer from the separately checked shooter item parent.
-        var seeds = new SeedSatchelDatabase(AgesGameContent.AssetRoot);
+        var seeds = SeedSatchelDatabase.For(AgesGameContent.AssetRoot);
         FailIf(!seeds.TryGet(ItemId.EmberSeed, out var ember), "Missing Ember Seed data.");
         foreach (var test in new (int Room, int Packed, Vector2 Origin, Vector2I Direction)[]
         {

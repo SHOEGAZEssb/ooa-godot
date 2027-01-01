@@ -48,14 +48,17 @@ internal sealed class TasReplayCapture : IDisposable
     internal byte Held => _held;
     internal byte Pressed => _pressed;
     internal bool CaptureObjectSlots { get; }
+    internal bool IncludeRawSlots { get; }
     internal TasRawSlotCache? RawSlotCache { get; }
     internal bool CaptureSlotsForNextUpdate => CaptureObjectSlots && _updateCount >= _firstSlotUpdate;
 
     internal TasReplayCapture(string input, string output, bool capturePixels, bool captureObjectSlots = false,
         int firstCaptureFrame = 0, int firstSlotUpdate = 0, bool livePlayback = false,
-        bool fullSlotRows = false, Func<string?>? liveInput = null)
+        bool fullSlotRows = false, Func<string?>? liveInput = null, bool projectionOnlySlots = false)
     {
         DisplayFrames = capturePixels || livePlayback;
+        if (projectionOnlySlots && (!captureObjectSlots || DisplayFrames || fullSlotRows || liveInput is not null))
+            throw new ArgumentException("Projection-only slots require a compact headless object-state capture.");
         if (firstCaptureFrame < 0 || !DisplayFrames && firstCaptureFrame != 0)
             throw new ArgumentOutOfRangeException(nameof(firstCaptureFrame));
         if (firstSlotUpdate < 0 || firstSlotUpdate != 0 && (!capturePixels || !captureObjectSlots || firstCaptureFrame == 0))
@@ -65,7 +68,8 @@ internal sealed class TasReplayCapture : IDisposable
         Directory.CreateDirectory(output);
         _output = output;
         CaptureObjectSlots = captureObjectSlots;
-        RawSlotCache = captureObjectSlots ? new TasRawSlotCache() : null;
+        IncludeRawSlots = !projectionOnlySlots;
+        RawSlotCache = captureObjectSlots && IncludeRawSlots ? new TasRawSlotCache() : null;
         _compactSlotRows = captureObjectSlots && !DisplayFrames && !fullSlotRows;
         _liveInput = liveInput;
         if (liveInput is null) _input = File.OpenText(input);

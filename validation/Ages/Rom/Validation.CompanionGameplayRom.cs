@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
             var rom = new CompanionRom(id, position, 2, _currentRoom);
             rom.WaitForMount(_player.PrecisePosition);
             rom[0xd01a] = 0xc1; // ordinary Link after linkState0.
-            int saveWrites = _saveWriteRequests;
+            int saveWrites = SaveWriteRequests;
             int update = 0;
             int previousAir = 0;
             bool finalized = false;
@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
                 if (!riding && rom[0xd001]==0 && rom[0xd004]==1 &&
                     (rom[0xcc5c]==0x81 || finalized && rom[0xcc5c]==0x82 || previousAir != 0 && rom[0xcc5c]==0))
                 {
-                    var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0];
+                    var physical = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0);
                     foreach(var (field,offset) in new (string,int)[] { ("var33",0x33),("visible_flags",0x1a),("collision_type",0x24) })
                         FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[0xd000+offset],
                             $"Dismounted companion Link's actual retained {field} differs at update {update}: sampled={value ?? "missing"} clone={_runtimeState.ReadWramByte(0xd000+offset):x2} rom={rom[0xd000+offset]:x2} visibilityPublished={_player.NativeLinkVisibilityPublished} id={_player.NativeDispatchId} state={_player.NativeDispatchState}.");
@@ -85,7 +85,7 @@ public sealed partial class ValidationRoot
                         _player.NativeDispatchSpeed(1) != rom[0xd010],
                         $"Companion ${id:x2} locked arc update {update}: physical motion differs from native.");
                 FailIf(_saveData.ReadWramByte(0xc638) != rom[0xc638] ||
-                    _saveData.ReadWramByte(0xc639) != rom[0xc639] || _saveWriteRequests != saveWrites,
+                    _saveData.ReadWramByte(0xc639) != rom[0xc639] || SaveWriteRequests != saveWrites,
                     $"Companion ${id:x2} mount update {update}: live save bytes $c638/$c639 must match native mounting without committing a file.");
             }
             void Step(int count, Vector2 movement = default, bool dismount = false, bool blocked = false)
@@ -164,7 +164,7 @@ public sealed partial class ValidationRoot
                 {
                     rom.Update(CompanionMovement.AngleForInput(movement)); update++;
                     FailIf(Position() != rom.Position || Direction() != rom[0xd108] || _player.Position != rom.LinkPixels ||
-                        CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008],
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008],
                         $"ROM companion ${id:x2} gameplay update {update}, wall={wall}, batch={batched}: native={rom.Position}/{rom.LinkPixels}/dir{rom[0xd108]}, runtime={Position()}/{_player.Position}/dir{Direction()}.");
                     FailIf(!_player.CompanionRideActive || !((IPlayerRideableRoomEntity)actor).LinkRiding,
                         "Ground movement lost mounted Link ownership.");

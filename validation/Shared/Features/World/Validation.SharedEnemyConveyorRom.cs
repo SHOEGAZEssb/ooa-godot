@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
                         }
                         else fixture.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                         native.SetNativeByte(rooms.RuntimeState.FieldAddress("wLinkAngle"), 0xff);
-                        native[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(player.FacingVector);
+                        native[0xd008] = (byte)OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector);
                         native.AdvanceEnemies(world.FrameCounter);
                         Vector2 expected = new(native.Word(0xd08c) / 256f, native.Word(0xd08a) / 256f);
                         Vector2 displacement = (Vector2)OracleObjectMath.StrictCardinalVector(angle) * ((scrolling ? 1 : visit) * 0.5f);

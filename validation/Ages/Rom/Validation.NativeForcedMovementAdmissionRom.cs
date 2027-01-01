@@ -52,13 +52,13 @@ public sealed partial class ValidationRoot
                     rom.UpdateGameplay(0, inputDown ? 0x80 : 0, inputDown ? 0x10 : 0xff, ++update);
                     string context = $"Link state$0b {gate.Field}=${gate.Value:x2} update{update} batch={batched}";
                     FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f) ||
-                        CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008] ||
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008] ||
                         _player.NativeForcedMovementActive != (rom[0xd004] == 0x0b) ||
                         _runtimeState.ReadField("wLinkForceState") != rom[0xcc4f],
                         $"{context}: request/selected state, facing or fixed position differs (XY={_player.PrecisePosition}/{rom.Word(0xd00c) / 256f},{rom.Word(0xd00a) / 256f}, native=${rom[0xd004]:x2}:${rom[0xd005]:x2}).");
                     if (repeatedRequest && rom[0xd004] == 0x0b && rom[0xd005] == 0)
                     {
-                        var actual = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                        var actual = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
                         foreach (var (field, offset) in new (string, int)[] { ("speed",0x10), ("angle",9), ("var33",0x33) })
                             FailIf(!actual.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[0xd000 + offset],
                                 $"{context}: selected state$0b before entry must retain the actual {field}.");

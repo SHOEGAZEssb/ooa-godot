@@ -11,22 +11,20 @@ internal sealed class ItemDropProducerRoomEntity(
         IUpdatesDuringRoomEntityFreeze, INativeEnemyCounter1RoomEntity, INativeEnemySlotRoomEntity
 {
     private bool _outcomeTaken;
-    private int _slotAddress;
+    private NativeObjectSlotBytes? _slot;
 
     public void BindEnemySlot(int slot, Func<int, IRoomEntity?> resolve)
     {
-        _slotAddress = 0xd080 + slot * 0x100;
+        _slot = NativeObjectSlotBytes.ForPool(memory, NativeObjectPool.Enemy, slot);
         // objectLoading.s publishes the checked placement index in enabled's
         // high nibble; the low lifecycle bits are changed by room scrolling.
-        memory.SetWramByte(_slotAddress, (byte)(1 | (killableEnemyIndex << 4)));
+        _slot.Value.Write(0, 1 | (killableEnemyIndex << 4));
     }
 
     public void ReleaseEnemySlot()
     {
-        if (_slotAddress == 0) return;
-        for (int offset = 0; offset < 0x40; offset++)
-            memory.SetWramByte(_slotAddress + offset, 0);
-        _slotAddress = 0;
+        _slot?.Clear();
+        _slot = null;
     }
 
     public bool Finished => Entity.Finished;

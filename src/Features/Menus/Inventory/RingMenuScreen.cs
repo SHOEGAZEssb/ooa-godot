@@ -65,19 +65,7 @@ public partial class RingMenuScreen : Node2D
     internal int RequestedPage => PageTransitionActive ? _transitionPage : Page;
     internal int SelectedListRing => PageTransitionActive
         ? _transitionPage * 16 + _transitionCursor : Page * 16 + ListCursor;
-    internal ulong BackgroundHashForValidation { get; private set; }
-    internal Vector2I BackgroundSizeForValidation => _background is null
-        ? Vector2I.Zero
-        : new Vector2I(_background.GetWidth(), _background.GetHeight());
-    internal float BackgroundAlphaForValidation(Vector2I point)
-    {
-        if (_background is null || point.X < 0 || point.X >= _background.GetWidth() ||
-            point.Y < 0 || point.Y >= _background.GetHeight())
-        {
-            throw new ArgumentOutOfRangeException(nameof(point));
-        }
-        return _background.GetImage().GetPixel(point.X, point.Y).A;
-    }
+    internal Texture2D? BackgroundTexture => _background;
     internal string DisplayedRingNameForValidation => _ringName;
     internal Vector2 ListCursorPositionForValidation => ListCursorPosition(ListCursor);
     internal Vector2 RingNamePositionForValidation => RingNamePosition(_ringName.Length);
@@ -590,7 +578,6 @@ public partial class RingMenuScreen : Node2D
                     signedAddressing: false);
             }
         }
-        BackgroundHashForValidation = OracleGraphicsCache.PixelHash(output);
         _background = ImageTexture.CreateFromImage(output);
     }
 

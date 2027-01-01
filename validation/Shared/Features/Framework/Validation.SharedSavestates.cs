@@ -165,7 +165,7 @@ public sealed partial class ValidationRoot
             "Native debug slot paths must preserve existing Ages files and isolate Seasons.");
 
         var app = new ApplicationValidationFixture(root);
-        int retailWrites = root._saveWriteRequests, debugWrites = root.DebugStateWrites;
+        int retailWrites = root.SaveWriteRequests, debugWrites = root.DebugStateWrites;
         root._Input(new InputEventKey { Pressed = true,PhysicalKeycode = Key.Key7,ShiftPressed = true });
         FailIf(root.DebugStateWrites != debugWrites + 1 || !root._scene.RoomDebug.Text.Contains("S7 SAVED",StringComparison.Ordinal),
             "Shift+number must capture through the same actual application input path in both games.");
@@ -203,7 +203,7 @@ public sealed partial class ValidationRoot
         var actualRandom = root._random.CaptureState();
         var actualEntities = entities.CaptureDebugState();
         FailIf(engine.Active || engine.Menus.Pause.IsLeased || ReferenceEquals(engine,restoredEngine) || !restoredEngine.Active ||
-            !root._scene.RoomDebug.Text.Contains("S7 LOADED",StringComparison.Ordinal) || root._saveWriteRequests != retailWrites ||
+            !root._scene.RoomDebug.Text.Contains("S7 LOADED",StringComparison.Ordinal) || root.SaveWriteRequests != retailWrites ||
             rooms.ActiveGroup != captured.Group || rooms.CurrentRoom.Id != captured.Room ||
             player.PrecisePosition != captured.PlayerPosition || player.FacingVector != captured.PlayerFacing ||
             rooms.RuntimeState.ReadWramByte(0xc123) != 0xab || !rooms.SaveData.Serialize().AsSpan().SequenceEqual(expectedSave) ||
@@ -233,7 +233,7 @@ public sealed partial class ValidationRoot
         app.Step(4,Vector2.Zero,batched:batched);
         FailIf(restoredEngine.StatusBar.DisplayedHealth==7,
             $"{game}: releasing the restored native status gate must resume health updates.");
-        FailIf(!restoredEngine.Active || restoredEngine.Menus.Pause.IsLeased || root._saveWriteRequests != retailWrites,
+        FailIf(!restoredEngine.Active || restoredEngine.Menus.Pause.IsLeased || root.SaveWriteRequests != retailWrites,
             "The reconstructed native session must resume ordinary updates without a stale modal or disk write.");
         app.Step(1,Vector2.Zero,held:["debug_flags"],pressed:["debug_flags"],batched:batched);
         FailIf(!restoredEngine.Menus.Flags.IsActive || !root.DebugFlagMenuOpen || !restoredEngine.Menus.Pause.IsLeased,

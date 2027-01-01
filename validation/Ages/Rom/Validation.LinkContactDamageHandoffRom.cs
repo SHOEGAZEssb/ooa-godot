@@ -70,14 +70,14 @@ public sealed partial class ValidationRoot
                         context + ": fixed movement/recoil/invincibility/retained Sword differs.");
                     if (gate == "normal" && outcome == 0 && rom[0xd02d] != 0 && rom[0xd004] == 1)
                     {
-                        var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                        var physical=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0).fields;
                         foreach(var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("collision_type",0x24) })
                             FailIf(!physical.TryGetValue(field,out var value) || Convert.ToInt32(value)!=rom[0xd000+offset],
                                 context + $": original recoil retains {field} {value}/{rom[0xd000+offset]}.");
                     }
                     if (underwater && rom[0xd02d] > 0 && rom[0xd004] == 1)
                     {
-                        var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                        var physical = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0).fields;
                         FailIf(!physical.TryGetValue("var3e",out var impulse) || Convert.ToInt32(impulse) != rom[0xd03e],
                             context + ": original grounded recoil retains actual Mermaid impulse before its velocity row.");
                     }

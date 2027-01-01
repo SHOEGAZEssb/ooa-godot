@@ -52,8 +52,7 @@ public sealed partial class ValidationRoot
                     $"INTERAC$0f native movement/animation/deletion differs on update{updates}.");
                 if (!effect.Finished)
                 {
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                        .Slots["interaction"][_entities.InteractionSlot(effect)];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", _entities.InteractionSlot(effect));
                     foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4),
                         ("speed",0x10), ("visible_flags",0x1a), ("anim_counter",0x20), ("anim_parameter",0x21) })
                         FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[slot + offset],

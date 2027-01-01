@@ -333,8 +333,8 @@ public sealed partial class ValidationRoot
         var spriteTimer = System.Diagnostics.Stopwatch.StartNew();
         for (int repeat = 0; repeat < 256; repeat++)
         {
-            using Texture2D fixedFrame = OracleOamCompositor.BuildOamTextureUncachedForValidation(source, oam, 0, 1);
-            var positioned = OracleOamCompositor.BuildPositionedOamTextureUncachedForValidation(source, oam, 0, 1, null, true);
+            using Texture2D fixedFrame = BuildUncachedOamTexture(source, oam, 0, 1);
+            var positioned = BuildUncachedPositionedOamTexture(source, oam, 0, 1, null, true);
             positioned.Texture.Dispose();
         }
         spriteTimer.Stop();

@@ -47,7 +47,6 @@ internal partial class SparkCharacter : EnemyCharacter
         OracleRoomData room,
         Vector2 position, OracleRandom random)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         _room = room;
         _random = random;

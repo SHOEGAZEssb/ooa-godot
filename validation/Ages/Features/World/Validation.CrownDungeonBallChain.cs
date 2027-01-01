@@ -7,7 +7,7 @@ public partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateCrownDungeonBallChainSeeds()
     {
-        var seeds = new SeedSatchelDatabase(AgesGameContent.AssetRoot);
+        var seeds = SeedSatchelDatabase.For(AgesGameContent.AssetRoot);
         var shooter = SeedShooterRecord.Load(AgesGameContent.AssetRoot);
         var random = CaptureOracleRandomForValidation();
         foreach (bool batch in new[] { false, true })
@@ -159,7 +159,7 @@ public partial class ValidationRoot
         var target = new SpikedBallRoomEntity(head, _ => { });
         head.UpdateFrame(new(64,100));
         var effects = new List<RoomEntitySpawn>();
-        var seeds = new SeedSatchelDatabase(AgesGameContent.AssetRoot);
+        var seeds = SeedSatchelDatabase.For(AgesGameContent.AssetRoot);
         foreach (int item in new[] { 0x20,0x21,0x22,0x23,0x24 })
         {
             FailIf(!seeds.TryGet(item, out var seed), $"Missing seed ${item:x2}.");

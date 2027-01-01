@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
                         script.Counter >= 0 && script.Counter != rom[0xd246] ||
                         (puffs.Count != 0) != nativePuff,
                         $"{game} {predicate}, update {tick}: native chest slot ${rom[0xd240]:x2}, counter {script.Counter}/{rom[0xd246]}, puff {puffs.Count}/{nativePuff}.");
-                    var slot = TasObjectSlots.Capture(session, root._scene.Player, true).Slots["interaction"][2];
+                    var slot = TasObjectSlots.CaptureSlot(session, root._scene.Player, true, "interaction", 2);
                     FailIf(slot.occupied != true, "Shared trigger chest physical allocation was not captured.");
                     foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("counter1", 6), ("counter2", 7) })
                         FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[0xd240 + offset],

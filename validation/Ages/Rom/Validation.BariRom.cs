@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
                     int address = 0xd080 + slot * 256;
                     if (enemy.Visible && !enemy.InitializationPending)
                     {
-                        var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["enemy"][slot];
+                        var physical = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "enemy", slot);
                         FailIf(!physical.fields.TryGetValue("visible_flags",out var draw) || Convert.ToInt32(draw)!=rom[address+0x1a],
                             $"Bari slot {slot} update {update}: actual draw flags {draw}/{rom[address+0x1a]}.");
                     }

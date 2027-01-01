@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
             {
                 int slot = 0xd240 + index * 0x100;
                 var actor=placed.Single(n=>n.Npc.BaseRecord.X==xs[index]&&n.Npc.BaseRecord.Y==ys[index]);
-                var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][index+2].fields;
+                var physical=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", index+2).fields;
                 foreach(var (field,offset) in new (string,int)[]{("enabled",0),("id",1),("subid",2),("state",4)})
                     FailIf(!physical.TryGetValue(field,out var value)||Convert.ToInt32(value)!=rom[slot+offset],
                         $"Palace source allocation {field} differs slot {index+2}.");

@@ -23,7 +23,8 @@ internal sealed partial class DungeonSpinnerArrowRoomEntity : TransitionOffsetNo
     internal int NativeAngle => _red ? 8 : 0;
     internal int NativeAnimationCounter => _initialized ? _animation.RemainingUpdates : 0;
     internal int NativeAnimationParameter => _initialized ? _animation.CurrentParameter : 0;
-    internal byte NativeVisibleFlags { get; private set; }
+    // fixed source draw bucket; scroll rejection clears the same local visibility.
+    internal byte NativeVisibleFlags => (byte)(_initialized && Visible ? 0x82 : 0);
     internal int NativeRenderOamFlags => _red ? 5 : 4;
 
     internal DungeonSpinnerArrowRoomEntity(DungeonSpinnerRoomEntity parent,DungeonInteractionVisual visual)
@@ -50,7 +51,7 @@ internal sealed partial class DungeonSpinnerArrowRoomEntity : TransitionOffsetNo
             // spinner_subid02 state0 uses H=D while copying angle, so the
             // fresh child's zero angle survives. Its state1 fallthrough then
             // selects animation3 immediately when the parent angle is$08.
-            _initialized = true; NativeVisibleFlags = 0x82; Visible = true;
+            _initialized = true; Visible = true;
         }
         if (_red != _parent.Red)
         {
@@ -58,13 +59,6 @@ internal sealed partial class DungeonSpinnerArrowRoomEntity : TransitionOffsetNo
             _animation.SetAnimation(_red ? 3 : 2);
         }
         _animation.Advance(); QueueRedraw();
-    }
-    internal override void ClearNativeScrollVisibility()
-    {
-        // the outgoing native draw boundary clears the complete visible byte.
-        // state1 only advances the animation; it never reasserts visibility.
-        NativeVisibleFlags = 0;
-        base.ClearNativeScrollVisibility();
     }
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) => SetTransitionDrawOffset(offset);
     public override void _Draw()

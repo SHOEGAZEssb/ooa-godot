@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedKeeseFlightRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var room = root._gameplaySession!.Rooms.CurrentRoom;
                 var database = KeeseDatabase.For(room.AssetRoot);

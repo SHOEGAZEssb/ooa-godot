@@ -93,7 +93,7 @@ internal sealed class OctogonRoomEntity(OctogonCharacter actor,OctogonRoomEnviro
     public SeedHitResult ApplySeedHit(Rect2 bounds,Vector2 origin,int item,ICollection<RoomEntitySpawn> spawns)
     {
         if (item == ItemId.MysterySeed) throw new InvalidOperationException("Octogon requires Mystery's live collision type.");
-        return new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(item,out var seed) ? ApplySeedCollision(bounds,origin,seed,seed.Collision&31,spawns).Effect : SeedHitResult.None;
+        return SeedSatchelDatabase.For(AgesGameContent.AssetRoot).TryGet(item,out var seed) ? ApplySeedCollision(bounds,origin,seed,seed.Collision&31,spawns).Effect : SeedHitResult.None;
     }
     public SeedCollisionResponse ApplySeedCollision(Rect2 bounds,Vector2 origin,SeedRecord seed,int collision,ICollection<RoomEntitySpawn> spawns)
     {

@@ -11,14 +11,15 @@ internal partial class NativeStaticAccessoryRoomEntity : TransitionOffsetNode2D,
     private readonly int _subid, _animationCounter, _animationParameter;
     private readonly int _renderPalette;
     internal int NativeRenderOamFlags =>
-        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(AgesInteractionId.Accessory,_subid) & 0xf8) | _renderPalette;
+        InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(AgesInteractionId.Accessory,_subid, _renderPalette);
     private readonly Texture2D _texture;
     private readonly Vector2 _frameOffset;
     private int _z;
     public Node2D Node => this;
     public bool Finished => _native.Finished;
     internal bool Active => !Finished;
-    internal Vector2I CurrentAnimationTextureSize => new(_texture.GetWidth(), _texture.GetHeight());
+    internal Texture2D CurrentTexture => _texture;
+    internal Vector2I CurrentAnimationTextureSize => new(CurrentTexture.GetWidth(), CurrentTexture.GetHeight());
     public bool NativeInitializationPending => _native.Pending;
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => _native.PendingGraphicsHeader;
@@ -65,7 +66,7 @@ internal partial class NativeStaticAccessoryRoomEntity : TransitionOffsetNode2D,
     public override void _Draw()
     {
         if (!Finished && Visible)
-            DrawTexture(_texture, _frameOffset + _parent.SourceOamWrapOffset + new Vector2(0, _z) + TransitionDrawOffset);
+            DrawTexture(CurrentTexture, _frameOffset + _parent.SourceOamWrapOffset + new Vector2(0, _z) + TransitionDrawOffset);
     }
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) => SetTransitionDrawOffset(offset);
 }

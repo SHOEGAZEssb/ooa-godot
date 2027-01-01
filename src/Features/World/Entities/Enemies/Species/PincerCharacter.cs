@@ -39,7 +39,6 @@ internal sealed partial class PincerCharacter : EnemyCharacter,ITerrainShadowSou
     internal void Initialize(ImportedEnemyDefinition record,PincerBehaviorProfile profile,Vector2 position,OracleRandom random,
         Func<bool> spawn,Action<Vector2,ICollection<RoomEntitySpawn>> dig,Func<PincerCharacter?>? parent=null)
     {
-        AssetRoot = record.AssetRoot;
         _profile = profile;
         Record=record;_random=random;_spawn=spawn;_dig=dig;_parent=parent;
         InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);Visible=false;

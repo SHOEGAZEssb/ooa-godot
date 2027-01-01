@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
             !visibility.ShouldShow(fairyRecord, predicateSave, runtime),
             "The room 0:83 Great Fairy did not appear for linked + D2.");
 
-        var linkedNpcs = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot);
+        var linkedNpcs = LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot);
         LinkedGameNpcDatabaseRecord fairyData =
             linkedNpcs.Get(0, 0x83, AgesInteractionId.GreatFairy, 0x00);
         var secretSave = OracleSaveData.CreateStandardGame(OracleGame.Ages);
@@ -383,7 +383,7 @@ public sealed partial class ValidationRoot
             _roomEvents.Get<WingDungeonCollapseEvent>();
         RemoteMakuWingDungeonEvent remoteMaku =
             _roomEvents.Get<RemoteMakuWingDungeonEvent>();
-        BraceletDatabaseRecord braceletData = new BraceletDatabase(AgesGameContent.AssetRoot).Data;
+        BraceletDatabaseRecord braceletData = BraceletDatabase.For(AgesGameContent.AssetRoot).Data;
         Vector2 rock = new(0x38, 0x48);
 
         try
@@ -524,7 +524,7 @@ public sealed partial class ValidationRoot
                     _runtimeState.ReadWramByte(address + 4) != native[address + 4] ||
                     _runtimeState.ReadWramByte(address + 6) != native[address + 6],
                     "Clean-ROM $dc:$02 state-one dispatch must preserve the direction and original counter.");
-                var linkSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                var linkSlot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
                 foreach (var (field, offset) in new (string, int)[] { ("id", 1), ("state", 4), ("substate", 5), ("collision_type", 0x24) })
                     FailIf(!linkSlot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd000 + offset],
                         $"Wing collapse must retain normal Link {field}: {value}/{native[0xd000 + offset]}.");

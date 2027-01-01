@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
         var helpers = _entities.EntityAdapters<KingMoblinMinionRoomEntity>().OrderBy(x => _entities.EnemySlots.IndexOf(x)).ToArray();
         FailIf(helpers.Length != 2, "King Moblin must allocate both actual uncounted helpers.");
         for (int i = 0; i < 2; i++) F1Enemy(native, i + 1);
-        var parentSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][0];
+        var parentSlot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", 0);
         foreach (var (field, offset) in new (string, int)[]
         {
             ("enabled", 0), ("var30", 0x30), ("var31", 0x31), ("visible_flags", 0x1a),

@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
                         FailIf(ricky.PrecisePosition != pos || ricky.ZFixed != (short)rom.Word(0xd10e) ||
                             memory.ReadWramByte(0xd104) != rom[0xd104] || memory.ReadWramByte(0xd105) != rom[0xd105],
                             $"{game}: Ricky hop tile={cliffTile:x2}, update {ticks}: XY {ricky.PrecisePosition}/{pos}, Z {ricky.ZFixed}/{(short)rom.Word(0xd10e)}.");
-                        var slot = TasObjectSlots.Capture(session, player, true).Slots["item"][0];
+                        var slot = TasObjectSlots.CaptureSlot(session, player, true, "item", 0);
                         FailIf(slot.occupied != (rom[0xd600] != 0),
                             $"{game}: Ricky reserved weapon lifetime on update {ticks} differs.");
                         if (slot.occupied == true)

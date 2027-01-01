@@ -13,13 +13,13 @@ public partial class ClinkEffect : Node2D, INativeInteractionTiming
     internal int NativeSubId { get; private set; }
     internal int NativeVisibleFlags => Visible ? 0x80 : 0;
     internal int NativeRenderOamFlags =>
-        (InteractionGraphicsHeaders.For(_assetRoot).GetInitialOamFlags(7,NativeSubId) & 0xf8) | 1; // actual RecolorPalette1.
+        InteractionGraphicsHeaders.For(_assetRoot).GetRenderOamFlags(7,NativeSubId, 1); // actual RecolorPalette1.
     private int _frames;
     private Func<int>? _nativeFrame;
     private int _nativeSlot;
     private bool _nativeVisible = true;
 
-    internal bool Flickers { get; private set; }
+    internal bool Flickers => (NativeSubId & 1) != 0;
     internal bool Finished { get; private set; }
     internal int AnimationFrame => Math.Min(Math.Max(0, _frames - 1) / FrameDuration, FrameCount - 1);
     internal int ElapsedFrames => Math.Min(_frames, DurationFrames);
@@ -35,12 +35,11 @@ public partial class ClinkEffect : Node2D, INativeInteractionTiming
         Visible = false;
     }
 
-    internal void Initialize(string assetRoot, Vector2 position, bool flickers, int zHigh = 0, int nativeSubId = -1)
+    internal void Initialize(string assetRoot, Vector2 position, int nativeSubId, int zHigh = 0)
     {
         _assetRoot = assetRoot;
-        NativeSubId = nativeSubId < 0 ? (flickers ? 1 : 0) : nativeSubId;
+        NativeSubId = nativeSubId;
         Position = position;
-        Flickers = flickers;
         ZHigh = unchecked((sbyte)(byte)zHigh);
         _texture = Textures.GetOrAdd(assetRoot, BuildTexture);
         QueueRedraw();

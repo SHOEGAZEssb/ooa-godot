@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
                         inventory.GetDungeonSmallKeys(dungeon)!=native.ReadNativeByte(memory.FieldAddress("wDungeonSmallKeys",dungeon)) ||
                         player.PrecisePosition!=new Vector2(native.Word(0xd00c)/256f,native.Word(0xd00a)/256f),
                         context+$": opener{keys.Opening}/{native[0xd040]!=0}, counter{keys.OpeningCounter}/{native[0xd046]}, tile${room.GetMetatile(center):x2}/${native[0xcf00+packed]:x2}, collision${room.GetTerrainInfo(center).Collision:x2}/${native[0xce00+packed]:x2}, keys{inventory.GetDungeonSmallKeys(dungeon)}/{native.ReadNativeByte(memory.FieldAddress("wDungeonSmallKeys",dungeon))}.");
-                    var slot = TasObjectSlots.Capture(engine, player, player.NativeObjectSlotAllocated).Slots["interaction"][0];
+                    var slot = TasObjectSlots.CaptureSlot(engine, player, player.NativeObjectSlotAllocated, "interaction", 0);
                     bool active = native[0xd040] != 0 && native[0xd041] == 0x1e;
                     FailIf(slot.address != 0xd040 || slot.occupied != active,
                         context + ": replay diagnostics must sample the actual reserved door allocation.");
@@ -125,7 +125,7 @@ public sealed partial class ValidationRoot
         for(int index=0;index<effects.Length;index++)
         {
             var key=effects[index];int slot=slots[index];
-            var captured = TasObjectSlots.Capture(engine,player,player.NativeObjectSlotAllocated).Slots["interaction"][(slot>>8)&15];
+            var captured = TasObjectSlots.CaptureSlot(engine,player,player.NativeObjectSlotAllocated, "interaction", (slot>>8)&15);
             var expected = new System.Collections.Generic.Dictionary<string,int>
             {
                 ["enabled"]=native[slot], ["id"]=native[slot+1], ["subid"]=native[slot+2],

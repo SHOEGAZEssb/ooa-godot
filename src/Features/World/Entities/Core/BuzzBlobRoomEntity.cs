@@ -100,7 +100,7 @@ internal sealed class BuzzBlobRoomEntity : CombatEnemyRoomEntityAdapter<BuzzBlob
         ICollection<RoomEntitySpawn> spawns)
     {
         if (seedItem != ItemId.MysterySeed) return base.ApplySeedHit(bounds, origin, seedItem, spawns);
-        return new SeedSatchelDatabase(AssetRoot).TryGet(seedItem, out var seed)
+        return SeedSatchelDatabase.For(AssetRoot).TryGet(seedItem, out var seed)
             ? ApplySeedCollision(bounds, origin, seed, ItemCollisionType.EmberSeed, spawns).Effect
             : SeedHitResult.None;
     }

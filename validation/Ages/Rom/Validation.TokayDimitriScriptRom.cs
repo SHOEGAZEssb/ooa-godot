@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
                 if (!controller.Finished)
                 {
                     int slot = _entities.InteractionSlots.RequireIndex(controller), at = 0xd040 + slot * 256;
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
                     foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                         FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
                             $"{source} update {updates}: Dimitri script actual {field} differs.");
@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
                 if(_dialogue.IsOpen)
                 {
                     int id=native.Word(0xcba2)-0x400;texts.Add(id);
-                    string expected=id==0x2100?new AgesDimitriStoryDatabase().Text(id):new TokayInteractionDatabase().Text(id);
+                    string expected=id==0x2100?new AgesDimitriStoryDatabase().Text(id):TokayInteractionDatabase.Shared.Text(id);
                     FailIf(_dialogue.CurrentMessage!=DialogueBox.PlainText(expected),source+$" update{updates}: text TX_${id:x4} differs.");
                     if(id==0x0a20)FailIf(!_dialogue.ChoiceActive||!_dialogue.CurrentMessage.Contains("Will you trade"),"Unterminated TX_0a20 must include TX_0a21's source choice.");
                 }
@@ -66,7 +66,7 @@ public sealed partial class ValidationRoot
                 foreach(var child in children)
                 {
                     int at=0xd040+_entities.InteractionSlot(child)*256;
-                    var actual = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(at>>8)&15];
+                    var actual = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (at>>8)&15);
                     foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("counter1",6) })
                         FailIf(!actual.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
                             $"{source} update{updates}: actual rescue ember {field} differs.");

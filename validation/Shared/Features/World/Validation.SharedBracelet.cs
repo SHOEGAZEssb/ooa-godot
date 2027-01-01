@@ -13,6 +13,17 @@ public sealed partial class ValidationRoot
         var controller = ((PlayerWorld)player.World).Bracelet;
         var app = new ApplicationValidationFixture(root);
         OracleGame game = rooms.SaveData.Game;
+        var source = BraceletDatabase.For(rooms.AssetRoot);
+        FailIf(SomariaPrivate<BraceletDatabaseRecord>(controller, "_record") != source.Data,
+            "The live Bracelet controller must use its selected pack's decoded source.");
+        if (!batched)
+        {
+            var foreign = OracleAssetPack.ForGame(game == OracleGame.Ages ? OracleGame.Seasons : OracleGame.Ages);
+            FailIf(!ReferenceEquals(source, BraceletDatabase.For(rooms.AssetRoot)) ||
+                ReferenceEquals(source, BraceletDatabase.For(foreign)) ||
+                source.Data != new BraceletDatabase(rooms.AssetRoot).Data,
+                "Shared Bracelet metadata must match freshly decoded source for its own game.");
+        }
         byte floor = (byte)(game == OracleGame.Ages ? 0x3a : 0x04);
         if (game == OracleGame.Seasons)
         {

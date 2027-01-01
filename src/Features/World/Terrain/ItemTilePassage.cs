@@ -4,7 +4,7 @@ namespace Oracles;
 /// <summary>Per-item cache and byte elevation for itemCheckCanPassSolidTile.</summary>
 internal sealed class ItemTilePassage(string assetRoot)
 {
-    private readonly ItemCliffDatabase _cliffs = new(assetRoot);
+    private readonly ItemCliffDatabase _cliffs = ItemCliffDatabase.For(assetRoot);
     private int _lastPosition = -1;
     private int _lastTile = -1;
     private int _elevation;

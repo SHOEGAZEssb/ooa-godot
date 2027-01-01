@@ -60,7 +60,7 @@ public sealed partial class ValidationRoot
                     native.UpdateLinkItems(entities.FrameCounter, keys);
                     update++;
                     FailIf(player.PrecisePosition != new Vector2(native.Word(0xd00c), native.Word(0xd00a)) / 256 ||
-                        CarriedObjectMotion.DirectionIndex(player.FacingVector) != native[0xd008],
+                        OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector) != native[0xd008],
                         $"{game}: Dimitri lift visit {update}: Link position/turning differs.");
                     foreach (int address in new[] { 0xd100, 0xd104, 0xd105, 0xd108, 0xd10b, 0xd10d, 0xd10f, 0xd114, 0xd115, 0xd11a })
                         FailIf(memory.ReadWramByte(address) != native[address],

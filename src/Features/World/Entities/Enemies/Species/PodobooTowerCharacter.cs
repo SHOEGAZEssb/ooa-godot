@@ -17,7 +17,6 @@ internal sealed partial class PodobooTowerCharacter : EnemyCharacter
 
     internal void Initialize(ImportedEnemyDefinition record, Vector2 position, OracleRandom random)
     {
-        AssetRoot = record.AssetRoot;
         if (record.Id != EnemyId.PodobooTower)
             throw new InvalidOperationException($"podobooTower.s: unsupported ${record.Id:x2}:${record.SubId:x2}.");
         Record = record;

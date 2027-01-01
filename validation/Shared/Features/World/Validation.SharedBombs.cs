@@ -11,8 +11,21 @@ public sealed partial class ValidationRoot
         var player = root._scene.Player;
         var inventory = player.Inventory;
         var controller = ((PlayerWorld)player.World).Bombs;
-        var data = new BombDatabase(rooms.AssetRoot).Data;
-        CheckSharedBombNativeData(rooms.SaveData.Game,data);
+        var shared = BombDatabase.For(rooms.AssetRoot);
+        var data = shared.Data;
+        FailIf(!ReferenceEquals(data, SomariaPrivate<BombRecord>(controller, "_record")),
+            "Bomb controller must consume the shared decoded source for its own game.");
+        if (!batched)
+        {
+            var fresh = new BombDatabase(rooms.AssetRoot).Data;
+            string otherPack = OracleAssetPack.ForGame(rooms.SaveData.Game == OracleGame.Ages ? OracleGame.Seasons : OracleGame.Ages);
+            FailIf(!ReferenceEquals(shared, BombDatabase.For(rooms.AssetRoot)) ||
+                ReferenceEquals(shared, BombDatabase.For(otherPack)) ||
+                !data.EdgeOffsets.SequenceEqual(fresh.EdgeOffsets) || !data.BounceSpeeds.SequenceEqual(fresh.BounceSpeeds) ||
+                !data.BreakProbes.SequenceEqual(fresh.BreakProbes),
+                "Shared Bomb metadata must match freshly decoded source for its own game.");
+            CheckSharedBombNativeData(rooms.SaveData.Game,data);
+        }
         var breakables = new BreakableTileDatabase(rooms.AssetRoot);
         var app = new ApplicationValidationFixture(root);
         Vector2? origin = null;
@@ -35,7 +48,7 @@ public sealed partial class ValidationRoot
         FailIf(origin is null,$"{rooms.SaveData.Game}: native Bomb comparison needs reachable floor without unrelated tile destruction.");
         string foreign = rooms.AssetRoot == AgesGameContent.AssetRoot ? SeasonsGameContent.AssetRoot : AgesGameContent.AssetRoot;
         bool rejected = false;
-        try { _ = new BombController(inventory,entities,rooms,root._sound.PlaySound,new BombDatabase(foreign)); }
+        try { _ = new BombController(inventory,entities,rooms,root._sound.PlaySound,BombDatabase.For(foreign)); }
         catch (ArgumentException) { rejected = true; }
         FailIf(!rejected,"Bomb input must reject a foreign pack's item metadata.");
         foreach (bool primary in new[] { true,false })
@@ -81,7 +94,7 @@ public sealed partial class ValidationRoot
                     2 => BombParentState.Lifting, 3 => BombParentState.Holding, 4 => BombParentState.Throwing,
                     _ => throw new InvalidOperationException($"Native Bomb parent ${native[0xd204]:x2} is not represented.")
                 };
-                var parentSlot = TasObjectSlots.Capture(session, player, true).Slots["special"][2];
+                var parentSlot = TasObjectSlots.CaptureSlot(session, player, true, "special", 2);
                 FailIf(parentSlot.occupied != (native[0xd200] != 0),
                     $"{rooms.SaveData.Game}: Bomb parent allocation differs on update {updates}.");
                 if (parentSlot.occupied == true)
@@ -121,7 +134,7 @@ public sealed partial class ValidationRoot
                     FailIf(actor.AssetRoot != rooms.AssetRoot || actor.State != state || actor.PrecisePosition != position ||
                         actor.ZFixed != unchecked((short)native.Word(slot + 0x0e)) || actor.AnimationCounter != native[slot + 0x20],
                         $"{rooms.SaveData.Game}: shared Bomb child differs on update {updates}: state={actor.State}/{state}, position={actor.PrecisePosition}/{position}, Z={actor.ZFixed}/{unchecked((short)native.Word(slot + 0x0e))}, animation={actor.AnimationCounter}/{native[slot + 0x20]}.");
-                    var item = TasObjectSlots.Capture(session, player, true).Slots["item"][(slot >> 8) - 0xd6];
+                    var item = TasObjectSlots.CaptureSlot(session, player, true, "item", (slot >> 8) - 0xd6);
                     void Field(string name, int offset)
                     {
                         FailIf(!item.fields.TryGetValue(name, out var actual) || Convert.ToInt32(actual) != native[slot + offset],
@@ -197,7 +210,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedBombHeightRom()
     {
         foreach (OracleGame game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var rooms = session.Rooms;
@@ -205,7 +218,7 @@ public sealed partial class ValidationRoot
                 var inventory = player.Inventory;
                 var origin = FindDryItemDropApproach(player) ?? throw new InvalidOperationException("Bomb height fixture needs dry floor.");
                 session.Entities.Clear();
-                var data = new BombDatabase(rooms.AssetRoot).Data;
+                var data = BombDatabase.For(rooms.AssetRoot).Data;
                 foreach (int height in new[] { -30, -15, -14, -10, -6, -5, 0, 5, 6, 10, 14, 15, 30 })
                 {
                     player.WarpTo(origin);

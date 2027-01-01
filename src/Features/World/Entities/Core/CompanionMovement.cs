@@ -3,6 +3,12 @@ namespace Oracles;
 
 internal static class CompanionMovement
 {
+    // objectCheckLinkWithinDistance checks a strict $09 Manhattan radius.
+    // Preserve unwrapped world high coordinates at the companion boundary.
+    internal static bool LinkWithinMountDistance(Vector2 companionPosition, Vector2 linkPosition) =>
+        Math.Abs(Mathf.FloorToInt(linkPosition.X) - Mathf.FloorToInt(companionPosition.X)) +
+        Math.Abs(Mathf.FloorToInt(linkPosition.Y) - Mathf.FloorToInt(companionPosition.Y)) < 9;
+
     internal static int FacingWallMask(int angle, int walls)
     {
         if (angle == 0xff) return 0;

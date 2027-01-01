@@ -35,8 +35,6 @@ internal sealed class WizzrobeRoomEntity : CombatEnemyRoomEntityAdapter<Wizzrobe
     public override bool ApplySwordHit(Rect2 bounds, Vector2 origin, int damage,
         EnemyKnockbackStrength strength, ICollection<RoomEntitySpawn> spawns) =>
         !GaleCaught && !Entity.NativeHitPending && base.ApplySwordHit(bounds, origin, damage, strength, spawns);
-    private bool Eligible(int collision, Rect2 bounds) =>
-        NativeCollisionEligible(collision, bounds, _data.ActiveCollisions, Entity.NativeHitPending);
     protected override void BeginSeedStatus(bool ember, int damage) => Entity.BeginSeedStatus(ember, damage);
     protected override bool SeedStatusAcceptsStrongKnockback => true;
     public bool ApplyItemCollision(RoomEntityItemCollision collision, Rect2 bounds, Vector2 origin,
@@ -45,12 +43,8 @@ internal sealed class WizzrobeRoomEntity : CombatEnemyRoomEntityAdapter<Wizzrobe
     public bool ApplySomariaBlockCollision(SomariaBlock block, ICollection<RoomEntitySpawn> spawns) =>
         ApplySomariaBlockCollision(block, Entity.Record.RawDamage, Entity.NativeHitPending, spawns);
     public SeedCollisionResponse ApplySeedCollision(Rect2 bounds, Vector2 origin, SeedRecord seed,
-        int collision, ICollection<RoomEntitySpawn> spawns)
-    {
-        if (!Eligible(collision, bounds)) return default;
-        return ApplyStatusSeedCollision(_data.Effects[collision].Value, collision,
-            bounds, origin, seed, spawns, _freePart, _random);
-    }
+        int collision, ICollection<RoomEntitySpawn> spawns) =>
+        ApplyMaskedStatusSeedCollision(bounds, origin, seed, collision, spawns, _data.ActiveCollisions, _data.Effects, _freePart, _random);
     protected override void CatchStatusGale(Vector2 origin, Func<byte> random)
     { Entity.EnterGaleState(); _galeReservationPending = true; BeginNativeGale(origin, random); }
     void IGaleSeedTarget.UpdateGale(int cameraY)
@@ -62,11 +56,8 @@ internal sealed class WizzrobeRoomEntity : CombatEnemyRoomEntityAdapter<Wizzrobe
         }
         UpdateGale(cameraY);
     }
-    bool IGaleSeedTarget.TryCatchGale(Rect2 bounds, int seedZ, Func<byte> random)
-    {
-        if (!Eligible(ItemCollisionType.GaleSeed, bounds) || !RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ, seedZ, 7)) return false;
-        CatchStatusGale(bounds.GetCenter(), random); return true;
-    }
+    bool IGaleSeedTarget.TryCatchGale(Rect2 bounds, int seedZ, Func<byte> random) =>
+        TryCatchMaskedStatusGale(bounds, seedZ, random, _data.ActiveCollisions);
     public int BurnTargetId => Entity.Record.Id;
     public int BurnZFixed { get => Entity.ZFixed; set => Entity.ZFixed = value; }
 }

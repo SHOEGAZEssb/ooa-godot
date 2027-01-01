@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
                 var child = _entities.EntityAdapters<VolcanoEruptionRoomEntity>().Single();
                 int at = NativeAdmissionChildren(native, 0xb2, 1).Single();
                 int state = age == 1 ? 0 : 1;
-                var eruption = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][_entities.InteractionSlot(child.Node)];
+                var eruption = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", _entities.InteractionSlot(child.Node));
                 foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("counter1",6) })
                     FailIf(!eruption.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
                         $"Actual volcano controller {field} differs at update {age}.");
@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
                 foreach (var rock in _entities.Entities<VolcanoRock>())
                 {
                     int part = 0xd0c0 + rock.PartSlot * 256;
-                    var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][rock.PartSlot];
+                    var slot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "part", rock.PartSlot);
                     foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                         FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[part + offset],
                             $"Ages volcano actual allocated rock {field} differs at update {age}.");

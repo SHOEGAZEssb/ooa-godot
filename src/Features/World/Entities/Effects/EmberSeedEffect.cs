@@ -176,13 +176,13 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D, ITerrainShadowSou
             _slingshotPassage = new(AssetRoot);
             _toScreen = toScreen ?? throw new ArgumentNullException(nameof(toScreen));
         }
-        _angle = launchKind == SeedLaunchKind.Shooter ? angle : DirectionAngle(direction) / 4;
+        _angle = launchKind == SeedLaunchKind.Shooter ? angle : OracleObjectMath.StrictCardinalAngle(direction) / 4;
         // seeds.s state 0 overrides a Satchel Gale's angle with $ff, which
         // objectApplySpeed treats as stationary independently of speed.
         if (launchKind == SeedLaunchKind.Satchel && record.SeedItem == ItemId.GaleSeed)
             _angle = -1;
         _shooter = launchKind == SeedLaunchKind.Shooter ? SeedShooterRecord.Load(AssetRoot) : default;
-        _itemCliffs = launchKind == SeedLaunchKind.Shooter ? new ItemCliffDatabase(AssetRoot) : null;
+        _itemCliffs = launchKind == SeedLaunchKind.Shooter ? ItemCliffDatabase.For(AssetRoot) : null;
         _shooterElevation = 0;
         _lastShooterTilePosition = 0;
         _lastShooterTile = 0;
@@ -466,7 +466,7 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D, ITerrainShadowSou
             // Item.id and reloads attributes/animation. Its recursive dispatch
             // animates the selected seed once before entering that effect.
             AdvanceAnimation();
-            if (!new SeedSatchelDatabase(AssetRoot).TryGet(0x20 + _mysteryEffect, out SeedRecord selected))
+            if (!SeedSatchelDatabase.For(AssetRoot).TryGet(0x20 + _mysteryEffect, out SeedRecord selected))
                 throw new InvalidOperationException($"Missing Mystery-selected ITEM ${0x20 + _mysteryEffect:x2}.");
             LoadSeedGraphics(selected);
             result = SeedHitResult.Activate;
@@ -923,12 +923,6 @@ public partial class EmberSeedEffect : TransitionOffsetNode2D, ITerrainShadowSou
     private bool WithinRoomBoundary(Vector2 point) =>
         point.X >= 0 && point.X < _room.Width &&
         point.Y >= 0 && point.Y < _room.Height;
-
-    private static int DirectionAngle(Vector2I direction) => direction == Vector2I.Up
-        ? 0x00 : direction == Vector2I.Right ? 0x08
-        : direction == Vector2I.Down ? 0x10
-        : direction == Vector2I.Left ? 0x18
-        : throw new ArgumentOutOfRangeException(nameof(direction));
 
     private void Finish()
     {

@@ -24,7 +24,7 @@ public sealed partial class ValidationRoot
         {
             flags.Call(entry, bank: 0x15, objectPage: physicalAddress >> 8, restoresBank: false);
             host.RunNativeHandler(helper);
-            var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot].fields;
+            var fields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot).fields;
             FailIf(fields["var3e"] is not int gate || gate != flags[physicalAddress + 0x3e], $"Big Bang {helper} native animation gate differs.");
         }
         _player.WarpTo(new(80.25f,64.5f));_player.Face(Vector2I.Down);
@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
         void CheckWave(int visit)
         {
             if (visit >= nativeWaves.Count) return; // the non-ROM validation path has no native evidence.
-            var actual = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][waveSlot];
+            var actual = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "part", waveSlot);
             int[] expected = nativeWaves[visit];
             if (expected[0] == 0)
             {
@@ -106,7 +106,7 @@ public sealed partial class ValidationRoot
         if (nativeFirstBomb is not null)
         {
             int slot = _entities.PartSlots.RequireIndex(firstBomb);
-            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][slot];
+            var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "part", slot);
             FailIf(slot != nativeFirstBomb[0], "First Big Bang child must allocate the original physical part slot.");
             foreach (var (field, index) in new (string, int)[] { ("enabled",1), ("id",2), ("subid",3), ("visible_flags",4), ("oam_flags",5) })
                 FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != nativeFirstBomb[index],
@@ -179,7 +179,7 @@ public sealed partial class ValidationRoot
         var start = _player.PrecisePosition;
         int frame = _entities.FrameCounter;
         var native = new SomariaRom(_saveData,seed,_currentRoom,
-            CarriedObjectMotion.DirectionIndex(_player.FacingVector),(int)start.X,(int)start.Y)
+            OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector),(int)start.X,(int)start.Y)
             { HostilePartsEnabled = true };
         native.InitializeLinkGameplay();
         native.Word(0xd00a,(int)(start.Y*256)); native.Word(0xd00c,(int)(start.X*256));
@@ -227,7 +227,7 @@ public sealed partial class ValidationRoot
             // scriptHelper.s goron_bigBang_spawnPrize: Y=$38, X=$50, Z=$f0.
             // treasure.s spawn mode 1 starts hidden, then publishes visiblec2.
             FailIf(prize.Position!=new Vector2(0x50,0x38)||prize.ZFixed!=-16*256||
-                prize.ZIndex!=9||prize.PixelHash==0||prize.Record.SpawnMode!=TreasureSpawnMode.Puff||
+                prize.ZIndex!=9||!GroundTreasureHasPixels(prize)||prize.Record.SpawnMode!=TreasureSpawnMode.Puff||
                 prize.Visible!=(prize.State==PickupState.Waiting),
                 "Room $3:$3e Big Bang prize lost its native puff lifecycle, position, Z or priority.");
         }
@@ -248,7 +248,7 @@ public sealed partial class ValidationRoot
             "Big Bang must allocate the hidden native prize at its source height.");
         const int address=0xd240;
         var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,
-            CarriedObjectMotion.DirectionIndex(_player.FacingVector),(int)_player.Position.X,(int)_player.Position.Y);
+            OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector),(int)_player.Position.X,(int)_player.Position.Y);
         native.InitializeLinkGameplay();
         native[address]=1; native[address+1]=0x60; native[address+2]=0x45; native[address+3]=1;
         native[address+0x0b]=0x38; native[address+0x0d]=0x50; native[address+0x0f]=0xf0;
@@ -535,7 +535,7 @@ public sealed partial class ValidationRoot
         FailIf(_player.CutsceneControlled||cave.BlocksGameplay||_inventory.Rupees!=80||
             _player.Position!=new Vector2(0x38,0x88),
             "Target-cart immediate retry retained the scoring attendant's input lock at $5:d8 platform ($38,$88).");
-        var scent=new SeedSatchelDatabase(AgesGameContent.AssetRoot).Scent;
+        var scent=SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Scent;
         var shooter=SeedShooterRecord.Load(AgesGameContent.AssetRoot);
         var fired=new System.Collections.Generic.HashSet<int>();
         void ShootCrystals()
@@ -636,7 +636,7 @@ public sealed partial class ValidationRoot
         const int address=0xd240; // isolated native equivalent, with later free puff slots.
         FailIf(_entities.InteractionSlot(prize)!=expectedSlot,"Source target-cart prize must allocate the first free native interaction slot.");
         var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,
-            CarriedObjectMotion.DirectionIndex(_player.FacingVector),(int)_player.Position.X,(int)_player.Position.Y);
+            OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector),(int)_player.Position.X,(int)_player.Position.Y);
         native.InitializeLinkGameplay();
         native[address]=1; native[address+1]=0x60; native[address+2]=0x5e; native[address+3]=1;
         native[address+0x0b]=native[address+0x0d]=0x78;
@@ -654,7 +654,7 @@ public sealed partial class ValidationRoot
                 (prize.State==PickupState.Spawning&&prize.SpawnCounter!=native[address+6])||
                 prize.Visible!=((native[address+0x1a]&0x80)!=0)||clonePuff!=originalPuff||
                 prize.Position!=new Vector2(0x78,0x78)||prize.ZFixed!=0||prize.ZIndex!=9||
-                prize.PixelHash==0||_entities.RuntimeState.ReadWramByte(0xcfd6)!=0||_inventory.HasTreasure(TreasureId.RockBrisket),
+                !GroundTreasureHasPixels(prize)||_entities.RuntimeState.ReadWramByte(0xcfd6)!=0||_inventory.HasTreasure(TreasureId.RockBrisket),
                 "$5:d8 prize state/puff/visibility/position or uncollected inventory differs from the original.");
         }
         FailIf(host.Counter!=90,"$5:d8 target-cart prize did not initialize its source wait 90.");

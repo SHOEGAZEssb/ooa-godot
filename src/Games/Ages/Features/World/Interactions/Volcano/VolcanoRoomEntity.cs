@@ -40,7 +40,7 @@ internal sealed class VolcanoRoomEntity : RoomEntityAdapter<Node2D>, INativeInte
     {
         _slot = new(_runtime, slot);
         _slot.Clear();
-        _slot[0x40] = 1; _slot[0x41] = 0xdc; _slot[0x42] = _record.SubId;
+        _slot.InitializeHeader(0xdc, _record.SubId);
         _slot.Position = Entity.Position;
     }
 

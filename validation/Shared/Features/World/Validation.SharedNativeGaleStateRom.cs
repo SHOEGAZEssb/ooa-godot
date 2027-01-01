@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
                 actor.Position=actor.Position.Floor()+new Vector2(78/256f,34/256f);
                 native.Word(enemy+12,(int)(actor.Position.X*256));
                 native.Word(enemy+10,(int)(actor.Position.Y*256));
-                FailIf(!new SeedSatchelDatabase(rooms.AssetRoot).TryGet(ItemId.GaleSeed,out var gale),"Missing original Gale seed.");
+                FailIf(!SeedSatchelDatabase.For(rooms.AssetRoot).TryGet(ItemId.GaleSeed,out var gale),"Missing original Gale seed.");
                 int collision=gale.Collision&ObjectCollisionFlags.TypeMask;
                 int damage=-unchecked((sbyte)gale.Damage);
                 var radius=new Vector2(gale.CollisionRadiusX,gale.CollisionRadiusY);
@@ -61,7 +61,7 @@ public sealed partial class ValidationRoot
                 {
                     var motion=((INativeGaleMotionSource)adapter).NativeGaleMotion;
                     FailIf(motion is null,"Gale motion retired before the tested native flight boundary.");
-                    var slot=TasObjectSlots.Capture(session,link,true).Slots["enemy"][0];
+                    var slot=TasObjectSlots.CaptureSlot(session,link,true, "enemy", 0);
                     int Field(string name)=>Convert.ToInt32(slot.fields[name]);
                     FailIf(native[enemy]==0 || slot.occupied != true ||
                         motion!.PrecisePosition!=new Vector2(native.Word(enemy+12),native.Word(enemy+10))/256 ||

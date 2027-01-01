@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                     rom.Update(angle, edge, held); edge = 0;
                     string context = $"Heart Ring side-view ${group:x1}:${room:x2} ring=${ring:x2} terrain={terrain} batch={batched} update={++update}";
                     CompareSideViewRom(rom, context);
-                    var linkSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                    var linkSlot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
                     if (linkSlot.fields.TryGetValue("var3e", out var value))
                     {
                         comparedMermaidImpulse++;

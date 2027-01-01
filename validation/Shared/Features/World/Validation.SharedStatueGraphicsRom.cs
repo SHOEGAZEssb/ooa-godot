@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedStatueGraphicsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var rooms = session.Rooms;
@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
                 var native = new BraceletRom(rooms.CurrentRoom,player.PrecisePosition,0,0xff,game:game);
                 native.LoadSave(rooms.SaveData);
                 native.ParseObjectStream([0xf1,0xe2,0x01,0xff]);
-                var fields = TasObjectSlots.Capture(session,player,true).Slots["interaction"][slot].fields;
+                var fields = TasObjectSlots.CaptureSlot(session,player,true, "interaction", slot).fields;
                 foreach (var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
                     FailIf(!fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != native[at+offset],
                         $"{game}: placed eye scanner {name} differs from original parser.");
@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
                 native[slot+0x0b] = 56; native[slot+0x0d] = 104;
                 void CompareCapture()
                 {
-                    var captured = TasObjectSlots.Capture(session, player, true).Slots["interaction"][(slot >> 8) & 15];
+                    var captured = TasObjectSlots.CaptureSlot(session, player, true, "interaction", (slot >> 8) & 15);
                     foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4),
                         ("visible_flags", 0x1a), ("anim_counter", 0x20), ("anim_parameter", 0x21) })
                         FailIf(captured.fields[field] is not int value || value != native[slot + offset],

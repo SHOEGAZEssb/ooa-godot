@@ -15,7 +15,7 @@ public sealed partial class ValidationRoot
         StepGameplayUpdates(4,Vector2.Zero,batched:batched);
         ApproachHungryTokay(first.Npc,batched);
         void Step(int n)=>StepGameplayUpdates(n,Vector2.Zero,batched:batched);
-        void Text(int id)=>FailIf(!_dialogue.IsOpen||_dialogue.CurrentMessage!=DialogueBox.PlainText(new TokayInteractionDatabase().Text(id)),
+        void Text(int id)=>FailIf(!_dialogue.IsOpen||_dialogue.CurrentMessage!=DialogueBox.PlainText(TokayInteractionDatabase.Shared.Text(id)),
             $"Hungry Tokay expected TX_${id:x4}: open={_dialogue.IsOpen}, message={_dialogue.CurrentMessage}, cmd={first.Script!.CurrentCommandIndex}, ember={first.Script.ReadMemory("EmberSnapshot"):x2}/{_inventory.EmberSeeds:x2}.");
         StepGameplayUpdates(1,Vector2.Zero,["attack"],["attack"],batched);Text(0x0a1f);
         _dialogue.Close();Step(1);Text(0x0a20);

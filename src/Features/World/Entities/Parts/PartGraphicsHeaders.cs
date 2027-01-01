@@ -17,4 +17,6 @@ internal sealed class PartGraphicsHeaders
     }
     internal byte Get(int id) => _headers[id];
     internal byte GetInitialOamFlags(int id) => _oamFlags[id];
+    internal int GetRenderOamFlags(int id, int renderPalette) =>
+        (GetInitialOamFlags(id) & 0xf8) | renderPalette;
 }

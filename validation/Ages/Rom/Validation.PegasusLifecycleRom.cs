@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
                         _player.IsUsingSeedSatchel || Enumerable.Range(0xd2, 4).Any(page => rom[page << 8] != 0 && rom[(page << 8) + 1] == 0x19),
                         context + ": consumption/timer/parent clear differs.");
                     FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256.0f, rom.Word(0xd00a) / 256.0f) ||
-                        CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008],
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008],
                         context + ": activation/movement/facing differs.");
                     if (airborne)
                     {

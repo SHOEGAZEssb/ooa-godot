@@ -40,8 +40,9 @@ public sealed partial class ValidationRoot
             "clearEnemiesWithEnabled2 must release outgoing unowned reservations while preserving incoming reservations and retained occupants.");
         pool.Release(earlier);
         pool.Bind(later,5);
-        FailIf(pool.Resolve(5)!=later || later.Slot!=5,
-            "An ENEMY related-object pointer must resolve the current occupant after same-page replacement.");
+        FailIf(pool.Resolve(5)!=later || later.Slot!=5 || pool.Release(earlier)!=-1 ||
+            pool.At(5)!=later || !pool.IsReserved(5),
+            "An ENEMY related-object pointer must resolve the current occupant after same-page replacement; late retirement must not release its successor.");
 
         pool.Clear();
         parent.Finished = false; parent.Counter1 = 0x38; parent.RetainsCounter1AfterDeletion = true;

@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
         {
             var s = root._seasonsGameplay!;
             var app = new ApplicationValidationFixture(root);
-            var symbols = new LinkedGameNpcDatabase(SeasonsGameContent.AssetRoot).SecretSymbols;
+            var symbols = LinkedGameNpcDatabase.For(SeasonsGameContent.AssetRoot).SecretSymbols;
             s.Save.WriteField("wGameID", 0x34);
             s.Save.WriteField("wGameID", 0x12, 1);
             foreach (var (linked, key, begun) in new[] { (false, true, false), (true, false, false),

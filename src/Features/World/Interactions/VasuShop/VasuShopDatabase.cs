@@ -82,18 +82,7 @@ internal sealed class VasuShopDatabase
 
     private void LoadConstants()
     {
-        GeneratedTable table = GeneratedTable.Load(
-            AssetRoot + "objects/vasu_shop_constants.tsv",
-            new GeneratedTableSchema(
-                "Vasu Jewelers constants",
-                GeneratedTableKeySemantics.Unique,
-                ["key", "value"],
-                ["key"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in table.Rows)
-        {
-            _constants.Add(row.RequiredString(0), row.Decimal(1));
-        }
+        GeneratedTable.AddDecimalConstants(AssetRoot + "objects/vasu_shop_constants.tsv", "Vasu Jewelers constants", _constants);
     }
 
     private void LoadTexts()

@@ -1476,7 +1476,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateBraceletChestAndPushGate()
     {
-        BraceletDatabaseRecord braceletData = new BraceletDatabase(AgesGameContent.AssetRoot).Data;
+        BraceletDatabaseRecord braceletData = BraceletDatabase.For(AgesGameContent.AssetRoot).Data;
         var chests = new ChestDatabase(AgesGameContent.AssetRoot);
         FailIf(
             !chests.TryGetRecord(5, 0xa6, 0x37, out ChestRecord braceletChest) ||

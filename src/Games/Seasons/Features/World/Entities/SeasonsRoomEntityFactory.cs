@@ -51,7 +51,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
             return new MtCuccoBusinessScrub(actor, data, room, session);
         return new BusinessScrubRoomEntity(actor, data, room, owner, () => session.Inventory.ShieldLevel);
     }
-    private DimitriVisualDatabase? _dimitriVisual;
+    private CompanionVisualDatabase? _dimitriVisual;
     private CompanionVisualDatabase? _mooshVisual;
     private RickyDatabase? _ricky;
     private SeasonsHerosCaveDatabase? _herosCave;
@@ -384,8 +384,8 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
 
     private ScriptedCompanionRoomEntity CreateDimitriInitializer(Vector2 position,OracleRoomData room)
     {
-        var visual=_dimitriVisual??=new(AssetRoot);
-        var npc=NpcCharacter.CreateFromRecord(visual.CreateNativePresenter(session.Rooms.ActiveGroup,room.Id,position),AssetRoot);
+        var visual=_dimitriVisual??=new(AssetRoot,SpecialObjectId.Dimitri);
+        var npc=NpcCharacter.CreateFromRecord(visual.CreateNativePresenter(session.Rooms.ActiveGroup,room.Id,position,0x24),AssetRoot);
         npc.SetActive(false);
         return new SeasonsDimitriScriptedCompanionRoomEntity(npc,session.Memory,session.Rooms.SaveData,
             ()=>session.Rooms.CurrentRoom,visual,TransferDimitri);
@@ -676,7 +676,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
                 _trampoline ??= DungeonInteractionVisual.LoadStandalone(AssetRoot, "trampoline")),
             {Id:InteractionId.Essence,SubId:0} when session.Rooms.CurrentDungeonIndex is 1 or 2 or 3 or 4=>new DungeonEssence(
                 owner, new(room.Group,room.Id,source.Address,DungeonObjectKind.Essence,source.Id,source.SubId,source.Y,source.X,DungeonObjectCondition.Always,source.Source),
-                Essences.Visual($"essence-{session.Rooms.CurrentDungeonIndex-1}"),Essences.Visual("pedestal"),Essences.Visual("glow"),Essences.Visual("energy-bead"),room,
+                Essences.Visual($"essence-{session.Rooms.CurrentDungeonIndex-1}"),Essences.Visual("pedestal"),Essences.Visual("glow"),room,
                 session.Save.HasRoomFlag(room.Group,room.Id,OracleSaveData.RoomFlagItem),owner.AnimationTick,owner.OnDungeonEssenceTriggered,Essences.Essence(session.Rooms.CurrentDungeonIndex-1,room)),
             {Id:SeasonsInteractionId.Miscellaneous1,SubId:0x1f or 0x20}=>new SeasonsStaticTreasureRoomEntity(source,room,owner),
             {Id:SeasonsInteractionId.Miscellaneous1,SubId:0x26}=>new SeasonsTempleFallenTextRoomEntity(session,TalkNpcs,source,room),
@@ -765,7 +765,7 @@ internal sealed class SeasonsRoomEntityFactory(SeasonsGameplaySession session, R
         _common.ValidateDebugMinecarts(memory);
         for(int slot=2;slot<16;slot++)
         {
-            int address=((0xd0+slot)<<8)|0x40;
+            int address=NativeObjectSlotBytes.AddressForPool(NativeObjectPool.Interaction, slot);
             if(memory.ReadWramByte(address)==0)continue;
             int id=memory.ReadWramByte(address+1),subid=memory.ReadWramByte(address+2);
             if (id == SeasonsInteractionId.FlyingRooster && (subid == 0x80 || memory.ReadWramByte(address + 4) >= 2))

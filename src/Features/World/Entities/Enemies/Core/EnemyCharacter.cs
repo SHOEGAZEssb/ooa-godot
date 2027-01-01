@@ -349,6 +349,19 @@ public abstract partial class EnemyCharacter : TransitionOffsetNode2D
         QueueRedraw();
     }
 
+    // ENEMYDMG_0c for species that own their zero-HP state machine.
+    // The species keeps its own collision-enabled latch (including when
+    // restoring incidental HP for a split or a delayed defeat animation).
+    private protected bool TakeSpeciesNoKnockbackHit(Vector2 origin, int damage, ref bool collision)
+    {
+        if (!CollisionEnabled || InvincibilityCounter != 0 || NativeHitPending) return false;
+        Health = Math.Max(0, Health - Math.Max(0, damage));
+        if (Health == 0) collision = false;
+        ApplySwordNoKnockback(origin, EnemyKnockbackStrength.Normal);
+        DeferNativeHitStatus();
+        return true;
+    }
+
     internal virtual bool TakeDeferredNoKnockbackHit(Vector2 sourcePosition, int damage)
     {
         if (!CollisionEnabled || InvincibilityCounter != 0) return false;

@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
                 updates++;
                 if (flight.Active)
                 {
-                    var capture = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][_entities.InteractionSlot(flight.Actor)];
+                    var capture = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", _entities.InteractionSlot(flight.Actor));
                     foreach (var (field, value) in new (string, int)[] {
                         ("enabled",native[at]),("id",native[at+1]),("subid",native[at+2]),("var03",native[at+3]),("state",native[at+4]),
                         ("x_fixed",native.Word(at+12)),("y_fixed",native.Word(at+10)),("z_fixed",unchecked((short)native.Word(at+14))),

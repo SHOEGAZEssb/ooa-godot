@@ -8,7 +8,6 @@ internal sealed class RodOfSeasonsController(SeasonsGameplaySession session)
     private RodOfSeasonsWeapon? _weapon;
     private OracleRuntimeState Memory => session.Memory;
     internal bool Active => Memory.ReadWramByte(0xd200) != 0 && Memory.ReadWramByte(0xd201) == ItemId.RodOfSeasons;
-    internal bool WeaponActive => _weapon is { Finished: false };
     internal void Begin(Player player)
     {
         Cancel();
@@ -53,13 +52,13 @@ internal sealed class RodOfSeasonsController(SeasonsGameplaySession session)
     {
         if (!Active) return;
         ParentItemAnimationState.Clear(Memory, 2, ItemId.RodOfSeasons);
-        for (int offset = 0; offset < 0x40; offset++) Memory.SetWramByte(0xd200 + offset, 0);
+        new NativeObjectSlotBytes(Memory, 0xd200).Clear();
     }
     internal void Cancel()
     {
         ClearParent();
         if (_weapon is not null) { _weapon.Free(); _weapon = null; }
         if (Memory.ReadWramByte(0xd601) == ItemId.RodOfSeasons)
-            for (int offset = 0; offset < 0x40; offset++) Memory.SetWramByte(0xd600 + offset, 0);
+            new NativeObjectSlotBytes(Memory, 0xd600).Clear();
     }
 }

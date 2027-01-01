@@ -20,8 +20,22 @@ public sealed partial class ValidationRoot
             DungeonSwitchDatabase.For(AgesGameContent.AssetRoot).OverworldSwitchOnTile != ages[0x44540] ||
             DungeonSwitchDatabase.For(SeasonsGameContent.AssetRoot).OverworldSwitchOnTile != seasons[0x40598],
             "PART $05 switched overworld tile did not come from the selected ROM.");
-        var agesDoors = new DungeonPuzzleDatabase(AgesGameContent.AssetRoot);
-        var seasonsDoors = new DungeonPuzzleDatabase(SeasonsGameContent.AssetRoot);
+        var agesDoors = DungeonPuzzleDatabase.For(AgesGameContent.AssetRoot);
+        var seasonsDoors = DungeonPuzzleDatabase.For(SeasonsGameContent.AssetRoot);
+        FailIf(!ReferenceEquals(agesDoors, DungeonPuzzleDatabase.For(AgesGameContent.AssetRoot)) ||
+            !ReferenceEquals(seasonsDoors, DungeonPuzzleDatabase.For(SeasonsGameContent.AssetRoot)) ||
+            ReferenceEquals(agesDoors, seasonsDoors), "Puzzle data must share one immutable owner per imported pack.");
+        foreach (var doors in new[] { agesDoors, seasonsDoors })
+        {
+            foreach (int subid in new[] { 0, 0x0c, 0x0d, 0x0e, 0x0f })
+            {
+                string script = subid == 0 ? "doorOpenerScript" : "doorController_minecartDoor_" + (subid switch
+                { 0x0c => "up", 0x0d => "right", 0x0e => "down", _ => "left" });
+                int expected = doors.ShutterCommands.First(command => command.Source.Script == script).Source.CommandIndex;
+                FailIf(doors.MinecartShutterEntry(subid) != expected || doors.MinecartShutterEntry(subid) != expected,
+                    "Cached physical door program entry must use the exact first imported command.");
+            }
+        }
         FailIf(agesDoors.DoorRadiusY(0x16) != ages[0x307a9] ||
             seasonsDoors.DoorRadiusY(0x15) != seasons[0x2c789],
             "INTERAC $1e torch profile differs from its native script.");

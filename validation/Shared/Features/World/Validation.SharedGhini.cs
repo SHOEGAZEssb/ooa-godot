@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedGhiniPlacementRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var rooms = session.Rooms;
@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedGhiniScrollAdmissionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var world = session.Entities;
@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
                         actor.Animation.NativeAnimationPointer != native.Word(at + 0x22) ||
                         rng.Rng1 != native[0xff94] || rng.Rng2 != native[0xff95],
                         $"{game} Ghini ${subId:x2}: scrolling state-zero presentation, properties or RNG differ.");
-                    var physical = TasObjectSlots.Capture(session,player,true).Slots["enemy"][0].fields;
+                    var physical = TasObjectSlots.CaptureSlot(session,player,true, "enemy", 0).fields;
                     FailIf(!physical.TryGetValue("visible_flags",out var flags) || Convert.ToInt32(flags)!=native[at+0x1a],
                         $"{game} Ghini ${subId:x2}: source draw flags {flags}/{native[at+0x1a]}.");
                     preloader.PrepareForScreenTransition(new List<RoomEntitySpawn>());
@@ -99,7 +99,7 @@ public sealed partial class ValidationRoot
                             $"{game}: normal Ghini must admit the original sword column.");
                         void CompareHit(int visit)
                         {
-                            var slot = TasObjectSlots.Capture(session,player,true).Slots["enemy"][0];
+                            var slot = TasObjectSlots.CaptureSlot(session,player,true, "enemy", 0);
                             FailIf(slot.fields["collision_type"] is not int collisionType || collisionType != native[at+0x24],
                                 $"{game}: Ghini sword visit {visit} must preserve the native collision identity and bit7.");
                             FailIf(actor.Health != native[at + 0x29] ||
@@ -177,7 +177,7 @@ public sealed partial class ValidationRoot
                         {
                             capturedVelocity = true;
                             capturedStun |= stun > 0;
-                            var slot = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["enemy"][0];
+                            var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, player, true, "enemy", 0);
                             FailIf(slot.fields["speed_z"] is not int velocity || velocity != unchecked((short)native.Word(0xd094)) ||
                                 slot.fields["stun_counter"] is not int countdown || countdown != native[0xd0ae],
                                 $"{game}/Ghini$17:{subid:x2}: live TAS signed vertical speed or stun differs.");
@@ -189,7 +189,7 @@ public sealed partial class ValidationRoot
                             $"{game}/Ghini$17:${subid:x2}: native variant collision and selected palette properties differ.");
                         if (updates == 1)
                         {
-                            var slot = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["enemy"][0];
+                            var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, player, true, "enemy", 0);
                             FailIf(slot.fields["collision_radius_y"] is not int radiusY || radiusY != native[0xd0a6] ||
                                 slot.fields["collision_radius_x"] is not int radiusX || radiusX != native[0xd0a7] ||
                                 slot.fields["collision_mode"] is not int collisionMode || collisionMode != native[0xd0a5] ||

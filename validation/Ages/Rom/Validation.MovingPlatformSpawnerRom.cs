@@ -59,7 +59,7 @@ public partial class ValidationRoot
                     $"{context}: phase={phase}, pointer=${rom.Word(0xd258):x4}/${scriptStart+offset:x4}, counter={SomariaPrivate<int>(spawner,"_counter")}/{rom[0xd246]}, deleted={spawner.Finished}/{rom[0xd240]:x2}, cues=[{string.Join(',',sounds.Requests)}]/[{string.Join(',',rom.Sounds)}].");
                 if (!spawner.Finished)
                 {
-                    var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2];
+                    var slot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", 2);
                     foreach (var (field, fieldOffset) in new (string, int)[] { ("enabled", 0), ("id", 1),
                         ("subid", 2), ("state", 4), ("counter1", 6), ("counter2", 7) })
                         FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[0xd240 + fieldOffset],

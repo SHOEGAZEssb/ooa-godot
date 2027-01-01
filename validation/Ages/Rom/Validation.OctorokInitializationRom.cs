@@ -36,7 +36,7 @@ public sealed partial class ValidationRoot
             EmberSeedEffect? lure = null;
             if (gate == "scent")
             {
-                var record = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Scent;
+                var record = SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Scent;
                 lure = _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(new(128, 106), Vector2I.Up, record, 0));
                 for (int wait = 0; lure.ScentTarget is null && wait < 16; wait++)
                     Application.StepLogicalUpdates(1, Vector2.Zero, batched: batched);

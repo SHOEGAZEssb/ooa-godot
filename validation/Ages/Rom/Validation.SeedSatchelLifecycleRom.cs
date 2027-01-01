@@ -77,7 +77,7 @@ public sealed partial class ValidationRoot
             int button = primary ? 1 : 2, update = 0, contacts = 0;
             if (capacity)
             {
-                var bombs = new BombDatabase(AgesGameContent.AssetRoot).Data;
+                var bombs = BombDatabase.For(AgesGameContent.AssetRoot).Data;
                 for (int index = 0; index < 4; index++)
                 {
                     _entities.Spawn<BombEffect>(new BombSpawn(_player, bombs, 0, _ => { }));
@@ -110,7 +110,7 @@ public sealed partial class ValidationRoot
                     }
                     FailIf(_player.IsUsingSeedSatchel != parent, context + ": parent initialization/retirement differs.");
                     FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256.0f, rom.Word(0xd00a) / 256.0f) ||
-                        CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008],
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008],
                         context + ": movement lock/facing differs.");
                     if (airborne)
                     {

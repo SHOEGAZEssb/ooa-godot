@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedTileScannerAdmissionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool ages = game == OracleGame.Ages;
                 const int group = 4;
@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedDarkRoomPartAdmissionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool ages = game == OracleGame.Ages;
                 int group = ages ? 5 : 4, roomId = ages ? 0xa8 : 0x39;
@@ -163,7 +163,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedTorchPaletteLinkGateRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var rooms = session.Rooms;
@@ -182,7 +182,7 @@ public sealed partial class ValidationRoot
                 // Both pinned ROM substreams are f2 c7 08 06 10 fe.
                 // Use the ordinary root terminator in this isolated parser.
                 native.ParseObjectStream([0xf2,0xc7,0x08,0x06,0x10,0xff]);
-                var fields = TasObjectSlots.Capture(session,player,true).Slots["interaction"][slot].fields;
+                var fields = TasObjectSlots.CaptureSlot(session,player,true, "interaction", slot).fields;
                 foreach (var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
                     FailIf(!fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != native[at+offset],
                         $"{game}: shared layout scanner {name} {value}/{native[at+offset]} differs from actual source parser at {at:x4}; native scanners={string.Join(",",Enumerable.Range(0,16).Where(i=>native[0xd041+i*256]==0xc7))}.");
@@ -217,7 +217,7 @@ public sealed partial class ValidationRoot
                 var app = new ApplicationValidationFixture(root);
                 void CompareMotion(string phase)
                 {
-                    var slot = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    var slot = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                     FailIf(!slot.fields.TryGetValue("angle", out var angle) || angle is not int a || a != native[0xd009] ||
                         !slot.fields.TryGetValue("speed", out var speed) || speed is not int s || s != native[0xd010] ||
                         !slot.fields.TryGetValue("var33", out var walls) || walls is not int w || w != native[0xd033] ||

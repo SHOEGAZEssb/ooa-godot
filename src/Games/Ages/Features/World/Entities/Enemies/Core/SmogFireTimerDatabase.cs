@@ -3,9 +3,11 @@ namespace Oracles;
 
 internal sealed class SmogFireTimerDatabase
 {
+    private static readonly Lazy<SmogFireTimerDatabase> LazyShared = new(() => new());
+    internal static SmogFireTimerDatabase Shared => LazyShared.Value;
     private readonly byte[][] _values = new byte[14][];
 
-    internal SmogFireTimerDatabase()
+    private SmogFireTimerDatabase()
     {
         var table = GeneratedTable.Load(AgesGameContent.AssetRoot + "enemies/smog_fire_timers.tsv",
             new GeneratedTableSchema("smog_setCounterToFireProjectile", GeneratedTableKeySemantics.Unique,

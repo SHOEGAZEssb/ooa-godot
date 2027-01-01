@@ -19,7 +19,6 @@ internal partial class CheepCheepCharacter : EnemyCharacter
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room,
         Vector2 position, int distance, OracleRandom random)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         _random = random;
         _precisePosition = position;

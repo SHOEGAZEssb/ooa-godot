@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
                     var actor=(EnemyCharacter)adapter.Node;
                     if (id == EnemyId.Leever)
                     {
-                        var source = ((ITasEnemySlotIdentity)adapter).Source;
+                        var source = ((INativeEnemySlotIdentity)adapter).Source;
                         FailIf(actor is not LeeverCharacter leever || leever.Record.Id != id || leever.Record.SubId != sub ||
                             leever.Record.AssetRoot != rooms.AssetRoot ||
                             source is not { } descriptor || descriptor.Id != id || descriptor.SubId != sub ||

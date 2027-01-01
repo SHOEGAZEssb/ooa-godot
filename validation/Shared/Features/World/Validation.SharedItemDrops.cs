@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
                         $"{game}: native fairy tick {tick}, state {fairy.State}/{native[address+4]}, XY {fairy.PrecisePosition}/{native.Word(address+12)/256f},{native.Word(address+10)/256f}, angle {fairy.Angle}/{native[address+9]}, speed {fairy.Speed}/{native[address+16]}, RNG {now.Rng1:x2}{now.Rng2:x2}/{native[0xff94]:x2}{native[0xff95]:x2}.");
                     if (fairy.Visible && fairy.State != DropState.Initializing)
                     {
-                        var physical=TasObjectSlots.Capture(session,player,true).Slots["part"][(address-0xd0c0)/256];
+                        var physical=TasObjectSlots.CaptureSlot(session,player,true, "part", (address-0xd0c0)/256);
                         foreach(var (field,offset) in new (string,int)[] {("visible_flags",0x1a),("oam_flags",0x1c)})
                             FailIf(!physical.fields.TryGetValue(field,out var render)||Convert.ToInt32(render)!=native[address+offset],
                                 $"{game}: fairy actual {field} differs at tick {tick}.");
@@ -141,14 +141,14 @@ public sealed partial class ValidationRoot
                 }
                 PublishItemPosition();
                 native.CheckEnemyAndPartCollisions();
-                var capture = TasObjectSlots.Capture(session,player,true).Slots["part"][slot];
+                var capture = TasObjectSlots.CaptureSlot(session,player,true, "part", slot);
                 FailIf((native[address+0x2a]&0x80)==0 || native.Word(address+0x16)!=itemAddress ||
                     capture.fields["related_obj1"] is not int pointer || pointer != native.Word(address+0x16),
                     $"{game}: native collisionEffect24 must publish the full actual carrier address.");
                 app.StepLogicalUpdates(1,Vector2.Zero,batched:batched);
                 PublishItemPosition();
                 native.AdvanceParts();
-                capture = TasObjectSlots.Capture(session,player,true).Slots["part"][slot];
+                capture = TasObjectSlots.CaptureSlot(session,player,true, "part", slot);
                 FailIf(drop.State != DropState.Attached || native[address+4]!=3 ||
                     capture.fields["related_obj1"] is not int retained || retained != native.Word(address+0x16) ||
                     capture.fields["substate"] is not int substate || substate != native[address+5] ||
@@ -365,7 +365,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedBreakableDropDirectionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var entities = session.Entities;
@@ -452,7 +452,7 @@ public sealed partial class ValidationRoot
                 native.Word(at+0xa,(int)(point.Y*256));native.Word(at+0xc,(int)(point.X*256));
                 for(int visit=0;visit<=48;visit++)
                 {
-                    var data=TasObjectSlots.Capture(session,player,true).Slots["part"][0];
+                    var data=TasObjectSlots.CaptureSlot(session,player,true, "part", 0);
                     var expected=new Dictionary<string,int>{["id"]=native[at+1],["subid"]=native[at+2],
                         ["state"]=native[at+4],["var03"]=native[at+3],["counter1"]=native[at+6],
                         ["angle"]=native[at+9],["speed"]=native[at+0x10],["x_fixed"]=native.Word(at+0xc),

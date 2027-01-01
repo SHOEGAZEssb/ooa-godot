@@ -149,18 +149,29 @@ public sealed partial class ValidationRoot
                         (flame.Counter != native[0xd0c6] || target.BurnHealth != native[0xd1a9] ||
                         target.BurnZFixed != unchecked((short)native.Word(0xd18e))),context + ": burning initialization/freeze/retirement differs.");
                     bool noteAlive = entities.InteractionSlots.IndexOf(note) >= 0;
+                    var captured = markAlive || noteAlive ? TasObjectSlots.Capture(engine, player, true).Slots["interaction"] : null;
+                    if (markAlive)
+                    {
+                        var capturedMark = captured![(markSlot >> 8) & 15];
+                        FailIf(!capturedMark.fields.TryGetValue("enabled", out var markEnabled) ||
+                            Convert.ToInt32(markEnabled) != native[markSlot],
+                            context + ": outgoing ordinary interaction allocation and always-update bit must match the original slot.");
+                    }
                     if (noteAlive)
                     {
-                        var capturedNote = TasObjectSlots.Capture(engine, player, true).Slots["interaction"][(noteSlot >> 8) & 15];
+                        var capturedNote = captured![(noteSlot >> 8) & 15];
                         if (native[noteSlot + 4] != 0)
                         {
                             string tileField = noteSubid == 1 ? "oam_tile_base" : "sprite_tile_offset";
                             int tileMask = noteSubid == 1 ? 0xff : 31; // fixed music note versus resident snore.
                             capturedNote.fields.TryGetValue(tileField, out var value);
-                            FailIf(capturedNote.fields["oam_flags"] is not int palette || palette != native[noteSlot + 0x1c] ||
+                            FailIf(note.NativePalette != native[noteSlot + 0x1c] ||
+                                capturedNote.fields["oam_flags"] is not int palette || palette != native[noteSlot + 0x1c] ||
                                 value is not int tileOffset || tileOffset != (native[noteSlot + 0x1d] & tileMask),
                                 context + $": floating image's actual OAM palette/tile selection {value}/{native[noteSlot + 0x1d] & tileMask} differs from ROM.");
                         }
+                        else FailIf(note.NativePalette.HasValue || capturedNote.fields.ContainsKey("oam_flags"),
+                            context + ": uninitialized floating image must not publish the source OAM flags.");
                         FailIf(Convert.ToInt32(capturedNote.fields["anim_counter"]) != native[noteSlot + 0x20] ||
                             Convert.ToInt32(capturedNote.fields["anim_parameter"]) != native[noteSlot + 0x21],
                             context + ": static floating image animation must retain its original native clock and parameter.");
@@ -306,7 +317,7 @@ public sealed partial class ValidationRoot
             $"{game}: an off-screen object is visible in native ordinary draw state before scrolling.");
         // Stage bank1.screenTransitionState2's forced request and exercise
         // the actual foreground admission, not a direct BeginScroll call.
-        rooms.RuntimeState.SetField("wScreenTransitionDirection", (byte)(0x80 | CarriedObjectMotion.DirectionIndex(direction)));
+        rooms.RuntimeState.SetField("wScreenTransitionDirection", (byte)(0x80 | OracleObjectMath.StrictCardinalDirectionIndex(direction)));
         app.Step(1, Vector2.Zero, batched: batched);
         byte nativeFlags = NativeScrollDrawFlags(game, 2, 0x82, point, new Vector2(ages?80:0,16));
         FailIf(!transitions.ScrollActive || rooms.CurrentRoom.Id != destination || nativeFlags != 0 ||

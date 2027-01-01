@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
                     // owner; compare the cook's own text at script boundaries.
                     if(text>=0x0a00&&text<=0x0a09)
                     {
-                        FailIf(_dialogue.CurrentMessage!=DialogueBox.PlainText(new TokayInteractionDatabase().Text(text)),source+$" update{updates}: original cook text differs.");shown.Add(text);
+                        FailIf(_dialogue.CurrentMessage!=DialogueBox.PlainText(TokayInteractionDatabase.Shared.Text(text)),source+$" update{updates}: original cook text differs.");shown.Add(text);
                     }
                     else FailIf(!_inventory.HasTreasure(TreasureId.TradeItem)||_inventory.TradeItem!=3,source+": unexpected native text before the reward.");
                 }

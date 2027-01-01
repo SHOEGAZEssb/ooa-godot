@@ -66,7 +66,7 @@ public sealed partial class ValidationRoot
                         $"{game}: warpTransition5 visit {visit + 1} clone {link.PrecisePosition}/{link.ObjectZFixed}, native {arrival.Word(0xd00c):x4}/{arrival.Word(0xd00a):x4}/{arrival.Word(0xd00e):x4}, animation {rooms.RuntimeState.ReadWramByte(0xd030):x2}/{arrival[0xd030]:x2}.");
                     if (arrival[0xd004] == Player.WarpingState)
                     {
-                        var physical = TasObjectSlots.Capture(session, link, true).Slots["special"][0];
+                        var physical = TasObjectSlots.CaptureSlot(session, link, true, "special", 0);
                         foreach (var (field, offset) in new (string, int)[]
                         {
                             ("visible_flags", 0x1a), ("oam_flags_backup", 0x1b), ("oam_flags", 0x1c),
@@ -83,7 +83,7 @@ public sealed partial class ValidationRoot
                     }
                     if (!seasons && arrival[0xd004] == 1)
                     {
-                        var physical = TasObjectSlots.Capture(session, link, true).Slots["special"][0];
+                        var physical = TasObjectSlots.CaptureSlot(session, link, true, "special", 0);
                         foreach (var (field, offset) in new (string, int)[]
                         {
                             ("angle", 0x09), ("speed", 0x10), ("var33", 0x33),

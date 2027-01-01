@@ -739,7 +739,7 @@ public sealed partial class ValidationRoot
                 {
                     var actor = (MovingPlatformRoomEntity)slots[i].Entity.PresentationNode!;
                     int address = 0xd040 + slots[i].Index * 256;
-                    var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][slots[i].Index];
+                    var captured = TasObjectSlots.CaptureSlot(root._gameplaySession!, session.Link, true, "interaction", slots[i].Index);
                     foreach (var (field, expected) in new (string, int)[]
                     {
                         ("enabled", native[address]), ("id", native[address + 1]), ("subid", native[address + 2]),

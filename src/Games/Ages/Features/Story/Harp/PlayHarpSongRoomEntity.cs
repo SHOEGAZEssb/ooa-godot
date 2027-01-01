@@ -18,9 +18,7 @@ internal sealed class PlayHarpSongRoomEntity(RoomEventContext context, int subId
         if (subId is < 0 or > 2) throw new ArgumentOutOfRangeException(nameof(subId));
         _state = new(context.Entities.RuntimeState, slot);
         _state.Clear();
-        _state[0x40] = 1;
-        _state[0x41] = AgesInteractionId.PlayHarpSong;
-        _state[0x42] = subId;
+        _state.InitializeHeader(AgesInteractionId.PlayHarpSong, subId);
     }
 
     public void ReleaseNativeInteractionSlot()

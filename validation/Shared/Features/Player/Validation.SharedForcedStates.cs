@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
                         context+$": XY/visibility/selected state runtime{player.PrecisePosition}/{player.Visible}/{player.NativeNormalStateForInteraction}/{player.NativeForcedMovementActive}, native{expected}/{native[0xd01a]:x2}/{native[0xd004]:x2}:{native[0xd005]:x2}.");
                     FailIf(memory.ReadWramByte(0xd005)!=native[0xd005] || memory.ReadWramByte(0xd006)!=native[0xd006],
                         context+": shared native substate/counter differs.");
-                    var slot = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    var slot = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                     if (native[0xd004] is 2 or 4 or 6 or 8 or 0x0b or 0x0e)
                         FailIf(!slot.fields.TryGetValue("substate", out var substate) ||
                             Convert.ToInt32(substate) != native[0xd005],
@@ -126,7 +126,7 @@ public sealed partial class ValidationRoot
                         player.NativePlanarAngle != native[0xd009] || player.NativePlanarSpeed != native[0xd010],
                         "Both engines must publish actual moving Link registers before the forced request.");
                     State08(); Set("wPaletteThread_mode", 0xc4ab, 1); Step();
-                    var retained = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    var retained = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                     foreach (var (field, address) in new (string, int)[]
                     {
                         ("angle", 0xd009), ("speed", 0xd010), ("var33", 0xd033),
@@ -139,7 +139,7 @@ public sealed partial class ValidationRoot
                     // The same early return also applies after the request
                     // is cleared; palette admission alone retains the live bytes.
                     Request(0); Step();
-                    retained = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    retained = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                     foreach (var (field, address) in new (string, int)[]
                     {
                         ("angle", 0xd009), ("speed", 0xd010), ("var33", 0xd033),

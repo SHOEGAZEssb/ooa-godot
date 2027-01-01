@@ -63,10 +63,9 @@ internal sealed partial class RamrockPart : TransitionOffsetNode2D,
     public void ClearHealthAndCollision() => _collision = false;
     private void Move()
     {
-        var velocity = NativeObjectMovement.Velocity(_world.Memory, Speed, Angle);
-        Position = OracleObjectPosition.FromPixels(Position).Add(velocity.YFixed, velocity.XFixed).PrecisePosition;
+        Position = NativeObjectMovement.ApplySpeed(_world.Memory, OracleObjectPosition.FromPixels(Position), Speed, Angle).PrecisePosition;
     }
-    private void CopyHigh(Vector2 point) => Position = point.Floor() + Position - Position.Floor();
+    private void CopyHigh(Vector2 point) => Position = OracleObjectMath.CopyPositionHighRetainingFraction(point, Position);
     private bool UpdateZ(int acceleration)
     { int z = ZFixed; bool landed = OracleObjectMath.UpdateSpeedZ(ref z, ref _speedZ, acceleration); ZFixed = z; return landed; }
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

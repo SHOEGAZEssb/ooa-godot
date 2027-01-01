@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
             int slot = _entities.InteractionSlots.RequireIndex(splash), at = 0xd040 + slot * 256;
             void Compare(int visit)
             {
-                var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
                 foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("direction",8), ("visible_flags",0x1a) })
                     FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
                         $"Octogon splash direction {direction:x2}, slot {slot}, visit {visit}: {field} {value}/{native[at + offset]:x2}.");
@@ -125,7 +125,7 @@ public sealed partial class ValidationRoot
                             rom[p+0x1d],rom[p+0x1c]&7,checkedOamTextures);
                     if (update < 3 || update % 100 == 0)
                     {
-                        var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][pair.Index];
+                        var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", pair.Index);
                         FailIf(!captured.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[p],
                             $"Octogon body/shell physical allocation {enabled}/{rom[p]} differs at update {update}.");
                         if (actor.State != 0)
@@ -253,7 +253,7 @@ public sealed partial class ValidationRoot
             {
                 // A scent seed overlaps both the body and its later physical shell page.
                 // Execute the unmodified ROM collision pass with the same declared item.
-                var scent = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Scent;
+                var scent = SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Scent;
                 int collision = scent.Collision & ObjectCollisionFlags.TypeMask;
                 OctogonCharacter? shell = null;
                 Rect2 bounds = default;

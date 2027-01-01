@@ -35,8 +35,7 @@ public partial class PushBlockController : Node2D
     private Vector2I _moveDirection;
     private PushableTileRecord _record;
     private Texture2D? _blockTexture;
-    private BraceletDatabaseRecord? _braceletCache;
-    private BraceletDatabaseRecord _bracelet => _braceletCache ??= new BraceletDatabase(_rooms.AssetRoot).Data;
+    private BraceletDatabaseRecord _bracelet => BraceletDatabase.For(_rooms.AssetRoot).Data;
     private int _activeMoveFrames = MoveFrames;
     private float _activeMoveSpeedPerFrame = MoveSpeedPerFrame;
 

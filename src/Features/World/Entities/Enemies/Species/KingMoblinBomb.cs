@@ -145,7 +145,7 @@ internal sealed partial class KingMoblinBomb : EnemyCharacter, ITerrainShadowSou
         if (!_released && !frozen)
         {
             if (!player.IsCarryingObject)
-                child.Begin(CarriedObjectMotion.DirectionIndex(player.FacingVector), 0xff, false);
+                child.Begin(OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector), 0xff, false);
             else
             {
                 var offset = CarriedObjectMotion.HeldOffset(player);
@@ -219,8 +219,8 @@ internal sealed partial class KingMoblinBomb : EnemyCharacter, ITerrainShadowSou
         if(Small || IsDead) return false;
         if(Held)
         {
-            _braceletThrow!.Begin(CarriedObjectMotion.DirectionIndex(player.FacingVector),
-                direction == Vector2I.Zero ? 0xff : CarriedObjectMotion.DirectionIndex(direction) * ObjectAngle.Right,
+            _braceletThrow!.Begin(OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector),
+                direction == Vector2I.Zero ? 0xff : OracleObjectMath.StrictCardinalDirectionIndex(direction) * ObjectAngle.Right,
                 RingEffects.UsesStrongThrow(player.Inventory));
             player.EndCarriedObjectPose();
             return true;

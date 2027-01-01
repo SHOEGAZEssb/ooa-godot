@@ -280,7 +280,7 @@ public sealed partial class ValidationRoot
             {
                 var record = SomariaPrivate<FairyHidingControllerRecord>(parent, "_record");
                 id = 0x6c; subid = record.SubId;
-                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
                 foreach (var (field,value) in new (string,int)[] { ("id", native[at+1]), ("subid", native[at+2]),
                     ("enabled",native[at]), ("state",native[at+4]) })
                     FailIf(!captured.fields.TryGetValue(field,out var actual) || actual is null || Convert.ToInt32(actual)!=value,
@@ -298,7 +298,7 @@ public sealed partial class ValidationRoot
             {
                 var record = SomariaPrivate<ForestNativeObjectRecord>(controller, "_record");
                 id = 0x71; subid = record.SubId;
-                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
                 foreach (var (field,value) in new (string,int)[] { ("id", native[at+1]), ("subid", native[at+2]),
                     ("enabled",native[at]), ("state",native[at+4]) })
                     FailIf(!captured.fields.TryGetValue(field,out var actual) || actual is null || Convert.ToInt32(actual)!=value,
@@ -318,7 +318,7 @@ public sealed partial class ValidationRoot
             else throw new InvalidOperationException($"{context}: undeclared interaction {entity.GetType().Name}.");
             if (entity is DiscoveredForestFairyRoomEntity foundFairy)
             {
-                var capture = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                var capture = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
                 foreach (var (field, value) in new (string, int)[] {
                     ("enabled",native[at]),("id",native[at+1]),("subid",native[at+2]),("var03",native[at+3]),("state",native[at+4]) })
                     FailIf(!capture.fields.TryGetValue(field,out var actual) || actual is null || Convert.ToInt32(actual)!=value,

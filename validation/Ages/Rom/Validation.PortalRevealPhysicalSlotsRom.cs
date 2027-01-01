@@ -147,7 +147,7 @@ public sealed partial class ValidationRoot
             if (i != index) native[0xd040+i*256] = 0;
         void Compare()
         {
-            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][index];
+            var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", index);
             FailIf(native[address+1] != portal.NativeId || native[address+4] != portal.NativeState ||
                 !captured.fields.TryGetValue("z_fixed", out var height) || Convert.ToInt32(height) != unchecked((short)native.Word(address+14)),
                 "Placed time portal ground height/state differs from native parser and handler.");
@@ -186,7 +186,7 @@ public sealed partial class ValidationRoot
         _entities.UpdateNativeInteractionPass(_player, _entities.FrameCounter); original.AdvanceInteractions();
         void CompareMovableCounter()
         {
-            var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][movableSlot].fields;
+            var fields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", movableSlot).fields;
             FailIf(original[movableAt+4] != 1 || !fields.TryGetValue("counter1", out var counter) ||
                 Convert.ToInt32(counter) != original[movableAt+6],
                 "Movable Triforce stone must publish its actual retained push counter.");
@@ -206,7 +206,7 @@ public sealed partial class ValidationRoot
             int index = _entities.PartSlots.RequireIndex(stonePart), address = 0xd0c0 + index*256;
             void Compare()
             {
-                var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][index];
+                var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "part", index);
                 foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                     FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[address+offset],
                         $"Triforce stone PART native {field} differs for room flag {flag:x2}.");

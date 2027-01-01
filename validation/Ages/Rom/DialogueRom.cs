@@ -131,14 +131,14 @@ internal sealed class DialogueRom
     // entire walk history and the follower in interaction slot 1.
     internal (int Index, Godot.Vector2 Position) UpdateLinkFollower(Player link, Godot.Vector2I scrollDirection = default)
     {
-        this[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(link.FacingVector);
+        this[0xd008] = (byte)OracleObjectMath.StrictCardinalDirectionIndex(link.FacingVector);
         this[0xd00b] = unchecked((byte)Mathf.FloorToInt(link.PrecisePosition.Y));
         this[0xd00d] = unchecked((byte)Mathf.FloorToInt(link.PrecisePosition.X));
         if (scrollDirection == Godot.Vector2I.Zero)
             _rom.Call(_ages ? 0x494d : 0x48da, 1); // checkUpdateFollowingLinkObject
         else
         {
-            this[0xcd02] = (byte)CarriedObjectMotion.DirectionIndex(scrollDirection);
+            this[0xcd02] = (byte)OracleObjectMath.StrictCardinalDirectionIndex(scrollDirection);
             _rom.Call(_ages ? 0x44a6 : 0x4477, 1); // resetFollowingLinkObjectPosition
         }
         return (this[_ages ? 0xcce6 : 0xccfc], new(this[0xd14d], this[0xd14b]));

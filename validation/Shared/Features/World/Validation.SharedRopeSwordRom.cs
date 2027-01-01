@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedEnemyAnimationDirectionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 if (game == OracleGame.Ages) root.LoadDebugRoom(4, 0x70);
                 else root._seasonsGameplay!.DebugTravel(4, 0x34);

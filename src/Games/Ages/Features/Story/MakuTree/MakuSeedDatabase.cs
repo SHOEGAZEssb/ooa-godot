@@ -38,10 +38,8 @@ internal sealed class MakuSeedDatabase
         foreach (string script in new[] { "tree-seed", "tree-return", "tree-repeat", "cloaked", "twinrova",
             "twinrova-linked", "twinrova-return", "zelda", "impa", "boy" })
             _commands.Add(script, CutsceneCommandCatalog.Load(Root + $"maku_seed_{script}_commands.tsv"));
-        foreach (var row in GeneratedTable.Load(Root + "maku_seed_texts.tsv",
-            new("Maku Seed dialogue", GeneratedTableKeySemantics.Unique,
-                ["text-id", "message-base64", "source"], ["text-id"], headerRequired: true)).Rows)
-            _texts.Add(row.HexWord(0), row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(Root + "maku_seed_texts.tsv",
+            "Maku Seed dialogue", _texts, sourceColumn: true);
         foreach (var row in GeneratedTable.Load(Root + "maku_seed_tables.tsv",
             new("Maku Seed native tables", GeneratedTableKeySemantics.Unique,
                 ["profile", "values", "source"], ["profile"], headerRequired: true)).Rows)

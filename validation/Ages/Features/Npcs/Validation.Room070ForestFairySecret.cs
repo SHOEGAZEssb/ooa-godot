@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
             _secretEntry.Submit([0xff, 0xff, 0xff, 0xff, 0xff]);
             FailIf(!_secretEntry.IsActive || _saveData.HasGlobalFlag(0x65),
                 "Room 0:70 invalid secret advanced the reward.");
-            var codec = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot);
+            var codec = LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot);
             _secretEntry.Submit(codec.GenerateSecretValues(0x01, _saveData));
             for (int frame = 0; frame < 22; frame++) _secretEntry.Update(1.0 / 60.0);
             Step(30);

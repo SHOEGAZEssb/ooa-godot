@@ -147,19 +147,16 @@ public sealed partial class ValidationRoot
             }
             FailIf(!slot.Npc.ScriptButtonSensitive || slot.Npc.TextId != text || rom.Word(0xd272) != text,
                 $"Ages ${id:x2} var03=${variant:x2}: expected registration with TX_{text:x4}.");
-            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                .Slots["interaction"][_entities.InteractionSlot(slot.Npc)].fields;
+            var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", _entities.InteractionSlot(slot.Npc)).fields;
             FailIf(captured["related_obj2"] is not int genericPointer || genericPointer != rom.Word(0xd258),
                 $"Ages ${id:x2} var03=${variant:x2}: native generic conversation script cursor differs.");
-            if (slot.Npc.NativeState is not null)
+            if (slot.Npc.NativeState is { } observedState)
             {
-                var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                    .Slots["interaction"][_entities.InteractionSlot(slot.Npc)].fields;
-                FailIf(!slot.Npc.NativeScriptCollisionRadiiPublished ||
+                var fields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", _entities.InteractionSlot(slot.Npc)).fields;
+                FailIf(!observedState.HasPublished(NativeInteractionObservation.ScriptFields) ||
                     fields["collision_radius_y"] is not int radiusY || radiusY != rom[0xd266] ||
                     fields["collision_radius_x"] is not int radiusX || radiusX != rom[0xd267] ||
-                    !slot.Npc.NativeScriptButtonPublished || fields["var31"] is not int button || button != rom[0xd271] ||
-                    !slot.Npc.NativeScriptTextIdPublished ||
+                    fields["var31"] is not int button || button != rom[0xd271] ||
                     fields["var32"] is not int textLow || textLow != rom[0xd272] ||
                     fields["var33"] is not int textHigh || textHigh != rom[0xd273],
                     $"Ages ${id:x2} var03=${variant:x2}: native script hitbox differs from TAS fields.");
@@ -189,8 +186,7 @@ public sealed partial class ValidationRoot
             {
                 villager.UpdateFrame(new(_player, visit, false, null), Array.Empty<RoomEntitySpawn>());
                 nativeVillager.AdvanceTalkInteractions(0);
-                var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                    .Slots["interaction"][page].fields;
+                var fields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", page).fields;
                 foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4) })
                     FailIf(!fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != nativeVillager[nativeAddress + offset],
                         $"NPC ${id:x2}:${subid:x2} actual placement {field} {value}/{nativeVillager[nativeAddress + offset]}, visit {visit}.");
@@ -268,7 +264,7 @@ public sealed partial class ValidationRoot
             FailIf(runner.Instruction != 0 || rom.Word((page << 8) | 0x58) != generic ||
                 npc.PressedAButton != 0 || rom[(page << 8) | 0x71] != 0,
                 $"{game}: a full list must clear the button and hold $eb for retry.");
-            FailIf(npc.NativeScriptButtonPublished != (npc.NativeState is not null),
+            FailIf((npc.NativeState?.HasPublished(NativeInteractionObservation.Button) == true) != (npc.NativeState is not null),
                 $"{game}: only a physically bound actor can publish the cleared native button register.");
             Write(list + 8, 0); Write(list + 9, 0);
             TickRegistration();

@@ -46,8 +46,7 @@ public sealed partial class ValidationRoot
             {
                 bool moving=native[at+4]==2&&native[0xcfd4]!=0&&native[0xcfd5]==0&&native[0xcba0]==0&&native[0xcd00]!=8&&(native[0xcc8a]&2)==0;
                 native.AdvanceInteractions(_entities.FrameCounter);updates++;if(moving)movements++;
-                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                    .Slots["interaction"][(at - 0xd040) / 256];
+                var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (at - 0xd040) / 256);
                 foreach (var (field, offset) in new (string, int)[]
                 {
                     ("enabled",0),("id",1),("subid",2),("state",4),("angle",9),("speed",16),

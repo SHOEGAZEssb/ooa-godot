@@ -94,7 +94,7 @@ public sealed partial class ValidationRoot
         native[0xcc05] = 2;
         native.GeneratePlacementBuffer();
         native.ParseObjectAddress(0x674c); // group4Map20ObjectData
-        var actual = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][index];
+        var actual = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", index);
         foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
             FailIf(!actual.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[address + offset],
                 $"The actual placed blue-cube trigger $21:$19 {field} differs.");
@@ -141,7 +141,7 @@ public sealed partial class ValidationRoot
                 if (restricted) _entities.DispatchScrollingObjects(_player);
                 else _entities.UpdateNativeInteractionPass(_player, visit, lcdDisabled: true);
                 visit++;
-                var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(at >> 8) & 15];
+                var slot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (at >> 8) & 15);
                 foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2),
                     ("state", 4), ("var03", 3) })
                     FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[at + offset],
@@ -197,6 +197,9 @@ public sealed partial class ValidationRoot
                     Convert.ToInt32(slot.fields["y_fixed"]) != rom.Word(address + 0x0a) ||
                     slot.fields["visible"] is not bool visible || visible != ((rom[address + 0x1a] & 0x80) != 0),
                     "Cube flame position/visibility differs from the original.");
+                if ((rom[address + 0x1a] & 0x80) != 0)
+                    FailIf(!slot.fields.TryGetValue("oam_flags", out var flags) || flags is not int palette ||
+                        palette != rom[address + 0x1c], "Cube flame actual palette differs from the original.");
             }
         }
         Compare();

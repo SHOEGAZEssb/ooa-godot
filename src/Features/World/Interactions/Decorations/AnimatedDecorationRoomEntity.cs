@@ -16,8 +16,7 @@ internal abstract partial class AnimatedDecorationRoomEntity : TransitionOffsetN
     private NativeInteractionState? _native;
     public Node2D Node => this;
     internal int AnimationFrame => _animation.FrameIndex;
-    internal int NativeRenderOamFlags => (InteractionGraphicsHeaders.For(AssetRoot)
-        .GetInitialOamFlags(_id,_subid) & 0xf8) | _animation.BasePalette;
+    internal int NativeRenderOamFlags => InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(_id,_subid, _animation.BasePalette);
     internal Texture2D Texture => _animation.CurrentTexture;
     internal Vector2 FrameOffset => _animation.CurrentOffset;
     public bool Finished { get; private set; }
@@ -52,7 +51,7 @@ internal abstract partial class AnimatedDecorationRoomEntity : TransitionOffsetN
     {
         _native = new(_runtime, slot);
         _native.Clear();
-        _native[0x40] = 1; _native[0x41] = _id; _native[0x42] = _subid;
+        _native.InitializeHeader(_id, _subid);
         _native.Position = Position;
     }
 

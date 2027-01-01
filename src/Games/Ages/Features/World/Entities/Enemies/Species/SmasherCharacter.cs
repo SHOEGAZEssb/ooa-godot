@@ -54,7 +54,6 @@ internal sealed partial class SmasherCharacter : EnemyCharacter, ITerrainShadowS
     internal void InitializePending(ImportedEnemyDefinition record, OracleRoomData room,
         Vector2 position, OracleRandom random, int nativeSlot)
     {
-        AssetRoot = record.AssetRoot;
         if (record.Id != AgesEnemyId.Smasher || record.SubId is not (0 or 1))
             throw new NotSupportedException("smasher.s requires $74:$00/$01 after native slot normalization.");
         if (nativeSlot is < 0 or >= 16) throw new ArgumentOutOfRangeException(nameof(nativeSlot));
@@ -220,7 +219,7 @@ internal sealed partial class SmasherCharacter : EnemyCharacter, ITerrainShadowS
         State = 2; GrabSubstate = 0;
     }
     internal void CopyCarriedPosition(Vector2 position, int zHigh)
-    { Position = position.Floor() + Position - Position.Floor(); SetZHigh(zHigh); }
+    { Position = OracleObjectMath.CopyPositionHighRetainingFraction(position, Position); SetZHigh(zHigh); }
     internal void ReleaseGrab(int angle)
     { State = 2; GrabSubstate = 2; Angle = angle; }
     internal void FinishGrabBounce() => GrabSubstate = 3;
@@ -406,15 +405,12 @@ internal sealed partial class SmasherCharacter : EnemyCharacter, ITerrainShadowS
     private void Move() => Position = ApplyMovementSpeed(OracleObjectPosition.FromPixels(Position), Speed, Angle).PrecisePosition;
     private void SetZHigh(int high) => _z = unchecked((short)((high << 8) | (_z & 255)));
     private void CopyPositionHigh(SmasherCharacter source)
-    { Position = source.Position.Floor() + Position - Position.Floor(); SetZHigh(source._z >> 8); }
+    { Position = OracleObjectMath.CopyPositionHighRetainingFraction(source.Position, Position); SetZHigh(source._z >> 8); }
     private bool Fall() => OracleObjectMath.UpdateSpeedZ(ref _z, ref _speedZ, _data.Gravity);
     private bool Bounce(out bool landed)
     {
         landed = Fall();
         if (!landed) return false;
-        int speed = unchecked((short)-_speedZ) >> 1;
-        if ((ushort)speed > 0xff80) return true;
-        _speedZ = speed;
-        return speed == 0;
+        return OracleObjectMath.NegateAndHalveSpeedZ(ref _speedZ);
     }
 }

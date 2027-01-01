@@ -2,7 +2,7 @@
 namespace Oracles;
 
 internal sealed partial class DimitriMouthRoomEntity : Node2D,
-    IRoomEntity, IFixedRoomEntity, IPlayerProjectileRoomEntity, IRoomEntityLifetime
+    ICompanionWeaponRoomEntity, IPlayerProjectileRoomEntity
 {
     private string AssetRoot => _data.AssetRoot;
 
@@ -13,7 +13,7 @@ internal sealed partial class DimitriMouthRoomEntity : Node2D,
     private int _counter = 12;
     private int _zHigh;
     private bool _enemyCollision;
-    internal bool InitializationPending { get; private set; } = true;
+    public bool InitializationPending { get; private set; } = true;
     public Node2D Node => this;
     public bool Finished => _counter == 0;
     public bool CollisionEnabled => !Finished && !InitializationPending;

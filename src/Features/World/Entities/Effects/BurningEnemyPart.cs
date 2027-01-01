@@ -17,7 +17,7 @@ internal partial class BurningEnemyPart : TransitionOffsetNode2D
     internal int Counter { get; private set; }
     internal int AnimationFrame => _animation.FrameIndex;
     internal int NativeRenderOamFlags =>
-        (PartGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x12) & 0xf8) | _animation.BasePalette;
+        PartGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(0x12, _animation.BasePalette);
     internal void Initialize(string assetRoot, IBurningEnemyTarget target)
     {
         AssetRoot = assetRoot;

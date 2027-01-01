@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
                 for(int i=0;i<4;i++)native[0xcec0+i]=(byte)(0xa5+i);
                 int oldAway=native[at+0x3e];native.AdvanceInteractions(_entities.FrameCounter);updates++;
                 if(oldAway!=0&&native[at+0x3e]==0)returns++;
-                var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(at >> 8) & 15].fields;
+                var fields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (at >> 8) & 15).fields;
                 FailIf(fields["var3e"] is not int away || away != native[at + 0x3e],
                     $"Cook actually bound return handshake differs at update {updates}.");
                 for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];

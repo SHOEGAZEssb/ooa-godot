@@ -175,7 +175,7 @@ internal partial class BabyCuccoCharacter : EnemyCharacter, ITerrainShadowSource
             player.Inventory.BraceletLevel == 0 ||
             !_grab.Overlaps(new(player.EnemyContactPosition - player.NativeLinkCollisionRadii,
                 player.NativeLinkCollisionRadii * 2), player.EnemyContactZ,
-                CarriedObjectMotion.DirectionIndex(player.FacingVector), CollisionBounds,
+                OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector), CollisionBounds,
                 ZFixed >> 8, NativeHitPending))
             return false;
 

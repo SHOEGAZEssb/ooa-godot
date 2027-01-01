@@ -36,8 +36,8 @@ internal sealed partial class HeadThwompBoulder
         ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex;
         Visible = false;
 
-        _fallAnimation = LoadAnimation(fallVisual);
-        _impactAnimation = LoadAnimation(impactVisual);
+        _fallAnimation = fallVisual.CreateAnimationPlayer(this, 0);
+        _impactAnimation = impactVisual.CreateAnimationPlayer(this, 0);
     }
 
     public bool Finished { get; private set; }
@@ -153,20 +153,6 @@ internal sealed partial class HeadThwompBoulder
                 $"PART_3b impact parameter ${parameter:x2} is invalid.");
         }
         (_radiusY, _radiusX) = radii[index];
-    }
-
-    private EnemyAnimationPlayer LoadAnimation(
-        DungeonInteractionVisual visual)
-    {
-        var animation = new EnemyAnimationPlayer(this, visual.Animations.Length);
-        animation.Load(
-            EnemyVisualSource.LoadComposite(visual.Sprites, visual.AssetRoot),
-            visual.Animations,
-            visual.TileBase,
-            visual.Palette,
-            sourceGrayscaleInverted: visual.SourceGrayscaleInverted);
-        animation.SetAnimation(0);
-        return animation;
     }
 
     private void Finish()

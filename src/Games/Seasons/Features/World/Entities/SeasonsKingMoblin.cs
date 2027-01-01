@@ -177,7 +177,7 @@ internal sealed partial class SeasonsKingMoblin : KingMoblinCharacter
                 byte x = _explosions[index + 1];
                 if (_world.TryCreateInteraction(new InteractionExplosionSpawn(new(x, _explosions[index]), 0,
                     _cannons.Explosion, Var03: 0)) == null) return;
-                if (_rooms.TrySetTile((byte)(x >> 4), BrokenWall)) _world.OnRoomTileChanged();
+                _world.TryWriteQueuedRoomTile(_rooms, (byte)(x >> 4), BrokenWall);
                 Counter = ExplosionInterval;
                 if (--_remaining != 0) return;
                 _fall = Fall.Done;

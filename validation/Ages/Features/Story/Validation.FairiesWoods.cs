@@ -457,7 +457,7 @@ public sealed partial class ValidationRoot
             {
                 // Source @stateA clears bank1, then sets only enable/Y/X/direction;
                 // linkState00 during palette mode retains the cleared bytes.
-                var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                var physical=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0).fields;
                 foreach(string field in new[] {"angle","speed","var33"})
                     FailIf(!physical.TryGetValue(field,out var value) || Convert.ToInt32(value)!=0,
                         $"Fairy return newly allocated native Link retains cleared {field}, got {value}.");

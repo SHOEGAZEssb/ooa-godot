@@ -33,8 +33,6 @@ internal sealed class EnemyWeaponTables
     internal SwordEnemyBehaviorProfile SwordEnemy { get; }
     internal IReadOnlyList<EnemyBehaviorValue> SwordDarknutChase { get; }
     internal IReadOnlyList<EnemyBehaviorValue> SwordEnemyActiveCollisions { get; }
-    private readonly Dictionary<int, IReadOnlyList<EnemyBehaviorValue>> _swordEnemyCollisions = new();
-    internal int SwordEnemyCollisionEffect(int mode, int collision) => _swordEnemyCollisions[mode][collision].Value;
     internal IReadOnlyList<EnemyBehaviorValue> SwordEnemyAngleAnimations { get; }
     internal IReadOnlyList<EnemyBehaviorValue> SwordEnemyBlockingBits { get; }
     internal IReadOnlyList<EnemyBehaviorValue> EnemySwordOffsets { get; }
@@ -63,7 +61,7 @@ internal sealed class EnemyWeaponTables
         SwordEnemyActiveCollisions = TakeValues(groups, "sword-enemy", "active-collisions", 32);
         int[] modes = [EnemyCollisionMode.BurnableEnemy, DarknutMode, BlockedStalfosMode, BlockedDarknutMode];
         foreach (int mode in modes)
-            _swordEnemyCollisions.Add(mode, TakeValues(groups, "sword-enemy", $"collision-{mode:x2}", 32));
+            _ = TakeValues(groups, "sword-enemy", $"collision-{mode:x2}", 32); // validate source rows; collision lookup belongs to ObjectCollisionDatabase.
         EnemySwordOffsets = TakeValues(groups, "enemy-sword", "offsets", 16);
         EnemySwordRadii = TakeValues(groups, "enemy-sword", "radii", 4);
         EnemySwordPartData = TakeValues(groups, "enemy-sword", "part-data", 8);

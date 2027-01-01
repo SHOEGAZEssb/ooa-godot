@@ -5,7 +5,7 @@ internal sealed partial class MoonlitGrottoCrystalEventRoomEntity : Node2D,
     IRoomEntity, IFixedRoomEntity, IPlayerRestriction, IRoomEntityUpdateFreeze, IRoomEntityLifetime,
     IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze
 {
-    private static readonly Dictionary<string, IReadOnlyList<CutsceneCommand>> Programs =
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<CutsceneCommand>> Programs =
         CutsceneCommandCatalog.LoadPrograms(AgesGameContent.AssetRoot + "cutscenes/moonlit_grotto_crystal_commands.tsv");
     private readonly DungeonMechanicDatabaseRecord _record;
     private readonly DungeonMechanicDatabase _data;

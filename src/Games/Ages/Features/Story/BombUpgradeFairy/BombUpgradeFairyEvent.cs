@@ -11,7 +11,7 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
     private BombFairyActor? _appearancePuff;
     private LightningRoomEntity? _lightning;
     private Vector2? _linkTarget;
-    private int _fadeDirection, _fadeCounter, _fadeDelay, _fadeOffset;
+    private readonly NativePaletteThreadClock _fadeClock = new();
     private bool _collapsed;
     private bool _actorVisited, _ordinaryEffectVisit;
     internal BombUpgradeFairyEvent(RoomEventContext context) { Context = context; _runner = new(this); }
@@ -24,7 +24,7 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
     internal int State { get; private set; }
     internal int ScriptIndex => _runner.Instruction;
     internal int ScriptCounter => _runner.Counter;
-    internal bool Fading => _fadeDirection != 0;
+    internal bool Fading => _fadeClock.Active;
     private byte Signal { get => Read(0xcfc0); set => Write(0xcfc0, value); }
     private byte Read(int address) => Context.Entities.RuntimeState.ReadWramByte(address);
     private void Write(int address, int value) => Context.Entities.RuntimeState.SetWramByte(address, unchecked((byte)value));
@@ -261,14 +261,12 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
     private void BeginFade(int direction, int delay)
     {
         EventResources.CaptureFullScreenFade();
-        _fadeDirection = direction; _fadeDelay = delay; _fadeCounter = 1; _fadeOffset = direction > 0 ? 0 : 32;
+        _fadeClock.BeginFade(black: false, outward: direction > 0, delay: delay);
     }
     private void UpdateFade()
     {
-        if (!Fading || --_fadeCounter != 0) return;
-        _fadeCounter = _fadeDelay; _fadeOffset += _fadeDirection;
-        if (_fadeOffset >= 32 || _fadeOffset < 0) { _fadeDirection = 0; return; }
-        Context.Fade.Color = new Color(1, 1, 1, Math.Min(_fadeOffset, 31) / 31f);
+        if (_fadeClock.Advance() == NativePaletteClockStep.Published)
+            Context.Fade.Color = new Color(1, 1, 1, Math.Min(_fadeClock.Offset, 31) / 31f);
     }
     public void Cancel()
     {
@@ -282,6 +280,6 @@ internal sealed class BombUpgradeFairyEvent : RoomCutsceneCommandHost, IRoomEntr
         var fairy = _fairy;
         _fairy = null;
         if (fairy is not null && GodotObject.IsInstanceValid(fairy)) fairy.SetActive(false);
-        _appearancePuff = null; _runner.Clear(); State = 0; _fadeDirection = 0; _actorVisited = false;
+        _appearancePuff = null; _runner.Clear(); State = 0; _fadeClock.Cancel(); _actorVisited = false;
     }
 }

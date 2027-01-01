@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedLinkIdOverrideRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var player = root._scene.Player;
                 var memory = root._gameplaySession!.Rooms.RuntimeState;
@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
                         $"{game}: setLinkIDOverride publishes the actual pending state/substate/subid before the next special-object visit.");
                     if (dispatch[0xd001]==SpecialObjectId.Link)
                     {
-                        var physical=TasObjectSlots.Capture(session,player,true).Slots["special"][0];
+                        var physical=TasObjectSlots.CaptureSlot(session,player,true, "special", 0);
                         foreach (var (field,offset) in new (string,int)[] { ("substate",5),("visible_flags",0x1a),("oam_flags",0x1c),("oam_flags_backup",0x1b) })
                             FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=dispatch[0xd000+offset],
                                 $"{game}: pending old normal Link must retain source {field}.");
@@ -82,7 +82,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateAgesLinkCutscenePathsRom()
     {
-        WithGameplayCheckpoint(OracleGame.Ages, (root, _) =>
+        WithGameplayCheckpoint(OracleGame.Ages, root =>
         {
             var player = root._scene.Player;
             var session = root._gameplaySession!;
@@ -121,7 +121,7 @@ public sealed partial class ValidationRoot
                     native.Call(0x74a7, bank: 6);
                     player.AdvanceApplicationUpdate();
                     Check($"visit {updates}");
-                    var slot = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    var slot = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                     FailIf(!slot.fields.TryGetValue("id", out var id) || Convert.ToInt32(id) != native[0xd001],
                         $"Ages cutscene path {path} visit {updates}: live dispatch identity differs.");
                     foreach (var (field, offset) in new (string, int)[] { ("subid",2), ("var03",3), ("state",4), ("substate",5) })
@@ -151,7 +151,7 @@ public sealed partial class ValidationRoot
                 native[0xd001]=0; native[request]=0;
                 native.Call(0x49e4,bank:5);
                 player.AdvanceApplicationUpdate();
-                var handoff = TasObjectSlots.Capture(session,player,true).Slots["special"][0];
+                var handoff = TasObjectSlots.CaptureSlot(session,player,true, "special", 0);
                 foreach (var (field,offset) in new (string,int)[] { ("angle",9),("speed",0x10),("visible_flags",0x1a),("collision_type",0x24) })
                     FailIf(!handoff.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[0xd000+offset],
                         $"Ages path {path} actual normal state00 handoff {field}: {value}/{native[0xd000+offset]:x2}.");

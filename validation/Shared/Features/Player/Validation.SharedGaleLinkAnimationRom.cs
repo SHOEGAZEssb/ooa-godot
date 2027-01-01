@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                         FailIf(native[0xd004] != 7 || native[0xd005] != 0 || player.NativeDispatchState != native[0xd004] || player.NativeDispatchSubstate(7) != native[0xd005], $"{game}: native Gale capture must select state7 before its initializer.");
                         continue;
                     }
-                    var physical = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    var physical = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                     FailIf(!player.NativeGaleRegistersRetained ||
                         Convert.ToInt32(physical.fields["collision_type"]) != native[0xd024] ||
                         Convert.ToInt32(physical.fields["var33"]) != native[0xd033] ||

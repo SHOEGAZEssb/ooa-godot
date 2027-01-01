@@ -120,7 +120,7 @@ public sealed partial class ValidationRoot
                     rom.AdvanceWarpPalette();
                     if (!loaded && rom[0xc2ef]==3)
                     {
-                        var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                        var fields=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0).fields;
                         foreach(var (field,offset) in new (string,int)[] { ("state",4),("substate",5),("visible_flags",0x1a),("collision_type",0x24) })
                             FailIf(!fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=rom[0xd000+offset],
                                 $"Source underwater fade {field}: {value}/{rom[0xd000+offset]:x2}.");
@@ -161,9 +161,9 @@ public sealed partial class ValidationRoot
                         FailIf(!Mathf.IsEqualApprox(_warpFade.Color.A, System.Math.Min((int)rom[0xc2ff], 31) / 31f),
                             context + ": arrival palette offset differs.");
                         if (rom[0xd004] == 1)
-                            FailIf(CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008] ||
+                            FailIf(OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008] ||
                                 _player.TopDownSwimmingState != (rom[0xcc5d] & 15),
-                                $"{context}: initialized destination facing/swimming differs: runtime={CarriedObjectMotion.DirectionIndex(_player.FacingVector)}/{_player.TopDownSwimmingState}, native={rom[0xd008]}/{rom[0xcc5d] & 15}, mode=${rom[0xc4ab]:x2}, Link=${rom[0xd004]:x2}/${rom[0xd005]:x2}, tile=${_currentRoom.GetMetatile(_player.Position):x2}.");
+                                $"{context}: initialized destination facing/swimming differs: runtime={OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector)}/{_player.TopDownSwimmingState}, native={rom[0xd008]}/{rom[0xcc5d] & 15}, mode=${rom[0xc4ab]:x2}, Link=${rom[0xd004]:x2}/${rom[0xd005]:x2}, tile=${_currentRoom.GetMetatile(_player.Position):x2}.");
                     }
                     FailIf(sounds.Requests.Contains(SoundId.SndEnterCave) || rom.Sounds.Contains(SoundId.SndEnterCave),
                         context + ": direct surfacing incorrectly played entrance sound $6e.");

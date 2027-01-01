@@ -18,7 +18,6 @@ public partial class Player
 		_ledgeSpeedRaw = plan.SpeedRaw;
 		_ledgeGravity = plan.Gravity;
 		_ledgeLandSound = plan.LandSound;
-		_ledgeCliffLength = plan.CliffLength;
 		var memory = _inventory.RuntimeState;
 		// state12 selects JUMP unless submerged in Ages or Link's turning is held.
 		if (!(memory.Game == OracleGame.Ages && _world.Underwater) &&
@@ -51,9 +50,7 @@ public partial class Player
 		QueueRedraw();
 	}
 
-	internal void ResumeLedgeHopAfterScroll(
-		Vector2 landingPosition,
-		int cliffLength)
+	internal void ResumeLedgeHopAfterScroll(Vector2 landingPosition)
 	{
 		if (_ledgeJumpState != LedgeJumpState.LandingSetupAfterScroll)
 		{
@@ -70,7 +67,6 @@ public partial class Player
 		int landingY = _ledgeGroundYFixed >> 8;
 		_ledgeZFixed = unchecked(
 			(sbyte)(byte)(currentY - landingY)) << 8;
-		_ledgeCliffLength = cliffLength;
 		_ledgeCrossedScreen = true;
 		_ledgeJumpState = LedgeJumpState.AirborneAfterScroll;
 		SetNativeLedgeTerrainEffects(true); // state12 substate3 restores the shadow bit.
@@ -634,7 +630,6 @@ public partial class Player
 		_ledgeSpeedRaw = 0;
 		_ledgeGravity = 0;
 		_ledgeLandSound = 0;
-		_ledgeCliffLength = 0;
 		_ledgeDirection = Vector2I.Zero;
 		_ledgeJumpState = LedgeJumpState.None;
 		_ledgeCrossedScreen = false;

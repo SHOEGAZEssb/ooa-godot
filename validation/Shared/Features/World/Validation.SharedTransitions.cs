@@ -61,7 +61,7 @@ public sealed partial class ValidationRoot
                     $"{game} Link $0e update {tick}: invincibility {link.InvincibilityFrames}/{unchecked((sbyte)rom[0xd02b])}, " +
                     $"contact {link.NativeContactSignal}/{rom[0xd02a]}, immobilized ${memory.ReadField("wLinkImmobilized"):x2}/${rom.ReadNativeByte(immobilized):x2}, " +
                     $"pending damage ${link.PendingContactDamageRaw & 0xff:x2}/${rom[0xd025]:x2}.");
-                var captured = TasObjectSlots.Capture(session, link, true).Slots["special"][0];
+                var captured = TasObjectSlots.CaptureSlot(session, link, true, "special", 0);
                 if (rom[0xd005] is 1 or 2)
                     FailIf(captured.fields["var37"] is not int recordedRoom || recordedRoom != rom[0xd037],
                         $"{game} Link $0e update {tick}: recorded room used by background scroll differs from ROM.");

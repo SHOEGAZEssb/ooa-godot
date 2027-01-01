@@ -6,8 +6,7 @@ namespace Oracles;
 /// four diagonal tile probes use BREAKABLETILESOURCE_RICKY_PUNCH $0f.
 /// </summary>
 internal sealed partial class RickyPunchAttackRoomEntity : Node2D,
-    IRoomEntity, IFixedRoomEntity, IPlayerProjectileRoomEntity, IObjectCollisionHeightRoomEntity,
-    IRoomEntityLifetime
+    ICompanionWeaponRoomEntity, IPlayerProjectileRoomEntity, IObjectCollisionHeightRoomEntity
 {
     private static readonly Vector2[] BreakOffsets =
     [
@@ -27,7 +26,7 @@ internal sealed partial class RickyPunchAttackRoomEntity : Node2D,
     public int Damage => _behavior.PunchDamage;
     internal int Counter => _counter;
     internal int NativeZFixed { get; private set; }
-    internal bool InitializationPending => !_initialized;
+    public bool InitializationPending => !_initialized;
     public Rect2 CollisionBounds
     {
         get

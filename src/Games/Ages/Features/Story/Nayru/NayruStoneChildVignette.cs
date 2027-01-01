@@ -43,10 +43,10 @@ internal sealed class NayruStoneChildVignette : RoomCutsceneCommandHost
 
     internal void InitializeLady(NpcCharacter actor) => actor.SetAnimationRate(0);
 
-    internal TasNpcSlotSnapshot CaptureBoy(NpcCharacter actor) => new(1,
+    internal NativeNpcObservation CaptureBoy(NpcCharacter actor) => new(1,
         OracleObjectPosition.FromPixels(actor.Position), true, 0, _boy.NativeCounter1, _boyState);
 
-    internal TasNpcSlotSnapshot CaptureLady(NpcCharacter actor) => new(1,
+    internal NativeNpcObservation CaptureLady(NpcCharacter actor) => new(1,
         OracleObjectPosition.FromPixels(actor.Position), true, 0,
         _ladyState == 0 ? _lady.NativeCounter1 : _ladyCounter, _ladyState);
 

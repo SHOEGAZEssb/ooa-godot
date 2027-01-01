@@ -30,7 +30,6 @@ internal partial class BallChainSoldierCharacter : EnemyCharacter, ISwitchHookEn
 
     internal void Initialize(ImportedEnemyDefinition definition, OracleRoomData room, Vector2 position, OracleRandom random)
     {
-        AssetRoot = definition.AssetRoot;
         if (definition.Id != EnemyId.BallAndChainSoldier || definition.SubId != 0)
             throw new NotSupportedException("ballAndChainSoldier.s: handler requires ENEMY $4b:$00.");
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(definition), positionedOam: true);
@@ -167,7 +166,7 @@ internal partial class BallChainSoldierCharacter : EnemyCharacter, ISwitchHookEn
         State = 3; SwitchHookSubstate = 0;
     }
     public void CopySwitchHookPosition(Vector2 position, int zHigh)
-    { Position = position.Floor() + Position - Position.Floor(); ZFixed = (zHigh << 8) | (ZFixed & 0xff); QueueRedraw(); }
+    { Position = OracleObjectMath.CopyPositionHighRetainingFraction(position, Position); ZFixed = (zHigh << 8) | (ZFixed & 0xff); QueueRedraw(); }
     public void SwapSwitchHook() => SwitchHookSubstate = 2;
     public void ReleaseSwitchHook() { if (SwitchHookHeld) SwitchHookSubstate = 3; }
 }

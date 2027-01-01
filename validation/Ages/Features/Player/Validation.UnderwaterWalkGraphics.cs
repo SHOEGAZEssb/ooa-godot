@@ -27,7 +27,7 @@ public sealed partial class ValidationRoot
                 _player.Face(direction);
                 string context = $"Underwater WALK room 2:90 shield={shield}, facing={direction}, batched={batched}";
                 StepGameplayUpdates(6, Vector2.Zero, batched: batched);
-                ValidateUnderwaterWalkFrame(0x7c + CarriedObjectMotion.DirectionIndex(direction), context + " idle");
+                ValidateUnderwaterWalkFrame(0x7c + OracleObjectMath.StrictCardinalDirectionIndex(direction), context + " idle");
                 bool first = false, second = false;
                 StepGameplayUpdates(24, direction, batched: batched, afterUpdate: () =>
                 {
@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
                     first |= frame == 0;
                     second |= frame == 1;
                     ValidateUnderwaterWalkFrame((frame == 0 ? 0x7c : 0xa8) +
-                        CarriedObjectMotion.DirectionIndex(_player.FacingVector), context + " moving");
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector), context + " moving");
                 });
                 FailIf(!first || !second || _player.TopDownSwimming || _player.IsUsingShield,
                     context + ": underwater WALK must use both frames independently of surface swimming or shield parents.");
@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
                 {
                     damage |= _player.DamagePaletteActive;
                     normal |= !_player.DamagePaletteActive;
-                    ValidateUnderwaterWalkFrame(0x7c + CarriedObjectMotion.DirectionIndex(_player.FacingVector), context + " recoil");
+                    ValidateUnderwaterWalkFrame(0x7c + OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector), context + " recoil");
                 });
                 FailIf(!damage || !normal, context + ": damage palette did not alternate with the native frame-counter bit.");
                 StepGameplayUpdates(60, Vector2.Zero, batched: batched);

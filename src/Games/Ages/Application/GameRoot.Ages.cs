@@ -160,7 +160,7 @@ public partial class GameRoot
             (_runtimeState.ReadWramByte(AgesWramAddress.wTextIsActive) & 0x80) != 0;
         _entities.FloorToggle = new DungeonToggleController(_rooms, _runtimeState, _entities,
             _sound.PlaySound, () => (long)_animationTicks);
-        var seeds = new SeedSatchelDatabase(_rooms.AssetRoot);
+        var seeds = SeedSatchelDatabase.For(_rooms.AssetRoot);
         _seedShooter = new SeedShooterController(_inventory, _entities, seeds, _rooms, _sound.PlaySound);
         _entities.SwitchHook = new SwitchHookController(_scene.WorldRoot, _rooms, _entities, _sound.PlaySound,
             () => (long)_animationTicks, _combat.SpawnBreakEffect, () => _pushBlocks.Active);
@@ -174,14 +174,7 @@ public partial class GameRoot
             _seedShooter, _harp, _roomEvents,
             _inventory, _sound, () => _debugCollision.CollisionsDisabled, _rooms, _scene);
         _terrain = _playerWorld.Terrain;
-        _roomEvents.SetBraceletActions(
-            discard => _bracelet.Interrupt(_player, discard),
-            () => _bracelet.Update(
-                _player,
-                Vector2.Zero,
-                primaryHeld: false,
-                secondaryHeld: false,
-                itemButtonJustPressed: false));
+        _roomEvents.SetBraceletInterruption(discard => _bracelet.Interrupt(_player, discard));
         _bracelet.TileLifted += _roomEvents.NotifyBraceletTileLifted;
         _roomEvents.Get<VasuShopEvent>().BindRingMenu(session.Menus.Rings);
         _secretEntry = new SecretEntryController(

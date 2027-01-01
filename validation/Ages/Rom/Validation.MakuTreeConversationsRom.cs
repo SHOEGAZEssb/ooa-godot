@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
             {
                 Application.StepLogicalUpdates(1, Vector2.Zero,batched:batched,afterUpdate:() =>
                     native.UpdateLinkItems(_entities.FrameCounter,0,interactions:true));
-                var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                var fields = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0).fields;
                 FailIf(_runtimeState.ReadWramByte(forceState) != native.ReadNativeByte(forceState) ||
                     _runtimeState.ReadWramByte(disabled) != native.ReadNativeByte(disabled),
                     $"Late Maku actual actor request/disableinput differs at visit {visit}.");
@@ -63,7 +63,7 @@ public sealed partial class ValidationRoot
             foreach (var actor in _entities.EntityAdapters<IRoomEntity>().Where(a=>a is MakuLinkStatueRoomEntity or MakuPortalDecorationRoomEntity))
             {
                 int slot = _entities.InteractionSlots.RequireIndex(actor), at = 0xd040+slot*256;
-                var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot].fields;
+                var fields=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slot).fields;
                 foreach(var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
                     FailIf(!fields.TryGetValue(name,out var value)||Convert.ToInt32(value)!=native[at+offset],
                         $"Maku placed statue/portal helper {name} differs from actual room parser.");
@@ -91,7 +91,7 @@ public sealed partial class ValidationRoot
                             $"{scenario}: slot ${address:x4} offset ${offset:x2} clone {actor.ReadByte(0x40 + offset):x2} ROM {native[address + offset]:x2}.");
                     if (actor.Npc.Record.Id == AgesInteractionId.MakuTree && (native[address+0x1a] & 0x80) != 0)
                     {
-                        var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][(address-0xd040)/256].fields;
+                        var fields = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", (address-0xd040)/256).fields;
                         FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette) != native[address+0x1c],
                             $"{scenario}: Maku tree actual palette {palette}/{native[address+0x1c]}.");
                     }

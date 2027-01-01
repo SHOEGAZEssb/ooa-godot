@@ -67,7 +67,7 @@ public sealed partial class ValidationRoot
                     FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f) ||
                         _player.TopDownSwimmingState != (rom[0xcc5d] & 0x0f) ||
                         _player.TopDownDiving != ((rom[0xcc5d] & 0x80) != 0) ||
-                        CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008],
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008],
                         context + ": full fixed Link position/swim/facing differs.");
                     if (_player.TopDownSwimming)
                     {
@@ -80,7 +80,7 @@ public sealed partial class ValidationRoot
                             $"{context}: angle/speed/target/entry/velocity/animation counters differ: runtime={_player.TopDownSwimAngle:x2}/{_player.TopDownSwimSpeedRaw}/{_player.TopDownSwimTargetSpeedRaw}/{_player.TopDownSwimmingEntryCounter}/{Field("_topDownSwimVelocityCounter")}/{_player.TopDownSwimAnimationCounter}, native={rom[0xd009]:x2}/{rom[0xd010]}/{rom[0xd011]}/{rom[0xd006]}/{rom[0xd012]}/{rom[0xd020]}.");
                         if (_player.TopDownSwimmingState == 3)
                         {
-                            var linkSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                            var linkSlot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
                             if (linkSlot.fields.TryGetValue("var3e", out var published))
                                 FailIf(published is not int impulse || impulse != rom[0xd03e],
                                     context + ": Mermaid water impulse publication differs.");

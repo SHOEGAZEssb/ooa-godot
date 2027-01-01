@@ -71,7 +71,6 @@ internal partial class RopeCharacter : EnemyCharacter, ITerrainShadowSource
         Action<int>? playSound = null,
         Func<int>? cameraY = null)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         InitializeEnemy(
             position,
@@ -312,13 +311,6 @@ internal partial class RopeCharacter : EnemyCharacter, ITerrainShadowSource
     {
         _state = RopeState.Gale;
         _stunCounter = 0;
-    }
-
-    internal bool TakeSwitchHookHit(Vector2 linkPosition, int damage)
-    {
-        if (!TakeDeferredSwordHit(linkPosition, damage)) return false;
-        ApplySwordKnockback(linkPosition, EnemyKnockbackStrength.Low);
-        return true;
     }
 
     private bool IsCenteredWithLink(Vector2 linkPosition)

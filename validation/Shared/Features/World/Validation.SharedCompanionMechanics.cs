@@ -3,41 +3,15 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
-    private static void CheckSharedCompanionMechanics(FrontendValidationRoot root)
+    private static void CheckSharedCompanionMechanics(FrontendValidationRoot root, bool batched)
     {
         var rooms=root._gameplaySession!.Rooms;
         var entities=root._gameplaySession!.Entities;
         var game=rooms.RuntimeState.Game;
         var before=entities.Random.CaptureState();
         var data=new CompanionTerrainDatabase(rooms.AssetRoot);
-        var weapons=CompanionWeaponDatabase.For(rooms.AssetRoot);
-        var rom=ValidationRom.LoadCleanUs(game);
-        var oamMemory=new OracleRuntimeState(game);
-        var oamNative=new LinkCollisionRom(game:game,bankedStack:true);
-        var oam=SpecialObjectOamDatabase.For(rooms.AssetRoot);
-        for(int id=0;id<0x14;id++)
-        {
-            oamMemory.SetWramByte(0xd101,(byte)id);oamNative[0xd101]=(byte)id;
-            oam.InitializeCompanion(oamMemory);
-            oamNative.Call(game==OracleGame.Ages?0x41f7:0x41b5,bank:5,objectPage:0xd1);
-            foreach(int at in new[]{0xd11b,0xd11c,0xd11d,0xd132})
-                FailIf(oamMemory.ReadWramByte(at)!=oamNative[at],$"{game}: SPECIALOBJECT${id:x2} OAM initialization byte${at:x4} differs.");
-        }
-        foreach(bool foreign in new[]{false,true})
-        {
-            var rejectedMemory=new OracleRuntimeState(foreign?(game==OracleGame.Ages?OracleGame.Seasons:OracleGame.Ages):game);
-            rejectedMemory.SetWramByte(0xd101,0xff);
-            var image=rejectedMemory.CaptureState();bool rejected=false;
-            try{oam.InitializeCompanion(rejectedMemory);}
-            catch(ArgumentException) when(foreign){rejected=true;}
-            catch(NotSupportedException error) when(!foreign&&error.Message.Contains("$ff")){rejected=true;}
-            FailIf(!rejected || !image.Wram.AsSpan().SequenceEqual(rejectedMemory.CaptureState().Wram),
-                $"{game}: wrong-pack/unknown native OAM identity must reject before writing state.");
-        }
-        int vines=game==OracleGame.Ages?0x144be:0x14471;
-        FailIf(data.VineTop!=(game==OracleGame.Ages?0xd4:0xdd) || data.VineTop!=rom.Span[vines+13] ||
-            data.VineMiddle!=rom.Span[vines+9] || data.VineBottom!=rom.Span[vines+5],
-            $"{game}: native companion vine IDs must follow the selected ROM, not Ages tile numbers.");
+        // The literal source tables and detached OAM admission are schedule-independent.
+        if (!batched) CheckSharedCompanionSourceData(game, rooms.AssetRoot, data);
         // Exercise the same native collision helper with both half-cliff
         // tile IDs, every animal, and grounded/airborne height. This proves
         // the exception belongs to Seasons Ricky alone, not the room.
@@ -64,6 +38,41 @@ public sealed partial class ValidationRoot
             }
         }
         finally { room.SetPositionTileAndCollision(probePosition, formerTile, formerCollision, 0); }
+        var after=entities.Random.CaptureState();
+        FailIf(before.Rng1!=after.Rng1 || before.Rng2!=after.Rng2 || before.Calls!=after.Calls,
+            $"{game}: loading companion mechanics consumed gameplay RNG.");
+    }
+
+    private static void CheckSharedCompanionSourceData(OracleGame game, string assetRoot, CompanionTerrainDatabase data)
+    {
+        var weapons=CompanionWeaponDatabase.For(assetRoot);
+        var rom=ValidationRom.LoadCleanUs(game);
+        var oamMemory=new OracleRuntimeState(game);
+        var oamNative=new LinkCollisionRom(game:game,bankedStack:true);
+        var oam=SpecialObjectOamDatabase.For(assetRoot);
+        for(int id=0;id<0x14;id++)
+        {
+            oamMemory.SetWramByte(0xd101,(byte)id);oamNative[0xd101]=(byte)id;
+            oam.InitializeCompanion(oamMemory);
+            oamNative.Call(game==OracleGame.Ages?0x41f7:0x41b5,bank:5,objectPage:0xd1);
+            foreach(int at in new[]{0xd11b,0xd11c,0xd11d,0xd132})
+                FailIf(oamMemory.ReadWramByte(at)!=oamNative[at],$"{game}: SPECIALOBJECT${id:x2} OAM initialization byte${at:x4} differs.");
+        }
+        foreach(bool foreign in new[]{false,true})
+        {
+            var rejectedMemory=new OracleRuntimeState(foreign?(game==OracleGame.Ages?OracleGame.Seasons:OracleGame.Ages):game);
+            rejectedMemory.SetWramByte(0xd101,0xff);
+            var image=rejectedMemory.CaptureState();bool rejected=false;
+            try{oam.InitializeCompanion(rejectedMemory);}
+            catch(ArgumentException) when(foreign){rejected=true;}
+            catch(NotSupportedException error) when(!foreign&&error.Message.Contains("$ff")){rejected=true;}
+            FailIf(!rejected || !image.Wram.AsSpan().SequenceEqual(rejectedMemory.CaptureState().Wram),
+                $"{game}: wrong-pack/unknown native OAM identity must reject before writing state.");
+        }
+        int vines=game==OracleGame.Ages?0x144be:0x14471;
+        FailIf(data.VineTop!=(game==OracleGame.Ages?0xd4:0xdd) || data.VineTop!=rom.Span[vines+13] ||
+            data.VineMiddle!=rom.Span[vines+9] || data.VineBottom!=rom.Span[vines+5],
+            $"{game}: native companion vine IDs must follow the selected ROM, not Ages tile numbers.");
         // literal clean-US addresses are independent of the importer symbol resolver.
         int carry=game==OracleGame.Ages?0x1785d:0x17723;
         int cliff=game==OracleGame.Ages?0x14796:0x14771;
@@ -95,8 +104,8 @@ public sealed partial class ValidationRoot
                 weapon.CollisionType!=(item==0x2b?0x0f:0x19) || weapon.Damage!=4,
                 $"{game}: companion ITEM${item:x2} collision identity or signed damage differs.");
         }
-        var collisions=ObjectCollisionDatabase.For(rooms.AssetRoot);
-        var dimitri=new DimitriDatabase(rooms.AssetRoot);
+        var collisions=ObjectCollisionDatabase.For(assetRoot);
+        var dimitri=new DimitriDatabase(assetRoot);
         int enemyMasks=game==OracleGame.Ages?0x1e9a2:0x1e740;
         for(int type=0;type<128;type++)
             FailIf(collisions.EnemyEnabled(type,0x0f)!=((rom.Span[enemyMasks+type*4+1]&0x80)!=0) ||
@@ -113,8 +122,5 @@ public sealed partial class ValidationRoot
             FailIf(collisions.Effect(mode,0x0f) is not (0 or 0x1c or 0x25 or 0x26),
                 $"{game}: native Dimitri mouth effect requires its explicit runtime binding.");
         }
-        var after=entities.Random.CaptureState();
-        FailIf(before.Rng1!=after.Rng1 || before.Rng2!=after.Rng2 || before.Calls!=after.Calls,
-            $"{game}: loading companion mechanics consumed gameplay RNG.");
     }
 }

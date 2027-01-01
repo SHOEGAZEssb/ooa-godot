@@ -166,7 +166,7 @@ public sealed partial class ValidationRoot
         encounterNative[address+0xd] = (byte)encounter.Node.Position.X;
         encounterNative.AdvanceInteractions();
         _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter+1,lcdDisabled:true);
-        var render = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+        var render = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
         foreach (var (field,offset) in new (string,int)[] { ("oam_flags",0x1c),("visible_flags",0x1a) })
             FailIf(!render.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=encounterNative[address+offset],
                 $"Impa encounter source-zero actual {field} {value}/{encounterNative[address+offset]:x2}.");
@@ -241,7 +241,7 @@ public sealed partial class ValidationRoot
             var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 0, 80, (int)initial.Y) { CompanionDispatchEnabled = true };
             native.InitializeLinkGameplay(); native[0xcc8a] = 1; native[0xcc6e] = 1;
             native[0xd001] = 8; native[0xd002] = 2; native[0xd004] = 0; native[0xd005] = 0; native[0xd010] = (byte)speed;
-            native[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(_player.FacingVector);
+            native[0xd008] = (byte)OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector);
             native[0xcfd0] = 2; native.Word(0xd00a, (int)(initial.Y * 256)); native.Word(0xd00c, (int)(initial.X * 256));
             byte[] observed = new byte[4], expected = new byte[4]; int probes = 0, updates = 0, motions = 0;
             var probe = new PartMovementScratchProbe(() =>
@@ -270,7 +270,7 @@ public sealed partial class ValidationRoot
                     _runtimeState.ReadWramByte(0xd01a) != native[0xd01a] ||
                     _runtimeState.ReadWramByte(0xd01b) != native[0xd01b] || _runtimeState.ReadWramByte(0xd01c) != native[0xd01c] ||
                     owner.CurrentStoneStage != stage || owner.Counter != native[0xd006] ||
-                    CarriedObjectMotion.DirectionIndex(_player.FacingVector) != native[0xd008] ||
+                    OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != native[0xd008] ||
                     _runtimeState.ReadWramByte(0xd030) != native[0xd030] ||
                     _runtimeState.ReadWramByte(0xd031) != native[0xd031] ||
                     _runtimeState.ReadWramByte(0xd020) != native[0xd020] ||
@@ -295,7 +295,7 @@ public sealed partial class ValidationRoot
             native[request] = 0x80; for(int i=2;i<=5;i++)native[0xd000+i]=0;
             native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter + 1);
             _player.AdvanceApplicationUpdate();
-            var handoff = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+            var handoff = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
             foreach(var (field,offset) in new (string,int)[] { ("angle",0x09), ("speed",0x10), ("var33",0x33) })
                 FailIf(!handoff.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[0xd000+offset],
                     $"Impa positioning terminal state00 must retain {field} {value}/{native[0xd000+offset]:x2}.");
@@ -354,8 +354,7 @@ public sealed partial class ValidationRoot
                     afterLink: () => { for (int i = 0; i < 4; i++) linkExpected[i] = native[0xcec0 + i]; },
                     afterInteractions: () => { for (int i = 0; i < 4; i++) finalExpected[i] = native[0xcec0 + i]; }); updates++;
                 if (native[stoneAt + 6] != 0 && native.Word(stoneAt + 12) != before) stoneMotions++;
-                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                    .Slots["interaction"][(stoneAt - 0xd040) / 256];
+                var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (stoneAt - 0xd040) / 256);
                 foreach (var (field, offset) in new (string, int)[]
                 {
                     ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("substate", 5), ("visible_flags", 0x1a)

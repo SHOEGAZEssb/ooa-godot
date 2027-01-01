@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
                         mask.ZFixed!=unchecked((short)rom.Word(address+14)) || mask.CollisionMode!=rom[address+0x25] ||
                         (mask.InvincibilityCounter&255)!=rom[address+0x2b] || mask.KnockbackCounter!=rom[address+0x2d],
                         $"Iron Mask Hook slot${slot:x2} update{update}: runtime subid/state/sub/counter={mask.Record.SubId}/{mask.State}/{mask.Substate}/{mask.Counter1}, XY={mask.Position}, Z={mask.ZFixed}, inv/recoil={mask.InvincibilityCounter}/{mask.KnockbackCounter}; ROM={rom[address+2]}/{rom[address+4]}/{rom[address+5]}/{rom[address+6]}, XY={rom.Word(address+12)/256f},{rom.Word(address+10)/256f}, Z={(short)rom.Word(address+14)}, inv/recoil={(sbyte)rom[address+0x2b]}/{rom[address+0x2d]}; hook runtime={_entities.SwitchHook?.Item?.State}/{_entities.SwitchHook?.Item?.Position}, ROM={rom[0xd604]}/{rom.Word(0xd60c)/256f},{rom.Word(0xd60a)/256f}, collision=${rom[0xd624]:x2}, enemycollision=${rom[address+0x24]:x2}.");
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][slot];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", slot);
                     void Field(string name,int expected)
                     {
                         FailIf(!captured.fields.TryGetValue(name,out var value) || Convert.ToInt32(value)!=expected,

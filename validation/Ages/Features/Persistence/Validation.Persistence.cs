@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
             respawnX);
         _saveData.WriteWramByte(AgesWramAddress.wLinkHealth, 0);
         int deathCount = _saveData.DeathCount;
-        int saveWrites = _saveWriteRequests;
+        int saveWrites = SaveWriteRequests;
         int musicRequests =
             _sound.PlayRequestsFor(SoundId.MusGameOver);
         GameplaySceneGraph dyingScene = _scene;
@@ -59,7 +59,7 @@ public sealed partial class ValidationRoot
             !dyingEntities.IsDisposed ||
             _scene.IsQueuedForDeletion() ||
             _scene.GetParent() != this ||
-            _saveWriteRequests != saveWrites ||
+            SaveWriteRequests != saveWrites ||
             _inventory.HealthQuarters != Math.Max(0x0c, (_inventory.MaxHealthQuarters >> 1) & 0xfc) ||
             _rooms.ActiveGroup != respawnGroup ||
             _rooms.CurrentRoom.Id != respawnRoom ||
@@ -160,13 +160,14 @@ public sealed partial class ValidationRoot
             Godot.Input.IsActionPressed("item") || !Godot.Input.IsActionJustPressed("item"),
             "The save-error regression did not arrange a released native B edge.");
         bool quitAfterFailure = false;
+        int failedSaveCalls = 0;
         var failedMenu = new InventoryMenuController(
             _inventoryScreen,
             _saveQuitScreen,
             _menuLifecycle,
             () => true,
             () => true,
-            () => SaveResult.Failed("validation failure"),
+            () => { failedSaveCalls++; return SaveResult.Failed("validation failure"); },
             () => quitAfterFailure = true,
             _sound.PlaySound);
         failedMenu.OpenSaveImmediatelyForValidation();
@@ -181,14 +182,13 @@ public sealed partial class ValidationRoot
             {
                 FailIf(
                     !_saveQuitScreen.SaveErrorVisible ||
-                    failedMenu.LastSaveError != "validation failure" ||
                     !failedMenu.SaveMenuOpen || quitAfterFailure ||
-                    failedMenu.SaveRequests != failedAttempts || failedMenu.QuitRequests != 0 ||
+                    failedSaveCalls != failedAttempts ||
                     _saveQuitScreen.Cursor != 2 || _saveQuitScreen.DelayCounter != 0,
                     $"Save and Quit failure {failedAttempts}, neutral update {frame}: " +
-                    $"visible={_saveQuitScreen.SaveErrorVisible}, error={failedMenu.LastSaveError}, " +
-                    $"open={failedMenu.SaveMenuOpen}, saves={failedMenu.SaveRequests}, " +
-                    $"quits={failedMenu.QuitRequests}, cursor={_saveQuitScreen.Cursor}, " +
+                    $"visible={_saveQuitScreen.SaveErrorVisible}, " +
+                    $"open={failedMenu.SaveMenuOpen}, saves={failedSaveCalls}, " +
+                    $"cursor={_saveQuitScreen.Cursor}, " +
                     $"delay={_saveQuitScreen.DelayCounter}, quit={quitAfterFailure}.");
                 if (frame < InventoryMenuController.SaveSelectionDelayFrames)
                     TickSaveMenu(failedMenu);
@@ -197,7 +197,7 @@ public sealed partial class ValidationRoot
             TickSaveMenu(failedMenu);
             FailIf(
                 _saveQuitScreen.SaveErrorVisible || !failedMenu.SaveMenuOpen ||
-                failedMenu.SaveRequests != failedAttempts || quitAfterFailure ||
+                failedSaveCalls != failedAttempts || quitAfterFailure ||
                 _saveQuitScreen.Cursor != 2 || _saveQuitScreen.DelayCounter != 0,
                 $"The Save and Quit error's {dismissAction} dismissal saved, closed, " +
                 "or failed to leave the same selection ready for retry.");
@@ -209,20 +209,17 @@ public sealed partial class ValidationRoot
         _inventoryMenu.OpenSaveImmediatelyForValidation();
         _saveQuitScreen.Move(1);
         _saveQuitScreen.Move(1);
-        int saveRequests = _inventoryMenu.SaveRequests;
-        int saveWrites = _saveWriteRequests;
+        int saveWrites = SaveWriteRequests;
         TickSaveMenu(_inventoryMenu, "attack");
         for (int frame = 0; frame < InventoryMenuController.SaveSelectionDelayFrames - 1; frame++)
             TickSaveMenu(_inventoryMenu);
         FailIf(
-            !_inventoryMenu.SaveMenuOpen || _inventoryMenu.QuitRequests != 0 ||
+            !_inventoryMenu.SaveMenuOpen ||
             _saveQuitScreen.DelayCounter != 1 || gameplayScene.IsQueuedForDeletion(),
             "Save and Quit left gameplay before the original $1e-update delay expired.");
         TickSaveMenu(_inventoryMenu);
         FailIf(
-            quittingMenu.SaveRequests != saveRequests + 1 ||
-            _saveWriteRequests != saveWrites + 1 ||
-            quittingMenu.QuitRequests != 1 ||
+            SaveWriteRequests != saveWrites + 1 ||
             _frontendIntro is null ||
             _frontendIntro.Stage != FrontendIntroStage.Title ||
             _frontendIntroScreen is null || _frontendIntroScreen.Visible ||
@@ -245,7 +242,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateExplicitSavePersistence()
     {
-        int saveWrites = _saveWriteRequests;
+        int saveWrites = SaveWriteRequests;
         bool flagWasSet = _saveData.HasGlobalFlag(AgesGlobalFlag.SavedNayru);
         int rupees = _inventory.Rupees;
         int rupeeDelta = rupees == 999 ? -1 : 1;
@@ -283,7 +280,7 @@ public sealed partial class ValidationRoot
             FailIf(stopped._saveData.Serialize().SequenceEqual(stored),
                 "The exit-persistence fixture must retain unsaved live changes.");
             stopped.Free();
-            FailIf(stopped._saveWriteRequests != 0 || !stopped.FileSlotSnapshot(0, OracleGame.Ages).SequenceEqual(stored),
+            FailIf(stopped.SaveWriteRequests != 0 || !stopped.FileSlotSnapshot(0, OracleGame.Ages).SequenceEqual(stored),
                 "Application exit wrote unsaved live changes back to its isolated file slot.");
         }
         finally
@@ -292,11 +289,9 @@ public sealed partial class ValidationRoot
         }
 
         _inventoryMenu.OpenSaveImmediatelyForValidation();
-        int menuSaveRequests = _inventoryMenu.SaveRequests;
         _inventoryMenu.SelectSaveOption();
         FailIf(
-            _saveWriteRequests != saveWrites ||
-            _inventoryMenu.SaveRequests != menuSaveRequests ||
+            SaveWriteRequests != saveWrites ||
             _saveQuitScreen.DelayCounter != InventoryMenuController.SaveSelectionDelayFrames,
             "Ordinary save-image changes, application exit, or Continue unexpectedly wrote the active file.");
         _inventoryMenu.CloseImmediatelyForValidation();
@@ -818,7 +813,7 @@ public sealed partial class ValidationRoot
             _deathRespawnPoints.RecordsRoomInitialization(0, 0x39),
             "The imported roomSpecificCode $06 death-respawn room table regressed.");
 
-        int saveWrites = _saveWriteRequests;
+        int saveWrites = SaveWriteRequests;
         LoadValidationRoom(0, 0x38);
         _player.WarpTo(new Vector2(0x38, 0x58));
         _player.Face(Vector2I.Left);
@@ -826,7 +821,7 @@ public sealed partial class ValidationRoot
         FailIf(
             _saveData.RespawnGroup != 0 || _saveData.RespawnRoom != 0x38 ||
             _saveData.RespawnFacing != 3 || _saveData.RespawnY != 0x58 ||
-            _saveData.RespawnX != 0x38 || _saveWriteRequests != saveWrites,
+            _saveData.RespawnX != 0x38 || SaveWriteRequests != saveWrites,
             "Room 0:38 did not update its live death checkpoint without autosaving.");
 
         StepGameplayUpdates(4, Vector2.Right);

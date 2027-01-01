@@ -146,7 +146,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateSeasonsGohmaScrollAdmissionRom()
     {
-        WithGameplayCheckpoint(OracleGame.Seasons, (root, _) =>
+        WithGameplayCheckpoint(OracleGame.Seasons, root =>
         {
             var s = root._seasonsGameplay!; var world = s.Entities;
             s.DebugTravel(4, 0x5e);
@@ -215,7 +215,7 @@ public sealed partial class ValidationRoot
             FailIf(!main.CollisionEnabled || !legs.CollisionEnabled, "Gohma seed fixture requires the exposed native eye and body.");
             main.Position = new(120, 72); legs.Position = new(120, 71);
             main.InvincibilityCounter = legs.InvincibilityCounter = 0;
-            var seed = new SeedSatchelDatabase(s.Rooms.AssetRoot).Ember;
+            var seed = SeedSatchelDatabase.For(s.Rooms.AssetRoot).Ember;
             var native = SharedNativeEnemyReference(s.Rooms, s.Link, SeasonsEnemyId.Gohma);
             native.LoadDungeon(4);
             const int eyeSlot = 0xd180, bodySlot = 0xd280, item = 0xd700;
@@ -1164,7 +1164,7 @@ public sealed partial class ValidationRoot
                 rom.CopyRoom(s.Room);
                 rom.SetNativeByte(s.Memory.FieldAddress("wActiveRoom"), target);
                 rom.SetNativeByte(s.Memory.FieldAddress("wDungeonIndex"), group);
-                rom[0xcd02] = rom[0xd008] = (byte)CarriedObjectMotion.DirectionIndex(direction);
+                rom[0xcd02] = rom[0xd008] = (byte)OracleObjectMath.StrictCardinalDirectionIndex(direction);
                 rom.GeneratePlacementBuffer();
                 // parseObjectData resets the room count before parsing its
                 // stream; this isolated fixture calls the stream entrypoint.
@@ -1281,7 +1281,7 @@ public sealed partial class ValidationRoot
                     if (tick == 1) app.Step(1, Vector2.Zero, ["attack"], ["attack"]);
                     else app.Step(1, Vector2.Zero);
                     string at = $"$0:1d ITEM $13 level {level} direction {direction} update {tick}";
-                    var slot = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["item"][0];
+                    var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "item", 0);
                     FailIf(slot.occupied != (native[weapon] != 0), $"{at}: reserved weapon occupancy differs.");
                     if (slot.occupied == true)
                         FailIf(Convert.ToInt32(slot.fields["id"]) != native[weapon + 1] ||

@@ -24,7 +24,6 @@ internal sealed partial class BeamosCharacter : EnemyCharacter, ITerrainShadowSo
         Vector2 position, OracleRandom random, Action<int> sound,
         Func<bool> partAvailable, Func<long> animationTick)
     {
-        AssetRoot = visual.AssetRoot;
         _room = room;
         _random = random;
         _sound = sound;

@@ -500,7 +500,7 @@ internal sealed class VasuShopEvent(RoomSession rooms, RoomEntityManager entitie
     {
         OracleSaveData save = rooms.SaveData;
         save.MarkRingSecretGenerated();
-        _ringSecret = new LinkedGameNpcDatabase(AssetRoot).GenerateRingSecretText(save);
+        _ringSecret = LinkedGameNpcDatabase.For(AssetRoot).GenerateRingSecretText(save);
         ShowRingSecret();
     }
 

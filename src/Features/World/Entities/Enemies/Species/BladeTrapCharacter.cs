@@ -21,7 +21,6 @@ internal partial class BladeTrapCharacter : EnemyCharacter, ITerrainShadowSource
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room,
         Vector2 position, OracleRandom random, Action<int> sound)
     {
-        AssetRoot = record.AssetRoot;
         if (record is not { Id: EnemyId.BladeTrap, SubId: 0 or 1 or 2 or 3 or 5 })
             throw new ArgumentException("Blade trap requires imported $0e:$00-$03/$05.", nameof(record));
         Record = record;

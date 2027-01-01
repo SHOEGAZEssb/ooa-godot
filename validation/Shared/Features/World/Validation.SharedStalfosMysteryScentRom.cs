@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
                 app.Step(2,Vector2.Zero,batched:batched,afterUpdate:()=>native.AdvanceEnemies(world.FrameCounter));
                 FailIf(actor.Health!=native[enemy+0x29]||actor.State!=StalfosState.Walking,
                     $"{game}: shared Stalfos must initialize before seed contact.");
-                FailIf(!new SeedSatchelDatabase(rooms.AssetRoot).TryGet(ItemId.MysterySeed,out var mystery),"Missing Mystery Seed.");
+                FailIf(!SeedSatchelDatabase.For(rooms.AssetRoot).TryGet(ItemId.MysterySeed,out var mystery),"Missing Mystery Seed.");
                 // Set the source RNG to select Scent, just as the real item
                 // state-zero visit does. No collision outcome is pre-applied.
                 world.Random.RestoreState(world.Random.CaptureState() with { Rng1=1,Rng2=0 });

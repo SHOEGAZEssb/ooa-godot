@@ -123,7 +123,7 @@ public sealed partial class ValidationRoot
                 }
                 if (actor is LynelCharacter { InitializationPending: false })
                 {
-                    var captured = TasObjectSlots.Capture(root._gameplaySession!, link, true).Slots["enemy"][slot];
+                    var captured = TasObjectSlots.CaptureSlot(root._gameplaySession!, link, true, "enemy", slot);
                     FailIf(!captured.fields.TryGetValue("stun_counter", out var actual) ||
                         actual is not int stun || stun != rom[at + 0x2e], $"{where}: native Lynel stun counter differs.");
                 }

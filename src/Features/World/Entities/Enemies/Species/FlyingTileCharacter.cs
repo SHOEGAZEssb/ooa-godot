@@ -45,7 +45,6 @@ internal partial class FlyingTileCharacter : EnemyCharacter, ITerrainShadowSourc
         Func<long> animationTick,
         OracleRandom random)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         _room = room;
         _roomTileChanged = roomTileChanged;

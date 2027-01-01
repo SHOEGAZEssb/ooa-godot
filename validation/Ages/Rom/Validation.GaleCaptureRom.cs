@@ -9,28 +9,26 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateGaleCaptureGatesRom() => ValidateGaleCaptureRom(true);
     [Godot.IgnoreMember]
-    private void ValidateGaleMenuAcceptRom() => ValidateGaleCaptureRom(false, true);
+    private void ValidateGaleAcceptedArrivalRom() => ValidateGaleCaptureRom(false, true);
     [Godot.IgnoreMember]
-    private void ValidateGaleAcceptedArrivalRom() => ValidateGaleCaptureRom(false, true, true);
-    [Godot.IgnoreMember]
-    private void ValidateGaleAllDestinationsRom() => ValidateGaleCaptureRom(false, true, true, true);
+    private void ValidateGaleAllDestinationsRom() => ValidateGaleCaptureRom(false, true, true);
     [Godot.IgnoreMember]
     private void ValidateGaleArrivalMenuGatesRom()
     {
         foreach (int elapsed in new[] { 33, 34, 64, 65, 66, 98, 99, 100 })
         foreach (int key in new[] { 4, 8, 12 })
-            ValidateGaleCaptureRom(false, true, true, arrivalMenuProbe: elapsed, probeKey: key);
+            ValidateGaleCaptureRom(false, true, arrivalMenuProbe: elapsed, probeKey: key);
     }
     [Godot.IgnoreMember]
     private void ValidateGaleArrivalMenuResumeRom()
     {
         foreach (int elapsed in new[] { 34, 64, 100 })
         foreach (int key in new[] { 4, 8, 12 })
-            ValidateGaleCaptureRom(false, true, true, arrivalMenuProbe: elapsed, probeKey: key, resumeMenu: true);
+            ValidateGaleCaptureRom(false, true, arrivalMenuProbe: elapsed, probeKey: key, resumeMenu: true);
     }
 
     [Godot.IgnoreMember]
-    private void ValidateGaleCaptureRom(bool warpGate, bool acceptDestination = false, bool completeArrival = false,
+    private void ValidateGaleCaptureRom(bool warpGate, bool acceptDestination = false,
         bool allDestinations = false, int arrivalMenuProbe = 0, int probeKey = 0, bool resumeMenu = false)
     {
         int hostCase1 = 0;
@@ -194,25 +192,22 @@ public sealed partial class ValidationRoot
                                 elapsed == 32 && _transitions.ActiveWarpDestinationPosition != rom[0xcc4a] ||
                                 _mapMenu.IsActive || _gameplayPause.IsLeased,
                                 $"{context}: accepted destination/white handoff differs, runtime=${_rooms.ActiveGroup:x1}:${_rooms.CurrentRoom.Id:x2}/${_transitions.ActiveWarpDestinationPosition:x2}, native=${rom[0xcc2d]:x1}:${rom[0xcc30]:x2}/${rom[0xcc4a]:x2}.");
-                            if (completeArrival)
-                            {
-                                FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f) ||
-                                    _player.ObjectZHigh != rom[0xd00f] ||
-                                    _player.IsRoomWarpFalling != (rom[0xd004] == 0x0a) ||
-                                    CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008],
-                                    $"{context}: arrival motion differs at elapsed={elapsed}, runtime={_player.PrecisePosition}/${_player.ObjectZHigh:x2}, native=({rom.Word(0xd00c) / 256f},{rom.Word(0xd00a) / 256f})/${rom[0xd00f]:x2}, Link=${rom[0xd004]:x2}/${rom[0xd005]:x2}/force=${rom[0xcc4f]:x2}.");
-                                if (_player.IsRoomWarpFalling)
-                                    FailIf(_player.NativeDispatchSubstate(Player.WarpingState) != rom[0xd005] ||
-                                        rom[0xd005] == 1 && _player.NativeDispatchSpeedZ(Player.WarpingState) != unchecked((short)rom.Word(0xd014)) ||
-                                        _player.RoomWarpFallCollapsed && _player.NativeDispatchCounter1(Player.WarpingState) != rom[0xd006],
-                                        context + ": authoritative warp arrival substate, speed or countdown differs.");
-                                if (_player.IsRoomWarpFalling)
-                                    FailIf(((int)fallZ.GetValue(_player)! & 0xffff) != rom.Word(0xd00e) ||
-                                        ((int)fallSpeed.GetValue(_player)! & 0xffff) != rom.Word(0xd014) ||
-                                        _player.RoomWarpFallCollapsed != (rom[0xd005] == 2) ||
-                                        _player.RoomWarpFallCollapsed && (int)fallCounter.GetValue(_player)! != rom[0xd006],
-                                        $"{context}: fixed fall/collapse differs at elapsed={elapsed}: Z=${(int)fallZ.GetValue(_player)! & 0xffff:x4}/${rom.Word(0xd00e):x4}, speed=${(int)fallSpeed.GetValue(_player)! & 0xffff:x4}/${rom.Word(0xd014):x4}, collapse={_player.RoomWarpFallCollapsed}, counter={(int)fallCounter.GetValue(_player)!}/${rom[0xd006]:x2}.");
-                            }
+                            FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256f, rom.Word(0xd00a) / 256f) ||
+                                _player.ObjectZHigh != rom[0xd00f] ||
+                                _player.IsRoomWarpFalling != (rom[0xd004] == 0x0a) ||
+                                OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008],
+                                $"{context}: arrival motion differs at elapsed={elapsed}, runtime={_player.PrecisePosition}/${_player.ObjectZHigh:x2}, native=({rom.Word(0xd00c) / 256f},{rom.Word(0xd00a) / 256f})/${rom[0xd00f]:x2}, Link=${rom[0xd004]:x2}/${rom[0xd005]:x2}/force=${rom[0xcc4f]:x2}.");
+                            if (_player.IsRoomWarpFalling)
+                                FailIf(_player.NativeDispatchSubstate(Player.WarpingState) != rom[0xd005] ||
+                                    rom[0xd005] == 1 && _player.NativeDispatchSpeedZ(Player.WarpingState) != unchecked((short)rom.Word(0xd014)) ||
+                                    _player.RoomWarpFallCollapsed && _player.NativeDispatchCounter1(Player.WarpingState) != rom[0xd006],
+                                    context + ": authoritative warp arrival substate, speed or countdown differs.");
+                            if (_player.IsRoomWarpFalling)
+                                FailIf(((int)fallZ.GetValue(_player)! & 0xffff) != rom.Word(0xd00e) ||
+                                    ((int)fallSpeed.GetValue(_player)! & 0xffff) != rom.Word(0xd014) ||
+                                    _player.RoomWarpFallCollapsed != (rom[0xd005] == 2) ||
+                                    _player.RoomWarpFallCollapsed && (int)fallCounter.GetValue(_player)! != rom[0xd006],
+                                    $"{context}: fixed fall/collapse differs at elapsed={elapsed}: Z=${(int)fallZ.GetValue(_player)! & 0xffff:x4}/${rom.Word(0xd00e):x4}, speed=${(int)fallSpeed.GetValue(_player)! & 0xffff:x4}/${rom.Word(0xd014):x4}, collapse={_player.RoomWarpFallCollapsed}, counter={(int)fallCounter.GetValue(_player)!}/${rom[0xd006]:x2}.");
                         }
                         return;
                     }
@@ -318,26 +313,23 @@ public sealed partial class ValidationRoot
                     FailIf(destinationLoaded, "Accepted Gale destination loaded before the terminal palette update.");
                     Step();
                     FailIf(!destinationLoaded, "Accepted Gale destination did not load at full white.");
-                    if (completeArrival)
+                    if (arrivalMenuProbe != 0)
                     {
-                        if (arrivalMenuProbe != 0)
-                        {
-                            while (update - acceptedAt < arrivalMenuProbe - 1) Step();
-                            Step(1, probeKey);
-                            if (!resumeMenu) break;
-                            Step(22);
-                            FailIf(_menuLifecycle.CurrentPhase != Phase.Open, "Arrival pause menu did not finish opening.");
-                            Step(1, probeKey == 8 ? 8 : 2);
-                            Step(22);
-                            FailIf(_menuLifecycle.IsActive || _gameplayPause.IsLeased,
-                                "Arrival pause menu did not release its closing-update ownership.");
-                        }
-                        int arrivalBegan = update;
-                        while (_transitions.IsTransitioning && update - arrivalBegan < 240) Step();
-                        FailIf(_transitions.IsTransitioning || rom[0xd004] != 1,
-                            "Accepted Gale arrival did not complete its native fall and collapse.");
-                        Step(4);
+                        while (update - acceptedAt < arrivalMenuProbe - 1) Step();
+                        Step(1, probeKey);
+                        if (!resumeMenu) break;
+                        Step(22);
+                        FailIf(_menuLifecycle.CurrentPhase != Phase.Open, "Arrival pause menu did not finish opening.");
+                        Step(1, probeKey == 8 ? 8 : 2);
+                        Step(22);
+                        FailIf(_menuLifecycle.IsActive || _gameplayPause.IsLeased,
+                            "Arrival pause menu did not release its closing-update ownership.");
                     }
+                    int arrivalBegan = update;
+                    while (_transitions.IsTransitioning && update - arrivalBegan < 240) Step();
+                    FailIf(_transitions.IsTransitioning || rom[0xd004] != 1,
+                        "Accepted Gale arrival did not complete its native fall and collapse.");
+                    Step(4);
                     break;
                 }
                 int readyBegan = update;
@@ -363,7 +355,7 @@ public sealed partial class ValidationRoot
             }
         }
         GD.Print(acceptDestination
-            ? $"Validated {(allDestinations ? 11 : arrivalMenuProbe != 0 ? 3 : 17)} clean-US Gale accepted-travel fixtures: both eras, actual capture/menu confirmation, independently asserted treeWarps.s room/position, source warp request, 32-update fade, frozen Link and destination loading at white; allDestinations={allDestinations}, completeArrival={completeArrival}, menuProbe={arrivalMenuProbe}/${probeKey:x2}, resumeMenu={resumeMenu}."
+            ? $"Validated {(allDestinations ? 11 : arrivalMenuProbe != 0 ? 3 : 17)} clean-US Gale accepted-travel fixtures: both eras, actual capture/menu confirmation, independently asserted treeWarps.s room/position, source warp request, 32-update fade, frozen Link and destination loading at white; allDestinations={allDestinations}, menuProbe={arrivalMenuProbe}/${probeKey:x2}, resumeMenu={resumeMenu}."
             : "Validated clean-US outdoor Gale A/B/four facings, present/past capture, Link dispatch/spinning, fixed capture/hold/ascent counters/animation/palette/visibility, dialogue, ammo/RNG/sounds, MENU_GALE_SEED fades/reselect/cancel, exact return fall and repeat through split/batched gameplay.");
     }
 }

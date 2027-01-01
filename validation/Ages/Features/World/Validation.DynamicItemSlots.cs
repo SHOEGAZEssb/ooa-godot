@@ -4,6 +4,13 @@ namespace Oracles;
 
 public partial class ValidationRoot
 {
+    private sealed class PostOrderProbe(NativeObjectPool pool) : IRoomEntity
+    {
+        public NativeObjectPool NativePool => pool;
+        public Node2D? PresentationNode => null;
+        public void SetTransitionDrawOffset(Vector2 offset) { }
+    }
+
     [Godot.IgnoreMember]
     private void ValidateDynamicItemSlots()
     {
@@ -72,9 +79,89 @@ public partial class ValidationRoot
         physical.Clear();
         FailIf(memory.ReadWramByte(next << 8) != 0, "Room clear must retire the actual enabled register.");
 
+        // The collision snapshot must preserve the previous stable ordering,
+        // lookup order (including liveness side effects), and native bytes.
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        {
+            IRoomEntity[] actors = Enumerable.Range(0, 7).Select(_ => (IRoomEntity)new EnemySlotLifetimeProbe()).ToArray();
+            List<IRoomEntity> scene = [actors[5], actors[3], actors[0], actors[4], actors[2], actors[6], actors[1], actors[0]];
+            bool[] alive = [true, true, true, true];
+            var oldMemory = new OracleRuntimeState(game);
+            var newMemory = new OracleRuntimeState(game);
+            List<int> oldChecks = [], newChecks = [];
+            DynamicItemSlotPool Bind(OracleRuntimeState state, List<int> checks)
+            {
+                var slots = new DynamicItemSlotPool(state);
+                for (int i = 0; i < alive.Length; i++)
+                {
+                    int index = i;
+                    int page = slots.TryAllocate(actors[i], ItemId.Bomb,
+                        () => { checks.Add(index); return alive[index]; }, 0xd7 + i);
+                    slots.BindNativeEnabled(page, actors[i])(0xff, 1);
+                }
+                checks.Clear();
+                return slots;
+            }
+            var previous = Bind(oldMemory, oldChecks);
+            var current = Bind(newMemory, newChecks);
+            alive[1] = false;
+            IRoomEntity[] expected = scene.OrderBy(item =>
+                previous.SlotOf(item) is int itemSlot && itemSlot >= 0 ? itemSlot : int.MaxValue).ToArray();
+            using var ordered = new RoomEntitySnapshot(scene, current);
+            FailIf(!ordered.Entities.ToArray().SequenceEqual(expected) || !newChecks.SequenceEqual(oldChecks) ||
+                newMemory.ReadWramByte(0xd800) != oldMemory.ReadWramByte(0xd800) ||
+                newMemory.ReadWramByte(0xd800) != 0,
+                $"{game}: native collision order or stale-slot liveness publication differs from the original stable walk.");
+            scene.Clear();
+            FailIf(!ordered.Entities.ToArray().SequenceEqual(expected),
+                $"{game}: the ordered collision snapshot must outlive a mutation of the live scene list.");
+        }
+
+        // A typed scan matches OfType<T>().ToArray() membership, including
+        // repeated references, and a nested scan sees the new scene instead.
+        var firstMatch = new EnemySlotLifetimeProbe();
+        var secondMatch = new EnemySlotLifetimeProbe();
+        var unrelated = new NativeCategoryProbe(NativeObjectPool.Part);
+        List<IRoomEntity> typedScene = [firstMatch, unrelated, secondMatch, firstMatch];
+        var expectedMatches = typedScene.OfType<EnemySlotLifetimeProbe>().ToArray();
+        using (var typed = new RoomEntitySnapshot<EnemySlotLifetimeProbe>(typedScene))
+        {
+            typedScene.Clear();
+            typedScene.Add(unrelated);
+            using var empty = new RoomEntitySnapshot<EnemySlotLifetimeProbe>(typedScene);
+            FailIf(empty.Entities.Length != 0 || !typed.Entities.ToArray().SequenceEqual(expectedMatches),
+                "A pooled typed snapshot must preserve membership, duplicate ties and nested mutation isolation.");
+        }
+
+        // Post-object visitation preserves the original two-key stable sort, including duplicates,
+        // unbound fallback phases, reused slots, and a scene larger than the stack key buffer.
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        {
+            var runtime = new OracleRuntimeState(game);
+            var enemies = new EnemySlotPool(runtime);
+            var parts = new PartSlotPool(runtime);
+            var interactions = new InteractionSlotPool(() => 0);
+            IRoomEntity[] actors = Enumerable.Range(0, 9).Select(i => (IRoomEntity)new PostOrderProbe((NativeObjectPool)(i % 4))).ToArray();
+            enemies.Bind(actors[0], 15); enemies.Bind(actors[1], 0);
+            parts.Bind(actors[2], 12); parts.Bind(actors[3], 0);
+            interactions.RestoreOwner(actors[4], 2);
+            List<IRoomEntity> scene = Enumerable.Range(0, 160).Select(i => actors[(i * 7) % actors.Length]).ToList();
+            int Phase(IRoomEntity entity) => enemies.IndexOf(entity) >= 0 ? 0 : parts.IndexOf(entity) >= 0 ? 1 :
+                interactions.IndexOf(entity) >= 0 ? 2 : entity.NativePool switch { NativeObjectPool.Enemy => 0, NativeObjectPool.Part => 1, _ => 2 };
+            int Slot(IRoomEntity entity) => enemies.IndexOf(entity) is var enemy && enemy >= 0 ? enemy :
+                parts.IndexOf(entity) is var part && part >= 0 ? part : 16;
+            var expected = scene.OrderBy(Phase).ThenBy(Slot).ToArray();
+            using var ordered = new RoomEntitySnapshot(scene, enemies, parts, interactions);
+            FailIf(!ordered.Entities.ToArray().SequenceEqual(expected) || actors.Any(actor =>
+                RoomEntitySnapshot.NativePhase(actor, enemies, parts, interactions) != Phase(actor)),
+                $"{game}: native phase/slot order differs from the original stable sort.");
+            scene.Clear();
+            FailIf(!ordered.Entities.ToArray().SequenceEqual(expected), $"{game}: post-object snapshot changed after scene mutation.");
+        }
+
         void Step(string? button=null) =>
             StepGameplayUpdates(1, Vector2.Zero, button is null?[]:[button], button is null?[]:[button], batched: true);
-        var bombs=new BombEffect[5]; var record=new BombDatabase(AgesGameContent.AssetRoot).Data;
+        var bombs=new BombEffect[5]; var record=BombDatabase.For(AgesGameContent.AssetRoot).Data;
         for(int i=0;i<5;i++) bombs[i]=_entities.Spawn<BombEffect>(new BombSpawn(_player,record,_rooms.ActiveGroup,_=>{}));
         FailIf(_entities.DynamicItemSlotAvailable || _entities.TrySpawnSwordBeam(_player.Position,0),
             "Live bombs must fill the shared item pool and block a sword-beam allocation.");

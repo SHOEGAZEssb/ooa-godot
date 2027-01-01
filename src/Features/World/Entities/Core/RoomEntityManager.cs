@@ -184,9 +184,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	private static bool ItemSetupPending(IRoomEntity entity) => entity is INativeItemRoomEntity item
 		? item.NativeInitializationPending : entity.PresentationNode switch
 	{
-		RickyPunchAttackRoomEntity punch => punch.InitializationPending,
-		MooshStompAttackRoomEntity stomp => stomp.InitializationPending,
-		DimitriMouthRoomEntity mouth => mouth.InitializationPending,
+		ICompanionWeaponRoomEntity weapon => weapon.InitializationPending,
 		BombEffect bomb => bomb.SetupPending,
 		SwordBeamEffect beam => !beam.Initialized,
 		RickyTornadoRoomEntity tornado => !tornado.CollisionEnabled && !tornado.Finished,
@@ -535,11 +533,12 @@ public sealed partial class RoomEntityManager : IDisposable
 			ResolvePlayerProjectileCollisions(player, companionsOnly: true);
 			// companionCreateWeaponItem reserves $d6, ahead of the dynamic items.
 			var mouth = _activeEntities.OfType<DimitriMouthRoomEntity>().FirstOrDefault(item => item.CollisionEnabled);
-			foreach (var source in _activeEntities.OfType<IReservedBraceletCollisionRoomEntity>().ToArray())
-				if (source.TryGetReservedBraceletCollision(out var collision))
-					ApplyThrownObjectHit(collision.Bounds, collision.Z, collision.Radius, collision.Damage);
-			foreach (var entity in _activeEntities.OrderBy(EntityPhase)
-				.ThenBy(entity => EnemySlots.IndexOf(entity) is var slot && slot >= 0 ? slot : (PartSlots.IndexOf(entity) is var partSlot && partSlot >= 0 ? partSlot : 16)).ToArray())
+			using (var reserved = new RoomEntitySnapshot<IReservedBraceletCollisionRoomEntity>(_activeEntities))
+				foreach (var source in reserved.Entities)
+					if (source.TryGetReservedBraceletCollision(out var collision))
+						ApplyThrownObjectHit(collision.Bounds, collision.Z, collision.Radius, collision.Damage);
+			using var ordered = new RoomEntitySnapshot(_activeEntities, EnemySlots, PartSlots, InteractionSlots);
+			foreach (var entity in ordered.Entities)
 			{
 				if (_postObjectMeleeHits.TryGetValue(entity, out var melee) && melee()) continue;
 				// ITEM_SHOVEL retains its dynamic item child for four
@@ -562,7 +561,7 @@ public sealed partial class RoomEntityManager : IDisposable
 				if (_postObjectLinkContacts.Contains(entity) &&
 					!_linkCollisionsAndMenuDisabled && entity is ILinkContactEntity contact)
 				{
-					if (LinkContactDispatchEnabled(player, entity))
+					if (LinkContactDispatchEnabled(player, entity, HasNativeCombatSlot(entity)))
 					{
 						contact.HandleLinkContact(player);
 						if (contact is IPostObjectLinkContactRoomEntity effects)
@@ -581,8 +580,8 @@ public sealed partial class RoomEntityManager : IDisposable
 	{
 		// reused native slots precede older scene nodes in higher slots.
 		// Existing non-item projectile adapters retain their relative order.
-		foreach (var item in _activeEntities.OrderBy(item =>
-			_dynamicItems.SlotOf(item) is int slot && slot >= 0 ? slot : int.MaxValue))
+		using var items = new RoomEntitySnapshot(_activeEntities, _dynamicItems);
+		foreach (var item in items.Entities)
 		{
 			if (item is MinecartCollisionRoomEntity { CollisionEnabled: true } cartCollision &&
 				entity is IMinecartCollisionRoomEntity cartTarget &&
@@ -1354,15 +1353,15 @@ public sealed partial class RoomEntityManager : IDisposable
 				// companionCreateWeaponItem owns $d6, before dynamic $d7-$db.
 				// These children use updateItems' $90/palette/text admission,
 				// independently of their companion and INTERACTION $02 gates.
-				foreach (var weapon in _activeEntities.Where(entity => entity is
-					RickyPunchAttackRoomEntity or MooshStompAttackRoomEntity or DimitriMouthRoomEntity).ToArray())
-					if (!_updatedEntitiesThisFrame.Contains(weapon) &&
-						(!itemPassFrozen || ItemSetupPending(weapon)))
-					{
-						((IFixedRoomEntity)weapon).UpdateFrame(frame, _pendingSpawns);
-						_updatedEntitiesThisFrame.Add(weapon);
-						ProcessSpawns(frame, interactionsOnly);
-					}
+				using (var weapons = new RoomEntitySnapshot<ICompanionWeaponRoomEntity>(_activeEntities))
+					foreach (var weapon in weapons.Entities)
+						if (!_updatedEntitiesThisFrame.Contains(weapon) &&
+							(!itemPassFrozen || weapon.InitializationPending))
+						{
+							weapon.UpdateFrame(frame, _pendingSpawns);
+							_updatedEntitiesThisFrame.Add(weapon);
+							ProcessSpawns(frame, interactionsOnly);
+						}
 				RodOfSeasons?.UpdateItem(itemPassFrozen);
 				SwitchHook?.UpdateItem(player, itemPassFrozen);
 				Somaria?.UpdateItem(player, itemPassFrozen);
@@ -1389,29 +1388,32 @@ public sealed partial class RoomEntityManager : IDisposable
 				// existing seed flame adapters represent PARTs after conversion;
 				// they no longer own an ITEM slot. Do not advance a conversion a
 				// second time in the update that produced it.
-				foreach (var flame in _activeEntities.OfType<EmberSeedRoomEntity>().ToArray())
-					if (flame.IsFlamePart && !_updatedEntitiesThisFrame.Contains(flame) &&
-						!textActive && !roomEntityFreezeActive)
-					{
-						flame.UpdateFrame(frame, _pendingSpawns);
-						_updatedEntitiesThisFrame.Add(flame);
-						ProcessSpawns(frame, interactionsOnly);
-					}
+				using (var flames = new RoomEntitySnapshot<EmberSeedRoomEntity>(_activeEntities))
+					foreach (var flame in flames.Entities)
+						if (flame.IsFlamePart && !_updatedEntitiesThisFrame.Contains(flame) &&
+							!textActive && !roomEntityFreezeActive)
+						{
+							flame.UpdateFrame(frame, _pendingSpawns);
+							_updatedEntitiesThisFrame.Add(flame);
+							ProcessSpawns(frame, interactionsOnly);
+						}
 				// reserved Bracelet ITEM C ($dc) follows the dynamic item slots.
-				foreach (var child in _activeEntities.OfType<IBraceletChildRoomEntity>().ToArray())
-					child.UpdateBraceletChild(player, itemPassFrozen);
+				using (var children = new RoomEntitySnapshot<IBraceletChildRoomEntity>(_activeEntities))
+					foreach (var child in children.Entities)
+						child.UpdateBraceletChild(player, itemPassFrozen);
 				if (!itemPassFrozen)
 				{
 					// physical ITEM C follows all Link/item-parent writes and
 					// dynamic items, including an unchecked Shooter angle write.
 					Bracelet?.AdvanceProjectile(player);
 				}
-				foreach (var dust in _activeEntities.OfType<PegasusDustRoomEntity>().ToArray())
-					// ITEM_DUST changes substate, never state. updateItems treats
-					// its zero state as uninitialized on every pass, so text and
-					// object/palette masks never suppress this reserved item.
-					if (!dust.Finished)
-						dust.UpdateFrame(frame, _pendingSpawns);
+				using (var dusts = new RoomEntitySnapshot<PegasusDustRoomEntity>(_activeEntities))
+					foreach (var dust in dusts.Entities)
+						// ITEM_DUST changes substate, never state. updateItems treats
+						// its zero state as uninitialized on every pass, so text and
+						// object/palette masks never suppress this reserved item.
+						if (!dust.Finished)
+							dust.UpdateFrame(frame, _pendingSpawns);
 				if (!textActive && !roomEntityFreezeActive)
 					ResolveSeedCollisions(preMovement: false);
 				ProcessSpawns(frame, interactionsOnly);
@@ -1481,7 +1483,7 @@ public sealed partial class RoomEntityManager : IDisposable
 					if (player.ElectricShockActive && entity is IPlayerRideableRoomEntity)
 						continue;
 					if (DynamicItemId(entity) >= 0 || entity is ISeedProjectileRoomEntity or PegasusDustRoomEntity or
-						RickyPunchAttackRoomEntity or MooshStompAttackRoomEntity or DimitriMouthRoomEntity)
+						ICompanionWeaponRoomEntity)
 						continue;
 					if (entity is IRoomEntityLifetime { Finished: true })
 					{
@@ -1584,17 +1586,14 @@ public sealed partial class RoomEntityManager : IDisposable
 		using (var snapshot = new RoomEntitySnapshot(_activeEntities))
 		foreach (IRoomEntity entity in snapshot.Entities)
 		{
-			if (!interactionsOnly && !timeWarpArrival && !textActive &&
-				!LegacyRoomEntityFreezeActive() &&
-				((EnemySlots.IndexOf(entity) >= 0) || (PartSlots.IndexOf(entity) >= 0) || _updatedEntitiesThisFrame.Contains(entity)) &&
-				!_linkCollisionsAndMenuDisabled &&
-				LinkContactDispatchEnabled(player, entity) &&
-				entity is ILinkContactEntity contactEntity)
+			if (interactionsOnly || timeWarpArrival || textActive || LegacyRoomEntityFreezeActive()) continue;
+			bool combatSlot = HasNativeCombatSlot(entity);
+			if ((combatSlot || _updatedEntitiesThisFrame.Contains(entity)) && !_linkCollisionsAndMenuDisabled &&
+				LinkContactDispatchEnabled(player, entity, combatSlot) && entity is ILinkContactEntity contactEntity)
 			{
 				// checkEnemyAndPartCollisions runs after func_410d copies the rider.
 				// A new hit must stay on the animal until the next object pass.
-				bool mountedContact = (player.CompanionRideActive || player.MinecartRideActive) &&
-					(EnemySlots.IndexOf(entity) >= 0 || PartSlots.IndexOf(entity) >= 0);
+				bool mountedContact = (player.CompanionRideActive || player.MinecartRideActive) && combatSlot;
 				if (mountedContact ||
 					entity is IPostObjectMeleeCollisionRoomEntity or ISeedCollisionTarget or IPostObjectLinkContactRoomEntity or ISomariaBlockCollisionRoomEntity or IBoomerangCollisionRoomEntity ||
 					bombCollisionActive && entity is IBombCollisionRoomEntity { HasBombCollisionIdentity: true } ||
@@ -1608,12 +1607,15 @@ public sealed partial class RoomEntityManager : IDisposable
 		DispatchPendingRoomWarp();
 	}
 
-	private bool LinkContactDispatchEnabled(Player player, IRoomEntity entity)
+	private bool HasNativeCombatSlot(IRoomEntity entity) =>
+		EnemySlots.IndexOf(entity) >= 0 || PartSlots.IndexOf(entity) >= 0;
+
+	private static bool LinkContactDispatchEnabled(Player player, IRoomEntity entity, bool combatSlot)
 	{
 		// collisionEffects.s checks native Enemy/Part Z before shield/body
 		// contact. Ordinary Feather air is eligible; interaction callers
 		// retain their separate ground-contact dispatch boundary.
-		if ((EnemySlots.IndexOf(entity) >= 0) || (PartSlots.IndexOf(entity) >= 0))
+		if (combatSlot)
 			return player.PatchCollisionsEnabled && player.EnemyContactHeightOverlaps(
 				entity is IObjectCollisionHeightRoomEntity height ? height.CollisionZ : 0);
 		return player.AcceptsRoomEntityContact;
@@ -3261,8 +3263,7 @@ public sealed partial class RoomEntityManager : IDisposable
 			}
 			if (spawn is RickyTornadoSpawn && !DynamicItemSlotAvailable) continue;
 			if (spawn is RickyPunchAttackSpawn or MooshStompAttackSpawn or DimitriMouthSpawn &&
-				_activeEntities.Any(entity => entity is RickyPunchAttackRoomEntity or MooshStompAttackRoomEntity or DimitriMouthRoomEntity &&
-					entity is not IRoomEntityLifetime { Finished: true })) continue;
+				_activeEntities.Any(entity => entity is ICompanionWeaponRoomEntity { Finished: false })) continue;
 			// swordBeam.s @collision always deletes ITEM$27 after attempting
 			// INTERAC_CLINK$81, including when objectCreateInteraction fails.
 			if (spawn is SwordBeamClinkSpawn && !InteractionSlotAvailable) continue;
@@ -3387,15 +3388,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	};
 
 	private int EntityPhase(IRoomEntity entity) =>
-		EnemySlots.IndexOf(entity) >= 0 ? 0 :
-		PartSlots.IndexOf(entity) >= 0 ? 1 :
-		InteractionSlots.IndexOf(entity) >= 0 ? 2 :
-		entity.NativePool switch
-		{
-			NativeObjectPool.Enemy => 0,
-			NativeObjectPool.Part => 1,
-			_ => 2
-		};
+		RoomEntitySnapshot.NativePhase(entity, EnemySlots, PartSlots, InteractionSlots);
 
 	internal IReadOnlyList<BlueEnergyBeadRoomEntity> CreateEnergySwirl(Vector2 center, byte duration = 0xff,bool outgoing=false)
 	{
@@ -3556,7 +3549,7 @@ public sealed partial class RoomEntityManager : IDisposable
 		// objectFindSameTypeObjectWithID includes reserved slots and does
 		// not check enabled; deletion clears the entire interaction struct.
 		for (int slot = 0; slot < 16; slot++)
-			if (_runtimeState.ReadWramByte(((0xd0 + slot) << 8) | 0x41) == id) return slot;
+			if (NativeObjectSlotBytes.ForPool(_runtimeState, NativeObjectPool.Interaction, slot).Read(1) == id) return slot;
 		return -1;
 	}
 	internal T? TryAllocateInteraction<T>(Func<T> create) where T : class, INativeInteractionRoomEntity =>
@@ -3899,7 +3892,7 @@ public sealed partial class RoomEntityManager : IDisposable
 	{
 		if (rooms.AssetRoot != AssetRoot || !ReferenceEquals(rooms.RuntimeState,_runtimeState))
 			throw new ArgumentException("bank0.s:breakCrackedFloor requires the active pack and shared runtime owner.");
-		if (rooms.TrySetTile(position,tile)) OnRoomTileChanged();
+		TryWriteQueuedRoomTile(rooms, position,tile);
 		// native callers continue after a full tile queue or interaction pool.
 		OnSoundRequested(SoundId.SndRumble);
 		if (InteractionSlotAvailable)
@@ -4293,6 +4286,14 @@ public sealed partial class RoomEntityManager : IDisposable
 		string message,
 		Vector2 position) =>
 		OwlStatueMessageRequested?.Invoke(textId, message, position);
+
+	// Native setTile can reject a full queue. Publish changed-room notification only on acceptance.
+	internal bool TryWriteQueuedRoomTile(RoomSession rooms, byte position, byte tile)
+	{
+		bool changed = rooms.TrySetTile(position, tile);
+		if (changed) OnRoomTileChanged();
+		return changed;
+	}
 
 	internal void OnRoomTileChanged() => RoomTileChanged?.Invoke();
 	internal void OnSoundRequested(int sound) => SoundRequested?.Invoke(sound);

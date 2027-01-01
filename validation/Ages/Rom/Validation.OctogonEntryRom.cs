@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
                 foreach(var pair in enemySlots.OccupiedSlots().Where(pair => pair.Entity.Node is OctogonCharacter))
                 {
                     var actor=(OctogonCharacter)pair.Entity.Node; int s=0xd080+pair.Index*256;
-                    var capture = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][pair.Index];
+                    var capture = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", pair.Index);
                     FailIf(!capture.fields.TryGetValue("enabled",out var enabled) || Convert.ToInt32(enabled) != rom[s],
                         $"Octogon {phase}: physical enabled {enabled}/{rom[s]} differs in {s:x4}.");
                     FailIf(rom[s]==0 || actor.State != rom[s+4] || actor.Depth != rom[s+3] || actor.Health != rom[s+41] ||

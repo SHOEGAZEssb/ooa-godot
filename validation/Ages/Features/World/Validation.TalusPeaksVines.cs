@@ -148,7 +148,7 @@ public sealed partial class ValidationRoot
             nativePlacement.ParseObjectStream([0xf7,0,0x62,1,0,0,0xff]);
             var vinePlacement = _entities.EntityAdapters<VineSproutRoomEntity>().Single();
             int vineIndex = _entities.EnemySlots.IndexOf(vinePlacement);
-            var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][vineIndex];
+            var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", vineIndex);
             FailIf(!captured.fields.TryGetValue("enabled", out var enabled) ||
                 Convert.ToInt32(enabled) != nativePlacement[0xd080],
                 "Vine sprout must publish its actual parsed physical enabled byte.");

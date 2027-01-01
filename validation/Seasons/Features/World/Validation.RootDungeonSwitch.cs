@@ -39,8 +39,8 @@ public sealed partial class ValidationRoot
                     held:attack?["attack"]:[],pressed:attack?["attack"]:[],batched:batched,afterUpdate:()=>
                 {
                     native.UpdateLinkItems(s.Entities.FrameCounter,attack?1:0,interactions:true,parts:true);update++;
-                    var captured = TasObjectSlots.Capture(root._gameplaySession!,s.Link,true).Slots["part"][(partAt-0xd0c0)/256];
-                    var capturedRail = TasObjectSlots.Capture(root._gameplaySession!,s.Link,true).Slots["interaction"][(railAt-0xd040)/256];
+                    var captured = TasObjectSlots.CaptureSlot(root._gameplaySession!,s.Link,true, "part", (partAt-0xd0c0)/256);
+                    var capturedRail = TasObjectSlots.CaptureSlot(root._gameplaySession!,s.Link,true, "interaction", (railAt-0xd040)/256);
                     FailIf(!capturedRail.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[railAt],
                         "Seasons native rail physical allocation differs.");
                     var fields = new System.Collections.Generic.Dictionary<string,int>

@@ -67,7 +67,7 @@ public sealed partial class ValidationRoot
                         contact |= (rom[0xd62a] & 8) != 0;
                         if (tree is not null)
                         {
-                            var child = TasObjectSlots.Capture(root._gameplaySession!, link, true).Slots["part"][hole];
+                            var child = TasObjectSlots.CaptureSlot(root._gameplaySession!, link, true, "part", hole);
                             foreach (var (field, offset) in new (string, int)[]
                             { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("substate", 5) })
                                 FailIf(!child.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[part + offset],
@@ -84,7 +84,7 @@ public sealed partial class ValidationRoot
                             $"sword {(byte)link.PendingSwordContact}/{rom[0xd62a]}, hit ${rom[part + 0x2a]:x2}.");
                         if (rom[parent] != 0)
                         {
-                            var spot = TasObjectSlots.Capture(root._gameplaySession!, link, true).Slots["interaction"][(parent - 0xd040) / 256];
+                            var spot = TasObjectSlots.CaptureSlot(root._gameplaySession!, link, true, "interaction", (parent - 0xd040) / 256);
                             FailIf(!spot.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[parent],
                                 $"{at}: actual Gasha interaction enabled differs.");
                             if (nut.Visible)

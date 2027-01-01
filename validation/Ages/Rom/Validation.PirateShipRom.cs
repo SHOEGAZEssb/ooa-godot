@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
                 bool nativeFinished = rom[slot] == 0;
                 if (!nativeFinished)
                 {
-                    var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][2].fields;
+                    var fields=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", 2).fields;
                     FailIf(!fields.TryGetValue("enabled",out var enabled)||Convert.ToInt32(enabled)!=rom[slot],
                         "Original placed departure ship native admission differs.");
                 }

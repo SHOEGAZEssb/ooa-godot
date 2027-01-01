@@ -27,8 +27,8 @@ internal sealed class LikeLikeRoomEntity : CombatEnemyRoomEntityAdapter<LikeLike
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         Entity.UpdateFrame(frame.Player, frame.AnyButtonJustPressed, frame.Counter, _shieldLost);
-        if (Entity.IsDead && !Entity.DiedInHazard && CombatDescriptor.Combat.CreateDeathPuff() is { } puff)
-            spawns.Add(puff with { DecrementsRoomCount = CombatDescriptor.CountsAsEnemy });
+        if (Entity.IsDead && !Entity.DiedInHazard)
+            QueueCountedDeathPuff(spawns);
     }
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)
     { Entity.InitializeState(); return ScreenTransitionPresentation.Visible; }

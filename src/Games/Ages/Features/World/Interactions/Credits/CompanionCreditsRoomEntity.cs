@@ -44,17 +44,18 @@ internal sealed partial class CompanionCreditsRoomEntity(RoomEventContext contex
     private void InitializeVisual()
     {
         AssetRoot = AgesGameContent.AssetRoot;
-        string sprite;string[] animations;int tile=0,palette;int[][]? offsets=null;
-        switch(Id)
+        int companionId = Id switch
         {
-            case 0x11:var moosh=new CompanionVisualDatabase(AgesGameContent.AssetRoot,SpecialObjectId.Moosh);sprite=moosh.Sprite;animations=moosh.Animations;offsets=moosh.SourceOffsets;tile=moosh.TileBase;palette=moosh.Palette;break;
-            case 0x10:var dimitri=new DimitriVisualDatabase(AgesGameContent.AssetRoot);sprite="spr_dimitri";animations=dimitri.Animations;offsets=dimitri.SourceOffsets;palette=2;break;
-            case 0x0f:var ricky=new CompanionVisualDatabase(AgesGameContent.AssetRoot,SpecialObjectId.Ricky);sprite=ricky.Sprite;animations=ricky.Animations;offsets=ricky.SourceOffsets;tile=ricky.TileBase;palette=ricky.Palette;break;
-            default:throw new NotSupportedException($"companionCutscene.s: SPECIALOBJECT${Id:x2}.");
-        }
-        _animation=new(this,animations.Length);
-        _animation.Load(OracleGraphicsCache.LoadImage(AgesGameContent.AssetRoot + $"gfx/{sprite}.png"),animations,tile,palette,
-            positionedOam:true,animationSourceOffsets:offsets,paletteOverrides:context.Entities.NativeObjectPalettes);
+            0x11 => SpecialObjectId.Moosh,
+            0x10 => SpecialObjectId.Dimitri,
+            0x0f => SpecialObjectId.Ricky,
+            _ => throw new NotSupportedException($"companionCutscene.s: SPECIALOBJECT${Id:x2}.")
+        };
+        var visual = new CompanionVisualDatabase(AssetRoot, companionId);
+        _animation = new(this, visual.Animations.Length);
+        _animation.Load(OracleGraphicsCache.LoadImage(AssetRoot + $"gfx/{visual.Sprite}.png"),
+            visual.Animations, visual.TileBase, visual.Palette, positionedOam: true,
+            animationSourceOffsets: visual.SourceOffsets, paletteOverrides: context.Entities.NativeObjectPalettes);
         ZIndex=ObjectDrawPriority.FixedHighPriorityZIndex;Visible=true;
     }
     private void Replace(int id,int subid,Vector2 position)

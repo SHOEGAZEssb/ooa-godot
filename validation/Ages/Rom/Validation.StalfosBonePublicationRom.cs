@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
                 native.AdvanceNativePostObjectCamera();updates++;
                 if (native[at] != 0)
                 {
-                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][0];
+                    var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "part", 0);
                     foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("counter1",6), ("visible_flags",0x1a) })
                         FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
                             $"Stalfos bone actual {field} differs on {updates}.");
@@ -137,7 +137,7 @@ public sealed partial class ValidationRoot
                 native.UpdateGameplay(0,0,255,_entities.FrameCounter,beforeInteractions:()=>{for(int i=0;i<4;i++)expected[i]=native[0xcec0+i];});updates++;
                 if (native[at] != 0)
                 {
-                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][0];
+                    var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "part", 0);
                     foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("counter1",6), ("visible_flags",0x1a) })
                         FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
                             $"Stalfos bone actual {field} differs on {updates}.");

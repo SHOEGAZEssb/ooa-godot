@@ -117,7 +117,7 @@ two games headlessly on trusted branch pushes and manual dispatch, not
 untrusted pull requests. The existing game/importer validation workflow
 remains independent. The jobs build the pinned ROMs and Gambatte, use the
 verified Godot .NET version, and run the unchanged bundled input logs through
-`--state-only`. No ROM, BIOS, clone traces, or video are uploaded to
+`--state-only`. The CI baseline check opts into `--projection-only-slots` to omit the clone raw mirror diagnostic bytes (which are not scored), while retaining every projected field, native snapshot and exact coverage mask. Ordinary local runs, live playback and baseline proposals retain full raw diagnostics. No ROM, BIOS, clone traces, or video are uploaded to
 Actions artifacts or caches.
 The native-reference cache is content-addressed and contains only recorded
 state and input-plan files, not a clone run or result.

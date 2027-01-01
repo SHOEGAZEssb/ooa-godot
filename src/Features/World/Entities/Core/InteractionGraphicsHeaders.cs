@@ -28,6 +28,8 @@ internal sealed class InteractionGraphicsHeaders
 
     internal byte Get(int id, int subId) => Resolve(id, subId).Header;
     internal byte GetInitialOamFlags(int id, int subId) => Resolve(id, subId).OamFlags;
+    internal int GetRenderOamFlags(int id, int subId, int renderPalette) =>
+        (GetInitialOamFlags(id, subId) & 0xf8) | renderPalette;
 
     private (byte Header, byte OamFlags) Resolve(int id, int subId)
     {

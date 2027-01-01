@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                 void CompareGrab()
                 {
                     native.UpdateLinkItems(entities.FrameCounter, 0);
-                    var slot = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["special"][0];
+                    var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "special", 0);
                     FailIf(native[0xd004] != 0x0c || native[0xd005] != 1 ||
                         s.Link.NativeDispatchState != native[0xd004] ||
                         !slot.fields.TryGetValue("substate", out var substate) ||

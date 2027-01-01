@@ -22,7 +22,7 @@ public partial class Player
 			? _nativeSwordBaseDamage + 8
 			: RingEffects.SwordDamageFromBase(_inventory, _nativeSwordBaseDamage);
 	}
-	private byte _nativeSwordParentSubid, _nativeSwordChildVisibleFlags, _nativeSwordParentEnabled;
+	private byte _nativeSwordParentSubid, _nativeSwordParentEnabled;
 	private bool _nativeSwordParentDoubleEdged;
 	private NativeItemChildPose _nativeSwordChildBirthPose;
 	internal bool NativeSwordChildAllocated => _swordChildAllocated;
@@ -40,7 +40,7 @@ public partial class Player
 	// charged/poke states retain that byte, including the unsigned underflow.
 	internal int? NativeSwordParentCounter1 => _swordState is SwordActionState.Held or SwordActionState.Charged or SwordActionState.Poke
 		? unchecked((byte)_swordChargeCounter) : null;
-	internal int NativeSwordChildVisibleFlags => _nativeSwordChildVisibleFlags;
+	internal int NativeSwordChildVisibleFlags => _swordChildAllocated && !_swordChildInitializationPending ? 0x82 : 0;
 	internal int NativeSwordChildOamFlags => _nativeSwordChildOamFlags;
 	internal int? NativeSwordChildFlashCounter => _swordChildAllocated && NativeSwordChildState == 3
 		? _nativeSwordFlashCounter : null;
@@ -254,7 +254,6 @@ public partial class Player
 		_nativeSwordDamagePublished = false;
 		NativeWeaponSlot.PublishParentRelation(_inventory.RuntimeState);
 		_nativeSwordParentSubid = 0;
-		_nativeSwordChildVisibleFlags = 0;
 		_nativeSwordChildOamFlags = 0;
 		NativeSwordChildCollisionType = 0;
 		// itemCreateChildWithID copies the live Link direction/angle at birth.
@@ -278,8 +277,7 @@ public partial class Player
 
 	private void InitializeSwordChild()
 	{
-		// sword.s state zero ends in objectSetVisible82.
-		_nativeSwordChildVisibleFlags = 0x82;
+		// sword.s state zero ends in objectSetVisible82, derived from child admission.
 		_nativeSwordChildOamFlags = 8; // itemData $05 loads common bank1, palette0.
 		NativeSwordChildCollisionType = NativeLevelSwordCollisionType;
 		int sound = _linkItems.SwordSlashSound(
@@ -314,7 +312,7 @@ public partial class Player
 		_swordChildAllocated = false;
 		_nativeSwordFlashCounter = 0;
 		_nativeSwordDamagePublished = false;
-		_nativeSwordParentSubid = _nativeSwordChildVisibleFlags = _nativeSwordChildOamFlags = 0;
+		_nativeSwordParentSubid = _nativeSwordChildOamFlags = 0;
 		NativeSwordChildCollisionType = 0;
 		PendingSwordContact = SwordContactFlags.None;
 		_forcedSwordParentInitializing = false;

@@ -7,54 +7,51 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateSwitchHookUnderwaterVelocityResetRom()
     {
-        foreach (bool batched in new[] { false, true })
+        ReinitializeGameplayForValidation();
+        LoadValidationRoom(5, 0x2c); _entities.Clear();
+        _inventory.GiveTreasure(TreasureId.Flippers, 0);
+        _inventory.GiveTreasure(TreasureId.MermaidSuit, 0);
+        _inventory.GiveTreasure(TreasureId.SwitchHook, 1);
+        _inventory.EquipA(TreasureId.SwitchHook); _inventory.EquipB(0);
+        for (int y=0; y<_currentRoom.HeightInTiles; y++)
+        for (int x=0; x<_currentRoom.WidthInTiles; x++)
+            _currentRoom.SetPositionTileAndCollision(new(x*16+8,y*16+8), 0xa0, 0, 0);
+        _player.WarpTo(new(80,64)); _player.Face(Vector2I.Right);
+        _player.SetNativeCutsceneAngle(0xff, updateFacing: false);
+        _player.SetNativeCutsceneSpeed(0);
+        var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 1, 80, 64);
+        native.InitializeLinkGameplay();
+        native[0xd009] = 0xff; native[0xd010] = 0;
+        int previous = 0, visit = 0;
+        void Step(int keys)
         {
-            ReinitializeGameplayForValidation();
-            LoadValidationRoom(5, 0x2c); _entities.Clear();
-            _inventory.GiveTreasure(TreasureId.Flippers, 0);
-            _inventory.GiveTreasure(TreasureId.MermaidSuit, 0);
-            _inventory.GiveTreasure(TreasureId.SwitchHook, 1);
-            _inventory.EquipA(TreasureId.SwitchHook); _inventory.EquipB(0);
-            for (int y=0; y<_currentRoom.HeightInTiles; y++)
-            for (int x=0; x<_currentRoom.WidthInTiles; x++)
-                _currentRoom.SetPositionTileAndCollision(new(x*16+8,y*16+8), 0xa0, 0, 0);
-            _player.WarpTo(new(80,64)); _player.Face(Vector2I.Right);
-            _player.SetNativeCutsceneAngle(0xff, updateFacing: false);
-            _player.SetNativeCutsceneSpeed(0);
-            var native = new SomariaRom(_saveData, _random.CaptureState(), _currentRoom, 1, 80, 64);
-            native.InitializeLinkGameplay();
-            native[0xd009] = 0xff; native[0xd010] = 0;
-            int previous = 0, visit = 0;
-            void Step(int keys)
+            int edge = keys & ~previous; previous = keys;
+            int angle = (keys & 16) != 0 ? 8 : 0xff;
+            Vector2 input = angle == 8 ? Vector2.Right : Vector2.Zero;
+            StepGameplayUpdates(1, input, MenuRomActions(keys), MenuRomActions(edge), afterUpdate: () =>
             {
-                int edge = keys & ~previous; previous = keys;
-                int angle = (keys & 16) != 0 ? 8 : 0xff;
-                Vector2 input = angle == 8 ? Vector2.Right : Vector2.Zero;
-                StepGameplayUpdates(1, input, MenuRomActions(keys), MenuRomActions(edge), batched, () =>
+                native.UpdateGameplay(edge, keys, angle, _entities.FrameCounter);
+                Vector2 expected = new Vector2(native.Word(0xd00c),native.Word(0xd00a))/256;
+                FailIf(_player.PrecisePosition != expected ||
+                    _player.NativePlanarSpeed != native[0xd010] ||
+                    _player.NativePlanarAngle != native[0xd009],
+                    $"Underwater Hook visit {++visit}: XY {_player.PrecisePosition}/{expected}, " +
+                    $"angle ${_player.NativePlanarAngle:x2}/${native[0xd009]:x2}, speed {_player.NativePlanarSpeed}/{native[0xd010]}.");
+                if (_player.IsUsingSwitchHook && native[0xd004] == 1)
                 {
-                    native.UpdateGameplay(edge, keys, angle, _entities.FrameCounter);
-                    Vector2 expected = new Vector2(native.Word(0xd00c),native.Word(0xd00a))/256;
-                    FailIf(_player.PrecisePosition != expected ||
-                        _player.NativePlanarSpeed != native[0xd010] ||
-                        _player.NativePlanarAngle != native[0xd009],
-                        $"Underwater Hook visit {++visit}: XY {_player.PrecisePosition}/{expected}, " +
-                        $"angle ${_player.NativePlanarAngle:x2}/${native[0xd009]:x2}, speed {_player.NativePlanarSpeed}/{native[0xd010]}.");
-                    if (_player.IsUsingSwitchHook && native[0xd004] == 1)
-                    {
-                        var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
-                        foreach (var (name,offset) in new (string,int)[] { ("angle",9),("speed",0x10),("var3e",0x3e) })
-                            FailIf(!fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != native[0xd000+offset],
-                                $"Active original Hook must publish its actual cleared {name}.");
-                    }
-                });
-            }
-            Step(0); Step(16); for (int i=0; i<4; i++) Step(16);
-            FailIf(_player.NativePlanarSpeed == 0, "Stage a real underwater Mermaid impulse before firing.");
-            Step(17);
-            for (int i=0; _player.IsUsingSwitchHook && i<100; i++) Step(0);
-            FailIf(_player.IsUsingSwitchHook, "Hook must finish its parent before the zero-input coast test.");
-            Step(0); Step(16); for (int i=0; i<5; i++) Step(16);
+                    var fields = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0).fields;
+                    foreach (var (name,offset) in new (string,int)[] { ("angle",9),("speed",0x10),("var3e",0x3e) })
+                        FailIf(!fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != native[0xd000+offset],
+                            $"Active original Hook must publish its actual cleared {name}.");
+                }
+            });
         }
+        Step(0); Step(16); for (int i=0; i<4; i++) Step(16);
+        FailIf(_player.NativePlanarSpeed == 0, "Stage a real underwater Mermaid impulse before firing.");
+        Step(17);
+        for (int i=0; _player.IsUsingSwitchHook && i<100; i++) Step(0);
+        FailIf(_player.IsUsingSwitchHook, "Hook must finish its parent before the zero-input coast test.");
+        Step(0); Step(16); for (int i=0; i<5; i++) Step(16);
     }
 
     [Godot.IgnoreMember]
@@ -136,7 +133,7 @@ public sealed partial class ValidationRoot
             {
                 // $d6 is reserved: five occupied $d7-$db slots block only
                 // the chain. @noCollisionWithTile retries each flight update.
-                var bombs = new BombDatabase(AgesGameContent.AssetRoot).Data;
+                var bombs = BombDatabase.For(AgesGameContent.AssetRoot).Data;
                 for (int index = 0; index < 5; index++)
                 {
                     var bomb = _entities.Spawn<BombEffect>(new BombSpawn(_player, bombs, 0, _ => { }));
@@ -201,7 +198,7 @@ public sealed partial class ValidationRoot
                         if (pegasus) ComparePegasusDustRom(rom, false, context);
                     }
                     if (underwater && _player.IsUsingSwitchHook)
-                        FailIf(rom[0xd032] != 0xc0 + CarriedObjectMotion.DirectionIndex(_player.FacingVector),
+                        FailIf(rom[0xd032] != 0xc0 + OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector),
                             context + ": underwater mode$2e must retain the source $c0-$c3 hook pose.");
                     if (nativeActive)
                     {
@@ -213,8 +210,7 @@ public sealed partial class ValidationRoot
                             $"{context}: hook state/count/XY differs: runtime={hook.State}/{hook.Substate}/{hook.Counter}/{hook.PrecisePosition}, native={rom[0xd604]}/{rom[0xd605]}/{rom[0xd606]}/{rom.Word(0xd60c) / 256.0f},{rom.Word(0xd60a) / 256.0f}.");
                         if (hook.State != 0 && hook.NativeVisible)
                         {
-                            var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                                .Slots["item"][0].fields;
+                            var fields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "item", 0).fields;
                             foreach (var (name, offset) in new (string, int)[] { ("oam_flags", 0x1c), ("visible_flags", 0x1a) })
                                 FailIf(!fields.TryGetValue(name, out var value) || Convert.ToInt32(value) != rom[0xd600 + offset],
                                     $"{context}: actual rendered Hook {name} {value}/{rom[0xd600 + offset]:x2}.");
@@ -292,7 +288,7 @@ public sealed partial class ValidationRoot
                             context + ": unconditional chain post-pass XY/Z/visibility differs.");
                     }
                     FailIf(_player.PrecisePosition != new Vector2(rom.Word(0xd00c) / 256.0f, rom.Word(0xd00a) / 256.0f) ||
-                        CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008], context + ": Link movement/facing differs.");
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008], context + ": Link movement/facing differs.");
                     if (airborne)
                     {
                         FailIf(_player.TopDownAirborne != (rom[0xcc5c] != 0) ||

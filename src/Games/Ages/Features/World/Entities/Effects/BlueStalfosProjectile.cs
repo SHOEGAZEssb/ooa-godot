@@ -142,11 +142,10 @@ internal sealed partial class BlueStalfosProjectile : TransitionOffsetNode2D
     }
     private void MoveAndAnimate()
     {
-        var velocity = NativeObjectMovement.Velocity(_memory, Speed, Angle);
-        Position = OracleObjectPosition.FromPixels(Position).Add(velocity.YFixed, velocity.XFixed).PrecisePosition;
+        Position = NativeObjectMovement.ApplySpeed(_memory, OracleObjectPosition.FromPixels(Position), Speed, Angle).PrecisePosition;
         Animation.Advance(); QueueRedraw();
     }
-    private void CopyHigh(Vector2 position) => Position = position.Floor() + Position - Position.Floor();
+    private void CopyHigh(Vector2 position) => Position = OracleObjectMath.CopyPositionHighRetainingFraction(position, Position);
     public override void _Draw()
     {
         if (Visible && !Finished) DrawTexture(Animation.CurrentTexture,

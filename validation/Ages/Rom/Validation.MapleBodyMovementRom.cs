@@ -168,7 +168,7 @@ public sealed partial class ValidationRoot
             bool expected = gate == "none" && (int)link.X - 80 >= -14 && (int)link.X - 80 < 14 &&
                 (int)link.Y - 72 >= -14 && (int)link.Y - 72 < 14;
             FailIf(sourceHit != expected || (maple.Stage == MapleEncounterStage.Recoiling) != sourceHit ||
-                (maple.TouchingBook is not null) != sourceHit,
+                _entities.Entities<MapleTouchingBookRoomEntity>().Count != (sourceHit ? 1 : 0),
                 $"Maple native Link vulnerability/byte collision gate={gate}, Link={link}, batch={batched}: " +
                 $"port={maple.Stage}, source=${native[0xd104]:x2}, traced hit={expected}.");
             _runtimeState.SetWramByte(AgesWramAddress.wMenuDisabled, 0);

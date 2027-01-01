@@ -43,15 +43,15 @@ internal partial class WildTokayMeat : TransitionOffsetNode2D
         if(_holder==player)
         {
             if(_throw is null)throw new InvalidOperationException("INTERAC$8c release precedes native state2 setup.");
-            _throw.Begin(CarriedObjectMotion.DirectionIndex(player.FacingVector),direction==Vector2I.Zero?0xff:CarriedObjectMotion.DirectionIndex(direction)*8,RingEffects.UsesStrongThrow(player.Inventory));
+            _throw.Begin(OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector),direction==Vector2I.Zero?0xff:OracleObjectMath.StrictCardinalDirectionIndex(direction)*8,RingEffects.UsesStrongThrow(player.Inventory));
             player.EndCarriedObjectPose();_holder=null;return true;
         }
         if(State!=1||player.IsCarryingObject||!player.IsOnGroundForBracelet)return false;
-        if(!_grab.Overlaps(new(player.EnemyContactPosition-new Vector2(6,6),new(12,12)),player.EnemyContactZ,CarriedObjectMotion.DirectionIndex(player.FacingVector),new(Position-new Vector2(8,8),new(16,16)),_z>>8,false))return false;
+        if(!_grab.Overlaps(new(player.EnemyContactPosition-new Vector2(6,6),new(12,12)),player.EnemyContactZ,OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector),new(Position-new Vector2(8,8),new(16,16)),_z>>8,false))return false;
         State=2;Substate=0;_holder=player;player.BeginCarriedObjectPose();
         _throw=new(_room,0,()=>!Finished&&Lifted,()=>!Finished&&State==2&&Substate<3,()=>Position,()=>_z,
             CopyPosition,_=>Substate=2,()=>Substate=3,
-            (position,speed,angle)=>{var velocity=NativeObjectMovement.Velocity(_world.RuntimeState,speed,angle);return position.Add(velocity.YFixed,velocity.XFixed);},
+            (position,speed,angle)=>NativeObjectMovement.ApplySpeed(_world.RuntimeState,position,speed,angle),
             BraceletWeightDatabase.For(AgesGameContent.AssetRoot),_throwing);
         return true;
     }
@@ -100,8 +100,8 @@ internal partial class WildTokayMeat : TransitionOffsetNode2D
     internal void UpdateHeldPosition(Player player)
     {
         if(_holder!=player||!Lifted)return;
-        if(player.BraceletEntityOffset is Vector2I offset)CopyPosition(new((byte)((int)player.Position.X+offset.X),(byte)(int)player.Position.Y),unchecked((sbyte)(player.EnemyContactZ+offset.Y)));
-        else _throw?.Hold(player.Position,player.EnemyContactZ,player.CarriedObjectAnimationFrame==0?2:3,CarriedObjectMotion.DirectionIndex(player.FacingVector));
+        if(CarriedObjectMotion.ActiveLiftPose(player) is { } held)CopyPosition(held.Position, held.ZHigh);
+        else _throw?.Hold(player);
     }
     private void CopyPosition(Vector2 position,int zHigh){Position=position.Floor();_z=zHigh<<8;QueueRedraw();}
     internal void CancelReservedThrow()=>_throw?.Cancel();

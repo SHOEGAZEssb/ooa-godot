@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
                     if (opened is int textId) nativeText = textId;
                     if (!rom.Active) nativeText = 0;
                     updates++;
-                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][actorSlot];
+                    var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", actorSlot);
                     int originalAddress = 0xd040 + actorSlot * 256;
                     foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2) })
                         FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[originalAddress + offset],

@@ -45,8 +45,7 @@ public sealed partial class ValidationRoot
                     rom.UpdateGameplay(edge,keys|(held?2:0),angle,_entities.FrameCounter); edge = 0; update++;
                     rom.AdvanceTileGraphics();
                     string context = $"Mermaid changing floor update{update}, batch={batch}";
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                        .Slots["interaction"][_entities.InteractionSlot(controller)];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", _entities.InteractionSlot(controller));
                     foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("counter1",6), ("counter2",7) })
                         FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[p + offset],
                             context + $": actual floor controller {field} differs.");

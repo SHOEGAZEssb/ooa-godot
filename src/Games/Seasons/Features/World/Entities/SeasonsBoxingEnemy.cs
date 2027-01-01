@@ -11,9 +11,9 @@ internal abstract partial class SeasonsBoxingEnemy : DungeonInteractionVisualEnt
     private readonly ImportedEnemyDefinition _definition;
     private readonly Vector2 _start;
     internal int Slot { get; private set; }
-    private int Address => ((0xd0+Slot)<<8)|0x80;
-    internal int Read(int offset)=>Session.Memory.ReadWramByte(Address+offset);
-    internal void Write(int offset,int value)=>Session.Memory.SetWramByte(Address+offset,unchecked((byte)value));
+    private NativeObjectSlotBytes SlotBytes => NativeObjectSlotBytes.ForPool(Session.Memory, NativeObjectPool.Enemy, Slot);
+    internal int Read(int offset) => SlotBytes.Read(offset);
+    internal void Write(int offset, int value) => SlotBytes.Write(offset, value);
     protected int State { get=>Read(4); set=>Write(4,value); }
     protected int Substate { get=>Read(5); set=>Write(5,value); }
     protected int Mode { get=>Read(0x25); set=>Write(0x25,value); }
@@ -39,7 +39,7 @@ internal abstract partial class SeasonsBoxingEnemy : DungeonInteractionVisualEnt
     public void BindEnemySlot(int slot,Func<int,IRoomEntity?> resolve)
     {
         Slot=slot;
-        for(int i=0;i<64;i++) Write(i,0);
+        SlotBytes.Clear();
         Write(0,1); Write(1,_definition.Id); SetXY(_start); Write(0x24,0x80|_definition.Id);
         Write(0x26,_definition.RadiusY); Write(0x27,_definition.RadiusX); Write(0x28,_definition.RawDamage); Write(0x29,_definition.Health);
         Mode=_definition.Id==0x54 ? 0x3b : 0x40;
@@ -50,7 +50,7 @@ internal abstract partial class SeasonsBoxingEnemy : DungeonInteractionVisualEnt
         Word(0x0a,fixedPoint.YFixed); Word(0x0c,fixedPoint.XFixed);
         Position=fixedPoint.PixelPosition;
     }
-    protected Vector2 Precise=>new(ReadWord(0x0c)/256f,ReadWord(0x0a)/256f);
+    protected Vector2 Precise => SlotBytes.Position;
     protected void Move()=>SetXY(NativeObjectMovement.ApplySpeed(Session.Memory,OracleObjectPosition.FromPixels(Precise),Speed,Angle).PrecisePosition);
     protected bool Gravity(int acceleration)
     {
@@ -59,10 +59,10 @@ internal abstract partial class SeasonsBoxingEnemy : DungeonInteractionVisualEnt
         Word(0x0e,z); Word(0x14,ReadWord(0x14)+acceleration); return false;
     }
     protected bool Tick(int counter) { Write(counter,Read(counter)-1); return Read(counter)==0; }
-    protected void Word(int offset,int value) { Write(offset,value); Write(offset+1,value>>8); }
-    protected int ReadWord(int offset)=>Read(offset)|(Read(offset+1)<<8);
+    protected void Word(int offset, int value) => SlotBytes.SetWord(offset, value);
+    protected int ReadWord(int offset) => SlotBytes.Word(offset);
     public void Delete() { Write(0,0); Visible=false; }
-    public void ReleaseEnemySlot() { for(int i=0;i<64;i++) Write(i,0); }
+    public void ReleaseEnemySlot() { SlotBytes.Clear(); }
     internal int NativeAnimationParameter => AnimationParameter;
     public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {

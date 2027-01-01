@@ -68,7 +68,7 @@ internal sealed partial class EnemyClearChestRoomEntity : Node2D,
         {
             case "CreatePuff":_owner.TryCreatePuzzlePuff(Position);return;
             case "WriteChest":
-                if(_rooms.TrySetTile((byte)_record.PackedPosition,ChestDatabase.ClosedTile))_owner.OnRoomTileChanged();
+                _owner.TryWriteQueuedRoomTile(_rooms, (byte)_record.PackedPosition,ChestDatabase.ClosedTile);
                 return;
             case "IncState":_state++;return;
             default:throw new NotSupportedException($"commonScripts.s:createChestWhenNoEnemiesScript: unknown handler '{handler}'.");

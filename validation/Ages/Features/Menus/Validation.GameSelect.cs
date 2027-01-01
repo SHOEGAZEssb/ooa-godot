@@ -231,6 +231,7 @@ public sealed partial class ValidationRoot
                 files.UseNativeDialog = false;
                 var replace = options.GetNode<Control>("Board/Replace");
                 var notice = options.GetNode<Control>("Board/Notice");
+                string NoticeText() => string.Join(" ", options.NoticeLines);
                 var import = options.GetNode<TextureButton>("Board/Import");
                 var export = options.GetNode<TextureButton>("Board/Export");
                 var board = options.GetNode<Control>("Board");
@@ -326,11 +327,11 @@ public sealed partial class ValidationRoot
                         "Wrong-size, corrupt and wrong-game imports must leave the slot untouched.");
                 }
                 Pick(import, Path.Combine(directory, "missing.sav"));
-                FailIf(replace.Visible || string.IsNullOrEmpty(options.Status), "Unreadable imports must report failure.");
+                FailIf(replace.Visible || !notice.Visible || string.IsNullOrEmpty(NoticeText()), "Unreadable imports must report failure.");
                 Pick(import, source);
                 root.NextSaveFailure = "Transfer validation write failure";
                 Confirm();
-                FailIf(options.Status != "Transfer validation write failure" ||
+                FailIf(!notice.Visible || NoticeText() != "Transfer validation write failure" ||
                     !root.FileSlotSnapshot(0, game).SequenceEqual(existing.Serialize()),
                     "Import write failures must remain visible and preserve the committed slot.");
                 Pick(import, source);
@@ -347,7 +348,7 @@ public sealed partial class ValidationRoot
                     !File.ReadAllBytes(source).SequenceEqual(incoming.Serialize()),
                     "Export must replace one file with the committed slot, without changing the import source or leaving sidecars.");
                 Pick(export, directory);
-                FailIf(options.Status == "Save exported." || !options.Visible,
+                FailIf(!notice.Visible || NoticeText() == "Save exported." || !options.Visible,
                     "An export I/O failure must keep the options menu open with an error.");
 
                 DismissNotice();
@@ -357,7 +358,7 @@ public sealed partial class ValidationRoot
                 FailIf(options.SelectedSlot != 1,
                     "Right must select the next save slot without switching games.");
                 export.EmitSignal(BaseButton.SignalName.Pressed);
-                FailIf(files.Visible || options.Status != "This slot has no readable save to export.",
+                FailIf(files.Visible || !notice.Visible || NoticeText() != "This slot has no readable save to export.",
                     "An empty slot must not export a new-game image.");
                 Pick(import, destination);
                 Confirm();

@@ -93,14 +93,7 @@ internal sealed partial class RotatableSeedThingRoomEntity :
         if ((record.SubId & 3) == 2 && (record.SubId & 0x40) != 0)
             _rotationStep *= 2;
 
-        _animation = new EnemyAnimationPlayer(this, visual.Animations.Length);
-        _animation.Load(
-            EnemyVisualSource.LoadComposite(visual.Sprites, visual.AssetRoot),
-            visual.Animations,
-            visual.TileBase,
-            visual.Palette,
-            sourceGrayscaleInverted: visual.SourceGrayscaleInverted);
-        _animation.SetAnimation(Orientation);
+        _animation = visual.CreateAnimationPlayer(this, Orientation);
 
         _initializeTile = () => room.SetPositionTileAndCollision(
             Position,

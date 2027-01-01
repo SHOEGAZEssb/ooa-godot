@@ -25,7 +25,7 @@ public sealed partial class ValidationRoot
             {
                 native.UpdateGameplay(0, 0, 0xff, _entities.FrameCounter);
                 FailIf(nut.Finished != (native[0xd240] == 0) || !nut.Finished &&
-                    (nut.State != native[0xd244] || nut.Visible != ((native[0xd25a] & 0x80) != 0) ||
+                    (nut.State != native[0xd244] || nut.NativeVisibleFlags != native[0xd25a] || nut.Visible != ((native[0xd25a] & 0x80) != 0) ||
                     nut.Position != new Vector2(native[0xd24d], native[0xd24b])), "Tuni Nut state0 gate/visibility/position differs.");
             });
             if (gate != 1) continue;

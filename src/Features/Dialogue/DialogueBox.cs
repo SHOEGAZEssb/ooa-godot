@@ -101,7 +101,7 @@ public partial class DialogueBox : Node2D
     internal Texture2D ChoiceCursorTexture { get; private set; } = null!;
     internal Texture2D HeartPieceTexture => _heartPieceTextures[_heartPieceDisplayCount];
     private Texture2D[] _heartPieceTextures = null!;
-    private string _currentMessage = string.Empty;
+    private string _resolvedMessage = string.Empty;
     private int _segmentIndex;
     private int _firstLineIndex;
     private int _visibleGlyphs;
@@ -118,7 +118,6 @@ public partial class DialogueBox : Node2D
     private int _textSlowdownTimer;
     private int _textSoundCooldownCounter;
     private double _textScrollTickAccumulator;
-    private float _textScrollOffset;
     private int _textScrollState;
     private double _heartPieceTickAccumulator;
     private int _heartPieceTimer;
@@ -196,8 +195,11 @@ public partial class DialogueBox : Node2D
     internal int TextSlowdownTimerForValidation => _textSlowdownTimer;
     internal int VisibleGlyphCount => _visibleGlyphs;
     internal bool IsScrollingText => _scrollingText;
-    internal float TextScrollOffset => _textScrollOffset;
-    internal string CurrentMessage => _currentMessage;
+    // read the actual live scroll phase; no separate validation counter.
+    internal float TextScrollOffset => !_scrollingText ? 0f : _textScrollState < 2 ? 8f : 16f;
+    // Native glyph segments drive the real textbox. Plain-text inspection
+    // needs no extra work unless an observer actually asks for the message.
+    internal string CurrentMessage => PlainText(_resolvedMessage);
     internal bool ChoiceActive => _choiceActive;
     internal bool ChoiceCursorVisible => _choiceActive &&
         (_choicePhase == 2 || _choiceClosingUpdates >= 2 ||
@@ -263,7 +265,7 @@ public partial class DialogueBox : Node2D
         using var diagnostics = DialogueLoadDiagnostics.Begin("prepare-text", null);
         const string sample = "\\pos(0)\\col(0)A\\x20B\\heart\\stop()\n\\opt()Yes\\n\\opt()No";
         _ = InitialPositionPattern.Match(sample).Groups[1].Value;
-        _ = UnresolvedCommandsForValidation(sample);
+        _ = UnresolvedCommands(sample);
         _ = LinkPattern.Replace("\\Link", static _ => "Link");
         _ = ParseMessage(sample, 0, out _);
         _ = PlainText(sample + "\\heartpromised\\heartpiece");
@@ -381,7 +383,7 @@ public partial class DialogueBox : Node2D
         Match initialPosition = InitialPositionPattern.Match(message);
         int? textCommandPosition = initialPosition.Success
             ? initialPosition.Groups[1].Value[0] - '0' : null;
-        IReadOnlyList<string> unresolved = UnresolvedCommandsForValidation(message);
+        IReadOnlyList<string> unresolved = UnresolvedCommands(message);
         if (unresolved.Count > 0)
         {
             throw new InvalidOperationException(
@@ -398,8 +400,8 @@ public partial class DialogueBox : Node2D
         diagnostics?.Mark("parse");
         if (ContainsTradeItemGlyph())
             _tradeItemTexture = BuildTradeItemTexture();
-        _currentMessage = PlainText(message);
-        diagnostics?.Mark("plain-text-and-glyphs");
+        _resolvedMessage = message;
+        diagnostics?.Mark("glyphs");
         _segmentIndex = 0;
         _firstLineIndex = 0;
         _visibleGlyphs = 0;
@@ -438,7 +440,6 @@ public partial class DialogueBox : Node2D
         _textSlowdownTimer = slowdownRequested ? TextSlowdownFrames : 0;
         _textSoundCooldownCounter = 0;
         _textScrollTickAccumulator = 0.0;
-        _textScrollOffset = 0.0f;
         _textScrollState = 0;
         ResetHeartPieceDisplay();
 
@@ -814,7 +815,6 @@ public partial class DialogueBox : Node2D
         _arrowFrameCounter = 0.0;
         _textScrollTickAccumulator = 0.0;
         _textScrollState = 0;
-        _textScrollOffset = 8.0f;
         QueueRedraw();
     }
 
@@ -1352,12 +1352,10 @@ public partial class DialogueBox : Node2D
                     _scrollStartPresentation = null;
                     break;
                 case 1: // state 7/d: shift the second 8px tile row
-                    _textScrollOffset = 16.0f;
                     break;
                 default: // state 8/e: preserve the old bottom line at the top
                     _firstLineIndex++;
                     _scrollingText = false;
-                    _textScrollOffset = 0.0f;
                     _textScrollState = 0;
                     ResetCharacterDisplay(CurrentLine(0).Glyphs.Count);
                     _prepareNextLine = true;
@@ -1488,7 +1486,7 @@ public partial class DialogueBox : Node2D
     internal Color ResolvedTextColorForValidation(int colorIndex) =>
         ColorFor(colorIndex);
 
-    internal static IReadOnlyList<string> UnresolvedCommandsForValidation(
+    internal static IReadOnlyList<string> UnresolvedCommands(
         string message)
     {
         ArgumentNullException.ThrowIfNull(message);

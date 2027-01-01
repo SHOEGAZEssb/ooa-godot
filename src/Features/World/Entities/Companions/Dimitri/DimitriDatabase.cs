@@ -5,7 +5,17 @@ internal sealed class DimitriDatabase
 {
     public string AssetRoot { get; }
 
-    internal DimitriVisualDatabase Visual { get; }
+    private CompanionVisualDatabase? _visual;
+    private CompanionLinkFrames? _riderFrames;
+    internal CompanionVisualDatabase Visual => _visual ??= new(AssetRoot, SpecialObjectId.Dimitri);
+    internal CompanionLinkFrames RiderFrames
+    {
+        get
+        {
+            _riderFrames ??= Visual.Rider.Frames(includeCharge: false);
+            return _riderFrames.Value;
+        }
+    }
     private ObjectCollisionDatabase Collisions => ObjectCollisionDatabase.For(AssetRoot);
     internal bool AcceptsMouthCollision(int type) => type >= 0 && type < 128 &&
         Collisions.EnemyEnabled(type,ItemCollisionType.DimitriMouth);
@@ -23,6 +33,5 @@ internal sealed class DimitriDatabase
                 throw new NotSupportedException($"{AssetRoot}: objectCollisionTable.s mode${mode:x2}, ITEMCOLLISION_DIMITRI_MOUTH has unsupported effect${effect:x2}.");
         }
 
-        Visual=new(AssetRoot);
     }
 }

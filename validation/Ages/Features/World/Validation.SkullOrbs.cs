@@ -13,47 +13,43 @@ public sealed partial class ValidationRoot
         var random = CaptureOracleRandomForValidation();
         _inventory.GiveTreasure(TreasureId.Sword, 0);
         _inventory.EquipA(TreasureId.Sword);
-        foreach (bool batch in new[] { false, true })
+        RestoreOracleRandomForValidation(random);
+        _inventory.RefillHealth();
+        void Step() => StepGameplayUpdates(1, Vector2.Zero);
+        var seeds = SeedSatchelDatabase.For(AgesGameContent.AssetRoot);
+        var shooter = SeedShooterRecord.Load(AgesGameContent.AssetRoot);
+        foreach (int item in new[] { 0x20, 0x21, 0x22, 0x23, 0x24 })
         {
-            RestoreOracleRandomForValidation(random);
-            _inventory.RefillHealth();
-            void Step(int count = 1, Vector2 move = default, bool attack = false) =>
-                StepGameplayUpdates(count, move, attack ? ["attack"] : [], attack ? ["attack"] : [], batched: batch);
-            var seeds = new SeedSatchelDatabase(AgesGameContent.AssetRoot);
-            var shooter = SeedShooterRecord.Load(AgesGameContent.AssetRoot);
-            foreach (int item in new[] { 0x20, 0x21, 0x22, 0x23, 0x24 })
-            {
-                // shared orb receiver in the enemy-free bridge room; Skull's
-                // live Keese can intercept this otherwise controlled shot.
-                _saveData.SetRoomFlag(2, 0x9e, 0x40, false);
-                _entities.RuntimeState.SetWramByte(AgesGameContent.ToggleBlocksStateAddress, 0);
-                LoadValidationRoom(2, 0x9e);
-                _player.WarpTo(new Vector2(40, 120));
-                Step();
-                var orb = _entities.Entities<DungeonOrbRoomEntity>().Single();
-                FailIf(!seeds.TryGet(item, out var record), $"Missing source seed${item:x2}.");
-                // real ITEM child, with a controlled clear eastern approach.
-                // SPEED_180 moves12->9->6 pixels from the orb; only the second
-                // movement update enters the source collision radii.
-                var seed = _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(
-                    orb.Position + Vector2.Right * 12 - shooter.Offsets[6], Vector2I.Up, record, 2, SeedLaunchKind.Shooter, 6));
-                Step();
-                int expectedItem = item == 0x24 ? 0x20 + seed.MysteryEffect : item;
-                FailIf(seed.HasPendingNativeCollision || orb.PendingHit || seed.State != EmberState.Flying,
-                    $"Seed${item:x2} setup must remain outside the orb: seed={seed.Position}/{seed.State}/{seed.HasPendingNativeCollision},orb={orb.PendingHit}/{orb.HitLockout},Link={_player.Position}.");
-                Step();
-                FailIf(seed.HasPendingNativeCollision || orb.PendingHit || orb.IsOn,
-                    "The first three-pixel approach update remains outside the stationary orb's native collision box.");
-                Step();
-                FailIf(!seed.HasPendingNativeCollision || seed.CollisionEnabled || seed.State != EmberState.Flying ||
-                    !orb.PendingHit || orb.IsOn || orb.HitLockout != 0 || orb.Palette != 1,
-                    $"Seed${item:x2} must pass logical tile$0a, disable collision in effect20 and defer ITEM/PART handlers until the next update.");
-                Step();
-                FailIf(seed.HasPendingNativeCollision || orb.PendingHit || !orb.IsOn || orb.Palette != 2 || orb.HitLockout != 0 ||
-                    seed.SeedItem != expectedItem || seed.State == EmberState.Flying,
-                    $"Seed${item:x2} and stationary orb must consume their pending collision exactly once on the next ITEM/PART passes.");
-                LoadValidationRoom(4, 0x73);
-            }
+            // shared orb receiver in the enemy-free bridge room; Skull's
+            // live Keese can intercept this otherwise controlled shot.
+            _saveData.SetRoomFlag(2, 0x9e, 0x40, false);
+            _entities.RuntimeState.SetWramByte(AgesGameContent.ToggleBlocksStateAddress, 0);
+            LoadValidationRoom(2, 0x9e);
+            _player.WarpTo(new Vector2(40, 120));
+            Step();
+            var orb = _entities.Entities<DungeonOrbRoomEntity>().Single();
+            FailIf(!seeds.TryGet(item, out var record), $"Missing source seed${item:x2}.");
+            // real ITEM child, with a controlled clear eastern approach.
+            // SPEED_180 moves12->9->6 pixels from the orb; only the second
+            // movement update enters the source collision radii.
+            var seed = _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(
+                orb.Position + Vector2.Right * 12 - shooter.Offsets[6], Vector2I.Up, record, 2, SeedLaunchKind.Shooter, 6));
+            Step();
+            int expectedItem = item == 0x24 ? 0x20 + seed.MysteryEffect : item;
+            FailIf(seed.HasPendingNativeCollision || orb.PendingHit || seed.State != EmberState.Flying,
+                $"Seed${item:x2} setup must remain outside the orb: seed={seed.Position}/{seed.State}/{seed.HasPendingNativeCollision},orb={orb.PendingHit}/{orb.HitLockout},Link={_player.Position}.");
+            Step();
+            FailIf(seed.HasPendingNativeCollision || orb.PendingHit || orb.IsOn,
+                "The first three-pixel approach update remains outside the stationary orb's native collision box.");
+            Step();
+            FailIf(!seed.HasPendingNativeCollision || seed.CollisionEnabled || seed.State != EmberState.Flying ||
+                !orb.PendingHit || orb.IsOn || orb.HitLockout != 0 || orb.Palette != 1,
+                $"Seed${item:x2} must pass logical tile$0a, disable collision in effect20 and defer ITEM/PART handlers until the next update.");
+            Step();
+            FailIf(seed.HasPendingNativeCollision || orb.PendingHit || !orb.IsOn || orb.Palette != 2 || orb.HitLockout != 0 ||
+                seed.SeedItem != expectedItem || seed.State == EmberState.Flying,
+                $"Seed${item:x2} and stationary orb must consume their pending collision exactly once on the next ITEM/PART passes.");
+            LoadValidationRoom(4, 0x73);
         }
         GD.Print("Validated stationary orb source buffers, full solid collision, real Sword repeat, native PART/chest handoff, text freeze and local palette.");
     }

@@ -57,7 +57,6 @@ internal partial class BoomerangMoblinCharacter : EnemyCharacter, ITerrainShadow
         Vector2 position,
         OracleRandom random)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         InitializeEnemy(
             position,

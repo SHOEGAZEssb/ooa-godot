@@ -4,7 +4,7 @@ public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
     private void ValidateSeasonsOpeningLinkRom() =>
-        WithGameplayCheckpoint(OracleGame.Seasons, (root, _) =>
+        WithGameplayCheckpoint(OracleGame.Seasons, root =>
         {
             var s = root._seasonsGameplay!;
             s.LoadRoom(0xa7, 0, spawn: false);
@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
                 opening.Begin(dance, partner);
                 FailIf(!s.Link.NativeSeasonsOpeningHandoffPending, "Original opening Link request must remain pending until dispatch.");
                 {
-                    var pending = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["special"][0];
+                    var pending = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "special", 0);
                     foreach (var (field, offset) in new (string, int)[] { ("id",1), ("subid",2), ("state",4), ("visible_flags",0x1a), ("oam_flags",0x1c) })
                         FailIf(!pending.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[0xd000 + offset],
                             $"Pending normal Link dance handoff: retained actual {field} {value}/{rom[0xd000 + offset]}.");
@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
                     if (visit == 2) { s.Signal(0, dance ? 0 : 1); rom[0xcfd0] = (byte)s.Signal(0); }
                     rom.Call(dance ? 0x6f11 : 0x7109, bank: 6);
                     opening.AdvanceFrame();
-                    var slot = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["special"][0];
+                    var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "special", 0);
                     foreach (var (field, offset) in new (string, int)[] { ("id",1), ("subid",2), ("state",4), ("substate",5), ("visible_flags",0x1a), ("oam_flags",0x1c), ("oam_flags_backup",0x1b) })
                         FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[0xd000+offset],
                             $"Opening Link {dance}/{visit}: actual {field} publication differs.");
@@ -107,7 +107,7 @@ public sealed partial class ValidationRoot
                         rom.Word(0xd00c, 0x4800); rom.Word(0xd00a, 0x4800);
                         rom.Call(0x6f11, bank: 6);
                         opening.AdvanceFrame();
-                        var motion = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["special"][0];
+                        var motion = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "special", 0);
                         FailIf(motion.fields["angle"] is not int angle || angle != rom[0xd009] ||
                             motion.fields["speed"] is not int speed || speed != rom[0xd010] || opening.State != rom[0xd005],
                             $"Opening Link dance {previousState}: source planar register handoff differs.");
@@ -125,7 +125,7 @@ public sealed partial class ValidationRoot
                         // Jitter's random draw changes only the X byte.
                         rom.Call(0x6f11, bank: 6);
                         opening.AdvanceFrame();
-                        var waiting = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["special"][0];
+                        var waiting = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "special", 0);
                         FailIf(!waiting.fields.TryGetValue("angle", out var retainedAngle) || Convert.ToInt32(retainedAngle) != rom[0xd009] ||
                             !waiting.fields.TryGetValue("speed", out var retainedSpeed) || Convert.ToInt32(retainedSpeed) != rom[0xd010],
                             $"Opening Link dance retained substate {retained}: last source motion must remain published.");

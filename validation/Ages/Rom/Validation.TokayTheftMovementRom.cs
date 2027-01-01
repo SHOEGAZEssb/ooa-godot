@@ -37,7 +37,7 @@ public sealed partial class ValidationRoot
             // declared original state0 initialization before compared script
             // updates. The native Link override is adopted on its next pass.
             native.AdvanceInteractions();_entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter,lcdDisabled:true);
-            var pending = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+            var pending = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
             foreach (var (field, offset) in new (string, int)[] { ("id",1), ("subid",2), ("state",4), ("substate",5) })
                 FailIf(!pending.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd000 + offset],
                     $"Tokay source pending Link ID request {field} differs.");
@@ -110,7 +110,7 @@ public sealed partial class ValidationRoot
                             $"Link's original special-object animation/wait/protection differs at update {updates}.");
                     if (native[0xd001] == SpecialObjectId.Link && native[0xd004] == 1 && owner.HasState)
                     {
-                        var normal = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                        var normal = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
                         foreach (var (field, offset) in new (string, int)[] { ("id",1), ("state",4), ("substate",5), ("angle",9), ("speed",0x10), ("var33",0x33), ("visible_flags",0x1a), ("collision_type",0x24) })
                             FailIf(!normal.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd000 + offset],
                                 $"Tokay actual simulated-input normal Link {field} {value}/{native[0xd000 + offset]} differs at update {updates}.");

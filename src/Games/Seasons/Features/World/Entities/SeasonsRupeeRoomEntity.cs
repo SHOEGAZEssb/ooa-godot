@@ -11,7 +11,7 @@ internal sealed class SeasonsRupeeRoomEntity(SeasonsGameplaySession session,Seas
     public void BindNativeInteractionSlot(int slot)
     {
         _state=new(session.Memory,slot); _state.Clear();
-        _state[0x40]=1; _state[0x41]=0x1d; _state[0x42]=grid.SubId;
+        _state.InitializeHeader(0x1d, grid.SubId);
     }
     private void Initialize()
     {
@@ -31,6 +31,6 @@ internal sealed class SeasonsRupeeRoomEntity(SeasonsGameplaySession session,Seas
         int value=grid.Rewards[session.Entities.Random.Next().Value&15];
         if (RingEffects.DropMultiplier(session.Inventory,RingDropKind.Rupee)==2) value++;
         session.Inventory.GiveTreasure(TreasureId.Rupees,value);
-        if (session.Rooms.TrySetTile(position,0xa0)) session.Entities.OnRoomTileChanged();
+        session.Entities.TryWriteQueuedRoomTile(session.Rooms, position,0xa0);
     }
 }

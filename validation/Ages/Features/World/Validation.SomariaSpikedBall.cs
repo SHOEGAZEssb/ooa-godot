@@ -66,13 +66,13 @@ public partial class ValidationRoot
             Vector2 point = new(40, 38);
             _currentRoom.SetPositionTileAndCollision(point, 0x0c, 0, 0);
             BombEffect? filler = seedFirst ? _entities.Spawn<BombEffect>(new BombSpawn(
-                _player, new BombDatabase(AgesGameContent.AssetRoot).Data, 4, _ => { })) : null;
+                _player, BombDatabase.For(AgesGameContent.AssetRoot).Data, 4, _ => { })) : null;
             FailIf(!_entities.TryCreateSomariaBlock(_player, 4, point, 0), "Collision ordering fixture must allocate ITEM$18.");
             var blockAdapter = _entities.EntityAdapters<SomariaBlockRoomEntity>().Single();
             var block = blockAdapter.Block;
             Step(10);
             filler?.Discard();
-            FailIf(!new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(ItemId.ScentSeed, out var record), "Missing source Scent Seed.");
+            FailIf(!SeedSatchelDatabase.For(AgesGameContent.AssetRoot).TryGet(ItemId.ScentSeed, out var record), "Missing source Scent Seed.");
             var seed = _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(
                 point, Vector2I.Down, record, 4, SeedLaunchKind.Shooter));
             Step(1);

@@ -55,7 +55,7 @@ public partial class ValidationRoot
                         $"Crown toggle update{update}: actual source object/collision freeze masks differ.");
                     if (toggle.Frozen)
                     {
-                        var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+                        var fields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0).fields;
                         foreach (var (name, offset) in new[] { ("angle",9), ("speed",0x10), ("var33",0x33), ("visible_flags",0x1a), ("collision_type",0x24) })
                             FailIf(!fields.TryGetValue(name, out var observed) || Convert.ToInt32(observed) != rom[0xd000+offset],
                                 $"Crown toggle source retains actual Link {name}: {observed}/{rom[0xd000+offset]:x2}.");

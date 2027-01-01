@@ -81,7 +81,7 @@ public partial class ValidationRoot
                     for (int i = 0; i < keySlots.Length; i++)
                     {
                         var key = keys[i]; int slot = keySlots[i];
-                        var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][(slot>>8)-0xd0].fields;
+                        var fields=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", (slot>>8)-0xd0).fields;
                         foreach(var (field,offset) in new (string,int)[]{("enabled",0),("visible_flags",0x1a)})
                             FailIf(!fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=rom[slot+offset],
                                 context + $": original key sprite {field} differs.");

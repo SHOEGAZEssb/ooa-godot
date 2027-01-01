@@ -19,7 +19,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     private int _brokenState;
     private int _managerState, _managerCounter, _extraPending, _extraSpawned, _wonSignal;
     private int _fixedCounter;
-    private int _fadeDirection, _fadeOffset, _fadeCounter, _fadeDelay;
+    private readonly NativePaletteThreadClock _fadeClock = new();
     private readonly List<HardhatBeetleCharacter> _beetles = new();
     private readonly List<GroundTreasurePickup> _rewards = new();
     private OracleRoomData? _room;
@@ -54,7 +54,7 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     internal NpcCharacter? FixedItemParent(NpcCharacter actor) => ReferenceEquals(_fixed, actor) ? _patch : null;
     internal int BeetlesRemaining => _managerCounter;
     internal int ScriptIndex => _runner.Instruction;
-    internal bool Fading => _fadeDirection != 0;
+    internal bool Fading => _fadeClock.Active;
     private byte Read(int address) => Context.Entities.RuntimeState.ReadWramByte(address);
     private void Write(int address, int value) => Context.Entities.RuntimeState.SetWramByte(address, unchecked((byte)value));
     internal PatchEvent(RoomEventContext context) { Context = context; _runner = new(this); }
@@ -382,16 +382,13 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
     private void RestoreMusic() => Context.Sound.PlayRoomMusic(Context.Rooms.ActiveGroup, Context.Rooms.CurrentRoom.Id);
     private void BeginFade(int direction, int delay)
     {
-        EventResources.CaptureFullScreenFade(); _fadeDirection = direction; _fadeDelay = delay;
-        _fadeCounter = 1; _fadeOffset = direction > 0 ? 0 : 32;
+        EventResources.CaptureFullScreenFade();
+        _fadeClock.BeginFade(black: false, outward: direction > 0, delay: delay);
     }
     private void UpdateFade()
     {
-        if (!Fading || --_fadeCounter != 0) return;
-        _fadeCounter = _fadeDelay;
-        _fadeOffset += _fadeDirection;
-        if (_fadeOffset >= 32 || _fadeOffset < 0) { _fadeDirection = 0; return; }
-        Context.Fade.Color = new Color(1, 1, 1, Math.Min(_fadeOffset, 31) / 31f);
+        if (_fadeClock.Advance() == NativePaletteClockStep.Published)
+            Context.Fade.Color = new Color(1, 1, 1, Math.Min(_fadeClock.Offset, 31) / 31f);
     }
     internal bool TryInteractNpc(NpcCharacter npc)
     {
@@ -414,7 +411,8 @@ internal sealed class PatchEvent : RoomCutsceneCommandHost, IRoomEntryEvent,
         if (_fixed is not null && GodotObject.IsInstanceValid(_fixed)) _fixed.SetActive(false);
         _broken = _fixed = null; _beetles.Clear(); _runner.Clear();
         _buttonSensitive = _buttonPressed = _patchInitializing = false; _z = _speedZ = _var38 = 0;
-        _managerState = _extraPending = _extraSpawned = _wonSignal = _fadeDirection = 0;
+        _managerState = _extraPending = _extraSpawned = _wonSignal = 0;
+        _fadeClock.Cancel();
         State = 0;
     }
     public override bool HasActorBinding(CutsceneActorId actor) => actor.Value == "Patch";

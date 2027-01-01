@@ -5,9 +5,9 @@ internal sealed class MoldormSpawnerRoomEntity(MoldormSpawnerCharacter spawner, 
     : RoomEntityAdapter<MoldormSpawnerCharacter>(spawner, spawner.SetTransitionDrawOffset, NativeObjectPool.Enemy),
         IFixedRoomEntity, IRoomEntityLifetime, IRoomEnemyCounterEntity,
         IScreenTransitionPreloadRoomEntity, IUpdatesDuringDialogueRoomEntity,
-        IUpdatesDuringRoomEntityFreeze, ITasEnemySlotIdentity
+        IUpdatesDuringRoomEntityFreeze, INativeEnemySlotIdentity
 {
-    EnemyCombatSourceDescriptor? ITasEnemySlotIdentity.Source => Entity.Source;
+    EnemyCombatSourceDescriptor? INativeEnemySlotIdentity.Source => Entity.Source;
     public bool Finished => Entity.IsDead;
     public bool CountsAsEnemy => Entity.CountsAsEnemy;
     public bool UpdatesDuringDialogue => Entity.State == 0;

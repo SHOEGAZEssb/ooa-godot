@@ -43,7 +43,6 @@ internal partial class GhiniCharacter : EnemyCharacter
         OracleRandom random,
         Action? killSpawnedGhinis = null)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         InitializeEnemy(
             position,

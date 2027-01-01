@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
         foreach (bool lcdOff in new[] { true, false })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool ages = game == OracleGame.Ages;
                 if (ages) root.LoadDebugRoom(0, 0x47);
@@ -162,7 +162,7 @@ public sealed partial class ValidationRoot
                         (int)banner.Stage != native[4] || banner.Counter != native[6] ||
                         unchecked((byte)(int)banner.Position.X) != native[13] || unchecked((byte)(int)banner.Position.Y) != native[11]),
                         $"{rooms.SaveData.Game}: banner variant {variant} differs from native dispatcher on update {updates}.");
-                    var slot = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["interaction"][native.Slot];
+                    var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, player, true, "interaction", native.Slot);
                     FailIf(slot.occupied != alive, $"{rooms.SaveData.Game}: native banner slot lifetime differs.");
                     if (alive)
                         foreach (var (name, offset) in new (string, int)[]

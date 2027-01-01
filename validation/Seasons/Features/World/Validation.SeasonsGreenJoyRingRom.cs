@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
                 int address = 0xd040 + slot * 256;
                 var actor = (MovingPlatformRoomEntity)world.InteractionSlots.Resolve(slot)!;
                 Vector2 xy = new(rom.Word(address + 12) / 256f, rom.Word(address + 10) / 256f);
-                var captured = TasObjectSlots.Capture(s.Engine!, s.Link, true).Slots["interaction"][slot];
+                var captured = TasObjectSlots.CaptureSlot(s.Engine!, s.Link, true, "interaction", slot);
                 FailIf(!captured.fields.TryGetValue("related_obj2", out object? cursor) ||
                     Convert.ToInt32(cursor) != rom.Word(address + 0x18), "Actual Seasons platform script cursor differs.");
                 FailIf(rom[address + 1] != 0x79 || actor.PrecisePosition != xy || actor.Counter != rom[address + 6] ||

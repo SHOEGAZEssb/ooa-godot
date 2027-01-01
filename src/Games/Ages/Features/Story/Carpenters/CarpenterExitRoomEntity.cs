@@ -19,9 +19,7 @@ internal sealed class CarpenterExitRoomEntity(RoomEventContext context, Carpente
     {
         _state = new(Memory, slot);
         _state.Clear();
-        _state[0x40] = 1;
-        _state[0x41] = AgesInteractionId.Carpenter;
-        _state[0x42] = 0xff;
+        _state.InitializeHeader(AgesInteractionId.Carpenter, 0xff);
     }
 
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)

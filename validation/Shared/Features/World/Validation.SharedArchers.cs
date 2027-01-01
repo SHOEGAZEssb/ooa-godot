@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
                     $"native={native[at+4]}/{native[at+6]}/{native.Word(at+12):x4},{native.Word(at+10):x4}/{native[at+0x26]:x2},{native[at+0x27]:x2}/{native[at+0x20]:x2}.");
                 if (capturedArrowStates.Add((arrow, arrow.NativeState)))
                 {
-                    var capture = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["part"][slot];
+                    var capture = TasObjectSlots.CaptureSlot(root._gameplaySession!, player, true, "part", slot);
                     FailIf(capture.fields["collision_radius_y"] is not int radiusY || radiusY != native[at + 0x26] ||
                         capture.fields["collision_radius_x"] is not int radiusX || radiusX != native[at + 0x27] ||
                         capture.fields["speed"] is not int speed || speed != native[at+0x10] ||
@@ -123,7 +123,7 @@ public sealed partial class ValidationRoot
                         context+": live enemy contact radii differ.");
                     if (updates == 1)
                     {
-                        var slot = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["enemy"][0];
+                        var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, player, true, "enemy", 0);
                         FailIf(slot.fields["collision_radius_y"] is not int radiusY || radiusY != native[0xd0a6] ||
                             slot.fields["collision_radius_x"] is not int radiusX || radiusX != native[0xd0a7] ||
                             slot.fields["collision_mode"] is not int collisionMode || collisionMode != native[0xd0a5] ||
@@ -165,7 +165,7 @@ public sealed partial class ValidationRoot
                 for (int i = 0; i < 16; i++) native.SetNativeByte(headers + i, 0);
                 native[0xd0c0]=1; native[0xd0c1]=0x1a; native[0xd0c2]=(byte)sub; native[0xd0c9]=(byte)angle;
                 native.Word(0xd0ca,72*256); native.Word(0xd0cc,80*256);
-                var birth = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["part"][0];
+                var birth = TasObjectSlots.CaptureSlot(root._gameplaySession!, player, true, "part", 0);
                 FailIf(native[0xd0e4] != 0 || native[0xd0e6] != 0 || native[0xd0e7] != 0 ||
                     birth.fields["collision_radius_y"] is not int radiusY || radiusY != native[0xd0e6] ||
                     birth.fields["collision_radius_x"] is not int radiusX || radiusX != native[0xd0e7] ||

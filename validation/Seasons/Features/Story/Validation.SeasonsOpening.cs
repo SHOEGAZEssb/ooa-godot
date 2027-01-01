@@ -201,6 +201,8 @@ public sealed partial class ValidationRoot
                 {
                     if (!actor.Initialized || !actor.Node.Visible) return;
                     CompareSourceOam(actor.Id, actor.Subid, actor.Slot, captured);
+                    FailIf(actor.NativeOamFlags != sourceOamFlags[(actor.Id, actor.Subid)],
+                        "Opening actor must derive its full source attribute byte.");
                 }
                 void CompareSourceOam(int id, int subid, int slot, TasObjectSlot captured)
                 {
@@ -221,7 +223,7 @@ public sealed partial class ValidationRoot
                     foreach (var actor in session.Actors.Where(actor => actor.Initialized && actor.Node.Visible &&
                         actor.Id == 0xa5 && actor.Subid is 6 or 9))
                         if (!sourceOamFlags.ContainsKey((actor.Id,actor.Subid)))
-                            CompareOpeningOam(actor, TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][actor.Slot]);
+                            CompareOpeningOam(actor, TasObjectSlots.CaptureSlot(root._gameplaySession!, session.Link, true, "interaction", actor.Slot));
                     foreach (var binding in session.Entities.InteractionSlots.OccupiedSlots())
                     {
                         if (binding.Entity?.Node.Visible != true) continue;
@@ -233,11 +235,11 @@ public sealed partial class ValidationRoot
                         };
                         if (identity.Item1 >= 0 && !sourceOamFlags.ContainsKey(identity))
                             CompareSourceOam(identity.Item1, identity.Item2,binding.Index,
-                                TasObjectSlots.Capture(root._gameplaySession!, session.Link,true).Slots["interaction"][binding.Index]);
+                                TasObjectSlots.CaptureSlot(root._gameplaySession!, session.Link,true, "interaction", binding.Index));
                     }
                     if (session.Phase == SeasonsOpeningPhase.Troupe && session.Fading && (session.Signal(3) & 0x40) != 0)
                     {
-                        var slot = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["special"][0];
+                        var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, session.Link, true, "special", 0);
                         var native = new LinkCollisionRom(bankedStack: true, game: OracleGame.Seasons);
                         native[0xd000] = 3;
                         native.Call(0x41b5, bank: 5, objectPage: 0xd0);
@@ -262,7 +264,7 @@ public sealed partial class ValidationRoot
                             danceVisibility.ExecuteSeasonsDanceVisibilityWrite(reveal: false);
                             danceHidden = true;
                         }
-                        var slot = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["special"][0];
+                        var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, session.Link, true, "special", 0);
                         FailIf(!slot.fields.TryGetValue("visible_flags", out var flags) ||
                             Convert.ToInt32(flags) != danceVisibility[0xd01a],
                             "The original pending dance Link must carry the actual fullscreen D01a bit write.");
@@ -455,7 +457,7 @@ public sealed partial class ValidationRoot
                             rom[0xcfd1] = (byte)(1 << actor.Subid);
                             rom[0xffac] = 0x40; rom[0xffad] = (byte)(0xd0 + actor.Slot);
                             rom.Call(0x75c5, bank: 8, objectPage: 0xd0 + actor.Slot);
-                            var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][actor.Slot];
+                            var captured = TasObjectSlots.CaptureSlot(root._gameplaySession!, session.Link, true, "interaction", actor.Slot);
                             FailIf(captured.fields["x_fixed"] is not ushort x || x != rom.Word(address + 0x0c) ||
                                 captured.fields["substate"] is not int substate || substate != rom[address + 5] ||
                                 captured.fields["counter1"] is not int counter || counter != rom[address + 6],
@@ -473,7 +475,7 @@ public sealed partial class ValidationRoot
                             rom[address + 4] = 1; rom[address + 5] = 2; rom[address + 6] = 1;
                             rom[0xffac] = 0x40; rom[0xffad] = (byte)(0xd0 + actor.Slot);
                             rom.Call(0x75ea, bank: 8, objectPage: 0xd0 + actor.Slot);
-                            var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][actor.Slot];
+                            var captured = TasObjectSlots.CaptureSlot(root._gameplaySession!, session.Link, true, "interaction", actor.Slot);
                             FailIf(captured.fields["angle"] is not int angle || angle != rom[address + 9] ||
                                 captured.fields["speed"] is not int speed || speed != rom[address + 0x10] ||
                                 actor.State != rom[address + 5],
@@ -493,7 +495,7 @@ public sealed partial class ValidationRoot
                             native[address + 4] = 1; native[address + 5] = 2;
                             native[0xd018] = 0xa5; native[0xffac] = 0x40; native[0xffad] = (byte)page;
                             native.Call(0x765e, bank: 8, objectPage: page);
-                            var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["special"][0];
+                            var captured = TasObjectSlots.CaptureSlot(root._gameplaySession!, session.Link, true, "special", 0);
                             FailIf(native[0xd018] != 0xa5 || native[0xd019] != partnerPage ||
                                 session.Memory.ReadWramByte(0xd019) != partnerPage ||
                                 captured.fields["related_obj2_page"] is not int capturedPage || capturedPage != native[0xd019],
@@ -516,7 +518,7 @@ public sealed partial class ValidationRoot
                                 rom[address + 0x10] = (byte)dancingDin.TroupeMotionSpeed;
                             }
                             rom.Call(prior.State == 5 ? 0x7695 : 0x76a7, bank: 8, objectPage: 0xd0 + dancingDin.Slot);
-                            var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][dancingDin.Slot];
+                            var captured = TasObjectSlots.CaptureSlot(root._gameplaySession!, session.Link, true, "interaction", dancingDin.Slot);
                             FailIf(captured.fields["angle"] is not int angle || angle != rom[address + 9] ||
                                 captured.fields["speed"] is not int speed || speed != rom[address + 0x10] ||
                                 dancingDin.State != rom[address + 5] ||
@@ -542,7 +544,7 @@ public sealed partial class ValidationRoot
                         // to the first state-one flicker, which flips bit 7.
                         rom.Call(0x1e1e, bank: 0, objectPage: 0xd0 + bead.Slot);
                         rom.Call(0x7814, bank: 8, objectPage: 0xd0 + bead.Slot);
-                        var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][bead.Slot];
+                        var captured = TasObjectSlots.CaptureSlot(root._gameplaySession!, session.Link, true, "interaction", bead.Slot);
                         foreach (var (field, expected) in new (string, int)[]
                         {
                             ("enabled", rom[address]), ("substate", rom[address + 5]),
@@ -641,7 +643,7 @@ public sealed partial class ValidationRoot
                         int address = 0xd040 + tornado.Slot * 0x100;
                         allocated[0xffac] = 0x40; allocated[0xffad] = (byte)(0xd0 + tornado.Slot);
                         allocated.Call(0x1e15, bank: 0, objectPage: 0xd0 + tornado.Slot); // objectSetVisible80
-                        var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][tornado.Slot];
+                        var captured = TasObjectSlots.CaptureSlot(root._gameplaySession!, session.Link, true, "interaction", tornado.Slot);
                         FailIf(captured.fields["enabled"] is not int enabled || enabled != allocated[address] ||
                             session.Memory.ReadWramByte(address) != allocated[address] || !tornado.AlwaysUpdate ||
                             captured.fields["counter1"] is not int counter || counter != allocated[address + 6] ||
@@ -668,7 +670,7 @@ public sealed partial class ValidationRoot
                                     native[address] = 1; native[address + 1] = 0x86; native[address + 2] = (byte)actor.Subid;
                                     native[0xffac] = 0x40; native[0xffad] = (byte)page;
                                     native.Call(0x7c57, bank: 9, objectPage: page);
-                                    var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][actor.Slot];
+                                    var captured = TasObjectSlots.CaptureSlot(root._gameplaySession!, session.Link, true, "interaction", actor.Slot);
                                     FailIf(captured.fields["visible_flags"] is not int flags || flags != native[address + 0x1a] ||
                                         captured.fields["oam_tile_base"] is not int tile || tile != native[address + 0x1d] ||
                                         captured.fields["oam_flags"] is not int palette || palette != native[address + 0x1c] ||
@@ -685,7 +687,7 @@ public sealed partial class ValidationRoot
                                     int page = 0xd0 + actor.Slot, address = (page << 8) | 0x40;
                                     native[0xcc00] = (byte)session.FrameCounter;
                                     native.Call(0x7c7e, bank: 9, objectPage: page);
-                                    var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][actor.Slot];
+                                    var captured = TasObjectSlots.CaptureSlot(root._gameplaySession!, session.Link, true, "interaction", actor.Slot);
                                     FailIf(captured.fields["visible_flags"] is not int flags || flags != native[address + 0x1a] ||
                                         captured.fields["oam_tile_base"] is not int tile || tile != native[address + 0x1d] ||
                                         captured.fields["oam_flags"] is not int palette || palette != native[address + 0x1c] ||
@@ -703,7 +705,7 @@ public sealed partial class ValidationRoot
                         }
                     }
                     if (session.Phase == SeasonsOpeningPhase.Aftermath && !session.Dialogue.IsOpen &&
-                        session.LastText is 0x2500 or 0x2501 &&
+                        session.Dialogue.SourceTextId is 0x2500 or 0x2501 &&
                         session.Actors.FirstOrDefault(actor => actor.Id == 0x9d)?.Runner is
                             { CurrentCommand: CutsceneWaitCommand { Frames: 6 }, Counter: 6 } runner)
                     {
@@ -762,7 +764,7 @@ public sealed partial class ValidationRoot
                             native[address] = 1; native[address + 1] = 0x77; native[address + 2] = (byte)actor.Subid;
                             native[0xffac] = 0x40; native[0xffad] = (byte)page;
                             native.Call(0x74a0, bank: 9, objectPage: page);
-                            var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true).Slots["interaction"][actor.Slot];
+                            var captured = TasObjectSlots.CaptureSlot(root._gameplaySession!, session.Link, true, "interaction", actor.Slot);
                             FailIf(captured.fields["oam_flags"] is not int palette || palette != native[address + 0x1c],
                                 "Temple fall: original graphics palette differs from the actual render palette.");
                         }
@@ -833,7 +835,7 @@ public sealed partial class ValidationRoot
                         if (screen is null) continue;
                         if (screen.Visible && screen.Dance && update > 40) await CaptureSeasonsOpeningScreen("dance",root.GetViewport());
                         if (session.Phase == SeasonsOpeningPhase.Capture && session.Signal(0) == 5) await CaptureSeasonsOpeningScreen("tornado",root.GetViewport());
-                        if (session.Phase == SeasonsOpeningPhase.Capture && session.LastText == 0x0c08 && session.Dialogue.IsPageComplete) await CaptureSeasonsOpeningScreen("lightning-cleared",root.GetViewport());
+                        if (session.Phase == SeasonsOpeningPhase.Capture && session.Dialogue.SourceTextId == 0x0c08 && session.Dialogue.IsPageComplete) await CaptureSeasonsOpeningScreen("lightning-cleared",root.GetViewport());
                         if (session.Phase == SeasonsOpeningPhase.Imprisonment && session.Signal(0) == 0x0a && session.Dialogue.IsPageComplete) await CaptureSeasonsOpeningScreen("onox",root.GetViewport());
                         if (session.Phase == SeasonsOpeningPhase.Imprisonment && session.Signal(0) == 0x0d && !screen.CastleCleared && !session.Dialogue.IsOpen && !session.Fading) await CaptureSeasonsOpeningScreen("crystal",root.GetViewport());
                         if (session.Phase == SeasonsOpeningPhase.TempleSinking && session.Actors.Any(actor => actor is { Id: 0x86 }) && !session.Fading) await CaptureSeasonsOpeningScreen("temple",root.GetViewport());
@@ -883,7 +885,7 @@ public sealed partial class ValidationRoot
                     session.Actors.Count(actor => actor.Id == 0x9d) != 1,
                     "The ordinary Seasons aftermath room must use the shared room identity and native $d2-$df interaction pool; unlinked Impa $9d:$04 deletes after allocation.");
                 TalkSeasons(application, session, 1, 0x9d);
-                FailIf(session.LastText != 0x2503 || session.DisabledObjects != 0 || !session.Complete,
+                FailIf(session.Dialogue.SourceTextId != 0x2503 || session.DisabledObjects != 0 || !session.Complete,
                     "Impa must remain reachable and use TX_2503 after releasing control.");
                 session.LoadRoom(0xb6, 0);
                 application.Step(2, Vector2.Zero, batched: batched);
@@ -892,7 +894,7 @@ public sealed partial class ValidationRoot
                     !ReferenceEquals(session.Rooms.CurrentRoom, session.Entities.ActiveRoom),
                     "impa.s:$9d:$00 must re-enter through the shared room lifecycle at $28,$18 as subid $01 after room flag $40.");
                 TalkSeasons(application, session, 1, 0x9d);
-                FailIf(session.LastText != 0x2503 || session.DisabledObjects != 0,
+                FailIf(session.Dialogue.SourceTextId != 0x2503 || session.DisabledObjects != 0,
                     "Impa's ordinary conversation must remain reachable after shared room reload and completion.");
                 WalkSeasons(application, session, point => point.X == 0x48 && point.Y == 120);
                 application.Step(2, Vector2.Down);

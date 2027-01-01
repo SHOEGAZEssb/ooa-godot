@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
             foreach (var adapter in _entities.EntityAdapters<DialogueFixedEffectRoomEntityAdapter<SubterrorDirtEffect>>())
             {
                 int slot = _entities.PartSlots.RequireIndex(adapter), at = 0xd0c0 + slot * 256;
-                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][slot];
+                var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "part", slot);
                 foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("anim_counter",0x20), ("anim_parameter",0x21), ("visible_flags",0x1a) })
                     FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != dirtNative[at + offset],
                         $"Subterror dirt physical {field} differs from original setup-only/animation visit.");

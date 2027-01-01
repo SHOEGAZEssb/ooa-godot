@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedWallArrowRegistersRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-        WithGameplayCheckpoint(game, (root, batched) =>
+        WithGameplayCheckpoint(game, root =>
         {
             var session = root._gameplaySession!;
             var rooms = session.Rooms;
@@ -48,7 +48,7 @@ public sealed partial class ValidationRoot
                 {
                     shooter.UpdateFrame(new RoomEntityFrame(player, visit, false), []);
                     native.AdvanceParts();
-                    var slot = TasObjectSlots.Capture(session, player, true).Slots["part"][0];
+                    var slot = TasObjectSlots.CaptureSlot(session, player, true, "part", 0);
                     foreach (var (field, offset) in new (string, int)[]
                     {
                         ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("counter1", 6), ("angle", 9)

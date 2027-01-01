@@ -10,8 +10,8 @@ internal sealed class AgesCompanionScriptController(RoomEventContext context) : 
     private MooshDatabase _moosh => _mooshCache ??= new(AgesGameContent.AssetRoot);
     private MooshGoodbyeEventDatabase? _goodbyeCache;
     private MooshGoodbyeEventDatabase _goodbye => _goodbyeCache ??= new();
-    private DimitriVisualDatabase? _dimitriCache;
-    private DimitriVisualDatabase _dimitri => _dimitriCache ??= new(AgesGameContent.AssetRoot);
+    private CompanionVisualDatabase? _dimitriCache;
+    private CompanionVisualDatabase _dimitri => _dimitriCache ??= new(AgesGameContent.AssetRoot, SpecialObjectId.Dimitri);
     private ScriptedCompanionRoomEntity? _body;
     public override RoomEventContext Context => context;
     public bool HasState => _body is { Finished: false } && context.Entities.IsSpecialObjectOwner(_body);
@@ -24,7 +24,7 @@ internal sealed class AgesCompanionScriptController(RoomEventContext context) : 
         {
             SpecialObjectId.Ricky => _ricky.Visual.CreateNativePresenter(context.Rooms.ActiveGroup,context.Rooms.CurrentRoom.Id,position,0),
             SpecialObjectId.Moosh => _moosh.Visual.CreateNativePresenter(context.Rooms.ActiveGroup,context.Rooms.CurrentRoom.Id,position,0),
-            SpecialObjectId.Dimitri => _dimitri.CreateNativePresenter(context.Rooms.ActiveGroup,context.Rooms.CurrentRoom.Id,position),
+            SpecialObjectId.Dimitri => _dimitri.CreateNativePresenter(context.Rooms.ActiveGroup,context.Rooms.CurrentRoom.Id,position,0x24),
             _ => throw new NotSupportedException($"Ages native scripted SPECIALOBJECT ${id:x2} is not an animal.")
         };
         record = record with { Group = context.Rooms.ActiveGroup, Room = context.Rooms.CurrentRoom.Id, Y = (int)position.Y, X = (int)position.X };

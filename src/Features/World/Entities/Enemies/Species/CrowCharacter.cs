@@ -45,7 +45,6 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
     internal int Z => _zFixed >> 8;
     internal int ZFixed { get => _zFixed; set => _zFixed = value; }
     internal int StunCounter => _stunCounter;
-    internal byte NativeInitRandom { get; private set; }
     internal override bool CollisionEnabled =>
         base.CollisionEnabled && _collisionEnabled && !_burnCollisionDisabled;
     internal Vector2 PrecisePosition => _precisePosition;
@@ -96,7 +95,7 @@ public partial class CrowCharacter : EnemyCharacter, ITerrainShadowSource
     internal void PrepareForScreenTransition()
     {
         if (_initialized) return;
-        NativeInitRandom = ConsumeNativeStandardInit(_random).Value; // enemyStandardUpdate initializes health and seeds var3d before state0.
+        ConsumeNativeStandardInit(_random); // enemyStandardUpdate initializes health and seeds var3d before state0.
         _initialized = true;
         Visible = Record.SubId == 0;
         if (Record.SubId == 1) _state = CrowState.Offscreen;

@@ -12,7 +12,7 @@ internal sealed partial class TuniNutSparkleRoomEntity : TransitionOffsetNode2D,
     private int _nativeVisibleFlags;
     internal int NativeVisibleFlags => _nativeVisibleFlags;
     internal int NativeRenderOamFlags =>
-        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x84,7) & 0xf8) | _animation.BasePalette;
+        InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(0x84,7, _animation.BasePalette);
     internal override void ClearNativeScrollVisibility()
     {
         _nativeVisibleFlags = 0;

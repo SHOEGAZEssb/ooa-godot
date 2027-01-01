@@ -44,7 +44,7 @@ public partial class ValidationRoot
                     $"Collected orb chest$4:${room:x2}: deleted={chest.Finished}/{rom[0xd240]:x2}, state={rom[0xd244]}, clear={_runtimeState.ReadWramByte(0xcfc1):x2}/{rom[0xcfc1]:x2},{_runtimeState.ReadWramByte(0xcfc2):x2}/{rom[0xcfc2]:x2}.");
                 if (!chest.Finished)
                 {
-                    var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2];
+                    var slot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", 2);
                     FailIf(slot.occupied != true, "Orb chest physical slot was not captured.");
                     foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("counter1", 6), ("counter2", 7) })
                         FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[0xd240 + offset],

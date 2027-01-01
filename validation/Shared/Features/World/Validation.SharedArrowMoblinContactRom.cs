@@ -18,7 +18,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedArrowMoblinScentHoleRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool ages = game == OracleGame.Ages;
                 if (ages) root.LoadDebugRoom(4, 0x70);
@@ -77,7 +77,7 @@ public sealed partial class ValidationRoot
                         entered |= nativeHole;
                         if (nativeHole && actor.Visible)
                         {
-                            var physical=TasObjectSlots.Capture(session,player,true).Slots["enemy"][0];
+                            var physical=TasObjectSlots.CaptureSlot(session,player,true, "enemy", 0);
                             FailIf(!physical.fields.TryGetValue("visible_flags",out var draw) || Convert.ToInt32(draw)!=native[slot+0x1a],
                                 label + $": hazard must retain actual draw flags {draw}/{native[slot+0x1a]}.");
                         }
@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
                         FailIf(actor.SpeedZ != unchecked((short)native.Word(slot + 0x14)), label + ": signed vertical velocity differs.");
                         if (tick == 0)
                         {
-                            var physical = TasObjectSlots.Capture(session, player, true).Slots["enemy"][0];
+                            var physical = TasObjectSlots.CaptureSlot(session, player, true, "enemy", 0);
                             FailIf(physical.fields["speed_z"] is not int speedZ || speedZ != actor.SpeedZ,
                                 label + ": TAS signed vertical velocity differs.");
                         }
@@ -254,7 +254,7 @@ public sealed partial class ValidationRoot
                     $"parameter {actor.AnimationParameter}/{native[slot+0x21]}.");
                     if (!actor.InitializationPending && actor.Visible && enemyId is 0x09 or 0x0c or 0x0b or 0x10 or 0x14 or 0x19 or 0x20 or 0x21 or 0x22 or 0x30 or 0x31 or 0x3d or 0x49 or 0x4a or 0x4d or 0x5f)
                     {
-                        var actualPalette=TasObjectSlots.Capture(session,player,true).Slots["enemy"][0];
+                        var actualPalette=TasObjectSlots.CaptureSlot(session,player,true, "enemy", 0);
                         FailIf(!actualPalette.fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=native[slot+0x1c],
                             $"{game} ENEMY${enemyId:x2} {phase}: render palette {palette}/{native[slot+0x1c]:x2}.");
                         if (actor is (ArrowMoblinCharacter or RopeCharacter or SpikedBeetleCharacter or SwordEnemyCharacter) && !actor.IsFallingIntoHole && !actor.GaleCollisionDisabled)
@@ -263,7 +263,7 @@ public sealed partial class ValidationRoot
                     }
                     if (!actor.InitializationPending && actor is (RopeCharacter or LeeverCharacter or StalfosCharacter or SwordEnemyCharacter))
                     {
-                        var physical = TasObjectSlots.Capture(session,player,true).Slots["enemy"][0];
+                        var physical = TasObjectSlots.CaptureSlot(session,player,true, "enemy", 0);
                         foreach(var (field,offset) in new (string,int)[]
                         {
                             ("collision_radius_y",0x26),("collision_radius_x",0x27),("damage",0x28),("collision_type",0x24)
@@ -327,7 +327,7 @@ public sealed partial class ValidationRoot
                         $"counter {Motion().Counter}/{native[slot+6]}, HP {player.HealthQuarters}/{native.ReadNativeByte(hpAddress)}.");
                     if (native[0xd02a] != 0 && enemyId is (EnemyId.Stalfos or AgesEnemyId.HarmlessHardhatBeetle))
                     {
-                        var physical = TasObjectSlots.Capture(session,player,true).Slots["special"][0];
+                        var physical = TasObjectSlots.CaptureSlot(session,player,true, "special", 0);
                         FailIf(player.NativeContactMask != native[0xd02a] ||
                             !physical.fields.TryGetValue("var2a",out var mask) || Convert.ToInt32(mask) != native[0xd02a],
                             $"{game} ENEMY${enemyId:x2}: actual standard contact reaction flags differ.");

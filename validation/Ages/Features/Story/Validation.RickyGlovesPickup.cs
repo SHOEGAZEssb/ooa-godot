@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
             gloves.Position != new Vector2(0x48, 0x28) ||
             gloves.State != PickupState.Spawning || gloves.SpawnSubstate!=0 || gloves.Visible ||
             _entities.InteractionSlot(gloves)!=4 || _runtimeState.ReadWramByte(0xd240)!=0 ||
-            gloves.PixelHash == 0,
+            !GroundTreasureHasPixels(gloves),
             "Eligible $74 must create the hidden $60:$48 in later slot D4 before deleting D2.");
 
         _entities.AdvanceEntityFrames(1.0 / 60.0, _player);

@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
             application.Step(1, Vector2.Zero, batched: batched);
             FailIf(_inventory.HealthQuarters != invincibility[0xc6aa] || _player.PendingContactDamageRaw != 0,
                 "Continue's accepted contact did not commit original pending damage on the next Link update.");
-            FailIf(_saveWriteRequests != 0, "Continue initialization/protection wrote a save.");
+            FailIf(SaveWriteRequests != 0, "Continue initialization/protection wrote a save.");
         }
         GD.Print("Validated clean-US Continue initializeGame remembered-companion bytes, $88 non-flashing protection, separate first object dispatch, all 120 counter updates and resumed damage in split/batched application updates.");
     }

@@ -103,7 +103,7 @@ public sealed partial class ValidationRoot
             native[address+0xb] = 64; native[address+0xd] = 80;
             _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter+1,lcdDisabled:true);
             native.AdvanceInteractions(_entities.FrameCounter+1);
-            var captured = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot];
+            var captured = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slot);
             FailIf(native[address] != 0x81 || actor.State != native[address+4] ||
                 captured.occupied != true || !captured.fields.ContainsKey("enabled") ||
                 Convert.ToInt32(captured.fields["enabled"]) != native[address],
@@ -130,7 +130,7 @@ public sealed partial class ValidationRoot
             native[address+0xb] = 64; native[address+0xd] = 80;
             _entities.UpdateNativeInteractionPass(_player,_entities.FrameCounter+1,lcdDisabled:true);
             native.AdvanceInteractions(_entities.FrameCounter+1);
-            var captured = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot];
+            var captured = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slot);
             FailIf(native[address] != 1 || actor.State != native[address+4] ||
                 captured.occupied != true || !captured.fields.TryGetValue("enabled", out var enabled) ||
                 Convert.ToInt32(enabled) != native[address],
@@ -164,8 +164,7 @@ public sealed partial class ValidationRoot
             void CompareMonkeyRegisters()
             {
                 if (family != 0 || actor.Finished) return;
-                var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                    .Slots["interaction"][(at - 0xd040) / 256];
+                var slot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (at - 0xd040) / 256);
                 foreach (var (field, expected) in new (string, int)[]
                     { ("enabled", native[at]), ("visible_flags", native[at + 0x1a]),
                       ("anim_counter", native[at + 0x20]), ("anim_parameter", native[at + 0x21]),

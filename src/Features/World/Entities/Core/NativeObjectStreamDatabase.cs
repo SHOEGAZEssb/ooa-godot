@@ -10,6 +10,8 @@ internal sealed class NativeObjectStreamDatabase
     private readonly Dictionary<int,NativeObjectInstruction> _instructions=[];
     private readonly Dictionary<string,int> _labels=new(StringComparer.Ordinal);
     private readonly Dictionary<int,int> _roots=[];
+    // Placement queries inspect immutable imported declarations, not the live reader.
+    private readonly ConcurrentDictionary<int, NativeObjectInstruction[]> _placementBlocks = new();
     internal int PointerLoadMask { get; }
     private readonly byte _initialLoadFlags;
     private readonly byte _restoreLoadMask;
@@ -89,22 +91,42 @@ internal sealed class NativeObjectStreamDatabase
     {
         string source = $"room ${group:x2}:${room:x2} object[{order}] ${id:x2}:${subId:x2}";
         int root = Root(group, room);
-        var commands = Block(root);
-        if (order is int ordinal && commands.ElementAtOrDefault(ordinal) is { } direct && Matches(direct)) return direct;
-        var children = commands.Where(i => i.Opcode is 3 or 4 or 5).SelectMany(i => Block(i.Target));
-        var candidates = (order.HasValue ? children : commands.Concat(children)).Where(Matches).DistinctBy(i => i.Address).ToArray();
-        return candidates.Length == 1 ? candidates[0] :
-            throw new InvalidOperationException($"{source}: expected one native placement instruction, found {candidates.Length}.");
+        var commands = PlacementBlock(root, source);
+        if (order is int ordinal && (uint)ordinal < commands.Length && Matches(commands[ordinal]))
+            return commands[ordinal];
+
+        NativeObjectInstruction? candidate = null;
+        HashSet<int>? ambiguous = null;
+        if (!order.HasValue)
+            foreach (var instruction in commands) Consider(instruction);
+        foreach (var command in commands)
+            if (command.Opcode is 3 or 4 or 5)
+                foreach (var instruction in PlacementBlock(command.Target, source)) Consider(instruction);
+        return candidate is not null && ambiguous is null ? candidate :
+            throw new InvalidOperationException($"{source}: expected one native placement instruction, found {ambiguous?.Count ?? 0}.");
 
         bool Matches(NativeObjectInstruction i) => i.Opcode is 1 or 2 or 6 or 7 or 8 or 9 or 10 &&
             i.Id == id && i.SubId == subId && (position is null || position == new Vector2(i.X, i.Y)) &&
             (var03 is null || i.Var03 == var03);
-        IEnumerable<NativeObjectInstruction> Block(int entry)
+        void Consider(NativeObjectInstruction instruction)
         {
-            for (var i = At(entry, source); i.Opcode is not (0xfe or 0xff); i = At(i.Next, source))
-                yield return i;
+            if (!Matches(instruction)) return;
+            if (candidate is null) candidate = instruction;
+            else if (instruction.Address != candidate.Address)
+                (ambiguous ??= [candidate.Address]).Add(instruction.Address);
         }
     }
+
+    private NativeObjectInstruction[] PlacementBlock(int entry, string source) =>
+        _placementBlocks.GetOrAdd(entry, static (address, state) =>
+        {
+            var block = new List<NativeObjectInstruction>();
+            for (var instruction = state.Database.At(address, state.Source); instruction.Opcode is not (0xfe or 0xff);
+                instruction = state.Database.At(instruction.Next, state.Source))
+                block.Add(instruction);
+            return block.ToArray();
+        }, (Database: this, Source: source));
+
     internal NativeObjectInstruction At(int address,string source) => _instructions.TryGetValue(address,out var instruction) ? instruction :
         throw new NotSupportedException($"{source}: native object address ${address:x4} has no imported instruction.");
 }

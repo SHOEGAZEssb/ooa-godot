@@ -5,12 +5,11 @@ internal sealed class DeferredCutsceneNpcRoomEntity(
     NpcCharacter npc, OracleRuntimeState memory, bool talkable, bool solid, byte graphicsHeader, string initialAnimation,
     Action<NpcCharacter>? onInitialize = null, Action<NpcCharacter>? onUpdate = null,
     int? fixedVisibleFlags = null, int? initialVisibleFlags = null,
-    Func<NpcCharacter, OracleObjectPosition>? logicalPosition = null,
-    Func<NpcCharacter, TasNpcSlotSnapshot?>? diagnostics = null,
+    Func<NpcCharacter, NativeNpcObservation?>? observe = null,
     bool initiallyHidden = false, int initialAnimationUpdates = 0, bool updateAtNativeVisit = false)
     : CutsceneNpcRoomEntity(npc, talkable, solid), INativeInteractionRoomEntity,
       INativeObjectGraphicsInitialization, IFixedRoomEntity,
-      IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, ITasNpcSlotState
+      IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeNpcObservationSource
 {
     private bool _initialized;
     private NativeInteractionState? _allocation;
@@ -25,9 +24,7 @@ internal sealed class DeferredCutsceneNpcRoomEntity(
         _allocation = new(memory, slot);
         // getFreeInteractionSlot sets enabled=$01. The source stream or
         // script then fills identity; other inactive-byte aliases survive.
-        _allocation[0x40] = 1;
-        _allocation[0x41] = Entity.Record.Id;
-        _allocation[0x42] = Entity.Record.SubId;
+        _allocation.InitializeHeader(Entity.Record.Id, Entity.Record.SubId);
         _allocation[0x43] = Entity.Record.Var03;
     }
 
@@ -46,12 +43,10 @@ internal sealed class DeferredCutsceneNpcRoomEntity(
     }
     public bool NativeInitializationPending => !_initialized;
     internal int NativeState => _initialized ? 1 : 0;
-    internal OracleObjectPosition NativeLogicalPosition => _initialized && logicalPosition is not null
-        ? logicalPosition(Entity) : OracleObjectPosition.FromPixels(Entity.Position);
-    TasNpcSlotSnapshot? ITasNpcSlotState.CaptureNativeNpcSlot()
+    NativeNpcObservation? INativeNpcObservationSource.CaptureNativeNpcSlot()
     {
-        var snapshot = (_initialized ? diagnostics?.Invoke(Entity) : null) ??
-            new TasNpcSlotSnapshot(NativeState, NativeLogicalPosition, _initialized);
+        var snapshot = (_initialized ? observe?.Invoke(Entity) : null) ??
+            new NativeNpcObservation(NativeState, OracleObjectPosition.FromPixels(Entity.Position), _initialized);
         return snapshot with { Enabled = _allocation?[0x40] };
     }
     public bool UpdatesDuringDialogue => !_initialized || NativeAlwaysUpdates;

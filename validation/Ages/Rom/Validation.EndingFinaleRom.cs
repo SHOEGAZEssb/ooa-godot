@@ -93,7 +93,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateGameTransferSecretRom()
     {
-        var codec=new LinkedGameNpcDatabase(AgesGameContent.AssetRoot);
+        var codec=LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot);
         for(int fixture=0;fixture<4;fixture++)
         {
             var save=OracleSaveData.CreateStandardGame(OracleGame.Ages);save.SetLinkName(fixture==0?"Link":"AbCdE");save.NameChild(fixture==0?"Pip":"ZyXwV");

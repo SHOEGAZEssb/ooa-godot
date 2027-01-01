@@ -120,7 +120,7 @@ public sealed partial class ValidationRoot
             for (int visit = 0; visit < 3; visit++)
             {
                 Step(angle: ObjectAngle.Right);
-                var slot = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["special"][0];
+                var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, player, true, "special", 0);
                 foreach (var (field, offset) in new (string, int)[] { ("angle", 9), ("speed", 0x10), ("var33", 0x33) })
                     FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd000 + offset],
                         $"{context}: retained recoil {field} {value}/{native[0xd000 + offset]} at {visit}.");

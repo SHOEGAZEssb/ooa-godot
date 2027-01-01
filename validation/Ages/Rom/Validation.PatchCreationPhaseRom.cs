@@ -91,7 +91,7 @@ public sealed partial class ValidationRoot
             // A cold clone must acquire these through the shared dispatcher.
             _entities.ObjectGraphics.ClearResidentHeaders();
             Step();
-            var patchSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][patchIndex];
+            var patchSlot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", patchIndex);
             foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("visible_flags",0x1a) })
                 FailIf(!patchSlot.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != initialRom[patchAt + offset],
                     $"Patch body source {field} differs from actual slot at initialization.");
@@ -128,7 +128,7 @@ public sealed partial class ValidationRoot
             managerCpu.Call(0xc100,0x0a);
             void CompareManager()
             {
-                var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][managerIndex];
+                var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", managerIndex);
                 foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                     FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=managerRom[managerAddress+offset],
                         $"Patch manager actual {field} differs.");
@@ -204,7 +204,7 @@ public sealed partial class ValidationRoot
                 SomariaPrivate<int>(patch,"_brokenState")!=(free==0?1:2)||rom[atBroken+4]!=(free==0?1:2)||
                 _entities.Entities<InteractionExplosionEffect>().Count!=free||NativeExplosions().Length!=free,
                 $"Patch hit sword={sword},batch={batch},free={free}: rejected{rejected},orphans{orphaned},state={SomariaPrivate<int>(patch,"_brokenState")}/{rom[atBroken+4]},failed={_runtimeState.ReadWramByte(0xcfd5)}/{rom[0xcfd5]}.");
-            var brokenPhysical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(atBroken-0xd040)/256];
+            var brokenPhysical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (atBroken-0xd040)/256);
             foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                 FailIf(!brokenPhysical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[atBroken+offset],
                     $"Patch broken item native {field} differs.");
@@ -236,7 +236,7 @@ public sealed partial class ValidationRoot
                 {
                     if (rom[explosion] == 0) return;
                     int slot = (explosion - 0xd040) / 256;
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
                     foreach(var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("var03",3),("state",4) })
                         FailIf(!captured.fields.TryGetValue(name,out var value) || Convert.ToInt32(value)!=rom[explosion+offset],
                             $"Patch explosion actual capture {name} differs.");
@@ -426,7 +426,7 @@ public sealed partial class ValidationRoot
                 "The original successful Patch branch must allocate the repaired item at the first free page.");
             void Compare()
             {
-                var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][childIndex];
+                var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", childIndex);
                 foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                     FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[childAt + offset],
                         $"Repaired Patch item {field} differs.");

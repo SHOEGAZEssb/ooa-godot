@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
                     {
                         if (capturedDustStates.Add((dust[0].Substate, dust[0].Clouds[0] != 0, dust[0].Clouds[4] != 0)))
                         {
-                            var capture = TasObjectSlots.Capture(root._gameplaySession!,player,true).Slots["item"][9];
+                            var capture = TasObjectSlots.CaptureSlot(root._gameplaySession!,player,true, "item", 9);
                             FailIf(capture.fields["oam_flags"] is not int flags || flags != native[0xdf1c] ||
                                 capture.fields["oam_tile_base"] is not int tile || tile != native[0xdf1d] ||
                                 capture.fields["animation_pointer"] is not int cursor || cursor != native.Word(0xdf22),
@@ -84,7 +84,8 @@ public sealed partial class ValidationRoot
                         }
                         FailIf(dust[0].Substate != native[0xdf05] || dust[0].Position != new Vector2(native[0xdf0d],native[0xdf0b]) ||
                             dust[0].Visible != ((native[0xdf1a] & 0x80) != 0) || dust[0].TileBase != native[0xdf1d] || dust[0].OamFlags != native[0xdf1c] ||
-                            dust[0].NativeAnimationPointer != native.Word(0xdf22) ||
+                            dust[0].NativeAnimationPointer != native.Word(0xdf22) || dust[0].NativeAnimationCounter != native[0xdf20] ||
+                            dust[0].NativeAnimationParameter != native[0xdf21] ||
                             !dust[0].Clouds.SequenceEqual(Enumerable.Range(0,8).Select(index => native[0xdf30 + index]).ToArray()),
                             context + ": native dust initialization/clouds/presentation differs.");
                     }

@@ -7,7 +7,7 @@ internal sealed class ForestNpcRoomEntity
     : NpcCharacterRoomEntityAdapter,
         IFixedRoomEntity, IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity,
         INativeInteractionRoomEntity, IRoomEntityLifetime, IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
-        INativeObjectGraphicsInitialization, ITasNpcSlotState
+        INativeObjectGraphicsInitialization, INativeNpcObservationSource
 {
     internal ForestNpcRoomEntity(NpcCharacter npc, System.Action<ForestNpcRoomEntity> initializeStory,
         Func<NpcCharacter, bool> shouldShow)
@@ -26,7 +26,7 @@ internal sealed class ForestNpcRoomEntity
     // All these subids test their story predicates before interactionInitGraphics.
     public byte? PendingGraphicsHeader => NativeInitializationPending && _shouldShow(Entity)
         ? InteractionGraphicsHeaders.For(AssetRoot).Get(Entity.Record.Id, Entity.Record.SubId) : null;
-    TasNpcSlotSnapshot? ITasNpcSlotState.CaptureNativeNpcSlot() => new(
+    NativeNpcObservation? INativeNpcObservationSource.CaptureNativeNpcSlot() => new(
         _nativeInitialized ? 1 : 0, OracleObjectPosition.FromPixels(Entity.Position),
         _nativeInitialized, ZFixed: _nativeInitialized ? -4 * 256 : 0);
     public bool Finished { get; private set; }

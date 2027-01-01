@@ -40,9 +40,6 @@ public sealed class InventoryMenuController : IOracleMenuLifecycleClient
         _lifecycle.IsOpenFor(this) && _openMenu == OpenMenu.SaveQuit;
     internal bool GameOver => _gameOver;
     internal bool CanOpenForValidation => _lifecycle.IsIdle && _canOpen();
-    internal int SaveRequests { get; private set; }
-    internal int QuitRequests { get; private set; }
-    internal string? LastSaveError { get; private set; }
     string IOracleMenuLifecycleClient.MenuName =>
         _openMenu == OpenMenu.SaveQuit ? "MENU_SAVEQUIT" : "MENU_INVENTORY";
 
@@ -302,8 +299,6 @@ public sealed class InventoryMenuController : IOracleMenuLifecycleClient
             if (_gameOver)
             {
                 bool quit = _saveScreen.Cursor == 2;
-                if (quit)
-                    QuitRequests++;
                 _lifecycle.CloseImmediately(this);
                 if (quit)
                     _quitToTitle();
@@ -313,7 +308,6 @@ public sealed class InventoryMenuController : IOracleMenuLifecycleClient
             }
             if (_saveScreen.Cursor == 2)
             {
-                QuitRequests++;
                 _lifecycle.CloseImmediately(this);
                 _quitToTitle();
             }
@@ -401,15 +395,12 @@ public sealed class InventoryMenuController : IOracleMenuLifecycleClient
         }
         if (_saveScreen.Cursor != 0)
         {
-            SaveRequests++;
             SaveResult result = _save();
             if (!result.Success)
             {
-                LastSaveError = result.ErrorMessage;
                 _saveScreen.ShowSaveError();
                 return;
             }
-            LastSaveError = null;
         }
 
         _playSound(SoundId.SndSelectItem);

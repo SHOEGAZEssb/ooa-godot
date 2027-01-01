@@ -31,7 +31,6 @@ internal sealed partial class PlasmarineCharacter : EnemyCharacter,ISwitchHookEn
     int? ITerrainShadowSource.TerrainShadowZHigh=>ZFixed>>8;
     internal void Initialize(ImportedEnemyDefinition record,Vector2 position,PlasmarineEnvironment world)
     {
-        AssetRoot = record.AssetRoot;
         Record=record;_world=world;
         InitializeEnemy(position,EnemyCharacterConfiguration.FromImported(record),positionedOam:true,paletteVariants:[1,2,4,5]);
         Visible=false;
@@ -121,7 +120,7 @@ internal sealed partial class PlasmarineCharacter : EnemyCharacter,ISwitchHookEn
     private void DecideShocks()=>Counter2=(_world.Random.Next().Value&1)+1;
     private bool DecrementCounter() {Counter1=(Counter1-1)&255;return Counter1==0;}
     private bool CloseToTarget()=>(((int)Position.X-(int)Target.X+4)&255)<9 && (((int)Position.Y-(int)Target.Y+4)&255)<9;
-    private void CopyHigh(Vector2 point)=>Position=point.Floor()+Position-Position.Floor();
+    private void CopyHigh(Vector2 point)=>Position=OracleObjectMath.CopyPositionHighRetainingFraction(point, Position);
     private void NudgeAngle(Vector2 target)
     {
         int toward=OracleObjectMovement.Shared.RelativeAngle(Position,target);

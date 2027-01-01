@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
             void CompareCapture()
             {
                 int slot = entities.EnemySlots.IndexOf(entities.EntityAdapters<KeeseRoomEntity>().Single());
-                var captured = TasObjectSlots.Capture(engine, player, true).Slots["enemy"][slot];
+                var captured = TasObjectSlots.CaptureSlot(engine, player, true, "enemy", slot);
                 foreach (var (field, value) in new (string, int)[] {
                     ("id", 0x32), ("subid", subId), ("state", reference.State),
                     ("counter1", reference.Counter1), ("counter2", reference.Counter2), ("visible_flags", reference.VisibleFlags),
@@ -118,7 +118,7 @@ public sealed partial class ValidationRoot
             var culled = reference.CullOutgoingForDraw();
             character.ClearNativeScrollVisibility();
             int enemySlot = entities.EnemySlots.IndexOf(entities.EntityAdapters<KeeseRoomEntity>().Single());
-            var outgoing = TasObjectSlots.Capture(engine, player, true).Slots["enemy"][enemySlot];
+            var outgoing = TasObjectSlots.CaptureSlot(engine, player, true, "enemy", enemySlot);
             FailIf(culled.Visible != 0 || (culled.CollisionType & 0x80) == 0 || character.Visible ||
                 character.CollisionEnabled || outgoing.fields["collision_type"] is not int raw || raw != culled.CollisionType ||
                 outgoing.fields["visible_flags"] is not int visibleFlags || visibleFlags != culled.Visible,

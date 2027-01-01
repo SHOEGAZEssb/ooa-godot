@@ -4,31 +4,55 @@ namespace Oracles;
 // include/structs.s: one live INTERACTION allocation, including script/native aliases.
 internal sealed class NativeInteractionState(OracleRuntimeState memory, int slot)
 {
-    private readonly int _page = slot is >= 0 and < 16 ? (0xd0 + slot) << 8 :
-        throw new ArgumentOutOfRangeException(nameof(slot));
-    internal byte Page => (byte)(_page >> 8);
+    private readonly NativeObjectSlotBytes _bytes = NativeObjectSlotBytes.ForPool(memory, NativeObjectPool.Interaction, slot);
+    // Publication knowledge follows the physical binding, not its NPC presenter.
+    internal NativeInteractionObservation PublishedFields { get; private set; }
+    internal bool HasPublished(NativeInteractionObservation fields) => (PublishedFields & fields) == fields;
+    internal void Publish(NativeInteractionObservation fields) => PublishedFields |= fields;
+    internal void ResetPublished(NativeInteractionObservation fields) => PublishedFields &= ~fields;
+    internal byte Page => (byte)(_bytes.Address >> 8);
+    internal int SlotAddress => _bytes.Address;
     internal int this[int offset]
     {
-        get => memory.ReadWramByte(Address(offset));
-        set => memory.SetWramByte(Address(offset), unchecked((byte)value));
+        get => _bytes.Read(offset - 0x40);
+        set => _bytes.Write(offset - 0x40, value);
     }
-    private int Address(int offset) => offset is >= 0x40 and < 0x80 ? _page | offset :
-        throw new ArgumentOutOfRangeException(nameof(offset), $"INTERACTION slot ${slot:x2}: invalid byte ${offset:x2}.");
-    internal int Word(int offset) => this[offset] | this[offset + 1] << 8;
-    internal void SetWord(int offset, int value)
-    { _ = Address(offset + 1); this[offset] = value; this[offset + 1] = value >> 8; }
+    // Common producer header writes; do not clear retained position, scratch or observation bytes.
+    internal void InitializeHeader(int id, int subid)
+    { this[0x40] = 1; this[0x41] = id; this[0x42] = subid; }
+    internal int Word(int offset) => _bytes.Word(offset - 0x40);
+    internal void SetWord(int offset, int value) => _bytes.SetWord(offset - 0x40, value);
     internal Vector2 Position
     {
-        get => new(Word(0x4c) / 256f, Word(0x4a) / 256f);
-        set { var position = OracleObjectPosition.FromPixels(value); SetWord(0x4c, position.XFixed); SetWord(0x4a, position.YFixed); }
+        get => _bytes.Position;
+        set => _bytes.SetPosition(value);
     }
     // objectTakePositionWithOffset copies only yh/xh/zh, retaining destination fractions.
-    internal void SetPositionHighBytes(Vector2 position, int? z = null)
-    {
-        this[0x4b] = OracleObjectPosition.HighByte(position.Y);
-        this[0x4d] = OracleObjectPosition.HighByte(position.X);
-        if (z is int height) this[0x4f] = height;
-    }
-    internal void Clear()
-    { for (int offset = 0x40; offset < 0x80; offset++) this[offset] = 0; }
+    internal void SetPositionHighBytes(Vector2 position, int? z = null) => _bytes.SetPositionHighBytes(position, z);
+    internal void CopyPositionHighBytesFrom(NativeObjectSlotBytes source) => _bytes.CopyPositionHighBytesFrom(source);
+    internal void Clear() => _bytes.Clear();
 }
+
+[Flags]
+internal enum NativeInteractionObservation : byte
+{
+    None = 0,
+    CollisionRadii = 1,
+    Button = 2,
+    TextId = 4,
+    OamFlags = 8,
+    ScriptFields = CollisionRadii | Button | TextId
+}
+
+// Read-only compatibility observation. An actor or its script owner exposes
+// only state actually retained; missing logical position remains unknown.
+internal interface INativeNpcObservationSource
+{
+    NativeNpcObservation? CaptureNativeNpcSlot();
+}
+
+internal readonly record struct NativeNpcObservation(
+    int? State, OracleObjectPosition? Position, bool HasAnimation,
+    int? ZFixed = null, int? Counter1 = null, int? Substate = null, int? ScriptCommandIndex = null,
+    int? NativeSubid = null, int? Enabled = null, int? Counter2 = null, int? Angle = null, int? Speed = null,
+    int? Direction = null, int? Var37 = null, int? Var38 = null, int? Var39 = null);

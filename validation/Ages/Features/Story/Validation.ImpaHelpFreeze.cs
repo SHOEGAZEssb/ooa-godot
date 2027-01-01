@@ -46,7 +46,7 @@ public sealed partial class ValidationRoot
                 int disabled = _runtimeState.FieldAddress("wDisabledObjects");
                 FailIf(native[disabled] != 1 || _runtimeState.ReadWramByte(disabled) != native[disabled],
                     "Help must publish the original Link-only disabled-object mask, not a separate presentation freeze.");
-                var before = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                var before = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
                 var poseFields = new (string Name,int Offset)[] { ("angle",9),("speed",0x10),("visible_flags",0x1a),
                     ("collision_type",0x24),("var33",0x33) };
                 native[0xd000] = 1; native[0xd004] = 1;
@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
                 }
                 native.Call(0x54dd, bank: 5, objectPage: 0xd0);
                 StepGameplayUpdates(2, Vector2.Right, ["inventory"], ["inventory"], batched: batched);
-                var frozen = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                var frozen = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
                 foreach (var (name,offset) in poseFields)
                     FailIf(!frozen.fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != native[0xd000+offset],
                         $"Help freeze failed to retain the original Link {name} register.");
@@ -91,7 +91,7 @@ public sealed partial class ValidationRoot
                 original.SetNativeByte(disabled, 0);
                 original.UpdateLinkItems(_entities.FrameCounter + 1, 0x40);
                 StepGameplayUpdates(1, Vector2.Zero, batched: batched);
-                var placed = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+                var placed = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0).fields;
                 foreach (var (name,offset) in poseFields)
                     FailIf(!placed.TryGetValue(name,out var value) || value is null || Convert.ToInt32(value)!=original[0xd000+offset],
                         $"Actual help input and scroll placement lost physical {name}: {value}/{original[0xd000+offset]:x2}.");

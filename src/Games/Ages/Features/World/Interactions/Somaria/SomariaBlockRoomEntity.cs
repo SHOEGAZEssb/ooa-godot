@@ -62,7 +62,7 @@ internal sealed class SomariaBlockRoomEntity : IRoomEntity, IFixedRoomEntity,
             EndHold();
         }
         Block.Update(_group,_room.GetPackedPosition(_player.Position),
-            _player.Inventory.BraceletLevel,_tick(),CarriedObjectMotion.DirectionIndex(_player.FacingVector),
+            _player.Inventory.BraceletLevel,_tick(),OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector),
             RingEffects.UsesStrongThrow(_player.Inventory));
     }
 
@@ -70,14 +70,14 @@ internal sealed class SomariaBlockRoomEntity : IRoomEntity, IFixedRoomEntity,
     {
         if (_holder==player)
         {
-            Block.Release(releaseDirection==Vector2I.Zero ? 0xff : CarriedObjectMotion.DirectionIndex(releaseDirection)*8);
+            Block.Release(releaseDirection==Vector2I.Zero ? 0xff : OracleObjectMath.StrictCardinalDirectionIndex(releaseDirection)*8);
             EndHold();
             return true;
         }
         if (Finished || Block.State!=3 || player.IsCarryingObject || !player.IsOnGroundForBracelet) return false;
         Vector2 radius=Block.Radius;
         if (!_grab.Overlaps(new(player.EnemyContactPosition-new Vector2(6,6),new(12,12)),
-            player.EnemyContactZ,CarriedObjectMotion.DirectionIndex(player.FacingVector),
+            player.EnemyContactZ,OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector),
             new(Block.Position-radius,radius*2),Block.ZHigh,false)) return false;
         Block.BeginPickup(); _holder=player; player.BeginCarriedObjectPose();
         return true;
@@ -90,7 +90,7 @@ internal sealed class SomariaBlockRoomEntity : IRoomEntity, IFixedRoomEntity,
             Block.CopyHeldOffset(player.Position,player.EnemyContactZ,offset);
         else
             Block.CopyHeldPosition(player.Position,player.EnemyContactZ,
-                player.CarriedObjectAnimationFrame==0 ? 2 : 3,CarriedObjectMotion.DirectionIndex(player.FacingVector));
+                CarriedObjectMotion.HeldFrame(player),OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector));
     }
 
     private void PreventLinkPassing()

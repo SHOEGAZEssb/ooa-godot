@@ -38,7 +38,7 @@ internal sealed class AgesRoomEnemyFactory(RoomEntityManager owner, EnemyDatabas
                 visual.Sprites[0],visual.TileBase,visual.Palette,0,false,animation,animation,animation,animation,"",
                 NpcImplementationClassification.EventOwned), AssetRoot);
             actor.SetSourceGrayscaleInverted(visual.SourceGrayscaleInverted);
-            return new TargetCartCrystalRoomEntity(actor,source.SubId,_runtimeState,new GoronCaveDatabase(),owner.OnSoundRequested,_random,owner);
+            return new TargetCartCrystalRoomEntity(actor,source.SubId,_runtimeState,GoronCaveDatabase.Shared,owner.OnSoundRequested,_random,owner);
         }
 
         if (handler.Handler == EnemyHandlerKind.VineSprout)

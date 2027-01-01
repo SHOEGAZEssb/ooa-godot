@@ -111,8 +111,14 @@ public sealed partial class ValidationRoot
                     string name = names[index]; int at = addresses[name]; var actor = fleeing.Single(row => row.Record.Actor == name);
                     bool live = native[at] != 0;
                     if (actor.Actor.Active && live)
+                    {
                         FailIf(_runtimeState.ReadWramByte(at) != native[at],
                             $"Audience {name}/{selected} visit{visits}: allocated enabled byte differs.");
+                        var adapter = _entities.InteractionSlots.Resolve((at >> 8) - 0xd0);
+                        var observation = (adapter as INativeNpcObservationSource)?.CaptureNativeNpcSlot();
+                        FailIf(observation?.Position != actor.Position || observation?.Enabled != native[at],
+                            $"Audience {name}/{selected} visit{visits}: read-only observation lost actual fixed point or admission.");
+                    }
                     else if (!actor.Actor.Active && !live && _entities.InteractionSlots.At((at >> 8) - 0xd0) is null)
                         FailIf(_runtimeState.ReadWramByte(at) != 0,
                             $"Audience {name}/{selected} visit{visits}: retired physical byte must be cleared.");

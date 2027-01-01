@@ -118,14 +118,6 @@ public partial class InventoryScreen : Node2D
         _submenuMasksSubmitted = false;
     }
     internal void SubmitCursorForUpdate() => _cursorSubmitted = true;
-    internal (int SymbolTile, int DigitTile, int Attributes, Vector2 Offset)?
-        LevelOverlayForValidation(int item)
-    {
-        DisplayRecord display = _treasures.GetButtonDisplay(item, _inventory);
-        return TryGetLevelOverlay(display, out int level)
-            ? (0x1a, 0x10 + (level & 0x0f), 0x07, new Vector2(8, 8))
-            : null;
-    }
     internal (int TensTile, int OnesTile, int Attributes, Vector2 Offset)?
         QuantityOverlayForValidation(int item)
     {
@@ -144,93 +136,6 @@ public partial class InventoryScreen : Node2D
         }
         return ItemIconAtlas.DecodedCellHash(source, cell);
     }
-    internal ulong SecondaryCursorPixelHashForValidation(int index)
-    {
-        if (index < 0 || index >= _layouts.SecondaryCursors.Count)
-            throw new ArgumentOutOfRangeException(nameof(index));
-        Image output = Image.CreateEmpty(
-            OracleRoomData.ViewportWidth,
-            OracleRoomData.ScreenHeight,
-            false,
-            Image.Format.Rgba8);
-        output.Fill(Colors.Transparent);
-        int packed = _layouts.SecondaryCursors[index].Packed;
-        int rawY = (packed >> 4) * 8;
-        int rawX = (packed & 0x0f) * 8;
-        int leftOffset = index == 15 ? 12 : 8;
-        int rightOffset = index is 4 or 9 or 14 ? 40
-            : index == 15 ? 36 : 32;
-        BlitRawOamTile(
-            output,
-            0,
-            0x0c,
-            2,
-            new Vector2I(rawX + leftOffset - 8, rawY - 16),
-            flipX: true);
-        BlitRawOamTile(
-            output,
-            0,
-            0x0c,
-            2,
-            new Vector2I(rawX + rightOffset - 8, rawY - 16),
-            flipX: false);
-        return OracleGraphicsCache.PixelHash(output);
-    }
-    internal ulong SeedSubmenuSpritePixelHashForValidation(int seedType)
-    {
-        if (seedType < 0 ||
-            seedType >= _layouts.InventorySeedSubmenuSprites.Count)
-        {
-            throw new ArgumentOutOfRangeException(nameof(seedType));
-        }
-        InventorySeedSubmenuSprite seed =
-            _layouts.InventorySeedSubmenuSprites[seedType];
-        Image output = Image.CreateEmpty(8, 16, false, Image.Format.Rgba8);
-        output.Fill(Colors.Transparent);
-        BlitRawOamTile(
-            output,
-            seed.VramBank,
-            seed.Tile,
-            seed.Attributes & 7,
-            Vector2I.Zero,
-            flipX: (seed.Attributes & 0x20) != 0);
-        return OracleGraphicsCache.PixelHash(output);
-    }
-    internal ulong PassiveTreasurePixelHashForValidation(int treasureId)
-    {
-        DisplayRecord display =
-            _treasures.GetButtonDisplay(treasureId, _inventory);
-        Image output = Image.CreateEmpty(16, 16, false, Image.Format.Rgba8);
-        output.Fill(Colors.Transparent);
-        if (display.HasIcon)
-        {
-            BlitLogicalBackgroundSprite(
-                output,
-                display.LeftSprite,
-                TreasureBackgroundAttributes(display.LeftPalette),
-                Vector2I.Zero);
-            if (display.RightSprite != 0)
-            {
-                BlitLogicalBackgroundSprite(
-                    output,
-                    display.RightSprite,
-                    TreasureBackgroundAttributes(display.RightPalette),
-                    new Vector2I(8, 0));
-            }
-        }
-        return OracleGraphicsCache.PixelHash(output);
-    }
-    internal (int NormalAttributes, int FlippedAttributes, Color Shade2, Color Shade3)
-        HeartPieceDisplayForValidation
-    {
-        get
-        {
-            int normal = TreasureBackgroundAttributes(0x05);
-            return (normal, TreasureBackgroundAttributes(0x25),
-                _bgPalette[normal & 7, 2], _bgPalette[normal & 7, 3]);
-        }
-    }
-
     private bool _resourcesPrepared;
     public override void _Ready() => PrepareResources();
 
@@ -1461,38 +1366,6 @@ public partial class InventoryScreen : Node2D
         }
     }
 
-    private void BlitLogicalBackgroundSprite(
-        Image output,
-        int sprite,
-        int flags,
-        Vector2I position)
-    {
-        bool flipX = (flags & 0x20) != 0;
-        bool flipY = (flags & 0x40) != 0;
-        int bank = sprite >= 0x80 ? 1 : 0;
-        int firstTile = sprite * 2 & 0xff;
-        int palette = flags & 7;
-        for (int y = 0; y < 16; y++)
-        for (int x = 0; x < 8; x++)
-        {
-            int sx = flipX ? 7 - x : x;
-            int sy = flipY ? 15 - y : y;
-            if (TryGetVramPixel(
-                bank,
-                (firstTile + sy / 8) & 0xff,
-                sx,
-                sy & 7,
-                out Color pixel,
-                out bool spriteEncoding))
-            {
-                output.SetPalettePixel(
-                    position.X + x,
-                    position.Y + y,
-                    _bgPalette[palette, PaletteShade(pixel, spriteEncoding)]);
-            }
-        }
-    }
-
     private void DrawTreasureBackgroundSprite(Image output,
         int sprite,
         int sourceAttributes,
@@ -1550,39 +1423,6 @@ public partial class InventoryScreen : Node2D
         int x = ((int)position.X + 8) & 0xff, y = ((int)position.Y + 16) & 0xff;
         _drawSprites.Add(new InventoryDrawSprite(bank, tile, palette, x - 8, y - 16,
             flipX, backgroundPriority, order, _drawSprites.Count));
-    }
-
-    private void BlitRawOamTile(
-        Image output,
-        int bank,
-        int tile,
-        int palette,
-        Vector2I position,
-        bool flipX)
-    {
-        for (int y = 0; y < 16; y++)
-        for (int x = 0; x < 8; x++)
-        {
-            int sx = flipX ? 7 - x : x;
-            if (!TryGetVramPixel(
-                    bank,
-                    (tile & 0xfe) + y / 8,
-                    sx,
-                    y & 7,
-                    out Color pixel,
-                    out bool spriteEncoding))
-            {
-                continue;
-            }
-            int shade = PaletteShade(pixel, spriteEncoding);
-            if (shade != 0)
-            {
-                output.SetPalettePixel(
-                    position.X + x,
-                    position.Y + y,
-                    ResolveSpriteColor(palette, shade));
-            }
-        }
     }
 
     private Color ResolveSpriteColor(int palette, int shade)

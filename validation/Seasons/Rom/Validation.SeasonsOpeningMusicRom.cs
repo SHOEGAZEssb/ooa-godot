@@ -4,7 +4,7 @@ public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
     private void ValidateSeasonsOpeningMusicRom() =>
-        WithGameplayCheckpoint(OracleGame.Seasons, (root, _) =>
+        WithGameplayCheckpoint(OracleGame.Seasons, root =>
         {
             var s = root._seasonsGameplay!;
             foreach (bool visited in new[] { false, true })
@@ -29,7 +29,7 @@ public sealed partial class ValidationRoot
                 FailIf(page != 0xd040 + index * 256, "Opening music must use the actual native interaction allocation.");
                 void CheckSlot()
                 {
-                    var slot = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["interaction"][index];
+                    var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "interaction", index);
                     FailIf(slot.occupied != (rom.ReadNativeByte(page) != 0),
                         "Opening music allocation lifecycle differs.");
                     if (slot.occupied != true) return;

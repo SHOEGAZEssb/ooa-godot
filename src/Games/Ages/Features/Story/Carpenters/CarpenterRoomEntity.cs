@@ -4,7 +4,7 @@ namespace Oracles;
 /// <summary>The event advances this original interaction slot, including native NPC work.</summary>
 internal sealed class CarpenterRoomEntity : NpcCharacterRoomEntityAdapter, IRoomBlocker, ITalkTarget,
     INativeInteractionRoomEntity, INativeObjectGraphicsInitialization, IFixedRoomEntity, IRoomEntityLifetime,
-    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, ITasNpcSlotState
+    IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, INativeNpcObservationSource
 {
     private CarpenterEvent? _event;
     private readonly OracleRuntimeState _memory;
@@ -77,9 +77,7 @@ internal sealed class CarpenterRoomEntity : NpcCharacterRoomEntityAdapter, IRoom
         _slot = new(_memory, slot);
         _slot.Clear();
         var source = Npc.BaseRecord;
-        _slot[0x40] = 1;
-        _slot[0x41] = source.Id;
-        _slot[0x42] = source.SubId;
+        _slot.InitializeHeader(source.Id, source.SubId);
         _slot[0x43] = source.Var03;
         _slot.Position = new Vector2(source.X, source.Y);
     }
@@ -127,7 +125,7 @@ internal sealed class CarpenterRoomEntity : NpcCharacterRoomEntityAdapter, IRoom
         if (!Finished && Npc.Active) _event?.UpdateActor(this);
     }
 
-    TasNpcSlotSnapshot? ITasNpcSlotState.CaptureNativeNpcSlot() =>
+    NativeNpcObservation? INativeNpcObservationSource.CaptureNativeNpcSlot() =>
         !NativeInitializationPending && _slot is not null ? new(_slot[0x44],
             OracleObjectPosition.FromPixels(Npc.Position), true, unchecked((short)_slot.Word(0x4e)),
             Counter1: _slot[0x46], Substate: _slot[0x45], NativeSubid: _slot[0x42],

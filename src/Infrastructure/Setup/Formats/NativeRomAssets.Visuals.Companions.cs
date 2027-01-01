@@ -26,6 +26,11 @@ internal sealed partial class NativeRomAssets
             riderFrames.Add(frame.ToString());
         }
 
+        int riderPalette = _rom[_symbols["specialObjectSetOamVariables@data"] + 0x09 * 2 + 1] & 7;
+        Table("metadata/companion_rider_visual",
+            "# sprite`tpalette`tframes-base64`tsource-offsets`tsource\n" +
+            $"spr_link\t{riderPalette}\t{Base64(string.Join('\n', riderFrames))}\t{string.Join(',', riderOffsets)}\t{source}:specialObject09GfxPointers/specialObject09OamDataPointers\n");
+
         var frames = new StringBuilder("# id`tanimation`tframe`tcursor`tgfx`tsource\n");
         var graphics = new StringBuilder("# id`tgfx`toam-address`tsource\n");
         const int ricky = 0x0b, dimitri = 0x0c, moosh = 0x0d;
@@ -97,8 +102,8 @@ internal sealed partial class NativeRomAssets
                 offsets.Add(string.Join(',', bases));
             }
             Table($"metadata/{name}_visual",
-                "# sprite`tpalette`tanimations-base64`tanimation-source-offsets-base64`tlink-frames-base64`tlink-source-offsets`tsource\n" +
-                $"spr_{name}\t{palette}\t{Base64(string.Join('\n', sequences))}\t{Base64(string.Join('\n', offsets))}\t{Base64(string.Join('\n', riderFrames))}\t{string.Join(',', riderOffsets)}\t{source}:{prefix}/specialObject09\n");
+                "# sprite`tpalette`tanimations-base64`tanimation-source-offsets-base64`tsource\n" +
+                $"spr_{name}\t{palette}\t{Base64(string.Join('\n', sequences))}\t{Base64(string.Join('\n', offsets))}\t{source}:{prefix}\n");
         }
         Table("metadata/companion_native_graphics", graphics.ToString());
         Table("metadata/companion_native_animation", frames.ToString());

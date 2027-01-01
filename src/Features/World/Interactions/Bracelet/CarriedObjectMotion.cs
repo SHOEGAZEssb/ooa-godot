@@ -23,7 +23,7 @@ internal struct CarriedObjectMotion
     internal Vector2I Direction
     {
         get => Angle == 0xff ? Vector2I.Zero : (Vector2I)OracleObjectMath.StrictCardinalVector(Angle & ObjectAngle.CardinalMask);
-        set => Angle = value == Vector2I.Zero ? 0xff : DirectionAngle(value);
+        set => Angle = value == Vector2I.Zero ? 0xff : OracleObjectMath.StrictCardinalAngle(value);
     }
     internal int ZFixed;
     internal int SpeedZ;
@@ -133,12 +133,23 @@ internal struct CarriedObjectMotion
         pixelPosition - new Vector2(bracelet.RadiusX, bracelet.RadiusY),
         new Vector2(bracelet.RadiusX * 2, bracelet.RadiusY * 2));
 
+    // updateGrabbedObjectPosition copies high XY/Z through the active
+    // lift offset, wrapping the native bytes before the related object's copy.
+    internal static (Vector2 Position, int ZHigh)? ActiveLiftPose(Player player)
+    {
+        if (player.BraceletEntityOffset is not Vector2I offset) return null;
+        return (new((byte)((int)player.Position.X + offset.X), (byte)(int)player.Position.Y),
+            unchecked((sbyte)(player.EnemyContactZ + offset.Y)));
+    }
+
+    internal static int HeldFrame(Player player) => player.CarriedObjectAnimationFrame == 0 ? 2 : 3;
+
     internal static Vector2I HeldOffset(Player player)
     {
-        int frame = player.CarriedObjectAnimationFrame == 0 ? 2 : 3;
+        int frame = HeldFrame(player);
         return player.BraceletEntityOffset ??
             BraceletWeightDatabase.For(player.AssetRoot).LiftOffset(
-                player.BraceletObjectWeight, frame, DirectionIndex(player.FacingVector));
+                player.BraceletObjectWeight, frame, OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector));
     }
 
     internal static Vector2 ThrowCollisionOffset(Vector2I direction) =>
@@ -147,18 +158,4 @@ internal struct CarriedObjectMotion
         : direction == Vector2I.Down ? new Vector2(0, 7)
         : direction == Vector2I.Left ? new Vector2(-3, 0)
         : Vector2.Zero;
-
-    internal static int DirectionIndex(Vector2I direction) =>
-        direction == Vector2I.Up ? 0
-        : direction == Vector2I.Right ? 1
-        : direction == Vector2I.Down ? 2
-        : direction == Vector2I.Left ? 3
-        : throw new ArgumentOutOfRangeException(nameof(direction));
-
-    private static int DirectionAngle(Vector2I direction) =>
-        direction == Vector2I.Up ? 0x00
-        : direction == Vector2I.Right ? 0x08
-        : direction == Vector2I.Down ? 0x10
-        : direction == Vector2I.Left ? 0x18
-        : throw new ArgumentOutOfRangeException(nameof(direction));
 }

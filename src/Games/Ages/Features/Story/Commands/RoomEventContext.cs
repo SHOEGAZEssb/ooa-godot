@@ -26,7 +26,6 @@ internal sealed class RoomEventContext(
     private readonly DialogueBox _dialogue = dialogue;
     private readonly Func<Vector2, Vector2> _worldToScreen = worldToScreen;
     private Action<bool>? _interruptBracelet;
-    private Action? _advanceBracelet;
 
     internal NativeSimulatedInput SimulatedInput { get; } = new(entities.RuntimeState, player.ClearNativePegasusCounter);
     public RoomSession Rooms { get; } = rooms;
@@ -57,12 +56,9 @@ internal sealed class RoomEventContext(
     internal Action ResetGame {get;set;}=()=>throw new InvalidOperationException("Room cutscenes have no application reset binding.");
     internal ICutsceneCommandTraceSink? CommandTraceSink { get; set; }
 
-    internal void SetBraceletActions(
-        Action<bool> interruptBracelet,
-        Action advanceBracelet)
+    internal void SetBraceletInterruption(Action<bool> interruptBracelet)
     {
         _interruptBracelet = interruptBracelet;
-        _advanceBracelet = advanceBracelet;
     }
 
     internal void InterruptBracelet(bool discard)
@@ -73,16 +69,6 @@ internal sealed class RoomEventContext(
                 "Room events have no Bracelet interruption binding.");
         }
         _interruptBracelet(discard);
-    }
-
-    internal void AdvanceBracelet()
-    {
-        if (_advanceBracelet is null)
-        {
-            throw new InvalidOperationException(
-                "Room events have no Bracelet update binding.");
-        }
-        _advanceBracelet();
     }
 
     public NpcCharacter RequireNpc(

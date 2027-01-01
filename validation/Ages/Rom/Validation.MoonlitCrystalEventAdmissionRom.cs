@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateMoonlitCrystalEventAdmissionRom()
     {
-        WithGameplayCheckpoint(OracleGame.Ages, (root, _) =>
+        WithGameplayCheckpoint(OracleGame.Ages, root =>
         {
             var session = root._gameplaySession!;
             var rooms = session.Rooms;
@@ -45,7 +45,7 @@ public sealed partial class ValidationRoot
                     $"Crystal event must retire on its first native visit: global={global}, local={local}.");
                 if (live)
                 {
-                    var sampled = TasObjectSlots.Capture(session, link, true).Slots["interaction"][slot];
+                    var sampled = TasObjectSlots.CaptureSlot(session, link, true, "interaction", slot);
                     FailIf(sampled.occupied != true ||
                         Convert.ToInt32(sampled.fields["enabled"]) != native[address],
                         "Crystal event physical enabled differs from native.");
@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
             // PART $24 uses mode $03. Compare the actual bank-$07 seed contact
             // rather than assuming an accepted hit always consumes the item.
             var collisions = new ObjectCollisionRom();
-            var seeds = new SeedSatchelDatabase(AgesGameContent.AssetRoot);
+            var seeds = SeedSatchelDatabase.For(AgesGameContent.AssetRoot);
             foreach (var seed in new[] { seeds.Ember, seeds.Scent, seeds.Pegasus, seeds.Gale, seeds.Mystery })
             foreach (bool outside in new[] { true, false })
             {
@@ -131,7 +131,7 @@ public sealed partial class ValidationRoot
                 void CheckCrystal()
                 {
                     int slot = world.PartSlots.IndexOf(crystal);
-                    var snapshot = TasObjectSlots.Capture(session, link, true).Slots["part"][slot];
+                    var snapshot = TasObjectSlots.CaptureSlot(session, link, true, "part", slot);
                     foreach (var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4),
                         ("visible_flags",0x1a),("collision_type",0x24),("collision_mode",0x25),("collision_radius_y",0x26),("collision_radius_x",0x27) })
                         FailIf(!snapshot.fields.TryGetValue(name,out var value) || Convert.ToInt32(value) != native[part+offset],
@@ -211,7 +211,7 @@ public sealed partial class ValidationRoot
                     byte expectedFlags = NativeScrollDrawFlags(OracleGame.Ages, 2, previousFlags,
                         new Vector2(native[part+0x0d],native[part+0x0b]), new Vector2(512, 0), part);
                     world.ApplyNativeScrollDrawBoundary();
-                    var captured = TasObjectSlots.Capture(session, link, true).Slots["part"][physicalSlot];
+                    var captured = TasObjectSlots.CaptureSlot(session, link, true, "part", physicalSlot);
                     FailIf(expectedFlags != 0 || !ReferenceEquals(world.PartSlots.Resolve(physicalSlot), crystal) ||
                         crystal.Visible || Convert.ToInt32(captured.fields["visible_flags"]) != expectedFlags,
                         "Outgoing crystal must clear the full native visibility byte and retain physical allocation.");

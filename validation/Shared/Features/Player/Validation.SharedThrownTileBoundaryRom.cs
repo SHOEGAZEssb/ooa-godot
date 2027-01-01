@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedThrownTileBoundaryRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool ages = game == OracleGame.Ages;
                 var session = root._gameplaySession!;

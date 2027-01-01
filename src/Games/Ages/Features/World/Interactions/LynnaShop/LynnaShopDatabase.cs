@@ -114,18 +114,7 @@ internal sealed class LynnaShopDatabase
 
     private void LoadConstants()
     {
-        GeneratedTable table = GeneratedTable.Load(
-            AgesGameContent.AssetRoot + "objects/lynna_shop_constants.tsv",
-            new GeneratedTableSchema(
-                "Lynna shop constants",
-                GeneratedTableKeySemantics.Unique,
-                ["key", "value"],
-                ["key"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in table.Rows)
-        {
-            _constants.Add(row.RequiredString(0), row.Decimal(1));
-        }
+        GeneratedTable.AddDecimalConstants(AgesGameContent.AssetRoot + "objects/lynna_shop_constants.tsv", "Lynna shop constants", _constants);
     }
 
     private void LoadItems()

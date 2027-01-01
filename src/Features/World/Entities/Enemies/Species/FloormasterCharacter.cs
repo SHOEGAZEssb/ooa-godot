@@ -34,7 +34,6 @@ internal sealed partial class FloormasterCharacter : EnemyCharacter, ITerrainSha
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room, Vector2 position,
         OracleRandom random, Func<FloormasterCharacter>? parent = null, Func<bool>? spawn = null)
     {
-        AssetRoot = record.AssetRoot;
         Record = record; _room = room; _random = random; _parent = parent; _spawn = spawn;
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true);
         ConfigureSwordKnockback(room, EnemyKnockbackMotion.ScreenBoundary, nativeSpeed: () => Speed);
@@ -162,7 +161,7 @@ internal sealed partial class FloormasterCharacter : EnemyCharacter, ITerrainSha
                 {
                     case 1:
                         Animation.ConsumeParameter(); link.HideForWallmasterGrab();
-                        Position = link.Position.Floor() + Position - Position.Floor();
+                        Position = OracleObjectMath.CopyPositionHighRetainingFraction(link.Position, Position);
                         return;
                     case 2: Animation.ConsumeParameter(); ZFixed &= 0xff; break;
                     case 3: link.CompleteWallmasterGrab(); Visible = false; return;

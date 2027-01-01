@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             (room.LoadsUniqueGraphicsAfterScroll?0x80:0);
         bool large=source.Width>160;
         start=DrawScrollBoundary(source,direction,start);
-        var scroll=new ScrollRom(large,CarriedObjectMotion.DirectionIndex(direction),
+        var scroll=new ScrollRom(large,OracleObjectMath.StrictCardinalDirectionIndex(direction),
             (int)(start.X*256),(int)(start.Y*256),Unique(destination),Unique(source),game);
         int y=game==OracleGame.Ages?0xffaa:0xffa8;
         var camera=DrawScrollBoundaryCamera(source,direction,start);

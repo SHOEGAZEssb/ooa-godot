@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
                 var controller = _entities.Entities<DungeonPatternKeyRoomEntity>().Single();
                 int index = _entities.InteractionSlot(controller);
                 int address = 0xd040 + index * 256;
-                var actual = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][index];
+                var actual = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", index);
                 foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                     FailIf(!actual.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[address + offset],
                         $"Original pattern controller $21:{test.Sub:x2} {field} differs.");
@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
                 var controller = _entities.Entities<DungeonTilePatternFallingKeyRoomEntity>().Single();
                 int index = _entities.InteractionSlot(controller);
                 int address = 0xd040 + index * 256;
-                var actual = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][index];
+                var actual = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", index);
                 foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                     FailIf(!actual.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[address + offset],
                         $"Original block pattern controller $21:$09 {field} differs.");

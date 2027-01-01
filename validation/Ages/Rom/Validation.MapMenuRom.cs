@@ -91,6 +91,9 @@ public sealed partial class ValidationRoot
                     $"Map initialization ${location.Group:x1}:${location.Room:x2} remembered=${rememberedGroup:x1}:${rememberedRoom:x2} linked={linked}: expected mode/room={expectedMode}/${expectedRoom:x2}, runtime={(int)_mapScreen.Mode}/${_mapScreen.CursorRoom:x2}, native={rom[0xcbb3]}/${rom[0xcbb6]:x2}, flags=${rom[0xcc34]:x2}.");
             }
             Step(55); // expansion and both popup-alternation boundaries.
+            if (compareFramePixels && !interior && location.Group == 0 && location.Room == 0x45)
+                FailIf(rom[0xcbbd] != 4 || rom[0xcbbe] != 1,
+                    "Visited present room $45 must render the fully open native map icon $01 during actual frame comparison.");
             Step(1, 0x17); // direction wins A/B/Select.
             Step(43, held: 0x10); // retained repeat bytes, first repeat and interval.
             Step(1, 0xf0);

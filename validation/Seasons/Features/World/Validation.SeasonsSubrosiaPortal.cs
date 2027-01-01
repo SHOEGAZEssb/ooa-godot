@@ -82,7 +82,7 @@ public sealed partial class ValidationRoot
                 {
                     native.AdvanceInteractions(s.FrameCounter);
                     app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
-                    var slot = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["interaction"][page];
+                    var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "interaction", page);
                     foreach (var (name, offset) in new (string, int)[] { ("id", 1), ("subid", 2), ("state", 4), ("substate", 5), ("var03", 3), ("anim_counter", 0x20), ("anim_parameter", 0x21), ("visible_flags", 0x1a) })
                         FailIf(Convert.ToInt32(slot.fields[name]) != native[0xd040 + page * 256 + offset],
                             $"Seasons ${id:x2}:${subid:x2} visit {visit}: {name} {slot.fields[name]}/{native[0xd040 + page * 256 + offset]}.");
@@ -240,7 +240,7 @@ public sealed partial class ValidationRoot
         int ticks = 0, substates = 0;
         BraceletRom CreateNative()
         {
-            var native = new BraceletRom(s.Room, s.Link.PrecisePosition, CarriedObjectMotion.DirectionIndex(s.Link.FacingVector),
+            var native = new BraceletRom(s.Room, s.Link.PrecisePosition, OracleObjectMath.StrictCardinalDirectionIndex(s.Link.FacingVector),
                 s.Inventory.ActiveRing, game: OracleGame.Seasons);
             native.LoadSave(s.Save);
             native.InitializeWalkingAnimation();

@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
         FailIf(!link.NativeMountedLinkRetainsNormalObject,
             $"{scenario}: native vehicle must retain initialized D0 owner (ID {link.NativeDispatchId}, state {link.NativeDispatchState}, " +
             $"index {memory.ReadField("wLinkObjectIndex"):x2}, D1 ID {memory.ReadWramByte(0xd101):x2}, palette {link.NativeLinkOamPublished}, radii {link.NativeLinkCollisionRadiiPublished}).");
-        var slot = TasObjectSlots.Capture(session, link, true).Slots["special"][0];
+        var slot = TasObjectSlots.CaptureSlot(session, link, true, "special", 0);
         foreach (var (field, offset) in new (string, int)[]
         {
             ("oam_flags", 0x1c), ("oam_flags_backup", 0x1b), ("oam_tile_base", 0x1d),
@@ -28,14 +28,13 @@ public sealed partial class ValidationRoot
     private void ValidateSharedMountedLinkPoseRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var player = root._scene.Player;
                 var memory = session.Rooms.RuntimeState;
                 var visual = new CompanionVisualDatabase(session.Rooms.AssetRoot, SpecialObjectId.Ricky);
-                var frames = CompanionLinkFrames.Load(visual.AssetRoot, visual.LinkSprite, visual.LinkPalette,
-                    visual.LinkFrames, visual.LinkSourceOffsets);
+                var frames = visual.Rider.Frames();
                 foreach (byte parameter in new byte[] { 0x02, 0x85 })
                 {
                     var native = new LinkCollisionRom(bankedStack: true, game: game);
@@ -54,9 +53,9 @@ public sealed partial class ValidationRoot
                     // managed prior owner's payload must retire at mount.
                     foreach (int offset in new[] {2, 3, 5})
                         memory.SetWramByte(0xd000 + offset, (byte)(0x40 + offset));
-                    player.FinishCompanionMount(player.PrecisePosition, Vector2.Zero, ObjectDirection.Down, 0,
-                        frames.Textures[graphic], frames.DamageTextures[graphic], frames.Offsets[graphic], parameter);
-                    var slot = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                    player.SetCompanionRidePosition(player.PrecisePosition, Vector2.Zero, ObjectDirection.Down, 0,
+                        frames.Textures[graphic], frames.DamageTextures[graphic], frames.Offsets[graphic], Vector2.Zero, initialRiderGraphic: parameter);
+                    var slot = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                     FailIf(!player.CompanionRideActive || player.NativeDispatchId != native[0xd001] ||
                         !slot.fields.TryGetValue("id", out var id) || Convert.ToInt32(id) != native[0xd001] ||
                         !slot.fields.TryGetValue("state", out var state) || Convert.ToInt32(state) != native[0xd004] ||

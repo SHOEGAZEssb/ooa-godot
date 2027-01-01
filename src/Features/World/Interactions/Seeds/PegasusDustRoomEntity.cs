@@ -10,13 +10,13 @@ internal sealed partial class PegasusDustRoomEntity : TransitionOffsetNode2D,
     private readonly Dictionary<(string Oam, int Tile, int Flags), (Texture2D Texture, Vector2 Offset)> _textures = new();
     private readonly byte[] _clouds = new byte[8];
     private int _subid, _counter, _frame, _frameCounter, _z;
-    private string _oam = "";
+    private PegasusDustFrame? _currentFrame;
     internal int Substate { get; private set; }
     internal int NativeSubid => _subid;
     internal int NativeCounter => _counter;
     internal int NativeAnimationCounter => _frameCounter;
-    internal int NativeAnimationParameter { get; private set; }
-    internal int NativeAnimationPointer { get; private set; }
+    internal int NativeAnimationParameter => _currentFrame?.Visual.Parameter ?? 0;
+    internal int NativeAnimationPointer => _currentFrame?.NativeCursor ?? 0;
     internal int NativeZFixed => _z << 8;
     internal int NativeVisibleFlags { get; private set; }
     internal int OamFlags { get; private set; }
@@ -65,10 +65,10 @@ internal sealed partial class PegasusDustRoomEntity : TransitionOffsetNode2D,
         else if (Substate == 1)
         {
             if (--_frameCounter == 0) SetFrame(0, _frame + 1, applyTile: false);
-            var entry = OracleGraphicsCache.GetAnimationDefinition(_pegasus.Data.Animations[0]).Frames[_frame];
-            TileBase = entry.Parameter & 0x7f;
+            int parameter = _currentFrame!.Visual.Parameter;
+            TileBase = parameter & 0x7f;
             OamFlags = ((OamFlags + 1) & 0xfb) ^ 0x60;
-            if ((entry.Parameter & 0x80) != 0)
+            if ((parameter & 0x80) != 0)
             { OamFlags = 0x0b; _z = 0; SetNativeVisibility(false); Substate = 2; }
         }
         else
@@ -105,20 +105,18 @@ internal sealed partial class PegasusDustRoomEntity : TransitionOffsetNode2D,
 
     private void SetFrame(int animation, int frame, bool applyTile)
     {
-        var entry = OracleGraphicsCache.GetAnimationDefinition(_pegasus.Data.Animations[animation]).Frames[frame];
-        _frame = frame; _frameCounter = entry.Duration; _oam = entry.EncodedOam;
-        NativeAnimationParameter = entry.Parameter;
-        NativeAnimationPointer = _pegasus.Data.AnimationCursors[animation][frame];
-        if (applyTile) TileBase = entry.Parameter & 0x7f;
+        _currentFrame = _pegasus.Data.Animations[animation][frame];
+        _frame = frame; _frameCounter = _currentFrame.Visual.Duration;
+        if (applyTile) TileBase = _currentFrame.Visual.Parameter & 0x7f;
     }
 
     public override void _Draw()
     {
-        if (!Visible || _oam.Length == 0) return;
-        var key = (_oam, TileBase, OamFlags);
+        if (!Visible || _currentFrame is not { Visual.EncodedOam: { Length: > 0 } encodedOam }) return;
+        var key = (encodedOam, TileBase, OamFlags);
         if (!_textures.TryGetValue(key, out var visual))
         {
-            string oam = string.Join(';', _oam.Split(';').Select(block =>
+            string oam = string.Join(';', encodedOam.Split(';').Select(block =>
             {
                 var fields = block.Split(',');
                 fields[3] = (int.Parse(fields[3]) ^ (OamFlags & 0x60)).ToString();

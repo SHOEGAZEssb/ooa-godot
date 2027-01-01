@@ -68,7 +68,7 @@ public sealed partial class ValidationRoot
                             engine.Keys.OpeningCounter!=native[0xd046],context+": non-dungeon flags or door animation differ.");
                         if (engine.Keys.Opening && native[0xd044] != 0)
                         {
-                            var physical=TasObjectSlots.Capture(engine,player,true).Slots["interaction"][0];
+                            var physical=TasObjectSlots.CaptureSlot(engine,player,true, "interaction", 0);
                             FailIf(!physical.fields.TryGetValue("var3e", out var tile)||Convert.ToInt32(tile)!=native[0xd07e] ||
                                 !physical.fields.TryGetValue("related_obj2",out var cursor)||Convert.ToInt32(cursor)!=native.Word(0xd058),
                                 context+": reserved key door packed tile/script continuation differs.");

@@ -232,7 +232,7 @@ public sealed partial class ValidationRoot
         RemoveChild(root);
         root.Free();
 
-        var linkedNpcData = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot);
+        var linkedNpcData = LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot);
         string cipherHash = Convert.ToHexString(SHA256.HashData(
             linkedNpcData.XorCipher.ToArray())).ToLowerInvariant();
         string symbolHash = Convert.ToHexString(SHA256.HashData(

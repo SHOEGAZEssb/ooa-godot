@@ -125,7 +125,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateAgesDialoguePageBreaksRom()
     {
-        var tokay = new TokayInteractionDatabase();
+        var tokay = TokayInteractionDatabase.Shared;
         var gasha = GashaSpotDatabase.For(AgesGameContent.AssetRoot);
         (int Id, string Message, string Pause, string NextLine)[] cases =
         [

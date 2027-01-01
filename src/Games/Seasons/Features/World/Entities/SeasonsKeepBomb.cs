@@ -126,11 +126,11 @@ internal sealed partial class SeasonsKeepBomb : CannonBombRoomEntity, INativeBra
 
     public bool TryUseBracelet(Player player, Vector2I direction)
     {
-        int facing = CarriedObjectMotion.DirectionIndex(player.FacingVector);
+        int facing = OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector);
         if (_holder == player)
         {
             _throw.Begin(facing, direction == Vector2I.Zero ? 0xff :
-                CarriedObjectMotion.DirectionIndex(direction) * ObjectAngle.Right, RingEffects.UsesStrongThrow(player.Inventory));
+                OracleObjectMath.StrictCardinalDirectionIndex(direction) * ObjectAngle.Right, RingEffects.UsesStrongThrow(player.Inventory));
             player.EndCarriedObjectPose();
             return true;
         }
@@ -148,7 +148,7 @@ internal sealed partial class SeasonsKeepBomb : CannonBombRoomEntity, INativeBra
 
     private void CopyHeld(Vector2 xy, int height)
     {
-        Position = xy.Floor() + Position - Position.Floor();
+        Position = OracleObjectMath.CopyPositionHighRetainingFraction(xy, Position);
         _zFixed = (height << 8) | (_zFixed & 255);
         QueueRedraw();
     }
@@ -157,10 +157,9 @@ internal sealed partial class SeasonsKeepBomb : CannonBombRoomEntity, INativeBra
     {
         if (_holder != player) return;
         if (!player.IsCarryingObject) { Drop(); return; }
-        if (player.BraceletEntityOffset is Vector2I offset)
-            CopyHeld(new((byte)((int)player.Position.X + offset.X), (byte)(int)player.Position.Y), (sbyte)(player.EnemyContactZ + offset.Y));
-        else _throw.Hold(player.Position, player.EnemyContactZ, player.CarriedObjectAnimationFrame == 0 ? 2 : 3,
-            CarriedObjectMotion.DirectionIndex(player.FacingVector));
+        if (CarriedObjectMotion.ActiveLiftPose(player) is { } held)
+            CopyHeld(held.Position, held.ZHigh);
+        else _throw.Hold(player);
     }
 
     public void UpdateBraceletChild(Player player, bool frozen = false) => _throw.Update(_world.OnSoundRequested, frozen);

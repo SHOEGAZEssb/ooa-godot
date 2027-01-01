@@ -32,15 +32,8 @@ internal sealed class RopeRoomEntity
 
     public override void HandleLinkContact(Player player) => HandleNativeLinkContact(player, Entity.Record.DamageQuarters);
 
-    protected override bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition)
-    {
-        if (effect != CollisionEffect.SwordLowKnockback || !Entity.TakeSwitchHookHit(linkPosition, hook.HitDamage)) return false;
-        // enemyStandardUpdate initializes var3e=$01. Effect08 ORs that
-        // into item.var2a; it does not clear the item's collision-enable bit.
-        hook.NotifyObjectCollision();
-        CombatDescriptor.RequestSound(SoundId.SndDamageEnemy);
-        return true;
-    }
+    protected override bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition) =>
+        ApplyLowKnockbackSwitchHookContact(effect, hook, linkPosition, HookHitPublication.BeforeRecoil);
 
     public SeedCollisionResponse ApplySeedCollision(Rect2 bounds, Vector2 origin, SeedRecord seed,
         int collision, ICollection<RoomEntitySpawn> spawns) =>

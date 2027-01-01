@@ -5,7 +5,7 @@ internal sealed class TokayNpcRoomEntity(TokayCharacter npc, Action<TokayCharact
     : NpcCharacterRoomEntityAdapter(npc, npc.SetTransitionDrawOffset),
       IFixedRoomEntity, IRoomBlocker, ITalkTarget, IOrdinaryNpcEntity,
       IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze, IRoomEntityLifetime, INativeObjectGraphicsInitialization,
-      IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity, ITasNpcSlotState,
+      IScreenTransitionPreloadRoomEntity, IAlwaysUpdateDuringScreenTransitionRoomEntity, INativeNpcObservationSource,
       INativeInteractionSlotBinding
 {
     private bool _deleted;
@@ -65,7 +65,7 @@ internal sealed class TokayNpcRoomEntity(TokayCharacter npc, Action<TokayCharact
             UpdateFrame(frame, []);
     }
 
-    TasNpcSlotSnapshot? ITasNpcSlotState.CaptureNativeNpcSlot() =>
+    NativeNpcObservation? INativeNpcObservationSource.CaptureNativeNpcSlot() =>
         npc.Record.SubId is 0x0f or 0x10 && _scriptInitialized && Script is { } script
             ? new(1, OracleObjectPosition.FromPixels(script.PrecisePosition), true,
                 Counter1: script.NativeCounter1, ScriptCommandIndex: script.CurrentCommandIndex)

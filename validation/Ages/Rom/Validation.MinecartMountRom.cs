@@ -126,7 +126,7 @@ public sealed partial class ValidationRoot
                         jumpScratchVisits++;
                         if (rom[0xcc5c] is 0x81 or 0x82 && rom[0xd004] == 1)
                         {
-                            var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0];
+                            var physical = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0);
                             foreach(var (field,offset) in new (string,int)[] { ("var33",0x33),("visible_flags",0x1a),("collision_type",0x24) })
                                 FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[0xd000+offset],
                                     context+$": airborne cart Link's actual retained {field} differs: sampled={value ?? "missing"} clone={_runtimeState.ReadWramByte(0xd000+offset):x2} rom={rom[0xd000+offset]:x2} visibilityPublished={_player.NativeLinkVisibilityPublished} id={_player.NativeDispatchId} state={_player.NativeDispatchState}.");
@@ -135,7 +135,7 @@ public sealed partial class ValidationRoot
                     }
                     if (!bombchu && previousAir != 0 && rom[0xcc5c] == 0 && rom[0xcc2c] == 0xd0 && rom[0xd004] == 1)
                     {
-                        var physical=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0];
+                        var physical=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0);
                         foreach(var (field,offset) in new (string,int)[] { ("var33",0x33),("visible_flags",0x1a),("collision_type",0x24) })
                             FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=rom[0xd000+offset],
                                 context+$": landed cart Link's actual {field} {value}/{rom[0xd000+offset]:x2}.");
@@ -147,7 +147,7 @@ public sealed partial class ValidationRoot
                     FailIf(_player.PrecisePosition != expected || Field("_topDownAirZFixed") != z ||
                         _player.MinecartRideActive != (rom[0xcc2c] == 0xd1) ||
                         _player.HealthQuarters != rom[0xc6aa] ||
-                        CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008],
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008],
                         $"{context}: fixed Link XY/Z/ride/facing differs: runtime={_player.PrecisePosition}, native={expected}, Z={Field("_topDownAirZFixed")}/{z}, inAir=${rom[0xcc5c]:x2}, native cart=${rom[0xd100]:x2}/${rom[0xd104]:x2}, interaction=${rom[slot + 4]:x2}.");
                     if (cart.Mounting && rom[slot] != 0)
                         FailIf(rom[slot + 4] != 2 || cart.PushCounter != rom[slot + 6],
@@ -201,7 +201,7 @@ public sealed partial class ValidationRoot
                     // handlers return before replacing the D0 body registers.
                     _runtimeState.SetField("wScrollMode",8); rom[0xcd00]=8;
                     Step();
-                    var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                    var physical = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0).fields;
                     foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("collision_type",0x24),("var33",0x33) })
                         FailIf(!physical.TryGetValue(field,out var value) || Convert.ToInt32(value)!=rom[0xd000+offset],
                             $"Ages mounted scroll source must retain {field}.");

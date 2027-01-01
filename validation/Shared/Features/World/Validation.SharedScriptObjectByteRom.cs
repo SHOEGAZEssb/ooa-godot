@@ -71,10 +71,70 @@ public sealed partial class ValidationRoot
     }
 
     [Godot.IgnoreMember]
+    private void ValidatePhysicalSlotView(OracleGame game)
+    {
+        var memory = new OracleRuntimeState(game);
+        List<NativeObjectSlotBytes> slots =
+        [
+            new(memory, 0xd200), new(memory, 0xd600), new(memory, 0xd700), new(memory, 0xdb00)
+        ];
+        foreach (var pool in new[] { NativeObjectPool.Interaction, NativeObjectPool.Enemy, NativeObjectPool.Part })
+        foreach (int index in Enumerable.Range(0, 16))
+        {
+            var slot = NativeObjectSlotBytes.ForPool(memory, pool, index);
+            int expected = 0xd000 + index * 0x100 + (pool switch
+            {
+                NativeObjectPool.Interaction => 0x40, NativeObjectPool.Enemy => 0x80, _ => 0xc0
+            });
+            FailIf(slot.Address != expected || NativeObjectSlotBytes.AddressForPool(pool, index) != expected,
+                $"{game}: incorrect physical address for {pool}/{index}.");
+            if (index is 0 or 15) slots.Add(slot);
+        }
+        foreach (var slot in slots)
+        {
+            memory.SetWramByte(slot.Address - 1, 0xad);
+            if (slot.Address < 0xdfc0) memory.SetWramByte(slot.Address + 0x40, 0xbe);
+            for (int i = 0; i < 0x40; i++) slot.Write(i, i ^ 0xff);
+            slot.SetPosition(new Vector2(17.25f, 35.5f));
+            var source = new NativeObjectSlotBytes(memory, 0xd100);
+            source.SetPositionHighBytes(new Vector2(49, 65), 0x91);
+            slot.CopyPositionHighBytesFrom(source);
+            FailIf(slot.Position != new Vector2(49.25f, 65.5f) || slot.Read(0x0f) != 0x91 ||
+                slot.Read(0x0e) != (0x0e ^ 0xff), $"{game}: high-byte copy changed retained fractions.");
+            slot.Write(0x30, -1);
+            bool rejected = false;
+            try { slot.WriteChecked(0x30, 256); }
+            catch (OverflowException) { rejected = true; }
+            FailIf(!rejected || slot.Read(0x30) != 0xff, $"{game}: checked and wrapping writes differ.");
+            rejected = false;
+            try { slot.SetWord(0x3f, 0x1234); }
+            catch (ArgumentOutOfRangeException) { rejected = true; }
+            FailIf(!rejected || slot.Read(0x3f) != (0x3f ^ 0xff), $"{game}: partial word escaped its slot.");
+            slot.Clear();
+            for (int i = 0; i < 0x40; i++) FailIf(slot.Read(i) != 0, $"{game}: slot clear missed byte {i:x2}.");
+            FailIf(memory.ReadWramByte(slot.Address - 1) != 0xad ||
+                slot.Address < 0xdfc0 && memory.ReadWramByte(slot.Address + 0x40) != 0xbe,
+                $"{game}: physical slot clear touched a neighbor.");
+        }
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateSharedScriptObjectByteRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        {
+            var state = new NativeInteractionState(new OracleRuntimeState(game), 2);
+            for (int offset = 0x40; offset < 0x80; offset++) state[offset] = offset ^ 0xff;
+            state.Publish(NativeInteractionObservation.OamFlags);
+            state.InitializeHeader(0x84, 0x80);
+            FailIf(state[0x40] != 1 || state[0x41] != 0x84 || state[0x42] != 0x80 ||
+                !state.HasPublished(NativeInteractionObservation.OamFlags),
+                $"{game}: common interaction header changed identity or retained observation knowledge.");
+            for (int offset = 0x43; offset < 0x80; offset++)
+                FailIf(state[offset] != (offset ^ 0xff), $"{game}: common header cleared retained byte {offset:x2}.");
+            ValidatePhysicalSlotView(game);
             ValidateSharedScriptSoundDispatch(game);
+        }
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
         foreach (byte initial in new byte[] { 0xff, 0x00 })
         {
@@ -121,7 +181,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedRoomDarkeningSpeedRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool ages = game == OracleGame.Ages;
                 var session = root._gameplaySession!;
@@ -164,7 +224,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedPaletteMixRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var room = session.Rooms.CurrentRoom;
@@ -191,7 +251,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedCutscenePaletteTransferRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var memory = session.Rooms.RuntimeState;

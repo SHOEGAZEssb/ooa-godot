@@ -35,7 +35,7 @@ public sealed partial class ValidationRoot
                     "Stationary interaction effects must defer visibility and cue to their physical state-zero visit.");
                 void CheckPuffSlot()
                 {
-                    var slot=TasObjectSlots.Capture(root._gameplaySession!,player,true).Slots["interaction"][(at-0xd040)/256];
+                    var slot=TasObjectSlots.CaptureSlot(root._gameplaySession!,player,true, "interaction", (at-0xd040)/256);
                     foreach(var (field,offset) in new (string,int)[]{("enabled",0),("id",1),("subid",2),("state",4),
                         ("visible_flags",0x1a),("anim_counter",0x20),("anim_parameter",0x21)})
                     {

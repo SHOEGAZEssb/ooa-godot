@@ -5,7 +5,7 @@ namespace Oracles;
 internal sealed class MinecartCollisionRoomEntity(OracleRuntimeState memory, MinecartData data, int? restoredSlot = null)
     : INativeItemRoomEntity, IFixedRoomEntity, IRoomEntityLifetime, IScrollPersistentRoomEntity
 {
-    private int _address;
+    private NativeObjectSlotBytes? _slot;
     private bool _finished;
     public Node2D? PresentationNode => null;
     public int NativeItemId => ItemId.MinecartCollision;
@@ -16,12 +16,12 @@ internal sealed class MinecartCollisionRoomEntity(OracleRuntimeState memory, Min
     {
         get
         {
-            if (!_finished && _address != 0 && Read(0) == 0) _finished = true;
+            if (!_finished && _slot.HasValue && Read(0) == 0) _finished = true;
             return _finished;
         }
     }
-    public bool NativeInitializationPending => !Finished && (_address == 0 || Read(4) == 0);
-    internal int Address => _address;
+    public bool NativeInitializationPending => !Finished && (!_slot.HasValue || Read(4) == 0);
+    internal int Address => _slot?.Address ?? 0;
     internal bool CollisionEnabled => !Finished && (Read(0x24) & 0x80) != 0;
     internal int CollisionType => Read(0x24) & 0x7f;
     internal int Damage => -unchecked((sbyte)Read(0x28));
@@ -33,9 +33,9 @@ internal sealed class MinecartCollisionRoomEntity(OracleRuntimeState memory, Min
 
     public void BindNativeItemSlot(int page)
     {
-        if (_address != 0 || page is < 0xd7 or > 0xdb)
+        if (_slot.HasValue || page is < 0xd7 or > 0xdb)
             throw new InvalidOperationException($"ITEM $1d cannot bind page${page:x2}.");
-        _address = page << 8;
+        _slot = new NativeObjectSlotBytes(memory, page << 8);
         if (restoredSlot is { } saved)
         {
             if (page != saved || !CanReconstruct(memory, page, data))
@@ -65,14 +65,13 @@ internal sealed class MinecartCollisionRoomEntity(OracleRuntimeState memory, Min
         // the original tests the ID alone, including disabled D1 headers.
         if (memory.ReadWramByte(0xd101) != SpecialObjectId.Minecart)
         { ReleaseNativeItemSlot(); return; }
-        for (int offset = 0x0b; offset <= 0x0f; offset += 2)
-            Write(offset, memory.ReadWramByte(0xd100 + offset));
+        _slot!.Value.CopyPositionHighBytesFrom(new NativeObjectSlotBytes(memory, 0xd100));
     }
 
     public void ReleaseNativeItemSlot()
     {
-        if (_address != 0 && !_finished)
-            for (int offset = 0; offset < 0x40; offset++) Write(offset, 0);
+        if (_slot.HasValue && !_finished)
+            _slot.Value.Clear();
         _finished = true;
     }
     public void SetTransitionDrawOffset(Vector2 offset) { }
@@ -88,6 +87,6 @@ internal sealed class MinecartCollisionRoomEntity(OracleRuntimeState memory, Min
             memory.ReadWramByte(at + 0x27) == (data.Constant("collision-radii") & 15) &&
             memory.ReadWramByte(at + 0x28) == data.Constant("collision-damage");
     }
-    private int Read(int offset) => memory.ReadWramByte(_address + offset);
-    private void Write(int offset, int value) => memory.SetWramByte(_address + offset, checked((byte)value));
+    private int Read(int offset) => _slot!.Value.Read(offset);
+    private void Write(int offset, int value) => _slot!.Value.WriteChecked(offset, value);
 }

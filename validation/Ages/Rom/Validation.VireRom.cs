@@ -174,7 +174,7 @@ public sealed partial class ValidationRoot
                 foreach (var pair in parts.OccupiedSlots().Where(pair => pair.Entity is BossDeathExplosionRoomEntity))
                 {
                     int at = 0xd0c0 + pair.Index*256;
-                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][pair.Index];
+                    var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "part", pair.Index);
                     foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2) })
                         FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[at+offset],
                             $"Vire linked={linked}: original boss-death producer {field} differs at update {update}.");
@@ -183,7 +183,7 @@ public sealed partial class ValidationRoot
                 {
                     var drop = (ItemDropEffect)pair.Entity.Node;
                     int p = 0xd0c0+pair.Index*256;
-                    var fairySlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][pair.Index];
+                    var fairySlot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "part", pair.Index);
                     FailIf(!fairySlot.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[p],
                         $"Vire linked={linked} source fairy physical allocation differs at update {update}, slot {pair.Index}, subtype {drop.SubId}, published {enabled}/{parts.ReadPublishedEnabled(pair.Entity)}, ROM {rom[p]}, native id {rom[p+1]:x2}:{rom[p+2]:x2}, producer {(pair.Entity as ItemDropRoomEntity)?.AllocatedByGetFreePartSlot}.");
                     FailIf((int)drop.State != rom[p+4] || drop.ZFixed != unchecked((short)rom.Word(p+14)) ||

@@ -6,8 +6,7 @@ internal sealed class FamilyNpcScriptDatabase
 {
     public string AssetRoot { get; }
 
-    private readonly Dictionary<string, IReadOnlyList<CutsceneCommand>> _scripts =
-        new(StringComparer.Ordinal);
+    private readonly IReadOnlyDictionary<string, IReadOnlyList<CutsceneCommand>> _scripts;
     private readonly Dictionary<int, string> _texts = new();
     private readonly Dictionary<int, string> _animations = new();
     private readonly Dictionary<(int Id, int Index), string> _actorScripts = new();
@@ -16,13 +15,8 @@ internal sealed class FamilyNpcScriptDatabase
     {
         AssetRoot = assetRoot;
 
-        GeneratedTable texts = GeneratedTable.Load(
-            AssetRoot + "cutscenes/family_npc_texts.tsv",
-            new GeneratedTableSchema("family script texts",
-                GeneratedTableKeySemantics.Unique,
-                ["text-id", "utf8-base64"], ["text-id"], headerRequired: true));
-        foreach (GeneratedTableRow row in texts.Rows)
-            _texts.Add(row.HexWord(0), row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(AssetRoot + "cutscenes/family_npc_texts.tsv",
+            "family script texts", _texts, textColumn: "utf8-base64");
 
         GeneratedTable animations = GeneratedTable.Load(
             AssetRoot + "cutscenes/family_npc_animations.tsv",
@@ -42,7 +36,9 @@ internal sealed class FamilyNpcScriptDatabase
         {
             var program = CutsceneCommandCatalog.Load(AssetRoot + "cutscenes/past_bipin_commands.tsv");
             ValidatePastBipin(program);
-            _scripts.Add("bipinScript3", program);
+            var agesScripts = new Dictionary<string, IReadOnlyList<CutsceneCommand>>(_scripts, StringComparer.Ordinal);
+            agesScripts.Add("bipinScript3", program);
+            _scripts = agesScripts;
         }
 
         GeneratedTable actorScripts = GeneratedTable.Load(

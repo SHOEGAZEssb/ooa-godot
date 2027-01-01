@@ -63,7 +63,7 @@ public sealed partial class ValidationRoot
                     $"{game}: Link's initial object visit must publish visibility.");
                 FailIf(player.NativeDamageAccumulator != native[0xd029],
                     $"{game}: Link state00 must initialize fractional damage.");
-                var captured = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                var captured = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                 FailIf(!player.NativeLinkCollisionRadiiPublished ||
                     captured.fields["collision_radius_y"] is not int radiusY || radiusY != native[0xd026] ||
                     captured.fields["collision_radius_x"] is not int radiusX || radiusX != native[0xd027],
@@ -98,7 +98,7 @@ public sealed partial class ValidationRoot
                         app.Step(1, Vector2.Zero, batched: batched);
                         native[0xcc00] = unchecked((byte)session.Entities.FrameCounter);
                         native.Call(game == OracleGame.Ages ? LinkCollisionRom.Invincibility : 0x4237, bank: 5);
-                        var physical = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                        var physical = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                         FailIf(unchecked((byte)(int)player.InvincibilityFrames) != native[0xd02b] ||
                             physical.fields["oam_flags_backup"] is not int liveBackup || liveBackup != native[0xd01b] ||
                             physical.fields["oam_flags"] is not int liveFlags || liveFlags != native[0xd01c] ||

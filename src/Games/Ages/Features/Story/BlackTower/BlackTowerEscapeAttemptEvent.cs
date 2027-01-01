@@ -69,8 +69,8 @@ internal sealed class BlackTowerEscapeAttemptEvent(RoomEventContext context,Acti
                 if(shake!=1)
                 {
                     if(((shake-1)&0x1f)!=0)return;
-                    int direction=CarriedObjectMotion.DirectionIndex(context.Player.FacingVector);
-                    context.Player.Face(((direction>>1)^direction)%2==0?Direction(direction^2):Direction(direction^1));return;
+                    int direction=OracleObjectMath.StrictCardinalDirectionIndex(context.Player.FacingVector);
+                    context.Player.Face(((direction>>1)^direction)%2==0?OracleObjectMath.StrictDirectionVector(direction^2):OracleObjectMath.StrictDirectionVector(direction^1));return;
                 }
                 if(!context.Entities.InteractionSlotAvailable)return;
                 context.Entities.TryCreateExclamation(context.Player.Position-new Vector2(0,16),30);
@@ -95,14 +95,13 @@ internal sealed class BlackTowerEscapeAttemptEvent(RoomEventContext context,Acti
             default:throw new NotSupportedException($"miscCutscenes.s:func_03_7cb7 state ${State:x2}.");
         }
     }
-    private void ForceMovement(int parameter)=>context.Player.RequestNativeForcedMovement(parameter,16,CarriedObjectMotion.DirectionIndex(context.Player.FacingVector));
+    private void ForceMovement(int parameter)=>context.Player.RequestNativeForcedMovement(parameter,16,OracleObjectMath.StrictCardinalDirectionIndex(context.Player.FacingVector));
     private void Rumble()
     {
         int shake=context.Entities.ScreenShakeCounter;
         if((shake&15)==0)context.Sound.PlaySound(SoundId.SndRumble);
         if(shake==0)context.Entities.BeginScreenShake(255);
     }
-    private static Vector2I Direction(int direction)=>direction switch {0=>Vector2I.Up,1=>Vector2I.Right,2=>Vector2I.Down,3=>Vector2I.Left,_=>throw new ArgumentOutOfRangeException(nameof(direction))};
     public void UpdateFrame() {}
     public void Cancel()
     {

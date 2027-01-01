@@ -19,7 +19,6 @@ internal sealed partial class BubbleCharacter : EnemyCharacter
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room, Vector2 position,
         OracleRandom random, OracleRuntimeState runtime)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         _random = random;
         _runtime = runtime;

@@ -25,7 +25,7 @@ internal partial class DungeonKeyUseEffect : FixedEffectNode2D
     internal int Graphic { get; private set; }
     private int _renderPalette;
     internal int NativeRenderOamFlags =>
-        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(InteractionId.DungeonKeySprite, Graphic - 0x42) & 0xf8) | _renderPalette;
+        InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(InteractionId.DungeonKeySprite, Graphic - 0x42, _renderPalette);
     // interactionInitGraphics loads the first parameter in state0. States1/2
     // never call interactionAnimate, so that byte stays until deletion.
     internal int AnimationParameter => Initialized ? _initialAnimationParameter : 0;

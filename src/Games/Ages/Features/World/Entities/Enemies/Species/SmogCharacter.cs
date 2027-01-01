@@ -7,12 +7,11 @@ internal sealed partial class SmogCharacter : EnemyCharacter
 {
     internal override bool InitializationPending => State == 0;
 
-    private readonly SmogFireTimer _fireTimer = new(new SmogFireTimerDatabase());
+    private readonly SmogFireTimer _fireTimer = new(SmogFireTimerDatabase.Shared);
     private SmogWallMovement? _wall;
     private int _phase;
     private ImportedEnemyDefinition? _record;
     private bool _dying;
-    internal int NativeInitialRandom { get; private set; }
     private Func<int, byte>? _roomCollision;
     private OracleObjectPosition _largePosition;
     internal int LargeSubstate { get; private set; }
@@ -58,7 +57,6 @@ internal sealed partial class SmogCharacter : EnemyCharacter
 
     internal void InitializeRoomSentinel(ImportedEnemyDefinition record, int subid, Vector2 position)
     {
-        AssetRoot = record.AssetRoot;
         if (record.Id != AgesEnemyId.Smog || subid is not (5 or 6))
             throw new NotSupportedException($"Smog room initialization requires subid$05/$06, got ${subid:x2}.");
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: true);
@@ -88,7 +86,6 @@ internal sealed partial class SmogCharacter : EnemyCharacter
 
     internal void InitializeIntro(ImportedEnemyDefinition record, int subid, Vector2 position)
     {
-        AssetRoot = record.AssetRoot;
         if (record.Id != AgesEnemyId.Smog || subid is not (0 or 1))
             throw new NotSupportedException($"smog_state_uninitialized subid${subid:x2}: only intro forms are represented by InitializeIntro.");
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: true);
@@ -100,28 +97,26 @@ internal sealed partial class SmogCharacter : EnemyCharacter
     internal void InitializeSmallCloud(ImportedEnemyDefinition record, int subid, int phase,
         Vector2 position, int direction, Func<int, byte> collision)
     {
-        AssetRoot = record.AssetRoot;
         if (record.Id != AgesEnemyId.Smog || subid is not (2 or 0x82) || phase is < 0 or > 3)
             throw new NotSupportedException($"smog_state_uninitialized subid${subid:x2}, phase${phase:x2}: small-cloud initialization requires $02/$82 and phase0-3.");
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: true);
         _record = record; _dying = false;
         SubId = subid; _phase = phase; State = 0; Counter2 = 0; Visible = false; ContactFlags = 0; CollisionMode = EnemyCollisionMode.Smog;
         _collisionEnabled = true; Speed = 0;
-        _wall = new(new SmogWallDatabase(), subid, OracleObjectPosition.FromPixels(position), direction, collision, MovementVelocity);
+        _wall = new(SmogWallDatabase.Shared, subid, OracleObjectPosition.FromPixels(position), direction, collision, MovementVelocity);
         _roomCollision = collision;
     }
 
     internal void InitializeMergedCloud(ImportedEnemyDefinition record, int subid, int phase,
         Vector2 position, int direction, Func<int, byte> collision)
     {
-        AssetRoot = record.AssetRoot;
         if (record.Id != AgesEnemyId.Smog || subid is not (3 or 0x83) || phase is < 0 or > 3)
             throw new NotSupportedException($"smog_state_uninitialized merged subid${subid:x2}, phase${phase:x2} is not represented.");
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: true);
         _record = record; _dying = false;
         SubId = subid; _phase = phase; State = 0; Counter2 = 5; Visible = false; ContactFlags = 0; CollisionMode = EnemyCollisionMode.Smog;
         _collisionEnabled = false; Speed = 0;
-        _wall = new(new SmogWallDatabase(), subid, OracleObjectPosition.FromPixels(position), direction, collision, MovementVelocity);
+        _wall = new(SmogWallDatabase.Shared, subid, OracleObjectPosition.FromPixels(position), direction, collision, MovementVelocity);
         _roomCollision = collision; LargeSubstate = 0; Counter1 = 0; Angle = ObjectAngle.Up;
     }
 
@@ -228,7 +223,7 @@ internal sealed partial class SmogCharacter : EnemyCharacter
                 SetCollisionRadii(record.RadiusX,record.RadiusY);
                 CollisionMode = EnemyCollisionMode.Smog; _collisionEnabled = true;
                 RestartAnimation(0);
-                NativeInitialRandom = nextRandom() & 255; // Enemy.var3d; var3e = 1.
+                _ = nextRandom(); // consume the standard state0 RNG draw; Smog never reads var3d.
                 dispatchHandler();
             }
             else if ((ContactFlags & ObjectCollisionFlags.JustHit) != 0) dispatchHandler();

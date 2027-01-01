@@ -52,7 +52,7 @@ public sealed partial class ValidationRoot
                 bool active=GodotObject.IsInstanceValid(actor)&&actor.Active;
                 if (active && (native[at+0x1a]&0x80) != 0)
                 {
-                    var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][(at-0xd040)/256].fields;
+                    var fields = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", (at-0xd040)/256).fields;
                     FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=native[at+0x1c],
                         $"Poe actual renderer palette {palette}/{native[at+0x1c]}.");
                 }
@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
             var native=new SomariaRom(_saveData,_random.CaptureState(),_currentRoom,0,40,24);
             int at=0xd040+_entities.InteractionSlot(actor)*256;
             native[at]=1;native[at+1]=0x69;native[at+11]=64;native[at+13]=80;native.AdvanceInteractions();
-            var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][(at-0xd040)/256].fields;
+            var fields = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", (at-0xd040)/256).fields;
             FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette) != native[at+0x1c],
                 $"Rafton actual initialized render palette {palette}/{native[at+0x1c]}.");
 

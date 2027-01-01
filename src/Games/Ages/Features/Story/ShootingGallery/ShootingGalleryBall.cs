@@ -23,15 +23,9 @@ internal sealed partial class ShootingGalleryBall : TransitionOffsetNode2D
     private int _speed;
     private int _collisionCounter;
 
-    private int _nativeVisibleFlags;
-    internal int NativeVisibleFlags => _nativeVisibleFlags;
+    internal int NativeVisibleFlags => _state != ShootingGalleryBallState.Initializing && Visible ? 0x81 : 0;
     internal int NativeRenderOamFlags =>
-        (PartGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x38) & 0xf8) | _record.BallPalette;
-    internal override void ClearNativeScrollVisibility()
-    {
-        _nativeVisibleFlags = 0;
-        base.ClearNativeScrollVisibility();
-    }
+        PartGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(0x38, _record.BallPalette);
     internal bool Finished { get; private set; }
     internal ShootingGalleryBallState State => _state;
     internal int Angle => _angle;
@@ -104,7 +98,6 @@ internal sealed partial class ShootingGalleryBall : TransitionOffsetNode2D
         {
             case ShootingGalleryBallState.Initializing:
                 _state = ShootingGalleryBallState.Incoming;
-                _nativeVisibleFlags = 0x81;
                 Visible = true;
                 _angle = _record.BallAngle;
                 QueueRedraw();

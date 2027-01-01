@@ -323,7 +323,7 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
         _direction = direction;
         // the cutscene's setLinkDirection writes both wLinkObjectIndex and
         // w1Link; ordinary func_410d position synchronization does not.
-        player.Face(DirectionVector(direction));
+        player.Face(OracleObjectMath.StrictDirectionVector(direction));
     }
 
     private void CopyRaftwreckPosition(Vector2 position)
@@ -336,7 +336,7 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
 
     internal void FinishRaftwreck(Player player)
     {
-        Vector2 linkPosition = _precisePosition.Floor() + player.PrecisePosition - player.PrecisePosition.Floor();
+        Vector2 linkPosition = OracleObjectMath.CopyPositionHighRetainingFraction(_precisePosition, player.PrecisePosition);
         int direction = _direction;
         _cutsceneControlled = false;
         // interactionCode9b clears bit 1 only. The room load, not the
@@ -358,7 +358,7 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
         CompanionRuntimeState.SetLastAnimalMountPosition(_saveData, pixels);
         CompanionRuntimeState.Remember(
             _runtime, SpecialObjectId.Raft, _owner.ActiveRoom.Group, _owner.ActiveRoom.Id, pixels);
-        player.SetLocalRespawnPosition(pixels, DirectionVector(_direction));
+        player.SetLocalRespawnPosition(pixels, OracleObjectMath.StrictDirectionVector(_direction));
     }
 
     private int CalculateRaftWalls()
@@ -456,7 +456,7 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
         // but does not overwrite wRememberedCompanion until a later dismount.
         Vector2 pixels = OracleObjectMath.ToPixelPosition(position);
         CompanionRuntimeState.SetLastAnimalMountPosition(_saveData, pixels);
-        player.SetLocalRespawnPosition(pixels, DirectionVector(_direction));
+        player.SetLocalRespawnPosition(pixels, OracleObjectMath.StrictDirectionVector(_direction));
     }
 
     private static int AngleForInput(Vector2 input)
@@ -471,12 +471,7 @@ internal sealed partial class RaftRoomEntity : TransitionOffsetNode2D,
         };
     }
 
-    private static Vector2I DirectionVector(int direction) => direction switch
-    {
-        0 => Vector2I.Up, 1 => Vector2I.Right,
-        2 => Vector2I.Down, 3 => Vector2I.Left,
-        _ => throw new ArgumentOutOfRangeException(nameof(direction))
-    };
+
 }
 
 internal sealed record RaftSpawn(Vector2 Position, int Direction, int Group, int Room) : RoomEntitySpawn;

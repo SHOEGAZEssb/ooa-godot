@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
                     int at = active.Single();
                     if ((native[at + 0x1a] & 0x80) != 0)
                     {
-                        var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(at - 0xd040) / 256];
+                        var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (at - 0xd040) / 256);
                         FailIf(!physical.fields.TryGetValue("oam_flags", out var palette) || Convert.ToInt32(palette) != native[at + 0x1c],
                             "The actual era banner draw palette differs.");
                     }

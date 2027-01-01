@@ -31,8 +31,8 @@ internal sealed class SwordEnemyRoomEntity : CombatEnemyRoomEntityAdapter<SwordE
             swordSlotAvailable: !initializing || _freePartSlot(), frameCounter: frame.Counter);
         if (initializing && Entity.State != SwordEnemyState.Uninitialized)
             spawns.Add(new EnemySwordSpawn(Entity, CombatDescriptor.RequestSound, () => !IsSeedBurning));
-        if (Entity.BurnKilled && CombatDescriptor.Combat.CreateDeathPuff() is { } puff)
-            spawns.Add(puff with { DecrementsRoomCount = CombatDescriptor.CountsAsEnemy });
+        if (Entity.BurnKilled)
+            QueueCountedDeathPuff(spawns);
     }
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns) =>

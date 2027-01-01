@@ -7,8 +7,7 @@ internal sealed class GoronCaveEvent(RoomEventContext context) : IRoomEvent, IRo
     IUpdatesDuringDialogueRoomEvent
 {
     internal RoomEventContext Context => context;
-    internal GoronCaveDatabase Database => Source;
-    private static readonly GoronCaveDatabase Source = new();
+    internal GoronCaveDatabase Database => GoronCaveDatabase.Shared;
     internal System.Func<int,System.Action<bool>,bool>? OpenSecretMenu { get; set; }
     private readonly List<GoronCaveScriptHost> _actors = new();
     private GroundTreasurePickup? _bombFlower, _prizeTreasure;

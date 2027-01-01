@@ -169,7 +169,7 @@ public sealed partial class ValidationRoot
                         $"position {trap.Position}/{new Vector2(native.Word(slot + 12) / 256f, native.Word(slot + 10) / 256f)}; HP {player.HealthQuarters}/{native.ReadNativeByte(hpAddress)}.");
                     if (pending)
                     {
-                        var link = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                        var link = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                         FailIf(!link.fields.TryGetValue("var2a", out var contact) ||
                             Convert.ToInt32(contact) != native[0xd02a],
                             $"{game}: trap actual incoming reaction mask {contact}/{native[0xd02a]}.");

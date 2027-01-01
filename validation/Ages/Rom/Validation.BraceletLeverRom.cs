@@ -23,7 +23,7 @@ public sealed partial class ValidationRoot
                 _runtimeState.SetWramByte(0xccab,pull); native[0xccab] = pull;
                 _entities.DispatchScrollingObjects(_player);
                 native.AdvanceInteractions();
-                var capture = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot];
+                var capture = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slot);
                 FailIf(lava.State != 1 || native[address+4] != 1 ||
                     capture.occupied != true || !capture.fields.ContainsKey("counter2") ||
                     Convert.ToInt32(capture.fields["counter2"]) != native[address+7],

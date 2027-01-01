@@ -11,7 +11,7 @@ internal sealed class SeasonsDungeonScriptDispatch
 
     internal SeasonsDungeonScriptDispatch(string root)
     {
-        _programs = CutsceneCommandCatalog.LoadPrograms(root + "cutscenes/dungeon_scripts.tsv");
+        _programs = new(CutsceneCommandCatalog.LoadPrograms(root + "cutscenes/dungeon_scripts.tsv"), StringComparer.Ordinal);
         foreach (var program in CutsceneCommandCatalog.LoadPrograms(root + "cutscenes/disappearing_chest.tsv"))
             _programs.Add(program.Key, program.Value);
         var statues = GeneratedTable.Load(root + "objects/poison_moth_statues.tsv",

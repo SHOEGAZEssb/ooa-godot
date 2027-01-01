@@ -399,8 +399,7 @@ public sealed partial class ValidationRoot
                     round < record.Rounds &&
                     (controller.State != 1 ||
                         controller.Counter != record.BetweenRoundDelay ||
-                        session.Score != 0 ||
-                        session.PendingResult != -1),
+                        session.Score != 0 || controller.ResultActive),
                     $"Gallery miss result {round} did not return to the " +
                     "exact 20-update between-round delay.");
             }

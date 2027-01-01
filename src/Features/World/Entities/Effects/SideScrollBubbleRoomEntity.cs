@@ -25,8 +25,7 @@ internal sealed partial class SideScrollBubbleRoomEntity : TransitionOffsetNode2
     internal int TurnCounter => _counter;
     internal bool Initialized => _initialized;
     internal int NativeSpeed => _definition.Speed;
-    internal int NativeRenderOamFlags => (InteractionGraphicsHeaders.For(AssetRoot)
-        .GetInitialOamFlags(0x91,0) & 0xf8) | _definition.Palette;
+    internal int NativeRenderOamFlags => InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(0x91,0, _definition.Palette);
     internal int NativeTurnStep => unchecked((byte)_turnStep);
     internal int NativeVisibleFlags => Visible ? 0x80 | ObjectDrawPriority.ToVisibleBucket(ZIndex) : 0;
     internal int TurnsRemaining => _turns;

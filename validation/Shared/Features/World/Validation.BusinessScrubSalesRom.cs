@@ -138,7 +138,7 @@ public sealed partial class ValidationRoot
                             new Vector2(rom[childAddress+0x0d],rom[childAddress+0x0b]),
                             new Vector2(512, 0),childAddress);
                         entities.ApplyNativeScrollDrawBoundary();
-                        var physical=TasObjectSlots.Capture(session,root._scene.Player,true).Slots["interaction"][15];
+                        var physical=TasObjectSlots.CaptureSlot(session,root._scene.Player,true, "interaction", 15);
                         FailIf(expected!=0 || child.Visible || child.NativeDrawFlags!=expected ||
                             !physical.fields.TryGetValue("visible_flags",out var flags) || Convert.ToInt32(flags)!=expected,
                             at+": outgoing bush must clear its own native visible byte without retiring physical allocation.");

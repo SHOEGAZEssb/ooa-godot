@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateColoredCubeGraphicsRom()
     {
-        WithGameplayCheckpoint(OracleGame.Ages, (root, _) =>
+        WithGameplayCheckpoint(OracleGame.Ages, root =>
         {
             var session = root._gameplaySession!;
             var rooms = session.Rooms;
@@ -87,7 +87,7 @@ public sealed partial class ValidationRoot
             cube.UpdateFrame(new(_player, _entities.FrameCounter, false, null), spawns);
             FailIf(cube.CollisionRadius != native[slot + 0x26] || cube.CollisionRadius != native[slot + 0x27],
                 "Cube endpoint must use the initialized ROM collision radius in both axes.");
-            var captured = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][_entities.InteractionSlot(cube)];
+            var captured = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", _entities.InteractionSlot(cube));
             foreach (var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4),
                 ("direction",8),("counter1",6),("counter2",7),("anim_counter",0x20) })
                 FailIf(!captured.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[slot+offset],

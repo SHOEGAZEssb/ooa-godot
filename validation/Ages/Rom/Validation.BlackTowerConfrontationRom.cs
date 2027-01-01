@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
                 foreach (var sword in _entities.EntityAdapters<LinkedSwordRoomEntity>())
                 {
                     int address = 0xd040 + slots.RequireIndex(sword) * 256;
-                    var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slots.RequireIndex(sword)];
+                    var physical = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slots.RequireIndex(sword));
                     foreach (var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("state",4) })
                         FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[address+offset],
                             $"Black Tower linked sword {field} differs update {update}.");

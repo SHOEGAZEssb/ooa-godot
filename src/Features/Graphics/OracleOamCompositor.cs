@@ -11,25 +11,8 @@ internal static class OracleOamCompositor
         Color[]? paletteOverride = null,
         bool sourceGrayscaleInverted = true,
         int sourceOffset = 0)
-    {
-        OamFrame frame = OracleGraphicsCache.GetOrCreateOamFrame(
-            source,
-            encodedOam,
-            tileBase,
-            basePalette,
-            sourceOffset,
-            paletteOverride,
-            paletteOverrides: null,
-            sourceGrayscaleInverted,
-            CompositionMode.Fixed32,
-            () => new OamFrame(
-                BuildOamTextureUncached(
-                    source, encodedOam, tileBase, basePalette,
-                    paletteOverride, paletteOverrides: null,
-                    sourceGrayscaleInverted, sourceOffset),
-                new Vector2(-16, -16)));
-        return frame.Texture;
-    }
+        => new OamFrameSource(source, encodedOam, tileBase, sourceGrayscaleInverted,
+            sourceOffset, CompositionMode.Fixed32).Compose(basePalette, paletteOverride).Texture;
 
     internal static Texture2D BuildOamTextureWithPaletteOverrides(
         Image source,
@@ -39,37 +22,8 @@ internal static class OracleOamCompositor
         IReadOnlyDictionary<int, Color[]> paletteOverrides,
         bool sourceGrayscaleInverted = true,
         int sourceOffset = 0)
-    {
-        OamFrame frame = OracleGraphicsCache.GetOrCreateOamFrame(
-            source,
-            encodedOam,
-            tileBase,
-            basePalette,
-            sourceOffset,
-            paletteOverride: null,
-            paletteOverrides,
-            sourceGrayscaleInverted,
-            CompositionMode.Fixed32,
-            () => new OamFrame(
-                BuildOamTextureUncached(
-                    source, encodedOam, tileBase, basePalette,
-                    paletteOverride: null, paletteOverrides,
-                    sourceGrayscaleInverted, sourceOffset),
-                new Vector2(-16, -16)));
-        return frame.Texture;
-    }
-
-    internal static Texture2D BuildOamTextureUncachedForValidation(
-        Image source,
-        string encodedOam,
-        int tileBase,
-        int basePalette,
-        Color[]? paletteOverride = null,
-        bool sourceGrayscaleInverted = true,
-        int sourceOffset = 0) => BuildOamTextureUncached(
-            source, encodedOam, tileBase, basePalette,
-            paletteOverride, paletteOverrides: null, sourceGrayscaleInverted,
-            sourceOffset);
+        => new OamFrameSource(source, encodedOam, tileBase, sourceGrayscaleInverted,
+            sourceOffset, CompositionMode.Fixed32).Compose(basePalette, paletteOverrides: paletteOverrides).Texture;
 
     private static Texture2D BuildOamTextureUncached(
         Image source,
@@ -105,24 +59,8 @@ internal static class OracleOamCompositor
         bool sourceGrayscaleInverted,
         int sourceOffset = 0)
     {
-        OamFrame frame = OracleGraphicsCache.GetOrCreateOamFrame(
-            source,
-            encodedOam,
-            tileBase,
-            basePalette,
-            sourceOffset,
-            paletteOverride,
-            paletteOverrides: null,
-            sourceGrayscaleInverted,
-            CompositionMode.Positioned,
-            () =>
-            {
-                (Texture2D texture, Vector2 offset) = BuildPositionedOamTextureUncached(
-                    source, encodedOam, tileBase, basePalette,
-                    paletteOverride, paletteOverrides: null,
-                    sourceGrayscaleInverted, sourceOffset);
-                return new OamFrame(texture, offset);
-            });
+        var frame = new OamFrameSource(source, encodedOam, tileBase, sourceGrayscaleInverted,
+            sourceOffset, CompositionMode.Positioned).Compose(basePalette, paletteOverride);
         return (frame.Texture, frame.Offset);
     }
 
@@ -136,53 +74,23 @@ internal static class OracleOamCompositor
             bool sourceGrayscaleInverted = true,
             int sourceOffset = 0)
     {
-        OamFrame frame = OracleGraphicsCache.GetOrCreateOamFrame(
-            source,
-            encodedOam,
-            tileBase,
-            basePalette,
-            sourceOffset,
-            paletteOverride: null,
-            paletteOverrides,
-            sourceGrayscaleInverted,
-            CompositionMode.Positioned,
-            () =>
-            {
-                (Texture2D texture, Vector2 offset) =
-                    BuildPositionedOamTextureUncached(
-                        source, encodedOam, tileBase, basePalette,
-                        paletteOverride: null, paletteOverrides,
-                        sourceGrayscaleInverted, sourceOffset);
-                return new OamFrame(texture, offset);
-            });
+        var frame = new OamFrameSource(source, encodedOam, tileBase, sourceGrayscaleInverted,
+            sourceOffset, CompositionMode.Positioned).Compose(basePalette, paletteOverrides: paletteOverrides);
         return (frame.Texture, frame.Offset);
     }
 
-    internal static (Texture2D Texture, Vector2 Offset)
-        BuildPositionedOamTextureUncachedForValidation(
-            Image source,
-            string encodedOam,
-            int tileBase,
-            int basePalette,
-            Color[]? paletteOverride,
-            bool sourceGrayscaleInverted,
-            int sourceOffset = 0) => BuildPositionedOamTextureUncached(
-                source, encodedOam, tileBase, basePalette,
-                paletteOverride, paletteOverrides: null,
-                sourceGrayscaleInverted, sourceOffset);
-
-    internal static (Texture2D Texture, Vector2 Offset)
-        BuildPositionedOamTextureWithPaletteOverridesUncachedForValidation(
-            Image source,
-            string encodedOam,
-            int tileBase,
-            int basePalette,
-            IReadOnlyDictionary<int, Color[]> paletteOverrides,
-            bool sourceGrayscaleInverted = true,
-            int sourceOffset = 0) => BuildPositionedOamTextureUncached(
-                source, encodedOam, tileBase, basePalette,
-                paletteOverride: null, paletteOverrides,
-                sourceGrayscaleInverted, sourceOffset);
+    // Cache misses compose the same immutable frame source as the cached key.
+    internal static OamFrame ComposeUncached(OamFrameSource frame, int palette,
+        Color[]? paletteOverride, IReadOnlyDictionary<int, Color[]>? paletteOverrides)
+    {
+        var (source, oam, tileBase, inverted, sourceOffset, mode) = frame;
+        if (mode == CompositionMode.Fixed32)
+            return new(BuildOamTextureUncached(source, oam, tileBase, palette,
+                paletteOverride, paletteOverrides, inverted, sourceOffset), new(-16, -16));
+        var (texture, offset) = BuildPositionedOamTextureUncached(source, oam, tileBase, palette,
+            paletteOverride, paletteOverrides, inverted, sourceOffset);
+        return new(texture, offset);
+    }
 
     private static (Texture2D Texture, Vector2 Offset) BuildPositionedOamTextureUncached(
         Image source,
@@ -334,6 +242,15 @@ internal static class OracleOamCompositor
     {
         return new Color(red / 31.0f, green / 31.0f, blue / 31.0f);
     }
+}
+
+// Shared immutable composition input, not a playback cursor or mutable palette.
+internal readonly record struct OamFrameSource(Image Source, string EncodedOam, int TileBase,
+    bool SourceGrayscaleInverted, int SourceOffset, CompositionMode Mode)
+{
+    internal OamFrame Compose(int palette, Color[]? paletteOverride = null,
+        IReadOnlyDictionary<int, Color[]>? paletteOverrides = null) =>
+        OracleGraphicsCache.GetOrCreateOamFrame(this, palette, paletteOverride, paletteOverrides);
 }
 
 internal readonly record struct OamFrame(Texture2D Texture, Vector2 Offset);

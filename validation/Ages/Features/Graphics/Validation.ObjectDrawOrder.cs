@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
                 FailIf(npc.NativeDrawFlags!=0, $"{game}: scroll rejection must clear the full visible byte.");
             }
             finally{npc.Free();}
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var player = root._scene.Player;
                 var memory = root._gameplaySession!.Rooms.RuntimeState;

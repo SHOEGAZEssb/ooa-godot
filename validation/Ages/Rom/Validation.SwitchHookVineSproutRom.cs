@@ -47,7 +47,7 @@ public sealed partial class ValidationRoot
                 vine.UpdateFrame(new(_player, update, false, null), []);
                 rom.Update(update++, _player.Position);
                 int page = _entities.EnemySlots.IndexOf(vine);
-                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][page];
+                var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", page);
                 FailIf(!captured.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[address],
                     $"Vine actual allocation retained through hook update {update} differs.");
                 FailIf(vine.NativeState != rom[address + 4] || vine.NativeSubstate != rom[address + 5] ||

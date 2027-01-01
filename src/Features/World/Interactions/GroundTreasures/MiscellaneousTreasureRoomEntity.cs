@@ -64,12 +64,8 @@ internal sealed class MiscellaneousTreasureRoomEntity : NativeNpcRoomEntity, ISc
     public override NpcCharacter? FindTalkTarget(Player player) => null;
 
     ScreenTransitionPresentation IScreenTransitionPreloadRoomEntity.PrepareForScreenTransition(
-        Player? player, ICollection<RoomEntitySpawn> spawns)
-    {
-        if (NativeInitializationPending && player is not null)
-            UpdateFrame(new(player, _entities.FrameCounter, false, null), spawns);
-        return Npc.Visible ? ScreenTransitionPresentation.Visible : ScreenTransitionPresentation.Hidden;
-    }
+        Player? player, ICollection<RoomEntitySpawn> spawns) =>
+        PrepareNativeScrollInitialization(player, _entities.FrameCounter, spawns);
 }
 
 internal sealed class MiscellaneousTreasureScriptHost(

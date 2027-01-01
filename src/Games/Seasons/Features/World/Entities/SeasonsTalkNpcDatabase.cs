@@ -27,7 +27,7 @@ internal sealed class SeasonsTalkNpcDatabase
                 _ = row.RequiredString(2);
                 return row.RequiredString(1).Split(',').Select(value => Convert.ToByte(value, 16)).ToArray();
             }));
-    private readonly Dictionary<string, IReadOnlyList<CutsceneCommand>> _scripts = CutsceneCommandCatalog.LoadPrograms(Root + "npcs/commands.tsv");
+    private readonly IReadOnlyDictionary<string, IReadOnlyList<CutsceneCommand>> _scripts = CutsceneCommandCatalog.LoadPrograms(Root + "npcs/commands.tsv");
 
     internal SeasonsTalkNpcDatabase()
     {

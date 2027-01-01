@@ -6,6 +6,32 @@ public sealed partial class ValidationRoot
     private void ValidateSeasonsRodSwingRom()
     {
         var rom = ValidationRom.LoadCleanUs(OracleGame.Seasons);
+        // The bank-7 selector is shared by Cane and Rod. Check all encoded
+        // parameters, including high-bit aliases, and all four directions.
+        var agesRom = ValidationRom.LoadCleanUs(OracleGame.Ages);
+        var caneData = new SomariaSwingDatabase();
+        var rodData = new RodOfSeasonsDatabase();
+        for (int parameter = 0; parameter < 256; parameter++)
+        for (int direction = 0; direction < 4; direction++)
+        {
+            int low = parameter & 0x1f;
+            if (low >= 24)
+            {
+                bool caneRejected = false, rodRejected = false;
+                try { _ = caneData.Select(parameter, direction); } catch (NotSupportedException) { caneRejected = true; }
+                try { _ = LinkItemDatabase.SwingableItemPose(rodData.Table("swing"), parameter, direction, "ITEM$07"); }
+                catch (NotSupportedException) { rodRejected = true; }
+                FailIf(!caneRejected || !rodRejected, "Unbound native swing selector must reject in both games.");
+                continue;
+            }
+            int index = low < 16 ? direction * 4 + low / 2 : low, arcBase = low < 16 ? 0 : 16;
+            int agesByte = agesRom.Span[0x1e00e + index], seasonsByte = rom.Span[0x1dd92 + index];
+            var canePose = caneData.Select(parameter, direction);
+            var rodPose = LinkItemDatabase.SwingableItemPose(rodData.Table("swing"), parameter, direction, "ITEM$07");
+            FailIf(canePose != (agesByte & 7, (agesByte >> 4) + arcBase) ||
+                rodPose != (seasonsByte & 7, (seasonsByte >> 4) + arcBase),
+                $"Shared swing selector 0x{parameter:x2}/direction{direction} must retain both ROMs' exact animation and arc.");
+        }
         // uncmpGfxHeader1c uploads spr_rod_of_seasons ($1a:$6f40) at OBJ tile $52.
         byte[] weaponTiles = rom.Slice(0x6af40, 0xa0).ToArray();
         int Word(int address) => rom.Span[address] | rom.Span[address + 1] << 8;

@@ -135,7 +135,7 @@ public sealed partial class ValidationRoot
                         $"{context}: key sprite state {effect?.State}/{rom[sprite+4]}, counter {effect?.Counter}/{rom[sprite+6]}.");
                     if (effect is not null)
                     {
-                        var physical=TasObjectSlots.Capture(root._gameplaySession!,s.Link,true).Slots["interaction"][3].fields;
+                        var physical=TasObjectSlots.CaptureSlot(root._gameplaySession!,s.Link,true, "interaction", 3).fields;
                         foreach(var (field,offset) in new (string,int)[]{("enabled",0),("visible_flags",0x1a)})
                             FailIf(!physical.TryGetValue(field,out var value)||Convert.ToInt32(value)!=rom[sprite+offset],
                                 context + $": source key sprite {field} differs.");
@@ -160,7 +160,7 @@ public sealed partial class ValidationRoot
                         $"{context}: room {s.RoomId:x2}/{rom.ReadNativeByte(0xcc4c):x2}, flags {s.Save.GetRoomFlags(0,above):x2}/{rom[0xc70d]:x2}, {s.Save.GetRoomFlags(0,entrance):x2}/{rom[0xc71d]:x2}.");
                     FailIf(s.Link.PrecisePosition != new Vector2(rom.Word(0xd00c)/256f, rom.Word(0xd00a)/256f) ||
                         s.Link.BackgroundScrollActive != (rom[0xd004] == 0x0e) || s.Link.Visible != ((rom[0xd01a] & 0x80) != 0) ||
-                        CarriedObjectMotion.DirectionIndex(s.Link.FacingVector) != rom[0xd008],
+                        OracleObjectMath.StrictCardinalDirectionIndex(s.Link.FacingVector) != rom[0xd008],
                         $"{context}: Link {s.Link.Position}, state {rom[0xd004]:x2}, visible {s.Link.Visible}/{rom[0xd01a]:x2}, direction {rom[0xd008]}.");
                     var rng = s.Random.CaptureState();
                     FailIf(rng.Rng1 != rom[0xff94] || rng.Rng2 != rom[0xff95] || rng.Calls - seed.Calls != rom.RandomCalls ||

@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
     {
         void Step(int count = 1) =>
             StepGameplayUpdates(count, Vector2.Zero, [], [], batched: true);
-        var seeds = new SeedSatchelDatabase(AgesGameContent.AssetRoot);
+        var seeds = SeedSatchelDatabase.For(AgesGameContent.AssetRoot);
         var shooter = SeedShooterRecord.Load(AgesGameContent.AssetRoot);
         EmberSeedEffect Shoot(SwordEnemyCharacter target, int seedItem)
         {

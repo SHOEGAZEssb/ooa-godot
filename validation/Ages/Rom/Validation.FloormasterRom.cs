@@ -74,7 +74,7 @@ public sealed partial class ValidationRoot
                 {
                     var hand = (FloormasterCharacter)adapter.Node;
                     int address = 0xd080 + slot * 256;
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][slot];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", slot);
                     FailIf(!captured.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[address],
                         $"Floormaster physical allocation differs at slot {slot}, update {update}.");
                     int timer = (int)typeof(EnemyAnimationPlayer).GetField("_frameCounter", flags)!.GetValue(hand.Animation)!;
@@ -193,7 +193,7 @@ public sealed partial class ValidationRoot
         var target = _entities.EntityAdapters<FloormasterRoomEntity>().Single(hand => ((FloormasterCharacter)hand.Node).State == 11);
         var actor = (FloormasterCharacter)target.Node;
         int kills = _saveData.ReadWramByte(AgesWramAddress.wTotalEnemiesKilled);
-        new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(ItemId.GaleSeed, out var gale);
+        SeedSatchelDatabase.For(AgesGameContent.AssetRoot).TryGet(ItemId.GaleSeed, out var gale);
         rom.HitWithSword(ItemCollisionType.GaleSeed, 0, target.Slot);
         FailIf(rom[0xd184] != 5, $"Declared native Gale collision must install state5, got${rom[0xd184]:x2}.");
         FailIf(!target.ApplySeedCollision(actor.CollisionBounds, actor.Position.Floor() - Vector2.Right, gale,
@@ -255,7 +255,7 @@ public sealed partial class ValidationRoot
             }
             if (_player.WallmasterGrabActive)
             {
-                var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
                 FailIf(Convert.ToInt32(physical.fields["collision_type"]) != enemy[0xd024],
                     "Wallmaster grab retains the actual disabled Link collision byte until the warp.");
                 FailIf(!physical.fields.TryGetValue("visible_flags", out var flags) ||

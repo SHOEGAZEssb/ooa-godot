@@ -181,7 +181,7 @@ internal sealed partial class SpinyBeetleCoverCharacter : EnemyCharacter, ISwitc
     public Vector2 SwitchHookPosition => Position;
     public void BeginSwitchHook(Vector2 linkPosition) { SwitchHookHeld = true; _hookSubstate = 0; }
     public void CopySwitchHookPosition(Vector2 position, int zHigh)
-    { Position = position.Floor() + Position - Position.Floor(); _hookZ = (zHigh << 8) | (_hookZ & 255); }
+    { Position = OracleObjectMath.CopyPositionHighRetainingFraction(position, Position); _hookZ = (zHigh << 8) | (_hookZ & 255); }
     public void SwapSwitchHook() => _hookSubstate = 2;
     public void ReleaseSwitchHook() { if (SwitchHookHeld) _hookSubstate = 3; }
 }

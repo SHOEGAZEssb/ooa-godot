@@ -12,7 +12,7 @@ internal partial class OverworldKeyUseEffect : FixedEffectNode2D
     private Vector2 _textureOffset;
     private int _basePalette;
     internal int NativeRenderOamFlags =>
-        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(InteractionId.OverworldKeySprite,SubId) & 0xf8) | _basePalette;
+        InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(InteractionId.OverworldKeySprite,SubId, _basePalette);
     private int _initialSpeedZ;
     private int _gravity;
     private int _holdFrames;

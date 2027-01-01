@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, ITerrainShadowSource
+internal partial class SwordEnemyCharacter : SwitchHookEnemyCharacter, ITerrainShadowSource
 {
     internal override bool InitializationPending => _state == SwordEnemyState.Uninitialized;
 
@@ -34,7 +34,6 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
                 ? EnemyCollisionMode.SeasonsBurnableUndead : EnemyCollisionMode.BurnableEnemy;
     private int ChaseSpeed => IsDarknut ? Tables.SwordDarknutChase[0].Value : _behavior.ChaseSpeedRaw;
     private int TurnIntervalMask => IsDarknut ? Tables.SwordDarknutChase[1].Value : _behavior.TurnIntervalMask;
-    internal int SwitchHookSubstate { get; private set; }
     // Native Ember death and Switch Hook contacts clear collisionType bit 7.
     internal override bool NativeCollisionEnabled => base.NativeCollisionEnabled &&
         !_emberCollisionDisabled && _state != SwordEnemyState.SwitchHook;
@@ -81,7 +80,6 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
         Vector2 position,
         OracleRandom random)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         _random = random;
         _room = room;
@@ -157,15 +155,11 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
         switch (_state)
         {
             case SwordEnemyState.SwitchHook:
-                if (SwitchHookSubstate == 0) SwitchHookSubstate = 1;
-                else if (SwitchHookSubstate == 3)
-                {
-                    if (OracleObjectMath.UpdateSpeedZ(ref _zFixed, ref _speedZ, 0x20))
-                        _state = SwordEnemyState.PreparingChase;
-                    // swordEnemy_state_switchHook writes $10 on every release
-                    // dispatch, including airborne updates before landing.
-                    _counter1 = _behavior.ChasePrepareFrames;
-                }
+                bool releasing = SwitchHookSubstate == 3;
+                if (AdvanceHookLanding(ref _speedZ)) _state = SwordEnemyState.PreparingChase;
+                // swordEnemy_state_switchHook writes $10 on every release
+                // dispatch, including airborne updates before landing.
+                if (releasing) _counter1 = _behavior.ChasePrepareFrames;
                 QueueRedraw();
                 return;
             case SwordEnemyState.Uninitialized:
@@ -308,27 +302,9 @@ internal partial class SwordEnemyCharacter : EnemyCharacter, ISwitchHookEnemy, I
         _stunCounter = 1; // partCode12's restoration writes this even at zero HP.
     }
 
-    public bool SwitchHookHeld => GodotObject.IsInstanceValid(this) && !IsDead && !DiedInHazard &&
-        _state == SwordEnemyState.SwitchHook && SwitchHookSubstate < 3;
-    public Vector2 SwitchHookPosition => Position;
-    public void BeginSwitchHook(Vector2 linkPosition)
-    {
-        KnockbackCounter = 0;
-        KnockbackAngle = OracleObjectMovement.Shared.RelativeAngle(Position.Floor(), linkPosition.Floor()) ^ ObjectAngle.HalfTurn;
-        _state = SwordEnemyState.SwitchHook;
-        SwitchHookSubstate = 0;
-    }
-    public void CopySwitchHookPosition(Vector2 position, int zHigh)
-    {
-        Position = position.Floor() + Position - Position.Floor();
-        _zFixed = (zHigh << 8) | (_zFixed & 0xff);
-        QueueRedraw();
-    }
-    public void SwapSwitchHook() => SwitchHookSubstate = 2;
-    public void ReleaseSwitchHook()
-    {
-        if (SwitchHookHeld) SwitchHookSubstate = 3;
-    }
+    private protected override bool HookStateActive => _state == SwordEnemyState.SwitchHook;
+    private protected override int HookZFixed { get => _zFixed; set => _zFixed = value; }
+    private protected override void EnterSwitchHookState() => _state = SwordEnemyState.SwitchHook;
 
     internal void ApplyBladeBump(int invincibility, int knockbackAngle, int knockback)
     {

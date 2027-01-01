@@ -7,24 +7,19 @@ internal sealed class RickyScriptedCompanionRoomEntity(
     CompanionVisualDatabase visual, int jumpSpeedZ, int jumpGravity,
     Action<ScriptedCompanionRoomEntity, Player, bool> transfer,
     Action<byte> writeMenu)
-    : ScriptedCompanionRoomEntity(npc, SpecialObjectId.Ricky, memory, currentRoom)
+    : ScriptedCompanionRoomEntity(npc, SpecialObjectId.Ricky, memory, currentRoom,
+        visual.AssetRoot, visual.Animations, visual.SourceOffsets)
 {
-    protected override void UpdateNativeFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+    protected override void UpdateNativeFrame(RoomEntityFrame frame, bool initializing)
     {
-        Npc.Position = OracleObjectMath.ToPixelPosition(NativeSpecialObjectPosition);
-        if (RoomInitialization is { Pending: true } initialization)
+        if (initializing)
         {
-            Vector2 position = NativeSpecialObjectPosition;
-            if (!initialization.Advance(ref position)) return;
-            NativeSpecialObjectPosition = position;
-            Finished = initialization.Rejected;
-            if (Finished) return;
             Memory.SetWramByte(0xd108, 2); Memory.SetWramByte(0xd109, 2);
             Memory.SetWramByte(0xd126, 6); Memory.SetWramByte(0xd127, 6);
             Memory.SetWramByte(0xd139, 0x10);
             var initial = SelectInitialState(save.Game, save.ReadField("wRickyState"));
             int animation = initial.Animation;
-            Npc.SetScriptAnimation(visual.Animations[animation], visual.SourceOffsets[animation]);
+            ApplyAnimationPresentation(animation);
             Npc.SetActive(true);
             Memory.SetWramByte(0xd11a, 0xc1);
             Npc.SetFixedDrawPriority(ObjectDrawPriority.FromCompanionVisible(0xc1));
@@ -67,12 +62,6 @@ internal sealed class RickyScriptedCompanionRoomEntity(
             default:
                 throw new NotSupportedException($"ricky.s: SPECIALOBJECT_RICKY $0b state $0a var03=${Memory.ReadWramByte(0xd103):x2} is not supported by the scripted D1 presentation.");
         }
-    }
-
-    private void PublishAnimation()
-    {
-        CompanionNativeAnimationDatabase.For(visual.AssetRoot).PublishAnimation(Memory,SpecialObjectId.Ricky,
-            Memory.ReadWramByte(0xd130),Npc.CurrentAnimationFrame,Npc.CurrentAnimationCounter,Npc.CurrentAnimationParameter);
     }
 
     internal static (int State, int Animation) SelectInitialState(OracleGame game, int flags)

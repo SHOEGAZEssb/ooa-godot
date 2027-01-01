@@ -54,16 +54,7 @@ internal sealed class SideScrollPlayerDatabase
 
         _tiles = TilePropertyDatabase.For(assetRoot);
 
-        GeneratedTable constantTable = GeneratedTable.Load(
-            AssetRoot + "metadata/side_scroll_constants.tsv",
-            new GeneratedTableSchema(
-                "side-scrolling player constants",
-                GeneratedTableKeySemantics.Unique,
-                ["key", "value", "source"],
-                ["key"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in constantTable.Rows)
-            _constants.Add(row.RequiredString(0), row.Decimal(1));
+        GeneratedTable.AddDecimalConstants(AssetRoot + "metadata/side_scroll_constants.tsv", "side-scrolling player constants", _constants, sourceColumn: true);
 
         GeneratedTable swimmingFrameTable = GeneratedTable.Load(
             AssetRoot + "metadata/side_scroll_swim_frames.tsv",

@@ -21,7 +21,7 @@ public sealed partial class ValidationRoot
             int index = _entities.InteractionSlots.RequireIndex(guard), address = 0xd040 + index*256;
             void Compare()
             {
-                var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][index];
+                var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", index);
                 FailIf((native[address] != 0) != (_entities.InteractionSlots.Resolve(index) == guard),
                     "Standing escort source admission differs.");
                 if (native[address] == 0) return;

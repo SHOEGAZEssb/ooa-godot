@@ -9,7 +9,7 @@ internal sealed class RoomEventSourceData
     internal static RoomEventSourceData Shared => Source.Value;
     internal ImpaIntroEventDatabase Impa { get; } = new();
     internal WingDungeonCollapseDatabase WingCollapse { get; } = new();
-    internal TokayInteractionDatabase Tokay { get; } = new();
+    internal TokayInteractionDatabase Tokay { get; } = TokayInteractionDatabase.Shared;
     internal OceanInteractionDatabase Ocean { get; } = new();
     internal TokayShopDatabase TokayShop { get; } = new();
     internal WildTokayGameDatabase WildTokay { get; } = new();

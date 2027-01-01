@@ -108,7 +108,7 @@ public sealed partial class ValidationRoot
                 {
                     Step(1, 3); // normal B cancels before A.
                     Step(22);
-                    FailIf(menu.SaveRequests != 0 || _saveWriteRequests != 0 || _gameplayPause.IsLeased,
+                    FailIf(SaveWriteRequests != 0 || _gameplayPause.IsLeased,
                         "Save/Quit cancellation wrote a file or retained pause.");
                     // repeat through actual Start/Select opening, not a direct reset.
                     Step(1, 12);
@@ -120,7 +120,7 @@ public sealed partial class ValidationRoot
             }
             for (int cursor = 0; cursor < Math.Max(0, option); cursor++) Step(1, 0x80);
             Step(1, 0x0d); // a/Start confirm; Select is ignored.
-            FailIf(menu.SaveRequests != (option > 0 ? 1 : 0) || _saveWriteRequests != (option > 0 ? 1 : 0) ||
+            FailIf(SaveWriteRequests != (option > 0 ? 1 : 0) ||
                 screen.DelayCounter != 30 || (option > 0) != (written is not null),
                 "Save/Quit did not write exactly once before the $1e-update delay.");
             Step(29, 0xff); // selection delay suppresses every input.
@@ -132,7 +132,7 @@ public sealed partial class ValidationRoot
                 "Save/Quit final handoff retained modal ownership.");
             // snapshot stays at the selection update; gameplay resume must not
             // imply another save. File-system generations have separate coverage.
-            FailIf(menu.SaveRequests != (option > 0 ? 1 : 0), "Save/Quit repeated its save during closing.");
+            FailIf(SaveWriteRequests != (option > 0 ? 1 : 0), "Save/Quit repeated its save during closing.");
         }
         GD.Print("Validated clean-US normal/Game Over save input priority, boundaries, no autofire, B gates, death BCD carry/cap, stopped playtime, both raw save copies, exact $1e delay, cancellation/repeat and application handoffs in split/batched updates.");
     }

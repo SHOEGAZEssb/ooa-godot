@@ -161,29 +161,10 @@ internal sealed class DungeonMechanicDatabase : DungeonPuzzleDatabase
             pattern.Add(record);
         }
 
-        GeneratedTable constants = GeneratedTable.Load(
-            AgesGameContent.AssetRoot + "objects/dungeon_mechanic_constants.tsv",
-            new GeneratedTableSchema(
-                "dungeon mechanic constants",
-                GeneratedTableKeySemantics.Unique,
-                ["key", "value"],
-                ["key"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in constants.Rows)
-        {
-            _constants.Add(row.RequiredString(0), row.Decimal(1));
-        }
+        GeneratedTable.AddDecimalConstants(AgesGameContent.AssetRoot + "objects/dungeon_mechanic_constants.tsv", "dungeon mechanic constants", _constants);
 
-        GeneratedTable texts = GeneratedTable.Load(
-            AgesGameContent.AssetRoot + "objects/dungeon_mechanic_text.tsv",
-            new GeneratedTableSchema(
-                "dungeon mechanic text",
-                GeneratedTableKeySemantics.Unique,
-                ["text-id", "message-base64"],
-                ["text-id"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in texts.Rows)
-            _texts.Add(row.HexWord(0), row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(AgesGameContent.AssetRoot + "objects/dungeon_mechanic_text.tsv",
+            "dungeon mechanic text", _texts);
 
         IReadOnlyList<DungeonMechanicDatabaseRecord> room0c = GetRoomRecords(4, 0x0c);
         IReadOnlyList<DungeonMechanicDatabaseRecord> room0b = GetRoomRecords(4, 0x0b);

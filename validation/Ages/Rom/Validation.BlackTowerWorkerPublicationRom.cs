@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
             }
             guard.UpdateFrame(new RoomEntityFrame(_player, 0, false), []);
             native.AdvanceInteractions();
-            var capture = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+            var capture = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
             foreach (var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4),
                 ("angle",9),("invincibility_counter",0x2b),("anim_counter",0x20),("anim_parameter",0x21),
                 ("visible_flags",0x1a),("collision_radius_y",0x26),("collision_radius_x",0x27) })
@@ -168,8 +168,7 @@ public sealed partial class ValidationRoot
         {
             _entities.DispatchScrollingObjects(_player);
             native.AdvanceInteractions();
-            var capture = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                .Slots["interaction"][(at-0xd040)/256];
+            var capture = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (at-0xd040)/256);
             FailIf(!_entities.IsOutgoingEntity(worker) || worker.Script?.HasState != true ||
                 !capture.fields.TryGetValue("counter1",out var counter) || Convert.ToInt32(counter) != native[at+6] || native[at+6] != 4,
                 "Outgoing patrol script must retain its live wait until physical retirement, without advancing during scroll.");
@@ -294,7 +293,7 @@ public sealed partial class ValidationRoot
                             other.Npc.CurrentAnimationParameter != native[otherAt + 0x21],
                             $"Paired room $4:e7 patroller v${other.Npc.Record.Var03:x2} differs at update{update}/host{batched}.");
                     }
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][_entities.InteractionSlot(npc)];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", _entities.InteractionSlot(npc));
                     foreach(var (name,expectedValue) in new (string,int)[] {
                         ("enabled",native[at]),("id",native[at+1]),("subid",native[at+2]),("var03",native[at+3]),
                         ("state",native[at+4]),("x_fixed",native.Word(at+12)),("y_fixed",native.Word(at+10)),

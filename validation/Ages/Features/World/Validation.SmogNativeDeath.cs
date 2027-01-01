@@ -8,10 +8,14 @@ public partial class ValidationRoot
     {
         var record = new EnemyDatabase(AgesGameContent.AssetRoot).ImportedEnemy(AgesEnemyId.Smog,0);
         var actor = new SmogCharacter();
-        int randomCalls = 0, frame = 0;
+        int randomCalls = 0, frame = 0, callsAtHandler = 0;
         int Random() => ++randomCalls;
         actor.InitializeMergedCloud(record,3,3,new(72,72),0,_ => 0);
-        void Init() => actor.UpdateMergedInitialization(2,_ => { },(_,_) => { },Random);
+        void Init()
+        {
+            callsAtHandler = randomCalls;
+            actor.UpdateMergedInitialization(2,_ => { },(_,_) => { },Random);
+        }
         try
         {
             actor.InvincibilityCounter = -3;
@@ -20,7 +24,7 @@ public partial class ValidationRoot
                 actor.Health = 1;
                 actor.Animation.Advance(8);
                 actor.UpdateNativeFrame(true,frame++,Random,Init,() => FailIf(true,"State0 cannot dispatch death."));
-                FailIf(actor.Health != 6 || actor.NativeInitialRandom != tick || randomCalls != (tick == 5 ? 6 : tick) ||
+                FailIf(actor.Health != 6 || callsAtHandler != tick || randomCalls != (tick == 5 ? 6 : tick) ||
                     actor.InvincibilityCounter != -3 || actor.State != (tick == 5 ? 8 : 0) || actor.AnimationFrame != 0,
                     "Frozen state0 Smog must reload health and draw var3d RNG on every merge-delay update, without the normal invincibility tail.");
             }

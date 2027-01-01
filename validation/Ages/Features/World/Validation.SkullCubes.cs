@@ -183,17 +183,29 @@ public sealed partial class ValidationRoot
                     _entities.Entities<ColoredCubeFlameRoomEntity>().Count != 4 ||
                     _entities.Entities<ColoredCubeFlameRoomEntity>().Any(flame => !flame.Visible || flame.Palette != 2),
                     "4:90 did not light four blue flames and immediately create its chest in source order.");
-                // palette replacement must not select a separate animation
-                // clock. Native interaction1a only replaces oamFlags.
+                // The actual ROM register fixture checks the uninterrupted cursor.
+                // Independently verify the selected texture uses each source palette.
+                var visual = new DungeonInteractionVisualDatabase(AgesGameContent.AssetRoot).Visual("cube-flame");
+                var source = EnemyVisualSource.LoadComposite(visual.Sprites, visual.AssetRoot);
+                var animation = OracleGraphicsCache.GetAnimationDefinition(visual.Animations.Single());
+                int[] palettes = [2, 3, 1];
                 foreach (int color in new[] { 0, 1, 2 })
                 {
                     puzzle.CubeColor = 0x80 | color;
                     Step(5);
+                    var expected = animation.Frames.Select(frame =>
+                    {
+                        using var texture = BuildUncachedOamTexture(
+                            source, frame.EncodedOam, visual.TileBase, palettes[color]);
+                        using var image = texture.GetImage();
+                        return image.GetData();
+                    }).ToArray();
                     foreach (var flame in _entities.Entities<ColoredCubeFlameRoomEntity>())
                     {
-                        var palettes = (EnemyAnimationPlayer[])typeof(ColoredCubeFlameRoomEntity).GetField("_palettes", flags)!.GetValue(flame)!;
-                        FailIf(flame.Palette != color || palettes.Any(palette => palette.FrameIndex != palettes[0].FrameIndex),
-                            "Cube flame palette changes restarted or separated the shared animation cursor.");
+                        using var image = flame.RenderTexture.GetImage();
+                        var pixels = image.GetData();
+                        FailIf(flame.Palette != color || !expected.Any(frame => frame.AsSpan().SequenceEqual(pixels)),
+                            "Cube flame palette changes did not use the imported source palette.");
                     }
                 }
                 floor.Remove(0x84);

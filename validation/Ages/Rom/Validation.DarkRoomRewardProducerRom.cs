@@ -31,7 +31,7 @@ public sealed partial class ValidationRoot
                 "The Graveyard Key producer must allocate the same original physical slot.");
             void CompareProducer()
             {
-                var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][parent];
+                var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", parent);
                 foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                     FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[at+offset],
                         $"Graveyard reward physical {field} differs (lit {lit}, collected {collected}).");

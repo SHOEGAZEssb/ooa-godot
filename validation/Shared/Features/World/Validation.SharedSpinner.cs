@@ -115,7 +115,7 @@ public sealed partial class ValidationRoot
                 foreach (int address in new[] { 0xd020, 0xd021, 0xd022, 0xd023, 0xd030, 0xd031 })
                     FailIf(memory.ReadWramByte(address) != native[address],
                         context + $": Link animation${address:x4} differs ${memory.ReadWramByte(address):x2}/${native[address]:x2}.");
-                var bodySlot = TasObjectSlots.Capture(session, player, true).Slots["interaction"][2];
+                var bodySlot = TasObjectSlots.CaptureSlot(session, player, true, "interaction", 2);
                 foreach (var (field, expected) in new (string, int)[]
                     { ("enabled", native[0xd240]), ("id", native[0xd241]), ("subid", native[0xd242]),
                       ("state", native[0xd244]), ("counter1", native[0xd246]), ("angle", native[0xd249]),
@@ -126,7 +126,7 @@ public sealed partial class ValidationRoot
                         context + $": physical spinner parent {field}: {value}/{expected}.");
                 FailIf(!bodySlot.fields.TryGetValue("oam_flags",out var bodyPalette)||Convert.ToInt32(bodyPalette)!=native[0xd25c],
                     context + ": actual spinner palette differs.");
-                var physicalArrow=TasObjectSlots.Capture(session,player,true).Slots["interaction"][3];
+                var physicalArrow=TasObjectSlots.CaptureSlot(session,player,true, "interaction", 3);
                 FailIf(!physicalArrow.fields.TryGetValue("oam_flags",out var arrowPalette)||Convert.ToInt32(arrowPalette)!=native[0xd35c],
                     context + ": actual spinner arrow parent palette differs.");
                 if (spinner.NativeCollisionRadius is not null)
@@ -139,7 +139,7 @@ public sealed partial class ValidationRoot
                     context + ": parent animation must retain this game's original OAM and clock.");
                 FailIf(spinner.Arrow is not { } || entities.InteractionSlot(spinner.Arrow) != 3,
                     context + ": the parent must allocate its native later arrow slot$d3.");
-                FailIf((native[0xd01a] & 3) != 1 || native[0xd25a] != 0x82 || native[0xd35a] != 0x82 ||
+                FailIf((native[0xd01a] & 3) != 1 || native[0xd25a] != 0x82 || spinner.NativeVisibleFlags != native[0xd25a] || native[0xd35a] != 0x82 ||
                     player.ZIndex <= spinner.ZIndex || player.ZIndex <= spinner.Arrow!.ZIndex,
                     context + $": Link must draw above both spinner sprites during {spinner.Phase}. " +
                     $"ROM visible ${native[0xd01a]:x2}/${native[0xd25a]:x2}/${native[0xd35a]:x2}, " +

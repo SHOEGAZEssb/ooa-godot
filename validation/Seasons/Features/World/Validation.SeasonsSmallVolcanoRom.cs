@@ -78,7 +78,7 @@ public sealed partial class ValidationRoot
                     bool done = rom[at] == 0;
                     if (!done)
                     {
-                        var eruption = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["interaction"][(at >> 8) & 15];
+                        var eruption = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "interaction", (at >> 8) & 15);
                         foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("counter1",6) })
                             FailIf(!eruption.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[at + offset],
                                 $"{label}: actual volcano controller {field} differs.");
@@ -98,7 +98,7 @@ public sealed partial class ValidationRoot
                     foreach (var rock in rocks)
                     {
                         int part = 0xd0c0 + rock.PartSlot * 256;
-                        var slot = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["part"][rock.PartSlot];
+                        var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "part", rock.PartSlot);
                         foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                             FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[part + offset],
                                 $"{label}: actual allocated volcano rock {field} differs.");

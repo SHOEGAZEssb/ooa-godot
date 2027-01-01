@@ -30,8 +30,6 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
     public bool UpdatesDuringRoomEntityFreeze => !Initialized;
     internal int DrawZ => _zFixed >> 8;
     internal int NativeRenderOamFlags => _essence.BasePalette; // essence.s @essenceOamData selects bank zero.
-    private readonly EnemyAnimationPlayer[] _beads = new EnemyAnimationPlayer[8];
-    private IReadOnlyList<BlueEnergyBeadRoomEntity> _energyParts = [];
     private Vector2 _precisePosition;
     private readonly RoomEntityManager _entities;
     private Player? _heldBy;
@@ -73,7 +71,8 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
     internal int? NativeCollisionRadiusY => Initialized ? CollisionRadiusY : null;
     internal int NativeAnimationCounter => Initialized ? _essence.RemainingUpdates : 0;
     internal int NativeAnimationParameter => Initialized ? _essence.CurrentParameter : 0;
-    internal byte NativeVisibleFlags { get; private set; }
+    // fixed source draw bucket; scroll rejection clears the same local visibility.
+    internal byte NativeVisibleFlags => (byte)(Initialized && Visible ? 0x81 : 0);
     internal bool ReadyForDialogue => _state == MotionState.Held;
     internal bool SwirlActive => _swirl;
     internal bool Collected => _collected;
@@ -85,10 +84,6 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
     internal int TextId => _definition.TextId;
     internal Warp ExitWarp => _definition.ExitWarp;
     internal int GlowFrameIndex => _glow?.AnimationFrame ?? 0;
-    internal bool EnergyBeadVisible(int index) => _energyParts.Any(bead =>
-        bead.Index == index && GodotObject.IsInstanceValid(bead) && !bead.Finished && bead.Visible);
-    internal Texture2D EnergyBeadTexture(int index) =>
-        _beads[index].CurrentTexture;
 
     internal DungeonEssence(
         RoomEntityManager entities,
@@ -96,7 +91,6 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
         DungeonInteractionVisual essence,
         DungeonInteractionVisual pedestal,
         DungeonInteractionVisual glow,
-        DungeonInteractionVisual bead,
         OracleRoomData room,
         bool collected,
         Func<long> animationTick,
@@ -114,11 +108,9 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
         _precisePosition = Position;
         ZIndex = ObjectDrawPriority.InFrontOfLinkZIndex; // objectSetVisible81.
         Visible = false;
-        _essence = Load(essence, 0);
+        _essence = essence.CreateAnimationPlayer(this, 0);
         _pedestalVisual = pedestal; _glowVisual = glow;
         _room = room; _animationTick = animationTick;
-        for (int index = 0; index < _beads.Length; index++)
-            _beads[index] = Load(bead, index);
 
     }
 
@@ -134,7 +126,6 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
         Initialized = true;
         _entities.CreateEssenceChildren(this);
         Visible = !_collected;
-        NativeVisibleFlags = _collected ? (byte)0 : (byte)0x81;
         _zFixed = -0x1000;
     }
 
@@ -224,18 +215,13 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
         return new Rect2(Position - radii, radii * 2);
     }
 
-    internal override void ClearNativeScrollVisibility()
-    {
-        NativeVisibleFlags = 0;
-        base.ClearNativeScrollVisibility();
-    }
 
     internal void BindNativeScriptState(Func<(int? State, int? Counter)> reader) => _nativeScriptState = reader;
 
     internal void StartEnergySwirl()
     {
         _swirl = true;
-        _energyParts = _entities.CreateEnergySwirl(Position);
+        _entities.CreateEnergySwirl(Position);
         QueueRedraw();
     }
 
@@ -265,21 +251,6 @@ internal sealed partial class DungeonEssence : TransitionOffsetNode2D,
         Vector2 itemOffset = new Vector2(-16, -16 + z) + transition;
         DrawTexture(_essence.CurrentTexture, itemOffset);
 
-    }
-
-    private EnemyAnimationPlayer Load(
-        DungeonInteractionVisual visual,
-        int animation)
-    {
-        var player = new EnemyAnimationPlayer(this, visual.Animations.Length);
-        player.Load(
-            EnemyVisualSource.LoadComposite(visual.Sprites, visual.AssetRoot),
-            visual.Animations,
-            visual.TileBase,
-            visual.Palette,
-            sourceGrayscaleInverted: visual.SourceGrayscaleInverted);
-        player.SetAnimation(animation);
-        return player;
     }
 
     private bool CanTrigger(Player player)

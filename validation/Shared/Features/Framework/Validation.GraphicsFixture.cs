@@ -42,4 +42,53 @@ public sealed partial class ValidationRoot
             writeReference(address + 1, 1);
         }
     }
+
+    private static bool GroundTreasureHasPixels(GroundTreasurePickup pickup)
+    {
+        if (pickup.CurrentTexture is not { } texture) return false;
+        using Image image = texture.GetImage();
+        return image.GetUsedRect().HasArea();
+    }
+
+    // bypass the cache, but compose with the same production frame descriptor.
+    private static Texture2D BuildUncachedOamTexture(Image source, string encodedOam, int tileBase,
+        int basePalette, Color[]? paletteOverride = null, bool sourceGrayscaleInverted = true,
+        int sourceOffset = 0) => OracleOamCompositor.ComposeUncached(
+            new OamFrameSource(source, encodedOam, tileBase, sourceGrayscaleInverted, sourceOffset,
+                CompositionMode.Fixed32), basePalette, paletteOverride, null).Texture;
+
+    private static (Texture2D Texture, Vector2 Offset) BuildUncachedPositionedOamTexture(
+        Image source, string encodedOam, int tileBase, int basePalette, Color[]? paletteOverride,
+        bool sourceGrayscaleInverted, int sourceOffset = 0)
+    {
+        var frame = OracleOamCompositor.ComposeUncached(
+            new OamFrameSource(source, encodedOam, tileBase, sourceGrayscaleInverted, sourceOffset,
+                CompositionMode.Positioned), basePalette, paletteOverride, null);
+        return (frame.Texture, frame.Offset);
+    }
+
+    private static (Texture2D Texture, Vector2 Offset) BuildUncachedPositionedOamTextureWithPalettes(
+        Image source, string encodedOam, int tileBase, int basePalette,
+        IReadOnlyDictionary<int, Color[]> paletteOverrides, bool sourceGrayscaleInverted,
+        int sourceOffset = 0)
+    {
+        var frame = OracleOamCompositor.ComposeUncached(
+            new OamFrameSource(source, encodedOam, tileBase, sourceGrayscaleInverted, sourceOffset,
+                CompositionMode.Positioned), basePalette, null, paletteOverrides);
+        return (frame.Texture, frame.Offset);
+    }
+
+    private static Image LoadRawValidationPng(string path)
+    {
+        Image image = new();
+        Error error = image.LoadPngFromBuffer(FileAccess.GetFileAsBytes(path));
+        if (error != Error.Ok)
+        {
+            image.Dispose();
+            throw new InvalidOperationException($"Could not decode validation PNG {path}: {error}.");
+        }
+        if (image.GetFormat() != Image.Format.Rgba8)
+            image.Convert(Image.Format.Rgba8);
+        return image;
+    }
 }

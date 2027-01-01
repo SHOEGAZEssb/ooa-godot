@@ -350,7 +350,7 @@ public sealed partial class ValidationRoot
                     for (int i = 0; i < 8 && native[0xd142] != 1; i++) native.InitializeNpcInteractions();
                     for (int i = 0; i < 8 && rosa.ReadByte(0x42) != 1; i++) app.Step(1, Vector2.Zero);
                     int slot = rosa.Npc.NativeState!.Page & 15;
-                    var captured = TasObjectSlots.Capture(s.Engine!, s.Link, true).Slots["interaction"][slot];
+                    var captured = TasObjectSlots.CaptureSlot(s.Engine!, s.Link, true, "interaction", slot);
                     FailIf(native[0xd142] != 1 || native[0xd144] != 0 || rosa.ReadByte(0x42) != 1 || rosa.ReadByte(0x44) != 0 ||
                         !Equals(captured.fields["visible_flags"], (int)native[0xd15a]) ||
                         !Equals(captured.fields["anim_counter"], (int)native[0xd160]),

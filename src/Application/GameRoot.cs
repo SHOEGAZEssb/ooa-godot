@@ -38,7 +38,6 @@ public partial class GameRoot : Node2D
     private bool _persistSaveData;
     internal readonly PresentationSettings _presentationSettings = new();
     private int _activeSaveSlot;
-    internal int _saveWriteRequests;
 
     public override void _EnterTree()
     {

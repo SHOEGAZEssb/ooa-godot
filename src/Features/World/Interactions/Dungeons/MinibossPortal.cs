@@ -8,22 +8,16 @@ internal sealed partial class MinibossPortal : TransitionOffsetNode2D
     internal int AnimationFrame => _animation.FrameIndex;
     internal int AnimationCounter => _animation.RemainingUpdates;
     internal int AnimationParameter => _animation.CurrentParameter;
-    internal int NativeVisibleFlags { get; private set; }
-    internal int NativeRenderOamFlags => (InteractionGraphicsHeaders.For(AssetRoot)
-        .GetInitialOamFlags(InteractionId.MinibossPortal,0) & 0xf8) | _animation.BasePalette;
+    // fixed source draw bucket; scroll rejection clears the same local visibility.
+    internal int NativeVisibleFlags => Visible ? 0x83 : 0;
+    internal int NativeRenderOamFlags => InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(InteractionId.MinibossPortal,0, _animation.BasePalette);
 
     internal void ShowNativePortal()
     {
-        NativeVisibleFlags = 0x83;
-        ZIndex = ObjectDrawPriority.FromVisible(NativeVisibleFlags);
-        Visible = (NativeVisibleFlags & 0x80) != 0;
+        ZIndex = ObjectDrawPriority.FromVisible(0x83);
+        Visible = true;
     }
 
-    internal override void ClearNativeScrollVisibility()
-    {
-        NativeVisibleFlags = 0;
-        base.ClearNativeScrollVisibility();
-    }
 
     internal void Initialize(DungeonEntranceInteractionDatabase data)
     {

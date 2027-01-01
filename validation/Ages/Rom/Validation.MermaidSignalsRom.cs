@@ -154,7 +154,7 @@ public sealed partial class ValidationRoot
     private void CompareSignalScriptSlot(DungeonSignalScriptRoomEntity script, SomariaRom rom, int at, string context)
     {
         if (script.Finished || rom[at] == 0) return;
-        var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(at >> 8) & 15];
+        var slot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (at >> 8) & 15);
         FailIf(slot.occupied != true, context + ": signal script physical owner missing.");
         foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4) })
             FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[at + offset],

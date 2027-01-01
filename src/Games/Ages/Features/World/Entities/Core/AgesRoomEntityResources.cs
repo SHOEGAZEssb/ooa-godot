@@ -13,8 +13,7 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
         return source;
     });
     internal static void PrepareSources() => _ = PreparedSource.Value;
-    private LinkedGameNpcDatabase? _linkedNpcs;
-    internal LinkedGameNpcDatabase LinkedNpcs => _linkedNpcs ??= new(AssetRoot);
+    internal LinkedGameNpcDatabase LinkedNpcs => LinkedGameNpcDatabase.For(AssetRoot);
     private static readonly Lazy<IReadOnlyList<DungeonObjectRecord>[]> LaterDungeonRecipes = new(() =>
     {
         var source = new AgesRoomEntityResources(null);
@@ -178,8 +177,7 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
     internal PickaxeWorkerDatabase PickaxeWorker => _pickaxeWorkerData ??= new();
     private Room149FamilyDatabase? _room149Data;
     internal Room149FamilyDatabase Room149 => _room149Data ??= new();
-    private MakuSproutRoomDatabase? _makuSproutRoomData;
-    internal MakuSproutRoomDatabase MakuSproutRoom => _makuSproutRoomData ??= new();
+    internal MakuSproutRoomDatabase MakuSproutRoom => MakuSproutRoomDatabase.Shared;
     private KnowItAllBirdDatabase? _knowItAllBirds;
     internal KnowItAllBirdDatabase KnowItAllBirds => _knowItAllBirds ??= new();
     private Room20eNpcDatabase? _room20eData;
@@ -203,8 +201,7 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
     internal VasuShopDatabase VasuShop => VasuShopDatabase.For(AgesGameContent.AssetRoot);
     internal LynnaShopDatabase LynnaShop => RoomEventSourceData.Shared.LynnaShop;
     internal LynnaShopDatabase HiddenShop => RoomEventSourceData.Shared.HiddenShop;
-    private TokayInteractionDatabase? _tokayInteractionsData;
-    internal TokayInteractionDatabase TokayInteractions => _tokayInteractionsData ??= new();
+    internal TokayInteractionDatabase TokayInteractions => TokayInteractionDatabase.Shared;
     private TokayNativeDatabase? _tokayNativeData;
     internal TokayNativeDatabase TokayNative => _tokayNativeData ??= new();
     private TokayDimitriDatabase? _tokayDimitriData;
@@ -219,8 +216,7 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
     internal WildTokayMeatDatabase WildTokayMeat => _wildTokayMeatData ??= new();
     private TokayEntranceEyeDatabase? _tokayEntranceEyesData;
     internal TokayEntranceEyeDatabase TokayEntranceEyes => _tokayEntranceEyesData ??= new();
-    private BlackTowerWorkerDatabase? _blackTowerData;
-    internal BlackTowerWorkerDatabase BlackTower => _blackTowerData ??= new();
+    internal BlackTowerWorkerDatabase BlackTower => BlackTowerWorkerDatabase.Shared;
     private BlackTowerDoorwayEventDatabase? _blackTowerDoorway;
     internal BlackTowerDoorwayEventDatabase BlackTowerDoorway => _blackTowerDoorway ??= new();
     private BlackTowerFlameDatabase? _blackTowerFlames;
@@ -303,10 +299,8 @@ internal sealed class AgesRoomEntityResources(RoomSession? rooms)
     internal LedgeJumpDatabase LedgeJumps => _ledgeJumpsData ??= new(AgesGameContent.AssetRoot);
     private SwordBeamDatabase? _swordBeamData;
     internal SwordBeamDatabase SwordBeam => _swordBeamData ??= new(AgesGameContent.AssetRoot + "metadata/sword_beam.tsv");
-    private BraceletDatabase? _braceletData;
-    internal BraceletDatabase Bracelet => _braceletData ??= new(AgesGameContent.AssetRoot);
-    private BombDatabase? _bombData;
-    internal BombDatabase Bomb => _bombData ??= new(AgesGameContent.AssetRoot);
+    internal BraceletDatabase Bracelet => BraceletDatabase.For(AgesGameContent.AssetRoot);
+    internal BombDatabase Bomb => BombDatabase.For(AgesGameContent.AssetRoot);
     private GashaSpotDatabase? _gashaSpotsData;
     internal GashaSpotDatabase GashaSpots => _gashaSpotsData ??= new(AgesGameContent.AssetRoot);
     private DarkRoomDatabase? _darkRoomsData;

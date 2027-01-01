@@ -7,7 +7,7 @@ public partial class ValidationRoot
     private void ValidateCrownDungeonLikeLikeSeeds()
     {
         var random = CaptureOracleRandomForValidation();
-        var seeds = new SeedSatchelDatabase(AgesGameContent.AssetRoot);
+        var seeds = SeedSatchelDatabase.For(AgesGameContent.AssetRoot);
         var shooter = SeedShooterRecord.Load(AgesGameContent.AssetRoot);
         foreach (bool batch in new[] { false, true })
         foreach (var (item, health) in new[] { (0x20, 5), (0x20, 1), (0x22, 5), (0x23, 5) })

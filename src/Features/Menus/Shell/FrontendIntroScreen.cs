@@ -28,7 +28,6 @@ internal partial class FrontendIntroScreen : Node2D
     private Texture2D _horseFace = null!;
     private Texture2D _horseCloseup = null!;
     private Texture2D _castle = null!;
-    private Texture2D _temple = null!;
     private Texture2D _animatedTemple = null!;
     private Texture2D[] _tree = null!;
     private int[] _templeWave = null!;
@@ -51,7 +50,7 @@ internal partial class FrontendIntroScreen : Node2D
     private Color[,] _templeSpritePalette = null!;
     private Color[,] _treeSpritePalette = null!;
     private OracleAnimationData _templeAnimations = null!;
-    private int _templeAnimationSignature = int.MinValue;
+    private int[] _templeAnimationHeaders = [];
 
     internal FrontendIntroScene Scene { get; set; }
 
@@ -164,11 +163,9 @@ internal partial class FrontendIntroScreen : Node2D
         _castle = BuildCastle(castlePalette);
         yield return false;
         _templeAnimations = new OracleAnimationData(AssetRoot);
-        _temple = BuildTemple(_templePalette);
+        _animatedTemple = BuildTemple(_templePalette);
+        _templeAnimationHeaders = [];
         yield return false;
-        _animatedTemple = ImageTexture.CreateFromImage(_temple.GetImage());
-        yield return false;
-        _templeAnimationSignature = GetAnimationSignature(Array.Empty<int>());
         _tree = BuildTree(treePalette);
         yield return false;
         _templeWave = BuildTempleWave();
@@ -1031,52 +1028,24 @@ internal partial class FrontendIntroScreen : Node2D
             map, flags, tiles, palette, 32, 32);
     }
 
-    private Texture2D ResolveTempleBackground()
+    internal Texture2D ResolveTempleBackground()
     {
         int[] activeHeaders = _templeAnimations.GetActiveHeadersAfterDirectLoad(
             _controller.TempleBackgroundAnimationGroup,
             _controller.TempleBackgroundAnimationTick);
-        int signature = GetAnimationSignature(activeHeaders);
-        if (signature == _templeAnimationSignature)
+        if (activeHeaders.AsSpan().SequenceEqual(_templeAnimationHeaders))
             return _animatedTemple;
 
-        Texture2D updated = BuildTemple(
-            _templePalette, _templeAnimations, activeHeaders);
-        Image updatedImage = updated.GetImage();
-        updated.Dispose();
-        ((ImageTexture)_animatedTemple).SetImage(updatedImage);
-        _templeAnimationSignature = signature;
+        Texture2D updated = BuildTemple(_templePalette, _templeAnimations, activeHeaders);
+        _animatedTemple.Dispose();
+        _animatedTemple = updated;
+        _templeAnimationHeaders = activeHeaders;
         return _animatedTemple;
     }
 
-    private static int GetAnimationSignature(int[] headers)
-    {
-        int signature = 17;
-        foreach (int header in headers)
-            signature = signature * 31 + header;
-        return signature;
-    }
-
-    internal ulong TempleAnimationPixelHashForValidation(int group, long tick)
-    {
-        int[] activeHeaders =
-            _templeAnimations.GetActiveHeadersAfterDirectLoad(group, tick);
-        Texture2D texture =
-            BuildTemple(_templePalette, _templeAnimations, activeHeaders);
-        ulong hash = OracleGraphicsCache.PixelHash(texture.GetImage());
-        texture.Dispose();
-        return hash;
-    }
-
-    internal ulong[] AssetPixelHashesForValidation()
-    {
-        Texture2D[] textures =
-        [
-            _capcom, _horseFar, _horseFront, _horseFace, _horseCloseup,
-            _castle, _temple, _tree[0], _tree[1], _tree[2]
-        ];
-        return Array.ConvertAll(
-            textures,
-            texture => OracleGraphicsCache.PixelHash(texture.GetImage()));
-    }
+    internal Texture2D[] PreparedAgesBackgrounds() =>
+    [
+        _capcom, _horseFar, _horseFront, _horseFace, _horseCloseup,
+        _castle, _animatedTemple, _tree[0], _tree[1], _tree[2]
+    ];
 }

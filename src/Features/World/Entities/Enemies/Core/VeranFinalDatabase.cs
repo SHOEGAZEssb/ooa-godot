@@ -28,9 +28,8 @@ internal sealed class VeranFinalDatabase
                 ["id","subid"],headerRequired:true)).Rows)
             _actors.Add(row.HexByte(0),new(AssetRoot, row.HexByte(0),row.HexByte(1),row.SplitRequired(2,','),row.Decimal(3),row.Decimal(4),row.Boolean01(5),
                 row.Decimal(6),row.Decimal(7),row.Decimal(8),row.Decimal(9),row.EncodedAnimations(10)));
-        foreach(var row in GeneratedTable.Load(AssetRoot + "cutscenes/veran_final_texts.tsv",
-            new("Veran final dialogue",GeneratedTableKeySemantics.Unique,["text-id","message-base64","source"],["text-id"],headerRequired:true)).Rows)
-            _texts.Add(row.HexWord(0),row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(AssetRoot + "cutscenes/veran_final_texts.tsv",
+            "Veran final dialogue", _texts, sourceColumn: true);
         var palette=OracleGraphicsData.LoadPalette(AssetRoot + "objects/veran_final_palettes.bin",2,6);
         Palettes=new Dictionary<int,Color[]> {[6]=[palette[6,0],palette[6,1],palette[6,2],palette[6,3]],
             [7]=[palette[7,0],palette[7,1],palette[7,2],palette[7,3]]};

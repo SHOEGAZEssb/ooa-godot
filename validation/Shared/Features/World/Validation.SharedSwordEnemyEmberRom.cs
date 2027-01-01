@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
     private static void CompareSwordEnemyPhysicalFields(GameplaySession session, Player link, int physicalSlot,
         SwordEnemyCharacter actor, Func<int, byte> read, int address)
     {
-        var fields = TasObjectSlots.Capture(session, link, true).Slots["enemy"][physicalSlot].fields;
+        var fields = TasObjectSlots.CaptureSlot(session, link, true, "enemy", physicalSlot).fields;
         void Compare(string name, int expected)
         {
             FailIf(!fields.TryGetValue(name, out var value) || Convert.ToInt32(value) != expected,
@@ -71,13 +71,13 @@ public sealed partial class ValidationRoot
                 }
                 else Advance();
                 CompareSwordEnemyPhysicalFields(session, link, 0, actor, address => native[address], enemy);
-                var physical = TasObjectSlots.Capture(session, link, true).Slots["enemy"][0];
+                var physical = TasObjectSlots.CaptureSlot(session, link, true, "enemy", 0);
                 FailIf(physical.fields["collision_mode"] is not int mode || mode != native[enemy + 0x25],
                     $"{game} enemy ${id:x2} scroll={scroll}: TAS collision mode {actor.CollisionMode:x2}/{native[enemy + 0x25]:x2} must match native state zero.");
                 FailIf(actor.InitializationPending || native[enemy+4] == 0 ||
                     actor.Health != native[enemy+0x29], "Sword enemy must initialize before the real Ember contact.");
                 if (scroll) { world.EnableLinkCollisionsAndMenu(); link.EndCutsceneControl(); return; }
-                FailIf(!new SeedSatchelDatabase(rooms.AssetRoot).TryGet(ItemId.EmberSeed,out var ember),
+                FailIf(!SeedSatchelDatabase.For(rooms.AssetRoot).TryGet(ItemId.EmberSeed,out var ember),
                     "Missing source Ember Seed.");
                 int collision = ember.Collision & ObjectCollisionFlags.TypeMask;
                 int damage = -unchecked((sbyte)ember.Damage);
@@ -97,7 +97,7 @@ public sealed partial class ValidationRoot
                 void Compare(int visit)
                 {
                     CompareSwordEnemyPhysicalFields(session, link, 0, actor, address => native[address], enemy);
-                    var fields = TasObjectSlots.Capture(session, link, true).Slots["enemy"][0].fields;
+                    var fields = TasObjectSlots.CaptureSlot(session, link, true, "enemy", 0).fields;
                     FailIf(fields["stun_counter"] is not int stun || stun != native[enemy + 0x2e],
                         $"{game} enemy ${id:x2} Ember visit {visit}: strict TAS stun byte differs.");
                     FailIf(native[flame] == 0 || native[flame+1] != 0x12 ||

@@ -53,8 +53,7 @@ internal sealed partial class WizzrobeProjectile : TransitionOffsetNode2D
         if (!OracleObjectMath.IsInsideOriginalScreenBoundary(Position - camera) ||
             _room.GetTerrainInfo(Position).Collision == 0xff || _room.IsSolid(Position))
         { Delete(); return; }
-        var velocity = NativeObjectMovement.Velocity(_memory, _data.PartState[0].Value, Angle);
-        Position = OracleObjectPosition.FromPixels(Position).Add(velocity.YFixed, velocity.XFixed).PrecisePosition;
+        Position = NativeObjectMovement.ApplySpeed(_memory, OracleObjectPosition.FromPixels(Position), _data.PartState[0].Value, Angle).PrecisePosition;
         QueueRedraw();
     }
     private void Delete() { Finished = true; Visible = false; }

@@ -8,12 +8,12 @@ internal sealed class CompanionFluteSpawner(RoomSession rooms, RoomEntityManager
     IUpdatesDuringDialogueRoomEntity, IUpdatesDuringRoomEntityFreeze,
     IAlwaysUpdateDuringScreenTransitionRoomEntity
 {
-    private int _address;
+    private NativeInteractionState _state = null!;
     private bool _retired;
     public Node2D Node { get; } = new();
-    public bool Finished => _retired || _address!=0 && Read(0)==0;
-    public bool NativeInitializationPending => !Finished && (_address==0 || Read(4)==0);
-    public bool UpdatesDuringDialogue => _address!=0 && (Read(0)&0x80)!=0;
+    public bool Finished => _retired || _state is not null && _state[0x40]==0;
+    public bool NativeInitializationPending => !Finished && (_state is null || _state[0x44]==0);
+    public bool UpdatesDuringDialogue => _state is not null && (_state[0x40]&0x80)!=0;
     public bool UpdatesDuringRoomEntityFreeze => UpdatesDuringDialogue;
 
     internal static bool TryCreate(RoomSession rooms, RoomEntityManager entities, FluteDatabase data, Action<string,Player> showText)
@@ -26,24 +26,24 @@ internal sealed class CompanionFluteSpawner(RoomSession rooms, RoomEntityManager
     }
     public void BindNativeInteractionSlot(int slot)
     {
-        if (_address!=0) throw new InvalidOperationException("companionSpawner.s: Flute caller already owns an interaction slot.");
-        _address=((0xd0+slot)<<8)|0x40;
-        Write(0,1); Write(1,data.SpawnerId); Write(2,0x80);
+        if (_state is not null) throw new InvalidOperationException("companionSpawner.s: Flute caller already owns an interaction slot.");
+        _state = new(entities.RuntimeState, slot);
+        _state.InitializeHeader(data.SpawnerId, 0x80);
         // objectCreateInteraction copies the active D5 item's position highs only.
         foreach (int offset in new[] { 0x0b,0x0d,0x0f })
-            Write(offset,entities.RuntimeState.ReadWramByte(0xd500+offset));
+            _state[0x40 + offset] = entities.RuntimeState.ReadWramByte(0xd500+offset);
     }
     public void ReleaseNativeInteractionSlot()
     {
-        if (_address!=0 && !_retired && Read(1)==data.SpawnerId && (Read(2)&0x80)!=0)
-            for (int offset=0;offset<0x40;offset++) Write(offset,0);
+        if (_state is not null && !_retired && _state[0x41]==data.SpawnerId && (_state[0x42]&0x80)!=0)
+            _state.Clear();
         _retired=true;
     }
     public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {
         if (Finished) return;
-        if (Read(1)!=data.SpawnerId || (Read(2)&0x80)==0)
-            throw new NotSupportedException($"companionSpawner.s: slot${_address:x4} ID${Read(1):x2}:${Read(2):x2} has no bound Flute caller.");
+        if (_state[0x41]!=data.SpawnerId || (_state[0x42]&0x80)==0)
+            throw new NotSupportedException($"companionSpawner.s: slot${_state.SlotAddress:x4} ID${_state[0x41]:x2}:${_state[0x42]:x2} has no bound Flute caller.");
         Execute(frame.Player);
         ReleaseNativeInteractionSlot();
     }
@@ -52,8 +52,6 @@ internal sealed class CompanionFluteSpawner(RoomSession rooms, RoomEntityManager
     {
         if (NativeInitializationPending || UpdatesDuringDialogue) UpdateFrame(frame,Array.Empty<RoomEntitySpawn>());
     }
-    private int Read(int offset)=>entities.RuntimeState.ReadWramByte(_address+offset);
-    private void Write(int offset,int value)=>entities.RuntimeState.SetWramByte(_address+offset,unchecked((byte)value));
     private void ShowText(int id,Player player)
     {
         if (!entities.IsTextActive()) showText(data.Text(id),player);
@@ -70,7 +68,7 @@ internal sealed class CompanionFluteSpawner(RoomSession rooms, RoomEntityManager
 
         int column = (Mathf.FloorToInt(player.PrecisePosition.X) >> 4) & 15;
         int row = Mathf.FloorToInt(player.PrecisePosition.Y) & 0xf0;
-        Write(0x3e,row); Write(0x3f,column);
+        _state[0x7e] = row; _state[0x7f] = column;
         (int Packed, int Stride, int Direction)[] direct =
             [(column, 16, 2), (0x60 + column, 16, 0), (row + 8, 1, 3), (row, 1, 1)];
         foreach (var probe in direct)

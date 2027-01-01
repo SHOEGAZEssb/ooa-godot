@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedStalfosScrollRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var rooms = session.Rooms;
@@ -75,7 +75,7 @@ public sealed partial class ValidationRoot
                         actor.AnimationParameter != native[at + 0x21] || actor.NativeSpeed != native[at + 0x10] ||
                         !actor.InitializationPending && actor.Animation.NativeAnimationPointer != native.Word(at + 0x22),
                         $"{game}: Stalfos scroll visit {visit}: animation {actor.AnimationIndex}:{actor.Animation.RemainingUpdates}/{native[at+0x20]}, parameter {actor.AnimationParameter}/{native[at+0x21]}.");
-                    var speedSlot = TasObjectSlots.Capture(session, player, true).Slots["enemy"][0];
+                    var speedSlot = TasObjectSlots.CaptureSlot(session, player, true, "enemy", 0);
                     foreach (var (field, offset) in new[] { ("collision_type", 0x24), ("collision_mode", 0x25),
                         ("collision_radius_y", 0x26), ("collision_radius_x", 0x27), ("var3e", 0x3e), ("visible_flags", 0x1a) })
                         FailIf(speedSlot.fields[field] is not int value || value != native[at + offset],
@@ -162,7 +162,7 @@ public sealed partial class ValidationRoot
                     afterUpdate: () => native.AdvanceEnemies(world.FrameCounter));
                 FailIf(actor.State != StalfosState.Walking || native[at + 4] != 9,
                     $"{game}: original Stalfos must reach walking before seed collision.");
-                FailIf(!new SeedSatchelDatabase(rooms.AssetRoot).TryGet(ItemId.EmberSeed, out var ember),
+                FailIf(!SeedSatchelDatabase.For(rooms.AssetRoot).TryGet(ItemId.EmberSeed, out var ember),
                     $"{game}: missing original Ember Seed.");
                 int collision = ember.Collision & ObjectCollisionFlags.TypeMask;
                 int damage = -unchecked((sbyte)ember.Damage);
@@ -185,7 +185,7 @@ public sealed partial class ValidationRoot
                         $"{game}: Stalfos/Ember slot lifetime differs at visit {visit}.");
                     if (native[part] != 0 && native[part + 4] != 0 && native[part + 1] == 0x12)
                     {
-                        var physical = TasObjectSlots.Capture(root._gameplaySession!,link,link.NativeObjectSlotAllocated).Slots["part"][(part >> 8) & 15];
+                        var physical = TasObjectSlots.CaptureSlot(root._gameplaySession!,link,link.NativeObjectSlotAllocated, "part", (part >> 8) & 15);
                         foreach(var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("oam_flags",0x1c) })
                             FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[part+offset],
                                 $"{game}: original burning part {field} differs at visit {visit}.");
@@ -219,7 +219,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedStalfosWallRecoilRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var rooms = session.Rooms;

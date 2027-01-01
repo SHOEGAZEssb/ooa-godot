@@ -239,18 +239,10 @@ internal static class OracleGraphicsCache
         return combined;
     }
 
-    internal static OamFrame GetOrCreateOamFrame(
-        Image source,
-        string encodedOam,
-        int tileBase,
-        int basePalette,
-        int sourceOffset,
-        Color[]? paletteOverride,
-        IReadOnlyDictionary<int, Color[]>? paletteOverrides,
-        bool sourceGrayscaleInverted,
-        CompositionMode composition,
-        Func<OamFrame> factory)
+    internal static OamFrame GetOrCreateOamFrame(OamFrameSource frame, int basePalette,
+        Color[]? paletteOverride, IReadOnlyDictionary<int, Color[]>? paletteOverrides)
     {
+        var (source, encodedOam, tileBase, sourceGrayscaleInverted, sourceOffset, composition) = frame;
         int loopMarker = encodedOam.LastIndexOf('~');
         if (loopMarker >= 0)
             encodedOam = encodedOam[..loopMarker];
@@ -287,7 +279,7 @@ internal static class OracleGraphicsCache
             return cached;
         }
 
-        OamFrame created = factory();
+        OamFrame created = OracleOamCompositor.ComposeUncached(frame, basePalette, paletteOverride, paletteOverrides);
         OamFrames.Add(key, created);
         if (_observer is not null)
         {
@@ -391,17 +383,6 @@ internal static class OracleGraphicsCache
             OracleGraphicsCacheOperation.AnimationBuild,
             encodedAnimation);
         return definition;
-    }
-
-    internal static Image LoadRawPngForValidation(string path)
-    {
-        Image image = new();
-        Error error = image.LoadPngFromBuffer(FileAccess.GetFileAsBytes(path));
-        if (error != Error.Ok)
-            throw new InvalidOperationException($"Could not decode validation PNG {path}: {error}.");
-        if (image.GetFormat() != Image.Format.Rgba8)
-            image.Convert(Image.Format.Rgba8);
-        return image;
     }
 
     internal static ulong PixelHash(Image image)

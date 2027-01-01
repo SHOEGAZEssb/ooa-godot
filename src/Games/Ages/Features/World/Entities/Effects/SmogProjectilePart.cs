@@ -69,8 +69,7 @@ internal sealed partial class SmogProjectilePart : TransitionOffsetNode2D
             if ((roomFlags & 0x40) != 0 || enemyCount == 1 ||
                 (byte)((int)Position.Y - camera.Y + 7) >= 0x8f ||
                 (byte)((int)Position.X - camera.X + 7) >= 0xaf) { Delete(); return; }
-            var velocity = NativeObjectMovement.Velocity(_movementMemory, SubId == 0 ? 0x1e : 0x28, Angle);
-            _position = _position.Add(velocity.YFixed, velocity.XFixed);
+            _position = NativeObjectMovement.ApplySpeed(_movementMemory, _position, SubId == 0 ? 0x1e : 0x28, Angle);
             Position = _position.PixelPosition;
             QueueRedraw();
             if (SubId != 0) return;

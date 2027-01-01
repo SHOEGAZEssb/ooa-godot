@@ -37,6 +37,11 @@ public sealed partial class ValidationRoot
                     _transitions.NativePaletteThreadMode!=rom[0xc4ab]||_runtimeState.ReadWramByte(0xcfdf)!=rom[0xcfdf]||
                     _runtimeState.ReadWramByte(AgesWramAddress.wTilesetAnimation)!=rom[AgesWramAddress.wTilesetAnimation],$"Linked Zelda vignette update{update}: controller/room/animation state differs.");
                 var zelda=_entities.EntityAdapters<ZeldaEndingRoomEntity>().Single();Actor(zelda.Actor,zelda.PrecisePosition);
+                int zeldaAddress = 0xd040 + _entities.InteractionSlots.RequireIndex(zelda) * 256;
+                FailIf(zelda.State != rom[zeldaAddress+4] ||
+                    zelda.UpdatesDuringDialogue != (rom[zeldaAddress+4] == 0) ||
+                    zelda.UpdatesDuringRoomEntityFreeze != (rom[zeldaAddress+4] == 0),
+                    "Zelda's initialization admission must follow native state.");
                 sawStopped|=rom[0xd279]!=0;
                 foreach(var flyer in _entities.EntityAdapters<CreditsFlyingSpriteRoomEntity>())
                 {

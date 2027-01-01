@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
                     _runtimeState.ReadField("wMenuDisabled") != native[0xcc02],
                     $"Remote Maku {group:x}:{room:x2}, scroll {scroll}: native input mask differs.");
                 if (!live) continue;
-                var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot].fields;
+                var fields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot).fields;
                 if (native[at + 4] == 1)
                 {
                     FailIf(fields["var3d"] is not int era || era != native[at + 0x3d],

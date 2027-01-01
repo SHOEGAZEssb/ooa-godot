@@ -99,14 +99,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     public string Message => Record.Message;
     public int TextId => NativeState?.Word(0x72) ?? Record.TextId;
     internal NativeInteractionState? NativeState { get; private set; }
-    internal bool NativeScriptCollisionRadiiPublished { get; private set; }
-    internal bool NativeScriptButtonPublished { get; private set; }
-    internal bool NativeScriptTextIdPublished { get; private set; }
-    internal void PublishNativeScriptTextId() => NativeScriptTextIdPublished = NativeState is not null;
-    internal void PublishNativeScriptButton() => NativeScriptButtonPublished = NativeState is not null;
     internal bool NativeFacingCooldownPublished { get; private set; }
-    internal void PublishNativeScriptCollisionRadii() =>
-        NativeScriptCollisionRadiiPublished = NativeState is not null;
     public new Vector2 Position
     {
         get => NativeState?.Position ?? base.Position;
@@ -116,7 +109,10 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
     {
         ProjectNativePosition();
         if (!ReferenceEquals(NativeState, state))
-            NativeScriptCollisionRadiiPublished = NativeFacingCooldownPublished = NativeScriptButtonPublished = NativeScriptTextIdPublished = false;
+        {
+            NativeFacingCooldownPublished = false;
+            state?.ResetPublished(NativeInteractionObservation.ScriptFields);
+        }
         NativeState = state;
         ProjectNativePosition();
     }
@@ -313,7 +309,8 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         _nativeGraphicsDeferred = false;
         _nativeFacingCursors = null;
         _nativeScriptCursors = null;
-        NativeFacingCooldownPublished = NativeScriptButtonPublished = NativeScriptTextIdPublished = false;
+        NativeFacingCooldownPublished = false;
+        NativeState?.ResetPublished(NativeInteractionObservation.Button | NativeInteractionObservation.TextId);
         _nativeDrawFlagsCleared = false;
         _nativeHiddenDrawFlags = null;
         _terrainEffectsEnabled = false;
@@ -396,7 +393,7 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         PressedAButton = 0;
         // objectAddToAButtonSensitiveObjectList writes the source byte
         // before searching for a list entry, even if the list is full.
-        PublishNativeScriptButton();
+        NativeState?.Publish(NativeInteractionObservation.Button);
         if (replace) RegisterButton?.Invoke(false);
         _scriptButtonSensitive = RegisterButton?.Invoke(true) != false;
         return _scriptButtonSensitive;
@@ -925,21 +922,6 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         speed >= ObjectSpeed.Speed200 ? 3 :
         speed >= ObjectSpeed.Speed100 ? 2 : 1;
 
-    internal void ContinueDirectionalAnimationFrom(NpcCharacter source)
-    {
-        if (source._scriptAnimationActive || _scriptAnimationActive ||
-            Record.SpriteName != source.Record.SpriteName ||
-            Record.UpAnimation != source.Record.UpAnimation || Record.RightAnimation != source.Record.RightAnimation ||
-            Record.DownAnimation != source.Record.DownAnimation || Record.LeftAnimation != source.Record.LeftAnimation)
-            throw new InvalidOperationException(
-                $"NPC ${Record.Id:x2}:${Record.SubId:x2} cannot retain animation from incompatible directional graphics.");
-        SetFacingDirection(source.FacingVector);
-        _animationFrame = source._animationFrame;
-        _animationTicks = source._animationTicks;
-        _animationParameterConsumed = source._animationParameterConsumed;
-        QueueRedraw();
-    }
-
     /// <summary>
     /// Advances the animation by an exact number of interactionAnimate calls.
     /// Cutscene interactions use this when their script changes animation or
@@ -1007,11 +989,11 @@ public partial class NpcCharacter : TransitionOffsetNode2D, ITerrainShadowSource
         _animationTicks = duration - (remaining == 0 ? 256 : remaining);
     }
 
-    internal void SetSpritePalette(Color[] palette)
+    internal void SetSpritePalette(ReadOnlySpan<Color> palette)
     {
         if (palette.Length != 4)
             throw new ArgumentException("A GBC OBJ palette must contain four colors.", nameof(palette));
-        _paletteOverride = (Color[])palette.Clone();
+        _paletteOverride = palette.ToArray();
         RebuildFacingAnimations();
         _scriptAnimation.Clear();
         _scriptAnimationSource = string.Empty;

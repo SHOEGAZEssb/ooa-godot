@@ -70,7 +70,6 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     private bool _foregroundScroll, _foregroundTransition, _arrivalPaletteAdvanced, _foregroundOrdinaryArrivalPass;
     private bool _foregroundCollisions;
     internal bool CallsOrdinaryGameplay => Opening?.CallsOrdinaryGameplay ?? true;
-    internal int LastText { get; private set; } = -1;
     internal bool ButtonConsumed { get; private set; }
 
     internal void BindControllers(GameplaySession engine)
@@ -350,13 +349,11 @@ internal partial class SeasonsGameplaySession : GameplaySceneGraph, IGameplayObj
     }
     internal void ShowText(int id, int? position = null, int textboxFlags = 0)
     {
-        LastText = id;
         Dialogue.ShowMessage(OpeningData.Text(id), Opening?.Screen.Visible == true ? DialogueScreenContext.FullScreen(Link.Position.Y) :
             DialogueScreenContext.Gameplay(Link.Position.Y,-Transitions.WorldToGameplayScreen(Vector2.Zero).Y), position, textboxFlags, id);
     }
     internal void ShowText(int id, string message)
     {
-        LastText = id;
         Dialogue.ShowMessage(message,DialogueScreenContext.Gameplay(Link.Position.Y,-Transitions.WorldToGameplayScreen(Vector2.Zero).Y),null,0,id);
     }
     internal bool RoomFlag(int flag) => (Save.GetRoomFlags(0, RoomId) & flag) != 0;

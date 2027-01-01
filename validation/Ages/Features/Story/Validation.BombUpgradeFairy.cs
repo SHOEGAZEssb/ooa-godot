@@ -153,7 +153,7 @@ public sealed partial class ValidationRoot
             native.UpdateLinkItems(_entities.FrameCounter + 1, 0);
             native.UpdateLinkItems(_entities.FrameCounter + 2, 0);
             Step(18, Vector2.Down);
-            var linkSlot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+            var linkSlot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
             foreach (var (field, offset) in new (string, int)[] { ("id", 1), ("state", 4), ("substate", 5) })
                 FailIf(!linkSlot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd000 + offset],
                     $"Bomb fairy Link {field}: {value}/{native[0xd000+offset]}.");

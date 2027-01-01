@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
                         var actor = actors[i];
                         if (actor.Visible)
                         {
-                            var physical = TasObjectSlots.Capture(session,player,true).Slots["enemy"][i];
+                            var physical = TasObjectSlots.CaptureSlot(session,player,true, "enemy", i);
                             FailIf(!physical.fields.TryGetValue("visible_flags",out var draw) || Convert.ToInt32(draw)!=native[slot+0x1a],
                                 $"{game}: Leever slot {i}, logical visit {visits}: actual draw flags {draw}/{native[slot+0x1a]}.");
                         }

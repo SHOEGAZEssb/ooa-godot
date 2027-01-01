@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
                     foreach (var tree in world.EntityAdapters<SeedTreeControllerRoomEntity>())
                     {
                         int slot = world.EnemySlots.IndexOf(tree), at = 0xd080 + slot * 256;
-                        var captured = TasObjectSlots.Capture(session, player, true).Slots["enemy"][slot];
+                        var captured = TasObjectSlots.CaptureSlot(session, player, true, "enemy", slot);
                         foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                             FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
                                 $"{game}: seed tree controller actual {field} differs.");
@@ -73,7 +73,7 @@ public sealed partial class ValidationRoot
                     {
                         if ((native[slots[i]+0x1a]&0x80)!=0)
                         {
-                            var physical=TasObjectSlots.Capture(session,player,true).Slots["part"][(slots[i]-0xd0c0)/256];
+                            var physical=TasObjectSlots.CaptureSlot(session,player,true, "part", (slots[i]-0xd0c0)/256);
                             foreach(var (field,offset) in new (string,int)[] {("visible_flags",0x1a),("oam_flags",0x1c)})
                                 FailIf(!physical.fields.TryGetValue(field,out var render)||Convert.ToInt32(render)!=native[slots[i]+offset],
                                     $"{game} actual seed part {field} differs.");

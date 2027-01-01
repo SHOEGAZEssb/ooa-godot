@@ -75,16 +75,8 @@ internal sealed class MoonlitGrottoDatabase
 
     private void LoadTexts()
     {
-        GeneratedTable table = GeneratedTable.Load(
-            AgesGameContent.AssetRoot + "objects/moonlit_grotto_text.tsv",
-            new GeneratedTableSchema(
-                "Moonlit Grotto native text",
-                GeneratedTableKeySemantics.Unique,
-                ["text-id", "message-base64"],
-                ["text-id"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in table.Rows)
-            _texts.Add(row.HexWord(0), row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(AgesGameContent.AssetRoot + "objects/moonlit_grotto_text.tsv",
+            "Moonlit Grotto native text", _texts);
     }
 
     private void ValidateContract()

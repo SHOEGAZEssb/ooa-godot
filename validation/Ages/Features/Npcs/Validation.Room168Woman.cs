@@ -22,11 +22,11 @@ public sealed partial class ValidationRoot
             FailIf((native[at]!=0)!=ReferenceEquals(_entities.InteractionSlots.At(slot),actor),
                 $"Female villager {group:x}:{room:x2}/{subid} stage{stage} initial admission differs.");
             if(native[at]==0)continue;
-            var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot].fields;
+            var fields=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slot).fields;
             FailIf(!fields.TryGetValue("related_obj2",out var cursor)||Convert.ToInt32(cursor)!=native.Word(at+0x18),
                 $"Female villager {group:x}:{room:x2}/{subid} stage{stage}: actual selected transfer PC {cursor}/{native.Word(at+0x18):x4} differs.");
             native.InitializeNpcInteractions();StepGameplayUpdates(1,Vector2.Zero);
-            fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot].fields;
+            fields=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slot).fields;
             FailIf(!fields.TryGetValue("related_obj2",out cursor)||Convert.ToInt32(cursor)!=native.Word(at+0x18),
                 $"Female villager {group:x}:{room:x2}/{subid} stage{stage}: generic transfer PC differs.");
         }

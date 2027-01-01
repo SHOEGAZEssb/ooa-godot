@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateCrownWhispSeeds()
     {
-        var seeds = new SeedSatchelDatabase(AgesGameContent.AssetRoot);
+        var seeds = SeedSatchelDatabase.For(AgesGameContent.AssetRoot);
         var shooter = SeedShooterRecord.Load(AgesGameContent.AssetRoot);
         foreach (bool batched in new[] { false, true })
         foreach (int item in Enumerable.Range(0x20, 5))

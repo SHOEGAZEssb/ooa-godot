@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedRewardReentrySlotsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool ages = game == OracleGame.Ages;
                 int roomId = ages ? 0x18 : 0x0b, scriptSlot = ages ? 4 : 2;
@@ -80,7 +80,7 @@ public sealed partial class ValidationRoot
                     native.AdvanceInteractions(visit);
                     using var pass = world.RunObjectPass(FixedUpdateClock.UpdateDelta, player);
                     while (pass.MoveNext()) { }
-                    var captured = TasObjectSlots.Capture(session, player, true).Slots["interaction"][scriptSlot + 1];
+                    var captured = TasObjectSlots.CaptureSlot(session, player, true, "interaction", scriptSlot + 1);
                     foreach (var (field, expected) in new (string, int)[]
                     {
                         ("enabled", native[portalAt]), ("id", native[portalAt + 1]), ("subid", native[portalAt + 2]),

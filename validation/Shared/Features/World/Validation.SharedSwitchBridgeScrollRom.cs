@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
 
         void Compare()
         {
-            var slot = TasObjectSlots.Capture(session, link, true).Slots["special"][0];
+            var slot = TasObjectSlots.CaptureSlot(session, link, true, "special", 0);
             foreach (var (field, address) in new (string, int)[] {
                 ("state",0xd004), ("substate",0xd005), ("angle",0xd009), ("speed",0xd010),
                 ("visible_flags",0xd01a), ("oam_flags_backup",0xd01b), ("oam_flags",0xd01c),
@@ -148,7 +148,7 @@ public sealed partial class ValidationRoot
             }
             native.AdvanceParts();
             native.AdvanceInteractions(entities.FrameCounter);
-            var watcher = TasObjectSlots.Capture(session, link, true).Slots["interaction"][2];
+            var watcher = TasObjectSlots.CaptureSlot(session, link, true, "interaction", 2);
             foreach (var (field, offset) in new (string, int)[]
                 { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("counter1",6) })
                 FailIf(!watcher.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd240+offset],

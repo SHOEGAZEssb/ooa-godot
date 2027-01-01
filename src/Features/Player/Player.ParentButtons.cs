@@ -44,7 +44,7 @@ public partial class Player
     {
         var memory = _inventory.RuntimeState;
         if (memory.ReadWramByte(0xd501) != id) return;
-        for (int offset = 0; offset < 0x40; offset++) memory.SetWramByte(0xd500 + offset, 0);
+        new NativeObjectSlotBytes(memory, 0xd500).Clear();
     }
 
     private void ClearCapeParents()
@@ -83,7 +83,7 @@ public partial class Player
 
     internal int? NativeSeedParentState(int slot, int id)
     {
-        if (_seedParentId == id && _seedSatchelParentSlot == slot) return 1;
+        if (_seedParent.Id == id && _seedParent.Slot == slot) return 1;
         if (id == TreasureId.SeedSatchel && _pendingSeedSatchelSlot == slot) return 0;
         return null;
     }

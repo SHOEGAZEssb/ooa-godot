@@ -66,9 +66,8 @@ internal sealed class ColorChangingGelRoomEntity
 
     public override void OnFinished(ICollection<RoomEntitySpawn> spawns)
     {
-        if (Entity.NormalDeathDispatched && !Entity.DiedInHazard && !GaleCaught &&
-            CombatDescriptor.Combat.CreateDeathPuff() is { } puff)
-            spawns.Add(puff with { DecrementsRoomCount = CombatDescriptor.CountsAsEnemy });
+        if (Entity.NormalDeathDispatched && !Entity.DiedInHazard && !GaleCaught)
+            QueueCountedDeathPuff(spawns);
         base.OnFinished(spawns);
     }
 

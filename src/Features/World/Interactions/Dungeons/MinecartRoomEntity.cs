@@ -20,17 +20,17 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
     private OracleRoomData _room;
     private readonly MinecartData _data;
     private readonly OracleRuntimeState _runtime;
+    private readonly NativeObjectSlotBytes _slot;
     private readonly RoomEntityManager _owner;
     private readonly Action<int> _playSound;
     private Vector2 _precisePosition
     {
-        get => _nativeBound ? new((Read(0x0c) | Read(0x0d) << 8) / 256f,
-            (Read(0x0a) | Read(0x0b) << 8) / 256f) : _spawn.Position;
+        get => _nativeBound ? _slot.Position : _spawn.Position;
         set
         {
             var position = OracleObjectPosition.FromPixels(value);
-            Write(0x0a, position.YFixed & 0xff); Write(0x0b, position.YFixed >> 8);
-            Write(0x0c, position.XFixed & 0xff); Write(0x0d, position.XFixed >> 8);
+            _slot.SetWord(0x0a, position.YFixed);
+            _slot.SetWord(0x0c, position.XFixed);
         }
     }
     private OracleRoomData? _transitionDestination;
@@ -53,7 +53,7 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
     }
     internal void DeleteForScript()
     {
-        if (!Finished) for (int offset = 0; offset < 0x40; offset++) Write(offset, 0);
+        if (!Finished) _slot.Clear();
         _finished = true; Visible = false;
     }
     public bool DisablesSword => false;
@@ -86,6 +86,7 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
         _spawn = cart; _owner = owner; _data = MinecartData.For(room.AssetRoot);
         _room = room;
         _runtime = runtime;
+        _slot = new(runtime, 0xd100);
         _playSound = playSound;
         Position = cart.Position;
         Name = $"MinecartRide_{cart.Room:x2}";
@@ -199,8 +200,8 @@ internal sealed partial class MinecartRoomEntity : DungeonInteractionVisualEntit
             (memory.ReadWramByte(0xd11e) | memory.ReadWramByte(0xd11f) << 8) == (native.OamPointer & 0x3fff);
     }
 
-    private int Read(int offset) => _runtime.ReadWramByte(0xd100 + offset);
-    private void Write(int offset, int value) => _runtime.SetWramByte(0xd100 + offset, checked((byte)value));
+    private int Read(int offset) => _slot.Read(offset);
+    private void Write(int offset, int value) => _slot.WriteChecked(offset, value);
 
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset) =>
         SetTransitionDrawOffset(offset);

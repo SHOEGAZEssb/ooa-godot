@@ -273,7 +273,7 @@ public sealed partial class ValidationRoot
                         $"Rosa step${step:x2}/update{updates}: completion signal or ordered RNG consumption differs.");
                     if (!rosa.Finished)
                     {
-                        var slot = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["interaction"][(page >> 8) & 15];
+                        var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "interaction", (page >> 8) & 15);
                         FailIf(rosa.Npc.CurrentAnimationCounter != native.ReadNativeByte(page + 0x60) ||
                             rosa.Npc.CurrentAnimationParameter != native.ReadNativeByte(page + 0x61) ||
                             rosa.Npc.NativeDrawFlags != native.ReadNativeByte(page + 0x5a) ||

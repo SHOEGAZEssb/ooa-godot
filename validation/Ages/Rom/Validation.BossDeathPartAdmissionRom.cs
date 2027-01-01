@@ -76,7 +76,7 @@ public sealed partial class ValidationRoot
                     F1Birth(native);
                     var explosion = _entities.EntityAdapters<BossDeathExplosionRoomEntity>().Single();
                     int slot = _entities.PartSlots.RequireIndex(explosion), at = 0xd0c0+slot*256;
-                    var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["part"][slot];
+                    var physical = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "part", slot);
                     if (test.Id == 0x78)
                         foreach(var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2) })
                             FailIf(!physical.fields.TryGetValue(field,out var value)||Convert.ToInt32(value)!=native[at+offset],

@@ -11,7 +11,12 @@ public sealed partial class ValidationRoot
         OracleGame game = rooms.SaveData.Game;
         bool ages = game == OracleGame.Ages;
         string assetRoot = rooms.AssetRoot;
-        var database = new SeedSatchelDatabase(assetRoot);
+        var database = SeedSatchelDatabase.For(assetRoot);
+        var fresh = new SeedSatchelDatabase(assetRoot);
+        var foreignSource = SeedSatchelDatabase.For(ages ? SeasonsGameContent.AssetRoot : AgesGameContent.AssetRoot);
+        FailIf(!ReferenceEquals(database, SeedSatchelDatabase.For(assetRoot)) || ReferenceEquals(database, foreignSource) ||
+            root._scene.Player.World is not PlayerWorld world || !ReferenceEquals(world.Satchel.Seeds, database),
+            $"{game}: actual Satchel and all consumers must share only their selected immutable source pack.");
         var native = ValidationRom.LoadCleanUs(game);
         int Word(int at) => native.Span[at] | native.Span[at + 1] << 8;
         int bank7 = 7 * 0x4000;
@@ -23,7 +28,8 @@ public sealed partial class ValidationRoot
         var breakables = new BreakableTileDatabase(assetRoot);
         foreach (int id in new[] { 0x20, 0x21, 0x22, 0x23, 0x24 })
         {
-            FailIf(!database.TryGet(id, out var record), $"{game}: native seed ITEM ${id:x2} is missing.");
+            FailIf(!database.TryGet(id, out var record) || !fresh.TryGet(id, out var freshRecord) || record != freshRecord,
+                $"{game}: native seed ITEM ${id:x2} is missing or the shared decoded record differs from a fresh source load.");
             int at = (id - 0x20) * 4;
             int landAt = id == 0x21 ? 28 : id == 0x23 ? 20 : at;
             FailIf(record.AssetRoot != assetRoot || record.ParentItem != 0x19 || record.TreasureId != id ||
@@ -77,8 +83,14 @@ public sealed partial class ValidationRoot
         int dustAnimations = bank7 + (Word(animations + 0x1a * 2) & 0x3fff);
         int dustOam = bank7 + (Word(animations + 0x60 + 0x1a * 2) & 0x3fff);
         for (int index = 0; index < 4; index++)
-            CheckAnimation(pegasus.Animations[index], Word(dustAnimations + index * 2), dustOam,
-                index == 0 ? 4 : 1, 0, $"Pegasus dust ${index:x2}");
+        {
+            var frames = pegasus.Animations[index];
+            int pointer = Word(dustAnimations + index * 2);
+            CheckFrames(frames.Select(frame => frame.Visual).ToArray(), pointer, dustOam, index == 0 ? 4 : 1, $"Pegasus dust ${index:x2}");
+            for (int frame = 0; frame < frames.Length; frame++)
+                FailIf(frames[frame].NativeCursor != pointer + (frame + 1) * 3,
+                    $"{game}: Pegasus dust ${index:x2} frame ${frame:x2} native cursor differs.");
+        }
         int counter = entities.RuntimeState.ReadField("wPegasusSeedCounter");
         _ = new SeedSatchelController(inventory, entities, database, rooms);
         FailIf(entities.RuntimeState.ReadField("wPegasusSeedCounter") != counter,
@@ -106,8 +118,13 @@ public sealed partial class ValidationRoot
         void CheckAnimation(string encoded, int pointer, int oam, int count, int loop, string context)
         {
             var imported = OracleGraphicsCache.GetAnimationDefinition(encoded);
-            FailIf(imported.Frames.Length != count || imported.LoopStart != loop,
-                $"{game}: {context} frame extent/loop differs from its native stream.");
+            FailIf(imported.LoopStart != loop, $"{game}: {context} loop differs from its native stream.");
+            CheckFrames(imported.Frames, pointer, oam, count, context);
+        }
+
+        void CheckFrames(AnimationFrameDefinition[] frames, int pointer, int oam, int count, string context)
+        {
+            FailIf(frames.Length != count, $"{game}: {context} frame extent differs from its native stream.");
             int start = bank7 + (pointer & 0x3fff);
             for (int index = 0; index < count; index++)
             {
@@ -119,7 +136,7 @@ public sealed partial class ValidationRoot
                     int part = cells + 1 + cell * 4;
                     expected.Add($"{native.Span[part]},{native.Span[part + 1]},{native.Span[part + 2]},{native.Span[part + 3]}");
                 }
-                var frame = imported.Frames[index];
+                var frame = frames[index];
                 FailIf(frame.Duration != native.Span[at] || frame.Parameter != native.Span[at + 2] || frame.EncodedOam != string.Join(';', expected),
                     $"{game}: {context}, frame ${index:x2}: clean-ROM duration/parameter/OAM differs.");
             }

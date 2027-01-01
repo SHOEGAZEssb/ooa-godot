@@ -28,7 +28,7 @@ public partial class SplashEffect : FixedEffectNode2D
     internal int NativeVisibleFlags => Visible ? 0x83 : 0;
     private static int BasePalette(bool lava) => lava ? 2 : 1;
     internal int NativeRenderOamFlags =>
-        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(NativeId,0) & 0xf8) | BasePalette(IsLava);
+        InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(NativeId,0, BasePalette(IsLava));
 
     internal void InitializeNative(string assetRoot, Vector2 position, HazardType hazard, Action<int> playSound, int zHigh = 0)
     {

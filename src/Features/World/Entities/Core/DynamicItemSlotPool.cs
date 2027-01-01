@@ -5,7 +5,8 @@ namespace Oracles;
 // A liveness predicate represents itemDelete without waiting for scene cleanup.
 internal sealed class DynamicItemSlotPool(OracleRuntimeState? memory = null)
 {
-    private readonly Entry?[] _slots = new Entry[5];
+    internal const int FirstPage = 0xd7, Capacity = 5, LastPage = FirstPage + Capacity - 1;
+    private readonly Entry?[] _slots = new Entry[Capacity];
     private Entry? Live(int index)
     {
         Entry? entry=_slots[index];
@@ -18,7 +19,7 @@ internal sealed class DynamicItemSlotPool(OracleRuntimeState? memory = null)
     }
     internal int FindFree()
     {
-        for(int i=0;i<_slots.Length;i++) if(Live(i) is null) return i+0xd7;
+        for(int i=0;i<_slots.Length;i++) if(Live(i) is null) return i+FirstPage;
         return -1;
     }
     internal int FreeCount => _slots.Length - LiveOwners().Count();
@@ -27,29 +28,29 @@ internal sealed class DynamicItemSlotPool(OracleRuntimeState? memory = null)
         if(itemId is <0 or >255) throw new ArgumentOutOfRangeException(nameof(itemId));
         for(int i=0;i<_slots.Length;i++)
             if(ReferenceEquals(Live(i)?.Owner,owner))
-                throw new InvalidOperationException($"ITEM${itemId:x2} already owns slot${i+0xd7:x2}.");
-        if (restoredSlot is { } saved && (saved is < 0xd7 or > 0xdb || Live(saved - 0xd7) is not null))
+                throw new InvalidOperationException($"ITEM${itemId:x2} already owns slot${i+FirstPage:x2}.");
+        if (restoredSlot is { } saved && (saved is < FirstPage or > LastPage || Live(saved - FirstPage) is not null))
             throw new InvalidOperationException($"ITEM${itemId:x2}: saved slot${saved:x2} cannot be rebound.");
         int slot=restoredSlot ?? FindFree();
-        if(slot>=0) _slots[slot-0xd7]=new(owner,itemId,isLive,currentId);
+        if(slot>=0) _slots[slot-FirstPage]=new(owner,itemId,isLive,currentId);
         return slot;
     }
     internal object? FindItem(int itemId,int afterSlot=0xd6)
     {
         for(int i=0;i<_slots.Length;i++)
-            if(i+0xd7>afterSlot && Live(i) is Entry entry && entry.ItemId==itemId) return entry.Owner;
+            if(i+FirstPage>afterSlot && Live(i) is Entry entry && entry.ItemId==itemId) return entry.Owner;
         return null;
     }
     internal int SlotOf(object owner)
     {
-        for(int i=0;i<_slots.Length;i++) if(ReferenceEquals(Live(i)?.Owner,owner)) return i+0xd7;
+        for(int i=0;i<_slots.Length;i++) if(ReferenceEquals(Live(i)?.Owner,owner)) return i+FirstPage;
         return -1;
     }
     // Bind only source-owned enabled registers. A stale presenter cannot
     // write to or delete a successor in the same physical page.
     internal Action<byte, byte> BindNativeEnabled(int page, object owner)
     {
-        int index = page - 0xd7;
+        int index = page - FirstPage;
         if (memory is null || index < 0 || index >= _slots.Length ||
             _slots[index] is not { } entry || !ReferenceEquals(entry.Owner, owner))
             throw new InvalidOperationException("Native ITEM enabled requires its bound physical owner.");
@@ -63,12 +64,12 @@ internal sealed class DynamicItemSlotPool(OracleRuntimeState? memory = null)
     }
 
     internal bool NativeEnabledKnown(int page, object owner) =>
-        page is >= 0xd7 and <= 0xdb && _slots[page - 0xd7] is { EnabledPublished: true } entry &&
+        page is >= FirstPage and <= LastPage && _slots[page - FirstPage] is { EnabledPublished: true } entry &&
         ReferenceEquals(entry.Owner, owner);
 
     private void ClearPublishedEnabled(int index, Entry entry)
     {
-        if (entry.EnabledPublished) memory!.SetWramByte((0xd7 + index) << 8, 0);
+        if (entry.EnabledPublished) memory!.SetWramByte((FirstPage + index) << 8, 0);
     }
 
     internal void Clear()
@@ -77,10 +78,10 @@ internal sealed class DynamicItemSlotPool(OracleRuntimeState? memory = null)
             if (_slots[index] is { } entry) ClearPublishedEnabled(index, entry);
         Array.Clear(_slots);
     }
-    internal object? OwnerAt(int slot) => slot is >= 0xd7 and <= 0xdb ? Live(slot - 0xd7)?.Owner : null;
+    internal object? OwnerAt(int slot) => slot is >= FirstPage and <= LastPage ? Live(slot - FirstPage)?.Owner : null;
     // diagnostics must not reclaim a retired slot while observing it.
     internal (object Owner, int Id)? InspectSlot(int page) =>
-        page is >= 0xd7 and <= 0xdb && _slots[page - 0xd7] is { } entry && entry.IsLive()
+        page is >= FirstPage and <= LastPage && _slots[page - FirstPage] is { } entry && entry.IsLive()
             ? (entry.Owner, entry.ItemId) : null;
 
     // read each slot when reached, not a snapshot: a later allocation runs

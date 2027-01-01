@@ -288,7 +288,7 @@ public sealed partial class ValidationRoot
         _entities.FinishScreenTransition();
 
         SeedShooterRecord shooter = SeedShooterRecord.Load(AgesGameContent.AssetRoot);
-        SeedRecord ember = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Ember;
+        SeedRecord ember = SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Ember;
         Vector2 wallApproach = new(40, 88);
         var wallSeed = new EmberSeedEffect();
         wallSeed.Initialize(
@@ -1238,7 +1238,7 @@ public sealed partial class ValidationRoot
             "bushes in layout order or the bridges misread their source tiles.");
 
         SeedShooterRecord shooter = SeedShooterRecord.Load(AgesGameContent.AssetRoot);
-        SeedRecord ember = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Ember;
+        SeedRecord ember = SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Ember;
         EmberSeedEffect SpawnShooterSeed(Vector2 position, int angle = 1) =>
             _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(
                 position - shooter.Offsets[angle],

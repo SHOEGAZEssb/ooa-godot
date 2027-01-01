@@ -68,12 +68,9 @@ public sealed partial class ValidationRoot
             _player.WarpTo(position, recordSafe: false);
             _player.StartLedgeHop(new LedgeJumpPlan(
                 Vector2I.Down,
-                ObjectAngle.Down,
-                1,
                 ObjectSpeed.Speed0,
                 false,
                 _rooms.CurrentRoom.Height - 7,
-                sourcePosition,
                 speedZ,
                 -0x100,
                 gravity,
@@ -432,7 +429,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateTokayIslandInteractions()
     {
-        var database = new TokayInteractionDatabase();
+        var database = TokayInteractionDatabase.Shared;
         var seedlingDatabase = new TokaySeedlingPlotDatabase();
         var shopDatabase = new TokayShopDatabase();
         var wildDatabase = new WildTokayGameDatabase();
@@ -645,11 +642,23 @@ public sealed partial class ValidationRoot
             .Single(npc => npc.Record is { Id: AgesInteractionId.Tokay, SubId: 0x06 });
         FailIf(
             swordHolder.CurrentScriptAnimationSource != database.Animation(0x06) ||
-            !swordHolder.HeldItemVisible ||
-            swordHolder.HeldItemPosition != swordHolder.Position + new Vector2(0, -12) ||
-            swordHolder.HeldItemTextureSize == Vector2I.Zero ||
-            swordHolder.HeldItemOpaquePixels == 0,
+            !swordHolder.HeldItemVisible,
             "Room 5:ca did not initialize and enter the stolen-sword holder script.");
+        for (int visit = 0; visit < 4 && !_entities.EntityAdapters<TokayHeldAccessoryRoomEntity>()
+            .Any(child => !child.NativeInitializationPending); visit++)
+            StepGameplayUpdates(1, Vector2.Zero);
+        var heldAccessory = _entities.EntityAdapters<TokayHeldAccessoryRoomEntity>().Single();
+        using (Image image = heldAccessory.CurrentTexture.GetImage())
+        {
+            bool opaque = false;
+            for (int y = 0; y < image.GetHeight(); y++)
+            for (int x = 0; x < image.GetWidth(); x++)
+                opaque |= image.GetPixel(x, y).A > 0.1f;
+            FailIf(heldAccessory.NativeInitializationPending || !heldAccessory.Visible ||
+                heldAccessory.Position != swordHolder.Position + new Vector2(0, -12) ||
+                heldAccessory.CurrentAnimationTextureSize == Vector2I.Zero || !opaque,
+                "The actual allocated Tokay accessory must display its source graphics at the native parent offset.");
+        }
 
         _saveData.SetRoomFlag(5, 0xca, OracleSaveData.RoomFlag40);
         LoadValidationRoom(5, 0xca);

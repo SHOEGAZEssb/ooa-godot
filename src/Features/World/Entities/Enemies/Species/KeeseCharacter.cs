@@ -149,13 +149,6 @@ public partial class KeeseCharacter : EnemyCharacter
         return ApplyDamage(damage, invincibilityFrames: 0);
     }
 
-    internal bool TakeSwitchHookHit(Vector2 linkPosition, int damage)
-    {
-        if (!TakeDeferredSwordHit(linkPosition, damage)) return false;
-        ApplySwordKnockback(linkPosition, EnemyKnockbackStrength.Low);
-        return true;
-    }
-
     private void UpdateNormalKeese(int frameCounter)
     {
         switch (_state)

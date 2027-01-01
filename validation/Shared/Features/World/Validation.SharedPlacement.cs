@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedShutterEntryGateRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var rooms = session.Rooms;
@@ -51,7 +51,7 @@ public sealed partial class ValidationRoot
                             // placed close-after-entry controller. Isolate
                             // the same source $1e:$13 adapter in both games.
                             entities.Clear();
-                            var data=new DungeonPuzzleDatabase(rooms.AssetRoot);
+                            var data=DungeonPuzzleDatabase.For(rooms.AssetRoot);
                             var record=new DungeonMechanicDatabaseRecord(group,id,0,0x1e,0x13,packed,0,TriggerPredicate.None,true);
                             int entryScratch=rooms.RuntimeState.FieldAddress("wTmpcfc0");
                             var door=new DungeonDoorRoomEntity(rooms.RuntimeState,record,room,data,()=>0,entities.TriggerIsActive,
@@ -79,7 +79,7 @@ public sealed partial class ValidationRoot
                                 native.AdvanceInteractions(entities.FrameCounter+visit);
                                 FailIf(door.Finished != (native[at]==0),$"{game}: entry shutter script retirement differs at visit {visit}.");
                                 if(door.Finished)break;
-                                var fields=TasObjectSlots.Capture(session,player,true).Slots["interaction"][slot].fields;
+                                var fields=TasObjectSlots.CaptureSlot(session,player,true, "interaction", slot).fields;
                                 foreach(var (name,offset) in new (string,int)[] { ("state",4),("substate",5) })
                                     FailIf(!fields.TryGetValue(name,out var value)||Convert.ToInt32(value)!=native[at+offset],
                                         $"{game}: entry shutter {name} {value}/{native[at+offset]} differs at visit {visit}, cursor {door.NativeScriptCursor:x4}/{native.Word(at+0x18):x4}, tile {room.Layout[packed]:x2}/{native[0xcf00+packed]:x2}.");
@@ -98,7 +98,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedDungeonTitleActorRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool ages = game == OracleGame.Ages;
                 // Both original room streams start with
@@ -125,7 +125,7 @@ public sealed partial class ValidationRoot
                 int at = 0xd040 + slot * 256;
                 for (int visit = 0; visit < 2; visit++)
                 {
-                    var captured = TasObjectSlots.Capture(session, player, true).Slots["interaction"][slot];
+                    var captured = TasObjectSlots.CaptureSlot(session, player, true, "interaction", slot);
                     foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                         FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
                             $"{game}: dungeon title source {field} differs.");
@@ -150,7 +150,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedShutterSourceLayoutRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool ages = game == OracleGame.Ages;
                 const int group = 4;
@@ -164,7 +164,7 @@ public sealed partial class ValidationRoot
                 var world = session.Entities;
                 var player = root._scene.Player;
                 var memory = rooms.RuntimeState;
-                var data = new DungeonPuzzleDatabase(rooms.AssetRoot);
+                var data = DungeonPuzzleDatabase.For(rooms.AssetRoot);
                 var point = OracleRoomData.MetatileCenter(packed);
                 if (!ages)
                     FailIf(room.GetMetatile(point) != data.OpenTile || room.IsSolid(point),
@@ -194,7 +194,7 @@ public sealed partial class ValidationRoot
                     bool visitedCall = false, visitedWait = false;
                     void CompareCapture()
                     {
-                        var captured = TasObjectSlots.Capture(session, player, true).Slots["interaction"][(at >> 8) & 15];
+                        var captured = TasObjectSlots.CaptureSlot(session, player, true, "interaction", (at >> 8) & 15);
                         foreach (var (field, offset) in new (string, int)[] {
                             ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("substate", 5),
                             ("counter1", 6), ("counter2", 7), ("angle", 9), ("speed", 0x10) })
@@ -280,7 +280,7 @@ public sealed partial class ValidationRoot
                         FailIf(door.Finished != (native[at] == 0),
                             $"{game}: rail shutter lifetime at visit {visit} differs.");
                         if (door.Finished) break;
-                        var captured = TasObjectSlots.Capture(session, player, true).Slots["interaction"][index];
+                        var captured = TasObjectSlots.CaptureSlot(session, player, true, "interaction", index);
                         foreach (var (field, offset) in new (string, int)[] {
                             ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("substate", 5),
                             ("counter1", 6), ("angle", 9), ("collision_radius_y", 0x26),
@@ -329,7 +329,7 @@ public sealed partial class ValidationRoot
                     memory.SetField("wTmpcfc0", 0, 1);
                     native.AdvanceInteractions(world.FrameCounter);
                     world.UpdateNativeInteractionPass(player, world.FrameCounter);
-                    var observed = TasObjectSlots.Capture(session, player, true).Slots["interaction"][index];
+                    var observed = TasObjectSlots.CaptureSlot(session, player, true, "interaction", index);
                     FailIf(door.NativeState == 0 || observed.fields["var3d"] is not int mask ||
                         mask != native[at+0x3d] || mask != (1 << trigger),
                         $"{game}: trigger shutter must use the original state-zero trigger mask.");
@@ -341,7 +341,7 @@ public sealed partial class ValidationRoot
                     bool sawCall = false, sawOpen = false, sawClose = false;
                     for (int visit = 0; visit < 48; visit++)
                     {
-                        var capture = TasObjectSlots.Capture(session, player, true).Slots["interaction"][index];
+                        var capture = TasObjectSlots.CaptureSlot(session, player, true, "interaction", index);
                         FailIf(door.Finished || native[at] == 0 || door.NativeState != native[at + 4] ||
                             door.NativeSubstate != native[at + 5] || door.NativeCounter != native[at + 6] ||
                             door.NativeScriptCursor != native.Word(at + 0x18) ||
@@ -398,17 +398,22 @@ public sealed partial class ValidationRoot
         {
             Load(0,game==OracleGame.Ages?0x98:0xc9);
             var room=rooms.CurrentRoom;
-            var reference=SharedNativeEnemyReference(rooms,player,0x0c);
-            var tiles=new EnemySpawnTileDatabase(rooms.AssetRoot);
-            FailIf(tiles.RecordCount!=(game==OracleGame.Ages?63:52),$"{game}: native placement tile-list extent differs.");
-            for (int mode=0; mode<6; mode++)
-            for (int tile=0; tile<256; tile++)
-            foreach (byte collision in new byte[] {0,1})
-                FailIf(tiles.IsValid(mode,new((byte)tile,collision,TerrainType.Normal,HazardType.None))!=
-                    reference.TileAllowsEnemyPlacement(mode,(byte)tile,collision),
-                    $"{game}: native placement mode${mode:x2}/tile${tile:x2}/collision${collision:x2} differs.");
-            CheckSharedObjectConditions(entities,reference);
-            CheckNativeObjectStreams(root);
+            // Pure source comparisons are identical for the two host schedules.
+            // Retain every original case once per game; both schedules still run the live placement matrix below.
+            if (!batched)
+            {
+                var reference=SharedNativeEnemyReference(rooms,player,0x0c);
+                var tiles=new EnemySpawnTileDatabase(rooms.AssetRoot);
+                FailIf(tiles.RecordCount!=(game==OracleGame.Ages?63:52),$"{game}: native placement tile-list extent differs.");
+                for (int mode=0; mode<6; mode++)
+                for (int tile=0; tile<256; tile++)
+                foreach (byte collision in new byte[] {0,1})
+                    FailIf(tiles.IsValid(mode,new((byte)tile,collision,TerrainType.Normal,HazardType.None))!=
+                        reference.TileAllowsEnemyPlacement(mode,(byte)tile,collision),
+                        $"{game}: native placement mode${mode:x2}/tile${tile:x2}/collision${collision:x2} differs.");
+                CheckSharedObjectConditions(entities,reference);
+                CheckNativeObjectStreams(root);
+            }
 
             EnemyPlacementContext[] contexts=[
                 EnemyPlacementContext.Scrolling(Vector2I.Up),EnemyPlacementContext.Scrolling(Vector2I.Right),

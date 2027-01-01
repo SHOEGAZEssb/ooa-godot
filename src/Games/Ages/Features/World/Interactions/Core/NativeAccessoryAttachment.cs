@@ -15,9 +15,8 @@ internal sealed class NativeAccessoryAttachment(RoomEntityManager owner, NpcChar
     {
         Slot = new(owner.RuntimeState, slot);
         Slot.Clear();
-        Slot[0x40] = 1; Slot[0x41] = AgesInteractionId.Accessory;
-        Slot[0x42] = subid; Slot[0x43] = animated ? 1 : 0;
-        Slot.SetWord(0x56, 0xd040 + 0x100 * owner.InteractionSlot(parent));
+        Slot.InitializeHeader(AgesInteractionId.Accessory, subid); Slot[0x43] = animated ? 1 : 0;
+        Slot.SetWord(0x56, NativeObjectSlotBytes.AddressForPool(NativeObjectPool.Interaction, owner.InteractionSlot(parent)));
     }
 
     internal void Release()

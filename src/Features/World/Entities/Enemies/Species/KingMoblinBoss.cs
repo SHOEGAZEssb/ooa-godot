@@ -25,7 +25,7 @@ internal sealed partial class KingMoblinBoss : KingMoblinCharacter
     // ecom_spawnProjectile writes the allocated PART page once. The
     // related pointer survives partDelete and is read to detect that loss.
     internal int? NativeBombAddress { get; private set; }
-    internal void BindNativeBombAddress(int index) => NativeBombAddress = 0xd0c0 + index * 0x100;
+    internal void BindNativeBombAddress(int index) => NativeBombAddress = NativeObjectSlotBytes.AddressForPool(NativeObjectPool.Part, index);
     internal bool EscapeSignal { get; set; }
     private int _angle, _targetX, _z, _speedZ;
     private bool _deathSequence;

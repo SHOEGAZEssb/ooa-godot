@@ -3,7 +3,8 @@ namespace Oracles;
 
 // a native D1 actor can use the NPC presenter without becoming an INTERACTION.
 internal abstract class ScriptedCompanionRoomEntity(
-    NpcCharacter npc, int id, OracleRuntimeState memory, Func<OracleRoomData> currentRoom)
+    NpcCharacter npc, int id, OracleRuntimeState memory, Func<OracleRoomData> currentRoom,
+    string animationAssetRoot, string[] animations, int[][] animationSourceOffsets, bool publishOnSetAnimation = true)
     : RoomEntityAdapter<NpcCharacter>(npc, npc.SetTransitionDrawOffset, NativeObjectPool.None),
         INativeSpecialObjectRoomEntity, IFixedRoomEntity, IRoomInitializedCompanion,
         IRoomEntityLifetime, ITalkTarget, IScreenTransitionPreloadRoomEntity
@@ -30,10 +31,71 @@ internal abstract class ScriptedCompanionRoomEntity(
     public bool Finished { get; internal set; }
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
-        UpdateNativeFrame(frame, spawns);
+        Npc.Position = OracleObjectMath.ToPixelPosition(NativeSpecialObjectPosition);
+        var initialization = RoomInitialization is { Pending: true } pending ? pending : null;
+        if (initialization is null || AdvanceInitialization(initialization))
+            UpdateNativeFrame(frame, initialization is not null);
         if (!Entity.IsRetired) CompleteNativeUpdate();
     }
-    protected abstract void UpdateNativeFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns);
+    private bool AdvanceInitialization(CompanionRoomInitialization initialization)
+    {
+        Vector2 position = NativeSpecialObjectPosition;
+        if (!initialization.Advance(ref position)) return false;
+        NativeSpecialObjectPosition = position;
+        Finished = initialization.Rejected;
+        return !Finished;
+    }
+    protected abstract void UpdateNativeFrame(RoomEntityFrame frame, bool initializing);
+
+    protected void ApplyAnimationPresentation(int animation)
+    {
+        if ((uint)animation >= animations.Length)
+            throw new NotSupportedException($"{memory.Game} SPECIALOBJECT ${id:x2}: animation ${animation:x2} has no imported stream.");
+        Npc.SetScriptAnimation(animations[animation], animationSourceOffsets[animation]);
+    }
+
+    protected void SetAnimation(int animation)
+    {
+        ApplyAnimationPresentation(animation);
+        Memory.SetWramByte(0xd130, (byte)animation);
+        if (publishOnSetAnimation) PublishAnimation();
+    }
+
+    protected void SetVisible(byte visible)
+    {
+        Memory.SetWramByte(0xd11a, visible);
+        Npc.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(visible), withTerrainEffects: (visible & 0x40) != 0);
+    }
+
+    protected void PublishAnimation() =>
+        CompanionNativeAnimationDatabase.For(animationAssetRoot).PublishAnimation(Memory, id,
+            Memory.ReadWramByte(0xd130), Npc.CurrentAnimationFrame, Npc.CurrentAnimationCounter, Npc.CurrentAnimationParameter);
+
+    // mooshUpdateAsNpc (common special-object handler): both games use
+    // the same waiting animation, Link blocking and native priority bucket.
+    protected void UpdateWaitingNpc(Player player, int radiusX, int radiusY)
+    {
+        int animation = Memory.ReadWramByte(0xd13f);
+        if (Memory.ReadWramByte(0xd130) != animation) SetAnimation(animation);
+        LinkObjectBlocking.PreventPassing(player, Npc.Position, radiusX, radiusY);
+        Npc.AdvanceAnimationUpdates(1);
+        int priority = ObjectDrawPriority.CompanionRelativeToLink(Npc.Position.Y, player,
+            unchecked((sbyte)Memory.ReadWramByte(0xd10f)));
+        SetVisible((byte)(0xc0 | ObjectDrawPriority.ToVisibleBucket(priority)));
+    }
+
+    protected bool TryForceMountWaitingNpc(Player player, Action<byte> writeMenu,
+        Action<ScriptedCompanionRoomEntity, Player, bool> transfer)
+    {
+        Memory.SetWramByte(0xd13d, 0);
+        Npc.SetScriptButtonSensitive(false);
+        SetAnimation(1 + Memory.ReadWramByte(0xd108) + Memory.ReadWramByte(0xd138));
+        if (!TryForceCompanionMount(player, writeMenu)) return false;
+        PublishAnimation();
+        transfer(this, player, true);
+        return true;
+    }
+
     protected bool TryForceCompanionMount(Player player,Action<byte> writeMenu)
     {
         byte menu=Memory.ReadField("wMenuDisabled");writeMenu(0);

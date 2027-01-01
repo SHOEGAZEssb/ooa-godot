@@ -18,7 +18,6 @@ internal sealed partial class FacadeCharacter : EnemyCharacter
 
     internal FacadeCharacter(ImportedEnemyDefinition record, Vector2 position, RoomEntityManager world, FacadeData data)
     {
-        AssetRoot = record.AssetRoot;
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: true,
             deferNativeInitialization: true);
         _world = world;

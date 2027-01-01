@@ -4,7 +4,7 @@ namespace Oracles;
 // enemyDelete then transfers the room contribution to the encounter owner.
 internal sealed partial class MultipartBossSpawner(RoomEntityManager world, EnemyCombatSourceDescriptor source,
     int requiredSlots, Action<byte?> allocate, bool allocateOnInitialize = false, Func<bool>? ready = null, Vector2? nativePosition = null) : Node2D, IRoomEntity, IFixedRoomEntity, IRoomEntityLifetime,
-    IRoomEnemyCounterEntity, IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization, ITasEnemySlotIdentity
+    IRoomEnemyCounterEntity, IScreenTransitionPreloadRoomEntity, INativeObjectGraphicsInitialization, INativeEnemySlotIdentity
 {
     private bool _initialized;
     public Node2D Node => this;
@@ -13,7 +13,7 @@ internal sealed partial class MultipartBossSpawner(RoomEntityManager world, Enem
     public bool Finished { get; private set; }
     public bool CountsAsEnemy => !Finished && source.CountsAsEnemy;
     public NativeObjectPool NativePool => NativeObjectPool.Enemy;
-    EnemyCombatSourceDescriptor? ITasEnemySlotIdentity.Source => source;
+    EnemyCombatSourceDescriptor? INativeEnemySlotIdentity.Source => source;
     public bool GraphicsOnlyOnRoomArrival => false;
     public byte? PendingGraphicsHeader => !_initialized
         ? EnemyDefinitionDatabase.For(source.AssetRoot).GraphicsHeader(source.Id) : null;

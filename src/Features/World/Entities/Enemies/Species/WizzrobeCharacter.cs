@@ -2,7 +2,7 @@
 namespace Oracles;
 
 // common/enemies/wizzrobe.s: three profiles share status and reservation ownership.
-internal sealed partial class WizzrobeCharacter : EnemyCharacter, ISwitchHookEnemy, ITerrainShadowSource
+internal sealed partial class WizzrobeCharacter : SwitchHookEnemyCharacter, ITerrainShadowSource
 {
     private WizzrobeBehaviorProfile? _dataSourceCache;
     private WizzrobeBehaviorProfile _data => _dataSourceCache ??= EnemyWeaponTables.For(AssetRoot).Wizzrobe;
@@ -22,7 +22,6 @@ internal sealed partial class WizzrobeCharacter : EnemyCharacter, ISwitchHookEne
     internal int ZFixed { get; set; }
     internal int Reservation { get; private set; }
     internal Vector2 TargetPosition { get; private set; }
-    internal int SwitchHookSubstate { get; private set; }
     internal int StunCounter => _stunCounter;
     internal override bool InitializationPending => State == 0;
     internal override bool CollisionEnabled => _enabled && base.CollisionEnabled;
@@ -33,7 +32,6 @@ internal sealed partial class WizzrobeCharacter : EnemyCharacter, ISwitchHookEne
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room, Vector2 position,
         OracleRandom random, OracleRuntimeState memory, Func<Vector2> camera)
     {
-        AssetRoot = record.AssetRoot;
         Record = record; _room = room; _random = random; _memory = memory; _camera = camera;
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), deferNativeInitialization: true,
             animationNativeCursors: EnemyDefinitionDatabase.For(record.AssetRoot).AnimationCursors(record.Id, record.SubId));
@@ -261,30 +259,24 @@ internal sealed partial class WizzrobeCharacter : EnemyCharacter, ISwitchHookEne
     private InvalidOperationException InvalidState() => new($"wizzrobe.s: ENEMY$40:${Record.SubId:x2} unsupported state${State:x2}.");
     private void UpdateSwitchHook()
     {
-        if (SwitchHookSubstate == 0) { SwitchHookSubstate = 1; return; }
-        if (SwitchHookSubstate != 3) return;
-        int z = ZFixed;
-        if (OracleObjectMath.UpdateSpeedZ(ref z, ref _speedZ, _data.HookGravity))
+        if (AdvanceHookLanding(ref _speedZ, _data.HookGravity))
         {
             State = _data.HookRecovery[Record.SubId * 2].Value;
             Counter1 = _data.HookRecovery[Record.SubId * 2 + 1].Value;
             _enabled = false;
         }
-        ZFixed = z;
     }
-    public bool SwitchHookHeld => GodotObject.IsInstanceValid(this) && !IsDead && !DiedInHazard && State == 3 && SwitchHookSubstate < 3;
-    public Vector2 SwitchHookPosition => Position;
-    public void BeginSwitchHook(Vector2 linkPosition)
+    private protected override bool HookStateActive => State == 3;
+    private protected override int HookZFixed { get => ZFixed; set => ZFixed = value; }
+    private protected override void EnterSwitchHookState() => State = 3;
+    private protected override void ClearSwitchHookStun() => _stunCounter = 0;
+
+    public override void BeginSwitchHook(Vector2 linkPosition)
     {
-        _stunCounter = KnockbackCounter = 0;
-        KnockbackAngle = OracleObjectMovement.Shared.RelativeAngle(Position.Floor(), linkPosition.Floor()) ^ ObjectAngle.HalfTurn;
-        State = 3; SwitchHookSubstate = 0; _enabled = false;
-        // collisionEffect2e writes state3 directly without JUST_HIT. A red
+        base.BeginSwitchHook(linkPosition);
+        _enabled = false;
+        // collisionEffect2e writes state3 without JUST_HIT. A red
         // retains its reservation until its later phase-out counter expires.
         _linkHit = false;
     }
-    public void CopySwitchHookPosition(Vector2 position, int zHigh)
-    { Position = position.Floor() + Position - Position.Floor(); ZFixed = (zHigh << 8) | (ZFixed & 0xff); QueueRedraw(); }
-    public void SwapSwitchHook() => SwitchHookSubstate = 2;
-    public void ReleaseSwitchHook() { if (SwitchHookHeld) SwitchHookSubstate = 3; }
 }

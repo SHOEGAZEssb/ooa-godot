@@ -26,7 +26,7 @@ public sealed partial class ValidationRoot
             native[0xcc05] = 1; native.InitializeRoomInteractions(); native[0xff70] = 0;
             void Compare()
             {
-                var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][index];
+                var physical = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", index);
                 foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                     FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[address+offset],
                         $"Progress-dependent villager $3a:03 actual slot {field} differs.");
@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
                 FailIf((native[address] != 0) != (_entities.InteractionSlots.Resolve(index) == child),
                     "Boy native physical admission differs from source.");
                 if (native[address] == 0) return;
-                var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][index];
+                var slot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", index);
                 foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                     FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[address+offset],
                         $"Boy source {field} differs (seed satchel={hasSatchel}).");
@@ -279,7 +279,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedNpcPostMovementCollisionRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var world = session.Entities;
@@ -358,7 +358,7 @@ public sealed partial class ValidationRoot
         // the general scripted NPC fixture. The native handler executes the
         // common collision clamp after state dispatch.
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 if (game == OracleGame.Ages) root.LoadDebugRoom(2, 0xee);
                 else root._seasonsGameplay!.DebugTravel(3, 0x91);

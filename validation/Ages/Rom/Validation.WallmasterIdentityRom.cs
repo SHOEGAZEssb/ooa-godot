@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateWallmasterScrollAdmissionRom()
     {
-        WithGameplayCheckpoint(OracleGame.Ages, (root, _) =>
+        WithGameplayCheckpoint(OracleGame.Ages, root =>
         {
             var session = root._gameplaySession!;
             var rooms = session.Rooms;

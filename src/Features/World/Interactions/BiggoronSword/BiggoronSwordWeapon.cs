@@ -38,7 +38,7 @@ internal sealed partial class BiggoronSwordWeapon : TransitionOffsetNode2D
     {
         if(Finished) return;
         if(parent?.Active!=true) { Finished=true; Visible=false; return; }
-        Sector=_data.SelectArc(parent.Parameter,CarriedObjectMotion.DirectionIndex(player.FacingVector));
+        Sector=_data.SelectArc(parent.Parameter,OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector));
         if(parent.ConsumeTileProbe()) tileProbe(Sector);
         _visual.SetAnimation(Sector);
         SwordArc arc=_data.Arc(Sector);

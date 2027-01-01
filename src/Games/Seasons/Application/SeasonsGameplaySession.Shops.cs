@@ -27,7 +27,6 @@ internal partial class SeasonsGameplaySession : INpcInteractionScripts
     {
         void ShowShopText(int id, string message, int? position, bool choice, int flags = 0)
         {
-            LastText = id;
             var screen = DialogueScreenContext.Gameplay(Link.Position.Y, -Transitions.WorldToGameplayScreen(Vector2.Zero).Y);
             Dialogue.ShowShopMessage(id, message, screen, choice, flags, position);
         }

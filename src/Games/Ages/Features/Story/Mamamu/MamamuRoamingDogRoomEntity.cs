@@ -8,7 +8,7 @@ internal sealed class MamamuRoamingDogRoomEntity : NpcCharacterRoomEntityAdapter
     IBraceletChildRoomEntity
 {
     private readonly NpcCharacter _actor;
-    private readonly MamamuDogDatabase _data = new();
+    private readonly MamamuDogDatabase _data = MamamuDogDatabase.Shared;
     private readonly OracleSaveData _save;
     private readonly OracleRuntimeState _runtime;
     private readonly Func<byte> _random;
@@ -63,7 +63,7 @@ internal sealed class MamamuRoamingDogRoomEntity : NpcCharacterRoomEntityAdapter
         if (_state!=1 || !_actor.Active || player.IsCarryingObject || !player.IsOnGroundForBracelet ||
             player.Inventory.BraceletLevel==0 ||
             !_grab.Overlaps(new(player.EnemyContactPosition-new Vector2(6,6),new(12,12)),
-                player.EnemyContactZ,CarriedObjectMotion.DirectionIndex(player.FacingVector),
+                player.EnemyContactZ,OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector),
                 _actor.ObjectCollisionBounds,_z>>8,false)) return false;
         _holder=player; player.BeginCarriedObjectPose(); _state=2; _substate=0;
         return true;
@@ -138,7 +138,7 @@ internal sealed class MamamuRoamingDogRoomEntity : NpcCharacterRoomEntityAdapter
     }
     private void MoveTowardWaypoint()
     {
-        int[] points=_data.RoamingMap0;
+        ReadOnlySpan<int> points=_data.RoamingMap0;
         Vector2 target=new(points[_waypoint*2+1],points[_waypoint*2]);
         _animationAngle=OracleObjectMovement.Shared.RelativeAngle(_position.PixelPosition,target);
         _position=NativeObjectMovement.ApplySpeed(_runtime,_position,0x14,_animationAngle);
@@ -146,13 +146,13 @@ internal sealed class MamamuRoamingDogRoomEntity : NpcCharacterRoomEntityAdapter
     }
     private bool CloseToWaypoint()
     {
-        int[] points=_data.RoamingMap0;
+        ReadOnlySpan<int> points=_data.RoamingMap0;
         return unchecked((byte)(points[_waypoint*2]-(_position.YFixed>>8)+1))<5 &&
             unchecked((byte)(points[_waypoint*2+1]-(_position.XFixed>>8)+1))<5;
     }
     private bool NextWaypoint()
     {
-        int[] points=_data.RoamingMap0;
+        ReadOnlySpan<int> points=_data.RoamingMap0;
         _position=OracleObjectPosition.FromPixels(new(points[_waypoint*2+1],points[_waypoint*2]));
         _actor.Position=_position.PixelPosition;
         if (++_waypoint<=6) return false;

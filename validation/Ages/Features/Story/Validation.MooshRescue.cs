@@ -437,8 +437,7 @@ public sealed partial class ValidationRoot
             companion.AnimationIndex != 0x15 ||
             companion.Direction != 2 ||
             companion.LinkAnimationParameter != 0x1d ||
-            _player.CompanionRideTexturePixelHash !=
-                companion.LinkTexturePixelHash ||
+            !ReferenceEquals(_player.CompanionRideTexture, companion.CurrentLinkTexture(companion.LinkAnimationParameter)) ||
             _player.CompanionRideTextureOffset !=
                 companion.LinkTextureOffset ||
             _player.CompanionRideTextureSize != new Vector2I(16, 16) ||
@@ -449,7 +448,7 @@ public sealed partial class ValidationRoot
             "in its native first-meeting downward direction with " +
             "SPECIALOBJECT_LINK_RIDING_ANIMAL's source frame/offset " +
             $"(parameter=${companion.LinkAnimationParameter:x2}, " +
-            $"hash={companion.LinkTexturePixelHash:x16}, state={companion.Phase}, dir={companion.Direction}, anim=${companion.AnimationIndex:x2}, " +
+            $"hash={ComputeTexturePixelHash(companion.CurrentLinkTexture(companion.LinkAnimationParameter)):x16}, state={companion.Phase}, dir={companion.Direction}, anim=${companion.AnimationIndex:x2}, " +
             $"ride={_player.CompanionRideActive}/{rescue.CompanionMounted}, position={_player.Position}/{companion.Position}, blocked={rescue.BlocksGameplay}, control={_player.CutsceneControlled}, " +
             $"offset={companion.LinkTextureOffset}).");
 
@@ -498,8 +497,7 @@ public sealed partial class ValidationRoot
             companion.Phase != MooshCompanionPhase.Airborne ||
             _player.TopDownAirborne ||
             !_player.CompanionRideActive ||
-            _player.CompanionRideTexturePixelHash !=
-                companion.LinkTexturePixelHash ||
+            !ReferenceEquals(_player.CompanionRideTexture, companion.CurrentLinkTexture(companion.LinkAnimationParameter)) ||
             !rescue.CompanionMounted || rescue.HasState ||
             rescue.ScreenTransitionsDisabled,
             "A fresh post-TX_2205 A edge with Roc's Feather equipped did not " +
@@ -523,15 +521,14 @@ public sealed partial class ValidationRoot
             companion.Position != movementStart ||
             companion.Direction != 1 || companion.AnimationIndex != 0x14 ||
             companion.LinkAnimationParameter != 0x1c ||
-            companion.LinkTexturePixelHash != linkRight1cPixelHash ||
-            _player.CompanionRideTexturePixelHash !=
-                companion.LinkTexturePixelHash ||
+            ComputeTexturePixelHash(companion.CurrentLinkTexture(companion.LinkAnimationParameter)) != linkRight1cPixelHash ||
+            !ReferenceEquals(_player.CompanionRideTexture, companion.CurrentLinkTexture(companion.LinkAnimationParameter)) ||
             _player.Position != companion.Position + new Vector2(0, -16),
             "Mounted Moosh did not consume the first changed-angle update " +
             "selecting right animation `$14 and Link riding frame `$1c " +
             "without applying SPEED_100 movement " +
             $"(parameter=${companion.LinkAnimationParameter:x2}, " +
-            $"hash={companion.LinkTexturePixelHash:x16}).");
+            $"hash={ComputeTexturePixelHash(companion.CurrentLinkTexture(companion.LinkAnimationParameter)):x16}).");
         StepRoomEventFrames(7);
         FailIf(
             companion.Position.X <= movementStart.X ||
@@ -543,14 +540,13 @@ public sealed partial class ValidationRoot
         StepRoomEventFrames(1);
         FailIf(
             companion.LinkAnimationParameter != 0x20 ||
-            companion.LinkTexturePixelHash != linkRight20PixelHash ||
+            ComputeTexturePixelHash(companion.CurrentLinkTexture(companion.LinkAnimationParameter)) != linkRight20PixelHash ||
             companion.LinkTextureOffset != new Vector2(-8, -7) ||
-            _player.CompanionRideTexturePixelHash !=
-                companion.LinkTexturePixelHash,
+            !ReferenceEquals(_player.CompanionRideTexture, companion.CurrentLinkTexture(companion.LinkAnimationParameter)),
             "Moosh animation `$14 did not select Link riding frame `$20 on " +
             "its exact eighth animation update " +
             $"(parameter=${companion.LinkAnimationParameter:x2}, " +
-            $"hash={companion.LinkTexturePixelHash:x16}).");
+            $"hash={ComputeTexturePixelHash(companion.CurrentLinkTexture(companion.LinkAnimationParameter)):x16}).");
 
         Input.ActionRelease("move_right");
         Input.ActionPress("move_up");
@@ -602,8 +598,7 @@ public sealed partial class ValidationRoot
         ExpectMountedLinkAttached(companion, "upward hover");
         FailIf(
             companion.LinkAnimationParameter != 0x24 ||
-            _player.CompanionRideTexturePixelHash !=
-                companion.LinkTexturePixelHash,
+            !ReferenceEquals(_player.CompanionRideTexture, companion.CurrentLinkTexture(companion.LinkAnimationParameter)),
             "Airborne movement advanced Moosh/Link's shared four-update " +
             "hover frame more than once per update.");
         StepRoomEventFrames(1);
@@ -611,8 +606,7 @@ public sealed partial class ValidationRoot
         ExpectMountedLinkAttached(companion, "hover-frame transition");
         FailIf(
             companion.LinkAnimationParameter != 0x28 ||
-            _player.CompanionRideTexturePixelHash !=
-                companion.LinkTexturePixelHash,
+            !ReferenceEquals(_player.CompanionRideTexture, companion.CurrentLinkTexture(companion.LinkAnimationParameter)),
             "Moosh/Link's shared hover animation did not change from frame " +
             "`$24 to `$28 on its exact fourth update.");
         for (int frame = 0; frame < 90 &&
@@ -822,10 +816,10 @@ public sealed partial class ValidationRoot
             companion.ChargeCounter != 40 ||
             companion.DisablesPlayerContact ||
             companion.ChargePaletteActive ||
-            companion.MooshTexturePixelHash !=
-                companion.NormalMooshTexturePixelHash ||
-            companion.LinkTexturePixelHash !=
-                companion.NormalLinkTexturePixelHash ||
+            ComputeTexturePixelHash(companion.CurrentDrawTexture) !=
+                ComputeTexturePixelHash(companion.NativeAnimation.CurrentTexture) ||
+            ComputeTexturePixelHash(companion.CurrentLinkTexture(companion.LinkAnimationParameter)) !=
+                ComputeTexturePixelHash(companion.NormalLinkTexture) ||
             _sound.PlayRequestsFor(record.ChargeSound) != chargeSounds + 1,
             "Moosh's charged stomp did not emit SND_CHARGE_SWORD at 40 held " +
             "updates while deferring its palette flash until the following update.");
@@ -842,14 +836,13 @@ public sealed partial class ValidationRoot
             FailIf(
                 companion.ChargePaletteActive != expectedChargePalette ||
                 !companion.DisablesPlayerContact ||
-                (companion.MooshTexturePixelHash !=
-                    companion.NormalMooshTexturePixelHash) !=
+                (ComputeTexturePixelHash(companion.CurrentDrawTexture) !=
+                    ComputeTexturePixelHash(companion.NativeAnimation.CurrentTexture)) !=
                         expectedChargePalette ||
-                (companion.LinkTexturePixelHash !=
-                    companion.NormalLinkTexturePixelHash) !=
+                (ComputeTexturePixelHash(companion.CurrentLinkTexture(companion.LinkAnimationParameter)) !=
+                    ComputeTexturePixelHash(companion.NormalLinkTexture)) !=
                         expectedChargePalette ||
-                _player.CompanionRideTexturePixelHash !=
-                    companion.LinkTexturePixelHash,
+                !ReferenceEquals(_player.CompanionRideTexture, companion.CurrentLinkTexture(companion.LinkAnimationParameter)),
                 "companionFlashFromChargingAnimation did not apply palette " +
                 "`$02 to both Moosh and mounted Link in global-frame bit-2 bands.");
         }
@@ -859,10 +852,10 @@ public sealed partial class ValidationRoot
         StepMooshApplicationInput(pressed: [], justPressed: []);
         FailIf(
             companion.ChargePaletteActive ||
-            companion.MooshTexturePixelHash !=
-                companion.NormalMooshTexturePixelHash ||
-            companion.LinkTexturePixelHash !=
-                companion.NormalLinkTexturePixelHash,
+            ComputeTexturePixelHash(companion.CurrentDrawTexture) !=
+                ComputeTexturePixelHash(companion.NativeAnimation.CurrentTexture) ||
+            ComputeTexturePixelHash(companion.CurrentLinkTexture(companion.LinkAnimationParameter)) !=
+                ComputeTexturePixelHash(companion.NormalLinkTexture),
             "Releasing Moosh's charged stomp did not restore both original palettes.");
         for (int frame = 0; frame < 90 &&
              companion.Phase != MooshCompanionPhase.StompRecovery; frame++)

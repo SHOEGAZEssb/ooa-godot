@@ -110,7 +110,7 @@ internal partial class BraceletLiftedObject : Node2D
         GroundY = Mathf.RoundToInt(groundPosition.Y * 256.0f);
         _zFixed = zFixed;
         _speedZ = speedZ;
-        WriteNativeAngle(direction == Vector2I.Zero ? 0xff : CarriedObjectMotion.DirectionIndex(direction) * 8);
+        WriteNativeAngle(direction == Vector2I.Zero ? 0xff : OracleObjectMath.StrictCardinalDirectionIndex(direction) * 8);
         SpeedRaw = speedRaw;
         NativeDropPending = false;
         Thrown = true;

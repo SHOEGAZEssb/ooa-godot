@@ -2,19 +2,27 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    // A check without a schedule parameter runs once. Its boot path is the
+    // same checkpoint exercised by the separate split/batched entry fixtures.
+    private void WithGameplayCheckpoint(OracleGame game, Action<FrontendValidationRoot> check) =>
+        RunGameplayCheckpoint(game, check, batched: false, waitForReveal: true);
+
     private void WithGameplayCheckpoint(OracleGame game, Action<FrontendValidationRoot, bool> check, bool waitForReveal = true)
     {
         foreach (bool batched in new[] { false, true })
+            RunGameplayCheckpoint(game, root => check(root, batched), batched, waitForReveal);
+    }
+
+    private void RunGameplayCheckpoint(OracleGame game, Action<FrontendValidationRoot> check, bool batched, bool waitForReveal)
+    {
+        var root = new FrontendValidationRoot();
+        AddChild(root);
+        try
         {
-            var root = new FrontendValidationRoot();
-            AddChild(root);
-            try
-            {
-                EnterGameplayCheckpoint(root, game, batched, waitForReveal);
-                check(root, batched);
-            }
-            finally { root.Free(); }
+            EnterGameplayCheckpoint(root, game, batched, waitForReveal);
+            check(root);
         }
+        finally { root.Free(); }
     }
 
     private static void EnterGameplayCheckpoint(FrontendValidationRoot root, OracleGame game, bool batched, bool waitForReveal = true)

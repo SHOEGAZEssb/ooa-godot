@@ -65,7 +65,7 @@ public sealed partial class ValidationRoot
     private void ValidateTargetCrystalSeedImpactRom()
     {
         ValidateTargetCrystalLiveSeedImpact();
-        var seeds=new SeedSatchelDatabase(AgesGameContent.AssetRoot);
+        var seeds=SeedSatchelDatabase.For(AgesGameContent.AssetRoot);
         foreach(var seed in new[]{seeds.Ember,seeds.Scent,seeds.Pegasus,seeds.Gale,seeds.Mystery})
         foreach(int side in new[]{-1,1})
         foreach(bool outside in new[]{false,true})
@@ -103,7 +103,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateTargetCrystalLiveSeedImpact()
     {
-        var seeds = new SeedSatchelDatabase(AgesGameContent.AssetRoot);
+        var seeds = SeedSatchelDatabase.For(AgesGameContent.AssetRoot);
         foreach (var record in new[] { seeds.Ember,seeds.Scent,seeds.Pegasus,seeds.Gale,seeds.Mystery })
         {
             ReinitializeGameplayForValidation(); LoadValidationRoom(0,0x33); _entities.Clear();

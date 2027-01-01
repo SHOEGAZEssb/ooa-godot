@@ -30,6 +30,9 @@ internal sealed class NativeBraceletThrow(OracleRoomData room, int weight,
         Speed = ObjectSpeed.Speed40;
     }
 
+    internal void Hold(Player player) => Hold(player.Position, player.EnemyContactZ,
+        CarriedObjectMotion.HeldFrame(player), OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector));
+
     internal void Hold(Vector2 linkPosition, int linkZHigh, int frame, int direction)
     {
         if (!relatedHeld())
@@ -45,8 +48,7 @@ internal sealed class NativeBraceletThrow(OracleRoomData room, int weight,
             throw new NotSupportedException("ITEM_BRACELET $16 reserved object throw requires its top-down room.");
         if (!relatedHeld())
             throw new InvalidOperationException("ITEM_BRACELET $16 release requires a held related object.");
-        Vector2I step = direction switch { 0 => Vector2I.Up, 1 => Vector2I.Right, 2 => Vector2I.Down, 3 => Vector2I.Left,
-            _ => throw new ArgumentOutOfRangeException(nameof(direction)) };
+        Vector2I step = OracleObjectMath.StrictDirectionVector(direction);
         // new slot's low bytes start at zero. itemBeginThrow offsets high XY
         // once in Link's facing direction even for an angle-$ff drop.
         Vector2 position = relatedPosition();

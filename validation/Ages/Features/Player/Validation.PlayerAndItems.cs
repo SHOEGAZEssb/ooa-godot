@@ -7,7 +7,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateBombs()
     {
-        BombRecord record = new BombDatabase(AgesGameContent.AssetRoot).Data;
+        BombRecord record = BombDatabase.For(AgesGameContent.AssetRoot).Data;
         AnimationDefinition fuse =
             OracleGraphicsCache.GetAnimationDefinition(record.FuseAnimation);
         AnimationDefinition explosion =
@@ -101,7 +101,7 @@ public sealed partial class ValidationRoot
             manager,
             rooms,
             sounds.Add,
-            new BombDatabase(AgesGameContent.AssetRoot));
+            BombDatabase.For(AgesGameContent.AssetRoot));
 
         int inventoryChanges = 0;
         int saveChanges = 0;
@@ -1831,7 +1831,7 @@ public sealed partial class ValidationRoot
                 $"Imported shield graphic {variant}/{phase}/{direction} changed.");
         }
 
-        ClinkTileRecord[] clinkRows = database.ClinkRows.ToArray();
+        ClinkTileRecord[] clinkRows = LinkItemDatabase.ReadClinkRows(database.AssetRoot).ToArray();
         FailIf(
             clinkRows.Length != 68 ||
             clinkRows.Count(record => record.Terminal) != 12 ||
@@ -1917,7 +1917,7 @@ public sealed partial class ValidationRoot
         player.Face(Vector2I.Up);
         LoadBushValidationRoom();
         var unblockedRock = new OctorokRockProjectile();
-        unblockedRock.Initialize(new EnemyDatabase(AgesGameContent.AssetRoot).OctorokProjectile, _currentRoom, inventory.RuntimeState, player.Position, ObjectAngle.Up);
+        unblockedRock.Initialize(_currentRoom, inventory.RuntimeState, player.Position, ObjectAngle.Up);
         unblockedRock.UpdateFrame(player);
         int healthBefore = player.HealthQuarters;
         ((ILinkContactEntity)unblockedRock).HandleLinkContact(player);
@@ -1977,7 +1977,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateSeedSatchel()
     {
-        var database = new SeedSatchelDatabase(AgesGameContent.AssetRoot);
+        var database = SeedSatchelDatabase.For(AgesGameContent.AssetRoot);
         SeedRecord record = database.Ember;
         SeedRecord mystery = database.Mystery;
         FailIf(
@@ -2085,7 +2085,7 @@ public sealed partial class ValidationRoot
             _ => null, _saveData, _activeGroup);
         Image flameSource = OracleGraphicsCache.LoadImage(
             AgesGameContent.AssetRoot + "gfx/spr_common_sprites.png");
-        Texture2D expectedFlameTexture = OracleOamCompositor.BuildOamTextureUncachedForValidation(
+        Texture2D expectedFlameTexture = BuildUncachedOamTexture(
             flameSource, emberAnimation.Frames[2].EncodedOam,
             record.FlameTileBase, record.FlamePalette);
         ulong expectedFlameHash = OracleGraphicsCache.PixelHash(
@@ -2329,7 +2329,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateScentSeed()
     {
-        SeedRecord scent = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Scent;
+        SeedRecord scent = SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Scent;
         AnimationDefinition flying =
             OracleGraphicsCache.GetAnimationDefinition(scent.Animation);
         AnimationDefinition smell =
@@ -2610,7 +2610,7 @@ public sealed partial class ValidationRoot
             5 * OracleRoomData.MetatileSize + 8);
         Vector2 flyingStart = new(29, fencePoint.Y);
         var fenceSeed = new EmberSeedEffect();
-        SeedRecord emberRecord = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Ember;
+        SeedRecord emberRecord = SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Ember;
         fenceSeed.Initialize(
             _runtimeState, emberRecord,
             fenceRoom,
@@ -2694,12 +2694,12 @@ public sealed partial class ValidationRoot
         _inventory.SelectShooterSeeds(0);
         var sounds = new List<int>();
         var controller = new SeedShooterController(
-            _inventory, _entities, new SeedSatchelDatabase(AgesGameContent.AssetRoot), _rooms,
+            _inventory, _entities, SeedSatchelDatabase.For(AgesGameContent.AssetRoot), _rooms,
             sounds.Add);
         _player.Face(Vector2I.Right);
         int amountBefore = _inventory.EmberSeeds;
         var diagonalController = new SeedShooterController(
-            _inventory, _entities, new SeedSatchelDatabase(AgesGameContent.AssetRoot), _rooms, sounds.Add);
+            _inventory, _entities, SeedSatchelDatabase.For(AgesGameContent.AssetRoot), _rooms, sounds.Add);
         _player.Face(Vector2I.Left);
         FailIf(
             !diagonalController.TryBeginShooter(

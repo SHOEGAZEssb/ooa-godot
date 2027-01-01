@@ -17,7 +17,7 @@ internal sealed partial class BeamosBeamPart : TransitionOffsetNode2D
     private int _nativeVisibleFlags;
     internal int NativeVisibleFlags => _nativeVisibleFlags;
     internal int NativeRenderOamFlags =>
-        (PartGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x29) & 0xf8) | _animation.BasePalette;
+        PartGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(0x29, _animation.BasePalette);
     internal override void ClearNativeScrollVisibility()
     {
         _nativeVisibleFlags = 0;

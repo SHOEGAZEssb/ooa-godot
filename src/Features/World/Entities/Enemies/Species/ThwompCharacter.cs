@@ -24,7 +24,6 @@ internal sealed partial class ThwompCharacter : EnemyCharacter
 
     internal ThwompCharacter(ImportedEnemyDefinition record, OracleRoomData room, RoomEntityManager world, Vector2 position)
     {
-        AssetRoot = record.AssetRoot;
         Record = record;
         _room = room;
         _world = world;

@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         foreach (bool moosh in new[] { false, true })
         foreach (bool likeLike in new[] { false, true })
         foreach (int linkZ in new[] { 0, -4, -5 })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var world = session.Entities;

@@ -22,7 +22,7 @@ internal sealed partial class RamrockPart
         if (Id != 0x35 || !_grabbable || Finished || State != 4 || IsGloveChild || _puller is not null ||
             !player.IsOnGroundForBracelet || player.IsCarryingObject ||
             !_grabGeometry.Overlaps(new(player.EnemyContactPosition - new Vector2(6,6), new(12,12)),
-                player.EnemyContactZ, CarriedObjectMotion.DirectionIndex(player.FacingVector), Bounds, CollisionZ, false)) return false;
+                player.EnemyContactZ, OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector), Bounds, CollisionZ, false)) return false;
         _puller = player; State = 2; Substate = 0; _grabbable = false;
         player.SetBraceletActionPose(BraceletActionPose.Pull); return true;
     }

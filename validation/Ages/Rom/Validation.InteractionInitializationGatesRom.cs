@@ -26,8 +26,7 @@ public sealed partial class ValidationRoot
                 StepGameplayUpdates(2, Vector2.Zero, batched: batched, afterUpdate: () =>
                 {
                     native.AdvanceParts(_entities.FrameCounter); native.AdvanceInteractions(_entities.FrameCounter);
-                    var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                        .Slots["interaction"][_entities.InteractionSlot(parent)];
+                    var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", _entities.InteractionSlot(parent));
                     foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                         FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd240 + offset],
                             $"Moonlit actual event {field} differs under {gate}.");
@@ -42,7 +41,7 @@ public sealed partial class ValidationRoot
                     "Releasing the gate must retain the original initialization instead of replaying its orb allocation.");
                 var orb = _entities.EntityAdapters<DungeonOrbRoomEntity>().Single();
                 int index = _entities.PartSlots.RequireIndex(orb), at = 0xd0c0 + index * 256;
-                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][index];
+                var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "part", index);
                 foreach (var (field, expected) in new (string, int)[]
                 {
                     ("enabled", native[at]), ("id", native[at + 1]), ("subid", native[at + 2]),

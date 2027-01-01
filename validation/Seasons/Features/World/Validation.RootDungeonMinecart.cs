@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
                         CompareNormalVehicleRiderGeometry(root._gameplaySession!, s.Link, address => native[address], $"Seasons cart/update{update}");
                     if (s.Link.MinecartRideActive && s.Link.NativeVehicleCollisionTypePublished)
                     {
-                        var physical = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["special"][0];
+                        var physical = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "special", 0);
                         FailIf(Convert.ToInt32(physical.fields["collision_type"]) != native[0xd024] ||
                             s.Link.KnockbackFrames != native[0xd02d],
                             $"Seasons cart/update{update}: true cart collision and recoil state differs.");
@@ -90,7 +90,7 @@ public sealed partial class ValidationRoot
                 FailIf(!s.Link.NativePlanarMotionPublished, "A stable minecart ride must retain the preceding authoritative Link motion bytes.");
                 s.Memory.SetField("wScrollMode",8); native.SetNativeByte(s.Memory.FieldAddress("wScrollMode"),8);
                 Step(1);
-                var scrollBody = TasObjectSlots.Capture(root._gameplaySession!,s.Link,true).Slots["special"][0].fields;
+                var scrollBody = TasObjectSlots.CaptureSlot(root._gameplaySession!,s.Link,true, "special", 0).fields;
                 foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a),("collision_type",0x24),("var33",0x33) })
                     FailIf(!scrollBody.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[0xd000+offset],
                         $"Seasons mounted scroll source must retain {field}.");

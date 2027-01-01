@@ -8,7 +8,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
     Action? finished = null,
     Func<int>? collisionZ = null)
     : RoomEntityAdapter<T>(entity, setTransitionDrawOffset, NativeObjectPool.Enemy),
-        ITasEnemySlotIdentity, ILinkContactEntity, ISwordHittableRoomEntity, ISeedHittableRoomEntity,
+        INativeEnemyCombatState, ILinkContactEntity, ISwordHittableRoomEntity, ISeedHittableRoomEntity,
         ISeedBurnTarget, IRoomEntityLifetime,
         IRoomEnemyCounterEntity, IRoomEnemyOutcomeSource,
         IObjectCollisionHeightRoomEntity, IDimitriMouthTarget, IGaleSeedTarget, ISwitchHookHittableRoomEntity,
@@ -20,9 +20,9 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
     public virtual BombchuTarget BombchuTarget => new(combatDescriptor.Source?.Id ??
         throw new NotSupportedException($"{Entity.GetType().Name}: bombchuTargets requires the original ENEMY ID."),
         Entity.Visible, Entity.Position, Entity.CollisionBounds, Entity.Health);
-    EnemyCombatSourceDescriptor? ITasEnemySlotIdentity.Source => combatDescriptor.Source;
+    EnemyCombatSourceDescriptor? INativeEnemySlotIdentity.Source => combatDescriptor.Source;
     internal virtual int? NativeObjectId => combatDescriptor.Source?.Id;
-    int? ITasEnemySlotIdentity.NativeObjectId => NativeObjectId;
+    int? INativeEnemySlotIdentity.NativeObjectId => NativeObjectId;
     private bool _seedBurning;
     // updateEnemy always uses enemyStandardUpdate before dispatch. The live
     // state-zero visit owns the imported header, including in-room births.
@@ -32,7 +32,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
             ? EnemyDefinitionDatabase.For(source.AssetRoot).GraphicsHeader(source.Id) : null;
     // bank0.enemyStandardUpdate initializes var3e to $01.
     protected virtual int NativeItemReactionFlags => 1;
-    int? ITasEnemySlotIdentity.NativeItemReactionByte => NativeItemReactionFlags;
+    int? INativeEnemyCombatState.NativeItemReactionByte => NativeItemReactionFlags;
     public virtual bool ApplyMinecartCollision(MinecartCollisionRoomEntity item, ICollection<RoomEntitySpawn> spawns)
     {
         if (!item.CollisionEnabled || !Entity.CollisionEnabled || Entity.NativeHitPending || Entity.InvincibilityCounter != 0 ||
@@ -248,6 +248,33 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
     }
     protected virtual bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition) => false;
 
+    // collisionEffect08 applies ENEMYDMG_00 and passes the target reaction
+    // bits to the hook. Keep each actor's existing JUST_HIT publication order.
+    protected enum HookHitPublication
+    {
+        ActorOwned,
+        ActorOwnedRejectPending,
+        BeforeRecoil,
+        AfterRecoil
+    }
+
+    protected bool ApplyLowKnockbackSwitchHookContact(int effect, SwitchHookItem hook,
+        Vector2 linkPosition, HookHitPublication publication)
+    {
+        if (effect != CollisionEffect.SwordLowKnockback) return false;
+        if ((publication is HookHitPublication.ActorOwnedRejectPending or HookHitPublication.AfterRecoil) &&
+            Entity.NativeHitPending) return false;
+        bool accepted = publication == HookHitPublication.BeforeRecoil
+            ? Entity.TakeDeferredSwordHit(linkPosition, hook.HitDamage)
+            : Entity.TakeSwordHit(linkPosition, hook.HitDamage);
+        if (!accepted) return false;
+        Entity.ApplySwordKnockback(linkPosition, EnemyKnockbackStrength.Low);
+        if (publication == HookHitPublication.AfterRecoil) Entity.DeferNativeHitStatus();
+        hook.NotifyObjectCollision();
+        combatDescriptor.RequestSound(SoundId.SndDamageEnemy);
+        return true;
+    }
+
     protected bool ApplyNonDamagingSwitchHookContact(int effect, SwitchHookItem hook)
     {
         if (effect != CollisionEffect.Effect1c) return false;
@@ -321,6 +348,29 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
         }
         return new(true, seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate,
             SeedStatusDisablesCollision(effect));
+    }
+
+    protected SeedCollisionResponse ApplyMaskedStatusSeedCollision(Rect2 bounds, Vector2 origin, SeedRecord seed,
+        int collision, ICollection<RoomEntitySpawn> spawns, IReadOnlyList<EnemyBehaviorValue> mask,
+        IReadOnlyList<EnemyBehaviorValue> effects, Func<bool> freePart, Func<byte> random)
+    {
+        if (!NativeCollisionEligible(collision, bounds, mask, Entity.NativeHitPending)) return default;
+        return ApplyStatusSeedCollision(effects[collision].Value, collision, bounds, origin, seed, spawns, freePart, random);
+    }
+
+    protected bool TryCatchMaskedStatusGale(Rect2 bounds, int seedZ, Func<byte> random, IReadOnlyList<EnemyBehaviorValue> mask)
+    {
+        if (!NativeCollisionEligible(ItemCollisionType.GaleSeed, bounds, mask, Entity.NativeHitPending) ||
+            !RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ, seedZ, 7)) return false;
+        CatchStatusGale(bounds.GetCenter(), random);
+        return true;
+    }
+
+    protected SeedCollisionResponse ApplyIneffectiveSeedCollision(Rect2 bounds, SeedRecord seed, int collisionType)
+    {
+        if (WeaponCollisionEffect(collisionType, bounds) is not int effect) return default;
+        return effect == 0 ? new(true, SeedHitResult.None, false) :
+            new(true, seed.SeedItem == ItemId.MysterySeed ? SeedHitResult.ActivateRandomSeed : SeedHitResult.Activate, true);
     }
 
     // Moblin variants use the shared weapon collision table and
@@ -428,7 +478,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
     public virtual int DimitriCollisionType => combatDescriptor.Source?.Id ?? -1;
     // enemyLoadGraphicsAndProperties copies the species collision identity,
     // with bit7 independently owned by the live collision admission flag.
-    int? ITasEnemySlotIdentity.NativeCollisionTypeByte => DimitriCollisionType is >= 0 and < 0x80
+    int? INativeEnemyCombatState.NativeCollisionTypeByte => DimitriCollisionType is >= 0 and < 0x80
         ? DimitriCollisionType | (Entity.NativeCollisionEnabled ? 0x80 : 0) : null;
     public bool OverlapsMouth(Rect2 hitbox, int mouthZ) =>
         !GaleCaught && !Entity.NativeHitPending && Entity.CollisionEnabled && Entity.InvincibilityCounter == 0 &&
@@ -566,7 +616,7 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
             // non-Mystery seeds can reconstruct that identity from the item ID.
             if (seedItem == ItemId.MysterySeed)
                 throw new InvalidOperationException($"{combatDescriptor.Source?.Source}: ENEMY ${DimitriCollisionType:x2}:${combatDescriptor.Source?.SubId:x2} requires Mystery Seed's live collision type.");
-            return new SeedSatchelDatabase(AssetRoot).TryGet(seedItem, out var seed)
+            return SeedSatchelDatabase.For(AssetRoot).TryGet(seedItem, out var seed)
                 ? native.ApplySeedCollision(hitbox, sourcePosition, seed,
                     seed.Collision & ObjectCollisionFlags.TypeMask, spawns).Effect
                 : SeedHitResult.None;
@@ -649,17 +699,18 @@ internal abstract class CombatEnemyRoomEntityAdapter<T>(
 
     protected virtual ObjectFellInHoleKind? HoleEventKind => null;
 
+    // enemyDie transfers the room's enemy count to the replacement part;
+    // species continue to decide the exact lifecycle visit that creates it.
+    protected void QueueCountedDeathPuff(ICollection<RoomEntitySpawn> spawns)
+    {
+        if (combatDescriptor.Combat.CreateDeathPuff() is { } puff)
+            spawns.Add(puff with { DecrementsRoomCount = combatDescriptor.CountsAsEnemy });
+    }
+
     public virtual void OnFinished(ICollection<RoomEntitySpawn> spawns)
     {
-        if (Entity.TakeCompletedKnockbackDeath() &&
-            combatDescriptor.Combat.CreateDeathPuff() is { } deathPuff)
-        {
-            spawns.Add(deathPuff with
-            {
-                DecrementsRoomCount =
-                    combatDescriptor.CountsAsEnemy
-            });
-        }
+        if (Entity.TakeCompletedKnockbackDeath())
+            QueueCountedDeathPuff(spawns);
         if (Entity.TakeHazardEffect() is { } hazardEffect)
         {
             spawns.Add(hazardEffect.Hazard switch

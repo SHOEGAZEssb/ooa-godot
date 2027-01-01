@@ -73,7 +73,7 @@ internal sealed class RaftwreckEvent : RoomCutsceneCommandHost, IRoomEvent,
             .SingleOrDefault(entity => entity.LinkRiding);
         float ownerX = _raft?.PrecisePosition.X ?? _context.Player.PrecisePosition.X;
         SetPosition(new(Mathf.Floor(ownerX), record.InitialY));
-        _direction = _raft?.Direction ?? CarriedObjectMotion.DirectionIndex(_context.Player.FacingVector);
+        _direction = _raft?.Direction ?? OracleObjectMath.StrictCardinalDirectionIndex(_context.Player.FacingVector);
         _input.SetDisabledObjects(1);
         _input.SetMenuDisabled(1);
         _context.Player.RequestNativeState08Control(this);

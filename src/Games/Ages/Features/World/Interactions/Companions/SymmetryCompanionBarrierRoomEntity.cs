@@ -15,9 +15,7 @@ internal sealed class SymmetryCompanionBarrierRoomEntity(DungeonObjectRecord rec
     {
         _slot = new(runtime, slot);
         _slot.Clear();
-        _slot[0x40] = 1;
-        _slot[0x41] = record.Id;
-        _slot[0x42] = record.SubId;
+        _slot.InitializeHeader(record.Id, record.SubId);
         _slot[0x43] = record.Var03;
         _slot.Position = record.Position;
     }

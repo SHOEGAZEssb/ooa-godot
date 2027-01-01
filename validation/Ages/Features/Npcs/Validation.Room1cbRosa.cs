@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
     {
         // rosa.s:$68:$00 and rosa_subid00Script: linked only, no third
         // essence, room bit $40 selects TX_1c12 after the shovel sequence.
-        TokayInteractionDatabase text = new();
+        TokayInteractionDatabase text = TokayInteractionDatabase.Shared;
         foreach (bool batched in new[] { false, true })
         {
             ReinitializeGameplayForValidation();

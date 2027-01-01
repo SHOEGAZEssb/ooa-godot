@@ -8,7 +8,7 @@ public sealed partial class ValidationRoot
     {
         var owlDatabase = new OwlStatueDatabase(AgesGameContent.AssetRoot);
         OwlStatueRecord owlRecord = owlDatabase.Record(0x06);
-        var seedDatabase = new SeedSatchelDatabase(AgesGameContent.AssetRoot);
+        var seedDatabase = SeedSatchelDatabase.For(AgesGameContent.AssetRoot);
         SeedRecord mystery = seedDatabase.Mystery;
         var treeDatabase = new SeedTreeDatabase(AgesGameContent.AssetRoot);
         SeedTreePlacementRecord tree =

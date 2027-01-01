@@ -54,7 +54,7 @@ public partial class ValidationRoot
                         $"Stationary orb update{update}: palette={orb.Palette}/{rom[0xd0db]}, pending={orb.PendingHit}/{rom[0xd0ea]:x2}, lock={orb.HitLockout}/{rom[0xd0eb]:x2}, toggle={_runtimeState.ReadWramByte(AgesGameContent.ToggleBlocksStateAddress):x2}/{rom[0xcdd2]:x2}, chest={chest.Finished}:{chest.Counter}/{rom[0xd240]:x2}:{rom[0xd246]}.");
                     if (!chest.Finished && chest.Counter >= 0)
                     {
-                        var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2];
+                        var slot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", 2);
                         FailIf(Convert.ToInt32(slot.fields["counter1"]) != rom[0xd246],
                             "Orb chest actual wait register differs.");
                     }

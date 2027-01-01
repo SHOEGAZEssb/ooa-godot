@@ -177,11 +177,7 @@ public partial class Player
 			var frame = NativeLinkBodyFrame;
 			DrawTexture(frame.Texture, frame.Offset);
 		}
-		else if (_cutsceneIdleFacing is Facing idleFacing)
-		{
-			DrawTextureRectRegion(Sprites.WalkTexture,
-				new Rect2(NormalSpriteOrigin, new Vector2(16, 16)), GetFrame(idleFacing, 0));
-		}
+
 		else if (_harpPoseActive && !IsUsingHarp &&
 			_harpRenderer is not null && _harpFrames is not null)
 		{

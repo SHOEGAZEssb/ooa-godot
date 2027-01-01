@@ -213,14 +213,7 @@ internal sealed class GashaSpotDatabase
 
     private void LoadConstants()
     {
-        GeneratedTable table = GeneratedTable.Load(
-            AssetRoot + "metadata/gasha_constants.tsv",
-            new GeneratedTableSchema(
-                "Gasha constants",
-                GeneratedTableKeySemantics.Unique,
-                ["key", "value"], ["key"], headerRequired: true));
-        foreach (GeneratedTableRow row in table.Rows)
-            _constants.Add(row.RequiredString(0), row.Decimal(1));
+        GeneratedTable.AddDecimalConstants(AssetRoot + "metadata/gasha_constants.tsv", "Gasha constants", _constants);
     }
 
     private void LoadSpots()
@@ -304,13 +297,8 @@ internal sealed class GashaSpotDatabase
 
     private void LoadTexts()
     {
-        GeneratedTable table = GeneratedTable.Load(
-            AssetRoot + "metadata/gasha_text.tsv",
-            new GeneratedTableSchema(
-                "Gasha text", GeneratedTableKeySemantics.Unique,
-                ["text-id", "message-base64"], ["text-id"], headerRequired: true));
-        foreach (GeneratedTableRow row in table.Rows)
-            _texts.Add(row.HexWord(0), row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(AssetRoot + "metadata/gasha_text.tsv",
+            "Gasha text", _texts);
     }
 
     private void LoadDisappearance()

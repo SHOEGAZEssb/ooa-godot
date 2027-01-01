@@ -108,7 +108,7 @@ public sealed partial class ValidationRoot
                         session.Memory.ReadField("wDisableLinkCollisionsAndMenu")!=0x81,
                         "Sword rise must retain native masks$81 without setting ROOMFLAG_ITEM.");
                 });
-            FailIf(actor.State!=3 || session.Inventory.SwordLevel!=1 || session.LastText!=0x001c || !session.Dialogue.IsOpen ||
+            FailIf(actor.State!=3 || session.Inventory.SwordLevel!=1 || session.Dialogue.SourceTextId!=0x001c || !session.Dialogue.IsOpen ||
                 !sounds.Requests.Contains(SoundId.SndGetItem),"The 32-update rise must grant sword$01 and TX_001c exactly once.");
             app.Step(5,Vector2.Right,batched:batched);
             FailIf(actor.State!=3 || session.Save.HasRoomFlag(4,6,0x20),"The sword return must wait for the pickup text.");
@@ -284,8 +284,7 @@ public sealed partial class ValidationRoot
                         $"Seasons $4:05 update {elapsed}: $13:$01 lifetime or wNumEnemies differs from ROM.");
                     if (!trigger.Finished)
                     {
-                        var captured = TasObjectSlots.Capture(root._gameplaySession!, session.Link, true)
-                            .Slots["interaction"][(slot - 0xd040) / 256];
+                        var captured = TasObjectSlots.CaptureSlot(root._gameplaySession!, session.Link, true, "interaction", (slot - 0xd040) / 256);
                         var fields = new System.Collections.Generic.Dictionary<string, int>
                         {
                             ["enabled"] = native[slot], ["id"] = native[slot+1], ["subid"] = native[slot+2],
@@ -383,7 +382,7 @@ public sealed partial class ValidationRoot
                 FailIf(session.Rooms.ActiveGroup!=4 || session.RoomId!=4,
                     "The actual $0:d4 tile$54 entrance must load Hero's Cave $4:04.");
                 app.Step(40,Vector2.Up,batched:batched);
-                FailIf(session.LastText!=0x0200 || session.Save.RespawnGroup!=4 || session.Save.RespawnRoom!=4,
+                FailIf(session.Dialogue.SourceTextId!=0x0200 || session.Save.RespawnGroup!=4 || session.Save.RespawnRoom!=4,
                     "The source dungeon entrance must show TX_0200 and record its native checkpoint through actual Link collision.");
                 session.Dialogue.Close();app.Step(3,Vector2.Zero,batched:batched);
                 WalkSeasons(app,session,point => point.X == 234 && point.Y == 88);

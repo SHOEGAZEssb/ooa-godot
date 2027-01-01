@@ -30,8 +30,8 @@ internal sealed class GhiniRoomEntity : CombatEnemyRoomEntityAdapter<GhiniCharac
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         Entity.UpdateFrame(frame.Counter,frame.LinkTarget ?? frame.Player.EnemyContactPosition);
-        if (Entity.IsDead && !Entity.HasCompletedKnockbackDeath && CombatDescriptor.Combat.CreateDeathPuff() is { } puff)
-            spawns.Add(puff with { DecrementsRoomCount = CombatDescriptor.CountsAsEnemy });
+        if (Entity.IsDead && !Entity.HasCompletedKnockbackDeath)
+            QueueCountedDeathPuff(spawns);
     }
     public override void HandleLinkContact(Player player) => HandleNativeLinkContact(player,Entity.Record.DamageQuarters);
     protected override void BeginSeedStatus(bool ember,int damage) => Entity.BeginSeedStatus(ember,damage);
@@ -39,28 +39,17 @@ internal sealed class GhiniRoomEntity : CombatEnemyRoomEntityAdapter<GhiniCharac
     public bool ApplyItemCollision(RoomEntityItemCollision collision,Rect2 bounds,Vector2 origin,
         int damage,ICollection<RoomEntitySpawn> spawns) =>
         ApplyNativeItemCollision(collision,bounds,origin,damage,spawns,_data.ActiveCollisions,_data.Effects);
-    protected override bool TryApplySwitchHookEffect(int effect,SwitchHookItem hook,Vector2 linkPosition)
-    {
-        if (effect != CollisionEffect.SwordLowKnockback || Entity.NativeHitPending || !Entity.TakeSwordHit(linkPosition,hook.HitDamage)) return false;
-        Entity.ApplySwordKnockback(linkPosition,EnemyKnockbackStrength.Low); Entity.DeferNativeHitStatus();
-        hook.NotifyObjectCollision(); CombatDescriptor.RequestSound(SoundId.SndDamageEnemy); return true;
-    }
+    protected override bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition) =>
+        ApplyLowKnockbackSwitchHookContact(effect, hook, linkPosition, HookHitPublication.AfterRecoil);
     public bool ApplySomariaBlockCollision(SomariaBlock block,ICollection<RoomEntitySpawn> spawns) =>
         ApplySomariaBlockCollision(block,Entity.Record.RawDamage,Entity.NativeHitPending,spawns);
-    public SeedCollisionResponse ApplySeedCollision(Rect2 bounds,Vector2 origin,SeedRecord seed,int collision,ICollection<RoomEntitySpawn> spawns)
-    {
-        if (!NativeCollisionEligible(collision,bounds,_data.ActiveCollisions,Entity.NativeHitPending)) return default;
-        return ApplyStatusSeedCollision(_data.Effects[collision].Value,collision,bounds,origin,seed,spawns,_freePart,_random);
-    }
+    public SeedCollisionResponse ApplySeedCollision(Rect2 bounds,Vector2 origin,SeedRecord seed,int collision,ICollection<RoomEntitySpawn> spawns) =>
+        ApplyMaskedStatusSeedCollision(bounds, origin, seed, collision, spawns, _data.ActiveCollisions, _data.Effects, _freePart, _random);
     public int BurnTargetId => Entity.Record.Id;
     public int BurnZFixed { get => Entity.ZFixed; set => Entity.ZFixed = value; }
     public override void ReleaseBurn() => Entity.CompleteBurn();
     protected override void CatchStatusGale(Vector2 origin,Func<byte> random)
     { Entity.EnterGaleState(); BeginNativeGale(origin,random); }
-    bool IGaleSeedTarget.TryCatchGale(Rect2 bounds,int seedZ,Func<byte> random)
-    {
-        if (!NativeCollisionEligible(ItemCollisionType.GaleSeed,bounds,_data.ActiveCollisions,Entity.NativeHitPending) ||
-            !RoomEntityManager.ObjectCollisionZOverlaps(CollisionZ,seedZ,7)) return false;
-        CatchStatusGale(bounds.GetCenter(),random); return true;
-    }
+    bool IGaleSeedTarget.TryCatchGale(Rect2 bounds,int seedZ,Func<byte> random) =>
+        TryCatchMaskedStatusGale(bounds, seedZ, random, _data.ActiveCollisions);
 }

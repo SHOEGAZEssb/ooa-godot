@@ -304,7 +304,7 @@ public sealed partial class ValidationRoot
                 sourceReturn[0xd010] = 0x5a;
                 sourceReturn.Call(0x6689,3); // blackTowerExplanationCutsceneHandler@cbb8_01@state6
                 sourceReturn.Call(0x4000,5); // updateSpecialObjects
-                var returnFields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                var returnFields = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0).fields;
                 foreach (var (name,offset) in new (string,int)[] { ("state",4),("substate",5),("angle",9),("speed",0x10),("var33",0x33),("visible_flags",0x1a),("collision_type",0x24),("collision_radius_y",0x26),("collision_radius_x",0x27) })
                     FailIf(!returnFields.TryGetValue(name,out var observed) || Convert.ToInt32(observed) != sourceReturn[0xd000+offset],
                         $"Post-D3 source return Link {name}: {observed}/{sourceReturn[0xd000+offset]:x2}.");

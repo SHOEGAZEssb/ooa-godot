@@ -3,7 +3,7 @@ namespace Oracles;
 internal sealed class RodOfSeasonsDatabase
 {
     private const string Root = SeasonsGameContent.AssetRoot;
-    private readonly Dictionary<string, IReadOnlyList<CutsceneCommand>> _programs = CutsceneCommandCatalog.LoadPrograms(Root + "rod/commands.tsv");
+    private readonly IReadOnlyDictionary<string, IReadOnlyList<CutsceneCommand>> _programs = CutsceneCommandCatalog.LoadPrograms(Root + "rod/commands.tsv");
     private readonly Dictionary<string, byte[]> _tables = [];
     private readonly Dictionary<int, string> _texts = [];
     internal string[] WeaponPoses { get; } = new string[8];

@@ -40,7 +40,7 @@ internal sealed class PalacePossessionRoomEntity : CutsceneCommandHost, IRoomEnt
     internal int? NativeVisibleFlags => State == 0 ? null : _actor.NativeDrawFlags;
     internal int NativeRenderOamFlags => _actor.Record.Palette;
     internal int NativePossessionRenderOamFlags =>
-        (InteractionGraphicsHeaders.For(_actor.AssetRoot).GetInitialOamFlags(Id,SubId) & 0xf8) | _actor.Record.Palette;
+        InteractionGraphicsHeaders.For(_actor.AssetRoot).GetRenderOamFlags(Id,SubId, _actor.Record.Palette);
     public Node2D Node => _actor;
     public bool Finished { get; private set; }
     public bool UpdatesDuringDialogue => State == 0;

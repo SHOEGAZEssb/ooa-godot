@@ -188,7 +188,7 @@ internal partial class SwitchHookItem : TransitionOffsetNode2D, ITerrainShadowSo
             }
             else
             {
-                _precisePosition = linkPosition.Floor() + _precisePosition - _precisePosition.Floor();
+                _precisePosition = OracleObjectMath.CopyPositionHighRetainingFraction(linkPosition, _precisePosition);
                 Position = OracleObjectMath.ToPixelPosition(_precisePosition);
                 if (--Counter == 0) Delete();
             }
@@ -208,7 +208,7 @@ internal partial class SwitchHookItem : TransitionOffsetNode2D, ITerrainShadowSo
             {
                 if (!_enemy.SwitchHookHeld || !controller.CanLiftEnemy(_enemy.SwitchHookPosition))
                 { _enemy.ReleaseSwitchHook(); Retract(); return; }
-                _precisePosition = _enemy.SwitchHookPosition.Floor() + _precisePosition - _precisePosition.Floor();
+                _precisePosition = OracleObjectMath.CopyPositionHighRetainingFraction(_enemy.SwitchHookPosition, _precisePosition);
                 _hideHookGraphic = true;
             }
             else

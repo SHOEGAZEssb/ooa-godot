@@ -83,7 +83,7 @@ public sealed partial class ValidationRoot
         // backed. This palette/reward fixture declares their pending hit at
         // the PART boundary, preserving its distinct dark-handler ordering.
         SeedCollisionResponse hit = left.ApplySeedCollision(left.CollisionBounds,left.Position,
-            new SeedSatchelDatabase(AgesGameContent.AssetRoot).Ember,ItemCollisionType.EmberSeed,noSpawns);
+            SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Ember,ItemCollisionType.EmberSeed,noSpawns);
         FailIf(!hit.Contact || !hit.DisableCollision || hit.Effect != SeedHitResult.Activate,
             "Dark-room palette input requires the native pending Ember collision.");
         _entities.AdvanceEntityFrames(1.0 / 60.0, _player);

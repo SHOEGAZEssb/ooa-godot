@@ -22,12 +22,12 @@ public sealed partial class ValidationRoot
             EnterRoom();
             byte entryTime = _saveData.ReadWramByte(0xc622);
             Vector2 entryPosition = _player.Position;
-            var entryLink = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+            var entryLink = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0).fields;
             StepHostGameplayUpdates(1, Vector2.Zero, batched: batched);
             // While the scroll owns wScrollMode=$08, linkState01 returns
             // before movement, wall probes or draw/collision writes. The
             // incoming Impa graphics continuation must not erase the old D0.
-            var suspendedLink = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+            var suspendedLink = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0).fields;
             foreach (string field in new[] { "state", "angle", "speed", "var33", "visible_flags", "collision_type" })
                 FailIf(!entryLink.TryGetValue(field,out var prior) || !suspendedLink.TryGetValue(field,out var current) || !Equals(prior,current),
                     $"Impa scroll suspension lost actual {field}: before={entryLink.GetValueOrDefault(field)}, after={suspendedLink.GetValueOrDefault(field)}, owner={JsonSerializer.Serialize(_player.CaptureTasMotionOwnerContext())}.");
@@ -43,7 +43,7 @@ public sealed partial class ValidationRoot
             byte retainedPressed = _runtimeState.ReadField("wGameKeysJustPressed");
             if (batched) StepHostGameplayUpdates(1, Vector2.Left, batched: true);
             else FailIf(!AdvanceTasDisplayContinuation(), "The first recorded graphics-only frame must resume Impa's pending pass.");
-            var pendingLink = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+            var pendingLink = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0).fields;
             FailIf(!pendingLink.TryGetValue("visible_flags",out var pendingVisible) ||
                 !entryLink.TryGetValue("visible_flags",out var entryVisible) || !Equals(pendingVisible,entryVisible),
                 "Impa's setLinkIDOverride must retain the old normal D0 draw byte until its next special-object visit.");
@@ -56,7 +56,7 @@ public sealed partial class ValidationRoot
             for (int child = 0; child < 3; child++)
                 FailIf(!ReferenceEquals(_entities.InteractionSlots.Resolve(8 + child)?.Node, impa.FakeOctoroks[child]),
                     $"Fake Octorok {child} must preserve its native appended slot before the preset retires.");
-            AssertOctorokProjection(new Vector2(0, -128));
+            AssertOctorokProjection(new Vector2(0, -128), initialized: false);
             if (batched) StepHostGameplayUpdates(1, Vector2.Zero, batched: true);
             else FailIf(!AdvanceTasDisplayContinuation(), "The second recorded graphics-only frame must finish the same pass.");
             FailIf(_gameplaySession!.ObjectPassSuspended || _saveData.ReadWramByte(0xc622) != objectTime ||
@@ -97,7 +97,7 @@ public sealed partial class ValidationRoot
             FailIf(_gameplaySession!.ObjectPassSuspended, "The cached return retained a redundant graphics continuation.");
             AssertOctorokProjection(new Vector2(0, -128));
 
-            void AssertOctorokProjection(Vector2 expectedOffset)
+            void AssertOctorokProjection(Vector2 expectedOffset, bool initialized = true)
             {
                 // bank0.s:_getObjectPositionOnScreen_duringScreenTransition
                 // applies the incoming projection on the first draw, including
@@ -106,6 +106,11 @@ public sealed partial class ValidationRoot
                 for (int index = 0; index < 3; index++)
                 {
                     NpcCharacter actor = impa.FakeOctoroks[index];
+                    var adapter = _entities.InteractionSlots.Resolve(_entities.InteractionSlot(actor));
+                    var observation = (adapter as INativeNpcObservationSource)?.CaptureNativeNpcSlot();
+                    FailIf(observation is not { } sampled || sampled.State != (initialized ? 1 : 0) ||
+                        sampled.HasAnimation != initialized || sampled.Position != OracleObjectPosition.FromPixels(positions[index]),
+                        $"Fake Octorok {index} must expose its source initialization and logical position, not its scroll offset: {observation}.");
                     FailIf(actor.Position != positions[index] || actor.TransitionDrawOffset != expectedOffset,
                         $"Room $00:$6a fake Octorok $32:$00/{index}: position={actor.Position}, " +
                         $"draw offset={actor.TransitionDrawOffset}, expected {positions[index]} + {expectedOffset}.");
@@ -120,10 +125,10 @@ public sealed partial class ValidationRoot
                 _player.WarpTo(new Vector2(0x48, 0x18));
                 for (int step = 0; step < 48 && !_transitions.ScrollActive; step++)
                 {
-                    var before = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+                    var before = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0).fields;
                     StepHostGameplayUpdates(1, Vector2.Up, ["move_up"], batched: batched);
                     if (!_transitions.ScrollActive) continue;
-                    var after = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0].fields;
+                    var after = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0).fields;
                     foreach (string field in new[] { "state", "angle", "speed", "var33", "visible_flags", "collision_type" })
                     {
                         FailIf(!before.TryGetValue(field,out var prior) || prior is null,
@@ -189,6 +194,23 @@ public sealed partial class ValidationRoot
                     "Capture window must retain the global update index and exact display continuation.");
             }
 
+            // Only explicit headless projected captures omit clone raw mirror data.
+            string projected = Path.Combine(directory.FullName, "projected");
+            using (var replay = new TasReplayCapture(input, projected, capturePixels: false,
+                captureObjectSlots: true, projectionOnlySlots: true))
+            {
+                FailIf(replay.IncludeRawSlots || replay.RawSlotCache is not null,
+                    "Opt-in projection-only capture allocated a raw mirror cache.");
+            }
+            bool rejectedProjection = false;
+            try
+            {
+                using var invalid = new TasReplayCapture(input, projected, capturePixels: false,
+                    captureObjectSlots: true, livePlayback: true, projectionOnlySlots: true);
+            }
+            catch (ArgumentException) { rejectedProjection = true; }
+            FailIf(!rejectedProjection, "Live playback must retain complete raw diagnostic capture.");
+
             // Interactive playback uses exactly the same plan without writing clone RGB.
             string live = Path.Combine(directory.FullName, "live");
             using (var replay = new TasReplayCapture(input, live, capturePixels: false,
@@ -215,6 +237,8 @@ public sealed partial class ValidationRoot
                 captureObjectSlots: true, livePlayback: true,
                 liveInput: () => streamedRows.TryDequeue(out var row) ? row : null))
             {
+                FailIf(!replay.IncludeRawSlots || replay.RawSlotCache is null,
+                    "Default live playback must retain complete raw diagnostic capture.");
                 FailIf(!replay.TryReadRow(out bool advance, out bool capture) || !advance || !capture,
                     "Streaming lost the initial native update.");
                 replay.RecordUpdate(new { logical = 0 });

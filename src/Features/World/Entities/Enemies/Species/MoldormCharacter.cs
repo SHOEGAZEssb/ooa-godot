@@ -172,13 +172,6 @@ internal partial class MoldormCharacter : EnemyCharacter, ITerrainShadowSource
         return ScreenTransitionPresentation.Visible;
     }
 
-    internal bool TakeSwitchHookHit(Vector2 linkPosition, int damage)
-    {
-        if (!TakeSwordHit(linkPosition, damage)) return false;
-        ApplySwordKnockback(linkPosition, EnemyKnockbackStrength.Low);
-        return true;
-    }
-
     internal override bool TakeSwordHit(Vector2 sourcePosition, int damage)
     {
         if (!base.TakeSwordHit(sourcePosition, damage)) return false;

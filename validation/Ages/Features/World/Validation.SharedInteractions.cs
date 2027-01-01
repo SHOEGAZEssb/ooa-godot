@@ -121,8 +121,7 @@ public sealed partial class ValidationRoot
                 FailIf(childAddress != nativeChildren[0] || childAddress == parent ||
                     child!.Record.TreasureObject != name || (int)child.State != native[childAddress+4],
                     $"Wing reward $20:{subid:x2}: original treasure must initialize from a distinct physical slot on the same visit.");
-                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true)
-                    .Slots["interaction"][(childAddress - 0xd040) / 256];
+                var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (childAddress - 0xd040) / 256);
                 foreach (var (field,offset) in new (string,int)[] { ("id",1),("subid",2),("state",4),
                     ("var30",0x30),("var31",0x31),("var32",0x32) })
                     FailIf(!captured.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[childAddress+offset],
@@ -178,7 +177,7 @@ public sealed partial class ValidationRoot
 
     private void VerifyCapturedSharedDungeonScript(SharedDungeonScriptRoomEntity script, SomariaRom native, int parent, int slot)
     {
-        var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+        var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
         FailIf(captured.occupied != true, "Live shared dungeon script was not captured in its physical allocation.");
         foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4) })
             FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[parent + offset],
@@ -194,43 +193,40 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateSwitchTriggerTranslatorRom()
     {
-        foreach (bool batch in new[] { false, true })
+        ReinitializeGameplayForValidation();
+        LoadValidationRoom(4, 0x53);
+        IsolateHerosCave(e => e is SwitchTriggerTranslatorRoomEntity);
+        var translator = _entities.Entities<SwitchTriggerTranslatorRoomEntity>().Single();
+        var rom = new BraceletRom(_currentRoom, _player.Position, 2, _inventory.ActiveRing);
+        rom.LoadSave(_saveData);
+        rom[0xcd00] = 1;
+        rom.ParseObjectAddress(0x698f); // actual group4Map53ObjectData
+        int index = _entities.InteractionSlots.RequireIndex(translator);
+        int address = 0xd040 + index * 256;
+        FailIf(rom[address+1] != 0x24 || rom[address+2] != 0x21,
+            "The source translator must occupy the actual first placed slot.");
+        for (int slot = 2; slot < 16; slot++)
+            if (slot != index) rom[0xd040+slot*256] = 0;
+        var priorText = _entities.TextActiveSource;
+        try
         {
-            ReinitializeGameplayForValidation();
-            LoadValidationRoom(4, 0x53);
-            IsolateHerosCave(e => e is SwitchTriggerTranslatorRoomEntity);
-            var translator = _entities.Entities<SwitchTriggerTranslatorRoomEntity>().Single();
-            var rom = new BraceletRom(_currentRoom, _player.Position, 2, _inventory.ActiveRing);
-            rom.LoadSave(_saveData);
-            rom[0xcd00] = 1;
-            rom.ParseObjectAddress(0x698f); // actual group4Map53ObjectData
-            int index = _entities.InteractionSlots.RequireIndex(translator);
-            int address = 0xd040 + index * 256;
-            FailIf(rom[address+1] != 0x24 || rom[address+2] != 0x21,
-                "The source translator must occupy the actual first placed slot.");
-            for (int slot = 2; slot < 16; slot++)
-                if (slot != index) rom[0xd040+slot*256] = 0;
-            var priorText = _entities.TextActiveSource;
-            try
+            foreach (bool text in new[] { false, true })
+            foreach (byte value in new byte[] { 0, 4, 0x80, 0x84, 0 })
             {
-                foreach (bool text in new[] { false, true })
-                foreach (byte value in new byte[] { 0, 4, 0x80, 0x84, 0 })
-                {
-                    _entities.TextActiveSource = () => text;
-                    _runtimeState.SetWramByte(0xcdd3, value); rom[0xcdd3] = value;
-                    _entities.SetTrigger(1, true); _entities.SetTrigger(7, true); rom[0xcca0] = 0x82;
-                    rom[0xcba0] = text ? (byte)1 : (byte)0;
-                    StepGameplayUpdates(1, Vector2.Zero, batched: batch);
-                    rom.AdvanceInteractions(_entities.FrameCounter);
-                    var fields = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][index].fields;
-                    foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
-                        FailIf(!fields.TryGetValue(field, out var actual) || Convert.ToInt32(actual) != rom[address+offset],
-                            $"Trigger translator native {field} differs.");
-                    FailIf(_entities.ActiveTriggers != rom[0xcca0], "Trigger translator actual source switch bit differs.");
-                }
+                _entities.TextActiveSource = () => text;
+                _runtimeState.SetWramByte(0xcdd3, value); rom[0xcdd3] = value;
+                _entities.SetTrigger(1, true); _entities.SetTrigger(7, true); rom[0xcca0] = 0x82;
+                rom[0xcba0] = text ? (byte)1 : (byte)0;
+                StepGameplayUpdates(1, Vector2.Zero);
+                rom.AdvanceInteractions(_entities.FrameCounter);
+                var fields = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", index).fields;
+                foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
+                    FailIf(!fields.TryGetValue(field, out var actual) || Convert.ToInt32(actual) != rom[address+offset],
+                        $"Trigger translator native {field} differs.");
+                FailIf(_entities.ActiveTriggers != rom[0xcca0], "Trigger translator actual source switch bit differs.");
             }
-            finally { _entities.TextActiveSource = priorText; }
         }
+        finally { _entities.TextActiveSource = priorText; }
         ReinitializeGameplayForValidation();
     }
 
@@ -415,7 +411,7 @@ public sealed partial class ValidationRoot
             native.ParseObjectAddress(root);
             void Compare()
             {
-                var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+                var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
                 foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                     FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
                         $"Original Symmetry restriction room {room:x2}, slot {slot}, {field} differs.");

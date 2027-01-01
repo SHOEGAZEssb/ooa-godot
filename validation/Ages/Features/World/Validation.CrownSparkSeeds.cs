@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateCrownSparkSeeds()
     {
-        var seeds = new SeedSatchelDatabase(AgesGameContent.AssetRoot);
+        var seeds = SeedSatchelDatabase.For(AgesGameContent.AssetRoot);
         var shooter = SeedShooterRecord.Load(AgesGameContent.AssetRoot);
         // objectCollisionTable mode$17: all seed collision columns$1a..$1e
         // are effect$20, independently of the seed's original item ID.

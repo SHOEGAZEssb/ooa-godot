@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
             target.UpdateFrame(origin,frame);
             target.PublishNativeStatusPalette();
             native.Update(frame++,origin);
-            var captured=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["enemy"][slot];
+            var captured=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "enemy", slot);
             void Field(string name,int expected)
             {
                 FailIf(!captured.fields.TryGetValue(name,out var value) || Convert.ToInt32(value)!=expected,
@@ -171,7 +171,7 @@ public sealed partial class ValidationRoot
                 if (cancelled) return;
                 FailIf(target.IsDead != (native[0xd080] == 0), context + ": death completion differs.");
                 if (target.IsDead) return;
-                var captured = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["enemy"][targetSlot];
+                var captured = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "enemy", targetSlot);
                 FailIf(!captured.fields.TryGetValue("stun_counter", out var actual) ||
                     actual is not int stun || stun != native[0xd0ae],
                     $"{context}: slot {targetSlot} actual native stun countdown {actual}/{native[0xd0ae]} differs.");

@@ -49,7 +49,7 @@ public sealed partial class ValidationRoot
                     {
                         var moblin = (BoomerangMoblinCharacter)actor.Node;
                         int address = 0xd080 + 0x100 * slot;
-                        var physical = TasObjectSlots.Capture(session,player,true).Slots["enemy"][slot];
+                        var physical = TasObjectSlots.CaptureSlot(session,player,true, "enemy", slot);
                         foreach(var (field,offset) in new (string,int)[]
                         {
                             ("collision_radius_y",0x26),("collision_radius_x",0x27),("damage",0x28),("collision_type",0x24),

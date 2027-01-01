@@ -57,7 +57,7 @@ public sealed partial class ValidationRoot
                         // A separate raw-substate test deliberately jumps
                         // into recovery without the coordinate-copy owner.
                         // Only the genuine substate2->3 path certifies angle.
-                        var physical = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                        var physical = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                         FailIf(!physical.fields.TryGetValue("angle", out var angle) || Convert.ToInt32(angle) != native[0xd009],
                             context + ": terminal state02 must retain the actual respawn coordinate-copy angle.");
                         bool actualSpeed = physical.fields.TryGetValue("speed", out var speed);
@@ -70,21 +70,21 @@ public sealed partial class ValidationRoot
                     priorNativeState = native[0xd004]; priorNativeSubstate = native[0xd005];
                     if (native[0xd004] == 2)
                     {
-                        var physical = TasObjectSlots.Capture(session,player,true).Slots["special"][0];
+                        var physical = TasObjectSlots.CaptureSlot(session,player,true, "special", 0);
                         foreach (var (field,offset) in new (string,int)[] { ("oam_flags",0x1c),("oam_flags_backup",0x1b),("collision_type",0x24),("visible_flags",0x1a) })
                             FailIf(!physical.fields.TryGetValue(field,out var palette) || Convert.ToInt32(palette)!=native[0xd000+offset],
                                 context + $": retained actual respawn {field} {palette}/{native[0xd000+offset]}.");
                     }
                     if (native[0xd004] == 2 && (native[0xd005] == 2 || recoveryWallProbe))
                     {
-                        var physical = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                        var physical = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                         FailIf(!physical.fields.TryGetValue("angle", out var angle) ||
                             Convert.ToInt32(angle) != native[0xd009],
                             context + ": actual respawn coordinate copy must reset and retain movement angle.");
                     }
                     if (native[0xd004] == 2 && native[0xd005] == 3)
                     {
-                        var physical = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                        var physical = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                         FailIf(!physical.fields.TryGetValue("visible_flags", out var flags) ||
                             Convert.ToInt32(flags) != native[0xd01a],
                             context + $": recovery must publish and retain the whole native visible byte: published={player.NativeLinkVisibilityPublished}, runtime=${memory.ReadWramByte(0xd01a):x2}, native=${native[0xd01a]:x2}.");

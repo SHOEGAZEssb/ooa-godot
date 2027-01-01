@@ -33,7 +33,7 @@ public sealed partial class ValidationRoot
             // Use the clean ROM's interaction dispatcher, with the exact
             // imported room and the same isolated trampoline slot.
             var native = new BraceletRom(room, player.PrecisePosition,
-                CarriedObjectMotion.DirectionIndex(player.FacingVector), 0xff, game: OracleGame.Seasons);
+                OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector), 0xff, game: OracleGame.Seasons);
             native.LoadSave(rooms.SaveData);
             const int slot = 0xd040, headers = 0xcc07;
             native[slot] = 1; native[slot + 1] = 0x7c;

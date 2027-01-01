@@ -100,7 +100,7 @@ public sealed partial class ValidationRoot
                     foreach (var explosion in entities.EntityAdapters<BossDeathExplosionRoomEntity>())
                     {
                         int index = entities.PartSlots.RequireIndex(explosion), at = 0xd0c0 + index*256;
-                        var physical = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["part"][index];
+                        var physical = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "part", index);
                         foreach (var (field,offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2) })
                             FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[at+offset],
                                 $"Brother Goriya common boss death: physical {field} differs at update {update}.");

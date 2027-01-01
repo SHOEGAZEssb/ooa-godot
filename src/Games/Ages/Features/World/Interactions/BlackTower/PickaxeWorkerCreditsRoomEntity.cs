@@ -3,33 +3,19 @@ namespace Oracles;
 
 // pickaxeWorker.s native $57:$01/$02. Each worker keeps its own interaction
 // slot, interpreter counters, animation suppression and movement registers.
-internal sealed class PickaxeWorkerCreditsRoomEntity : RoomCutsceneCommandHost,IRoomEntity,IFixedRoomEntity,
-    IUpdatesDuringDialogueRoomEntity,IUpdatesDuringRoomEntityFreeze
+internal sealed class PickaxeWorkerCreditsRoomEntity : CreditsScriptActorRoomEntity
 {
-    public NativeObjectPool NativePool => NativeObjectPool.Interaction;
-    public override RoomEventContext Context {get;}
-    private readonly BlackTowerEndingDatabase _data;
-    private readonly NpcCharacter _actor;
-    private readonly CutsceneCommandRunner _runner;
     private readonly Action _loadMakuBackground;
     private ExplosionWithDebrisDatabase? _debris;
-    private Vector2 _precise;
     private bool _ended,_suppressAnimation;
     internal int SubId {get;}
-    internal int State {get;private set;}
     internal int Substate {get;private set;}
     internal int Counter {get;private set;}
-    internal NpcCharacter Actor=>_actor;
-    internal Vector2 PrecisePosition=>_precise;
-    public Node2D Node=>_actor;
-    public bool UpdatesDuringDialogue=>State==0;
-    public bool UpdatesDuringRoomEntityFreeze=>State==0;
     internal PickaxeWorkerCreditsRoomEntity(RoomEventContext context,BlackTowerEndingDatabase data,int subid,Vector2 position,Action loadMakuBackground)
-    {
-        if(subid is not 1 and not 2)throw new NotSupportedException($"pickaxeWorker.s: credits dispatch $57:${subid:x2}.");
-        Context=context;_data=data;SubId=subid;_precise=position;_loadMakuBackground=loadMakuBackground;_actor=data.Actor(0x57,subid,position);_runner=new(this);
-    }
-    private int Signal=>Context.Entities.RuntimeState.ReadWramByte(0xcfc0);
+        : base(context, data, 0x57, ValidateSubid(subid), position)
+    { SubId = subid; _loadMakuBackground = loadMakuBackground; }
+    private static int ValidateSubid(int subid) => subid is 1 or 2 ? subid :
+        throw new NotSupportedException($"pickaxeWorker.s: credits dispatch $57:${subid:x2}.");
     private void Start(string phase)
     {
         int speed=_runner.ActorSpeed(new("Actor")),angle=_runner.ActorAngle(new("Actor"));
@@ -49,11 +35,11 @@ internal sealed class PickaxeWorkerCreditsRoomEntity : RoomCutsceneCommandHost,I
             if(!Context.Entities.InteractionSlotAvailable)return false;
             Context.Entities.AddEntity(new ExplosionWithDebrisRoomEntity(Context.Entities,_debris??=new(),
                 _data.Table("explosion-positions"),_data.Table("debris-speeds"),2,child,
-                _precise.Floor()+new Vector2(SubId==1?12:-12,0),creatorDrawByte:visible));
+                _position.Floor()+new Vector2(SubId==1?12:-12,0),creatorDrawByte:visible));
         }
         return true;
     }
-    public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
+    public override void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {
         if(State==0){State=1;Start("start");}
         switch(Substate)
@@ -61,7 +47,7 @@ internal sealed class PickaxeWorkerCreditsRoomEntity : RoomCutsceneCommandHost,I
             case 0:
                 if(Signal==1){Substate=1;Start("middle");return;}
                 Run();if(!Debris())return;
-                _actor.SetFixedDrawPriority(_precise.Y>=0x50?ObjectDrawPriority.InFrontOfLinkZIndex:ObjectDrawPriority.FixedLowPriorityZIndex,withTerrainEffects:true);return;
+                _actor.SetFixedDrawPriority(_position.Y>=0x50?ObjectDrawPriority.InFrontOfLinkZIndex:ObjectDrawPriority.FixedLowPriorityZIndex,withTerrainEffects:true);return;
             case 1:
                 Run();if(!_ended)return;Substate=2;
                 if(SubId==1){Counter=210;return;}
@@ -83,16 +69,12 @@ internal sealed class PickaxeWorkerCreditsRoomEntity : RoomCutsceneCommandHost,I
             default:throw UnsupportedCommand($"pickaxeWorker.s $57:${SubId:x2} substate ${Substate:x2}");
         }
     }
-    public void SetTransitionDrawOffset(Vector2 offset)=>_actor.SetTransitionDrawOffset(offset);
-    public override bool HasActorBinding(CutsceneActorId actor)=>actor.Value=="Actor";
     public override bool GateOpen(string gate)=>gate=="PaletteDone"?!Context.Transitions.NativePaletteFadeActive:throw UnsupportedCommand(gate);
     public override int ReadMemory(string binding)=>binding=="CreditsSignal"?Signal:throw UnsupportedCommand(binding);
     public override void WriteMemory(string binding,int value)=>Context.Entities.RuntimeState.SetWramByte(binding switch {"CreditsSignal"=>0xcfc0,"CreditsDone"=>0xcfdf,_=>throw UnsupportedCommand(binding)},(byte)value);
     public override void SetActorAnimation(string actor,int index,string animation)=>_actor.SetScriptAnimation(animation);
-    public override void MoveActorAtSpeed(string actor,int speed,int angle)
-    {_actor.Position=NativeObjectMovement.ApplySpeed(Context.Entities.RuntimeState,ref _precise,speed,angle);}
     public override void SetActorCoordinates(string actor,int y,int x)
-    {_precise=new(x+_precise.X%1,y+_precise.Y%1);_actor.Position=_precise.Floor();}
+    {_position=new(x+_position.X%1,y+_position.Y%1);_actor.Position=_position.Floor();}
     public override void WriteObjectByte(string actor,int address,int value)
     {if(address!=0x7f)throw UnsupportedCommand($"writeobjectbyte ${address:x2}");_suppressAnimation=value!=0;}
     public override void RunNativeHandler(string handler)

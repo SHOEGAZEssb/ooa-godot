@@ -39,7 +39,7 @@ public partial class ValidationRoot
             {
                 if (rom is null) { StepGameplayUpdates(count,movement,[],[],batched:batch); return; }
                 int angle = movement == Vector2.Zero ? 0xff :
-                    CarriedObjectMotion.DirectionIndex((Vector2I)movement) * 8;
+                    OracleObjectMath.StrictCardinalDirectionIndex((Vector2I)movement) * 8;
                 StepSomariaMotionRom(rom,count,batch,angle,afterUpdate:() =>
                     CompareSynchronizedPushBlocksRom(rom,synchronizer!,seed,sounds.Requests,
                         $"Synch room$4:${_currentRoom.Id:x2}, batch={batch}, update={++update}"));

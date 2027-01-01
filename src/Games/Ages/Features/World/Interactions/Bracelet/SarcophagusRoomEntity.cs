@@ -22,7 +22,7 @@ internal sealed partial class SarcophagusRoomEntity : TransitionOffsetNode2D,
     private readonly EnemyAnimationPlayer _break;
     private readonly NativeBraceletThrow _throw;
     private readonly BraceletGrabGeometry _grab = new(AgesGameContent.AssetRoot);
-    private readonly BraceletDatabaseRecord _bracelet = new BraceletDatabase(AgesGameContent.AssetRoot).Data;
+    private readonly BraceletDatabaseRecord _bracelet = BraceletDatabase.For(AgesGameContent.AssetRoot).Data;
     private Action<INativeBraceletRoomEntity>? _publish;
     private Player? _holder;
     private bool _nativeGrabbedEnabled;
@@ -53,22 +53,14 @@ internal sealed partial class SarcophagusRoomEntity : TransitionOffsetNode2D,
         AssetRoot = idle.AssetRoot;
         _record = record; _room = room; _save = save; _setTile = setTile; _sound = sound;
         Position = record.Position; Visible = false; Name = $"Sarcophagus_{record.SubId:x2}";
-        _idle = Load(idle); _break = Load(breaking);
+        _idle = idle.CreateAnimationPlayer(this, 0); _break = breaking.CreateAnimationPlayer(this, 0);
         _throw = new(room, 0, () => !Finished && State == 2 && Substate < 2,
             () => !Finished && State == 2 && Substate < 3, () => Position, () => ZHigh << 8,
             CopyPosition, _ => Substate = 2, () => Substate = 3,
             (position, speed, angle) => {
-                var velocity = NativeObjectMovement.Velocity(runtime, speed, angle);
-                return position.Add(velocity.YFixed, velocity.XFixed);
-            }, BraceletWeightDatabase.For(AgesGameContent.AssetRoot), new BombDatabase(AgesGameContent.AssetRoot).Data);
+                return NativeObjectMovement.ApplySpeed(runtime, position, speed, angle);
+            }, BraceletWeightDatabase.For(AgesGameContent.AssetRoot), BombDatabase.For(AgesGameContent.AssetRoot).Data);
         TreeExiting += Drop;
-    }
-    private EnemyAnimationPlayer Load(DungeonInteractionVisual visual)
-    {
-        var animation = new EnemyAnimationPlayer(this, visual.Animations.Length);
-        animation.Load(EnemyVisualSource.LoadComposite(visual.Sprites, visual.AssetRoot), visual.Animations,
-            visual.TileBase, visual.Palette, sourceGrayscaleInverted: visual.SourceGrayscaleInverted);
-        animation.SetAnimation(0); return animation;
     }
     private void Initialize()
     {
@@ -89,15 +81,15 @@ internal sealed partial class SarcophagusRoomEntity : TransitionOffsetNode2D,
     {
         if (_holder == player)
         {
-            _throw.Begin(CarriedObjectMotion.DirectionIndex(player.FacingVector),
-                releaseDirection == Vector2I.Zero ? 0xff : CarriedObjectMotion.DirectionIndex(releaseDirection) * 8,
+            _throw.Begin(OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector),
+                releaseDirection == Vector2I.Zero ? 0xff : OracleObjectMath.StrictCardinalDirectionIndex(releaseDirection) * 8,
                 RingEffects.UsesStrongThrow(player.Inventory));
             player.EndCarriedObjectPose(); _holder = null; return true;
         }
         if (Finished || State != 1 || player.Inventory.BraceletLevel < 2 ||
             player.IsCarryingObject || !player.IsOnGroundForBracelet) return false;
         if (!_grab.Overlaps(new(player.EnemyContactPosition - new Vector2(6,6), new(12,12)),
-            player.EnemyContactZ, CarriedObjectMotion.DirectionIndex(player.FacingVector),
+            player.EnemyContactZ, OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector),
             CollisionBounds, ZHigh, false)) return false;
         State = 2; Substate = 0; _nativeGrabbedEnabled = true; _holder = player; player.BeginCarriedObjectPose();
         return true;
@@ -116,15 +108,13 @@ internal sealed partial class SarcophagusRoomEntity : TransitionOffsetNode2D,
     public void UpdateHeldPosition(Player player)
     {
         if (_holder != player || State != 2 || Substate >= 2) return;
-        if (player.BraceletEntityOffset is Vector2I offset)
-            CopyPosition(new((byte)((int)player.Position.X + offset.X), (byte)(int)player.Position.Y),
-                unchecked((sbyte)(player.EnemyContactZ + offset.Y)));
-        else _throw.Hold(player.Position, player.EnemyContactZ, player.CarriedObjectAnimationFrame == 0 ? 2 : 3,
-            CarriedObjectMotion.DirectionIndex(player.FacingVector));
+        if (CarriedObjectMotion.ActiveLiftPose(player) is { } held)
+            CopyPosition(held.Position, held.ZHigh);
+        else _throw.Hold(player);
     }
     private void CopyPosition(Vector2 position, int zHigh)
     {
-        Position = position.Floor() + Position - Position.Floor(); ZHigh = unchecked((sbyte)zHigh);
+        Position = OracleObjectMath.CopyPositionHighRetainingFraction(position, Position); ZHigh = unchecked((sbyte)zHigh);
         QueueRedraw();
     }
     public bool TryGetReservedBraceletCollision(out ReservedBraceletCollision collision)

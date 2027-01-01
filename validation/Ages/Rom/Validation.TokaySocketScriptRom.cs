@@ -38,7 +38,7 @@ public sealed partial class ValidationRoot
             foreach (var eye in _entities.Entities<TokayEntranceEyeRoomEntity>())
             {
                 int slot = _entities.InteractionSlot(eye), at = 0xd040+slot*256;
-                var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot];
+                var physical = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slot);
                 FailIf(!physical.fields.TryGetValue("oam_flags",out var draw) || Convert.ToInt32(draw)!=native[at+0x1c],
                     $"Tokay decoration {eye.Record.SubId:x2}: actual palette {draw}/{native[at+0x1c]}.");
             }

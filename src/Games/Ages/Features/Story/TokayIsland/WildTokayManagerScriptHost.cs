@@ -105,7 +105,7 @@ internal sealed class WildTokayManagerScriptHost : CutsceneCommandHost
             case "ResetRoomFlag40":Context.Rooms.SaveData.SetRoomFlag(Npc.Record.Group,Npc.Record.Room,0x40,false);return;
             case "GivePrize":GivePrize();return;
             case "BombCapacity":Context.Inventory.IncreaseBombCapacityAndRefill();return;
-            case "GenerateSecret":_secret=new LinkedGameNpcDatabase(AgesGameContent.AssetRoot).GenerateSecret(0x15,Context.Rooms.SaveData);return;
+            case "GenerateSecret":_secret=LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot).GenerateSecret(0x15,Context.Rooms.SaveData);return;
             case "AskSecret":
                 _secretPending=true;int generation=_generation;
                 if(_owner.OpenSecretMenu is null||!_owner.OpenSecretMenu(5,valid=>{if(generation!=_generation)return;_secretResult=valid?0:1;_secretPending=false;}))throw UnsupportedCommand("acquire MENU_SECRET TOKAY_SECRET $05");return;

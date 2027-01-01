@@ -24,8 +24,7 @@ public partial class BossDeathExplosionEffect : TransitionOffsetNode2D
     internal int ZHigh { get; private set; }
     internal int AnimationDuration { get; private set; }
     internal int NativeRenderVisibleFlags => (Visible ? 0x80 : 0) | ObjectDrawPriority.ToVisibleBucket(ZIndex);
-    internal int NativeRenderOamFlags => (PartGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(0x04) & 0xf8) |
-        _animation[_frame].BasePalette;
+    internal int NativeRenderOamFlags => PartGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(0x04, _animation[_frame].BasePalette);
     internal Vector2 CurrentTextureSize => _animation[_frame].Texture.GetSize();
     internal Vector2 CurrentDrawOffset => _animation[_frame].Offset;
 

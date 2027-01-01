@@ -6,7 +6,7 @@ public partial class OctorokRockProjectile
     : TransitionOffsetNode2D, IHostileProjectile, ILinkContactEntity
 {
     private Texture2D _normalTexture = null!;
-    internal int NativeRenderOamFlags { get; private set; }
+    internal int NativeRenderOamFlags => OctorokDatabase.For(AssetRoot).Projectile.Palette; // partData $18, bank zero.
     internal int NativeRenderVisibleFlags => 0x80 | ObjectDrawPriority.ToVisibleBucket(ZIndex);
     private Texture2D _bounceTexture = null!;
     private HostileProjectileLifecycle _lifecycle = null!;
@@ -29,14 +29,13 @@ public partial class OctorokRockProjectile
     public Rect2 CollisionBounds => _lifecycle.CollisionBounds;
 
     internal void Initialize(
-        OctorokProjectileRecord record,
         OracleRoomData room,
         OracleRuntimeState movementMemory,
         Vector2 position,
         int angle)
     {
-        AssetRoot = record.AssetRoot;
-        NativeRenderOamFlags = record.Palette; // partData $18, bank zero
+        AssetRoot = room.AssetRoot;
+        var record = OctorokDatabase.For(AssetRoot).Projectile;
         Position = position;
         _lifecycle = new HostileProjectileLifecycle(
             this,

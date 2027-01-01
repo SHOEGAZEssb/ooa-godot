@@ -12,7 +12,6 @@ internal sealed class ShootingGallerySession
     internal bool IsStrike { get; private set; }
     internal int HitCount { get; private set; }
     internal int HitTargets { get; private set; }
-    internal int PendingResult { get; set; } = -1;
     internal bool GameComplete { get; set; }
 
     internal void BeginBall()
@@ -101,7 +100,6 @@ internal sealed partial class ShootingGalleryGameController
         for(int index=0;index<_record.Rounds;index++)_remainingLayouts.Add(index);
         _session.Score=0;
         _session.Round=0;
-        _session.PendingResult=-1;
         _session.GameComplete=false;
         _state=1;
         _counter=_record.InitialDelay;
@@ -165,12 +163,10 @@ internal sealed partial class ShootingGalleryGameController
                     _session.Score + resultRecord.ScoreDelta,
                     0,
                     9999);
-                _session.PendingResult = result;
                 _state = 6;
                 _counter = _record.PitchDelay;
                 if(_resultScript is not null)
                 {
-                    _session.PendingResult=-1;
                     _resultScript.Begin(_database.BuildResultCommands(result),_counter);
                 }
                 return;

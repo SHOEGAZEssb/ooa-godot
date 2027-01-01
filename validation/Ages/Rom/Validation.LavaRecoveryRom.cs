@@ -70,7 +70,7 @@ public sealed partial class ValidationRoot
                         _player.Visible != ((rom[0xd01a] & 0x80) != 0) ||
                         _player.PatchCollisionsEnabled != ((rom[0xd024] & 0x80) != 0) ||
                         _player.NativeNormalStateForInteraction != (rom[0xd004] == 1) ||
-                        CarriedObjectMotion.DirectionIndex(_player.FacingVector) != rom[0xd008] ||
+                        OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector) != rom[0xd008] ||
                         _player.TopDownSwimming || _player.IsFallingInHole || _transitions.IsTransitioning,
                         $"{context}: motion/state/recovery differs: runtime={_player.PrecisePosition}, native={expected}, state=${rom[0xd004]:x2}/${rom[0xd005]:x2}, force=${rom[0xcc4f]:x2}, swim=${rom[0xcc5d]:x2}, health={_player.HealthQuarters}/{rom[0xc6aa]}.");
                     if (rom[0xd004] == 2 && rom[0xd005] == 5)

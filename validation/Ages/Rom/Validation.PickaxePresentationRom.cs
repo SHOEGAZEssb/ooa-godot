@@ -75,7 +75,7 @@ public sealed partial class ValidationRoot
                     if (parameter == 0) continue;
                     var actual = SomariaPrivate<Texture2D>(chip, "_texture");
                     var frame = OracleGraphicsCache.GetAnimationDefinition(data.DebrisAnimation).Frames[0];
-                    using var expected = OracleOamCompositor.BuildOamTextureUncachedForValidation(
+                    using var expected = BuildUncachedOamTexture(
                         OracleGraphicsCache.LoadImage(AgesGameContent.AssetRoot + $"gfx/{data.DebrisSpriteName}.png"), frame.EncodedOam, 2, 3);
                     using var actualImage = actual.GetImage(); using var expectedImage = expected.GetImage();
                     FailIf(!actualImage.GetData().SequenceEqual(expectedImage.GetData()), context + ": chip texture must use source bank-1 tile $02 and palette3.");

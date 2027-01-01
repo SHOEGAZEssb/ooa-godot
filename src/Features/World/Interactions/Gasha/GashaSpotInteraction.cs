@@ -32,7 +32,7 @@ internal partial class GashaSpotInteraction : TransitionOffsetNode2D
     private Texture2D? _texture;
     private int _renderPalette;
     internal int NativeRenderOamFlags =>
-        (InteractionGraphicsHeaders.For(AssetRoot).GetInitialOamFlags(InteractionId.GashaSpot,_native[SubId]) & 0xf8) | _renderPalette;
+        InteractionGraphicsHeaders.For(AssetRoot).GetRenderOamFlags(InteractionId.GashaSpot,_native[SubId], _renderPalette);
     private Vector2 _textureOffset;
     private int _disappearanceCounter;
     private int _disappearancePhase;

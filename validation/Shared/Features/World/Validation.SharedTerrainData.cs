@@ -57,7 +57,11 @@ public sealed partial class ValidationRoot
     {
         string pack = OracleAssetPack.ForGame(game);
         bool ages = game == OracleGame.Ages;
-        var cliffs = new ItemCliffDatabase(pack);
+        var cliffs = ItemCliffDatabase.For(pack);
+        var other = game == OracleGame.Ages ? SeasonsGameContent.AssetRoot : AgesGameContent.AssetRoot;
+        FailIf(!ReferenceEquals(cliffs, ItemCliffDatabase.For(pack)) ||
+            ReferenceEquals(cliffs, ItemCliffDatabase.For(other)),
+            "Item passage must share only immutable data from its selected pack.");
         // native itemPassableTiles.s: Ages aliases overworld/underwater and
         // dungeon/five; Seasons aliases overworld/Subrosia and has no Maku list.
         int dungeon = ages ? 2 : 4;

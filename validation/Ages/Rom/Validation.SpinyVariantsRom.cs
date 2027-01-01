@@ -17,7 +17,7 @@ public sealed partial class ValidationRoot
             var actor=new SpinyBeetleCharacter();
             actor.Initialize(data.ImportedEnemy(0x1b,subid),_currentRoom,new(row.X,row.Y),_random,
                 parent=>_entities.TryAllocateEnemy(_=>new SpinyBeetleCoverRoomEntity(new(parent,parent.CoverData,_random,_currentRoom,
-                    new BraceletDatabase(AgesGameContent.AssetRoot).Data,new BombDatabase(AgesGameContent.AssetRoot).Data,_entities.ApplyThrownObjectHit),_sound.PlaySound,()=>_entities.PartSlotAvailable,_entities.EnemySlots), nativeEnabled: 1) is not null);
+                    BraceletDatabase.For(AgesGameContent.AssetRoot).Data,BombDatabase.For(AgesGameContent.AssetRoot).Data,_entities.ApplyThrownObjectHit),_sound.PlaySound,()=>_entities.PartSlotAvailable,_entities.EnemySlots), nativeEnabled: 1) is not null);
             var adapter=new SpinyBeetleRoomEntity(actor,data.EnemyHandlers.ResolveHandler(row).CombatSource(row,0),_sound.PlaySound);
             _entities.EnemySlots.Bind(adapter,0);_entities.AddEntity(adapter);
             _inventory.SetScriptedEquippedItems(0,0);_player.WarpTo(new(row.X+32,row.Y));_player.BeginCutsceneControl();
@@ -50,7 +50,7 @@ public sealed partial class ValidationRoot
             if (subid < 2 && batched)
             {
                 rom[0xd701]=ItemId.EmberSeed;rom.HitWithSword(ItemCollisionType.EmberSeed,2,enemySlot:1,itemOffsetX:10);
-                new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(ItemId.EmberSeed,out var ember);
+                SeedSatchelDatabase.For(AgesGameContent.AssetRoot).TryGet(ItemId.EmberSeed,out var ember);
                 var spawns=new System.Collections.Generic.List<RoomEntitySpawn>();
                 FailIf(!child.ApplySeedCollision(edge,coverActor.Position+Vector2.Right*10,ember,ItemCollisionType.EmberSeed,spawns).Contact,
                     $"$58:${subid:x2} must accept the native Ember burn and checked PART$12 allocation.");
@@ -69,7 +69,7 @@ public sealed partial class ValidationRoot
             if (subid==3)
             {
                 rom[0xd701]=ItemId.EmberSeed;rom.HitWithSword(ItemCollisionType.EmberSeed,2,enemySlot:1,itemOffsetX:10);
-                new SeedSatchelDatabase(AgesGameContent.AssetRoot).TryGet(ItemId.EmberSeed,out var ember);
+                SeedSatchelDatabase.For(AgesGameContent.AssetRoot).TryGet(ItemId.EmberSeed,out var ember);
                 var response=child.ApplySeedCollision(new Rect2(coverActor.Position.Floor()+new Vector2(4,-6),new Vector2(12,12)),
                     coverActor.Position+Vector2.Right*10,ember,ItemCollisionType.EmberSeed,new System.Collections.Generic.List<RoomEntitySpawn>());
                 FailIf(!response.Contact||!response.DisableCollision||response.Effect!=SeedHitResult.Activate,
@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
         var pending=new SpinyBeetleCharacter();
         pending.Initialize(database.ImportedEnemy(0x1b,0),_currentRoom,new(sourceRow.X,sourceRow.Y),_random,
             parent=>_entities.TryAllocateEnemy(_=>new SpinyBeetleCoverRoomEntity(new(parent,parent.CoverData,_random,_currentRoom,
-                new BraceletDatabase(AgesGameContent.AssetRoot).Data,new BombDatabase(AgesGameContent.AssetRoot).Data,_entities.ApplyThrownObjectHit),_sound.PlaySound,()=>_entities.PartSlotAvailable,_entities.EnemySlots), nativeEnabled: 1) is not null);
+                BraceletDatabase.For(AgesGameContent.AssetRoot).Data,BombDatabase.For(AgesGameContent.AssetRoot).Data,_entities.ApplyThrownObjectHit),_sound.PlaySound,()=>_entities.PartSlotAvailable,_entities.EnemySlots), nativeEnabled: 1) is not null);
         var pendingAdapter=new SpinyBeetleRoomEntity(pending,database.EnemyHandlers.ResolveHandler(sourceRow).CombatSource(sourceRow,0),_sound.PlaySound);
         _entities.EnemySlots.Bind(pendingAdapter,0);_entities.AddEntity(pendingAdapter);
         EnemyAiSlotReservation? release=null;

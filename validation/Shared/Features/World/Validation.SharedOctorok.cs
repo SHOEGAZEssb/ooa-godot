@@ -96,7 +96,7 @@ public sealed partial class ValidationRoot
                         context + ": live Octorok speed/geometry/collision flag differ.");
                     if (updates == 1)
                     {
-                        var capture = TasObjectSlots.Capture(root._gameplaySession!,player,true).Slots["enemy"][0];
+                        var capture = TasObjectSlots.CaptureSlot(root._gameplaySession!,player,true, "enemy", 0);
                         FailIf(capture.fields["speed"] is not int speed || speed != native[0xd090] ||
                             capture.fields["collision_type"] is not int type || type != native[0xd0a4] ||
                             capture.fields["collision_mode"] is not int mode || mode != native[0xd0a5] ||
@@ -189,7 +189,7 @@ public sealed partial class ValidationRoot
                     int state=rock.State switch {HostileProjectileState.Initializing=>0,HostileProjectileState.Flying=>1,HostileProjectileState.CollisionPending=>2,_=>3};
                     if (!rock.Finished && (updates == 1 || pending == 1 && bouncing == 1))
                     {
-                        var capture = TasObjectSlots.Capture(root._gameplaySession!,player,true).Slots["part"][0];
+                        var capture = TasObjectSlots.CaptureSlot(root._gameplaySession!,player,true, "part", 0);
                         FailIf(capture.fields["speed"] is not int speed || speed != native[0xd0d0] ||
                             capture.fields["speed_z"] is not int speedZ || speedZ != unchecked((short)native.Word(0xd0d4)) ||
                             capture.fields["collision_type"] is not int type || type != native[0xd0e4],

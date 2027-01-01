@@ -109,7 +109,7 @@ public sealed partial class ValidationRoot
             var ringChild = session.Entities.Entities<GroundTreasurePickup>().Single(treasure => !treasure.Finished);
             FailIf(session.Dialogue.IsOpen || ringChild.State != PickupState.Spawning,
                 "Vasu must initialize a native treasure child before its textbox.");
-            var ringFields = TasObjectSlots.Capture(session.Engine!, session.Link, true).Slots["interaction"][session.Entities.InteractionSlot(ringChild)].fields;
+            var ringFields = TasObjectSlots.CaptureSlot(session.Engine!, session.Link, true, "interaction", session.Entities.InteractionSlot(ringChild)).fields;
             FailIf(!ringFields.TryGetValue("var34", out var ringParameter) || Convert.ToInt32(ringParameter) != 0x40,
                 "Vasu's explicit Friendship Ring child must consume the native encoded parameter $40.");
             app.Step(4, Vector2.Zero, batched: batched);
@@ -216,7 +216,7 @@ public sealed partial class ValidationRoot
         source.WriteField("wGameID", 0x34); source.WriteField("wGameID", 0x12, 1);
         byte[] rings = [1,2,4,8,16,32,64,128];
         for (int index = 0; index < 8; index++) source.WriteWramByte(0xc616 + index, rings[index]);
-        byte[] secret = new LinkedGameNpcDatabase(AgesGameContent.AssetRoot).GenerateRingSecretValues(source);
+        byte[] secret = LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot).GenerateRingSecretValues(source);
         FailIf(!secret.SequenceEqual(new byte[] { 0x1d,0x28,0x3f,0x33,0x09,0x2d,0x3b,0x20,0,0x16,0x3f,0x3a,0x28,0x11,0x3e }),
             "The source ring-secret vector must retain native field order, checksum and GameID-selected XOR.");
         foreach (bool batched in new[] { false, true }) WithSeasonsVasu(batched, (session, app) =>

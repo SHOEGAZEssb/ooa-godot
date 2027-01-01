@@ -40,15 +40,17 @@ internal sealed class PartSlotPool(OracleRuntimeState? memory = null) : ObjectSl
     {
         int index = RequireIndex(entity);
         if (memory is null) throw new InvalidOperationException("Native PART enabled requires runtime memory.");
-        memory.SetWramByte(0xd0c0 + index * 0x100, enabled);
+        EnabledBytes(index).Write(0, enabled);
         _enabledOwners[index] = entity;
     }
 
     internal byte? ReadPublishedEnabled(IRoomEntity entity)
     {
         int index = IndexOf(entity);
-        return NativeEnabledKnown(index) ? memory!.ReadWramByte(0xd0c0 + index * 0x100) : null;
+        return NativeEnabledKnown(index) ? (byte)EnabledBytes(index).Read(0) : null;
     }
+
+    private NativeObjectSlotBytes EnabledBytes(int index) => NativeObjectSlotBytes.ForPool(memory!, NativeObjectPool.Part, index);
 
     internal override int Release(IRoomEntity entity)
     {
@@ -69,7 +71,7 @@ internal sealed class PartSlotPool(OracleRuntimeState? memory = null) : ObjectSl
     {
         if (_enabledOwners[index] is null) return;
         _enabledOwners[index] = null;
-        memory!.SetWramByte(0xd0c0 + index * 0x100, 0);
+        EnabledBytes(index).Write(0, 0);
     }
 
     internal bool CanAllocate(int count)

@@ -135,7 +135,7 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
         : CanBePickedUp ? (_record.RadiusY, _record.RadiusX) : null;
     internal int? NativeDamage => _state == BombState.Exploding ? unchecked((byte)-_damage) : null;
     internal int? NativeThrownAngle => _state != BombState.Thrown ? null :
-        _throwDirection == Vector2I.Zero ? 0xff : DirectionAngle(_throwDirection);
+        _throwDirection == Vector2I.Zero ? 0xff : OracleObjectMath.StrictCardinalAngle(_throwDirection);
     internal int ExplosionRadius =>
         _state == BombState.Exploding
             ? _explosionRadius
@@ -317,7 +317,7 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
         // facing projection and Link.zh-$03, not an unshifted XY overlap.
         return GrabGeometry.Overlaps(
             new Rect2(player.Position - new Vector2(6, 6), new Vector2(12, 12)),
-            player.EnemyContactZ, CarriedObjectMotion.DirectionIndex(player.FacingVector),
+            player.EnemyContactZ, OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector),
             new Rect2(Position - new Vector2(_record.RadiusX, _record.RadiusY),
                 new Vector2(2 * _record.RadiusX, 2 * _record.RadiusY)),
             _zFixed >> 8, pendingCollision: false);
@@ -495,7 +495,7 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
                     MovementMemory,
                     ref _precisePosition,
                     _speedRaw,
-                    DirectionAngle(_throwDirection));
+                    OracleObjectMath.StrictCardinalAngle(_throwDirection));
             }
         }
 
@@ -636,7 +636,7 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
                     MovementMemory,
                     ref _precisePosition,
                     _record.ConveyorSpeedRaw,
-                    DirectionAngle(direction));
+                    OracleObjectMath.StrictCardinalAngle(direction));
             }
         }
         AdvanceFuse();
@@ -866,14 +866,6 @@ public partial class BombEffect : TransitionOffsetNode2D, ITerrainShadowSource
         int doubled = radius * 2;
         return unchecked((byte)(targetZ - sourceZ + radius)) < doubled;
     }
-
-    private static int DirectionAngle(Vector2I direction) =>
-        direction == Vector2I.Up ? 0x00
-        : direction == Vector2I.Right ? 0x08
-        : direction == Vector2I.Down ? 0x10
-        : direction == Vector2I.Left ? 0x18
-        : throw new ArgumentOutOfRangeException(nameof(direction));
-
 }
 
 internal enum BombState

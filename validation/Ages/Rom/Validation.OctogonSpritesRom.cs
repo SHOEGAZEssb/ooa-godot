@@ -77,7 +77,7 @@ public sealed partial class ValidationRoot
             6 => [Colors.Transparent,new(0,0,0),new(25/31f,9/31f,1),new(27/31f,29/31f,1)],
             _ => throw new InvalidOperationException($"ENEMY$7d: unexpected native palette${palette:x2}.")
         };
-        var expected = OracleOamCompositor.BuildPositionedOamTextureUncachedForValidation(
+        var expected = BuildUncachedPositionedOamTexture(
             EnemyVisualSource.LoadComposite(actor.Record.Sprites, actor.Record.AssetRoot),nativeOam,tileBase,palette,colors,true);
         using Texture2D expectedTexture = expected.Texture;
         using Image expectedImage = expectedTexture.GetImage();

@@ -12,8 +12,7 @@ internal sealed partial class SeasonsMakuBubbleRoomEntity : DungeonInteractionVi
     private readonly byte[] _offsets;
     private int _sword=ItemCollisionType.L1Sword;
     internal int Slot {get;private set;}
-    private int Address=>((0xd0+Slot)<<8)|0x80;
-    private OracleRuntimeState Memory=>_session.Memory;
+    private NativeObjectSlotBytes SlotBytes => NativeObjectSlotBytes.ForPool(_session.Memory, NativeObjectPool.Enemy, Slot);
     internal int State=>Read(4);
     public Node2D Node=>this;
     public bool Finished=>Read(0)==0;
@@ -31,7 +30,7 @@ internal sealed partial class SeasonsMakuBubbleRoomEntity : DungeonInteractionVi
     public void BindEnemySlot(int slot,Func<int,IRoomEntity?> resolve)
     {
         Slot=slot;
-        for(int i=0;i<64;i++)Write(i,0);
+        SlotBytes.Clear();
         Write(0,1);Write(1,0x56);Write(0x24,0xd6);Write(0x25,2);Write(0x29,1);
         Write(0x1b,3);Write(0x1c,3);Write(0x1d,10);
         Write(0x18,0x40);Write(0x19,0xd0+_session.Entities.InteractionSlots.RequireIndex(_parent));
@@ -39,10 +38,10 @@ internal sealed partial class SeasonsMakuBubbleRoomEntity : DungeonInteractionVi
     public void ReleaseEnemySlot()
     {
         // room retirement clears live objects; enemyDelete already cleared enabled.
-        if(Read(0)!=0)for(int i=0;i<64;i++)Write(i,0);
+        if(Read(0)!=0)SlotBytes.Clear();
     }
-    private int Read(int offset)=>Memory.ReadWramByte(Address+offset);
-    private void Write(int offset,int value)=>Memory.SetWramByte(Address+offset,unchecked((byte)value));
+    private int Read(int offset) => SlotBytes.Read(offset);
+    private void Write(int offset, int value) => SlotBytes.Write(offset, value);
     void IRoomEntity.SetTransitionDrawOffset(Vector2 offset)=>SetTransitionDrawOffset(offset);
     public void UpdateFrame(RoomEntityFrame frame,ICollection<RoomEntitySpawn> spawns)
     {

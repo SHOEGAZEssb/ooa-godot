@@ -51,7 +51,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         _common.ValidateDebugMinecarts(memory);
         for (int slot = 2; slot < 16; slot++)
         {
-            int at = 0xd040 + slot * 0x100;
+            int at = NativeObjectSlotBytes.AddressForPool(NativeObjectPool.Interaction, slot);
             if (memory.ReadWramByte(at) != 0 && memory.ReadWramByte(at + 1) == 0x7c)
                 throw new NotSupportedException($"screenDistortion.s: INTERAC $7c slot${at:x4} has no transient debug reconstruction.");
             if (memory.ReadWramByte(at) == 0 || memory.ReadWramByte(at + 1) != 0xe6) continue;
@@ -138,7 +138,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         if (owner.ReconstructingDebugObjects && _saveData is not null)
             for (int slot = 2; slot < 16; slot++)
             {
-                int at = 0xd040 + slot * 0x100;
+                int at = NativeObjectSlotBytes.AddressForPool(NativeObjectPool.Interaction, slot);
                 if (_runtimeState.ReadWramByte(at) != 0 && _runtimeState.ReadWramByte(at + 1) == 0x16)
                 {
                     Vector2 cartPosition = new(_runtimeState.ReadWramByte(at + 0x0d), _runtimeState.ReadWramByte(at + 0x0b));
@@ -1015,7 +1015,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     Resources.DungeonVisuals.Visual("eternal-spirit"),
                     Resources.DungeonVisuals.Visual("essence-pedestal"),
                     Resources.DungeonVisuals.Visual("essence-glow"),
-                    Resources.DungeonVisuals.Visual("energy-bead"),
                     room,
                     _saveData?.HasRoomFlag(
                         record.Group, record.Room, OracleSaveData.RoomFlagItem) == true,
@@ -1091,7 +1090,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             () => _saveData.SetRoomFlag(owner.ActiveRoom.Group, owner.ActiveRoom.Id, profile.Flag),
             owner.IsScriptTextActive, tile => {
                 byte position = (byte)(((int)record.Position.Y & 0xf0) | ((int)record.Position.X >> 4));
-                if (rooms.TrySetTile(position, tile)) owner.OnRoomTileChanged();
+                owner.TryWriteQueuedRoomTile(rooms, position, tile);
             }, owner.OnNativeSoundRequested, owner.TryCreatePuzzlePuff, owner.OnWallRetractionTriggered);
     }
 
@@ -1112,7 +1111,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     case "CreatePuff": owner.TryCreatePuzzlePuff(record.Position); break;
                     case "SetStairs": case "SetChest":
                         byte position = (byte)((record.Y & 0xf0) | (record.X >> 4));
-                        if (rooms.TrySetTile(position, handler == "SetStairs" ? (byte)0x45 : (byte)0xf1)) owner.OnRoomTileChanged();
+                        owner.TryWriteQueuedRoomTile(rooms, position, handler == "SetStairs" ? (byte)0x45 : (byte)0xf1);
                         break;
                     default: throw new InvalidOperationException($"{record.Source}: unsupported dungeon script handler '{handler}'.");
                 }
@@ -1172,9 +1171,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
     {
         if (_saveData is null || rooms is null) throw new InvalidOperationException($"{record.Source}: torch order requires live room/save owners.");
         return new(Resources.MermaidTorchOrder,room,() => owner.ActiveRoomHasFlag(_saveData,0x80),
-            () => owner.RecreateLightableTorches(state),(position,tile) => {
-                if (rooms.TrySetTile(position,tile)) owner.OnRoomTileChanged();
-            },owner.OnSoundRequested,() => {
+            () => owner.RecreateLightableTorches(state),(position,tile) => owner.TryWriteQueuedRoomTile(rooms, position,tile),owner.OnSoundRequested,() => {
                 // FF~(DISABLE_ITEMS|DISABLE_ALL_BUT_INTERACTIONS) = $6f.
                 _runtimeState.SetWramByte(AgesWramAddress.wDisabledObjects,0x6f);
                 _runtimeState.SetWramByte(AgesWramAddress.wMenuDisabled,0x6f);
@@ -1187,7 +1184,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         subid,Resources.MermaidChangingFloor.Worker(subid),_runtimeState,(position,tile) =>
         {
             if (rooms is null) throw new InvalidOperationException($"INTERAC$90:${subid:x2}: floor worker requires the active room session.");
-            if (rooms.TrySetTile(position,tile)) owner.OnRoomTileChanged();
+            owner.TryWriteQueuedRoomTile(rooms, position,tile);
         });
 
     private FloorColorChangerRoomEntity CreateFloorColorChanger(DungeonObjectRecord record) => new(record,
@@ -1323,7 +1320,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     Resources.DungeonVisuals.Visual("ancient-wood"),
                     Resources.DungeonVisuals.Visual("essence-pedestal"),
                     Resources.DungeonVisuals.Visual("essence-glow"),
-                    Resources.DungeonVisuals.Visual("energy-bead"),
                     room,
                     _saveData?.HasRoomFlag(
                         record.Group,
@@ -1356,7 +1352,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                     Resources.DungeonVisuals.Visual("echoing-howl"),
                     Resources.DungeonVisuals.Visual("essence-pedestal"),
                     Resources.DungeonVisuals.Visual("essence-glow"),
-                    Resources.DungeonVisuals.Visual("energy-bead"),
                     room,
                     _saveData?.HasRoomFlag(
                         record.Group,
@@ -1600,7 +1595,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             return new AnglerFishRoomEntity(bubble,world!);
         }) is not null,(packed,tile) => {
             if(rooms is null)throw new InvalidOperationException($"{record.Source}: Angler Fish tile writes require the room owner.");
-            if(rooms.TrySetTile((byte)packed,(byte)tile))owner.OnRoomTileChanged();
+            owner.TryWriteQueuedRoomTile(rooms, (byte)packed,(byte)tile);
         },() => SetLinkMask(1),() => {
             SetLinkMask(0);owner.SetNativeActiveMusic(SoundId.MusMiniboss);owner.OnNativeSoundRequested(SoundId.MusMiniboss);
         },owner.DisableLinkCollisionsAndMenu,
@@ -1717,8 +1712,6 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         return false;
     }
 
-    private Dictionary<string, IReadOnlyList<CutsceneCommand>>? _rewardPrograms;
-
     private AgesDungeonScriptRoomEntity CreateDungeonReward(
         DungeonObjectRecord record, OracleRoomData room, bool wingBoss = false, LightableTorchState? torches = null)
     {
@@ -1731,8 +1724,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
             DungeonObjectKind.BossReward => "dungeonScript_bossDeath",
             _ => throw new NotSupportedException($"{record.Source}: unsupported INTERAC $20 reward {record.Kind}.")
         };
-        _rewardPrograms ??= CutsceneCommandCatalog.LoadPrograms(AssetRoot + "cutscenes/dungeon_scripts.tsv");
-        if (!_rewardPrograms.TryGetValue(label, out var commands))
+        if (!CutsceneCommandCatalog.LoadPrograms(AssetRoot + "cutscenes/dungeon_scripts.tsv").TryGetValue(label, out var commands))
             throw new InvalidOperationException($"{record.Source}: missing INTERAC $20:${record.SubId:x2} program {label}.");
         return new(owner, record, commands, _common, room, rooms, torches);
     }
@@ -1752,7 +1744,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         };
         return new DungeonEssence(owner, record, Resources.DungeonVisuals.Visual(visual),
             Resources.DungeonVisuals.Visual("essence-pedestal"), Resources.DungeonVisuals.Visual("essence-glow"),
-            Resources.DungeonVisuals.Visual("energy-bead"), room,
+            room,
             _saveData?.HasRoomFlag(record.Group,record.Room,OracleSaveData.RoomFlagItem)==true,
             _animationTick,owner.OnDungeonEssenceTriggered,definition);
     }
@@ -2001,7 +1993,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 {
                     if (rooms is null || !ReferenceEquals(rooms.CurrentRoom,room))
                         throw new InvalidOperationException("PART$09 setTile requires its active room session.");
-                    if (rooms.TrySetTile(position,tile)) owner.OnRoomTileChanged();
+                    owner.TryWriteQueuedRoomTile(rooms, position,tile);
                 }, owner.OnSoundRequested);
         }
         if (record.Id == AgesInteractionId.DungeonEvents && record.SubId == 0x17)
@@ -2015,7 +2007,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
                 {
                     if(rooms is null || !ReferenceEquals(rooms.CurrentRoom,room))
                         throw new InvalidOperationException("INTERAC$21:$17 setTile requires its active room session.");
-                    if(rooms.TrySetTile(position,tile)) owner.OnRoomTileChanged();
+                    owner.TryWriteQueuedRoomTile(rooms, position,tile);
                 },owner.TryCreatePuzzlePuff,owner.OnSoundRequested);
         }
         if (record.Id == InteractionId.DungeonScript)
@@ -2157,7 +2149,7 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         // Outgoing $21:$12 has no enabled$02 deletion gate; an incoming cube
         // signal can complete it while its original position is retained.
         OracleRoomData room = rooms.CurrentRoom;
-        if (rooms.TrySetTile((byte)room.GetPackedPosition(record.Position),(byte)Resources.DungeonMechanics.ChestTile)) owner.OnRoomTileChanged();
+        owner.TryWriteQueuedRoomTile(rooms, (byte)room.GetPackedPosition(record.Position),(byte)Resources.DungeonMechanics.ChestTile);
     }
 
     private IRoomEntity CreateSmogSentinel(DungeonObjectRecord record, OracleRoomData room, EnemyPlacementContext placementContext)
@@ -3493,11 +3485,11 @@ internal sealed partial class AgesRoomEntityFactory : IRoomEntityFactory
         return spawn.GraphicsHeader is { } header
             ? new DeferredCutsceneNpcRoomEntity(npc, _runtimeState, spawn.Talkable, spawn.Solid, header,
                 spawn.InitialAnimation ?? throw new InvalidOperationException("Deferred NPC requires its initial animation."),
-                fixedVisibleFlags: spawn.FixedVisibleFlags, logicalPosition: spawn.LogicalPosition)
+                fixedVisibleFlags: spawn.FixedVisibleFlags, observe: spawn.Observation)
             : spawn.NativeUpdate is { } nativeUpdate
                 ? new PhysicalCutsceneNpcRoomEntity(npc, _runtimeState, spawn.Talkable, spawn.Solid,
-                    spawn.Diagnostics, nativeUpdate, spawn.AlwaysUpdate)
-                : new CutsceneNpcRoomEntity(npc, spawn.Talkable, spawn.Solid, spawn.Diagnostics);
+                    spawn.Observation, nativeUpdate, spawn.AlwaysUpdate)
+                : new CutsceneNpcRoomEntity(npc, spawn.Talkable, spawn.Solid, spawn.Observation);
     }
 
     private IRoomEntity? CreateRoom5b6Interaction()
@@ -3811,8 +3803,7 @@ internal sealed record CutsceneNpcSpawn(
     byte? GraphicsHeader = null,
     string? InitialAnimation = null,
     int? FixedVisibleFlags = null,
-    Func<NpcCharacter, OracleObjectPosition>? LogicalPosition = null,
-    Func<NpcCharacter, TasNpcSlotSnapshot>? Diagnostics = null,
+    Func<NpcCharacter, NativeNpcObservation?>? Observation = null,
     Action<NpcCharacter>? NativeUpdate = null,
     bool AlwaysUpdate = false)
     : RoomEntitySpawn;

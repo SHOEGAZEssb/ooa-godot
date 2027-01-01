@@ -114,7 +114,7 @@ internal sealed class NayruRescueWarpEvent(RoomEventContext context) : IRoomEven
                         int direction=((OracleObjectMovement.Shared.RelativeAngle(context.Player.Position,new(Read(0xcfd6),Read(0xcfd5)))+4)&0x18)>>3;
                         // @stateC compares the converted direction with
                         // w1Link.direction before selecting state08 again.
-                        if (CarriedObjectMotion.DirectionIndex(context.Player.FacingVector)!=direction)
+                        if (OracleObjectMath.StrictCardinalDirectionIndex(context.Player.FacingVector)!=direction)
                             context.Player.RequestNativeScriptFacing(this,direction);
                     }
                     return;

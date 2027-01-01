@@ -33,7 +33,6 @@ internal sealed partial class AmbiGuardCharacter : EnemyCharacter, ITerrainShado
     internal void Initialize(ImportedEnemyDefinition record, AmbiGuardPatrol patrol,
         OracleRoomData room, Vector2 position, RoomEntityManager owner, int subid, Action beginPalaceBoot)
     {
-        AssetRoot = record.AssetRoot;
         _beginPalaceBoot = beginPalaceBoot;
         _owner = owner; _patrol = patrol; SubId = subid;
         _movement = new(this, room);

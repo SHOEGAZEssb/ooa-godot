@@ -185,7 +185,7 @@ public sealed partial class ValidationRoot
                             $"{at}: INTERAC $56 slot {slot} position, priority or parameter differs.");
                         if (effect is not null)
                         {
-                            var captured = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["interaction"][slot];
+                            var captured = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "interaction", slot);
                             foreach(var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("var03",3),("state",4) })
                                 FailIf(!captured.fields.TryGetValue(name,out var value) || Convert.ToInt32(value)!=rom[addr+offset],
                                     $"{at}: INTERAC $56 actual capture {name} differs.");

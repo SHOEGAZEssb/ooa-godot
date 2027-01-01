@@ -64,7 +64,7 @@ public sealed partial class ValidationRoot
                 $"Child visit {visit}: shared signal, flags, controls or RNG calls differ.");
             if (_player.CutsceneControlled)
             {
-                var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["special"][0];
+                var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
                 foreach (var (field, offset) in new (string, int)[] { ("id", 1), ("subid", 2), ("state", 4), ("substate", 5) })
                     FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd000+offset],
                         $"Child visit {visit}: frozen normal Link {field} differs.");

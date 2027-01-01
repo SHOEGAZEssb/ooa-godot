@@ -16,7 +16,7 @@ public sealed partial class ValidationRoot
         native[0xcc05] = 2; native[0xcd00] = 0;
         native.GeneratePlacementBuffer();
         native.ParseObjectAddress(0x5edc); // group1Map16ObjectData
-        var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slot];
+        var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slot);
         foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
             FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
                 $"Original hidden placed Nayru event NPC {field} differs.");

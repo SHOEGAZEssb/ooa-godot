@@ -17,9 +17,9 @@ internal sealed class GroundTreasureRoomEntity(
     Vector2 IAttachedSparkleParent.SparkleParentPosition => Entity.Position;
     int IAttachedSparkleParent.SparkleParentZHigh => Entity.ZFixed >> 8;
 
-    private int _address;
+    private NativeInteractionState? _slot;
     private bool _retired;
-    public bool Finished => _retired || Entity.Finished || _address!=0 && memory.ReadWramByte(_address)==0;
+    public bool Finished => _retired || Entity.Finished || _slot is not null && _slot[0x40]==0;
     public bool NativeInitializationPending => Entity.State==PickupState.Initializing;
     // loadTreasureData replaces the birth treasure index with the selected graphic.
     internal int NativeSubId => NativeInitializationPending ? item.TreasureId : item.Graphic;
@@ -27,11 +27,11 @@ internal sealed class GroundTreasureRoomEntity(
     // GiveGroundTreasure and RequestGroundTreasureDialogue consume this
     // actual imported item and the explicit ring-parameter override.
     internal int NativeGrantParameter => Entity.Record.NativeRingGrantParameter ?? item.Parameter;
-    internal int? NativeBirthParameterOverride => _address != 0 && Entity.Record.NativeRingGrantParameter.HasValue
-        ? memory.ReadWramByte(_address + 0x38) : null;
+    internal int? NativeBirthParameterOverride => _slot is not null && Entity.Record.NativeRingGrantParameter.HasValue
+        ? _slot[0x78] : null;
     internal int NativeGrantText => unchecked((byte)item.TextId);
     internal int NativeGrantRoomFlag => Entity.Record.RoomFlagTiming == GroundTreasureRoomFlagTiming.OnActivation ? 8 : 0;
-    internal int? NativeEnabled => _address == 0 ? null : memory.ReadWramByte(_address);
+    internal int? NativeEnabled => _slot?[0x40];
     private bool NativeAlwaysUpdates => (NativeEnabled.GetValueOrDefault() & 0x80) != 0;
     internal GroundTreasurePickup Pickup => Entity;
     // loadTreasureData.s overwrites Interaction.subid with the record's graphic before the header lookup.
@@ -41,21 +41,21 @@ internal sealed class GroundTreasureRoomEntity(
         : null;
     public void BindNativeInteractionSlot(int slot)
     {
-        _address=((0xd0+slot)<<8)|0x40;
-        memory.SetWramByte(_address,1); memory.SetWramByte(_address+1,0x60);
-        memory.SetWramByte(_address+2,checked((byte)item.TreasureId));
-        memory.SetWramByte(_address+3,checked((byte)item.SubId));
+        _slot = new(memory, slot);
+        _slot[0x40] = 1; _slot[0x41] = 0x60;
+        _slot[0x42] = checked((byte)item.TreasureId);
+        _slot[0x43] = checked((byte)item.SubId);
         if (Entity.Record.NativeRingGrantParameter is int parameter)
-            memory.SetWramByte(_address+0x38, checked((byte)parameter));
-        memory.SetWramByte(_address+0x0b,(byte)Entity.Record.Y); memory.SetWramByte(_address+0x0d,(byte)Entity.Record.X);
+            _slot[0x78] = checked((byte)parameter);
+        _slot[0x4b] = (byte)Entity.Record.Y; _slot[0x4d] = (byte)Entity.Record.X;
         // placed obj_DoubleValue writes XY only; objectCreateInteraction copies XYZ highs.
-        if(zHigh is byte value) memory.SetWramByte(_address+0x0f,value);
-        Entity.SetNativeBirthZHigh(memory.ReadWramByte(_address+0x0f));
+        if(zHigh is byte value) _slot[0x4f] = value;
+        Entity.SetNativeBirthZHigh((byte)_slot[0x4f]);
     }
     public void ReleaseNativeInteractionSlot()
     {
-        if(!_retired && _address!=0 && memory.ReadWramByte(_address+1)==0x60 && memory.ReadWramByte(_address+2)==item.TreasureId)
-            for(int offset=0;offset<64;offset++) memory.SetWramByte(_address+offset,0);
+        if(!_retired && _slot is not null && _slot[0x41]==0x60 && _slot[0x42]==item.TreasureId)
+            _slot.Clear();
         _retired=true;
     }
     bool IUpdatesDuringDialogueRoomEntity.UpdatesDuringDialogue =>
@@ -66,7 +66,7 @@ internal sealed class GroundTreasureRoomEntity(
     private void SetAlwaysUpdate()
     {
         if (NativeEnabled is int enabled && enabled != 0 && (enabled & 0x80) == 0)
-            memory.SetWramByte(_address, (byte)(enabled | 0x80));
+            _slot![0x40] = (byte)(enabled | 0x80);
     }
 
     public ScreenTransitionPresentation PrepareForScreenTransition(ICollection<RoomEntitySpawn> spawns)

@@ -31,7 +31,6 @@ internal sealed partial class CandleCharacter : EnemyCharacter, ITerrainShadowSo
         OracleRandom random, OracleRuntimeState memory, Func<bool> createFlame, Func<Vector2, int> createExplosion,
         Func<int, int> parameter, Action<int, int> consume)
     {
-        AssetRoot = record.AssetRoot;
         Record = record; _room = room; _random = random; _memory = memory;
         _createFlame = createFlame; _createExplosion = createExplosion;
         _explosionParameter = parameter; _consumeExplosionParameter = consume;

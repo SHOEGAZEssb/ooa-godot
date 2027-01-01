@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                     slots.Resolve(5) is not SeasonsCompanionInteraction { Npc.Record.SubId: 5 } ||
                     rom[0xd441] != 0x5f || rom[0xd541] != 0x71,
                     "Expected the $5f:$04 preset and $71:$05 controller after both fickle girl placements.");
-                var physical=TasObjectSlots.Capture(root._gameplaySession!,s.Link,true).Slots["interaction"][4].fields;
+                var physical=TasObjectSlots.CaptureSlot(root._gameplaySession!,s.Link,true, "interaction", 4).fields;
                 foreach(var (field,offset) in new (string,int)[]{("enabled",0),("id",1),("subid",2),("state",4)})
                     FailIf(!physical.TryGetValue(field,out var value)||Convert.ToInt32(value)!=rom[0xd440+offset],
                         $"Seasons native placed companion preset {field} differs.");
@@ -83,7 +83,7 @@ public sealed partial class ValidationRoot
                         {
                             FailIf(!controller.Npc.IsLogicOnly || controller.Npc.Visible,
                                 "The native Dimitri rescue script controller never initializes a sprite.");
-                            var slot = TasObjectSlots.Capture(root._gameplaySession!, s.Link, true).Slots["interaction"][5];
+                            var slot = TasObjectSlots.CaptureSlot(root._gameplaySession!, s.Link, true, "interaction", 5);
                             Compare("controller state", Convert.ToInt32(slot.fields["state"]), rom[0xd544]);
                             Compare("controller graphics counter", Convert.ToInt32(slot.fields["anim_counter"]), rom[0xd560]);
                             Compare("controller graphics parameter", Convert.ToInt32(slot.fields["anim_parameter"]), rom[0xd561]);

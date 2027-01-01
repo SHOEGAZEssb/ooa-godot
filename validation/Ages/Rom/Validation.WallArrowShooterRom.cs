@@ -58,7 +58,7 @@ public sealed partial class ValidationRoot
                 {
                     var shooter = (WallArrowShooterRoomEntity)pair.Entity;
                     int p = 0xd0c0 + pair.Index * 256;
-                    var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["part"][pair.Index];
+                    var slot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "part", pair.Index);
                     foreach (var (field, offset) in new (string, int)[]
                     {
                         ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("counter1", 6), ("angle", 9)

@@ -54,7 +54,7 @@ public sealed partial class ValidationRoot
                             context + $": update {updates}: native movement, turns, visibility or deletion differs.");
                         if (!actor.Finished)
                         {
-                            var capture = TasObjectSlots.Capture(root._gameplaySession!, player, true).Slots["interaction"][slotIndex];
+                            var capture = TasObjectSlots.CaptureSlot(root._gameplaySession!, player, true, "interaction", slotIndex);
                             foreach (var (field, offset) in new (string, int)[]
                             {
                                 ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("counter1", 6),

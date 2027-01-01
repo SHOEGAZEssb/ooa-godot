@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                 {
                     fixture.StepLogicalUpdates(1,Vector2.Zero,batched:batched);
                     native.UpdateCombatFrame(world.FrameCounter,0);
-                    var data=TasObjectSlots.Capture(session,player,true).Slots["item"][1];
+                    var data=TasObjectSlots.CaptureSlot(session,player,true, "item", 1);
                     retired=native[item]==0;
                     FailIf(data.occupied==retired,
                         $"{game}: landed Ember visit {visit} occupancy {data.occupied}/{!retired}.");
@@ -156,7 +156,7 @@ public sealed partial class ValidationRoot
                     if (part is not null)
                     {
                         int index = world.PartSlots.OccupiedSlots().Single(pair => pair.Entity.Node == part).Index;
-                        var flame = TasObjectSlots.Capture(session, player, true).Slots["part"][index];
+                        var flame = TasObjectSlots.CaptureSlot(session, player, true, "part", index);
                         foreach (var (field, offset) in new (string, int)[]
                             { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("counter1",6) })
                             FailIf(!flame.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[partSlot + offset],
@@ -166,7 +166,7 @@ public sealed partial class ValidationRoot
                     FailIf((world.EnemySlots.At(0)?.Node != moblin) != retired,
                         $"{game} update {tick}: the enemy must retire on the native post-flame visit.");
                     if (retired) return;
-                    var captured = TasObjectSlots.Capture(session, player, true).Slots["enemy"][0];
+                    var captured = TasObjectSlots.CaptureSlot(session, player, true, "enemy", 0);
                     FailIf(!captured.fields.TryGetValue("stun_counter", out var countdown) ||
                         countdown is not int observed || observed != native[slot + 0x2e],
                         $"{game} update {tick}: native live Moblin stun countdown differs in strict capture.");

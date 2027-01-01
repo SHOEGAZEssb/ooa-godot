@@ -1,7 +1,7 @@
 
 namespace Oracles;
 
-internal partial class LikeLikeCharacter : EnemyCharacter, ISwitchHookEnemy, ITerrainShadowSource
+internal partial class LikeLikeCharacter : SwitchHookEnemyCharacter, ITerrainShadowSource
 {
     internal override bool InitializationPending => State == 0;
 
@@ -27,7 +27,6 @@ internal partial class LikeLikeCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
     internal bool PendingHit => _hitPending || _capturePending;
     internal override bool CollisionEnabled => base.CollisionEnabled && _enabled && State != 3;
     protected override Vector2 AnimationDrawOffset => base.AnimationDrawOffset + Vector2.Down * (ZFixed >> 8);
-    internal int SwitchHookSubstate { get; private set; }
 
     internal void Initialize(ImportedEnemyDefinition record, OracleRoomData room, Vector2 position, OracleRandom random)
     {
@@ -102,13 +101,7 @@ internal partial class LikeLikeCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
             switch (State)
             {
                 case 3:
-                    if (SwitchHookSubstate == 0) SwitchHookSubstate = 1;
-                    else if (SwitchHookSubstate == 3)
-                    {
-                        int z = ZFixed;
-                        if (OracleObjectMath.UpdateSpeedZ(ref z, ref _speedZ, 0x20)) State = 9;
-                        ZFixed = z;
-                    }
+                    if (AdvanceHookLanding(ref _speedZ)) State = 9;
                     return;
                 case 8:
                     _enabled = true;
@@ -179,16 +172,8 @@ internal partial class LikeLikeCharacter : EnemyCharacter, ISwitchHookEnemy, ITe
         InvincibilityCounter = -16; _stun = 240;
     }
 
-    public bool SwitchHookHeld => GodotObject.IsInstanceValid(this) && !IsDead && !DiedInHazard && State == 3 && SwitchHookSubstate < 3;
-    public Vector2 SwitchHookPosition => Position;
-    public void BeginSwitchHook(Vector2 linkPosition)
-    {
-        _stun = KnockbackCounter = 0;
-        KnockbackAngle = OracleObjectMovement.Shared.RelativeAngle(Position.Floor(), linkPosition.Floor()) ^ ObjectAngle.HalfTurn;
-        State = 3; SwitchHookSubstate = 0;
-    }
-    public void CopySwitchHookPosition(Vector2 position, int zHigh)
-    { Position = position.Floor() + Position - Position.Floor(); ZFixed = (zHigh << 8) | (ZFixed & 0xff); QueueRedraw(); }
-    public void SwapSwitchHook() => SwitchHookSubstate = 2;
-    public void ReleaseSwitchHook() { if (SwitchHookHeld) SwitchHookSubstate = 3; }
+    private protected override bool HookStateActive => State == 3;
+    private protected override int HookZFixed { get => ZFixed; set => ZFixed = value; }
+    private protected override void EnterSwitchHookState() => State = 3;
+    private protected override void ClearSwitchHookStun() => _stun = 0;
 }

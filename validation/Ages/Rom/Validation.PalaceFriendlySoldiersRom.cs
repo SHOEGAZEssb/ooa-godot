@@ -22,7 +22,7 @@ public sealed partial class ValidationRoot
                 (int)_player.Position.X,(int)_player.Position.Y);
             original[address]=1; original[address+1]=0x40; original[address+2]=0x0d; original[address+3]=(byte)placement.Var03;
             original[address+0x0b]=(byte)placement.Y; original[address+0x0d]=(byte)placement.X;
-            var fields=TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][index].fields;
+            var fields=TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", index).fields;
             foreach(var (name,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("state",4) })
                 FailIf(!fields.TryGetValue(name,out var value)||Convert.ToInt32(value)!=original[address+offset],
                     "Pending pregame palace soldier must occupy its actual physical page before the predicate.");

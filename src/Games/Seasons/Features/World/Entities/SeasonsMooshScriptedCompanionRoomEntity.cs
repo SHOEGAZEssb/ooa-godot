@@ -5,19 +5,15 @@ namespace Oracles;
 internal sealed class SeasonsMooshScriptedCompanionRoomEntity(NpcCharacter npc, OracleRuntimeState memory,
     OracleSaveData save, Func<OracleRoomData> currentRoom, CompanionVisualDatabase visual,
     Action<ScriptedCompanionRoomEntity, Player, bool> transfer)
-    : ScriptedCompanionRoomEntity(npc, SpecialObjectId.Moosh, memory, currentRoom)
+    : ScriptedCompanionRoomEntity(npc, SpecialObjectId.Moosh, memory, currentRoom,
+        visual.AssetRoot, visual.Animations, visual.SourceOffsets)
 {
     private int _paletteFlags = -1;
 
-    protected override void UpdateNativeFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+    protected override void UpdateNativeFrame(RoomEntityFrame frame, bool initializing)
     {
-        Npc.Position = OracleObjectMath.ToPixelPosition(NativeSpecialObjectPosition);
-        if (RoomInitialization is { Pending: true } initialization)
+        if (initializing)
         {
-            Vector2 position = NativeSpecialObjectPosition;
-            if (!initialization.Advance(ref position)) return;
-            NativeSpecialObjectPosition = position; Finished = initialization.Rejected;
-            if (Finished) return;
             Memory.SetWramByte(0xd126, 6); Memory.SetWramByte(0xd127, 6);
             Memory.SetWramByte(0xd108, 2); Memory.SetWramByte(0xd109, 2); Npc.SetActive(true);
             int flags = save.ReadField("wMooshState");
@@ -48,10 +44,10 @@ internal sealed class SeasonsMooshScriptedCompanionRoomEntity(NpcCharacter npc, 
                 break;
             case 1:
             case 7:
-                UpdateAsNpc(frame.Player);
+                UpdateWaitingNpc(frame.Player, 6, 6);
                 if ((save.ReadField("wMooshState") & SeasonsCompanionInteraction.FedMoosh) != 0)
                 {
-                    if (ForceMount(frame.Player)) return;
+                    if (TryForceMountWaitingNpc(frame.Player, value => Memory.SetField("wMenuDisabled", value), transfer)) return;
                 }
                 else if (Memory.ReadWramByte(0xd13d) != 0)
                     Memory.SetField("wDisabledObjects", 0x81);
@@ -72,11 +68,11 @@ internal sealed class SeasonsMooshScriptedCompanionRoomEntity(NpcCharacter npc, 
                 break;
             case 5:
             case 6:
-                UpdateAsNpc(frame.Player);
+                UpdateWaitingNpc(frame.Player, 6, 6);
                 if ((save.ReadField("wMooshState") & 0x20) != 0)
                 {
                     Memory.SetField("wStatusBarNeedsRefresh", 0xff);
-                    if (ForceMount(frame.Player)) return;
+                    if (TryForceMountWaitingNpc(frame.Player, value => Memory.SetField("wMenuDisabled", value), transfer)) return;
                 }
                 break;
             default:
@@ -85,42 +81,4 @@ internal sealed class SeasonsMooshScriptedCompanionRoomEntity(NpcCharacter npc, 
         PublishAnimation();
     }
 
-    private void UpdateAsNpc(Player player)
-    {
-        int animation = Memory.ReadWramByte(0xd13f);
-        if (Memory.ReadWramByte(0xd130) != animation) SetAnimation(animation);
-        LinkObjectBlocking.PreventPassing(player, Npc.Position, 6, 6);
-        Npc.AdvanceAnimationUpdates(1);
-        int priority = ObjectDrawPriority.CompanionRelativeToLink(Npc.Position.Y, player,
-            unchecked((sbyte)Memory.ReadWramByte(0xd10f)));
-        SetVisible((byte)(0xc0 | ObjectDrawPriority.ToVisibleBucket(priority)));
-    }
-
-    private bool ForceMount(Player player)
-    {
-        Memory.SetWramByte(0xd13d, 0); Npc.SetScriptButtonSensitive(false);
-        SetAnimation(1 + Memory.ReadWramByte(0xd108) + Memory.ReadWramByte(0xd138));
-        if (!TryForceCompanionMount(player, value => Memory.SetField("wMenuDisabled", value))) return false;
-        PublishAnimation(); transfer(this, player, true); return true;
-    }
-
-    private void SetAnimation(int animation)
-    {
-        if ((uint)animation >= visual.Animations.Length)
-            throw new NotSupportedException($"moosh.s: Seasons animation${animation:x2} has no imported stream.");
-        Npc.SetScriptAnimation(visual.Animations[animation], visual.SourceOffsets[animation]);
-        Memory.SetWramByte(0xd130, (byte)animation); PublishAnimation();
-    }
-
-    private void SetVisible(byte visible)
-    {
-        Memory.SetWramByte(0xd11a, visible);
-        Npc.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(visible), withTerrainEffects: (visible & 0x40) != 0);
-    }
-
-    private void PublishAnimation()
-    {
-        CompanionNativeAnimationDatabase.For(visual.AssetRoot).PublishAnimation(Memory,SpecialObjectId.Moosh,
-            Memory.ReadWramByte(0xd130),Npc.CurrentAnimationFrame,Npc.CurrentAnimationCounter,Npc.CurrentAnimationParameter);
-    }
 }

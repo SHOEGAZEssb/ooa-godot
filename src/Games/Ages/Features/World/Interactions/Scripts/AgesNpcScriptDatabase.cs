@@ -21,10 +21,8 @@ internal sealed class AgesNpcScriptDatabase
                     "up-animation", "right-animation", "down-animation", "left-animation", "utf8-base64", "implementation"], headerRequired: true)).Rows)
             animals.Add(NpcDatabase.ParseNpcRecord(row, 0));
         WaitingAnimals = animals;
-        foreach (var row in GeneratedTable.Load(AssetRoot + "objects/shared_npc_texts.tsv",
-            new GeneratedTableSchema("shared NPC texts", GeneratedTableKeySemantics.Unique,
-                ["text-id", "utf8-base64"], ["text-id"], headerRequired: true)).Rows)
-            _texts.Add(row.HexWord(0), row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(AssetRoot + "objects/shared_npc_texts.tsv",
+            "shared NPC texts", _texts, textColumn: "utf8-base64");
         foreach (var row in GeneratedTable.Load(AssetRoot + "objects/shared_npc_animations.tsv",
             new GeneratedTableSchema("shared NPC animations", GeneratedTableKeySemantics.Unique,
                 ["id", "index", "animation"], ["id", "index"], headerRequired: true)).Rows)

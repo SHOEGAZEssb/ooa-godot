@@ -38,7 +38,6 @@ public sealed class BraceletController
     private IBraceletPullInteractableRoomEntity? _pullInteraction;
     private bool _leverParentReady;
     private int _breakEffect;
-    private BombRecord? _throwing;
 
     internal BraceletState State => _state;
     // bombsBraceletParent.s shares state 2 for both tile/entity lifts,
@@ -98,7 +97,7 @@ public sealed class BraceletController
         _saveData = saveData;
         _playSound = playSound;
         _animationTick = animationTick;
-        _record = new BraceletDatabase(AssetRoot).Data;
+        _record = BraceletDatabase.For(AssetRoot).Data;
     }
 
     /// <summary>
@@ -392,7 +391,7 @@ public sealed class BraceletController
     }
 
     private void PublishSeekingDirection(Player player) =>
-        _rooms.RuntimeState.SetField("wBraceletGrabbingNothing", (byte)(0x80 | CarriedObjectMotion.DirectionIndex(player.FacingVector)));
+        _rooms.RuntimeState.SetField("wBraceletGrabbingNothing", (byte)(0x80 | OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector)));
 
     private bool TryBeginWallGrab(Player player)
     {
@@ -686,7 +685,7 @@ public sealed class BraceletController
                     return;
                 }
                 _playSound(SoundId.SndBombLand);
-                if (!_object.Bounce(_throwing ??= new BombDatabase(AssetRoot).Data))
+                if (!_object.Bounce(BombDatabase.For(AssetRoot).Data))
                     return;
                 BreakObject(position);
                 return;
@@ -799,7 +798,7 @@ public sealed class BraceletController
 
     private static Vector2 WallPoint(Player player)
     {
-        int direction = CarriedObjectMotion.DirectionIndex(
+        int direction = OracleObjectMath.StrictCardinalDirectionIndex(
             player.FacingVector);
         return player.Position + WallOffsets[direction];
     }
@@ -807,7 +806,7 @@ public sealed class BraceletController
     private Vector2I GetLiftOffset(Player player, int frame) =>
         BraceletWeightDatabase.For(AssetRoot).LiftOffset(
             player.BraceletObjectWeight, frame,
-            CarriedObjectMotion.DirectionIndex(player.FacingVector));
+            OracleObjectMath.StrictCardinalDirectionIndex(player.FacingVector));
 
     private static Vector2 PackedPositionCenter(int packedPosition) =>
         new(

@@ -49,6 +49,17 @@ class InspectSlotsTests(unittest.TestCase):
         differences = json.loads(self.invoke("--update", "1", "--differences-only", "--json").stdout)
         self.assertEqual(list(differences["slots"][0]["fields"]), ["fields.id"])
 
+    def test_projection_only_clone_does_not_invent_raw_diagnostics(self):
+        rows = [json.loads(line) for line in (self.clone / "clone-updates.jsonl").read_text().splitlines()]
+        for row in rows:
+            row["state"]["object_slots"]["enemy"][1].pop("raw", None)
+        jsonl(self.clone / "clone-updates.jsonl", rows)
+        report = json.loads(self.invoke("--update", "1", "--json").stdout)
+        raw_field = report["slots"][1]["fields"]["raw[00]"]
+        self.assertEqual(raw_field["native"], 0xcd)
+        self.assertIsNone(raw_field["clone"])
+        self.assertEqual(raw_field["status"], "unknown")
+
     def test_picture_uses_matching_update_for_each_side(self):
         data = json.loads(self.invoke("--frame", "0", "--address", "D180", "--json").stdout)
         self.assertEqual((data["native_update"], data["clone_update"]), (0, 1))

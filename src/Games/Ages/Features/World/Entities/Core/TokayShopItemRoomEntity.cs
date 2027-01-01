@@ -37,7 +37,7 @@ internal sealed class TokayShopItemRoomEntity(TokayShopItem item, RoomEntityMana
         _slot = slot;
         _state = new(entities.RuntimeState, slot);
         _state.Clear();
-        _state[0x40] = 1; _state[0x41] = 0x81; _state[0x42] = Entity.OriginalSubId;
+        _state.InitializeHeader(0x81, Entity.OriginalSubId);
         _state.Position = Entity.Position;
     }
 

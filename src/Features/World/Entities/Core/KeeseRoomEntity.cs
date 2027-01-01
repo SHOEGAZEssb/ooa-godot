@@ -65,15 +65,10 @@ internal sealed class KeeseRoomEntity
     public void UpdateFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
     {
         Entity.UpdateFrame(frame.Player.Position, frame.Counter, frame.LinkTarget ?? frame.Player.EnemyContactPosition);
-        if (Entity.IsDead && !Entity.HasCompletedKnockbackDeath && CombatDescriptor.Combat.CreateDeathPuff() is { } puff)
-            spawns.Add(puff with { DecrementsRoomCount = CombatDescriptor.CountsAsEnemy });
+        if (Entity.IsDead && !Entity.HasCompletedKnockbackDeath)
+            QueueCountedDeathPuff(spawns);
     }
 
-    protected override bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition)
-    {
-        if (effect != CollisionEffect.SwordLowKnockback || !Entity.TakeSwitchHookHit(linkPosition, hook.HitDamage)) return false;
-        hook.NotifyObjectCollision();
-        CombatDescriptor.RequestSound(SoundId.SndDamageEnemy);
-        return true;
-    }
+    protected override bool TryApplySwitchHookEffect(int effect, SwitchHookItem hook, Vector2 linkPosition) =>
+        ApplyLowKnockbackSwitchHookContact(effect, hook, linkPosition, HookHitPublication.BeforeRecoil);
 }

@@ -36,7 +36,6 @@ internal sealed partial class RamrockCharacter : EnemyCharacter, ITerrainShadowS
     int? ITerrainShadowSource.TerrainShadowZHigh => ZFixed >> 8;
     internal void Initialize(ImportedEnemyDefinition record, Vector2 position, RamrockEnvironment world, int parentSlot = -1)
     {
-        AssetRoot = record.AssetRoot;
         Record = record; Subid = record.SubId; ParentSlot = parentSlot; _world = world;
         InitializeEnemy(position, EnemyCharacterConfiguration.FromImported(record), positionedOam: true);
         _movement = new(this, world.Room); Visible = false;
@@ -55,7 +54,7 @@ internal sealed partial class RamrockCharacter : EnemyCharacter, ITerrainShadowS
     }
     private void Show(int value)
     { NativeVisible = value; Visible = (value & 0x80) != 0; ZIndex = ObjectDrawPriority.FromVisible(value); }
-    private void CopyHigh(Vector2 point) => Position = point.Floor() + Position - Position.Floor();
+    private void CopyHigh(Vector2 point) => Position = OracleObjectMath.CopyPositionHighRetainingFraction(point, Position);
     private void Move() => Position = ApplyMovementSpeed(OracleObjectPosition.FromPixels(Position), Speed, Angle).PrecisePosition;
     private bool UpdateZ(int acceleration)
     { int z = ZFixed; bool landed = OracleObjectMath.UpdateSpeedZ(ref z, ref _speedZ, acceleration); ZFixed = z; return landed; }

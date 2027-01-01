@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         foreach (int id in new[] { SpecialObjectId.Ricky, SpecialObjectId.Dimitri, SpecialObjectId.Moosh })
             WithGameplayCheckpoint(game, (root, batched) => CompareCompanionContact(root, batched, id));
         foreach (var game in new[] { OracleGame.Seasons, OracleGame.Ages })
-            WithGameplayCheckpoint(game, (root, _) => CompareMountedMixedContact(root));
+            WithGameplayCheckpoint(game, root => CompareMountedMixedContact(root));
     }
 
     private static void CompareMountedMixedContact(FrontendValidationRoot root)

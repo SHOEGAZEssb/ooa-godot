@@ -34,7 +34,7 @@ public sealed partial class ValidationRoot
                 void Step(int count)=>app.Step(count,Vector2.Zero,batched:batched,afterUpdate:()=>
                 {
                     rom.UpdateLinkItems(entities.FrameCounter,0);
-                    var link = TasObjectSlots.Capture(session,player,true).Slots["special"][0];
+                    var link = TasObjectSlots.CaptureSlot(session,player,true, "special", 0);
                     FailIf(!link.fields.TryGetValue("visible_flags",out var visible) || visible is not int byteValue || byteValue != rom[0xd01a],
                         $"{game}: state08 must retain the known actual visibility byte.");
                     foreach(var (field,address) in new (string,int)[]
@@ -95,7 +95,7 @@ public sealed partial class ValidationRoot
                 {
                     app.Step(1,Vector2.Zero,batched:batched);
                     rom.UpdateLinkItems(entities.FrameCounter,0);
-                    var physical = TasObjectSlots.Capture(session,player,true).Slots["special"][0];
+                    var physical = TasObjectSlots.CaptureSlot(session,player,true, "special", 0);
                     foreach(var (field,address) in new (string,int)[]
                     {
                         ("angle",0xd009),("speed",0xd010),("var33",0xd033),
@@ -123,7 +123,7 @@ public sealed partial class ValidationRoot
                     app.Step(1,Vector2.Zero,batched:batched);
                     rom.UpdateLinkItems(entities.FrameCounter,0);
                     if (rom[0xd004]!=2 || rom[0xd005]!=3) continue;
-                    var physical=TasObjectSlots.Capture(session,player,true).Slots["special"][0];
+                    var physical=TasObjectSlots.CaptureSlot(session,player,true, "special", 0);
                     foreach(var (field,address) in new (string,int)[]
                     {
                         ("oam_flags_backup",0xd01b),("oam_flags",0xd01c)
@@ -174,7 +174,7 @@ public sealed partial class ValidationRoot
                     for (int visit = 0; visit < 4; visit++)
                     {
                         Step();
-                        var physical = TasObjectSlots.Capture(session, player, true).Slots["special"][0];
+                        var physical = TasObjectSlots.CaptureSlot(session, player, true, "special", 0);
                         FailIf(physical.fields["var33"] is not int observed || observed != native[0xd033],
                             $"{game} state08 parameter {parameter:x2} visit {visit}: actual wall register differs.");
                     }

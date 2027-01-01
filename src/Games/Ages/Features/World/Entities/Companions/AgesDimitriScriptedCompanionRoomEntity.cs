@@ -4,20 +4,15 @@ namespace Oracles;
 // Ages dimitriState0 and stateA var03=$00/$01. Seasons has a different stateA.
 internal sealed class AgesDimitriScriptedCompanionRoomEntity(
     NpcCharacter npc, OracleRuntimeState memory, OracleSaveData save, Func<OracleRoomData> currentRoom,
-    DimitriVisualDatabase data, Action<ScriptedCompanionRoomEntity, Player, bool> transfer,
+    CompanionVisualDatabase data, Action<ScriptedCompanionRoomEntity, Player, bool> transfer,
     Action<byte> writeObjects, Action<byte> writeMenu)
-    : ScriptedCompanionRoomEntity(npc, SpecialObjectId.Dimitri, memory, currentRoom)
+    : ScriptedCompanionRoomEntity(npc, SpecialObjectId.Dimitri, memory, currentRoom,
+        data.AssetRoot, data.Animations, data.SourceOffsets)
 {
-    protected override void UpdateNativeFrame(RoomEntityFrame frame, ICollection<RoomEntitySpawn> spawns)
+    protected override void UpdateNativeFrame(RoomEntityFrame frame, bool initializing)
     {
-        Npc.Position = OracleObjectMath.ToPixelPosition(NativeSpecialObjectPosition);
-        if (RoomInitialization is { Pending: true } initialization)
+        if (initializing)
         {
-            Vector2 position = NativeSpecialObjectPosition;
-            if (!initialization.Advance(ref position)) return;
-            NativeSpecialObjectPosition = position;
-            Finished = initialization.Rejected;
-            if (Finished) return;
             Memory.SetWramByte(0xd108, 2); Memory.SetWramByte(0xd109, 2);
             Npc.SetActive(true);
             int flags = save.ReadField("wDimitriState");
@@ -60,22 +55,5 @@ internal sealed class AgesDimitriScriptedCompanionRoomEntity(
         SetAnimation(0x1c + Memory.ReadWramByte(0xd108) + Memory.ReadWramByte(0xd138));
         if (!TryForceCompanionMount(player,writeMenu)) return false;
         PublishAnimation(); transfer(this, player, true); return true;
-    }
-    private void SetVisible(byte visible)
-    {
-        Memory.SetWramByte(0xd11a, visible);
-        Npc.SetFixedDrawPriority(ObjectDrawPriority.FromVisible(visible), withTerrainEffects: (visible & 0x40) != 0);
-    }
-    private void SetAnimation(int animation)
-    {
-        if ((uint)animation >= data.Animations.Length)
-            throw new NotSupportedException($"dimitri.s: animation ${animation:x2} has no imported stream.");
-        Npc.SetScriptAnimation(data.Animations[animation], data.SourceOffsets[animation]);
-        Memory.SetWramByte(0xd130, (byte)animation); PublishAnimation();
-    }
-    private void PublishAnimation()
-    {
-        CompanionNativeAnimationDatabase.For(data.AssetRoot).PublishAnimation(Memory,SpecialObjectId.Dimitri,
-            Memory.ReadWramByte(0xd130),Npc.CurrentAnimationFrame,Npc.CurrentAnimationCounter,Npc.CurrentAnimationParameter);
     }
 }

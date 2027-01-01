@@ -47,6 +47,10 @@ def main():
         parser.error("CI needs a positive native logical update count")
     cmd = [sys.executable, str(TOOLS / "run.py"), "--game", args.game, "--updates", str(args.updates),
            "--state-only", "--coverage-mask", "--native-cache", str(args.native_cache)]
+    if args.baseline is not None:
+        # The strict CI gate uploads only the report and known-field mask.
+        # Full raw diagnostics remain the default for local capture and proposals.
+        cmd.append("--projection-only-slots")
     for key in ("rom", "core", "bios", "godot", "out"):
         cmd += ["--" + key, str(getattr(args, key))]
     result = subprocess.run(cmd).returncode

@@ -65,11 +65,11 @@ public sealed partial class ValidationRoot
                 // not an isolated force-state command with synthetic motion.
                 if (nativeLinkAllocated && rom[0xd004] is 0 or 8)
                 {
-                    var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["special"][0].fields;
+                    var fields = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "special", 0).fields;
                     foreach (var (field,offset) in new (string,int)[] { ("state",4),("substate",5),("angle",9),("speed",0x10),("var33",0x33) })
                         FailIf(!fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=rom[0xd000+offset],
                             $"Nayru rescue actual Link allocation/held state08 {field} at {update}, owner {owner.State}, linked {linked}, " +
-                            $"dir {CarriedObjectMotion.DirectionIndex(_player.FacingVector)}/{rom[0xd008]}, force {_runtimeState.ReadField("wLinkForceState")}/{rom[_runtimeState.FieldAddress("wLinkForceState")]}, " +
+                            $"dir {OracleObjectMath.StrictCardinalDirectionIndex(_player.FacingVector)}/{rom[0xd008]}, force {_runtimeState.ReadField("wLinkForceState")}/{rom[_runtimeState.FieldAddress("wLinkForceState")]}, " +
                             $"state {_player.NativeDispatchState}:{_player.NativeDispatchSubstate(_player.NativeDispatchState ?? -1)}/{rom[0xd004]}:{rom[0xd005]}, " +
                             $"target {_runtimeState.ReadWramByte(0xcfd6)},{_runtimeState.ReadWramByte(0xcfd5)}/{rom[0xcfd6]},{rom[0xcfd5]}, frame {frame}/{rom[0xcc00]}, active type {rom[0xffae]:x2}: {value}/{rom[0xd000+offset]:x2}.");
                 }
@@ -81,7 +81,7 @@ public sealed partial class ValidationRoot
                         $"Nayru rescue actor ${actor.Id:x2}:${actor.SubId:x2} update {update}: visibility {actor.NativeVisible}/{rom[address+0x1a]:x2}.");
                     if (actor is { Id: 0x3c, SubId: 5 } or { Id: 0x3d, SubId: 3 } or { Id: 0x8d, SubId: 0 })
                     {
-                        var resident = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][slots.RequireIndex(actor)];
+                        var resident = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", slots.RequireIndex(actor));
                         FailIf(!resident.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != rom[address],
                             $"Nayru rescue actor {actor.Id:x2}:{actor.SubId:x2} actual enable byte differs.");
                         if (actor is {Id:0x3d,SubId:3} or {Id:0x8d,SubId:0})
@@ -105,7 +105,7 @@ public sealed partial class ValidationRoot
                 foreach (var lightning in _entities.EntityAdapters<LightningRoomEntity>())
                 {
                     int slot = _entities.PartSlots.RequireIndex(lightning), address = 0xd0c0 + slot * 256;
-                    var physical = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["part"][slot];
+                    var physical = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "part", slot);
                     foreach (var (field,offset) in new (string,int)[] { ("enabled",0),("id",1),("subid",2),("var03",3) })
                         FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[address+offset],
                             $"Nayru rescue source lightning {field} differs update {update}.");

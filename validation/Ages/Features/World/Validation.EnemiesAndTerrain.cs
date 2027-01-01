@@ -2490,7 +2490,7 @@ public sealed partial class ValidationRoot
             new Vector2(168, 136);
         _player.WarpTo(new Vector2(-100, -100), recordSafe: false);
         _entities.AdvanceEntityFrames(update, _player);
-        SeedRecord emberRecord = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Ember;
+        SeedRecord emberRecord = SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Ember;
         var muzzle = spiny.Position + Vector2.Right * (emberRecord.CollisionRadiusX + 4);
         var shooter = SeedShooterRecord.Load(AgesGameContent.AssetRoot);
         var emberShot = _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(
@@ -3313,7 +3313,7 @@ public sealed partial class ValidationRoot
         int killSoundsBeforeBurn =
             _sound.PlayRequestsFor(SoundId.SndKillEnemy);
         SeedRecord emberRecord =
-            new SeedSatchelDatabase(AgesGameContent.AssetRoot).Ember;
+            SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Ember;
         EmberSeedEffect attachedFlame = _entities.Spawn<EmberSeedEffect>(
             new EmberSeedSpawn(
                 burningKeese.Position - emberRecord.RightOffset,
@@ -3676,7 +3676,7 @@ public sealed partial class ValidationRoot
             "The imported ecom_checkScentSeedActive / " +
             "ecom_updateAngleToScentSeed constants diverged from source.");
 
-        SeedRecord scent = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Scent;
+        SeedRecord scent = SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Scent;
         LoadValidationRoom(1, 0xbc);
         List<OctorokCharacter> blues =
             _entities.Entities<OctorokCharacter>();
@@ -4094,7 +4094,6 @@ public sealed partial class ValidationRoot
             rockOrigin + Vector2.Right * 2.0f;
         var rock = new OctorokRockProjectile();
         rock.Initialize(
-            database.OctorokProjectile,
             room,
             _runtimeState,
             rockOrigin,
@@ -6963,7 +6962,6 @@ public sealed partial class ValidationRoot
             "Room 0:11's two $64 south-cliff probes did not start a ledge jump.");
         FailIf(
             _player.LedgeJumpPhase != LedgeJumpState.Airborne ||
-            _player.LedgeCliffLength != 3 ||
             _player.LedgeSpeedRaw != 0x23 ||
             _player.LedgeSpeedZ != -0x1c0 ||
             _player.LedgeZ != 0 ||
@@ -7054,7 +7052,7 @@ public sealed partial class ValidationRoot
         _player.Face(Vector2I.Down);
         FailIf(
             !TryStartTerrainJump(_player, _player.Position, Vector2.Down) ||
-            _player.LedgeCliffLength != 3,
+            _player.LedgeSpeedRaw != 0x23,
             "Source $05 breakable tile $c3 was not accepted as a ledge landing.");
         _player._PhysicsProcess(29.0 / 60.0);
         FailIf(
@@ -7077,7 +7075,6 @@ public sealed partial class ValidationRoot
         FailIf(
             !TryStartTerrainJump(_player, _player.Position, Vector2.Down) ||
             _player.LedgeJumpPhase != LedgeJumpState.AirborneBeforeScroll ||
-            _player.LedgeCliffLength != 0 ||
             _player.LedgeSpeedRaw != 0 ||
             _player.LedgeSpeedZ != -0x100 ||
             _player.LedgeZ != -1 ||
@@ -7135,7 +7132,6 @@ public sealed partial class ValidationRoot
             _player.LedgeZ != -13 ||
             _player.LedgeSpeedZ != 0x120 ||
             _player.LedgeSpeedRaw != 0 ||
-            _player.LedgeCliffLength != 1 ||
             _player.LedgeAnimationPhase != 1 ||
             _player.LocalRespawnPosition != transitionStart ||
             _player.AcceptsRoomEntityContact ||

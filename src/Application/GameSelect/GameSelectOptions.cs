@@ -27,7 +27,7 @@ internal partial class GameSelectOptions : Control
     private bool _pickingFile;
     private bool _suppressInput;
     private OracleSaveData? _pending;
-    internal string Status { get; private set; } = string.Empty;
+    internal IReadOnlyList<string> NoticeLines => _noticeLines;
     internal int SelectedSlot => _slot;
     internal Texture2D Background => _background!;
     internal event Action<int>? SoundRequested;
@@ -92,7 +92,7 @@ internal partial class GameSelectOptions : Control
         _cursor = 0;
         _suppressInput = false;
         _notice.Hide();
-        Status = string.Empty;
+        _noticeLines = Array.Empty<string>();
         RefreshSlot();
         ResizeBoard();
         Show();
@@ -247,7 +247,6 @@ internal partial class GameSelectOptions : Control
 
     private void ShowStatus(string text)
     {
-        Status = text;
         var lines = new List<string>();
         string remaining = text.Replace('\n', ' ');
         while (remaining.Length > 16)
@@ -300,9 +299,9 @@ internal partial class GameSelectOptions : Control
         }
         if (_notice.Visible)
         {
-            for (int line = 0; line < 3 && _noticePage + line < _noticeLines.Length; line++)
-                DrawText(_noticeLines[_noticePage + line], 48 + line * 16, left: 16);
-            DrawText(_noticePage + 3 < _noticeLines.Length ? "A:NEXT B:BACK" : "A/B:BACK", 104);
+            for (int line = 0; line < 3 && _noticePage + line < NoticeLines.Count; line++)
+                DrawText(NoticeLines[_noticePage + line], 48 + line * 16, left: 16);
+            DrawText(_noticePage + 3 < NoticeLines.Count ? "A:NEXT B:BACK" : "A/B:BACK", 104);
         }
     }
 

@@ -29,7 +29,7 @@ public partial class ValidationRoot
                 bool alive=rom[address]!=0;
                 if (alive)
                 {
-                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(address-0xd040)/256];
+                    var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (address-0xd040)/256);
                     foreach (var (field, offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                         FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[address+offset],
                             $"Crown keyhole native {field} differs at scroll mode {mode}.");
@@ -87,7 +87,7 @@ public partial class ValidationRoot
                 bool alive = rom[0xd240] != 0;
                 if (alive)
                 {
-                    var physical = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][2];
+                    var physical = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", 2);
                     foreach (var (field, offset) in new (string,int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4) })
                         FailIf(!physical.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != rom[0xd240+offset],
                             $"Outgoing keyhole native {field} differs at visit {update+1}.");

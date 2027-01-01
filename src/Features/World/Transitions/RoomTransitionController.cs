@@ -158,8 +158,6 @@ public class RoomTransitionController : IDisposable
 	public Vector2I ScrollDirection => _scrollDirection;
 	internal Vector2I ScreenEntryDirection =>
 		_scroll.Active || _roomPackArrival is not null ? _scrollDirection : Vector2I.Zero;
-	internal Vector2 ScrollLinkPositionInDestination =>
-		_scroll.LinkPosition + _scroll.FinishOffset;
 	public float ScrollDistance => _scroll.Distance;
 	public int ScrollFrames => _scroll.Frames;
 	internal int ScrollTotalFrames => _scroll.TotalFrames;

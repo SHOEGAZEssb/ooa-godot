@@ -48,9 +48,7 @@ internal sealed partial class SharedDungeonScriptRoomEntity : Node2D,
     {
         _state = new(_runtime, slot);
         _state.Clear();
-        _state[0x40] = 1;
-        _state[0x41] = Record.Id;
-        _state[0x42] = Record.SubId;
+        _state.InitializeHeader(Record.Id, Record.SubId);
         _state.Position = Record.Position;
         _script = new(new SharedDungeonScriptHost(this), _state);
     }

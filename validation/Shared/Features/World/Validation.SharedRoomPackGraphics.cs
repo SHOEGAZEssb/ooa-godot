@@ -5,6 +5,89 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateSharedTasRawSlotCache()
     {
+        // A grouped observation must not add unknown fields, change boxed
+        // numeric types used by deduplication, or reorder serialized keys.
+        void CheckProjection(Action<TasObjectSlot> project, params (string Key, object Value)[] fields)
+        {
+            var actual = new TasObjectSlot(0xd240, "");
+            var expected = new TasObjectSlot(0xd240, "");
+            project(actual);
+            foreach (var (key, value) in fields) expected.fields[key] = value;
+            FailIf(!actual.SameSnapshot(expected) || !actual.fields.Keys.SequenceEqual(expected.fields.Keys) ||
+                System.Text.Json.JsonSerializer.Serialize(actual) != System.Text.Json.JsonSerializer.Serialize(expected),
+                "Grouped TAS projection changed field presence, representation or order.");
+        }
+        CheckProjection(slot => slot.SetIdentity((byte)1, 2), ("id", (byte)1), ("subid", 2));
+        CheckProjection(slot => slot.SetIdentityAndState(1, (byte)2, 0), ("id", 1), ("subid", (byte)2), ("state", 0));
+        CheckProjection(slot => slot.SetAllocatedIdentity((byte)0x81, 1, 2), ("enabled", (byte)0x81), ("id", 1), ("subid", 2));
+        CheckProjection(slot => slot.SetAllocatedState(2, 1, (byte)2, 3), ("enabled", 2), ("id", 1), ("subid", (byte)2), ("state", 3));
+        CheckProjection(slot => slot.SetAnimation((byte)5, 6), ("anim_counter", (byte)5), ("anim_parameter", 6));
+        CheckProjection(slot => slot.SetVisibility(false, (byte)0), ("visible", false), ("visible_flags", (byte)0));
+        CheckProjection(slot => slot.SetPlanarMotion(0x10, (byte)0x1e), ("angle", 0x10), ("speed", (byte)0x1e));
+        CheckProjection(slot => slot.SetCollisionRadii(6f, (byte)4), ("collision_radius_y", 6f), ("collision_radius_x", (byte)4));
+        CheckProjection(slot => slot.SetCounters((byte)1, (short)2), ("counter1", (byte)1), ("counter2", (short)2));
+        CheckProjection(slot => slot.SetFixedXY((ushort)0x80f0, 0x7f01), ("x_fixed", (ushort)0x80f0), ("y_fixed", 0x7f01));
+        CheckProjection(slot => slot.SetRenderFlags((byte)0x83, 5), ("visible_flags", (byte)0x83), ("oam_flags", 5));
+        CheckProjection(slot => slot.TryAddUninitializedAllocation((byte)2, 0x12, (byte)3),
+            ("enabled", (byte)2), ("id", 0x12), ("subid", (byte)3), ("state", 0));
+        CheckProjection(slot =>
+        {
+            slot.fields["state"] = (byte)4;
+            slot.fields["id"] = 0x29;
+            slot.TryAddUninitializedAllocation((byte)2, 0x12, (byte)3);
+        }, ("state", (byte)4), ("id", 0x29), ("enabled", (byte)2), ("subid", (byte)3));
+
+
+        var npc = new NpcCharacter { Visible = false };
+        try
+        {
+            CheckProjection(slot => slot.SetNpcVisibility(npc), ("visible", false));
+            npc.SetFixedDrawPriority(ObjectDrawPriority.FixedLowPriorityZIndex, withTerrainEffects: true);
+            CheckProjection(slot => slot.SetNpcVisibility(npc), ("visible", true), ("visible_flags", 0xc3));
+            npc.ClearNativeScrollVisibility();
+            CheckProjection(slot => slot.SetNpcVisibility(npc), ("visible", false), ("visible_flags", 0));
+        }
+        finally { npc.Free(); }
+
+        foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
+        {
+            string root = OracleAssetPack.ForGame(game);
+            var memory = new OracleRuntimeState(game);
+            var graphics = new ObjectGraphicsLoadState(memory);
+            int headerAddress = memory.FieldAddress("wLoadedObjectGfx");
+            var invisible = new ItemPhaseValidationEntity(() => { });
+            var visible = new ItemPhaseValidationEntity(() => { });
+            try
+            {
+                memory.SetWramByte(headerAddress, 0x40);
+                graphics.DeclareRoomObject(invisible, 0x6b, 0x10, 0);
+                graphics.DeclareRoomObject(visible, 0x84, 0x01, 0x40);
+                graphics.RefreshRoomOwners([invisible, visible], scanDeclared: true);
+                FailIf(graphics.DeclaredIdentityOf(invisible) != (0x6b, 0x10) ||
+                    graphics.DeclaredIdentityOf(visible) != (0x84, 1) ||
+                    memory.ReadWramByte(headerAddress + 1) != 1,
+                    $"{game}: source identity and nonzero declaration lease must share the original metadata.");
+                graphics.RefreshRoomOwners([], scanDeclared: true);
+                FailIf(memory.ReadWramByte(headerAddress + 1) != 0 ||
+                    graphics.DeclaredIdentityOf(invisible) != (0x6b, 0x10) ||
+                    graphics.DeclaredIdentityOf(visible) != (0x84, 1),
+                    $"{game}: retiring a graphics lease must not lose the actor's still-live source declaration.");
+            }
+            finally { invisible.Node.Free(); visible.Node.Free(); }
+
+            var interactions = InteractionGraphicsHeaders.For(root);
+            var parts = PartGraphicsHeaders.For(root);
+            foreach (int palette in Enumerable.Range(0, 8))
+            {
+                foreach (int id in new[] { 0x56, 0x84, 0x91 })
+                    FailIf(interactions.GetRenderOamFlags(id, 0, palette) != ((interactions.GetInitialOamFlags(id, 0) & 0xf8) | palette),
+                        $"{game}: native interaction header {id:x2} lost non-palette bits.");
+                foreach (int id in new[] { 0x04, 0x1c, 0x45 })
+                    FailIf(parts.GetRenderOamFlags(id, palette) != ((parts.GetInitialOamFlags(id) & 0xf8) | palette),
+                        $"{game}: native part header {id:x2} lost non-palette bits.");
+            }
+        }
+
         var cache = new TasRawSlotCache();
         var bank = new byte[0x1000];
         var random = new Random(585);
@@ -34,17 +117,40 @@ public sealed partial class ValidationRoot
                 var player = root._scene.Player;
                 var app = new ApplicationValidationFixture(root);
                 var snapshots = new TasRawSlotCache();
+                if (!batched)
+                foreach (var (badPool, badIndex) in new[] { ("special", -1), ("special", 6), ("item", 10),
+                    ("interaction", 16), ("enemy", 16), ("part", 16), ("unknown", 0) })
+                {
+                    bool rejected = false;
+                    try { TasObjectSlots.CaptureSlot(session, player, player.NativeObjectSlotAllocated, badPool, badIndex); }
+                    catch (ArgumentOutOfRangeException) { rejected = true; }
+                    FailIf(!rejected, $"{game}: focused capture accepted invalid address {badPool}/{badIndex}.");
+                }
                 TasObjectSlots? first = null;
-                string[]? firstRaw = null;
+                string?[]? firstRaw = null;
                 void Compare()
                 {
                     bool? occupied = player.NativeObjectSlotAllocated;
                     var expected = TasObjectSlots.Capture(session, player, occupied);
                     var actual = TasObjectSlots.Capture(session, player, occupied, snapshots);
+                    var projected = first is null || session.Entities.FrameCounter % 30 == 0
+                        ? TasObjectSlots.Capture(session, player, occupied, includeRaw: false) : null;
                     foreach (var (pool, slots) in expected.Slots)
                         for (int i = 0; i < slots.Length; i++)
+                        {
                             FailIf(!slots[i].SameSnapshot(actual.Slots[pool][i]),
                                 $"{game}: cached full slot snapshot differs at {pool}/{i}.");
+                            if (projected is null) continue;
+                            var fieldOnly = projected.Slots[pool][i];
+                            FailIf(fieldOnly.raw is not null || !(slots[i] with { raw = null }).SameSnapshot(fieldOnly)
+                                || !slots[i].fields.Keys.SequenceEqual(fieldOnly.fields.Keys)
+                                || !batched && first is null && pool == "special" && i == 0 &&
+                                    System.Text.Json.JsonSerializer.Serialize(fieldOnly).Contains("\"raw\"", StringComparison.Ordinal),
+                                $"{game}: opt-in projection-only capture changed compared fields at {pool}/{i}.");
+                            var single = TasObjectSlots.CaptureSlot(session, player, occupied, pool, i);
+                            FailIf(!slots[i].SameSnapshot(single) || !slots[i].fields.Keys.SequenceEqual(single.fields.Keys),
+                                $"{game}: focused slot projection differs at {pool}/{i}.");
+                        }
                     first ??= actual;
                     firstRaw ??= actual.Slots.Values.SelectMany(slots => slots).Select(slot => slot.raw).ToArray();
                     FailIf(!first.Slots.Values.SelectMany(slots => slots).Select(slot => slot.raw).SequenceEqual(firstRaw),
@@ -146,7 +252,7 @@ public sealed partial class ValidationRoot
                         {
                             if (visits==1)
                                 nativeLink.Call(ages ? 0x54c9 : 0x5471,bank:5,accumulator:Player.WarpingState);
-                            var fields=TasObjectSlots.Capture(session,player,true).Slots["special"][0].fields;
+                            var fields=TasObjectSlots.CaptureSlot(session,player,true, "special", 0).fields;
                             foreach (var (field,offset) in new (string,int)[] { ("state",4),("substate",5) })
                                 FailIf(!fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=nativeLink[0xd000+offset],
                                     $"{game}: source warp {kind} visit {visits} actual {field} {value}/{nativeLink[0xd000+offset]:x2}.");
@@ -348,7 +454,7 @@ public sealed partial class ValidationRoot
                 $"{save.Game}: cutscene05 must retain the native physical angle and speed for the next movement or child visit.");
             // The source-specific room-pack scheduler retains the live D0
             // field ownership as well as the physical register value.
-            var fields = TasObjectSlots.Capture(session,link,true).Slots["special"][0].fields;
+            var fields = TasObjectSlots.CaptureSlot(session,link,true, "special", 0).fields;
             foreach (var (field,offset) in new (string,int)[] { ("angle",9),("speed",0x10) })
                 FailIf(!fields.TryGetValue(field,out var value) || Convert.ToInt32(value)!=native[0xd000+offset],
                     $"{save.Game}: source room-pack fade retained {field} {value}/{native[0xd000+offset]:x2}.");
@@ -581,7 +687,7 @@ public sealed partial class ValidationRoot
     {
         ValidateSharedRedZolBodyContactRom();
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var room = root._gameplaySession!.Rooms.CurrentRoom;
                 var definitions = EnemyDefinitionDatabase.For(room.AssetRoot);
@@ -695,7 +801,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedScrollTreasureGraphicsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var rooms = session.Rooms;
@@ -759,7 +865,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedSidePlatformGraphicsRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool ages = game == OracleGame.Ages;
                 if (ages) root.LoadDebugRoom(7, 0x11);
@@ -942,7 +1048,7 @@ public sealed partial class ValidationRoot
                     $"{game}: resume must complete the original object pass without new input.");
                 if (game == OracleGame.Ages && record.SparkleSubId == 0)
                 {
-                    var captured = TasObjectSlots.Capture(session, player, true).Slots["interaction"][session.Entities.InteractionSlot(first)];
+                    var captured = TasObjectSlots.CaptureSlot(session, player, true, "interaction", session.Entities.InteractionSlot(first));
                     foreach (var (field, offset) in new (string, int)[]
                     {
                         ("enabled",0), ("id",1), ("subid",2), ("state",4), ("var03",3),

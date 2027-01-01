@@ -44,7 +44,7 @@ public sealed partial class ValidationRoot
                     $"D8 script${spec.Subid:x2} update{update}: state/timer/lifetime differs, {script.Step}/{script.Counter} vs native state{rom[s+4]}/timer{rom[s+6]}.");
                 if (!script.Finished)
                 {
-                    var slot = TasObjectSlots.Capture(_gameplaySession!, _player, true).Slots["interaction"][(s >> 8) & 15];
+                    var slot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "interaction", (s >> 8) & 15);
                     FailIf(slot.occupied != true, "Tile script actual physical owner missing.");
                     foreach (var (field, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4), ("counter1", 6) })
                         FailIf(!slot.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != rom[s + offset],

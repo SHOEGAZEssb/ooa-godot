@@ -3,7 +3,7 @@ using System.Reflection;
 namespace Oracles;
 
 /// <summary>Production frontend loop with isolated file slots and explicit host input.</summary>
-internal partial class FrontendValidationRoot : GameRoot
+internal partial class FrontendValidationRoot : ValidationGameRoot
 {
     private ApplicationValidationFixture? _application;
     private ApplicationValidationFixture Application => _application ??= new(this);

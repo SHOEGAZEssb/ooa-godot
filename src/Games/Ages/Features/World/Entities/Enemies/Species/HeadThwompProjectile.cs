@@ -49,14 +49,7 @@ internal sealed partial class HeadThwompProjectile
             ? "HeadThwompFireball"
             : "HeadThwompCircularProjectile";
         ZIndex = ObjectDrawPriority.BehindLinkZIndex; // both source PART handlers use visible82.
-        _animation = new EnemyAnimationPlayer(this, visual.Animations.Length);
-        _animation.Load(
-            EnemyVisualSource.LoadComposite(visual.Sprites, visual.AssetRoot),
-            visual.Animations,
-            visual.TileBase,
-            visual.Palette,
-            sourceGrayscaleInverted: visual.SourceGrayscaleInverted);
-        _animation.SetAnimation(0);
+        _animation = visual.CreateAnimationPlayer(this, 0);
 
         if (_kind == HeadThwompProjectileKind.Fireball)
         {
@@ -64,16 +57,7 @@ internal sealed partial class HeadThwompProjectile
                 throw new ArgumentNullException(
                     nameof(impactVisual),
                     "Head Thwomp fireballs require their fixed-bank impact visual.");
-            _impactAnimation = new EnemyAnimationPlayer(
-                this, impact.Animations.Length);
-            _impactAnimation.Load(
-                EnemyVisualSource.LoadComposite(impact.Sprites, impact.AssetRoot),
-                impact.Animations,
-                impact.TileBase,
-                impact.Palette,
-                sourceGrayscaleInverted:
-                    impact.SourceGrayscaleInverted);
-            _impactAnimation.SetAnimation(0);
+            _impactAnimation = impact.CreateAnimationPlayer(this, 0);
             _radiusY = 5;
             _radiusX = 5;
         }

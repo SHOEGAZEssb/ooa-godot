@@ -13,8 +13,7 @@ internal sealed class FaroreScriptHost : NpcInteractionCommandHost
     internal const int SparkleFlyawayAddress = 0xcfd9;
     private readonly NpcCharacter _actor;
     private readonly FaroreScriptDatabase _data;
-    private LinkedGameNpcDatabase? _secretsSourceCache;
-    private LinkedGameNpcDatabase _secrets => _secretsSourceCache ??= new(AssetRoot);
+    private LinkedGameNpcDatabase _secrets => LinkedGameNpcDatabase.For(AssetRoot);
     private readonly OracleSaveData _save;
     private readonly InventoryState _inventory;
     private readonly TreasureDatabase _treasures;

@@ -5,7 +5,7 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateAgesHarpWarpPhysicalClearRom()
     {
-        WithGameplayCheckpoint(OracleGame.Ages, (root, _) =>
+        WithGameplayCheckpoint(OracleGame.Ages, root =>
         {
             var session=root._gameplaySession!;
             var rooms=session.Rooms;
@@ -67,7 +67,7 @@ public sealed partial class ValidationRoot
                 "Timewarp source must have actual preceding Link motion.");
             void Compare()
             {
-                var fields=TasObjectSlots.Capture(session,player,true).Slots["special"][0].fields;
+                var fields=TasObjectSlots.CaptureSlot(session,player,true, "special", 0).fields;
                 foreach(var (name,offset) in new (string,int)[] { ("state",4),("substate",5),("angle",9),("speed",0x10),("var33",0x33),("visible_flags",0x1a),("collision_type",0x24) })
                     FailIf(!fields.TryGetValue(name,out var value)||Convert.ToInt32(value)!=native[0xd000+offset],
                         $"Actual source timewarp must retain Link {name}: {value}/{native[0xd000+offset]}.");
@@ -152,7 +152,7 @@ public sealed partial class ValidationRoot
                 }
                 void CompareArrival(string phase)
                 {
-                    var fields = TasObjectSlots.Capture(session, player, true).Slots["special"][0].fields;
+                    var fields = TasObjectSlots.CaptureSlot(session, player, true, "special", 0).fields;
                     foreach (var (field, offset) in new (string, int)[] { ("state", 4), ("substate", 5),
                         ("counter1", 6), ("visible_flags", 0x1a), ("collision_type", 0x24),
                         ("angle",9),("speed",0x10),("var33",0x33),
@@ -175,7 +175,7 @@ public sealed partial class ValidationRoot
                     app.StepHostUpdates(1, Vector2.Zero, batched: batched);
                 FailIf(transitions.IsTransitioning, "Timewarp landing fixture did not finish.");
                 for (int visit = 0; visit < 30; visit++) arrival.AdvanceWarpArrival();
-                var final = TasObjectSlots.Capture(session, player, true).Slots["special"][0].fields;
+                var final = TasObjectSlots.CaptureSlot(session, player, true, "special", 0).fields;
                 foreach (var (field,offset) in new (string,int)[] { ("state",4),("substate",5),
                     ("angle",9),("speed",0x10),("var33",0x33),("visible_flags",0x1a),("collision_type",0x24) })
                     FailIf(!final.TryGetValue(field,out var value) || Convert.ToInt32(value)!=arrival[0xd000+offset],

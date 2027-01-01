@@ -83,7 +83,7 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
         Position = Point(record.PackedPosition);
         ZIndex = ObjectDrawPriority.FixedLowPriorityZIndex; // objectSetVisible83
 
-        _crystal = Load(crystalVisual);
+        _crystal = crystalVisual.CreateAnimationPlayer(this);
         Visible = false;
     }
 
@@ -166,7 +166,7 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
     {
         if (seedItem == ItemId.MysterySeed)
             throw new InvalidOperationException("PART_GROTTO_CRYSTAL requires Mystery's live collision type.");
-        return new SeedSatchelDatabase(AssetRoot).TryGet(seedItem, out var seed)
+        return SeedSatchelDatabase.For(AssetRoot).TryGet(seedItem, out var seed)
             ? ApplySeedCollision(hitbox, sourcePosition, seed, seed.Collision & ObjectCollisionFlags.TypeMask, spawns).Effect
             : SeedHitResult.None;
     }
@@ -202,18 +202,6 @@ internal sealed partial class MoonlitGrottoCrystalRoomEntity : TransitionOffsetN
         DrawTexture(
             _crystal.CurrentTexture,
             _crystal.CurrentOffset + TransitionDrawOffset);
-    }
-
-    private EnemyAnimationPlayer Load(DungeonInteractionVisual visual)
-    {
-        var animation = new EnemyAnimationPlayer(this, visual.Animations.Length);
-        animation.Load(
-            EnemyVisualSource.LoadComposite(visual.Sprites, visual.AssetRoot),
-            visual.Animations,
-            visual.TileBase,
-            visual.Palette,
-            sourceGrayscaleInverted: visual.SourceGrayscaleInverted);
-        return animation;
     }
 
     private static Vector2 Point(int packedPosition) => new(

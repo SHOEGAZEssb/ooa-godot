@@ -249,16 +249,8 @@ internal sealed partial class MapleEventDatabase
 
     private void LoadTexts()
     {
-        GeneratedTable table = GeneratedTable.Load(
-            AssetRoot + "metadata/maple_text.tsv",
-            new GeneratedTableSchema(
-                "Maple dialogue",
-                GeneratedTableKeySemantics.Unique,
-                ["text-id", "message-base64"],
-                ["text-id"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in table.Rows)
-            _texts.Add(row.HexWord(0), row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(AssetRoot + "metadata/maple_text.tsv",
+            "Maple dialogue", _texts);
     }
 
     private void LoadConstants()

@@ -6,7 +6,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedSparkFairyAllocationRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, batched) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 var session = root._gameplaySession!;
                 var world = session.Entities;
@@ -30,7 +30,7 @@ public sealed partial class ValidationRoot
                 // The live gameplay transformation calls this same checked
                 // allocator (existing full gameplay test covers its timing).
                 world.TryCreateSparkFairy(new Vector2(72,40),0);
-                var actual = TasObjectSlots.Capture(session,player,true).Slots["part"][0];
+                var actual = TasObjectSlots.CaptureSlot(session,player,true, "part", 0);
                 FailIf(!actual.fields.TryGetValue("enabled",out var enabled) || Convert.ToInt32(enabled) != reference[fairy],
                     $"{game}: source Spark fairy enabled differs.");
             });
@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedArmosInitializationRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 if (game == OracleGame.Ages) root.LoadDebugRoom(4, 0x56);
                 else root._seasonsGameplay!.DebugTravel(4, 0x34);
@@ -103,7 +103,7 @@ public sealed partial class ValidationRoot
                     $"{game}: spawner state zero must initialize before scanning tiles.");
                 Step();
                 var actor = world.Entities<ArmosCharacter>().Single();
-                var childSlot = TasObjectSlots.Capture(session, link, true).Slots["enemy"][1];
+                var childSlot = TasObjectSlots.CaptureSlot(session, link, true, "enemy", 1);
                 FailIf(!childSlot.fields.TryGetValue("enabled", out var enabled) || Convert.ToInt32(enabled) != native[child],
                     $"Armos actual spawned body enabled differs: {enabled}/{native[child]}.");
                 FailIf(native[spawner] != 0 || native[child + 1] != EnemyId.Armos ||
@@ -166,7 +166,7 @@ public sealed partial class ValidationRoot
                         $"{game}: shared red Armos visit {visit + 1} state/counter/position differs from the original.");
                     if (actor.Visible && actor.State is ArmosState.Flickering or ArmosState.ChoosingDirection or ArmosState.Moving)
                     {
-                        var slot = TasObjectSlots.Capture(session, link, true).Slots["enemy"][1];
+                        var slot = TasObjectSlots.CaptureSlot(session, link, true, "enemy", 1);
                         foreach (var (field,offset) in new (string,int)[] { ("visible_flags",0x1a), ("oam_flags",0x1c) })
                             FailIf(!slot.fields.TryGetValue(field,out var value) || Convert.ToInt32(value) != native[child+offset],
                                 $"{game}: shared red Armos actual render {field} differs on visit {visit + 1}.");
@@ -180,7 +180,7 @@ public sealed partial class ValidationRoot
                 actor.Health = 0; actor.KillFromParent();
                 native[child + 0x29] = 0;
                 Step();
-                var death = TasObjectSlots.Capture(session, link, true).Slots["part"][0];
+                var death = TasObjectSlots.CaptureSlot(session, link, true, "part", 0);
                 FailIf(native[child] != 0 || native[0xd0c1] != 2 ||
                     !death.fields.TryGetValue("enabled", out var deathEnabled) || Convert.ToInt32(deathEnabled) != native[0xd0c0],
                     $"{game}: spawned Armos death must copy the actual source ENEMY enabled byte.");

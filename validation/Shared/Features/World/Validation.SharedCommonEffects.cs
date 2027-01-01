@@ -76,11 +76,13 @@ public sealed partial class ValidationRoot
                         0x80 => entities.Spawn<ClinkEffect>(new SwordWallClinkSpawn(new(64,64), Flickers: false)),
                         _ => entities.Spawn<ClinkEffect>(new SwordBeamClinkSpawn(new(64,64)))
                     };
+                    FailIf(effect.Flickers != ((sub & 1) != 0) || effect.NativeSubId != sub,
+                        "The actual clink subtype must own its flicker selection.");
                     int slot = entities.InteractionSlot(effect);
                     FailIf(at != 0xd040 + slot * 256, "Original clink allocator must select the same physical page.");
                     void Compare()
                     {
-                        var physical = TasObjectSlots.Capture(session, player, true).Slots["interaction"][slot];
+                        var physical = TasObjectSlots.CaptureSlot(session, player, true, "interaction", slot);
                         foreach (var (field, offset) in new (string, int)[] { ("enabled",0), ("id",1), ("subid",2), ("state",4), ("visible_flags",0x1a) })
                             FailIf(!physical.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[at + offset],
                                 $"{game} clink subid ${sub:x2} actual {field} differs: {value}/{native[at + offset]}.");
@@ -146,7 +148,7 @@ public sealed partial class ValidationRoot
                         native.AdvanceInteractions(entities.FrameCounter);
                         if (!grass.Finished)
                         {
-                            var slot = TasObjectSlots.Capture(session, player, true).Slots["interaction"][(at - 0xd040) / 256];
+                            var slot = TasObjectSlots.CaptureSlot(session, player, true, "interaction", (at - 0xd040) / 256);
                             foreach(var (field,offset) in new (string,int)[]{("enabled",0),("id",1),("subid",2),("state",4),
                                 ("visible_flags",0x1a),("anim_counter",0x20),("anim_parameter",0x21)})
                                 FailIf(!slot.fields.TryGetValue(field,out var value)||value is not int observed||observed!=native[at+offset],
@@ -227,7 +229,7 @@ public sealed partial class ValidationRoot
                         native.SetNativeByte(memory.FieldAddress("wDisabledObjects"), 0x82);
                         app.StepLogicalUpdates(1, Vector2.Zero, batched: batched);
                         native.AdvanceInteractions(entities.FrameCounter);
-                        var actual = TasObjectSlots.Capture(session, player, true).Slots["interaction"][slot];
+                        var actual = TasObjectSlots.CaptureSlot(session, player, true, "interaction", slot);
                         FailIf(actual.occupied != (native[at] != 0), $"{game}: sparkle $84:${subid:x2} native retirement differs at visit {visit}.");
                         if (actual.occupied is not true) continue;
                         foreach (var (key, offset) in new (string, int)[] { ("enabled", 0), ("id", 1), ("subid", 2), ("var03", 3), ("state", 4), ("substate", 5), ("counter1", 6), ("counter2", 7), ("direction", 8), ("angle", 9), ("speed", 0x10), ("anim_counter", 0x20), ("anim_parameter", 0x21), ("visible_flags", 0x1a), ("oam_flags", 0x1c) })
@@ -325,7 +327,7 @@ public sealed partial class ValidationRoot
         entities.Clear();
 
         // approach an existing blocking tile through its actual geometry.
-        var passability = new ItemCliffDatabase(rooms.AssetRoot);
+        var passability = ItemCliffDatabase.For(rooms.AssetRoot);
         Vector2? start = null;
         for (int y = 16; y < 112 && start is null; y++)
         for (int x = 16; x < 141; x++)

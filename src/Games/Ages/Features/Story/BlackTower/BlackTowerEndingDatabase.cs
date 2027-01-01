@@ -41,8 +41,8 @@ internal sealed class BlackTowerEndingDatabase
             if(row.Decimal(1)!=actors.Count)throw row.Invalid(1,"contiguous original object order");
             actors.Add((row.HexByte(2),row.HexByte(3),new(row.HexByte(5),row.HexByte(4))));
         }
-        foreach(var row in GeneratedTable.Load(Root+"texts.tsv",new("Black Tower ending dialogue",GeneratedTableKeySemantics.Unique,
-            ["text-id","message-base64","source"],["text-id"],headerRequired:true)).Rows)_texts.Add(row.HexWord(0),row.Base64Utf8(1));
+        GeneratedTable.AddTextEntries(Root+"texts.tsv",
+            "Black Tower ending dialogue", _texts, sourceColumn: true);
         foreach(var row in GeneratedTable.Load(Root+"room_sets.tsv",new("Black Tower ending native room/object sets",GeneratedTableKeySemantics.Unique,
             ["index","group","room","scene","source"],["index"],headerRequired:true)).Rows)
             _roomSets.Add(row.HexByte(0),(row.HexByte(1),row.HexByte(2),row.RequiredString(3)));

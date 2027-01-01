@@ -309,20 +309,6 @@ public partial class Hud : Node2D
         }
     }
 
-    internal (int SymbolTile, int DigitTile, Vector2 Position)?
-        LevelOverlayForValidation(int item, bool isA)
-    {
-        if (_treasures == null || _inventory == null)
-            return null;
-        DisplayRecord display = _treasures.GetButtonDisplay(item, _inventory);
-        int level = display.ExtraMode == 0
-            ? _inventory.LevelForInventoryDisplay(display.TreasureId)
-            : 0;
-        return level > 0
-            ? (0x1a, 0x10 + (level & 0x0f), isA ? new Vector2(56, 8) : new Vector2(16, 8))
-            : null;
-    }
-
     internal (int TensTile, int OnesTile, Vector2 Position)?
         QuantityOverlayForValidation(int item, bool isA)
     {

@@ -55,7 +55,7 @@ public sealed partial class ValidationRoot
                         $"{game}: ParentItem2 ownership differs after item allocation.");
                     if (native[0xd200] != 0 && native[0xd201] == TreasureId.Shovel)
                     {
-                        var captured = TasObjectSlots.Capture(session, player, true).Slots["special"][2];
+                        var captured = TasObjectSlots.CaptureSlot(session, player, true, "special", 2);
                         foreach (var (field, offset) in new (string,int)[] {
                             ("enabled", 0), ("id", 1), ("subid", 2), ("state", 4) })
                             FailIf(!captured.fields.TryGetValue(field, out var value) || Convert.ToInt32(value) != native[0xd200+offset],

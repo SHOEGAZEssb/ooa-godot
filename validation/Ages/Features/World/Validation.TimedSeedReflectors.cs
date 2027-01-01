@@ -35,7 +35,7 @@ public partial class ValidationRoot
                 children[0].ApplySeedHitAtHeight(bounds,Vector2.Zero,-14,ItemId.Dust,empty)!=SeedHitResult.Bounce,
                 "PART$33:03 at Z$f2 must reflect a height-matched seed but not a ground-level shooter seed.");
             var shooter = SeedShooterRecord.Load(AgesGameContent.AssetRoot);
-            var ember = new SeedSatchelDatabase(AgesGameContent.AssetRoot).Ember;
+            var ember = SeedSatchelDatabase.For(AgesGameContent.AssetRoot).Ember;
             Vector2 edge = parents[0].Position+Vector2.Left*10;
             var seed = _entities.Spawn<EmberSeedEffect>(new EmberSeedSpawn(edge-shooter.Offsets[3],Vector2I.Up,ember,4,SeedLaunchKind.Shooter,3));
             Step(2);
@@ -115,7 +115,6 @@ public partial class ValidationRoot
     private void ValidateTriggerSeedReflectorsRom()
     {
         foreach (bool timed in new[] { false, true })
-        foreach (bool batch in new[] { false, true })
         {
             ReinitializeGameplayForValidation();
             int room = timed ? 0xa6 : 0x53;
@@ -167,7 +166,7 @@ public partial class ValidationRoot
                 }
                 else FailIf(_entities.FloorToggle?.Active == true,
                     "Timed reflector native comparison must not start an unrelated floor-toggle cutscene.");
-                Application.StepLogicalUpdates(1, Vector2.Zero, batched: batch,
+                Application.StepLogicalUpdates(1, Vector2.Zero,
                     afterUpdate: () => rom.AdvanceParts(_entities.FrameCounter));
                 FailIf(!Enumerable.Range(0,8).Any(slot =>
                     _runtimeState.ReadWramByte(headers+slot*2)==header &&

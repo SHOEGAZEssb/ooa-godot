@@ -78,10 +78,10 @@ public partial class ValidationRoot
                     door.Counter2Alias != rom[0xd247] || _entities.BossEntrySignal != rom[0xcc93] ||
                     _runtimeState.ReadWramByte(AgesWramAddress.wTmpcfc0) != rom[0xcfc0] ||
                     _player.LocalRespawnPosition != new Vector2(rom[0xcc22],rom[0xcc21]) ||
-                    CarriedObjectMotion.DirectionIndex(_player.LocalRespawnFacingVector) != rom[0xcc23] ||
+                    OracleObjectMath.StrictCardinalDirectionIndex(_player.LocalRespawnFacingVector) != rom[0xcc23] ||
                     !sounds.Requests.SequenceEqual(rom.Sounds) || random.Rng1 != rom[0xff94] || random.Rng2 != rom[0xff95] ||
                     random.Calls-seed.Calls != rom.RandomCalls,
-                    $"Entrance door${c.Sub:x2} room${c.Group:x1}:${c.Room:x2}, entered={entered}, batch={batch}: runtime={SomariaPrivate<DoorState>(door,"_state")}/finished={door.Finished}/counter={SomariaPrivate<int>(door,"_counter")}/scratch=${_runtimeState.ReadWramByte(AgesWramAddress.wTmpcfc0):x2}; native=${rom[0xd244]:x2}:${rom[0xd245]:x2}/alive={rom[0xd240]}/counter={rom[0xd246]}/scratch=${rom[0xcfc0]:x2}; counter2={door.Counter2Alias}/{rom[0xd247]}, signal={_entities.BossEntrySignal}/{rom[0xcc93]}, respawn={_player.LocalRespawnPosition}/({rom[0xcc22]},{rom[0xcc21]}), facing={CarriedObjectMotion.DirectionIndex(_player.LocalRespawnFacingVector)}/{rom[0xcc23]}, sounds={string.Join(",",sounds.Requests)}/{string.Join(",",rom.Sounds)}, RNG={random.Rng1:x2}:{random.Rng2:x2}/{rom[0xff94]:x2}:{rom[0xff95]:x2}.");
+                    $"Entrance door${c.Sub:x2} room${c.Group:x1}:${c.Room:x2}, entered={entered}, batch={batch}: runtime={SomariaPrivate<DoorState>(door,"_state")}/finished={door.Finished}/counter={SomariaPrivate<int>(door,"_counter")}/scratch=${_runtimeState.ReadWramByte(AgesWramAddress.wTmpcfc0):x2}; native=${rom[0xd244]:x2}:${rom[0xd245]:x2}/alive={rom[0xd240]}/counter={rom[0xd246]}/scratch=${rom[0xcfc0]:x2}; counter2={door.Counter2Alias}/{rom[0xd247]}, signal={_entities.BossEntrySignal}/{rom[0xcc93]}, respawn={_player.LocalRespawnPosition}/({rom[0xcc22]},{rom[0xcc21]}), facing={OracleObjectMath.StrictCardinalDirectionIndex(_player.LocalRespawnFacingVector)}/{rom[0xcc23]}, sounds={string.Join(",",sounds.Requests)}/{string.Join(",",rom.Sounds)}, RNG={random.Rng1:x2}:{random.Rng2:x2}/{rom[0xff94]:x2}:{rom[0xff95]:x2}.");
                 });
             }
             Step(3);

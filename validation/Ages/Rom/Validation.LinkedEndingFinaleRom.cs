@@ -28,7 +28,7 @@ public sealed partial class ValidationRoot
             rom[0xcc01]=1;rom[0xcc03]=1;rom[0xcd17]=0xd0;rom[0xffac]=0x10;rom[0xffaa]=0x98;
             foreach(var pair in new[]{(0xc2ef,10),(0xcbc1,3),(0xcbc2,0),(0xcde3,1),(0xcde4,5),(0xc486,0x98),(0xcfde,0),(AgesWramAddress.wTilesetAnimation,255)})
             {_runtimeState.SetWramByte(pair.Item1,(byte)pair.Item2);rom[pair.Item1]=(byte)pair.Item2;}
-            int update=0,pressed=0,holdAt=0,waitAt=0,firstAt=0,secondAt=0,secretWait=0,saves=_saveWriteRequests;
+            int update=0,pressed=0,holdAt=0,waitAt=0,firstAt=0,secondAt=0,secretWait=0,saves=SaveWriteRequests;
             bool checkedEnd=false,checkedSecret=false;var scene=_scene;var sounds=_sound.AttachPlayRequestAudit();var checkedCells=new HashSet<(int,int)>();
             while(update<1200&&!menu.ResetHandoff&&!(fixture==3&&update>40)&&!(fixture==2&&waitAt!=0&&update>waitAt+40))
             {
@@ -42,7 +42,7 @@ public sealed partial class ValidationRoot
             }
             _sound.SetRequestObserver(null);
             FailIf(update>=1200||!checkedEnd||fixture<2&&(!checkedSecret||!menu.ResetHandoff||waitAt-holdAt!=256||secretWait-secondAt!=180||secondAt-firstAt!=59),"Linked finale must retain its hold, waves, Hero's Secret and A-only reset handoff.");
-            FailIf(_saveWriteRequests!=saves,"The linked Hero's Secret path must never spawn the normal completion save dialog or save to disk.");
+            FailIf(SaveWriteRequests!=saves,"The linked Hero's Secret path must never spawn the normal completion save dialog or save to disk.");
             if(fixture>=2){owner.Cancel();FailIf(_entities.EntityAdapters<CreditsShipRoomEntity>().Any()||screen.Visible||!_hud.Visible,"Finale cancellation must release ship actors and screen ownership.");}
             void Compare()
             {
@@ -62,7 +62,7 @@ public sealed partial class ValidationRoot
                 if(owner.State==5&&!checkedSecret)
                 {
                     checkedSecret=true;Picture("Hero's Secret");
-                    var text=new LinkedGameNpcDatabase(AgesGameContent.AssetRoot).GenerateGameTransferSecretText(_saveData);
+                    var text=LinkedGameNpcDatabase.For(AgesGameContent.AssetRoot).GenerateGameTransferSecretText(_saveData);
                     FailIf(!text.SequenceEqual(Enumerable.Range(0,24).Select(index=>rom.BankByte(7,0xd460+index))),"Hero's Secret text must match the native flag transform and secret encoder.");
                 }
                 foreach(var actor in _entities.EntityAdapters<CreditsShipRoomEntity>())

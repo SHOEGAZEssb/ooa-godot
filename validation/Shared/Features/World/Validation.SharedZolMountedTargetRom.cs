@@ -9,7 +9,7 @@ public sealed partial class ValidationRoot
         // byte. Check the collision boundary without dispatching an unrelated
         // movement fixture (red Zol is not the standard walking enemy).
         foreach (var contactGame in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(contactGame, (root, _) =>
+            WithGameplayCheckpoint(contactGame, root =>
             {
                 if (contactGame == OracleGame.Ages) root.LoadDebugRoom(4,0x70);
                 else root._seasonsGameplay!.DebugTravel(4,0x65);
@@ -32,7 +32,7 @@ public sealed partial class ValidationRoot
                 var random=world.Random.CaptureState(); native[0xff94]=random.Rng1; native[0xff95]=random.Rng2;
                 actor.InitializeState(); native.AdvanceEnemies(0);
                 native.CheckEnemyAndPartCollisions(); adapter.HandleLinkContact(player);
-                var physical=TasObjectSlots.Capture(session,player,true).Slots["special"][0];
+                var physical=TasObjectSlots.CaptureSlot(session,player,true, "special", 0);
                 FailIf(native[slot+0x3e]!=1 || native[0xd02a]==0 || player.NativeContactMask!=native[0xd02a] ||
                     !physical.fields.TryGetValue("var2a",out var mask) || Convert.ToInt32(mask)!=native[0xd02a] ||
                     (player.PendingContactDamageRaw&255)!=native[0xd025],
@@ -40,7 +40,7 @@ public sealed partial class ValidationRoot
             });
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
         foreach (int weapon in new[] { ItemId.Sword, ItemId.Bomb })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 bool ages = game == OracleGame.Ages;
                 if (ages) root.LoadDebugRoom(4, 0x70);
@@ -128,7 +128,7 @@ public sealed partial class ValidationRoot
             !actor.InitializationPending && actor.Animation.NativeAnimationPointer != native.Word(slot + 0x22) ||
             !actor.InitializationPending && (actor.NativeCollisionRadiusY != native[slot + 0x26] ||
                 actor.NativeCollisionRadiusX != native[slot + 0x27] ||
-                ((ITasEnemySlotIdentity)adapter).NativeCollisionTypeByte != native[slot + 0x24] ||
+                ((INativeEnemyCombatState)adapter).NativeCollisionTypeByte != native[slot + 0x24] ||
                 adapter.DimitriCollisionMode != native[slot + 0x25] ||
                 actor.Record.RawDamage != native[slot + 0x28] ||
                 actor.NativeStandardRandom != native[slot + 0x3d]) ||
@@ -144,7 +144,7 @@ public sealed partial class ValidationRoot
     private void ValidateSharedGreenZolPayloadRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
-            WithGameplayCheckpoint(game, (root, _) =>
+            WithGameplayCheckpoint(game, root =>
             {
                 if (game == OracleGame.Ages) root.LoadDebugRoom(4, 0x70);
                 else root._seasonsGameplay!.DebugTravel(4, 0x65);

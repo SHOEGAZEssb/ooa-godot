@@ -4,6 +4,23 @@ namespace Oracles;
 
 public sealed partial class ValidationRoot
 {
+    private static ulong RingMenuBackgroundHash(RingMenuScreen screen)
+    {
+        if (screen.BackgroundTexture is not { } texture) return 0;
+        using Image image = texture.GetImage();
+        return OracleGraphicsCache.PixelHash(image);
+    }
+    private static Vector2I RingMenuBackgroundSize(RingMenuScreen screen) =>
+        screen.BackgroundTexture is { } texture ? new(texture.GetWidth(), texture.GetHeight()) : Vector2I.Zero;
+    private static float RingMenuBackgroundAlpha(RingMenuScreen screen, Vector2I point)
+    {
+        if (screen.BackgroundTexture is not { } texture || point.X < 0 || point.X >= texture.GetWidth() ||
+            point.Y < 0 || point.Y >= texture.GetHeight())
+            throw new ArgumentOutOfRangeException(nameof(point));
+        using Image image = texture.GetImage();
+        return image.GetPixel(point.X, point.Y).A;
+    }
+
     [Godot.IgnoreMember]
     private void ValidateMenuPresentationData()
     {
@@ -137,32 +154,9 @@ public sealed partial class ValidationRoot
                 .SequenceEqual([0x38, 0x50, 0x68, 0x80, 0x98]),
             "Imported file/save or ring OAM layout count/order changed.");
 
-        ulong popupHash = _mapScreen.PopupIconPixelHashForValidation(1);
-        ulong cursorHash =
-            _inventoryScreen.SecondaryCursorPixelHashForValidation(0);
-        ulong passiveHash =
-            _inventoryScreen.PassiveTreasurePixelHashForValidation(TreasureId.Flippers);
-        ulong[] seedHashes = Enumerable.Range(0, 5)
-            .Select(_inventoryScreen.SeedSubmenuSpritePixelHashForValidation)
-            .ToArray();
-        FailIf(
-            popupHash != 0xe2e0ca9e95ac1fecUL ||
-            cursorHash != 0x2845fdf38557ae90UL ||
-            passiveHash != 0x7556905e79409bceUL ||
-            !seedHashes.SequenceEqual(
-            [
-                0xcd8315405a37a443UL,
-                0xaf7b4c2bc9052220UL,
-                0x8da58b33fe7e1b59UL,
-                0xd29ce71f9989b031UL,
-                0x44b56e2df5a9380bUL
-            ]),
-            $"Imported menu OAM rendering changed: popup={popupHash:x16}, " +
-            $"cursor={cursorHash:x16}, passive={passiveHash:x16}, " +
-            $"seeds={string.Join(',', seedHashes.Select(hash => $"{hash:x16}"))}.");
-        GD.Print("Validated imported map/inventory/file/ring presentation " +
-            "table counts, source order, aliases, and representative popup, " +
-            "cursor, seed, and passive-treasure pixel hashes.");
+        // actual menu frame ROM regressions own render verification, not
+        // detached reimplementations of cursor, popup and sprite composition.
+        GD.Print("Validated imported map/inventory/file/ring presentation table counts, source order and aliases.");
     }
 
     [Godot.IgnoreMember]
@@ -379,13 +373,14 @@ public sealed partial class ValidationRoot
         FailIf(stored[1] is not null, "Erase confirmation did not clear the selected file slot.");
 
         bool startedAfterFailure = false;
+        int failedWriteCalls = 0;
         var failureScreen = new MainMenuScreen { AssetRoot = AgesGameContent.AssetRoot, Name = "MainMenuSaveFailureValidation" };
         AddChild(failureScreen);
         var failureMenu = new MainMenuController(
             failureScreen,
             (_, _) => startedAfterFailure = true,
             slot => stored[slot],
-            (_, _) => SaveResult.Failed("validation failure"));
+            (_, _) => { failedWriteCalls++; return SaveResult.Failed("validation failure"); });
         failureMenu.OpenFileSelect();
         failureMenu.Update(1.0 / 60.0);
         failureScreen.SetCursor(0);
@@ -394,11 +389,11 @@ public sealed partial class ValidationRoot
         FailIf(
             failureMenu.CurrentPage != Page.TextSpeed ||
             !failureScreen.SaveErrorVisible ||
-            failureMenu.LastSaveError != "validation failure" || startedAfterFailure,
+            failedWriteCalls != 1 || startedAfterFailure,
             "A file-select save failure escaped, changed page, or began gameplay.");
         failureMenu.Accept();
         FailIf(
-            failureScreen.SaveErrorVisible || failureMenu.CurrentPage != Page.TextSpeed,
+            failureScreen.SaveErrorVisible || failureMenu.CurrentPage != Page.TextSpeed || failedWriteCalls != 1,
             "The file-select save error was not dismissible and retryable.");
 
         var inputSounds = new List<int>();
@@ -515,6 +510,26 @@ public sealed partial class ValidationRoot
         AddChild(introScreen);
         AddChild(titleScreen);
 
+        static ulong BackgroundHash(Texture2D texture)
+        {
+            using Image image = texture.GetImage();
+            return OracleGraphicsCache.PixelHash(image);
+        }
+        Texture2D[] preparedBackgrounds = introScreen.PreparedAgesBackgrounds();
+        ulong[] hashes = preparedBackgrounds.Select(BackgroundHash).ToArray();
+        FailIf(
+            !hashes.SequenceEqual(
+            [
+                0x59572895153042ceUL, 0xc847bdc3213fdd31UL,
+                0x4d0d4521c468a92cUL, 0xfe7c20e191d9cfbfUL,
+                0x451e37b3458d1f96UL, 0x9ad508f8905ade75UL,
+                0x0a7a1280e17d4d84UL, 0x46e7c6981f2ff614UL,
+                0x2d7647f62b734cfeUL, 0x7cc8b60d573183feUL
+            ]),
+            "Imported frontend background assembly or palettes changed: " +
+            string.Join(',', hashes.Select(hash => $"{hash:x16}")));
+
+
         var random = new OracleRandom();
         var sounds = new List<int>();
         int restartCount = 0;
@@ -604,14 +619,6 @@ public sealed partial class ValidationRoot
             backgroundAnimations.GetActiveHeadersAfterDirectLoad(0x10, 18);
         int[] directLoadTick19 =
             backgroundAnimations.GetActiveHeadersAfterDirectLoad(0x10, 19);
-        ulong[] templeAnimationHashes =
-        [
-            introScreen.TempleAnimationPixelHashForValidation(0x10, 16),
-            introScreen.TempleAnimationPixelHashForValidation(0x10, 31),
-            introScreen.TempleAnimationPixelHashForValidation(0x10, 46),
-            introScreen.TempleAnimationPixelHashForValidation(0x10, 61),
-            introScreen.TempleAnimationPixelHashForValidation(0x10, 76)
-        ];
         byte[] horseFrontGroundFlags = Godot.FileAccess.GetFileAsBytes(
             AgesGameContent.AssetRoot + "intro/flags_link_on_horse_front_ground.bin");
         FailIf(
@@ -652,14 +659,6 @@ public sealed partial class ValidationRoot
             !directLoadTick16.SequenceEqual([60,64,68,72,65]) ||
             !directLoadTick18.SequenceEqual([60,64,68,72,65,61,69]) ||
             !directLoadTick19.SequenceEqual([60,64,68,72,65,61,69,73]) ||
-            !templeAnimationHashes.SequenceEqual(
-            [
-                0x0a7a1280e17d4d84UL,
-                0x2080fd7b93fd7518UL,
-                0x18b7eab68aaf75acUL,
-                0x8871149f66fbfd14UL,
-                0x0a7a1280e17d4d84UL
-            ]) ||
             introData.Animation("bird-0").Frames.Any(frame =>
                 frame.SourceTileOffset != 0x1a ||
                 frame.SourceGrayscaleInverted) ||
@@ -695,8 +694,7 @@ public sealed partial class ValidationRoot
             "Link special-object OAM, temple animation group `$10` direct-load " +
             "FIFO timing/pixels, " +
             "sprite encoding, or the bank1.s " +
-            "32-coefficient temple wave were not retained exactly. temple-hashes=" +
-            string.Join(',', templeAnimationHashes.Select(hash => $"{hash:x16}")));
+            "32-coefficient temple wave were not retained exactly.");
 
         int AdvanceTo(FrontendIntroStage stage, int state, int limit)
         {
@@ -823,15 +821,28 @@ public sealed partial class ValidationRoot
         int stationaryTempleUpdates =
             introData.Timing("temple-fade-input-block") - 1 +
             introData.Sequence("temple-input")[0].A;
+        long[] templeSampleTicks = [16, 31, 46, 61, 76];
+        ulong[] templeSampleHashes = [0x0a7a1280e17d4d84UL, 0x2080fd7b93fd7518UL,
+            0x18b7eab68aaf75acUL, 0x8871149f66fbfd14UL, 0x0a7a1280e17d4d84UL];
+        int templeSamples = 0;
         for (int update = 0; update < stationaryTempleUpdates; update++)
         {
             intro.AdvanceOneOriginalUpdate();
+            if (templeSamples < templeSampleTicks.Length && intro.TempleBackgroundAnimationTick == templeSampleTicks[templeSamples])
+            {
+                var current = introScreen.ResolveTempleBackground();
+                ulong observedHash = BackgroundHash(current);
+                FailIf(!ReferenceEquals(current, introScreen.ResolveTempleBackground()) || observedHash != templeSampleHashes[templeSamples],
+                    $"Temple actual background at source tick {templeSampleTicks[templeSamples]}: {observedHash:x16} != {templeSampleHashes[templeSamples]:x16}, or unchanged headers replaced the texture.");
+                templeSamples++;
+            }
             FailIf(
                 intro.TempleLinkY != 0xd0 ||
                 intro.TempleLinkAnimationClock != 0,
                 "Temple Link advanced SPECIALOBJECT_LINK_CUTSCENE animation $00 " +
                 $"during stopped intro update {update + 1}/{stationaryTempleUpdates}.");
         }
+        FailIf(templeSamples != templeSampleTicks.Length, "The live temple sequence did not visit every source pixel checkpoint.");
         ExpectTransition(
             FrontendIntroStage.Temple,
             2,
@@ -991,18 +1002,6 @@ public sealed partial class ValidationRoot
             "Cinematic Start skip did not run title initialization and its RNG call in " +
             "the same original update.");
 
-        ulong[] hashes = introScreen.AssetPixelHashesForValidation();
-        FailIf(
-            !hashes.SequenceEqual(
-            [
-                0x59572895153042ceUL, 0xc847bdc3213fdd31UL,
-                0x4d0d4521c468a92cUL, 0xfe7c20e191d9cfbfUL,
-                0x451e37b3458d1f96UL, 0x9ad508f8905ade75UL,
-                0x0a7a1280e17d4d84UL, 0x46e7c6981f2ff614UL,
-                0x2d7647f62b734cfeUL, 0x7cc8b60d573183feUL
-            ]),
-            "Imported frontend background assembly or palettes changed: " +
-            string.Join(',', hashes.Select(hash => $"{hash:x16}")));
 
         introScreen.QueueFree();
         titleScreen.QueueFree();
@@ -1619,12 +1618,6 @@ public sealed partial class ValidationRoot
             "Dungeon 0d room 09 did not open on floor 0 with Link's 8x16 " +
             $"map icon at source position (96,48); got " +
             $"{_mapScreen.DungeonLinkIconPosition}.");
-        ulong floorListHash = _mapScreen.BackgroundRegionPixelHashForValidation(
-            new Rect2I(0, 72, 40, 48));
-        FailIf(
-            floorListHash != 0x7d999edd39262a04UL,
-            $"Dungeon 0d's imported floor-list rendering changed " +
-            $"({floorListHash:x16}).");
         _mapMenu.CloseImmediatelyForValidation();
 
         byte oldCompasses = _saveData.ReadWramByte(AgesWramAddress.wDungeonCompasses);
@@ -1929,7 +1922,7 @@ public sealed partial class ValidationRoot
             AddChild(layoutScreen);
             layoutScreen.Initialize(layoutInventory);
             layoutScreen.Open(RingMenuMode.List);
-            ringBoxLayoutHashes[level - 1] = layoutScreen.BackgroundHashForValidation;
+            ringBoxLayoutHashes[level - 1] = RingMenuBackgroundHash(layoutScreen);
             layoutScreen.Free();
         }
         ulong[] expectedRingBoxLayoutHashes =
@@ -1947,11 +1940,11 @@ public sealed partial class ValidationRoot
         _ringMenu.OpenImmediatelyForValidation(RingMenuMode.List, static () => { });
         _ringMenuScreen.SetSelectingList(true);
         FailIf(
-            _ringMenuScreen.BackgroundHashForValidation == 0 ||
+            RingMenuBackgroundHash(_ringMenuScreen) == 0 ||
             _ringMenuScreen.ListCursorPositionForValidation != new Vector2(20, 46),
             $"GFXH_APPRAISED_RING_LIST failed to build or used the wrong " +
             $"upper cursor OAM position " +
-            $"(hash {_ringMenuScreen.BackgroundHashForValidation:x16}, " +
+            $"(hash {RingMenuBackgroundHash(_ringMenuScreen):x16}, " +
             $"cursor {_ringMenuScreen.ListCursorPositionForValidation}).");
         _ringMenuScreen.SetPageAndCursor(0, 8);
         _ringMenuScreen.SetRingName("Power Ring L-1");
@@ -1997,11 +1990,11 @@ public sealed partial class ValidationRoot
         var appraisalPresentation = new ApplicationValidationFixture(this);
         appraisalPresentation.Step(1, Vector2.Zero, [], [], false);
         FailIf(
-            _ringMenuScreen.BackgroundSizeForValidation !=
+            RingMenuBackgroundSize(_ringMenuScreen) !=
                 new Vector2I(OracleRoomData.ViewportWidth, OracleRoomData.ScreenHeight) ||
-            !Mathf.IsZeroApprox(_ringMenuScreen.BackgroundAlphaForValidation(
+            !Mathf.IsZeroApprox(RingMenuBackgroundAlpha(_ringMenuScreen,
                 new Vector2I(80, 8))) ||
-            Mathf.IsZeroApprox(_ringMenuScreen.BackgroundAlphaForValidation(
+            Mathf.IsZeroApprox(RingMenuBackgroundAlpha(_ringMenuScreen,
                 new Vector2I(80, 16))) ||
             _hud.Position != Vector2.Zero ||
             _hud.Visible != hudVisibleBeforeAppraisal ||

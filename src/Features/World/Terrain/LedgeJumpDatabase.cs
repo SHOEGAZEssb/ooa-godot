@@ -161,16 +161,7 @@ internal sealed class LedgeJumpDatabase
 
     private void LoadConstants()
     {
-        GeneratedTable table = GeneratedTable.Load(
-            AssetRoot + "metadata/ledge_jump_constants.tsv",
-            new GeneratedTableSchema(
-                "ledge jump constants",
-                GeneratedTableKeySemantics.Unique,
-                ["key", "value"],
-                ["key"],
-                headerRequired: true));
-        foreach (GeneratedTableRow row in table.Rows)
-            _constants.Add(row.RequiredString(0), row.Decimal(1));
+        GeneratedTable.AddDecimalConstants(AssetRoot + "metadata/ledge_jump_constants.tsv", "ledge jump constants", _constants);
     }
 
     private int Constant(string key) =>

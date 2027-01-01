@@ -83,7 +83,7 @@ public sealed partial class ValidationRoot
                                 $"visible {player.NativeLinkVisibilityPublished}/${memory.ReadWramByte(0xd01a):x2}/${native[0xd01a]:x2}.");
                         if (instruments.PlayingInstrument != 0 && native[0xd004] == 1 && player.NativeDispatchState == 1)
                         {
-                            var slot=TasObjectSlots.Capture(root._gameplaySession!,player,true).Slots["special"][0];
+                            var slot=TasObjectSlots.CaptureSlot(root._gameplaySession!,player,true, "special", 0);
                             FailIf(!slot.fields.TryGetValue("angle",out var a) || Convert.ToInt32(a)!=native[0xd009] ||
                                 !slot.fields.TryGetValue("speed",out var speed) || Convert.ToInt32(speed)!=native[0xd010],
                                 context + $": instrument return must preserve actual angle/speed: clone {player.NativePlanarAngle}/{player.NativePlanarSpeed}, native {native[0xd009]}/{native[0xd010]}.");
@@ -99,7 +99,7 @@ public sealed partial class ValidationRoot
                         FailIf(notes.Length!=addresses.Length,context+": native note allocation count differs.");
                         foreach(var note in notes)
                         {
-                            int at=SomariaPrivate<int>(note,"_address");
+                            int at = 0xd040 + entities.InteractionSlots.RequireIndex(note) * 0x100;
                             FailIf(!addresses.Contains(at) || note.PrecisePosition!=new Vector2(native.Word(at+0x0c)/256f,native.Word(at+0x0a)/256f),
                                 context+": ordered note slot/position differs.");
                             foreach(int offset in new[]{0,1,2,3,4,6,9,0x10,0x1a,0x30})

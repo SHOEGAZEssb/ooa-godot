@@ -57,12 +57,12 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
         string name,
         Vector2? position = null,
         bool solid = false,
-        Func<NpcCharacter, TasNpcSlotSnapshot>? diagnostics = null)
+        Func<NpcCharacter, NativeNpcObservation?>? observe = null)
     {
         ActorRecord actor = _database.Actor(template);
         NpcCharacter npc = _entities.Spawn<NpcCharacter>(new CutsceneNpcSpawn(
             actor.ToNpcRecord(_rooms.ActiveGroup, _rooms.CurrentRoom.Id),
-            $"NayruIntro_{name}", Solid: solid, Diagnostics: diagnostics,
+            $"NayruIntro_{name}", Solid: solid, Observation: observe,
             NativeUpdate: name is "GhostVeran" or "HumanVeran" or "Impa" ? actor => _nativeUpdate(name, actor) : null,
             AlwaysUpdate: name == "GhostVeran"));
         ApplyExtraGraphics(npc, actor);
@@ -72,7 +72,7 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
         return npc;
     }
 
-    internal IRoomEntity CreateIntroPlacement(NativeObjectInstruction instruction, Action<string, NpcCharacter> initialize, Action<string, NpcCharacter> update, Func<string, NpcCharacter, OracleObjectPosition> logicalPosition, Func<string, NpcCharacter, TasNpcSlotSnapshot?> diagnostics)
+    internal IRoomEntity CreateIntroPlacement(NativeObjectInstruction instruction, Action<string, NpcCharacter> initialize, Action<string, NpcCharacter> update, Func<string, NpcCharacter, NativeNpcObservation?> observe)
     {
         ActorRecord actor = _database.IntroPlacement(instruction);
         string name = actor.Name;
@@ -91,13 +91,12 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
             // Ralph subid $00 retains objectSetVisiblec2 from state zero;
             // its script/body tail never recalculates relative priority.
             fixedVisibleFlags: name == "Ralph" ? 0xc2 : null, initialVisibleFlags: 0xc2,
-            logicalPosition: actor => logicalPosition(name, actor),
-            diagnostics: actor => diagnostics(name, actor), updateAtNativeVisit: true);
+            observe: actor => observe(name, actor), updateAtNativeVisit: true);
     }
 
     internal IRoomEntity CreateVignettePlacement(NativeObjectInstruction instruction, string name,
         Action<NpcCharacter> initialize, Action<NpcCharacter> update,
-        Func<NpcCharacter, TasNpcSlotSnapshot?> diagnostics, bool hidden = false, int initialAnimationUpdates = 0)
+        Func<NpcCharacter, NativeNpcObservation?> observe, bool hidden = false, int initialAnimationUpdates = 0)
     {
         ActorRecord actor = _database.Actor(name);
         if (actor.Id != instruction.Id || actor.SubId != instruction.SubId ||
@@ -111,7 +110,7 @@ internal sealed class NayruActorRegistry : IReadOnlyDictionary<string, NpcCharac
         var header = InteractionGraphicsHeaders.For(AgesGameContent.AssetRoot).Get(instruction.Id, instruction.SubId);
         return new DeferredCutsceneNpcRoomEntity(npc, _entities.RuntimeState, false, false, header,
             actor.Animation(actor.InitialAnimation), initialize, update,
-            fixedVisibleFlags: hidden ? 0x82 : 0xc2, diagnostics: diagnostics,
+            fixedVisibleFlags: hidden ? 0x82 : 0xc2, observe: observe,
             initiallyHidden: hidden, initialAnimationUpdates: initialAnimationUpdates);
     }
 

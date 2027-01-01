@@ -41,7 +41,7 @@ public sealed partial class ValidationRoot
                 foreach(var item in _entities.Entities<TokayShopItem>().Where(item=>item.Visible && !item.Removed))
                 {
                     int slot = _entities.InteractionSlot(item), at = 0xd040+slot*256;
-                    var fields = TasObjectSlots.Capture(_gameplaySession!,_player,true).Slots["interaction"][slot].fields;
+                    var fields = TasObjectSlots.CaptureSlot(_gameplaySession!,_player,true, "interaction", slot).fields;
                     FailIf(!fields.TryGetValue("oam_flags",out var palette) || Convert.ToInt32(palette)!=native[at+0x1c],
                         $"Tokay shop actual selected subtype palette {palette}/{native[at+0x1c]}.");
                     if (native[at + 4] != 0)
@@ -209,7 +209,7 @@ public sealed partial class ValidationRoot
                     StepGameplayUpdates(1,Vector2.Zero,["attack"],["attack"],batched,Compare);
                     int text=empty?0x0a38:0x0a37;
                     FailIf(!_dialogue.IsOpen||native.Word(0xcba2)!=text+0x400||
-                        _dialogue.CurrentMessage!=DialogueBox.PlainText(new TokayInteractionDatabase().Text(text)),source+": real A input must select the original stock-dependent text.");
+                        _dialogue.CurrentMessage!=DialogueBox.PlainText(TokayInteractionDatabase.Shared.Text(text)),source+": real A input must select the original stock-dependent text.");
                     Step(3);_dialogue.Close();native[0xcba0]=0;Step(2);
                 }
             }
