@@ -75,9 +75,9 @@ public sealed partial class ValidationRoot
                             _player.TopDownSwimTargetSpeedRaw != rom[0xd011] ||
                             _player.TopDownSwimmingEntryCounter != rom[0xd006] ||
                             Field("_topDownDiveCounter") != rom[0xd007] ||
-                            Field("_topDownSwimVelocityCounter") != rom[0xd012] ||
+                            _player.TopDownVelocityCounter != rom[0xd012] ||
                             _player.TopDownSwimAnimationCounter != rom[0xd020],
-                            $"{context}: angle/speed/target/entry/velocity/animation counters differ: runtime={_player.TopDownSwimAngle:x2}/{_player.TopDownSwimSpeedRaw}/{_player.TopDownSwimTargetSpeedRaw}/{_player.TopDownSwimmingEntryCounter}/{Field("_topDownSwimVelocityCounter")}/{_player.TopDownSwimAnimationCounter}, native={rom[0xd009]:x2}/{rom[0xd010]}/{rom[0xd011]}/{rom[0xd006]}/{rom[0xd012]}/{rom[0xd020]}.");
+                            $"{context}: angle/speed/target/entry/velocity/animation counters differ: runtime={_player.TopDownSwimAngle:x2}/{_player.TopDownSwimSpeedRaw}/{_player.TopDownSwimTargetSpeedRaw}/{_player.TopDownSwimmingEntryCounter}/{_player.TopDownVelocityCounter}/{_player.TopDownSwimAnimationCounter}, native={rom[0xd009]:x2}/{rom[0xd010]}/{rom[0xd011]}/{rom[0xd006]}/{rom[0xd012]}/{rom[0xd020]}.");
                         if (_player.TopDownSwimmingState == 3)
                         {
                             var linkSlot = TasObjectSlots.CaptureSlot(_gameplaySession!, _player, true, "special", 0);
@@ -167,7 +167,7 @@ public sealed partial class ValidationRoot
                 clear.Call(0x3597, bank: 0);
                 _player.ResetSwimmingForRoomLoad();
                 FailIf(clear[0xd03e] != 0 || Field("_topDownMermaidImpulseCounter") != clear[0xd03e] ||
-                    Field("_topDownSwimVelocityCounter") != clear[0xd012] || _player.TopDownDiveCounter != clear[0xd007],
+                    _player.TopDownVelocityCounter != clear[0xd012] || _player.TopDownDiveCounter != clear[0xd007],
                     "Full room load must clear the retained native swim convergence, dive and Mermaid impulse bytes.");
             }
         }

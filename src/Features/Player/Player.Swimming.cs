@@ -143,7 +143,7 @@ public partial class Player
         var parameters = _topDownSwimmingData.Parameters;
         _topDownMovementSpeedRaw = _topDownMovementTargetSpeedRaw = RingEffects.UsesFastSwim(_inventory)
             ? parameters.FastSpeed : parameters.BaseSpeed;
-        _topDownMovementVelocityInterval = 3;
+        _topDownMovementVelocityInterval = parameters.VelocityInterval;
         PublishNativeFlipperStroke(0);
         _nativeDrowningEntrySpeedPublished = true;
     }
@@ -164,12 +164,11 @@ public partial class Player
 		_topDownSwimmingState = 2;
 		_topDownSwimmingEntryCounter = HasMermaidSuit
 			? MermaidSwimming.MermaidEntryUpdates : parameters.EntryUpdates;
-		_topDownMermaidVelocityInitialized = false;
-		_topDownSwimAngle = entryAngle;
-		_topDownSwimSpeedRaw = baseSpeed;
-		_topDownSwimTargetSpeedRaw = baseSpeed;
-		// linkSetSwimmingSpeed writes speed/target and var13=$03, retaining
-		// var12. Re-entering water must preserve its convergence phase.
+		// linkSetSwimmingSpeed retains var12 and var36. Returning to the same
+		// ice mode keeps the swimmer's angle, speed and var13 interval.
+		_topDownMovementAngle = entryAngle;
+		_topDownMovementSpeedRaw = _topDownMovementTargetSpeedRaw = baseSpeed;
+		_topDownMovementVelocityInterval = parameters.VelocityInterval;
 		_topDownSwimBurstState = 0;
 		PublishNativeFlipperStroke(0);
 		_topDownSwimBurstCounter = 0;
@@ -212,27 +211,13 @@ public partial class Player
 		_screenTransitionTerrainMotion = true;
 	}
 
-	private void UpdateTopDownMermaidSuit(int inputAngle)
+	private void UpdateTopDownMermaidSuit(int inputAngle, bool movementAllowed = true)
 	{
 		var parameters = MermaidSwimming;
-		// updateLinkSpeed_withParam($98) preserves speed but resets var12
-		// once on entering Mermaid velocity mode and writes var13=$05.
-		if (!_topDownMermaidVelocityInitialized)
-		{
-			_topDownMermaidVelocityInitialized = true;
-			_topDownSwimVelocityCounter = 0;
-		}
-		_topDownSwimTargetSpeedRaw = RingEffects.UsesFastSwim(_inventory)
+		int target = RingEffects.UsesFastSwim(_inventory)
 			? parameters.MermaidFastTargetSpeed : parameters.MermaidTargetSpeed;
-		UpdateMermaidImpulseVelocity(ref _topDownSwimAngle, ref _topDownSwimSpeedRaw,
-			_topDownSwimTargetSpeedRaw, ref _topDownSwimVelocityCounter, inputAngle);
-	}
-
-	private void UpdateMermaidImpulseVelocity(ref int angle, ref int speed, int target,
-		ref int velocityCounter, int inputAngle, bool movementAllowed = true)
-	{
+		SetTopDownTerrainSpeed(MermaidSpeedMode, target, writeSpeedDirectly: false);
 		_nativeMermaidImpulsePublished = true;
-		var parameters = MermaidSwimming;
 		// Immobilization suppresses a new impulse, not the preceding impulse
 		// or the native angle used by its convergence step.
 		bool directionPressed = movementAllowed && !_world.MovementDisabled &&
@@ -248,14 +233,12 @@ public partial class Player
 			if ((_topDownMermaidImpulseCounter & 0x80) != 0)
 			{
 				_topDownMermaidImpulseCounter = 0xff;
-				UpdateConvergingVelocity(ref angle, ref speed, target, ref velocityCounter,
-					parameters.MermaidVelocityInterval, 0xff, inAir: false);
+				UpdateTopDownVelocity(0xff);
 				return;
 			}
 		}
-		velocityCounter = parameters.MermaidImpulseCounter;
-		UpdateConvergingVelocity(ref angle, ref speed, target, ref velocityCounter,
-			parameters.MermaidVelocityInterval, inputAngle, inAir: false);
+		_topDownMovementVelocityCounter = parameters.MermaidImpulseCounter;
+		UpdateTopDownVelocity(inputAngle);
 	}
 
 	private void UpdateTopDownFlippers(
@@ -271,8 +254,8 @@ public partial class Player
 		{
 			if (!attackJustPressed)
 			{
-				_topDownSwimTargetSpeedRaw = baseSpeed;
-				UpdateTopDownSwimVelocity(inputAngle, inAir: false);
+				_topDownMovementTargetSpeedRaw = baseSpeed;
+				UpdateTopDownVelocity(inputAngle);
 				return;
 			}
 
@@ -283,7 +266,7 @@ public partial class Player
 				update < parameters.BurstTurnUpdates;
 				update++)
 			{
-				UpdateTopDownSwimVelocity(facingAngle, inAir: false);
+				UpdateTopDownVelocity(facingAngle);
 			}
 			_topDownSwimBurstCounter = parameters.BurstAccelerateUpdates;
 			_world.PlaySound(parameters.SwimSound);
@@ -307,29 +290,21 @@ public partial class Player
 			{
 				_topDownSwimBurstState = 0;
 				PublishNativeFlipperStroke(0);
-				_topDownSwimSpeedRaw = baseSpeed;
-				_topDownSwimTargetSpeedRaw = baseSpeed;
-				UpdateTopDownSwimVelocity(
-					inputAngle < 0x80
-						? inputAngle
-						: ((int)_facing * 8) & 0x1f,
-					inAir: false);
+				_topDownMovementSpeedRaw = _topDownMovementTargetSpeedRaw = baseSpeed;
+				_topDownMovementVelocityInterval = parameters.VelocityInterval;
+				UpdateTopDownVelocity(inputAngle < 0x80 ? inputAngle : ((int)_facing * 8) & ObjectAngle.Mask);
 				return;
 			}
 		}
 
 		if ((_topDownSwimBurstCounter & 0x03) == 0)
 		{
-			_topDownSwimTargetSpeedRaw = Math.Max(
+			_topDownMovementTargetSpeedRaw = Math.Max(
 				0,
-				_topDownSwimTargetSpeedRaw + speedStep);
+				_topDownMovementTargetSpeedRaw + speedStep);
 		}
 
-		UpdateTopDownSwimVelocity(
-			inputAngle < 0x80
-				? inputAngle
-				: ((int)_facing * 8) & 0x1f,
-			inAir: false);
+		UpdateTopDownVelocity(inputAngle < 0x80 ? inputAngle : ((int)_facing * 8) & ObjectAngle.Mask);
 	}
 
 	// overworldSwimmingState1 and linkUpdateDiving own the same native
@@ -408,11 +383,11 @@ public partial class Player
 
 	private void ApplyTopDownSwimMomentum()
 	{
-		if (_topDownSwimAngle >= 0x80 || _topDownSwimSpeedRaw == 0)
+		if (_topDownMovementAngle >= 0x80 || _topDownMovementSpeedRaw == 0)
 			return;
 		ApplyTopDownObjectSpeed(
-			_topDownSwimSpeedRaw,
-			_topDownSwimAngle,
+			_topDownMovementSpeedRaw,
+			_topDownMovementAngle,
 			allowWallSlide: true);
 	}
 
@@ -433,7 +408,7 @@ public partial class Player
 		// clearWramBank1 resets Link.var12, counter2 and the Mermaid
 		// impulse in var3e. Same-room water reentry retains those bytes.
 		ResetNativeSwimmingCounter2();
-		_topDownSwimVelocityCounter = 0;
+		_topDownMovementVelocityCounter = 0;
 		_topDownMermaidImpulseCounter = 0;
 		_sideScrollMermaidImpulseCounter = 0;
 		_nativeMermaidImpulsePublished = _nativeSideMermaidImpulsePublished = false;
@@ -441,12 +416,8 @@ public partial class Player
 
 	private void ClearTopDownSwimmingState()
 	{
-		_topDownMermaidVelocityInitialized = false;
 		_topDownSwimmingState = 0;
 		_topDownSwimmingEntryCounter = 0;
-		_topDownSwimAngle = 0xff;
-		_topDownSwimSpeedRaw = 0;
-		_topDownSwimTargetSpeedRaw = 0;
 		_topDownSwimBurstState = 0;
 		_topDownSwimBurstCounter = 0;
 		_topDownDiving = false;
@@ -713,16 +684,4 @@ public partial class Player
 		QueueRedraw();
 	}
 
-	private void UpdateTopDownSwimVelocity(int inputAngle, bool inAir)
-	{
-		UpdateConvergingVelocity(
-			ref _topDownSwimAngle,
-			ref _topDownSwimSpeedRaw,
-			_topDownSwimTargetSpeedRaw,
-			ref _topDownSwimVelocityCounter,
-			_topDownMermaidVelocityInitialized ? MermaidSwimming.MermaidVelocityInterval :
-				_topDownSwimmingData.Parameters.VelocityInterval,
-			inputAngle,
-			inAir);
-	}
 }

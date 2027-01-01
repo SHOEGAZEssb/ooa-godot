@@ -280,11 +280,6 @@ public partial class Player : Node2D
 	private Vector2? _topDownAirLandingTarget;
 	private int _topDownSwimmingState;
 	private int _topDownSwimmingEntryCounter;
-	private int _topDownSwimAngle = 0xff;
-	private int _topDownSwimSpeedRaw;
-	private int _topDownSwimTargetSpeedRaw;
-	private int _topDownSwimVelocityCounter;
-	private bool _topDownMermaidVelocityInitialized;
 	private int _topDownMermaidImpulseCounter;
 	private int _topDownSwimBurstState;
 	private int _topDownSwimBurstCounter;
@@ -758,7 +753,7 @@ public partial class Player : Node2D
 	internal int LinkMovementAngle => _world.SideScrolling
 		? _sideScrollAngle
 		: TopDownSwimming
-			? _topDownSwimAngle
+			? _topDownMovementAngle
 			: AngleForVector(_lastMovementInput);
 	internal int SideScrollSpeedRaw => _sideScrollSpeedRaw;
 	internal int SideScrollAnimationPhase => _sideScrollAnimationPhase;
@@ -776,9 +771,10 @@ public partial class Player : Node2D
 	internal bool TopDownSwimming => _topDownSwimmingState != 0;
 	internal int TopDownSwimmingState => _topDownSwimmingState;
 	internal int TopDownSwimmingEntryCounter => _topDownSwimmingEntryCounter;
-	internal int TopDownSwimAngle => _topDownSwimAngle;
-	internal int TopDownSwimSpeedRaw => _topDownSwimSpeedRaw;
-	internal int TopDownSwimTargetSpeedRaw => _topDownSwimTargetSpeedRaw;
+	internal int TopDownSwimAngle => _topDownMovementAngle;
+	internal int TopDownSwimSpeedRaw => _topDownMovementSpeedRaw;
+	internal int TopDownSwimTargetSpeedRaw => _topDownMovementTargetSpeedRaw;
+	internal int TopDownVelocityCounter => _topDownMovementVelocityCounter;
 	internal int TopDownSwimBurstState => _topDownSwimBurstState;
 	internal int TopDownSwimBurstCounter => _topDownSwimBurstCounter;
 	internal int TopDownSwimAnimationFrame => TopDownSwimming
@@ -1171,7 +1167,8 @@ public partial class Player : Node2D
 		{
 			ClearSideScrollState(position);
 		}
-		ClearTopDownAirState(resetAnimation: !preserveNativeAnimation && !preserveTopDownSwimming && !preserveSideScrollSwimming);
+		ClearTopDownAirState(resetAnimation: !preserveNativeAnimation && !preserveTopDownSwimming && !preserveSideScrollSwimming,
+			preservePlanarMotion: preserveTopDownSwimming);
 		if (!preserveTopDownSwimming)
 			ClearTopDownSwimmingState();
 		if (retainsPackRegisters)
@@ -2114,7 +2111,7 @@ public partial class Player : Node2D
 			RetainKnownGroundRegisters();
 			_nativePlanarMotionPublished = retainedPlanar.Matches(_topDownMovementAngle, _topDownMovementSpeedRaw);
 			_nativeSideScrollMotionPublished = retainedSide.Matches(_sideScrollAngle, _sideScrollSpeedRaw);
-			_nativeSwimmingMotionPublished = retainedSwim.Matches(_topDownSwimAngle, _topDownSwimSpeedRaw);
+			_nativeSwimmingMotionPublished = retainedSwim.Matches(_topDownMovementAngle, _topDownMovementSpeedRaw);
             // The same early source return precedes linkUpdateVelocity's
             // Mermaid impulse decrement/write. Preserve a previously
             // published real counter when the physical owner didn't change.
@@ -2134,7 +2131,7 @@ public partial class Player : Node2D
 				CompanionRideActive || (MinecartRideActive || RaftRideActive) && !NativeMountedLinkRetainsNormalObject) return;
 			_nativePlanarMotionPublished |= retainedPlanar.Matches(_topDownMovementAngle, _topDownMovementSpeedRaw);
 			_nativeSideScrollMotionPublished |= retainedSide.Matches(_sideScrollAngle, _sideScrollSpeedRaw);
-			_nativeSwimmingMotionPublished |= retainedSwim.Matches(_topDownSwimAngle, _topDownSwimSpeedRaw);
+			_nativeSwimmingMotionPublished |= retainedSwim.Matches(_topDownMovementAngle, _topDownMovementSpeedRaw);
 			RetainNativeLinkCollisionType(retainedBody.Collision);
             // The original raftwreck's state08 still dispatches the same
             // physical D0 Link. Vehicle D1 controls movement and the later
@@ -4353,13 +4350,8 @@ public partial class Player : Node2D
 		// surface Mermaid swimming, even when the active tile is dry floor.
 		if (_world.Underwater)
 		{
-			var parameters = MermaidSwimming;
-			int target = RingEffects.UsesFastSwim(_inventory)
-				? parameters.MermaidFastTargetSpeed : parameters.MermaidTargetSpeed;
-			SetTopDownTerrainSpeed(0x98, target, writeSpeedDirectly: false);
 			_nativeGroundTargetPublished = _nativeGroundConvergencePublished = true;
-			UpdateMermaidImpulseVelocity(ref _topDownMovementAngle, ref _topDownMovementSpeedRaw,
-				target, ref _topDownMovementVelocityCounter, angle, movementAllowed);
+			UpdateTopDownMermaidSuit(angle, movementAllowed);
 			Vector2 beforeMovement = _precisePosition;
 			if (_topDownMovementAngle < 0x80 && _topDownMovementSpeedRaw != 0)
 				ApplyTopDownObjectSpeed(_topDownMovementSpeedRaw, _topDownMovementAngle,
@@ -4374,11 +4366,9 @@ public partial class Player : Node2D
 		}
 		if (UsesTopDownIcePhysics)
 		{
-			SetTopDownTerrainSpeed(0x88, NormalMovementSpeed, writeSpeedDirectly: false);
+			SetTopDownTerrainSpeed(IceSpeedMode, NormalMovementSpeed, writeSpeedDirectly: false);
 			_nativeGroundTargetPublished = _nativeGroundConvergencePublished = true;
-			UpdateConvergingVelocity(ref _topDownMovementAngle, ref _topDownMovementSpeedRaw,
-				_topDownMovementTargetSpeedRaw, ref _topDownMovementVelocityCounter,
-				_topDownMovementVelocityInterval, movementAllowed ? angle : 0xff, inAir: false);
+			UpdateTopDownVelocity(movementAllowed ? angle : 0xff);
 			if (_topDownMovementAngle < 0x80 && _topDownMovementSpeedRaw != 0 &&
 				!ApplyTopDownObjectSpeed(_topDownMovementSpeedRaw, _topDownMovementAngle,
 					allowWallSlide: true, adjacentWalls: adjacentWalls))
@@ -4429,6 +4419,15 @@ public partial class Player : Node2D
 	private bool UsesTopDownIcePhysics => !_topDownAirborne &&
 		(_inventory.RuntimeState.ReadField("wIsTileSlippery") & 0x40) != 0;
 
+	// link.s:updateLinkSpeed_withParam stores the selected speed row in var36.
+	private const int IceSpeedMode = 0x88;
+	private const int MermaidSpeedMode = 0x98;
+
+	private void UpdateTopDownVelocity(int inputAngle) =>
+		UpdateConvergingVelocity(ref _topDownMovementAngle, ref _topDownMovementSpeedRaw,
+			_topDownMovementTargetSpeedRaw, ref _topDownMovementVelocityCounter,
+			_topDownMovementVelocityInterval, inputAngle, inAir: false);
+
 	private void SetTopDownTerrainSpeed(int terrainMode, int targetSpeed, bool writeSpeedDirectly)
 	{
 		// updateLinkSpeed_withParam: the slippery row's zero initial speed
@@ -4439,9 +4438,9 @@ public partial class Player : Node2D
 			if (terrainMode == 0)
 				_topDownMovementSpeedRaw = NormalTopDownSpeed;
 			_topDownMovementVelocityCounter = 0;
-			_topDownMovementVelocityInterval = terrainMode == 0x88
+			_topDownMovementVelocityInterval = terrainMode == IceSpeedMode
 				? TopDownAirDatabase.For(AssetRoot).Parameters.IceVelocityInterval
-				: terrainMode == 0x98 ? MermaidSwimming.MermaidVelocityInterval : 0;
+				: terrainMode == MermaidSpeedMode ? MermaidSwimming.MermaidVelocityInterval : 0;
 		}
 		_topDownMovementTargetSpeedRaw = targetSpeed;
 		if (writeSpeedDirectly)

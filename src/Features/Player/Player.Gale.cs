@@ -66,8 +66,8 @@ public partial class Player
             NativeAdjacentWalls = 0; // linkCancelAllItemUsageAndClearAdjacentWallsBitset.
             // clearVariousLinkVariables cancels the shared physical
             // planar movement before switching to the Gale animation.
-            _topDownMovementAngle = _sideScrollAngle = _topDownSwimAngle = 0xff;
-            _topDownMovementSpeedRaw = _sideScrollSpeedRaw = _topDownSwimSpeedRaw = 0;
+            _topDownMovementAngle = _sideScrollAngle = 0xff;
+            _topDownMovementSpeedRaw = _sideScrollSpeedRaw = 0;
             _world.InterruptBracelet(this, discard: false);
             _world.InterruptBomb(this, discard: false);
             _world.InterruptSeedShooter();

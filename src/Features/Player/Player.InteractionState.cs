@@ -16,7 +16,7 @@ public partial class Player
     private NativeVelocityObservation ObserveSideVelocity() =>
         new(_nativeSideScrollMotionPublished, _sideScrollAngle, _sideScrollSpeedRaw);
     private NativeVelocityObservation ObserveSwimVelocity() =>
-        new(_nativeSwimmingMotionPublished, _topDownSwimAngle, _topDownSwimSpeedRaw);
+        new(_nativeSwimmingMotionPublished, _topDownMovementAngle, _topDownMovementSpeedRaw);
 
 	internal bool NativeState08Active => _forcedState08Phase >= 2;
     // Bounded TAS gap diagnostics: expose the actual owner and stored
@@ -306,7 +306,7 @@ public partial class Player
 	internal (int TargetSpeed, int Phase, int Interval)? NativeFlipperConvergence =>
 		NativeFlipperStrokeState is null ? null :
 		TopDownSwimmingState is 2 or 3 && !TopDownAirborne
-			? (_topDownSwimTargetSpeedRaw, _topDownSwimVelocityCounter, _topDownSwimmingData.Parameters.VelocityInterval)
+			? (_topDownMovementTargetSpeedRaw, _topDownMovementVelocityCounter, _topDownMovementVelocityInterval)
 			: (_sideScrollTargetSpeedRaw, _sideScrollVelocityCounter, _sideScrollVelocityInterval);
 
 	// updateLinkSpeed_withParam always writes speedTmp on an admitted
@@ -351,8 +351,7 @@ public partial class Player
             state == 1 && _nativeRespawnTerminalAngle)
 			? (_world.SideScrolling ? _sideScrollAngle : _topDownMovementAngle)
 		: state is 1 or 4 or 8 && _nativeSideScrollMotionPublished ? _sideScrollAngle
-		: state is 1 or 4 or 8 && _nativeSwimmingMotionPublished ? _topDownSwimAngle
-		: state is 1 or 4 or 8 && _nativePlanarMotionPublished ||
+		: state is 1 or 4 or 8 && (_nativeSwimmingMotionPublished || _nativePlanarMotionPublished) ||
 			state == 0x0b && (NativeLinkSubstate == 1 || _nativePlanarMotionPublished) ||
 			state == SpringLaunchState && NativeLinkSubstate != 0 ? NativePlanarAngle : null;
 	internal int? NativeDispatchSpeed(int state) => state == 0 && _nativeRoomLoadStateZeroPending &&
@@ -364,8 +363,7 @@ public partial class Player
 		: state == 0x12 && _ledgeJumpState != LedgeJumpState.None ? _ledgeSpeedRaw
         : state == 1 && _nativeDrowningEntrySpeedPublished ? NativePlanarSpeed
 		: state is 1 or 4 or 8 && _nativeSideScrollMotionPublished ? _sideScrollSpeedRaw
-		: state is 1 or 4 or 8 && _nativeSwimmingMotionPublished ? _topDownSwimSpeedRaw
-		: state is 1 or 4 or 8 && _nativePlanarMotionPublished ||
+		: state is 1 or 4 or 8 && (_nativeSwimmingMotionPublished || _nativePlanarMotionPublished) ||
 			state == 0x0b && (NativeLinkSubstate == 1 || _nativePlanarMotionPublished) ||
 			state == SpringLaunchState && NativeLinkSubstate != 0 ? NativePlanarSpeed : null;
 

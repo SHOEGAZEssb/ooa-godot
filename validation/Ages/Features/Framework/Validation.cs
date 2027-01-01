@@ -423,6 +423,7 @@ public sealed partial class ValidationRoot : ValidationGameRoot
         RunIsolatedValidation(ValidateSharedBeamosGraphicsRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedTerrainAirBoundaryRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedSwimmingScreenBoundaryRom, requiresRom: true, usesAgesFixture: false);
+        RunIsolatedValidation(ValidateSharedIceSwimReturnRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDiveJumpCollisionRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedDiveItemGetRom, requiresRom: true, usesAgesFixture: false);
         RunIsolatedValidation(ValidateSharedShutterEntryGateRom, requiresRom: true, usesAgesFixture: false);

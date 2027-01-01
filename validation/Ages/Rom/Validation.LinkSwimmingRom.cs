@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Oracles;
 
 public sealed partial class ValidationRoot
@@ -7,7 +5,6 @@ public sealed partial class ValidationRoot
     [Godot.IgnoreMember]
     private void ValidateLinkSwimmingRom()
     {
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         foreach (bool batched in new[] { false, true })
         {
             ReinitializeGameplayForValidation();
@@ -33,7 +30,6 @@ public sealed partial class ValidationRoot
             rom.Word(0xd00c, 80 * 256);
             rom[0xd009] = 0xff;
             int update = 0, physicalKeys = 0;
-            int Field(string name) => (int)typeof(Player).GetField(name, flags)!.GetValue(_player)!;
             void Compare()
             {
                 rom[0xc481] = (byte)physicalKeys;
@@ -44,12 +40,12 @@ public sealed partial class ValidationRoot
                 var expected = new Vector2(rom.Word(0xd00c) / 256.0f, rom.Word(0xd00a) / 256.0f);
                 FailIf(_player.PrecisePosition != expected || _player.TopDownSwimmingState != (rom[0xcc5d] & 15) ||
                     _player.TopDownDiving != ((rom[0xcc5d] & 0x80) != 0) ||
-                    Field("_topDownSwimSpeedRaw") != rom[0xd010] || Field("_topDownSwimAngle") != rom[0xd009],
-                    $"ROM swimming update={update}, batch={batched}: ROM XY={expected}, state=${rom[0xcc5d]:x2}, speed/angle=${rom[0xd010]:x2}/${rom[0xd009]:x2}; runtime XY={_player.PrecisePosition}, state={_player.TopDownSwimmingState}, diving={_player.TopDownDiving}, speed/angle=${Field("_topDownSwimSpeedRaw"):x2}/${Field("_topDownSwimAngle"):x2}.");
+                    _player.TopDownSwimSpeedRaw != rom[0xd010] || _player.TopDownSwimAngle != rom[0xd009],
+                    $"ROM swimming update={update}, batch={batched}: ROM XY={expected}, state=${rom[0xcc5d]:x2}, speed/angle=${rom[0xd010]:x2}/${rom[0xd009]:x2}; runtime XY={_player.PrecisePosition}, state={_player.TopDownSwimmingState}, diving={_player.TopDownDiving}, speed/angle=${_player.TopDownSwimSpeedRaw:x2}/${_player.TopDownSwimAngle:x2}.");
                 void Check(int actual, int address, string label) => FailIf(actual != rom[address],
                     $"ROM swimming {label}, update={update}, batch={batched}: ROM=${rom[address]:x2}, runtime=${actual:x2}.");
                 Check(_player.TopDownSwimTargetSpeedRaw, 0xd011, "target speed");
-                Check(Field("_topDownSwimVelocityCounter"), 0xd012, "velocity counter");
+                Check(_player.TopDownVelocityCounter, 0xd012, "velocity counter");
                 Check(_player.TopDownSwimBurstState, 0xd035, "burst state");
                 Check(_player.TopDownSwimAnimationCounter, 0xd020, "animation counter");
                 Check(_inventory.RuntimeState.ReadWramByte(0xd030), 0xd030, "animation mode");
@@ -59,7 +55,7 @@ public sealed partial class ValidationRoot
                 if (_player.TopDownSwimBurstState != 0)
                     Check(_player.TopDownSwimBurstCounter, 0xd006, "burst counter");
                 if (_player.TopDownDiving)
-                    Check(Field("_topDownDiveCounter"), 0xd007, "dive counter");
+                    Check(_player.TopDownDiveCounter, 0xd007, "dive counter");
                 update++;
             }
             for (int block = 0; block < 24; block++)

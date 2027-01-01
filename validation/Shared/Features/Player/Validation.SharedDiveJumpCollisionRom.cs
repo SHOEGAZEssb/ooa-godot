@@ -3,6 +3,82 @@ namespace Oracles;
 public sealed partial class ValidationRoot
 {
     [Godot.IgnoreMember]
+    private void ValidateSharedIceSwimReturnRom()
+    {
+        foreach (var game in new[] { OracleGame.Seasons, OracleGame.Ages })
+        WithGameplayCheckpoint(game, (root, batched) =>
+        {
+            CheckEdge(new(40, 114), vertical: false);
+            if (game == OracleGame.Seasons && !batched)
+            {
+                CheckEdge(new(120, 68), vertical: true);
+                CheckEdge(new(72, 114), vertical: false, startInWater: true);
+            }
+
+            void CheckEdge(Vector2 start, bool vertical, bool startInWater = false)
+            {
+                const int winter = 3, slideUpdates = 60, idleUpdates = 20, returnUpdates = 60;
+                int outwardUpdates = startInWater ? idleUpdates : slideUpdates;
+                if (game == OracleGame.Seasons) root._seasonsGameplay!.LoadRoom(0xa9, winter, group: 0);
+                else root.LoadDebugRoom(0, 0x33);
+                var session = root._gameplaySession!;
+                var room = session.Rooms.CurrentRoom;
+                var memory = session.Rooms.RuntimeState;
+                var link = root._scene.Player;
+                session.Entities.Clear();
+                session.Inventory.GiveTreasure(TreasureId.Flippers, 1);
+                if (game == OracleGame.Ages)
+                {
+                    // staged Ages overworld edge at x=$40, matching the Seasons lower bank.
+                    for (int y = 6; y <= 7; y++)
+                    for (int x = 0; x < room.WidthInTiles; x++)
+                        room.SetPositionTileAndCollision(new(x * 16 + 8, y * 16 + 8),
+                            (byte)(x < 4 ? 0xea : 0xfa), (byte)(x < 4 ? 0 : 0x10), 0);
+                }
+                link.WarpTo(start);
+                link.Face(vertical ? Vector2I.Down : Vector2I.Right);
+                var rom = new BraceletRom(room, start, vertical ? ObjectDirection.Down : ObjectDirection.Right,
+                    0xff, game: game);
+                rom.LoadSave(session.Rooms.SaveData);
+                rom.InitializeWalkingAnimation();
+                rom[0xd009] = 0xff;
+                rom[0xcd00] = 1;
+                if (game == OracleGame.Seasons) rom[0xcc32] = winter;
+                var app = new ApplicationValidationFixture(root);
+                int update = 0, firstReturn = 0;
+                string context = $"{game} ice at {start}, batched={batched}";
+                void Step(int count, Vector2 direction, int keys)
+                {
+                    app.Step(count, direction, batched: batched, afterUpdate: () =>
+                    {
+                        rom.UpdateLinkItems(++update, keys);
+                        var expected = new Vector2(rom.Word(0xd00c), rom.Word(0xd00a)) / 256;
+                        int swim = rom[0xcc5d];
+                        int slippery = rom.ReadNativeByte(memory.FieldAddress("wIsTileSlippery"));
+                        if (update > outwardUpdates && slippery != 0 && firstReturn == 0) firstReturn = update;
+                        FailIf(link.PrecisePosition != expected || link.TopDownSwimmingState != swim ||
+                            memory.ReadField("wIsTileSlippery") != slippery ||
+                            link.NativeDispatchAngle(1) != rom[0xd009] || link.NativeDispatchSpeed(1) != rom[0xd010],
+                            $"{context} update {update}: XY {link.PrecisePosition}/{expected}, swim {link.TopDownSwimmingState}/{swim}, angle {link.NativeDispatchAngle(1)}/{rom[0xd009]}, speed {link.NativeDispatchSpeed(1)}/{rom[0xd010]}.");
+                        var phase = link.NativeGroundConvergence;
+                        var stroke = link.NativeFlipperConvergence;
+                        FailIf((phase?.Phase ?? stroke?.Phase) != rom[0xd012] ||
+                            (phase?.Interval ?? stroke?.Interval) != rom[0xd013] ||
+                            (link.NativeGroundTargetSpeed ?? stroke?.TargetSpeed) != rom[0xd011],
+                            $"{context} update {update}: velocity phase {phase?.Phase ?? stroke?.Phase}/{rom[0xd012]}, interval {phase?.Interval ?? stroke?.Interval}/{rom[0xd013]}, target {link.NativeGroundTargetSpeed ?? stroke?.TargetSpeed}/{rom[0xd011]}.");
+                    });
+                }
+                if (startInWater) Step(outwardUpdates, Vector2.Zero, 0);
+                else Step(outwardUpdates, vertical ? Vector2.Down : Vector2.Right, vertical ? 0x80 : 0x10);
+                FailIf(!link.TopDownSwimming, $"{context}: expected to be swimming before returning to ice.");
+                Step(returnUpdates, vertical ? Vector2.Up : Vector2.Left, vertical ? 0x40 : 0x20);
+                FailIf(firstReturn == 0 || firstReturn >= update || link.TopDownSwimming ||
+                    memory.ReadField("wIsTileSlippery") == 0, $"{context}: expected continued movement on ice.");
+            }
+        });
+    }
+
+    [Godot.IgnoreMember]
     private void ValidateSharedSwimmingScreenBoundaryRom()
     {
         foreach (var game in new[] { OracleGame.Ages, OracleGame.Seasons })
